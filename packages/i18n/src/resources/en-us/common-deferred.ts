@@ -707,6 +707,11 @@ export default {
     "apiKeys": {
       "revokedOnSuspend": "Any API keys {name} made are revoked now. Reactivating {name} does not bring them back.",
       "revokedOnRemove": "Any API keys {name} made are revoked."
+    },
+    "statusLinks": {
+      "end": "End the {count, plural, one {# status page link} other {# status page links}} {name} copied",
+      "why": "{name} could still open them. Messages already sent with them stop working too; the next message makes a new link.",
+      "confirm": "End the links"
     }
   },
   "quietHours": {

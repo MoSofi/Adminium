@@ -18,6 +18,7 @@ import type { DesiredColumn, SchemaPlan } from '../remap/design/types.js';
 import { ApiError, api, csrfHeaders, installOptions } from '../../app/api.js';
 import type { SurfaceSide } from './hostedAppsApi.js';
 import { sampleDataUrl, type SampleCount, type SampleOwnerKind } from './sampleDataStatus.js';
+import type { PersonalStatusPage } from './StatusPagesCard.js';
 
 export interface InstalledAppSide {
   side: SurfaceSide;
@@ -428,6 +429,7 @@ export interface AppAddOnPlan {
   reuse: { ref: string; missingColumns: string[] }[];
   problems: { code: string; message: string; table: string; column?: string }[];
   requiresSchemaChange: boolean;
+  personalStatusPages?: PersonalStatusPage[];
 }
 
 /** What the install did to the add-ons — the done line. */
@@ -1010,6 +1012,8 @@ export interface AppInstallPlan {
    * `added`, on an update's check: the running version's role was not given it, and the update asks first.
    */
   privacyGrants?: { role: string; roleName: string; added?: true }[];
+  /** The status pages that show personal data to whoever holds a record's link. Absent when none, and from an older server. */
+  personalStatusPages?: PersonalStatusPage[];
   /** The roles that would refund the app's own online payments (`payments:@:refund`), each ticked on the check. */
   refundGrants?: { role: string; roleName: string; added?: true }[];
   /** The roles that would invite and suspend the app's staff (`people:@:manage`). `added`, on an update's check: as above. */

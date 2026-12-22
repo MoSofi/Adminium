@@ -9487,5 +9487,10 @@ export default {
       "microsoft": "Done by Microsoft 365, for mail from outside your organisation",
       "google": "Done by Gmail"
     }
+  },
+  "statusPages": {
+    "title": "A status page shows personal data",
+    "body": "Anyone who has the private link of a record sees this, without an account:",
+    "line": "{page}: {fields}"
   }
 } as const;

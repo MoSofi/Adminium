@@ -2053,6 +2053,11 @@ export default {
     "apiKeys": {
       "revokedOnSuspend": "{name} 建立的所有 API 金鑰現在都會被撤銷。重新啟用 {name} 不會恢復這些金鑰。",
       "revokedOnRemove": "{name} 建立的所有 API 金鑰都會被撤銷。"
+    },
+    "statusLinks": {
+      "end": "終止 {name} 複製的 {count, plural, other {# 個狀態頁面連結}}",
+      "why": "{name} 仍可能開啟這些連結。已傳送訊息中的連結也會失效；下一則訊息會產生新連結。",
+      "confirm": "終止連結"
     }
   },
   "invoices": {
@@ -2618,5 +2623,25 @@ export default {
       "delete": "刪除",
       "deleteFailed": "無法刪除提醒。請再試一次。"
     }
+  },
+  "statusLink": {
+    "title": "狀態頁面",
+    "intro": "任何擁有私人連結的人無需帳戶即可查看進度。",
+    "copy": "複製連結",
+    "renew": "新連結…",
+    "end": "終止連結…",
+    "copied": "已複製。連結最遲在 {date} 前有效。",
+    "byHand": "請複製此連結。它最遲在 {date} 前有效。",
+    "link": "私人連結",
+    "ended": "連結已終止。再次複製或傳送下一則訊息時會產生新連結。",
+    "copiedBy": "複製者：{people}",
+    "somebodyGone": "已移除的帳戶",
+    "failed": "操作未成功",
+    "renewTitle": "產生新連結？",
+    "renewBody": "舊連結立即失效，已傳送訊息中的連結也一樣。新連結會為您複製。",
+    "renewConfirm": "產生新連結",
+    "endTitle": "終止此連結？",
+    "endBody": "它立即失效，已傳送訊息中的連結也一樣。",
+    "endConfirm": "終止連結"
   }
 } as const;

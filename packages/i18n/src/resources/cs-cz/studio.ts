@@ -9487,5 +9487,10 @@ export default {
       "microsoft": "Provádí Microsoft 365 u pošty zvenčí vaší organizace",
       "google": "Provádí Gmail"
     }
+  },
+  "statusPages": {
+    "title": "Stránka stavu zobrazuje osobní údaje",
+    "body": "Kdo má soukromý odkaz na záznam, vidí bez účtu:",
+    "line": "{page}: {fields}"
   }
 } as const;

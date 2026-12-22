@@ -2053,6 +2053,11 @@ export default {
     "apiKeys": {
       "revokedOnSuspend": "{name} 创建的所有 API 密钥现在都会被吊销。重新启用 {name} 不会恢复这些密钥。",
       "revokedOnRemove": "{name} 创建的所有 API 密钥都会被吊销。"
+    },
+    "statusLinks": {
+      "end": "终止 {name} 复制的 {count, plural, other {# 个状态页面链接}}",
+      "why": "{name} 仍可能打开这些链接。已发送消息中的链接也会失效；下一条消息会生成新链接。",
+      "confirm": "终止链接"
     }
   },
   "invoices": {
@@ -2618,5 +2623,25 @@ export default {
       "delete": "删除",
       "deleteFailed": "无法删除提醒。请重试。"
     }
+  },
+  "statusLink": {
+    "title": "状态页面",
+    "intro": "任何拥有私密链接的人无需账户即可查看进度。",
+    "copy": "复制链接",
+    "renew": "新链接…",
+    "end": "终止链接…",
+    "copied": "已复制。链接最迟在 {date} 前有效。",
+    "byHand": "请复制此链接。它最迟在 {date} 前有效。",
+    "link": "私密链接",
+    "ended": "链接已终止。再次复制或发送下一条消息时会生成新链接。",
+    "copiedBy": "复制者：{people}",
+    "somebodyGone": "已移除的账户",
+    "failed": "操作未成功",
+    "renewTitle": "生成新链接？",
+    "renewBody": "旧链接立即失效，已发送消息中的链接也一样。新链接会为您复制。",
+    "renewConfirm": "生成新链接",
+    "endTitle": "终止此链接？",
+    "endBody": "它立即失效，已发送消息中的链接也一样。",
+    "endConfirm": "终止链接"
   }
 } as const;

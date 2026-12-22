@@ -9487,5 +9487,10 @@ export default {
       "microsoft": "由 Microsoft 365 执行，适用于来自组织外部的邮件",
       "google": "由 Gmail 执行"
     }
+  },
+  "statusPages": {
+    "title": "状态页面会显示个人数据",
+    "body": "任何拥有记录私密链接的人无需账户即可看到：",
+    "line": "{page}：{fields}"
   }
 } as const;

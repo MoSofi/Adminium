@@ -78,6 +78,7 @@ import { fetchPaymentPanel, panelQueryKey, type PanelRecord } from '../payments-
 import { fetchMemberPanel, memberQueryKey, type MemberRecord } from '../payments-panel/memberPanelApi.js';
 import { consentQueryKey, dashboardConsentClient } from '../consent/consentApi.js';
 import { StatePage } from '../states/StatePage.js';
+import { statusPagesQuery } from '../status-links/statusLinksApi.js';
 import { appStreamTransport } from './lmc/stream.js';
 import { ProjectActionButtons, useProjectActions } from './projectActions.js';
 import {
@@ -109,6 +110,8 @@ const PaymentPanel = lazy(() => import('../payments-panel/PaymentPanel.js'));
 const MemberPanel = lazy(() => import('../payments-panel/MemberPanel.js'));
 // The e-mail consent panel and its words load only on a record of a table an app declares as people.
 const RecordConsentPanel = lazy(() => import('../consent/RecordConsentPanel.js'));
+// The status page's link and its words load only on a record of a table a status page opens.
+const StatusLinkPanel = lazy(() => import('../status-links/StatusLinkPanel.js'));
 
 export function PageRecordBinding({
   page,
@@ -894,6 +897,26 @@ export function PageRecordBinding({
     // The record is named by its three parts; the object itself is new on every render.
   }, [consentView, consentName, consentAddress, panelRecord?.connectionId, panelRecord?.table, panelRecord?.recordId, words]);
 
+  // The status page's private link. ABSENT unless a page opens this table and this reader may hand its link out.
+  const statusPages = useQuery({ ...statusPagesQuery(connectionId ?? '', sourceTable ?? crud?.table ?? ''), enabled: panelRecord !== null }).data;
+  const statusPanels = useMemo(() => {
+    if (panelRecord === null || statusPages === undefined || statusPages.length === 0) return [];
+    return [
+      {
+        id: 'status-link',
+        // Named by the panel's own heading, in words it waits for.
+        title: '',
+        ownHeading: true,
+        content: (
+          <Suspense fallback={null}>
+            <StatusLinkPanel key={panelRecord.recordId} record={{ connection: panelRecord.connectionId, table: panelRecord.table, row: panelRecord.recordId }} pages={statusPages} canChange={canUpdate !== false} />
+          </Suspense>
+        ),
+      },
+    ];
+    // The record is named by its three parts; the object itself is new on every render.
+  }, [statusPages, canUpdate, panelRecord?.connectionId, panelRecord?.table, panelRecord?.recordId, words]);
+
   /*
    * The add-ons' actions on this record, as the server offered them to this
    * reader (only one who may change the table): last among the host's
@@ -1013,7 +1036,7 @@ export function PageRecordBinding({
          * table — an affordance that cannot do anything is worse than no
          * affordance, because it invites a click and then explains itself.
          */
-        {...(lockedState === null && selfMovePanels.length === 0 && paymentPanels.length === 0 && memberPanels.length === 0 && consentPanels.length === 0 && documentPanels.length === 0
+        {...(lockedState === null && selfMovePanels.length === 0 && paymentPanels.length === 0 && memberPanels.length === 0 && consentPanels.length === 0 && statusPanels.length === 0 && documentPanels.length === 0
           ? {}
           : {
               panels: [
@@ -1024,6 +1047,7 @@ export function PageRecordBinding({
                 ...memberPanels,
                 ...paymentPanels,
                 ...consentPanels,
+                ...statusPanels,
                 ...documentPanels,
               ],
             })}

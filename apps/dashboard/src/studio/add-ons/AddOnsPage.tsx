@@ -65,6 +65,7 @@ import { OFF_LOOK, OperatorOffTip, useOwnCodeOff } from '../../app/ownCode.js';
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { featureWords } from '../apps/addOnWords.js';
+import { StatusPagesCard } from '../apps/StatusPagesCard.js';
 import { SampleDataCard } from '../apps/SampleData.js';
 import { AppsRoleTablesWiderCard } from '../apps/RoleTablesList.js';
 import { PublicWiderCard, publicWiderHold } from '../apps/PublicWiderCard.js';
@@ -325,6 +326,7 @@ function ConsentDialog({
                   )}
                 </p>
               )}
+              {plan.installable && <StatusPagesCard pages={plan.personalStatusPages ?? []} />}
               {plan.installable && <PublicAccessChoice access={check?.publicAccess} allowed={allowPublic} onAllowed={setAllowPublic} busy={busy} />}
             </>
           )}

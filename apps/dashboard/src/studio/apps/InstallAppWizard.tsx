@@ -189,6 +189,7 @@ import { PublicAccessInstallCard, publicAccessBlocked } from './PublicAccessInst
 import { AppsRoleTablesWiderCard } from './RoleTablesList.js';
 import { DeskGrantsCard } from './DeskGrantsCard.js';
 import { LeaveReportGrantsCard, LegalGrantsCard, PeopleGrantsCard, PrivacyGrantsCard } from './PrivacyGrantsCard.js';
+import { StatusPagesCard } from './StatusPagesCard.js';
 import { RefundGrantsCard } from './RefundGrantsCard.js';
 import { ShippingGrantsCard } from './ShippingGrantsCard.js';
 import { SampleInstallCard, runSampleAdd } from './SampleData.js';
@@ -782,6 +783,7 @@ export function InstallAppWizard({ onClose, preselected, quick = false, onMoreCh
           />
         )}
         <AppsRoleTablesWiderCard entries={plan.roleTables ?? []} />
+        <StatusPagesCard pages={[...(plan.personalStatusPages ?? []), ...addOnRows.filter((row) => isSelected(row, addOnPicks)).flatMap((row) => row.plan?.personalStatusPages ?? [])]} />
         <PrivacyGrantsCard grants={plan.privacyGrants ?? []} />
         <PeopleGrantsCard grants={plan.peopleGrants ?? []} />
         <LeaveReportGrantsCard grants={plan.leaveReportGrants ?? []} />

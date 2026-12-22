@@ -1,0 +1,171 @@
+/* SPDX-License-Identifier: MIT */
+/* The status page, on the /x/ shell's tokens. */
+
+.x-status-page {
+  gap: 14px;
+}
+
+.x-status-h1 {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+
+.x-status-language {
+  appearance: auto;
+}
+
+.x-status-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.x-status-steps li {
+  display: flex;
+  gap: 12px;
+  padding-block-end: 18px;
+  position: relative;
+}
+
+.x-status-steps li:last-child {
+  padding-block-end: 0;
+}
+
+/* The line from one step to the next. */
+.x-status-steps li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset-block: 24px 0;
+  inset-inline-start: 11px;
+  width: 2px;
+  background: var(--border-strong);
+}
+
+.x-status-steps li[data-state="done"]:not(:last-child)::before {
+  background: var(--accent);
+}
+
+.x-status-dot {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+li[data-state="done"] > .x-status-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+li[data-state="now"] > .x-status-dot {
+  border-color: var(--accent);
+  border-width: 7px;
+}
+
+li[data-state="stopped"] > .x-status-dot {
+  border-color: var(--fg-muted);
+  background: var(--fg-muted);
+}
+
+.x-status-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-block-start: 1px;
+}
+
+.x-status-label {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+li[data-state="now"] .x-status-label,
+li[data-state="stopped"] .x-status-label {
+  font-weight: 800;
+}
+
+li[data-state="next"] .x-status-label {
+  color: var(--fg-muted);
+}
+
+.x-status-at {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.x-status-show {
+  margin: 0;
+  gap: 14px;
+}
+
+.x-status-show dt {
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+
+.x-status-show dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.x-status-lines {
+  overflow-x: auto;
+  gap: 10px;
+}
+
+.x-status-lines table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.x-status-lines th {
+  text-align: start;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  padding: 0 0 8px;
+}
+
+.x-status-lines td {
+  padding: 9px 0;
+  border-block-start: 1px solid var(--border);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.x-status-lines :is(th, td):not(:last-child) {
+  padding-inline-end: 12px;
+}
+
+.x-status-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--fg-muted);
+  text-wrap: pretty;
+}
+
+.x-status-ending {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.x-status-retry {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 16px;
+}

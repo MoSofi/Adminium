@@ -2043,6 +2043,11 @@
     "apiKeys": {
       "revokedOnSuspend": "Všechny klíče API, které vytvořil uživatel {name}, se nyní odvolají. Opětovná aktivace uživatele {name} je nevrátí.",
       "revokedOnRemove": "Všechny klíče API, které vytvořil uživatel {name}, se odvolají."
+    },
+    "statusLinks": {
+      "end": "Ukončit {count, plural, one {# odkaz} few {# odkazy} many {# odkazu} other {# odkazů}} na stránku stavu, které má zkopírované {name}",
+      "why": "{name} je jinak může dál otevírat. Přestanou fungovat i v už odeslaných zprávách; další zpráva vytvoří nový odkaz.",
+      "confirm": "Ukončit odkazy"
     }
   },
   "invoices": {
@@ -2608,5 +2613,25 @@
       "delete": "Smazat",
       "deleteFailed": "Upozornění se nepodařilo smazat. Zkuste to znovu."
     }
+  },
+  "statusLink": {
+    "title": "Stránka stavu",
+    "intro": "Kdo má soukromý odkaz, vidí bez účtu, jak daleko to je.",
+    "copy": "Kopírovat odkaz",
+    "renew": "Nový odkaz…",
+    "end": "Ukončit odkaz…",
+    "copied": "Zkopírováno. Odkaz funguje nejdéle do {date}.",
+    "byHand": "Zkopírujte tento odkaz. Funguje nejdéle do {date}.",
+    "link": "Soukromý odkaz",
+    "ended": "Odkaz byl ukončen. Dalším zkopírováním nebo další zprávou vznikne nový.",
+    "copiedBy": "Zkopírovali: {people}",
+    "somebodyGone": "odstraněný účet",
+    "failed": "Nepodařilo se to",
+    "renewTitle": "Vytvořit nový odkaz?",
+    "renewBody": "Starý odkaz teď přestane fungovat, i v už odeslaných zprávách. Nový se vám zkopíruje.",
+    "renewConfirm": "Vytvořit nový odkaz",
+    "endTitle": "Ukončit tento odkaz?",
+    "endBody": "Teď přestane fungovat, i v už odeslaných zprávách.",
+    "endConfirm": "Ukončit odkaz"
   }
 }

@@ -1,0 +1,18 @@
+{
+  "steps": "Progress",
+  "state": {
+    "done": "Done",
+    "now": "Now",
+    "next": "Still to come",
+    "stopped": "Ended here"
+  },
+  "yes": "Yes",
+  "no": "No",
+  "more": "There are more than are shown here.",
+  "zone": "Times are local to the business ({zone}).",
+  "private": "Anyone who has this link can see this page.",
+  "dead": {
+    "title": "This link doesn’t work any more",
+    "body": "It may have ended, or a newer one may have taken its place. Ask the business that sent it for a new link."
+  }
+}

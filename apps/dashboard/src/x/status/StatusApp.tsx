@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: MIT
+/**
+ * THE STATUS PAGE: how far one thing has come (a repair, a delivery), for
+ * whoever holds its private link, with no account here.
+ *
+ * It shows what the server answers and decides nothing: the steps with the
+ * one it stands at, the values the business lists, the lines under them. A
+ * link that opens nothing is one page, whatever the reason.
+ *
+ * Nothing on it changes anything. It reads again when the reader comes back
+ * to the tab after a while, so an open page does not go stale unseen.
+ */
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useI18n, useT } from '@adminium/i18n/react';
+import { Ban, Check, Link2Off, RotateCcw, TriangleAlert } from 'lucide-react';
+
+import { Icon } from '../FormBody.js';
+import { XFooter, XHeader } from '../Shell.js';
+import { ACCENTS, applyDirection } from '../XApp.js';
+import { takeWords, xLanguages } from '../words.js';
+import { openStatus, tokenOf, type StatusOpened, type StatusStep, type StatusValue } from './api.js';
+import { addStatusWords } from './words.js';
+import './status.css';
+
+export { addStatusWords };
+
+/** An open page reads again when it is looked at after this long. */
+const STALE_MS = 60_000;
+
+/** A value in the reader's language: the times on the business's clock, wherever the reader is. */
+export function said(value: StatusValue, language: string, zone: string, words: { yes: string; no: string }): string {
+  switch (value.kind) {
+    case 'text':
+      return value.value;
+    case 'number':
+      return new Intl.NumberFormat(language, { maximumFractionDigits: 6 }).format(Number(value.value));
+    case 'money':
+      return new Intl.NumberFormat(language, { style: 'currency', currency: value.currency }).format(Number(value.value));
+    case 'yesNo':
+      return value.value ? words.yes : words.no;
+    default: {
+      // A day and a clock time belong to no zone: read and written in UTC, they stay what they are.
+      const read = (text: string): Date => new Date(value.kind === 'day' ? `${text}T00:00:00Z` : value.kind === 'time' ? `1970-01-01T${text.length === 5 ? `${text}:00` : text}Z` : text);
+      const format = new Intl.DateTimeFormat(
+        language,
+        value.kind === 'day' ? { dateStyle: 'full', timeZone: 'UTC' } : value.kind === 'time' ? { timeStyle: 'short', timeZone: 'UTC' } : { dateStyle: 'medium', timeStyle: 'short', timeZone: zone },
+      );
+      const from = read(value.value);
+      const to = value.to === undefined ? null : read(value.to);
+      // A window the wrong way round is written as its start, never as an error.
+      return to === null || to < from ? format.format(from) : format.formatRange(from, to);
+    }
+  }
+}
+
+type View = { kind: 'loading' | 'dead' | 'offline' } | { kind: 'open'; read: StatusOpened };
+
+export function StatusApp({ lang }: { lang: string | null }): ReactNode {
+  const t = useT();
+  const i18n = useI18n();
+  const [view, setView] = useState<View>({ kind: 'loading' });
+  const [asked, setAsked] = useState<string | null>(lang);
+  const last = useRef(0);
+  const turn = useRef(0);
+
+  const read = useCallback(async () => {
+    const token = tokenOf(window.location.hash);
+    const mine = (turn.current += 1);
+    last.current = Date.now();
+    try {
+      const answer = token === null ? null : await openStatus(token, asked);
+      if (mine !== turn.current) return;
+      if (answer === null) return setView({ kind: 'dead' });
+      // The page's words before it is drawn, so nothing is drawn in one language and redrawn in another.
+      await addStatusWords(i18n, answer.language);
+      applyDirection(await takeWords(i18n, answer.language, answer.i18n));
+      if (ACCENTS.has(answer.accent)) document.documentElement.dataset['accent'] = answer.accent;
+      document.title = answer.business.name === '' ? answer.status.title : `${answer.status.title} · ${answer.business.name}`;
+      if (mine === turn.current) setView({ kind: 'open', read: answer });
+    } catch {
+      // What is on the page stays there when a later read fails: an old answer says more than none.
+      if (mine === turn.current) setView((now) => (now.kind === 'open' ? now : { kind: 'offline' }));
+    }
+  }, [asked, i18n]);
+
+  useEffect(() => {
+    void read();
+    const back = (): void => {
+      if (document.visibilityState === 'visible' && Date.now() - last.current > STALE_MS) void read();
+    };
+    const other = (): void => void read();
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('hashchange', other);
+    return () => {
+      document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('hashchange', other);
+    };
+  }, [read]);
+
+  if (view.kind === 'loading') return <div className="x-page" aria-busy="true" />;
+  if (view.kind !== 'open') {
+    const dead = view.kind === 'dead';
+    return (
+      <div className="x-page">
+        <main className="x-main x-status-page">
+          <section className="x-card x-status-ending" data-tone={dead ? 'neutral' : 'warning'} aria-labelledby="x-status-title">
+            <Icon of={dead ? Link2Off : TriangleAlert} size={24} />
+            <h1 id="x-status-title" className="x-h1">
+              {dead ? t('xStatus:dead.title', 'This link doesn’t work any more') : t('x:ending.offline', 'This page could not be reached.')}
+            </h1>
+            <p className="x-status-note">{dead ? t('xStatus:dead.body', 'It may have ended, or a newer one may have taken its place. Ask the business that sent it for a new link.') : t('x:ending.offlineBody', 'Check your connection and try again.')}</p>
+            {dead ? null : (
+              <button type="button" className="x-button x-status-retry" onClick={() => void read()}>
+                <Icon of={RotateCcw} size={16} />
+                <span>{t('x:ending.retry', 'Try again')}</span>
+              </button>
+            )}
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  const { business, status, language, languages, zone } = view.read;
+  const words = { yes: t('xStatus:yes', 'Yes'), no: t('xStatus:no', 'No') };
+  const say = (value: StatusValue): string => said(value, language, zone, words);
+  const choices = xLanguages().filter((one) => languages.includes(one.tag));
+  const elsewhere = Intl.DateTimeFormat().resolvedOptions().timeZone !== zone && [...status.steps.map((step) => step.at), ...status.show.map((entry) => entry.value), ...(status.lines?.rows.flat() ?? [])].some((value) => value?.kind === 'moment');
+  return (
+    <div className="x-page">
+      <XHeader business={business}>
+        {choices.length < 2 ? null : (
+          <select className="x-language-button x-status-language" aria-label={t('x:language.menu', 'Language')} value={language} onChange={(event) => setAsked(event.target.value)}>
+            {choices.map((one) => (
+              <option key={one.tag} value={one.tag} lang={one.tag}>
+                {one.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </XHeader>
+      <main className="x-main x-status-page">
+        <h1 className="x-h1 x-status-h1">{status.title}</h1>
+        {status.steps.length === 0 ? null : (
+          <section className="x-card" aria-label={t('xStatus:steps', 'Progress')}>
+            <ol className="x-status-steps">
+              {status.steps.map((step, index) => (
+                <Step key={index} step={step} at={step.at === null ? null : say(step.at)} />
+              ))}
+            </ol>
+          </section>
+        )}
+        {status.show.length === 0 ? null : (
+          <dl className="x-card x-status-show">
+            {status.show.map((entry, index) => (
+              <div key={index}>
+                <dt>{entry.label}</dt>
+                <dd>
+                  <bdi>{say(entry.value)}</bdi>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {status.lines === null ? null : (
+          <section className="x-card x-status-lines">
+            <table>
+              <thead>
+                <tr>
+                  {status.lines.labels.map((label, index) => (
+                    <th key={index} scope="col">
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {status.lines.rows.map((row, index) => (
+                  <tr key={index}>
+                    {row.map((value, at) => (
+                      <td key={at}>{value === null ? '' : <bdi>{say(value)}</bdi>}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {status.lines.more ? <p className="x-status-note">{t('xStatus:more', 'There are more than are shown here.')}</p> : null}
+          </section>
+        )}
+        <p className="x-status-note">
+          {elsewhere ? `${t('xStatus:zone', 'Times are local to the business ({zone}).', { zone: zone.replaceAll('_', ' ') })} ` : ''}
+          {t('xStatus:private', 'Anyone who has this link can see this page.')}
+        </p>
+      </main>
+      <XFooter business={business} />
+    </div>
+  );
+}
+
+function Step({ step, at }: { step: StatusStep; at: string | null }): ReactNode {
+  const t = useT();
+  const state = {
+    done: t('xStatus:state.done', 'Done'),
+    now: t('xStatus:state.now', 'Now'),
+    next: t('xStatus:state.next', 'Still to come'),
+    stopped: t('xStatus:state.stopped', 'Ended here'),
+  }[step.state];
+  return (
+    <li data-state={step.state} {...(step.state === 'now' || step.state === 'stopped' ? { 'aria-current': 'step' as const } : {})}>
+      <span className="x-status-dot">{step.state === 'done' ? <Icon of={Check} size={14} /> : step.state === 'stopped' ? <Icon of={Ban} size={14} /> : null}</span>
+      <span className="x-status-step">
+        <span className="x-status-label">{step.label}</span>
+        <span className="x-sr">{state}</span>
+        {at === null ? null : <bdi className="x-status-at">{at}</bdi>}
+      </span>
+    </li>
+  );
+}

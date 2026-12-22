@@ -9477,5 +9477,10 @@
       "microsoft": "由 Microsoft 365 執行，適用於來自組織外部的郵件",
       "google": "由 Gmail 執行"
     }
+  },
+  "statusPages": {
+    "title": "狀態頁面會顯示個人資料",
+    "body": "任何擁有記錄私人連結的人無需帳戶即可看到：",
+    "line": "{page}：{fields}"
   }
 }

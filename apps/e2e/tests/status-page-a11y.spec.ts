@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: MIT
+/**
+ * A row's status page (`/x/status#<token>`) in the BUILT bundle, through axe:
+ * a repair on its way, one that was cancelled, and a link that opens nothing;
+ * light and dark, desktop and phone, English and Arabic.
+ *
+ * No server: the page and its files are read from the build, and its one call
+ * is answered here. What the server says is pinned in its own suite
+ * (`apps/server/test/status-page*.test.ts`). Every finding fails.
+ */
+import { readFileSync } from 'node:fs';
+import { dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { AxeBuilder } from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dashboard', 'dist');
+const ORIGIN = 'https://bikes.example';
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+const TYPES: Readonly<Record<string, string>> = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff' };
+const LIVE = 'a'.repeat(32);
+const STOPPED = 'b'.repeat(32);
+const DEAD = 'c'.repeat(32);
+const BUSINESS = { name: 'Spoke & Wrench', legalName: 'Spoke & Wrench Ltd', email: 'hello@bikes.example', privacyNotice: null, hasLogo: false };
+
+const say = (ar: boolean, en: string, arabic: string): string => (ar ? arabic : en);
+const text = (value: string) => ({ kind: 'text', value });
+
+function answer(token: string, language: string): { status: number; json: unknown } {
+  if (token === DEAD) return { status: 404, json: { error: 'unavailable' } };
+  const ar = language === 'ar-EG';
+  const booked = { label: say(ar, 'Booked in', 'تم التسجيل'), state: 'done', at: { kind: 'moment', value: '2026-11-02T08:10:00.000Z' } };
+  return {
+    status: 200,
+    json: {
+      business: BUSINESS,
+      accent: 'teal',
+      language,
+      languages: ['en-US', 'ar-EG'],
+      zone: 'Europe/Berlin',
+      status: {
+        title: say(ar, 'Your repair', 'إصلاحك'),
+        steps:
+          token === STOPPED
+            ? [booked, { label: say(ar, 'Cancelled', 'أُلغي'), state: 'stopped', at: null }]
+            : [
+                booked,
+                { label: say(ar, 'On the stand', 'قيد العمل'), state: 'done', at: null },
+                { label: say(ar, 'Ready to collect', 'جاهز للاستلام'), state: 'now', at: { kind: 'moment', value: '2026-11-04T15:30:00.000Z' } },
+                { label: say(ar, 'Collected', 'تم الاستلام'), state: 'next', at: null },
+              ],
+        show: [
+          { label: say(ar, 'Bike', 'الدراجة'), value: text('Cargo tandem “Zweispurlastenfahrradsonderanfertigung” with a very long name') },
+          { label: say(ar, 'Price', 'السعر'), value: { kind: 'money', value: '1289.50', currency: 'EUR' } },
+          { label: say(ar, 'Pickup window', 'وقت الاستلام'), value: { kind: 'moment', value: '2026-11-05T09:00:00.000Z', to: '2026-11-05T17:00:00.000Z' } },
+        ],
+        lines: {
+          labels: [say(ar, 'Part', 'القطعة'), say(ar, 'Quantity', 'الكمية'), say(ar, 'State', 'الحالة')],
+          rows: [
+            [text('Chain, 11-speed'), { kind: 'number', value: '1' }, text(say(ar, 'Arrived', 'وصلت'))],
+            [text('Hydraulic brake pads'), { kind: 'number', value: '2' }, text(say(ar, 'On order', 'تم طلبها'))],
+          ],
+          more: false,
+        },
+      },
+    },
+  };
+}
+
+async function serve(page: Page, asked: string[]): Promise<void> {
+  await page.route(`${ORIGIN}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    asked.push(url.href);
+    if (url.pathname.startsWith('/x/assets/')) {
+      const file = join(DIST, url.pathname);
+      return route.fulfill({ status: 200, contentType: TYPES[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) });
+    }
+    if (url.pathname === '/x/status/api/open') {
+      const body = route.request().postDataJSON() as { token: string; language?: string };
+      return route.fulfill(answer(body.token, body.language ?? 'en-US'));
+    }
+    if (url.pathname === '/x/status') return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(DIST, 'x', 'index.html'), 'utf8') });
+    return route.fulfill({ status: 404, body: '' });
+  });
+}
+
+const SHOTS = process.env['E2E_SHOTS'] ?? '';
+
+test('a row’s status page, its cancelled one and a dead link: light and dark, desktop and phone, English and Arabic', async ({ browser }) => {
+  test.slow();
+  const failures: string[] = [];
+  let states = 0;
+  for (const colorScheme of ['light', 'dark'] as const) {
+    for (const viewport of [{ width: 1280, height: 900 }, { width: 360, height: 740 }]) {
+      for (const lang of ['en-US', 'ar-EG'] as const) {
+        const context = await browser.newContext({ viewport, colorScheme, locale: 'en-US', timezoneId: 'America/New_York', deviceScaleFactor: 2 });
+        const page = await context.newPage();
+        const asked: string[] = [];
+        await serve(page, asked);
+        const at = `${colorScheme}, ${String(viewport.width)}, ${lang}`;
+        for (const [name, token] of [['repair', LIVE], ['cancelled', STOPPED], ['dead', DEAD]] as const) {
+          // Another fragment alone is no new page: leave first.
+          await page.goto('about:blank');
+          await page.goto(`${ORIGIN}/x/status?lang=${lang}#${token}`);
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          if (token !== DEAD) {
+            await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar-EG' ? 'rtl' : 'ltr');
+            // Told on the business's clock, wherever the reader is, and said so.
+            if (lang === 'en-US' && token === LIVE) await expect(page.getByText(/Nov 4, 2026, 4:30\sPM/)).toBeVisible();
+            await expect(page.getByText('Europe/Berlin')).toBeVisible();
+          }
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at}: ${name}: no sideways scroll`).toBe(true);
+          await page.evaluate(async () => void (await document.fonts.ready));
+          const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+          expect(results.passes.length, `${at}: axe examined nothing`).toBeGreaterThan(0);
+          failures.push(...results.violations.map((v) => `${at}: ${name}: ${v.id}: ${v.help}: ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 160)).join(' | ')}`));
+          states += 1;
+          if (SHOTS !== '') await page.screenshot({ path: join(SHOTS, `status-${name}-${at.replace(/[ ,]+/g, '-')}.png`), fullPage: true });
+        }
+        // The token is behind the #: no request's address ever holds one.
+        for (const url of asked) for (const token of [LIVE, STOPPED, DEAD]) expect(new URL(url).pathname + new URL(url).search).not.toContain(token);
+        await context.close();
+      }
+    }
+  }
+  expect(states).toBe(2 * 2 * 2 * 3);
+  expect(failures.join('\n\n')).toBe('');
+});

@@ -9487,5 +9487,10 @@ export default {
       "microsoft": "Effectuée par Microsoft 365, pour les e-mails venant de l’extérieur de votre organisation",
       "google": "Effectuée par Gmail"
     }
+  },
+  "statusPages": {
+    "title": "Une page de suivi affiche des données personnelles",
+    "body": "Toute personne ayant le lien privé d’un enregistrement voit ceci, sans compte :",
+    "line": "{page} : {fields}"
   }
 } as const;

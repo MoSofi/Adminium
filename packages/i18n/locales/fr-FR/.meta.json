@@ -11251,6 +11251,78 @@
     "srcHash": "5c374eab35b9",
     "status": "mt"
   },
+  "common.statusLink.byHand": {
+    "status": "mt",
+    "srcHash": "72affe3382bb"
+  },
+  "common.statusLink.copied": {
+    "status": "mt",
+    "srcHash": "25bda22a3388"
+  },
+  "common.statusLink.copiedBy": {
+    "status": "mt",
+    "srcHash": "14d458eadc3f"
+  },
+  "common.statusLink.copy": {
+    "status": "mt",
+    "srcHash": "2f84eea5d45d"
+  },
+  "common.statusLink.end": {
+    "status": "mt",
+    "srcHash": "43c73273e550"
+  },
+  "common.statusLink.endBody": {
+    "status": "mt",
+    "srcHash": "69ef4e79bb32"
+  },
+  "common.statusLink.endConfirm": {
+    "status": "mt",
+    "srcHash": "c632c1f3d1e9"
+  },
+  "common.statusLink.endTitle": {
+    "status": "mt",
+    "srcHash": "d2a9fe2a68a1"
+  },
+  "common.statusLink.ended": {
+    "status": "mt",
+    "srcHash": "7dd3a856fa69"
+  },
+  "common.statusLink.failed": {
+    "status": "mt",
+    "srcHash": "dd9256483c37"
+  },
+  "common.statusLink.intro": {
+    "status": "mt",
+    "srcHash": "0984e6cd9a67"
+  },
+  "common.statusLink.link": {
+    "status": "mt",
+    "srcHash": "7901d3a553d9"
+  },
+  "common.statusLink.renew": {
+    "status": "mt",
+    "srcHash": "4e2dc621608f"
+  },
+  "common.statusLink.renewBody": {
+    "status": "mt",
+    "srcHash": "2ef5b5b2b152"
+  },
+  "common.statusLink.renewConfirm": {
+    "status": "mt",
+    "srcHash": "fd44711f8382"
+  },
+  "common.statusLink.renewTitle": {
+    "status": "mt",
+    "srcHash": "a944debfb20d"
+  },
+  "common.statusLink.somebodyGone": {
+    "status": "mt",
+    "srcHash": "1264fd1779c5"
+  },
+  "common.statusLink.title": {
+    "status": "mt",
+    "srcHash": "accb5cd52e32"
+  },
   "common.team.action.handOn": {
     "status": "mt",
     "srcHash": "c03bffc2d747"
@@ -11610,6 +11682,18 @@
   "common.team.status.suspended": {
     "status": "mt",
     "srcHash": "794696a72066"
+  },
+  "common.team.statusLinks.confirm": {
+    "status": "mt",
+    "srcHash": "6801fc9a05d0"
+  },
+  "common.team.statusLinks.end": {
+    "status": "mt",
+    "srcHash": "1679184cdba5"
+  },
+  "common.team.statusLinks.why": {
+    "status": "mt",
+    "srcHash": "0ca08d550318"
   },
   "common.team.subtitle": {
     "status": "mt",
@@ -57339,6 +57423,18 @@
     "srcHash": "49c0179aa857",
     "status": "mt"
   },
+  "studio.statusPages.body": {
+    "status": "mt",
+    "srcHash": "743b8e655b33"
+  },
+  "studio.statusPages.line": {
+    "status": "mt",
+    "srcHash": "8b5e60705ee9"
+  },
+  "studio.statusPages.title": {
+    "status": "mt",
+    "srcHash": "88b486247a8e"
+  },
   "studio.storage.actionFailed": {
     "status": "mt",
     "srcHash": "dd9256483c37"
@@ -72734,5 +72830,53 @@
   "xConnect.yourAccount": {
     "status": "mt",
     "srcHash": "e4ffacba5591"
+  },
+  "xStatus.dead.body": {
+    "status": "mt",
+    "srcHash": "d350a932ed4e"
+  },
+  "xStatus.dead.title": {
+    "status": "mt",
+    "srcHash": "69c12bafdf0a"
+  },
+  "xStatus.more": {
+    "status": "mt",
+    "srcHash": "5b3cd4329ea4"
+  },
+  "xStatus.no": {
+    "status": "mt",
+    "srcHash": "816c52fd2bdd"
+  },
+  "xStatus.private": {
+    "status": "mt",
+    "srcHash": "fe83167233e9"
+  },
+  "xStatus.state.done": {
+    "status": "mt",
+    "srcHash": "e9b450d14bc2"
+  },
+  "xStatus.state.next": {
+    "status": "mt",
+    "srcHash": "a79579a43f40"
+  },
+  "xStatus.state.now": {
+    "status": "mt",
+    "srcHash": "e3b82040565b"
+  },
+  "xStatus.state.stopped": {
+    "status": "mt",
+    "srcHash": "bc51cd485783"
+  },
+  "xStatus.steps": {
+    "status": "mt",
+    "srcHash": "1b90271d66cf"
+  },
+  "xStatus.yes": {
+    "status": "mt",
+    "srcHash": "5397e0583f14"
+  },
+  "xStatus.zone": {
+    "status": "mt",
+    "srcHash": "a98ec5c745a0"
   }
 }

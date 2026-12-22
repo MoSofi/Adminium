@@ -24,6 +24,7 @@ import { queryOptions } from '@tanstack/react-query';
 
 import { api, ApiError, csrfHeaders, installOptions } from '../../app/api.js';
 import type { PlanRoleTable, PublicWideningRow } from '../apps/appsApi.js';
+import type { PersonalStatusPage } from '../apps/StatusPagesCard.js';
 
 export const ADD_ONS_QUERY_KEY = ['add-ons'] as const;
 export const ADD_ON_CATALOG_QUERY_KEY = ['add-ons', 'catalog'] as const;
@@ -209,6 +210,8 @@ export interface InstallPlan {
   }[];
   problems: { code: string; message: string; table: string; column?: string }[];
   requiresSchemaChange: boolean;
+  /** The status pages that show personal data to whoever holds a record's link. Absent when none, and from an older server. */
+  personalStatusPages?: PersonalStatusPage[];
 }
 
 export const addOnsQuery = queryOptions({

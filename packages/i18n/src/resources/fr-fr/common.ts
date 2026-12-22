@@ -2053,6 +2053,11 @@ export default {
     "apiKeys": {
       "revokedOnSuspend": "Toutes les clés API créées par {name} sont révoquées maintenant. Réactiver {name} ne les rétablit pas.",
       "revokedOnRemove": "Toutes les clés API créées par {name} sont révoquées."
+    },
+    "statusLinks": {
+      "end": "Mettre fin {count, plural, one {au # lien de page de suivi copié} other {aux # liens de page de suivi copiés}} par {name}",
+      "why": "{name} pourrait encore les ouvrir. Ils cessent aussi de fonctionner dans les messages déjà envoyés ; le prochain message crée un nouveau lien.",
+      "confirm": "Mettre fin aux liens"
     }
   },
   "invoices": {
@@ -2618,5 +2623,25 @@ export default {
       "delete": "Supprimer",
       "deleteFailed": "L’alerte n’a pas pu être supprimée. Réessayez."
     }
+  },
+  "statusLink": {
+    "title": "Page de suivi",
+    "intro": "Toute personne ayant le lien privé voit où cela en est, sans compte.",
+    "copy": "Copier le lien",
+    "renew": "Nouveau lien…",
+    "end": "Mettre fin au lien…",
+    "copied": "Copié. Le lien fonctionne au plus tard jusqu’au {date}.",
+    "byHand": "Copiez ce lien. Il fonctionne au plus tard jusqu’au {date}.",
+    "link": "Lien privé",
+    "ended": "Le lien a pris fin. Le copier à nouveau, ou envoyer le prochain message, en crée un nouveau.",
+    "copiedBy": "Copié par {people}",
+    "somebodyGone": "un compte supprimé",
+    "failed": "Cela n’a pas fonctionné",
+    "renewTitle": "Créer un nouveau lien ?",
+    "renewBody": "L’ancien lien cesse de fonctionner maintenant, y compris dans les messages déjà envoyés. Le nouveau est copié pour vous.",
+    "renewConfirm": "Créer un nouveau lien",
+    "endTitle": "Mettre fin à ce lien ?",
+    "endBody": "Il cesse de fonctionner maintenant, y compris dans les messages déjà envoyés.",
+    "endConfirm": "Mettre fin au lien"
   }
 } as const;

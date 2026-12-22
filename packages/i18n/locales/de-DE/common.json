@@ -2043,6 +2043,11 @@
     "apiKeys": {
       "revokedOnSuspend": "Alle API-Schlüssel, die {name} erstellt hat, werden jetzt widerrufen. Eine Reaktivierung von {name} bringt sie nicht zurück.",
       "revokedOnRemove": "Alle API-Schlüssel, die {name} erstellt hat, werden widerrufen."
+    },
+    "statusLinks": {
+      "end": "{count, plural, one {# Link zu einer Statusseite} other {# Links zu Statusseiten}} beenden, die {name} kopiert hat",
+      "why": "{name} könnte sie weiter öffnen. Auch in schon gesendeten Nachrichten funktionieren sie dann nicht mehr; die nächste Nachricht erstellt einen neuen Link.",
+      "confirm": "Links beenden"
     }
   },
   "invoices": {
@@ -2608,5 +2613,25 @@
       "delete": "Löschen",
       "deleteFailed": "Die Benachrichtigung konnte nicht gelöscht werden. Versuchen Sie es erneut."
     }
+  },
+  "statusLink": {
+    "title": "Statusseite",
+    "intro": "Wer den privaten Link hat, sieht ohne Konto, wie weit das hier ist.",
+    "copy": "Link kopieren",
+    "renew": "Neuer Link…",
+    "end": "Link beenden…",
+    "copied": "Kopiert. Der Link funktioniert längstens bis {date}.",
+    "byHand": "Kopieren Sie diesen Link. Er funktioniert längstens bis {date}.",
+    "link": "Privater Link",
+    "ended": "Der Link ist beendet. Wird er noch einmal kopiert oder geht die nächste Nachricht hinaus, entsteht ein neuer.",
+    "copiedBy": "Kopiert von {people}",
+    "somebodyGone": "ein entferntes Konto",
+    "failed": "Das hat nicht geklappt",
+    "renewTitle": "Neuen Link erstellen?",
+    "renewBody": "Der alte Link funktioniert ab sofort nicht mehr, auch nicht in schon gesendeten Nachrichten. Der neue wird für Sie kopiert.",
+    "renewConfirm": "Neuen Link erstellen",
+    "endTitle": "Diesen Link beenden?",
+    "endBody": "Er funktioniert ab sofort nicht mehr, auch nicht in schon gesendeten Nachrichten.",
+    "endConfirm": "Link beenden"
   }
 }

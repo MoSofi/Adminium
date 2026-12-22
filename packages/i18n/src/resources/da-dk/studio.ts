@@ -9487,5 +9487,10 @@ export default {
       "microsoft": "Udføres af Microsoft 365 for mail udefra din organisation",
       "google": "Udføres af Gmail"
     }
+  },
+  "statusPages": {
+    "title": "En statusside viser personoplysninger",
+    "body": "Alle, der har det private link til en post, ser uden konto:",
+    "line": "{page}: {fields}"
   }
 } as const;

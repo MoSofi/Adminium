@@ -1,0 +1,18 @@
+{
+  "steps": "Fortschritt",
+  "state": {
+    "done": "Erledigt",
+    "now": "Jetzt",
+    "next": "Kommt noch",
+    "stopped": "Hier beendet"
+  },
+  "yes": "Ja",
+  "no": "Nein",
+  "more": "Es gibt mehr, als hier angezeigt wird.",
+  "zone": "Die Zeiten gelten am Ort des Unternehmens ({zone}).",
+  "private": "Wer diesen Link hat, kann diese Seite sehen.",
+  "dead": {
+    "title": "Dieser Link funktioniert nicht mehr",
+    "body": "Er ist vielleicht abgelaufen, oder ein neuerer hat ihn ersetzt. Bitten Sie das Unternehmen, das ihn geschickt hat, um einen neuen Link."
+  }
+}

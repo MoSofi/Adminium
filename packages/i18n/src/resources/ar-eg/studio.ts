@@ -9487,5 +9487,10 @@ export default {
       "microsoft": "يجريها Microsoft 365 للبريد الوارد من خارج مؤسستك",
       "google": "يجريها Gmail"
     }
+  },
+  "statusPages": {
+    "title": "تعرض صفحة حالة بيانات شخصية",
+    "body": "يرى كل من لديه الرابط الخاص لسجل ما يلي دون حساب:",
+    "line": "{page}: {fields}"
   }
 } as const;

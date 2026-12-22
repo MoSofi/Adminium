@@ -1,0 +1,18 @@
+{
+  "steps": "Avancement",
+  "state": {
+    "done": "Terminé",
+    "now": "En cours",
+    "next": "À venir",
+    "stopped": "Arrêté ici"
+  },
+  "yes": "Oui",
+  "no": "Non",
+  "more": "Il y en a plus que ce qui est affiché ici.",
+  "zone": "Les heures sont celles de l’entreprise ({zone}).",
+  "private": "Toute personne disposant de ce lien peut voir cette page.",
+  "dead": {
+    "title": "Ce lien ne fonctionne plus",
+    "body": "Il a peut-être expiré, ou un lien plus récent l’a remplacé. Demandez un nouveau lien à l’entreprise qui vous l’a envoyé."
+  }
+}

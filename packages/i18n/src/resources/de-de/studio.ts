@@ -9487,5 +9487,10 @@ export default {
       "microsoft": "Durchgeführt von Microsoft 365, für E-Mails von außerhalb Ihrer Organisation",
       "google": "Durchgeführt von Gmail"
     }
+  },
+  "statusPages": {
+    "title": "Eine Statusseite zeigt personenbezogene Daten",
+    "body": "Wer den privaten Link eines Datensatzes hat, sieht ohne Konto:",
+    "line": "{page}: {fields}"
   }
 } as const;
