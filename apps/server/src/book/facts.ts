@@ -32,7 +32,7 @@ import type { RecordFilter } from '../crud/filters.js';
 import { lineOf, openOffers } from './line.js';
 import { addDays, blockOf, dayAt, dayStarts, monthFrom, weekOf, type Days, type Mark } from './calendar.js';
 import type { BookFacts, HeldMembership, HeldPack, Limit, OwnBooking } from './judge.js';
-import { standsNow, takesPlace, type BookAt } from './at.js';
+import { linked, standsNow, takesPlace, type BookAt } from './at.js';
 
 type Db = Kysely<SourceDatabase>;
 

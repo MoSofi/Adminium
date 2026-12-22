@@ -25,7 +25,7 @@ export interface BookAt {
 }
 
 /** The table a one-column link names, with the column it points at. */
-function linked(view: SnapshotView, from: ResolvedTable, column: string): { table: ResolvedTable; key: string } | null {
+export function linked(view: SnapshotView, from: ResolvedTable, column: string): { table: ResolvedTable; key: string } | null {
   const relation = view.model?.relations?.find((r) => r.through === null && r.from.tableId === from.id && r.from.columns.length === 1 && r.from.columns[0] === column && r.to.columns.length === 1);
   if (relation === undefined) return null;
   const table = view.linkTable(relation.to.tableId);
