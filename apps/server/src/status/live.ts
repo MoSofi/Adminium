@@ -9,7 +9,7 @@
  * (`cards.ts`); their answer is taken in `answer.ts`.
  */
 import { STATUS_LINES_MAX, STATUS_LINK_DAYS_MAX, stepColumns } from '@adminium/manifest';
-import { connectionTenantConfig, optionListsRepo, statusLinksRepo, type StatusLink } from '@adminium/meta';
+import { connectionTenantConfig, isHttpsPageUrl, optionListsRepo, statusLinksRepo, type StatusLink } from '@adminium/meta';
 import { localeFromTag } from '@adminium/i18n';
 import type { Kysely } from 'kysely';
 
@@ -72,8 +72,9 @@ export async function cardFacts(deps: StatusReadDeps, live: LiveStatusPage, db: 
   const said = (bcp47(locale) === language ? await statusPageFor(deps, { installId: live.installId, page: live.page.id }, locale) : null) ?? live;
   const { answers } = said;
   const tables = [said.table, ...(said.lines === null ? [] : [said.lines]), ...(answers === null ? [] : [answers.table, answers.lines])];
-  const upTo = answers?.limits === null || answers?.word.upTo === undefined ? null : micro(await settingsColumn(db, answers.limits.id, answers.word.upTo.column));
-  return { said, zone: tenant?.timezone ?? 'UTC', facts: { language, currency: tenant?.currency ?? null, choice: await choiceWords(deps, tables, said.lists, locale), upTo } };
+  const setting = async (from: { table: ResolvedTable; column: string } | null | undefined) => (from == null ? null : settingsColumn(db, from.table.id, from.column));
+  const [upTo, terms] = [micro(await setting(answers?.upTo)), await setting(answers?.terms)];
+  return { said, zone: tenant?.timezone ?? 'UTC', facts: { language, currency: tenant?.currency ?? null, choice: await choiceWords(deps, tables, said.lists, locale), upTo, terms: typeof terms === 'string' && isHttpsPageUrl(terms) ? terms : null } };
 }
 
 /** What a page asks of one reader, as the rows stand. */

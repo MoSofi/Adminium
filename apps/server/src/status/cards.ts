@@ -107,6 +107,8 @@ export interface OpenCard {
   before: string | null;
   /** Over this an answer is given in person. */
   upTo: string | null;
+  /** The business's terms, linked above the button. */
+  terms: string | null;
   /** The button's words: with something to pay, and with nothing. */
   button: { pay: string; free: string };
 }
@@ -117,7 +119,7 @@ export interface AnsweredCard {
   about: StatusValue | null;
   version: StatusValue | null;
   /** What was said: null for one that ran out, and for one answered in a way no record tells. */
-  said: { at: string; channel: string; gross: string | null; currency: string | null; lines: { title: string; chosen: boolean; gross: string | null }[] } | null;
+  said: { at: string; channel: string; gross: string | null; tax: string | null; currency: string | null; lines: { title: string; chosen: boolean; gross: string | null }[] } | null;
 }
 
 export type StatusCard = OpenCard | AnsweredCard;
@@ -206,6 +208,8 @@ export interface CardFacts extends Facts {
   language: string;
   /** Over this an answer is given in person; null for no such limit. */
   upTo: bigint | null;
+  /** The address of the business's terms, when it has one. */
+  terms: string | null;
 }
 
 /** Whether a line is said yes or no to. */
@@ -279,6 +283,7 @@ export function drawOpen(live: LiveStatusPage, rows: CardRows, facts: CardFacts,
     taxed: l.net !== undefined,
     before: word.before === undefined || !openColumn(answers.from === 'row' ? live.table : live.lines!, word.before, false) || (micro(rows.parent[word.before]) ?? 0n) === 0n ? null : amountText(micro(rows.parent[word.before])!),
     upTo: facts.upTo === null ? null : amountText(facts.upTo),
+    terms: facts.terms,
     button: { pay: buttonOf(answers, facts.language, false), free: buttonOf(answers, facts.language, true) },
   };
   if (!card.lines.some((line) => line.adds !== null)) return null;
@@ -331,6 +336,7 @@ export async function drawClosed(db: Db, live: LiveStatusPage, rows: CardRows, s
             at: readInstant(kept.record['said_at'])?.toISOString() ?? '',
             channel: String(kept.record['channel']),
             gross: text(kept.record['gross']),
+            tax: text(kept.record['tax']),
             currency: typeof own === 'string' && /^[A-Z]{3}$/.test(own) ? own : facts.currency,
             lines: kept.lines.map((line) => ({ title: String(line['title'] ?? ''), chosen: yesNoAsBoolean(line['chosen']) === true, gross: text(line['gross']) })),
           },

@@ -7,7 +7,8 @@
  * one it stands at, the values the business lists, the lines under them. A
  * link that opens nothing is one page, whatever the reason.
  *
- * Nothing on it changes anything. It reads again when the reader comes back
+ * Opening it changes nothing. What a page asks is answered by a press of its
+ * own (`Answers.tsx`), and the page is drawn from the server's reply. It reads again when the reader comes back
  * to the tab after a while, so an open page does not go stale unseen.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -18,6 +19,7 @@ import { Icon } from '../FormBody.js';
 import { XFooter, XHeader } from '../Shell.js';
 import { ACCENTS, applyDirection } from '../XApp.js';
 import { takeWords, xLanguages } from '../words.js';
+import { Answers, Asking, Owed, type Notice } from './Answers.js';
 import { openStatus, tokenOf, type StatusOpened, type StatusStep, type StatusValue } from './api.js';
 import { addStatusWords } from './words.js';
 import './status.css';
@@ -60,8 +62,22 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
   const i18n = useI18n();
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [asked, setAsked] = useState<string | null>(lang);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const last = useRef(0);
   const turn = useRef(0);
+
+  /** Draws what the server answered, unless something later was asked meanwhile. */
+  const take = useCallback(
+    async (answer: StatusOpened, mine: number) => {
+      // The page's words before it is drawn, so nothing is drawn in one language and redrawn in another.
+      await addStatusWords(i18n, answer.language);
+      applyDirection(await takeWords(i18n, answer.language, answer.i18n));
+      if (ACCENTS.has(answer.accent)) document.documentElement.dataset['accent'] = answer.accent;
+      document.title = answer.business.name === '' ? answer.status.title : `${answer.status.title} · ${answer.business.name}`;
+      if (mine === turn.current) setView({ kind: 'open', read: answer });
+    },
+    [i18n],
+  );
 
   const read = useCallback(async () => {
     const token = tokenOf(window.location.hash);
@@ -71,17 +87,12 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
       const answer = token === null ? null : await openStatus(token, asked);
       if (mine !== turn.current) return;
       if (answer === null) return setView({ kind: 'dead' });
-      // The page's words before it is drawn, so nothing is drawn in one language and redrawn in another.
-      await addStatusWords(i18n, answer.language);
-      applyDirection(await takeWords(i18n, answer.language, answer.i18n));
-      if (ACCENTS.has(answer.accent)) document.documentElement.dataset['accent'] = answer.accent;
-      document.title = answer.business.name === '' ? answer.status.title : `${answer.status.title} · ${answer.business.name}`;
-      if (mine === turn.current) setView({ kind: 'open', read: answer });
+      await take(answer, mine);
     } catch {
       // What is on the page stays there when a later read fails: an old answer says more than none.
       if (mine === turn.current) setView((now) => (now.kind === 'open' ? now : { kind: 'offline' }));
     }
-  }, [asked, i18n]);
+  }, [asked, take]);
 
   useEffect(() => {
     void read();
@@ -144,6 +155,18 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
       </XHeader>
       <main className="x-main x-status-page">
         <h1 className="x-h1 x-status-h1">{status.title}</h1>
+        <Answers
+          read={view.read}
+          say={say}
+          notice={notice}
+          onNotice={setNotice}
+          onRead={(next) => {
+            last.current = Date.now();
+            void take(next, (turn.current += 1));
+          }}
+          onDead={() => setView({ kind: 'dead' })}
+        />
+        <Owed read={view.read} />
         {steps.length === 0 ? null : (
           <section className="x-card" aria-label={t('xStatus:steps', 'Progress')}>
             <Steps steps={steps} say={say} />
@@ -174,6 +197,7 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
             {status.lines.more ? <p className="x-status-note">{t('xStatus:more', 'There are more than are shown here.')}</p> : null}
           </section>
         )}
+        <Asking read={view.read} say={say} />
         <p className="x-status-note">
           {elsewhere ? `${t('xStatus:zone', 'Times are local to the business ({zone}).', { zone: zone.replaceAll('_', ' ') })} ` : ''}
           {t('xStatus:private', 'Anyone who has this link can see this page.')}

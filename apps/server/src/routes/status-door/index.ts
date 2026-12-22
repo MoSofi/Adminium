@@ -31,7 +31,7 @@ import { z } from 'zod';
 
 import { auditExempt } from '../../audit/coverage.js';
 import { formsReach, type FormsReachFacts } from '../../forms/reach.js';
-import { strangerBusiness } from '../../forms/view.js';
+import { strangerBusiness, strangerPhone } from '../../forms/view.js';
 import { offeredLanguages, publicI18n } from '../../i18n/public-words.js';
 import { rateAddress } from '../../public-api/limiter.js';
 import { tagRoutes } from '../../security/route-audience.js';
@@ -83,7 +83,7 @@ export function statusDoorRoutes(deps: StatusDoorDeps): FastifyPluginAsync {
     /** Everything the page draws, as the rows stand now; null for a link that opens nothing. */
     const shown = async (request: FastifyRequest, token: string, language: string | null) => {
       const read = await readStatus(deps, token, { language, accepts: request.headers['accept-language'], offered: await offeredLanguages(meta), key: deps.key });
-      return read === null ? null : { ...(await strangerBusiness(meta)), ...read, ...(await publicI18n(meta, read.language, ['x', 'xStatus'])) };
+      return read === null ? null : { ...(await strangerBusiness(meta)), phone: await strangerPhone(meta), ...read, ...(await publicI18n(meta, read.language, ['x', 'xStatus'])) };
     };
 
     app.get(STATUS_PATH, { config: { rateLimitBucket: 'status-door', audit }, schema: { hide: true } }, async (request, reply) => page(request, reply, (await open(request)) ? 'live' : 'unavailable'));

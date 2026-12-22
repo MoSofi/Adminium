@@ -80,7 +80,7 @@ describe.each(LEGS)('an answer on a status page — %s', (dialect, available) =>
     if (!available) return;
     w = await statusWorld(dialect, workshopVisits());
     await w.h.meta.db.updateTable('adminium_connections').set({ currency: 'EUR' }).where('id', '=', w.h.connectionId).execute();
-    await w.insert('settings', { id: 1, online_limit: '500.00' });
+    await w.insert('settings', { id: 1, online_limit: '500.00', terms_url: 'https://bikes.example/terms' });
   }, 240_000);
   afterAll(async () => {
     if (available) await w?.close();
@@ -96,7 +96,7 @@ describe.each(LEGS)('an answer on a status page — %s', (dialect, available) =>
     const token = await w.copy(job);
     const before = JSON.stringify([await rows('estimates', { id }), await rows('answers', { job_id: job })]);
     const card = await open(token);
-    expect(card).toMatchObject({ title: 'Your estimate', about: null, currency: 'EUR', taxed: true, before: null, upTo: '500.00', button: { pay: 'Place the order: I agree to pay', free: 'Approve' } });
+    expect(card).toMatchObject({ title: 'Your estimate', about: null, currency: 'EUR', taxed: true, before: null, upTo: '500.00', terms: 'https://bikes.example/terms', button: { pay: 'Place the order: I agree to pay', free: 'Approve' } });
     expect(card.lines!.map((line) => [line.title?.value, line.note?.value ?? null, line.marks.length, line.adds?.gross ?? null])).toEqual([
       ['New chain', 'Worn to the limit.', 1, '47.60'],
       ['Brake pads', null, 1, '23.80'],
@@ -390,6 +390,13 @@ describe.each(LEGS)('an answer on a status page — %s', (dialect, available) =>
     await w.set('estimate_lines', lines[0]!, { pictures: JSON.stringify([file]) });
     await move('desk', id, 'draft');
     expect((await door('file', { token, handle })).statusCode).toBe(404);
+  });
+
+  it.skipIf(!available)('links no terms but an https page', async () => {
+    const token = await w.copy((await estimate()).job);
+    await w.set('settings', 1, { terms_url: 'javascript:alert(1)' });
+    expect((await open(token)).terms).toBeNull();
+    await w.set('settings', 1, { terms_url: 'https://bikes.example/terms' });
   });
 
   it.skipIf(!available)('says what is due once the shop takes payments, and starts none it cannot take', async () => {

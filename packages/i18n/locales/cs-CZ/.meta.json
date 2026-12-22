@@ -72867,6 +72867,202 @@
     "status": "mt",
     "srcHash": "8c26e0514160"
   },
+  "xStatus.ask.added": {
+    "status": "mt",
+    "srcHash": "7d5ff36ae6ca"
+  },
+  "xStatus.ask.answered": {
+    "status": "mt",
+    "srcHash": "1e920dfb7d22"
+  },
+  "xStatus.ask.answeredBody": {
+    "status": "mt",
+    "srcHash": "e28a9dae4364"
+  },
+  "xStatus.ask.before": {
+    "status": "mt",
+    "srcHash": "c75fc2adef51"
+  },
+  "xStatus.ask.call": {
+    "status": "mt",
+    "srcHash": "45e219d313a5"
+  },
+  "xStatus.ask.callBody": {
+    "status": "mt",
+    "srcHash": "413447e2874e"
+  },
+  "xStatus.ask.changed": {
+    "status": "mt",
+    "srcHash": "54fe9c4dfbaa"
+  },
+  "xStatus.ask.changedBody": {
+    "status": "mt",
+    "srcHash": "29b6b9402796"
+  },
+  "xStatus.ask.changes": {
+    "status": "mt",
+    "srcHash": "7e4b91991b86"
+  },
+  "xStatus.ask.chosen": {
+    "status": "mt",
+    "srcHash": "ba09a6e97b86"
+  },
+  "xStatus.ask.close": {
+    "status": "mt",
+    "srcHash": "bbfa773e5a63"
+  },
+  "xStatus.ask.decline": {
+    "status": "mt",
+    "srcHash": "b59cf9ed55bb"
+  },
+  "xStatus.ask.declineAll": {
+    "status": "mt",
+    "srcHash": "8b911076530f"
+  },
+  "xStatus.ask.declining": {
+    "status": "mt",
+    "srcHash": "38614b14dbc7"
+  },
+  "xStatus.ask.done": {
+    "status": "mt",
+    "srcHash": "20b73bf7e492"
+  },
+  "xStatus.ask.every": {
+    "status": "mt",
+    "srcHash": "31dafc6affc2"
+  },
+  "xStatus.ask.expired": {
+    "status": "mt",
+    "srcHash": "3149328588ba"
+  },
+  "xStatus.ask.expiredBody": {
+    "status": "mt",
+    "srcHash": "beb1a7fb3a8d"
+  },
+  "xStatus.ask.gone": {
+    "status": "mt",
+    "srcHash": "649ee83123b1"
+  },
+  "xStatus.ask.goneBody": {
+    "status": "mt",
+    "srcHash": "03d52851da6e"
+  },
+  "xStatus.ask.how.counter": {
+    "status": "mt",
+    "srcHash": "6b518a800e63"
+  },
+  "xStatus.ask.how.link": {
+    "status": "mt",
+    "srcHash": "9c3e1abebd2c"
+  },
+  "xStatus.ask.how.message": {
+    "status": "mt",
+    "srcHash": "570d83317214"
+  },
+  "xStatus.ask.how.phone": {
+    "status": "mt",
+    "srcHash": "d11033abff77"
+  },
+  "xStatus.ask.mind": {
+    "status": "mt",
+    "srcHash": "05906968a169"
+  },
+  "xStatus.ask.newer": {
+    "status": "mt",
+    "srcHash": "6d49c038b838"
+  },
+  "xStatus.ask.newerBody": {
+    "status": "mt",
+    "srcHash": "d4abe6b2fb82"
+  },
+  "xStatus.ask.no": {
+    "status": "mt",
+    "srcHash": "a3169474eee8"
+  },
+  "xStatus.ask.offline": {
+    "status": "mt",
+    "srcHash": "e33899926b04"
+  },
+  "xStatus.ask.offlineBody": {
+    "status": "mt",
+    "srcHash": "9a048faa176e"
+  },
+  "xStatus.ask.over": {
+    "status": "mt",
+    "srcHash": "a51be07f069d"
+  },
+  "xStatus.ask.picture": {
+    "status": "mt",
+    "srcHash": "bdaa9ac9604d"
+  },
+  "xStatus.ask.price": {
+    "status": "mt",
+    "srcHash": "8ba4ffd237a3"
+  },
+  "xStatus.ask.print": {
+    "status": "mt",
+    "srcHash": "5b221e9c2a45"
+  },
+  "xStatus.ask.ranOut": {
+    "status": "mt",
+    "srcHash": "f1d66fb17aad"
+  },
+  "xStatus.ask.removed": {
+    "status": "mt",
+    "srcHash": "bc3e0a83478a"
+  },
+  "xStatus.ask.reworded": {
+    "status": "mt",
+    "srcHash": "5d070571102e"
+  },
+  "xStatus.ask.saidNone": {
+    "status": "mt",
+    "srcHash": "38db2dddf023"
+  },
+  "xStatus.ask.saidSome": {
+    "status": "mt",
+    "srcHash": "4d1f45929385"
+  },
+  "xStatus.ask.sending": {
+    "status": "mt",
+    "srcHash": "9d3304825f53"
+  },
+  "xStatus.ask.still": {
+    "status": "mt",
+    "srcHash": "aeee31197bbc"
+  },
+  "xStatus.ask.tax": {
+    "status": "mt",
+    "srcHash": "8c17aa4eb756"
+  },
+  "xStatus.ask.terms": {
+    "status": "mt",
+    "srcHash": "fcc99c412b57"
+  },
+  "xStatus.ask.thanks": {
+    "status": "mt",
+    "srcHash": "6b50e31a7e13"
+  },
+  "xStatus.ask.thanksBody": {
+    "status": "mt",
+    "srcHash": "bcc57f3ffd46"
+  },
+  "xStatus.ask.tries": {
+    "status": "mt",
+    "srcHash": "1b9bb49881c1"
+  },
+  "xStatus.ask.triesBody": {
+    "status": "mt",
+    "srcHash": "36b0231cdffb"
+  },
+  "xStatus.ask.valid": {
+    "status": "mt",
+    "srcHash": "e1eff220c56a"
+  },
+  "xStatus.ask.yes": {
+    "status": "mt",
+    "srcHash": "bcdd0bdd9178"
+  },
   "xStatus.dead.body": {
     "status": "mt",
     "srcHash": "d350a932ed4e"
@@ -72883,9 +73079,65 @@
     "status": "mt",
     "srcHash": "816c52fd2bdd"
   },
+  "xStatus.pay.due": {
+    "status": "mt",
+    "srcHash": "58d1265ef47e"
+  },
+  "xStatus.pay.go": {
+    "status": "mt",
+    "srcHash": "748c323563fa"
+  },
+  "xStatus.pay.not": {
+    "status": "mt",
+    "srcHash": "d6581207961f"
+  },
   "xStatus.private": {
     "status": "mt",
     "srcHash": "fe83167233e9"
+  },
+  "xStatus.say.about": {
+    "status": "mt",
+    "srcHash": "23a5beebc5e3"
+  },
+  "xStatus.say.asked": {
+    "status": "mt",
+    "srcHash": "ba94bde03bf0"
+  },
+  "xStatus.say.call": {
+    "status": "mt",
+    "srcHash": "9f32a104cbc3"
+  },
+  "xStatus.say.called": {
+    "status": "mt",
+    "srcHash": "44b497685585"
+  },
+  "xStatus.say.calledPlain": {
+    "status": "mt",
+    "srcHash": "aed141615425"
+  },
+  "xStatus.say.count": {
+    "status": "mt",
+    "srcHash": "fca19591b7bb"
+  },
+  "xStatus.say.notAnswer": {
+    "status": "mt",
+    "srcHash": "fb26ee2614ef"
+  },
+  "xStatus.say.offline": {
+    "status": "mt",
+    "srcHash": "7034a094d215"
+  },
+  "xStatus.say.question": {
+    "status": "mt",
+    "srcHash": "cf94bdf39103"
+  },
+  "xStatus.say.send": {
+    "status": "mt",
+    "srcHash": "fdb8d7391a05"
+  },
+  "xStatus.say.title": {
+    "status": "mt",
+    "srcHash": "b37456c4530b"
   },
   "xStatus.state.done": {
     "status": "mt",

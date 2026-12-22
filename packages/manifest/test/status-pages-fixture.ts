@@ -164,6 +164,7 @@ export const estimateAnswers = (): Doc => ({
   button: 'orderWork',
   say: ['call', 'question'],
   upTo: { table: 'settings', column: 'online_limit' },
+  terms: { table: 'settings', column: 'terms_url' },
   record: { table: 'answers', row: 'job_id', of: 'estimate_id', lines: { table: 'answer_lines', via: 'answer_id', of: 'line_id' } },
 });
 
@@ -178,7 +179,7 @@ export function workshopWithAnswers(change: (doc: Doc) => void = () => undefined
   const jobs = schema.tables.find((table) => table['ref'] === 'jobs')!;
   jobs['columns'].push(money('agreed', { rules: { rollup: { from: 'answers', via: 'job_id', sum: 'gross' } } }));
   schema.tables.push(
-    { ref: 'settings', columns: [id, money('online_limit')] },
+    { ref: 'settings', columns: [id, money('online_limit'), { ref: 'terms_url', type: 'text', maxLength: 300, nullable: true }] },
     {
       ref: 'estimates',
       columns: [

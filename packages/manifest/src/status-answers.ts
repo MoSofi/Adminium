@@ -20,6 +20,8 @@
  *  - `before`: what was agreed to earlier on the same row, for "you agreed to
  *    … before, the whole would then cost …".
  *  - `upTo`: a setting; an answer over that amount is given in person.
+ *  - `terms`: a setting with the address of the business's terms, linked above
+ *    the button.
  *  - `button`: the words on the button that makes the contract, one of the
  *    kinds the legal texts know.
  *  - `say`: asking to be called, and asking a question. Neither moves the row.
@@ -85,6 +87,8 @@ export const statusAnswersSchema = z
     button: z.enum(ANSWER_BUTTONS),
     say: z.array(z.enum(['call', 'question'])).min(1).max(2).optional(),
     upTo: settingRefSchema.optional(),
+    /** A setting holding the https address of the business's terms: the page links them above its button. */
+    terms: settingRefSchema.optional(),
     record: z
       .object({
         table: refSchema,
@@ -307,6 +311,7 @@ export function statusAnswerIssues(m: AnswersManifest, page: AnswerPage, index: 
   }
   if (l.choose !== undefined) states(l.table, l.choose.unless, at('lines', 'choose', 'unless'));
   if (answers.upTo !== undefined) column(answers.upTo.table, answers.upTo.column, at('upTo'), (c) => amount(c) || c.type === 'int', 'an amount');
+  if (answers.terms !== undefined) column(answers.terms.table, answers.terms.column, at('terms'), (c) => c.type === 'text', 'a text');
 
   out.push(...recordIssues(m, answers, parent, tables, column, at));
   return out;

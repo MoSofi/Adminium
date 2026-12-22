@@ -78,6 +78,7 @@ describe('an answer on a status page', () => {
   it('shows only what a stranger may read, a picture column that holds only pictures, and pays only what the app is paid for', () => {
     expect(said((doc) => (column(doc, 'estimate_lines', 'pictures')['rules'].file.accept = ['png', 'pdf']))).toContain('may hold more than pictures');
     expect(said((doc) => delete answers(doc)['lines'].tax)).toContain('a line says its net amount and its tax, or neither');
+    expect(said((doc) => (answers(doc)['terms'] = { table: 'settings', column: 'online_limit' }))).toContain('"settings.online_limit" is not a text');
     expect(said((doc) => (doc['statusPages'][0].pay.table = 'parts'))).toContain('"parts" is not one of this app\'s payable tables');
     expect(said((doc) => (doc['statusPages'][0].pay.via = 'number'))).toContain('"invoices.number" is not a link to "jobs"');
   });

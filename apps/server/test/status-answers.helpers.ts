@@ -13,6 +13,7 @@ export interface Card {
   about: { value: string } | null;
   version?: { value: string } | null;
   before?: string | null;
+  terms?: string | null;
   button?: { pay: string; free: string };
   lines?: { title: { value: string } | null; note: { value: string } | null; marks: unknown[]; pictures: string[]; adds: { gross: string } | null }[];
   said?: { channel: string; gross: string | null; lines: { title: string; chosen: boolean; gross: string | null }[] } | null;

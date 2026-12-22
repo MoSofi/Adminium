@@ -60,8 +60,9 @@ export interface LiveAnswers {
   recordLines: ResolvedTable;
   /** Whether it hangs from the page's row, or from each of the page's lines. */
   from: 'row' | 'line';
-  /** The settings table that says over how much an answer is given in person. */
-  limits: ResolvedTable | null;
+  /** The settings that say over how much an answer is given in person, and where the business's terms are. */
+  upTo: { table: ResolvedTable; column: string } | null;
+  terms: { table: ResolvedTable; column: string } | null;
 }
 
 /** Where the messages that carry a page's link are kept: whose address it went to is read there. */
@@ -116,11 +117,15 @@ async function pagesOf(deps: StatusPagesDeps, install: InstalledManifest, locale
     const from = hangs === page.table ? 'row' : hangs !== undefined && hangs === page.lines?.table && lines !== null ? 'line' : null;
     const [table, below, record, recordLines] = [word.table, word.lines.table, word.record.table, word.record.lines.table].map(tableOf);
     // Half of it is none of it: an answer with no place to be kept is not taken.
-    const limits = word.upTo === undefined ? null : tableOf(word.upTo.table);
-    if (word.upTo !== undefined && limits === null) return null;
+    const setting = (ref: StatusAnswers['upTo']) => {
+      const of = ref === undefined ? null : tableOf(ref.table);
+      return ref === undefined || of === null ? null : { table: of, column: ref.column };
+    };
+    const upTo = setting(word.upTo);
+    if (word.upTo !== undefined && upTo === null) return null;
     if (from === null || !table || !below || !record || !recordLines) return null;
     if (table.table.answers?.part !== 'asked' || record.table.answers?.part !== 'record' || recordLines.table.answers?.part !== 'record') return null;
-    return { word, table, lines: below, record, recordLines, from, limits };
+    return { word, table, lines: below, record, recordLines, from, upTo, terms: setting(word.terms) };
   };
   const messagesOf = (page: StatusPage): LiveMessages | null => {
     const box = document.outbox;
