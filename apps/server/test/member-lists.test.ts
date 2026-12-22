@@ -313,6 +313,20 @@ describe.each(LEGS)("a member's lists — %s", (dialect, available) => {
   });
 
   // Last: it shuts the list for everybody.
+  it.skipIf(!available)('is read 120 times a minute by a person, counted for them alone, and 60 by a stranger', async () => {
+    const [one, two] = [await g.signIn('mia@example.com'), await g.signIn('mia@example.com')];
+    const statuses: number[] = [];
+    for (let i = 0; i < 121; i += 1) statuses.push((await ask(ORDERS, { limit: '1' }, one)).status);
+    expect(statuses.slice(0, 120).every((status) => status === 200)).toBe(true);
+    expect(statuses[120]).toBe(429);
+    // Another list, and another session, are as before.
+    expect((await ask(LINES, { limit: '1' }, one)).status).toBe(200);
+    expect((await ask(ORDERS, { limit: '1' }, two)).status).toBe(200);
+    const stranger: number[] = [];
+    for (let i = 0; i < 61; i += 1) stranger.push((await g.request('GET', ORDERS, { address: '203.0.113.60' })).statusCode);
+    expect([stranger[59], stranger[60]]).toEqual([404, 429]);
+  });
+
   it.skipIf(!available)('a column marked personal after the install answers no question', async () => {
     const tables = (JSON.parse(JSON.stringify((await snapshotsRepo(h.meta).latest(h.connectionId))!.schema)) as { tables: { id: string; name: string }[] }).tables;
     await overridesRepo(h.meta).create({ connectionId: h.connectionId, op: 'column.pii', tableName: tables.find((one) => one.name === 'posts')!.id, columnName: 'body', value: { masked: true }, origin: 'user' } as never);

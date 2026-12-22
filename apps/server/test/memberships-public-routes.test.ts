@@ -84,7 +84,7 @@ describe.each(LEGS)('the public membership routes — %s', (dialect, available) 
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toEqual({
       data: {
-        plans: [{ key: '7', name: 'Monthly', amount: '30.00', currency: 'EUR', period: 'month', periodCount: 1, trialDays: 14, joiningFee: null, minimumPeriods: null, maxPeriods: null, maxQuantity: 1, minimumTotal: '30.00', reminderDays: 7 }],
+        plans: [{ key: '7', name: 'Monthly', amount: '30.00', currency: 'EUR', period: 'month', periodCount: 1, trialDays: 14, joiningFee: null, minimumPeriods: null, noticeMonths: null, maxPeriods: null, maxQuantity: 1, minimumTotal: '30.00', reminderDays: 7 }],
         // No shop country and no setting: the UK subscription rules do not apply.
         ukRules: false,
         ways: { provider: false, trial: false, trialWithCard: false, link: false, trialCredits: false },

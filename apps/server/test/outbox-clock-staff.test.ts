@@ -26,6 +26,8 @@ import { createPublicViews } from '../src/public-api/runtime.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.0-rc.19' }));
+// Two rows told a look, so that a producer by the clock has to go on where it stopped.
+vi.mock('@adminium/manifest', async (original) => ({ ...(await original<typeof import('@adminium/manifest')>()), EVERY_ROWS_MOST: 2 }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 
 type Doc = Record<string, unknown>;
@@ -182,6 +184,24 @@ describe.each(LEGS)('plan 92\'s mail asks — %s', (dialect, available) => {
     await daily.scan(morning + 60_000);
     await daily.scan(morning + 2 * 60_000);
     expect(await told('questions-daily')).toEqual([`- dana-${dialect}@school.test 1`, `- dana-${dialect}@school.test 2`]);
+  });
+
+  it.skipIf(!available)('tells every row a message by the clock is about, however many others the table holds and however few go at a time', async () => {
+    const monday = clockMoment('monday', '08:00', 'UTC', Date.now())!;
+    await h.rows(`delete from messages where kind = 'guardian-week'`);
+    // More rows than one look tells, none of them meeting `where`, before the ones that do.
+    const invited = Array.from({ length: 1200 }, (_, i) => `(${String(1000 + i)}, 5, 2, 'invited')`);
+    for (let i = 0; i < invited.length; i += 400) await h.rows(`insert into guardian_links (id, guardian_id, student_id, state) values ${invited.slice(i, i + 400).join(', ')}`);
+    await h.rows(`insert into guardian_links (id, guardian_id, student_id, state, guardian_proved_at, student_accepted_at) values ${[9001, 9002, 9003, 9004].map((id) => `(${String(id)}, 4, 3, 'active', '2026-12-01 10:00:00', '2026-12-01 10:00:00')`).join(', ')}`);
+    const fresh = createOutboxProducers({ meta: h.meta, manager: h.manager, viewFor: views.viewFor, writes: createWriteService({ sequences: documentSequencesRepo(h.meta) }) });
+    const counts: number[] = [];
+    for (let minute = 1; minute <= 4; minute += 1) {
+      await fresh.scan(monday + minute * 60_000);
+      counts.push((await told('guardian-week')).length);
+    }
+    expect(counts).toEqual([2, 4, 5, 5]);
+    await h.rows('delete from messages where link_id >= 1000');
+    await h.rows('delete from guardian_links where id >= 1000');
   });
 
   it.skipIf(!available)('tells the office of a change, every staff row of that kind at its own address (LA42)', async () => {

@@ -69,15 +69,15 @@ describe.each(LEGS)('one person’s creates — %s', (dialect, available) => {
     await h?.close();
   });
 
-  const make = async (ref: string, values: Doc, session?: string, more: { proof?: 'write'; address?: string; body?: Doc } = {}) => {
-    const res = await g.request('POST', `/records/${ref}`, { payload: { values, ...more.body }, ...(session === undefined ? {} : { session }), ...(more.proof === undefined ? {} : { proof: more.proof }), ...(more.address === undefined ? {} : { address: more.address }) });
+  const make = async (ref: string, values: Doc, session?: string, more: { proof?: 'write'; address?: string } = {}) => {
+    const res = await g.request('POST', `/records/${ref}`, { payload: { values }, ...(session === undefined ? {} : { session }), ...(more.proof === undefined ? {} : { proof: more.proof }), ...(more.address === undefined ? {} : { address: more.address }) });
     const body = res.json() as { data?: { id: number | string }; replayed?: boolean; error?: { code: string; params?: Doc } };
     return { status: res.statusCode, id: Number(body.data?.id), replayed: body.replayed, error: body.error, text: res.body };
   };
   const post = (session: string, title = 'Hello') => make('posts_verified', { title }, session);
   const over = (per: 'hour' | 'day') => ({ status: 409, error: { code: 'PUBLIC_LIMIT_REACHED', params: { per } } });
   /** Everything counted so far, made this much older. */
-  const older = (by: number) => h.meta.kysely.updateTable('adminium_public_challenges').set((eb) => ({ createdAt: eb('createdAt', '-', by) })).where('purpose', '=', 'person-create').execute();
+  const older = (by: number) => h.meta.db.updateTable('adminium_public_challenges').set((eb) => ({ createdAt: eb('createdAt', '-', by) })).where('purpose', '=', 'person-create').execute();
 
   it.skipIf(!available)('stops at the hour, then at the day, and starts again when they have passed', async () => {
     const mia = await g.signIn('mia@example.com');
@@ -111,8 +111,9 @@ describe.each(LEGS)('one person’s creates — %s', (dialect, available) => {
   it.skipIf(!available)('a refused create counts nothing', async () => {
     const raj = await g.signIn('raj@example.com');
     for (let i = 0; i < 3; i += 1) {
-      expect((await make('posts_verified', { title: 'x'.repeat(60) }, raj)).status).toBe(400);
-      expect((await make('posts_verified', { title: 'Fine', kind: 'nothing-like-it' }, raj)).status).toBe(400);
+      expect((await make('posts_verified', { kind: 'talk' }, raj)).status).toBe(400);
+      // Refused by the database, once the count was taken: given back. SQLite keeps no list of an enum's values.
+      if (dialect !== 'sqlite') expect((await make('posts_verified', { title: 'Fine', kind: 'nothing-like-it' }, raj)).status).toBe(400);
     }
     expect((await post(raj)).status).toBe(201);
     expect((await post(raj)).status).toBe(201);
@@ -134,8 +135,8 @@ describe.each(LEGS)('one person’s creates — %s', (dialect, available) => {
   it.skipIf(!available)('a quote and a retry count nothing, on a create with a retry key', async () => {
     const mia = await g.signIn('mia@example.com');
     const key = 'order-one-of-the-day-0001';
-    for (let i = 0; i < 3; i += 1) expect((await make('orders_verified', { item: 'Lamp' }, mia, { body: { dryRun: true } })).status).toBe(200);
-    expect((await make('orders_verified', { item: 'x'.repeat(60) }, mia)).status).toBe(400);
+    for (let i = 0; i < 3; i += 1) expect((await make('orders_verified/dry-run', { item: 'Lamp' }, mia)).status).toBe(200);
+    expect((await make('orders_verified', {}, mia)).status).toBe(400);
     const made = await make('orders_verified', { item: 'Lamp', client_key: key }, mia);
     expect(made.status, made.text).toBe(201);
     expect(await make('orders_verified', { item: 'Lamp', client_key: key }, mia)).toMatchObject({ status: 200, replayed: true });
@@ -145,8 +146,8 @@ describe.each(LEGS)('one person’s creates — %s', (dialect, available) => {
   it.skipIf(!available)('where a sign-in is optional, it counts who is signed in and the stranger’s caps count who is not', async () => {
     const ola = await g.signIn('ola@example.com');
     const address = '203.0.113.77';
-    expect((await make('notes_verified', { note: 'Mine' }, ola, { address })).status).toBe(201);
-    expect(await make('notes_verified', { note: 'Mine too' }, ola, { address })).toMatchObject(over('hour'));
+    expect((await make('notes_verified', { note: 'Mine' }, ola, { address, proof: 'write' })).status).toBe(201);
+    expect(await make('notes_verified', { note: 'Mine too' }, ola, { address, proof: 'write' })).toMatchObject(over('hour'));
     for (let i = 0; i < 2; i += 1) {
       const res = await make('notes_verified', { note: 'A stranger’s' }, undefined, { address, proof: 'write' });
       expect(res.status, res.text).toBe(201);
@@ -157,7 +158,7 @@ describe.each(LEGS)('one person’s creates — %s', (dialect, available) => {
   });
 
   it.skipIf(!available)('keeps no name of who was counted', async () => {
-    const marks = await h.meta.kysely.selectFrom('adminium_public_challenges').select(['subject', 'sessionId']).where('purpose', '=', 'person-create').execute();
+    const marks = await h.meta.db.selectFrom('adminium_public_challenges').select(['subject', 'sessionId']).where('purpose', '=', 'person-create').execute();
     expect(marks.length).toBeGreaterThan(0);
     for (const mark of marks) expect(mark).toEqual({ subject: expect.stringMatching(/^person:[0-9a-f]{64}$/), sessionId: null });
   });
