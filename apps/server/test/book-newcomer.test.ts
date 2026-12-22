@@ -91,6 +91,8 @@ describe.each(LEGS)('an offer for newcomers — %s', (dialect, available) => {
     const who = await s.person();
     const order = await sell(who, [{ product_id: ten['id'] }]);
     expect(await said(s.w.create('order_lines', { order_id: order['id'], product_id: intro['id'] }))).toBe('sold-with-order');
+    // In a list of lines, as a file or a form of an order that stands sends them.
+    expect(await said(s.deps.writes.check('create', s.w.targetOf('order_lines'), s.w.desk, [{ order_id: order['id'], product_id: intro['id'] }]))).toBe('sold-with-order');
     const [line] = await s.h.rows(`SELECT id FROM ${s.h.real('order_lines')} WHERE order_id = ${s.keyOf(order)}`);
     expect(await said(s.w.update('order_lines', line!['id'], { intro: true }))).toBe('sold-with-order');
     expect(await said(s.w.update('order_lines', line!['id'], { intro_reason: 'a note' }))).toBe('ok');

@@ -91,7 +91,7 @@ export async function judgeSale(target: Target, db: Db, line: Row, order: Row, n
   const { table } = target;
   if (table.table?.newcomer === undefined || !isIntro(table, line)) return;
   // An app's own sample and seed rows say what happened.
-  if (named.context.origin === 'import' && named.context.stamps !== 'left-out') return;
+  if (named.context.origin === 'undo' || (named.context.origin === 'import' && named.context.stamps !== 'left-out')) return;
   const { rule } = table.table.newcomer;
   if (named.context.origin !== 'public' && !empty(line[rule.reason])) return;
   const person = forWhom(table, line, order);
@@ -104,7 +104,8 @@ export async function judgeSale(target: Target, db: Db, line: Row, order: Row, n
 /** A line made without its order, or changed into an intro offer or to somebody else: refused. */
 export function refuseSoldAlone(table: ResolvedTable, action: 'create' | 'update', values: Row, stored: Row | null, context: Pick<WriteContext, 'origin' | 'stamps'>): void {
   const marked = table.table?.newcomer;
-  if (marked === undefined || (context.origin === 'import' && context.stamps !== 'left-out')) return;
+  // (An undo puts back what was sold.)
+  if (marked === undefined || context.origin === 'undo' || (context.origin === 'import' && context.stamps !== 'left-out')) return;
   const { rule } = marked;
   const after = { ...(stored ?? {}), ...values };
   if (!isIntro(table, after)) return;

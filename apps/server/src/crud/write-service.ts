@@ -4914,6 +4914,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             mergeIssues(await linkableIssues(rules, action, target, context, values, checkOpts?.stored?.[index] ?? null), await fileIssues(action, target, context, values, checkOpts?.stored?.[index] ?? null)),
           ),
         );
+        // An intro offer added to an order that stands, or in a file of lines: sold with its order alone.
+        if (action === 'create' && target.table.table?.newcomer !== undefined) refuseSoldAlone(target.table, 'create', values, null, context);
         // When, and by whom, a column may change: a new row, or a change judged against the row it matched.
         if (issue === null) {
           const guarded = await judgeChangeGuards(rules, action, target, context, values, checkOpts?.stored?.[index] ?? null);
