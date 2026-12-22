@@ -24,8 +24,10 @@ const FIGURES = Symbol('adminium.refusalFigures');
 export interface RefusalSource {
   /** The table's name or id. */
   table: string;
-  /** The one row, by a column that names it: it has to be within the caller's reach too. Absent: rows of the table together. */
+  /** The one row, by a column that names it, or several by a list of values: each has to be within the caller's reach too. Absent: rows of the table together. */
   row?: { column: string; value: unknown } | undefined;
+  /** The columns the figure was worked out from, where the refusal does not name them itself. */
+  columns?: readonly string[] | undefined;
 }
 
 /** The same error, marked as a refusal about `table` (a table name or id) and its row, unless it is marked already. */

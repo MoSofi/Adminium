@@ -6217,6 +6217,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         quizzes: { installs: () => addOnInstalls.fresh() },
         special: { installs: () => addOnInstalls.fresh(), vouched: doorVouched, noticeReady: (installId) => privacyNoticeReady(meta, installId), forget: async (rows) => { const gone = await specialErasure.erase(rows); if ((await specialErasure.count(rows)) > 0) throw new Error('some of what is kept apart is still there'); return gone; }, storage, uploads: publicUploads, columns: columnUploads, log: app.log },
         calendars: calendarSync,
+        statusLinks: statusErasure,
         pay: publicPay,
         cardTesting,
         // Memberships from an app's page: joining, what a member holds, and what they do themselves.

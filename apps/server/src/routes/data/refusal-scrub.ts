@@ -166,6 +166,11 @@ function scrubRefusal(error: AppError, view: SnapshotView, written: ResolvedTabl
   if (stateHidden) for (const key of STATE_VALUES) delete out[key];
   // A balance: told to whoever reads the row that keeps it. One nobody said the row of is not told.
   if (error.code === 'BALANCE_EXCEEDED' && (unseen || keeper === null)) delete out['balance'];
+  // What can still be given back is worked out from the order and what was paid on it. Its words are fixed, and name nothing.
+  if (error.code === 'ADJUST_REFUSED' && unseen && 'max' in out) {
+    delete out['max'];
+    return new AppError(error.statusCode, error.code, error.message, out);
+  }
   // Words that may repeat what was left out are told as fixed words of the code.
   const left = Object.keys(details as Record<string, unknown>).some((key) => !(key in out));
   if (!left && !stateHidden && !parentHidden) return error;
@@ -204,11 +209,17 @@ async function readsAll(reader: RefusalReader, sources: readonly RefusalSource[]
   for (const source of sources) {
     const table = reader.view.model.tables.find((one) => one.id === source.table || one.name === source.table);
     if (table === undefined || !reader.reads(table.id)) return false;
+    if ((source.columns ?? []).length > 0) {
+      const read = reader.view.linkTable(table.id);
+      if (read === null || source.columns!.some((column) => read.columns.get(column)?.unreadable === true)) return false;
+    }
     if (source.row === undefined || rowTestOf(reader.rows, table.id, 'read') === null) continue;
     const { column, value } = source.row;
-    if (value === null || value === undefined) return false;
-    const reached = await reachedKeys(reader.rows, reader.db, table.id, column, [value]).catch(() => new Set<string>());
-    if (reached.size === 0) return false;
+    const values = Array.isArray(value) ? (value as unknown[]) : [value];
+    if (values.some((one) => one === null || one === undefined)) return false;
+    if (values.length === 0) continue;
+    const reached = await reachedKeys(reader.rows, reader.db, table.id, column, values).catch(() => new Set<string>());
+    if (reached.size < new Set(values.map(String)).size) return false;
   }
   return true;
 }

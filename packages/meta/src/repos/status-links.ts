@@ -97,6 +97,17 @@ export function statusLinksRepo(meta: MetaDb) {
       return (await db.selectFrom(table).selectAll().where('installId', '=', page.installId).where('page', '=', page.page).where('rowKey', 'in', [...rowKeys]).execute()).map(read);
     },
 
+    /** The links of some rows of one table, whichever page opened them and whether that page is still declared or not. */
+    async onRows(connectionId: string, tableName: string, rowKeys: readonly string[]): Promise<StatusLink[]> {
+      if (rowKeys.length === 0) return [];
+      return (await db.selectFrom(table).selectAll().where('connectionId', '=', connectionId).where('tableName', '=', tableName).where('rowKey', 'in', [...rowKeys]).execute()).map(read);
+    },
+
+    /** The pages a database's links were made for, one entry for each table they are of: a page an update dropped is among them. */
+    async pagesOn(connectionId: string): Promise<{ installId: string; page: string; tableName: string }[]> {
+      return db.selectFrom(table).select(['installId', 'page', 'tableName']).distinct().where('connectionId', '=', connectionId).execute();
+    },
+
     /** The links of one page made while the row was one of these people's. */
     async ofPersons(page: Pick<StatusLinkKey, 'installId' | 'page'>, personKeys: readonly string[]): Promise<StatusLink[]> {
       if (personKeys.length === 0) return [];
