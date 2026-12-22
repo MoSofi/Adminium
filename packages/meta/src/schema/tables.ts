@@ -3010,6 +3010,20 @@ export interface AdminiumCalendarFeedsTable {
   changedBy: string | null;
 }
 
+/** The live link of a row's status page (0260): the hash it is found by, and the link sealed to this server's key. */
+export interface AdminiumStatusLinksTable {
+  installId: Id;
+  page: string;
+  rowKey: string;
+  connectionId: Id;
+  tableName: string;
+  personKey: string | null;
+  tokenHash: string;
+  sealed: string;
+  createdAt: Ts;
+  createdBy: string | null;
+}
+
 // waves 0125–0128 — SMS: the account, text consent, inbound events, deliveries
 
 /** The server's one SMS provider account (0125). */
@@ -4208,6 +4222,7 @@ export interface MetaDB {
   adminium_shipping_parcels: AdminiumShippingParcelsTable;
   adminium_shipping_track_events: AdminiumShippingTrackEventsTable;
   adminium_calendar_feeds: AdminiumCalendarFeedsTable;
+  adminium_status_links: AdminiumStatusLinksTable;
   adminium_sms_accounts: AdminiumSmsAccountsTable;
   adminium_text_stop_list: AdminiumTextStopListTable;
   adminium_text_consent_log: AdminiumTextConsentLogTable;
@@ -4376,6 +4391,7 @@ export const META_TABLE_NAMES = [
   'adminium_shipping_parcels',
   'adminium_shipping_track_events',
   'adminium_calendar_feeds',
+  'adminium_status_links',
   'adminium_sms_accounts',
   'adminium_text_stop_list',
   'adminium_text_consent_log',

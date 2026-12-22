@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: MIT
+/**
+ * statusLinksRepo — adminium_status_links (0260): the one live link of a row's
+ * status page. Putting another in its place ends the old one.
+ */
+import type { MetaDb } from '../connect.js';
+import {
+  STATUS_LINK_CONNECTION_WIDTH,
+  STATUS_LINK_INSTALL_WIDTH,
+  STATUS_LINK_PAGE_WIDTH,
+  STATUS_LINK_PERSON_WIDTH,
+  STATUS_LINK_ROW_WIDTH,
+  STATUS_LINK_SEALED_WIDTH,
+  STATUS_LINK_TABLE_WIDTH,
+} from '../migrations/0260_status_links.js';
+import { isDuplicateKeyError } from './util.js';
+
+/** Which link: the install's page, and the row it opens. */
+export interface StatusLinkKey {
+  installId: string;
+  page: string;
+  rowKey: string;
+}
+
+/** What a link opens, and what it is found and read back by. */
+export interface StatusLinkValues {
+  connectionId: string;
+  tableName: string;
+  /** Whose row it was when the link was made, when the page names a person. */
+  personKey: string | null;
+  tokenHash: string;
+  sealed: string;
+  createdBy: string | null;
+}
+
+export type StatusLink = StatusLinkKey & StatusLinkValues & { createdAt: number };
+
+export function statusLinksRepo(meta: MetaDb) {
+  const { db } = meta;
+  const table = 'adminium_status_links' as const;
+  const read = (row: Omit<StatusLink, 'createdAt'> & { createdAt: unknown }): StatusLink => ({ ...row, createdAt: Number(row.createdAt) });
+
+  /** Whether every part has a column that holds it whole: a longer one has no link, rather than a cut one. */
+  const fits = (key: StatusLinkKey, values: StatusLinkValues): boolean =>
+    key.installId.length <= STATUS_LINK_INSTALL_WIDTH &&
+    key.page.length <= STATUS_LINK_PAGE_WIDTH &&
+    key.rowKey.length > 0 &&
+    key.rowKey.length <= STATUS_LINK_ROW_WIDTH &&
+    values.connectionId.length <= STATUS_LINK_CONNECTION_WIDTH &&
+    values.tableName.length <= STATUS_LINK_TABLE_WIDTH &&
+    (values.personKey ?? '').length <= STATUS_LINK_PERSON_WIDTH &&
+    values.sealed.length <= STATUS_LINK_SEALED_WIDTH;
+
+  const repo = {
+    async byRow(key: StatusLinkKey): Promise<StatusLink | null> {
+      const row = await db.selectFrom(table).selectAll().where('installId', '=', key.installId).where('page', '=', key.page).where('rowKey', '=', key.rowKey).executeTakeFirst();
+      return row === undefined ? null : read(row);
+    },
+
+    async byHash(tokenHash: string): Promise<StatusLink | null> {
+      const row = await db.selectFrom(table).selectAll().where('tokenHash', '=', tokenHash).executeTakeFirst();
+      return row === undefined ? null : read(row);
+    },
+
+    /**
+     * Puts a link in the place of `old` (null: where there is none), and
+     * answers the live one. When somebody else moved first, theirs is the
+     * live one: two people asking at once get one link, never a dead one.
+     * Null for a key no column holds.
+     */
+    async put(key: StatusLinkKey, values: StatusLinkValues, old: Pick<StatusLink, 'tokenHash'> | null, at: number): Promise<StatusLink | null> {
+      if (!fits(key, values)) return null;
+      if (old !== null) {
+        await db
+          .updateTable(table)
+          .set({ ...values, createdAt: at })
+          .where('installId', '=', key.installId)
+          .where('page', '=', key.page)
+          .where('rowKey', '=', key.rowKey)
+          .where('tokenHash', '=', old.tokenHash)
+          .execute();
+        const live = await repo.byRow(key);
+        // Ended in the moment between: a new one is made as if there had been none.
+        if (live !== null) return live;
+      }
+      try {
+        await db.insertInto(table).values({ ...key, ...values, createdAt: at }).execute();
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+      }
+      return repo.byRow(key);
+    },
+
+    /** Ends one link. Whether there was one. */
+    async end(key: StatusLinkKey): Promise<boolean> {
+      const gone = await db.deleteFrom(table).where('installId', '=', key.installId).where('page', '=', key.page).where('rowKey', '=', key.rowKey).executeTakeFirst();
+      return Number(gone.numDeletedRows) > 0;
+    },
+
+    /** Ends every link of a deleted row, whichever page it was on: its key may be given to another row. */
+    async endForRow(connectionId: string, tableName: string, rowKey: string): Promise<number> {
+      const gone = await db.deleteFrom(table).where('connectionId', '=', connectionId).where('tableName', '=', tableName).where('rowKey', '=', rowKey).executeTakeFirst();
+      return Number(gone.numDeletedRows);
+    },
+
+    /** Forgets the links made before `before`, and those of installs that are gone. The door refuses both already. */
+    async tidy(before: number): Promise<number> {
+      const gone = await db
+        .deleteFrom(table)
+        .where((eb) => eb.or([eb('createdAt', '<', before), eb('installId', 'not in', eb.selectFrom('adminium_manifests').select('id'))]))
+        .executeTakeFirst();
+      return Number(gone.numDeletedRows);
+    },
+  };
+  return repo;
+}
