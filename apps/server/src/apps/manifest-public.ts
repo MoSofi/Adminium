@@ -267,7 +267,7 @@ function definitionOf(
   /** The ref of the identity endpoint a `claimedBy` entry is opened through. */
   identityRef?: string,
   /** The parent endpoint a `visibleWith` entry's rows are visible with, and the columns that link them. */
-  parent?: { ref: string; localColumn: string; foreignColumn: string },
+  parent?: { ref: string; localColumn: string; foreignColumn: string; holds?: true },
   /** A create that finds its person by address: the ref of the endpoint they sign in through, and the key an own link opens by. */
   person?: { identityRef?: string | undefined; shareKey?: string | undefined },
   /** A shopper's filter through another entry's rows: that entry's endpoint ref. */
@@ -530,6 +530,8 @@ function definitionOf(
             columns: [...entry.forget.columns],
             ...(entry.forget.stamp === undefined ? {} : { stamp: entry.forget.stamp }),
             ...(entry.forget.copies === true ? { copies: true as const } : {}),
+            // What becomes of what they made, by the choice they send: each table by its real id.
+            ...(entry.forget.choices === undefined ? {} : { choices: Object.fromEntries(Object.entries(entry.forget.choices).map(([name, steps]) => [name, steps.map((step) => ({ ...structuredClone(step), table: idOf(step.table) }))])) }),
             // The app's yes/no columns: SQLite keeps them as numbers, and a forgetting sets them to no.
             ...(boolsOf(manifest, entry.table, entry.forget.columns).length === 0 ? {} : { flags: boolsOf(manifest, entry.table, entry.forget.columns) }),
             // The own links of the person's rows, stopped too: each table by its real id.
@@ -685,7 +687,7 @@ export function planPublicEndpoints(
    * this table's key to the parent (a line's `invoice_id`), or the parent's
    * key to this table (a proposal's `terms_version_id`).
    */
-  const parentOf = (entry: PublicAccessEntry): { ref: string; localColumn: string; foreignColumn: string } | undefined => {
+  const parentOf = (entry: PublicAccessEntry): { ref: string; localColumn: string; foreignColumn: string; holds?: true } | undefined => {
     const v = entry.visibleWith;
     if (v === undefined) return undefined;
     // The one it names, else the one entry of that table on the key that reads rows (`parentEntryIndex`).
@@ -693,8 +695,8 @@ export function planPublicEndpoints(
     if (at === -1) return undefined;
     const ref = refs[at] as string;
     return pointsAt(entry.table, v.via, v.table)
-      ? { ref, localColumn: v.via, foreignColumn: keyOf(v.table) }
-      : { ref, localColumn: keyOf(entry.table), foreignColumn: v.via };
+      ? { ref, localColumn: v.via, foreignColumn: keyOf(v.table), ...(v.holds === true ? { holds: true } : {}) }
+      : { ref, localColumn: keyOf(entry.table), foreignColumn: v.via, ...(v.holds === true ? { holds: true } : {}) };
   };
   /**
    * For an entry that finds its person by address: the identity endpoint

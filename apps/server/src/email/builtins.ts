@@ -1267,7 +1267,7 @@ function paymentReceiptTemplate(t: Translate): BuiltinEmailTemplate {
  */
 export function cancelReceivedLines(
   t: Translate,
-  input: { endsOn: string | null; final?: boolean; over?: boolean; kind?: 'ordinary' | 'extraordinary'; reason?: string | null; name?: string; plan?: string | null; wished?: string | null },
+  input: { endsOn: string | null; final?: boolean; over?: boolean; refund?: string | null; kind?: 'ordinary' | 'extraordinary'; reason?: string | null; name?: string; plan?: string | null; wished?: string | null },
 ): { endsLine: string; undoLine: string; kindLine: string; reasonLine: string; planLine: string; wishLine: string; nameLine: string; proofLine: string } {
   const serious = input.kind === 'extraordinary';
   const declared = {
@@ -1289,11 +1289,14 @@ export function cancelReceivedLines(
   if (input.endsOn === null) {
     return { ...declared, endsLine: t('email:membershipCancelReceived.look', { defaultValue: 'We could not match it to a membership at once. Someone will look at it and write to you.' }), undoLine: '' };
   }
+  // What is paid for after an end by notice goes back on that day: said with the end, in the notice's own words.
+  // (A serious reason may end it sooner: the owner's decision names the sum then.)
+  const back = input.refund == null ? '' : ` ${t('email:membershipEnding.refund', { refund: input.refund, defaultValue: 'We refund {refund} to you, to the way you paid.' })}`;
   return {
     ...declared,
     endsLine: serious
       ? t('email:membershipCancelReceived.endsLatest', { endsOn: input.endsOn, defaultValue: 'Your membership ends on {endsOn} at the latest. Until then it stays as it is.' })
-      : t('email:membershipCancelReceived.ends', { endsOn: input.endsOn, defaultValue: 'Your membership ends on {endsOn}. Until then it stays as it is.' }),
+      : `${t('email:membershipCancelReceived.ends', { endsOn: input.endsOn, defaultValue: 'Your membership ends on {endsOn}. Until then it stays as it is.' })}${back}`,
     undoLine: input.over === true
       ? ''
       : input.final === true

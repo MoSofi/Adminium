@@ -43,6 +43,7 @@ import { combinePredicates } from '../../public-api/claim.js';
 import { hasVisitorReach, openPublishableKey } from '../../public-api/keys.js';
 import type { PublicRateLimiter, RateDecision } from '../../public-api/limiter.js';
 import { fileIdOf } from '../../public-api/private-file.js';
+import { readByAnyone } from '../../public-api/visible-with.js';
 import { createPictureCache } from '../../public-api/picture.js';
 import { pictureFileFits, sendPictureFile } from '../../public-api/picture-serve.js';
 import { createPictureStore } from '../../public-api/picture-store.js';
@@ -142,14 +143,10 @@ export function registerPictures(app: FastifyInstance, deps: PictureDeps): void 
       !(resource.pictures ?? []).includes(column) ||
       !resource.expose.includes(column) ||
       (resource.files ?? []).includes(column) ||
-      resource.claim !== null ||
-      (resource.visibleWith ?? null) !== null ||
-      (resource.unlockBy ?? null) !== null ||
-      // Rows a session's holder alone reads: an <img> carries no session, so there are none (as a read without one).
-      resource.sessionOnly === true ||
-      // Nor a family's or a screen's.
-      resource.family === true ||
-      resource.ofStaff === true
+      // Rows a person signs in for (their own, a parent's, what they hold), a code unlocks, a family or a screen reads:
+      // an <img> carries no session, so there are none here. Signed-in people's are `member-pictures.ts`.
+      resource.level === 'verified' ||
+      !readByAnyone(resource)
     ) {
       return none();
     }

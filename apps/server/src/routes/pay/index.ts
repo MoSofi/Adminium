@@ -71,6 +71,8 @@ export interface PayRoutesDeps {
   providerFor?: (key: string, mode: PaymentMode) => Promise<ProviderLookup>;
   /** The card-testing breakers (`card-testing.ts`): what a public start's link may still start. */
   cardTesting?: Pick<CardTesting, 'pausedUntil' | 'addressBlocked'>;
+  /** Whether this record may be paid now: false for the first period of a membership whose member the app has not let in (`memberships/admitted.ts`). */
+  mayPay?: ((payable: PayableRef) => Promise<boolean>) | undefined;
   /** An install's own database, so its business name is read from its own settings while Studio has none. */
   identity?: Omit<IdentityDeps, 'meta'> | undefined;
   now?: () => number;
@@ -339,6 +341,8 @@ export function createPayPageReader(deps: PayRoutesDeps) {
       const state: PayState = payable.refusal.code === 'VOIDED' ? 'voided' : payable.refusal.code === 'NOTHING_DUE' ? 'paid' : payable.refusal.code === 'NOT_SENT' ? 'nothing-due' : 'unavailable';
       return { ...base, state, test: link.mode === 'test', payable: shown, back, ...beside };
     }
+    // Asked each time the page opens and each time it starts a checkout: a link made earlier proves nothing about now.
+    if (deps.mayPay !== undefined && !(await deps.mayPay(link.payable))) return { ...base, state: 'unavailable', test: link.mode === 'test', payable: shown, back, ...beside };
     const ways = await waysOf(payable, country, link.mode);
     if (ways.length === 0) return { ...base, state: 'no-ways', test: link.mode === 'test', payable: shown, back, ...beside };
     const locked = (await counters.read(linkFailBucket(link.id), now())) >= LINK_FAILURES_TO_LOCK || (await publicStartsHeld(request, link));

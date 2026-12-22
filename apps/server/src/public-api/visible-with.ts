@@ -17,6 +17,16 @@
  * the child's key to the parent or the parent's key to the child
  * (a proposal points at the terms version it was sent with).
  *
+ * ── A PARENT OPEN ONLY TO HOLDERS (`holds: true`) ──────────────────────────
+ * A parent's `holds` is not in its scope: it is worked out for one person at
+ * one moment. A child that says `holds: true` asks it too, so a comment is
+ * seen only where its post could be read now. The caller works out what the
+ * person holds for the parent and brings it (`held`); its filter joins the
+ * parent's inside the EXISTS. Without it the child is unreachable: a door that
+ * does not ask is shut, never open. One level only. A child that does not say
+ * so follows its parent's scope alone (somebody whose plan ended still reads
+ * the decision about what they wrote).
+ *
  * ── HOW IT REACHES THE LIST ────────────────────────────────────────────────
  * The list and the one-row read are `runList`, whose mandatory predicate is a
  * single-table filter. The EXISTS reaches it through the database handle
@@ -59,6 +69,7 @@ import type { SourceDatabase } from '../connections/manager.js';
 import { compileFilter, type RecordFilter } from '../crud/filters.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { RowTest } from '../crud/row-limit.js';
+import type { HoldsAnswer } from './holds.js';
 import { claimPredicateFor, combinePredicates, type PublicSessionContext } from './claim.js';
 import { mandatoryAt } from './relative-filters.js';
 import { VISIBLE_WITH_MAX_STEPS, type CompiledResource, type CompiledScope, type VisibleWith } from './scope.js';
@@ -96,14 +107,20 @@ export function visibilityOf(input: {
   session: PublicSessionContext | null;
   view: SnapshotView;
   now?: Date;
+  /** What the person holds for the parent, where the resource asks (`visibleWith.holds`). Absent: it was not asked, so nothing is reached. */
+  held?: HoldsAnswer | undefined;
 }): Visibility {
   const { scope, session, view } = input;
+  const asks = parentOf(input.resource)?.holds === true;
+  if (asks && (session === null || input.held === undefined || input.held.kind === 'none')) return UNREACHABLE;
   if (parentOf(input.resource) === null) return { reachable: true, steps: [] };
   const steps: VisibilityStep[] = [];
   let at = input.resource;
   const seen = new Set<string>([at.ref]);
   for (let link = parentOf(at); link !== null; link = parentOf(at)) {
     if (steps.length >= VISIBLE_WITH_MAX_STEPS) return UNREACHABLE;
+    // One level: a parent gated for its child has no parent, and is nobody's grandparent.
+    if (steps.length > 0 && (asks || link.holds === true)) return UNREACHABLE;
     const parent = scope.byRef.get(link.ref);
     if (parent === undefined || seen.has(parent.ref) || !parent.actions.has('read') || parent.kind !== 'records') return UNREACHABLE;
     seen.add(parent.ref);
@@ -119,7 +136,9 @@ export function visibilityOf(input: {
     } catch {
       return UNREACHABLE;
     }
-    steps.push({ link, parent, table, predicate: combinePredicates(mandatoryAt(parent.where, table, scope.timezone, input.now), claim.predicate) });
+    if (link.holds === true && parent.holds === undefined) return UNREACHABLE;
+    const own = combinePredicates(mandatoryAt(parent.where, table, scope.timezone, input.now), claim.predicate);
+    steps.push({ link, parent, table, predicate: link.holds === true && input.held?.kind === 'only' ? combinePredicates(own, input.held.filter) : own });
     at = parent;
   }
   /*
@@ -127,8 +146,20 @@ export function visibilityOf(input: {
    * anyone, only where the list's own filters keep the parent row (a published course's outline), and never changed.
    */
   if (readByAnyone(at)) return [...input.resource.actions].every((action) => action === 'read') ? { reachable: true, steps } : UNREACHABLE;
+  // Its parent's rows are a person's by what they hold, not by a claim.
+  if (asks && at.claim === null) return { reachable: true, steps };
   if (session === null || at.claim === null || at.claim.optional === true) return UNREACHABLE;
   return { reachable: true, steps };
+}
+
+/** What the person of this request holds for a resource open only to holders, as its own read asks it. */
+export type HoldsOf = (resource: CompiledResource) => Promise<HoldsAnswer>;
+
+/** {@link visibilityOf}, with what the person holds for a parent that is asked for it worked out first. */
+export async function visibilityHeld(input: Omit<Parameters<typeof visibilityOf>[0], 'held'>, holdsOf: HoldsOf | undefined): Promise<Visibility> {
+  const link = parentOf(input.resource);
+  const parent = link?.holds === true ? input.scope.byRef.get(link.ref) : undefined;
+  return visibilityOf({ ...input, held: parent?.holds === undefined || holdsOf === undefined ? undefined : await holdsOf(parent) });
 }
 
 /**
@@ -294,6 +325,8 @@ export async function referencesAllowed(input: {
   /** The columns the caller sent, before the server's own defaults. */
   supplied: ReadonlySet<string>;
   now?: Date;
+  /** What the person holds, for a parent that is asked for it. Absent: such a parent is not reached. */
+  holdsOf?: HoldsOf | undefined;
 }): Promise<boolean> {
   const { db, dialect, view, scope, session, resource, table, values } = input;
   const link = parentOf(resource);
@@ -314,13 +347,20 @@ export async function referencesAllowed(input: {
   if (!parentVisibility.reachable || (declared.level === 'verified' && session.level !== 'verified')) return false;
   const parentClaim = claimPredicateFor(declared, session);
   if (!parentClaim.reachable) return false;
+  // The parent's own gate, where the child asks it: the same rows its list would show this person now.
+  let gate: RecordFilter | null = null;
+  if (link.holds === true) {
+    const answer = declared.holds === undefined || input.holdsOf === undefined ? null : await input.holdsOf(declared);
+    if (answer === null || answer.kind === 'none') return false;
+    gate = answer.kind === 'only' ? answer.filter : null;
+  }
   {
     const alias = 'adm_parent';
     let query = db
       .selectFrom(`${parentTable.id} as ${alias}` as never)
       .select(sql.lit(1).as('one'))
       .where(sql.ref(`${alias}.${link.foreignColumn}`), '=', values[link.localColumn] as never);
-    const predicate = combinePredicates(mandatoryAt(declared.where, parentTable, scope.timezone, input.now), parentClaim.predicate);
+    const predicate = combinePredicates(combinePredicates(mandatoryAt(declared.where, parentTable, scope.timezone, input.now), parentClaim.predicate), gate);
     if (predicate !== null) {
       const filterCtx = { view, table: parentTable, canReadPii: true, dynamic: db.dynamic, dialect };
       query = query.where((eb) => compileFilter(eb as never, filterCtx, predicate));
@@ -391,7 +431,7 @@ export async function referencesAllowed(input: {
           agree.push({ column: up.localColumn, value: mine.value });
         }
       }
-      const visibility = visibilityOf({ scope, resource: reader, session, view, ...(input.now === undefined ? {} : { now: input.now }) });
+      const visibility = await visibilityHeld({ scope, resource: reader, session, view, ...(input.now === undefined ? {} : { now: input.now }) }, input.holdsOf);
       if (!visibility.reachable) continue;
       if (reader.level === 'verified' && session.level !== 'verified') continue;
       const claim = claimPredicateFor(reader, session);

@@ -41,6 +41,7 @@ import { AppError, isConnectionWideError } from '../errors.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { everyRow, rowsAmong, rowsOf } from '../public-api/enrol.js';
 import { blockOf, DAY_MS } from './calendar.js';
+import { cappedByNotice } from '../memberships/states.js';
 import { cancelNow } from './cancel.js';
 import { bookAt, standsNow, type BookAt } from './at.js';
 import { marksOf, wayOf, type BookKnows } from './facts.js';
@@ -536,7 +537,7 @@ export function goneBy(membership: Membership, moment: number): boolean {
   if (membership.pauseFrom !== null && moment >= membership.pauseFrom && (membership.pauseUntil === null || moment < membership.pauseUntil)) return true;
   const runsOut = membership.status === 'cancelling' || membership.cancelAtPeriodEnd || (membership.status === 'trialing' && membership.way === 'trial');
   // (A later end asked for: it renews until then.)
-  const end = membership.endsOn ?? (runsOut ? (membership.paidThrough ?? membership.trialEndsAt) : null);
+  const end = cappedByNotice(membership, membership.endsOn ?? (runsOut ? (membership.paidThrough ?? membership.trialEndsAt) : null));
   return end !== null && moment >= end;
 }
 

@@ -51,15 +51,20 @@ const theirsBy = (held: OwnCopyTable, personKey: unknown) => (held.chain === und
 
 const roleOf = (copy: DeclaredCopy): ErasedRole => (copy.json === true ? 'json' : copy.holds === 'email' ? 'email' : copy.holds === 'name' ? 'name' : 'other');
 
+/** The tables of this database the law keeps, by id, as its apps declare them. */
+export async function keptOn(meta: MetaDb, connectionId: string, view: SnapshotView): Promise<ReadonlySet<string>> {
+  const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId === connectionId && PRESENT.has(entry.row.status));
+  const apps: AppOnDatabase[] = installed.map((entry) => ({ appKey: entry.row.manifestKey, document: entry.document as AppOnDatabase['document'] }));
+  return new Set((await keptTablesOf(meta, connectionId, apps, view)).keys());
+}
+
 /**
  * The declared copies of this people table that are reached by a link of their
  * own, on tables the law does not keep. With `every` false, only those marked
  * `evenIfKept`: what goes with the person even from an app without `forget.copies`.
  */
 export async function ownCopyTables(meta: MetaDb, connectionId: string, view: SnapshotView, person: ResolvedTable, every = true): Promise<OwnCopyTable[]> {
-  const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId === connectionId && PRESENT.has(entry.row.status));
-  const apps: AppOnDatabase[] = installed.map((entry) => ({ appKey: entry.row.manifestKey, document: entry.document as AppOnDatabase['document'] }));
-  const kept = await keptTablesOf(meta, connectionId, apps, view);
+  const kept = await keptOn(meta, connectionId, view);
   const declared = (await peopleTablesOf(meta).all(connectionId, view.model)).filter((entry) => tableOf(view, entry.table)?.id === person.id);
   const out = new Map<string, OwnCopyTable>();
   for (const entry of declared) {

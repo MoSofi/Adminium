@@ -174,7 +174,7 @@ const claimSchema = z
  * this table points at the parent, or the parent points here.
  */
 const visibleWithSchema = z
-  .object({ ref: endpointRefSchema, localColumn: columnSchema, foreignColumn: columnSchema })
+  .object({ ref: endpointRefSchema, localColumn: columnSchema, foreignColumn: columnSchema, /** The parent is open only to holders, and that is asked too. */ holds: z.literal(true).optional() })
   .strict();
 
 /**
@@ -554,6 +554,27 @@ export const publicEndpointDefinitionSchema = z
         flags: z.array(columnSchema).min(1).max(16).optional(),
         /** Also blanked: the person's copies on the rows linked to them. */
         copies: z.literal(true).optional(),
+        /** What becomes of what they made, by the choice they send with the delete: each table by its real id. */
+        choices: z
+          .record(
+            z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/),
+            z
+              .array(
+                z
+                  .object({
+                    table: z.string().min(1).max(256),
+                    by: columnSchema.optional(),
+                    self: z.literal(true).optional(),
+                    empty: z.array(columnSchema).min(1).max(16).optional(),
+                    set: z.record(columnSchema, z.union([z.string().max(64), z.boolean()])).optional(),
+                    unlink: z.literal(true).optional(),
+                  })
+                  .strict(),
+              )
+              .min(1)
+              .max(12),
+          )
+          .optional(),
         /** Also stopped: the own links of the person's rows — each table, its code column, and the columns that point at the person. */
         links: z
           .array(z.object({ table: z.string().min(1).max(256), column: columnSchema, people: z.array(columnSchema).min(1).max(8) }).strict())
@@ -655,6 +676,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
       ref: def.visible_with.ref,
       localColumn: def.visible_with.localColumn,
       foreignColumn: def.visible_with.foreignColumn,
+      ...(def.visible_with.holds === undefined ? {} : { holds: true }),
     };
   }
   if (def.identity !== undefined) {
@@ -753,6 +775,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
       ...(def.forget.stamp === undefined ? {} : { stamp: def.forget.stamp }),
       ...(def.forget.flags === undefined ? {} : { flags: [...def.forget.flags] }),
       ...(def.forget.copies === true ? { copies: true as const } : {}),
+      ...(def.forget.choices === undefined ? {} : { choices: structuredClone(def.forget.choices) }),
       ...(def.forget.links === undefined ? {} : { links: def.forget.links.map((link) => ({ table: link.table, column: link.column, people: [...link.people] })) }),
     };
   }
@@ -1186,6 +1209,7 @@ export function definitionToResource(
       ...(def.forget.stamp === undefined ? {} : { stamp: def.forget.stamp }),
       ...(def.forget.flags === undefined ? {} : { flags: [...def.forget.flags] }),
       ...(def.forget.copies === true ? { copies: true as const } : {}),
+      ...(def.forget.choices === undefined ? {} : { choices: structuredClone(def.forget.choices) }),
       ...(def.forget.links === undefined ? {} : { links: def.forget.links.map((link) => ({ ...link, people: [...link.people] })) }),
     };
   }
@@ -1410,14 +1434,16 @@ function unlockIssues(def: PublicEndpointDefinition, table: ResolvedTable, view:
   return out;
 }
 
-/** Pictures anyone may see: shown columns of an open read, which no caller writes. */
+/** Pictures anyone may see, or signed-in people: shown columns of a read, which no caller writes. */
 function pictureIssues(def: PublicEndpointDefinition, table: ResolvedTable): ScopeIssue[] {
   const out: ScopeIssue[] = [];
   if (def.methods.some((m) => m !== 'GET') || def.kind === 'availability') {
     out.push({ code: 'ENDPOINT_PICTURES_READ_ONLY', message: 'pictures are shown through an endpoint that only reads rows' });
   }
-  if (def.auth.role !== 'anon' || def.claim !== undefined || def.identity !== undefined || def.visible_with !== undefined || def.session_only === true) {
-    out.push({ code: 'ENDPOINT_PICTURES_CLAIMED', message: "pictures are for every visitor; a signed-in person's own files are `files`" });
+  // Read at `verified`, they are signed-in people's: shown by a link bound to the reader (`member-pictures.ts`).
+  const members = def.level === 'verified' && def.claim === undefined;
+  if (!members && (def.auth.role !== 'anon' || def.claim !== undefined || def.identity !== undefined || def.visible_with !== undefined || def.session_only === true)) {
+    out.push({ code: 'ENDPOINT_PICTURES_CLAIMED', message: "pictures are for every visitor, or, read at level verified, for signed-in people; a person's own files are `files`" });
   }
   // A picture is fetched by an <img>, which carries no session: rows only a code opens are no rows it can show.
   if (def.unlock_by !== undefined) {
@@ -1428,7 +1454,7 @@ function pictureIssues(def: PublicEndpointDefinition, table: ResolvedTable): Sco
   for (const column of def.pictures ?? []) {
     if (!visible.has(column)) out.push({ code: 'ENDPOINT_PICTURES_UNKNOWN_COLUMN', message: `"${column}" is not a column of ${def.source}`, column });
     else if (!def.select.includes(column)) out.push({ code: 'ENDPOINT_PICTURES_NOT_SELECTED', message: `"${column}" is a picture, so it is one of the columns shown`, column });
-    if (written.has(column) || (def.files ?? []).includes(column)) out.push({ code: 'ENDPOINT_PICTURES_WRITABLE', message: `"${column}" is a picture anyone sees, so no caller writes it`, column });
+    if (written.has(column) || (def.files ?? []).includes(column)) out.push({ code: 'ENDPOINT_PICTURES_WRITABLE', message: `"${column}" is a picture others see, so no caller writes it here`, column });
   }
   return out;
 }
@@ -2054,6 +2080,18 @@ function treeAndPersonIssues(
     const stamp = def.forget.stamp;
     if (stamp !== undefined && !['timestamp', 'timestamptz'].includes(table.columns.get(stamp)?.logicalType ?? '')) {
       push('SCOPE_FORGET_COLUMN', `"${stamp}" is not a time to stamp when a person is forgotten`, stamp);
+    }
+    for (const step of Object.values(def.forget.choices ?? {}).flat()) {
+      let other: ResolvedTable | null = null;
+      try {
+        other = view.table(step.table);
+      } catch {
+        other = null;
+      }
+      const linked = step.self === true ? other?.id === table.id : step.by !== undefined && view.model.relations.some((relation) => relation.from.tableId === other?.id && relation.to.tableId === table.id && relation.from.columns.length === 1 && relation.from.columns[0] === step.by);
+      const missing = [...(step.empty ?? []), ...Object.keys(step.set ?? {})].find((column) => other !== null && (!other.columns.has(column) || other.primaryKey.includes(column)));
+      if (other === null || !linked) push('SCOPE_FORGET_COLUMN', `"${step.table}" holds no rows of the person's by "${step.by ?? 'their own key'}"`, step.by);
+      else if (missing !== undefined) push('SCOPE_FORGET_COLUMN', `"${step.table}.${missing}" is no column a choice can change`, missing);
     }
     for (const link of def.forget.links ?? []) {
       let other: ResolvedTable | null = null;

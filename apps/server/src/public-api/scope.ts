@@ -22,7 +22,6 @@
  */
 
 import { bookEntrySchema, linkedConditionSchema, SELF_UNLOCK_MIN_LENGTH, SHOPPER_OPS, stateConditionSchema, type BookEntry, type ShopperOp, type StateCondition } from '@adminium/manifest';
-import type { PersonCaps } from './person-caps.js';
 import { ANONYMOUS_PER_IP_HOUR, plainColumns, plainTextListSchema, type AnonymousCaps } from './anonymous-caps.js';
 import type { WithholdWhen } from './withhold-when.js';
 import { rememberDefinitionSchema } from './remember.js';
@@ -67,6 +66,25 @@ export type PublicSide = (typeof PUBLIC_SIDES)[number];
  */
 export const PUBLIC_ACTIONS = ['read', 'create', 'update', 'replace', 'delete', 'batch'] as const;
 export type PublicAction = (typeof PUBLIC_ACTIONS)[number];
+
+/** How many rows one signed-in person makes in an hour and in a day (`person-caps.ts`). */
+export interface PersonCaps {
+  hour?: number | undefined;
+  day?: number | undefined;
+}
+
+/** What one answer to "what becomes of what you made" does to one table's rows of the person who leaves (`forget.choices`). */
+export interface ForgetStep {
+  /** The table's real id. */
+  table: string;
+  /** The link that says whose a row is; `self` in its place is the person's own row. */
+  by?: string | undefined;
+  self?: true | undefined;
+  empty?: readonly string[] | undefined;
+  set?: Readonly<Record<string, string | boolean>> | undefined;
+  /** The link goes too. */
+  unlink?: true | undefined;
+}
 
 /** The actions that send column values, and so need something `writable`. */
 const WRITING_ACTIONS: ReadonlySet<PublicAction> = new Set(['create', 'update', 'replace', 'batch']);
@@ -252,7 +270,7 @@ const claimScopeSchema = z
  * whole scope (its claim, its conditions, its own parent), two steps at most
  * (`visible-with.ts`).
  */
-const visibleWithSchema = z.object({ ref: refSchema, localColumn: columnSchema, foreignColumn: columnSchema }).strict();
+const visibleWithSchema = z.object({ ref: refSchema, localColumn: columnSchema, foreignColumn: columnSchema, holds: z.literal(true).optional() }).strict();
 
 /*
  * ── A create with its child rows, and a person found by address ─────────
@@ -555,6 +573,27 @@ const resourceSchema = z
         stamp: columnSchema.optional(),
         /** Of `columns`, the yes/no ones kept as a number: emptied to no. */
         flags: z.array(columnSchema).min(1).max(16).optional(),
+        /** What becomes of what they made, by the choice they send with the delete: each table by its real id. */
+        choices: z
+          .record(
+            z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/),
+            z
+              .array(
+                z
+                  .object({
+                    table: z.string().min(1).max(256),
+                    by: columnSchema.optional(),
+                    self: z.literal(true).optional(),
+                    empty: z.array(columnSchema).min(1).max(16).optional(),
+                    set: z.record(columnSchema, z.union([z.string().max(64), z.boolean()])).optional(),
+                    unlink: z.literal(true).optional(),
+                  })
+                  .strict(),
+              )
+              .min(1)
+              .max(12),
+          )
+          .optional(),
         /** Also stopped: the own links of the person's rows. */
         links: z
           .array(z.object({ table: z.string().min(1).max(256), column: columnSchema, people: z.array(columnSchema).min(1).max(8) }).strict())
@@ -875,7 +914,7 @@ export interface CompiledResource {
   heldFrom?: string | undefined;
   /** On the identity: the person downloads their own data (`GET /public/account/data`). */
   download?: true | undefined;
-  forget?: { columns: readonly string[]; stamp?: string | undefined; flags?: readonly string[] | undefined; copies?: true | undefined; links?: readonly { table: string; column: string; people: readonly string[] }[] | undefined } | null | undefined;
+  forget?: { columns: readonly string[]; stamp?: string | undefined; flags?: readonly string[] | undefined; copies?: true | undefined; choices?: Readonly<Record<string, readonly ForgetStep[]>> | undefined; links?: readonly { table: string; column: string; people: readonly string[] }[] | undefined } | null | undefined;
   /** "Make a new link" for a signed-in person's row: the own link's code column, and the outbox kind that emails it. */
   newLink?: { column: string; kind: string; when?: { where: readonly StateCondition[] } | undefined; stopped?: string | undefined } | null | undefined;
   /** Columns left out of rows read through a parent unless the row's holder is the session's own person. */
@@ -1749,6 +1788,7 @@ export function compileScope(
               ...(r.forget.stamp === undefined ? {} : { stamp: r.forget.stamp }),
               ...(r.forget.flags === undefined ? {} : { flags: [...r.forget.flags] }),
               ...(r.forget.copies === true ? { copies: true as const } : {}),
+              ...(r.forget.choices === undefined ? {} : { choices: structuredClone(r.forget.choices) }),
               ...(r.forget.links === undefined ? {} : { links: r.forget.links.map((link) => ({ ...link, people: [...link.people] })) }),
             },
       newLink: r.newLink === undefined ? null : { column: r.newLink.column, kind: r.newLink.kind, ...(r.newLink.when === undefined ? {} : { when: structuredClone(r.newLink.when) as { where: StateCondition[] } }), ...(r.newLink.stopped === undefined ? {} : { stopped: r.newLink.stopped }) },
@@ -1922,6 +1962,13 @@ function visibleWithIssues(doc: PublicScopeDocument, columnsOf: TableColumnLooku
         );
       }
     }
+    // The parent's own gate asked too: a parent that has one, one level up, with nothing read under this child.
+    if (link.holds === true) {
+      if (parent.holds === undefined) push('SCOPE_VISIBLE_WITH_HOLDS', `ref "${r.ref}" asks what its reader holds for "${link.ref}", which is not open only to holders`);
+      if (parent.visibleWith !== undefined || doc.resources.some((other) => other.visibleWith?.ref === r.ref)) {
+        push('SCOPE_VISIBLE_WITH_HOLDS', `ref "${r.ref}" is seen with a parent open only to holders, which is one step: no parent above it, no child below`);
+      }
+    }
     // Walk up: every parent reads, the chain ends on a claimed resource, two steps at most.
     let steps = 0;
     let at: (typeof doc.resources)[number] | undefined = r;
@@ -1947,7 +1994,8 @@ function visibleWithIssues(doc: PublicScopeDocument, columnsOf: TableColumnLooku
     }
     // A child of a list anyone reads (LA24) only reads: its rows are anyone's where the list keeps the parent row.
     const openRoot = at !== undefined && at.claim === undefined && at.sessionOnly !== true && at.family !== true && at.ofStaff !== true && at.holds === undefined && at.unlockBy === undefined && r.actions.every((action) => action === 'read');
-    if (problem === null && !openRoot && (at?.claim === undefined || at.claim.optional === true)) problem = 'unclaimed';
+    const heldRoot = link.holds === true && at?.holds !== undefined && at.claim === undefined;
+    if (problem === null && !openRoot && !heldRoot && (at?.claim === undefined || at.claim.optional === true)) problem = 'unclaimed';
     if (problem === 'deep') push('SCOPE_VISIBLE_WITH_TOO_DEEP', `ref "${r.ref}" is more than ${String(VISIBLE_WITH_MAX_STEPS)} steps from the resource its person claims`);
     if (problem === 'unreadable') push('SCOPE_VISIBLE_WITH_PARENT_UNREADABLE', `ref "${r.ref}" is visible with a parent this scope does not read rows of`);
     if (problem === 'unclaimed') push('SCOPE_VISIBLE_WITH_UNCLAIMED', `ref "${r.ref}" is visible with parents that lead to no claimed person`);
@@ -2088,7 +2136,7 @@ export function publicConfigOf(scope: CompiledScope): {
   timezone: string;
   currency: string | null;
   /** `verify` says a found session can be raised by an emailed code (the page offers the step). */
-  claim: { strategy: ClaimStrategy; ref: string; match: string[]; verify?: 'email-code' | 'email-link'; remember?: { days: number; idleDays: number } } | null;
+  claim: { strategy: ClaimStrategy; ref: string; match: string[]; verify?: 'email-code' | 'email-link'; remember?: { days: number; idleDays: number }; forgetChoices?: string[] } | null;
   /**
    * A capability, not a rule about rows — the page needs to know whether it
    * may offer "email me a copy" at all, and hiding that would make it
@@ -2098,6 +2146,7 @@ export function publicConfigOf(scope: CompiledScope): {
   refs: Record<string, ReturnType<typeof projectResource>>;
 } {
   const refs: Record<string, ReturnType<typeof projectResource>> = {};
+  const forgetChoices = scope.claim === null ? undefined : scope.byRef.get(scope.claim.ref)?.forget?.choices;
   // A read for a session's holder alone (bank details) is not advertised to every visitor.
   for (const [ref, r] of scope.byRef) if (r.sessionOnly !== true) refs[ref] = projectResource(r);
   return {
@@ -2113,6 +2162,8 @@ export function publicConfigOf(scope: CompiledScope): {
           ...(scope.claim.verify === undefined ? {} : { verify: scope.claim.verify }),
           // The page offers "keep me signed in" (LA13), unticked; the most it may last, before a school lowers it.
           ...(scope.claim.remember === undefined ? {} : { remember: { days: scope.claim.remember.days, idleDays: scope.claim.remember.idleDays } }),
+          // What a person may answer as they delete their details: the names, never what each does to which table.
+          ...(forgetChoices === undefined ? {} : { forgetChoices: Object.keys(forgetChoices) }),
         }
       : null,
     documents: { create: scope.documents.create },
@@ -2145,6 +2196,8 @@ function projectResource(r: CompiledResource): {
   unlock?: true;
   /** Image columns any visitor may see, at `/public/pictures`. */
   pictures?: string[];
+  /** Picture columns only signed-in people see, by the links of `/public/picture-links`. */
+  memberPictures?: string[];
   /** File columns of product assets any visitor's browser may load, at `/public/assets`. */
   assets?: string[];
   /** File columns played by a signed media link, at `/public/media`. */
@@ -2180,7 +2233,7 @@ function projectResource(r: CompiledResource): {
     ...(r.children === undefined || r.children.size === 0 ? {} : { children: projectChildren(Object.fromEntries(r.children)) }),
     ...(r.dryRun === true ? { dryRun: true as const } : {}),
     ...(r.unlockBy === undefined || r.unlockBy === null ? {} : { unlock: true as const }),
-    ...(r.pictures === undefined || r.pictures.length === 0 ? {} : { pictures: [...r.pictures] }),
+    ...(r.pictures === undefined || r.pictures.length === 0 ? {} : { [r.level === 'verified' ? 'memberPictures' : 'pictures']: [...r.pictures] }),
     ...(r.assets === undefined || r.assets.length === 0 ? {} : { assets: [...r.assets] }),
     ...(r.media === undefined || r.media.length === 0 ? {} : { media: [...r.media] }),
     ...(r.everySurface === true ? { everySurface: true as const } : {}),

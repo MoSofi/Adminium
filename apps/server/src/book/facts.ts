@@ -22,7 +22,7 @@ import type { Row } from '../crud/mask.js';
 import { readDay, readInstant } from '../crud/moments.js';
 import type { BookedPacks } from '../crud/write-service.js';
 import { booleanOf } from '../crud/write-values.js';
-import { isCurrent } from '../memberships/states.js';
+import { cappedByNotice, isCurrent } from '../memberships/states.js';
 import { coversMoment, heldNow, payerOf, scheduledFor } from '../memberships/who.js';
 import { termStart } from '../memberships/terms.js';
 import type { CustomerKeyOf } from '../public-api/customer-key.js';
@@ -176,7 +176,7 @@ async function membershipsFor(at: BookAt, db: Db, knows: BookKnows, who: BookFor
       return of === null ? null : { of: Math.max(0, of), used: count(one, days), resets: days.to };
     };
     const ahead = rule.plan.aheadDays === undefined ? null : whole(plan[rule.plan.aheadDays]);
-    const known = one.endsOn ?? (one.status === 'cancelling' || one.cancelAtPeriodEnd || one.status === 'paused' ? (one.paidThrough ?? one.trialEndsAt) : null);
+    const known = cappedByNotice(one, one.endsOn ?? (one.status === 'cancelling' || one.cancelAtPeriodEnd || one.status === 'paused' ? (one.paidThrough ?? one.trialEndsAt) : null));
     out.push({
       id: one.memberKey!,
       name: text(plan[rule.plan.name]) ?? '',

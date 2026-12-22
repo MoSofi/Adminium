@@ -37,6 +37,7 @@ import { localDate } from '../payments/record.js';
 import { noteRehearsalRow, rehearsalRowOwner } from '../payments/rehearsal-state.js';
 import type { MembershipChanges } from './changes.js';
 import { sameStored } from './gate.js';
+import { cappedByNotice, endsAtOf } from './states.js';
 
 export interface MirrorDeps {
   meta: MetaDb;
@@ -52,19 +53,22 @@ export const MEMBERSHIPS_ACTOR = { kind: 'system', id: null, label: 'Memberships
 const context = (): WriteContext => ({ origin: 'membership', hops: 0, actor: MEMBERSHIPS_ACTOR, request: null });
 
 /** What the member row holds of the membership, by the word's columns. */
-export function memberValues(entry: Pick<MembershipEntry, 'member'>, membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way'> & Partial<Pick<Membership, 'pauseFrom' | 'priceMoveFrom' | 'startsAt'>>, timeZone: string): Row {
+export function memberValues(entry: Pick<MembershipEntry, 'member'>, membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way'> & Partial<Pick<Membership, 'pauseFrom' | 'priceMoveFrom' | 'startsAt' | 'cancelAtPeriodEnd' | 'endsOn' | 'noticeEnd' | 'endedAt' | 'withdrawal'>>, timeZone: string): Row {
   const member = entry.member;
+  // The last day the member has it: a notice may end it before what is paid for does.
+  const through = membership.paidThrough === null ? null : cappedByNotice(membership, membership.paidThrough);
   const out: Row = {
     // An app whose word names no later start has no value for one: it reads as the sign-up it still is.
     [member.status.column]: member.status.values[toWordStatus(membership.status)] ?? member.status.values.pending,
     [member.plan]: membership.planKey,
-    [member.paidThrough]: membership.paidThrough === null ? null : localDate(membership.paidThrough - 1, timeZone),
+    [member.paidThrough]: through === null ? null : localDate(through - 1, timeZone),
   };
   if (member.nextPlan !== undefined && member.nextPlan !== null) out[member.nextPlan] = membership.nextPlanKey;
   out[member.renewsAt] = membership.renewsOn === null ? null : new Date(membership.renewsOn).toISOString();
   if (member.trialEndsAt !== undefined && member.trialEndsAt !== null) out[member.trialEndsAt] = membership.trialEndsAt === null ? null : new Date(membership.trialEndsAt).toISOString();
   const moment = (at: number | null | undefined) => (at == null ? null : new Date(at).toISOString());
   if (member.startsAt !== undefined) out[member.startsAt] = moment(membership.startsAt);
+  if (member.endsAt !== undefined) out[member.endsAt] = moment(endsAtOf({ ...membership, endedAt: membership.endedAt ?? null }));
   if (member.pausesAt != null) out[member.pausesAt] = moment(membership.pauseFrom);
   if (member.priceMovesAt != null) out[member.priceMovesAt] = moment(membership.priceMoveFrom);
   out[member.way] = membership.way;

@@ -12,7 +12,7 @@
  * Neither is a trial's end, which has a column and mails of its own.
  */
 import { addInterval } from '@adminium/add-on-contracts';
-import type { Membership } from '@adminium/meta';
+import { connectionTenantConfig, type Membership, type MetaDb } from '@adminium/meta';
 
 import { wallTimeToInstant } from '../crud/venue-time.js';
 import { localDate } from '../payments/record.js';
@@ -80,4 +80,34 @@ export function startAfterWithdrawal(at: number, zone: string): number {
   const date = new Date(Date.parse(`${localDate(at, zone)}T00:00:00Z`) + (WITHDRAWAL_DAYS + 1) * DAY_MS).toISOString().slice(0, 10);
   const utc = Date.parse(`${date}T00:00:00Z`);
   return Math.max(utc, wallTimeToInstant(`${date} 01:00`, zone)?.getTime() ?? utc);
+}
+
+/** The moment a cancel takes effect: the paid period's end (the start, of one not begun), or the minimum term's when later. */
+export function cancelTakesAt(membership: Pick<Membership, 'paidThrough' | 'createdAt'> & Partial<Pick<Membership, 'startsAt' | 'termMovedBy' | 'pauseUntil'>>, plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null): number | null {
+  // One that has not begun and binds nobody ends on the day it would have: nothing was charged.
+  const through = membership.paidThrough ?? membership.startsAt ?? null;
+  const minimumEnd = minimumTermEndsOn(membership, plan);
+  if (minimumEnd === null) return through;
+  return through === null ? minimumEnd : Math.max(through, minimumEnd);
+}
+
+/** The last moment of a day on the app's clock: the end a member asks for when they name a day. */
+export function endOfDay(day: string, zone: string): number | null {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const utc = Date.UTC(y, m - 1, d + 1);
+  if (Number.isNaN(utc)) return null;
+  // The zone's offset at that moment, read back from its own clock: midnight there, less a millisecond.
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(utc));
+    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? '0');
+    const seen = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+    return utc - (seen - utc) - 1;
+  } catch {
+    return utc - 1;
+  }
+}
+
+/** The app's own clock: its connection's time zone, UTC when it has none. */
+export async function appZone(meta: MetaDb, connectionId: string): Promise<string> {
+  return (await connectionTenantConfig(meta, connectionId).catch(() => null))?.timezone ?? 'UTC';
 }

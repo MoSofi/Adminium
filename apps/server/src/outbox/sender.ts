@@ -149,6 +149,8 @@ import {
   REVIEW_LINK_VARIABLE,
   STOP_LINK_VARIABLE,
   RECORDS_EXPIRING_KIND,
+  storedReaderRowsSchema,
+  readerRowsOf,
   type AppManifest,
   type Outbox,
   type OutboxProducer,
@@ -212,6 +214,8 @@ import type { TextDelivery, TextPrepared, TextSendPath, TextSendReport } from '.
 import { textBusinessName } from '../sms/text-name.js';
 import { TEXT_EARLIER_OPEN, TEXT_NO_NUMBER, TEXT_NO_WORDS, TEXT_NOT_CHECKED, TEXT_NOT_CONNECTED, TEXT_NOT_PREPARED, TEXT_NOT_QUEUED, TEXT_REHEARSAL, TEXT_SAMPLE, textLineCode, textReasonCode, textReasonSentence, textRowMark, textWaitingSentence } from './text-words.js';
 import { columnRecipientOf } from './column-recipient.js';
+import { mailReaders, ReaderEntryGone, type MailReaders } from './as-reader.js';
+import { leftOut } from './except.js';
 import { staffReplyTo } from './staff-reply-to.js';
 import { CALENDAR_GOOGLE_VARIABLE, CALENDAR_OUTLOOK_VARIABLE, calendarPartFor } from './calendar-part.js';
 import { reviewLinkFor } from './review-link.js';
@@ -225,6 +229,7 @@ import { OBJECT_LINK_VARIABLE } from '../leads/object-token.js';
 import { isDemoPersonAddress } from '../lead-sources/demo-seam.js';
 import { UNTOLD_UNJUDGED_SENTENCE, UntoldUnjudgedError, untoldSentence } from '../leads/people.js';
 import type { TellMail } from '../leads/tell.js';
+import type { ResolvedKey } from '../public-api/resolve.js';
 import { yesNo } from '../automations/yes-no.js';
 
 /** The job that sends one app's queued rows now. */
@@ -297,6 +302,8 @@ export interface OutboxSenderDeps {
    * template's `attach`); with none, such an email fails and says so.
    */
   documents?: (() => RenderDeps | undefined) | undefined;
+  /** The app's customer key as it stands, which a mail judged for its reader (`readsAs`, `from.entry`) is read through; none: such a mail never goes. */
+  customerKeyOf?: ((appKey: string, connectionId: string) => Promise<ResolvedKey | null>) | undefined;
   /** Mints `{{signInLink}}`; with none, the variable is empty. */
   signInLinks?: SignInLinkMinter | undefined;
   /** The mail layer's secret; the composition's own when absent. */
@@ -364,6 +371,19 @@ declare module 'fastify' {
 type Outcome = { status: 'failed' | 'skipped'; error: string | null };
 /** A row that stays queued for a later pass, saying why. */
 type Waiting = { wait: string };
+
+/** A message its reader may not read (any more): a membership ended, a row hidden or removed, somebody they hid. */
+export const NOT_THEIRS = 'They may no longer read this';
+/** Who may read it could not be asked: it waits, and never goes unjudged. */
+export const READER_UNASKED = 'Waiting: who may read this could not be asked';
+/** A mail made of its reader's own rows, with none of them. */
+export const NOTHING_TO_TELL = 'Nothing to tell them';
+
+/** What a mail judged for its reader is made of: the row it is about as they read it, and their lists by block. */
+interface Judged {
+  about?: { table: ResolvedTable; pk: Row; row: Row } | undefined;
+  lists: Map<string, { table: ResolvedTable | null; rows: Row[] }>;
+}
 
 /** How long a message waits when whether its person has been told yet could not be checked. */
 const UNTOLD_WAIT_MS = 60_000;
@@ -1084,8 +1104,12 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     holder: CodeHolder | null,
     /** A rehearsal's mail: its own rows' codes go to the person rehearsing too. */
     rehearsal: RehearsalMail | null = null,
+    /** The row the mail is about as its reader reads it: in its place wherever the mail comes to it. */
+    judged: Judged['about'] = undefined,
   ): Promise<{ vars: Record<string, string>; withheld: Set<string>; read: Map<string, ReadRow> }> {
     const { db, view } = ctx;
+    const theirs = (table: ResolvedTable, record: Row): Row =>
+      judged !== undefined && judged.table.id === table.id && table.primaryKey.every((column) => String(judged.pk[column]) === String(record[column])) ? judged.row : record;
     const out: WrittenValues = { vars: {}, withheld: new Set<string>() };
     const { vars, withheld } = out;
     const read = new Map<string, ReadRow>();
@@ -1101,9 +1125,10 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     const linked: { name: string; table: ResolvedTable; record: Row }[] = [];
     for (const [name, column] of links) {
       const tableId = referenced(view, ctx.outbox.id, column);
-      const record = await rowOf(db, view, tableId, row[column]);
-      if (tableId === undefined || record === null) continue;
+      const found = await rowOf(db, view, tableId, row[column]);
+      if (tableId === undefined || found === null) continue;
       const table = view.table(tableId);
+      const record = theirs(table, found);
       await put(name, table, record);
       linked.push({ name, table, record });
     }
@@ -1113,8 +1138,9 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       for (const column of table.columns.keys()) {
         if (!column.endsWith('_id') || record[column] === null || record[column] === undefined) continue;
         const targetId = referenced(view, table.id, column);
-        const target = await rowOf(db, view, targetId, record[column]);
-        if (targetId === undefined || target === null) continue;
+        const hop = await rowOf(db, view, targetId, record[column]);
+        if (targetId === undefined || hop === null) continue;
+        const target = theirs(view.table(targetId), hop);
         const base = column.slice(0, -'_id'.length);
         await put(`${name}.${base}`, view.table(targetId), target);
         if (!own.has(base)) {
@@ -1681,6 +1707,69 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     return out;
   }
 
+  /** A reader's list as an `email.rows` block prints it: the entry's columns, and nothing a shared link opens. */
+  async function listedAs(list: { table: ResolvedTable | null; rows: Row[] }, ctx: { forms: ReturnType<typeof valueForms>; shareCodes: ShareCodes; labels?: ChoiceLabels | undefined }): Promise<WrittenValues[]> {
+    const out: WrittenValues[] = [];
+    for (const record of list.table === null ? [] : list.rows) {
+      const one: WrittenValues = { vars: {}, withheld: new Set<string>() };
+      putValues(one, ctx, () => false, 'row', list.table!, record);
+      await namePeople(deps.meta, one);
+      out.push(one);
+    }
+    return out;
+  }
+
+  /**
+   * What the message's reader may read of it, asked now (`as-reader.ts`): the row it is about through the entry
+   * `readsAs` names, who `except` leaves out, and each list of the reader's own rows. A mail that names none of
+   * these is judged by nothing here. Whoever cannot be judged gets no mail; what cannot be asked waits.
+   */
+  async function judgedFor(
+    box: LiveOutbox,
+    ctx: { db: Kysely<SourceDatabase>; view: SnapshotView; outbox: ResolvedTable; readers: () => Promise<MailReaders> },
+    input: { producer: OutboxProducer | undefined; row: Row; blocks: readonly Record<string, unknown>[]; holder: CodeHolder | null; addressed: Addressed | null; rehearsing: boolean },
+  ): Promise<Judged | Outcome | Waiting> {
+    const { producer, row, holder, addressed, rehearsing } = input;
+    const lists = new Map<string, { table: ResolvedTable | null; rows: Row[] }>();
+    const blocks = input.blocks.filter((block) => readerRowsOf(block as never) !== null);
+    if (producer?.readsAs === undefined && producer?.except === undefined && blocks.length === 0) return { lists };
+    const notTheirs: Outcome = { status: 'skipped', error: NOT_THEIRS };
+    try {
+      const recipient = box.definition.recipient;
+      // The person whose own address it goes to; in a rehearsal the person on file, whose mail the rehearsing one reads.
+      const person = rehearsing ? (addressed?.person ?? (await rowOf(ctx.db, ctx.view, recipient.table, row[recipient.via]))) : holder?.table === recipient.table ? await rowOf(ctx.db, ctx.view, recipient.table, holder.id) : null;
+      const aboutId = producer === undefined ? undefined : referenced(ctx.view, ctx.outbox.id, producer.link);
+      const record = producer === undefined ? null : await rowOf(ctx.db, ctx.view, aboutId, row[producer.link]);
+      if (producer?.except !== undefined && record !== null && ctx.view.table(sourceOf(producer).table).id === aboutId && person !== null) {
+        if (await leftOut(ctx.db, ctx.view, producer.except, record, person[ctx.view.table(recipient.table).primaryKey[0]!])) return notTheirs;
+      }
+      if (producer?.readsAs === undefined && blocks.length === 0) return { lists };
+      const reader = person === null ? null : await (await ctx.readers()).readerOf(recipient.table, person, { rehearsing });
+      if (reader === null) return notTheirs;
+      let about: Judged['about'];
+      if (producer?.readsAs !== undefined) {
+        if (record === null || aboutId === undefined) return notTheirs;
+        const table = ctx.view.table(aboutId);
+        const shown = await reader.row(producer.readsAs, table, record);
+        if (shown === null) return notTheirs;
+        about = { table, pk: Object.fromEntries(table.primaryKey.map((column) => [column, record[column]])), row: shown };
+      }
+      for (const block of blocks) {
+        const from = storedReaderRowsSchema.safeParse(readerRowsOf(block as never));
+        if (!from.success || typeof block['id'] !== 'string') return { status: 'failed', error: LIST_UNREADABLE };
+        const { entry, under, since, orderBy, limit, except } = from.data;
+        const column = under === undefined ? undefined : box.definition.links?.[under.link];
+        if (under !== undefined && column === undefined) return { status: 'failed', error: LIST_UNREADABLE };
+        lists.set(block['id'], await reader.list({ entry, since, orderBy, limit, except, ...(under === undefined ? {} : { under: { column: under.via, value: row[column!] } }) }));
+      }
+      return { about, lists };
+    } catch (error) {
+      if (error instanceof ReaderEntryGone) return { status: 'failed', error: sentence(error.message) };
+      deps.logger?.warn({ err: error, appKey: box.appKey }, 'who may read an app email could not be asked; it waits');
+      return { wait: READER_UNASKED };
+    }
+  }
+
   /**
    * One row, made ready to go: where to, in which words — or the reason it
    * will not go (`skipped`, `failed`). Nothing is written and nothing queued
@@ -1702,6 +1791,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       forgets: TableForgets;
       /** The app's choice labels on the connection, read in a language. */
       labels?: ((locale: string) => ChoiceLabels) | undefined;
+      /** The people a mail is judged for, worked out once for a pass. */
+      readers: () => Promise<MailReaders>;
     },
     row: Row,
   ): Promise<Outcome | Prepared | Waiting> {
@@ -1833,7 +1924,11 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     const columnKey = await columnKeyOf(box, producer);
     const blankOf = heldElsewhere(box, ctx, to, addressed, columnKey);
     const rehearsal = rehearser === null ? null : rehearsalMail(box, ctx, rehearser, rehearsing, to, override.subject);
-    const { vars, withheld, read } = await variables(box, { ...ctx, forms, labels, blankOf }, row, addressed, holder, rehearsal);
+    // What its reader may read of it, before anything is written or a link is made.
+    const judged = await judgedFor(box, ctx, { producer, row, blocks: template.blocks as readonly Record<string, unknown>[], holder, addressed, rehearsing: rehearser !== null });
+    if ('status' in judged || 'wait' in judged) return judged;
+    if (producer?.onlyWithRows === true && override.body === undefined && [...judged.lists.values()].every((list) => list.rows.length === 0)) return { status: 'skipped', error: NOTHING_TO_TELL };
+    const { vars, withheld, read } = await variables(box, { ...ctx, forms, labels, blankOf }, row, addressed, holder, rehearsal, judged.about);
     // The Object link is the engine's alone, sealed: never a column's value of that name.
     delete vars[OBJECT_LINK_VARIABLE];
     if (tell !== null) Object.assign(vars, tell.vars);
@@ -1917,7 +2012,9 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     for (const block of sent.blocks) {
       if (block['block'] !== 'email.rows' || typeof block['id'] !== 'string') continue;
       const data = typeof block['data'] === 'object' && block['data'] !== null ? (block['data'] as Record<string, unknown>) : {};
-      const listed = await rowsFor(box, { ...ctx, forms, labels, blankOf }, row, data, holder, rehearsal);
+      // A reader's own rows; in a mail judged for its reader, no list is read past what they may see.
+      const own = judged.lists.get(block['id']);
+      const listed = own !== undefined ? await listedAs(own, { forms, shareCodes: ctx.shareCodes, labels }) : producer?.readsAs !== undefined || readerRowsOf(block as never) !== null ? null : await rowsFor(box, { ...ctx, forms, labels, blankOf }, row, data, holder, rehearsal);
       if (listed === null) return { status: 'failed', error: LIST_UNREADABLE };
       const names = [...requiredPlaceholders([data['row'], data['empty']])].filter((name) => name.startsWith('row.'));
       for (const one of listed) {
@@ -2042,6 +2139,18 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     let forgets: TableForgets | undefined;
     /** The app's choice labels, likewise. */
     let labels: ((locale: string) => ChoiceLabels) | undefined;
+    let asked: Promise<MailReaders> | undefined;
+    /** Who a mail is judged for: the key and its entries once a pass, what each person holds each time. */
+    const readers = (rules: TableWithholds): Promise<MailReaders> => {
+      asked ??= (async () => {
+        const [key, facts, names] = await Promise.all([deps.customerKeyOf?.(box.appKey, box.connectionId) ?? null, appFacts(box.row.manifestId), appTablesRepo(deps.meta).realNames(box.connectionId, box.appKey)]);
+        return mailReaders({ meta: deps.meta, key, manifest: facts.manifest, names, db, view, dialect, withholds: rules, now });
+      })();
+      asked.catch(() => {
+        asked = undefined;
+      });
+      return asked;
+    };
     /**
      * Sent already: it says when it went and records no failure. (A message
      * that failed keeps when it was tried, with the reason, and a person may
@@ -2173,7 +2282,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
           if (written?.queued === true) await effectOf(box, view, written.row, now);
           continue;
         }
-        const ready = await prepare(box, { db, view, outbox, zone, currency: tenant?.currency ?? null, now, shareCodes, withholds, forgets, labels }, row);
+        const ready = await prepare(box, { db, view, outbox, zone, currency: tenant?.currency ?? null, now, shareCodes, withholds, forgets, labels, readers: () => readers(withholds!) }, row);
         if ('wait' in ready) {
           // Still queued, for a later pass: this process keeps the wait, so the row does not head every batch.
           heldInMemory.hold(box.row.id, row[key], now + UNTOLD_WAIT_MS);

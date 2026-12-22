@@ -629,10 +629,11 @@ import { registerMembershipsSettleHandler } from './memberships/settle.js';
 import { registerMembershipsStrayHandler } from './memberships/stray.js';
 import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
 import { periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
-import { withdrawnChargePaid } from './memberships/give-back.js';
+import { giveBackNote, withdrawnChargePaid } from './memberships/give-back.js';
 import { pauseFeePaid } from './memberships/pauses.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
 import { plansInDatabase } from './memberships/staff.js';
+import { mayPayRecord } from './memberships/admitted.js';
 import { registerEndEveryJob } from './memberships/end-every.js';
 import { endPaidByOthers, exportMemberships, forgetMemberships, liveMemberRowsOf, liveMembershipsOf, sweepForgottenMemberships } from './memberships/privacy.js';
 import { subscriptionProviderFor } from './payments/subscription-providers.js';
@@ -2004,6 +2005,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     writes: recordWrites,
     live: () => outboxProducers.live(),
     logger: app.log,
+    // A mail that holds only what its reader may read is read through the app's own customer key.
+    customerKeyOf: (appKey, connectionId) => customerKeyOf(appKey, connectionId),
     // The app's guest side on its own host, when the operator mapped one.
     hostFor: async (appKey) => {
       const settings = app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read();
@@ -3128,7 +3131,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const membershipChanges = createMembershipChanges({ meta, enqueue: (input) => jobs.enqueue(input), registry: jobs.registry });
   // The member's own refund, whenever its charge arrives (`memberships/give-back.ts`).
   const withdrawalMoney = {
-    refund: async (attemptId: string, amount: string, key: string) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
+    refund: async (attemptId: string, amount: string, key: string) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: giveBackNote(key), requestedBy: null, byMember: true }),
     appName: async (connectionId: string, appKey: string) => (await appContact(meta, manager, appKey, connectionId).catch(() => null))?.name ?? appKey,
   };
   const membershipDeps = {
@@ -3158,6 +3161,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   registerMembershipsDailyJob(jobs.registry, {
     ...membershipDeps,
     appName: withdrawalMoney.appName,
+    // The days paid for after a member's notice, given back when it has run out.
+    giveBack: withdrawalMoney.refund,
     // An owner's refund, pre-filled when they accepted a serious reason for a later day, given when that day comes.
     refund: async (attemptId: string, amount: string, key: string) =>
       await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'A serious reason accepted: the unused part of a membership ended on the day asked.', requestedBy: null, byMember: false }),
@@ -3710,6 +3715,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     tenantConfigOf: async (connectionId) => (await connectionTenantConfig(meta, connectionId)) ?? undefined,
   });
   const publicResolver = createPublicResolver(meta, publicViews);
+  /** The key an app's customers read with on a database, resolved as the public API does; null when there is none. */
+  const customerKeyOf = async (appKey: string, connectionId: string) => {
+    const stored = await publicKeysRepo(meta).newestLiveByAppAndConnection(appKey, 'customer', connectionId);
+    return stored === null || stored.managedBy !== appKey ? null : ((await publicResolver.resolveId?.(stored.id)) ?? null);
+  };
   // The classrooms browser keys name (`public-api/classrooms.ts`): read by the public routes, reloaded by the key admin.
   const publicClassrooms = createClassroomIndex({ list: () => publicKeysRepo(meta).listWithClassrooms() });
   app.addHook('onClose', async () => publicClassrooms.close());
@@ -5594,6 +5604,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     receiptSent: (attempt) => receiptSentFor(meta, attempt),
     providerFor: paymentProviderLookup,
     cardTesting,
+    mayPay: (payable) => mayPayRecord({ meta, sources: paymentSources }, payable),
     // An install's own settings name its business while Studio's Legal texts have none.
     identity: installIdentity,
   };

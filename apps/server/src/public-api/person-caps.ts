@@ -20,14 +20,10 @@ import type { PublicChallengesRepo } from '@adminium/meta';
 import { HOUR_MS } from './anonymous-caps.js';
 import { DAY_MS } from './claim-code.js';
 import type { PublicSessionContext } from './claim.js';
+import type { PersonCaps } from './scope.js';
 
 /** The markers' purpose: creates counted per signed-in person. */
 export const PERSON_PURPOSE = 'person-create';
-
-export interface PersonCaps {
-  hour?: number | undefined;
-  day?: number | undefined;
-}
 
 /** Where one person's creates of one table are counted: a keyed hash, never who they are. */
 export function personSubject(key: Buffer, connectionId: string, table: string, person: { table: string; column: string; value: unknown }): string {

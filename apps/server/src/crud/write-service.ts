@@ -1195,7 +1195,7 @@ export async function capRefusal(
 const CLIMB_HOPS = 3;
 
 /** Where a write's rows start a chain: each total they feed, and the parents they feed it in — before and after a move. */
-function chainStarts(rules: TableRules | null, rows: readonly { record: Row | null; before: Row | null }[]): ClimbStart[] {
+export function chainStarts(rules: TableRules | null, rows: readonly { record: Row | null; before: Row | null }[]): ClimbStart[] {
   const out: ClimbStart[] = [];
   for (const rollup of rules?.rollupsInto ?? []) {
     const keys = new Map<string, unknown>();

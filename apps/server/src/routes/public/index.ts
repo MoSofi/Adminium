@@ -66,8 +66,9 @@ import { legalInstallOf, legalWordOf } from '../../legal/store.js';
 import { legalForRefs, servedLegal, serverLanguageOf } from '../../legal/served.js';
 import { LegalVersionRefused } from '../../legal/order-version.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
-import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
-import { blankOwnCopies, ownCopyTables } from '../../privacy/forget-copies.js';
+import { copyFileIds, purgeRowFiles, scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
+import { forgetChoice, forgottenFiles, ForgetStepGone, type ForgetChoice } from '../../privacy/forget-choice.js';
+import { blankOwnCopies, keptOn, ownCopyTables } from '../../privacy/forget-copies.js';
 import { parcelRowsOfPerson } from '../../privacy/forget-labels.js';
 import { eraseLabelsOfRows } from '../../shipping/labels.js';
 import { forgetHeld, heldIndex, holderTablesOn, moveHeldToAddress, reachesGiftsOnlyBySale } from '../../privacy/held-values.js';
@@ -143,6 +144,7 @@ import { registerMembershipsPublic, type MembershipsPublicDeps } from './members
 import { registerQuizPublic } from './quiz.js';
 import { registerHealthPublic, type HealthPublicDeps } from './health.js';
 import { registerProofsPublic, type ProofPublicDeps } from './proofs.js';
+import { admitted } from '../../memberships/admitted.js';
 import { CANCEL_FORM_JOB_KIND, cancelFormPayload, registerCancelFormJob, runCancelForm, type CancelFormDeps } from '../../memberships/cancel-form.js';
 import { customerFeedNonces, customerFeedOf, makeCustomerFeedToken } from '../../calendar/customer-feed.js';
 import { feedUrl } from '../../calendar/feed.js';
@@ -161,16 +163,19 @@ import { readInstant } from '../../crud/moments.js';
 import { askedChildLogin, childLoginOf, childLoginsFor, endChildLoginsFor, keepStandIn, sendChildLogin, sendChildLoginAgain, standInOf, takeBackChildLogin, tellGuardians, type ChildLogin, type WaitingLogin } from '../../public-api/child-login.js';
 import { countFamilyMail, familyMailSubject } from '../../public-api/family-mail.js';
 import { invitationExpired } from '../../crud/guardian-links.js';
-import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
+import { gatedReadOf } from '../../public-api/gated-read.js';
+import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer } from '../../public-api/holds.js';
 import { addressesOf, hashToken, normaliseToken, stillOpen, tokenClaimOf, tokenSessionOpen, type TokenClaim, type TokenGrant } from '../../public-api/token-claim.js';
 import { addOnSettingsParams, addOnSettingsReply, publicAddOnSettings } from '../../public-api/add-on-settings.js';
 import { createClassroomIndex, seatsFor, type ClassroomIndex } from '../../public-api/classrooms.js';
 import { readFileList } from '../../files/column-values.js';
+import { fileIdsIn } from '../../files/column-values.js';
 import { fileIdAsked, fileIdOf, privateFileHeaders, privateFileParams, privateFileQuery } from '../../public-api/private-file.js';
 import { carriesMadeMark, madeMarkTag, readMarked } from '../../files/made-mark.js';
 import { mediaKey } from '../../public-api/media-token.js';
 import { createDurationCache } from '../../files/media-duration.js';
-import { mediaPersonOf, registerMedia, type MediaFileOf, type MediaVideoOf } from './media.js';
+import { registerMemberPictures, type MemberPictureDeps } from './member-pictures.js';
+import { mediaPersonOf, registerMedia, type MediaFileOf, type MediaRouteDeps, type MediaVideoOf } from './media.js';
 import type { VideoService } from '../../video/service.js';
 import {
   LINK_CODE_FAILURES_DAY,
@@ -196,7 +201,7 @@ import {
   type SignInLinkDeps,
   type SignInLinkJob,
 } from '../../public-api/sign-in-link.js';
-import { gatedOnTheWay, opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type Visibility } from '../../public-api/visible-with.js';
+import { gatedOnTheWay, opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type HoldsOf, type Visibility } from '../../public-api/visible-with.js';
 import {
   CLAIM_SESSION_TTL_MS,
   KIOSK_SESSION_TTL_MS,
@@ -212,6 +217,7 @@ import { rememberLimits, deviceLabel, DEVICE_ROTATION_GRACE_MS, type RememberLim
 import { generatePublicDeviceToken, generatePublicSessionToken, hashPublishableKey, parsePublicDeviceToken, hasVisitorReach, isPhoneAppKey, keyKindOf, openPublishableKey, refusesBrowserHeaders, servedToPages } from '../../public-api/keys.js';
 import type { RequestStats } from '../../public-api/stats.js';
 import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
+import { keyFits } from '../../crud/row-reached.js';
 import { tableRulesFor, unstorableText } from '../../crud/column-rules.js';
 import { quoteNights } from '../../crud/per-night.js';
 import { loadAppParts, partsOfOwner, withOpenDoors } from '../../rbac/app-parts.js';
@@ -331,6 +337,7 @@ import {
   publicLegalReply,
   publicLegalVersionParams,
   publicErrorReply,
+  publicForgetBody,
   publicSessionReply,
   publicTextStandingReply,
   publicTextsReply,
@@ -386,6 +393,9 @@ import {
 import { parseDeskReaderKey } from '../../desk/mail/inbound.js';
 import type { DeskLinkRoutes } from '../../desk/mail/links.js';
 import type { PublicErrorCode } from './schema.js';
+import { briefMemory } from '../../public-api/brief-memory.js';
+import { pictureFileFits } from '../../public-api/picture-serve.js';
+import { pictureLinkKey } from '../../public-api/picture-token.js';
 import {
   createPublicRateLimiter,
   type KeyTicket,
@@ -393,6 +403,7 @@ import {
   type PublicLimit,
   type PublicRateLimiter,
   type RateDecision,
+  readRateFor,
 } from '../../public-api/limiter.js';
 import { rateLimitScale } from '../../config/rate-limit-scale.js';
 import { parseBearerPublishableKey, parsePublicSessionToken } from '../../public-api/keys.js';
@@ -1490,6 +1501,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   // The largest classroom any live key names at each address: what the flood guard goes by before a key is read.
   // Signed media links (`media.ts`): their own key, and the films' lengths read once each.
   const mediaSecret = mediaKey(env.ADMINIUM_SECRET);
+  const pictureSecret = pictureLinkKey(env.ADMINIUM_SECRET);
   const mediaDurations = createDurationCache();
   const classroomsUnread: { log: (error: unknown) => void } = { log: () => undefined };
   const classrooms = deps.classrooms ?? createClassroomIndex({ list: () => publicKeysRepo(meta).listWithClassrooms(), onError: (error) => classroomsUnread.log(error) });
@@ -1854,7 +1866,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      */
     const named = typeof ref === 'string' && limit !== 'public-claim' ? key.scope.byRef.get(ref) : undefined;
     const searching = opts.search === true && named?.shopper !== null && named?.shopper !== undefined;
-    const rated = searching ? { max: SHOPPER_SEARCHES_A_MINUTE, windowMs: 60_000 } : (named?.rate ?? null);
+    const listRate = readRateFor(named?.rate ?? null, { limit, app: key.managedBy !== null, verified: session?.level === 'verified' });
+    const rated = searching ? { max: SHOPPER_SEARCHES_A_MINUTE, windowMs: 60_000 } : listRate;
     const bucket = searching && typeof ref === 'string' ? `${ref}#search` : opts.bucket;
     if (rated !== null && typeof ref === 'string') {
       const cost = opts.cost ?? 1;
@@ -1867,7 +1880,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         return null;
       }
       // A search spends the list's own counter as well as its own: never more reads of the list than the list allows.
-      if (searching && named?.rate !== null && named?.rate !== undefined && !admit(reply, limiter.hitEndpoint({ ...counted, ref, kind: key.kind }, named.rate, cost))) return null;
+      if (searching && listRate !== null && !admit(reply, limiter.hitEndpoint({ ...counted, ref, kind: key.kind }, listRate, cost))) return null;
       if (!admit(reply, limiter.hitEndpoint({ ...counted, ref: bucket ?? ref, kind: key.kind }, rated, cost))) return null;
     } else if (!admit(reply, limiter.hit(counts, counted))) {
       return null;
@@ -2288,6 +2301,34 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     fail(reply, 409, 'PUBLIC_LIMIT_REACHED', per === 'hour' ? 'You have made as many of these as one person can in an hour. Please try again later.' : 'You have made as many of these as one person can in a day. Please try again tomorrow.', { per });
 
   /**
+   * What the person of this request holds, for any resource of the key open
+   * only to holders: worked out once each, as that resource's own read asks it.
+   */
+  const holdsOfRequest = (
+    request: FastifyRequest,
+    ok: { key: ResolvedKey; session: PublicSessionContext | null },
+    on: { view: SnapshotView; db: Kysely<SourceDatabase>; dialect: Dialect },
+  ): HoldsOf => {
+    const { view, db, dialect } = on;
+    const answers = new Map<string, Promise<HoldsAnswer>>();
+    const ask = async (resource: CompiledResource): Promise<HoldsAnswer> => {
+      if (resource.holds === undefined) return { kind: 'none' };
+      const claimed = ok.session === null || ok.session.kind === 'token' ? null : await claimedRowOf(ok);
+      const identity = ok.session === null ? undefined : ok.key.scope.byRef.get(ok.session.grant.ref);
+      const customerKey = claimed === null || identity === undefined ? null : rowKeyOf(view.table(identity.table), claimed);
+      const rehearsal = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
+      const zone = ok.key.scope.timezone;
+      const now = Date.now();
+      return holdingOf(resource.holds, { meta, db: db as never, view, dialect, connectionId: ok.key.connectionId, appKey: ok.key.managedBy, customerKey, rehearsing: rehearsal, now, timezone: zone, target: gatedReadOf(ok.key.scope, view, now) });
+    };
+    return (resource) => {
+      const known = answers.get(resource.ref) ?? ask(resource);
+      answers.set(resource.ref, known);
+      return known;
+    };
+  };
+
+  /**
    * Whether a signed-in person already holds as many open rows as the
    * endpoint's `maxOpen` allows: rows of theirs whose column is one of the
    * values (and, with `upcoming`, still ahead). Not asked without a session.
@@ -2406,6 +2447,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       themself?: true;
       /** A list or one row: the reads that hold a screen's entry to its staff member's rows (`ofStaff`). Any other door answers as for an unknown ref. */
       ofStaff?: true;
+      /** A signed link in use: the code that unlocked its row was typed when it was handed out, and a player sends none. */
+      unlocked?: true;
     } = {},
   ) => {
     const resource = ok.key.scope.byRef.get(ref);
@@ -2509,7 +2552,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * chain is, for this session — else the one 404, the same answer as an
      * unknown ref.
      */
-    const visibility = visibilityOf({ scope: ok.key.scope, resource, session: ok.session, view });
+    // Whether the parent's own gate lets the person in is asked below, once the database answers: until then, only the way there.
+    const parentGate = parentOf(resource)?.holds === true ? ok.key.scope.byRef.get(parentOf(resource)!.ref) : undefined;
+    let visibility = visibilityOf({ scope: ok.key.scope, resource, session: ok.session, view, ...(parentGate === undefined ? {} : { held: { kind: 'full' } }) });
     if (!visibility.reachable) {
       fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
       return null;
@@ -2577,7 +2622,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       return null;
     }
     // Rows read only with the code that unlocks them: none without one, and a code that misses is a guess spent.
-    const unlocked = resource.unlockBy === null || resource.unlockBy === undefined ? null : await unlockedOnly(request, reply, ok, resource, view, table, db);
+    const unlocked = resource.unlockBy === null || resource.unlockBy === undefined || opts.unlocked === true ? null : await unlockedOnly(request, reply, ok, resource, view, table, db);
     if (unlocked === false) return null;
     /*
      * Open only to a person who holds something: a current membership, or a
@@ -2585,35 +2630,32 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * and the app's rows, so it answers while payments are off; a row's own
      * link is no person. A read sees only the rows their plans cover.
      */
+    const holdsOf = holdsOfRequest(request, ok, { view, db, dialect });
     let holding: HoldsAnswer | null = null;
     // With `changes`, an update, a replace and a delete are gated as well: only a held row is changed.
     const gatedAction = action === 'read' || action === 'create' || action === 'batch' || (resource.holds?.changes === true && (action === 'update' || action === 'replace' || action === 'delete'));
     if (resource.holds !== undefined && gatedAction && opts.bypassClaimGate !== true) {
-      const claimed = ok.session === null || ok.session.kind === 'token' ? null : await claimedRowOf(ok);
-      const identity = ok.session === null ? undefined : ok.key.scope.byRef.get(ok.session.grant.ref);
-      const customerKey = claimed === null || identity === undefined ? null : rowKeyOf(view.table(identity.table), claimed);
-      const rehearsal = (await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) })) !== null;
-      const zone = ok.key.scope.timezone;
-      const now = Date.now();
-      /*
-       * `via`: the key's gated read of the table the row names (its filters as of now): the entry it names by its
-       * ref, else the one entry of that table on the key that reads and holds. The install check keeps it to one.
-       */
-      const target = (tableId: string, ref?: string): HoldsTarget | null => {
-        const named = ref === undefined ? undefined : ok.key.scope.byRef.get(ref);
-        const found = ref === undefined ? [...ok.key.scope.byRef.values()].filter((one) => one.table === tableId && one.holds !== undefined && one.actions.has('read')) : named === undefined ? [] : [named];
-        if (found.length !== 1) return null;
-        const gated = found[0]!;
-        // A named entry reads that table with holds too, or it holds nothing.
-        if (gated.table !== tableId || gated.holds === undefined || !gated.actions.has('read')) return null;
-        return { holds: gated.holds!, where: mandatoryAt(gated.where, view.table(tableId), zone, new Date(now)) };
-      };
-      holding = await holdingOf(resource.holds, { meta, db: db as never, view, dialect, connectionId: ok.key.connectionId, appKey: ok.key.managedBy, customerKey, rehearsing: rehearsal, now, timezone: zone, target });
+      holding = await holdsOf(resource);
       if (holding.kind === 'none') {
         fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
         return null;
       }
       // What a person holds is theirs alone: never kept by a browser or a cache.
+      personal.add(request);
+    }
+    // Rows seen only with a parent open to holders: both gates hold, on every door and every action.
+    let parentHolding: HoldsAnswer | null = null;
+    if (parentGate !== undefined) {
+      parentHolding = await holdsOf(parentGate);
+      if (parentHolding.kind === 'none') {
+        fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
+        return null;
+      }
+      visibility = visibilityOf({ scope: ok.key.scope, resource, session: ok.session, view, held: parentHolding });
+      if (!visibility.reachable) {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        return null;
+      }
       personal.add(request);
     }
     return {
@@ -2624,6 +2666,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       dialect,
       /** What the person holds, on an entry open only to holders: a create's row must be one of it. */
       holding,
+      /** What gave the person these rows: a membership's first access is told by it. */
+      gave: holding ?? parentHolding,
+      holdsOf,
       visibility: (resource.ofStaff === true ? { ...visibility, rows: await staffRowsTest(meta, ok.key.connectionId, view, table.id, request.user!.id) } : visibility) as Visibility & { reachable: true },
       /** Switched off in the app's settings, told only to a caller that deferred it: a retry may still replay. */
       switchedOff,
@@ -3076,7 +3121,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
 
         await touchKey(ok.key.keyId);
         // Rows a membership opened, read: its first access (a recorded plan's withdrawal ends there, with consent).
-        await firstAccessOf(meta, found.holding, result.data.length, Date.now());
+        await firstAccessOf(meta, found.gave, result.data.length, Date.now());
         // The rows a rule's linked conditions read (a ticket's order), for this page.
         await withheld.prepare(db, result.data);
         // Instants a caller elsewhere can read (SQLite keeps the server's wall clock).
@@ -3341,7 +3386,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (row === undefined) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such record.');
 
         await touchKey(ok.key.keyId);
-        await firstAccessOf(meta, found.holding, 1, Date.now());
+        await firstAccessOf(meta, found.gave, 1, Date.now());
         countRowView(request, request.params.id, found.resource, found.table.id, ok);
         await withheld.prepare(found.db, [row]);
         // An order whose price an add-on lowers says which reductions it took, as its save said: read off the rows kept for it.
@@ -4125,7 +4170,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             if (node.at.length === 0) rootRow = row;
             const unlocked = (reader: CompiledResource) => unlockedByRow(db, view, reader, table, rootRow, new Date(), ok.key.scope.timezone);
             // Every row a guest's value points at is one a read of this key shows them.
-            await judgeReadable({ db, dialect, view, scope: ok.key.scope, session: ok.session, table: of, values: row, columns: new Set([...(sent.get(place(node.at)) ?? [])].filter((c) => writableAt(node.at).has(c))), share: !dry, unlocked });
+            await judgeReadable({ db, dialect, view, scope: ok.key.scope, session: ok.session, holdsOf: found.holdsOf, table: of, values: row, columns: new Set([...(sent.get(place(node.at)) ?? [])].filter((c) => writableAt(node.at).has(c))), share: !dry, unlocked });
             const agrees = node.at.length === 0 ? (resource.agrees ?? []) : (entryAt(node.at)?.agrees ?? []);
             if (agrees.length === 0) return;
             const parentTable = node.at.length === 0 ? null : node.at.length === 2 ? table : tableOf(entryAt(node.at.slice(0, 2))!.table);
@@ -4340,7 +4385,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
            * told to anyone it says who holds a seat in another company's. The
            * write checks the reference again, inside its own transaction.
            */
-          const theirs = await referencesAllowed({ db: found.db as never, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, resource: found.resource, table: found.table, values, supplied: new Set(Object.keys(request.body.values)) });
+          const theirs = await referencesAllowed({ db: found.db as never, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, holdsOf: found.holdsOf, resource: found.resource, table: found.table, values, supplied: new Set(Object.keys(request.body.values)) });
           if (!theirs) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           const refusal = await inviteRefusal({ db: found.db as never, view: found.view, dialect: found.dialect }, seatPlace, purchase, email, Date.now());
           if (refusal !== null) return fail(reply, 409, 'PUBLIC_SEATS_REFUSED', SEAT_REFUSALS[refusal], { reason: refusal });
@@ -4406,7 +4451,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                      */
                     const supplied = new Set(Object.keys(request.body.values));
                     const allowed = (db: Kysely<SourceDatabase>, row: Row) =>
-                      referencesAllowed({ db, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, resource: found.resource, table: found.table, values: row, supplied });
+                      referencesAllowed({ db, dialect: found.dialect, view: found.view, scope: ok.key.scope, session: ok.session, holdsOf: found.holdsOf, resource: found.resource, table: found.table, values: row, supplied });
                     let child = null as Row | null;
                     /*
                      * A child on a table with a limit (a parking space by the night):
@@ -5415,6 +5460,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                   view: found.view,
                   scope: ok.key.scope,
                   session: ok.session,
+                  holdsOf: found.holdsOf,
                   resource,
                   table,
                   values: row.values,
@@ -6579,28 +6625,14 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * row read as the private file route above reads it; the link itself is
      * served to a player that sends no header.
      */
-    const mediaFileOf = async (
-      request: FastifyRequest,
-      reply: FastifyReply,
-      ok: { key: ResolvedKey; session: PublicSessionContext | null },
-      ref: string,
-      rowId: string,
-      column: string,
-    ): Promise<MediaFileOf | MediaVideoOf | null | 'replied'> => {
-      const found = await resolveResource(request, reply, ok, ref, 'read');
-      if (found === null) return 'replied';
-      if (!(found.resource.media ?? []).includes(column)) return null;
-      let pk;
+    type FoundRows = NonNullable<Awaited<ReturnType<typeof resolveResource>>>;
+    /** One column of one row, as its entry's list would show it to this reader; undefined for a row they may not read. */
+    const columnOfRow = async (found: FoundRows, ok: { key: ResolvedKey; session: PublicSessionContext | null }, rowId: string, column: string): Promise<{ pk: ReturnType<typeof parseRecordId>; value: unknown } | undefined> => {
       try {
-        pk = parseRecordId(found.table, rowId);
-      } catch {
-        return null;
-      }
-      const byKey: RecordFilter[] = Object.entries(pk).map(([name, value]) => ({ column: name, op: 'eq', value }) as RecordFilter);
-      const keyFilter: RecordFilter = byKey.length === 1 ? (byKey[0] as RecordFilter) : { and: byKey };
-      let value: unknown;
-      const withheld = withholding(found.resource, ok.key.scope, ok.session, found.view, found.table, await declaredWithholds(ok.key.connectionId, found.resource), ok.key.purpose);
-      try {
+        const pk = parseRecordId(found.table, rowId);
+        const byKey: RecordFilter[] = Object.entries(pk).map(([name, value]) => ({ column: name, op: 'eq', value }) as RecordFilter);
+        const keyFilter: RecordFilter = byKey.length === 1 ? (byKey[0] as RecordFilter) : { and: byKey };
+        const withheld = withholding(found.resource, ok.key.scope, ok.session, found.view, found.table, await declaredWithholds(ok.key.connectionId, found.resource), ok.key.purpose);
         const result = await runList({
           db: readerFor(found, found.table, found.visibility),
           view: found.view,
@@ -6613,11 +6645,48 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           exposeColumns: [...new Set([column, ...withheld.expose])],
         });
         const row = result.data[0];
-        if (row !== undefined) await withheld.prepare(found.db, [row]);
-        value = row === undefined ? undefined : withheld.apply(row)[column];
+        if (row === undefined) return undefined;
+        await withheld.prepare(found.db, [row]);
+        return { pk, value: withheld.apply(row)[column] };
       } catch {
-        return null;
+        return undefined;
       }
+    };
+
+    /**
+     * What a signed link asks each time it is used: does its session still read that row through the entry, and does
+     * the row still name the file. The entry's gate (the claim, the membership, the parent) is asked once for
+     * everything one page shows, and shared for two seconds; nothing a request itself says (a child to act for) is
+     * read, or one asking could answer for another.
+     */
+    const linkGates = briefMemory<FoundRows | null>();
+    const linkRows = briefMemory<readonly string[]>();
+    const namedNow: MediaRouteDeps['namedNow'] = (request, ok, { ref, rowId, column }) => {
+      const reader = JSON.stringify([ok.key.keyId, ok.session?.id ?? null, ref]);
+      return linkRows.ask(JSON.stringify([reader, rowId, column]), async () => {
+        const unread = { code: () => unread, send: () => unread, header: () => unread, status: () => unread } as unknown as FastifyReply;
+        const found = await linkGates.ask(reader, () => resolveResource(request, unread, ok, ref, 'read', { unlocked: true, themself: true }));
+        if (found === null) return [];
+        const value = (await columnOfRow(found, ok, rowId, column))?.value;
+        const one = fileIdOf(value);
+        return one === null ? fileIdsIn(value) : [one];
+      });
+    };
+
+    const mediaFileOf = async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+      ok: { key: ResolvedKey; session: PublicSessionContext | null },
+      ref: string,
+      rowId: string,
+      column: string,
+    ): Promise<MediaFileOf | MediaVideoOf | null | 'replied'> => {
+      const found = await resolveResource(request, reply, ok, ref, 'read');
+      if (found === null) return 'replied';
+      if (!(found.resource.media ?? []).includes(column)) return null;
+      const read = await columnOfRow(found, ok, rowId, column);
+      if (read === undefined) return null;
+      const { pk, value } = read;
       const entityTable = auditEntityKeyPart(found.table.id);
       const entityId = auditEntityKeyPart(pkLabel(found.table, pk));
       // A film on the video service: played only for the record and column it was uploaded for.
@@ -6647,15 +6716,49 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       await touchKey(ok.key.keyId);
       return { file, mail, resource: found.resource, entityTable, entityId };
     };
-    registerMedia(app as unknown as FastifyInstance, {
-      meta,
-      storage: deps.storage,
-      signingKey: mediaSecret,
-      durations: mediaDurations,
-      limiter,
-      gate: (request, reply, limit) => gate(request, reply, limit),
-      fileOf: mediaFileOf,
-      video: deps.video,
+    /** The rows of a page whose pictures a signed-in reader asks for: those they may read, and the files each names. */
+    const picturedRows: MemberPictureDeps['rowsOf'] = async (request, reply, ok, ref, column, ids) => {
+      const found = await resolveResource(request, reply, ok, ref, 'read');
+      if (found === null) return 'replied';
+      const asked = new Map<string, string>();
+      const keys: RecordFilter[] = [];
+      for (const id of ids) {
+        try {
+          const pk = parseRecordId(found.table, id);
+          const label = pkLabel(found.table, pk);
+          // One id that is no key of this table must not cost the page its other pictures.
+          if (asked.has(label) || !keyFits(found.table, pk)) continue;
+          asked.set(label, id);
+          const parts = Object.entries(pk).map(([name, value]) => ({ column: name, op: 'eq', value }) as RecordFilter);
+          keys.push(parts.length === 1 ? parts[0]! : { and: parts });
+        } catch {
+          // No key of this table: a row like any other that is not there.
+        }
+      }
+      if (keys.length === 0) return [];
+      const withheld = withholding(found.resource, ok.key.scope, ok.session, found.view, found.table, await declaredWithholds(ok.key.connectionId, found.resource), ok.key.purpose);
+      const these: RecordFilter = keys.length === 1 ? keys[0]! : { or: keys };
+      const result = await runList({
+        db: readerFor(found, found.table, found.visibility),
+        view: found.view,
+        table: found.table,
+        params: { limit: keys.length, count: 'none' },
+        canReadPii: false,
+        dialect: found.dialect,
+        mandatory: combinePredicates(found.predicate, these) ?? these,
+        ...heldAs(found.resource),
+        exposeColumns: [...new Set([...found.table.primaryKey, column, ...withheld.expose])],
+      });
+      await withheld.prepare(found.db, result.data);
+      const read = new Map(result.data.map((row) => [pkLabel(found.table, row), withheld.apply(row)[column]]));
+      return [...asked].flatMap(([label, id]) => {
+        const value = read.get(label);
+        const one = fileIdOf(value);
+        const files = one === null ? fileIdsIn(value) : [one];
+        return files.length === 0 ? [] : [{ asked: id, tableId: found.table.id, entityId: label, files }];
+      });
+    };
+    const linkDoor: Pick<MediaRouteDeps, 'keyById' | 'keyRefusal' | 'sessionAlive'> = {
       keyById: async (keyId) => {
         const key = (await resolver.resolveId?.(keyId)) ?? null;
         return key === null ? null : withOpenDoors(meta, key);
@@ -6671,9 +6774,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       },
       sessionAlive: async (request, sessionId, key, resource) => {
         const row = await sessions.findById(sessionId);
-        if (row === null || row.keyId !== key.keyId) return false;
+        if (row === null || row.keyId !== key.keyId) return null;
         const session = sessionOfRow(row);
-        if (session === null) return false;
+        if (session === null) return null;
         /*
          * The link is a bearer pass the session minted; the session's own token never comes back through the gate
          * while it plays. So each piece asks of the session what the gate asks of every request: still its person's
@@ -6682,16 +6785,54 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
          */
         if (!(await sessionStillHeld(key, session))) {
           await sessions.remove(row.tokenHash);
-          return false;
+          return null;
         }
-        if (!(await audienceHolds(request, key, session, resource))) return false;
+        if (!(await audienceHolds(request, key, session, resource))) return null;
         // A film that plays is a session in use: it slides as a request through the gate does.
         if (sessionTouches.due(session.id) && !(await keepSession(key, session, slidesFromOf(session), Date.now()))) {
           await sessions.remove(row.tokenHash);
+          return null;
+        }
+        return session;
+      },
+    };
+    registerMemberPictures(app as unknown as FastifyInstance, {
+      meta,
+      storage: deps.storage,
+      signingKey: pictureSecret,
+      limiter,
+      gate: (request, reply, ref) => gate(request, reply, 'public-read', { bucket: `${ref}#pictures` }),
+      rowsOf: picturedRows,
+      namedNow,
+      belongs: async (file, key, resource, rowId) => {
+        const view = await viewFor(key.connectionId);
+        if (view === null) return false;
+        try {
+          const table = view.table(resource.table);
+          return pictureFileFits(file, { connectionId: key.connectionId, tableId: table.id, entityId: pkLabel(table, parseRecordId(table, rowId)) });
+        } catch {
           return false;
         }
-        return true;
       },
+      pageAllowed: (origin) => allowed.has(origin),
+      ...linkDoor,
+      isEnabled,
+      admit,
+      fail,
+      preflight,
+      personal: (request) => personal.add(request),
+    });
+    registerMedia(app as unknown as FastifyInstance, {
+      meta,
+      storage: deps.storage,
+      signingKey: mediaSecret,
+      durations: mediaDurations,
+      limiter,
+      gate: (request, reply, limit) => gate(request, reply, limit),
+      fileOf: mediaFileOf,
+      namedNow,
+      video: deps.video,
+      ...linkDoor,
       mailFileServed: deps.mailFileServed,
       seatsAt: (ip) => classrooms.seatsAt(ip),
       applyCors,
@@ -8341,6 +8482,19 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           return { customerKey: rowKeyOf(account.found.table, account.row), email };
         },
         buyerRefused,
+        admitted: (entry, who) => admitted({ meta, sources: wired.signup.sources, ...(wired.signup.now === undefined ? {} : { now: wired.signup.now }) }, entry, who),
+        quietPerson: async (_request, ok) => {
+          const session = ok.session;
+          const claim = ok.key.scope.claim;
+          if (session === null || session.kind === 'token' || session.level !== 'verified' || claim === null || claim === undefined || session.grant.ref !== claim.ref) return null;
+          const view = await viewFor(ok.key.connectionId);
+          const identity = ok.key.scope.byRef.get(session.grant.ref);
+          if (view === null || identity === undefined) return null;
+          const { db } = await manager.data(ok.key.connectionId);
+          const table = view.table(identity.table);
+          const rows = (await db.selectFrom(table.id).selectAll().where((eb) => eb(db.dynamic.ref(session.grant.column), '=', session.grant.value as never)).limit(2).execute()) as Row[];
+          return rows.length === 1 ? rowKeyOf(table, rows[0]!) : null;
+        },
         childOf: (_request, reply, ok, child) => followedChild(reply, ok, child),
         readTable: async (request, ok, table) => {
           const resource = [...ok.key.scope.byRef.values()].find((one) => one.table === table && one.actions.has('read') && one.kind === 'records');
@@ -8734,6 +8888,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * and told to the rules as a forgetting; every session ends (saying why),
      * every open sign-in link is taken back, and the old address gets one last
      * email saying so. Only a session that proved the mailbox moments ago may.
+     *
+     * Where the app lets them say what becomes of what they made
+     * (`forget.choices`), the delete carries their answer: refused without
+     * one, before anything is changed, and never answered for them.
      */
     app.options('/public/account', { schema: { hide: true } }, preflight);
     app.delete(
@@ -8741,7 +8899,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       {
         config: { rateLimitBucket: 'public', audit: audited('rbac') },
         schema: {
-          response: { 200: publicRecordReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply },
+          body: publicForgetBody,
+          response: { 200: publicRecordReply, 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply },
         },
       },
       async (request, reply) => {
@@ -8752,6 +8911,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const { found, session, row } = person;
         const forget = found.resource.forget ?? null;
         if (forget === null) return fail(reply, 403, 'PUBLIC_CLAIM_UNAVAILABLE', 'This key does not support claims.');
+        const answers = Object.keys(forget.choices ?? {});
+        const answer = (request.body as { choice?: string } | null | undefined)?.choice;
+        if (answers.length > 0 ? answer === undefined || !answers.includes(answer) : answer !== undefined) {
+          return fail(reply, 400, 'PUBLIC_FORGET_CHOICE', answers.length > 0 ? 'Say what becomes of what you made.' : 'There is nothing to choose here.', { choices: answers });
+        }
         const now = Date.now();
         if (!(await freshlyProved(session, now))) return fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
         if (row === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
@@ -8763,6 +8927,25 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (deps.memberships?.endPaidByOthers !== undefined && found.table.primaryKey.length === 1) {
           const ended = await deps.memberships.endPaidByOthers([{ connectionId: ok.key.connectionId, table: found.table.id, key: rowKeyOf(found.table, row) }]);
           if (ended.away > 0) return fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'This cannot be done right now. Try again later.');
+        }
+        // What they chose, held against the tables as they are now, before anything is changed.
+        let chosen: ForgetChoice | null = null;
+        if (answer !== undefined) {
+          try {
+            chosen = forgetChoice({
+              view: found.view,
+              dialect: found.dialect,
+              person: found.table,
+              personKey: row[found.table.primaryKey[0]!],
+              steps: forget.choices![answer]!,
+              kept: await keptOn(meta, ok.key.connectionId, found.view),
+              currency: () => Promise.resolve(ok.key.scope.currency),
+            });
+          } catch (error) {
+            if (!(error instanceof ForgetStepGone)) throw error;
+            request.log.warn({ err: error }, 'what a person chose about what they made cannot be done');
+            return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+          }
         }
         const oldAddress = row[person.claim.email];
         const values: Row = {};
@@ -8822,6 +9005,16 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           }
         }
+        // Somebody with a great many rows: most of them now, a part at a time, so the last transaction holds few.
+        if (chosen !== null) {
+          try {
+            if (!(await chosen.before(found.db))) return busy(reply);
+          } catch (error) {
+            request.log.warn({ err: error }, 'what a forgotten person made could not be changed');
+            if (lostRace(error)) return busy(reply);
+            return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+          }
+        }
         // A yes they gave is withdrawn, by them, before the column that held it is emptied: the log never says yes for a forgotten person.
         await deps.peopleConsent?.withdrawOnForget({ connectionId: ok.key.connectionId, view: found.view, table: found.table, row, columns: forget.columns });
         // The app's word: their copies on the rows linked to them go in the same transaction as their own row. Without it, only a copy marked to go in any case.
@@ -8838,11 +9031,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             target: { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone },
             pk,
             values,
-            ...(ownCopies.length === 0 && heldNames === null
+            ...(ownCopies.length === 0 && heldNames === null && chosen === null
               ? {}
               : {
                   inside: async (db: Kysely<SourceDatabase>) => {
                     blanked = await blankOwnCopies(db, found.dialect, ownCopies, row[found.table.primaryKey[0]!], erasedName);
+                    await chosen?.inside(db);
                     if (heldAddress !== null && heldNames !== null) {
                       const asker = { address: heldAddress, key: installedCustomerKey(ok.key.connectionId, heldAddress), person: { table: found.table, key: row[found.table.primaryKey[0]!] } };
                       heldKept = (await forgetHeld(db, found.dialect, found.view, heldNames, heldTables, asker, now)).kept;
@@ -8869,6 +9063,18 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           if (error instanceof LegalVersionRefused) return legalRefused(reply, error);
           throw error;
         }
+        if (chosen !== null) {
+          for (const table of new Set(chosen.written.map((one) => one.table.id))) invalidateWidgetData(app, ok.key.connectionId, table);
+          // The files those rows let go of: out of reach at once, then deleted. One that cannot be deleted now is in the bin, whose sweep tries again.
+          try {
+            const files = await copyFileIds(meta, forgottenFiles(ok.key.connectionId, chosen.written));
+            for (const id of files) await filesRepo(meta).markDeleted(id, now);
+            if (deps.storage !== undefined) await purgeRowFiles(meta, deps.storage, files, now);
+          } catch (error) {
+            request.log.warn({ err: error }, 'a forgotten person\'s files could not all be deleted');
+          }
+          blanked = [...blanked, ...chosen.written.map((one) => ({ table: one.table.id, key: one.key }))];
+        }
         // Those rows were written without an announcement, now committed: what they put in staff calendars is written again, nameless.
         if (blanked.length > 0) {
           await deps.calendars?.onErased({ address: '', rows: blanked.map((one) => ({ connectionId: ok.key.connectionId, ...one })) }).catch((error: unknown) => {
@@ -8886,11 +9092,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const ownKey = rowKeyOf(found.table, row);
           const copied = new Map<string, Set<string>>();
           for (const copy of ownCopies) copied.set(copy.table.id, new Set([...(copied.get(copy.table.id) ?? []), ...copy.columns.keys()]));
-          const byTable = new Map<string, string[]>();
-          for (const one of blanked) byTable.set(one.table, [...(byTable.get(one.table) ?? []), one.key]);
+          for (const one of chosen?.written ?? []) copied.set(one.table.id, new Set([...(copied.get(one.table.id) ?? []), ...one.emptied]));
+          const byTable = new Map<string, Set<string>>();
+          for (const one of blanked) byTable.set(one.table, (byTable.get(one.table) ?? new Set<string>()).add(one.key));
           const images: ImageTarget[] = [
             { connectionId: ok.key.connectionId, table: found.table.id, keys: [ownKey], columns: new Map([[ownKey, [...forget.columns]]]), own: true },
-            ...[...byTable].map(([table, keys]): ImageTarget => ({ connectionId: ok.key.connectionId, table, keys, columns: new Map(keys.map((key) => [key, [...(copied.get(table) ?? [])]])), own: false })),
+            ...[...byTable].map(([table, keys]): ImageTarget => ({ connectionId: ok.key.connectionId, table, keys: [...keys], columns: new Map([...keys].map((key) => [key, [...(copied.get(table) ?? [])]])), own: false })),
           ];
           const removedImages = await scrubRemovedRows(meta, images, []);
           await scrubAuditImages(meta, [...images, ...removedImages.copies]);

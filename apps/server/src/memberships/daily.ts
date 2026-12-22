@@ -7,6 +7,8 @@
  *   - a trial with no card ends at its end (a join still open at the service
  *     keeps it, until that sign-up ends);
  *   - `cancelling` ends once it is paid through;
+ *   - one whose member's notice has run out (`notice-end.ts`) ends then, and
+ *     what is paid for after it is given back (`give-back.ts`);
  *   - a pay-link member who asked on the cancel page to end on a later day
  *     (`ends_on`) is cancelled once the period that reaches it is paid; so is
  *     one bound to a later end at a service that ends only at once;
@@ -49,14 +51,15 @@ import { membershipsRepo, type EnqueueJobInput, type Membership, type Membership
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
-import { cancelAtEnd } from './actions.js';
+import { cancelAtEnd, endByNotice } from './actions.js';
+import { giveNoticeBack } from './give-back.js';
 import { billStart, renewLink, RENEW_DAYS_DEFAULT, startLink } from './link.js';
 import { healLostCancels } from './lost-cancels.js';
 import { beforeStart, termStart } from './terms.js';
 import { PRICE_SWAP_LEAD_MS, swapPrice } from './staff.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { entryOf, lastPeriodPaid, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
-import { DAY_MS, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
+import { DAY_MS, isEnding, noticeIsOver, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
 import { ukCovers, ukNoticesOf, type UkNoticeDeps } from './uk.js';
 import { sendUsPriceNotice } from './price-consent.js';
 import { tellRequests } from './request-rows.js';
@@ -69,6 +72,7 @@ export const MEMBERSHIPS_DAILY_SCHEDULE = 'memberships-daily';
 export const MEMBERSHIPS_DAILY_CRON = '0 * * * *';
 /** A sign-up nobody finished (a pay link unpaid, a service's page with no end of its own). */
 export const STALE_PENDING_MS = 2 * DAY_MS;
+const HOUR_MS = 3_600_000;
 /** Memberships read per page. */
 const PAGE = 200;
 
@@ -76,6 +80,8 @@ export type MembershipsDailyDeps = SettleDeps &
   Pick<UkNoticeDeps, 'contact' | 'logger'> & {
     /** A refund an owner pre-filled when accepting a serious reason for a later day, given when that day comes. */
     refund?: RefundFn | undefined;
+    /** The days paid for after a notice, given back when it has run out (`give-back.ts`). */
+    giveBack?: RefundFn | undefined;
     /** An app's name as staff know it, where they are told of money owed back. */
     appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined;
   };
@@ -105,13 +111,15 @@ export interface MembershipsDailyTally {
   failed: number;
 }
 
-type Due = 'start' | 'end' | 'past-due' | 'settle' | 'renew' | 'pause' | 'price' | 'ends-on' | null;
+type Due = 'notice' | 'start' | 'end' | 'past-due' | 'settle' | 'renew' | 'pause' | 'price' | 'ends-on' | null;
 
 /** What time asks of one membership now. */
 export function dueOf(membership: Membership, now: number, renewDaysBefore: number | null = null): Due {
   const { status, way } = membership;
   const stale = membership.signupExpiresAt === null ? membership.createdAt + STALE_PENDING_MS <= now : membership.signupExpiresAt <= now;
   const paidOut = membership.paidThrough !== null && membership.paidThrough <= now;
+  // A member's notice has run out, before what is paid for does.
+  if (noticeIsOver(membership, now)) return 'notice';
   if (way === 'provider') {
     if (status === 'pending') return stale ? (membership.signupRef === null ? 'end' : 'settle') : null;
     if (status === 'trialing') return membership.trialEndsAt !== null && membership.trialEndsAt <= now && (membership.subscriptionRef !== null || stale) ? 'settle' : null;
@@ -216,6 +224,12 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   tally.failed += (await tellRequests(deps, connectionId)).failed;
   // A bank debit on its way when its member withdrew, with no word from the service since: asked again for two months.
   for (const one of await repo.withdrawnSince(connectionId, now() - 60 * DAY_MS)) {
+    // Ended by its notice, and the server stopped before the money was seen to: now.
+    if (one.withdrawal === 'notice' && one.noticeEnd !== null && !(await repo.noticeSent(one.id, 'notice-refund', one.noticeEnd))) {
+      await giveNoticeBack({ ...deps, refund: deps.giveBack ?? (async () => false) }, one).catch(() => {
+        tally.failed += 1;
+      });
+    }
     if (one.way !== 'provider' || !(await repo.periodsOf(one.id)).some((period) => period.state === 'due' && period.providerRef !== null)) continue;
     await settleMembership(deps, one.id).catch(() => undefined);
   }
@@ -235,7 +249,13 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
   const due = dueOf(membership, at, settings.renewDaysBefore);
   // A start cut short between its move and its bill: billed now.
   if (due === null && membership.way === 'link' && membership.status === 'past_due' && membership.startsAt !== null && membership.paidThrough === null) await billStart(deps, entry, membership, at);
-  if (due === 'settle') {
+  // A day left by a cancel that never reached the service: the membership goes on, and the day would end a later cancel at once.
+  if (due === null && membership.noticeEnd !== null && !isEnding(membership) && membership.updatedAt <= at - HOUR_MS) await repo.move(membership.id, membership.version, { noticeEnd: null }, at);
+  if (due === 'notice') {
+    const ended = await endByNotice({ ...deps, refund: deps.giveBack ?? (async () => false) }, entry, membership, membership.noticeEnd!);
+    if (ended.ok) tally.ended += 1;
+    else tally.away += 1;
+  } else if (due === 'settle') {
     const outcome = await settleMembership(deps, membership.id).catch((error: unknown) => {
       if (error instanceof ServiceAway) return null;
       throw error;
@@ -263,7 +283,7 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
   } else if (due === 'renew') {
     if ((await renewLink(deps, entry, membership, settings.renewDaysBefore, at)) === 'written') tally.renewed += 1;
   } else if (due === 'ends-on' && membership.way === 'provider') {
-    const told = await cancelAtEnd(deps, entry, membership, null);
+    const told = await cancelAtEnd(deps, entry, membership, null, membership.noticeEnd);
     if (told.ok) tally.settled += 1;
     else tally.away += 1;
   } else if (due === 'ends-on') {

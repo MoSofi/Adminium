@@ -88,7 +88,7 @@ import type { Dialect } from '@adminium/engine';
 import { EACH_MOST, isTextKind, removalTableOf, EVERY_ROWS_MOST, STAFF_MOST, resendAddressOf, sameDecimal, type Outbox, type OutboxProducer, type SettingSource } from '@adminium/manifest';
 import { eachRecipients } from './each.js';
 import { staffRecipients, type StaffRecipient } from './staff-recipients.js';
-import { clockMoment } from './clock-moment.js';
+import { clockMoment, clockOf } from './clock-moment.js';
 import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, membershipsRepo, outboxDayCountsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
 import { dayKey } from '../sms/send/policy.js';
 
@@ -121,6 +121,7 @@ import { expiringLinksOf, releasedLinksOf, withLinks, type ReleasedLink } from '
 import { repeatKeyOf } from './repeat-key.js';
 import { addressFor, referenced, rowOf } from './recipient.js';
 import { TEXT_NO_NUMBER } from './text-words.js';
+import { leftOut } from './except.js';
 import { cameDue, dropReason, dueFor, groupRanks, producerOf, settingReader, skipSentence, sourceOf, type SettingReader, type SkipReason } from './timing.js';
 import { asksForPayment } from '../payments/reminder-hold.js';
 
@@ -167,6 +168,8 @@ const MINUTE = 60_000;
 
 /** The most rows one scan repairs, or judges, per producer or outbox; the next minute takes the rest. */
 const SCAN_BATCH = 200;
+/** Rows a producer by the clock reads at a time. */
+const EVERY_PAGE = 500;
 
 /** The once-a-minute pass that queues the reminders now due. */
 export const OUTBOX_SCAN_SCHEDULE_NAME = 'app-outbox-reminders';
@@ -256,6 +259,17 @@ export function withRealTables(definition: Outbox, realId: (name: string) => str
               },
             }),
         ...(producer.recipient === undefined || !('setting' in producer.recipient) ? {} : { recipient: { setting: setting(producer.recipient.setting) } }),
+        // The link rows an `except` reads, and the settings row a clock is set in.
+        ...(producer.except === undefined ? {} : { except: producer.except.map((one) => ('table' in one ? { ...one, table: realId(one.table) } : one)) }),
+        ...('every' in producer
+          ? {
+              every: {
+                ...producer.every,
+                ...(typeof producer.every.day === 'object' ? { day: { setting: { ...producer.every.day.setting, table: realId(producer.every.day.setting.table) } } } : {}),
+                ...(typeof producer.every.at === 'object' ? { at: { setting: { ...producer.every.at.setting, table: realId(producer.every.at.setting.table) } } } : {}),
+              },
+            }
+          : {}),
         ...(producer.due !== undefined && typeof days === 'object' && 'setting' in days ? { due: { ...producer.due, days: { ...days, setting: setting(days.setting) } } } : {}),
       };
     }),
@@ -515,6 +529,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     row: Row,
     opts: {
       at?: number | undefined;
+      /** A message of this kind so near to `at` is this one: the day or the hour a setting holds was changed after it went. */
+      near?: number | undefined;
       now: number;
       before?: Row | null | undefined;
       /** The person the message goes to, named by the caller rather than read from the row (a new link asked for by its person). */
@@ -605,7 +621,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       if (at !== undefined && cols.due !== undefined) {
         // A reminder is the same one within a second of the same moment: a stored
         // instant may carry microseconds a JavaScript date cannot.
-        seen = seen.where(cols.due as never, '>', bound(outbox, cols.due, at - 1_000, handle.dialect) as never).where(cols.due as never, '<', bound(outbox, cols.due, at + 1_000, handle.dialect) as never);
+        seen = seen.where(cols.due as never, '>', bound(outbox, cols.due, at - (opts.near ?? 1_000), handle.dialect) as never).where(cols.due as never, '<', bound(outbox, cols.due, at + (opts.near ?? 1_000), handle.dialect) as never);
       } else if (producer.batchMinutes !== undefined && cols.due !== undefined) {
         // One per window: a message still waiting for its window to close takes this one in.
         seen = seen.where(cols.status as never, 'in', ['queued', 'held'] as never).where(cols.due as never, '>', bound(outbox, cols.due, now, handle.dialect) as never);
@@ -631,6 +647,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       if (opts.alone !== true) await fillLinks(db, view, box.definition, outbox, about, values, producer.link);
       // The person the caller names, never one the row happens to point at.
       if (opts.person !== undefined) values[recipient.via] = opts.person;
+      // Its writer, and whoever hid them: asked again when it goes.
+      if (await leftOut(db, view, producer.except, row, values[recipient.via])) return null;
       if (cols.due !== undefined) {
         let due: number | null | undefined;
         if (at !== undefined) due = at;
@@ -901,7 +919,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
    * One message about `row`, or — with `each` — one to each of the people its links reach, each their own (a class
    * tomorrow told to every member). Answers how many were queued.
    */
-  async function queueEach(box: LiveOutbox, view: SnapshotView, producer: OutboxProducer, source: ResolvedTable, row: Row, opts: { at?: number | undefined; now: number; before?: Row | null | undefined }): Promise<number> {
+  async function queueEach(box: LiveOutbox, view: SnapshotView, producer: OutboxProducer, source: ResolvedTable, row: Row, opts: { at?: number | undefined; near?: number | undefined; now: number; before?: Row | null | undefined }): Promise<number> {
     if (producer.staff !== undefined) {
       const handle = await deps.manager.data(box.connectionId);
       // The staff are reached from the row the message is about: the source row, or the row a child source's link names.
@@ -931,6 +949,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
 
   /** The moment a producer by the clock last finished, by producer: its rows are not read again until the next. */
   const everyDone = new Map<string, number>();
+  /** Where one stopped with rows still to tell, for the moment it was telling: the next minute goes on from there. */
+  const everyUpTo = new Map<string, { moment: number; key: unknown }>();
 
   /**
    * The messages by the clock now due (`every`): today's moment (or this week's, with a `day`), `at` on the venue's
@@ -942,8 +962,12 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     const zone = await zoneOf(box.connectionId);
     for (const [index, producer] of (box.definition.producers ?? []).entries()) {
       if (!('every' in producer)) continue;
-      const moment = clockMoment(producer.every.day, producer.every.at, zone, now);
+      const set = typeof producer.every.day === 'object' || typeof producer.every.at === 'object';
+      const clock = await clockOf(producer.every, settingReader(deps.meta, db, view, box.connectionId));
+      const moment = clock === null ? null : clockMoment(clock.day, clock.at, zone, now);
       if (moment === null || now - moment > 24 * HOUR) continue;
+      // A day or an hour changed in the settings after this time's went: not told twice for it.
+      const near = !set ? undefined : producer.every.day === undefined ? 12 * HOUR : 4 * 24 * HOUR;
       const done = `${box.connectionId}|${box.appKey}|${String(index)}`;
       if (everyDone.get(done) === moment) continue;
       let source: ResolvedTable;
@@ -952,12 +976,36 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       } catch {
         continue;
       }
-      const rows = (await db.selectFrom(source.id as never).selectAll().limit(EVERY_ROWS_MOST + 1).execute()) as Row[];
-      if (rows.length > EVERY_ROWS_MOST) deps.logger?.warn({ appKey: box.appKey, kind: producer.kind, table: source.id }, `a message by the clock reads more than ${String(EVERY_ROWS_MOST)} rows: the rest wait for the next time`);
-      for (const row of rows.slice(0, EVERY_ROWS_MOST)) {
-        if (!holds(producer.every.where, row)) continue;
-        queued += await queueEach(box, view, producer, source, row, { at: moment, now });
+      const key = source.primaryKey[0];
+      if (key === undefined) continue;
+      // The whole table, a page at a time in the order of its key: `where` narrows the rows, never which ones are looked at.
+      const stopped = everyUpTo.get(done);
+      let after: unknown = stopped?.moment === moment ? stopped.key : undefined;
+      let told = 0;
+      let over = false;
+      for (;;) {
+        let page = db.selectFrom(source.id as never).selectAll();
+        if (after !== undefined) page = page.where(key as never, '>', after as never);
+        const rows = (await page.orderBy(key as never).limit(EVERY_PAGE).execute()) as Row[];
+        for (const row of rows) {
+          after = row[key];
+          if (!holds(producer.every.where, row)) continue;
+          queued += await queueEach(box, view, producer, source, row, { at: moment, near, now });
+          told += 1;
+          if (told >= EVERY_ROWS_MOST) break;
+        }
+        if (told >= EVERY_ROWS_MOST) break;
+        if (rows.length < EVERY_PAGE) {
+          over = true;
+          break;
+        }
       }
+      // More than one look tells: the next one, a minute on, goes on from there.
+      if (!over) {
+        everyUpTo.set(done, { moment, key: after });
+        continue;
+      }
+      everyUpTo.delete(done);
       everyDone.set(done, moment);
     }
     return queued;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * WHAT A WITHDRAWAL GIVES BACK, whenever the money arrives.
+ * WHAT A WITHDRAWAL, OR AN END BY NOTICE, GIVES BACK, whenever the money
+ * arrives.
  *
  * A bank debit is confirmed days after it was asked for. A member who withdrew
  * meanwhile was given back what was paid by then, and the debit still at the
@@ -14,12 +15,17 @@
  * sum and the day it is due (14 days after the withdrawal), to pay it another
  * way.
  *
+ * A membership ended by its member's notice (`notice-end.ts`) owes the days paid
+ * for after that end the same way: counted from the day of the notice, however
+ * late the run or the money came. What was paid by hand has no service to ask:
+ * the payment managers are told to give it back by hand.
+ *
  * Asked by one key a period, and never while refunds that stand cover the sum:
  * run again, by a late webhook or a second try, it gives nothing twice.
  */
 import { compareAmounts } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type Membership, type MembershipPause, type MembershipPeriod, type PaymentAttempt } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type Membership, type MembershipPause, type MembershipPeriod, type MembershipWithdrawal, type PaymentAttempt } from '@adminium/meta';
 
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { noticeMoney, tellPaymentManagers } from '../payments/notices.js';
@@ -27,7 +33,9 @@ import { REFUND_OWED } from '../payments/refund-moves.js';
 import { readPlan } from './link.js';
 import { mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { dayText } from './moments.js';
-import { entryOf } from './plans.js';
+import { pastNotice } from './notice-end.js';
+import { amountPlus, entryOf } from './plans.js';
+import { appZone } from './terms.js';
 
 const DAY_MS = 86_400_000;
 /** How long the business has to give the money back. */
@@ -59,9 +67,18 @@ export function withdrawalRefund(period: { amount: string; startsAt: number; end
 
 const isNothing = (amount: string): boolean => /^0+(\.0+)?$/.test(amount);
 
-/** The sum owed back of a period of a membership withdrawn from at `at`; null for nothing. `recorded`: its plan sells recorded content only. */
-export function owedBack(membership: Pick<Membership, 'earlyStart'> & { withdrawal: 'contract' | 'renewal' }, period: Pick<MembershipPeriod, 'kind' | 'amount' | 'startsAt' | 'endsAt'>, at: number, recorded: boolean): string | null {
+type Withdrawn = Membership & { withdrawal: MembershipWithdrawal };
+
+/**
+ * The sum owed back of a period of a membership withdrawn from at `at`, or ended by a notice then; null for nothing.
+ * `recorded`: its plan sells recorded content only. `zone`: the app's clock, by which a notice's days are counted.
+ */
+export function owedBack(membership: Pick<Membership, 'earlyStart'> & { withdrawal: MembershipWithdrawal }, period: Pick<MembershipPeriod, 'kind' | 'amount' | 'startsAt' | 'endsAt'>, at: number, recorded: boolean, zone = 'UTC'): string | null {
   if (period.kind === 'trial') return null;
+  if (membership.withdrawal === 'notice') {
+    const amount = pastNotice(period, at, zone);
+    return isNothing(amount) ? null : amount;
+  }
   // A renewal withdrawn from gives back that renewal, by the day; what came before it stands.
   if (membership.withdrawal === 'renewal') {
     const amount = period.endsAt <= at || period.kind === 'fee' ? '0' : withdrawalRefund(period, true, at);
@@ -73,10 +90,14 @@ export function owedBack(membership: Pick<Membership, 'earlyStart'> & { withdraw
 }
 
 /** One key a period: the withdrawal's own refund and a later one of the same charge are the same refund. */
-export const giveBackKey = (membership: { withdrawal: 'contract' | 'renewal' }, period: Pick<MembershipPeriod, 'id'>): string => `${membership.withdrawal === 'renewal' ? 'mbc' : 'mbw'}:${period.id}`.padEnd(20, 'x');
+export const giveBackKey = (membership: { withdrawal: MembershipWithdrawal }, period: Pick<MembershipPeriod, 'id'>): string => `${KEYS[membership.withdrawal]}:${period.id}`.padEnd(20, 'x');
+const KEYS: Readonly<Record<MembershipWithdrawal, string>> = { contract: 'mbw', renewal: 'mbc', notice: 'mbe' };
+
+/** Why the money of such a key goes back, as the refund keeps it. */
+export const giveBackNote = (key: string): string => (key.startsWith(`${KEYS.notice}:`) ? 'Ended by notice: what was paid for after the end.' : 'Withdrawn within the legal period.');
 
 /** Asks one charge back, or marks it owed. `waiting`: not on record yet; the record tells it here again. */
-export async function giveBack(deps: GiveBackDeps, membership: Membership & { withdrawal: 'contract' | 'renewal' }, period: Pick<MembershipPeriod, 'id'>, attempt: PaymentAttempt, amount: string): Promise<'asked' | 'covered' | 'owed' | 'waiting'> {
+export async function giveBack(deps: GiveBackDeps, membership: Withdrawn, period: Pick<MembershipPeriod, 'id'>, attempt: PaymentAttempt, amount: string): Promise<'asked' | 'covered' | 'owed' | 'waiting'> {
   const standing = async () => sumAmounts((await refundsRepo(deps.meta).forAttempt(attempt.id)).filter((one) => one.state !== 'failed' && one.state !== 'cancelled').map((one) => one.amount));
   if (compareAmounts(await standing(), amount) !== -1) return 'covered';
   const key = giveBackKey(membership, period);
@@ -89,7 +110,8 @@ export async function giveBack(deps: GiveBackDeps, membership: Membership & { wi
   const at = (deps.now ?? Date.now)();
   const currency = attempt.takenCurrency ?? attempt.currency;
   const due = (membership.endedAt ?? at) + REFUND_DUE_DAYS * DAY_MS;
-  await markOwed(deps, attempt, `The member withdrew, and the payment service gave nothing back: ${amount} ${currency} is owed to them until ${new Date(due).toISOString().slice(0, 10)}. Refund it another way.`, amount, at);
+  const notice = membership.withdrawal === 'notice';
+  await markOwed(deps, attempt, `${notice ? 'The membership ended by notice' : 'The member withdrew'}, and the payment service gave nothing back: ${amount} ${currency} is owed to them until ${new Date(due).toISOString().slice(0, 10)}. Refund it another way.`, amount, at);
   const app = deps.appName === undefined ? membership.appKey : await deps.appName(membership.connectionId, membership.appKey).catch(() => membership.appKey);
   await tellPaymentManagers(
     { meta: deps.meta, now: () => at, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
@@ -99,7 +121,9 @@ export async function giveBack(deps: GiveBackDeps, membership: Membership & { wi
       urgent: true,
       words: (locale) => ({
         title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
-        body: { key: 'memberships.refundOwed', fallback: 'A member of {app} withdrew, and the payment service did not give {amount} back. Pay it another way, by bank transfer for one, by {date}.' },
+        body: notice
+          ? { key: 'memberships.noticeOwed', fallback: 'A membership of {app} ended by notice, and the payment service did not give {amount} back for the time after it. Pay it another way, by bank transfer for one, by {date}.' }
+          : { key: 'memberships.refundOwed', fallback: 'A member of {app} withdrew, and the payment service did not give {amount} back. Pay it another way, by bank transfer for one, by {date}.' },
         values: { app, amount: noticeMoney(amount, currency, locale), date: dayText(due, locale, 'UTC') },
       }),
     },
@@ -111,6 +135,50 @@ export async function giveBack(deps: GiveBackDeps, membership: Membership & { wi
 const markOwed = async (deps: Pick<GiveBackDeps, 'meta'>, attempt: PaymentAttempt, message: string, amount: string, at: number): Promise<void> => {
   if (attempt.problem?.code !== REFUND_OWED) await paymentAttemptsRepo(deps.meta).flagRecorded(attempt.id, { code: REFUND_OWED, message, amount }, at);
 };
+
+/** What was paid by hand for the time after a notice: no service to ask, so the payment managers give it back by hand. */
+async function tellByHand(deps: GiveBackDeps, membership: Membership, period: Pick<MembershipPeriod, 'id'>, amount: string): Promise<void> {
+  const at = (deps.now ?? Date.now)();
+  const app = deps.appName === undefined ? membership.appKey : await deps.appName(membership.connectionId, membership.appKey).catch(() => membership.appKey);
+  await tellPaymentManagers(
+    { meta: deps.meta, now: () => at, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
+    {
+      kind: 'payments.needs-look',
+      about: `memberships-refund-owed:${period.id}`,
+      urgent: true,
+      words: (locale) => ({
+        title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
+        body: { key: 'memberships.noticeByHand', fallback: 'A membership of {app} ended by notice. {amount} was paid by hand for the time after it: give it back the same way, by {date}.' },
+        values: { app, amount: noticeMoney(amount, membership.currency, locale), date: dayText((membership.endedAt ?? at) + REFUND_DUE_DAYS * DAY_MS, locale, 'UTC') },
+      }),
+    },
+  );
+}
+
+/**
+ * What is paid for after the end of a notice, given back, once: the sum the
+ * member gets by itself. The mark that it was seen to is made last, so a server
+ * stopped in between does it again (`daily.ts`), and no period twice: one key
+ * a refund, and one notice a period paid by hand.
+ */
+export async function giveNoticeBack(deps: GiveBackDeps, membership: Membership): Promise<string | null> {
+  if (membership.status !== 'ended' || membership.withdrawal !== 'notice' || membership.noticeEnd === null) return null;
+  const gone: Withdrawn = { ...membership, withdrawal: 'notice' };
+  const repo = membershipsRepo(deps.meta);
+  const zone = await appZone(deps.meta, membership.connectionId);
+  let back = '0';
+  for (const period of await repo.periodsOf(membership.id)) {
+    if (period.state !== 'paid') continue;
+    const amount = owedBack(gone, period, membership.noticeEnd, false, zone);
+    if (amount === null) continue;
+    const attempt = period.attemptId === null ? null : await paymentAttemptsRepo(deps.meta).byId(period.attemptId);
+    if (attempt === null) await tellByHand(deps, gone, period, amount);
+    else await giveBack(deps, gone, period, attempt, amount);
+    back = amountPlus(back, amount);
+  }
+  await repo.takeNotice(membership.id, 'notice-refund', membership.noticeEnd, (deps.now ?? Date.now)());
+  return isNothing(back) ? null : back;
+}
 
 export type PauseFeeDeps = Pick<GiveBackDeps, 'meta' | 'now' | 'appName' | 'hub'> & { refund?: GiveBackDeps['refund'] | undefined };
 
@@ -154,10 +222,11 @@ export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Memb
   return 'owed';
 }
 
-const isWithdrawn = (membership: Membership): membership is Membership & { withdrawal: 'contract' | 'renewal' } => membership.status === 'ended' && membership.withdrawal !== null;
+const isWithdrawn = (membership: Membership): membership is Withdrawn => membership.status === 'ended' && membership.withdrawal !== null;
 
 /**
- * A charge now on record: one of a membership withdrawn from is given back.
+ * A charge now on record: one of a membership withdrawn from is given back, and
+ * one of a membership ended by notice for the days after it.
  * A pay link's period, voided by the withdrawal while its bank debit was on its
  * way, is paid after all, and given back the same.
  */
@@ -175,7 +244,8 @@ export async function withdrawnChargePaid(deps: GiveBackDeps, attemptId: string)
       await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'paid');
     }
     const recorded = entry.plans.content != null && (await readPlan(deps, entry, membership, membership.planKey))?.recorded === true;
-    const amount = owedBack(membership, period, membership.endedAt ?? membership.updatedAt, recorded);
+    const at = (membership.withdrawal === 'notice' ? membership.noticeEnd : null) ?? membership.endedAt ?? membership.updatedAt;
+    const amount = owedBack(membership, period, at, recorded, await appZone(deps.meta, membership.connectionId));
     return amount === null ? 'nothing' : giveBack(deps, membership, period, attempt, amount);
   }
   return 'not-ours';

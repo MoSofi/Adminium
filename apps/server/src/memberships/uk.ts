@@ -41,7 +41,7 @@
  */
 import { addInterval } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { connectionTenantConfig, membershipsRepo, type Membership, type MembershipNoticeKind, type MembershipPeriod, type MembershipSettings } from '@adminium/meta';
+import { membershipsRepo, type Membership, type MembershipNoticeKind, type MembershipPeriod, type MembershipSettings } from '@adminium/meta';
 
 import { translatorForLocale, ukCoolingOffLines, ukEndingLines, ukRenewalReminderLines, ukTrialReminderLines } from '../email/builtins.js';
 import { MEMBERSHIP_COOLING_OFF_TEMPLATE_KEY, MEMBERSHIP_ENDING_TEMPLATE_KEY, MEMBERSHIP_RENEWAL_REMINDER_TEMPLATE_KEY, MEMBERSHIP_TRIAL_REMINDER_TEMPLATE_KEY, enqueueEmail } from '../email/send.js';
@@ -53,8 +53,9 @@ import { dayText } from './moments.js';
 import type { MirrorDeps } from './mirror.js';
 import { isYearly, quantityTimes, renewalNoticeDays, type MembershipPlan } from './plans.js';
 import { servedOut } from './served.js';
-import { DAY_MS, RENEW_DAYS_DEFAULT } from './states.js';
-import { minimumTermEndsOn, termStart } from './terms.js';
+import { DAY_MS, endingOf, noticeEndOf, RENEW_DAYS_DEFAULT } from './states.js';
+import { givesBack } from './notice-end.js';
+import { appZone, minimumTermEndsOn, termStart } from './terms.js';
 
 export { remindsBefore, UK_RULES_FROM, ukCovers, ukHoldsAppMail, ukRulesOn } from './uk-hold.js';
 
@@ -87,7 +88,7 @@ export function moneyText(amount: string, currency: string, locale: string): str
 export async function appOf(deps: UkNoticeDeps, entry: MembershipEntry, membership: Membership): Promise<{ appName: string; zone: string; page: string; replyTo: string | null; phone: string | null }> {
   const contact = deps.contact === undefined ? null : await deps.contact(membership.connectionId, membership.appKey).catch(() => null);
   const appName = contact?.name ?? membership.appKey;
-  const zone = (await connectionTenantConfig(deps.meta, membership.connectionId).catch(() => null))?.timezone ?? 'UTC';
+  const zone = await appZone(deps.meta, membership.connectionId);
   const base = await guestBaseOn({ meta: deps.meta }, membership.appKey, membership.connectionId).catch(() => null);
   return { appName, zone, page: base === null ? '' : `${base.replace(/\/+$/, '')}${entry.returnTo}`, replyTo: contact?.replyTo ?? null, phone: contact?.phone ?? null };
 }
@@ -140,11 +141,7 @@ export async function sendEndingNotice(
   }, to, app.replyTo);
 }
 
-/** The end a cancelled membership comes to, as the notice names it: the later day asked for, else what was paid (or the trial). */
-export function endingOf(membership: Pick<Membership, 'endsOn' | 'paidThrough' | 'trialEndsAt' | 'status' | 'cancelAtPeriodEnd'> & Partial<Pick<Membership, 'startsAt'>>): number | null {
-  if (!(membership.cancelAtPeriodEnd || membership.status === 'cancelling' || membership.endsOn !== null)) return null;
-  return membership.endsOn ?? membership.paidThrough ?? membership.trialEndsAt ?? membership.startsAt ?? null;
-}
+export { endingOf } from './states.js';
 
 /** Two sums in one currency's decimals, added exactly. */
 export function addAmounts(a: string, b: string): string {
@@ -385,7 +382,9 @@ export async function ukNoticesOf(deps: UkNoticeDeps, entry: MembershipEntry, se
   if (!ukCovers(membership)) return 0;
   let sent = 0;
   const end = endingOf(membership);
-  if (end !== null && (await sendEndingNotice(deps, entry, settings, membership, { endsAt: end })) === 'sent') sent += 1;
+  // Ending by a notice: with what is given back on that day.
+  const back = end === null || noticeEndOf(membership) !== end ? null : givesBack(await membershipsRepo(deps.meta).periodsOf(membership.id), end, await appZone(deps.meta, membership.connectionId));
+  if (end !== null && (await sendEndingNotice(deps, entry, settings, membership, { endsAt: end, refunded: back })) === 'sent') sent += 1;
   if ((await sendTrialReminder(deps, entry, settings, membership, now)) === 'sent') sent += 1;
   if ((await sendRenewalReminder(deps, entry, settings, membership, now)) === 'sent') sent += 1;
   if ((await sendCoolingOff(deps, entry, settings, membership, now)) === 'sent') sent += 1;

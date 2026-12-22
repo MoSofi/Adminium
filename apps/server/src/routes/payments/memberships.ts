@@ -167,6 +167,8 @@ const memberView = z.object({
   paidThrough: z.string().nullable(),
   renewsOn: z.string().nullable(),
   cancelAtPeriodEnd: z.boolean(),
+  /** When one that is cancelled ends: with what is paid, on a later day asked for, or by the member's notice; null while it goes on. */
+  endsAt: z.string().nullable(),
   trialEndsAt: z.string().nullable(),
   /** The day it starts and is first charged, where that is after the day it was joined; null otherwise. */
   startsAt: z.string().nullable(),
@@ -387,6 +389,7 @@ export function viewOfMembership(one: Membership, at: number): z.infer<typeof me
     paidThrough: iso(one.paidThrough),
     renewsOn: iso(one.renewsOn),
     cancelAtPeriodEnd: one.cancelAtPeriodEnd,
+    endsAt: iso(endingOf(one)),
     trialEndsAt: iso(one.trialEndsAt),
     startsAt: iso(one.startsAt),
     pauseFrom: iso(one.pauseFrom),

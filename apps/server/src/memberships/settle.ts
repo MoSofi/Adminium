@@ -44,7 +44,7 @@ import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } fro
 import { moneyStateOfAttempt } from './money.js';
 import { declinedResume } from './pause-rows.js';
 import { servedOut, type Served } from './served.js';
-import { moveFor, readProviderState, type LookReason } from './states.js';
+import { isEnding, moveFor, readProviderState, type LookReason } from './states.js';
 import { amountPlus, entryOf, quantityTimes } from './plans.js';
 
 export interface SettleDeps extends MirrorDeps {
@@ -319,6 +319,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
       if (reading.status === 'paused' && current.pauseFrom !== null && current.pauseFrom > now()) reading = { ...reading, status: current.status };
       return {
         ...moveFor(current, reading, paidThrough, settings, now()),
+        // A cancel taken back at the service itself: the day of its notice goes with it, or a later cancel would end on it.
+        ...(current.noticeEnd !== null && isEnding(current) && current.endsOn === null && !isEnding({ status: reading.status, cancelAtPeriodEnd: reading.cancelAtPeriodEnd }) && reading.status !== 'ended' ? { noticeEnd: null } : {}),
         // The service charged the first period on another day than the one kept (a first charge moved in its dashboard, a rehearsal's): it starts when it was paid for.
         ...(current.startsAt !== null && firstPaid !== null && firstPaid < current.startsAt ? { startsAt: firstPaid } : {}),
         ...(nextPaid && next !== null && current.nextPlanKey === next.planKey ? { planKey: next.planKey, priceId: next.id, priceRef: next.priceRef, priceAmount: next.amount, nextPlanKey: null } : {}),

@@ -423,6 +423,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.heldBy',
   // "Delete my details" also blanks the person's linked copies, in its own transaction (privacy/forget-copies.ts).
   'publicAccess.forget.copies',
+  // What becomes of what the person made, by the choice they send with the delete (privacy/forget-choice.ts).
+  'publicAccess.forget.choices',
   'people.addOnCopies',
   'table.expire',
   // What "delete my details" keeps on an add-on's row of value, and empties once its value ends (privacy/held-values.ts).
@@ -653,6 +655,10 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.memberLists',
   // How many rows one signed-in person makes in an hour and a day (public-api/person-caps.ts).
   'publicAccess.perPerson',
+  // Child rows seen only where their parent's own holds lets the person in (public-api/visible-with.ts `held`).
+  'publicAccess.visibleWith.holds',
+  // Pictures of an entry read at `verified`, by links bound to their reader (routes/public/member-pictures.ts).
+  'publicAccess.memberPictures',
   'publicAccess.appPagination',
   // A rule's condition or branch step that asks an add-on's words about a link of the record (automations/words-condition.ts).
   'automations.words',
@@ -732,6 +738,11 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // A serious-reason cancel told to the app (memberships/request-rows.ts).
   'memberships.requests',
   'memberships.requestsCounted',
+  // A person let in before they join and pay (memberships/admitted.ts; routes/public/memberships.ts; routes/pay).
+  'memberships.startRequires',
+  // A notice after the first term, its unused days given back (memberships/notice-end.ts), and the day a membership ends (memberships/mirror.ts).
+  'memberships.noticeMonths',
+  'memberships.endsAt',
   // A signed-in person's own data downloaded (routes/public/index.ts GET /public/account/data).
   'publicAccess.download',
   // A child of a list anyone reads (public-api/visible-with.ts visibilityOf, an open chain).
@@ -756,6 +767,12 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // `each` on a reminder and a producer by the clock (outbox/producers.ts reminders, everyTime).
   'outbox.eachByClock',
   'outbox.every',
+  // Mail judged for its reader (outbox/as-reader.ts, sender.ts judgedFor); who is left out (outbox/except.ts); a clock kept in a setting (outbox/clock-moment.ts clockOf).
+  'outbox.readsAs',
+  'outbox.except',
+  'outbox.onlyWithRows',
+  'outbox.everySetting',
+  'emailTemplates.rowsAsReader',
   // A message to staff through the app's staff rows (outbox/staff-recipients.ts).
   'outbox.staff',
   // A guardian invitation that ends (crud/guardian-links.ts invitationExpired; the guardian doors).

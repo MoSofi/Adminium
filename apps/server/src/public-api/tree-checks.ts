@@ -39,7 +39,7 @@ import { sameValue } from '../crud/write-values.js';
 import { claimPredicateFor, combinePredicates, type PublicSessionContext } from './claim.js';
 import { mandatoryAt } from './relative-filters.js';
 import type { CompiledResource, CompiledScope, ScopeAgree, ScopeChild } from './scope.js';
-import { visibilityOf, visibleCondition } from './visible-with.js';
+import { type HoldsOf, visibilityHeld, visibleCondition } from './visible-with.js';
 import { familyAsk, readersFor } from './readers.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -255,6 +255,8 @@ export async function judgeReadable(input: {
    * the code its own order carries. Absent: such a read shows nothing here.
    */
   unlocked?: ((reader: CompiledResource) => Promise<unknown[]>) | undefined;
+  /** What the person holds, for a read whose parent is asked for it. Absent: such a read shows nothing here. */
+  holdsOf?: HoldsOf | undefined;
 }): Promise<void> {
   const { db, dialect, view, scope, session } = input;
   const family = familyAsk({ db: db as never, view, dialect }, scope, session);
@@ -274,7 +276,7 @@ export async function judgeReadable(input: {
     const readers = await readersFor(candidates, family);
     let reached = false;
     for (const reader of readers) {
-      const visibility = visibilityOf({ scope, resource: reader, session, view, ...(input.now === undefined ? {} : { now: input.now }) });
+      const visibility = await visibilityHeld({ scope, resource: reader, session, view, ...(input.now === undefined ? {} : { now: input.now }) }, input.holdsOf);
       if (!visibility.reachable) continue;
       if (reader.level === 'verified' && session?.level !== 'verified') continue;
       const claim = claimPredicateFor(reader, session);

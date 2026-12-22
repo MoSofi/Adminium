@@ -132,14 +132,46 @@ export function ruleOnPastDue(settings: Pick<MembershipSettings, 'failedRule' | 
   }
 }
 
+type Ending = Pick<Membership, 'status'> & Partial<Pick<Membership, 'cancelAtPeriodEnd' | 'endsOn' | 'noticeEnd'>>;
+
+/** Whether a cancel stands on a membership: ending with what is paid, or on a later day. */
+export function isEnding(membership: Ending): boolean {
+  return membership.cancelAtPeriodEnd === true || membership.status === 'cancelling' || membership.endsOn != null;
+}
+
+/** The moment a notice ends it (`notice-end.ts`), or null. Only while it is ending: what is left of one taken back says nothing. */
+export function noticeEndOf(membership: Ending): number | null {
+  return membership.status !== 'ended' && isEnding(membership) ? (membership.noticeEnd ?? null) : null;
+}
+
+/** An end known otherwise, or the notice's when that is sooner. */
+export function cappedByNotice(membership: Ending, end: number | null): number | null {
+  const notice = noticeEndOf(membership);
+  return notice === null || (end !== null && end <= notice) ? end : notice;
+}
+
+/** Whether a notice has run out: the membership gives nothing any more, whether or not the hourly run has ended it. */
+export function noticeIsOver(membership: Ending, now: number): boolean {
+  const notice = noticeEndOf(membership);
+  return notice !== null && notice <= now;
+}
+
+/** The end a cancelled membership comes to: the notice's, else the later day asked for, else what was paid (or the trial). Null while it goes on. */
+export function endingOf(membership: Ending & Pick<Membership, 'paidThrough' | 'trialEndsAt'> & Partial<Pick<Membership, 'startsAt'>>): number | null {
+  if (!isEnding(membership)) return null;
+  return cappedByNotice(membership, membership.endsOn ?? membership.paidThrough ?? membership.trialEndsAt ?? membership.startsAt ?? null);
+}
+
 /** Whether the member has what the membership gives, now. Reads the engine's record only. */
 export function isCurrent(
-  membership: Pick<Membership, 'status' | 'paidThrough' | 'trialEndsAt' | 'rule' | 'graceEndsAt' | 'needsLook' | 'needsLookReason' | 'way'> & Partial<Pick<Membership, 'signupRef' | 'signupExpiresAt' | 'subscriptionRef'>>,
+  membership: Pick<Membership, 'status' | 'paidThrough' | 'trialEndsAt' | 'rule' | 'graceEndsAt' | 'needsLook' | 'needsLookReason' | 'way'> & Partial<Pick<Membership, 'signupRef' | 'signupExpiresAt' | 'subscriptionRef' | 'cancelAtPeriodEnd' | 'endsOn' | 'noticeEnd'>>,
   now: number,
   opts: { bankDebitProcessing?: boolean } = {},
 ): boolean {
   // A subscription whose binding is in doubt, discounted or reshaped at the service gives nothing until a person looks.
   if (membership.needsLook && membership.needsLookReason !== null && HELD_REASONS.includes(membership.needsLookReason)) return false;
+  // A notice that has run out: over by the clock, not by the run that ends it.
+  if (noticeIsOver(membership, now)) return false;
   const through = membership.paidThrough;
   switch (membership.status) {
     case 'trialing':
@@ -167,10 +199,10 @@ export function isCurrent(
   }
 }
 
-/** When an ending membership ends: the end of what was paid, or of the trial when nothing was; when it ended, once it has. */
-export function endsAtOf(membership: Pick<Membership, 'status' | 'cancelAtPeriodEnd' | 'paidThrough' | 'trialEndsAt' | 'endedAt'> & Partial<Pick<Membership, 'startsAt'>>): number | null {
-  if (membership.cancelAtPeriodEnd || membership.status === 'cancelling') return membership.paidThrough ?? membership.trialEndsAt ?? membership.startsAt ?? null;
-  return membership.endedAt;
+/** When an ending membership ends ({@link endingOf}); when it ended, once it has: on the day of its notice, not when the run came by. */
+export function endsAtOf(membership: Ending & Pick<Membership, 'paidThrough' | 'trialEndsAt' | 'endedAt'> & Partial<Pick<Membership, 'startsAt' | 'withdrawal'>>): number | null {
+  if (membership.status === 'ended') return (membership.withdrawal === 'notice' ? membership.noticeEnd : null) ?? membership.endedAt;
+  return endingOf(membership);
 }
 
 /** The move a reading makes of the membership: only what changed, and the rule stored on entering or leaving past due. */

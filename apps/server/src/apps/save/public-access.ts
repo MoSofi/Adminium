@@ -189,13 +189,13 @@ function entryOf(inv: Inverse, endpoint: PublicEndpoint, def: Def, keyName: stri
     if (identityTable === null) throw new LeftOut('the sign-in its rows are claimed through is not saved');
     claimedBy = { table: tab(inv, identityTable), column: claim.column!, ...(claim.optional === true ? { optional: true as const } : {}) };
   }
-  const visible = def['visible_with'] as { ref: string; localColumn: string; foreignColumn: string } | undefined;
+  const visible = def['visible_with'] as { ref: string; localColumn: string; foreignColumn: string; holds?: true } | undefined;
   let visibleWith: PublicAccess['visibleWith'];
   if (visible !== undefined) {
     const parent = inv.tableOfRef(visible.ref);
     if (parent === null) throw new LeftOut('the entry its rows are read with is not saved');
     // The parent's key on the far side: this table points at it. Otherwise the parent points here.
-    visibleWith = { table: tab(inv, parent), via: visible.foreignColumn === inv.keyOf(parent) ? visible.localColumn : visible.foreignColumn };
+    visibleWith = { table: tab(inv, parent), via: visible.foreignColumn === inv.keyOf(parent) ? visible.localColumn : visible.foreignColumn, ...opt('holds', visible.holds) };
   }
   const found = def['find_or_create'] as { identity_ref: string; email: string; link: string; fill?: Rec; on?: { to: string } } | undefined;
   let identity: PublicAccess['identity'];
@@ -203,7 +203,7 @@ function entryOf(inv: Inverse, endpoint: PublicEndpoint, def: Def, keyName: stri
     const person = inv.tableOfRef(found.identity_ref) ?? found.identity_ref;
     identity = { table: tab(inv, person), email: found.email, link: found.link, ...opt('fill', found.fill as Record<string, string> | undefined), ...opt('on', found.on === undefined ? undefined : { to: found.on.to }) };
   }
-  const forget = def['forget'] as { columns: string[]; stamp?: string; links?: unknown[] } | undefined;
+  const forget = def['forget'] as { columns: string[]; stamp?: string; links?: unknown[]; copies?: true; choices?: Record<string, { table: string }[]> } | undefined;
   const newLink = def['new_link'] as { column: string; kind: string; when?: Rec } | undefined;
   const withhold = def['withhold'] as { columns: string[]; unless_holder?: string; when?: Rec } | undefined;
   const unlock = def['unlock_by'] as { table: string; column: string; link: string; self?: true; length?: number; where?: Rec[] } | undefined;
@@ -279,7 +279,7 @@ function entryOf(inv: Inverse, endpoint: PublicEndpoint, def: Def, keyName: stri
     ...opt('clientKey', def.client_key),
     ...opt('identity', identity),
     ...opt('shareLink', shareLink?.column),
-    ...opt('forget', forget === undefined ? undefined : { columns: [...forget.columns], ...opt('stamp', forget.stamp), ...(forget.links === undefined ? {} : { links: true as const }) }),
+    ...opt('forget', forget === undefined ? undefined : { columns: [...forget.columns], ...opt('stamp', forget.stamp), ...(forget.links === undefined ? {} : { links: true as const }), ...(forget.copies === true ? { copies: true as const } : {}), ...opt('choices', forget.choices === undefined ? undefined : (nestedTables(inv, structuredClone(forget.choices)) as NonNullable<PublicAccess['forget']>['choices'])) }),
     ...opt('newLink', newLink === undefined ? undefined : { column: newLink.column, kind: newLink.kind, ...opt('when', newLink.when === undefined ? undefined : structuredClone(newLink.when)) }),
     ...opt('withhold', withhold === undefined ? undefined : { columns: [...withhold.columns], ...opt('unlessHolder', withhold.unless_holder), ...opt('when', withhold.when === undefined ? undefined : structuredClone(withhold.when)) }),
   } as PublicAccess;
