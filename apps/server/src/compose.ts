@@ -509,6 +509,7 @@ import { assistEndedReporter, createYoursAssist, hasOperatorBuildKey, YOURS_KEY 
 import { createPromptService } from './llm/prompt-service.js';
 import { YOUR_DATABASE_STATUS } from './project/your-database-state.js';
 import { meViewsRoutes } from './routes/me-views/index.js';
+import { fileReadRule } from './files/read-rule.js';
 import { columnReadCheck, fileHeldCheck, fileRecordCheck, hiddenFileCheck, loggedFileCheck, privateFileCheck, publicAssetColumn, publicPictureColumn, recordLabelsOf, ruledFileColumn, tableIdOf } from './files/read-limited.js';
 import { notificationsRoutes } from './routes/notifications/index.js';
 import { summariesRoutes } from './routes/summaries/index.js';
@@ -4215,6 +4216,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             // The record there, and one the person's role reaches for this action.
             meta,
             storage,
+            mayReadFile: fileReadRule({ hiddenFile: hiddenFileCheck(meta, manager), reachesRecord: fileRecordCheck(meta, manager) }).canRead,
             publicOrigin: env.ADMINIUM_PUBLIC_ORIGIN,
             secret: env.ADMINIUM_SECRET,
             reachesRecord: async (request, record, action) => {

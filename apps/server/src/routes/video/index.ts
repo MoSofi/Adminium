@@ -16,7 +16,7 @@
  * to this server signed for that one file and an hour (it needs
  * `ADMINIUM_PUBLIC_ORIGIN`, the address the service can reach). The person
  * needs `update` on the record, and the file must be a video of this
- * database they uploaded, or one of that record's own.
+ * database they uploaded and may still read, or one of that record's own.
  *
  * ── THE UPLOAD ─────────────────────────────────────────────────────────────
  * A signed-in person with `update` on the table, and on that row as their
@@ -38,7 +38,7 @@ import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { auditEntityKeyPart, filesRepo, type MetaDb } from '@adminium/meta';
+import { auditEntityKeyPart, filesRepo, type MetaDb, type StoredFile } from '@adminium/meta';
 import { z } from 'zod';
 
 import { auditExempt, audited } from '../../audit/coverage.js';
@@ -143,6 +143,8 @@ export interface VideoRoutesDeps {
   /** The files, for a film already kept here, and the marks that keep a table's rows on this server. */
   meta: MetaDb;
   storage?: FileStore | undefined;
+  /** Whether the person may read a file where it hangs now (`files/read-rule.ts`). */
+  mayReadFile: (request: FastifyRequest, file: StoredFile) => Promise<boolean>;
   /** The address the service reaches this server at (`ADMINIUM_PUBLIC_ORIGIN`); without it a file on this disk cannot be pulled. */
   publicOrigin?: string | undefined;
   /** `ADMINIUM_SECRET`: pull links are signed under a key derived from it. */
@@ -211,13 +213,14 @@ export function videoRoutes(deps: VideoRoutesDeps): FastifyPluginAsyncZod {
         const { table, column, target } = await recordColumn(request, body);
         if (deps.storage === undefined) throw new NotFoundError('File not found.');
         const file = await filesRepo(deps.meta).findById(body.fileId);
-        // A video of this database: one the person uploaded, or this record's own. Anything else is no file of theirs.
+        // A video of this database: this record's own, or one the person uploaded and may still read where it hangs
+        // now (another person's row may have taken it since). Anything else is no file of theirs.
         const theirs =
           file !== null &&
           file.deletedAt === null &&
           file.entityConnectionId === body.connectionId &&
           file.mime.startsWith('video/') &&
-          (file.uploadedBy === userId || (file.entityTable === target.entityTable && file.entityId === target.entityId));
+          ((file.entityTable === target.entityTable && file.entityId === target.entityId) || (file.uploadedBy === userId && (await deps.mayReadFile(request, file))));
         if (!theirs) throw new NotFoundError('File not found.');
         // The file may hang on another table than the row it is meant for: that one is asked too.
         await refuseToSendOut(deps.meta, [{ connectionId: file.entityConnectionId, table: file.entityTable }]);

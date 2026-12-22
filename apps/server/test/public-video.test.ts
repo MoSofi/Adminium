@@ -18,11 +18,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { auditRepo, filesRepo, rolesRepo, usersRepo, videoRepo } from '@adminium/meta';
+import { auditEntityKeyPart, auditRepo, filesRepo, permissionsRepo, rolesRepo, usersRepo, videoRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { FILES_RETENTION_SCHEDULE_NAME } from '../src/compose.js';
 import { MEDIA_TOKEN_SLACK_MS } from '../src/public-api/media-token.js';
+import { matrixRowsFromGrants } from '../src/rbac/permissions.js';
 import { readVideoPull, videoPullKey } from '../src/routes/video/index.js';
 import { TEST_SECRET } from './helpers.js';
 import { mp4 } from './media-files.js';
@@ -281,6 +282,26 @@ describe.each(LEGS)('a film on the video service — %s', (dialect, available) =
     expect(notVideo.statusCode).toBe(404);
     const unknown = await inject('POST', '/api/v1/video/from-file', { connectionId: h.connectionId, table: tableId, column: 'film', recordId: '2', fileId: 'file_01JZ0000000000000000000000' });
     expect(unknown.statusCode).toBe(404);
+  });
+
+  it.skipIf(!available)('hands over a person’s own upload only while they may read the row it hangs on', async () => {
+    // An editor of lessons alone.
+    const editor = await usersRepo(h.meta).create({ email: 'editor@studio.dev', name: 'Editor', passwordHash: await adminPasswordHash() });
+    const role = await rolesRepo(h.meta).create({ slug: 'lesson-editor', name: 'Lesson editor' });
+    for (const row of matrixRowsFromGrants([`table:${h.connectionId}:${tableId}:read`, `table:${h.connectionId}:${tableId}:update`]).rows) await permissionsRepo(h.meta).grant(role.id, row.resourceKind, row.resourceRef, row.actions as never);
+    await rolesRepo(h.meta).assignToUser(editor.id, role.id);
+    const login = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email: 'editor@studio.dev', password: ADMIN_PASSWORD } });
+    const as = { cookie: sessionCookie(login.headers['set-cookie']) };
+    const up = await inject('POST', `/api/v1/files?filename=mine.mp4&connectionId=${h.connectionId}&table=${encodeURIComponent(tableId)}`, mp4(30, 4), { 'content-type': 'video/mp4', ...as });
+    expect(up.statusCode, up.body).toBe(201);
+    const fileId = (up.json() as { data: { id: string } }).data.id;
+    const handOver = () => inject('POST', '/api/v1/video/from-file', { connectionId: h.connectionId, table: tableId, column: 'film', recordId: '2', fileId }, as);
+    // Theirs, and on no row yet: past the check, stopped only because this instance has no public address.
+    expect((await handOver()).statusCode).toBe(409);
+    // A client's row holds it now, a table their role does not read.
+    const clients = (await writerFor(h)).targetOf('clients').table.id;
+    await h.meta.db.updateTable('adminium_files').set({ entityTable: auditEntityKeyPart(clients), entityId: '1' }).where('id', '=', fileId).execute();
+    expect((await handOver()).statusCode).toBe(404);
   });
 
   it.skipIf(!available)('takes a film no row holds off the service, a day after it was first found so', async () => {
