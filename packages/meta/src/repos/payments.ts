@@ -815,6 +815,12 @@ export function paymentAttemptsRepo(meta: MetaDb) {
       return rows.map(decodeAttempt);
     },
 
+    /** Attempts whose dispute was closed at or after `since`, the latest first. */
+    async disputesClosed(since: number, limit = 200): Promise<PaymentAttempt[]> {
+      const rows = await db.selectFrom('adminium_payment_attempts').selectAll().where('disputeState', '=', 'closed').where('disputeClosedAt', '>=', since).orderBy('disputeClosedAt', 'desc').limit(limit).execute();
+      return rows.map(decodeAttempt);
+    },
+
     /** Marks a processing attempt past its method's horizon (Activity shows it; the sweep stops polling). */
     /** "Mark as checked" in Activity: a person looked at this attempt's flag and said what they found. */
     async check(id: string, by: string | null, note: string | null, at: number = Date.now()): Promise<boolean> {
