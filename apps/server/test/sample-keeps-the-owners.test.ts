@@ -193,6 +193,12 @@ describe.each(LEGS)('what an owner types while they rehearse — %s', (dialect, 
     const loft = await made('locations', { name: 'Loft' });
     const order = await made('orders', { number: 'R-2', total: '9.00', balance: '9.00' });
     await paidInTest(order, '9.00');
+    // One a customer screen made, one the log no longer tells of, and one a person typed and never paid.
+    const [door, lost] = [await made('orders', { number: 'R-3', total: '9.00', balance: '9.00' }), await made('orders', { number: 'R-4', total: '9.00', balance: '9.00' })];
+    await made('orders', { number: 'R-5', total: '9.00', balance: '9.00' });
+    const logged = (key: number) => s!.meta.db.updateTable('adminium_audit_log').where('entityTable', '=', s!.t('orders')).where('entityId', '=', String(key));
+    await logged(door).set({ actorKind: 'api-key', action: 'public.record.create' }).execute();
+    await logged(lost).set({ entityId: 'gone' }).execute();
     await rehearse(false);
     // As it was kept before: every row typed was on the list, and noted without a word on who wrote it.
     const ledger = (await appTablesRepo(s!.meta).forConnection(s!.connectionId)).find((record) => record.role === 'sample-ledger')!.tableName;
@@ -206,12 +212,12 @@ describe.each(LEGS)('what an owner types while they rehearse — %s', (dialect, 
       await noteRehearsalRow(s!.meta, s!.connectionId, s!.t(ref), { id: key }, s!.ids['owner']!);
     }
     await s!.meta.db.updateTable('adminium_payment_settings').set({ value: JSON.stringify({ userId: s!.ids['owner'], at: Date.now() }) as never }).where('name', 'like', 'rehearsal-row:%').execute();
-    expect((await sql<{ n: number }>`SELECT COUNT(*) AS n FROM ${sql.table(ledger)} WHERE label IS NULL`.execute(db as never)).rows.map((row) => Number(row.n))).toEqual([3]);
+    expect((await sql<{ n: number }>`SELECT COUNT(*) AS n FROM ${sql.table(ledger)} WHERE label IS NULL`.execute(db as never)).rows.map((row) => Number(row.n))).toEqual([6]);
 
-    expect((await plan()).changed.map((row) => row.title).sort()).toEqual(['Loft', 'Our studio']);
+    expect((await plan()).changed.map((row) => row.title).sort()).toEqual(['Loft', 'Our studio', 'R-4', 'R-5']);
     await remove();
     expect(await names('settings')).toEqual(['Our studio']);
     expect(await names('locations')).toEqual(['Loft']);
-    expect(await names('orders', 'number')).toEqual([]);
+    expect(await names('orders', 'number')).toEqual(['R-4', 'R-5']);
   }, 180_000);
 });

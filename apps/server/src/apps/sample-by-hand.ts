@@ -11,7 +11,7 @@
  * otherwise. It is the rehearsal's only when that can be seen: a test payment
  * was taken on it, or it names a row the rehearsal made that goes.
  */
-import { auditEntityKeyOf, paymentAttemptsRepo, type MetaDb } from '@adminium/meta';
+import { auditEntityKeyOf, membershipsRepo, paymentAttemptsRepo, type MetaDb } from '@adminium/meta';
 
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
@@ -34,7 +34,7 @@ export async function typedWhileRehearsing(meta: MetaDb, connectionId: string, r
   const nameOf = ({ table, pk }: ListedRow): string => `${table.id}\u0000${String(pk[table.primaryKey[0]!])}`;
   for (const [index, made] of noted) {
     const one = rows[index]!;
-    if ((made === 'staff' || (made === null && (await loggedAsTyped(meta, connectionId, one)))) && !(await paidInTest(meta, connectionId, one))) typed.set(one.seq, one);
+    if ((made === 'staff' || (made === null && !(await madeByADoor(meta, connectionId, one)))) && !(await paidInTest(meta, connectionId, one))) typed.set(one.seq, one);
     else rehearsed.add(nameOf(one));
   }
   // A line on an order that goes, goes with it; and what names that line, in turn.
@@ -51,20 +51,30 @@ export async function typedWhileRehearsing(meta: MetaDb, connectionId: string, r
   return new Set(typed.keys());
 }
 
-/** Whether the activity log says a person made this row on a staff screen: how rows noted by an earlier version are told. */
-async function loggedAsTyped(meta: MetaDb, connectionId: string, { table, pk }: ListedRow): Promise<boolean> {
+/**
+ * How a row noted by an earlier version is told, which kept no word on who
+ * wrote it: the activity log names a person for a row typed on a staff screen,
+ * and the door for one a customer screen made. A test membership's own row is
+ * not logged; Adminium's record of it says so. Where nothing tells, it is
+ * taken for the owner's, and stays.
+ */
+async function madeByADoor(meta: MetaDb, connectionId: string, { table, pk }: ListedRow): Promise<boolean> {
   const { entityTable, entityId } = auditEntityKeyOf({ table: table.id, pk });
-  const entry = await meta.db
+  const logged = await meta.db
     .selectFrom('adminium_audit_log')
-    .select('id')
+    .select('actorKind')
     .where('entityTable', '=', entityTable)
     .where('entityId', '=', entityId)
     .where('connectionId', '=', connectionId)
-    .where('action', '=', 'record.create')
-    .where('actorKind', '=', 'user')
-    .limit(1)
-    .executeTakeFirst();
-  return entry !== undefined;
+    .where('action', 'in', ['record.create', 'public.record.create'])
+    .execute();
+  if (logged.length > 0) return logged.every((entry) => entry.actorKind !== 'user');
+  const repo = membershipsRepo(meta);
+  for (const { appKey, membersTable } of (await repo.settingsOfConnection(connectionId)).filter((one) => one.membersTable === table.id)) {
+    const held = (await repo.forMembers({ connectionId, appKey, membersTable }, [entityId])).get(entityId) ?? [];
+    if (held.length > 0) return held.every((membership) => membership.mode === 'test');
+  }
+  return false;
 }
 
 /** Whether test money was taken for this row, and no real money ever was. */
