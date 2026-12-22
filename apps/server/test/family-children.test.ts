@@ -187,7 +187,7 @@ describe.each(LEGS)('a family — %s', (dialect, available) => {
     const wrong = (await tokenTo('wrong@example.com'))!;
     expect((await invite(s.gus, '2', 'Lea@Example.com')).status).toBe(202);
     const right = (await tokenTo('lea@example.com'))!;
-    expect(right.text).toContain('Gus Berg would like you to have your own sign-in.');
+    expect(right.text).toContain('Gus Berg would like Lea Berg to have their own sign-in.');
     expect((await open(wrong.token)).statusCode).toBe(410);
     expect((await row('customers', 2))['email']).toBeNull();
     const peek = await f.g.request('POST', '/claim/link/peek', { payload: { token: right.token } });
