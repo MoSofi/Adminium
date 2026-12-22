@@ -401,6 +401,18 @@ for (const [dialect, available] of ENGINES) {
       expect(h.lines.log.join('\n')).toContain('this server has no public API: set ADMINIUM_PUBLIC_API_ORIGINS');
     });
 
+    it('says why the server has none, where the origins are set and it listens beyond this computer', async () => {
+      h = await folderHarness(dialect, { mode: 'dev' });
+      h.publicApi.registered = false;
+      h.publicApi.blocked = 'the public API needs ADMINIUM_TRUST_PROXY=1 when HOST is 0.0.0.0.';
+      await h.newApp('repairs');
+      h.put('apps/repairs/manifest/access.json', ACCESS);
+      await h.sync();
+      const said = h.lines.log.join('\n');
+      expect(said).toContain('this server has no public API: the public API needs ADMINIUM_TRUST_PROXY=1');
+      expect(said).not.toContain('set ADMINIUM_PUBLIC_API_ORIGINS');
+    });
+
     it('is not applied when a table name it needs is taken, and names the table', async () => {
       h = await folderHarness(dialect, { mode: 'dev' });
       await h.newApp('repairs');

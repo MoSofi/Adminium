@@ -1069,32 +1069,7 @@ export function isPublicNamespacePath(url: string): boolean {
   return url.startsWith(PUBLIC_NAMESPACE_PREFIX);
 }
 
-export function isLoopbackHost(host: string): boolean {
-  const h = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
-  return h === '127.0.0.1' || h === '::1' || h === 'localhost';
-}
-
-/**
- * Why registration is refused, or `null` when it may proceed.
- *
- * Returns a SENTENCE rather than a boolean because this is the one failure an
- * operator meets before anything works, and "the public API did not start" with
- * no reason is the shape of bug that gets filed as "it is broken".
- */
-export function publicApiRegistrationBlocked(env: Env): string | null {
-  if (env.ADMINIUM_PUBLIC_API_ORIGINS === undefined) {
-    return 'ADMINIUM_PUBLIC_API_ORIGINS is unset';
-  }
-  if (!env.ADMINIUM_TRUST_PROXY && !isLoopbackHost(env.HOST)) {
-    return (
-      `the public API needs ADMINIUM_TRUST_PROXY=1 when HOST is ${env.HOST}. ` +
-      'Without it every anonymous caller behind a reverse proxy shares one rate-limit bucket, ' +
-      'so one scraper starves every customer while the limiter appears to work. ' +
-      'Set ADMINIUM_TRUST_PROXY=1 (you are behind a proxy), or bind to 127.0.0.1 for local use.'
-    );
-  }
-  return null;
-}
+export { isLoopbackHost, publicApiRegistrationBlocked } from '../../public-api/serving.js';
 
 /** `days` after a `YYYY-MM-DD` day. */
 function addCalendarDays(day: string, days: number): string {

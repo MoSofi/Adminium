@@ -1233,7 +1233,7 @@ describe('the Public API card', () => {
     publicApi = { ...publicApi, registered: false };
     await renderPage(['admin']);
     expect(await screen.findByText('Not enabled on this server')).toBeTruthy();
-    expect(screen.getByText(/Set ADMINIUM_PUBLIC_API_ORIGINS and restart/)).toBeTruthy();
+    expect(screen.getByText('ADMINIUM_PUBLIC_API_ORIGINS=self')).toBeTruthy();
   });
 
   it('is not drawn, and not fetched, without api-keys.manage', async () => {

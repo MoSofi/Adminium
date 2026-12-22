@@ -675,7 +675,8 @@ import { createExportEverything } from './export/everything.js';
 import { archiveSigningKey } from './archive/mac.js';
 import { appForkRoutes } from './routes/apps/forks.js';
 import { ownSurfaceRoutes } from './routes/apps/own-surfaces.js';
-import { publicApiRegistrationBlocked, publicRoutes } from './routes/public/index.js';
+import { publicRoutes } from './routes/public/index.js';
+import { publicApiMissing, publicApiRegistrationBlocked } from './public-api/serving.js';
 import type { PublicRateLimiter } from './public-api/limiter.js';
 import { publicAdminRoutes } from './routes/public-admin/index.js';
 import { appRoutes } from './routes/apps/index.js';
@@ -4513,7 +4514,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           catalogue: apiCatalogue,
           docsEnabled: () => docsGate.isEnabled(),
           apiEnabled: () => publicGate.isEnabled(),
-          registered: env.ADMINIUM_PUBLIC_API_ORIGINS !== undefined,
+          registered: publicApiRegistrationBlocked(env) === null,
           surfaceForHost: (request) => app.surfaceForHost(request),
         }),
       );
@@ -4599,6 +4600,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             publicResolver.invalidate(keyId);
           },
         },
+        // What the environment lacks for this server's own pages to call the public API: the app's page says it.
+        publicApiMissing: publicApiMissing(env),
         // Who allows a folder app's public access here, and the queue the folder's own applies run in.
         ...(opts.project === undefined
           ? {}
@@ -4754,7 +4757,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           },
           refreshServed: () => installedApps.refresh(),
           publicApi: {
-            registered: env.ADMINIUM_PUBLIC_API_ORIGINS !== undefined,
+            registered: publicApiRegistrationBlocked(env) === null,
+            blocked: publicApiRegistrationBlocked(env),
             isEnabled: async () => (await settingsRepo(meta).get('publicApi.enabled')) === true,
             enable: async (key) => {
               await settingsRepo(meta).set('publicApi.enabled', true, { updatedBy: null });
@@ -5104,7 +5108,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           skinContractOf,
           skinSources,
           // A skin's preview is the shop's own pages: with the public API off they read nothing, and the Designer says why.
-          publicApiState: async () => (env.ADMINIUM_PUBLIC_API_ORIGINS === undefined ? 'unserved' : (await publicGate.isEnabled()) ? 'on' : 'off'),
+          publicApiState: async () => (publicApiMissing(env).length > 0 ? 'unserved' : (await publicGate.isEnabled()) ? 'on' : 'off'),
           installedApps: async () => {
             const seen = new Map<string, string>();
             for (const one of await appManifests.list('app')) {

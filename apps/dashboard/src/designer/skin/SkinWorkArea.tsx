@@ -429,7 +429,7 @@ function PublicApiOff({ state }: { state: 'off' | 'unserved' }) {
       <p className="m-0 text-pretty text-fg-muted">
         {state === 'off'
           ? t('designer:skin.apiOffBody', 'The shop’s pages read their products, prices and basket through the public API. Turn on “Serve the public API” on the Public API page in Admin, then reload the preview.')
-          : t('designer:skin.apiUnservedBody', 'Set ADMINIUM_PUBLIC_API_ORIGINS (for example to self) and restart the server, then reload the preview.')}
+          : t('designer:skin.apiUnservedBody', 'Studio › API keys says what this server needs. Set it, restart the server, then reload the preview.')}
       </p>
       {state === 'off' ? (
         <a href="/studio/public-api" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 self-start text-[12.5px] font-bold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent">
