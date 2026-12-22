@@ -38,7 +38,7 @@
 | `references/manifest/requiredschema--a-resource-and-a-time.md` | requiredSchema — A resource and a time | 6425 |
 | `references/manifest/requiredschema--a-weekly-timetable.md` | requiredSchema — A weekly timetable | 7563 |
 | `references/manifest/requiredschema--a-weekly-timetable-2.md` | requiredSchema — A weekly timetable (part 2) | 658 |
-| `references/manifest/requiredschema--states.md` | requiredSchema — States | 7604 |
+| `references/manifest/requiredschema--states.md` | requiredSchema — States | 7725 |
 | `references/manifest/requiredschema--states-2.md` | requiredSchema — States (part 2) | 7486 |
 | `references/manifest/requiredschema--states-3.md` | requiredSchema — States (part 3) | 7516 |
 | `references/manifest/requiredschema--states-4.md` | requiredSchema — States (part 4) | 7411 |

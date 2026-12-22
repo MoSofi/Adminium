@@ -51,7 +51,7 @@ A move's `requires` says what must be true first:
 | `children` | `{ "<table>": n }`: at least `n` (1–1000) rows of a child table. The table must be one of `children`. |
 | `where` | 1–8 conditions on the row itself: `{ "column", <one test> }`, where the test is `eq` or `in` (values that fit the column), `isNull` (`true` or `false`), or `gt`, `gte`, `lt` or `lte` (a number, on a number column). |
 | `linked` | 1–4 `{ "via", "where" }`: conditions (as `where`) on the row this row's foreign key `via` points at (the order a ticket belongs to is paid). |
-| `time` | `{ "after"?, "before"? }`: a window on the clock, each end a [moment](https://docs.adminium.dev/reference/manifest/#moments) (from half an hour before the doors, until the ticket's day ends). |
+| `time` | `{ "after"?, "before"? }`: a window on the clock, each end a [moment](https://docs.adminium.dev/reference/manifest/#moments) (from half an hour before the doors, until the ticket's day ends). With `"latest": true` beside `or`, the end is the latest of them, not the first that is filled in. Needs Adminium 0.4.9. |
 | `setting` | 1–4 `{ "table", "column", "eq" }`: a value of the settings row (door sales switched on). |
 | `notPast` | A `date` column of the row: the move is refused once that day has passed. See [A move's last day](https://docs.adminium.dev/reference/manifest/#a-moves-last-day). |
 | `noPaymentInFlight` | `true`: the move is refused while a payment for the row is on its way. Only on a [payable](https://docs.adminium.dev/reference/manifest/#payments) table. See [No payment on its way](https://docs.adminium.dev/reference/manifest/#no-payment-on-its-way). Needs Adminium 0.3.62. |
