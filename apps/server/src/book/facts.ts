@@ -143,7 +143,7 @@ async function membershipsFor(at: BookAt, db: Db, knows: BookKnows, who: BookFor
   const store = { db: db as never, view: at.view, dialect: at.dialect };
   const plansTable = at.view.table(rule.plan.table);
   const plansKey = plansTable.primaryKey[0]!;
-  const plans = new Map((await rowsOf(store, plansTable, [among(plansKey, [...new Set(listed.map((one) => one.planKey))])], 200)).map((row) => [String(row[plansKey]), row]));
+  const plans = new Map((await rowsAmong(store, plansTable, plansKey, listed.map((one) => one.planKey))).map((row) => [String(row[plansKey]), row]));
   const day = dayAt(startsAt, at.zone);
   const week = weekOf(day);
   const months = new Map(listed.map((one) => [one.id, monthFrom(beganOn(one, at.zone), day)]));

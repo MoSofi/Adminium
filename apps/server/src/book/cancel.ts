@@ -16,7 +16,7 @@ import { booleanOf } from '../crud/write-values.js';
 import { writeConflict } from '../crud/db-errors.js';
 import type { WriteContext } from '../crud/write-context.js';
 import type { SourceDatabase } from '../connections/manager.js';
-import { rowsOf } from '../public-api/enrol.js';
+import { everyRow, rowsOf } from '../public-api/enrol.js';
 import type { Kysely } from 'kysely';
 import { standsNow, takesPlace, type BookAt } from './at.js';
 import { wayOf } from './facts.js';
@@ -102,10 +102,10 @@ export async function cancelPlace(deps: BookDeps, input: CancelInput): Promise<C
   for (let attempt = 1; attempt <= 4; attempt += 1) {
     const [session] = await rowsOf(store, at.sessions.table, [{ column: at.sessions.key, op: 'eq', value: input.session as never }], 1);
     if (session === undefined) throw new BookRefused('not-booked');
-    const rows = await rowsOf(store, at.table, [
+    const rows = await everyRow(store, at.table, [
       { column: rule.session.column, op: 'eq', value: input.session as never },
       { column: rule.person.column, op: 'eq', value: input.person as never },
-    ], 200);
+    ]);
     const row = rows.find((one) => takesPlace(at, one));
     if (row === undefined) {
       // The answer to a press that was lost: the newest is cancelled already.

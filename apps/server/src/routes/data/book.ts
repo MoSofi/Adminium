@@ -51,7 +51,7 @@ import type { Row } from '../../crud/mask.js';
 import { requestWriteContext, type RecordWriteService, type WriteTarget } from '../../crud/write-service.js';
 import { AppError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { normaliseAddress, plausibleAddress } from '../../public-api/claim-code.js';
-import { holdsAll, rowsOf } from '../../public-api/enrol.js';
+import { holdsAll, rowsAmong } from '../../public-api/enrol.js';
 import { BOOK_REFUSALS, cancelledReply, sheetReply, waitView } from '../public/book.js';
 import { CLIENT_KEY_FORMAT, clientKeyHash } from '../public/tree.js';
 import { dataTableParams } from './schema.js';
@@ -161,8 +161,7 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
     const line = lineOf(at)!;
     return Object.fromEntries([line.key, line.rule.session, line.rule.person, line.rule.state.column, line.rule.joined, line.rule.until].map((column) => [column, row[column] ?? null]));
   };
-  const peopleOf = async (ctx: Context, at: BookAt, keys: readonly string[], most = 21): Promise<Row[]> =>
-    keys.length === 0 ? [] : rowsOf({ db: ctx.db as never, view: at.view, dialect: at.dialect }, at.people.table, [{ column: at.people.key, op: 'in', value: [...new Set(keys)] as never }], most);
+  const peopleOf = (ctx: Context, at: BookAt, keys: readonly string[]): Promise<Row[]> => rowsAmong({ db: ctx.db as never, view: at.view, dialect: at.dialect }, at.people.table, at.people.key, keys);
   const namedAs = (at: BookAt, row: Row): { id: string; name: string | null } => {
     const name = at.rule.person.name === undefined ? null : row[at.rule.person.name];
     return { id: String(row[at.people.key]), name: name === null || name === undefined ? null : String(name) };
@@ -285,7 +284,7 @@ export function bookStaffRoutes<Context extends BookContext>(instance: FastifyIn
       const knows = await knowsOf({ meta, writes }, at, ctx.db, home, context);
       const rows = await lineFor({ at, db: ctx.db, knows, home, context }, session, Date.now());
       // Everybody on it by name: somebody who only waits for the class is in no other list of the people this person works with.
-      const people = new Map((await peopleOf(ctx, at, rows.map((row) => row.person), rows.length)).map((row) => [String(row[at.people.key]), namedAs(at, row)]));
+      const people = new Map((await peopleOf(ctx, at, rows.map((row) => row.person))).map((row) => [String(row[at.people.key]), namedAs(at, row)]));
       return { data: rows.map(({ view, person, ...row }) => ({ ...row, ...view, person: people.get(person) ?? { id: person, name: null } })) };
     },
   );
