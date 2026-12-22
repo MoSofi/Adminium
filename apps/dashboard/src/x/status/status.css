@@ -1,5 +1,37 @@
 /* SPDX-License-Identifier: MIT */
-/* The status page, on the /x/ shell's tokens. */
+/*
+ * The status page, on the /x/ shell's tokens.
+ *
+ * It is read on a phone by people of any age, often outdoors: running text is
+ * 16 px there and nothing is under 14, and the edge of whatever is pressed or
+ * filled in is dark enough to be seen on its own (3:1 against what is behind
+ * it, light and dark), which the shell's own hairline is not.
+ */
+.x-status {
+  --status-edge: color-mix(in srgb, var(--fg) 62%, var(--surface));
+  --status-text: 15px;
+  --status-small: 13px;
+}
+
+@media (max-width: 640px) {
+  .x-status {
+    --status-text: 16px;
+    --status-small: 14px;
+  }
+}
+
+.x-status :is(.x-language-button, .x-button-secondary, .x-input) {
+  border-color: var(--status-edge);
+  font-size: var(--status-text);
+}
+
+.x-status .x-button {
+  font-size: var(--status-text);
+}
+
+.x-status .x-footer-inner {
+  font-size: var(--status-small);
+}
 
 .x-status-page {
   gap: 14px;
@@ -50,7 +82,7 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 2px solid var(--border-strong);
+  border: 2px solid var(--status-edge);
   background: var(--surface);
   color: var(--surface);
   display: flex;
@@ -82,7 +114,7 @@ li[data-state="stopped"] > .x-status-dot {
 }
 
 .x-status-label {
-  font-size: 15px;
+  font-size: var(--status-text);
   font-weight: 600;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -98,7 +130,7 @@ li[data-state="next"] .x-status-label {
 }
 
 .x-status-at {
-  font-size: 13px;
+  font-size: var(--status-small);
   color: var(--fg-muted);
 }
 
@@ -108,52 +140,92 @@ li[data-state="next"] .x-status-label {
 }
 
 .x-status-show dt {
-  font-size: 12.5px;
+  font-size: var(--status-small);
   color: var(--fg-muted);
 }
 
 .x-status-show dd {
   margin: 2px 0 0;
-  font-size: 15px;
+  font-size: var(--status-text);
   font-weight: 600;
   line-height: 1.45;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
+/*
+ * The lines under the row, each a block of its own at every width: its name
+ * and its price on one line, what else is known of it below. The grid has a
+ * place beside those details (a picture) and one across the foot (what is
+ * asked about the line); a line that has neither takes no room for them, so
+ * the space between the places is each one's own margin, not a gap.
+ */
 .x-status-lines {
-  overflow-x: auto;
-  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.x-status-lines table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
-.x-status-lines th {
-  text-align: start;
-  font-size: 12.5px;
+.x-status-h2 {
+  margin: 0 0 4px;
+  font-size: var(--status-small);
   font-weight: 600;
   color: var(--fg-muted);
-  padding: 0 0 8px;
 }
 
-.x-status-lines td {
-  padding: 9px 0;
+.x-status-lines li {
+  display: grid;
+  grid-template: "name price" auto "about beside" auto "foot foot" auto / minmax(0, 1fr) auto;
+  padding-block: 12px;
   border-block-start: 1px solid var(--border);
-  vertical-align: top;
+}
+
+.x-status-lines li:last-child {
+  padding-block-end: 0;
+}
+
+.x-status-line-name {
+  grid-area: name;
+  font-size: var(--status-text);
+  font-weight: 700;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
-.x-status-lines :is(th, td):not(:last-child) {
-  padding-inline-end: 12px;
+.x-status-line-price {
+  grid-area: price;
+  margin-inline-start: 16px;
+  font-size: var(--status-text);
+  font-weight: 700;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.x-status-line-about {
+  grid-area: about;
+  margin: 4px 0 0;
+  font-size: var(--status-text);
+  line-height: 1.45;
+}
+
+.x-status-line-about div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+}
+
+.x-status-line-about dt {
+  color: var(--fg-muted);
+}
+
+.x-status-line-about dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .x-status-note {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--status-text);
   line-height: 1.5;
   color: var(--fg-muted);
   text-wrap: pretty;

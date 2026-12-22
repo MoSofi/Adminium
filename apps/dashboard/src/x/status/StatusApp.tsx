@@ -97,11 +97,11 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
     };
   }, [read]);
 
-  if (view.kind === 'loading') return <div className="x-page" aria-busy="true" />;
+  if (view.kind === 'loading') return <div className="x-page x-status" aria-busy="true" />;
   if (view.kind !== 'open') {
     const dead = view.kind === 'dead';
     return (
-      <div className="x-page">
+      <div className="x-page x-status">
         <main className="x-main x-status-page">
           <section className="x-card x-status-ending" data-tone={dead ? 'neutral' : 'warning'} aria-labelledby="x-status-title">
             <Icon of={dead ? Link2Off : TriangleAlert} size={24} />
@@ -127,7 +127,7 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
   const choices = xLanguages().filter((one) => languages.includes(one.tag));
   const elsewhere = Intl.DateTimeFormat().resolvedOptions().timeZone !== zone && [...status.steps.map((step) => step.at), ...status.show.map((entry) => entry.value), ...(status.lines?.rows.flat() ?? [])].some((value) => value?.kind === 'moment');
   return (
-    <div className="x-page">
+    <div className="x-page x-status">
       <XHeader business={business}>
         {choices.length < 2 ? null : (
           <select className="x-language-button x-status-language" aria-label={t('x:language.menu', 'Language')} value={language} onChange={(event) => setAsked(event.target.value)}>
@@ -163,27 +163,15 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
           </dl>
         )}
         {status.lines === null ? null : (
-          <section className="x-card x-status-lines">
-            <table>
-              <thead>
-                <tr>
-                  {status.lines.labels.map((label, index) => (
-                    <th key={index} scope="col">
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {status.lines.rows.map((row, index) => (
-                  <tr key={index}>
-                    {row.map((value, at) => (
-                      <td key={at}>{value === null ? '' : <bdi>{say(value)}</bdi>}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <section className="x-card">
+            <h2 id="x-status-lines" className="x-status-h2">
+              {status.lines.labels[0]}
+            </h2>
+            <ul className="x-status-lines" aria-labelledby="x-status-lines">
+              {status.lines.rows.map((row, index) => (
+                <Line key={index} labels={status.lines?.labels ?? []} row={row} say={say} />
+              ))}
+            </ul>
             {status.lines.more ? <p className="x-status-note">{t('xStatus:more', 'There are more than are shown here.')}</p> : null}
           </section>
         )}
@@ -194,6 +182,35 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
       </main>
       <XFooter business={business} />
     </div>
+  );
+}
+
+/** One line: its first value names it, an amount of money stands at the end beside the name, the rest is listed below. */
+function Line({ labels, row, say }: { labels: readonly string[]; row: readonly (StatusValue | null)[]; say: (value: StatusValue) => string }): ReactNode {
+  const name = row[0] ?? null;
+  const price = row.map((value, at) => at > 0 && value?.kind === 'money').lastIndexOf(true);
+  const about = row.flatMap((value, at) => (at === 0 || at === price || value === null ? [] : [{ label: labels[at] ?? '', value }]));
+  return (
+    <li>
+      {name === null ? null : <bdi className="x-status-line-name">{say(name)}</bdi>}
+      {price === -1 ? null : (
+        <span className="x-status-line-price">
+          <span className="x-sr">{labels[price]}</span> <bdi>{say(row[price]!)}</bdi>
+        </span>
+      )}
+      {about.length === 0 ? null : (
+        <dl className="x-status-line-about">
+          {about.map((entry, at) => (
+            <div key={at}>
+              <dt>{entry.label}</dt>
+              <dd>
+                <bdi>{say(entry.value)}</bdi>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </li>
   );
 }
 

@@ -27,7 +27,7 @@ const OPEN = {
       { label: 'Collected', state: 'next', at: null },
     ],
     show: [{ label: 'Price', value: { kind: 'money', value: '89.50', currency: 'EUR' } }],
-    lines: { labels: ['Part', 'Quantity'], rows: [[{ kind: 'text', value: '<b>Chain</b>' }, { kind: 'number', value: '1' }], [{ kind: 'text', value: 'Pads' }, null]], more: true },
+    lines: { labels: ['Part', 'Quantity', 'Price'], rows: [[{ kind: 'text', value: '<b>Chain</b>' }, { kind: 'number', value: '1' }, { kind: 'money', value: '42', currency: 'EUR' }], [{ kind: 'text', value: 'Pads' }, null, null]], more: true },
   },
 };
 
@@ -79,13 +79,17 @@ describe('the page', () => {
     replies = [{ status: 200, body: OPEN }];
     await draw(`/x/status#${TOKEN}`);
     await screen.findByRole('heading', { level: 1, name: 'Your repair' });
-    const steps = within(screen.getByRole('list')).getAllByRole('listitem');
+    const [progress, parts] = screen.getAllByRole('list');
+    const steps = within(progress!).getAllByRole('listitem');
     expect(steps.map((step) => step.getAttribute('data-state'))).toEqual(['done', 'now', 'next']);
     expect(steps[1]!.getAttribute('aria-current')).toBe('step');
     expect(steps[1]!.textContent).toContain('Nov 4, 2026');
     expect(steps[1]!.textContent).toContain('Now');
     screen.getByText('€89.50');
     screen.getByText('<b>Chain</b>');
+    // A line's first value names it, its price says so to a screen reader, and what is not known is left out.
+    expect(within(screen.getByRole('list', { name: 'Part' })).getAllByRole('listitem').map((line) => line.textContent)).toEqual(['<b>Chain</b>Price €42.00Quantity1', 'Pads']);
+    expect(parts).toBe(screen.getByRole('list', { name: 'Part' }));
     screen.getByText('There are more than are shown here.');
     expect(document.title).toBe('Your repair · Spoke & Wrench');
     for (const call of asked) {

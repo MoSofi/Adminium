@@ -56,10 +56,10 @@ function answer(token: string, language: string): { status: number; json: unknow
           { label: say(ar, 'Pickup window', 'وقت الاستلام'), value: { kind: 'moment', value: '2026-11-05T09:00:00.000Z', to: '2026-11-05T17:00:00.000Z' } },
         ],
         lines: {
-          labels: [say(ar, 'Part', 'القطعة'), say(ar, 'Quantity', 'الكمية'), say(ar, 'State', 'الحالة')],
+          labels: [say(ar, 'Part', 'القطعة'), say(ar, 'Quantity', 'الكمية'), say(ar, 'State', 'الحالة'), say(ar, 'Price', 'السعر')],
           rows: [
-            [text('Chain, 11-speed'), { kind: 'number', value: '1' }, text(say(ar, 'Arrived', 'وصلت'))],
-            [text('Hydraulic brake pads'), { kind: 'number', value: '2' }, text(say(ar, 'On order', 'تم طلبها'))],
+            [text('Chain, 11-speed'), { kind: 'number', value: '1' }, text(say(ar, 'Arrived', 'وصلت')), { kind: 'money', value: '42', currency: 'EUR' }],
+            [text('Hydraulic brake pads'), { kind: 'number', value: '2' }, text(say(ar, 'On order', 'تم طلبها')), { kind: 'money', value: '36', currency: 'EUR' }],
           ],
           more: false,
         },
@@ -83,6 +83,35 @@ async function serve(page: Page, asked: string[]): Promise<void> {
     if (url.pathname === '/x/status') return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(DIST, 'x', 'index.html'), 'utf8') });
     return route.fulfill({ status: 404, body: '' });
   });
+}
+
+/** What a reader's eyes meet: how large the text is, and how far each control's edge stands out from the ground it is on. */
+function looksOf(): { sentences: number[]; smallest: number; edges: number[] } {
+  const size = (element: Element): number => parseFloat(getComputedStyle(element).fontSize);
+  const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const light = (colour: string): number => {
+    canvas.clearRect(0, 0, 1, 1);
+    canvas.fillStyle = colour;
+    canvas.fillRect(0, 0, 1, 1);
+    const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((byte) => (byte / 255 <= 0.04045 ? byte / 255 / 12.92 : ((byte / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const ground = (element: Element | null): string => {
+    for (let at = element; at !== null; at = at.parentElement) {
+      const colour = getComputedStyle(at).backgroundColor;
+      if (!/^rgba\(.*, 0\)$|^transparent$/.test(colour)) return colour;
+    }
+    return 'white';
+  };
+  const drawn = [...document.querySelectorAll('.x-page *')].filter((element) => element.closest('.x-sr') === null && [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() !== '') && element.getBoundingClientRect().height > 0 && element.tagName !== 'OPTION');
+  return {
+    sentences: [...document.querySelectorAll('.x-status-note, .x-status-label, .x-status-show dd, .x-status-line-name, .x-status-line-about, .x-button, .x-language-button')].map(size),
+    smallest: Math.min(...drawn.map(size)),
+    edges: [...document.querySelectorAll('.x-language-button, .x-button-secondary, li[data-state="next"] > .x-status-dot')].map((element) => {
+      const [a, b] = [light(getComputedStyle(element).borderTopColor), light(ground(element.parentElement))].sort((x, y) => y - x);
+      return (a! + 0.05) / (b! + 0.05);
+    }),
+  };
 }
 
 const SHOTS = process.env['E2E_SHOTS'] ?? '';
@@ -112,6 +141,14 @@ test('a row’s status page, its cancelled one and a dead link: light and dark, 
           }
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at}: ${name}: no sideways scroll`).toBe(true);
           await page.evaluate(async () => void (await document.fonts.ready));
+          const looks = await page.evaluate(looksOf);
+          if (viewport.width < 640) {
+            expect(looks.sentences, `${at}: ${name}: nothing measured`).not.toEqual([]);
+            expect(Math.min(...looks.sentences), `${at}: ${name}: running text`).toBeGreaterThanOrEqual(16);
+            expect(looks.smallest, `${at}: ${name}: the smallest text`).toBeGreaterThanOrEqual(14);
+          }
+          if (token !== DEAD) expect(looks.edges.length, `${at}: ${name}: no edge measured`).toBeGreaterThan(0);
+          for (const edge of looks.edges) expect(edge, `${at}: ${name}: the edge of a control`).toBeGreaterThanOrEqual(3);
           const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
           expect(results.passes.length, `${at}: axe examined nothing`).toBeGreaterThan(0);
           failures.push(...results.violations.map((v) => `${at}: ${name}: ${v.id}: ${v.help}: ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 160)).join(' | ')}`));
