@@ -152,12 +152,17 @@ export async function addOnTablesFor(meta: MetaDb, connectionId: string, model: 
 
   const installed = new Map<string, Map<string, InstalledColumnKind>>();
   const documentOf = new Map(manifests.filter((entry) => entry.row.connectionId === connectionId).map((entry) => [entry.row.manifestKey, entry.document]));
-  for (const record of records) {
-    // A table it made. One it found there and uses (`adopted`) is the owner's own, and so is one left behind by an uninstall.
-    if (!record.owned || record.state !== 'created') continue;
-    const table = tableOfRecord(record);
-    const kinds = columnKinds(documentOf.get(record.appKey), record.ref);
-    if (table !== undefined && kinds !== null) installed.set(table.id, kinds);
+  // The tables an app or an add-on made. One it found there and uses (`adopted`) is the owner's own, and so is one left
+  // behind by an uninstall, unless another app goes on sharing it.
+  const made = new Set(records.filter((record) => record.owned && (record.state === 'created' || record.state === 'released')).map(realTableOf));
+  // The maker's file first; an app that shares the table says what the columns it brought itself hold.
+  for (const state of ['created', 'shared']) {
+    for (const record of records) {
+      if (record.state !== state || !made.has(realTableOf(record))) continue;
+      const table = tableOfRecord(record);
+      const kinds = columnKinds(documentOf.get(record.appKey), record.ref);
+      if (table !== undefined && kinds !== null) installed.set(table.id, new Map([...kinds, ...(installed.get(table.id) ?? [])]));
+    }
   }
   return Object.assign(linked, { installed });
 }

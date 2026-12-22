@@ -489,8 +489,11 @@ changed alone is judged against the stale the row holds). `required` and
 holding the character U+0000 (anywhere in a JSON value too) is refused the same way, the field's
 code `invalid-character`: Postgres cannot store it, and MySQL and SQLite would keep what Postgres
 refuses. A number, `bool` or `json` column refuses what is none (`not money`, `12,50`, `maybe`, broken
-JSON) with the field's code `invalid`. SQLite itself would keep such a text; Adminium refuses it there
-in the columns your file declares, on the tables the install made, and not in a table it only uses.
+JSON) with the field's code `invalid`. A number copied with a character nobody sees (a no-break or
+thin space, a byte-order mark: what a cell of a sheet often brings along) is refused as
+`invalid-character`. SQLite itself would keep such a text; Adminium refuses it there in the columns
+your file declares, on the tables an install made, and not in a table of the owner's that your app
+only uses. A number is spelled in plain decimals there (`12`, `-0.5`, `1e3`): `0x10` is none.
 
 The public API answers a refused value with its one `400` `PUBLIC_WRITE_REFUSED`. When the value
 was refused for itself, in a column the entry lets the caller write, `params` names the column and
