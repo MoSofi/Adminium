@@ -125,9 +125,14 @@ async function limitsOf(request: FastifyRequest): Promise<Limited> {
   return out;
 }
 
-/** Whether a reader reaches only part of a table. A read-logged one is judged as its door would: an entry opens no row. */
-const readInPart = (rows: RowLimitContext, table: { id: string; readLog?: unknown }): boolean =>
-  rowTestOf(table.readLog === undefined ? rows : throughLoggedDoor(rows, table.id), table.id, 'read') !== null;
+/**
+ * Whether a reader reaches only part of a table. A read-logged one is judged as its door would: an entry opens no row.
+ * A special one's entries say that something happened to somebody's row and never what it held: the owner's alone.
+ */
+const readInPart = (rows: RowLimitContext, table: { id: string; readLog?: unknown; special?: unknown }): boolean =>
+  table.special !== undefined
+    ? rows.set.superAdmin !== true
+    : rowTestOf(table.readLog === undefined ? rows : throughLoggedDoor(rows, table.id), table.id, 'read') !== null;
 
 /**
  * The named tables a reader does not hold the very `read` of, per connection,
@@ -205,7 +210,7 @@ function withoutRowsOutOfReach(limited: Limited, named: ReadonlyMap<string, Read
     if (reach === 'unreadable') continue;
     const whole = tables.every((name) => {
       const table = reach.view.linkTable(name) ?? reach.view.linkTable(reach.view.model.tables.find((one) => one.name === name)?.id ?? '');
-      return table !== null && !readInPart(reach.rows, { id: table.id, readLog: table.table.readLog });
+      return table !== null && !readInPart(reach.rows, { id: table.id, readLog: table.table.readLog, special: table.table.special });
     });
     if (whole) out.push(entry);
   }

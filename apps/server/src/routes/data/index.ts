@@ -12,6 +12,8 @@
  */
 
 import { refuseDeskWrite } from '../../desk/gate.js';
+import type { SpecialRemover } from '../../special/remove.js';
+import { assertSpecialRoute } from '../../special/wall.js';
 import { onceFor } from './once.js';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -277,6 +279,8 @@ export interface DataRoutesDeps {
    * address as the public side keys it. Absent: only locks kept by the row.
    */
   secret?: string | undefined;
+  /** Removes one row of a special table, with its files and what belongs to it (`special/remove.ts`). Absent: none is removed here. */
+  removeSpecial?: SpecialRemover | undefined;
 }
 
 /** What the PATCH's body carries; a record's action sends a part of it. */
@@ -586,8 +590,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       if (typeof row !== 'object' || row === null || Array.isArray(row)) return row;
       return { ...Object.fromEntries(table.primaryKey.map((column) => [column, (row as Row)[column]])), _handedOver: true };
     };
-    app.addHook('preSerialization', async (request, _reply, payload) => {
+    app.addHook('preSerialization', async (request, reply, payload) => {
       const ctx = limitedOf.get(request);
+      // A special row is kept by no browser and no proxy: each look at it asks, and is written down.
+      if (ctx?.table.table?.special !== undefined) void reply.header('cache-control', 'no-store');
       // Only the logged doors show a logged row, and a write is not one of them.
       if (ctx !== undefined && request.method !== 'GET' && ctx.table.table.readLog !== undefined && typeof payload === 'object' && payload !== null) {
         const reply = payload as { data?: unknown; children?: unknown };
@@ -674,6 +680,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       // Identifier resolution FIRST, then RBAC on the resolved name.
       const table = view.table(tableParam);
       const permission = `table:${connectionId}:${table.id}:${action}`;
+      // A special table takes three of these routes, asked in one way: refused here for every other (`special/wall.ts`).
+      assertSpecialRoute(request, table);
       if (!(await request.can(permission))) {
         await app.rbac.audit(request, {
           category: 'rbac',
@@ -4551,6 +4559,13 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const pk = parseRecordId(ctx.table, request.params.recordId);
         const before = await startRow(ctx, pk, 'delete');
         if (before === undefined) throw new NotFoundError('Record not found.', { pk });
+        // A special row goes for good, with its files: no undo, no kept copy, and one line that says it went (`special/remove.ts`).
+        if (ctx.table.table.special !== undefined) {
+          if (request.query.dryRun === true) return { references: [], requiresConfirm: false };
+          if (deps.removeSpecial === undefined || !(await deps.removeSpecial(ctx.connectionId, ctx.table, before))) throw new NotFoundError('Record not found.', { pk });
+          await app.rbac.audit(request, { category: 'data', action: 'record.delete', connectionId: ctx.connectionId, entity: recordRef(ctx, pk) });
+          return { data: pk, undoToken: null };
+        }
         const context = requestWriteContext(request, 'dashboard');
         /*
          * A delete the table's states refuse — a numbered invoice, an accepted

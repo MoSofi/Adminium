@@ -71,6 +71,11 @@ that a route exists and what it answers.
 | `POST` | `/api/v1/public/guardians/{id}/accept` |  | 200, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/guardians/{id}/end` |  | 200, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/guardians/{id}/prove` |  | 200, 401, 403, 404, 409, 429, 503 |
+| `GET` | `/api/v1/public/health` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `PUT` | `/api/v1/public/health` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `DELETE` | `/api/v1/public/health` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/health/agree` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
+| `POST` | `/api/v1/public/health/confirm` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/legal` |  | 200, 401, 403, 429, 503 |
 | `GET` | `/api/v1/public/legal/versions/{number}` |  | 200, 401, 403, 404, 429, 503 |
 | `PUT` | `/api/v1/public/media/positions` |  | 200, 401, 403, 404, 429, 503 |
@@ -97,8 +102,3 @@ that a route exists and what it answers.
 | `POST` | `/api/v1/public/payments/start` |  | 200, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/payments/state` |  | 200, 401, 404, 429, 503 |
 | `GET` | `/api/v1/public/pictures/{keyId}/{ref}/{rowId}/{column}/{fileId}` |  | 404, 429, 503 |
-| `GET` | `/api/v1/public/records/{ref}` |  | 200, 401, 404, 429, 503 |
-| `POST` | `/api/v1/public/records/{ref}` |  | 200, 201, 400, 401, 403, 404, 409, 429, 503 |
-| `POST` | `/api/v1/public/records/{ref}/batch` |  | 200, 400, 401, 403, 404, 429, 503 |
-| `POST` | `/api/v1/public/records/{ref}/dry-run` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
-| `GET` | `/api/v1/public/records/{ref}/{id}` |  | 200, 401, 404, 429, 503 |

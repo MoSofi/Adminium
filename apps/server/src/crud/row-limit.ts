@@ -41,9 +41,11 @@ import { sql, type Expression, type Kysely, type RawBuilder, type SqlBool } from
 import { formMakerColumn, type BelongsWay, type EffectiveModel, type EffectiveTable } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { PermissionSet } from '../rbac/resolver.js';
-import { aRoleWritesUnheld, hostReachesOf, rowReachesOf, type RowAction, type RowReach } from '../rbac/row-limits.js';
+import { aRoleWritesUnheld, hostReachesOf, ownReachesOf, rowReachesOf, type RowAction, type RowReach } from '../rbac/row-limits.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
+import { wallTimeToInstant } from './venue-time.js';
+import { bindWriteValue } from './write-values.js';
 
 export type { RowAction };
 
@@ -76,6 +78,8 @@ export interface RowLimitContext {
   model: Pick<EffectiveModel, 'tables' | 'relations' | 'dialect'>;
   /** The business's calendar day, `YYYY-MM-DD`: the day a dated listing (cover for a colleague) is judged on. */
   today: string;
+  /** The business's time zone, for a listing counted around the day of a moment. Absent: UTC. */
+  zone?: string | undefined;
   /**
    * Nobody is asking: a job with no requester, a tool with no person behind
    * it. Such a read reaches no row of a table that says whose its rows are
@@ -145,10 +149,26 @@ function amongPacked(ref: RawBuilder<unknown>, ids: readonly string[], dialect: 
   return sql<SqlBool>`${ref} in (select value from json_each(${packed}))`;
 }
 
+/**
+ * "This moment's day is near today": today is from `daysBefore` days before it
+ * to `daysAfter` days after it. Asked of the stored moment itself, between two
+ * midnights of the business's own calendar, so a day the clocks change is a
+ * day like any other and an index on the column is used.
+ */
+export function nearToday(ref: RawBuilder<unknown>, near: { daysBefore: number; daysAfter: number }, on: { today: string; zone: string; dialect: string; /** How the column keeps a moment: with its zone, or as this server's wall clock (SQLite). */ kind: string }): RawBuilder<SqlBool> {
+  const midnight = (days: number): unknown => {
+    const day = new Date(Date.parse(`${on.today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+    return bindWriteValue({ logicalType: on.kind } as never, wallTimeToInstant(`${day}T00:00:00`, on.zone)!.toISOString(), on.dialect as never);
+  };
+  return sql<SqlBool>`(${ref} is not null and ${ref} >= ${midnight(-near.daysAfter)} and ${ref} < ${midnight(near.daysBefore + 1)})`;
+}
+
 /** A column that holds somebody: not empty, in either of the two ways text is empty. */
 const holdsSomeone = (ref: RawBuilder<unknown>): Bool => sql<SqlBool>`(${ref} is not null and ${ref} <> '')`;
 
 const TEXT_TYPES: ReadonlySet<string> = new Set(['text', 'varchar', 'enum', 'uuid']);
+/** The kinds a moment is kept as. */
+export const MOMENTS: ReadonlySet<string> = new Set(['timestamptz', 'timestamp']);
 const WHOLE_NUMBER_TYPES: ReadonlySet<string> = new Set(['integer', 'bigint']);
 const NUMBER_TYPES: ReadonlySet<string> = new Set(['integer', 'bigint', 'decimal', 'float']);
 
@@ -310,6 +330,14 @@ class Build {
       conditions.push(between);
       own.push(between);
     }
+    // …or around the day of a moment it holds (a class, from the day before it): between two midnights of the business's own.
+    if (way.near !== undefined) {
+      const column = list.columns.find((candidate) => candidate.name === way.near!.column);
+      if (column === undefined || !MOMENTS.has(column.logicalType)) return null;
+      const around = nearToday(this.ref(inner, way.near.column), way.near, { today: this.ctx.today, zone: this.ctx.zone ?? 'UTC', dialect: this.ctx.model.dialect, kind: column.logicalType });
+      conditions.push(around);
+      own.push(around);
+    }
     // …and only while a column of it holds what the way names: a member row whose end is set lists nobody.
     if (way.while !== undefined) {
       const holds = 'in' in way.while ? this.whilst(list, inner, way.while) : this.emptiness(list, inner, way.while.column, way.while.isNull);
@@ -455,7 +483,7 @@ class Build {
    */
   quiz(table: EffectiveTable, alias: string): Bool {
     const part = table.formsPart;
-    if (part === undefined) return never();
+    if (part === undefined || part.part === 'health') return never();
     if (part.part === 'forms') return sql<SqlBool>`(${this.ref(alias, 'kind')} is not null and ${this.ref(alias, 'kind')} = ${'quiz'})`;
     const forms = this.table(part.forms);
     // The forms table is not there to say: every answer is held as an answer to a quiz.
@@ -571,7 +599,7 @@ function heldTo(ctx: RowLimitContext, table: EffectiveTable, action: RowAction):
 export function writerReaches(ctx: RowLimitContext, tableId: string, write?: 'create' | 'update'): readonly RowReach[] | null {
   const table = ctx.model.tables.find((candidate) => candidate.id === tableId);
   if (table === undefined) return null;
-  if (table.private === true) return [{ reach: 'own' }];
+  if (table.private === true || table.special !== undefined) return [{ reach: 'own' }];
   if (ctx.set.superAdmin === true) return null;
   const held = rowReachesOf(ctx.set, ctx.connectionId, tableId, 'update') ?? rowReachesOf(ctx.set, ctx.connectionId, tableId, 'read');
   if (held === null || write === undefined) return held;
@@ -586,6 +614,7 @@ export function rowLimitFor(ctx: RowLimitContext, tableId: string, action: RowAc
   const table = ctx.model.tables.find((candidate) => candidate.id === tableId);
   // A table the model has not is no table to read: asked about by mistake, it reaches nothing rather than everything.
   if (table === undefined) return () => never();
+  if (table.special !== undefined) return specialHeld(ctx, table, action);
   // THE WALL. A read-logged table reads as empty, for everybody and everything, but through a door that logs first.
   if (table.readLog !== undefined && action === 'read' && ctx.loggedTable !== table.id) return () => never();
   if (ctx.nobody === true) {
@@ -620,6 +649,30 @@ export function rowLimitFor(ctx: RowLimitContext, tableId: string, action: RowAc
     };
   }
   return test;
+}
+
+/**
+ * THE TEST OF A SPECIAL TABLE (`table.special`): the read log's wall, and
+ * thicker. Nobody changes a row by hand. A row is read through the logged
+ * door alone, and there only by a signed-in person: the Super Admin, or
+ * somebody a role lets reach it as their own (its `belongs`, or an app's row
+ * that is theirs). An API key owns no row and is refused whatever its role,
+ * the Super Admin's included; so is a job, and a role that was given every row.
+ *
+ * Health answers that still wait for a second yes are nobody's to read.
+ */
+function specialHeld(ctx: RowLimitContext, table: EffectiveTable, action: RowAction): RowTest | null {
+  const me = ctx.set.reach?.userId ?? null;
+  if (action === 'update' || ctx.nobody === true || me === null) return () => never();
+  if (action === 'read' && ctx.loggedTable !== table.id) return () => never();
+  const waits = action === 'read' && table.formsPart?.part === 'health';
+  if (ctx.set.superAdmin === true) return waits ? (db, alias) => new Build(db, ctx).emptiness(table, alias, 'agreed_at', false) ?? never() : null;
+  const own = ownReachesOf(ctx.set, ctx.connectionId, table.id, action);
+  return (db, alias, reads) => {
+    const build = new Build(db, ctx, reads);
+    const agreed = waits ? (build.emptiness(table, alias, 'agreed_at', false) ?? never()) : always();
+    return every([any(own.map((reach) => build.role(table, alias, reach))), agreed]);
+  };
 }
 
 /**
@@ -745,6 +798,9 @@ export function assertNotPrivate(
   what: string,
 ): void {
   if (table === null || table === undefined) return;
+  if ((table as { special?: unknown }).special !== undefined || (table.table as { special?: unknown } | undefined)?.special !== undefined) {
+    throw new ForbiddenError(`${table.name ?? table.id} is special: its rows are read one at a time by the people a role lets reach them, and ${what}.`, 'TABLE_FORBIDDEN', { table: table.id, reason: 'special' });
+  }
   // A read-logged table likewise: none of these can write the log for what they hand on.
   if (table.readLog !== undefined || table.table?.readLog !== undefined) {
     throw new ForbiddenError(`${table.name ?? table.id} is read-logged: every open of it is logged, and ${what}.`, 'TABLE_FORBIDDEN', { table: table.id, reason: 'read-logged' });

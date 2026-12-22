@@ -1586,6 +1586,7 @@ export function quizRuleIssue(raw: unknown, table: TableModel): string | null {
 export function formsPartRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
   const value = (raw ?? {}) as Value;
   if (value['part'] === 'forms') return table.columns.some((column) => column.name === 'kind') ? null : `${table.name} has no column "kind", which says a quiz.`;
+  if (value['part'] === 'health') return table.columns.some((column) => column.name === 'agreed_at') ? null : `${table.name} has no column "agreed_at", which says a health answer may be read.`;
   const link = value['link'];
   if (typeof link !== 'string' || !table.columns.some((column) => column.name === link)) return `${table.name} has no column ${JSON.stringify(link)}, which links an answer to its form.`;
   const forms = model.tables.find((candidate) => candidate.id === value['forms']);
@@ -1947,6 +1948,12 @@ export function belongsRuleIssue(raw: unknown, table: TableModel, model: Databas
         if (dated === undefined) return `${JSON.stringify(through[key])} is not a column of ${list.name}.`;
         // A day, never a time of day: the listing counts on the business's calendar day.
         if (dated.logicalType !== 'date') return `A listing counts from one day to another; ${JSON.stringify(through[key])} of ${list.name} is ${dated.logicalType}.`;
+      }
+      const near = through['near'] as { column?: unknown } | undefined;
+      if (near !== undefined) {
+        const moment = list.columns.find((c) => c.name === near.column);
+        if (moment === undefined) return `${JSON.stringify(near.column)} is not a column of ${list.name}.`;
+        if (moment.logicalType !== 'timestamptz' && moment.logicalType !== 'timestamp') return `A listing counted around a moment names one; ${JSON.stringify(near.column)} of ${list.name} is ${moment.logicalType}.`;
       }
       // Counts only while a column of the listing holds some values, or is empty: a column it has.
       const when = through['while'] as { column?: unknown } | undefined;

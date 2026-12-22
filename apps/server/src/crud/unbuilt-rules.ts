@@ -348,8 +348,14 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Reached only by a role that names the table (rbac/permissions.ts grantApplies); every open logged first (crud/read-log-door.ts).
   'table.access',
   'table.readLog',
+  // The logged door made narrower, and every other way out shut (special/wall.ts); its rows written and deleted by the health and proof doors alone.
+  'table.special',
+  'health',
+  'addOn.forms.health',
   // A row hung on a private row, read and written by the people that private row names (crud/row-limit.ts someone()).
   'belongs.throughPrivate',
+  // A listing counted around the day of a moment, on the business's calendar: in the row test (crud/row-limit.ts listed()).
+  'belongs.near',
   // A shape-built table's create held to a condition on a column the app added (shapes.ts createDifferences).
   'shape.create',
   // A removal's reason, taken by every person's door and written into its audit entry; a removed row read through a row it linked

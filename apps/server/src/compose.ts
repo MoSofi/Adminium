@@ -227,7 +227,7 @@ import { recordActionsFor } from './leads/record-actions.js';
 import { createWebsiteReaderState, readerCallsOut } from './net/website-reader.js';
 import { FOUND_PEOPLE_SWEEP_CRON, FOUND_PEOPLE_SWEEP_NAME, sweepFoundPeople, type SweepDone } from './leads/sweep.js';
 import { createTellMail } from './leads/tell.js';
-import { erasePerson, type EraseScope, type MembershipErasure } from './privacy/erase.js';
+import { erasePerson, type EraseScope, type MembershipErasure, type SpecialErasure } from './privacy/erase.js';
 import { registerEraseAgainJob } from './privacy/erase-again.js';
 import { privacyScopeOf } from './privacy/scope.js';
 import { erasedNameOf, removedAtRequestOf } from './privacy/sources.js';
@@ -583,6 +583,12 @@ import { sweepRecordClasses } from './retention/record-classes.js';
 import { moveHeldToAddress, sweepKeptHolders } from './privacy/held-values.js';
 import { installedCustomerKey } from './public-api/customer-key.js';
 import { sweepFormAnswers } from './forms/answers.js';
+import { sweepHealth } from './health/sweep.js';
+import { eraseSpecialOf, specialHeldOf } from './special/person.js';
+import { createProofRows } from './special/proofs.js';
+import { anySpecial, emptyAbandoned, forgetOlderCopies } from './special/older.js';
+import { createSpecialRemover } from './special/remove.js';
+import { privacyNoticeReady } from './privacy/business.js';
 import { retireDeletedRow, retireDroppedTables, SHIPPING_LABELS_SWEEP_CRON, SHIPPING_LABELS_SWEEP_NAME, sweepLabelFiles } from './shipping/labels.js';
 import { ADD_ON_EXPIRE_SWEEP_CRON, ADD_ON_EXPIRE_SWEEP_NAME, sweepExpiredRows } from './add-ons/expire.js';
 import { mailNoticeRoutes } from './routes/mail-door/notices.js';
@@ -818,6 +824,11 @@ export const PRIVACY_EXPORTS_SWEEP_CRON = '30 3 * * *';
 /** Daily: a forms add-on's answers older than its keeping time are deleted with their files (`forms/answers.ts`). */
 export const FORM_ANSWERS_SWEEP_NAME = 'form-answers-sweep';
 export const FORM_ANSWERS_SWEEP_CRON = '45 3 * * *';
+/** Health answers and proofs past their time: every hour, so that nothing is kept a day longer than was said. */
+export const SPECIAL_SWEEP_NAME = 'special.sweep';
+export const SPECIAL_SWEEP_CRON = '20 * * * *';
+/** How long a start waits for the first of them. */
+const SPECIAL_SWEEP_AT_START_MS = 8_000;
 
 /** Daily: a chat add-on's conversations whose last message is older than its keeping time, with their messages and choices (`chat/transcripts.ts`). */
 export const CHAT_TRANSCRIPTS_SWEEP_NAME = 'chat-transcripts-sweep';
@@ -1716,6 +1727,35 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     secret: env.ADMINIUM_SECRET,
     tell: (trip, values, at) => tellUploadsRefused({ meta, hub: { publish: (channel, event, payload) => app.realtime.publish(channel, event, payload as never) } }, trip, values, at),
     log: app.log,
+  });
+  /*
+   * What the law protects most: health answers and proofs. Swept before the
+   * first request is answered (a restored backup may hold what was due since
+   * it was made), and every hour.
+   */
+  const specialRows = { meta, manager, storage, installs: () => addOnInstalls.fresh(), log: app.log };
+  const proofRows = createProofRows(specialRows);
+  /** What is kept apart about a person, by their rows: counted for a preview and a download, taken by an erasure. */
+  const specialErasure: SpecialErasure = {
+    count: async (rows) => (await specialHeldOf(specialRows, rows)).reduce((sum, one) => sum + one.count, 0),
+    erase: async (rows) => Object.values(await eraseSpecialOf(specialRows, rows)).reduce((sum, n) => sum + n, 0),
+  };
+  app.decorate('proofRows', proofRows);
+  const sweepSpecial = async (): Promise<void> => {
+    // Nearly every server keeps no special table: one small question, and nothing more is read.
+    if (!(await anySpecial(meta))) return;
+    const answers = await sweepHealth(specialRows);
+    const proofs = await proofRows.sweep();
+    await forgetOlderCopies(specialRows);
+    const abandoned = await emptyAbandoned(specialRows);
+    if (Object.keys(answers).length > 0 || proofs > 0 || abandoned > 0) app.log.info({ answers, proofs, abandoned }, 'special rows sweep');
+  };
+  app.addHook('onReady', async () => {
+    const pass = sweepSpecial().catch((error: unknown) => app.log.error({ err: error }, 'special rows: the pass at start failed; it runs again within the hour'));
+    // A database that does not answer holds nobody's answers out either: the server starts, and the pass goes on beside it.
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([pass, new Promise<void>((resolve) => (timer = setTimeout(resolve, SPECIAL_SWEEP_AT_START_MS)))]);
+    clearTimeout(timer);
   });
   const formsFiles = createFormsFiles({ uploads: publicUploads, installs: () => addOnInstalls.fresh(), data: (connectionId) => manager.data(connectionId), log: app.log });
   // A guest's file for an app's file column: held for the public write that names it, then that row's own.
@@ -2878,12 +2918,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     secret: env.ADMINIUM_SECRET,
     erase: (address, scope) =>
       erasePerson(
-        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure },
+        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
         address,
         scope,
       ),
   });
-  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps, rows) => exportMemberships(membershipPrivacy, address, apps, rows) } });
+  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps, rows) => exportMemberships(membershipPrivacy, address, apps, rows) }, special: specialErasure });
   // Files strangers sent that no write took: gone once their time is up. First, a guest's file a write held and did
   // not adopt (the process stopped between): made its row's own where the row names it, let go where none does.
   jobs.scheduler.registerSchedule(PUBLIC_UPLOADS_SWEEP_NAME, PUBLIC_UPLOADS_SWEEP_CRON, async () => {
@@ -2917,6 +2957,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const swept = await sweepPrivacyExports(meta, storage, Date.now(), held.size === 0 ? undefined : (row) => held.has(row.address.hash));
     if (swept > 0) app.log.info({ swept }, 'privacy downloads sweep');
   });
+  // Health answers and proofs past their time (`health/sweep.ts`, `special/proofs.ts`).
+  jobs.scheduler.registerSchedule(SPECIAL_SWEEP_NAME, SPECIAL_SWEEP_CRON, sweepSpecial);
   // A label's file, 90 days after its last state. The booking and tracking number stay.
   jobs.scheduler.registerSchedule(SHIPPING_LABELS_SWEEP_NAME, SHIPPING_LABELS_SWEEP_CRON, async () => {
     const swept = await sweepLabelFiles({ meta, storage, now: Date.now, log: (message, fields) => app.log.warn(fields, message) });
@@ -3813,7 +3855,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(
         schemaDdlRoutes({ manager, meta, crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET) }),
       );
-      await api.register(dataRoutes({ manager, meta, undoStore, files: fileReconciler, writes: recordWrites, secret: env.ADMINIUM_SECRET, hub: jobs.hub }));
+      await api.register(dataRoutes({ manager, meta, undoStore, files: fileReconciler, writes: recordWrites, removeSpecial: createSpecialRemover(specialRows), secret: env.ADMINIUM_SECRET, hub: jobs.hub }));
       // M7 data-io + reports/notifications: exports and imports share
       // the jobs pipeline wired above; scheduled reports ride the same registry
       // via the poll schedule below.
@@ -4232,7 +4274,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // …and the mail a person sent in, by their address.
           mailIn: mailInErasure,
           // …and their memberships: a live one cancelled at its period's end, its member row kept until then.
-          memberships: membershipErasure,
+          memberships: membershipErasure, special: specialErasure,
           mailConnected: async () => (await mailIn.hasSource?.()) ?? false,
           // A new counting level is used by this process's counter at once.
           counting: counting.counter,
@@ -5550,7 +5592,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         desk: deskErasure,
         texts: sms.erasure,
         mailIn: mailInErasure,
-        memberships: membershipErasure,
+        memberships: membershipErasure, special: specialErasure,
       },
       address,
       scope,
@@ -6035,6 +6077,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         // A customer's review of a row: the app's word and the add-on that keeps it, as installed now (`reviews/`).
         reviews: { installs: () => addOnInstalls.fresh(), readInstalls: () => addOnInstalls.recent() },
         quizzes: { installs: () => addOnInstalls.fresh() },
+        special: { installs: () => addOnInstalls.fresh(), vouched: doorVouched, noticeReady: (installId) => privacyNoticeReady(meta, installId), forget: async (rows) => { const gone = await specialErasure.erase(rows); if ((await specialErasure.count(rows)) > 0) throw new Error('some of what is kept apart is still there'); return gone; }, storage, uploads: publicUploads, columns: columnUploads, log: app.log },
         calendars: calendarSync,
         pay: publicPay,
         cardTesting,

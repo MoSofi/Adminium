@@ -23,7 +23,7 @@ export async function rowLimitContextOf(
   if (!mayBeRowLimited(set, model)) return null;
   // A dated listing (cover for a colleague) counts by the business's day, as a stamp's "today" does.
   const zone = (await connectionTenantConfig(meta, connectionId))?.timezone ?? 'UTC';
-  return { set, connectionId, model, today: venueClock(now, zone).day };
+  return { set, connectionId, model, today: venueClock(now, zone).day, zone };
 }
 
 /** The business's calendar day on a connection: the day a dated way (cover for a colleague) is judged on. */

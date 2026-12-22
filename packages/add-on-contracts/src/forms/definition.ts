@@ -39,13 +39,16 @@ export const FORM_QUESTION_KINDS = ['short', 'long', 'one', 'several', 'date', '
 export type FormQuestionKind = (typeof FORM_QUESTION_KINDS)[number];
 
 /**
- * The three kinds of form: a `form` (an answer that may become a row), a
- * `survey` (answers counted), and a `quiz` (a student's attempt, scored by
- * the engine against a key it keeps apart). A quiz is never served by a
- * forms door: its questions leave the server only through an app's quiz
- * door, after the quiz opens, and only the ones drawn for that attempt.
+ * The kinds of form: a `form` (an answer that may become a row), a `survey`
+ * (answers counted), a `quiz` (a student's attempt, scored by the engine
+ * against a key it keeps apart) and `health` (what a signed-in person says
+ * of their health, for one app, under a consent of its own). Neither a quiz
+ * nor a health form is ever served by a forms door: a quiz's questions leave
+ * the server only through an app's quiz door, after the quiz opens, and only
+ * the ones drawn for that attempt; a health form's only to a person signed in
+ * to the app it is for, and its answers are kept apart from every other.
  */
-export const FORM_KINDS = ['form', 'survey', 'quiz'] as const;
+export const FORM_KINDS = ['form', 'survey', 'quiz', 'health'] as const;
 export type FormKind = (typeof FORM_KINDS)[number];
 
 /**
@@ -55,6 +58,14 @@ export type FormKind = (typeof FORM_KINDS)[number];
  */
 export const QUIZ_QUESTION_KINDS = ['one', 'several', 'short', 'number', 'long'] as const satisfies readonly FormQuestionKind[];
 export type QuizQuestionKind = (typeof QUIZ_QUESTION_KINDS)[number];
+
+/**
+ * The kinds of question a health form asks. No file (a doctor's letter is
+ * nobody's to collect here), no agreement to anything else, no score, and
+ * nothing filled from the page's address.
+ */
+export const HEALTH_QUESTION_KINDS = ['short', 'long', 'one', 'several', 'date', 'number'] as const satisfies readonly FormQuestionKind[];
+export type HealthQuestionKind = (typeof HEALTH_QUESTION_KINDS)[number];
 
 /** The kinds a "show if" may name: the ones whose answer is a pick or a number. */
 export const SHOW_IF_KINDS = ['one', 'several', 'score', 'stars', 'number'] as const satisfies readonly FormQuestionKind[];
@@ -133,6 +144,14 @@ export const FORM_DEFINITION_CODES = [
   'quiz-show-if',
   /** A quiz's questions are drawn and ordered per attempt, so it has no sections. */
   'quiz-sections',
+  /** A health form says which app it is for, and the consent it is answered under (`health`). */
+  'health-missing',
+  /** Only a health form has a `health` part. */
+  'health-on-form',
+  /** A health form asks only {@link HEALTH_QUESTION_KINDS}. */
+  'health-question-kind',
+  /** A health form never asks who somebody is: that is known from their sign-in. */
+  'health-identity',
 ] as const;
 export type FormDefinitionCode = (typeof FORM_DEFINITION_CODES)[number];
 
@@ -288,6 +307,22 @@ export function isHttpsAddress(text: string): boolean {
   return url.protocol === 'https:' && url.hostname !== '' && url.username === '' && url.password === '';
 }
 
+/**
+ * What a health form is answered under: the app it is for, and the words of
+ * its own consent, with their version. The box is drawn unticked, alone,
+ * under the questions; the person's yes is kept with the version they saw.
+ */
+export const formHealthSchema = z
+  .object({
+    /** The key of the app whose people answer it. */
+    app: z.string().regex(/^[a-z][a-z0-9-]{1,79}$/, 'an app key'),
+    consent: wordsSchema(FORM_WORDS_MAX.wording),
+    /** One more each time the consent's words change: a yes to an older one is asked for again. */
+    version: z.number().int().min(1),
+  })
+  .strict();
+export type FormHealth = z.infer<typeof formHealthSchema>;
+
 /** The kinds of ending a form may have, in the order the builder offers them. */
 export const FORM_ENDING_KINDS = ['words', 'page', 'landing'] as const;
 export type FormEndingKind = (typeof FORM_ENDING_KINDS)[number];
@@ -325,6 +360,8 @@ const definitionShape = z
     sections: z.array(formSectionSchema).max(FORM_SECTIONS_MAX).optional(),
     questions: z.array(formQuestionSchema).min(1).max(FORM_QUESTIONS_MAX),
     ending: formEndingSchema,
+    /** On a health form alone: the app it is for, and its consent. */
+    health: formHealthSchema.optional(),
   })
   .strict();
 
@@ -355,6 +392,7 @@ function textsOf(d: DefinitionShape): { words: Words; path: Path }[] {
     }
   });
   if (d.ending.kind === 'words') out.push({ words: d.ending.words, path: ['ending', 'words'] });
+  if (d.health !== undefined) out.push({ words: d.health.consent, path: ['health', 'consent'] });
   return out;
 }
 
@@ -507,6 +545,17 @@ function definitionIssues(d: DefinitionShape, report: Report): void {
       if (question.showIf !== undefined) report('quiz-show-if', ['questions', q, 'showIf']);
     });
   }
+
+  // Health questions: under a consent of their own, for one app, and never asking who somebody is.
+  if (d.kind !== 'health') {
+    if (d.health !== undefined) report('health-on-form', ['health']);
+    return;
+  }
+  if (d.health === undefined) report('health-missing', ['health']);
+  d.questions.forEach((question, q) => {
+    if (!(HEALTH_QUESTION_KINDS as readonly string[]).includes(question.kind)) report('health-question-kind', ['questions', q, 'kind']);
+    if (question.kind === 'short' && (question.role !== undefined || question.check !== undefined)) report('health-identity', ['questions', q, question.role !== undefined ? 'role' : 'check']);
+  });
 }
 
 /**

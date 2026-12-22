@@ -3565,7 +3565,7 @@ a person is read from:
 | Way | Fields |
 |---|---|
 | a column | `column`: a staff column of this table. `set` says whom a writer limited on the table may put there: `self` (the default: only themselves), `team` (somebody in a team they lead) or `anyone`. With `person`, `column` is instead a link to a row of the app, and `person` names the staff column on that row (a ticket's `assignee_id` to an agent's `user_id`). |
-| a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. In place of `user`, `via`: a link of the listing, and the people of the row it points at are this row's people while the listing counts (a person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs). The row it points at is judged by its own ways; a listing's link takes none of the two links below, and a path crosses one at most. A rule's step to "the people listed" does not read such a listing. Needs Adminium 0.4.0-rc.19. |
+| a listing | `through`: `table` lists people against rows; `link` is the listing's column that equals this row's key, or this row's `on` column when it is not the key; `user` is the listing's staff column (or, with `person`, a link to a row that holds one). `from` and `to` are date columns of the listing: the listing counts from the first to the second, by the business's day, and either may be empty. `while` makes a listing row count only while another column of it holds one of some values (`{ "column": "kind", "in": ["helper"] }`) or is empty, or not (`{ "column": "ended_on", "isNull": true }`, for a nullable column): a member row whose end is set lists nobody, from that moment, on every read. Not the `user` or the `link` column. `while` needs Adminium 0.3.28. In place of `user`, `via`: a link of the listing, and the people of the row it points at are this row's people while the listing counts (a person is a teacher's while they hold a place in a class of the teacher's, or an active enrolment on a course of theirs). The row it points at is judged by its own ways; a listing's link takes none of the two links below, and a path crosses one at most. A rule's step to "the people listed" does not read such a listing. Needs Adminium 0.4.0-rc.19. `near` counts the listing around the day of a moment it holds: `{ "column": "starts_at", "daysBefore": 1, "daysAfter": 0 }` is from the day before a class to the end of its day, by the business's calendar (0 to 31 days either side; a `timestamptz` column). Needs Adminium 0.4.6. |
 | a parent | `via`: a link of this table. Whoever reaches the row it points at reaches this one. |
 
 A row is reached through at most two links (`via` of a table that is itself reached `via`
@@ -3580,6 +3580,8 @@ reached through a private table but by those same people (below), nothing is cop
 no total of its rows is kept elsewhere, and it is not exported, imported, reported on a schedule,
 drawn into a document, read by a rule or handed to an owner's code. An update of the app is the
 only thing that sets or removes the mark.
+
+For what the law protects most, see [Special data](#special-data).
 
 **A row hung on a private row, reached by its own people.** Another table may say its rows are
 reached through a link to a private table, with `person` naming one of that private table's own
@@ -3804,6 +3806,72 @@ each carried row placed as a single change places it, under its day's lock: a vi
 is already busy for refuses the hand-over (`409 BOOKING_TAKEN`). One refusal refuses
 the whole hand-over. A hand-over that carried rows offers no Undo. Needs Adminium 0.3.35
 (`states.carries`).
+
+### Special data
+
+**`special`**, on a table, is for what the law protects most: health, belief, a doctor's letter. Its rows
+are opened one at a time through one logged door, and are in nothing that is made from rows. See
+[Health questions and other special data](/guides/apps/health-questions/). Needs Adminium 0.4.6.
+
+```json
+{ "ref": "health_consents",
+  "special": { "subject": "person_id" },
+  "belongs": [ ... ],
+  "columns": [ ... ] }
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `subject` | yes | The column naming whose record a row is. The read log says it beside who opened the row. |
+| `proof` | no | One file for one row of another table. See [below](#a-proof-for-one-row). |
+
+The mark brings the read log and named access with it, so a table carries neither beside it, nor
+`private`. It is set and removed by an update of the app or the add-on alone.
+
+A special table takes only `ref`, `label`, `labelPlural`, `columns`, `unique`, `indexes`, `module`,
+`belongs`, `appGrants` and `special`, and its columns only the rules `addOnLink`, `personal`, `file` and
+`staff`: nobody writes it by hand, so nothing is worked out in it. Every other word is refused on it, and
+so is every other place in the manifest that names it: another table's link, copy, lookup, total, formula or
+`belongs`, a page, a widget, a public entry, a rule, a document, a mail, a seed or a sample row.
+
+- **`belongs`** names its people outright: a staff column, or a listing's staff column (`through` with
+  `user`). Not `via`: whoever another table's row is given to later would read these rows too.
+- **A role** may be given `read`, `read_pii` and `delete`, each only as its own rows:
+  `"limits": { "health_consents": { "rows": { "read": { "reach": "own" } } } }`. The owner needs no role. A
+  role an admin makes by hand with every row of the table reaches none.
+- **On an add-on's table**, `appGrants` gives an app's role `read` and no more; the role reaches the
+  rows through the app's own (`host`), again as its own.
+
+A list of a special table is asked for by its key and its `subject` alone, never by what a row says.
+
+#### A proof for one row
+
+```json
+{ "ref": "proof_files",
+  "special": {
+    "subject": "person_id",
+    "proof": {
+      "file": "file", "for": "request_id", "person": ["payer_id", "person_id"],
+      "open": { "column": "state", "in": ["open"] }, "from": "created_at", "days": 30 } },
+  "columns": [
+    { "ref": "id", "type": "id", "role": "pk" },
+    { "ref": "request_id", "type": "fk", "references": "requests", "unique": true },
+    { "ref": "person_id", "type": "fk", "references": "people" },
+    { "ref": "file", "type": "text", "maxLength": 64, "nullable": true,
+      "rules": { "file": { "accept": ["pdf", "jpeg", "png"], "maxBytes": 5242880,
+        "upload": { "kinds": ["pdf", "jpg", "png"], "maxBytes": 5242880 } } } } ] }
+```
+
+| Field | Rule |
+|---|---|
+| `file` | The table's file column: one file, with an `upload` rule. |
+| `for` | The table's link to the row the file is for. Unique: one file a row. |
+| `person` | A column of that row naming who may give the file, or up to three: the first that is filled. Each links to the people who sign in, the same table as `subject`. |
+| `open` | A choice column of that row, and the values while a file is taken and kept. Not every value of it. |
+| `from`, `days` | A moment of that row, and for how many days from it (1–90) a file is taken. |
+
+The person hands the file in through their own session (`client.proofs`). It is deleted, bytes first, the
+moment the row holds another value or is gone.
 
 ## Roles
 
@@ -5264,6 +5332,62 @@ class neither bundles (`then: "bundle"` is a person's year) nor names a `law`.
 
 Needs Adminium 0.4.0-rc.17 (the word `recordClasses.noPerson`); an earlier Adminium refuses a class
 with no `person`.
+
+## Health questions
+
+`health` lets an app ask its people about their health, through a forms add-on that keeps the answers in a
+[special](#special-data) table of its own. See
+[Health questions and other special data](/guides/apps/health-questions/). Needs Adminium 0.4.6.
+
+```json
+"health": {
+  "addOn": "forms",
+  "consents": {
+    "table": "health_consents", "person": "person_id", "answer": "answer_id",
+    "version": "consent_version", "givenBy": "given_by_id", "confirmedAt": "confirmed_at" },
+  "age": { "born": "born_on", "own": { "table": "settings", "column": "consent_age" }, "alone": 18 },
+  "kept": {
+    "by": [
+      { "table": "memberships", "person": "person_id",
+        "open": { "column": "status", "in": ["active", "paused"] }, "ended": "ended_at" },
+      { "table": "order_lines", "person": "person_id",
+        "until": { "via": "order_id", "from": "paid_at", "days": "valid_days" } },
+      { "table": "bookings", "person": "person_id", "until": "starts_at",
+        "open": { "column": "state", "in": ["booked", "attended"] } } ],
+    "days": 30, "months": 12 }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `addOn` | The forms add-on, named in `addOns.requires` or `addOns.suggests`. |
+| `consents` | One of the app's tables, `special` with `subject` the same as `person`. `person`: a unique link to the people who sign in. `answer`: a nullable text column with `rules.addOnLink` to the add-on's table of answers, which roles reach the answers through (`host`). `version`: int. `givenBy`: a nullable link to the same people, the guardian who answered. `confirmedAt`: `timestamptz`. Any other column is nullable or has a default: Adminium alone makes and removes the rows. |
+| `age.born` | A `date` column of the people. |
+| `age.own` | From which age a person has a say: 0–18, or an int column of the app's settings row. An empty setting counts as `alone`. |
+| `age.alone` | From which age they decide alone: 13–21. |
+| `kept.by` | 1–8 sources that hold somebody's answers. A row holds them while `open` says so, and stopped at `ended` (`timestamptz`). Or it holds them up to and including `until`: a `date`, the day of a `timestamptz`, or `{ "via", "from", "days" }`, so many days (a number, or an int column of the row) on from a moment of the row, or of the row its link `via` points at; an empty moment holds nothing. `open` beside `until` counts only the rows in those states. |
+| `kept.days` | Days (1–90) after the last of them ended that the answers are deleted; with none, after they were given or last confirmed. Also how long answers wait for a second yes. |
+| `kept.months` | Months (1–12) after they were last confirmed that the answers are deleted. |
+
+A guardian answers through the links the key's [`guardians`](/guides/apps/school-people/) names. An app whose
+key names none takes no answers for anybody under `alone`.
+
+**The add-on's side.** A forms add-on names the table in its block, `"addOn": { "forms": { …, "health":
+"health_answers" } }`, and lets its forms table's `kind` hold `health`. The table is
+`"special": { "subject": "person_key" }`, with `"unique": [["app", "person_table", "person_key"]]` and
+these columns, which Adminium alone writes:
+
+| Column | Type |
+|---|---|
+| `form_id` | link to the forms |
+| `app` | text, 80 |
+| `person_table`, `person_key` | text, 64 and 200 |
+| `given_by` | text, 200, nullable: the guardian's key |
+| `language` | text, 10 |
+| `asked`, `values` | json: the questions as they were asked, and the answers |
+| `consent_wording`, `consent_version` | text, 2000, and int |
+| `given_at` | timestamptz |
+| `agreed_at`, `confirmed_at` | timestamptz, nullable |
 
 ## A row issued when another moves
 

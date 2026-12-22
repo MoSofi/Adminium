@@ -77,7 +77,9 @@ import { stepsIssues, type StepTableShape } from './steps.js';
 import { outboxTextIssues, publicTextConsentIssues, textTemplateIssues, textTemplateSchema, TEXT_REPLIES, TEXT_TEMPLATES_MAX } from './text-messages.js';
 import { WORD_FLOORS, installFloorWords } from './words.js';
 import { savedPartsIssues, savedPartsShape } from './saved-parts.js';
+import { healthIssues, healthSchema } from './health.js';
 import { membershipsIssues, membershipsSchema } from './memberships.js';
+import { specialIssues, specialSchema, type Special } from './special.js';
 import { tableNameIssue, tableSchemaIssue } from './table-names.js';
 import { mailClassFloorIssues } from './mail-class.js';
 import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues, textConsentBoxes, type PublicTextConsent } from './people.js';
@@ -1466,6 +1468,8 @@ export const requiredTableSchema = z
     access: z.literal('named').optional(),
     /** Every open of a row is logged first, and `subject` is the column naming whose record it is (see `roles.ts`). */
     readLog: z.object({ subject: refSchema }).strict().optional(),
+    /** What the law protects most: one narrow, logged read, in nothing that is made from rows, and deleted for good (see `special.ts`). */
+    special: specialSchema.optional(),
     /** A row made with a template gets the template's tasks as its own rows, in the same write (see `from-template.ts`). */
     fromTemplate: fromTemplateSchema.optional(),
     /** Each morning its holders are told how many rows run out within `days`, and the first date: a read-logged table only (see `expiry-notice.ts`). */
@@ -3667,6 +3671,7 @@ export function appReferenceIssues(
   out.push(...namedAccessIssues(m.requiredSchema.tables));
   out.push(...privateTableIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables.filter((table) => table.readLog !== undefined).map((table) => table.ref), 'read-logged: every open of it is logged'));
   out.push(...removalIssues(m.requiredSchema.tables));
+  out.push(...specialIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables as never, (m.roles ?? []) as never, index));
   // A count of a read-logged table told to its holders: judged against the whole manifest, never an add-on's shape.
   if (shapeOf === undefined) out.push(...expiryNoticeIssues({ ...m, staffAccounts: (m as { staffAccounts?: { table: string } }).staffAccounts }));
   // Whose a row is, is an app's to say for now: an add-on's tables are shared by every app that names it.
@@ -4372,6 +4377,7 @@ export interface RequiredTableShape {
   private?: true | undefined;
   access?: 'named' | undefined;
   readLog?: { subject: string } | undefined;
+  special?: Special | undefined;
   fromTemplate?: FromTemplate | undefined;
   expiryNotice?: ExpiryNotice | undefined;
   module?: string | undefined;
@@ -4485,6 +4491,8 @@ export const appManifestSchema = z
     ...savedPartsShape,
     /** The memberships the app sells: its plans, members and periods, mapped (see `memberships.ts`). */
     memberships: membershipsSchema.optional(),
+    /** Health questions people may answer about themselves: whose the answers are, who may give them, and when they go (see `health.ts`). */
+    health: healthSchema.optional(),
     widgets: z.array(manifestWidgetSchema).optional(),
     capabilities: z.array(capabilitySchema).optional(),
     /**
@@ -4581,6 +4589,7 @@ export const appManifestSchema = z
     for (const issue of leftOutIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of savedPartsIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of membershipsIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of healthIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     // A calendar page's named columns, against the app's own tables.
     for (const issue of pageCalendarIssues(m.pages, tableIndex(m.requiredSchema.tables))) {
       ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

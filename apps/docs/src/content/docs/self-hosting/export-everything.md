@@ -15,7 +15,7 @@ everything made in this installation. Only a Super Admin sees it.
 | Pages, tables' settings, roles, views, apps' settings | People's passwords |
 | People's accounts (names, addresses, roles) | Secrets and keys: connection strings, mail and AI keys, API keys |
 | Uploaded files kept on this server | Sessions, password-reset and invitation links |
-| Local SQLite databases you connected | The rows of databases on other hosts (see below) |
+| Local SQLite databases you connected | The rows of databases on other hosts (see below); the rows and files of [special tables](/guides/apps/health-questions/) (health answers, proofs) |
 | The project folder: apps, sides and sites the Designer built | Catalog apps and add-ons themselves (their names and versions travel; download them again) |
 
 It is the same file as `adminium archive create --export`. See

@@ -17,6 +17,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
 import { AppError } from '../errors.js';
+import { INSIDE_HEADER } from '../special/wall.js';
 
 /** Headers an act passes on when it asks another route of this server as the same person. */
 export const AS_PERSON_HEADERS = ['cookie', 'authorization', 'user-agent', 'accept-language'] as const;
@@ -29,7 +30,8 @@ export interface AsPersonRefusal {
 }
 
 function forwarded(request: FastifyRequest): Record<string, string> {
-  const headers: Record<string, string> = {};
+  // Not somebody looking: no read-logged table opens to it (`special/wall.ts`).
+  const headers: Record<string, string> = { [INSIDE_HEADER]: '1' };
   for (const name of AS_PERSON_HEADERS) {
     const value = request.headers[name];
     if (typeof value === 'string' && value !== '') headers[name] = value;
