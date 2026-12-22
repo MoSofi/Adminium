@@ -185,14 +185,21 @@ describe.each(LEGS)('what comes back — %s', (dialect, available) => {
     await s.h.rows(`INSERT INTO ${classes} (${c.into}) SELECT ${c.from} FROM ${classes} x, (SELECT id FROM ${people} WHERE email LIKE 'f%@x.test' ORDER BY id LIMIT 260) p WHERE x.id = ${s.keyOf(first)}`);
     const ids = { p: (await s.h.rows(`SELECT id FROM ${people} WHERE email LIKE 'f%@x.test' ORDER BY id`)).map((row) => String(row['id'])), c: (await s.h.rows(`SELECT id FROM ${classes} WHERE id > ${s.keyOf(first)} ORDER BY id`)).map((row) => String(row['id'])) };
     const b = copy(booking!, ['person_id', 'session_id', 'client_key']);
-    for (let i = 0; i < 520; i += 1) await s.h.rows(`INSERT INTO ${table} (person_id, session_id, ${b.into}) SELECT ${ids.p[i]!}, ${ids.c[i % 260]!}, ${b.from} FROM ${table} x WHERE x.id = ${String(booking!['id'])}`);
+    // One more has to go, in the 251st class of the first lot.
+    const inside = await s.person();
+    const two = [await s.member(inside, s.plan)];
+    for (let i = 0; i < 520; i += 1) {
+      if (i === 250) await s.book({ id: ids.c[250]! }, inside);
+      await s.h.rows(`INSERT INTO ${table} (person_id, session_id, ${b.into}) SELECT ${ids.p[i]!}, ${ids.c[i % 260]!}, ${b.from} FROM ${table} x WHERE x.id = ${String(booking!['id'])}`);
+    }
     const leaver = await s.person();
-    const membership = await s.member(leaver, s.plan);
+    two.push(await s.member(leaver, s.plan));
     const soon = await s.klass({}, at('2027-01-19T06:00:00Z'));
     await s.book(soon, leaver);
     const repo = membershipsRepo(s.h.meta);
-    await repo.move(membership, (await repo.get(membership))!.version, { status: 'ended', endedAt: Date.now() } as never);
-    expect((await s.keep()).ended).toBe(1);
+    for (const one of two) await repo.move(one, (await repo.get(one))!.version, { status: 'ended', endedAt: Date.now() } as never);
+    expect((await s.keep()).ended).toBe(2);
+    expect((await s.bookings(`person_id = ${s.keyOf(inside)}`))[0]).toMatchObject({ state: 'cancelled' });
     expect(await rowOf(soon, leaver)).toMatchObject({ state: 'cancelled' });
     await s.h.rows(`DELETE FROM ${table} WHERE person_id IN (SELECT id FROM ${people} WHERE email LIKE 'f%@x.test')`);
   }, 180_000);
@@ -229,18 +236,18 @@ describe.each(LEGS)('what comes back — %s', (dialect, available) => {
       };
       const target = s.w.targetOf('orders');
       const settle = () => look(() => settleSale(deps, { connectionId: s.h.connectionId, view: s.w.view, db: target.db, dialect: target.dialect, zone: 'Europe/Berlin', table: target.table, key: s.keyOf(order) }));
-      await paid(NOW + 2 * HOUR, 'booked');
+      await paid(NOW + 30 * HOUR, 'booked');
       await look(() => keepBookings(deps, s.h.connectionId));
       expect(await used()).toBe(0);
-      // Let in half an hour before: used, by the minute's look and by a withdrawal at that moment.
-      await paid(NOW + HOUR / 2, 'attended');
+      // Let in days before it begins: used, by the minute's look and by a withdrawal at that moment.
+      await paid(NOW + 3 * DAY, 'attended');
       await settle();
       expect(await used()).toBe(1);
       await s.h.rows(`UPDATE ${s.h.real('orders')} SET used = 0 WHERE id = ${s.keyOf(order)}`);
       expect((await look(() => keepBookings(deps, s.h.connectionId))).used).toBe(1);
       expect(await used()).toBe(1);
       // The other begins, and no look has been taken since.
-      clock(NOW + 2 * HOUR);
+      clock(NOW + 30 * HOUR);
       await settle();
       expect(await used()).toBe(2);
     } finally {
