@@ -27,7 +27,6 @@ import { checkAnswer, type Form } from '@adminium/add-on-contracts/forms';
 import { sql, type Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
-import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
 import { bindWriteValue } from '../crud/write-values.js';
