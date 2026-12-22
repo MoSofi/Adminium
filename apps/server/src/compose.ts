@@ -1294,10 +1294,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // product does not fail to boot over it.
   configureEmailRuntime({ secret: env.ADMINIUM_SECRET, userMail: () => app.trialPolicy.allows('userMail').allowed });
   // The user's own mail server under ADMINIUM_NETWORK_POLICY=strict: not this machine, nor the server's own network.
-  configureSmtpNetwork({ off: !app.trialPolicy.allows('mailOut').allowed, strict: env.ADMINIUM_NETWORK_POLICY === 'strict', lookup: manager.outboundPolicy.lookup });
+  configureSmtpNetwork({ off: !app.trialPolicy.allows('mailOut').allowed, keep: opts.demo?.outbox.transport, strict: env.ADMINIUM_NETWORK_POLICY === 'strict', lookup: manager.outboundPolicy.lookup });
   // A trial's mail: only through the operator's relay, shaped and capped (`email/trial-relay.ts`). Any other server:
   // the operator's mail server (`ADMINIUM_OPERATOR_SMTP_URL`) while it has none of its own, else nothing.
-  configureTrialMail(trialMailSetupOf(env, app.trialPolicy) ?? operatorMailSetupOf(env));
+  // A public demo has none of these rules: its mail goes nowhere, and all of it is shown to its visitor.
+  configureTrialMail(opts.demo !== undefined ? null : (trialMailSetupOf(env, app.trialPolicy) ?? operatorMailSetupOf(env)));
   // The demo source seam answers lead sources with made-up companies: said once, loudly, so it is never a surprise.
   const demoSources = leadSourceDemoKeys();
   if (demoSources.length > 0) app.log.warn({ addOns: demoSources }, `${LEAD_SOURCE_DEMO_ENV} is on: these add-ons' sources answer with made-up companies and people, for tests only`);
@@ -2546,6 +2547,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     desktop: env.ADMINIUM_RUNTIME === 'desktop',
     trustProxy: env.ADMINIUM_TRUST_PROXY,
     operator: () => app.trialPolicy.allows('smsProviders'),
+    ...(opts.demo === undefined ? {} : { keep: opts.demo.outbox.texts }),
     log: app.log,
     // A text yes counts for the app it was given to: the app a row's table belongs to.
     appOfRow: appOfRow(meta),
@@ -2927,7 +2929,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       }
     },
     repliesReachUs: async () => (await sms.channel.replyReach()).canReceiveStop,
-    operatorAllows: () => app.trialPolicy.allows('smsProviders').allowed,
+    operatorAllows: () => opts.demo !== undefined || app.trialPolicy.allows('smsProviders').allowed,
     enqueue: (job) => jobs.enqueue(job),
     callbackUrl: async () => (await sms.channel.replyReach()).address,
     inboundWaiting: (e164) => sms.inbound.waitingFrom(textSubject(e164), SMS_STOP_EVENT_KINDS),

@@ -10,6 +10,8 @@ import { APP_VERSION } from '../version.js';
 import { createDemoBackground, type DemoBackground } from './background.js';
 import { createDemoCopies, SWEEP_MS, type ControlPool, type DemoCopies } from './copies.js';
 import { demoFileBytes, dropDemoFiles, dropOtherDemoFiles } from './files.js';
+import { createDemoOutbox, type DemoOutbox } from './outbox.js';
+import { createDemoPages, type DemoPages } from './pages.js';
 import { createDemoRouting, type DemoRouting } from './routing.js';
 import { createSetupReads, type SetupReads } from './setup-reads.js';
 
@@ -18,6 +20,9 @@ export interface Demo {
   copies: DemoCopies;
   /** The store's setup, answered from memory. */
   setup: SetupReads;
+  /** The messages kept for each visitor, and the pages that show them. */
+  outbox: DemoOutbox;
+  pages: DemoPages;
   /** The visitors' jobs and schedules. */
   background: DemoBackground;
   /** Sweeps until what it answers is called. `told` hears whatever goes wrong in work nobody waits for, from here on. */
@@ -25,7 +30,7 @@ export interface Demo {
 }
 
 export async function createDemo(
-  env: Pick<Env, 'ADMINIUM_DEMO_CONTROL_URL' | 'ADMINIUM_DEMO_TEMPLATE' | 'ADMINIUM_DEMO_MAX_COPIES' | 'ADMINIUM_DATA_DIR'>,
+  env: Pick<Env, 'ADMINIUM_DEMO_CONTROL_URL' | 'ADMINIUM_DEMO_TEMPLATE' | 'ADMINIUM_DEMO_MAX_COPIES' | 'ADMINIUM_DATA_DIR' | 'ADMINIUM_DEMO_ABOUT_URL' | 'ADMINIUM_DEMO_CUSTOMER'>,
   openPool: (url: string) => Promise<ControlPool>,
 ): Promise<Demo> {
   const { ADMINIUM_DEMO_CONTROL_URL: url, ADMINIUM_DEMO_TEMPLATE: template, ADMINIUM_DATA_DIR: dataDir } = env;
@@ -51,7 +56,10 @@ export async function createDemo(
       onError(new Error(`${table} was written by a visitor's request`), 'a demo visitor changed setup; they read it from their own copy from now on');
     },
   });
+  const outbox = createDemoOutbox(dataDir);
   return {
+    outbox,
+    pages: createDemoPages({ outbox, about: env.ADMINIUM_DEMO_ABOUT_URL ?? null, customer: env.ADMINIUM_DEMO_CUSTOMER ?? null }),
     routing,
     copies,
     setup,

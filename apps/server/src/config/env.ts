@@ -404,6 +404,8 @@ export const OPERATOR_DECIDED_ENV = [
   'ADMINIUM_DEMO_TEMPLATE',
   'ADMINIUM_DEMO_ACCOUNTS',
   'ADMINIUM_DEMO_MAX_COPIES',
+  'ADMINIUM_DEMO_ABOUT_URL',
+  'ADMINIUM_DEMO_CUSTOMER',
   'ADMINIUM_PUBLIC_ORIGIN',
   'ADMINIUM_DATABASE_HOSTS',
   'ADMINIUM_LOCAL_DATABASES',
@@ -1555,6 +1557,10 @@ export const envSchema = z.object({
         return accounts;
       }),
   ),
+  /* The page about the app, which the demo's mark leads to. */
+  ADMINIUM_DEMO_ABOUT_URL: z.preprocess(emptyToUndefined, z.string().max(500).regex(/^https:\/\/[^\s"'<>]+$/, 'must be an https:// address').optional()),
+  /* A customer of the sample data, whose address signs in on the app's customer side: a code goes only to somebody on file. */
+  ADMINIUM_DEMO_CUSTOMER: z.preprocess(emptyToUndefined, z.string().max(200).regex(/^[^\s@<>"]+@[^\s@<>"]+$/, 'must be an e-mail address of the sample data').optional()),
   /* Copies at once, over every demo that shares the control database. */
   ADMINIUM_DEMO_MAX_COPIES: z.preprocess(
     emptyToUndefined,

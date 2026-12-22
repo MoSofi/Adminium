@@ -434,6 +434,6 @@ describe('the operator-decided list', () => {
     // operator's own admin page that frames a held package's preview, the template a new instance starts from, and
     // Adminium Studio's address and key, the host's own add-ons, and the video service's address, key and webhook secret,
     // and a public demo's five.
-    expect(fromSchema.length).toBe(54);
+    expect(fromSchema.length).toBe(56);
   });
 });

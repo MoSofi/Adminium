@@ -15,8 +15,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDemoBackground, type DemoQueue } from '../src/demo/background.js';
 import { currentVisitor, runAs, type Visitor } from '../src/demo/context.js';
 import { demoFileBytes, demoFileDriver, dropDemoFiles, dropOtherDemoFiles } from '../src/demo/files.js';
+import { createDemoOutbox, KEPT_MESSAGES } from '../src/demo/outbox.js';
 import type { FileDriver } from '../src/files/drivers/driver.js';
 import { createLocalDriver } from '../src/files/drivers/local.js';
+import type { SmsService } from '../src/sms/service.js';
 
 const visitor = (n: number): Visitor => ({ id: n.toString(16).padStart(16, '0'), database: `demo_${String(n)}` });
 const [ada, ben] = [visitor(1), visitor(2)];
@@ -193,5 +195,58 @@ describe('a demo’s files', () => {
     await dropOtherDemoFiles(dir, new Set());
     expect(await readdir(join(dir, 'demo'))).toEqual([]);
     expect(() => dropDemoFiles(dir, '../files')).toThrow('no demo visitor');
+  });
+});
+
+describe('a demo’s outbox', () => {
+  let dir: string;
+  let clock: number;
+  beforeEach(async () => {
+    [dir, clock] = [await mkdtemp(join(tmpdir(), 'demo-outbox-')), 1_700_000_000_000];
+  });
+  afterEach(() => rm(dir, { recursive: true, force: true }));
+  const make = () => createDemoOutbox(dir, () => (clock += 1));
+  const mail = { to: 'a@example.com', subject: 'Your order', html: '<img src="cid:logo">', text: 'Your order' };
+
+  it('keeps a mail with its pictures in it and its files by name', async () => {
+    const outbox = make();
+    await runAs(ada, () =>
+      outbox.transport.send({
+        ...mail,
+        attachments: [
+          { filename: 'logo.png', content: Buffer.from('x'), contentType: 'image/png', cid: 'logo' },
+          { filename: 'receipt.pdf', content: Buffer.from('pdf') },
+        ],
+        calendar: { method: 'REQUEST', content: 'BEGIN:VCALENDAR' },
+      }),
+    );
+    const [kept] = await runAs(ada, () => outbox.list());
+    expect(kept).toMatchObject({ kind: 'email', to: 'a@example.com', from: 'Demo <demo@demo.invalid>', html: '<img src="data:image/png;base64,eA==">', files: ['receipt.pdf', 'invite.ics'] });
+    expect(await runAs(ben, () => outbox.list())).toEqual([]);
+    expect(await runAs(ben, () => outbox.one(kept?.id ?? ''))).toBeNull();
+  });
+
+  it('a text is taken as sent, from a number of the demo’s, whatever account the template had', async () => {
+    const outbox = make();
+    const texts = outbox.texts({ view: () => Promise.reject(new Error('no store')), credentials: () => Promise.reject(new Error('not asked')) } as unknown as SmsService);
+    await runAs(ada, async () => {
+      expect(await texts.view()).toMatchObject({ keyReadable: true, sender: { kind: 'number' } });
+      expect(await texts.credentials()).toBeNull();
+      expect(await texts.send({ to: '+14155552671', body: 'Your code is 123456', idempotencyKey: 'k' })).toMatchObject({ outcome: 'accepted', status: 'delivered' });
+      expect(await outbox.list()).toMatchObject([{ kind: 'text', to: '+14155552671', text: 'Your code is 123456' }]);
+    });
+  });
+
+  it('keeps the newest hundred, newest first, and nothing of nobody’s', async () => {
+    const outbox = make();
+    await runAs(null, () => outbox.transport.send(mail));
+    expect(await readdir(dir)).toEqual([]);
+    await runAs(ada, async () => {
+      for (let n = 0; n < KEPT_MESSAGES + 3; n += 1) await outbox.transport.send({ ...mail, subject: String(n) });
+      const all = await outbox.list();
+      expect([all.length, all[0]?.subject, all.at(-1)?.subject]).toEqual([KEPT_MESSAGES, String(KEPT_MESSAGES + 2), '3']);
+      expect(await outbox.latest()).toEqual({ count: KEPT_MESSAGES, newest: all[0]?.id });
+      expect(await outbox.one('../../package')).toBeNull();
+    });
   });
 });

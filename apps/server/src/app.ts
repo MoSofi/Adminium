@@ -668,7 +668,8 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   };
   const comingSoon = createComingSoon({ meta: opts.metaDb ?? null, secret: env.ADMINIUM_SECRET, holds: operatorHolds, skinFrameOn });
   app.decorate('comingSoon', comingSoon);
-  registerPublicPages(app, policy, { holds: operatorHolds, meta: opts.metaDb ?? null, comingSoon });
+  registerPublicPages(app, policy, { holds: operatorHolds, meta: opts.metaDb ?? null, comingSoon, mark: opts.demo?.pages.tagFor });
+  opts.demo?.pages.register(app);
   // Past a trial's end date: every write refused but a short list (`trial/read-only.ts`).
   registerTrialReadOnly(app, policy);
   // `staticRoot` rides along so core can hash the served index.html's inline

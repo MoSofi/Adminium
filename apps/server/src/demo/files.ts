@@ -19,7 +19,8 @@ import { currentVisitor } from './context.js';
 export const DEMO_FILES_DIR = 'demo';
 const ID = /^[0-9a-f]{16}$/;
 
-const folderOf = (dataDir: string, id: string): string => {
+/** A visitor's own folder. */
+export const demoFolder = (dataDir: string, id: string): string => {
   if (!ID.test(id)) throw new Error('no demo visitor has this id');
   return join(resolve(dataDir), DEMO_FILES_DIR, id);
 };
@@ -27,7 +28,7 @@ const folderOf = (dataDir: string, id: string): string => {
 export function demoFileDriver(shared: FileDriver, dataDir: string): FileDriver {
   const own = (): FileDriver | null => {
     const who = currentVisitor();
-    return who === undefined || who === null ? null : createLocalDriver({ root: folderOf(dataDir, who.id) });
+    return who === undefined || who === null ? null : createLocalDriver({ root: demoFolder(dataDir, who.id) });
   };
   return {
     kind: shared.kind,
@@ -54,11 +55,11 @@ export function demoFileDriver(shared: FileDriver, dataDir: string): FileDriver 
 }
 
 /** A visitor's folder, gone with their copy. */
-export const dropDemoFiles = (dataDir: string, id: string): Promise<void> => rm(folderOf(dataDir, id), { recursive: true, force: true });
+export const dropDemoFiles = (dataDir: string, id: string): Promise<void> => rm(demoFolder(dataDir, id), { recursive: true, force: true });
 
 /** The bytes in a visitor's folder. */
 export async function demoFileBytes(dataDir: string, id: string): Promise<number> {
-  const folder = folderOf(dataDir, id);
+  const folder = demoFolder(dataDir, id);
   const names = await readdir(folder).catch(() => []);
   const sizes = await Promise.all(names.map((name) => stat(join(folder, name)).then((found) => found.size, () => 0)));
   return sizes.reduce((sum, size) => sum + size, 0);
