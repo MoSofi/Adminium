@@ -10,11 +10,11 @@
 import type { MetaDb } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 
-import { listRuleMadeRow, sampleListsNaming, type SampleList } from '../apps/sample-ledger.js';
+import { listRuleMadeRow, sampleListsNaming, unlistRow, type SampleList } from '../apps/sample-ledger.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { noteRehearsalRow, rehearsalRowMaker } from '../payments/rehearsal-state.js';
+import { forgetRehearsalRow, noteRehearsalRow, rehearsalRowMaker } from '../payments/rehearsal-state.js';
 import type { BookAt } from './at.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -43,4 +43,11 @@ export async function enterRehearsed(meta: MetaDb, at: Where, db: Db, of: Rehear
     await listRuleMadeRow(meta, { connectionId: at.connectionId, db, dialect: at.dialect, table }, keyOf(table, row), of.lists, now);
     await noteRehearsalRow(meta, at.connectionId, table.id, keyOf(table, row), of.by, now);
   }
+}
+
+/** The turn is taken again for real: it is nobody's rehearsal any more, and no sample row "Remove sample data" would take. */
+export async function forgetRehearsed(meta: MetaDb, at: Where, db: Db, table: ResolvedTable, row: Row): Promise<void> {
+  if ((await rehearsalRowMaker(meta, at.connectionId, table.id, keyOf(table, row))) === null) return;
+  await unlistRow(meta, { connectionId: at.connectionId, db, table }, keyOf(table, row));
+  await forgetRehearsalRow(meta, at.connectionId, table.id, keyOf(table, row));
 }

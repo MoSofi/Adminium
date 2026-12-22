@@ -148,7 +148,8 @@ describe.each(LEGS)('a test membership on the waiting list — %s', (dialect, av
     await setRehearsal(s.h.meta, ownerId, false);
     await ask('DELETE', `${s.keyOf(session)}/wait`, token);
     expect((await join(session, token)).list.uses).toBeNull();
-    expect((await marked('waiting_list', (await s.line(session))[0]!))[1]).toBeNull();
+    // No sample row either: "Remove sample data" would take somebody's real place in line.
+    expect(await marked('waiting_list', (await s.line(session))[0]!)).toEqual([0, null]);
     expect(await desk(session)).toEqual([[s.keyOf(who), false, 'nothing', null]]);
     await ask('DELETE', `${s.keyOf(session)}/wait`, token);
     await setRehearsal(s.h.meta, ownerId, true);

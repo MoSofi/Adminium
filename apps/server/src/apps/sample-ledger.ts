@@ -342,6 +342,18 @@ export async function listRuleMadeRow(
   return listed;
 }
 
+/**
+ * A row that is real from now on (a turn on a waiting list, once taken in a
+ * rehearsal, taken again for real): out of every list it was entered in. A
+ * row the sample itself brought is named by its label, and stays on its list.
+ */
+export async function unlistRow(meta: MetaDb, target: { connectionId: string; db: Kysely<SourceDatabase>; table: ResolvedTable }, pk: Row): Promise<void> {
+  const db = asDb(target.db);
+  for (const { ledger, seq } of await ledgersListing(meta, db, target.connectionId, target.table, pk)) {
+    await db.deleteFrom(ledger as never).where('seq' as never, '=', seq as never).where('label' as never, 'is', null as never).execute();
+  }
+}
+
 /** Whether a table holds a ledger's receipts: a source and a line, each by the table's stored name and the row's key. */
 export function isReceipts(table: ResolvedTable): boolean {
   const named = (name: string) => table.table.columns.find((column) => column.name === name);

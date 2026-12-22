@@ -20,7 +20,10 @@ address, phone number or name written in it: it stays, and the preview names the
 
 What somebody makes while they [try the app as a customer](https://docs.adminium.dev/guides/take-payments/#try-an-app-as-a-customer) goes too, whoever they tried it
 for: the membership or the booking, what they signed, a booking they cancelled again, and the messages Adminium
-wrote about them. The person they tried it for stays.
+wrote about them. The person they tried it for stays. What they typed on the app's own staff screens meanwhile
+stays too, a location or a price or a customer. An order or a booking typed there goes only when a test payment was
+taken on it, or when it names something the trial made. Any other may be a real one: the preview names it among the
+records you changed.
 
 A real record keeps the sample record it uses: a member's booking keeps its class, the class's room
 and teacher, and the weekly slot it came from. The class counts its bookings again without the

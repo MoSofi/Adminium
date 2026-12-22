@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: MIT
+/**
+ * WHAT A PERSON TYPED WHILE THEY REHEARSED, told from what the rehearsal made.
+ *
+ * A rehearsal (`payments/rehearsal.ts`) enters rows in the app's list of
+ * sample rows, and "Remove sample data" takes the list. A record typed on a
+ * staff screen in those hours may as well be a real one: an order rung up for
+ * a customer at the counter, or, in lists kept by an earlier version, a
+ * location, a price, the app's own settings. Such a row is the owner's, and
+ * the removal treats it as one they changed: named, and kept unless they say
+ * otherwise. It is the rehearsal's only when that can be seen: a test payment
+ * was taken on it, or it names a row the rehearsal made that goes.
+ */
+import { auditEntityKeyOf, paymentAttemptsRepo, type MetaDb } from '@adminium/meta';
+
+import type { ResolvedTable } from '../crud/identifiers.js';
+import type { Row } from '../crud/mask.js';
+import { rehearsalRowsAmong } from '../payments/rehearsal-state.js';
+
+/** A row on a sample list, as it stands now. */
+export interface ListedRow {
+  seq: number;
+  table: ResolvedTable;
+  pk: Row;
+  row: Row;
+}
+
+/** The rows, by their place in the list, that a person typed and nothing shows to be a rehearsal's. */
+export async function typedWhileRehearsing(meta: MetaDb, connectionId: string, rows: readonly ListedRow[]): Promise<Set<number>> {
+  const noted = await rehearsalRowsAmong(meta, connectionId, rows.map(({ table, pk }) => ({ table: table.id, pk })));
+  const typed = new Map<number, ListedRow>();
+  /** The rehearsal's rows, as `<table id>\u0000<key>`: those that go, once the typed ones are taken out. */
+  const rehearsed = new Set<string>();
+  const nameOf = ({ table, pk }: ListedRow): string => `${table.id}\u0000${String(pk[table.primaryKey[0]!])}`;
+  for (const [index, made] of noted) {
+    const one = rows[index]!;
+    if ((made === 'staff' || (made === null && (await loggedAsTyped(meta, connectionId, one)))) && !(await paidInTest(meta, connectionId, one))) typed.set(one.seq, one);
+    else rehearsed.add(nameOf(one));
+  }
+  // A line on an order that goes, goes with it; and what names that line, in turn.
+  for (let found = true; found; ) {
+    found = false;
+    for (const [seq, one] of typed) {
+      const names = one.table.table.columns.some((column) => column.references !== null && one.row[column.name] != null && rehearsed.has(`${column.references.tableId}\u0000${String(one.row[column.name])}`));
+      if (!names) continue;
+      typed.delete(seq);
+      rehearsed.add(nameOf(one));
+      found = true;
+    }
+  }
+  return new Set(typed.keys());
+}
+
+/** Whether the activity log says a person made this row on a staff screen: how rows noted by an earlier version are told. */
+async function loggedAsTyped(meta: MetaDb, connectionId: string, { table, pk }: ListedRow): Promise<boolean> {
+  const { entityTable, entityId } = auditEntityKeyOf({ table: table.id, pk });
+  const entry = await meta.db
+    .selectFrom('adminium_audit_log')
+    .select('id')
+    .where('entityTable', '=', entityTable)
+    .where('entityId', '=', entityId)
+    .where('connectionId', '=', connectionId)
+    .where('action', '=', 'record.create')
+    .where('actorKind', '=', 'user')
+    .limit(1)
+    .executeTakeFirst();
+  return entry !== undefined;
+}
+
+/** Whether test money was taken for this row, and no real money ever was. */
+async function paidInTest(meta: MetaDb, connectionId: string, { table, pk }: ListedRow): Promise<boolean> {
+  if (table.primaryKey.length !== 1) return false;
+  const attempts = await paymentAttemptsRepo(meta).forPayable({ kind: 'profile', connectionId, tableName: table.id, rowKey: String(pk[table.primaryKey[0]!]) }, 200);
+  const taken = attempts.filter((attempt) => attempt.takenAmount !== null);
+  return taken.length > 0 && taken.every((attempt) => attempt.mode === 'test');
+}

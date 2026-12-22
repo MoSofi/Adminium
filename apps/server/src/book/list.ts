@@ -31,7 +31,6 @@ import type { Row } from '../crud/mask.js';
 import { readInstant } from '../crud/moments.js';
 import { PaymentInFlight, StateMoveRefused } from '../crud/states.js';
 import type { RecordWriteService, WriteContext } from '../crud/write-service.js';
-import { forgetRehearsalRow } from '../payments/rehearsal-state.js';
 import { everyRow, holdsAll, rowsAmong, rowsOf } from '../public-api/enrol.js';
 import { takesPlace, type BookAt } from './at.js';
 import { readBook, type BookFor, type BookKnows, type BookRead } from './facts.js';
@@ -39,7 +38,7 @@ import { isGuardian, type BookHome } from './home.js';
 import { fullFor, spotFor, stoppedBy, waysOf, type BookReason, type Spot } from './judge.js';
 import { lineOf, lineOn, lineRows, lineSettings, lineTimes, movesNow, movesUntil, offersNow, openOffers, type Line, type LineSettings, type LineTimes } from './line.js';
 import { bookPlace, BookRefused, doorContext, lookAt, personLock, targetOf, type BookDeps } from './place.js';
-import { enterRehearsed, keyOf, rehearsedRow } from './rehearsed.js';
+import { enterRehearsed, forgetRehearsed, rehearsedRow } from './rehearsed.js';
 import { placesOf, spotsOf, whole } from './spots.js';
 import { tellBooked, type BookTeller } from './tell.js';
 
@@ -428,7 +427,7 @@ export async function joinList(deps: BookDeps, input: ListInput, who: BookFor, h
         return { row: outcome.root, joined: true };
       }
       // (Joined for real this time: a rehearsal's turn once taken on the same row is over.)
-      const entered = how.entered ?? ((row: Row) => forgetRehearsalRow(deps.meta, at.connectionId, line.table.id, keyOf(line.table, row)));
+      const entered = how.entered ?? ((row: Row) => forgetRehearsed(deps.meta, at, db, line.table, row));
       // Back on the list: last in line, passed over by nobody yet. An offer they once had is never made again.
       const after = await writeRow(deps, input, line, before, { ...values, [rule.booking]: null, [rule.passed.at]: null, [rule.passed.why]: null }, { teller: how.teller, by: how.by, locks, inside: judged, entered });
       if (after !== null) return { row: after, joined: true };

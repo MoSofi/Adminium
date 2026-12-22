@@ -148,7 +148,7 @@ const warned = (deps: MirrorDeps, message: string) => (error: unknown) => {
  */
 async function listTestMember(deps: MirrorDeps, at: Found, pk: Row, rehearsedBy: string): Promise<void> {
   if (deps.app === undefined || !deps.app.hasDecorator('rehearsalRows')) return;
-  await deps.app.rehearsalRows.onCreate({ connectionId: at.target.connectionId, table: at.table, pk, userId: rehearsedBy });
+  await deps.app.rehearsalRows.onCreate({ connectionId: at.target.connectionId, table: at.table, pk, userId: rehearsedBy, made: 'door' });
 }
 
 /** A test membership's new period row, in the lists its member row is in, and the rehearsing person's as that row is. */

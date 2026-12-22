@@ -21,7 +21,7 @@
  * rehearsed. A real customer's mail never carries a test link: with no live
  * payment service it has no pay button, as before.
  */
-import { paymentLinksRepo, settingsRepo } from '@adminium/meta';
+import { paymentAttemptsRepo, paymentLinksRepo, settingsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { noteRehearsalRow } from '../src/payments/rehearsal-state.js';
@@ -213,13 +213,12 @@ for (const [dialect, available] of LEGS) {
     it("mails the person rehearsing their rehearsal's order, marked TEST, with its own link and a TEST pay link", async () => {
       await rehearse(true);
       onTestFinished(() => rehearse(false));
-      // A customer made in the rehearsal, and the order for them.
+      // A customer the desk adds meanwhile is a customer like any other; the order for them is the rehearsal's.
       const customer = await made('owner', 'customers', { name: 'Rehearsal Customer', email: 'mo@crumbandco.de' });
       const order = await made('owner', 'orders', { number: 'R-1', email: 'mo@crumbandco.de', customer_id: customer, total: '7.00', balance: '7.00' });
       const mail = await sent();
       expect(mail.map((one) => [one.to, one.subject]).sort()).toEqual([
         [REHEARSER, '[TEST] Order R-1'],
-        [REHEARSER, '[TEST] Your account'],
       ]);
       const placed = mail.find((one) => one.subject === '[TEST] Order R-1')!;
       expect(placed.text).toContain(`Your order: ${await tokenOf('orders', order, 'link_token')}`);
@@ -229,11 +228,10 @@ for (const [dialect, available] of LEGS) {
       const link = (await paymentLinksRepo(s.meta).currentFor(ref(order), 'public'))!;
       expect(link).toMatchObject({ mode: 'test', createdBy: ownerId, audience: 'public' });
       expect(link.expiresAt - link.createdAt).toBe(60 * 60_000);
-      // The customer the rehearsal made: their account's link goes too.
-      expect(mail.find((one) => one.subject === '[TEST] Your account')!.text).toContain(`Sign in: ${await tokenOf('customers', customer, 'portal_token')}`);
+      // The customer's own link never goes to the person rehearsing.
       expect(await messages(order)).toEqual([
         { kind: 'order-placed', status: 'sent', to: REHEARSER, error: null },
-        { kind: 'order-account', status: 'sent', to: REHEARSER, error: null },
+        { kind: 'order-account', status: 'failed', to: REHEARSER, error: codeWithheldSentence(['customer.portal_token']) },
       ]);
 
       // Mailed again while that link still opens: the same link, so a pay page already open keeps working.
@@ -342,14 +340,23 @@ for (const [dialect, available] of LEGS) {
       const realOrder = Number((await s.rows(`SELECT id FROM ${real('orders')} WHERE number = 'C-1'`))[0]!['id']);
       await made('owner', 'order_notes', { order_id: realOrder, body: 'Called again.' });
       await sent();
-      // What Adminium queued about the real order (the rows typed by hand while rehearsing are the rehearsal's).
+      // What Adminium queued about the real order.
       const noted = async () => (await messages(realOrder)).filter((one) => one.kind === 'order-noted');
       const before = await noted();
       expect(before.length).toBeGreaterThan(0);
       expect(before.every((one) => one.to === 'ruth@okafor-studio.de')).toBe(true);
 
-      const plan = (await s.send('owner', 'POST', '/api/v1/apps/counter/sample-data/remove-plan')).json() as { kept: { title: string | null }[]; changed: { title: string | null }[] };
-      expect([...plan.kept, ...plan.changed].filter((row) => row.title === 'R-9')).toEqual([]);
+      const named = async () => {
+        const plan = (await s.send('owner', 'POST', '/api/v1/apps/counter/sample-data/remove-plan')).json() as { kept: { title: string | null }[]; changed: { title: string | null }[] };
+        return [...plan.kept, ...plan.changed].filter((row) => row.title === 'R-9').length;
+      };
+      // Typed at the desk and not paid for: it may be a real one, and the removal names it. A test payment tells.
+      expect(await named()).toBe(1);
+      const attempts = paymentAttemptsRepo(s.meta);
+      const test = (await attempts.create({ provider: 'demo', mode: 'test', accountId: 'demo', payable: ref(order), payableLabel: 'R-9', amount: '5.00', currency: 'EUR', linkId: null, nonce: `nonce-${dialect}-nine`.padEnd(22, 'x'), createdBy: null }))!;
+      await attempts.move(test.id, 'open', { providerRef: 'demo_nine' });
+      await attempts.move(test.id, 'succeeded', { takenAmount: '5.00', takenCurrency: 'EUR', paymentRef: 'demo_pi_nine', paidWith: { method: 'card', label: 'Demo', delayed: false } });
+      expect(await named()).toBe(0);
       const reply = await s.send('owner', 'POST', '/api/v1/apps/counter/sample-data/remove', { keepChanged: true });
       expect(reply.statusCode, reply.body).toBe(200);
       expect(await s.rows(`SELECT id FROM ${real('orders')} WHERE id = ${String(order)}`)).toEqual([]);

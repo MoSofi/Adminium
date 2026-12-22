@@ -97,6 +97,7 @@ import {
 import { createAppFiles, type AppFiles } from './app-files.js';
 import { roleSlugFor } from './manifest-roles.js';
 import { tableOfReal } from '../installs/table-id.js';
+import { typedWhileRehearsing, type ListedRow } from './sample-by-hand.js';
 import { asDb, canonicalJson, entryKey, hashRow, isReceipts, keyIdOf, LEDGER_DATES_AS_DAYS, normaliseValue, REF_WIDTH, rehashSampleRow, safeJson, type LedgerRow } from './sample-ledger.js';
 import type { AppStore } from './store.js';
 import { applyOverrides, type EffectiveModel } from '../connections/effective-schema.js';
@@ -2641,7 +2642,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
       // A row another installed app's sample lists too stays where it is, as that app's: not removed, not "kept".
       const shared = await alsoAnothers(app, connectionId, handle, view, names, every);
       const rows = every.filter((row) => !shared.has(row.seq));
-      const analysis = await analyse(handle, view, names, rows, true, await deps.storedRefs?.(connectionId));
+      const analysis = await analyse(handle, view, names, rows, true, await deps.storedRefs?.(connectionId), typedAmong(connectionId));
       const counts = new Map<string, number>();
       for (const row of rows) counts.set(row.table_ref, (counts.get(row.table_ref) ?? 0) + 1);
       // What the record is called now, as the rest of the console names it:
@@ -2687,6 +2688,11 @@ export function createSampleDataService(deps: SampleDataDeps) {
     },
   };
 
+  /** Asked by `analyse`: which of an owner's listed rows somebody typed while they rehearsed. */
+  function typedAmong(connectionId: string) {
+    return (rows: readonly ListedRow[]) => typedWhileRehearsing(deps.meta, connectionId, rows);
+  }
+
   /** The removal itself; `only` narrows it to some of the ledger's rows and files (one section), leaving the rest as they are. */
   async function removeRows(
     app: SampleApp,
@@ -2708,7 +2714,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
       // A row another installed app's sample lists too is not this app's alone to delete: it leaves this ledger and stays.
       const shared = await alsoAnothers(app, connectionId, handle, view, names, resolved);
       const rows = resolved.filter((row) => !shared.has(row.seq));
-      const analysis = await analyse(handle, view, names, rows, opts.keepChanged, await deps.storedRefs?.(connectionId));
+      const analysis = await analyse(handle, view, names, rows, opts.keepChanged, await deps.storedRefs?.(connectionId), typedAmong(connectionId));
       const byTable: Record<string, number> = {};
       const removedSeqs: number[] = [];
       const kept: LedgerRow[] = [];
@@ -2881,6 +2887,7 @@ async function analyse(
   rows: readonly LedgerRow[],
   keepChanged = true,
   storedRef?: (tableId: string) => string,
+  typedAmong?: (rows: readonly ListedRow[]) => Promise<ReadonlySet<number>>,
 ): Promise<{
   used: Map<number, number>;
   changed: Map<number, string[]>;
@@ -2944,6 +2951,10 @@ async function analyse(
     );
     if (columns.length > 0) changed.set(row.seq, columns);
   }
+  // A record typed while somebody rehearsed, and never paid in test mode, may be a real one: the owner's, like a row
+  // they changed. The sample's own rows are none of these, and are not asked about.
+  const typed = await typedAmong?.(rows.flatMap((row) => (current.get(row.seq) == null ? [] : [{ seq: row.seq, table: tableOf(row), pk: JSON.parse(row.pk) as Row, row: current.get(row.seq)! }])));
+  for (const seq of typed ?? []) if (!changed.has(seq)) changed.set(seq, []);
 
   // Referrers that are not sample rows keep what they point at.
   const sampleSeqs = new Set(rows.map((row) => row.seq));
