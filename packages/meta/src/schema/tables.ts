@@ -2114,6 +2114,42 @@ export interface AdminiumOutsidePartsTable {
   figures: JsonColumn | null;
 }
 
+/** Where a line goes in one company's books (wave 0281). */
+export interface AdminiumBooksMatchesTable {
+  id: Id;
+  channelId: Id;
+  line: string;
+  account: string;
+  taxCode: string | null;
+  setBy: string | null;
+  setAt: Ts;
+}
+
+/** A switch of the books (wave 0281). None: off. */
+export interface AdminiumBooksRulesTable {
+  id: Id;
+  channelId: Id;
+  rule: string;
+  gear: string;
+  sinceDay: string;
+  setBy: string | null;
+  setAt: Ts;
+}
+
+/** What only the owner knows, with their name and the moment (wave 0281). */
+export interface AdminiumBooksAnswersTable {
+  id: Id;
+  channelId: Id;
+  question: string;
+  answer: string | null;
+  about: string | null;
+  setBy: string | null;
+  setName: string | null;
+  setAt: Ts | null;
+  toldAbout: string | null;
+  toldAt: Ts | null;
+}
+
 export interface AdminiumPictureUseTable {
   day: string;
   made: ColumnType<number, number | undefined, number>;
@@ -4210,6 +4246,9 @@ export interface MetaDB {
   adminium_outside_channels: AdminiumOutsideChannelsTable;
   adminium_outside_sends: AdminiumOutsideSendsTable;
   adminium_outside_parts: AdminiumOutsidePartsTable;
+  adminium_books_matches: AdminiumBooksMatchesTable;
+  adminium_books_rules: AdminiumBooksRulesTable;
+  adminium_books_answers: AdminiumBooksAnswersTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
@@ -4516,4 +4555,7 @@ export const META_TABLE_NAMES = [
   'adminium_outside_channels',
   'adminium_outside_sends',
   'adminium_outside_parts',
+  'adminium_books_matches',
+  'adminium_books_rules',
+  'adminium_books_answers',
 ] as const satisfies readonly (keyof MetaDB)[];

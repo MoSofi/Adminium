@@ -106,6 +106,9 @@ export const ID_PREFIXES = {
   och: 'adminium_outside_channels',
   ous: 'adminium_outside_sends',
   oup: 'adminium_outside_parts',
+  bkm: 'adminium_books_matches',
+  bkr: 'adminium_books_rules',
+  bka: 'adminium_books_answers',
   /** One table an installed app uses (wave 0039). */
   atb: 'adminium_app_tables',
   /** An installed app's outbox (wave 0042). */

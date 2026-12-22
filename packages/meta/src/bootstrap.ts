@@ -130,6 +130,9 @@ export const BUILTIN_ROLES: readonly BuiltinRoleDef[] = [
       'reviews.delete',
       // Making content with Adminium Studio: it spends the account's AI credits, which this role already looks after.
       'ai.make',
+      // The books: a day looked at and sent, a line matched, a switch turned on.
+      'books.read',
+      'books.manage',
     ],
   },
   {
@@ -160,6 +163,13 @@ export const BUILTIN_ROLES: readonly BuiltinRoleDef[] = [
     name: 'Record keeper',
     description: 'Sees what is kept and who opened what, and places holds. Reads no table.',
     systemActions: ['privacy.records'],
+  },
+  {
+    // The books alone, no table and no setting. Not `bookkeeper`: a role of that name may be there already, and must not be widened.
+    slug: 'books-desk',
+    name: 'Bookkeeper',
+    description: 'Matches, checks and sends what goes to the books. Reads no table.',
+    systemActions: ['books.read', 'books.manage'],
   },
 ];
 

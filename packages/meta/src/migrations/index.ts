@@ -206,6 +206,7 @@ import { up as up0242 } from './0242_membership_pauses.js';
 import { up as up0243 } from './0243_membership_request_rows.js';
 import { up as up0244 } from './0244_membership_withdrawal.js';
 import { up as up0280 } from './0280_outside_sends.js';
+import { up as up0281 } from './0281_books.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -399,4 +400,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0243_membership_request_rows', up: up0243 },
   { name: '0244_membership_withdrawal', up: up0244 },
   { name: '0280_outside_sends', up: up0280 },
+  { name: '0281_books', up: up0281 },
 ];

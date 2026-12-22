@@ -367,6 +367,10 @@ export const SYSTEM_ACTION_KEYS = [
   // record columns a preset names and the person's pictures go to adminium.app, and each run spends the account's AI
   // credits. Admin and Super Admin hold it; an owner may give it to Editors. Saving a result is the table's own write.
   'ai.make',
+  // The books (`/api/v1/books/*`): seeing what went to them, and apart from it matching, switching on, sending and
+  // leaving out. Connecting the bookkeeping service itself stays `manifests.manage`.
+  'books.read',
+  'books.manage',
 ] as const;
 export type SystemActionKey = (typeof SYSTEM_ACTION_KEYS)[number];
 export const systemActionKeySchema = z.enum(SYSTEM_ACTION_KEYS);
