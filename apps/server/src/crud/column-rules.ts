@@ -1576,12 +1576,23 @@ function numberIssue(value: unknown): FieldIssue | null {
   if (typeof value === 'number') return Number.isFinite(value) ? null : { code: 'invalid' };
   if (typeof value === 'bigint') return null;
   if (typeof value === 'string') {
+    // `trim()` and `Number()` read past a space no database does: every engine refuses it, or keeps the text.
+    if (HIDDEN_CHARACTER.test(value)) return { code: 'invalid-character' };
     const trimmed = value.trim();
     if (trimmed === '') return { code: 'invalid' };
     return Number.isFinite(Number(trimmed)) ? null : { code: 'invalid' };
   }
   return { code: 'invalid' };
 }
+
+/** A space that is no ordinary one, or a mark nobody sees: what a cell copied from a sheet or a web page brings along. */
+const HIDDEN_CHARACTER = /(?! )[\p{Z}\p{Cf}]/u;
+
+/** Text SQLite's number columns turn into a number. Any other it keeps as text, `0x10` included, which `Number()` reads as 16. */
+const SQLITE_NUMBER = /^[ \t\n\v\f\r]*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?[ \t\n\v\f\r]*$/i;
+
+/** Nothing typed: ordinary spaces at most. A no-break space alone is a text. */
+const EMPTY_BOX = /^[ \t\n\v\f\r]*$/;
 
 /** A yes or a no, in any spelling {@link booleanOf} reads — and the write path stores as the answer it names. */
 function booleanIssue(value: unknown): FieldIssue | null {
@@ -1598,12 +1609,13 @@ function booleanIssue(value: unknown): FieldIssue | null {
  * `true`/`false` for a whole number, which is stored as 1 or 0.
  */
 function installedIssue(kind: NonNullable<ColumnCheck['installedAs']>, logicalType: LogicalType, value: unknown): FieldIssue | null {
-  if (blank(value)) return null;
+  if (typeof value === 'string' && EMPTY_BOX.test(value)) return null;
   if (kind === 'boolean') return booleanIssue(value);
   if (kind === 'json') return jsonIssue(value);
   if (typeof value === 'boolean' && (logicalType === 'integer' || logicalType === 'bigint' || logicalType === 'boolean')) return null;
   // An int the app marks as a yes or a no takes the words of one too.
-  return logicalType === 'boolean' ? booleanIssue(value) : numberIssue(value);
+  if (logicalType === 'boolean') return booleanIssue(value);
+  return numberIssue(value) ?? (typeof value === 'string' && !SQLITE_NUMBER.test(value) ? { code: 'invalid' } : null);
 }
 
 function jsonIssue(value: unknown): FieldIssue | null {
@@ -1912,8 +1924,9 @@ export function checkRow(
       }
     }
     if (!supplied) continue;
-    // A row SQLite kept with such a value from before can still be changed in its other fields: sent back as it is, it is not judged again.
-    const unchanged = action === 'update' && check.installedAs !== undefined && !changes(values, ctx.stored, check.column);
+    // A row SQLite kept with such a value from before can still be changed in its other fields: sent back as it is, to the
+    // letter, it is not judged again. (`0x10` over a stored 16 is the same number and another value.)
+    const unchanged = action === 'update' && check.installedAs !== undefined && values[check.column] === ctx.stored?.[check.column];
     const issue = issueFor(check, values[check.column], ctx.dialect, unchanged);
     if (issue !== null) add(check.column, issue);
   }

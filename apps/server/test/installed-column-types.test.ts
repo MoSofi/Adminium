@@ -101,6 +101,46 @@ for (const [dialect, reachable] of LEGS) {
       expect(await held(rate)).toEqual(row);
     });
 
+    it.each([
+      ['a no-break space', '\u00a012'],
+      ['a thin space between the thousands', '1\u2009200'],
+      ['a byte-order mark', '\ufeff12'],
+      ['nothing but a no-break space', '\u00a0'],
+    ])('says a number copied with %s holds a hidden character', async (_what, amount) => {
+      const row = await held(rate);
+      for (const res of [await make({ name: 'Pasted', amount }), await change(rate, { amount })]) {
+        expect(said(res), res.body).toBe('422 VALIDATION_FAILED');
+        expect(fieldsOf(res)).toEqual({ amount: { code: 'invalid-character' } });
+      }
+      expect(await held(rate)).toEqual(row);
+    });
+
+    it.runIf(dialect === 'sqlite')('refuses the spellings SQLite would keep as text, over the same number too', async () => {
+      const seven = madeId(await make({ name: 'Seven', amount: 7, seats: 7 }));
+      for (const amount of ['0x7', '0b111', '0o7', '7e', '--7', '\u0667', '7 7', 'Infinity']) {
+        for (const res of [await make({ name: 'Odd', amount }), await change(seven, { amount }), await change(seven, { seats: amount })]) {
+          expect(said(res), `${amount}: ${res.body}`).toBe('422 VALIDATION_FAILED');
+          expect(Object.values(fieldsOf(res)!)).toEqual([{ code: 'invalid' }]);
+        }
+      }
+      // The same number behind a hidden space is another value, and is judged.
+      expect(fieldsOf(await change(seven, { amount: '\u00a07' }))).toEqual({ amount: { code: 'invalid-character' } });
+      expect(await held(seven)).toMatchObject({ amount: 7, seats: 7 });
+    });
+
+    it.runIf(dialect === 'sqlite')('keeps every spelling it takes as a number, whatever its length', async () => {
+      for (const amount of ['12', ' 12 ', '\t12\n', '+12', '12.', '.5', '1.2e3', '0012', '-0.50', '12345678901234567890.123']) {
+        const made = madeId(await make({ name: 'Counted', amount }));
+        const [row] = await s.rows(`select typeof(amount) as kind, amount from till_rates where id = ${String(made)}`);
+        expect(['integer', 'real'], amount).toContain(row!['kind']);
+        expect(row!['amount'], amount).toBe(Number(amount));
+      }
+      const from = performance.now();
+      expect(fieldsOf(await make({ name: 'Long', amount: `${'1'.repeat(200_000)}x` }))).toEqual({ amount: { code: 'invalid' } });
+      expect(fieldsOf(await make({ name: 'Long', amount: `${' '.repeat(200_000)}x` }))).toEqual({ amount: { code: 'invalid' } });
+      expect(performance.now() - from).toBeLessThan(5_000);
+    });
+
     it('refuses it in a row below the one saved, and writes nothing of the save', async () => {
       const save = (amount: unknown) => s.send('owner', 'POST', `/api/v1/data/${s.connectionId}/${s.t('sales')}`, { values: { title: 'Sale' }, children: { lines: [{ values: { amount: '5.00' } }, { values: { amount } }] } });
       const refused = await save('two');
