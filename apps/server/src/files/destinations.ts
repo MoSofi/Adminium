@@ -206,6 +206,8 @@ export interface DestinationResolverOptions {
   repo: DestinationsRepo;
   /** `<dataDir>/files` — the implicit destination's root. */
   localRoot: string;
+  /** What stands before the implicit destination: a public demo's, whose visitors write to folders of their own (`demo/files.ts`). */
+  wrapLocal?: ((local: FileDriver) => FileDriver) | undefined;
   /** Refuse this machine's own address as a remote destination; default: in production. */
   blockLoopback?: boolean | undefined;
   /** `ADMINIUM_NETWORK_POLICY=strict`: refuse the server's own network too. Default: no. */
@@ -224,7 +226,8 @@ export function createDestinationResolver(opts: DestinationResolverOptions): Des
   const { repo, localRoot, roots } = opts;
   const blockLoopback = opts.blockLoopback ?? process.env.NODE_ENV === 'production';
   const outbound: OutboundPolicy = { blockLoopback, blockPrivate: opts.blockPrivate === true, lookup: opts.lookup };
-  const local = createLocalDriver({ root: localRoot });
+  const disk = createLocalDriver({ root: localRoot });
+  const local = opts.wrapLocal === undefined ? disk : opts.wrapLocal(disk);
   const cache = new Map<string, { updatedAt: number; driver: FileDriver }>();
 
   async function rowFor(destinationId: string | null): Promise<StorageDestination | null> {

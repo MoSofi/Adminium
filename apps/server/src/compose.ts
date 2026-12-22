@@ -428,6 +428,7 @@ import { INTERRUPTED_ERROR } from './jobs/assistant-turn.js';
 import type { AssistantAddOn } from './assistant/types.js';
 import { AI_ENV_NAMES, createAiEnv } from './llm/ai-env.js';
 import { DEMO_UPLOAD_MAX_BYTES } from './demo/copies.js';
+import { demoFileDriver } from './demo/files.js';
 import type { Demo } from './demo/index.js';
 import { trialPolicy } from './trial/policy.js';
 import { projectDotEnvValue } from './trial/project-env.js';
@@ -1440,6 +1441,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const destinationResolver = createDestinationResolver({
     repo: destinationsRepo(meta, storageCrypto),
     localRoot: resolve(env.ADMINIUM_DATA_DIR, FILES_DIR),
+    ...(opts.demo === undefined ? {} : { wrapLocal: (local) => demoFileDriver(local, env.ADMINIUM_DATA_DIR) }),
     // As the connections do: the desktop app's storage may be on this machine.
     blockLoopback: manager.blockLoopback,
     // An S3 or WebDAV endpoint on the server's own network is refused under ADMINIUM_NETWORK_POLICY=strict.
@@ -2311,6 +2313,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // runs nothing that is due (it would run again on the original).
     startScheduler: env.ADMINIUM_SCHEDULER,
     startWorker: env.ADMINIUM_SCHEDULER,
+    ...(opts.demo === undefined ? {} : { demo: opts.demo.background }),
     resolveUser: (req) => req.user ?? null,
     // Registers the export-run / import-run / report-run handlers on the shared
     // registry — the same instances the exports/imports routes receive below.

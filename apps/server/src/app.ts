@@ -458,7 +458,7 @@ export async function buildServer(opts: BuildServerOptions = {}) {
     const { demo } = opts;
     await demo.copies.open();
     registerDemoVisitors(app, { ...demo, secure: env.ADMINIUM_PUBLIC_ORIGIN?.startsWith('https:') === true });
-    const stop = demo.startSweeping((err) => app.log.error({ err }, 'the demo copies could not be swept; tried again in a minute'));
+    const stop = demo.start((err, what) => app.log.error({ err }, what));
     app.addHook('onClose', async () => {
       stop();
     });

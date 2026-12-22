@@ -7,7 +7,7 @@
  * Runs with TEST_POSTGRES_URL, whose login may make databases.
  */
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { get as httpGet, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,7 +20,9 @@ import { openRuntime, type CliRuntime } from '../src/cli/runtime.js';
 import { composeServer, type ComposedServer } from '../src/compose.js';
 import { runIntrospection } from '../src/connections/introspect.js';
 import { enforceProfile, type Env } from '../src/config/env.js';
-import { COPIES_PER_HOUR, createDemoCopies, IDLE_MS, LIFE_MS, type ControlPool, type DemoCopies } from '../src/demo/copies.js';
+import { COPIES_PER_HOUR, createDemoCopies, IDLE_MS, LIFE_MS, type ControlPool, type DemoCopies, type DemoCopiesOptions } from '../src/demo/copies.js';
+import { ABOUT_MS, DEMO_SCHEDULES } from '../src/demo/background.js';
+import { currentVisitor } from '../src/demo/context.js';
 import { dsnFor } from '../src/demo/routing.js';
 import { checkSmtpHost, emailSecretKey, resolveSmtpConfig } from '../src/email/config.js';
 import { openControlPool } from '../src/meta/store.js';
@@ -279,6 +281,52 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     expect([await demo.routing.run(a, nameOf), await demo.routing.run(b, nameOf)]).toEqual([{ name: 'of Ada' }, { name: 'shop' }]);
   });
 
+  it('runs what a visitor queued on their own copy, and keeps its file in a folder that goes with it', async () => {
+    const [ada, ben] = [new Browser('192.0.2.17'), new Browser('192.0.2.18')];
+    await ada.signIn();
+    await ben.signIn();
+    await ada.send('POST', `/api/v1/data/${connection}/things`, { values: { name: 'exported by Ada' } });
+    const asked = await ada.send('POST', '/api/v1/exports', { connectionId: connection, source: { kind: 'table', table: 'things' }, format: 'csv' });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(202);
+    const id = String((asked.body['data'] as { id: string }).id);
+    const state = async (browser: Browser) => browser.send('GET', `/api/v1/exports/${id}`);
+    await expect.poll(async () => ((await state(ada)).body['data'] as { status: string }).status, { timeout: 15_000 }).toBe('ready');
+    expect((await state(ben)).status).toBe(404);
+    const file = await composed.app.inject({
+      method: 'GET',
+      url: `/api/v1/exports/${id}/download`,
+      headers: { host: 'shop.demo.example.com', cookie: [...ada.jar].map(([name, value]) => `${name}=${value}`).join('; ') },
+    });
+    expect(file.statusCode, file.body).toBe(200);
+    expect(file.body).toContain('exported by Ada');
+
+    const demo = runtime.demo as NonNullable<typeof runtime.demo>;
+    const folder = join(dir, 'demo', demo.copies.visitor(ada.jar.get('adminium_demo') as string)?.id as string);
+    expect((await readdir(folder)).length).toBe(1);
+    // Nothing of it in the files everybody's content came with, nor in the shared jobs.
+    expect(await readdir(join(dir, 'files')).catch(() => [])).toEqual([]);
+    const shared = await openControlPool(at(shop));
+    expect((await shared.query(`select id from adminium_jobs where kind = 'export-run'`)).rows).toEqual([]);
+    await shared.end();
+  });
+
+  it('fires a schedule once for each visitor who is about, as them; one a demo has no use for stays off', async () => {
+    const { scheduler } = composed.jobs;
+    for (const name of DEMO_SCHEDULES) expect(scheduler.names(), name).toContain(name);
+    expect(await scheduler.trigger('retention-gc')).toEqual({ status: 'skipped-held' });
+    const demo = runtime.demo as NonNullable<typeof runtime.demo>;
+    const about = demo.copies.about(ABOUT_MS);
+    expect(about.length).toBeGreaterThan(1);
+    const ticked: (string | undefined)[] = [];
+    const databases_: string[] = [];
+    await demo.background.each(async () => {
+      ticked.push(currentVisitor()?.id);
+      databases_.push((await sql<{ name: string }>`select current_database() as name`.execute(runtime.metaStore.meta.db)).rows[0]?.name ?? '');
+    });
+    expect(ticked.sort()).toEqual(about.map((who) => who.id).sort());
+    expect(databases_.sort()).toEqual(about.map((who) => who.database).sort());
+  });
+
   it('work that has lost its visitor cannot write into what everybody sees', async () => {
     const { meta } = runtime.metaStore;
     const write = () => usersRepo(meta).findByEmail(OWNER.email).then(() => sql`update adminium_users set name = 'Somebody'`.execute(meta.db));
@@ -340,7 +388,7 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     let copies: DemoCopies;
     const forgotten: string[] = [];
     const mineOf = `demot_${run}_own`;
-    const open = (over: { maxCopies?: number; lockWaitMs?: number } = {}) =>
+    const open = (over: Partial<DemoCopiesOptions> = {}) =>
       openControlPool(at(control)).then((pool) =>
         createDemoCopies({ pool, routing: { forget: (name) => Promise.resolve(void forgotten.push(name)) }, template: mineOf, version: '1.0.0', maxCopies: 1000, now: () => clock, ...over }),
       );
@@ -388,6 +436,36 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
       expect(await own()).toEqual([]);
       expect(copies.count()).toBe(0);
     });
+
+    it('a copy that grew past its size takes no more, and its files go with it', async () => {
+      await copies.close();
+      const dropped: string[] = [];
+      let bytes = 0;
+      copies = await open({ maxGrowthBytes: 1024 * 1024, files: { drop: (id) => Promise.resolve(void dropped.push(id)), keepOnly: () => Promise.resolve(), bytes: () => Promise.resolve(bytes) } });
+      await copies.open();
+      const { cookie, visitor } = await copies.make('203.0.113.3');
+      copies.visitor(cookie);
+      await copies.sweep();
+      expect(copies.isFull(visitor)).toBe(false);
+      const pool = await openControlPool(at(visitor.database));
+      await pool.query(`create table filled as select repeat(md5(i::text), 20) as words from generate_series(1, 5000) as i`);
+      await pool.end();
+      copies.visitor(cookie);
+      await copies.sweep();
+      expect(copies.isFull(visitor)).toBe(true);
+      // Files count as rows do.
+      const other = await copies.make('203.0.113.3');
+      bytes = 2 * 1024 * 1024;
+      copies.visitor(other.cookie);
+      await copies.sweep();
+      expect(copies.isFull(other.visitor)).toBe(true);
+      clock += IDLE_MS;
+      await copies.sweep();
+      expect(dropped.sort()).toEqual([visitor.id, other.visitor.id].sort());
+      await copies.close();
+      copies = await open();
+      await copies.open();
+    }, 30_000);
 
     it('one address makes five an hour, an IPv6 network counted as one', async () => {
       for (let i = 0; i < COPIES_PER_HOUR; i += 1) await copies.make(`2001:db8:1:1::${String(i + 1)}`);

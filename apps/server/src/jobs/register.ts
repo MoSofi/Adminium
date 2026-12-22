@@ -60,6 +60,7 @@ import { REPORT_RUN_KIND, registerReportRunHandler } from './report-run.js';
 import { createJobRegistry, registerNoopProgressHandler, type JobRegistry } from './registry.js';
 import { JobScheduler } from './scheduler.js';
 import { JobWorker } from './worker.js';
+import type { DemoBackground } from '../demo/background.js';
 import { endedTrialHold } from '../trial/ended-jobs.js';
 
 export interface JobsAndRealtimeOptions {
@@ -68,6 +69,8 @@ export interface JobsAndRealtimeOptions {
   resolveUser: RealtimeGatewayDeps['resolveUser'];
   /** RBAC check — wire to the rbac plugin. */
   can: RealtimeGatewayDeps['can'];
+  /** A public demo's background work (`demo/background.ts`): in place of the worker's own loop and the clock's own ticks. */
+  demo?: DemoBackground | undefined;
   /** Custom registry (tests/extensions); default: fresh + `noop-progress`. */
   registry?: JobRegistry | undefined;
   /**
@@ -315,7 +318,8 @@ export async function registerJobsAndRealtime(
     backoffMaxMs: opts.worker?.backoffMaxMs,
     held: endedHold?.job,
   });
-  const scheduler = new JobScheduler({ jobs, logger: app.log, held: endedHold?.schedule });
+  const { demo } = opts;
+  const scheduler = new JobScheduler({ jobs, logger: app.log, held: demo?.held ?? endedHold?.schedule, each: demo?.each });
 
   const gatewayDeps: RealtimeGatewayDeps = {
     hub,
@@ -368,14 +372,17 @@ export async function registerJobsAndRealtime(
   if (!app.hasDecorator('realtime')) app.decorate('realtime', hub);
 
   app.addHook('onReady', async () => {
-    if (opts.startWorker ?? true) worker.start();
-    if (opts.startScheduler ?? true) scheduler.start();
+    // A public demo's queue is run visitor by visitor, never by the worker's own loop, which is nobody's.
+    if (demo !== undefined) demo.start(worker);
+    else if (opts.startWorker ?? true) worker.start();
+    if (demo !== undefined || (opts.startScheduler ?? true)) scheduler.start();
   });
 
   // Graceful shutdown: stop ticking, drain in-flight jobs, drop
   // realtime subscriptions (WS sockets are closed by @fastify/websocket).
   app.addHook('onClose', async () => {
     scheduler.stop();
+    await demo?.stop();
     await worker.stop();
     hub.close();
   });
