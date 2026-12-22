@@ -1028,6 +1028,12 @@ for (const [dialect, reachable] of LEGS) {
       expect(account).toMatchObject({ subject: 'sub-solo', connectionId: '', tableName: '@install', rowKey: install.row.id });
       // An install-level account stands with no row behind it.
       expect((await engine().sweep()).ending).not.toContain(account!.id);
+      // It stops with its add-on, and stands again with it.
+      expect(await engine().switchedOff(account!)).toBe(false);
+      await manifests.setStatus(install.row.id, 'disabled');
+      expect(await engine().switchedOff(account!)).toBe(true);
+      await manifests.setStatus(install.row.id, 'installed');
+      expect(await engine().switchedOff(account!)).toBe(false);
       const ended = await staff('admin', 'POST', `/add-ons/${SOLO}/connect/accounts/${account!.id}/disconnect`);
       expect(ended.statusCode, ended.body).toBe(200);
       expect(await repo().forInstall(install.row.id)).toEqual([]);
