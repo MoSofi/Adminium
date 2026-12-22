@@ -62,7 +62,7 @@ const MANIFEST = {
   license: 'MIT',
   description: { key: 'd', fallback: 'Classes.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: '0.4.9' },
+  compatibility: { minAdminiumVersion: '0.4.6' },
   requiredSchema: { prefixed: true, tables: TABLES },
   issues: [{ key: 'mark', when: { table: 'bookings', column: 'state', to: ['missed'] }, make: 'marks', link: 'booking_id', values: { person_id: { from: 'person_id' } } }],
   sampleData: { file: 'seeds/club.sample.json' },
