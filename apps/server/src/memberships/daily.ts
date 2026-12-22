@@ -52,6 +52,7 @@ import { membershipsRepo, paymentAttemptsRepo, type EnqueueJobInput, type Member
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
+import { REFUND_OWED } from '../payments/refund-moves.js';
 import { cancelAtEnd, endByNotice } from './actions.js';
 import { markDeletedPayers } from './deleted-payers.js';
 import { DISPUTE_WAIT_MS, giveNoticeBack } from './give-back.js';
@@ -248,9 +249,12 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   for (const one of await repo.withdrawnSince(connectionId, now() - 60 * DAY_MS)) {
     if (one.way === 'provider') await settleMembership(deps, one.id).catch(() => undefined);
   }
-  // A dispute that nobody told the end of keeps the money of a withdrawal waiting: looked at once it has waited long enough.
-  for (const held of await paymentAttemptsRepo(deps.meta).disputed('open', 1000)) {
-    if (held.payable.connectionId !== connectionId || held.dispute === null || now() - held.dispute.at < DISPUTE_WAIT_MS) continue;
+  // The money of a withdrawal waits for a dispute: looked at once it was decided, whoever was told of that, and once it has
+  // waited long enough for one that nobody told the end of. Asked for once (one key a period); one marked owed is staff's.
+  const attempts = paymentAttemptsRepo(deps.meta);
+  const waited = (await attempts.disputed('open', 1000)).filter((one) => one.dispute !== null && now() - one.dispute.at >= DISPUTE_WAIT_MS);
+  for (const held of [...waited, ...(await attempts.disputesClosed(now() - DISPUTE_DECIDED_MS, 1000))]) {
+    if (held.payable.connectionId !== connectionId || held.payable.kind !== 'profile' || held.problem?.code === REFUND_OWED) continue;
     await deps.withdrawnCharge?.(held.id).catch(() => undefined);
   }
   // What ended or was paused while nobody was told (a server stopped in between): the last three days' ends, every pause.
@@ -262,6 +266,9 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   }
   return tally;
 }
+
+/** How long a decided dispute is looked at again: whoever was told of it, and whatever stopped in between. */
+const DISPUTE_DECIDED_MS = 60 * DAY_MS;
 
 /** What time asks of one membership, done now; counted in the tally. */
 export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSettings, entry: MembershipEntry, membership: Membership, at: number, tally: MembershipsDailyTally): Promise<void> {

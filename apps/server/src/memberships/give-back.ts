@@ -188,6 +188,17 @@ export async function noticeSum(meta: MetaDb, periods: readonly MembershipPeriod
 }
 
 type GivenBack = { outcome: 'asked' | 'covered' | 'owed' | 'waiting'; amount: string };
+
+/** How long a payment service sends an event again that nobody took. */
+const EVENT_AGAIN_MS = 3 * DAY_MS;
+
+/** Whether what the bank gave back of a lost dispute is still to be written down (`disputeEvent`): asked for before, it would go back twice. */
+async function bankMayStillSay(meta: MetaDb, attempt: PaymentAttempt, at: number): Promise<boolean> {
+  const dispute = attempt.dispute;
+  if (dispute === null || dispute.closedAt === null || dispute.outcome !== 'lost' || at - dispute.closedAt >= EVENT_AGAIN_MS) return false;
+  return !(await refundsRepo(meta).forAttempt(attempt.id)).some((one) => one.source === 'dispute' && one.createdAt >= dispute.at);
+}
+
 type Look = GivenBack & { currency: string; corrected: boolean; quiet: boolean };
 
 /** How long the managers may still be told of a mark: "told once" is not kept for ever, and an old mark is no news. */
@@ -223,6 +234,8 @@ async function giveBackNow(deps: GiveBackDeps, membership: Withdrawn, period: Pi
         if (mark !== null) await attempts.flagRecorded(attemptId, null, at, REFUND_OWED);
         return says('covered', amount);
       }
+      // Lost, and what the bank gave back is not written down yet: it may be this very money. The hourly run looks again.
+      if (mark === null && (await bankMayStillSay(held, attempt, at))) return says('waiting', '0');
       if (asks && (refused === null || compareAmounts(amount, refused) !== 0)) return { ask: amount };
       // Taken, and not on record yet: refused only for that, and asked again once it is.
       if (attempt.state !== 'recorded') return says('waiting', amount);
