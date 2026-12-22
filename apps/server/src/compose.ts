@@ -5656,7 +5656,20 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (expired > 0 || pruned > 0) app.log.info({ expired, pruned }, 'forms sweep');
   });
 
-  await app.register(calendarFeedDoor({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), leave: leaveFeed }));
+  await app.register(
+    calendarFeedDoor({
+      meta,
+      secret: env.ADMINIUM_SECRET,
+      manager,
+      viewFor: (connectionId) => factsViewFor(meta, connectionId),
+      leave: leaveFeed,
+      // A person's own feed shows what the app's customer lists would show them now.
+      customerKeyOf: async (appKey, connectionId) => {
+        const stored = await publicKeysRepo(meta).newestLiveByAppAndConnection(appKey, 'customer', connectionId);
+        return stored === null || stored.managedBy !== appKey ? null : ((await publicResolver.resolveId?.(stored.id)) ?? null);
+      },
+    }),
+  );
   await app.register(
     mailDoorRoutes({ meta, secret: env.ADMINIUM_SECRET, consent, mirror: (event, address) => consentMirror.mirrorEvent(event, address), ...mailDoorFacts, confirm: formsConfirm, tickConfirm }),
   );
