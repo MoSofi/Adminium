@@ -127,7 +127,8 @@ export async function systemInfo(deps: SystemInfoDeps): Promise<SystemInfoReply>
     dialect: meta?.dialect ?? null,
     runtime: env.ADMINIUM_RUNTIME,
     // A template may have been built on a server with mail set up; a demo sends none.
-    smtpConfigured: trialPolicy(env).allows('mailOut').allowed && (await smtpConfigured(meta)),
+    // A public demo keeps every mail for its visitor, so what sends one is on.
+    smtpConfigured: env.ADMINIUM_DEMO_MODE || (trialPolicy(env).allows('mailOut').allowed && (await smtpConfigured(meta))),
     networkFeaturesAllowed: env.ADMINIUM_NETWORK_FEATURES,
     sites: sitesEnabled(),
     lanShare: lanShareActive(env),

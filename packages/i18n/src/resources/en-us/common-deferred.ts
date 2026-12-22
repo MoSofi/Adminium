@@ -1595,6 +1595,28 @@ export default {
       "notReady": "This demo is being updated. Try again in a few minutes.",
       "setup": "This is a demo, so its setup cannot be changed. Records can.",
       "off": "This is switched off in the demo."
+    },
+    "mark": {
+      "tab": "Demo",
+      "body": "Nothing you do leaves this demo. Your changes are in your own copy, which is deleted within a day.",
+      "about": "About this app",
+      "newEmail": "New email in your Outbox",
+      "newText": "New text message in your Outbox",
+      "open": "Read it",
+      "close": "Close",
+      "customer": "To sign in as a customer, use {address}. The code arrives in the Outbox."
+    },
+    "outbox": {
+      "title": "Outbox",
+      "lead": "Every email and text message your demo would send is kept here for you to read. None of them is sent.",
+      "empty": "Nothing yet. Place an order, book a time or sign in as a customer, then look here again.",
+      "email": "Email",
+      "text": "Text message",
+      "toWhom": "To {address}",
+      "fromWhom": "From {address}",
+      "files": "With {files}",
+      "back": "All messages",
+      "gone": "This message is not here any more."
     }
   },
   "board": {

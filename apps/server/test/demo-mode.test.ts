@@ -22,9 +22,13 @@ import { runIntrospection } from '../src/connections/introspect.js';
 import { enforceProfile, type Env } from '../src/config/env.js';
 import { COPIES_PER_HOUR, createDemoCopies, IDLE_MS, LIFE_MS, type ControlPool, type DemoCopies, type DemoCopiesOptions } from '../src/demo/copies.js';
 import { ABOUT_MS, DEMO_SCHEDULES } from '../src/demo/background.js';
-import { currentVisitor } from '../src/demo/context.js';
+import { currentVisitor, runAs } from '../src/demo/context.js';
+import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
+import { DEMO_MAIL_FROM } from '../src/demo/outbox.js';
+import { emailSenderReady } from '../src/email/send-ready.js';
+import { enqueueEmail } from '../src/email/send.js';
 import { dsnFor } from '../src/demo/routing.js';
-import { checkSmtpHost, emailSecretKey, resolveSmtpConfig } from '../src/email/config.js';
+import { checkSmtpHost, createSmtpTransport, emailSecretKey, resolveSmtpConfig } from '../src/email/config.js';
 import { openControlPool } from '../src/meta/store.js';
 import { makeEnv, TEST_SECRET } from './helpers.js';
 
@@ -143,6 +147,7 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     const mail = await maker.send('PUT', '/api/v1/settings/email', { smtp: { host: 'smtp.example.com', port: 587, user: '', from: 'Shop <shop@example.com>', secure: false } });
     expect(mail.status, JSON.stringify(mail.body)).toBe(200);
     expect(await resolveSmtpConfig(runtime.metaStore.meta, emailSecretKey(TEST_SECRET))).toMatchObject({ host: 'smtp.example.com' });
+    await seedBuiltinEmailTemplates(runtime.metaStore.meta);
     await stop();
     await admin.query(`create database "${template}" template "${shop}"`);
 
@@ -170,7 +175,7 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
   it('gives nobody a copy for looking around', async () => {
     const before = await databases();
     const guest = new Browser('192.0.2.10');
-    expect((await guest.send('GET', '/api/v1/system/info')).body).toMatchObject({ demo: { accounts: ACCOUNTS }, smtpConfigured: false, networkFeaturesAllowed: false });
+    expect((await guest.send('GET', '/api/v1/system/info')).body).toMatchObject({ demo: { accounts: ACCOUNTS }, smtpConfigured: true, networkFeaturesAllowed: false });
     expect((await guest.send('GET', '/api/v1/bootstrap')).cookies.map((cookie) => cookie.name)).not.toContain('adminium_demo');
     // The shop's own pages, read before anybody has a copy: nothing is noted down on the way, a key's last use included.
     for (let i = 0; i < 2; i += 1) {
@@ -327,6 +332,49 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
     expect(databases_.sort()).toEqual(about.map((who) => who.database).sort());
   });
 
+  it('keeps every mail and text for the visitor whose work wrote it, and sends none', async () => {
+    const demo = runtime.demo as NonNullable<typeof runtime.demo>;
+    const [ada, ben] = [new Browser('192.0.2.27'), new Browser('192.0.2.28')];
+    await ada.signIn();
+    await ben.signIn();
+    const who = demo.copies.visitor(ada.jar.get('adminium_demo') as string);
+    const { meta } = runtime.metaStore;
+    const secret = env.ADMINIUM_SECRET;
+    await runAs(who, async () => {
+      expect(await emailSenderReady(meta, secret)).toBe(true);
+      const job = await enqueueEmail({ meta, secret }, { to: 'guest@example.com', templateKey: 'password-reset', vars: { appName: 'Ada <b>Shop</b>', name: 'Guest', resetUrl: 'https://shop.demo.example.com/reset/x', expiresInMinutes: '30' } });
+      expect(job).not.toBeNull();
+    });
+    demo.background.wake(who as NonNullable<typeof who>);
+    const latest = async (browser: Browser) => (await browser.send('GET', '/x/demo/latest')).body as unknown as { count: number; newest: string | null; message: { kind: string; subject: string } | null };
+    await expect.poll(async () => (await latest(ada)).count, { timeout: 15_000 }).toBe(1);
+    const { newest, message } = await latest(ada);
+    expect(message).toMatchObject({ kind: 'email' });
+    expect(await latest(ben)).toEqual({ count: 0, newest: null, message: null });
+    expect(await latest(new Browser('192.0.2.29'))).toEqual({ count: 0, newest: null, message: null });
+
+    const open = (browser: Browser, url: string, language = 'en') =>
+      composed.app.inject({ method: 'GET', url, headers: { host: 'shop.demo.example.com', accept: 'text/html', 'accept-language': language, cookie: [...browser.jar].map(([name, value]) => `${name}=${value}`).join('; ') } });
+    const list = await open(ada, '/x/demo/outbox', 'de');
+    expect(list.statusCode).toBe(200);
+    expect(list.body).toContain('Postausgang');
+    expect(list.body).toContain('guest@example.com');
+    expect(list.body).not.toContain('<b>Shop</b>');
+    // Every page is marked, and no search engine lists it.
+    const page = await open(ada, '/x/forms/none');
+    expect(page.body).toContain('/x/demo/mark.js');
+    expect(page.headers['content-security-policy']).toContain('/x/demo/mark.js');
+    expect(list.body, 'the outbox says it itself').not.toContain('/x/demo/mark.js');
+    expect(list.headers['x-robots-tag']).toContain('noindex');
+    expect((await open(ada, '/x/demo/mark.js')).body).toContain('attachShadow');
+    const mail = await open(ada, `/x/demo/outbox/${newest ?? ''}`);
+    expect(mail.body).toContain('sandbox="allow-popups allow-popups-to-escape-sandbox"');
+    expect(mail.body).toContain('https://shop.demo.example.com/reset/x');
+    expect(mail.headers['content-security-policy']).toContain("default-src 'none'");
+    expect((await open(ben, `/x/demo/outbox/${newest ?? ''}`)).statusCode).toBe(404);
+    expect((await open(ada, '/x/demo/outbox/..%2f..%2fpackage')).statusCode).toBe(404);
+  });
+
   it('work that has lost its visitor cannot write into what everybody sees', async () => {
     const { meta } = runtime.metaStore;
     const write = () => usersRepo(meta).findByEmail(OWNER.email).then(() => sql`update adminium_users set name = 'Somebody'`.execute(meta.db));
@@ -361,7 +409,8 @@ describe.skipIf(URL_ === undefined)('a public demo', () => {
 
   it('hands no mail to a mail server, whatever the template has saved', async () => {
     expect(await settingsRepo(runtime.metaStore.meta).get('email.smtp')).toMatchObject({ host: 'smtp.example.com' });
-    expect(await resolveSmtpConfig(runtime.metaStore.meta, emailSecretKey(TEST_SECRET))).toBeNull();
+    expect(await resolveSmtpConfig(runtime.metaStore.meta, emailSecretKey(TEST_SECRET))).toEqual({ host: 'demo.invalid', port: 465, user: '', pass: '', from: DEMO_MAIL_FROM, secure: true });
+    expect(createSmtpTransport({ host: 'smtp.example.com', port: 465, user: '', pass: '', from: 'a@example.com', secure: true })).toBe(runtime.demo?.outbox.transport);
     await expect(checkSmtpHost('smtp.example.com')).rejects.toThrow('hands no mail');
   });
 

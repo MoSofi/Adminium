@@ -8031,6 +8031,78 @@
     "status": "mt",
     "srcHash": "f7631900a59f"
   },
+  "common.demo.mark.about": {
+    "status": "mt",
+    "srcHash": "f7f9e16e31e9"
+  },
+  "common.demo.mark.body": {
+    "status": "mt",
+    "srcHash": "ce322ccdc3a1"
+  },
+  "common.demo.mark.close": {
+    "status": "mt",
+    "srcHash": "bbfa773e5a63"
+  },
+  "common.demo.mark.customer": {
+    "status": "mt",
+    "srcHash": "43945c9f8727"
+  },
+  "common.demo.mark.newEmail": {
+    "status": "mt",
+    "srcHash": "dd12f870f7ed"
+  },
+  "common.demo.mark.newText": {
+    "status": "mt",
+    "srcHash": "326013956d08"
+  },
+  "common.demo.mark.open": {
+    "status": "mt",
+    "srcHash": "90b1fdef3010"
+  },
+  "common.demo.mark.tab": {
+    "status": "mt",
+    "srcHash": "e52c854d5631"
+  },
+  "common.demo.outbox.back": {
+    "status": "mt",
+    "srcHash": "29207dfdb31a"
+  },
+  "common.demo.outbox.email": {
+    "status": "mt",
+    "srcHash": "84add5b29527"
+  },
+  "common.demo.outbox.empty": {
+    "status": "mt",
+    "srcHash": "71a4463b95a6"
+  },
+  "common.demo.outbox.files": {
+    "status": "mt",
+    "srcHash": "6d9ba40a34be"
+  },
+  "common.demo.outbox.fromWhom": {
+    "status": "mt",
+    "srcHash": "dea795f9bde4"
+  },
+  "common.demo.outbox.gone": {
+    "status": "mt",
+    "srcHash": "04846bf026bb"
+  },
+  "common.demo.outbox.lead": {
+    "status": "mt",
+    "srcHash": "7c2d2ff1f45d"
+  },
+  "common.demo.outbox.text": {
+    "status": "mt",
+    "srcHash": "7cfcf842d6e7"
+  },
+  "common.demo.outbox.title": {
+    "status": "mt",
+    "srcHash": "3ddb6d9ccd5f"
+  },
+  "common.demo.outbox.toWhom": {
+    "status": "mt",
+    "srcHash": "44b9c02ce025"
+  },
   "common.demo.refused.full": {
     "status": "mt",
     "srcHash": "dbbd3158e60d"
