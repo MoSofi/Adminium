@@ -183,6 +183,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/setup/*` | 5 | First-boot super-admin creation, whether setup is still open, the one-time setup token, and — in that same window — checking a database for an Adminium store already in it and adopting that store |
 | `/api/v1/sites` | 1 | A site app as Admin shows it: whether it is published and at which revision, the tables and columns anyone may see on it, and the tables its forms write into |
 | `/api/v1/sms/*` | 35 | Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and their numbers, a person’s marketing yes with its double opt-in). Changes need a signed-in person, never an API key |
+| `/api/v1/status-answers/*` | 2 | What a record’s status page asks its customer and what was answered, and noting an answer given at the counter, on the phone or in a message |
 | `/api/v1/status-links/*` | 7 | A record’s status page by private link: which pages a table’s records have, a link to copy, a new one that ends the old, ending it, and the links one person copied, for whoever manages accounts |
 | `/api/v1/storage/*` | 13 | Where uploaded and generated files are stored — configure destinations (this server’s disk, an S3-compatible bucket, a WebDAV server), test one, choose the default, and move existing files between them; and the malware scanner (ClamAV) the files people send are handed to |
 | `/api/v1/surfaces/*` | 13 | Hosted app surfaces — placement in the dashboard, and attaching your own domains |
@@ -1653,6 +1654,13 @@ GET /api/v1/sms/marketing/consent
 POST /api/v1/sms/marketing/consent
 POST /api/v1/sms/marketing/consent/confirm-request
 POST /api/v1/sms/marketing/consent/confirm-in-person
+```
+
+### `/status-answers`
+
+```http
+GET /api/v1/status-answers
+POST /api/v1/status-answers
 ```
 
 ### `/status-links`

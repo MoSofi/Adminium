@@ -236,6 +236,9 @@ const DESCRIPTIONS = {
   roles: 'RBAC roles, their permission sets, and which rows each reaches',
   'scheduled-reports': 'Recurring exports delivered on a schedule',
   'schema-import': 'Parse a schema file (SQL, Prisma, Drizzle, the JSON IR, …) into the IR',
+  'status-answers':
+    'What a record’s status page asks its customer and what was answered, and noting an answer given at the counter, ' +
+    'on the phone or in a message',
   'status-links':
     'A record’s status page by private link: which pages a table’s records have, a link to copy, a new one that ends ' +
     'the old, ending it, and the links one person copied, for whoever manages accounts',

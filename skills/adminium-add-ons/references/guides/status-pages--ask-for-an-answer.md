@@ -56,7 +56,7 @@ to (most of it hidden), and which member of staff copied the link before. Nobody
 tables or makes that move to the answered state, by any door: no role, no import, no rule, not the
 owner.
 
-**What follows.** Hang it from the record: an [`issues`](https://docs.adminium.dev/reference/manifest/#issues) entry that
+**What follows.** Hang it from the record: an [`issues`](https://docs.adminium.dev/reference/manifest/#a-row-issued-when-another-moves) entry that
 orders a part for each line with a yes, a mail to thank the customer, a rule for the next step.
 Adminium does this after the answer is saved, in its own name.
 
