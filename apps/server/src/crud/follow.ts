@@ -34,8 +34,11 @@ import { sameValue } from './write-values.js';
 
 type Db = Kysely<SourceDatabase>;
 
-/** The most child rows one change moves: a stay's extras, a list's lines. */
-export const FOLLOW_MAX = 500;
+/** The most child rows one change moves: a show's tickets, a stay's extras, a list's lines. */
+export const FOLLOW_MAX = 50_000;
+
+/** How many child rows are read, worked out and written at a time, within the one write. */
+export const FOLLOW_CHUNK = 500;
 
 /** Whether a change of these values can move a column a copy follows. */
 export function followsFrom(rules: TableRules | null, values: Row): boolean {
@@ -137,6 +140,24 @@ function rulesOf(view: SnapshotView, tableId: string): TableRules | null {
   }
 }
 
+/** Child rows by their keys, as they are now, while they are still linked to the row they follow. */
+async function rowsOf(db: Db, table: ResolvedTable, keys: Row[], link: { column: string; key: unknown }, hold: boolean): Promise<Row[]> {
+  const [only, ...more] = table.primaryKey;
+  let query = db
+    .selectFrom(table.id)
+    .selectAll()
+    .where((eb) => eb(db.dynamic.ref(link.column), '=', link.key as never))
+    .where((eb) =>
+      more.length === 0
+        ? eb(db.dynamic.ref(only!), 'in', keys.map((key) => key[only!]) as never)
+        : eb.or(keys.map((key) => eb.and(table.primaryKey.map((column) => eb(db.dynamic.ref(column), '=', key[column] as never))))),
+    );
+  for (const column of table.primaryKey) query = query.orderBy(column as never);
+  // MySQL reads what it read first unless the read holds: the row as it is now is wanted.
+  if (hold) query = query.forUpdate();
+  return (await query.execute()) as Row[];
+}
+
 /**
  * The child rows that follow a changed row, brought into step with it: held,
  * read, and each one whose followed columns (or the formulas over them) move
@@ -158,8 +179,8 @@ export async function followChanged(input: {
   hold?: boolean;
   /** The most rows it moves before it refuses; a write whose rows were counted before they were written moves them all. */
   max?: number;
-  /** Writes one child row's changed columns by its key (the write service's own statement). */
-  write: (table: ResolvedTable, pk: Row, set: Row) => Promise<void>;
+  /** Writes the same changed columns to child rows by their keys (the write service's own statement): at most {@link FOLLOW_CHUNK} of them. */
+  write: (table: ResolvedTable, pks: Row[], set: Row) => Promise<void>;
 }): Promise<Followed[]> {
   const { db, dialect, view, rules, before, after } = input;
   if (rules?.follows === undefined) return [];
@@ -174,41 +195,55 @@ export async function followChanged(input: {
     const table = view.table(child);
     const childRules = rulesOf(view, child);
     const via = moved[0]!.via;
+    const hold = dialect !== 'sqlite' && input.hold !== false;
+    // Every key first, so that all of them are held at once and in one order; then the rows themselves, some at a time.
     let query = db
       .selectFrom(table.id)
-      .selectAll()
+      .select(table.primaryKey as never)
       .where((eb) => eb(db.dynamic.ref(via), '=', key));
     for (const column of table.primaryKey) query = query.orderBy(column as never);
     const max = input.max ?? FOLLOW_MAX;
     if (Number.isFinite(max)) query = query.limit(max + 1);
     // Held as every row a write changes is (FOR NO KEY UPDATE on Postgres); SQLite has one writer.
-    if (dialect !== 'sqlite' && input.hold !== false) query = dialect === 'postgres' ? query.forNoKeyUpdate() : query.forUpdate();
-    const rows = (await query.execute()) as Row[];
-    if (rows.length > max) {
+    if (hold) query = dialect === 'postgres' ? query.forNoKeyUpdate() : query.forUpdate();
+    const keys = (await query.execute()) as Row[];
+    if (keys.length > max) {
       const counted = (await db
         .selectFrom(table.id)
         .select((eb) => eb.fn.countAll().as('n'))
         .where((eb) => eb(db.dynamic.ref(via), '=', key))
         .executeTakeFirst()) as { n?: unknown } | undefined;
-      throw tooMany(table, Number(counted?.n ?? rows.length));
+      throw tooMany(table, Number(counted?.n ?? keys.length));
     }
     const written: Followed['rows'] = [];
+    // A save keeps of each row only the links its totals are found by; a quote shows the rows, and keeps them whole.
+    const links = (childRules?.rollupsInto ?? []).map((rollup) => rollup.via);
+    const kept = (row: Row): Row => (input.hold === false ? row : Object.fromEntries(links.map((column) => [column, row[column]])));
     let currency: string | null | undefined;
-    for (const row of rows) {
-      const next: Row = {};
-      for (const follow of follows) {
-        if (!sameValue(row[follow.column], after[follow.from])) next[follow.column] = after[follow.from] ?? null;
+    for (let at = 0; at < keys.length; at += FOLLOW_CHUNK) {
+      const rows = await rowsOf(db, table, keys.slice(at, at + FOLLOW_CHUNK), { column: via, key }, hold && dialect === 'mysql');
+      // Rows that take the same values take them in one statement: one show's door time is the same on each of its tickets.
+      const alike = new Map<string, { set: Row; pks: Row[] }>();
+      for (const row of rows) {
+        const next: Row = {};
+        for (const follow of follows) {
+          if (!sameValue(row[follow.column], after[follow.from])) next[follow.column] = after[follow.from] ?? null;
+        }
+        if (Object.keys(next).length === 0) continue;
+        // A date counted from a copied one, worked out again when the stamp says so (`stamp.follows`); none without the word.
+        Object.assign(next, followedStamps(childRules, table, row, { ...row, ...next }, Object.keys(next)));
+        const formulas = touchedFormulas(childRules?.formulas ?? [], Object.keys(next));
+        if (formulas.length > 0) {
+          if (currency === undefined) currency = formulas.some((formula) => formula.scale === 'currency') ? await input.currency() : null;
+          Object.assign(next, evaluateAll(formulas, { ...row, ...next }, childRules?.currencyColumn, currency));
+        }
+        const spelled = JSON.stringify(next, (_name, value: unknown) => (typeof value === 'bigint' ? `${String(value)}n` : value));
+        const group = alike.get(spelled) ?? { set: next, pks: [] };
+        group.pks.push(Object.fromEntries(table.primaryKey.map((column) => [column, row[column]])));
+        alike.set(spelled, group);
+        written.push({ record: kept({ ...row, ...next }), before: kept(row) });
       }
-      if (Object.keys(next).length === 0) continue;
-      // A date counted from a copied one, worked out again when the stamp says so (`stamp.follows`); none without the word.
-      Object.assign(next, followedStamps(childRules, table, row, { ...row, ...next }, Object.keys(next)));
-      const formulas = touchedFormulas(childRules?.formulas ?? [], Object.keys(next));
-      if (formulas.length > 0) {
-        if (currency === undefined) currency = formulas.some((formula) => formula.scale === 'currency') ? await input.currency() : null;
-        Object.assign(next, evaluateAll(formulas, { ...row, ...next }, childRules?.currencyColumn, currency));
-      }
-      await input.write(table, Object.fromEntries(table.primaryKey.map((column) => [column, row[column]])), next);
-      written.push({ record: { ...row, ...next }, before: row });
+      for (const { set, pks } of alike.values()) await input.write(table, pks, set);
     }
     if (written.length > 0) out.push({ table, rules: childRules, rows: written });
   }

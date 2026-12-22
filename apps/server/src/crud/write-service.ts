@@ -102,7 +102,7 @@ import { capacityLockNames, touchesCapacity } from './capacity/judge.js';
 import { batchNeedsGuard, judgeRows, withLimitLocks } from './capacity/door.js';
 import { isKeptBusyTable } from './booking-busy.js';
 import { bookingColumn, bookingCounts, lockDays, bookingLockName, bookingLocks, bookingNeed, bookingRefusal, checkBooking, sameDays, touchesBooking, withBookingLock } from './booking-guard.js';
-import { raisedRevision } from './booking-revision.js';
+import { mayRaiseRevision, raisedRevision } from './booking-revision.js';
 import { decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields, stampsAfterFormulas, stampsAfterSettle, type DecideContext } from './decide.js';
 import { judgeChangeGuards } from './change-guards.js';
 import { renewedColumns, withRenewRetry } from './code-renew.js';
@@ -3965,13 +3965,20 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       hold: !dry,
       ...(mode === 'after-commit' ? { max: Number.POSITIVE_INFINITY } : {}),
       // Adminium's own columns (a copy, the formulas over it): written as a settle writes, judged by no state or seal.
-      write: async (table, pk, set) => {
+      write: async (table, pks, set) => {
         if (dry && !written) return;
         const bound = Object.fromEntries(Object.entries(set).map(([column, value]) => [column, bindValue(target.dialect, value)]));
-        // A booking whose length follows its service: a calendar must hear of that too.
-        let update = target.db.updateTable(table.id).set((await raisedRevision(target.db, table, set, pk, bound)) as never);
-        for (const [column, value] of Object.entries(pk)) update = update.where((eb) => eb(target.db.dynamic.ref(column), '=', value));
-        await update.execute();
+        const only = table.primaryKey.length === 1 ? table.primaryKey[0]! : null;
+        if (only !== null && !mayRaiseRevision(table, set)) {
+          await target.db.updateTable(table.id).set(bound as never).where((eb) => eb(target.db.dynamic.ref(only), 'in', pks.map((pk) => pk[only]) as never)).execute();
+          return;
+        }
+        for (const pk of pks) {
+          // A booking whose length follows its service: a calendar must hear of that too.
+          let update = target.db.updateTable(table.id).set((await raisedRevision(target.db, table, set, pk, bound)) as never);
+          for (const [column, value] of Object.entries(pk)) update = update.where((eb) => eb(target.db.dynamic.ref(column), '=', value));
+          await update.execute();
+        }
       },
     });
     const own = target.table.id;

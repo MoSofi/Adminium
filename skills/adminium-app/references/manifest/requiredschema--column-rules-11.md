@@ -2,6 +2,8 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+#### Prices by the night
+
 `perNight` works a price out night by night: for each night from `from` up to the day before `to`,
 the base rate read from the row `rate.via` points at, plus every adjustment row that matches that
 night (a weekend, a season). Each night is rounded to the column's [scale](https://docs.adminium.dev/reference/manifest/#decimal-places), and
