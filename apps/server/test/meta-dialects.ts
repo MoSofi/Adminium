@@ -27,7 +27,7 @@ import {
   postgresInt8AsNumber,
   type MetaDb,
 } from '@adminium/meta';
-import { afterAll } from 'vitest';
+import { afterAll, beforeAll } from 'vitest';
 
 export interface MetaHandle {
   meta: MetaDb;
@@ -84,6 +84,11 @@ async function makePostgresTemplate(): Promise<string> {
   await meta.db.destroy();
   return database;
 }
+
+// Climbed before the file's first test, not inside it: on a slow runner MySQL's climb alone passes a test's 30 s.
+beforeAll(async () => {
+  await Promise.all([PG === undefined ? null : (postgresTemplate ??= makePostgresTemplate()), MYSQL === undefined ? null : (mysqlImage ??= readMysqlImage())]);
+}, 180_000);
 
 afterAll(async () => {
   if (postgresTemplate !== undefined) await onPostgres(`DROP DATABASE IF EXISTS "${await postgresTemplate}"`);

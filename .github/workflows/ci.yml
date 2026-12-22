@@ -577,6 +577,8 @@ jobs:
             timeout: 80
     # Declared for every leg because a `services:` block cannot be made
     # conditional. dashboard touches neither; an idle container costs seconds.
+    # Both keep their data in memory: these suites make and drop thousands of
+    # throwaway databases, and MySQL waits for the disk at every new table.
     services:
       mysql:
         image: mysql:8.4
@@ -585,6 +587,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
+          --tmpfs /var/lib/mysql
           --health-cmd "mysqladmin ping -h 127.0.0.1 -proot"
           --health-interval 5s
           --health-timeout 5s
@@ -601,6 +604,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql/data
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
