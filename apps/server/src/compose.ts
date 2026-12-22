@@ -77,6 +77,7 @@ import {
   assistantSessionsRepo,
   type PayableRef,
   type PaymentAttempt,
+  type RefundRow,
   holdsRepo,
   isRowHeld,
   readLogRepo,
@@ -603,7 +604,7 @@ import { paymentProviderFor } from './payments/providers.js';
 import { createPayLinkFor, createPayLinkWithExpiryFor, type PayLinkWithExpiry } from './payments/pay-link-for.js';
 import { createAppRefundWatch, pickUpAppRefunds, registerAppRefundHandler } from './payments/app-refunds.js';
 import { createRefundMoveWatch, membershipRefund, refundHeld, registerAutoRefundHandler } from './payments/refund-moves.js';
-import { registerWithdrawalHandlers } from './payments/withdrawals.js';
+import { heardRefundFailed, registerWithdrawalHandlers } from './payments/withdrawals.js';
 import type { HeldSale } from './book/held-sale.js';
 import { BOOK_KEEP_JITTER_MS, BOOK_KEEP_SCHEDULE_NAME, createBookKeepWatch, enqueueBookKeep, holdSale, registerBookKeepHandler } from './book/keep.js';
 import type { FastifyRequest } from 'fastify';
@@ -617,7 +618,7 @@ import { createRehearsalWatch, ledgerMaker } from './payments/rehearsal.js';
 import { PAYMENTS_INTEGRITY_CRON, PAYMENTS_INTEGRITY_NAME, PAYMENTS_WATCH_CRON, PAYMENTS_WATCH_NAME, runPaymentIntegrity, runPaymentWatch } from './payments/watch.js';
 import { gcNoticeClaims } from './payments/notices.js';
 import { endPaymentsForRows } from './payments/going-live.js';
-import { pickUpRefunds, registerPaymentsRefundHandler } from './payments/refunds.js';
+import { pickUpRefunds, registerPaymentsRefundHandler, type StillToGive } from './payments/refunds.js';
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, SUBSCRIPTION_PROVIDER_CONTRACT, SUBSCRIPTION_PROVIDER_VERSION, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
@@ -3019,7 +3020,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (forgotten > 0) app.log.info({ forgotten }, 'forgotten memberships sweep');
   });
   // A refund or a dispute on a membership period's charge: its membership settles again (`memberships/money.ts`).
-  const periodMoneyHeard = (attempt: PaymentAttempt) => periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
+  const periodMoneyHeard = async (attempt: PaymentAttempt, failed?: RefundRow): Promise<void> => {
+    await periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
+    // A refund that failed after all, of a purchase withdrawn from: what is missing again is looked at.
+    if (failed !== undefined) await heardRefundFailed({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt, failed);
+  };
   // A recorded live payment emails its receipt once, to the record's customer.
   registerPaymentsRecordHandler(jobs.registry, {
     meta,
@@ -3136,7 +3141,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const membershipChanges = createMembershipChanges({ meta, enqueue: (input) => jobs.enqueue(input), registry: jobs.registry });
   // The member's own refund, whenever its charge arrives (`memberships/give-back.ts`).
   const withdrawalMoney = {
-    refund: async (attemptId: string, amount: string, key: string) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
+    refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true, still }),
     appName: async (connectionId: string, appKey: string) => (await appContact(meta, manager, appKey, connectionId).catch(() => null))?.name ?? appKey,
   };
   const membershipDeps = {
@@ -4273,8 +4278,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           meta,
           sources: paymentSources,
           actions: membershipDeps,
-          refund: async (request, attemptId, amount, key) =>
-            await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'The unused part of a membership ended now.', requestedBy: (request as unknown as { user?: { id?: string } }).user?.id ?? null, byMember: false }),
+          refund: async (request, attemptId, amount, key, still) =>
+            await membershipRefund(paymentRefundDeps, { attemptId, amount, key, still, note: 'The unused part of a membership ended now.', requestedBy: (request as unknown as { user?: { id?: string } }).user?.id ?? null, byMember: false }),
           // A serious reason and the address it came from are sealed with the cancel page's key.
           crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
           policy: policyOf(app),
@@ -6199,7 +6204,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           signup: { meta, sources: paymentSources, writes: recordWrites, app, changes: membershipChanges, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
           service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true, policy: policyOf(app) },
           // The member's own refund, never a person on the staff's.
-          refund: async (attemptId, amount, key) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
+          refund: async (attemptId, amount, key, still) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true, still }),
           refundPause: refundPauseFee,
           stillPaying: (row) => stillPaying(membershipPrivacy, row),
           endPaidByOthers: (rows) => endPaidByOthers(membershipPrivacy, rows),

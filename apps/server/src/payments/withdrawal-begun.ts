@@ -56,11 +56,15 @@ async function movedHere(meta: MetaDb, input: Purchase): Promise<boolean> {
   return moved !== undefined;
 }
 
-/** Whether a purchase that stands withdrawn was moved there by a person: they may have given the money back another way. */
-export async function movedByHand(meta: MetaDb, input: Purchase): Promise<boolean> {
-  if (await movedHere(meta, input)) return false;
+/** Whether a person, or a program with a key, changed the purchase since then. */
+export async function changedByHand(meta: MetaDb, input: Purchase): Promise<boolean> {
   const theirs = await logOf(meta, input.connectionId, input.purchases, input.purchase).where('actorKind', 'in', ['user', 'api-key']).where('createdAt', '>=', input.since).limit(1).executeTakeFirst();
   return theirs !== undefined;
+}
+
+/** Whether a purchase that stands withdrawn was moved there by a person: they may have given the money back another way. */
+export async function movedByHand(meta: MetaDb, input: Purchase): Promise<boolean> {
+  return !(await movedHere(meta, input)) && (await changedByHand(meta, input));
 }
 
 /**

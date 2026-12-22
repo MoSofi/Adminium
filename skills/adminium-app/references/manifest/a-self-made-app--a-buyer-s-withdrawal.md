@@ -29,8 +29,10 @@ Once the withdrawal row is there, the rest follows (Adminium 0.4.12). Is the ser
 halfway, the buyer's next ask finishes it, or Adminium does by itself within a few minutes: the purchase moves, and the
 refund is asked for once. A purchase paid in parts online is given back payment by payment. Where it cannot be finished
 (the app's rules refuse the move, the purchase was moved elsewhere meanwhile, the refund is refused), the payment is
-marked "Refund owed" in Payments › Activity for someone who may refund, and from then on nothing is asked back by itself,
-also once the mark is gone. What staff gave back on the purchase since the withdrawal counts towards it.
+marked "Refund owed" in Payments › Activity for someone who may refund, the payment managers are told how much, and from
+then on nothing is asked back by itself, also once the mark is gone. What staff gave back on the purchase since the
+withdrawal counts towards it. A refund that the payment service took and that fails days later is marked the same way,
+Adminium's own or one that staff made.
 
 #### Paying from the app's own customer screens
 

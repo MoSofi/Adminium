@@ -34,7 +34,7 @@ import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type Mem
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { noticeMoney, tellPaymentManagers } from '../payments/notices.js';
 import { REFUND_OWED } from '../payments/refund-moves.js';
-import { asAttemptWriter, inTurn, refundableOf } from '../payments/refunds.js';
+import { asAttemptWriter, inTurn, refundableOf, SUM_CHANGED, type StillToGive } from '../payments/refunds.js';
 import { readPlan } from './link.js';
 import { mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { dayText } from './moments.js';
@@ -48,7 +48,8 @@ export const DISPUTE_WAIT_MS = 120 * DAY_MS;
 
 export type GiveBackDeps = MirrorDeps & {
   now?: () => number;
-  refund: (attemptId: string, amount: string, key: string) => Promise<boolean>;
+  /** `still`: whether the amount is still the one to give, asked again where it is held. */
+  refund: (attemptId: string, amount: string, key: string, still?: StillToGive) => Promise<boolean>;
   /** An app's name as staff know it. */
   appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined;
   hub?: NotificationPublisher | undefined;
@@ -118,7 +119,8 @@ export async function stillOwed(meta: MetaDb, attempt: PaymentAttempt, key: stri
   const refunds = await refundsRepo(meta).forAttempt(attempt.id);
   const scale = currencyScale(attempt.takenCurrency ?? attempt.currency);
   const own = refunds.find((one) => one.idempotencyKey === key) ?? null;
-  const others = refunds.filter((one) => one !== own);
+  // A row of the app's own refused because the sum had changed held nothing, so it frees nothing.
+  const others = refunds.filter((one) => one !== own && one.failureMessage !== SUM_CHANGED);
   const less = (from: string, what: string): string => subtractAmounts(from, what, scale) ?? '0';
   const flagged = attempt.flaggedAt !== null && since !== null && attempt.flaggedAt >= since ? attempt.flaggedAt : null;
   let left = owed;
@@ -189,7 +191,12 @@ async function giveBackNow(deps: GiveBackDeps, membership: Membership & { withdr
     });
     if (look === null) return { outcome: 'covered', amount: '0' };
     if ('ask' in look) {
-      const asked = await deps.refund(attemptId, look.ask, key).catch(() => false);
+      // Another refund of the charge may land between this look and the hold: the sum is worked out once more there, and looked at again where it is another.
+      const still: StillToGive = async (held, attempt, amount) => {
+        const now = await stillOwed(held, attempt, key, owed, since);
+        return !now.given && now.asks && compareAmounts(now.amount, amount) === 0;
+      };
+      const asked = await deps.refund(attemptId, look.ask, key, still).catch(() => false);
       // Asked, and refused by the service at once or later, stands as a failed refund. One that stands is the refund, whoever asked it first.
       const made = await refundsRepo(deps.meta).byKey(key);
       if (made === null ? asked : stands(made)) return { outcome: 'asked', amount: made?.amount ?? look.ask };

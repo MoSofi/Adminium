@@ -33,10 +33,12 @@ import { keptPaymentsRepo, membershipsRepo, payableProfilesRepo, paymentAttempts
 
 import type { Row } from '../crud/mask.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
-import { noticeDay, noticeMoney, providerName, tellPaymentManagers, toldAlready, type NoticeWords } from './notices.js';
+import { noticeDay, noticeMoney, owedWords, providerName, tellPaymentManagers, toldAlready, type NoticeWords } from './notices.js';
 import { START_ADDRESS_KEEP_MS } from './card-testing.js';
 import { exactAmount, fromMinorUnits, pkOfRowKey, type PayableSources } from './payables.js';
 import { fetchByPk } from '../crud/records.js';
+import { REFUND_OWED } from './refund-moves.js';
+import { refundableOf } from './refunds.js';
 import { sweepDocName, sweepStateSchema } from './sweep.js';
 import { serviceDocName, serviceStateSchema, emptyServiceState } from './services.js';
 import { webhookDocName, webhookHealthSchema } from './webhook.js';
@@ -81,6 +83,7 @@ function told(count: number): number {
 /** The words of a "needs a look" notice, by what went wrong. */
 export function lookWords(attempt: PaymentAttempt): (locale: string) => NoticeWords {
   const code = attempt.problem?.code ?? '';
+  if (code === REFUND_OWED) return (locale) => owedWords(attempt, attempt.problem?.amount ?? refundableOf(attempt), locale);
   const kind =
     code === 'AMOUNT_DIFFERS' || code === 'CURRENCY_DIFFERS' || code === 'MORE_THAN_DUE'
       ? { key: 'look.amount', fallback: 'Paid at {provider}, not the amount asked: {label}' }

@@ -141,6 +141,7 @@ export default {
       "mode": "Zaplaceno přes {provider} v jiném režimu, neuznáno: {label}",
       "twice": "Zaplaceno dvakrát přes {provider}: {label}",
       "missing": "Zaznamenaná platba už tam není: {label}",
+      "refundOwed": "Za {label} je třeba vrátit {amount} a nic se neodešle samo. Vraťte peníze, nebo je zaplaťte jinak.",
       "refundedThere": "Vráceno v ovládacím panelu {provider}: {amount} u {label}. Zaznamenáno."
     },
     "key": {

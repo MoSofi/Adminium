@@ -772,15 +772,19 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
   /**
    * The same, for a message heard from a write: the write stands whatever becomes of its message, and nobody asks for
    * it again. So one the outbox was held for is asked for by a job. One a removal announces has no row to be read again:
-   * it is only logged, as before.
+   * it is only logged, as before. `outbox.held`: found held once for this write, so the rest of its messages go to the
+   * job at once, and whoever saves waits for one, not for each of them.
    */
-  async function queueOrAsk(box: LiveOutbox, producer: OutboxProducer, source: ResolvedTable, row: Row, opts: Parameters<typeof queue>[4]): Promise<boolean> {
+  async function queueOrAsk(box: LiveOutbox, producer: OutboxProducer, source: ResolvedTable, row: Row, opts: Parameters<typeof queue>[4], outbox: { held: boolean }): Promise<boolean> {
+    const key = source.primaryKey[0];
+    const pk = key === undefined ? undefined : row[key];
     try {
-      return await queue(box, producer, source, row, opts);
+      if (!outbox.held) return await queue(box, producer, source, row, opts);
     } catch (error) {
-      const key = source.primaryKey[0];
-      const pk = key === undefined ? undefined : row[key];
       if (!onlyHeld(error) || deps.askAgain === undefined || opts.at !== undefined || opts.removed === true || pk === null || pk === undefined) throw error;
+      outbox.held = true;
+    }
+    if (deps.askAgain !== undefined && pk !== null && pk !== undefined) {
       const { person, staff } = opts;
       await deps.askAgain({
         connectionId: box.connectionId,
@@ -794,8 +798,17 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         ...(producer.was === undefined ? {} : { before: JSON.parse(wasOf(source, producer.was, opts.before ?? null)) as Row }),
       });
       deps.logger?.info?.({ appKey: box.appKey, kind: producer.kind }, 'the outbox was held; the message is queued a little later');
-      return false;
     }
+    return false;
+  }
+
+  /** Whether a row is still in the state a message heard from a write tells of: the message may be asked for again. */
+  function stillSo(producer: OutboxProducer, row: Row): boolean {
+    if ('onCreate' in producer) return holds(producer.onCreate.where, row);
+    if (!('onChange' in producer)) return true;
+    const change = producer.onChange;
+    if (!holds(change.where, row)) return false;
+    return 'columns' in change || (Array.isArray(change.to) ? change.to : [change.to]).some((candidate) => sameValue(candidate, row[change.column]));
   }
 
   async function queueAgain(payload: OutboxAgain): Promise<boolean> {
@@ -809,7 +822,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     const { db } = await deps.manager.data(box.connectionId);
     const row = await rowOf(db, view, payload.table, payload.pk);
     // Gone meanwhile, or past needing it: nothing to say.
-    if (row === null || (sourceOf(producer).via === undefined && dropReason(producer.dropWhen, row) !== null)) return false;
+    if (row === null || !stillSo(producer, row) || (sourceOf(producer).via === undefined && dropReason(producer.dropWhen, row) !== null)) return false;
     let staff: StaffRecipient | undefined;
     if (payload.staff !== undefined) {
       const user = await usersRepo(deps.meta).findById(payload.staff);
@@ -886,6 +899,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
           continue;
         }
         let queued = false;
+        const outbox = { held: false };
         const now = Date.now();
         for (const producer of box.definition.producers ?? []) {
           if ('onCreate' in producer) {
@@ -914,11 +928,11 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
             // One message to each of the people the links reach (or the staff), each their own.
             const view = await deps.viewFor(box.connectionId);
             if (view === null) continue;
-            const made = await queueEach(box, view, producer, event.table, event.after, { now, before: event.before });
+            const made = await queueEach(box, view, producer, event.table, event.after, { now, before: event.before }, outbox);
             queued = (made > 0 && producer.hold !== true) || queued;
             continue;
           }
-          const made = await queueOrAsk(box, producer, event.table, event.after, { now, before: event.before });
+          const made = await queueOrAsk(box, producer, event.table, event.after, { now, before: event.before }, outbox);
           queued = (made && producer.hold !== true) || queued;
         }
         if (queued) deps.onQueued?.(box.appKey);
@@ -999,7 +1013,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
    * One message about `row`, or — with `each` — one to each of the people its links reach, each their own (a class
    * tomorrow told to every member). Answers how many were queued.
    */
-  async function queueEach(box: LiveOutbox, view: SnapshotView, producer: OutboxProducer, source: ResolvedTable, row: Row, opts: { at?: number | undefined; now: number; before?: Row | null | undefined }): Promise<number> {
+  async function queueEach(box: LiveOutbox, view: SnapshotView, producer: OutboxProducer, source: ResolvedTable, row: Row, opts: { at?: number | undefined; now: number; before?: Row | null | undefined }, outbox = { held: false }): Promise<number> {
     if (producer.staff !== undefined) {
       const handle = await deps.manager.data(box.connectionId);
       // The staff are reached from the row the message is about: the source row, or the row a child source's link names.
@@ -1012,10 +1026,10 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         return 0;
       }
       let made = 0;
-      for (const one of staff) if (await queueOrAsk(box, producer, source, row, { ...opts, staff: one })) made += 1;
+      for (const one of staff) if (await queueOrAsk(box, producer, source, row, { ...opts, staff: one }, outbox)) made += 1;
       return made;
     }
-    if (producer.each === undefined) return (await queueOrAsk(box, producer, source, row, opts)) ? 1 : 0;
+    if (producer.each === undefined) return (await queueOrAsk(box, producer, source, row, opts, outbox)) ? 1 : 0;
     const handle = await deps.manager.data(box.connectionId);
     const people = await eachRecipients({ db: handle.db, view, dialect: handle.dialect, each: producer.each, row, timezone: await zoneOf(box.connectionId), now: opts.now });
     if (people === 'too-many') {
@@ -1023,7 +1037,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       return 0;
     }
     let made = 0;
-    for (const person of people) if (await queueOrAsk(box, producer, source, row, { ...opts, person })) made += 1;
+    for (const person of people) if (await queueOrAsk(box, producer, source, row, { ...opts, person }, outbox)) made += 1;
     return made;
   }
 

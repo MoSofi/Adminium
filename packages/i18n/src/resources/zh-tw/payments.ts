@@ -141,6 +141,7 @@ export default {
       "mode": "在 {provider} 以另一種模式付款，未獲認可：{label}",
       "twice": "在 {provider} 付款了兩次：{label}",
       "missing": "已記錄的付款已不存在：{label}",
+      "refundOwed": "{label} 有 {amount} 待退還，且不會自動退款。請退款，或以其他方式支付。",
       "refundedThere": "已在 {provider} 主控台中退款：{label} 的 {amount}。已記錄。"
     },
     "key": {

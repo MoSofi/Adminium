@@ -24,8 +24,12 @@
  * meanwhile), the payment is marked "Refund owed" for a person, and the look
  * ends there. From then on nothing is asked by itself, checked or not, also
  * after the mark is gone: whoever was told may have paid it back another way.
+ *
+ * A refund that fails later, days after it was taken, is heard too
+ * (`withdrawalRefundFailed`): what is missing again is marked, never asked for
+ * by itself. Whoever marks a payment tells the payment managers.
  */
-import { compareAmounts, subtractAmounts } from '@adminium/add-on-contracts';
+import { compareAmounts, DEMO_PAYMENT_KEY, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
 import { payableProfilesRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type EnqueueJobInput, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 import type { FastifyInstance } from 'fastify';
@@ -42,15 +46,18 @@ import type { RecordWriteService } from '../crud/write-service.js';
 import { AppError } from '../errors.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { rowsOf } from '../public-api/enrol.js';
-import { exactAmount, fromMinorUnits, rowKeyOf } from './payables.js';
+import { owedWords, tellPaymentManagers } from './notices.js';
+import { exactAmount, fromMinorUnits, pkOfRowKey, rowKeyOf } from './payables.js';
 import { membershipRefund, REFUND_OWED } from './refund-moves.js';
-import { WITHDRAW_LOOK, movedByHand, withdrawalBegunHere, withdrawalMadeAt } from './withdrawal-begun.js';
-import { asAttemptWriter, refundableOf, type RefundDeps } from './refunds.js';
+import { WITHDRAW_LOOK, changedByHand, movedByHand, withdrawalBegunHere, withdrawalMadeAt } from './withdrawal-begun.js';
+import { asAttemptWriter, refundableOf, type RefundDeps, type StillToGive } from './refunds.js';
 
 /** The refund of what the app gives back, on one payment. */
 export const PAYMENTS_WITHDRAW_REFUND_JOB = 'payments.withdraw-refund';
 /** The look that finishes a withdrawal whose later steps were lost. */
 export const PAYMENTS_WITHDRAW_FINISH_JOB = 'payments.withdraw-finish';
+/** The look after a refund of a purchase that failed once it had been taken. */
+export const PAYMENTS_WITHDRAW_FAILED_JOB = 'payments.withdraw-refund-failed';
 /** How long after the door began the look comes: past every round the door makes by itself. */
 export const WITHDRAW_FINISH_AFTER_MS = 2 * 60_000;
 
@@ -59,6 +66,7 @@ type Withdraw = NonNullable<NonNullable<PayableProfile['mapping']>['withdraw']>;
 
 const refundPayload = z.object({ attemptId: z.string().min(1).max(64), amount: z.string().min(1).max(32), key: z.string().min(1).max(120), owed: z.object({ refund: z.string().max(64), since: z.number().int() }).strict().optional() }).strict();
 const finishPayload = z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(300), key: z.string().min(1).max(200), rowKey: z.string().min(1).max(500), refund: z.string().max(64).nullable(), since: z.number().int() }).strict();
+const failedPayload = z.object({ attemptId: z.string().min(1).max(64), refundId: z.string().min(1).max(64), at: z.number().int() }).strict();
 
 /** The purchase as the payments know it. */
 export function purchaseRef(profile: PayableProfile, connectionId: string, tableName: string, rowKey: string): PayableRef {
@@ -87,14 +95,15 @@ const markedSince = (attempt: PaymentAttempt, since: number): boolean => attempt
  * as far as each goes. Every refund that stands and was made since the
  * withdrawal counts towards it, on whichever of them. `asks`: the service may
  * be asked for this part by itself. Not where it was asked already, and
- * nowhere once one of the payments was marked "Refund owed".
+ * nowhere once one of the payments was marked "Refund owed". `profile` null: its app cannot be read, and the figure
+ * is taken as written.
  */
-async function shares(meta: MetaDb, profile: PayableProfile, ref: PayableRef, owed: WithdrawalOwed): Promise<{ attempt: PaymentAttempt; amount: string; asks: boolean }[]> {
+async function shares(meta: MetaDb, profile: PayableProfile | null, ref: PayableRef, owed: WithdrawalOwed): Promise<{ attempt: PaymentAttempt; amount: string; asks: boolean }[]> {
   const attempts = await paidOnline(meta, ref);
   const first = attempts[0];
   if (first === undefined) return [];
   const scale = currencyScale(first.takenCurrency ?? first.currency);
-  const whole = profile.mapping?.amount.unit === 'minor' ? fromMinorUnits(owed.refund, scale) : exactAmount(owed.refund, scale);
+  const whole = profile?.mapping?.amount.unit === 'minor' ? fromMinorUnits(owed.refund, scale) : exactAmount(owed.refund, scale);
   if (whole === null || compareAmounts(whole, '0') !== 1) return [];
   const refunds = (await Promise.all(attempts.map((attempt) => refundsRepo(meta).forAttempt(attempt.id)))).flat();
   const back = sumAmounts(refunds.filter((one) => stands(one) && one.createdAt >= owed.since).map((one) => one.amount));
@@ -117,31 +126,96 @@ async function shares(meta: MetaDb, profile: PayableProfile, ref: PayableRef, ow
  * asked again, nothing is given twice. What may not be asked by itself is
  * marked for a person.
  */
-export async function startWithdrawalRefund(deps: { meta: MetaDb; enqueue: Enqueue; now?: (() => number) | undefined }, profile: PayableProfile, ref: PayableRef, owed: WithdrawalOwed): Promise<{ asked: number; owed: number }> {
+export async function startWithdrawalRefund(deps: MarkDeps & { enqueue: Enqueue }, profile: PayableProfile, ref: PayableRef, owed: WithdrawalOwed): Promise<{ asked: number; owed: number }> {
   const open = await shares(deps.meta, profile, ref, owed);
   const said = { refund: String(owed.refund), since: owed.since };
   for (const { attempt, amount } of open.filter((share) => share.asks)) {
     await deps.enqueue({ kind: PAYMENTS_WITHDRAW_REFUND_JOB, payload: { attemptId: attempt.id, amount, key: refundKey(attempt), owed: said }, dedupeKey: `${PAYMENTS_WITHDRAW_REFUND_JOB}:${attempt.id}`, maxAttempts: 20 });
   }
   const left = open.filter((share) => !share.asks);
-  for (const { attempt, amount } of left) await markOwed(deps.meta, attempt.id, amount, 'its refund did not start by itself', (deps.now ?? Date.now)(), owed.since);
+  for (const { attempt } of left) await markOwed(deps, attempt.id, shareOf(profile, ref, owed), 'its refund did not start by itself', owed.since);
   return { asked: open.length - left.length, owed: left.length };
 }
 
+type MarkDeps = Pick<RefundDeps, 'meta' | 'notices'> & { now?: (() => number) | undefined };
+
+/** What one payment is still to give back, worked out again by whoever holds it; null for nothing. */
+const shareOf =
+  (profile: PayableProfile | null, ref: PayableRef, owed: WithdrawalOwed) =>
+  async (held: MetaDb, attemptId: string): Promise<string | null> =>
+    (await shares(held, profile, ref, owed)).find((one) => one.attempt.id === attemptId)?.amount ?? null;
+
+/** A payment marked "Refund owed" that nobody has checked. */
+const openMark = (attempt: PaymentAttempt) => (attempt.problem?.code === REFUND_OWED && attempt.check === null ? attempt.problem : null);
+
+const owedMessage = (attempt: PaymentAttempt, why: string, amount: string): string =>
+  `${attempt.payableLabel} was withdrawn from, and ${why}: ${amount} ${attempt.takenCurrency ?? attempt.currency}. Someone who may refund gives the money back.`;
+
+/** A sum in the places its currency is written in. */
+const written = (attempt: PaymentAttempt, sum: string): string => exactAmount(sum, currencyScale(attempt.takenCurrency ?? attempt.currency)) ?? sum;
+
+const smaller = (a: string, b: string): string => (compareAmounts(a, b) === 1 ? b : a);
+
 /**
- * Marks one payment "Refund owed" for a person, once a withdrawal. One marked
- * before for something else keeps that: the new sum is added to it, and both
- * are said.
+ * Marks one payment "Refund owed" for a person, once a withdrawal, and tells
+ * the payment managers. One marked before for something else keeps that: the
+ * new sum is added to it, and both are said.
  */
-async function markOwed(meta: MetaDb, attemptId: string, amount: string, why: string, at: number, since: number): Promise<void> {
-  await asAttemptWriter(meta, attemptId, async (held, attempt) => {
+async function markOwed(deps: MarkDeps, attemptId: string, share: (held: MetaDb, attemptId: string) => Promise<string | null>, why: string, since: number): Promise<void> {
+  const marked = await asAttemptWriter(deps.meta, attemptId, async (held, attempt) => {
     const holds = refundableOf(attempt);
-    if (holds === '0' || markedSince(attempt, since)) return;
-    const earlier = attempt.problem?.code === REFUND_OWED ? attempt.problem : null;
-    const message = `${attempt.payableLabel} was withdrawn from, and ${why}: ${amount} ${attempt.takenCurrency ?? attempt.currency}. Someone who may refund gives the money back.`;
-    const sum = earlier === null ? amount : earlier.amount === undefined ? holds : sumAmounts([earlier.amount, amount]);
-    await paymentAttemptsRepo(held).flagRecorded(attempt.id, { code: REFUND_OWED, message: earlier === null ? message : `${message} Owed before: ${earlier.message}`, amount: compareAmounts(sum, holds) === 1 ? holds : sum }, at);
+    if (holds === '0' || markedSince(attempt, since)) return null;
+    const amount = await share(held, attemptId);
+    if (amount === null) return null;
+    const earlier = openMark(attempt);
+    const message = owedMessage(attempt, why, amount);
+    const sum = earlier === null ? amount : earlier.amount === undefined ? holds : written(attempt, sumAmounts([earlier.amount, amount]));
+    const at = (deps.now ?? Date.now)();
+    const all = smaller(sum, holds);
+    const flagged = await paymentAttemptsRepo(held).flagRecorded(attempt.id, { code: REFUND_OWED, message: earlier === null ? message : `${message} Owed before: ${earlier.message}`, amount: all }, at);
+    return flagged ? { attempt, amount: all, about: attempt.flaggedAt === null ? '' : `:${String(at)}` } : null;
   });
+  if (marked !== null) await tellOwed(deps, marked);
+}
+
+/**
+ * The same for a payment of a purchase that was marked since its withdrawal
+ * already, whose refund of `failed` failed at `failed.at`: that much more is
+ * owed, up to all that is still missing. A mark that a person checked, or that
+ * was paid off, stands for what it said; only what failed since is new.
+ */
+async function markFailed(deps: MarkDeps, profile: PayableProfile, ref: PayableRef, owed: WithdrawalOwed, failed: { attemptId: string; amount: string; at: number }): Promise<void> {
+  const why = 'a refund of it failed afterwards';
+  const marked = await asAttemptWriter(deps.meta, failed.attemptId, async (held, attempt) => {
+    const mark = openMark(attempt);
+    // Marked after it failed: it was counted then.
+    if (mark === null && (await paidOnline(held, ref)).some((one) => one.flaggedAt !== null && one.flaggedAt >= failed.at)) return null;
+    const holds = refundableOf(attempt);
+    // A mark's sum is counted from the day it was set: what was given back since is a part of it.
+    const since = mark === null ? [] : (await refundsRepo(held).forAttempt(attempt.id)).filter((one) => stands(one) && one.createdAt >= attempt.flaggedAt!).map((one) => one.amount);
+    const missing = smaller(sumAmounts((await shares(held, profile, ref, owed)).map((one) => one.amount)), holds);
+    const before = mark === null ? '0' : (mark.amount ?? holds);
+    const amount = written(attempt, smaller(sumAmounts([before, failed.amount]), sumAmounts([missing, ...since])));
+    if (compareAmounts(amount, before) !== 1) return null;
+    const at = (deps.now ?? Date.now)();
+    const flagged = await paymentAttemptsRepo(held).flagRecorded(attempt.id, { code: REFUND_OWED, message: owedMessage(attempt, why, amount), amount }, at, undefined, mark === null ? at : attempt.flaggedAt!);
+    return flagged ? { attempt, amount, about: `:${String(at)}` } : null;
+  });
+  if (marked !== null) await tellOwed(deps, marked);
+}
+
+/** The payment managers are told of the sum, once a mark. */
+async function tellOwed(deps: MarkDeps, owes: { attempt: PaymentAttempt; amount: string; about: string }): Promise<void> {
+  const { attempt, amount } = owes;
+  if (attempt.provider === DEMO_PAYMENT_KEY) return;
+  await tellPaymentManagers(deps.notices ?? { meta: deps.meta }, {
+    kind: 'payments.needs-look',
+    // The first is the one the watch would tell of (`watch.ts`): told once.
+    about: `look:${attempt.id}:${REFUND_OWED}${owes.about}`,
+    urgent: true,
+    actionUrl: '/studio/payments?tab=activity',
+    words: (locale) => owedWords(attempt, amount, locale),
+  }).catch(() => 0);
 }
 
 /** The door's word that a withdrawal begins, given before anything of it is written. */
@@ -168,6 +242,9 @@ export interface WithdrawalDeps extends RefundDeps {
   zoneOf: (connectionId: string) => Promise<string>;
 }
 
+/** The purchase's app, or its tables, cannot be read now. */
+const UNREADABLE = 'The purchase cannot be read now.';
+
 /** Whether what a write met passes by itself: the look comes again, and nobody is troubled yet. */
 const passes = (error: unknown): boolean => isWriteConflict(error) || ranOutOfTime(error) || (error instanceof AppError && (error.code === 'CAPACITY_BUSY' || error.code === 'WRITE_CONFLICT'));
 
@@ -178,16 +255,16 @@ export async function finishWithdrawal(deps: WithdrawalDeps, input: z.infer<type
   const profile = await payableProfilesRepo(meta).byTable(connectionId, input.table);
   const w = profile?.mapping?.withdraw;
   const status = profile?.mapping?.status;
-  if (profile == null || w === undefined || status == null) return 'nothing';
-  const ref = purchaseRef(profile, connectionId, input.table, input.rowKey);
+  const ref: PayableRef = profile === null ? { kind: 'profile', connectionId, tableName: input.table, rowKey: input.rowKey } : purchaseRef(profile, connectionId, input.table, input.rowKey);
   let since = input.since;
   const owed = async (refund: unknown, why: string): Promise<'owed'> => {
-    for (const share of await shares(meta, profile, ref, { refund, since })) await markOwed(meta, share.attempt.id, share.amount, why, (deps.now ?? Date.now)(), since);
+    for (const share of await shares(meta, profile, ref, { refund, since })) await markOwed(deps, share.attempt.id, shareOf(profile, ref, { refund, since }), why, since);
     return 'owed';
   };
   try {
     const view = await deps.viewFor(connectionId);
-    if (view === null) return 'nothing';
+    // Not to be read at this moment (its app is being updated, its tables read anew): looked at again.
+    if (profile === null || w === undefined || status == null || view === null) throw new Error(UNREADABLE);
     const table = view.table(input.table);
     const withdrawals = view.table(w.table);
     const { db, dialect } = await deps.manager.data(connectionId);
@@ -246,6 +323,69 @@ export async function finishWithdrawal(deps: WithdrawalDeps, input: z.infer<type
   }
 }
 
+/** A payment's purchase and what is owed on it. Throws while its app cannot be read, so the job tries again; null for a payment that is gone. */
+async function owesNow(meta: MetaDb, attemptId: string, owed: WithdrawalOwed): Promise<{ profile: PayableProfile; ref: PayableRef; owed: WithdrawalOwed } | null> {
+  const attempt = await paymentAttemptsRepo(meta).byId(attemptId);
+  if (attempt === null) return null;
+  const { connectionId, tableName } = attempt.payable;
+  const profile = connectionId === null || tableName === null ? null : await payableProfilesRepo(meta).byTable(connectionId, tableName);
+  if (profile === null || attempt.state !== 'recorded') throw new Error(UNREADABLE);
+  return { profile, ref: attempt.payable, owed };
+}
+
+/** Hears that a refund failed after all: a purchase's is looked at by a job. */
+export async function heardRefundFailed(deps: { meta: MetaDb; enqueue: Enqueue }, attempt: PaymentAttempt, failed: RefundRow): Promise<void> {
+  const { kind, connectionId, tableName } = attempt.payable;
+  if (attempt.subscription || kind !== 'profile' || connectionId === null || tableName === null) return;
+  const profile = await payableProfilesRepo(deps.meta).byTable(connectionId, tableName);
+  if (profile !== null && profile.mapping?.withdraw === undefined) return;
+  await deps.enqueue({ kind: PAYMENTS_WITHDRAW_FAILED_JOB, payload: { attemptId: attempt.id, refundId: failed.id, at: failed.updatedAt }, dedupeKey: `${PAYMENTS_WITHDRAW_FAILED_JOB}:${failed.id}`, maxAttempts: 20 });
+}
+
+/**
+ * A refund of a purchase failed, at once or days later. Where the buyer
+ * withdrew from the purchase here, what is missing again is marked for a
+ * person: every way of it, Adminium's own refund, one that staff made since
+ * and that counted, and one from before that left less to ask for.
+ */
+export async function withdrawalRefundFailed(deps: WithdrawalDeps, input: z.infer<typeof failedPayload>, last: boolean): Promise<'nothing' | 'looked'> {
+  const { meta } = deps;
+  const attempt = await paymentAttemptsRepo(meta).byId(input.attemptId);
+  const refund = await refundsRepo(meta).byId(input.refundId);
+  if (attempt === null || refund === null || stands(refund)) return 'nothing';
+  const { connectionId, tableName, rowKey } = attempt.payable;
+  if (connectionId === null || tableName === null) return 'nothing';
+  const own = refund.idempotencyKey === refundKey(attempt);
+  try {
+    const profile = await payableProfilesRepo(meta).byTable(connectionId, tableName);
+    const view = await deps.viewFor(connectionId);
+    if (profile === null || view === null) throw new Error(UNREADABLE);
+    const w = profile.mapping?.withdraw;
+    const status = profile.mapping?.status;
+    if (w === undefined || status == null) return 'nothing';
+    const [table, withdrawals] = [view.table(tableName), view.table(w.table)];
+    const key = pkOfRowKey(table, rowKey)?.[table.primaryKey[0]!];
+    if (key === undefined) return 'nothing';
+    const { db, dialect } = await deps.manager.data(connectionId);
+    const store = { db: db as never, view, dialect };
+    const [made] = await rowsOf(store, withdrawals, [{ column: w.link, op: 'eq', value: key }], 1);
+    const [row] = await rowsOf(store, table, [{ column: table.primaryKey[0]!, op: 'eq', value: key }], 1);
+    if (made === undefined || row === undefined) return 'nothing';
+    // One that staff entered is theirs. Adminium's own refund says by itself that the buyer withdrew here.
+    const since = (await withdrawalMadeAt(meta, { connectionId, withdrawals, withdrawal: made })) ?? (own ? refund.createdAt : null);
+    if (since === null) return 'nothing';
+    // Put back by staff: the buyer keeps what they bought.
+    if (String(row[status.column] ?? '') === status.paid && (await changedByHand(meta, { connectionId, purchases: table, purchase: row, since }))) return 'nothing';
+    const owed = { refund: withdrawals.columns.has(w.refund) ? (made[w.refund] ?? row[w.refund]) : row[w.refund], since };
+    if ((await paidOnline(meta, attempt.payable)).some((one) => markedSince(one, since))) await markFailed(deps, profile, attempt.payable, owed, { attemptId: attempt.id, amount: refund.amount, at: input.at });
+    else for (const share of await shares(meta, profile, attempt.payable, owed)) await markOwed(deps, share.attempt.id, shareOf(profile, attempt.payable, owed), 'a refund of it failed afterwards', since);
+    return 'looked';
+  } catch (error) {
+    if (last && own) await markOwed(deps, attempt.id, async () => refund.amount, 'its refund failed afterwards', refund.createdAt);
+    throw error;
+  }
+}
+
 export function registerWithdrawalHandlers(registry: JobRegistry, deps: WithdrawalDeps): void {
   // Started as a member's own withdrawal is: the buyer's, recorded as such, in the app's own refund rows where it keeps them.
   registry.registerJobHandler(
@@ -253,39 +393,47 @@ export function registerWithdrawalHandlers(registry: JobRegistry, deps: Withdraw
     refundPayload,
     async (payload, ctx) => {
       const { meta } = deps;
-      const at = (deps.now ?? Date.now)();
-      const since = payload.owed?.since ?? at;
-      const why = 'its refund did not start by itself';
-      let amount = payload.amount;
+      const since = payload.owed?.since ?? (deps.now ?? Date.now)();
       const known = await refundsRepo(meta).byKey(payload.key);
-      if (known !== null) amount = known.amount;
-      else if (payload.owed !== undefined) {
-        // Some of it may have been given back since it was asked for: what is still to give, as it is now.
-        const attempt = await paymentAttemptsRepo(meta).byId(payload.attemptId);
-        const { connectionId = null, tableName = null } = attempt?.payable ?? {};
-        const profile = connectionId === null || tableName === null ? null : await payableProfilesRepo(meta).byTable(connectionId, tableName);
-        const share = attempt === null || profile === null ? undefined : (await shares(meta, profile, attempt.payable, payload.owed)).find((one) => one.attempt.id === attempt.id);
-        if (share === undefined) return { asked: false };
-        amount = share.amount;
-        if (!share.asks) {
-          await markOwed(meta, payload.attemptId, amount, why, at, since);
-          return { asked: false };
-        }
-      }
-      let asked = false;
+      let amount = known?.amount ?? payload.amount;
+      const mark = async (share: (held: MetaDb, attemptId: string) => Promise<string | null> = async () => amount): Promise<{ asked: false }> => {
+        await markOwed(deps, payload.attemptId, share, 'its refund did not start by itself', since);
+        return { asked: false };
+      };
       try {
-        asked = await membershipRefund(deps, { attemptId: payload.attemptId, amount, key: payload.key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true });
+        // What is still to give, as it is now: some of it may have been given back since it was asked for.
+        const owes = known !== null || payload.owed === undefined ? null : await owesNow(meta, payload.attemptId, payload.owed);
+        const still: StillToGive | undefined =
+          owes === null
+            ? undefined
+            : async (held, attempt, sum) => {
+                const share = (await shares(held, owes.profile, attempt.payable, owes.owed)).find((one) => one.attempt.id === attempt.id);
+                return share !== undefined && share.asks && compareAmounts(share.amount, sum) === 0;
+              };
+        let refused: string | null = null;
+        for (;;) {
+          if (owes !== null) {
+            const share = (await shares(meta, owes.profile, owes.ref, owes.owed)).find((one) => one.attempt.id === payload.attemptId);
+            if (share === undefined) return { asked: false };
+            amount = share.amount;
+            if (!share.asks || (refused !== null && compareAmounts(amount, refused) === 0)) return await mark(shareOf(owes.profile, owes.ref, owes.owed));
+          }
+          const asked = await membershipRefund(deps, { attemptId: payload.attemptId, amount, key: payload.key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true, still });
+          // Asked, and refused by the service, stands as a failed refund.
+          const made = await refundsRepo(meta).byKey(payload.key);
+          if (made === null ? asked : stands(made)) return { asked: true };
+          if (made !== null || owes === null) return await mark();
+          // Not asked: another refund came between, and the sum is another now. The same sum again is a person's.
+          refused = amount;
+        }
       } catch (error) {
-        if (ctx.attempt >= ctx.maxAttempts) await markOwed(meta, payload.attemptId, amount, why, at, since);
+        const made = await refundsRepo(meta).byKey(payload.key);
+        if (ctx.attempt >= ctx.maxAttempts && (made === null || !stands(made))) await mark();
         throw error;
       }
-      // Asked, and refused by the service, stands as a failed refund.
-      const made = await refundsRepo(meta).byKey(payload.key);
-      if (made !== null) asked = stands(made);
-      if (!asked) await markOwed(meta, payload.attemptId, amount, why, at, since);
-      return { asked };
     },
     { internal: true },
   );
   registry.registerJobHandler(PAYMENTS_WITHDRAW_FINISH_JOB, finishPayload, async (payload, ctx) => ({ outcome: await finishWithdrawal(deps, payload, ctx.attempt >= ctx.maxAttempts) }), { internal: true });
+  registry.registerJobHandler(PAYMENTS_WITHDRAW_FAILED_JOB, failedPayload, async (payload, ctx) => ({ outcome: await withdrawalRefundFailed(deps, payload, ctx.attempt >= ctx.maxAttempts) }), { internal: true });
 }

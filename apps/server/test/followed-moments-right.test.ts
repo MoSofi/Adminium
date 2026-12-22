@@ -234,6 +234,37 @@ for (const [dialect, reachable] of LEGS) {
       expect(await lines(5017, 5017)).toEqual([[5017, 'tomorrow', 'queued']]);
     }, 60_000);
 
+    it('writes no message for a ticket cancelled before the outbox was free again', async () => {
+      await show(28, Date.now() + 20 * DAY);
+      await ticket(5028, 28);
+      const restore = loseRaceAt(dialect, /^insert into \S*gig_messages/i, 'race', 0, true);
+      await s.change('owner', 'tickets', 5028, { status: 'reserved' });
+      restore();
+      expect(said(await s.change('owner', 'tickets', 5028, { status: 'cancelled' }))).toBe('ok');
+      const asked = ((await s.meta.db.selectFrom('adminium_jobs').select(['payload']).where('kind', '=', 'outbox.queue-again').execute()) as { payload: unknown }[]).map((one) => (typeof one.payload === 'string' ? JSON.parse(one.payload) : one.payload) as Row).filter((one) => one['pk'] === 5028);
+      expect(asked).toHaveLength(1);
+      const again = () => (s.app as unknown as { outbox: { queueAgain(payload: unknown): Promise<boolean> } }).outbox.queueAgain(asked[0]);
+      expect([await again(), await lines(5028, 5028)]).toEqual([false, []]);
+      // Reserved once more: it is wanted again.
+      const second = loseRaceAt(dialect, /^insert into \S*gig_messages/i, 'race', 0, true);
+      await s.change('owner', 'tickets', 5028, { status: 'reserved' });
+      second();
+      expect([await again(), await lines(5028, 5028)]).toEqual([true, [[5028, 'pay', 'queued']]]);
+    }, 60_000);
+
+    it('gives a removed ticket the evening of its show as it stands when the removal is undone', async () => {
+      // A time worked out from another is kept to the second.
+      const now = Date.now();
+      await show(29, now + 20 * DAY);
+      await ticket(5029, 29);
+      const gone = await s.send('owner', 'DELETE', `/api/v1/data/${s.connectionId}/${s.t('tickets')}/5029?confirm=true`);
+      const { undoToken } = gone.json() as { undoToken?: string };
+      expect(said(await moves(29, now + 30 * DAY))).toBe('ok');
+      expect((await s.send('owner', 'POST', `/api/v1/data/undo/${String(undoToken)}`, {})).statusCode).toBe(200);
+      const doors = at((await read('shows', 29))['doors_at'])!;
+      expect([at((await read('tickets', 5029))['doors_at']), await eve(5029)]).toEqual([doors, new Date(Math.floor((Date.parse(doors) - DAY) / 1000) * 1000).toISOString()]);
+    }, 60_000);
+
     it('times a big show again page by page, and queues what is asked for meanwhile', async () => {
       const now = Date.now();
       const N = 700;

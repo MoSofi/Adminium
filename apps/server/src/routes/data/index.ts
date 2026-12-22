@@ -2466,7 +2466,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
      * row restored after its deal changed hands names the deal's owner now.
      */
     async function takenAgain(db: Kysely<SourceDatabase>, target: WriteTarget, values: CheckedRow): Promise<CheckedRow> {
-      const again = await copiesAgain({ db, dialect: target.dialect, rules: tableRulesFor(target), values, currency: async () => (await connectionTenantConfig(meta, target.connectionId))?.currency ?? null });
+      const again = await copiesAgain({ db, dialect: target.dialect, rules: tableRulesFor(target), table: target.table, values, zone: async () => target.timezone ?? (await connectionTenantConfig(meta, target.connectionId))?.timezone ?? 'UTC', currency: async () => (await connectionTenantConfig(meta, target.connectionId))?.currency ?? null });
       return again === values ? values : uncheckedForUndo([again])[0]!;
     }
 

@@ -23,7 +23,7 @@ import { startMembership } from '../src/memberships/signup.js';
 import { DAY_MS } from '../src/memberships/states.js';
 import { membershipRefund, REFUND_OWED } from '../src/payments/refund-moves.js';
 import { gcNoticeClaims } from '../src/payments/notices.js';
-import { disputeEvent, requestRefund, settleRefund } from '../src/payments/refunds.js';
+import { disputeEvent, requestRefund, settleRefund, type StillToGive } from '../src/payments/refunds.js';
 import { META_ENGINES } from './meta-dialects.js';
 import { makeWorld, type World } from './memberships-world.helpers.js';
 import { TEST_SECRET } from './helpers.js';
@@ -56,7 +56,7 @@ for (const engine of META_ENGINES) {
     /** Whose money moved, as the settle job is queued with it. */
     let moved: string[];
     const refunds = () => ({ meta: w.meta, sources: w.deps().sources, now: () => w.clock.now, providerFor: async () => ({ ok: true, provider: service }), subscriptionFor: async () => ({ ok: true, provider: service }), onMoneyMoved: async (attempt: { id: string }) => void moved.push(attempt.id) }) as never;
-    const money = () => ({ ...w.deps(), refund: async (attemptId: string, amount: string, key: string) => membershipRefund(refunds(), { attemptId, amount, key, note: 'w', requestedBy: null, byMember: true }) });
+    const money = () => ({ ...w.deps(), refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) => membershipRefund(refunds(), { attemptId, amount, key, note: 'w', requestedBy: null, byMember: true, still }) });
     const settle = (id: string) => settleMembership({ ...w.deps(), withdrawnCharge: (attemptId: string) => withdrawnChargePaid(money(), attemptId) }, id);
 
     const open = async (fresh = false) => {
@@ -121,6 +121,58 @@ for (const engine of META_ENGINES) {
       later(DAY_MS);
       return { member, id };
     };
+
+    it('counts a refund by staff that lands between the look and the hold', async () => {
+      // 28.06 is owed of 30.00. One from before the withdrawal was for something else; this one leaves less to ask for.
+      for (const [hand, back] of [['10.00', '20.00'], ['30.00', null]] as const) {
+        await open();
+        const { member, id } = await joined();
+        later(2 * DAY_MS);
+        sent = [];
+        let first = true;
+        const between = {
+          ...money(),
+          refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) => {
+            if (first) {
+              first = false;
+              await staff(attemptId, hand);
+              sent = [];
+            }
+            return money().refund(attemptId, amount, key, still);
+          },
+        };
+        expect(await withdraw(between, w.mapping, await w.get(member))).toEqual({ ok: true });
+        expect(sent).toEqual(back === null ? [] : [back]);
+        expect(await mark(id)).toBeNull();
+        await w.close();
+      }
+      // Out of reach at the end, so staff's own since then is this money: where it lands first, only the rest is asked.
+      await open();
+      const { member, id } = await joined();
+      later(2 * DAY_MS);
+      await offRecord(id);
+      await withdraw({ ...money(), refund: async () => false }, w.mapping, await w.get(member));
+      later(HOUR);
+      await onRecord(id);
+      sent = [];
+      let first = true;
+      await withdrawnChargePaid(
+        {
+          ...money(),
+          refund: async (attemptId, amount, key, still) => {
+            if (first) {
+              first = false;
+              await staff(attemptId, '1.00');
+              sent = [];
+            }
+            return money().refund(attemptId, amount, key, still);
+          },
+        },
+        id,
+      );
+      expect(sent).toEqual(['27.06']);
+      expect(await mark(id)).toBeNull();
+    });
 
     it('is asked beside what staff gave back before, up to what the charge still holds', async () => {
       for (const [before, back] of [['1.00', '28.06'], ['10.00', '20.00'], ['29.99', '0.01'], ['30.00', null]] as const) {

@@ -10,14 +10,14 @@
  * refused.
  */
 import { validateManifest } from '@adminium/manifest';
-import { auditRepo, paymentAttemptsRepo, snapshotsRepo } from '@adminium/meta';
+import { auditRepo, notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { school } from '../../../packages/manifest/test/courses-fixture.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { createPayableSources } from '../src/payments/payables.js';
-import { requestRefund } from '../src/payments/refunds.js';
-import { registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
+import { disputeEvent, requestRefund } from '../src/payments/refunds.js';
+import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
 import { refusing } from './gigs.helpers.js';
 import { loseRaceAt } from './lose-race.helpers.js';
 import { guest, mailReady } from './person-fixture.js';
@@ -25,6 +25,27 @@ import { servePublic, type Served } from './public-lane.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.4' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
+
+/** What happens once, after a refund's sum was worked out and before it is held. */
+const gap = vi.hoisted(() => ({ once: null as (() => Promise<void>) | null }));
+/** The payment service the server itself asks, in place of an installed one. */
+const asks = vi.hoisted(() => ({ service: null as (() => Promise<unknown>) | null }));
+vi.mock('../src/payments/providers.js', async (original) => {
+  const real = await original<typeof import('../src/payments/providers.js')>();
+  return { ...real, paymentProviderFor: async (...input: Parameters<typeof real.paymentProviderFor>) => ((await asks.service?.()) as never) ?? real.paymentProviderFor(...input) };
+});
+vi.mock('../src/payments/refund-moves.js', async (original) => {
+  const real = await original<typeof import('../src/payments/refund-moves.js')>();
+  return {
+    ...real,
+    membershipRefund: async (...input: Parameters<typeof real.membershipRefund>) => {
+      const run = gap.once;
+      gap.once = null;
+      await run?.();
+      return real.membershipRefund(...input);
+    },
+  };
+});
 
 const DAY = 86_400_000;
 type Doc = Record<string, unknown>;
@@ -343,14 +364,26 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
   describe('beside a refund by hand', () => {
     // Signed in anew: one session asks only so many times a minute.
     beforeAll(async () => {
-      if (available) mia = await g.signIn('mia@example.com');
+      if (!available) return;
+      mia = await g.signIn('mia@example.com');
+      const person = await usersRepo(h.meta).create({ email: `money-${dialect}@adminium.test`, name: 'Ivy', status: 'active' });
+      await rolesRepo(h.meta).assignToUser(person.id, (await rolesRepo(h.meta).findBySlug('super-admin'))!.id);
+      manager = person.id;
     });
     let nth = 0;
-    const service = (refund: (input: { amount: string; paymentRef: string; currency: string }) => unknown) =>
-      ({ meta: h.meta, sources: createPayableSources({ meta: h.meta, manager: h.manager }), providerFor: async () => ({ ok: true, key: 'stripe', mode: 'live', provider: { refund: async (input: never) => refund(input), refundStatus: async () => ({ ok: false, code: 'UNAVAILABLE', providerMessage: 'x', retryable: true }) }, redirectHosts: [] }) }) as never;
+    let manager = '';
+    const service = (refund: (input: { amount: string; paymentRef: string; currency: string }) => unknown, refundStatus: () => unknown = () => ({ ok: false, code: 'UNAVAILABLE', providerMessage: 'x', retryable: true })) =>
+      ({
+        meta: h.meta,
+        sources: createPayableSources({ meta: h.meta, manager: h.manager }),
+        providerFor: async () => ({ ok: true, key: 'stripe', mode: 'live', provider: { refund: async (input: never) => refund(input), refundStatus: async () => refundStatus() }, redirectHosts: [] }),
+        onMoneyMoved: async (attempt: never, failed?: never) => (failed === undefined ? undefined : heardRefundFailed({ meta: h.meta, enqueue: (input) => shop.composed.app.jobs.enqueue(input) }, attempt, failed)),
+      }) as never;
     const gives = () => service((input) => ({ ok: true, ref: `re_${String((nth += 1))}${dialect}`, paymentRef: input.paymentRef, status: 'succeeded', amount: input.amount, currency: input.currency, failureMessage: null }));
-    const byHand = async (attemptId: string, amount: string) => {
-      const answer = await requestRefund(gives(), { attemptId, amount, reason: 'requested_by_customer', note: null, key: `hand-${String((nth += 1))}-${attemptId}`.slice(0, 40).padEnd(20, 'x'), requestedBy: null } as never);
+    /** Taken by the service, and not done yet: it may still fail. */
+    const slow = () => service((input) => ({ ok: true, ref: `re_${String((nth += 1))}${dialect}`, paymentRef: input.paymentRef, status: 'pending', amount: input.amount, currency: input.currency, failureMessage: null }));
+    const byHand = async (attemptId: string, amount: string, by: () => never = gives) => {
+      const answer = await requestRefund(by(), { attemptId, amount, reason: 'requested_by_customer', note: null, key: `hand-${String((nth += 1))}-${attemptId}`.slice(0, 40).padEnd(20, 'x'), requestedBy: null } as never);
       expect(answer.ok).toBe(true);
     };
     const half = async (id: number) => {
@@ -361,12 +394,35 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
     const given = async (attemptId: string) => Number((await paymentAttemptsRepo(h.meta).byId(attemptId))!.refundCommitted);
     /** The app's own rules refuse the purchase's move. */
     const refused = <T,>(id: number, during: () => Promise<T>) => refusing({ dialect, rows: h.rows } as never, { table: 'purchases', when: `NEW.id = ${String(id)} AND NEW.status = 'withdrawn'` }, during);
+    /** One of the server's own jobs, run as the worker runs it. */
+    const job = (kind: string, payload: unknown) => shop.composed.jobs.registry.get(kind)!.run(payload as never, { jobId: 'now', kind, attempt: 1, maxAttempts: 20, signal: new AbortController().signal, progress: () => undefined, log: () => undefined });
+    /** The service says days later that a refund failed: the server asks about it as its webhook has it do, and what it queues then is run. */
+    const fails = async (attemptId: string, which: 'staff' | 'member' = 'member') => {
+      const one = (await refundsRepo(h.meta).forAttempt(attemptId)).find((row) => row.source === which && row.state !== 'failed')!;
+      asks.service = (service(() => null, () => ({ ok: true, ref: one.providerRefundId, paymentRef: one.paymentRef, status: 'failed', amount: one.amount, currency: one.currency, failureMessage: 'The card was closed.' })) as unknown as { providerFor: () => Promise<unknown> }).providerFor;
+      try {
+        await job('payments.refund', { refundId: one.id });
+      } finally {
+        asks.service = null;
+      }
+      expect((await refundsRepo(h.meta).byId(one.id))!.state).toBe('failed');
+      return lookedAfter(one.id);
+    };
+    /** The look queued for a refund that failed, run as the worker runs it. */
+    const lookedAfter = async (refundId: string) => {
+      const jobs = (await h.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', 'payments.withdraw-refund-failed').execute()).map((job) => (typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload) as { refundId: string });
+      const payload = jobs.find((job) => job.refundId === refundId);
+      if (payload === undefined) return 'not queued';
+      return ((await job('payments.withdraw-refund-failed', payload)) as { outcome: string }).outcome;
+    };
+    /** What the payment managers were told is owed, for a payment. */
+    const told = async (purchase: number) => (await notificationsRepo(h.meta).listForUser(manager, { limit: 200 })).filter((one) => one.kind === 'payments.needs-look' && String(one.body).includes(`Purchase ${String(purchase)},`)).map((one) => String(one.body));
     /** The refunds queued for a payment, run with `deps`, as the worker runs them. */
-    const runRefunds = async (attemptId: string, deps: never) => {
+    const runRefunds = async (attemptId: string, deps: never, attempt = 1) => {
       const handlers: Record<string, (payload: unknown, ctx: unknown) => Promise<unknown>> = {};
       registerWithdrawalHandlers({ registerJobHandler: (kind: string, _schema: unknown, run: never) => void (handlers[kind] = run) } as never, deps);
       const out: unknown[] = [];
-      for (const job of (await refundJobs()).filter((one) => one.attemptId === attemptId)) out.push(await handlers['payments.withdraw-refund']!(job, { attempt: 1, maxAttempts: 20 }));
+      for (const job of (await refundJobs()).filter((one) => one.attemptId === attemptId)) out.push(await handlers['payments.withdraw-refund']!(job, { attempt, maxAttempts: 20 }));
       return out;
     };
 
@@ -415,6 +471,136 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
       expect((await withdraw(43)).statusCode).toBe(201);
       expect(await runRefunds(paid, service(() => ({ ok: false, code: 'REFUND_REFUSED', providerMessage: 'This card cannot be refunded.', retryable: false })))).toEqual([{ asked: false }]);
       expect(await problem(paid)).toMatchObject({ code: 'REFUND_OWED', amount: '20.00' });
+    }, 60_000);
+
+    it.skipIf(!available)('is owed when its refund was taken, and fails days later', async () => {
+      const paid = await half(60);
+      expect((await withdraw(60)).statusCode).toBe(201);
+      expect(await runRefunds(paid, slow())).toEqual([{ asked: true }]);
+      expect([await given(paid), await problem(paid), await told(60)]).toEqual([20, null, []]);
+      expect(await fails(paid)).toBe('looked');
+      expect([await given(paid), await problem(paid)]).toMatchObject([0, { code: 'REFUND_OWED', amount: '20.00' }]);
+      expect(await told(60)).toEqual([expect.stringContaining('20.00')]);
+      // Looked at again, and the job run again: marked once, told once, and nothing asked by itself.
+      expect(await look(60)).toBe('owed');
+      expect(await runRefunds(paid, gives())).toEqual([{ asked: false }]);
+      expect([await given(paid), (await problem(paid))!.amount, (await told(60)).length]).toEqual([0, '20.00', 1]);
+      // Paid by hand, and that fails too: owed again, and shown again.
+      await byHand(paid, '20.00');
+      expect(await problem(paid)).toBeNull();
+      expect(await fails(paid, 'staff')).toBe('looked');
+      expect([await given(paid), await problem(paid), (await told(60)).length]).toMatchObject([0, { code: 'REFUND_OWED', amount: '20.00' }, 2]);
+    }, 60_000);
+
+    it.skipIf(!available)('is owed when a refund by hand that counted fails after everything had ended', async () => {
+      const paid = await half(61);
+      await leftHalfway(61);
+      await byHand(paid, '20.00', slow);
+      expect(await look(61)).toBe('moved');
+      expect([await asked(paid), await problem(paid)]).toEqual([[], null]);
+      expect(await fails(paid, 'staff')).toBe('looked');
+      expect([await given(paid), await problem(paid), (await told(61)).length]).toMatchObject([0, { code: 'REFUND_OWED', amount: '20.00' }, 1]);
+    }, 60_000);
+
+    it.skipIf(!available)('is owed what a refund from before had taken from it, once that one fails', async () => {
+      await more(62);
+      const paid = await paidOnline(62, '40.00');
+      await byHand(paid, '15.00', slow);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect((await withdraw(62)).statusCode).toBe(201);
+      expect(await runRefunds(paid, gives())).toEqual([{ asked: true }]);
+      expect([await given(paid), await problem(paid)]).toEqual([40, null]);
+      expect(await fails(paid, 'staff')).toBe('looked');
+      expect([await given(paid), await problem(paid)]).toMatchObject([25, { code: 'REFUND_OWED', amount: '15.00' }]);
+    }, 60_000);
+
+    it.skipIf(!available)('is owed more where a second refund fails while the first is owed', async () => {
+      await more(63);
+      const paid = await paidOnline(63, '40.00');
+      await byHand(paid, '15.00', slow);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect((await withdraw(63)).statusCode).toBe(201);
+      expect(await runRefunds(paid, slow())).toEqual([{ asked: true }]);
+      await fails(paid);
+      expect(await problem(paid)).toMatchObject({ code: 'REFUND_OWED', amount: '25.00' });
+      await fails(paid, 'staff');
+      expect([await given(paid), await problem(paid), (await told(63)).length]).toMatchObject([0, { code: 'REFUND_OWED', amount: '40.00' }, 2]);
+    }, 60_000);
+
+    it.skipIf(!available)('is not owed again for a refund that failed before a person checked it, nor where staff put the purchase back', async () => {
+      const paid = await half(64);
+      expect((await withdraw(64)).statusCode).toBe(201);
+      await runRefunds(paid, slow());
+      expect(await fails(paid)).toBe('looked');
+      const own = (await refundsRepo(h.meta).forAttempt(paid))[0]!;
+      // Paid by bank transfer, and ticked off.
+      await paymentAttemptsRepo(h.meta).check(paid, null, 'By bank transfer.');
+      expect((await paymentAttemptsRepo(h.meta).byId(paid))!.check).not.toBeNull();
+      expect(await lookedAfter(own.id)).toBe('looked');
+      expect([(await paymentAttemptsRepo(h.meta).byId(paid))!.check !== null, (await told(64)).length]).toEqual([true, 1]);
+      // One that fails after that is news: only its own sum, and nobody's checked one.
+      await byHand(paid, '5.00', slow);
+      expect(await fails(paid, 'staff')).toBe('looked');
+      const now = (await paymentAttemptsRepo(h.meta).byId(paid))!;
+      expect([now.problem?.amount, now.check, (await told(64)).length]).toEqual(['5.00', null, 2]);
+
+      const other = await half(65);
+      expect((await withdraw(65)).statusCode).toBe(201);
+      await runRefunds(other, slow());
+      await h.rows(`update purchases set status = 'paid' where id = 65`);
+      await changedByStaff(65, 'purchases');
+      expect(await fails(other)).toBe('nothing');
+      expect(await problem(other)).toBeNull();
+    }, 60_000);
+
+    it.skipIf(!available)('is owed again when a dispute that had given it back is won after all', async () => {
+      const paid = await half(70);
+      await leftHalfway(70);
+      const dispute = async (status: 'lost' | 'won', at: number) => disputeEvent(gives(), (await paymentAttemptsRepo(h.meta).byId(paid))!, { type: 'charge.dispute.closed', occurredAt: at, dispute: { status, amount: '40.00', currency: 'EUR' } } as never);
+      await dispute('lost', Date.now());
+      expect(await look(70)).toBe('moved');
+      expect([await given(paid), await problem(paid)]).toEqual([40, null]);
+      const back = (await refundsRepo(h.meta).forAttempt(paid))[0]!;
+      await dispute('won', Date.now() + 1000);
+      expect(await lookedAfter(back.id)).toBe('looked');
+      expect([await given(paid), await problem(paid)]).toMatchObject([0, { code: 'REFUND_OWED', amount: '20.00' }]);
+    }, 60_000);
+
+    it.skipIf(!available)('counts a refund by hand that lands between the look and the hold', async () => {
+      // All of it by hand: nothing more. A part of it: the rest.
+      for (const [id, hand, rest] of [[66, '20.00', 0], [67, '8.00', 12]] as const) {
+        const paid = await half(id);
+        expect((await withdraw(id)).statusCode).toBe(201);
+        // The sum is worked out; the refund is on its way to the hold; staff's own is there first.
+        gap.once = () => byHand(paid, hand);
+        const ran = await runRefunds(paid, gives());
+        expect(gap.once).toBeNull();
+        expect(ran).toEqual([{ asked: rest > 0 }]);
+        const rows = (await refundsRepo(h.meta).forAttempt(paid)).map((one) => [one.source, Number(one.amount)]).sort();
+        expect(rows).toEqual([...(rest > 0 ? [['member', rest]] : []), ['staff', Number(hand)]]);
+        expect([await given(paid), await problem(paid)]).toEqual([20, null]);
+      }
+    }, 60_000);
+
+    it.skipIf(!available)('is tried again while its app cannot be read, and owed and told once it was tried often enough', async () => {
+      const paid = await half(68);
+      const waits = await half(69);
+      expect((await withdraw(68)).statusCode).toBe(201);
+      await leftHalfway(69);
+      const kept = await h.meta.db.selectFrom('adminium_payable_profiles').selectAll().where('tableName', '=', purchasesId).execute();
+      expect(kept).toHaveLength(1);
+      await h.meta.db.updateTable('adminium_payable_profiles').set({ tableName: 'away' }).where('id', '=', kept[0]!.id).execute();
+      try {
+        await expect(runRefunds(paid, gives())).rejects.toThrow('cannot be read');
+        await expect(look(69)).rejects.toThrow('cannot be read');
+        expect([await problem(paid), await problem(waits), await told(68)]).toEqual([null, null, []]);
+        await expect(runRefunds(paid, gives(), 20)).rejects.toThrow('cannot be read');
+        await expect(look(69, 20)).rejects.toThrow('cannot be read');
+      } finally {
+        await h.meta.db.updateTable('adminium_payable_profiles').set({ tableName: kept[0]!.tableName }).where('id', '=', kept[0]!.id).execute();
+      }
+      expect([await problem(paid), await problem(waits)]).toMatchObject([{ code: 'REFUND_OWED', amount: '20.00' }, { code: 'REFUND_OWED', amount: '20.00' }]);
+      expect([(await told(68)).length, (await told(69)).length]).toEqual([1, 1]);
     }, 60_000);
 
     it.skipIf(!available)('is added to what was owed on the payment before', async () => {

@@ -3,7 +3,7 @@
  * What the record job is given, kept in a file of its own so the refund code
  * can take a part of it without importing the job.
  */
-import type { MetaDb, PaymentAttempt } from '@adminium/meta';
+import type { MetaDb, PaymentAttempt, RefundRow } from '@adminium/meta';
 import type { FastifyInstance } from 'fastify';
 
 import type { RecordWriteService } from '../crud/write-service.js';
@@ -25,9 +25,11 @@ export interface RecordDeps {
   /**
    * Called when a taken payment's money moved after it was taken: a refund
    * done or undone, a dispute opened or closed. A membership period's charge
-   * reads it (`memberships/money.ts`). A throw is logged, never raised.
+   * reads it (`memberships/money.ts`), and a purchase withdrawn from, with
+   * the refund that `failed` after all (`withdrawals.ts`). A throw is logged,
+   * never raised.
    */
-  onMoneyMoved?: (attempt: PaymentAttempt) => Promise<unknown>;
+  onMoneyMoved?: (attempt: PaymentAttempt, failed?: RefundRow) => Promise<unknown>;
   /** Crash injection for tests: called between the steps named. */
   faults?: { afterClaim?: () => Promise<void> | void; afterWrite?: () => Promise<void> | void };
 }

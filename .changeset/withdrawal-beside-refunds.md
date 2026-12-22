@@ -11,4 +11,5 @@ A withdrawal from a membership gives back the right sum when a part of the same 
 - What you refund by hand after a withdrawal counts as its money where the charge could not be refunded at that time (a bank debit still on its way, an open dispute).
 - While a dispute on a subscription's charge is open, nothing is asked or marked. Won, the refund is asked of the payment service; lost, what the bank gave back counts. A dispute nobody tells the end of is marked "Refund owed" after 120 days. A disputed payment by pay link is marked at the withdrawal, as before: wait for the bank's decision, then refund what is still missing.
 - When an earlier refund that was still on its way fails later, what the member is missing is marked "Refund owed".
+- A refund that staff make in the same moment is counted: the sum is worked out once more where it is held.
 - Two looks at one withdrawal at the same moment no longer leave a false "Refund owed" on a payment that was refunded.

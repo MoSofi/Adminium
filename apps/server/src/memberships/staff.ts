@@ -24,6 +24,7 @@ import { membershipsRepo, type Membership, type MembershipPeriod, type Membershi
 
 import type { ConnectionManager } from '../connections/manager.js';
 import type { PayableSources } from '../payments/payables.js';
+import type { StillToGive } from '../payments/refunds.js';
 import type { ActionAnswer, ActionDeps } from './actions.js';
 import { differenceOf, periodPaid, readPlan, voidAhead, writeDue } from './link.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
@@ -161,7 +162,7 @@ export async function runningPeriod(deps: Pick<ActionDeps, 'meta'>, membership: 
   return periods.find((period) => period.kind === 'period' && period.state === 'paid' && period.startsAt <= at && period.endsAt > at) ?? null;
 }
 
-export type RefundFn = (attemptId: string, amount: string, key: string) => Promise<boolean>;
+export type RefundFn = (attemptId: string, amount: string, key: string, still?: StillToGive) => Promise<boolean>;
 
 /** Ends it now: the service's subscription, the periods due, access; the unused part refunded when staff leave it ticked. */
 export async function cancelNow(deps: ActionDeps & { refund: RefundFn }, entry: MembershipEntry, membership: Membership, refund: string | null): Promise<ActionAnswer & { refunded?: boolean }> {

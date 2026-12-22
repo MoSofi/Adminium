@@ -74,6 +74,7 @@ import { pkOfRowKey, resolvePayable, type PayableSources } from '../../payments/
 import { createPublicViews } from '../../public-api/runtime.js';
 import type { PermissionSet } from '../../rbac/resolver.js';
 import { listPaymentOfSampleRow, setPaidStatus, writePaymentRow } from '../../payments/record.js';
+import type { StillToGive } from '../../payments/refunds.js';
 import { appMembershipsPermission, PERMISSIONS } from '../../rbac/permissions.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import type { TrialPolicy } from '../../trial/policy.js';
@@ -84,7 +85,7 @@ export interface MembershipStaffDeps {
   sources: PayableSources;
   actions: ActionDeps;
   /** A period's charge given back through the refund flow, as this person. */
-  refund(request: FastifyRequest, attemptId: string, amount: string, key: string): Promise<boolean>;
+  refund(request: FastifyRequest, attemptId: string, amount: string, key: string, still?: StillToGive): Promise<boolean>;
   policy: Pick<TrialPolicy, 'allows'>;
   app: FastifyInstance;
   /** The demo payment service the test panel walks test memberships through; null where it is off. */
@@ -746,7 +747,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       if (!staffActionsOf(membership, { manage: true, desk: true }, settings).includes(body.action)) throw new ValidationFailedError('This cannot be done to this membership now.', { reason: 'not-now' });
       if (!staffActionsOf(membership, rights, settings).includes(body.action)) throw new ForbiddenError(DESK_ACTIONS.includes(body.action) ? "This needs the right to manage the app's members." : 'This needs payments.manage.', 'FORBIDDEN');
       const actions = deps.actions;
-      const refund: RefundFn = (attemptId, amount, key) => deps.refund(request, attemptId, amount, key);
+      const refund: RefundFn = (attemptId, amount, key, still) => deps.refund(request, attemptId, amount, key, still);
       const plan = async (key: string) => readPlan(actions, entry, membership, key);
       let answer: ActionAnswer & { refunded?: boolean; offered?: boolean };
       let recorded: { endsAt: number | null; request: boolean } | null = null;
@@ -1011,7 +1012,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       const body = request.body;
       const one = await repo.cancelRequest(body.id);
       if (one === null) throw new NotFoundError('No such request.');
-      const refund: RefundFn = (attemptId, amount, key) => deps.refund(request, attemptId, amount, key);
+      const refund: RefundFn = (attemptId, amount, key, still) => deps.refund(request, attemptId, amount, key, still);
       const decided = await decideRequest(
         { ...deps.actions, refund, crypto: deps.crypto },
         one,

@@ -601,7 +601,8 @@ export function paymentAttemptsRepo(meta: MetaDb) {
     /**
      * Flags a recorded payment for a person (a refund it is owed), or clears
      * that flag (null): only while it stays recorded, and only the flag of
-     * that code is cleared. `flaggedAt`: a flag corrected keeps the moment it was first set.
+     * that code is cleared. `flaggedAt`: a flag corrected keeps the moment it was first set. One set anew is
+     * nobody's checked one, whatever was checked on the payment before.
      */
     async flagRecorded(id: string, problem: AttemptProblem | null, at: number = Date.now(), clearing?: string, flaggedAt: number = at): Promise<boolean> {
       let query = db.updateTable('adminium_payment_attempts').where('id', '=', id).where('state', '=', 'recorded');
@@ -609,7 +610,7 @@ export function paymentAttemptsRepo(meta: MetaDb) {
         if (clearing === undefined) throw new RangeError('Clearing a flag names its code.');
         query = query.where('problemCode', '=', clearing);
       }
-      const values = problem === null ? { problem: null, problemCode: null, updatedAt: at } : { problem: packJson(problem), problemCode: problem.code.slice(0, 40), flaggedAt, updatedAt: at };
+      const values = problem === null ? { problem: null, problemCode: null, updatedAt: at } : { problem: packJson(problem), problemCode: problem.code.slice(0, 40), flaggedAt, updatedAt: at, ...(flaggedAt === at ? { checkedAt: null, checkedBy: null, checkNote: null, checkCode: null } : {}) };
       return affected((await query.set(values).executeTakeFirst()).numUpdatedRows) === 1;
     },
 

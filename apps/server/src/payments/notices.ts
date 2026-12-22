@@ -27,7 +27,7 @@
  *   - `payments.card-testing` declines from many addresses paused the payments apps start;
  *   - `payments.auto-refund`  a free cancellation's money went back by itself (`refundOn`).
  */
-import { paymentSettingsRepo, permissionsRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { paymentSettingsRepo, permissionsRepo, rolesRepo, usersRepo, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import { translatorFor } from '../i18n/server-i18n.js';
@@ -102,6 +102,15 @@ export function noticeDay(at: number, locale: string): string {
   } catch {
     return new Date(at).toISOString().slice(0, 10);
   }
+}
+
+/** The words for a payment marked "Refund owed": how much, and for what. */
+export function owedWords(attempt: Pick<PaymentAttempt, 'mode' | 'takenCurrency' | 'currency' | 'payableLabel'>, amount: string, locale: string): NoticeWords {
+  return {
+    title: attempt.mode === 'live' ? { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' } : { key: 'look.titleTest', fallback: 'A test payment needs a look' },
+    body: { key: 'look.refundOwed', fallback: '{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.' },
+    values: { amount: noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale), label: attempt.payableLabel },
+  };
 }
 
 /**
