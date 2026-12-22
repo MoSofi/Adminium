@@ -231,7 +231,7 @@ describe.each(LEGS)('what comes back — %s', (dialect, available) => {
         try {
           return await run();
         } finally {
-          bookings.adjust = was.adjust;
+          Object.assign(bookings, { adjust: was.adjust });
         }
       };
       const target = s.w.targetOf('orders');
@@ -252,7 +252,7 @@ describe.each(LEGS)('what comes back — %s', (dialect, available) => {
       expect(await used()).toBe(2);
     } finally {
       bookings.book = was.book;
-      bookings.adjust = was.adjust;
+      Object.assign(bookings, { adjust: was.adjust });
     }
   }, 60_000);
 });
