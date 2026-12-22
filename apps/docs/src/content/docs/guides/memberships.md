@@ -367,8 +367,11 @@ Bookings' period payable:
 A memberships entry whose period payable is refused at install is not set up. When someone who
 manages payments switches memberships on, this payable is switched on with it.
 
-Set `receipt` to `engine` (or `app`, and send your own): one receipt per period, never two. An app
-that keeps refunds as rows (`refunds.model: "rows"`) gets a row for each refund of a period,
+Set `receipt` to `engine`, or to `app` when your own email about a paid period is its receipt. With
+`engine`, send no receipt of your own, or the member gets two. With `app`, Adminium sends its receipt
+only for a period your app sent no email about (from Adminium 0.4.12; before it, both went).
+
+An app that keeps refunds as rows (`refunds.model: "rows"`) gets a row for each refund of a period,
 including a member's withdrawal and a staff "cancel now" (Adminium 0.4.0-rc.14; before it, such a
 refund was refused).
 

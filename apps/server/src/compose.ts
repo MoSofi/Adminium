@@ -559,7 +559,7 @@ import { paymentLinkEmailRoutes } from './routes/payments/link-email.js';
 import { paymentPanelRoutes } from './routes/payments/panel.js';
 import { consentRoutes, emailColumnOf } from './routes/consent/index.js';
 import { queuePaymentReceipt } from './payments/emails.js';
-import { createReceiptMail } from './payments/receipt-mail.js';
+import { createReceiptMail, createReceiptSender, registerReceiptLookJob } from './payments/receipt-mail.js';
 import { mailDoorRoutes } from './routes/mail-door/index.js';
 import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/index.js';
 import { leaveRoutes } from './routes/leave/index.js';
@@ -631,7 +631,7 @@ import { MEMBERSHIPS_INTEGRITY_CRON, MEMBERSHIPS_INTEGRITY_NAME, MEMBERSHIPS_WAT
 import { registerMembershipsSettleHandler } from './memberships/settle.js';
 import { registerMembershipsStrayHandler } from './memberships/stray.js';
 import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
-import { periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
+import { movedByPeriodPaid, periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
 import { withdrawnChargePaid } from './memberships/give-back.js';
 import { pauseFeePaid } from './memberships/pauses.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
@@ -3017,6 +3017,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // A refund or a dispute on a membership period's charge: its membership settles again (`memberships/money.ts`).
   const periodMoneyHeard = (attempt: PaymentAttempt) => periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
   // A recorded live payment emails its receipt once, to the record's customer.
+  // One receipt per payment: Adminium's, or the app's own where it really mails one (`payments/receipt-mail.ts`).
+  const receiptMail = { meta, sources: paymentSources, outboxes: () => outboxProducers.live(), secret: env.ADMINIUM_SECRET, movedLater: (attempt: PaymentAttempt) => movedByPeriodPaid(meta, attempt) };
+  const receiptSender = createReceiptSender({
+    ...receiptMail,
+    enqueue: (input) => jobs.enqueue(input),
+    log: app.log,
+    receipt: (attempt) => queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }, attempt),
+  });
+  registerReceiptLookJob(jobs.registry, receiptSender.look);
   registerPaymentsRecordHandler(jobs.registry, {
     meta,
     sources: paymentSources,
@@ -3028,7 +3037,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // A membership's period, paid: by link, the member moves; by its service, the app's row reads paid (`memberships/link.ts`). Then the receipt.
     onRecorded: async (attempt) => {
       if (attempt.payable.kind === 'profile') await jobs.enqueue(periodPaidJob(attempt)).catch(() => undefined);
-      return queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }, attempt);
+      await receiptSender.recorded(attempt);
     },
   });
   // ── The demo payment service ─────────────────────────────────────────────
@@ -5603,7 +5612,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
     desktop: env.ADMINIUM_RUNTIME === 'desktop',
     trustProxy: env.ADMINIUM_TRUST_PROXY,
-    receiptSent: createReceiptMail({ meta, sources: paymentSources, outboxes: () => outboxProducers.live(), secret: env.ADMINIUM_SECRET }),
+    receiptSent: createReceiptMail(receiptMail),
     providerFor: paymentProviderLookup,
     cardTesting,
     // An install's own settings name its business while Studio's Legal texts have none.

@@ -24,7 +24,7 @@
  */
 import { addInterval, sameAmount } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, paymentAttemptsRepo, type EnqueueJobInput, type Membership, type MembershipPeriod, type PaymentAttempt } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, type EnqueueJobInput, type Membership, type MembershipPeriod, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
@@ -261,6 +261,21 @@ async function periodOfPayable(deps: LinkDeps, attempt: PaymentAttempt): Promise
     }
   }
   return null;
+}
+
+/**
+ * Whether an attempt paid a row the job below moves to paid (a period, a
+ * pause), after the payment is recorded: such a row's balance may be a plain
+ * column no payment lowers.
+ */
+export async function movedByPeriodPaid(meta: MetaDb, attempt: Pick<PaymentAttempt, 'payable'>): Promise<boolean> {
+  const { kind, connectionId, tableName } = attempt.payable;
+  if (kind !== 'profile' || connectionId === null) return false;
+  for (const settings of await membershipsRepo(meta).settingsOfConnection(connectionId)) {
+    const entry = await entryOf(settings);
+    if (entry !== null && (entry.periods.table === tableName || entry.pauses?.table === tableName)) return true;
+  }
+  return false;
 }
 
 const payloadSchema = z.object({ attemptId: z.string().min(1).max(64) }).strict();
