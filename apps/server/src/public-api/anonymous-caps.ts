@@ -31,6 +31,7 @@ import type { PublicChallengesRepo } from '@adminium/meta';
 import { z } from 'zod';
 
 import { DAY_MS } from './claim-code.js';
+import { withoutTail } from '../security/linear-text.js';
 import { linkFreeText, NAME_RULE, plainText, stricterRule, type PlainTextRule } from './plain-text.js';
 import { rateAddress } from './limiter.js';
 
@@ -134,7 +135,7 @@ export function mailboxOf(typed: string): string {
   if (at <= 0) return address;
   let name = address.slice(0, at);
   // `gmail.com.` is `gmail.com`: a name ending in a dot is the same name.
-  const spelled = address.slice(at + 1).replace(/\.+$/, '');
+  const spelled = withoutTail(address.slice(at + 1), '.');
   let domain = domainToASCII(spelled) || spelled;
   const plus = name.indexOf('+');
   if (plus > 0) name = name.slice(0, plus);

@@ -77,6 +77,7 @@ import { formMakerColumn } from '../connections/effective-schema.js';
 import type { LinePosting } from './ledger-points.js';
 import { adjustParentsOf, compileAdjust, type AdjustParent, type CompiledAdjust } from './adjust/rule.js';
 import { checkParentsOf, compileCheck, type CheckParent, type CompiledCheck } from './check/rule.js';
+import { hasAddressForm } from '../security/linear-text.js';
 import { holdsNul } from '../security/nul-bytes.js';
 import { namesNoWhen } from './when-text.js';
 import { LEAVE_DECIDED, PLAIN_TEXT_MAX } from '@adminium/manifest';
@@ -1593,7 +1594,6 @@ function jsonIssue(value: unknown): FieldIssue | null {
   }
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
  * Digits, spaces and the punctuation a written phone number uses — including
  * an area code in brackets at the START, "(415) 555-0132", the usual way to
@@ -1618,7 +1618,7 @@ function validationIssue(rules: ColumnValidation, value: unknown): FieldIssue | 
     if (text !== '' && rules.format !== undefined) {
       const ok =
         rules.format === 'email'
-          ? EMAIL.test(text)
+          ? hasAddressForm(text)
           : rules.format === 'phone'
             ? PHONE.test(text)
             : URL.canParse(text);

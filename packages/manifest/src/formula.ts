@@ -470,6 +470,8 @@ interface Ratio {
   d: bigint;
 }
 
+/** The most digits a number is worked with, before its point and after it: more than a double has (309), and no column of ours has as many. */
+const MAX_NUMBER_DIGITS = 400;
 const DECIMAL_TEXT = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
 
 function gcd(a: bigint, b: bigint): bigint {
@@ -488,8 +490,8 @@ function ratio(n: bigint, d: bigint): Ratio {
 /**
  * A stored value as an exact fraction: the decimal text of a number (never a
  * float product), a decimal string as a driver returns it, a bigint, or a
- * boolean (1 / 0, as MySQL and SQLite store one). `null` for an empty value or
- * text that is not a number.
+ * boolean (1 / 0, as MySQL and SQLite store one). `null` for an empty value,
+ * text that is not a number, and one of more digits than any column holds.
  */
 export function toRatio(value: unknown): Ratio | null {
   if (value === null || value === undefined) return null;
@@ -506,11 +508,18 @@ export function toRatio(value: unknown): Ratio | null {
   }
   const match = DECIMAL_TEXT.exec(text);
   if (match === null) return null;
-  const [, sign = '', whole = '', fraction = '', exponent = '0'] = match;
-  if (whole === '' && fraction === '') return null;
-  let n = BigInt(`${whole}${fraction}` === '' ? '0' : `${whole}${fraction}`);
-  let d = 10n ** BigInt(fraction.length);
+  const [, sign = '', digits = '', allPlaces = '', exponent = '0'] = match;
+  if (digits === '' && allPlaces === '') return null;
+  const whole = digits.replace(/^0+/, '');
+  // Ten characters (`1e99999999`) can name a number that takes minutes to write out. No column holds one; what is
+  // past the last place kept here is less than anything can tell apart.
+  const fraction = allPlaces.slice(0, MAX_NUMBER_DIGITS);
+  let n = BigInt(`0${whole}${fraction}`);
+  if (n === 0n) return { n: 0n, d: 1n };
   const e = Number.parseInt(exponent, 10);
+  if (whole.length + Math.max(e, 0) > MAX_NUMBER_DIGITS) return null;
+  if (whole.length + e < -MAX_NUMBER_DIGITS) return { n: 0n, d: 1n };
+  let d = 10n ** BigInt(fraction.length);
   if (e > 0) n *= 10n ** BigInt(e);
   else if (e < 0) d *= 10n ** BigInt(-e);
   return ratio(sign === '-' ? -n : n, d);
