@@ -101,6 +101,7 @@ import { ledgersListing } from '../apps/sample-ledger.js';
 import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { slotInstant, withNamedLock } from '../crud/capacity-guard.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';
+import { putFollowedMomentsRight } from '../crud/followed-moments-right.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { quietHours, toldAt } from '../crud/quiet-hours.js';
@@ -128,6 +129,7 @@ import { asksForPayment } from '../payments/reminder-hold.js';
 export const DAILY_CAP_SENTENCE = 'Not sent: the daily limit for this message is reached. Release it to send it.';
 
 export interface OutboxLogger {
+  info?(obj: Record<string, unknown>, msg: string): void;
   warn(obj: Record<string, unknown>, msg: string): void;
 }
 
@@ -1079,6 +1081,23 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     for (const row of changed) deps.announce?.(box.connectionId, outbox, row, 'update');
   }
 
+  /** Connections whose times were looked through by this process, or when to try again one that could not be. */
+  const lookedThrough = new Map<string, number>();
+
+  /** Times left behind their followed column before 0.4.11, put right once, before anything goes by them. */
+  async function momentsRight(box: LiveOutbox, view: SnapshotView, db: Kysely<SourceDatabase>, dialect: Dialect, now: number): Promise<void> {
+    const { connectionId } = box;
+    if ((lookedThrough.get(connectionId) ?? 0) > now) return;
+    lookedThrough.set(connectionId, now + HOUR);
+    try {
+      const put = await putFollowedMomentsRight({ meta: deps.meta, connectionId, view, db, dialect, zone: await zoneOf(connectionId), now });
+      lookedThrough.set(connectionId, Number.POSITIVE_INFINITY);
+      if (put !== null && put > 0) deps.logger?.info?.({ connectionId, rows: put }, 'times that had stayed behind the column they are counted from were put right');
+    } catch (error) {
+      deps.logger?.warn({ err: error, connectionId }, 'times counted from a followed column could not be looked through; tried again in an hour');
+    }
+  }
+
   async function scan(now: number = Date.now()): Promise<number> {
     let total = 0;
     for (const box of await live()) {
@@ -1086,6 +1105,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         const view = await deps.viewFor(box.connectionId);
         if (view === null) continue;
         const { db, dialect } = await deps.manager.data(box.connectionId);
+        await momentsRight(box, view, db, dialect, now);
         const queued = await reminders(box, view, db, dialect, now);
         const made = await repair(box, view, db, now);
         await judge(box, view, now);
