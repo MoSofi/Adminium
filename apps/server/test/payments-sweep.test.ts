@@ -14,6 +14,7 @@ import { createSqliteMetaDb, firstRun, paymentAttemptsRepo, paymentEventsRepo, p
 import { createCheckoutService, type CheckoutService } from '../src/payments/checkout.js';
 import type { PayableSources, ResolvedPayable } from '../src/payments/payables.js';
 import { paymentProviderFor } from '../src/payments/providers.js';
+import { webhookDocName, webhookHealthSchema } from '../src/payments/webhook-health.js';
 import { planSweeps, runSweep, sweepDocName, sweepDue, sweepStateSchema, type SweepDeps } from '../src/payments/sweep.js';
 
 const PAY = 'https://pay.crumbandco.test';
@@ -70,6 +71,24 @@ describe('the safety sweep', () => {
     const state = await paymentSettingsRepo(meta).get(sweepDocName('demo', 'test'), sweepStateSchema);
     expect(state?.caughtAt).toBe(clock);
     expect(state?.reads).toBeGreaterThan(0);
+  });
+
+  it("does not call a batching service's webhook silent for an event another delivery came after, and does when none did", async () => {
+    const attemptId = await started();
+    await backend.pay(backend.checkoutForAttempt(attemptId)!.id, 'succeeds');
+    const batching: SweepDeps = { ...deps, providerFor: async (key, mode) => ({ ...(await deps.providerFor(key, mode)), batches: true }) as Awaited<ReturnType<SweepDeps['providerFor']>> };
+    const caught = async () => (await paymentSettingsRepo(meta).get(sweepDocName('demo', 'test'), sweepStateSchema))?.caughtAt;
+    const heard = (lastAt: number) => paymentSettingsRepo(meta).set(webhookDocName('demo', 'test'), webhookHealthSchema, { firstAt: 1, lastAt, lastBadAt: null, origin: null }, clock);
+    await heard(clock + MIN);
+    expect((await runSweep(batching, 'demo', 'test')).events).toBeGreaterThan(0);
+    expect(await caught()).toBeNull();
+
+    clock += MIN;
+    const next = await started();
+    await backend.pay(backend.checkoutForAttempt(next)!.id, 'succeeds');
+    await heard(1);
+    expect((await runSweep(batching, 'demo', 'test')).events).toBeGreaterThan(0);
+    expect(await caught()).toBe(clock);
   });
 
   it('asks the provider about an attempt left waiting, and only once it has waited a while', async () => {

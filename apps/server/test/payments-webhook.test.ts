@@ -10,7 +10,7 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createDemoPaymentBackend, type DemoPaymentBackend, type PaymentProvider } from '@adminium/add-on-contracts';
-import { createSqliteMetaDb, firstRun, paymentAttemptsRepo, paymentCountersRepo, paymentEventsRepo, paymentLinksRepo, paymentSettingsRepo, refundsRepo, type MetaDb } from '@adminium/meta';
+import { createSqliteMetaDb, firstRun, jobsRepo, paymentAttemptsRepo, paymentCountersRepo, paymentEventsRepo, paymentLinksRepo, paymentSettingsRepo, refundsRepo, type MetaDb } from '@adminium/meta';
 
 import { SettleUnanswered, createCheckoutService, type CheckoutService } from '../src/payments/checkout.js';
 import type { PayableSources, ResolvedPayable } from '../src/payments/payables.js';
@@ -95,6 +95,82 @@ describe('the payment webhook', () => {
     expect((await post({ rawBody: delivery.rawBody, headers: {} })).statusCode).toBe(400);
     expect(await paymentCountersRepo(meta).read('webhook-bad:demo:test')).toBe(2);
     expect(settles).toEqual([]);
+  });
+
+  describe('for a service with habits of its own', () => {
+    let jobs: ReturnType<typeof jobsRepo>;
+    let theirs: FastifyInstance;
+    let away: boolean;
+
+    beforeEach(async () => {
+      jobs = jobsRepo(meta);
+      away = false;
+      theirs = Fastify({ logger: false });
+      theirs.setValidatorCompiler(validatorCompiler);
+      theirs.setSerializerCompiler(serializerCompiler);
+      await theirs.register(
+        paymentWebhookRoutes({
+          meta,
+          providerFor: async (key, mode) => ({ ...(await providerFor(key, mode)), batches: true, badSignatureStatus: 498 }) as Awaited<ReturnType<WebhookDeps['providerFor']>>,
+          enqueue: async (job) => {
+            if (away) throw new Error('the queue is away');
+            return jobs.enqueue(job);
+          },
+          claimMembership: async () => 'not-ours',
+        }),
+        { prefix: '/api/v1' },
+      );
+      await theirs.ready();
+    });
+    afterEach(async () => {
+      await theirs.close();
+    });
+
+    const send = (delivery: { rawBody: string; headers: Record<string, string | undefined> }) =>
+      theirs.inject({ method: 'POST', url: '/api/v1/payments/webhook/demo/test', payload: delivery.rawBody, headers: { 'content-type': 'application/json', ...(delivery.headers as Record<string, string>) } });
+    const waiting = async () => (await meta.db.selectFrom('adminium_jobs').select(['kind', 'dedupeKey', 'status']).where('kind', 'like', '%.sweep').orderBy('dedupeKey').execute()).map((one) => `${one.dedupeKey ?? '-'} ${one.status}`);
+
+    it('reads the rest of a delivery at once: both events lists are asked, one run waiting for each', async () => {
+      await paidAttempt();
+      const delivery = await backend.deliveryFor(backend.events().at(-1)!.id, DEMO_CREDENTIALS.webhookSecret);
+      expect((await send(delivery)).statusCode).toBe(200);
+      expect((await send(delivery)).statusCode).toBe(200);
+      expect(await waiting()).toEqual(['memberships-sweep:demo:test pending', 'payments-sweep:demo:test pending']);
+      // A run that has begun may be past the list: one more waits behind it.
+      await meta.db.updateTable('adminium_jobs').set({ status: 'running' }).where('kind', '=', 'payments.sweep').execute();
+      expect((await send(delivery)).statusCode).toBe(200);
+      expect((await send(delivery)).statusCode).toBe(200);
+      expect(await waiting()).toEqual(['memberships-sweep:demo:test pending', 'payments-sweep:demo:test running', 'payments-sweep:demo:test:next pending']);
+    });
+
+    it('asks for the delivery again when nothing could be queued', async () => {
+      await paidAttempt();
+      const delivery = await backend.deliveryFor(backend.events().at(-1)!.id, DEMO_CREDENTIALS.webhookSecret);
+      away = true;
+      expect((await send(delivery)).statusCode).toBe(503);
+    });
+
+    it('answers a bad signature with 498, counts it, and queues nothing', async () => {
+      await paidAttempt();
+      const delivery = await backend.deliveryFor(backend.events().at(-1)!.id, DEMO_CREDENTIALS.webhookSecret);
+      expect((await send({ ...delivery, rawBody: `${delivery.rawBody} ` })).statusCode).toBe(498);
+      expect((await send({ rawBody: '[]', headers: {} })).statusCode).toBe(498);
+      expect(await paymentCountersRepo(meta).read('webhook-bad:demo:test')).toBe(2);
+      expect(await waiting()).toEqual([]);
+    });
+
+    it('takes a delivery as large as a day of debits, and no larger than a megabyte', async () => {
+      expect((await send({ rawBody: `"${'x'.repeat(700 * 1024)}"`, headers: {} })).statusCode).toBe(498);
+      expect((await send({ rawBody: `"${'x'.repeat(1024 * 1024)}"`, headers: {} })).statusCode).toBe(413);
+    });
+  });
+
+  it('reads no list for a service that sends one event at a time', async () => {
+    const { checkoutId } = await paidAttempt();
+    const event = [...backend.events()].reverse().find((one) => one.checkoutRef === checkoutId)!;
+    const kinds: string[] = [];
+    await receiveWebhook({ meta, providerFor, enqueue: async (job) => kinds.push(job.kind) }, { provider: 'demo', mode: 'test', ...(await backend.deliveryFor(event.id, DEMO_CREDENTIALS.webhookSecret)) });
+    expect(kinds).toEqual(['payments.settle']);
   });
 
   it('drops an event about nothing Adminium made, with a 2xx', async () => {
