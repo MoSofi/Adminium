@@ -79,6 +79,7 @@ export const SECRET_SOURCES = [
   'adminium_email_notice_endpoints.tokenEncrypted',
   'adminium_email_notice_endpoints.secretEncrypted',
   'adminium_email_dkim_keys.privateKeyEncrypted',
+  'adminium_video_providers.signingKeyEncrypted',
   'adminium_sms_accounts.sealedCredentials',
   'adminium_mailboxes.sealedSecret',
   'adminium_mailbox_apps.sealedSecret',
@@ -459,6 +460,9 @@ export async function collectKnownSecrets(meta: MetaDb, masterSecret: string, pr
   }
   for (const row of await db.selectFrom('adminium_email_dkim_keys').select(['privateKeyEncrypted']).execute()) {
     list.addAny('a sending domain\'s private key', dkim(row.privateKeyEncrypted) ?? '');
+  }
+  for (const row of await db.selectFrom('adminium_video_providers').select(['signingKeyEncrypted']).execute()) {
+    list.addAny('the video service\'s signing key', storage(row.signingKeyEncrypted) ?? '');
   }
   for (const row of await db.selectFrom('adminium_sms_accounts').select(['sealedCredentials']).execute()) {
     list.addOpened('the text message provider\'s key', smsAccount(row.sealedCredentials));

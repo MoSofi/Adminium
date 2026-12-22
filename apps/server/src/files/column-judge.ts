@@ -38,6 +38,11 @@
  *    the same bytes (`files/svg.ts`). One sent through another door was
  *    never cleaned, and is refused here.
  *
+ * A text column's one value may instead be a film on the video service
+ * (`vid_…`, `video/service.ts`): taken only when it was uploaded for this
+ * very record and column, or when the row already holds it there. A film
+ * uploaded for another row is refused as another record's file is.
+ *
  * Each refusal is the field's own issue. Whose a file is, whether it exists,
  * and which record holds it are said alike (`file-not-here`): a refusal is
  * no way to learn of somebody else's file. An undo puts back what was, and
@@ -92,6 +97,8 @@ export interface FileColumnJudgeDeps {
   pageColumns?: ((connectionId: string, table: string) => Promise<ReadonlySet<string>>) | undefined;
   /** The destinations whose public links name a file of ours, for reading a page column's value. */
   publicBases?: (() => Promise<readonly RefDestination[]>) | undefined;
+  /** A film on the video service by its `vid_` id: the record and column it was uploaded for. Without it none is taken. */
+  videoOf?: ((id: string) => Promise<{ connectionId: string; entityTable: string; entityId: string; column: string } | null>) | undefined;
 }
 
 export interface FileColumnWrite {
@@ -185,6 +192,22 @@ export function createFileColumnJudge(deps: FileColumnJudgeDeps): FileColumnJudg
         // Only Adminium's own ids, one for a text column and a list of them for a json one.
         const sent = write.values[column.name];
         const shaped = list ? Array.isArray(sent) || sent === null || sent === undefined || (typeof sent === 'string' && (sent.trim() === '' || sent.trim().startsWith('['))) : !Array.isArray(sent);
+        // A film on the video service, in a text column: this record's own, for this column, or what it held already.
+        if (!list && named !== null && named.length === 1 && isId(named[0], 'vid')) {
+          const id = named[0]!;
+          const kept = write.stored === null ? undefined : write.stored[column.name];
+          if (typeof kept === 'string' && kept.trim() === id) continue;
+          const video = deps.videoOf === undefined ? null : await deps.videoOf(id);
+          const ours =
+            video !== null &&
+            label !== null &&
+            video.connectionId === write.connectionId &&
+            (video.entityTable === write.table.id || video.entityTable === write.table.name) &&
+            video.entityId === label &&
+            video.column === column.name;
+          if (!ours) refuse(column.name, { code: 'file-not-here' });
+          continue;
+        }
         if (named === null || !shaped || named.some((id) => !isId(id, 'file')) || (!list && named.length > 1)) {
           refuse(column.name, { code: 'file-not-here' });
           continue;

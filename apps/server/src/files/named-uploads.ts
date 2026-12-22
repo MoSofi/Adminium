@@ -43,37 +43,38 @@ export interface NamedUploadsDeps {
   logger?: FastifyBaseLogger | undefined;
 }
 
-interface FileColumn {
+export interface FileColumn {
   table: ResolvedTable;
   column: string;
+}
+
+/** A connection's tables as Adminium reads them, and every file column among them; null for one never read. */
+export async function fileColumnsOf(deps: Pick<NamedUploadsDeps, 'meta' | 'blocks'>, connectionId: string): Promise<{ view: SnapshotView; columns: FileColumn[] } | null> {
+  const snapshot = await snapshotsRepo(deps.meta).latest(connectionId);
+  if (snapshot === null) return null;
+  const model = parseDatabaseModel(snapshot.schema);
+  const active = await overridesRepo(deps.meta).listForConnection(connectionId, { status: 'active' });
+  const view = new SnapshotView(connectionId, applyOverrides(model, active, { addOnTables: await addOnTablesFor(deps.meta, connectionId, model) }), new Map());
+  const columns: FileColumn[] = [];
+  for (const { id } of view.model.tables) {
+    const table = view.table(id);
+    if (table.primaryKey.length === 0) continue;
+    const names = new Set([...ruledBlocksOf(table.columns.values()).keys(), ...(await deps.blocks.forTable(connectionId, id)).byColumn.keys()]);
+    for (const column of names) if (table.columns.has(column)) columns.push({ table, column });
+  }
+  return { view, columns };
 }
 
 /** One sweep pass: each connection's file columns are read once. */
 export function createNamedUploads(deps: NamedUploadsDeps): NamedUploads {
   const columns = new Map<string, Promise<FileColumn[] | null>>();
 
-  async function fileColumnsOf(connectionId: string): Promise<FileColumn[] | null> {
-    const snapshot = await snapshotsRepo(deps.meta).latest(connectionId);
-    if (snapshot === null) return null;
-    const model = parseDatabaseModel(snapshot.schema);
-    const active = await overridesRepo(deps.meta).listForConnection(connectionId, { status: 'active' });
-    const view = new SnapshotView(connectionId, applyOverrides(model, active, { addOnTables: await addOnTablesFor(deps.meta, connectionId, model) }), new Map());
-    const out: FileColumn[] = [];
-    for (const { id } of view.model.tables) {
-      const table = view.table(id);
-      if (table.primaryKey.length === 0) continue;
-      const names = new Set([...ruledBlocksOf(table.columns.values()).keys(), ...(await deps.blocks.forTable(connectionId, id)).byColumn.keys()]);
-      for (const column of names) if (table.columns.has(column)) out.push({ table, column });
-    }
-    return out;
-  }
-
   return {
     async namedBy(file) {
       const connectionId = file.entityConnectionId;
       if (connectionId === null) return null;
       try {
-        if (!columns.has(connectionId)) columns.set(connectionId, fileColumnsOf(connectionId));
+        if (!columns.has(connectionId)) columns.set(connectionId, fileColumnsOf(deps, connectionId).then((read) => read?.columns ?? null));
         const found = await columns.get(connectionId)!;
         if (found === null || found.length === 0) return null;
         const { db, dialect } = await deps.manager.data(connectionId);

@@ -75,6 +75,8 @@ export const NEVER_ARCHIVED_TABLES: readonly string[] = [
   'adminium_package_reviews',
   // The Studio runs this server started, polled with this server's Studio key: another copy has no such runs.
   'adminium_studio_runs',
+  // The video service's signing key this server made, sealed to its secret: another copy makes its own.
+  'adminium_video_providers',
 ];
 
 /** Staff API keys and the public API's keys. */

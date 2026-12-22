@@ -27,7 +27,15 @@
  * THE `ADMINIUM_SOURCE_URL` DISCIPLINE, VERBATIM: it runs once, on a boot where
  * NO destination row exists; it never overrides; it never re-creates; and it
  * logs exactly what it did. An instance where somebody has already configured
- * storage ignores the variable and says so. There is no second key here (unlike
+ * storage ignores the variable and says so.
+ *
+ * ONE EXCEPTION: A NEW KEY FOR THE SAME BUCKET. A host that hands its
+ * installations a bucket (adminium.app) rotates the bucket's key now and then,
+ * and the new key comes as a new `ADMINIUM_STORAGE_URL` on the next boot. When
+ * the variable names the very bucket a destination already holds (the same
+ * endpoint, bucket and prefix) with another key, that destination takes the
+ * new key and says so. Nothing else of it changes, and no other destination
+ * is touched: a different bucket is still "already configured". There is no second key here (unlike
  * the source seed's retry) because a destination that fails to probe is still a
  * usable row an operator can FIX in Studio — a wrong bucket name is editable,
  * where a wrong DSN was not.
@@ -72,7 +80,8 @@ export type StorageSeedGuard = Pick<SeedStorageDestinationOptions, 'blockLoopbac
 export type SeedStorageDestinationResult =
   | { kind: 'skipped'; reason: 'nothing-configured' | 'already-configured' }
   | { kind: 'refused'; message: string }
-  | { kind: 'seeded'; destination: StorageDestination; source: 'url' | 'aws-env' };
+  | { kind: 'seeded'; destination: StorageDestination; source: 'url' | 'aws-env' }
+  | { kind: 'updated'; destination: StorageDestination };
 
 /** What a parsed source amounts to, before it becomes a row. */
 interface SeedPlan {
@@ -327,6 +336,18 @@ function planFromAwsEnv(env: StorageSeedEnv): SeedPlan | null {
  * operator a trip to Studio. An unmigrated store is not a reason for the
  * dashboard not to come up; it is a boot-log line.
  */
+/** The s3 destination that holds the bucket a plan names: the same endpoint, bucket and prefix. */
+async function sameBucket(repo: ReturnType<typeof destinationsRepo>, plan: SeedPlan): Promise<StorageDestination | null> {
+  const want = plan.config as { endpoint?: string; bucket: string; prefix?: string };
+  const norm = (value: string | undefined) => (value ?? '').replace(/\/+$/, '');
+  for (const row of await repo.list()) {
+    if (row.driver !== 's3') continue;
+    const have = row.config as { endpoint?: string; bucket?: string; prefix?: string };
+    if (have.bucket === want.bucket && norm(have.endpoint) === norm(want.endpoint) && norm(have.prefix) === norm(want.prefix)) return row;
+  }
+  return null;
+}
+
 export async function seedStorageDestination(
   opts: SeedStorageDestinationOptions,
 ): Promise<SeedStorageDestinationResult> {
@@ -367,6 +388,16 @@ async function runSeed(opts: SeedStorageDestinationOptions): Promise<SeedStorage
   // storage, and a seed that added a second one would be exactly the surprise
   // the source seed's fourth answer rules out.
   if (!(await repo.isEmpty())) {
+    // The same bucket with a new key: the host rotated it.
+    const same = plan.driver === 's3' && plan.secret !== undefined ? await sameBucket(repo, plan) : null;
+    if (same !== null) {
+      const kept = await repo.getSecret(same.id).catch(() => null);
+      if (kept !== JSON.stringify(plan.secret)) {
+        const destination = await repo.update(same.id, { secret: plan.secret }, opts.now);
+        log(`storage destination ${same.name}: its key was changed from ADMINIUM_STORAGE_URL (${plan.describe})`);
+        if (destination !== null) return { kind: 'updated', destination };
+      }
+    }
     // WARN, not `log`. "I set the variable and nothing happened" is the one
     // outcome here an operator has to act on, and `composeServer` routes `log`
     // to debug — which on desktop and every embedder is the ONLY call site, at

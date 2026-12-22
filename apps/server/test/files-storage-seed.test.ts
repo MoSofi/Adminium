@@ -179,6 +179,27 @@ describe('the once-only gate', () => {
     expect(await repo().list()).toHaveLength(1);
   });
 
+  it('takes a new key for the same bucket, and nothing else', async () => {
+    const first = await seed({ ADMINIUM_STORAGE_URL: 's3://acme-files/school?endpoint=https://x.example.com/&accessKey=AK1&secretKey=SK1' });
+    expect(first.kind).toBe('seeded');
+    const id = (await repo().list())[0]!.id;
+    logs = [];
+    // The host rotated the key: the same endpoint, bucket and prefix.
+    const rotated = await seed({ ADMINIUM_STORAGE_URL: 's3://acme-files/school?endpoint=https://x.example.com&accessKey=AK2&secretKey=SK2' });
+    expect(rotated.kind).toBe('updated');
+    expect(JSON.parse((await repo().getSecret(id))!)).toEqual({ accessKeyId: 'AK2', secretAccessKey: 'SK2' });
+    expect(logs.join('\n')).toContain('its key was changed from ADMINIUM_STORAGE_URL');
+    expect(logs.join('\n')).not.toContain('SK2');
+    // The same key again: nothing to change.
+    expect((await seed({ ADMINIUM_STORAGE_URL: 's3://acme-files/school?endpoint=https://x.example.com&accessKey=AK2&secretKey=SK2' })).kind).toBe('skipped');
+    // Another bucket, or another prefix of it, is still "already configured", and changes nothing.
+    for (const other of ['s3://other-files/school?endpoint=https://x.example.com&accessKey=AK3&secretKey=SK3', 's3://acme-files/elsewhere?endpoint=https://x.example.com&accessKey=AK3&secretKey=SK3', 's3://acme-files/school?endpoint=https://y.example.com&accessKey=AK3&secretKey=SK3']) {
+      expect((await seed({ ADMINIUM_STORAGE_URL: other })).kind).toBe('skipped');
+    }
+    expect(JSON.parse((await repo().getSecret(id))!)).toEqual({ accessKeyId: 'AK2', secretAccessKey: 'SK2' });
+    expect(await repo().list()).toHaveLength(1);
+  });
+
   it('never overrides a destination somebody configured in Studio', async () => {
     // ANY row means storage is configured — not just a default. A seed that
     // added a second one would be exactly the surprise the source seed's

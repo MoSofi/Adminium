@@ -43,6 +43,9 @@
  * it. A public API missing from the API reference is the inverse of the
  * documented-but-unimplemented problem, and just as expensive.
  *
+ * `/video/*` is conditional on the video service's three variables
+ * (`ADMINIUM_VIDEO_*`), and it IS documented: an app's lesson editor calls it,
+ * so its authors need the reference. Its webhook and pull doors are hidden.
  * The result is the API a normal self-hosted instance serves.
  *
  * `--check` regenerates into memory and fails when it differs from the committed
@@ -114,6 +117,10 @@ const env = envSchema.parse({
   // above. Loopback host so D21's TRUST_PROXY requirement is satisfied without
   // asserting a proxy that is not there.
   ADMINIUM_PUBLIC_API_ORIGINS: 'https://example.com',
+  // INCLUDED too: the lesson editor's video routes. Nothing is called: the service is asked only per request.
+  ADMINIUM_VIDEO_URL: 'https://media.example.com',
+  ADMINIUM_VIDEO_API_KEY: 'openapi-spec-generation-placeholder-key',
+  ADMINIUM_VIDEO_WEBHOOK_SECRET: 'openapi-spec-generation-placeholder-secret',
   HOST: '127.0.0.1',
 });
 

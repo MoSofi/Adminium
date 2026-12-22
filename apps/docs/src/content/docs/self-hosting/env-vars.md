@@ -99,6 +99,9 @@ half-configured and fail later.
 | `ADMINIUM_AI_OLLAMA_BASE_URL` | No | — | The address of Ollama (`http://localhost:11434`). |
 | `ADMINIUM_STUDIO_URL` | No | *(unset)* | Adminium Studio's address (`https://adminium.app/studio/v1`): add-on pages may then make texts and pictures with its presets, for people whose role has **Make content with AI**. Only the record columns a preset names leave the server, and pictures only as cleaned copies, without camera data. Unset: Studio is off. https; plain http only to `127.0.0.1` on a test or development server. Never read from a project's `.env` in trial or hosted mode. |
 | `ADMINIUM_STUDIO_KEY` | No | *(unset)* | The key Studio is asked with. Unset: `ADMINIUM_AI_COMPATIBLE_API_KEY`, but only while `ADMINIUM_AI_COMPATIBLE_BASE_URL` has the same origin as `ADMINIUM_STUDIO_URL`, so a key is never sent to a server it was not made for. Taken out of the environment at boot, like the other keys. |
+| `ADMINIUM_VIDEO_URL` | No | *(unset)* | The streaming video service a media column's films are uploaded to and played from (`https://media.adminium.app` for Adminium Video; adminium.app sets it on a deployment whose video is on). Set it with the two below, or none is used. Its origin is added to `media-src`, `connect-src` and `img-src` on an app's customer pages only. https; plain http only to `127.0.0.1` on a test or development server. Never read from a project's `.env` in trial or hosted mode. |
+| `ADMINIUM_VIDEO_API_KEY` | No | *(unset)* | This installation's API key at the video service. Taken out of the environment at boot, like the other keys. |
+| `ADMINIUM_VIDEO_WEBHOOK_SECRET` | No | *(unset)* | The secret the video service signs its webhooks with (`POST /api/v1/integrations/video/webhook`). Taken out of the environment at boot. |
 | `ADMINIUM_AI_GOOGLE_API_KEY` | No | — | A Google AI Studio key, used only to [make pictures with Gemini](/projects/designer/#make-a-picture-with-ai) in the Designer. It is no chat connection. |
 | `ADMINIUM_AI_MODEL` | No | — | The model in use, as `<provider>/<model>`: `anthropic/claude-sonnet-5-5`, `ollama/qwen3`. |
 | `ADMINIUM_TRUST_PROXY` | No | `off` | `on` when behind a reverse proxy. |
@@ -324,6 +327,16 @@ creates one and makes it the default. On every later boot it changes nothing
 and says so in the log. A destination you configured in Admin is never
 overridden, and a value that will not parse is reported as a warning — the boot
 continues, because Admin is where you fix it.
+
+One later change is taken: **a new key for the same bucket.** When the value
+names the bucket a destination already holds (the same endpoint, bucket and
+prefix) with another `accessKey` or `secretKey`, that destination takes the new
+key on the next boot, and the log says so. That is how a host that hands its
+installations a bucket, adminium.app among them, rotates the key.
+
+Large files go to an S3 bucket in parts (from 64 MiB, in parts of 16 MiB or
+more), and a request the bucket answers with 429, 500, 502, 503 or 504, or a
+connection that drops, is tried again up to three times.
 
 **A storage it cannot use stops the boot.** An endpoint a rule refuses (see
 [`ADMINIUM_NETWORK_POLICY`](#adminium_network_policy)), a folder outside

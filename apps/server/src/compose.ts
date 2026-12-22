@@ -670,6 +670,11 @@ import { writeStores } from './crud/write-stores.js';
 import { createPublicResolver, createPublicViews, createRevisionWatch } from './public-api/runtime.js';
 import { createClassroomIndex } from './public-api/classrooms.js';
 import { createMediaPolicy } from './public-api/media-players.js';
+import { videoRepo } from '@adminium/meta';
+import { videoProviderFrom } from './video/config.js';
+import { createVideoService } from './video/service.js';
+import { sweepUnusedFilms } from './video/unused.js';
+import { videoRoutes, videoWebhookRoutes } from './routes/video/index.js';
 import { createRequestStats } from './public-api/stats.js';
 import { removeCleanedPicture } from './public-api/picture-store.js';
 import type { OnMetaRelocated } from './meta/relocate.js';
@@ -774,6 +779,9 @@ export const EXPORTS_RETENTION_CRON = '30 4 * * *';
  *     removed and their rows purged — through each file's OWN destination, not
  *     the current default, because a file written before a bucket was
  *     configured still lives on this server's disk.
+ *
+ * With a video service set, a third: the films no row holds any more are taken
+ * off it (`video/unused.ts`).
  *
  * Offset from the exports sweep so the two never contend for the same driver.
  */
@@ -1374,7 +1382,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * its `frame-src`, and the S3 stores a signed media link may send a player to into its `media-src`
    * (`public-api/media-players.ts`). Customer pages only; every other reply keeps its policy.
    */
+  /*
+   * The streaming video service (`ADMINIUM_VIDEO_*`, `video-provider@1`): a media column's `vid_` films are uploaded
+   * to it and played from it. Its origin is added from the environment only: to a customer page's policy, where films play,
+   * and to a staff page's `connect-src`, where they are uploaded from.
+   */
+  const videoProvider = videoProviderFrom(env, { warn: (message) => app.log.warn(message) });
+  const video = videoProvider === null ? undefined : createVideoService({ meta, crypto: storageCrypto, provider: videoProvider, secret: env.ADMINIUM_SECRET, warn: (message) => app.log.warn(message) });
   const mediaPolicy = createMediaPolicy({
+    videoOrigin: videoProvider?.origin ?? null,
     players: () => settingsRepo(meta).get('media.players'),
     storeOrigins: async () =>
       (await destinationsRepo(meta, storageCrypto).list()).flatMap((row) => {
@@ -1864,6 +1880,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       bytesOf: storedBytes(storage),
       pageColumns: async (connectionId, table) => new Set((await columnBlocks.forTable(connectionId, table)).byColumn.keys()),
       publicBases: () => destinationResolver.publicBases(),
+      // A film on the video service, by the record and column it was uploaded for.
+      videoOf: (id) => videoRepo(meta).findById(id),
     }),
   });
   /*
@@ -4075,6 +4093,43 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             claimMembershipEvent({ meta, subscriptionFor: subscriptionLookup, enqueue: (job) => jobs.enqueue(job), onDecline: (address) => cardTesting.noteAddressDecline(address, 1) }, input),
         }),
       );
+      // The video service: a lesson editor's upload for one record's column, and where the service calls back.
+      if (video !== undefined) {
+        await api.register(
+          videoRoutes({
+            video,
+            tableIdOf: (connectionId, table) => tableIdOf(meta, connectionId, table),
+            columnOf: async (connectionId, tableId, column) => {
+              const view = await factsViewFor(meta, connectionId);
+              if (view === null || !view.model.tables.some((one) => one.id === tableId)) return null;
+              // A film goes only in a file column: one a page plays (`media`), judged as its files are.
+              const found = view.table(tableId).columns.get(column);
+              return found === undefined || found.file === undefined ? null : { name: column };
+            },
+            // The record there, and one the person's role reaches for this action.
+            meta,
+            storage,
+            publicOrigin: env.ADMINIUM_PUBLIC_ORIGIN,
+            secret: env.ADMINIUM_SECRET,
+            reachesRecord: async (request, record, action) => {
+              const view = await factsViewFor(meta, record.connectionId);
+              if (view === null || !view.model.tables.some((one) => one.id === record.table)) return false;
+              const table = view.table(record.table);
+              let pk;
+              try {
+                pk = parseRecordId(table, record.recordId);
+              } catch {
+                return false;
+              }
+              const limits = await rowLimitContextOf(meta, await app.rbac.resolve(request), record.connectionId, view.model);
+              const { db } = await manager.data(record.connectionId);
+              const found = limits === null ? await fetchByPk(db, table, pk) : await fetchVisible(limits, db, table, pk, action);
+              return found !== undefined;
+            },
+          }),
+        );
+        await api.register(videoWebhookRoutes({ video, meta, storage, secret: env.ADMINIUM_SECRET }));
+      }
       // Where a carrier calls back about a parcel: no session, the token in its address is the gate.
       await api.register(shippingWebhookRoutes({ meta, manifests: appManifests, secret: env.ADMINIUM_SECRET, enqueue: (input) => jobs.enqueue(input) }));
       // Where a mail service tells of bounces, spam reports and its own unsubscribes: no session, its own proof is the gate.
@@ -5980,6 +6035,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         await api.register(publicRoutes({
         env,
         meta,
+        video,
         mailFileServed: (fileId) => mailFiles.servedAs(fileId),
         limiter: opts.publicLimiter,
         classrooms: publicClassrooms,
@@ -6541,6 +6597,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
 
     if (trashed > 0 || claimed > 0 || kept > 0 || purged > 0 || failed > 0) {
       app.log.info({ trashed, claimed, kept, purged, failed }, 'files retention sweep');
+    }
+
+    // The films no row holds any more, off the video service (`video/unused.ts`).
+    if (video !== undefined) {
+      const films = await sweepUnusedFilms({ meta, manager, blocks: columnBlocks, video, logger: app.log }, { at, unattachedHours });
+      if (films.marked > 0 || films.removed > 0 || films.failed > 0) app.log.info(films, 'unused films sweep');
     }
   });
 

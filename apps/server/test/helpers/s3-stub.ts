@@ -31,6 +31,10 @@ export interface S3Stub {
   endpoint: string;
   bucket: string;
   objects: Map<string, { body: Buffer; contentType: string }>;
+  /** Multipart uploads begun and not yet completed or aborted, by upload id. */
+  uploads: Map<string, { key: string; contentType: string; parts: Map<number, Buffer> }>;
+  /** Answer the next requests with these statuses (a 503, a 500), one each, before serving any. */
+  failNext: number[];
   /** Every request seen, with the checks that ran on it. */
   log: {
     method: string;
@@ -51,11 +55,15 @@ function xmlError(code: string, message: string): string {
 
 export async function startS3Stub(bucket = 'adminium-test'): Promise<S3Stub> {
   const objects = new Map<string, { body: Buffer; contentType: string }>();
+  const uploads: S3Stub['uploads'] = new Map();
+  const failNext: number[] = [];
+  let uploadSeq = 0;
   const log: S3Stub['log'] = [];
 
   const server: Server = createServer((req, res) => {
     const method = req.method ?? 'GET';
     const path = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/');
+    const query = new URLSearchParams((req.url ?? '').split('?')[1] ?? '');
     // Path-style only: `/<bucket>/<key>`. The virtual-host form is asserted by
     // a URL unit test, which needs no server to prove.
     const prefix = `/${bucket}/`;
@@ -100,6 +108,55 @@ export async function startS3Stub(bucket = 'adminium-test'): Promise<S3Stub> {
       if (!signed) {
         send(403, Buffer.from(xmlError('AccessDenied', 'Request was not signed')));
         return;
+      }
+      const fault = failNext.shift();
+      if (fault !== undefined) {
+        send(fault, Buffer.from(xmlError(fault === 503 ? 'SlowDown' : 'InternalError', 'Try again')));
+        return;
+      }
+
+      // Multipart: begin, a part, complete, abort.
+      if (method === 'POST' && query.has('uploads')) {
+        const id = `up-${String(++uploadSeq)}`;
+        uploads.set(id, { key, contentType: String(req.headers['content-type'] ?? 'application/octet-stream'), parts: new Map() });
+        send(200, Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><InitiateMultipartUploadResult><Bucket>${bucket}</Bucket><Key>${key}</Key><UploadId>${id}</UploadId></InitiateMultipartUploadResult>`));
+        return;
+      }
+      const uploadId = query.get('uploadId');
+      if (uploadId !== null) {
+        const upload = uploads.get(uploadId);
+        if (upload === undefined || upload.key !== key) {
+          send(404, Buffer.from(xmlError('NoSuchUpload', 'The specified upload does not exist.')));
+          return;
+        }
+        if (method === 'PUT') {
+          if (payloadHashMatched === false) {
+            send(400, Buffer.from(xmlError('XAmzContentSHA256Mismatch', 'mismatch')));
+            return;
+          }
+          const n = Number(query.get('partNumber'));
+          upload.parts.set(n, body);
+          send(200, undefined, { etag: `"${createHash('md5').update(body).digest('hex')}"` });
+          return;
+        }
+        if (method === 'POST') {
+          const named = [...body.toString('utf8').matchAll(/<PartNumber>(\d+)<\/PartNumber><ETag>([^<]+)<\/ETag>/g)].map((m) => ({ n: Number(m[1]), etag: m[2]! }));
+          const ordered = named.every((part, i) => i === 0 || part.n > named[i - 1]!.n);
+          const known = named.every((part) => upload.parts.has(part.n) && `"${createHash('md5').update(upload.parts.get(part.n)!).digest('hex')}"` === part.etag.replaceAll('&quot;', '"'));
+          if (named.length === 0 || !ordered || !known) {
+            send(400, Buffer.from(xmlError('InvalidPart', 'One or more of the specified parts could not be found.')));
+            return;
+          }
+          objects.set(key, { body: Buffer.concat(named.map((part) => upload.parts.get(part.n)!)), contentType: upload.contentType });
+          uploads.delete(uploadId);
+          send(200, Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><CompleteMultipartUploadResult><Key>${key}</Key><ETag>"x-${String(named.length)}"</ETag></CompleteMultipartUploadResult>`));
+          return;
+        }
+        if (method === 'DELETE') {
+          uploads.delete(uploadId);
+          send(204);
+          return;
+        }
       }
 
       switch (method) {
@@ -157,6 +214,8 @@ export async function startS3Stub(bucket = 'adminium-test'): Promise<S3Stub> {
     endpoint: `http://127.0.0.1:${String(port)}`,
     bucket,
     objects,
+    uploads,
+    failNext,
     log,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

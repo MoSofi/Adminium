@@ -103,5 +103,8 @@
     "slugTaken": "Another page already has this address.",
     "assistant": "Milo can write a page’s draft, but never publish it or change whether it’s live.",
     "draftFailed": "Milo couldn’t write a page from that. Try again, or describe the page in other words."
-  }
+  },
+  "VIDEO_HOURS_USED_UP": "This school has used its video hours for this month. Add hours on the Billing page, or wait for the new month.",
+  "VIDEO_UNAVAILABLE": "The video service could not be reached. Try again in a minute.",
+  "VIDEO_UNREACHABLE": "The video service cannot reach this file. Keep files in a bucket, or give this server a public address."
 }
