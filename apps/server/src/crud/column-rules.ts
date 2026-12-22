@@ -349,6 +349,8 @@ export interface LinkableSame {
   ownDefault?: unknown;
   /** Both columns hold numbers: compared as numbers, however each database writes them, every digit kept (`exact`) or as the floating-point numbers they are. */
   number?: 'exact' | 'float' | undefined;
+  /** How many places the row's own column keeps of an amount: it is compared as the row will hold it. */
+  places?: number | undefined;
 }
 
 /**
@@ -968,13 +970,16 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
         if (!types.every((type) => type !== undefined && boundKindOf(type) === 'number')) return {};
         return { number: target.view?.model?.dialect === 'sqlite' || types.includes('float') ? 'float' : 'exact' };
       };
+      // SQLite keeps an amount as it is sent; the others round it to the column's places.
+      const placesOf = (ours: EffectiveColumn): Pick<LinkableSame, 'places'> =>
+        ours.logicalType === 'decimal' && typeof ours.numericScale === 'number' && target.view?.model?.dialect !== 'sqlite' ? { places: ours.numericScale } : {};
       for (const pair of pairs) {
         const [own, farColumn] = pair.as.split('.') as [string, string | undefined];
         const ownColumn = columns.find((other) => other.name === own);
         const stored = literalDefault(ownColumn?.default, ownColumn?.logicalType);
         const given = stored === undefined ? {} : { ownDefault: stored };
         if (ownColumn === undefined) sides = false;
-        else if (farColumn === undefined) same.push({ column: pair.column, own, ...given, ...asNumbers(pair.column, ownColumn.logicalType) });
+        else if (farColumn === undefined) same.push({ column: pair.column, own, ...given, ...asNumbers(pair.column, ownColumn.logicalType), ...placesOf(ownColumn) });
         else {
           const hop = linkOf(own);
           const far = hop === undefined ? undefined : target.view?.model?.tables.find((table) => table.id === hop.to.tableId);

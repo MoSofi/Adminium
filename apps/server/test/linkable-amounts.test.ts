@@ -92,6 +92,26 @@ for (const [dialect, reachable] of LEGS) {
       await s.rows('UPDATE fees_rates SET amount = 120 WHERE id = 1');
     });
 
+    it.skipIf(dialect === 'sqlite')('compares an amount as the row will hold it: rounded to its places', async () => {
+      await s.rows(`INSERT INTO fees_rates (id, amount, short) VALUES (5, 33.3333, NULL), (6, 1, NULL)`);
+      for (const amount of ['33.333333', 33.333333, '33.33325', '3333.33333e-2']) expect(await make({ amount, rate_id: 5 }), String(amount)).toBe('ok');
+      for (const amount of ['33.33335', '33.33324']) expect(await make({ amount, rate_id: 5 }), amount).toBe(refused);
+      expect(await make({ amount: '0.99995', rate_id: 6 })).toBe('ok');
+      expect(await make({ amount: '0.00004', rate_id: 3 })).toBe('ok');
+    });
+
+    it('is not held up by a value of many thousand characters, in the amount or in the link', async () => {
+      const long = '1'.repeat(100_000);
+      for (const value of [`${long}x`, `1.${'0'.repeat(100_000)}1`, `${'0'.repeat(100_000)}x`, long]) {
+        for (const values of [{ amount: value, rate_id: 1 }, { amount: 120, rate_id: value }, { agreed_id: value, other_id: 1 }]) {
+          const from = performance.now();
+          const answer = await make(values);
+          expect(performance.now() - from, `${value.slice(0, 5)} ${Object.keys(values).join()}`).toBeLessThan(1_500);
+          if (value !== long && !value.startsWith('1.')) expect(answer).not.toBe('ok');
+        }
+      }
+    });
+
     it.skipIf(dialect === 'sqlite')('keeps every digit of a large amount', async () => {
       expect(await make({ amount: '123456789012345.6789', rate_id: 4 })).toBe('ok');
       expect(await make({ amount: '123456789012345.6788', rate_id: 4 })).toBe(refused);

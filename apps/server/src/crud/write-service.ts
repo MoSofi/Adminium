@@ -3123,15 +3123,18 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * while its other columns change. An empty link names nothing, and a key
    * that names no row at all is the foreign key's to refuse, so a refusal here
    * tells nothing a row that is not there would not. Refused as the field's
-   * `not-allowed`, naming nothing of the linked row.
+   * `not-allowed`, naming nothing of the linked row. `refused` is what the
+   * columns' own checks said of the values.
    */
-  async function linkableIssues(rules: TableRules | null, action: WriteAction, target: WriteTarget, context: WriteContext, values: Row, stored: Row | null): Promise<FieldIssues | null> {
+  async function linkableIssues(rules: TableRules | null, action: WriteAction, target: WriteTarget, context: WriteContext, values: Row, stored: Row | null, refused: FieldIssues | null): Promise<FieldIssues | null> {
     if ((rules?.linkable?.length ?? 0) === 0 || action === 'delete' || context.origin === 'undo') return null;
     let issues: FieldIssues | null = null;
-    const samePair = (pair: LinkableSame, a: unknown, b: unknown): boolean => (pair.number === undefined ? sameValue(a, b) : sameNumber(a, b, pair.number === 'exact'));
+    const samePair = (pair: LinkableSame, a: unknown, b: unknown): boolean => (pair.number === undefined ? sameValue(a, b) : sameNumber(a, b, pair.number === 'exact', pair.places));
     /** Whether this write sets a column to something other than what the row holds. */
     const moves = (column: string): boolean => Object.prototype.hasOwnProperty.call(values, column) && (stored === null || !sameValue(values[column], stored[column]));
     for (const rule of rules!.linkable!) {
+      // A value refused for itself is compared with nothing: the write is refused as it is, and the value may be anything.
+      if (refused !== null && [rule.column, ...rule.same.map((pair) => pair.own)].some((column) => refused[column] !== undefined)) continue;
       // Judged when the link moves; with `same`, also when what the row's side reads moves (a visit moved to another deal).
       if (!moves(rule.column) && !rule.same.some((pair) => moves(pair.own) && !(stored !== null && pair.far === undefined && samePair(pair, values[pair.own], stored[pair.own])))) continue;
       const value = Object.prototype.hasOwnProperty.call(values, rule.column) ? values[rule.column] : stored?.[rule.column];
@@ -3258,11 +3261,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     if (geo !== null) values = geo.values;
     // A leave policy's days a year below its country's floor, said in plain words.
     const allowance = allowanceRefusal(target, action, values, stored);
+    const own = checkRow(judged, action, values, { dialect: target.dialect, stored, columns: target.table.columns });
     const issues = mergeIssues(
-      mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowance?.fields ?? null), checkRow(judged, action, values, { dialect: target.dialect, stored, columns: target.table.columns })), await boundIssues(rules, action, target, context, values, stored)),
+      mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowance?.fields ?? null), own), await boundIssues(rules, action, target, context, values, stored)),
       mergeIssues(
         mergeIssues(await linkIssues(rules, action, target, context, values, mapError, stored), action === 'delete' ? null : reservedIssue(rules, values)),
-        mergeIssues(await linkableIssues(rules, action, target, context, values, stored), await fileIssues(action, target, context, values, stored)),
+        mergeIssues(await linkableIssues(rules, action, target, context, values, stored, own), await fileIssues(action, target, context, values, stored)),
       ),
     );
     if (issues !== null) {
@@ -4920,12 +4924,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           out.push(null);
           continue;
         }
+        const own = checkRow(judgedBy(rules, target, context), action, values, { dialect: target.dialect, columns: target.table.columns });
         const issue = mergeIssues(
-          mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowanceRefusal(target, action, values, checkOpts?.stored?.[index] ?? null)?.fields ?? null), checkRow(judgedBy(rules, target, context), action, values, { dialect: target.dialect, columns: target.table.columns })), await boundIssues(rules, action, target, context, values, null)),
+          mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowanceRefusal(target, action, values, checkOpts?.stored?.[index] ?? null)?.fields ?? null), own), await boundIssues(rules, action, target, context, values, null)),
           mergeIssues(
             mergeIssues(await linkIssues(rules, action, target, context, values), action === 'delete' ? null : reservedIssue(rules, values)),
             // A change judged here (an import's preview of a hooked table) is judged against the row it matched.
-            mergeIssues(await linkableIssues(rules, action, target, context, values, checkOpts?.stored?.[index] ?? null), await fileIssues(action, target, context, values, checkOpts?.stored?.[index] ?? null)),
+            mergeIssues(await linkableIssues(rules, action, target, context, values, checkOpts?.stored?.[index] ?? null, own), await fileIssues(action, target, context, values, checkOpts?.stored?.[index] ?? null)),
           ),
         );
         // An intro offer added to an order that stands, or in a file of lines: sold with its order alone.
@@ -6430,11 +6435,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (late != null) return { values: brand(worked), issues: late as FieldIssues };
         }
         const judged = judgedBy(rules, target, context);
+        const own = checkRow(judged, action, worked, { dialect: target.dialect, stored: record, columns: target.table.columns });
         const issues = mergeIssues(
-          mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowanceRefusal(target, action, worked, record)?.fields ?? null), checkRow(judged, action, worked, { dialect: target.dialect, stored: record, columns: target.table.columns })), await boundIssues(rules, action, target, context, worked, record)),
+          mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowanceRefusal(target, action, worked, record)?.fields ?? null), own), await boundIssues(rules, action, target, context, worked, record)),
           mergeIssues(
             mergeIssues(await linkIssues(rules, action, target, context, worked, undefined, record), action === 'delete' ? null : reservedIssue(rules, worked)),
-            mergeIssues(await linkableIssues(rules, action, target, context, worked, record ?? null), await fileIssues(action, target, context, worked, record ?? null)),
+            mergeIssues(await linkableIssues(rules, action, target, context, worked, record ?? null, own), await fileIssues(action, target, context, worked, record ?? null)),
           ),
         );
         // A refused row is not written, so it is given no number.

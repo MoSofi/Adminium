@@ -22,6 +22,7 @@ const id = { ref: 'id', type: 'int', role: 'pk' };
 
 function shop(): Record<string, unknown> {
   const manifest = invoicingManifest([
+    { ref: 'packs', columns: [id, { ref: 'qty', type: 'decimal' }] },
     {
       ref: 'orders',
       columns: [
@@ -32,7 +33,7 @@ function shop(): Record<string, unknown> {
         { ref: 'code', type: 'text', maxLength: 40, nullable: true, rules: { normalize: 'code' } },
         { ref: 'note', type: 'text', nullable: true },
         { ref: 'name', type: 'text', maxLength: 80, nullable: true },
-        { ref: 'qty', type: 'decimal', default: 1 },
+        { ref: 'qty', type: 'decimal', default: 1, rules: { validation: { min: 0, max: 100000 } } },
         { ref: 'seats', type: 'int', nullable: true },
         { ref: 'price', type: 'money', default: 2 },
         { ref: 'amount', type: 'money', nullable: true, rules: { formula: { mul: ['qty', 'price'] } } },
@@ -40,6 +41,7 @@ function shop(): Record<string, unknown> {
         { ref: 'at', type: 'timestamptz', nullable: true },
         { ref: 'extra', type: 'json', nullable: true },
         { ref: 'agreed', type: 'bool', default: false },
+        { ref: 'pack_id', type: 'fk', references: 'packs', nullable: true, rules: { linkable: { same: [{ column: 'qty', as: 'qty' }] } } },
       ],
     },
   ]);
@@ -55,7 +57,7 @@ function shop(): Record<string, unknown> {
       table: 'orders',
       methods: ['POST'],
       humanCheck: true,
-      writable: ['email', 'phone', 'site', 'code', 'note', 'name', 'qty', 'seats', 'day', 'at', 'extra', 'agreed'],
+      writable: ['email', 'phone', 'site', 'code', 'note', 'name', 'qty', 'seats', 'day', 'at', 'extra', 'agreed', 'pack_id'],
       select: ['id', 'amount'],
       anonymous: { perValue: { columns: ['email', 'phone'], n: 20 }, plainText: ['name'] },
     },
@@ -86,6 +88,7 @@ describe.each(LEGS)('a value made to be slow is answered at once — %s', (diale
   beforeAll(async () => {
     if (!available) return;
     h = await installInvoicing(dialect, shop());
+    await h.rows(`insert into shop_packs (id, qty) values (1, 12)`);
     served = await servePublic(h, (h.reply['publicAccess'] as { keyId: string }).keyId);
   }, 180_000);
   afterAll(async () => {
@@ -109,12 +112,18 @@ describe.each(LEGS)('a value made to be slow is answered at once — %s', (diale
     expect(Number((JSON.parse(made.body) as { data: { amount: unknown } }).data.amount)).toBe(3);
   });
 
+  it.runIf(available)('holds a quantity to the pack it names', async () => {
+    expect((await post({ qty: '12.0', pack_id: 1 })).status).toBe(201);
+    expect((await post({ qty: '11', pack_id: 1 })).status).toBeGreaterThanOrEqual(400);
+  });
+
   it.runIf(available).each(SLOW)(
     '%s, in every column',
     async (_what, value) => {
       const slow: string[] = [];
       for (const column of ['email', 'phone', 'site', 'code', 'note', 'name', 'qty', 'seats', 'day', 'at', 'extra', 'agreed']) {
-        const answer = await post({ [column]: value });
+        // A quantity is compared with the pack's too: the one check that reads a value next to another row's.
+        const answer = await post(column === 'qty' ? { qty: value, pack_id: 1 } : { [column]: value });
         expect(answer.status, `${column}: ${answer.body}`).toBeLessThan(500);
         if (answer.took > AT_ONCE_MS) slow.push(`${column}: ${answer.took.toFixed(0)} ms`);
       }
