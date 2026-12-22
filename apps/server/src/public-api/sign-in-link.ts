@@ -336,6 +336,8 @@ export interface SignInLinkDeps {
   hostFor?: ((appKey: string) => Promise<string | undefined>) | undefined;
   /** An address that is one of this install's own (a mailbox a desk reads, its reply addresses): never sent a link, as if nobody had it. */
   ownAddress?: ((address: string) => Promise<boolean>) | undefined;
+  /** Asked of an address nobody has, once its answer is given and its asking counted: a child's sign-in that waits for it is sent again (`child-login.ts`). */
+  waiting?: ((asked: { keyed: KeyedScope; identity: LinkIdentity; view: SnapshotView; table: ResolvedTable; address: string; locale: string; surface: string; now: number }) => Promise<void>) | undefined;
   logger?: { warn(obj: Record<string, unknown>, msg?: string): void; info(obj: Record<string, unknown>, msg?: string): void } | undefined;
   now?: () => number;
 }
@@ -429,7 +431,11 @@ export async function runSignInLinkJob(deps: SignInLinkDeps, job: SignInLinkJob)
     },
     now,
   );
-  if (person === null) return;
+  if (person === null) {
+    // The decoy above stands as for any stranger: a code typed is answered the same whether an invitation waits or not.
+    await deps.waiting?.({ keyed, identity, view, table, address, locale: job.locale, surface, now });
+    return;
+  }
 
   /*
    * From here a failure sends nothing and closes nothing: the real link stays
@@ -483,7 +489,7 @@ export async function openLink(input: {
 }): Promise<{ challenge: PublicChallenge; person: Row } | { challenge: PublicChallenge; person: Row | null; invited: string } | null> {
   const challenge = await liveLinkChallenge({ meta: input.deps.meta, keyId: input.keyId, token: input.token, now: input.now });
   if (challenge === null) return null;
-  if (challenge.purpose === INVITE_LINK_PURPOSE) return inviteOfChallenge(input, challenge);
+  if (challenge.purpose === INVITE_LINK_PURPOSE || challenge.purpose === OWN_ACCOUNT_PURPOSE) return inviteOfChallenge(input, challenge);
   // A child's own sign-in is opened by its own reading (`child-login.ts`), never as a link of somebody on file.
   if (challenge.purpose === CHILD_LINK_PURPOSE) return null;
   return personOfChallenge(input, challenge);
@@ -497,7 +503,7 @@ export async function openLink(input: {
  */
 export async function liveLinkChallenge(input: { meta: MetaDb; keyId: string; token: string; now: number }): Promise<PublicChallenge | null> {
   const challenge = await publicChallengesRepo(input.meta).findByTokenHash(hashLinkToken(input.token));
-  if (challenge === null || !(OPENING_PURPOSES.has(challenge.purpose) || challenge.purpose === INVITE_LINK_PURPOSE || challenge.purpose === CHILD_LINK_PURPOSE) || challenge.keyId !== input.keyId) return null;
+  if (challenge === null || !(OPENING_PURPOSES.has(challenge.purpose) || challenge.purpose === INVITE_LINK_PURPOSE || challenge.purpose === CHILD_LINK_PURPOSE || challenge.purpose === OWN_ACCOUNT_PURPOSE) || challenge.keyId !== input.keyId) return null;
   if (challenge.consumedAt !== null || challenge.expiresAt <= input.now) return null;
   return challenge;
 }
@@ -506,6 +512,8 @@ export async function liveLinkChallenge(input: { meta: MetaDb; keyId: string; to
 const INVITE_LINK_PURPOSE = 'invite';
 /** A child's own sign-in (`child-login.ts`). */
 const CHILD_LINK_PURPOSE = 'child-login';
+/** An account of one's own, offered beside a child's sign-in that waits for the address: it carries the address, as an invitation does. */
+export const OWN_ACCOUNT_PURPOSE = 'own-account';
 
 /**
  * The address an invitation was sent to, and the person on file with it, or

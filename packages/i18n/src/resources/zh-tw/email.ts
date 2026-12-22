@@ -1608,5 +1608,16 @@ export default {
     "action": "開啟 {appName}",
     "used": "已經被使用了？請聯絡我們，我們會處理。",
     "footer": "{appName}"
+  },
+  "childLoginAgain": {
+    "name": "孩子自己的登入（重新傳送）",
+    "subject": "登入 {appName}",
+    "preheader": "有一個登入正在等您確認。",
+    "heading": "有一個登入正在等您確認",
+    "why": "有人要求使用此電子郵件地址登入 {appName}。",
+    "own": "您不認識對方，或想要自己的帳戶？那就建立一個。等待中的登入將隨之結束。",
+    "ownAction": "建立我自己的帳戶",
+    "notice": "每個連結只能使用一次。不是您本人要求的？忽略此郵件即可，不會有任何變化。",
+    "footer": "{appName}"
   }
 } as const;

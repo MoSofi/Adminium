@@ -60,6 +60,7 @@ export const INSTANCE_SYSTEM_EMAIL_KEYS = [
   'surface-invite',
   'child-login',
   'child-login-asked',
+  'child-login-again',
   'details-deleted',
   'payment-link',
   'payment-receipt',

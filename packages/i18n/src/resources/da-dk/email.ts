@@ -1608,5 +1608,16 @@ export default {
     "action": "Åbn {appName}",
     "used": "Er det allerede brugt? Så kontakt os, og vi retter det.",
     "footer": "{appName}"
+  },
+  "childLoginAgain": {
+    "name": "Et barns eget login, sendt igen",
+    "subject": "Log ind hos {appName}",
+    "preheader": "Et login venter på dig.",
+    "heading": "Et login venter på dig",
+    "why": "Nogen bad om at logge ind hos {appName} med denne e-mailadresse.",
+    "own": "Kender du dem ikke, eller vil du have din egen konto? Så opret en. Det, der venter, slutter med det.",
+    "ownAction": "Opret min egen konto",
+    "notice": "Hvert link virker én gang. Var det ikke dig? Se bort fra denne e-mail, så ændres intet.",
+    "footer": "{appName}"
   }
 } as const;

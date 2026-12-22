@@ -1598,5 +1598,16 @@
     "action": "Ouvrir {appName}",
     "used": "Déjà utilisé ? Contactez-nous et nous réglerons cela.",
     "footer": "{appName}"
+  },
+  "childLoginAgain": {
+    "name": "Accès personnel d’un enfant, renvoyé",
+    "subject": "Connexion à {appName}",
+    "preheader": "Un accès vous attend.",
+    "heading": "Un accès vous attend",
+    "why": "Quelqu’un a demandé à se connecter à {appName} avec cette adresse e-mail.",
+    "own": "Vous ne connaissez pas cette personne, ou vous voulez votre propre compte ? Créez-le. Ce qui vous attend prend alors fin.",
+    "ownAction": "Créer mon propre compte",
+    "notice": "Chaque lien fonctionne une fois. Ce n’était pas vous ? Ignorez cet e-mail, rien ne changera.",
+    "footer": "{appName}"
   }
 }

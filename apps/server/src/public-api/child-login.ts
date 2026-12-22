@@ -28,22 +28,37 @@
  * which address, half hidden: whoever finds a session left open cannot do it
  * unseen. Any of them takes it back until it is used ({@link takeBackChildLogin});
  * after that it is the office's to put right.
+ *
+ * ── TYPED ON THE SIGN-IN PAGE INSTEAD ──────────────────────────────────────
+ * A child who types the address there, and does not open the mail, would be
+ * somebody new: an empty account would take the address, and the invitation
+ * find it taken. So while one waits for an address ({@link childLoginsFor}),
+ * no public write makes a person for it, and asking to sign in sends the
+ * invitation once more ({@link sendChildLoginAgain}). The page is answered as
+ * for every address, before anything about it is known, and the asking is
+ * counted as every address's is.
+ *
+ * Whoever reads the mailbox decides, not whoever typed it into an invitation:
+ * the same mail offers an account of their own, which ends what waits. So
+ * nobody keeps an address from its owner by inviting it.
  */
 import { createHash, randomBytes } from 'node:crypto';
 
 import { publicChallengesRepo, settingsRepo, type DsnCrypto, type MetaDb, type PublicChallenge } from '@adminium/meta';
 
 import type { ConnectionManager } from '../connections/manager.js';
-import { childLoginAskedLines, childLoginLines, translatorForLocale } from '../email/builtins.js';
-import { CHILD_LOGIN_ASKED_TEMPLATE_KEY, CHILD_LOGIN_TEMPLATE_KEY, enqueueEmail } from '../email/send.js';
+import { childLoginAgainLines, childLoginAskedLines, childLoginLines, translatorForLocale } from '../email/builtins.js';
+import { CHILD_LOGIN_AGAIN_TEMPLATE_KEY, CHILD_LOGIN_ASKED_TEMPLATE_KEY, CHILD_LOGIN_TEMPLATE_KEY, enqueueEmail } from '../email/send.js';
 import { appContact } from '../outbox/sender.js';
 import { hashAddress, maskAddress, normaliseAddress, plausibleAddress } from './claim-code.js';
 import { linkFreeText } from './plain-text.js';
-import { linkSubject, newLinkToken, openPointer, sealPointer } from './sign-in-link.js';
+import { linkSubject, newLinkToken, openPointer, OWN_ACCOUNT_PURPOSE, sealPointer } from './sign-in-link.js';
 import { INVITE_SENDS_15M, INVITE_SENDS_DAY, INVITE_TTL_DAYS, INVITE_TTL_MS } from './surface-invite.js';
 
 /** The challenge purpose such a link is kept under; and that of the mark each mail leaves on its address. */
 export const CHILD_LOGIN_PURPOSE = 'child-login';
+/** Notes such a link under the address it was sent to. */
+const FOR_PURPOSE = 'child-login-for';
 const SENT_PURPOSE = 'child-login-sent';
 
 /** What a link opens: the child by their key, the address it was sent to, and the guardian who asked. */
@@ -62,6 +77,39 @@ export interface ChildLoginDeps {
   addressSecret: Buffer;
 }
 
+/** Whether an address had as many of these mails as it may for now: a first one and one sent again count alike. */
+const hadEnough = async (challenges: ReturnType<typeof publicChallengesRepo>, mailbox: string, now: number): Promise<boolean> =>
+  (await challenges.sentSince(mailbox, now - 15 * 60_000, SENT_PURPOSE)) >= INVITE_SENDS_15M || (await challenges.sentSince(mailbox, now - 24 * 60 * 60_000, SENT_PURPOSE)) >= INVITE_SENDS_DAY;
+
+/**
+ * How long the link to an account of one's own works: as long as a mail counts towards the day's most, so an address
+ * that is sent no more today has one that works in its mailbox.
+ */
+const OWN_ACCOUNT_TTL_MS = 24 * 60 * 60_000;
+
+/** The way out every one of these mails carries: an account of the reader's own, which ends what waits for the address. */
+async function ownAccountLink(deps: ChildLoginDeps, input: { keyId: string; ref: string; address: string; base: string; surface: string | null; now: number }): Promise<string> {
+  const { token, hash } = newLinkToken();
+  const destinationHash = hashAddress(deps.addressSecret, input.address);
+  await publicChallengesRepo(deps.meta).create(
+    {
+      keyId: input.keyId,
+      ref: input.ref,
+      destinationHash,
+      codeHash: createHash('sha256').update(randomBytes(32)).digest('hex'),
+      expiresAt: input.now + OWN_ACCOUNT_TTL_MS,
+      sessionId: null,
+      purpose: OWN_ACCOUNT_PURPOSE,
+      newDestinationEnc: sealPointer(deps.crypto, input.address),
+      subject: linkSubject(destinationHash),
+      tokenHash: hash,
+      surface: input.surface,
+    },
+    input.now,
+  );
+  return `${input.base}/c#${token}`;
+}
+
 /** Mails the address the link that makes it the child's own; `held`: it had as many as it may for now, or (`silent`) is sent nothing at all. */
 export async function sendChildLogin(
   deps: ChildLoginDeps,
@@ -72,12 +120,12 @@ export async function sendChildLogin(
   const address = normaliseAddress(login.address);
   const destinationHash = hashAddress(deps.addressSecret, address);
   const mailbox = linkSubject(destinationHash);
-  const silent = input.silent || (await challenges.sentSince(mailbox, now - 15 * 60_000, SENT_PURPOSE)) >= INVITE_SENDS_15M || (await challenges.sentSince(mailbox, now - 24 * 60 * 60_000, SENT_PURPOSE)) >= INVITE_SENDS_DAY;
+  const silent = input.silent || (await hadEnough(challenges, mailbox, now));
   if (!silent) await challenges.mark({ keyId: input.keyId, ref: input.ref, sessionId: null, subject: mailbox, purpose: SENT_PURPOSE }, now);
   const subject = childSubject(input.connectionId, input.tableId, login.child);
   await challenges.revokePurpose(subject, CHILD_LOGIN_PURPOSE, now);
   const { token, hash } = newLinkToken();
-  await challenges.create(
+  const made = await challenges.create(
     {
       keyId: input.keyId,
       ref: input.ref,
@@ -94,13 +142,15 @@ export async function sendChildLogin(
     },
     now,
   );
+  await challenges.noteUnder(addressSubject(deps, input, address), FOR_PURPOSE, made, now);
   if (silent) return 'held';
+  const ownLink = await ownAccountLink(deps, { ...input, address });
   const appName = await appNameOf(deps, input);
   // A name typed by a person goes into a stranger's mail only as a name: anything else, and nobody is named.
   const by = input.by !== null && input.by.trim() !== '' && linkFreeText(input.by) ? input.by.trim() : null;
   const send = async (locale: string) => {
     const { t } = await translatorForLocale(deps.meta, locale);
-    return await enqueueEmail({ meta: deps.meta }, { to: address, templateKey: CHILD_LOGIN_TEMPLATE_KEY, locale, vars: { appName, link: `${input.base}/c#${token}`, ...childLoginLines(t, { by }) }, counts: { days: INVITE_TTL_DAYS } });
+    return await enqueueEmail({ meta: deps.meta }, { to: address, templateKey: CHILD_LOGIN_TEMPLATE_KEY, locale, vars: { appName, link: `${input.base}/c#${token}`, ownLink, ...childLoginLines(t, { by }) }, counts: { days: INVITE_TTL_DAYS } });
   };
   if ((await send(input.locale)) !== null) return 'sent';
   return input.locale !== 'en_US' && (await send('en_US')) !== null ? 'sent' : 'no-mail';
@@ -108,6 +158,65 @@ export async function sendChildLogin(
 
 const appNameOf = async (deps: ChildLoginDeps, input: { appKey: string | null; connectionId: string }): Promise<string> =>
   (input.appKey === null ? null : await appContact(deps.meta, deps.manager, input.appKey, input.connectionId))?.name ?? String((await settingsRepo(deps.meta).get('branding.appName')) ?? 'Adminium');
+
+const addressSubject = (deps: Pick<ChildLoginDeps, 'addressSecret'>, at: { connectionId: string; tableId: string }, address: string): string =>
+  `child-for:${createHash('sha256').update(JSON.stringify([at.connectionId, at.tableId, hashAddress(deps.addressSecret, address)])).digest('hex')}`;
+
+/** The sign-ins asked for a child that wait for this address, newest first. The same one question for every address. */
+export async function childLoginsFor(deps: Pick<ChildLoginDeps, 'meta' | 'addressSecret'>, at: { connectionId: string; tableId: string }, address: string, now: number): Promise<PublicChallenge[]> {
+  return await publicChallengesRepo(deps.meta).openUnder(addressSubject(deps, at, address), FOR_PURPOSE, now);
+}
+
+/**
+ * The waiting invitation sent to its address again, because somebody asked to
+ * sign in with it, beside a way to an account of their own. The links sent
+ * before go on working, and this one no longer than they do: asking again and
+ * again keeps nothing waiting. `held`: the address had as many as it may for now.
+ */
+export async function sendChildLoginAgain(
+  deps: ChildLoginDeps,
+  input: { keyId: string; appKey: string | null; ref: string; connectionId: string; tableId: string; waiting: PublicChallenge; login: ChildLogin; by: string | null; base: string; surface: string; locale: string; now: number },
+): Promise<'sent' | 'held' | 'no-mail'> {
+  const challenges = publicChallengesRepo(deps.meta);
+  const { now, login, waiting } = input;
+  const address = normaliseAddress(login.address);
+  const destinationHash = hashAddress(deps.addressSecret, address);
+  const mailbox = linkSubject(destinationHash);
+  if (await hadEnough(challenges, mailbox, now)) return 'held';
+  await challenges.mark({ keyId: input.keyId, ref: input.ref, sessionId: null, subject: mailbox, purpose: SENT_PURPOSE }, now);
+  const { token, hash } = newLinkToken();
+  const made = await challenges.create(
+    {
+      keyId: input.keyId,
+      ref: input.ref,
+      destinationHash,
+      codeHash: createHash('sha256').update(randomBytes(32)).digest('hex'),
+      expiresAt: Number(waiting.expiresAt),
+      sessionId: null,
+      purpose: CHILD_LOGIN_PURPOSE,
+      newDestinationEnc: sealPointer(deps.crypto, JSON.stringify({ ...login, address } satisfies ChildLogin)),
+      subject: childSubject(input.connectionId, input.tableId, login.child),
+      tokenHash: hash,
+      surface: input.surface,
+    },
+    now,
+  );
+  await challenges.noteUnder(addressSubject(deps, input, address), FOR_PURPOSE, made, now);
+  const ownLink = await ownAccountLink(deps, { ...input, address });
+  const appName = await appNameOf(deps, input);
+  const by = input.by !== null && input.by.trim() !== '' && linkFreeText(input.by) ? input.by.trim() : null;
+  const send = async (locale: string) => {
+    const { t } = await translatorForLocale(deps.meta, locale);
+    return await enqueueEmail({ meta: deps.meta }, { to: address, templateKey: CHILD_LOGIN_AGAIN_TEMPLATE_KEY, locale, vars: { appName, link: `${input.base}/c#${token}`, ownLink, ...childLoginAgainLines(t, { by }) } });
+  };
+  return (await send(input.locale)) !== null || (input.locale !== 'en_US' && (await send('en_US')) !== null) ? 'sent' : 'no-mail';
+}
+
+/** Ends every sign-in that waits for an address: its owner made an account of their own. */
+export async function endChildLoginsFor(deps: Pick<ChildLoginDeps, 'meta' | 'addressSecret'>, at: { connectionId: string; tableId: string }, address: string, now: number): Promise<void> {
+  const challenges = publicChallengesRepo(deps.meta);
+  for (const one of await childLoginsFor(deps, at, address, now)) await challenges.consume(one.id, now);
+}
 
 /** Tells each guardian that a sign-in was asked for, whether or not anything was sent. Answers how many mails were queued. */
 export async function tellGuardians(deps: ChildLoginDeps, input: { appKey: string | null; connectionId: string; guardians: readonly { address: string; locale: string }[]; child: string | null; address: string; page: string }): Promise<number> {
