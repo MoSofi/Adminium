@@ -505,14 +505,16 @@ jobs:
     #                      dispatch 46858520202 lost one shard at 40 (that last
     #                      one seconds after its final file passed, while it
     #                      wrote its coverage). On 2026-12-21 five shards took 43-59
-    #                      minutes there and two runs lost one at 60, so seven.
+    #                      minutes there and two runs lost one at 60, so seven:
+    #                      28-36 on 2026-12-22.
     #   meta/dashboard 80  dashboard takes about 13. Meta's nightly took 38
     #                      minutes on 2026-11-20, 61 on 2026-12-21 and was cut
     #                      at 80 the day after: each new table and migration
     #                      made every test slower. Its tests now empty only the
     #                      tables that hold something, and start from a copy of
-    #                      a prepared store (packages/meta/test/helpers/db.ts):
-    #                      look there before giving it shards or minutes.
+    #                      a prepared store (packages/meta/test/helpers/db.ts),
+    #                      which made it 42: look there before giving it
+    #                      shards or minutes.
     #
     # If a server shard nears its limit, first refresh the timings it is dealt
     # by (scripts/shard-timings.mjs), then add a shard (a matrix entry, `shards`
