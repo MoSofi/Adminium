@@ -1,5 +1,11 @@
 # @adminium/add-on-contracts
 
+## 0.4.10
+
+### Patch Changes
+
+- @adminium/site@0.4.10
+
 ## 0.4.9
 
 ### Patch Changes

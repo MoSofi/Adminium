@@ -205,6 +205,7 @@ export default {
       "pastDue": "Forfaldne medlemskaber i {app}: {n}.",
       "stuck": "Hændelser om medlemskaber, der ikke kunne afregnes: {n}.",
       "chargedAfter": "Medlemskaber i {app}, som PayPal blev ved med at opkræve efter opsigelsen: {n}. De er nu endeligt opsagt, og intet er refunderet. Se Betalinger → Medlemskaber, og betal det tilbage, der er opkrævet efter hver opsigelse.",
+      "selfDeleted": "Medlemskaber i {app}, der stadig opkræves, selv om den, der betaler, selv har slettet sine oplysninger: {n}. Personen kan ikke længere logge ind og opsige. Intet er opsagt eller refunderet. Se Betalinger → Medlemskaber, opsig hvert af dem, og betal det tilbage, der er opkrævet siden.",
       "refundOwedTitle": "Der skyldes en refundering",
       "refundOwed": "Et medlem af {app} har fortrudt, og betalingstjenesten gav ikke {amount} tilbage. Betal beløbet på en anden måde, f.eks. ved bankoverførsel, senest {date}.",
       "pauseFeeOwed": "En pause hos {app} blev taget tilbage, før den begyndte, og betalingstjenesten gav ikke gebyret på {amount} tilbage. Betal det på en anden måde, f.eks. ved bankoverførsel.",
@@ -359,6 +360,7 @@ export default {
     "look": {
       "amount": "En periode blev opkrævet et andet beløb end den pris, dette medlemskab beholder.",
       "chargedAfter": "PayPal blev ved med at opkræve, efter at medlemmet havde opsagt. Medlemskabet er nu endeligt opsagt. Betal det tilbage, der er opkrævet efter opsigelsen.",
+      "selfDeleted": "Den, der betaler, har selv slettet sine oplysninger, og betalingstjenesten blev ved med at opkræve. Personen kan ikke længere logge ind og opsige. Opsig medlemskabet, og betal det tilbage, der er opkrævet siden den dag: Dagen står i aktivitetsloggen. Adminium har hverken opsagt eller refunderet noget.",
       "binding": "Abonnementet hos betalingstjenesten er ikke det, dette medlemskab blev tegnet med. Medlemmet har ingen adgang, før nogen har set på det.",
       "discounted": "Der gælder en rabat hos betalingstjenesten. Medlemmet har ingen adgang, før nogen har set på det.",
       "foreign": "Abonnementet blev ændret hos betalingstjenesten på en måde, Adminium aldrig gør. Medlemmet har ingen adgang, før nogen har set på det.",

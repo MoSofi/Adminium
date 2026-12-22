@@ -20,6 +20,12 @@ The identity entry names what is emptied:
 - **Only a mailbox proved moments ago.** The session must be verified, and must have pressed a
   sign-in link or typed a code in the last 10 minutes. Otherwise `403` `PUBLIC_CODE_STEP_UP`, and
   the page asks for a new sign-in link first.
+- **Not while they pay for a membership.** From 0.4.10, the delete is refused `409`
+  `PUBLIC_MEMBERSHIP_RUNNING` while a membership they pay for goes on, their own or a child's:
+  afterwards they could not open the page that cancels it. Nothing is deleted. Show them the page
+  where they cancel, then let them try again. A membership cancelled for the end of its paid time
+  does not stand in the way, nor a trial without a card. An erasure by staff is not refused: it
+  cancels the membership for them.
 - **The person's row keeps its key.** Every column in `forget.columns` is emptied (a yes/no that
   cannot be empty is set to no), the address first, so no link or code can sign them in again.
   `stamp` gets the time. The rows that point at the person stay theirs: a ticket still opens at

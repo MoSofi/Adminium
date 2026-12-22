@@ -1,5 +1,11 @@
 # @adminium/meta
 
+## 0.4.10
+
+### Patch Changes
+
+- d74188f: The first shipping labels of a day, bought at the same moment, no longer hit the daily limit early.
+
 ## 0.4.9
 
 ### Patch Changes

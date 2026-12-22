@@ -167,8 +167,8 @@ for (const [dialect, available] of ENGINES) {
         expect(await w.reached(dana, 'deals')).toEqual([1, 2, 5, 7]);
         // Quote 4 hangs off deal 7, which is nobody's; quote 5 hangs off nothing.
         expect(await w.reached(dana, 'quotes')).toEqual([1, 3, 4, 5]);
-        // Ticket 3 has no agent; ticket 4 an agent who is no person.
-        expect(await w.reached(dana, 'tickets')).toEqual([1, 3, 4]);
+        // Ticket 3 has no agent. Ticket 4 has one who has no account: theirs all the same, and not everybody's to read.
+        expect(await w.reached(dana, 'tickets')).toEqual([1, 3]);
         // Delivery 3 has no crew; delivery 4 a crew with nobody in it.
         expect(await w.reached(dana, 'deliveries')).toEqual([3, 4]);
         await w.take('dana', 'inbox');

@@ -663,6 +663,12 @@ export async function assertStaffColumns(ctx: RowLimitContext | null, meta: Meta
    * to take because they also read every won one.
    */
   const reachesWhole = (row: Row): boolean => (reaches ?? []).some((reach) => reach.reach === 'all' && (reach.while === undefined || reach.while.in.some((value) => same(value, row[reach.while!.column]))));
+  /** Whether a stored row, as this write leaves it, holds the value the reach asks for. A new row's may still be filled by a rule. */
+  const stillHeld = (reach: RowReach): boolean => {
+    if (reach.while === undefined || before === null) return true;
+    const left = Object.prototype.hasOwnProperty.call(values, reach.while.column) ? values[reach.while.column] : before[reach.while.column];
+    return reach.while.in.some((value) => same(value, left));
+  };
   let holds: boolean | null = null;
   const holdsItself = async (): Promise<boolean> => {
     if (holds !== null) return holds;
@@ -793,14 +799,17 @@ export async function assertStaffColumns(ctx: RowLimitContext | null, meta: Meta
         if (!theirs) refuse(column, 'staff-column');
         continue;
       }
+      // A colleague who has no account yet: somebody else, whom only a way open to anyone lets a limited writer name.
+      if (people.length === 0 && opts.handOver !== true && ways.every((way) => way.set !== 'anyone')) refuse(column, 'staff-column');
       // One way names somebody (or none does): judged below as that way's person, as ever.
       named = people[0]?.named ?? null;
       if (people[0] !== undefined) rule = { ...rule, set: people[0].set };
     }
     if (empty(named)) {
       // Nobody's: a row a limited writer could then not see, unless their reach includes those (or, for a stored row, every
-      // row it is: a reach of every won deal empties the owner of a won deal, not of an open one held another way).
-      if (reaches !== null && !reaches.some((reach) => reach.unowned === true || (reach.reach === 'all' && before === null)) && !(before !== null && reachesWhole(before))) refuse(column, 'staff-column');
+      // row it is: a reach of every won deal empties the owner of a won deal, not of an open one held another way). A reach
+      // of the rows nobody owns only while they are open takes back an open one: judged on the row as it will stand.
+      if (reaches !== null && !reaches.some((reach) => (reach.unowned === true && stillHeld(reach)) || (reach.reach === 'all' && before === null)) && !(before !== null && reachesWhole(before))) refuse(column, 'staff-column');
       continue;
     }
     if (!viaPerson) {

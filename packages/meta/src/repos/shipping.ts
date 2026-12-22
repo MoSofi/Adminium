@@ -355,7 +355,11 @@ export function shippingRepo(meta: MetaDb) {
             .executeTakeFirst();
           if (affected(updated.numUpdatedRows) > 0) return true;
           const row = await db.selectFrom('adminium_shipping_day_labels').select('labels').where('installId', '=', installId).where('day', '=', day).executeTakeFirst();
-          if (row !== undefined) return false;
+          if (row !== undefined) {
+            if (Number(row.labels) >= cap) return false;
+            // Another purchase wrote the day's first label between the two statements above: there is room, so count again.
+            continue;
+          }
           await db.insertInto('adminium_shipping_day_labels').values({ installId, day, labels: 1 }).execute();
           return true;
         } catch (error) {

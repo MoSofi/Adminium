@@ -23,7 +23,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { auditExempt, audited } from '../../audit/coverage.js';
-import { customerFeedSubject, renderCustomerFeed } from '../../calendar/customer-feed.js';
+import { customerFeedSubject, renderCustomerFeed, type CustomerFeedDeps } from '../../calendar/customer-feed.js';
 import { CALENDAR_FEED_PREFIX, feedTargetOf, feedUrl, makeFeedToken, readFeedToken, renderFeed, type FeedDeps } from '../../calendar/feed.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
@@ -44,7 +44,7 @@ const tokenParams = z.object({ '*': z.string().max(2048) });
 const tokenOf = (params: { '*': string }): string => (params['*'].endsWith('.ics') && !params['*'].includes('/') ? params['*'].slice(0, -4) : '');
 
 /** The feed itself: answered on every host, to whoever holds the link. */
-export function calendarFeedDoor(deps: FeedDeps & { leave?: Pick<LeaveFeed, 'render' | 'subject'> | undefined }): FastifyPluginAsyncZod {
+export function calendarFeedDoor(deps: FeedDeps & Pick<CustomerFeedDeps, 'customerKeyOf'> & { leave?: Pick<LeaveFeed, 'render' | 'subject'> | undefined }): FastifyPluginAsyncZod {
   return async (app) => {
     tagRoutes(app, 'public');
     /**

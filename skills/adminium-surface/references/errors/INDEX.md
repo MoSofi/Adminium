@@ -6,8 +6,8 @@
 |---|---|---|
 | `references/errors/overview.md` | Error codes | 455 |
 | `references/errors/the-two-envelopes.md` | The two envelopes | 2266 |
-| `references/errors/public-api-codes.md` | Public API codes | 7646 |
-| `references/errors/public-api-codes-2.md` | Public API codes (part 2) | 3715 |
+| `references/errors/public-api-codes.md` | Public API codes | 7621 |
+| `references/errors/public-api-codes-2.md` | Public API codes (part 2) | 4111 |
 | `references/errors/public-api-codes--a-lost-race.md` | Public API codes — A lost race | 1481 |
 | `references/errors/public-api-codes--full-sold-out-no-room.md` | Public API codes — Full, sold out, no room | 1963 |
 | `references/errors/public-api-codes--too-early-and-too-late.md` | Public API codes — Too early and too late | 1481 |

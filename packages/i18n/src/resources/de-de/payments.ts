@@ -205,6 +205,7 @@ export default {
       "pastDue": "Überfällige Mitgliedschaften von {app}: {n}.",
       "stuck": "Ereignisse zu Mitgliedschaften, die nicht verbucht werden konnten: {n}.",
       "chargedAfter": "Mitgliedschaften von {app}, für die PayPal nach der Kündigung weiter abgebucht hat: {n}. Sie sind jetzt endgültig gekündigt; erstattet wurde nichts. Sehen Sie unter Zahlungen → Mitgliedschaften nach und zahlen Sie zurück, was nach der jeweiligen Kündigung abgebucht wurde.",
+      "selfDeleted": "Mitgliedschaften von {app}, für die weiter abgebucht wird, obwohl die zahlende Person ihre Daten selbst gelöscht hat: {n}. Sie kann sich nicht mehr anmelden, um zu kündigen. Es wurde nichts gekündigt oder erstattet. Sehen Sie unter Zahlungen → Mitgliedschaften nach, kündigen Sie jede davon und zahlen Sie zurück, was seitdem abgebucht wurde.",
       "refundOwedTitle": "Eine Rückzahlung steht aus",
       "refundOwed": "Ein Mitglied von {app} hat widerrufen, und der Zahlungsdienst hat {amount} nicht zurückgezahlt. Zahlen Sie den Betrag bis {date} auf anderem Weg zurück, etwa per Überweisung.",
       "pauseFeeOwed": "Eine Pause bei {app} wurde vor ihrem Beginn zurückgenommen, und der Zahlungsdienst hat die Gebühr von {amount} nicht zurückgezahlt. Zahlen Sie sie auf anderem Weg zurück, etwa per Überweisung.",
@@ -359,6 +360,7 @@ export default {
     "look": {
       "amount": "Ein Zeitraum wurde mit einem anderen Betrag berechnet als dem Preis, den diese Mitgliedschaft behält.",
       "chargedAfter": "PayPal hat nach der Kündigung des Mitglieds weiter abgebucht. Die Mitgliedschaft ist jetzt endgültig gekündigt. Zahlen Sie zurück, was nach der Kündigung abgebucht wurde.",
+      "selfDeleted": "Die zahlende Person hat ihre Daten selbst gelöscht, und der Zahlungsdienst hat weiter abgebucht. Sie kann sich nicht mehr anmelden, um zu kündigen. Kündigen Sie die Mitgliedschaft und zahlen Sie zurück, was seit diesem Tag abgebucht wurde: Der Tag steht im Aktivitätsprotokoll. Adminium hat nichts gekündigt oder erstattet.",
       "binding": "Das Abonnement beim Zahlungsdienst ist nicht das, mit dem diese Mitgliedschaft abgeschlossen wurde. Das Mitglied hat keinen Zugang, bis jemand nachsieht.",
       "discounted": "Beim Zahlungsdienst gilt ein Rabatt. Das Mitglied hat keinen Zugang, bis jemand nachsieht.",
       "foreign": "Das Abonnement wurde beim Zahlungsdienst auf eine Weise geändert, die Adminium nie vornimmt. Das Mitglied hat keinen Zugang, bis jemand nachsieht.",
