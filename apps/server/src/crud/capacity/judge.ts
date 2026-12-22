@@ -51,6 +51,7 @@
 import { sql, type RawBuilder } from 'kysely';
 
 import { ConflictError, ValidationFailedError } from '../../errors.js';
+import { figureFrom, type RefusalSource } from '../refusal-table.js';
 import type { Row } from '../mask.js';
 import type { ResolvedTable } from '../identifiers.js';
 import { readDay, readInstant } from '../moments.js';
@@ -711,7 +712,22 @@ function fullRefusal(rule: Rule, t: Tally, culprit: Judged): ConflictError {
     ...usedUpOf(rule.table, column),
   };
   const message = rule.kind === 'slot' ? 'That time is full.' : rule.kind === 'parent' ? 'That is sold out.' : 'There is no room on those nights.';
-  return new ConflictError(message, 'CAPACITY_FULL', details);
+  return figureFrom(new ConflictError(message, 'CAPACITY_FULL', details), poolSources(rule, t.ask));
+}
+
+/**
+ * The rows a full pool's figure is read from beside the rows it counts: the
+ * same ones the desk's counts ask a reader for (`counts.ts`) — the pool's own
+ * row, or the wider one's; a night's rooms and the rooms out of service.
+ */
+function poolSources(rule: Rule, ask: PoolAsk): RefusalSource[] {
+  if (rule.kind === 'slot') return [];
+  const via = rule.kind === 'night' || ask.part === 'p' ? rule.via : (rule.also.find((wider) => wider.part === ask.part)?.via ?? null);
+  const out: RefusalSource[] = via === null ? [] : [{ table: via.table.id, row: { column: via.key, value: ask.key } }];
+  if (rule.kind === 'parent') return out;
+  if (rule.pool.kind === 'count') out.push({ table: rule.pool.table });
+  if (rule.outOfService !== null) out.push({ table: rule.outOfService.table });
+  return out;
 }
 
 /** Refuse a row that would take its owner past the most one owner may take of one pool. */
