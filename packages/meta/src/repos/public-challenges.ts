@@ -306,6 +306,26 @@ export function publicChallengesRepo(meta: MetaDb) {
         .execute();
     },
 
+    /** Notes a row's key under a subject, for as long as it says; the newest is read back. */
+    async noteKey(subject: string, purpose: string, input: { keyId: string; key: string; expiresAt: number }, at: number = Date.now()): Promise<void> {
+      await this.noteUnder(subject, purpose, { id: input.key, keyId: input.keyId, expiresAt: input.expiresAt }, at);
+    },
+
+    async notedKey(subject: string, purpose: string, at: number = Date.now()): Promise<string | null> {
+      const row = await db.selectFrom('adminium_public_challenges').select('ref').where('subject', '=', subject).where('purpose', '=', purpose).where('expiresAt', '>', at).orderBy('createdAt', 'desc').orderBy('id', 'desc').limit(1).executeTakeFirst();
+      return row?.ref ?? null;
+    },
+
+    /** Whether a challenge is open still: not used, not taken back, not set aside. */
+    async stillOpen(id: string): Promise<boolean> {
+      return (await db.selectFrom('adminium_public_challenges').select('id').where('id', '=', id).where('consumedAt', 'is', null).where('clearedAt', 'is', null).executeTakeFirst()) !== undefined;
+    },
+
+    /** Sets a challenge aside: it opens nothing and waits for nobody, and whoever made it still sees it as made. */
+    async setAside(id: string, at: number = Date.now()): Promise<void> {
+      await db.updateTable('adminium_public_challenges').set({ clearedAt: at }).where('id', '=', id).execute();
+    },
+
     /** The challenges noted under a subject that are open still, newest first. One statement, whether there are any or none. */
     async openUnder(subject: string, purpose: string, at: number = Date.now()): Promise<PublicChallenge[]> {
       return await db
@@ -315,6 +335,7 @@ export function publicChallengesRepo(meta: MetaDb) {
         .where('note.subject', '=', subject)
         .where('note.purpose', '=', purpose)
         .where('c.consumedAt', 'is', null)
+        .where('c.clearedAt', 'is', null)
         .where('c.expiresAt', '>', at)
         .orderBy('c.createdAt', 'desc')
         .orderBy('c.id', 'desc')
