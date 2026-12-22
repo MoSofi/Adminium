@@ -171,6 +171,8 @@ export interface ColumnFill {
 export interface ColumnCheck {
   column: string;
   logicalType: LogicalType;
+  /** On SQLite, what the app or the add-on that made the column says it holds. */
+  installedAs?: 'number' | 'boolean' | 'json';
   /** Values the DATABASE fixes: a native enum, MySQL `enum()`, a parsed CHECK. */
   enumValues?: readonly string[];
   /**
@@ -999,6 +1001,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
           ? column.options.values.map((item) => item.value)
           : target.view?.optionLists?.get(column.options.list);
     const check: ColumnCheck = { column: column.name, logicalType: column.logicalType };
+    if (column.installedAs !== undefined) check.installedAs = column.installedAs;
     if (values !== undefined) check.enumValues = values;
     if (options !== undefined) check.options = options;
     if (column.requiredByRule === true) check.requiredByRule = true;
@@ -1023,6 +1026,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
       check.requiredByRule === true ||
       check.requiredWhen !== undefined ||
       check.validation !== undefined ||
+      check.installedAs !== undefined ||
       checkableType(column.logicalType)
     ) {
       checks.push(check);
@@ -1552,7 +1556,8 @@ export function fillRow(
 /**
  * What each engine refuses on its own. SQLite's dynamic typing accepts almost
  * anything, so checking a shape it tolerates would refuse a write that
- * succeeds there today.
+ * succeeds there today. The columns an app or an add-on made there are the
+ * exception: {@link installedIssue}.
  */
 function enforces(dialect: Dialect, what: 'number' | 'boolean' | 'json' | 'uuid'): boolean {
   if (dialect === 'sqlite') return false;
@@ -1581,6 +1586,24 @@ function numberIssue(value: unknown): FieldIssue | null {
 /** A yes or a no, in any spelling {@link booleanOf} reads — and the write path stores as the answer it names. */
 function booleanIssue(value: unknown): FieldIssue | null {
   return booleanOf(value) === null ? { code: 'invalid' } : null;
+}
+
+/**
+ * A value for a column an app or an add-on made on SQLite: held to the type
+ * its file gives it, as Postgres and MySQL hold it by themselves. A text in an
+ * amount would otherwise be kept, and count as nothing in every total.
+ *
+ * What SQLite keeps soundly, or a form sends for "no value", goes on passing:
+ * a blank text (the form's empty box on a column that takes no NULL), and
+ * `true`/`false` for a whole number, which is stored as 1 or 0.
+ */
+function installedIssue(kind: NonNullable<ColumnCheck['installedAs']>, logicalType: LogicalType, value: unknown): FieldIssue | null {
+  if (blank(value)) return null;
+  if (kind === 'boolean') return booleanIssue(value);
+  if (kind === 'json') return jsonIssue(value);
+  if (typeof value === 'boolean' && (logicalType === 'integer' || logicalType === 'bigint' || logicalType === 'boolean')) return null;
+  // An int the app marks as a yes or a no takes the words of one too.
+  return logicalType === 'boolean' ? booleanIssue(value) : numberIssue(value);
 }
 
 function jsonIssue(value: unknown): FieldIssue | null {
@@ -1635,7 +1658,7 @@ function validationIssue(rules: ColumnValidation, value: unknown): FieldIssue | 
   return null;
 }
 
-function issueFor(check: ColumnCheck, value: unknown, dialect: Dialect): FieldIssue | null {
+function issueFor(check: ColumnCheck, value: unknown, dialect: Dialect, unchanged = false): FieldIssue | null {
   if (value === null || value === undefined) return null;
   // A name or a note that may send nobody anywhere: no web or email address, no handle, only so many digits.
   if (check.plainText !== undefined && value !== '' && !linkFreeText(value, check.plainText)) return { code: 'plain-text' };
@@ -1654,6 +1677,7 @@ function issueFor(check: ColumnCheck, value: unknown, dialect: Dialect): FieldIs
   if (check.enumValues !== undefined) {
     return check.enumValues.includes(String(value)) ? null : { code: 'not-allowed' };
   }
+  if (dialect === 'sqlite' && check.installedAs !== undefined && !unchanged) return installedIssue(check.installedAs, check.logicalType, value);
   switch (check.logicalType) {
     case 'integer':
     case 'bigint':
@@ -1888,7 +1912,9 @@ export function checkRow(
       }
     }
     if (!supplied) continue;
-    const issue = issueFor(check, values[check.column], ctx.dialect);
+    // A row SQLite kept with such a value from before can still be changed in its other fields: sent back as it is, it is not judged again.
+    const unchanged = action === 'update' && check.installedAs !== undefined && !changes(values, ctx.stored, check.column);
+    const issue = issueFor(check, values[check.column], ctx.dialect, unchanged);
     if (issue !== null) add(check.column, issue);
   }
   /*
