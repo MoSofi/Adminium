@@ -43,6 +43,7 @@ describe('the booking rule', () => {
     ['a cover that links something else', (b) => (b['membership']['covers'][0]['session'] = 'room_id'), /covers\.0\.session: "sessions\.room_id" is not a link to "kinds"/],
     ['packs with no price rule', (b) => { b['pack'] = {}; b['way']['values']['pack'] = 'pack'; }, /pack: a pack is typed on the booking and spent by its price rule/],
     ['marks counted at no moment', (b) => (b['marks']['at'] = 'counts'), /marks\.at: "marks\.counts" is not a moment/],
+    ['an offer for newcomers told by nobody', (b) => (b['newcomer']['before'][0]['person'] = 'session_id'), /newcomer\.before\.0\.person: "bookings\.session_id" is not a link to "people"/],
     ['a list in no table of the app', (b) => (b['list']['table'] = 'queue'), /list\.session: "queue" is not a table of this app/],
     ['an offer that keeps no spot', (b) => delete b['list']['spot'], /list\.spot: an offer keeps the spot it is for/],
     ['quiet hours that are no time', (b) => (b['list']['quiet']['from'] = { table: 'settings', column: 'gone' }), /list\.quiet\.from: "settings" has no column "gone"/],
@@ -71,6 +72,12 @@ describe('the booking rule', () => {
     ['a guardian who cannot read', (e) => delete e['guardian'], /a guardian who books for a child reads the child's bookings too/],
   ])('refuses %s', (_name, change, message) => {
     expect(said(classStudio({ entry: change }))).toContainEqual(expect.stringMatching(message));
+  });
+
+  it('lets no page say why an intro offer was sold to somebody known', () => {
+    const doc = classStudio();
+    doc['publicAccess'].push({ table: 'orders', methods: ['POST'], select: ['id'], writable: [], claimedBy: { table: 'people', column: 'person_id' }, level: 'verified', humanCheck: true, children: { order_lines: { via: 'order_id', writable: ['product_id', 'intro_reason'], select: ['id'], max: 3 } } });
+    expect(said(doc)).toContainEqual(expect.stringMatching(/publicAccess\.3\.children\.order_lines\.writable: "order_lines\.intro_reason" is why staff sold/));
   });
 
   it('is asked for by its door', () => {

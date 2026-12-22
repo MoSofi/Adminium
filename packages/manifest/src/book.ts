@@ -218,6 +218,26 @@ export const bookSchema = z
       })
       .strict()
       .optional(),
+    /** An offer for newcomers: lines of a sale sold once, to somebody who has bought nothing and never been. */
+    newcomer: z
+      .object({
+        /** The sale's lines: for whom one is (empty: the buyer), its order, and that order's buyer. */
+        table: refSchema,
+        for: refSchema,
+        order: z.object({ column: refSchema, table: refSchema, buyer: refSchema }).strict(),
+        /** Which lines (`intro`), and the column a refusal is told on (what is bought). */
+        when: among,
+        column: refSchema,
+        /** The orders that count as bought, and which of their lines do. */
+        counts: among,
+        lines: conditions(4).optional(),
+        /** A row of these for the person: no newcomer (a booking that stood, a membership). */
+        before: z.array(z.object({ table: refSchema, person: refSchema, where: conditions(4).optional() }).strict()).min(1).max(4),
+        /** A text of the line: why staff sold it all the same. No page writes it. */
+        reason: refSchema,
+      })
+      .strict()
+      .optional(),
     desk: z.object({ reason: refSchema, may: z.array(z.enum(BOOK_OVERRIDES)).min(1).max(BOOK_OVERRIDES.length) }).strict().optional(),
     list: z
       .object({
@@ -497,6 +517,22 @@ export function bookIssues(
       if (typeof value === 'object') column(value.table, value.column, ['marks', name], whole, 'a whole number');
     }
   }
+  const first = book.newcomer;
+  if (first !== undefined) {
+    const at = (...rest: (string | number)[]) => ['newcomer', ...rest];
+    link(first.table, first.for, people, at('for'));
+    link(first.table, first.order.column, first.order.table, at('order', 'column'));
+    link(first.order.table, first.order.buyer, people, at('order', 'buyer'));
+    holds(first.table, first.when, at('when'));
+    column(first.table, first.column, at('column'));
+    holds(first.order.table, first.counts, at('counts'));
+    where(first.table, first.lines, at('lines'));
+    first.before.forEach((one, i) => {
+      link(one.table, one.person, people, at('before', i, 'person'));
+      where(one.table, one.where, at('before', i, 'where'));
+    });
+    column(first.table, first.reason, at('reason'), (c) => c.type === 'text' && c.nullable === true, 'a text that may be empty');
+  }
   if (book.desk !== undefined) column(own, book.desk.reason, ['desk', 'reason'], (c) => c.type === 'text', 'a text');
   const list = book.list;
   if (list !== undefined) {
@@ -544,6 +580,9 @@ export function bookIssues(
 
 interface BookEntryShape {
   table: string;
+  writable?: readonly string[] | undefined;
+  defaults?: Readonly<Record<string, unknown>> | undefined;
+  children?: Readonly<Record<string, Omit<BookEntryShape, 'table' | 'methods'>>> | undefined;
   methods: readonly string[];
   level?: string | undefined;
   claimedBy?: { table: string; column: string; optional?: true | undefined } | undefined;
@@ -554,8 +593,16 @@ interface BookEntryShape {
 /** Everything wrong with the entries over a table with a booking rule: the door is on the person's own read, and nothing else writes the table. */
 export function bookEntryIssues(entries: readonly BookEntryShape[], books: ReadonlyMap<string, Book>): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
+  // Why staff sold an intro offer to somebody known: never a page's to say.
+  const reasons = new Map([...books.values()].flatMap((book) => (book.newcomer === undefined ? [] : [[book.newcomer.table, book.newcomer.reason] as const])));
+  const said = (table: string, entry: Pick<BookEntryShape, 'writable' | 'defaults' | 'children'>, path: (string | number)[]): void => {
+    const reason = reasons.get(table);
+    if (reason !== undefined && ((entry.writable ?? []).includes(reason) || entry.defaults?.[reason] !== undefined)) out.push({ path: [...path, 'writable'], message: `"${table}.${reason}" is why staff sold an intro offer to somebody known: no public entry writes it` });
+    for (const [child, below] of Object.entries(entry.children ?? {})) said(child, below, [...path, 'children', child]);
+  };
   entries.forEach((entry, i) => {
     const at = (...rest: (string | number)[]) => ['publicAccess', i, ...rest];
+    said(entry.table, entry, at());
     const book = books.get(entry.table);
     if (book !== undefined && entry.methods.some((method) => method !== 'GET')) {
       out.push({ path: at('methods'), message: `"${entry.table}" is booked through Adminium's door ("book"): no public entry writes it` });

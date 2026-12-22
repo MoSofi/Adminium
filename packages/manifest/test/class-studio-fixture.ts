@@ -71,6 +71,16 @@ export function studioBook(): Doc {
       plan: { table: 'membership_plans', name: 'name', perWeek: 'per_week', perMonth: 'per_month', aheadDays: 'open_days' },
       covers: [{ everything: { column: 'covers', in: ['all'] }, table: 'plan_kinds', plan: 'plan_id', column: 'kind_id', session: 'kind_id' }],
     },
+    newcomer: {
+      table: 'order_lines',
+      for: 'for_person_id',
+      order: { column: 'order_id', table: 'orders', buyer: 'person_id' },
+      when: { column: 'intro', in: [true] },
+      column: 'product_id',
+      counts: { column: 'state', in: ['open', 'paid'] },
+      before: [{ table: 'bookings', person: 'person_id', where: [{ column: 'state', in: ['booked', 'attended', 'late_cancelled'] }] }, { table: 'memberships', person: 'person_id' }],
+      reason: 'intro_reason',
+    },
     single: { where: [{ column: 'price', empty: false }], price: 'price', total: 'price' },
     free: { where: [{ column: 'free', in: [true] }] },
     spot: { column: 'spot_id', table: 'spots', room: 'room_id', number: 'number', session: 'room_id', asked: { table: 'rooms', column: 'pick_spot' }, out: { table: 'spot_blocks', spot: 'spot_id', from: 'from_on', until: 'until_on' } },
@@ -217,6 +227,9 @@ export function classStudio(edit: { book?: (book: Doc) => void; table?: (table: 
         PERIODS,
         { ref: 'payments', columns: [pk, fk('period_id', 'membership_periods'), { ref: 'amount', type: 'decimal', scale: 'currency' }, { ref: 'paid_at', type: 'timestamptz' }, choice('method', ['online', 'bank']), text('reference', 64, { unique: true }), { ref: 'refunded', type: 'decimal', scale: 'currency', default: 0 }] },
         bookings,
+        { ref: 'products', columns: [pk, { ref: 'name', type: 'text', maxLength: 80 }, yes('intro', false)] },
+        { ref: 'orders', columns: [pk, fk('person_id', 'people'), choice('state', ['open', 'paid', 'lapsed', 'returned'])] },
+        { ref: 'order_lines', columns: [pk, fk('order_id', 'orders'), fk('product_id', 'products'), fk('for_person_id', 'people', { nullable: true }), { ref: 'intro', type: 'bool', default: false, nullable: true, ...copied('product_id', 'intro') }, text('intro_reason', 120)] },
         {
           ref: 'waiting_list',
           columns: [

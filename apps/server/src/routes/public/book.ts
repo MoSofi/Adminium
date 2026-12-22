@@ -6,6 +6,7 @@
  * `x-adminium-public-for`, for a child they follow.
  *
  *   GET  /public/book/:ref/mine              what they booked, and what pays for each
+ *   GET  /public/book/:ref/me                whether they may buy for themself, and whether an intro offer is for them
  *   GET  /public/book/:ref/waiting           what they wait for: where they stand, what would pay, a place offered
  *   GET  /public/book/:ref/:session          the class for this person: what they hold, best first
  *   POST /public/book/:ref/:session          book it
@@ -30,10 +31,10 @@ import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import { cancelPlace } from '../../book/cancel.js';
-import { bookAt, standsNow, takesPlace, wayOf, type BookAt, type BookKnows } from '../../book/facts.js';
+import { bookAt, minorOf, standsNow, takesPlace, wayOf, type BookAt, type BookKnows } from '../../book/facts.js';
 import { bookHome, isGuardian, knowsOf, type BookHome } from '../../book/home.js';
 import { bookPlace, BookRefused, lookAt, type DoorReason } from '../../book/place.js';
-import { bookingView, namesOf, sheetOf } from '../../book/sheet.js';
+import { bookingView, namesOf, newcomerOf, sheetOf } from '../../book/sheet.js';
 import { firstInLine, joinList, leaveList, lineView, WaitRefused, wouldPay, type WaitReason } from '../../book/list.js';
 import { lineOf } from '../../book/line.js';
 import type { SourceDatabase } from '../../connections/manager.js';
@@ -148,9 +149,11 @@ export const sheetReply = z.object({
     spots: z.object({ taken: z.array(z.string()), out: z.array(z.object({ id: z.string(), until: z.string().nullable() })) }).nullable(),
     cancel: z.object({ freeUntil: z.string(), fee: z.string().nullable() }),
     list: lineReply.nullable(),
+    newcomer: z.boolean().nullable(),
     buys: z.enum(['yes', 'no', 'ask-born']),
   }),
 });
+const meReply = z.object({ data: z.object({ newcomer: z.boolean().nullable(), buys: z.enum(['yes', 'no', 'ask-born']) }) });
 const waitedReply = z.object({ data: z.object({ joined: z.boolean(), list: lineReply.nullable() }) });
 const waitingReply = z.object({ data: z.array(waitView.extend({ session: z.string(), startsAt: z.string(), until: z.string().nullable(), uses: usesView })) });
 const bookedReply = z.object({
@@ -265,7 +268,7 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
   };
   const who = (here: Here, session: string) => ({ session, person: here.of.person, caller: here.of.caller });
 
-  for (const path of ['/public/book/:ref/mine', '/public/book/:ref/waiting', '/public/book/:ref/:session/wait', '/public/book/:ref/:session', '/public/book/:ref/:session/cancel']) app.options(path, { schema: { hide: true } }, preflight);
+  for (const path of ['/public/book/:ref/mine', '/public/book/:ref/me', '/public/book/:ref/waiting', '/public/book/:ref/:session/wait', '/public/book/:ref/:session', '/public/book/:ref/:session/cancel']) app.options(path, { schema: { hide: true } }, preflight);
 
   app.get<{ Params: z.infer<typeof refParams> }>(
     '/public/book/:ref/mine',
@@ -398,6 +401,19 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
         data.push({ ...list.me, session, startsAt: new Date(list.startsAt).toISOString(), until: list.until, uses: list.uses });
       }
       return reply.send({ data: data.sort((a, b) => a.startsAt.localeCompare(b.startsAt)) });
+    },
+  );
+
+  app.get<{ Params: z.infer<typeof refParams> }>(
+    '/public/book/:ref/me',
+    { config: { rateLimitBucket: 'public', audit: auditExempt('Reads whether an offer is for the person.') }, schema: { params: refParams, response: { 200: meReply, ...errors } } },
+    async (request, reply) => {
+      const here = await hereOf(request, reply, request.params.ref, 'public-read');
+      if (here === null) return reply;
+      const { at, of, home } = here;
+      const [caller] = await rowsOf({ db: of.found.db as never, view: at.view, dialect: at.dialect }, at.people.table, [{ column: at.people.key, op: 'eq', value: of.caller as never }], 1);
+      const minor = caller === undefined ? null : minorOf(home?.minor ?? null, caller, Date.now(), at.zone);
+      return reply.send({ data: { newcomer: await newcomerOf(at, of.found.db, of.person), buys: minor === null ? ('ask-born' as const) : minor ? ('no' as const) : ('yes' as const) } });
     },
   );
 

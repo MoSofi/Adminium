@@ -1558,6 +1558,8 @@ export interface BookSheet {
   cancel: { freeUntil: string; fee: string | null };
   /** Null: the class has no waiting list. */
   list: BookLine | null;
+  /** Whether an intro offer is for them; null: none is sold. */
+  newcomer: boolean | null;
   /** Whether they may buy for themself; `ask-born`: once their date of birth is known. */
   buys: 'yes' | 'no' | 'ask-born';
 }
@@ -1589,6 +1591,8 @@ export interface BookDoor {
   /** Waits for a full class; `joined: false`: they did already. */
   wait(ref: string, session: string | number, opts?: BookFor): Promise<{ joined: boolean; list: BookLine | null }>;
   leave(ref: string, session: string | number, opts?: BookFor): Promise<{ joined: boolean; list: BookLine | null }>;
+  /** Whether they may buy for themself, and whether an intro offer is for them (null: none is sold). */
+  me(ref: string, opts?: BookFor): Promise<{ newcomer: boolean | null; buys: 'yes' | 'no' | 'ask-born' }>;
   /** What they wait for. */
   waiting(ref: string, opts?: BookFor): Promise<(BookWait & Pick<BookLine, 'until' | 'uses'> & { session: string; startsAt: string })[]>;
 }
@@ -3209,6 +3213,9 @@ export function createPublicClient(
       },
       async leave(ref, session, opts) {
         return (await request<{ data: Awaited<ReturnType<BookDoor['leave']>> }>(`${bookPath(ref, session)}/wait`, { method: 'DELETE' }, bookFor(opts))).data;
+      },
+      async me(ref, opts) {
+        return (await request<{ data: Awaited<ReturnType<BookDoor['me']>> }>(`/api/v1/public/book/${encodeURIComponent(ref)}/me`, {}, bookFor(opts))).data;
       },
       async waiting(ref, opts) {
         return (await request<{ data: Awaited<ReturnType<BookDoor['waiting']>> }>(`/api/v1/public/book/${encodeURIComponent(ref)}/waiting`, {}, bookFor(opts))).data;

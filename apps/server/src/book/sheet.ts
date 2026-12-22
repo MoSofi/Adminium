@@ -21,6 +21,7 @@ import { membershipsRepo } from '@adminium/meta';
 import { rowsOf } from '../public-api/enrol.js';
 import { cancelNow, type Loss } from './cancel.js';
 import { lineView, wouldPay, type LineView } from './list.js';
+import { isNewcomer } from './newcomer.js';
 import { standsNow, takesPlace, wayOf, type BookAt, type BookKnows, type BookRead } from './facts.js';
 import { fullFor, stoppedBy, waysOf, type BookAsk, type BookReason, type WayOf } from './judge.js';
 
@@ -74,11 +75,20 @@ export interface Sheet {
   cancel: { freeUntil: string; fee: string | null };
   /** The class's waiting list; null: it has none. `uses`: what the person would be booked by, or why not. */
   list: (LineView & { uses: { way: string; name: string | null } | null }) | null;
+  /** Whether an intro offer is for them; null: none is sold. */
+  newcomer: boolean | null;
   /** Whether the person may buy for themself; `ask-born`: once their date of birth is known. */
   buys: 'yes' | 'no' | 'ask-born';
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
+
+/** Whether somebody has bought nothing and never been, where an offer turns on it; null: none does. */
+export async function newcomerOf(at: BookAt, db: Db, person: string): Promise<boolean | null> {
+  const rule = at.rule.newcomer;
+  if (rule === undefined) return null;
+  return isNewcomer({ view: at.view, dialect: at.dialect, lines: at.view.table(rule.table) }, db, person);
+}
 
 /** The first word of a name: what somebody is called to a person who knows them. */
 const firstOf = (name: unknown): string | null => (typeof name === 'string' && name.trim() !== '' ? name.trim().split(/\s+/)[0]! : null);
@@ -207,6 +217,7 @@ export async function sheetOf(at: BookAt, db: Db, knows: BookKnows, read: BookRe
           },
     cancel: { freeUntil: iso(Math.min(facts.session.cancelUntil ?? facts.session.startsAt, facts.session.startsAt)), fee: charged },
     list: line === null ? null : { ...line, uses: pays.ok ? { way: pays.way!, name: pays.name } : null },
+    newcomer: await newcomerOf(at, db, facts.person.key),
     buys: facts.caller.minor === null ? 'ask-born' : facts.caller.minor ? 'no' : 'yes',
   };
 }

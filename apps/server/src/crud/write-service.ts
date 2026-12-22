@@ -148,6 +148,7 @@ import { refuseLeaveWrite } from '../leave/gate.js';
 import { refuseKeptWrite } from '../special/gate.js';
 import { refuseMembershipWrite, sameStored } from '../memberships/gate.js';
 import { refuseBookKept, throughBookDoor } from '../book/gate.js';
+import { judgeSale, refuseSoldAlone, saleLocks } from '../book/newcomer.js';
 import { refuseQuizWrite } from '../quizzes/gate.js';
 import { QUIZ_HELD_FORM_COLUMNS, type QuizFormsJudge } from '../quizzes/keys.js';
 import type { HoldsSourceDoor } from './holds-source-door.js';
@@ -3297,6 +3298,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     clock: WriteClock,
   ): Promise<CheckedRow> {
     if (rules === null || context.origin === 'undo') return values;
+    if (action === 'update' && target.table.table?.newcomer !== undefined) refuseSoldAlone(target.table, 'update', values, stored, context);
     const history = context.origin === 'import';
     let out: Row = values;
     // A server action's new code for a row's own link: judged by no lock (the guard says which columns), on any table a lock reaches.
@@ -4973,6 +4975,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         recheck: input.recheck,
         mapError: input.mapError,
       });
+      // An intro offer is sold with its order, judged there.
+      if (target.table.table?.newcomer !== undefined) await guarded(async () => refuseSoldAlone(target.table, 'create', checked, null, context), input.mapError);
       const currency = currencyFor(target);
       // A leave request, decided under its person's lock. An app's sample rows bring their state with them.
       const leaveStep: LeaveStep | null = rules?.leave === undefined || context.origin === 'import' ? null : { target, context, action: 'create', values: checked, rule: rules.leave };
@@ -5394,6 +5398,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           ...bookingLocks(rootRow.target, rootDays),
           ...[...placedDays.entries()].flatMap(([row, days]) => bookingLocks(row.target, days)),
           ...series,
+          ...saleLocks(everyRow.map((row) => ({ target: row.target, row: row === rootRow ? (root.checked as Row) : row.node.values, parent: row.parent === null ? null : row.parent === rootRow ? (root.checked as Row) : row.parent.node.values }))),
           ...(input.locks ?? []),
           ...(leaveRoot === null ? [] : await at(rootRow.node, () => leave!.names({ ...leaveRoot, values: root.checked as Row }, null))),
           ...(treePosting === null
@@ -5445,6 +5450,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           const within: WriteTarget = { ...row.target, db: trx, timezone: prepared.zone ?? row.target.timezone };
           const parent = row.parent === null ? null : written.get(row.parent)!;
           await input.checks?.(trx, row.node, prepared.checked, parent);
+          // An intro offer, sold to somebody new alone: under their lock (`book/newcomer.ts`).
+          if (within.table.table?.newcomer !== undefined) {
+            if (parent === null) refuseSoldAlone(within.table, 'create', prepared.checked, null, context);
+            else await judgeSale(within, trx, prepared.checked, parent, { locked: !dry, context, sent: row.node.values, parentSent: row.parent === null ? null : row.parent === rootRow ? (root.checked as Row) : row.parent.node.values });
+          }
           // A row that takes a resource for a time, judged under its day's lock: "anyone" comes back as the person the rule picked.
           const booking = row === rootRow ? rootBooking : placedDays.has(row) ? prepared.rules?.booking : undefined;
           const need = booking === undefined ? null : row === rootRow ? rootNeed : bookingNeed(booking, prepared.checked, null);
@@ -6407,6 +6417,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         );
         // A refused row is not written, so it is given no number.
         if (issues !== null) return { values: brand(worked), issues };
+        if (action === 'create' && target.table.table?.newcomer !== undefined) refuseSoldAlone(target.table, 'create', worked, null, context);
         // The listing rule, on the row as its rules filled it (a stamp that copies a person in), for the writers it is asked of.
         if (action !== 'delete' && opts.listings !== undefined && LISTING_ORIGINS.has(context.origin) && setsListing(target.view.model, target.table.id, Object.keys(worked))) await opts.listings(target, worked, record);
         // When, and by whom, a column may change: refused by name; what it read of the stored row is held by the statement.

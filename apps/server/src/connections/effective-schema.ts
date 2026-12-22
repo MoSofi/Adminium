@@ -927,6 +927,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   book?: Book;
   /** The columns of a waiting list only Adminium writes: said by the bookings' own rule (`book.list`), on the list's table. */
   bookList?: readonly string[];
+  /** The lines of a sale of which some are for newcomers alone: said by the bookings' rule (`book.newcomer`), on the lines' table. */
+  newcomer?: { bookings: string; rule: NonNullable<Book['newcomer']> };
   /** Dated rows made from a weekly timetable (`table.timetable`). */
   timetable?: TableTimetableRule;
   /** The table of leave requests (`table.leave`). */
@@ -1839,6 +1841,9 @@ export function applyOverrides(
         const list = table?.book?.list;
         const listed = list === undefined ? undefined : tables.get(list.table);
         if (list !== undefined && listed !== undefined) listed.bookList = bookListColumns(list);
+        const newcomer = table?.book?.newcomer;
+        const lines = newcomer === undefined ? undefined : tables.get(newcomer.table);
+        if (table !== undefined && newcomer !== undefined && lines !== undefined) lines.newcomer = { bookings: table.id, rule: newcomer };
         break;
       }
       case 'table.timetable': {
