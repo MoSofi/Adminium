@@ -156,13 +156,14 @@ for (const [dialect, reachable] of LEGS) {
       expect(await s.waiting()).toBe(0);
       // A real member's row is nobody's sample: never recorded.
       const { db } = await s.h.manager.data(s.h.connectionId);
-      await db.insertInto('memberships' as never).values({ id: 90, customer_id: 2, email: 'noor@sample.invalid', plan_id: 7, status: 'active', way: 'link' } as never).execute();
+      await db.insertInto('customers' as never).values({ id: 90, name: 'Ruth', email: 'ruth@sample.invalid' } as never).execute();
+      await db.insertInto('memberships' as never).values({ id: 90, customer_id: 90, email: 'ruth@sample.invalid', plan_id: 7, status: 'active', way: 'link' } as never).execute();
       await s.setCurrency('CHF');
-      expect(await s.waiting()).toBe(1);
+      expect(await s.waiting()).toBe(3);
       const [mia] = await s.held('1');
       expect(mia).toMatchObject({ mode: 'test', status: 'active', priceAmount: '30.00', currency: 'CHF' });
       expect(await membershipsRepo(s.h.meta).periodsOf(mia!.id)).toHaveLength(1);
-      expect(await s.held('2')).toEqual([]);
+      expect(await s.held('90')).toEqual([]);
       // Once is enough, and an ended one is not begun again.
       expect(await s.waiting()).toBe(0);
       await s.remove();
