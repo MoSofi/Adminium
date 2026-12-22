@@ -97,7 +97,7 @@ import { tableIdIn } from '../installs/table-id.js';
 import { sql, type Kysely } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
-import { ledgersListing } from '../apps/sample-data.js';
+import { ledgersListing } from '../apps/sample-ledger.js';
 import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { slotInstant, withNamedLock } from '../crud/capacity-guard.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';

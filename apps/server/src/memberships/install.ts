@@ -27,7 +27,7 @@ import { createHash } from 'node:crypto';
 import type { Manifest, MembershipEntry } from '@adminium/manifest';
 import { appTablesRepo, membershipsRepo, type MetaDb, type MembershipWay } from '@adminium/meta';
 
-import { canonicalJson } from '../apps/sample-data.js';
+import { canonicalJson } from '../apps/sample-ledger.js';
 import { ConflictError } from '../errors.js';
 import { tellPaymentManagers } from '../payments/notices.js';
 

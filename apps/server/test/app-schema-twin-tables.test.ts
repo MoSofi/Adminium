@@ -27,7 +27,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { roleSlugFor } from '../src/apps/manifest-roles.js';
 import { createRemovals } from '../src/apps/removal.js';
-import { findSampleApp, sampleKeysOf } from '../src/apps/sample-data.js';
+import { findSampleApp } from '../src/apps/sample-data.js';
+import { sampleKeysOf } from '../src/apps/sample-ledger.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { ENGINES, installHarness, type Dialect, type Harness } from './app-install-harness.js';
 

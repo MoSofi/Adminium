@@ -15,7 +15,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createAppStore } from '../src/apps/store.js';
-import { createSampleDataService, findSampleApp, hashRow } from '../src/apps/sample-data.js';
+import { createSampleDataService, findSampleApp } from '../src/apps/sample-data.js';
+import { hashRow } from '../src/apps/sample-ledger.js';
 import type { Row } from '../src/crud/mask.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import type { FileStore } from '../src/files/store.js';

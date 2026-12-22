@@ -20,7 +20,8 @@ import type { Kysely } from 'kysely';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { findSampleApp, listRuleMadeRow, sampleListsNaming } from '../apps/sample-data.js';
+import { findSampleApp } from '../apps/sample-data.js';
+import { listRuleMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
 import { noteRehearsalRow, rehearsalUntil } from './rehearsal-state.js';
 
 export { REHEARSAL_MS, rehearsalConfig, rehearsalUntil, setRehearsal } from './rehearsal-state.js';

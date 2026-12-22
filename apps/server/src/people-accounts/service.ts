@@ -20,7 +20,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../errors.js';
 import { calendarDay, pkOfRowKey, rowKeyOf } from '../payments/payables.js';
 import { INVITE_TOKEN_TTL_MS, mintInvite, mintIssued, type MintedInvite } from '../routes/users/invite.js';
 import { stopAccount, type StopAuditEntry } from '../rbac/stop-account.js';
-import { sampleListsNaming } from '../apps/sample-data.js';
+import { sampleListsNaming } from '../apps/sample-ledger.js';
 import { ASK_ROLES_MANAGER, assertDoorTarget, assertInvitable, holdsOtherRoles, ROLE_NOT_INVITABLE, type PeopleDoor } from './guard.js';
 
 export interface PeopleDeps {

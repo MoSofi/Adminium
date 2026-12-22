@@ -36,7 +36,7 @@ import { manifestsRepo, usersRepo, type ConsentPerson, type MetaDb } from '@admi
 import type { Dialect } from '@adminium/engine';
 import type { Kysely } from 'kysely';
 
-import { sampleKeyOf, sampleKeysOf } from '../../apps/sample-data.js';
+import { sampleKeyOf, sampleKeysOf } from '../../apps/sample-ledger.js';
 import { storedTableRef, tableRefIndex } from '../../apps/table-ref.js';
 import { closedToOthers } from '../../connections/closed-to-others.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';

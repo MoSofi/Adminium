@@ -39,7 +39,7 @@ import { retiredSchema, type Manifest, type RetiredColumn } from '@adminium/mani
 
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
-import { canonicalJson } from './sample-data.js';
+import { canonicalJson } from './sample-ledger.js';
 
 type Db = Kysely<SourceDatabase>;
 type Row = Record<string, unknown>;

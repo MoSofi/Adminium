@@ -35,7 +35,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
-import { sampleListsNaming } from '../apps/sample-data.js';
+import { sampleListsNaming } from '../apps/sample-ledger.js';
 import { afterRecordWrite } from '../crud/after-record-write.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';

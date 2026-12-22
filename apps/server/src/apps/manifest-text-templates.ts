@@ -12,7 +12,7 @@ import { checkTextTemplate, codeNamesIn, type AppManifest, type TextTemplateVerd
 import { textTemplatesRepo, type MetaDb, type StoredTextTemplate } from '@adminium/meta';
 
 import type { InstallAddress } from '../installs/resolve.js';
-import { canonicalJson } from './sample-data.js';
+import { canonicalJson } from './sample-ledger.js';
 
 export interface TextTemplatesResult {
   written: string[];
