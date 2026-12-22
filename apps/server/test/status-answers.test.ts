@@ -519,6 +519,19 @@ describe.each(LEGS)('an answer on a status page — %s', (dialect, available) =>
     expect(w.log()).not.toContain(card.proof!);
   });
 
+  it.skipIf(!available)('is heard behind a proxy that passes a host name of its own, from the page alone', async () => {
+    const { job, id } = await estimate();
+    const token = await w.copy(job);
+    const card = await open(token);
+    const body = { token, language: 'en-US', proof: card.proof, choices: [true, true], gross: '71.40', key: press() };
+    const behind = { host: '127.0.0.1:4600' };
+    expect((await door('answer', body, { ...behind, origin: 'https://evil.example' })).statusCode).toBe(404);
+    expect(await rows('answers', { estimate_id: id })).toEqual([]);
+    const taken = await door('answer', body, behind);
+    expect(taken.statusCode, taken.body).toBe(200);
+    expect(await rows('answers', { estimate_id: id })).toHaveLength(1);
+  });
+
   it.skipIf(!available)('says where the link was sent, and is told again when the server stopped before it was told', async () => {
     const { job, id } = await estimate();
     const token = await w.copy(job);

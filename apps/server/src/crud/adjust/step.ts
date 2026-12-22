@@ -46,6 +46,7 @@ import { ledgerSettings, rowOut, type ScalarRow } from '../ledger-reads.js';
 import { receiptsOfSource, roundOf, roundRows } from '../ledger-receipts.js';
 import type { Row } from '../mask.js';
 import { priceNights } from '../per-night.js';
+import { figureFrom, type RefusalSource } from '../refusal-table.js';
 import { venueClock } from '../venue-time.js';
 import type { WriteClock } from '../write-clock.js';
 import type { WriteAction, WriteActor, WriteContext, WriteTarget } from '../write-context.js';
@@ -1185,7 +1186,12 @@ export function createAdjuster(kit: AdjustKit) {
         taken.add(at);
         const had = line.part.quantity === undefined ? { n: 1n, d: 1n } : (toRatio(line.row[line.part.quantity]) ?? ZERO);
         // More of a line given back than there is of it.
-        if (more(gone, had)) throw new AdjustRefusedError(adjustWords('refund-over'), { reason: 'refund-over', max: ratioText(had, 0) });
+        if (more(gone, had)) {
+          const key = line.table.primaryKey[0]!;
+          throw figureFrom(new AdjustRefusedError(adjustWords('refund-over'), { reason: 'refund-over', max: ratioText(had, 0) }), [
+            { table: line.table.id, row: { column: key, value: line.row[key] }, ...(line.part.quantity === undefined ? {} : { columns: [line.part.quantity] }) },
+          ]);
+        }
         const kept: Ratio = { n: had.n * gone.d - gone.n * had.d, d: had.d * gone.d };
         keeps.set(line.key, kept);
         return kept;
@@ -1237,6 +1243,11 @@ export function createAdjuster(kit: AdjustKit) {
     const payments = new Map<string, { took: Ratio; givenBack: Ratio }>();
     /** Whether what the order's payments took can be read at all (the order adds them up). */
     let known = false;
+    /** What the figure is worked out from: told only to somebody who reads each of it. */
+    const from: RefusalSource[] = [
+      { table: target.table.id, row: { column: adjust.key, value: order[adjust.key] }, columns: [rule.of] },
+      { table: table.id, row: { column: pk, value: decided.map((row) => row[pk]) }, columns: [rule.amount] },
+    ];
     if (rule.against !== undefined) {
       const paid = view.model.relations.find((r) => r.through === null && r.from.tableId === table.id && r.from.columns.length === 1 && r.from.columns[0] === rule.against && r.to.columns.length === 1);
       // What a payment took is the column the order adds its payments up by.
@@ -1247,6 +1258,7 @@ export function createAdjuster(kit: AdjustKit) {
         known = true;
         const took = (await trx.selectFrom(paid.to.tableId as never).selectAll().where(sql.ref(total.via), '=', order[adjust.key] as never).orderBy(sql.ref(paid.to.columns[0]!)).limit(REFUND_ROWS_MAX + 1).execute()) as Row[];
         if (took.length > REFUND_ROWS_MAX) throw tooLarge();
+        from.push({ table: paid.to.tableId, row: { column: paid.to.columns[0]!, value: took.map((one) => one[paid.to.columns[0]!]) }, columns: [total.sum] });
         for (const one of took) {
           // Only a payment the order counts as paid (not a voided one, not one of another kind) can be given back to.
           if ((total.unlessSet !== undefined && !empty(one[total.unlessSet])) || (total.where !== undefined && !sameValue(one[total.where.column], total.where.eq))) continue;
@@ -1273,7 +1285,7 @@ export function createAdjuster(kit: AdjustKit) {
       payments,
       places,
     });
-    if (shares.over !== undefined) throw new AdjustRefusedError(adjustWords('refund-over'), { reason: 'refund-over', max: shares.over.max });
+    if (shares.over !== undefined) throw figureFrom(new AdjustRefusedError(adjustWords('refund-over'), { reason: 'refund-over', max: shares.over.max }), from);
 
     // Each row's amount and tax, with the row's own formulas that read them.
     const refundTarget: WriteTarget = { ...target, table };

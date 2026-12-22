@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: MIT
 /**
- * THE STATUS LINKS OF SOMEBODY WHO IS ERASED (`privacy/erase.ts`).
+ * THE STATUS LINKS OF SOMEBODY WHO IS ERASED (`privacy/erase.ts`), or who
+ * deletes their own details at an app's public door (`routes/public`).
  *
- * The erasure empties a person's rows in place and keeps what the business
- * has to keep: the repair stays, and so would the link that was mailed about
- * it. Whoever holds that mail, or a forwarded copy, would read on. So with
- * the person go the links of their own rows, and the links of the rows a
- * page says are theirs (`person`), whoever was handed them.
+ * Both empty a person's rows in place and keep what the business has to
+ * keep: the repair stays, and so would the link that was mailed about it.
+ * Whoever holds that mail, or a forwarded copy, would read on. So with the
+ * person go the links of their own rows, and the links of the rows a page
+ * says are theirs (`person`), whoever was handed them. A page that names
+ * nobody cannot say whose a row is: there every row that links to one of
+ * theirs loses its link.
  *
- * Asked by what the manifests declare, not by what is live now: a link of a
- * page that is switched off today works again when it is switched on.
+ * Asked by the links there are, not by what is live now: a link of a page
+ * that is switched off today works again when it is switched on, and one of
+ * a page an update dropped would, if a later version brings the page back.
  */
 import { statusLinksRepo, type MetaDb, type StatusLink } from '@adminium/meta';
 
 import type { ConnectionManager } from '../connections/manager.js';
-import { referenced } from '../outbox/recipient.js';
 import { declaredStatusPages, type StatusPagesDeps } from './pages.js';
 
 /** A row of theirs, as the erasure found it. */
@@ -43,19 +46,31 @@ export function createStatusErasure(deps: StatusPagesDeps & { meta: MetaDb; data
     const found = new Map<string, StatusLink>();
     const take = (more: readonly StatusLink[]) => more.forEach((link) => found.set(link.tokenHash, link));
     for (const connectionId of new Set(rows.map((row) => row.connectionId))) {
+      const pages = await links.pagesOn(connectionId);
+      if (pages.length === 0) continue;
       const keysOf = (table: string) => [...new Set(rows.filter((row) => row.connectionId === connectionId && row.table === table).map((row) => row.key))];
-      for (const { installId, page, view, table } of await declaredStatusPages(deps, connectionId)) {
-        for (const keys of parts(keysOf(table.id))) take(await links.ofRows({ installId, page: page.id }, keys));
-        const people = page.person === undefined ? undefined : referenced(view, table.id, page.person);
-        const persons = people === undefined ? [] : keysOf(people);
-        if (persons.length === 0) continue;
-        const { db } = await deps.data(connectionId);
-        const pk = table.primaryKey[0]!;
-        for (const keys of parts(persons)) {
+      for (const table of new Set(pages.map((one) => one.tableName))) for (const keys of parts(keysOf(table))) take(await links.onRows(connectionId, table, keys));
+      const view = await deps.viewFor(connectionId);
+      if (view === null) continue;
+      const declared = await declaredStatusPages(deps, connectionId);
+      for (const { installId, page: id, tableName } of pages) {
+        const page = declared.find((one) => one.installId === installId && one.page.id === id && one.table.id === tableName)?.page;
+        // A page that is gone names nobody either; its links open nothing, so one too many is no loss.
+        const pk = view.linkTable(tableName)?.primaryKey[0];
+        for (const relation of view.model.relations) {
+          const via = relation.from.columns[0];
+          if (relation.through !== null || relation.from.tableId !== tableName || relation.from.columns.length !== 1 || via === undefined) continue;
+          if (page?.person !== undefined && page.person !== via) continue;
+          const persons = keysOf(relation.to.tableId);
+          if (persons.length === 0) continue;
           // A link kept from when a row was theirs opens nothing, and still names them.
-          take(await links.ofPersons({ installId, page: page.id }, keys));
-          const held = (await db.selectFrom(table.id as never).select(pk as never).where(page.person as never, 'in', keys as never).execute()) as Record<string, unknown>[];
-          for (const some of parts(held.map((row) => String(row[pk])))) take(await links.ofRows({ installId, page: page.id }, some));
+          for (const keys of parts(persons)) take(await links.ofPersons({ installId, page: id }, keys));
+          if (pk === undefined) continue;
+          const { db } = await deps.data(connectionId);
+          for (const keys of parts(persons)) {
+            const held = (await db.selectFrom(tableName as never).select(pk as never).where(via as never, 'in', keys as never).execute()) as Record<string, unknown>[];
+            for (const some of parts(held.map((row) => String(row[pk])))) take(await links.ofRows({ installId, page: id }, some));
+          }
         }
       }
     }

@@ -21,7 +21,8 @@
  * - A genuine link is counted by itself, a made-up one by network: an IPv6
  *   network's addresses count as one. Behind a proxy this server does not
  *   trust every guess comes from the proxy and is counted together; the
- *   links themselves work, since none is judged by where it is opened from.
+ *   links themselves work, also where it passes a host name of its own: the
+ *   page asks from the address its links are made with.
  *
  * Tagged `public`: hidden with every other page strangers open.
  */
@@ -65,6 +66,11 @@ export interface StatusDoorDeps extends StatusReadDeps, StatusAnswerDoorDeps {
 export function statusDoorRoutes(deps: StatusDoorDeps): FastifyPluginAsync {
   const { meta } = deps;
   const open = async (): Promise<boolean> => (await mailDoorReach(meta, deps.reach)).open;
+  /** Whether the page itself asks, at the address its links are made with, and strangers reach it there. */
+  const asked = async (request: FastifyRequest): Promise<boolean> => {
+    const reached = await mailDoorReach(meta, deps.reach);
+    return reached.open && sameSite(request, reached.origin);
+  };
 
   /** A link that was really made is counted by itself, anything else by the network it comes from. */
   const subject = async (request: FastifyRequest): Promise<string> => {
@@ -96,13 +102,13 @@ export function statusDoorRoutes(deps: StatusDoorDeps): FastifyPluginAsync {
       `${STATUS_PATH}/api/open`,
       { config: { rateLimitBucket: 'status-read', rateLimitSubject: subject, rateLimitHook: 'preHandler', csrf: 'exempt', audit }, schema: { hide: true, body: openBody } },
       async (request, reply) => {
-        if (!sameSite(request) || !(await open())) return unavailable(reply);
+        if (!(await asked(request))) return unavailable(reply);
         const { token, language } = request.body;
         return (await shown(request, token, language ?? null)) ?? unavailable(reply);
       },
     );
 
-    statusAnswerRoutes(app, deps, { page: shown, subject, pictures, open, unavailable });
+    statusAnswerRoutes(app, deps, { page: shown, subject, pictures, asked, unavailable });
   };
   return door as unknown as FastifyPluginAsync;
 }

@@ -70,6 +70,7 @@ import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../priv
 import { blankOwnCopies, ownCopyTables } from '../../privacy/forget-copies.js';
 import { parcelRowsOfPerson } from '../../privacy/forget-labels.js';
 import { eraseLabelsOfRows } from '../../shipping/labels.js';
+import type { StatusErasure } from '../../status/erased.js';
 import { forgetHeld, heldIndex, holderTablesOn, moveHeldToAddress, reachesGiftsOnlyBySale } from '../../privacy/held-values.js';
 import { erasedNameOf } from '../../privacy/sources.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
@@ -470,6 +471,8 @@ export interface PublicRoutesDeps {
   quizzes?: { installs: () => Promise<AddOnInstalls> } | undefined;
   /** Health questions, and proofs handed in for a row (`health.ts`, `proofs.ts`). Absent = neither door. */
   special?: (Pick<HealthPublicDeps, 'installs' | 'vouched' | 'noticeReady'> & Pick<ProofPublicDeps, 'storage' | 'uploads' | 'columns' | 'log'> & { /** Takes what is kept apart about a person who deletes their details (`special/person.ts`). */ forget: (rows: readonly { connectionId: string; table: string; key: string }[]) => Promise<number> }) | undefined;
+  /** The private links of status pages (`status/erased.ts`): those about a person who deletes their details end with them. */
+  statusLinks?: Pick<StatusErasure, 'end'> | undefined;
   /** The calendar sync: rows a forgetting blanked put a name in staff calendars, and are written again without it. */
   calendars?: { onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<unknown> } | undefined;
   /** Paying from an app's own screens (`payments/public-pay.ts`). Absent = this server takes no payments from the public API. */
@@ -8803,6 +8806,17 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           }
         }
+        // The private links about them, while their rows still say which they are: whoever holds an old mail reads no more.
+        const linked = { connectionId: ok.key.connectionId, table: found.table.id, key: rowKeyOf(found.table, row) };
+        if (deps.statusLinks !== undefined) {
+          try {
+            await deps.statusLinks.end([linked]);
+          } catch (error) {
+            request.log.warn({ err: error }, 'a forgotten person\'s private links could not be ended');
+            if (lostRace(error)) return busy(reply);
+            return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
+          }
+        }
         // Their stored labels and customs invoices: first, so a person told they are forgotten is. A file that cannot be removed now is already out of reach, and the daily sweep tries it again.
         const labelStore = deps.storage;
         let parcelRows: Awaited<ReturnType<typeof parcelRowsOfPerson>> = [];
@@ -8869,6 +8883,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             request.log.warn({ err: error }, 'a forgotten person\'s calendar events could not be queued');
           });
         }
+        // …and the links of their copies' rows, with any made in the moment between: a message on its way, or somebody at the desk.
+        await deps.statusLinks?.end([linked, ...blanked.map((one) => ({ connectionId: ok.key.connectionId, ...one }))]).catch((error: unknown) => {
+          request.log.warn({ err: error }, 'a forgotten person\'s private links could not all be ended');
+        });
         // Once more, now the row is empty: for a label bought in the moment before it was.
         if (labelStore !== undefined) {
           await eraseLabelsOfRows({ meta, storage: labelStore }, parcelRows, Date.now()).catch((error: unknown) => {

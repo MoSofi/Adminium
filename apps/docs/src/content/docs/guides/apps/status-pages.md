@@ -230,6 +230,10 @@ locked screen and kept by the carrier, so a page with a `personal` entry is refu
 - **A person who is erased** takes their links along: those of their own rows, and those of every row
   whose `person` they are. The row stays as the business keeps it, and the erasure's preview and
   result count the links.
+  A customer who deletes their own details through the app's `forget` takes them along too. So does
+  a guest whose address stands on the row itself, also on a row the law keeps. A page that names no
+  `person` cannot say whose a row is: there every row that links to an erased one loses its link,
+  which is one more reason to say `person`.
 
 A link that has ended, a wrong one and one that never existed all open the same page, "This link
 doesn't work any more".

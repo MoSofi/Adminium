@@ -60,7 +60,7 @@
 | `references/guides/status-pages--ask-for-an-answer.md` | Ask for an answer | 5131 |
 | `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1229 |
 | `references/guides/status-pages--send-the-link.md` | Send the link | 1533 |
-| `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 1396 |
+| `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 1738 |
 | `references/guides/status-pages--what-staff-do.md` | What staff do | 1019 |
 | `references/guides/status-pages--what-keeps-the-link-private.md` | What keeps the link private | 723 |
 | `references/guides/postings--overview.md` | Rows that post into an add-on's ledger | 874 |

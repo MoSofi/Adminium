@@ -30,7 +30,6 @@ import { STATUS_PATH, statusTokenHash } from '../../status/links.js';
 import { cardFacts, linkScope, openStatusLink, pageLanguages, readOwed, type StatusReadDeps } from '../../status/live.js';
 import type { LiveStatusPage } from '../../status/pages.js';
 import { PICTURE_HANDLE_MAX, pictureOf } from '../../status/pictures.js';
-import { sameSite } from '../x-door/same-site.js';
 
 /** Calls and questions one link may leave a day. */
 export const WORDS_PER_DAY = 5;
@@ -51,7 +50,7 @@ export interface StatusDoorParts {
   subject: (request: FastifyRequest) => Promise<string>;
   /** The requests answered with a picture and its own headers. */
   pictures: WeakSet<FastifyRequest>;
-  open: (request: FastifyRequest) => Promise<boolean>;
+  asked: (request: FastifyRequest) => Promise<boolean>;
   unavailable: (reply: FastifyReply) => FastifyReply;
 }
 
@@ -74,7 +73,7 @@ export function statusAnswerRoutes(server: FastifyInstance, deps: StatusAnswerDo
   const config = (rateLimitBucket: 'status-answer' | 'status-file' | 'status-pay') => ({ rateLimitBucket, rateLimitSubject: door.subject, rateLimitHook: 'preHandler' as const, csrf: 'exempt' as const });
 
   /** The link's row, when the request may be heard at all. */
-  const opened = async (request: FastifyRequest, given: string) => (!sameSite(request) || !(await door.open(request)) ? null : openStatusLink(deps, given));
+  const opened = async (request: FastifyRequest, given: string) => (!(await door.asked(request)) ? null : openStatusLink(deps, given));
 
   app.post(`${STATUS_PATH}/api/answer`, { config: { ...config('status-answer'), audit: audited('rbac') }, schema: { hide: true, body: answerBody } }, async (request, reply) => {
     const { body } = request;
