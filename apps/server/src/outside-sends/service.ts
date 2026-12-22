@@ -16,6 +16,11 @@
  *  4. ONE SENDER for a place at a time (a lease), and one for each send (a
  *     claim). Every write names the claim, so one that woke up late changes
  *     nothing.
+ *  5. AFTER A TIME WITHOUT TICKS this may be an old copy of the server that
+ *     went on without it, or that another went on for. Before anything goes,
+ *     the place is asked what was made in this line's name meanwhile. Nothing
+ *     we do not know of: on it goes, by itself, as after a weekend. Something,
+ *     or no answer for a day: a person says.
  *
  * ─── NOTHING FAILS IN SILENCE ───────────────────────────────────────────────
  * Every end that is not `sent` or `left-out` waits for a person who is told,
@@ -70,7 +75,13 @@ export const OUTSIDE_TIMES = {
   restMs: 9 * MINUTE,
   /** Trouble is told after this. */
   slowMs: 6 * HOUR,
-  /** A clock that stood still for longer: a backup may have been put back. */
+  /** A line without a tick for longer: this may be an old copy, so the place is asked first what was made meanwhile. */
+  gapMs: DAY,
+  /** The place asked: this much earlier than the last tick, for its clock is another one. */
+  gapMarginMs: HOUR,
+  /** No answer to that for this long: a person is asked. */
+  gapAskMs: DAY,
+  /** The same for a place with nothing to call: nobody can be asked but a person. */
   awayMs: 36 * HOUR,
   lookEveryMs: 20 * HOUR,
   lookBackMs: 90 * DAY,
@@ -88,6 +99,8 @@ const WAITS = [10 * MINUTE, 30 * MINUTE, 2 * HOUR, 6 * HOUR] as const;
 const PUTS_MAX = 3;
 /** Times a number was refused as used though no look showed it. */
 const TAKEN_MAX = 3;
+/** As many as this in one answer: there may be more. */
+const MADE_MAX = 500;
 /** Behind mail and payments. */
 const JOB_PRIORITY = -1;
 
@@ -185,6 +198,11 @@ export interface SendLink {
   /** Everything of a kind under these numbers: void ones, doubles and other people's too. */
   look(kind: string, numbers: readonly string[], signal: AbortSignal): Promise<{ ok: true; found: readonly HeldOutside[] } | Refused>;
   read(kind: string, ids: readonly string[], signal: AbortSignal): Promise<{ ok: true; found: readonly HeldOutside[] } | Refused>;
+  /**
+   * Whatever was made since then with a mark that begins so: void ones too,
+   * and at most 500. Left out: the place cannot say.
+   */
+  made?(mark: string, since: number, signal: AbortSignal): Promise<{ ok: true; found: readonly HeldOutside[] } | Refused>;
   /** Creates one, and never changes one. */
   put(input: { kind: string; body: unknown; on: string | null; mark: string; repeatKey: string }, signal: AbortSignal): Promise<{ ok: true; saved: HeldOutside } | Refused>;
 }
@@ -193,7 +211,8 @@ export interface SendLink {
 export type Opened = { ok: true; link: SendLink | null } | { ok: false; hold: PassingHold } | { ok: false; busy: true; retryAfterMs: number | null } | { ok: false; down: true };
 
 export type News =
-  | { what: 'hold'; hold: OutsideHold; since: number }
+  /** `about`: the number of the document outside that is the reason. */
+  | { what: 'hold'; hold: OutsideHold; since: number; about: string | null }
   /** Busy, down, the app cannot be read (`app`), the clock is wrong (`clock`) or no look came through (`look`), since `since`. */
   | { what: 'slow'; code: string; since: number }
   | { what: 'needs-you' | 'no-answer' | 'changed'; sends: readonly OutsideSend[] };
@@ -212,6 +231,8 @@ export interface SendKind {
   changedHere?(channel: OutsideChannel, send: OutsideSend): Promise<boolean>;
   /** The source that one row of a send is, once it is taken out of it. Null: this row cannot go alone. */
   apart?(channel: OutsideChannel, send: OutsideSend, row: SendRow): Promise<SourceRef | null>;
+  /** After a time without ticks the place was asked what was made since. `found`: the number of one this server knows nothing of. A throw means: not written down, so not gone on. */
+  lookedBack?(channel: OutsideChannel, what: { since: number; found: string | null }): Promise<void>;
   /** Tells the people it concerns. A throw means: not told, again next time. */
   tell(channel: OutsideChannel, news: News): Promise<void>;
 }
@@ -316,6 +337,8 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
   const times = { ...OUTSIDE_TIMES, ...deps.times };
   const kinds = new Map(deps.kinds.map((kind) => [kind.kind, kind]));
   const log = (message: string, fields: Record<string, unknown>) => deps.log?.(message, fields);
+  /** When a place that asked to be left alone may be asked again. */
+  const restUntil = (ms: number | null): number => now() + Math.min(Math.max(ms ?? times.restMs, SECOND), DAY);
 
   /** One call outside, with a deadline. A throw and a silence are both `unknown`. */
   async function within<T>(ms: number, call: (signal: AbortSignal) => Promise<T | Refused>): Promise<T | Refused> {
@@ -433,7 +456,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     }
     if (refused.how === 'busy') {
       run.trouble = 'busy';
-      await repo.stampChannel(run.channel.id, { notBefore: now() + Math.min(Math.max(refused.retryAfterMs ?? times.restMs, SECOND), DAY) });
+      await repo.stampChannel(run.channel.id, { notBefore: restUntil(refused.retryAfterMs) });
       return 'stop';
     }
     run.trouble = 'down';
@@ -597,18 +620,68 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
   }
 
   /** Whether this server may work for a channel at all. Holds it where not. */
-  async function mayWork(channel: OutsideChannel): Promise<boolean> {
+  async function mayWork(kind: SendKind, channel: OutsideChannel): Promise<boolean> {
     if (forPerson(channel.hold)) return false;
     const here = await deps.here();
     if (channel.instanceId !== here.instanceId || channel.origin !== here.origin) {
       await repo.hold(channel.id, 'copied', now());
       return false;
     }
-    if (channel.tickedAt !== null && now() - channel.tickedAt > times.awayMs) {
-      await repo.hold(channel.id, 'away', now());
+    return !stoodStill(channel) || lookBack(kind, channel, channel.tickedAt!);
+  }
+
+  const stoodStill = (channel: OutsideChannel): boolean => channel.tickedAt !== null && now() - channel.tickedAt > times.gapMs;
+
+  /**
+   * The line had no tick since `last`: a weekend, or this is an old copy of
+   * the server. The two differ in one thing, which only the place knows: what
+   * was made in this line's name meanwhile. True: nothing that is not known
+   * here. The time without ticks stays on record until there is an answer, so
+   * a restart in between asks again.
+   */
+  async function lookBack(kind: SendKind, channel: OutsideChannel, last: number): Promise<boolean> {
+    const { id } = channel;
+    const unanswered = async (trouble?: string): Promise<false> => {
+      if (trouble !== undefined) await repo.trouble(id, trouble, now());
+      if (channel.awaySince === null) await repo.stampChannel(id, { awaySince: now() });
+      else if (now() - channel.awaySince >= times.gapAskMs) await repo.hold(id, 'away', now());
+      return false;
+    };
+    // Who has to sign in again is told that. The day begins once the place can be asked.
+    const held = async (hold: PassingHold): Promise<false> => {
+      await repo.hold(id, hold, now());
+      await repo.stampChannel(id, { awaySince: null });
+      return false;
+    };
+    // The time this server was off is not the place's trouble.
+    if (channel.awaySince === null) await repo.trouble(id, null, now());
+    if (channel.notBefore > now()) return unanswered();
+    const line = await lineOf(kind, channel);
+    if (line === 'held') return held((await repo.channel(id))!.hold as PassingHold);
+    if (line === 'down') return unanswered();
+    const { link } = line;
+    if (link === null) {
+      if (now() - last <= times.awayMs) return true;
+      await repo.hold(id, 'away', now());
       return false;
     }
-    return true;
+    const { made } = link;
+    if (made === undefined) return unanswered();
+    const since = last - times.gapMarginMs;
+    const answer = await within(times.lookMs, (signal) => made(channel.mark, since, signal));
+    if (!answer.ok) {
+      if (answer.how === 'hold') return held(answer.hold);
+      if (answer.how === 'busy') await repo.stampChannel(id, { notBefore: restUntil(answer.retryAfterMs) });
+      return unanswered(answer.how === 'busy' ? 'busy' : 'down');
+    }
+    const known = await repo.askedFor(id, [...new Set(answer.found.flatMap((one) => one.mark ?? []))]);
+    const strange = answer.found.find((one) => one.mark !== null && !known.has(one.mark));
+    if (strange === undefined && answer.found.length >= MADE_MAX) return unanswered();
+    // Written down first: nothing goes on that nobody could read of later.
+    await kind.lookedBack?.(channel, { since, found: strange?.number ?? null });
+    if (strange === undefined) return true;
+    await repo.hold(id, 'away', now(), strange.number);
+    return false;
   }
 
   /** Tells what is to be told of a channel, and notes it after. */
@@ -626,7 +699,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     };
     const channel = await repo.channel(id);
     if (channel === null) return;
-    if (channel.hold !== null && channel.holdToldAt === null) await told({ what: 'hold', hold: channel.hold, since: channel.holdSince ?? now() }, () => repo.markChannelTold(id, 'hold', now()));
+    if (channel.hold !== null && channel.holdToldAt === null) await told({ what: 'hold', hold: channel.hold, since: channel.holdSince ?? now(), about: channel.holdAbout }, () => repo.markChannelTold(id, 'hold', now()));
     if (channel.trouble !== null && channel.troubleToldAt === null && channel.troubleSince !== null && now() - channel.troubleSince >= times.slowMs) {
       await told({ what: 'slow', code: channel.trouble, since: channel.troubleSince }, () => repo.markChannelTold(id, 'trouble', now()));
     }
@@ -683,27 +756,29 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     return true;
   }
 
-  /** Opens the line. Null: there is none to use now, and the channel says why. */
-  async function lineOf(kind: SendKind, channel: OutsideChannel): Promise<{ link: SendLink | null } | null> {
+  /** Opens the line. `held`, `down`: there is none to use now, and the channel says why. */
+  async function lineOf(kind: SendKind, channel: OutsideChannel): Promise<{ link: SendLink | null } | 'held' | 'down'> {
     const opened = await kind.open(channel).catch((): Opened => ({ ok: false, down: true }));
     if (opened.ok) return { link: opened.link };
-    if ('hold' in opened) await repo.hold(channel.id, opened.hold, now());
-    else {
-      await repo.trouble(channel.id, 'busy' in opened ? 'busy' : 'down', now());
-      if ('busy' in opened) await repo.stampChannel(channel.id, { notBefore: now() + Math.min(Math.max(opened.retryAfterMs ?? times.restMs, SECOND), DAY) });
+    if ('hold' in opened) {
+      await repo.hold(channel.id, opened.hold, now());
+      return 'held';
     }
-    return null;
+    await repo.trouble(channel.id, 'busy' in opened ? 'busy' : 'down', now());
+    if ('busy' in opened) await repo.stampChannel(channel.id, { notBefore: restUntil(opened.retryAfterMs) });
+    return 'down';
   }
 
   /** The job of one channel: collect, send, tell. */
   async function runChannel(channelId: string, options: { signal?: AbortSignal; next?: boolean } = {}): Promise<void> {
-    const from = now();
+    let from = now();
     /** Collecting, comparing and sending have a third each: none can starve the others. */
     const over = (thirds = 3) => options.signal?.aborted === true || now() >= from + (times.budgetMs * thirds) / 3;
     let more = false;
     await asSender(channelId, async (kind, channel, token) => {
-      if (!(await mayWork(channel))) return;
-      await repo.stampChannel(channelId, { tickedAt: now() });
+      if (!(await mayWork(kind, channel))) return;
+      from = now();
+      await repo.stampChannel(channelId, { tickedAt: from, awaySince: null });
       await repo.freeDead(channelId, now());
 
       // What there is to send is written down even while nothing can go: the owner sees what waits.
@@ -744,7 +819,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       // Nothing to send and nothing wrong: the place is not asked at all, for its calls are counted.
       if (channel.hold === null && !(await repo.hasDue(channelId, now()))) return repo.trouble(channelId, readable ? null : 'app', now());
       const line = await lineOf(kind, channel);
-      if (line === null) return;
+      if (typeof line === 'string') return;
       const run: Run | null = line.link === null ? null : { kind, channel, link: line.link, token, trouble: readable ? null : 'app', changed: new Set(), sentAt: null, held: false };
       let down = 0;
       while (run !== null) {
@@ -784,6 +859,8 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       if (channel.notBefore > now()) return;
       const here = await deps.here();
       if (channel.instanceId !== here.instanceId || channel.origin !== here.origin) return;
+      // It may be an old copy: the sender finds that out first.
+      if (channel.hold === null && stoodStill(channel)) return;
       /** Kept apart from the sender's trouble, which every run without one clears: nobody would ever hear of this. */
       const blind = async (): Promise<void> => {
         const last = channel.lookedAt ?? channel.createdAt;
@@ -796,7 +873,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
         }
       };
       const line = await lineOf(kind, channel);
-      if (line === null) return blind();
+      if (typeof line === 'string') return blind();
       const { link } = line;
       if (link === null) return repo.stampChannel(channelId, { lookedAt: now() });
       for (;;) {
@@ -814,7 +891,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
         const answer = await within(times.lookMs, (signal) => (byNumber ? link.look(of, [...new Set(sends.map((send) => send.number))], signal) : link.read(of, sends.map((send) => send.remoteId!), signal)));
         if (!answer.ok) {
           // No hold for it: the line opened, and whether a create is refused is the sender's to find out.
-          if (answer.how === 'busy') await repo.stampChannel(channelId, { notBefore: now() + Math.min(Math.max(answer.retryAfterMs ?? times.restMs, SECOND), DAY) });
+          if (answer.how === 'busy') await repo.stampChannel(channelId, { notBefore: restUntil(answer.retryAfterMs) });
           return blind();
         }
         for (const send of sends) await repo.looked(send.id, await driftOf(kind, channel, send, answer.found, byNumber), now());

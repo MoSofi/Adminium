@@ -77,6 +77,8 @@ export interface BooksKindDeps extends BooksProviderDeps {
   tell: (channel: OutsideChannel, news: News) => Promise<void>;
   /** Tells the owner that a switch they turned on waits for an answer. Once for each thing asked. */
   asks?: (channel: OutsideChannel, questions: readonly BooksQuestion[]) => Promise<void>;
+  /** The line stood still, and the books were asked what was made meanwhile. */
+  lookedBack?: NonNullable<SendKind['lookedBack']>;
   /** At the start of each run: whether another person signs in now, and that people know it. */
   who?: (channel: OutsideChannel) => Promise<void>;
 }
@@ -142,6 +144,12 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       look: (kind, numbers, signal) => ask(channel, signal, looks, (books) => books.find({ company, kind: kind as AccountingDocumentKind, numbers }), (answer) => ({ ok: true as const, found: answer.found.map(heldOf) })),
       read: (kind, ids, signal) =>
         ask(channel, signal, looks, (books) => books.read({ company, documents: ids.map((id) => ({ kind: kind as AccountingDocumentKind, id })) }), (answer) => ({ ok: true as const, found: answer.documents.map(heldOf) })),
+      ...(traits.findsMarked
+        ? {
+            made: (mark: string, since: number, signal: AbortSignal) =>
+              ask(channel, signal, looks, (books) => books.marked({ company, mark, since: new Date(since).toISOString() }), (answer) => ({ ok: true as const, found: answer.documents.map(heldOf) })),
+          }
+        : {}),
       put: ({ kind, body, on, mark, repeatKey }, signal) =>
         ask(
           channel,
@@ -239,6 +247,7 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
 
     apart: async (channel, send, row) => (await deps.sources.apart?.(channel, send, row)) ?? null,
     changedHere: async (channel, send) => (await deps.sources.changedHere?.(channel, send)) ?? false,
+    ...(deps.lookedBack === undefined ? {} : { lookedBack: deps.lookedBack }),
     tell: deps.tell,
   };
 }

@@ -80,8 +80,9 @@ function world(meta: MetaDb, traits: Partial<AccountingTraits> = {}) {
   const questions: BooksQuestion[] = [];
   const answers = new Map<string, { answer: string; about: string | null }>();
   const asked: string[] = [];
-  const state = { switchedOff: false, sinceDay: '2000-01-01', here: HERE as { instanceId: string; origin: string | null }, tellFails: false };
+  const state = { switchedOff: false, sinceDay: '2000-01-01', here: HERE as { instanceId: string; origin: string | null }, tellFails: false, logFails: false };
   const told: News[] = [];
+  const lookedBack: { since: number; found: string | null }[] = [];
   const queued: EnqueueJobInput[] = [];
   const logged: unknown[] = [];
 
@@ -130,6 +131,10 @@ function world(meta: MetaDb, traits: Partial<AccountingTraits> = {}) {
             },
             answers: async () => answers,
           },
+          lookedBack: async (_channel, what) => {
+            if (state.logFails) throw new Error('nothing can be written down');
+            lookedBack.push(what);
+          },
           asks: async (_channel, open) => void asked.push(...open.map((one) => one.question)),
           tell: async (_channel, news) => {
             if (state.tellFails) throw new Error('nobody there');
@@ -159,6 +164,7 @@ function world(meta: MetaDb, traits: Partial<AccountingTraits> = {}) {
     account,
     state,
     told,
+    lookedBack,
     queued,
     logged,
     repo,
@@ -187,14 +193,28 @@ function dying(meta: MetaDb, at: number): { meta: MetaDb; steps: () => number } 
   return { meta: { ...meta, db: meta.db.withPlugin(plugin) }, steps: () => steps };
 }
 
+/** The raw copy of a server's lines and sends, as an old backup or a cloned disk has them. */
+async function copyInto(to: MetaDb, from: MetaDb, channelId: string): Promise<void> {
+  const channel = await from.db.selectFrom('adminium_outside_channels').selectAll().where('id', '=', channelId).executeTakeFirstOrThrow();
+  await to.db.insertInto('adminium_outside_channels').values({ ...channel, lease: null, leaseUntil: null }).execute();
+  for (const send of await from.db.selectFrom('adminium_outside_sends').selectAll().where('channelId', '=', channelId).execute()) await to.db.insertInto('adminium_outside_sends').values(send).execute();
+  for (const part of await from.db.selectFrom('adminium_outside_parts').selectAll().where('channelId', '=', channelId).execute()) {
+    const figures = part.figures as unknown;
+    await to.db.insertInto('adminium_outside_parts').values({ ...part, figures: (figures === null || typeof figures === 'string' ? figures : JSON.stringify(figures)) as never }).execute();
+  }
+}
+
 for (const dialect of META_ENGINES) {
   describe.skipIf(!dialect.available)(`what is sent to the books [${dialect.name}]`, () => {
     let made: Awaited<ReturnType<typeof dialect.make>>;
+    let other: Awaited<ReturnType<typeof dialect.make>>;
     beforeAll(async () => {
       made = await dialect.make();
+      other = await dialect.make();
     });
     afterAll(async () => {
       await made.destroy();
+      await other.destroy();
     });
     const start = async (startDay?: string, traits?: Partial<AccountingTraits>) => {
       const w = world(made.meta, traits);
@@ -633,14 +653,204 @@ for (const dialect of META_ENGINES) {
       expect(w.books()).toHaveLength(1);
     });
 
-    it('a clock that stood still for two days waits for a person', async () => {
-      const w = await start();
-      await w.run();
+    // ─── The server that was off ───────────────────────────────────────────
+
+    /** A shop's Friday: one sent, one whose answer was lost, and the last tick. */
+    const friday = async (traits?: Partial<AccountingTraits>) => {
+      const w = await start(undefined, traits);
       w.app.set('invoice/1', invoice('INV-1'));
+      await w.run();
+      w.next({ how: 'lost', saved: true });
+      w.app.set('invoice/2', invoice('INV-2'));
+      await w.run();
+      expect(await w.of('2')).toMatchObject({ state: 'unsure' });
+      expect(w.books()).toHaveLength(2);
+      return { ...w, marked: () => w.demo.callCount('marked') };
+    };
+    /** The same server as it is now, on another disk. */
+    const copied = async (w: Awaited<ReturnType<typeof friday>>) => {
+      await copyInto(other.meta, made.meta, w.channel.id);
+      const repo = outsideSendsRepo(other.meta);
+      const sends = w.server({ meta: other.meta });
+      return { repo, run: () => sends.runChannel(w.channel.id), look: () => sends.runLook(w.channel.id), line: async () => (await repo.channel(w.channel.id))! };
+    };
+
+    it('after a weekend off it looks what was made meanwhile, and goes on by itself', async () => {
+      const w = await friday();
+      const last = (await w.line()).tickedAt!;
+      // Somebody types one in on Sunday, and changes one of ours.
+      w.pass(63 * HOUR);
+      w.demo.type(w.company, { kind: 'invoice', number: 'BY-HAND', day: '2026-04-02', currency: 'GBP', total: 100, tax: 0, party: null });
+      w.app.set('invoice/3', invoice('INV-3'));
+      await w.run();
+      expect(w.books().map((one) => one.number)).toEqual(['INV-1', 'INV-2', 'BY-HAND', 'INV-3']);
+      expect(await w.of('2')).toMatchObject({ state: 'sent', how: 'found' });
+      expect(w.lookedBack).toEqual([{ since: last - HOUR, found: null }]);
+      expect(w.told).toEqual([]);
+      expect(await w.line()).toMatchObject({ hold: null, awaySince: null, tickedAt: w.now() });
+      // Asked once, not at every run, and not for a night.
+      w.pass(23 * HOUR);
+      await w.run();
+      expect(w.marked()).toBe(1);
+    });
+
+    it.each([['beside the real one', true], ['instead of the real one', false]])('an old copy started %s stops, and names what it does not know', async (_name, beside) => {
+      const w = await friday();
+      const copy = await copied(w);
+      // The real one goes on for two days.
+      for (let i = 0; i < 4; i++) {
+        w.pass(12 * HOUR);
+        if (i === 2) w.app.set('invoice/3', invoice('INV-3'));
+        await w.run();
+      }
+      expect(w.books()).toHaveLength(3);
+      w.app.set('invoice/4', invoice('INV-4'));
+      await copy.look();
+      expect(w.demo.callCount('read')).toBe(0);
+      await copy.run();
+      expect(await copy.line()).toMatchObject({ hold: 'away', holdAbout: 'INV-3' });
+      expect(w.told.filter((one) => one.what === 'hold')).toEqual([expect.objectContaining({ hold: 'away', about: 'INV-3' })]);
+      expect(w.lookedBack).toMatchObject([{ found: 'INV-3' }]);
+      w.pass(10 * MIN);
+      await copy.run();
+      expect(w.books()).toHaveLength(3);
+      expect(w.marked()).toBe(1);
+      if (beside) {
+        await w.run();
+        expect(w.books().map((one) => one.number)).toEqual(['INV-1', 'INV-2', 'INV-3', 'INV-4']);
+        expect(await w.line()).toMatchObject({ hold: null });
+      }
+      // A person says that this one goes on: what the other sent is found, not sent again.
+      expect(await copy.repo.release(w.channel.id, 'away', HERE, w.now())).toBe(true);
+      expect(await copy.line()).toMatchObject({ hold: null, holdAbout: null });
+      await copy.run();
+      expect(w.books().map((one) => one.number)).toEqual(['INV-1', 'INV-2', 'INV-3', 'INV-4']);
+      expect(await copy.repo.bySource(w.channel.id, 'invoice', '3')).toMatchObject({ state: 'sent', how: 'found' });
+    });
+
+    it('a copy that knows the sale, but not that it went, stops as well', async () => {
+      const w = await friday();
+      w.gears.set('invoice', 'first');
+      w.app.set('invoice/3', invoice('INV-3'));
+      await w.run();
+      const copy = await copied(w);
+      const send = await w.of('3');
+      expect(await w.sends.approve(send.id, (await w.sends.preview(send.id))!.seen!, 'usr')).toBe('done');
+      await w.run();
+      w.demo.voidDocument(w.company, w.books().find((one) => one.number === 'INV-3')!.id);
+      w.pass(2 * DAY);
+      await copy.run();
+      expect(await copy.line()).toMatchObject({ hold: 'away', holdAbout: 'INV-3' });
+    });
+
+    it('a service that is silent after a weekend is asked again, and a person after a day', async () => {
+      const w = await friday();
+      w.app.set('invoice/3', invoice('INV-3'));
+      w.pass(3 * DAY);
+      const from = w.now();
+      let silent = true;
+      const over = async (hours: number) => {
+        for (let i = 0; i < hours * 6; i++) {
+          // First the whole service, then only the list.
+          const line = await w.line();
+          if (silent && line.hold === null && line.notBefore <= w.now()) w.demo.next(i % 2 === 0 ? 'companies' : 'marked', { how: 'refuse', error: accountingError(i % 3 === 0 ? 'RATE_LIMITED' : 'UNAVAILABLE') });
+          await w.run();
+          w.pass(10 * MIN);
+        }
+      };
+      await over(8);
+      expect(await w.line()).toMatchObject({ hold: null, awaySince: from });
+      // The one of Friday has no answer yet, and the service none at all.
+      expect(w.toldWhat().sort()).toEqual(['no-answer', 'slow']);
+      expect(w.marked()).toBeGreaterThan(10);
+      await over(17);
+      expect(await w.line()).toMatchObject({ hold: 'away', holdAbout: null });
+      expect(w.toldWhat().sort()).toEqual(['hold:away', 'no-answer', 'slow']);
+      expect(w.books()).toHaveLength(2);
+      expect(w.lookedBack).toEqual([]);
+      // It answers again: too late, a person was asked.
+      silent = false;
+      await over(1);
+      expect(w.books()).toHaveLength(2);
+      await w.repo.release(w.channel.id, 'away', HERE, w.now());
+      await w.run();
+      expect(w.books()).toHaveLength(3);
+    });
+
+    it('one that answers within the day goes on by itself, also over a restart', async () => {
+      const w = await friday();
+      w.app.set('invoice/3', invoice('INV-3'));
+      w.pass(3 * DAY);
+      w.demo.next('marked', { how: 'silent', saved: false });
+      await w.run();
+      expect((await w.line()).awaySince).toBe(w.now());
+      w.pass(20 * HOUR);
+      await w.server().runChannel(w.channel.id);
+      expect(w.books()).toHaveLength(3);
+      expect(w.toldWhat()).toEqual(['no-answer']);
+      expect(await w.line()).toMatchObject({ hold: null, awaySince: null, trouble: null });
+    });
+
+    it('a service that cannot be searched has a person asked after a day', async () => {
+      const w = await friday({ findsMarked: false });
+      w.app.set('invoice/3', invoice('INV-3'));
       w.pass(2 * DAY);
       await w.run();
-      expect((await w.line()).hold).toBe('away');
-      expect(w.books()).toEqual([]);
+      expect(await w.line()).toMatchObject({ hold: null });
+      w.pass(25 * HOUR);
+      await w.run();
+      expect(await w.line()).toMatchObject({ hold: 'away', holdAbout: null });
+      expect(w.marked()).toBe(0);
+      expect(w.books()).toHaveLength(2);
+    });
+
+    it('who has to sign in again after a weekend is told that, and it goes on after it', async () => {
+      const w = await friday();
+      w.app.set('invoice/3', invoice('INV-3'));
+      w.account.state = 'reconnect';
+      for (let i = 0; i < 4; i++) {
+        w.pass(30 * HOUR);
+        await w.run();
+      }
+      expect(await w.line()).toMatchObject({ hold: 'sign-in', awaySince: null });
+      expect(w.toldWhat()).toEqual(['hold:sign-in', 'no-answer']);
+      w.account.state = 'connected';
+      await w.run();
+      expect(w.books()).toHaveLength(3);
+      expect((await w.line()).hold).toBeNull();
+    });
+
+    it('does not go on before it is written down that it looked', async () => {
+      const w = await friday();
+      w.app.set('invoice/3', invoice('INV-3'));
+      w.pass(3 * DAY);
+      w.state.logFails = true;
+      await w.run().catch(() => undefined);
+      expect(w.books()).toHaveLength(2);
+      w.state.logFails = false;
+      await w.run();
+      expect(w.books()).toHaveLength(3);
+    });
+
+    it('a power cut before every single step of an old copy sends nothing', async () => {
+      const w = await friday();
+      const copy = await copied(w);
+      w.pass(12 * HOUR);
+      w.app.set('invoice/3', invoice('INV-3'));
+      await w.run();
+      w.pass(2 * DAY);
+      w.app.set('invoice/4', invoice('INV-4'));
+      const all = w.books().length;
+      for (let at = 1; ; at++) {
+        const power = dying(other.meta, at);
+        await w.server({ meta: power.meta }).runChannel(w.channel.id).catch(() => undefined);
+        expect(w.books(), `cut before step ${String(at)}`).toHaveLength(all);
+        if (power.steps() < at) break;
+        w.pass(10 * MIN);
+      }
+      await copy.run();
+      expect(await copy.line()).toMatchObject({ hold: 'away', holdAbout: 'INV-3' });
+      expect(w.books()).toHaveLength(all);
     });
 
     it('another company is never taken instead', async () => {
@@ -1073,6 +1283,7 @@ for (const dialect of META_ENGINES) {
       w.demo.voidDocument(w.company, await idOf('2'));
       w.demo.remove(w.company, await idOf('3'));
       w.pass(DAY);
+      await w.run();
       await w.sends.runLook(w.channel.id);
       expect(await Promise.all(['1', '2', '3', '4'].map(async (n) => (await w.of(n)).drift))).toEqual(['changed', 'void', 'gone', null]);
       expect(w.told).toHaveLength(1);
@@ -1130,6 +1341,38 @@ for (const dialect of META_ENGINES) {
       expect(w.queued.at(-1)!.dedupeKey).not.toContain(':next');
     });
 
+    it.each([
+      ['a list that is as long as it can be is none', 500, 'away'],
+      ['a shorter one with nothing of ours is an answer', 499, null],
+    ] as const)('%s', async (_name, length, hold) => {
+      const w = await start();
+      const held = { id: 'x', number: '1', day: '2026-03-14', currency: 'EUR', total: 1, tax: 0, state: 'live', mark: null, who: null, version: null } as const;
+      const no = async () => ({ ok: false, how: 'unknown' }) as const;
+      const channel = await w.repo.openChannel({ kind: 'long', remoteKey: `long/${w.company}-${String(length)}`, remoteName: 'Long', manifestId: null, accountId: null, mark: 'LONG', ...HERE, startDay: '2026-01-01', createdBy: null }, w.now());
+      const sends = createOutsideSends({
+        meta: made.meta,
+        kinds: [
+          {
+            kind: 'long',
+            open: async () => ({ ok: true, link: { batch: 1, settleMs: 0, closedUntil: no, look: no, read: no, put: no, made: async () => ({ ok: true, found: Array.from({ length }, () => held) }) } }),
+            collect: () => [],
+            draft: async () => ({ ok: false, why: 'gone' }),
+            mayPut: async () => false,
+            tell: async () => undefined,
+          },
+        ],
+        enqueue: async () => undefined,
+        here: async () => HERE,
+        now: w.now,
+      });
+      await sends.runChannel(channel.id);
+      for (const ms of [2 * DAY, 25 * HOUR]) {
+        w.pass(ms);
+        await sends.runChannel(channel.id);
+      }
+      expect((await w.repo.channel(channel.id))!.hold).toBe(hold);
+    });
+
     it('a place with nothing to call collects and tells, and sends nothing', async () => {
       const w = await start();
       const news: News[] = [];
@@ -1157,6 +1400,13 @@ for (const dialect of META_ENGINES) {
       await files.runLook(channel.id);
       expect(await repo.counts(channel.id)).toEqual({ approved: 1, 'needs-you': 1 });
       expect(news).toMatchObject([{ what: 'needs-you' }]);
+      // Nobody but a person can be asked what another copy wrote: a night and a day off are nothing, a weekend is.
+      w.pass(35 * HOUR);
+      await files.runChannel(channel.id);
+      expect((await repo.channel(channel.id))!.hold).toBeNull();
+      w.pass(37 * HOUR);
+      await files.runChannel(channel.id);
+      expect((await repo.channel(channel.id))!).toMatchObject({ hold: 'away', holdAbout: null });
     });
   });
 }
