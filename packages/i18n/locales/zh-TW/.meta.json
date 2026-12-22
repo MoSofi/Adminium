@@ -10323,6 +10323,10 @@
     "status": "mt",
     "srcHash": "e0049a66519c"
   },
+  "common.security.twoFactor.qr": {
+    "status": "mt",
+    "srcHash": "c1e3f3736872"
+  },
   "common.security.twoFactor.recovery.body": {
     "status": "mt",
     "srcHash": "02af3ea8069c"
@@ -10338,6 +10342,10 @@
   "common.security.twoFactor.reveal": {
     "status": "mt",
     "srcHash": "82f292099cfc"
+  },
+  "common.security.twoFactor.scan": {
+    "status": "mt",
+    "srcHash": "c7e4f2296517"
   },
   "common.security.twoFactor.secret": {
     "status": "mt",
@@ -35415,6 +35423,10 @@
     "status": "mt",
     "srcHash": "f724b0fc6f20"
   },
+  "studio.appSettings.customerNotServed": {
+    "status": "mt",
+    "srcHash": "99b07b36b2a2"
+  },
   "studio.appSettings.customerOffHelp": {
     "status": "mt",
     "srcHash": "1dc08a3664cc"
@@ -35423,6 +35435,10 @@
     "status": "mt",
     "srcHash": "8bdf5a47e234"
   },
+  "studio.appSettings.customerTrouble.alsoNeeds": {
+    "status": "mt",
+    "srcHash": "77224fa71ac2"
+  },
   "studio.appSettings.customerTrouble.askAdmin": {
     "status": "mt",
     "srcHash": "97c06e7cf035"
@@ -35430,10 +35446,6 @@
   "studio.appSettings.customerTrouble.at": {
     "status": "mt",
     "srcHash": "4906de9d18a1"
-  },
-  "studio.appSettings.customerTrouble.notRegistered": {
-    "status": "mt",
-    "srcHash": "d6ae65152e0b"
   },
   "studio.appSettings.customerTrouble.openApiKeys": {
     "status": "mt",
@@ -52107,6 +52119,22 @@
     "status": "mt",
     "srcHash": "e5651c683f14"
   },
+  "studio.publicApi.needs.copy": {
+    "status": "mt",
+    "srcHash": "af74f7c5362a"
+  },
+  "studio.publicApi.needs.proxy": {
+    "status": "mt",
+    "srcHash": "b5d0c648a1b1"
+  },
+  "studio.publicApi.needs.self": {
+    "status": "mt",
+    "srcHash": "648ca8bc4859"
+  },
+  "studio.publicApi.needs.where": {
+    "status": "mt",
+    "srcHash": "2700966af773"
+  },
   "studio.publicApi.notRegistered.body": {
     "status": "mt",
     "srcHash": "e2166158c41a"
@@ -65163,6 +65191,14 @@
     "status": "mt",
     "srcHash": "aaebc143b694"
   },
+  "ui.formDialog.issue.cannotOpen": {
+    "status": "mt",
+    "srcHash": "ec4d5ea09a22"
+  },
+  "ui.formDialog.issue.cannotOpenSecondFactor": {
+    "status": "mt",
+    "srcHash": "409866268bcd"
+  },
   "ui.formDialog.issue.duplicate": {
     "status": "mt",
     "srcHash": "9a18bc904e20"
@@ -65278,6 +65314,14 @@
   "ui.formDialog.lines.remove": {
     "status": "mt",
     "srcHash": "ff33789c724d"
+  },
+  "ui.formDialog.person.none": {
+    "status": "mt",
+    "srcHash": "87ba9d1c9d61"
+  },
+  "ui.formDialog.person.people": {
+    "status": "mt",
+    "srcHash": "ab3ccc8dba2a"
   },
   "ui.formDialog.quick.clear": {
     "status": "mt",

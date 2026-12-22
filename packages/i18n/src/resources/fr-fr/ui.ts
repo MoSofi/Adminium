@@ -103,6 +103,8 @@ export default {
       "duplicate": "Déjà ajouté.",
       "form": "Certaines valeurs ont été refusées. Vérifiez les champs signalés.",
       "mentionUnknown": "Une personne mentionnée ici ne se connecte pas ici. Tapez @ et choisissez-la dans la liste.",
+      "cannotOpen": "Cette personne ne peut pas encore ouvrir ces enregistrements. Il lui faut un rôle qui les ouvre et, si ce rôle l’exige, un second facteur configuré sur son compte.",
+      "cannotOpenSecondFactor": "Cette personne n’a pas configuré son second facteur, et son rôle n’ouvre rien sans lui. Demandez-lui de le configurer dans « Mot de passe et sessions », puis enregistrez à nouveau.",
       "tooManyMentions": "Trop de personnes sont mentionnées ici. Mentionnez-en moins.",
       "fileNotHere": "Ce fichier ne peut pas être gardé ici. Envoyez-le de nouveau depuis ce champ.",
       "fileType": "Ce type de fichier n’est pas accepté ici.",
@@ -137,7 +139,11 @@ export default {
       "back": "Retour",
       "next": "Continuer"
     },
-    "unavailable": "Ce champ ne peut pas être affiché : rien ne relie cet enregistrement aux lignes qu’il désigne."
+    "unavailable": "Ce champ ne peut pas être affiché : rien ne relie cet enregistrement aux lignes qu’il désigne.",
+    "person": {
+      "people": "personnes",
+      "none": "Personne de ce nom ne se connecte ici. Une personne invitée apparaît une fois qu’elle a accepté."
+    }
   },
   "combobox": {
     "placeholder": "Sélectionner…",

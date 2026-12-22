@@ -1846,7 +1846,9 @@
         "title": "Uložte si záložní kódy"
       },
       "reveal": "Zobrazit nastavovací klíč",
-      "secretHelper": "Vložte nastavovací odkaz do své ověřovací aplikace, nebo klíč zadejte ručně.",
+      "secretHelper": "Nejde naskenovat? Vložte nastavovací odkaz do své ověřovací aplikace, nebo klíč zadejte ručně.",
+      "qr": "QR kód k naskenování ověřovací aplikací",
+      "scan": "Naskenujte tento kód ověřovací aplikací v telefonu a pak zadejte kód, který ukáže. Zobrazuje se jen teď.",
       "secret": "Nastavovací klíč",
       "title": "Dvoufázové ověření"
     },

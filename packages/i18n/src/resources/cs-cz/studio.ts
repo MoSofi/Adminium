@@ -2318,7 +2318,7 @@ export default {
       "title": "Klíče"
     },
     "notRegistered": {
-      "body": "Nastavte ADMINIUM_PUBLIC_API_ORIGINS na přesné adresy původu, které smějí volat, a poté restartujte. Do té doby se tyto cesty vůbec neobsluhují.",
+      "body": "Jeho cesty se vůbec neobsluhují, dokud server nebude spuštěn s tím, co potřebují. ADMINIUM_PUBLIC_API_ORIGINS uvádí, kdo ho smí volat: self pro stránky tohoto serveru a přesnou adresu každého jiného webu.",
       "title": "Na tomto serveru není zapnuto"
     },
     "origins": {
@@ -2355,6 +2355,12 @@ export default {
     "toggle": {
       "hint": "Vypnutím se okamžitě zastaví každý veřejný požadavek. Nic se nemaže — klíče, rozsahy i data zůstávají zachovány.",
       "label": "Obsluhovat veřejné API"
+    },
+    "needs": {
+      "where": "Nastavte toto v prostředí serveru (v projektu v souboru .env v jeho složce) a pak Adminium restartujte:",
+      "copy": "Kopírovat",
+      "self": "Přidejte do seznamu v ADMINIUM_PUBLIC_API_ORIGINS za čárku hodnotu self. API pak smějí volat stránky, které poskytuje sám tento server, a žádný jiný web.",
+      "proxy": "Tento server přijímá i připojení z jiných počítačů. Je-li za reverzní proxy, nastavte první řádek; používá-li ho jen tento počítač, nastavte druhý:"
     }
   },
   "remap": {
@@ -2838,7 +2844,7 @@ export default {
       "failed": "Přepínač se nezměnil. Zkuste to znovu.",
       "heading": "Veřejné API",
       "notRegistered": {
-        "body": "Nastavte ADMINIUM_PUBLIC_API_ORIGINS a restartujte. Do té doby tyto přepínače nic nezmění.",
+        "body": "Tyto přepínače nic nezmění, dokud server nebude spuštěn s tím, co veřejné API potřebuje.",
         "title": "Na tomto serveru není zapnuto"
       }
     },
@@ -4219,7 +4225,7 @@ export default {
       }
     },
     "note": {
-      "notRegistered": "Veřejné API není na tomto serveru zapnuto. Nastavte ADMINIUM_PUBLIC_API_ORIGINS a restartujte — klíče vytvořené zde budou od té chvíle fungovat.",
+      "notRegistered": "Tento server byl spuštěn bez toho, co veřejné API potřebuje, takže zatím žádný klíč nefunguje. Klíče vytvořené zde začnou fungovat, jakmile to nastavíte.",
       "off": "Veřejné API je vypnuté, takže teď nefunguje žádný klíč.",
       "offLink": "Otevřít nastavení serveru"
     },
@@ -4466,6 +4472,7 @@ export default {
     "crumb": "Aplikace",
     "sampleLedger": "Seznam ukázkových záznamů Adminia",
     "customerApiOff": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: veřejné API je vypnuté. Zapněte ho v Administraci › Klíče API.",
+    "customerNotServed": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: veřejné API je zapnuté, ale tento server byl spuštěn bez toho, co k jeho poskytování potřebuje.",
     "customerNoAccess": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: aplikace byla nainstalována bez veřejného přístupu. Aktualizujte ji a přístup povolte.",
     "phone": "Aplikace pro telefon",
     "phoneLine": "Tato aplikace má aplikaci pro telefon určenou zákazníkům. Adminium ji nikomu neposkytuje: běží v telefonu a s vlastním klíčem se dostane k tomu, k čemu smějí hosté. Vypnutím zákaznických obrazovek se zastaví i ona.",
@@ -4475,12 +4482,12 @@ export default {
     "customerConfigDecides": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: soubor adminium.config.ts tohoto serveru veřejný přístup aplikace nepovoluje. Nastavte v něm apps.{key}.publicAccess na true a server restartujte.",
     "customerTrouble": {
       "title": "Zákazníci tuto aplikaci zatím nemohou používat",
+      "alsoNeeds": "Samotný přepínač nestačí: tento server byl spuštěn bez toho, co veřejné API potřebuje.",
       "at": "Zákazníci, kteří otevřou {addresses}, uvidí chybu.",
       "switchOn": "Zapnout veřejné API",
       "switching": "Zapínání…",
       "openApiKeys": "Otevřít klíče API",
       "askAdmin": "Požádejte někoho, kdo na tomto serveru spravuje klíče API, aby ho zapnul.",
-      "notRegistered": "Přepínač je zapnutý, ale tento server byl spuštěn bez veřejného API, takže se zatím nic neposkytuje. Otevřete klíče API a podívejte se, co potřebuje.",
       "switchedOn": "Veřejné API je zapnuté. Zákazníci teď mohou aplikaci používat."
     }
   },
