@@ -226,7 +226,6 @@ GET /api/v1/about/update-check
 ```http
 GET /api/v1/add-ons/{key}/adjusts
 POST /api/v1/add-ons/{key}/look-up
-POST /api/v1/apps/{key}/look-up
 POST /api/v1/add-ons/{key}/codes/make
 GET /api/v1/add-ons/{key}/kit
 GET /api/v1/add-ons/{key}/forms/{id}/summary
@@ -1176,8 +1175,6 @@ POST /api/v1/payments/memberships/preview
 POST /api/v1/payments/memberships/action
 POST /api/v1/payments/memberships/end-every
 GET /api/v1/payments/memberships/requests
-GET /api/v1/payments/memberships/requests/count
-GET /api/v1/payments/memberships/price-offers
 POST /api/v1/payments/memberships/request
 POST /api/v1/payments/memberships/rehearse
 POST /api/v1/payments/memberships/trials-early
@@ -1216,8 +1213,6 @@ POST /api/v1/payments/readers/pairing/finish
 PATCH /api/v1/payments/readers/{id}
 DELETE /api/v1/payments/readers/{id}
 GET /api/v1/payments/ways
-GET /api/v1/payments/hand-ways
-PUT /api/v1/payments/hand-ways
 PUT /api/v1/payments/ways/{source}/{method}
 DELETE /api/v1/payments/ways/{source}/{method}
 POST /api/v1/payments/ways/preview
@@ -1388,13 +1383,6 @@ GET /api/v1/public/guardians
 POST /api/v1/public/guardians/{id}/prove
 POST /api/v1/public/guardians/{id}/accept
 POST /api/v1/public/guardians/{id}/end
-POST /api/v1/public/guardians/children
-POST /api/v1/public/guardians/children/{key}/login
-POST /api/v1/public/guardians/invites
-GET /api/v1/public/passes/{id}
-POST /api/v1/public/passes/enter
-GET /api/v1/public/age
-POST /api/v1/public/age
 POST /api/v1/public/seats/{ref}/{id}/remove
 POST /api/v1/public/seats/{ref}/{id}/take
 POST /api/v1/public/enrol/{ref}/{id}
