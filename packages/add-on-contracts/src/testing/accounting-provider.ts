@@ -50,7 +50,7 @@ export interface AccountingConformanceOptions {
   driver: AccountingConformanceDriver;
   company: string;
   /** Matches of that company: where a sale goes, its tax, and where money goes. `rateBp` in hundredths of a percent. */
-  match: { sales: string; tax: { code: string; rateBp: number }; money: string };
+  match: { sales: string; tax: { code: string; rateBp: number }; money: string; otherMoney?: string };
   currency: string;
   /** A day in an open month, and one in the month before it. */
   openDay: string;
@@ -221,6 +221,15 @@ export function accountingConformanceCases(options: AccountingConformanceOptions
     expect(await found(document)).toMatchObject([{ kind: 'takings', total, state: 'live' }]);
     // A number is looked for among its own kind.
     expect(await found({ kind: 'invoice', number: document.number })).toEqual([]);
+  });
+
+  always('a day on which money moved and nothing was sold is written, unless the traits say it cannot be', async () => {
+    const provider = make();
+    const document: AccountingDocument = { ...invoice(numbered()), kind: 'takings', due: null, party: null, lines: [], net: 0, tax: 0, total: 0, money: [{ account: match.money, amount: 2_000 }, { account: match.otherMoney ?? match.money, amount: -2_000 }] };
+    expect(documentProblems(document)).toEqual([]);
+    if (!provider.traits.zeroTakings) return;
+    await saved(document);
+    expect(await found(document)).toMatchObject([{ kind: 'takings', total: 0, state: 'live' }]);
   });
 
   when(options.payments !== false)('a payment, a credit note and money back hang on what they belong to', async () => {

@@ -30,7 +30,7 @@ export const DEMO_ACCOUNTING_SUBJECT_PREFIX = 'demo-books:';
 /** How long a repeat key is remembered. After it, the same key is a new question. */
 export const DEMO_REPEAT_KEY_MS = 6 * 60_000;
 export const DEMO_ACCOUNTING_COMPANY = 'demo-company';
-export const DEMO_ACCOUNTING_TRAITS: AccountingTraits = { numberMax: 40, batch: 50, readsClosed: true, settleMs: 0 };
+export const DEMO_ACCOUNTING_TRAITS: AccountingTraits = { numberMax: 40, batch: 50, readsClosed: true, settleMs: 0, zeroTakings: true };
 
 const ACCOUNTS: readonly AccountingAccount[] = [
   { id: 'acc-sales', code: '200', name: 'Sales', use: 'sales', active: true },

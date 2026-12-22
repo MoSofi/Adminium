@@ -118,6 +118,8 @@ export const accountingTraitsSchema = z
     readsClosed: z.boolean(),
     /** How long a create may still land after its answer was lost. The core waits at least this long before it looks. */
     settleMs: z.number().int().min(0).max(3_600_000),
+    /** Whether a day may be written on which money moved and nothing was sold: its sales come to zero. */
+    zeroTakings: z.boolean(),
   })
   .strict();
 export type AccountingTraits = z.infer<typeof accountingTraitsSchema>;
@@ -190,7 +192,12 @@ export const accountingDocumentSchema = z
     /** The books' own id of what a credit, a payment or a refund belongs to. */
     on: remoteId.nullable(),
     lines: z.array(accountingLineSchema).max(500),
-    /** How it was paid, account by account. */
+    /**
+     * How it was paid, account by account. A day has both sides: `lines` is
+     * what was sold, `money` where it went, and they come to the same total.
+     * A deposit for later is money on one account and minus the same on
+     * another, with no line at all.
+     */
     money: z.array(accountingMoneySchema).max(50),
     net: amount,
     tax: amount,
@@ -207,6 +214,10 @@ export const heldDocumentSchema = z
     number: documentNumber,
     day,
     currency,
+    /**
+     * Of a day's takings: what its sales side comes to, whatever the service
+     * shows. One that writes both sides into one document sees zero there.
+     */
     total: amount,
     /** Null: the service does not say (a payment has none). */
     tax: amount.nullable(),
@@ -312,12 +323,14 @@ export function documentProblems(document: AccountingDocument): DocumentProblem[
     if (lines.length > 0 || tax !== 0) found.push('lines-do-not-add-up');
     if (on === null) found.push('no-target');
   } else {
-    if (lines.length === 0) found.push('no-lines');
+    // A day may have moved money and sold nothing.
+    if (lines.length === 0 && (kind !== 'takings' || money.length === 0)) found.push('no-lines');
     else if (sum(lines.map((one) => one.net)) !== net || sum(lines.map((one) => one.tax)) !== tax) found.push('lines-do-not-add-up');
     if (on !== null && kind !== 'credit') found.push('target-not-wanted');
   }
   if (moves || kind === 'takings') {
-    if (money.length === 0) found.push('no-money');
+    // Sales and what was given back for others may come to nothing, with no money moved.
+    if (money.length === 0 && (moves || total !== 0)) found.push('no-money');
     else if (sum(money.map((one) => one.amount)) !== total) found.push('money-does-not-add-up');
   } else {
     if (money.length > 0) found.push('money-not-wanted');
@@ -341,7 +354,7 @@ export const ACCOUNTING_ANSWER_SCHEMAS = {
 export type AccountingCall = keyof typeof ACCOUNTING_ANSWER_SCHEMAS;
 
 /** The least a service could do: what traits that cannot be read are taken for. */
-const LEAST_TRAITS: AccountingTraits = { numberMax: 20, batch: 1, readsClosed: false, settleMs: 3_600_000 };
+const LEAST_TRAITS: AccountingTraits = { numberMax: 20, batch: 1, readsClosed: false, settleMs: 3_600_000, zeroTakings: false };
 
 /**
  * A provider whose every question and answer is checked. A document that does
@@ -394,6 +407,7 @@ export function guardAccountingProvider(inner: AccountingProvider, log?: (messag
     },
     async put(input) {
       const { document } = input;
+      if (document.kind === 'takings' && document.total === 0 && !traits.zeroTakings) return accountingError('REFUSED');
       if (documentProblems(document).length > 0 || document.number.length > traits.numberMax || !accountingMarkSchema.safeParse(input.mark).success) return accountingError('REFUSED');
       const refs = new Set([...document.lines.flatMap((one) => [one.account, ...(one.taxCode === null ? [] : [one.taxCode])]), ...document.money.map((one) => one.account)]);
       return checked<PutAnswer>('put', () => inner.put(input), refs);

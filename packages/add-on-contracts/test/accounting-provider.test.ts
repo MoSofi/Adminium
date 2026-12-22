@@ -26,7 +26,7 @@ function demoOptions(backend: ReturnType<typeof createDemoAccountingBackend>, na
     name,
     make: () => guardAccountingProvider(backend.providerFor(SUBJECT)),
     company: COMPANY,
-    match: { sales: 'acc-sales', tax: { code: 'tax-20', rateBp: 2000 }, money: 'acc-card' },
+    match: { sales: 'acc-sales', tax: { code: 'tax-20', rateBp: 2000 }, money: 'acc-card', otherMoney: 'acc-online' },
     currency: 'GBP',
     openDay: '2026-03-14',
     earlierDay: '2026-02-28',
@@ -43,7 +43,7 @@ function demoOptions(backend: ReturnType<typeof createDemoAccountingBackend>, na
 accountingProviderConformance(demoOptions(createDemoAccountingBackend(), 'the built-in demo books'));
 
 /** A service of the other sort: one number a look, months it cannot name, numbers it lets repeat. */
-const plain = createDemoAccountingBackend({ traits: { batch: 1, readsClosed: false, numberMax: 21 } });
+const plain = createDemoAccountingBackend({ traits: { batch: 1, readsClosed: false, numberMax: 21, zeroTakings: false } });
 accountingProviderConformance({ ...demoOptions(plain, 'demo books that can do less'), payments: false, driver: {} });
 
 const invoice: AccountingDocument = {
@@ -73,6 +73,13 @@ describe('what a document must add up to', () => {
     for (const document of [invoice, takings, payment, { ...payment, kind: 'refund' as const }, { ...invoice, kind: 'credit' as const, on: 'doc-1' }]) expect(documentProblems(document)).toEqual([]);
     // A day on which more went back than came in.
     expect(documentProblems({ ...takings, lines: [{ ...invoice.lines[0]!, net: -500, tax: -100 }], money: [{ account: 'acc-cash', amount: -600 }], net: -500, tax: -100, total: -600 })).toEqual([]);
+    // A deposit for another day: money moved, nothing sold. And a day whose sales and returns come to nothing.
+    const deposit: AccountingDocument = { ...takings, lines: [], net: 0, tax: 0, total: 0, money: [{ account: 'acc-online', amount: 2_000 }, { account: 'acc-open', amount: -2_000 }] };
+    expect(documentProblems(deposit)).toEqual([]);
+    const evened: AccountingDocument = { ...takings, lines: [{ ...invoice.lines[0]!, net: 100, tax: 20 }, { ...invoice.lines[0]!, net: -100, tax: -20 }], net: 0, tax: 0, total: 0, money: [] };
+    expect(documentProblems(evened)).toEqual([]);
+    expect(documentProblems({ ...deposit, money: [] })).toEqual(['no-lines']);
+    expect(documentProblems({ ...deposit, money: [{ account: 'acc-online', amount: 1 }] })).toEqual(['money-does-not-add-up']);
   });
 
   it.each([
@@ -128,10 +135,11 @@ describe('the guard around a provider', () => {
 
   it('never lets a document go that does not add up, is too long a number, or has no proper mark', async () => {
     let asked = 0;
-    const provider = broken({ traits: { numberMax: 8, batch: 1, readsClosed: true, settleMs: 0 }, put: async () => (asked++, { saved: held }) });
+    const provider = broken({ traits: { numberMax: 8, batch: 1, readsClosed: true, settleMs: 0, zeroTakings: false }, put: async () => (asked++, { saved: held }) });
     expect(await provider.put(put({ ...invoice, total: 1 }))).toEqual(accountingError('REFUSED'));
     expect(await provider.put(put({ ...invoice, number: 'INV-12345' }))).toEqual(accountingError('REFUSED'));
     expect(await provider.put({ ...put(invoice), mark: 'x' })).toEqual(accountingError('REFUSED'));
+    expect(await provider.put(put({ ...takings, lines: [], net: 0, tax: 0, total: 0, number: 'D-1', money: [{ account: 'acc-cash', amount: 5 }, { account: 'acc-card', amount: -5 }] }))).toEqual(accountingError('REFUSED'));
     expect(asked).toBe(0);
     expect(await provider.put(put(invoice))).toEqual({ saved: held });
     expect(await provider.find({ company: COMPANY, kind: 'invoice', numbers: ['1', '2'] })).toEqual(accountingError('REFUSED'));
@@ -141,7 +149,7 @@ describe('the guard around a provider', () => {
   });
 
   it('reads as the least it could do when its traits are wrong', () => {
-    expect(broken({ traits: { batch: 'many' } as never }).traits).toEqual({ numberMax: 20, batch: 1, readsClosed: false, settleMs: 3_600_000 });
+    expect(broken({ traits: { batch: 'many' } as never }).traits).toEqual({ numberMax: 20, batch: 1, readsClosed: false, settleMs: 3_600_000, zeroTakings: false });
   });
 });
 
