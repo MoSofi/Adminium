@@ -197,6 +197,8 @@
       "chargedAfter": "会员取消后 PayPal 仍继续扣款的 {app} 会员资格：{n}。它们现已彻底取消，但尚未退款。请查看“付款 → 会员资格”，退还每次取消之后扣取的款项。",
       "refundOwedTitle": "有一笔退款待支付",
       "refundOwed": "{app} 的一名会员已撤回合同，但支付服务未退还 {amount}。请在 {date} 前通过其他方式退还，例如银行转账。",
+      "noticeOwed": "{app} 的一份会员资格已在通知期满后结束，但支付服务未退还其后时段的 {amount}。请在 {date} 前通过其他方式退还，例如银行转账。",
+      "noticeByHand": "{app} 的一份会员资格已在通知期满后结束。其后时段的 {amount} 是人工收取的：请在 {date} 前以同样方式退还。",
       "pauseFeeOwed": "{app} 的一次暂停在开始前已取消，但支付服务未退还 {amount} 的费用。请通过其他方式退还，例如银行转账。",
       "pauseFeeByHand": "{app} 的一次暂停在开始前已取消。其 {amount} 的费用是人工收取的：请以同样方式退还。",
       "endedTalking": "一个会员资格已在此结束，但它在 {provider} 的订阅仍在发送消息。请确认 {provider} 已停止扣款。",

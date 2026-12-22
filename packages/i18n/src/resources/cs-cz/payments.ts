@@ -207,6 +207,8 @@ export default {
       "chargedAfter": "Členství aplikace {app}, u nichž PayPal strhával platby i po zrušení: {n}. Teď jsou zrušena definitivně a nic nebylo vráceno. Podívejte se do Platby → Členství a vraťte, co bylo po každém zrušení strženo.",
       "refundOwedTitle": "Dluží se vrácení peněz",
       "refundOwed": "Člen aplikace {app} odstoupil od smlouvy a platební služba nevrátila {amount}. Vraťte částku jinak, například převodem, do {date}.",
+      "noticeOwed": "Členství v aplikaci {app} skončilo výpovědí a platební služba nevrátila {amount} za dobu po jejím uplynutí. Vraťte částku jinak, například převodem, do {date}.",
+      "noticeByHand": "Členství v aplikaci {app} skončilo výpovědí. Za dobu po jejím uplynutí bylo ručně přijato {amount}: vraťte částku stejným způsobem do {date}.",
       "pauseFeeOwed": "Pauza v aplikaci {app} byla zrušena před začátkem a platební služba nevrátila její poplatek {amount}. Vraťte ho jinak, například převodem.",
       "pauseFeeByHand": "Pauza v aplikaci {app} byla zrušena před začátkem. Její poplatek {amount} byl přijat ručně: vraťte ho stejným způsobem.",
       "endedTalking": "Členství zde skončilo, ale jeho předplatné u {provider} stále posílá zprávy. Ověřte, že {provider} přestal účtovat platby.",

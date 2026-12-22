@@ -30503,6 +30503,14 @@
     "status": "mt",
     "srcHash": "3a0b1723db55"
   },
+  "payments.notice.memberships.noticeByHand": {
+    "status": "mt",
+    "srcHash": "ed1f3f4f4b28"
+  },
+  "payments.notice.memberships.noticeOwed": {
+    "status": "mt",
+    "srcHash": "bb7c055e116e"
+  },
   "payments.notice.memberships.pastDue": {
     "status": "mt",
     "srcHash": "94671b98775d"

@@ -207,6 +207,8 @@ export default {
       "chargedAfter": "Mitgliedschaften von {app}, für die PayPal nach der Kündigung weiter abgebucht hat: {n}. Sie sind jetzt endgültig gekündigt; erstattet wurde nichts. Sehen Sie unter Zahlungen → Mitgliedschaften nach und zahlen Sie zurück, was nach der jeweiligen Kündigung abgebucht wurde.",
       "refundOwedTitle": "Eine Rückzahlung steht aus",
       "refundOwed": "Ein Mitglied von {app} hat widerrufen, und der Zahlungsdienst hat {amount} nicht zurückgezahlt. Zahlen Sie den Betrag bis {date} auf anderem Weg zurück, etwa per Überweisung.",
+      "noticeOwed": "Eine Mitgliedschaft von {app} endete durch Kündigung mit Frist, und der Zahlungsdienst hat {amount} für die Zeit danach nicht zurückgezahlt. Zahlen Sie den Betrag bis {date} auf anderem Weg zurück, etwa per Überweisung.",
+      "noticeByHand": "Eine Mitgliedschaft von {app} endete durch Kündigung mit Frist. Für die Zeit danach wurden {amount} von Hand kassiert: Geben Sie den Betrag bis {date} auf demselben Weg zurück.",
       "pauseFeeOwed": "Eine Pause bei {app} wurde vor ihrem Beginn zurückgenommen, und der Zahlungsdienst hat die Gebühr von {amount} nicht zurückgezahlt. Zahlen Sie sie auf anderem Weg zurück, etwa per Überweisung.",
       "pauseFeeByHand": "Eine Pause bei {app} wurde vor ihrem Beginn zurückgenommen. Die Gebühr von {amount} wurde von Hand kassiert: Geben Sie sie auf demselben Weg zurück.",
       "endedTalking": "Eine Mitgliedschaft wurde hier beendet, doch ihr Abonnement bei {provider} meldet sich weiter. Prüfen Sie, ob {provider} keine Zahlungen mehr einzieht.",

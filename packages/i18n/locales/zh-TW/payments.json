@@ -197,6 +197,8 @@
       "chargedAfter": "會員取消後 PayPal 仍繼續扣款的 {app} 會員資格：{n}。它們現已徹底取消，但尚未退款。請查看「付款 → 會員資格」，退還每次取消之後扣取的款項。",
       "refundOwedTitle": "有一筆退款待支付",
       "refundOwed": "{app} 的一名會員已撤回合約，但付款服務未退還 {amount}。請在 {date} 前以其他方式退還，例如銀行轉帳。",
+      "noticeOwed": "{app} 的一份會員資格已在通知期滿後結束，但付款服務未退還其後時段的 {amount}。請在 {date} 前以其他方式退還，例如銀行轉帳。",
+      "noticeByHand": "{app} 的一份會員資格已在通知期滿後結束。其後時段的 {amount} 是人工收取的：請在 {date} 前以同樣方式退還。",
       "pauseFeeOwed": "{app} 的一次暫停在開始前已取消，但付款服務未退還 {amount} 的費用。請以其他方式退還，例如銀行轉帳。",
       "pauseFeeByHand": "{app} 的一次暫停在開始前已取消。其 {amount} 的費用是人工收取的：請以同樣方式退還。",
       "endedTalking": "一個會員資格已在此結束，但它在 {provider} 的訂閱仍在傳送訊息。請確認 {provider} 已停止扣款。",
