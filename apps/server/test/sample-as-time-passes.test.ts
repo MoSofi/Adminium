@@ -22,7 +22,7 @@ const past = (days: number, hour = 10) => `${new Date(Date.now() - days * 86_400
 
 const TABLES = [
   { ref: 'rooms', keyField: 'name', columns: [id, text('name')] },
-  { ref: 'people', keyField: 'name', columns: [id, text('name'), { ref: 'missed', type: 'int', default: 0, rules: { rollup: { from: 'marks', via: 'person_id', count: true } } }] },
+  { ref: 'people', keyField: 'name', columns: [id, text('name'), text('email', { nullable: true }), { ref: 'missed', type: 'int', default: 0, rules: { rollup: { from: 'marks', via: 'person_id', count: true } } }] },
   {
     ref: 'classes',
     keyField: 'title',
@@ -48,6 +48,8 @@ const TABLES = [
     columns: [id, fk('class_id', 'classes'), fk('person_id', 'people'), { ref: 'until', type: 'timestamptz' }, { ref: 'state', type: 'enum', enum: ['booked', 'came', 'missed'], default: 'booked' }],
     states: { column: 'state', initial: 'booked', moves: { booked: ['came', 'missed'], came: [], missed: [] }, timed: [{ from: 'booked', to: 'missed', at: { column: 'until' } }], noDelete: { when: ['missed'] } },
   },
+  // A letter a job writes about a class: to somebody by a link, or by address and name alone.
+  { ref: 'letters', columns: [id, fk('class_id', 'classes'), fk('person_id', 'people', { nullable: true }), text('to_address', { nullable: true }), text('guest_name', { nullable: true }), text('body', { nullable: true, maxLength: 400 })] },
   // A mark for a booking nobody came to: made by Adminium (`issues`).
   { ref: 'marks', columns: [id, fk('booking_id', 'bookings', { unique: true, nullable: true }), fk('person_id', 'people', { nullable: true })] },
 ];
@@ -75,7 +77,7 @@ const BUNDLE = {
   app: 'club',
   tables: [
     { ref: 'rooms', rows: [{ '@label': 'blue', name: 'Blue' }, { '@label': 'red', name: 'Red' }] },
-    { ref: 'people', rows: [{ '@label': 'eva', name: 'Eva' }, { '@label': 'finn', name: 'Finn' }] },
+    { ref: 'people', rows: [{ '@label': 'eva', name: 'Eva', email: 'eva@sample.example' }, { '@label': 'finn', name: 'Finn', email: 'finn@sample.example' }] },
     {
       ref: 'classes',
       rows: [
@@ -163,6 +165,44 @@ describe.each(LEGS)('a sample left in for a while — %s', (dialect, available) 
       announce: async () => {},
     });
     expect((await plan()).changed).toEqual(['classes:Yoga:note']);
+  }, 120_000);
+
+  it.runIf(available)('keeps a row a job made that names somebody real, by a link or by what is written in it alone, and the class it is about', async () => {
+    await timePasses();
+    const zoe = (await s!.make('owner', 'people', { name: 'Zoe', email: 'zoe@real.example' })).json() as { data: { id: unknown } };
+    const { db, dialect: engine } = await s!.manager.data(s!.connectionId);
+    const view = await loadSnapshotView(s!.meta, s!.connectionId);
+    const table = view.table(s!.t('letters'));
+    const [yoga, barre] = [await idOf('classes', 'title', 'Yoga'), await idOf('classes', 'title', 'Barre')];
+    const eva = await idOf('people', 'name', 'Eva');
+    const letter = async (values: Record<string, unknown>) =>
+      (
+        await createWriteService(writeStores(s!.meta)).create({
+          target: { connectionId: s!.connectionId, view, table, db, dialect: engine },
+          values,
+          context: { origin: 'automation', hops: 0, actor: { kind: 'system', id: null, label: 'A job' }, request: null },
+          announce: async () => {},
+        })
+      )['id'];
+    // The sample's own: nobody named, a sample person by link, by address and name, or by address in the text.
+    await letter({ class_id: yoga, body: 'The class is full.' });
+    await letter({ class_id: yoga, person_id: eva, to_address: 'EVA@sample.example', guest_name: 'Eva' });
+    await letter({ class_id: yoga, to_address: 'finn@sample.example', body: 'For finn@sample.example.' });
+    expect(await plan()).toMatchObject({ kept: [] });
+    // Real: a link to a real person; a guest's address; a guest's name; an address in the text; a real person's address.
+    const real = [
+      await letter({ class_id: barre, person_id: zoe.data.id }),
+      await letter({ class_id: barre, to_address: 'guest@real.example' }),
+      await letter({ class_id: barre, guest_name: 'Carla Guest' }),
+      await letter({ class_id: barre, body: 'Write to guest@real.example, please.' }),
+      await letter({ class_id: barre, to_address: 'zoe@real.example' }),
+    ];
+    const { kept } = (await s!.send('owner', 'POST', '/api/v1/apps/club/sample-data/remove-plan')).json() as { kept: { title: string; usedBy: number }[] };
+    expect(kept).toMatchObject([{ title: 'Barre', usedBy: 5 }]);
+    await remove(false);
+    expect((await all('letters')).map((row) => row['id'])).toEqual(real);
+    expect((await all('classes')).map((row) => row['title'])).toEqual(['Barre']);
+    expect((await all('people')).map((row) => row['name'])).toEqual(['Zoe']);
   }, 120_000);
 
   it.runIf(available)('takes what a person changed too when they do not keep it, in a state nobody may delete', async () => {

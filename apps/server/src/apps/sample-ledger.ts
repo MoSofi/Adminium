@@ -13,7 +13,8 @@
  *  - a column it moved is recorded again as it now stands, unless a person had
  *    changed that column before: theirs stays theirs ({@link rehashSampleRow});
  *  - a row it made of sample rows alone is entered in the list as one more; a
- *    row that names anybody's real record too is real, and keeps what it names.
+ *    row that names anybody real — by a link, or only by the address or the
+ *    name written in it — is real, and keeps what it names.
  *
  * What is not heard stays as it was: the row reads as changed, or as a record
  * of the owner's, and is kept. A failure here loses nothing.
@@ -446,14 +447,31 @@ export function sampleWritesOf(meta: MetaDb): { written(write: SampleWrite): Pro
 
 const keyOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
 
+/** Where a row Adminium made is, for the questions asked of it here. */
+type MadeAt = Pick<SampleWrite, 'connectionId' | 'view' | 'db'>;
+
 /**
  * The lists a row Adminium made belongs in: those of the rows it links to,
- * when every one of them is a sample row. One real record among them — a
- * member's booking of a sample class, a mail to them about it — and the row
- * is real; so is a row that links to nothing.
+ * when everything it says is the sample's ({@link saysSample}). A row that
+ * links to nothing is on none.
  */
-async function listsOfParents(meta: MetaDb, write: SampleWrite, table: ResolvedTable, row: Row): Promise<SampleList[]> {
+async function listsOfParents(meta: MetaDb, write: MadeAt, table: ResolvedTable, row: Row): Promise<SampleList[]> {
+  const found = await saysSample(meta, write, table, row);
+  return found === null ? [] : found;
+}
+
+/**
+ * Whether everything a row made by Adminium says is of the sample: the lists
+ * of the rows it links to, or null when it is real. One real record among its
+ * links — a member's booking of a sample class — and it is real. So it is when
+ * an address, a phone number or a name written in it is not one a sample row
+ * holds: a letter about a sample class to a guest known by address alone.
+ * Whatever cannot be told is real, and stays. `about`: the sample row a rule
+ * ran from, whose words the row may repeat.
+ */
+export async function saysSample(meta: MetaDb, write: MadeAt, table: ResolvedTable, row: Row, about?: Row): Promise<SampleList[] | null> {
   const out = new Map<string, SampleList>();
+  const linked: Row[] = about === undefined ? [] : [about];
   for (const column of table.table.columns) {
     const value = row[column.name];
     if (value === null || value === undefined) continue;
@@ -469,12 +487,70 @@ async function listsOfParents(meta: MetaDb, write: SampleWrite, table: ResolvedT
     try {
       parent = write.view.table(to.table);
     } catch {
-      return [];
+      return null;
     }
-    if (parent.primaryKey.length !== 1 || parent.primaryKey[0] !== to.key) return [];
+    if (parent.primaryKey.length !== 1 || parent.primaryKey[0] !== to.key) return null;
     const lists = await sampleListsNaming(meta, write.db, write.connectionId, parent, { [to.key]: value });
-    if (lists.length === 0) return [];
+    if (lists.length === 0) return null;
     for (const list of lists) out.set(list.ledger, list);
+    const found = await fetchByPk(asDb(write.db), parent, { [to.key]: value });
+    if (found !== undefined) linked.push(found);
   }
+  const said = personalWords(table, row);
+  if (said.size === 0) return [...out.values()];
+  const held = new Set(linked.flatMap((one) => Object.values(one).flatMap((value) => (typeof value === 'string' ? [spelled(value), ...addressesIn(value)] : []))));
+  for (const word of said) if (!held.has(word) && !(await onlySampleRowsHold(meta, write, word, { table: table.id, key: sampleKeyOf(table, row) }))) return null;
   return [...out.values()];
+}
+
+const spelled = (value: string): string => value.trim().toLowerCase();
+const addressesIn = (value: string): string[] => (value.match(/[^\s"'<>(),;:\\[\]]+@[^\s"'<>(),;:\\[\]]+\.[^\s"'<>(),;:\\[\].]+/g) ?? []).map(spelled);
+
+/** Whether a column says who somebody is: marked or read as personal, or a name by its name (`guest_name`). */
+function namesSomebody(column: ResolvedTable['table']['columns'][number]): boolean {
+  const primary = column.semantics?.primary;
+  return (column.semantics?.flags.pii ?? null) !== null || primary === 'email' || primary === 'phone' || primary === 'person-name' || /(^|_)name$/i.test(column.name);
+}
+
+/** What a row says of a person by itself: the words of its personal columns, and every address in any text. A copy kept in step is the linked row's word. */
+function personalWords(table: ResolvedTable, row: Row): Set<string> {
+  const out = new Set<string>();
+  for (const column of table.table.columns) {
+    const value = row[column.name];
+    if (value === null || value === undefined || column.references !== null || column.copy?.mode === 'always') continue;
+    const text = typeof value === 'string' ? value : typeof value === 'object' && !(value instanceof Date) && !Buffer.isBuffer(value) ? JSON.stringify(value) : null;
+    if (text === null) continue;
+    for (const address of addressesIn(text)) out.add(address);
+    if (typeof value === 'string' && spelled(value) !== '' && namesSomebody(column)) out.add(spelled(value));
+  }
+  return out;
+}
+
+/** Whether a word somebody is known by is held by sample rows, and by no other row of the database but the one asked about. */
+async function onlySampleRowsHold(meta: MetaDb, write: MadeAt, word: string, asked: { table: string; key: string | null }): Promise<boolean> {
+  let held = false;
+  for (const model of write.view.model.tables) {
+    if (model.system || model.excluded === true) continue;
+    const columns = model.columns.filter((column) => ['text', 'varchar'].includes(column.logicalType) && namesSomebody(column));
+    if (columns.length === 0) continue;
+    let table: ResolvedTable;
+    try {
+      table = write.view.table(model.id);
+    } catch {
+      continue;
+    }
+    if (table.primaryKey.length === 0) continue;
+    const found = (await asDb(write.db)
+      .selectFrom(table.id as never)
+      .select(table.primaryKey as never)
+      .where((eb) => eb.or(columns.map((column) => sql<boolean>`lower(${sql.ref(column.name)}) = ${word}` as never)))
+      .limit(50)
+      .execute()) as Row[];
+    const rows = found.filter((one) => table.id !== asked.table || sampleKeyOf(table, one) !== asked.key);
+    if (rows.length === 0) continue;
+    const samples = await sampleKeysOf(meta, asDb(write.db), write.connectionId, table);
+    if (found.length === 50 || !rows.every((one) => samples.has(sampleKeyOf(table, one) ?? ''))) return false;
+    held = true;
+  }
+  return held;
 }

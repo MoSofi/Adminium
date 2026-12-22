@@ -66,6 +66,13 @@ function firm(): Record<string, unknown> {
     sampleData: { file: 'seeds/firm.sample.json', people: [{ key: 'sid', name: 'Sid Sample', role: 'office' }] },
     automations: [
       {
+        key: 'guest',
+        name: en('A job renamed: a call to somebody known by address alone'),
+        enabled: true,
+        trigger: { kind: 'record', event: 'updated', table: 'jobs', changedColumn: 'name' },
+        graph: { version: 1, nodes: [{ id: 't', kind: 'trigger', title: 'When' }, { id: 'call', kind: 'action', title: 'call', action: { kind: 'record.create', table: 'follow_ups', values: { job_id: '{{record.id}}', text: 'Call guest@real.example' } } }] },
+      },
+      {
         key: 'aftercare',
         name: en('A job signed off: an aftercare call'),
         enabled: true,
@@ -172,13 +179,18 @@ for (const [dialect, reachable] of LEGS) {
       const kept = await followUp(await jobId('Sample two'));
       // A real person's note under the second call: hers, so the call and its job stay.
       await s.rows(`INSERT INTO firm_notes (id, follow_up_id, text) VALUES (1, ${String(kept!['id'])}, 'Called, all good')`);
+      // A rule's row about a sample job that names somebody by an address no sample row holds: real, and so its job stays.
+      await s.meta.db.updateTable('adminium_automations').set({ enabled: s.meta.dialect === 'postgres' ? true : 1 } as never).execute();
+      await s.app.automations.onRulesChanged();
+      expect(said(await s.change('owner', 'jobs', await jobId('Sample three'), { name: 'Sample 3' }))).toBe('ok');
+      await s.jobs();
       const removed = await s.send('owner', 'POST', '/api/v1/apps/firm/sample-data/remove', { keepChanged: false });
       expect(said(removed)).toBe('ok');
 
       const jobs = (await s.rows('SELECT name FROM firm_jobs ORDER BY id')).map((row) => String(row['name']));
-      expect(jobs).toEqual(['Sample two', 'Real one', 'Real two']);
+      expect(jobs).toEqual(['Sample two', 'Sample 3', 'Real one', 'Real two']);
       const calls = (await s.rows('SELECT text FROM firm_follow_ups ORDER BY id')).map((row) => String(row['text']));
-      expect(calls).toEqual(['aftercare Real one', 'aftercare Sample two', 'aftercare Real two']);
+      expect(calls).toEqual(['aftercare Real one', 'aftercare Sample two', 'aftercare Real two', 'Call guest@real.example']);
       expect(await s.rows('SELECT text FROM firm_notes')).toEqual([{ text: 'Called, all good' }]);
     });
   });

@@ -12,11 +12,13 @@
  *
  * What such a run makes is sample too: each row it creates is entered in the
  * lists that name the row it ran from (`listRuleMadeRow`), so "Remove sample
- * data" takes it with them. A row a real person wrote is never entered.
+ * data" takes it with them — but not one that names somebody real, by a link
+ * or by the address or name written in it. A row a real person wrote is never
+ * entered.
  */
 import type { User } from '@adminium/meta';
 
-import { listRuleMadeRow, sampleListsNaming, type SampleList } from '../apps/sample-ledger.js';
+import { listRuleMadeRow, sampleListsNaming, saysSample, type SampleList } from '../apps/sample-ledger.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { ActionContext } from './actions/types.js';
@@ -49,6 +51,8 @@ export async function listWhenSample(ctx: Pick<ActionContext, 'meta' | 'source' 
   if (source === null) return;
   const lists = await sampleListsOfRun(ctx);
   if (lists.length === 0) return;
+  // What cannot be asked is real, and stays.
+  if ((await saysSample(ctx.meta, source, table, row, source.row).catch(() => null)) === null) return;
   const pk = Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
   // The row is made either way: a list that cannot be written leaves it the operator's, as every rule-made row was before.
   await listRuleMadeRow(ctx.meta, { connectionId: source.connectionId, db: source.db, dialect: source.dialect, table }, pk, lists, ctx.now).catch(() => 0);
