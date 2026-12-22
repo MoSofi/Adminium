@@ -298,7 +298,7 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   'surface-invite': ['appName', 'surfaceName', 'link', 'days'],
   'child-login': ['appName', 'link', 'ownLink', 'days', 'askedLine', 'keepsLine'],
   'child-login-asked': ['appName', 'link', 'days', 'whatLine'],
-  'child-login-again': ['appName', 'link', 'ownLink', 'askedLine'],
+  'child-login-again': ['appName', 'ownLink', 'severalLine'],
   // One of `keptLine` and `stoppedLine` holds a sentence (`detailsDeletedLines`), as above.
   'details-deleted': ['appName', 'name', 'heldLine', 'giftsLine', 'keptLine', 'stoppedLine'],
   /*
@@ -488,6 +488,7 @@ const VAR = {
   askedLine: '{{askedLine}}',
   whatLine: '{{whatLine}}',
   ownLink: '{{ownLink}}',
+  severalLine: '{{severalLine}}',
   keepsLine: '{{keepsLine}}',
   keepLine: '{{keepLine}}',
   previous: '{{previous}}',
@@ -1066,12 +1067,17 @@ function surfaceInviteTemplate(t: Translate): BuiltinEmailTemplate {
 }
 
 /** A child's own sign-in: who asked for it, and what stays the guardian's. */
-export function childLoginLines(t: Translate, input: { by: string | null }): { askedLine: string; keepsLine: string } {
+export function childLoginLines(t: Translate, input: { by: string | null; child: string | null }): { askedLine: string; keepsLine: string } {
+  const { by, child } = input;
   return {
     askedLine:
-      input.by === null
+      child !== null
+        ? by === null
+          ? t('email:childLogin.askedForNoName', { child, defaultValue: 'A parent or guardian would like {child} to have their own sign-in.' })
+          : t('email:childLogin.askedFor', { by, child, defaultValue: '{by} would like {child} to have their own sign-in.' })
+        : by === null
         ? t('email:childLogin.askedNoName', { defaultValue: 'Your parent or guardian would like you to have your own sign-in.' })
-        : t('email:childLogin.asked', { by: input.by, defaultValue: '{by} would like you to have your own sign-in.' }),
+        : t('email:childLogin.asked', { by, defaultValue: '{by} would like you to have your own sign-in.' }),
     keepsLine: t('email:childLogin.keeps', { defaultValue: 'Your parent or guardian still sees what is yours there, and pays for it.' }),
   };
 }
@@ -1086,9 +1092,21 @@ export function childLoginAskedLines(t: Translate, input: { child: string | null
   };
 }
 
-/** The line an invitation sent again opens with: who asked for the sign-in that waits. */
-export function childLoginAgainLines(t: Translate, input: { by: string | null }): { askedLine: string } {
-  return { askedLine: childLoginLines(t, input).askedLine };
+/** The block of `child-login-again` that lists them. */
+export const CHILD_LOGINS_BLOCK = 'waiting';
+
+/** Every invitation that waits, a row each: who asks for whom, and where there are several the asker's address, half hidden, since anybody may take a name. */
+export function childLoginAgainLines(t: Translate, waiting: readonly { by: string | null; child: string | null; from: string | null; link: string }[]): { severalLine: string; rows: Record<string, string>[] } {
+  const several = waiting.length > 1;
+  return {
+    severalLine: several ? t('email:childLoginAgain.several', { defaultValue: 'More than one person asked for a sign-in for this address. Say yes only to the one you know. Not sure? Ask your parent or guardian first.' }) : '',
+    rows: waiting.map((one) => ({
+      'row.asked': childLoginLines(t, one).askedLine,
+      'row.from': several ? (one.from ?? '') : '',
+      '@link': one.link,
+      '@action': t('email:childLogin.action', { defaultValue: 'Yes, sign me in' }),
+    })),
+  };
 }
 
 function childLoginAgainTemplate(t: Translate): BuiltinEmailTemplate {
@@ -1101,8 +1119,8 @@ function childLoginAgainTemplate(t: Translate): BuiltinEmailTemplate {
     blocks: [
       heading(t('email:childLoginAgain.heading', { defaultValue: 'A sign-in is waiting for you' })),
       paragraph('why', t('email:childLoginAgain.why', { appName: VAR.appName, defaultValue: 'Somebody asked to sign in at {appName} with this email address.' })),
-      paragraph('asked', VAR.askedLine),
-      button(t('email:childLogin.action', { defaultValue: 'Yes, sign me in' }), VAR.link),
+      paragraph('several', VAR.severalLine),
+      { block: 'email.rows', id: CHILD_LOGINS_BLOCK, data: { row: { title: '{{row.asked}}', meta: '{{row.from}}' } } },
       paragraph('own', t('email:childLoginAgain.own', { defaultValue: 'You don’t know them, or want an account of your own? Then make one. What is waiting ends with it.' })),
       buttonAs('own-action', t('email:childLoginAgain.ownAction', { defaultValue: 'Make my own account' }), VAR.ownLink),
       paragraph('notice', t('email:childLoginAgain.notice', { defaultValue: 'Each link works once. Wasn’t it you who asked? Ignore this email, and nothing changes.' })),
@@ -1123,6 +1141,7 @@ function childLoginAskedTemplate(t: Translate): BuiltinEmailTemplate {
       paragraph('what', VAR.whatLine),
       paragraph('means', t('email:childLoginAsked.means', { defaultValue: 'Whoever reads mail there can sign in as your child, and sees what is theirs. If you know about it, there is nothing to do.' })),
       paragraph('back', t('email:childLoginAsked.back', { days: VAR.days, defaultValue: 'If not, sign in and take it back on your family page. You can until it is used, for {days} days at most.' })),
+      paragraph('none', t('email:childLoginAsked.none', { defaultValue: 'No email has come to that address? It may have been used here before. Then get in touch with us, and we will put it right.' })),
       button(t('email:childLoginAsked.action', { appName: VAR.appName, defaultValue: 'Open {appName}' }), VAR.link),
       paragraph('used', t('email:childLoginAsked.used', { defaultValue: 'Used already? Then get in touch with us, and we will put it right.' })),
     ],

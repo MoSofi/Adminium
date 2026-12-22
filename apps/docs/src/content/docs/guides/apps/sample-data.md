@@ -263,7 +263,8 @@ first time you add sample data, and it is left out of the app's pages and of the
 What Adminium does by itself while the sample is in is not an edit of yours: a class that ends and
 is marked taught, a total that moves, a membership's next period, a pay line. The rows it makes from
 sample records alone (a mark for a sample booking) are sample records too, and go with the rest. A
-row it makes for one of your own records is yours.
+row it makes for one of your own records is yours, and so is one that names somebody real only by the
+address, phone number or name written in it: it stays, and the preview names the sample record it is about.
 
 A real record keeps the sample record it uses: a member's booking keeps its class, the class's room
 and teacher, and the weekly slot it came from. The class counts its bookings again without the

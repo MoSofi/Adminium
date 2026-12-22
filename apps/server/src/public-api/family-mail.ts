@@ -17,13 +17,15 @@ import { createHash } from 'node:crypto';
 
 import type { PublicChallengesRepo } from '@adminium/meta';
 
+import { normalisedAddress } from '../memberships/signup.js';
+
 const DAY_MS = 86_400_000;
 export const FAMILY_MAILS_DAY = 5;
 export const FAMILY_MAILS_MONTH = 20;
 const PURPOSE = 'family-mail';
 
-/** Who asks, whichever session or device they ask from. */
-export const familyMailSubject = (connectionId: string, tableId: string, person: string): string => `family:${createHash('sha256').update(JSON.stringify([connectionId, tableId, person])).digest('hex')}`;
+/** Who asks, whichever session or device they ask from: the mailbox they sign in with, so `me+1@` and `me+2@` are one. */
+export const familyMailSubject = (connectionId: string, tableId: string, address: string): string => `family:${createHash('sha256').update(JSON.stringify([connectionId, tableId, normalisedAddress(address)])).digest('hex')}`;
 
 /** Counts one mail against who asks. False, and nothing counted, when they have had their share. */
 export async function countFamilyMail(challenges: Pick<PublicChallengesRepo, 'chargeWindow' | 'refundWindow'>, keyId: string, subject: string, now: number): Promise<boolean> {

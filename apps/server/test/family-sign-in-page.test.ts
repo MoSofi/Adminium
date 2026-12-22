@@ -10,10 +10,13 @@
  * an address on file does not. And whoever reads the mailbox decides: an
  * address invited by somebody else is still its owner's.
  */
+import { publicChallengesRepo } from '@adminium/meta';
 import Database from 'better-sqlite3';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { addingFamily, bornYearsAgo, tablesOf } from './family-app.helpers.js';
+import { childLoginsFor, sendChildLogin, sendChildLoginAgain, takeBackChildLogin } from '../src/public-api/child-login.js';
+import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { openFamily, type Family } from './memberships-family.helpers.js';
 import { mailOf } from './person-fixture.js';
@@ -72,6 +75,18 @@ describe.each(LEGS)('the sign-in page and an invitation that waits — %s', (dia
   };
   const me = async (session: string) => ((await f.g.request('GET', '/records/customers_claimed', { session })).json() as { data: { email: string }[] }).data.map((one) => one.email);
   const invite = async (session: string, child: number, email: string) => (await f.g.request('POST', `/guardians/children/${String(child)}/login`, { session, payload: { email } })).statusCode;
+
+  const following = async (session: string) => ((await f.g.request('GET', '/guardians', { session })).json() as { data: { following: { state: string; person: { key: string; name?: string }; loginAsked?: unknown }[] } }).data.following;
+  const line = async (session: string, child: number) => (await following(session)).find((one) => one.person.key === String(child));
+  const asked = async (session: string, body: Doc) => (await f.g.request('POST', '/guardians/invites', { session, payload: body })).statusCode;
+  /** Somebody of age nobody here knows, signed in, with a child of sixteen they made up. */
+  const stranger = async (address: string, name: string, child: string) => {
+    await f.h.rows(`insert into customers (name, email, born_on) values ('${name}', '${address}', '1980-01-01')`);
+    const session = await f.g.signIn(address);
+    const made = await f.g.request('POST', '/guardians/children', { session, payload: { name: child, born: bornYearsAgo(16, 40) } });
+    expect(made.statusCode, made.body).toBe(201);
+    return { session, child: Number((made.json() as { data: { key: string } }).data.key) };
+  };
 
   beforeAll(async () => {
     if (!available) return;
@@ -142,12 +157,11 @@ describe.each(LEGS)('the sign-in page and an invitation that waits — %s', (dia
     expect(opened.status).toBe(200);
     expect(await me(opened.session!)).toEqual([mia]);
     expect(await count(mia)).toBe(1);
-    // Hers, not the child's; every link of the invitation is dead, and the guardian sees nothing waiting.
+    // Hers, not the child's; every link of the invitation is dead. Whoever asked is not told so: it goes on waiting, as for an address on file.
     expect((await row(2))['email']).toBeNull();
     expect((await open(accept!)).status).toBe(410);
     expect((await open(tokens((await mailTo(mia, 'child-login')).at(-1)!)[0]!)).status).toBe(410);
-    const lines = ((await f.g.request('GET', '/guardians', { session: gus })).json() as { data: { following: { person: { key: string }; loginAsked?: unknown }[] } }).data.following;
-    expect(lines.find((one) => one.person.key === '2')!.loginAsked).toBeUndefined();
+    expect((await line(gus, 2))!.loginAsked).toMatchObject({ to: 'm•••@e•••.com' });
     // Invited once more, she signs in as ever.
     expect(await invite(gus, 2, mia)).toBe(202);
     await typed(mia);
@@ -196,6 +210,116 @@ describe.each(LEGS)('the sign-in page and an invitation that waits — %s', (dia
     const opened = await open(tokens((await mailTo(eva, 'sign-in-link'))[0]!)[0]!);
     const lines = ((await f.g.request('GET', '/guardians', { session: opened.session! })).json() as { data: { following: { state: string }[] } }).data.following;
     expect(lines).toMatchObject([{ state: 'invited' }]);
+  });
+
+  it.skipIf(!available)('sends every invitation that waits, each with the child it is for: a stranger’s cannot stand in for the father’s', async () => {
+    const teen = 'pia@example.com';
+    await f.h.rows(`insert into customers (name, email, born_on) values ('Pia Berg', null, '${bornYearsAgo(16, 40)}')`);
+    const pia = Number((await f.h.rows(`select id from customers where name = 'Pia Berg'`))[0]!['id']);
+    await f.h.rows(`insert into guardian_links (guardian_id, child_id, state, guardian_proved_at, office_confirmed_at) values (1, ${String(pia)}, 'active', '2026-12-01 10:00:00', '2026-12-01 10:00:00')`);
+    expect(await invite(gus, pia, teen)).toBe(202);
+    expect((await mailTo(teen, 'child-login')).at(-1)!.text).toContain('Gus Berg would like Pia Berg to have their own sign-in.');
+    // After him, under his name.
+    const other = await stranger('mallory@elsewhere.example', 'Gus Berg', 'Made Up');
+    expect(await invite(other.session, other.child, teen)).toBe(202);
+    await typed(teen);
+    const mails = await mailTo(teen, 'child-login-again');
+    expect(mails).toHaveLength(1);
+    const { text, html } = mails[0]!;
+    expect(text).toContain('More than one person asked');
+    const [his, theirs] = [text.indexOf('Gus Berg would like Pia Berg'), text.indexOf('Gus Berg would like Made Up')];
+    expect(his).toBeGreaterThan(0);
+    expect(theirs).toBeGreaterThan(his);
+    // The name is anybody's to take, the address is not.
+    expect(text.slice(his, theirs)).toContain('g•••@e•••.com');
+    expect(text.slice(theirs)).toContain('m•••@e•••.example');
+    const [yes, no, own] = tokens(mails[0]!);
+    expect([yes, no, own].every((one) => one !== undefined && html.includes(one))).toBe(true);
+    const opened = await open(yes!);
+    expect(await me(opened.session!)).toEqual([teen]);
+    expect((await row(pia))['email']).toBe(teen);
+    expect((await open(no!)).status).toBe(410);
+    expect((await row(other.child))['email']).toBeNull();
+    // And the stranger is told nothing of it.
+    expect((await line(other.session, other.child))!.loginAsked).toBeDefined();
+  });
+
+  it.skipIf(!available)('only its owner ends what waits for an address: a stranger who invites it makes nobody, and sees what they see for any other', async () => {
+    const teen = 'noa@example.com';
+    await f.h.rows(`insert into customers (name, email, born_on) values ('Noa Berg', null, '${bornYearsAgo(16, 40)}')`);
+    const noa = Number((await f.h.rows(`select id from customers where name = 'Noa Berg'`))[0]!['id']);
+    await f.h.rows(`insert into guardian_links (guardian_id, child_id, state, guardian_proved_at, office_confirmed_at) values (1, ${String(noa)}, 'active', '2026-12-01 10:00:00', '2026-12-01 10:00:00')`);
+    expect(await invite(gus, noa, teen)).toBe(202);
+    const other = await stranger('trudy@elsewhere.example', 'Trudy Reed', 'Trudy Young');
+    const seen: number[] = [];
+    for (const email of [teen, teen, 'free.one@example.com', 'free.one@example.com', 'sam@example.com']) {
+      expect(await asked(other.session, { as: 'child', email })).toBe(202);
+      seen.push((await following(other.session)).filter((one) => one.state === 'invited').length);
+    }
+    expect(seen).toEqual([1, 1, 2, 2, 3]);
+    const waiting = (await following(other.session)).filter((one) => one.state === 'invited').map((one) => ({ ...one, person: Object.keys(one.person), id: null, at: null }));
+    expect(new Set(waiting.map((one) => JSON.stringify(Object.keys(one)))).size).toBe(1);
+    expect(await count(teen)).toBe(0);
+    // Asked to follow a child of theirs, too.
+    await f.h.meta.db.deleteFrom('adminium_public_challenges').where('purpose', '=', 'family-mail').execute();
+    expect(await asked(other.session, { as: 'guardian', for: String(other.child), email: teen })).toBe(202);
+    expect(await count(teen)).toBe(0);
+    const opened = await open(tokens((await mailTo(teen, 'child-login')).at(-1)!)[0]!);
+    expect(opened.status).toBe(200);
+    expect((await row(noa))['email']).toBe(teen);
+  });
+
+  it.skipIf(!available)('an address used here before is sent nothing, and the guardians’ mail says what then, the same for every address', async () => {
+    const early = 'una@example.com';
+    await typed(early);
+    expect(await count(early)).toBe(1);
+    expect(await invite(gus, 2, early)).toBe(202);
+    expect(await mailTo(early, 'child-login')).toEqual([]);
+    const told = (await mailTo('gus@example.com', 'child-login-asked')).at(-1)!;
+    expect(told.text).toContain('No email has come to that address? It may have been used here before.');
+    expect(await invite(gus, 2, 'uma@example.com')).toBe(202);
+    expect(await mailTo('uma@example.com', 'child-login')).toHaveLength(1);
+    expect((await mailTo('gus@example.com', 'child-login-asked')).at(-1)!.text).toBe(told.text);
+  });
+
+  it.skipIf(!available)('taken back while it is being sent again: taken back wins', async () => {
+    const deps = { meta: f.h.meta, manager: {} as never, crypto: dsnCryptoFromSecret('a secret long enough for the sealing of it'), addressSecret: Buffer.alloc(32, 7) };
+    const challenges = publicChallengesRepo(f.h.meta);
+    const keyId = (await f.h.meta.db.selectFrom('adminium_public_keys').select('id').limit(1).executeTakeFirstOrThrow()).id;
+    const at = { connectionId: 'c', tableId: 't' };
+    const shared = { ...at, keyId, appKey: null, ref: 'r', base: 'https://studio.example', surface: 'main', locale: 'en_US' };
+    const left: number[] = [];
+    for (let i = 0; i < 24; i += 1) {
+      const login = { child: `child-${String(i)}`, address: `race${String(i)}@example.com`, guardian: '1' };
+      const now = Date.now();
+      await sendChildLogin(deps, { ...shared, login, by: 'Gus', child: 'Tim', now, silent: false });
+      const [challenge] = await childLoginsFor(deps, at, login.address, now);
+      const again = () => sendChildLoginAgain(deps, { ...shared, address: login.address, waiting: [{ challenge: challenge!, login, by: 'Gus', from: null, child: 'Tim' }], now });
+      const back = async (wait: number) => {
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        await takeBackChildLogin(f.h.meta, { ...at, child: login.child }, Date.now());
+      };
+      // First the plain case: taken back between the reading and the sending.
+      if (i === 0) {
+        await back(0);
+        expect(await again()).toBe('held');
+        expect(await mailTo(login.address, 'child-login-again')).toEqual([]);
+      } else await Promise.all([again(), back(i % 8)]);
+      left.push((await childLoginsFor(deps, at, login.address, Date.now())).length);
+      expect(await challenges.openFor((await f.h.meta.db.selectFrom('adminium_public_challenges').select('subject').where('id', '=', challenge!.id).executeTakeFirstOrThrow()).subject!, 'child-login')).toBeNull();
+    }
+    expect(left).toEqual(left.map(() => 0));
+  });
+
+  it.skipIf(!available)('one mailbox under many names has one share of mail to others', async () => {
+    const said: number[] = [];
+    for (const n of [1, 2, 3]) {
+      const other = await stranger(`eve+${String(n)}@elsewhere.example`, `Eve ${'ABC'[n - 1]!}`, `Eve Young ${'ABC'[n - 1]!}`);
+      for (let i = 0; i < 3; i += 1) said.push(await invite(other.session, other.child, `target${String(n)}${String(i)}@elsewhere.example`));
+    }
+    expect(said).toEqual([202, 202, 202, 202, 202, 409, 409, 409, 409]);
+    // Counted as one, kept as typed.
+    expect(await count('eve+2@elsewhere.example')).toBe(1);
   });
 
   it.runIf(available && dialect === 'sqlite')('does for a waiting address exactly what it does for one on file: the same statements, in the same order', async () => {

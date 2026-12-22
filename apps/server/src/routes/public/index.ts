@@ -137,7 +137,7 @@ import { askedFor, prepareValues } from '../../public-api/values.js';
 import { publishPublicWrite } from '../../public-api/publish.js';
 import { createPublicRow } from '../../public-api/create-row.js';
 import { customerHostIn, guestBaseOfKey, guestBaseOn } from '../../public-api/guest-base.js';
-import { registerFamilyPublic } from './family.js';
+import { registerFamilyPublic, type FamilyPlace } from './family.js';
 import { registerPassesPublic } from './passes.js';
 import { registerMembershipsPublic, type MembershipsPublicDeps } from './memberships.js';
 import { registerQuizPublic } from './quiz.js';
@@ -158,7 +158,7 @@ import { registerBookPublic } from './book.js';
 import { conditionFilter, currentMemberships, ENROL_REFUSALS, holdsAll, MEMBERSHIP_REFUSALS, periodOf, rowsOf } from '../../public-api/enrol.js';
 import { isUniqueViolation } from '../../crud/decided-columns.js';
 import { readInstant } from '../../crud/moments.js';
-import { askedChildLogin, childLoginOf, childLoginsFor, endChildLoginsFor, sendChildLogin, sendChildLoginAgain, takeBackChildLogin, tellGuardians, type ChildLogin } from '../../public-api/child-login.js';
+import { askedChildLogin, childLoginOf, childLoginsFor, endChildLoginsFor, keepStandIn, sendChildLogin, sendChildLoginAgain, standInOf, takeBackChildLogin, tellGuardians, type ChildLogin, type WaitingLogin } from '../../public-api/child-login.js';
 import { countFamilyMail, familyMailSubject } from '../../public-api/family-mail.js';
 import { invitationExpired } from '../../crud/guardian-links.js';
 import { firstAccessOf, gatedColumns, holdingOf, holdingRow, type HoldsAnswer, type HoldsTarget } from '../../public-api/holds.js';
@@ -2754,28 +2754,35 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       return payload;
     });
     /**
-     * Somebody asked to sign in with an address nobody has, and a child's sign-in waits for it: the newest that still
-     * holds is sent again. Those that no longer hold end here, so the next asking makes a person as for any address.
+     * Somebody asked to sign in with an address nobody has, and children's sign-ins wait for it: all that still hold are
+     * sent again, one for each child, the first asked first. Those that no longer hold end here, so the next asking makes
+     * a person as for any address.
      */
     const sendWaiting: NonNullable<SignInLinkDeps['waiting']> = async ({ keyed, identity, view, table, address, locale, surface, now }) => {
       if (identity.resource.guardians?.adds?.login === undefined) return;
       const at = { connectionId: keyed.connectionId, tableId: table.id };
       const { db, dialect } = await manager.data(keyed.connectionId);
       const found = { db, dialect, view, table, timezone: keyed.scope.timezone };
-      for (const waiting of await childLoginsFor({ meta, addressSecret }, at, address, now)) {
-        const login = childLoginOf({ crypto: addressCrypto, addressSecret }, waiting);
-        if (login === null || (await childOfLogin(keyed.connectionId, identity, found, login, now)) === null) {
-          await challenges.consume(waiting.id, now);
+      const name = await greetingColumn(keyed, table, identity.email);
+      const nameOf = (row: Row | null) => (name === null || typeof row?.[name] !== 'string' ? null : (row[name] as string));
+      const waiting = new Map<string, WaitingLogin>();
+      for (const challenge of await childLoginsFor({ meta, addressSecret }, at, address, now)) {
+        const login = childLoginOf({ crypto: addressCrypto, addressSecret }, challenge);
+        // A copy of one read already.
+        if (login !== null && waiting.has(login.child)) continue;
+        const child = login === null ? null : await childOfLogin(keyed.connectionId, identity, found, login, now);
+        if (login === null || child === null) {
+          await challenges.consume(challenge.id, now);
           continue;
         }
-        const base = await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, keyed, surface);
-        if (base === null) return;
-        const name = await greetingColumn(keyed, table, identity.email);
-        const guardian = name === null ? null : await personByKey({ ...found, identity, value: login.guardian });
-        const by = name === null || typeof guardian?.[name] !== 'string' ? null : (guardian[name] as string);
-        await sendChildLoginAgain({ meta, manager, crypto: addressCrypto, addressSecret }, { keyId: keyed.keyId, appKey: keyed.managedBy, ref: identity.ref, ...at, waiting, login, by, base, surface, locale, now });
-        return;
+        const guardian = await personByKey({ ...found, identity, value: login.guardian });
+        const from = guardian?.[identity.email];
+        waiting.set(login.child, { challenge, login, by: nameOf(guardian), from: typeof from === 'string' ? from : null, child: nameOf(child) });
       }
+      const base = waiting.size === 0 ? null : await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, keyed, surface);
+      if (base === null) return;
+      const inOrder = [...waiting.values()].sort((a, b) => Number(a.challenge.expiresAt) - Number(b.challenge.expiresAt));
+      await sendChildLoginAgain({ meta, manager, crypto: addressCrypto, addressSecret }, { keyId: keyed.keyId, appKey: keyed.managedBy, ref: identity.ref, ...at, address, waiting: inOrder, base, surface, locale, now });
     };
     // A link's job on the shared queue, and the watch on a signed-in person's address.
     if (app.hasDecorator('jobs')) registerSignInLinkJob(app.jobs.registry, { ...linkDeps, waiting: sendWaiting, logger: app.log, hostFor: hostForOf(app), ownAddress: deps.deskLinks?.ownAddress });
@@ -6076,11 +6083,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       found: { db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; table: ResolvedTable; timezone: string },
       address: string,
       fill: Readonly<Row> = {},
+      waits = false,
     ): Promise<ResolvedPerson | null> => {
       const target: WriteTarget = { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone };
       const context = await publicWriteContext(request, ok);
       const rights = privilegesOf(await manager.tablePrivilegesById(ok.key.connectionId), found.table.id);
-      const once = () => withNamedLocks(target, personLocks(target, found.table.id, address), (tdb) => resolvePerson({ writes, identity: { ...target, db: tdb, rights }, email: identity.email, address, fill, context }));
+      const once = () => withNamedLocks(target, personLocks(target, found.table.id, address), (tdb) => resolvePerson({ writes, identity: { ...target, db: tdb, rights }, email: identity.email, address, fill, context, waits }));
       let made: ResolvedPerson;
       try {
         try {
@@ -6118,11 +6126,17 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       return person;
     };
 
+    /** Whether anybody on file has this address, in whatever letters. */
+    const holderOf = async (found: { db: Kysely<SourceDatabase>; table: ResolvedTable }, column: string, address: string): Promise<boolean> =>
+      (await found.db.selectFrom(found.table.id).select(sql<number>`1`.as('one')).where(sql`lower(trim(${sql.ref(column)}))`, '=', address as never).limit(1).executeTakeFirst()) !== undefined;
+
     /** The child a mailed link makes an address the own of, while everything that let it be sent still holds (`child-login.ts`); null for any other token. */
     const childLoginAt = async (ok: { key: ResolvedKey }, identity: LinkIdentity, found: { db: Kysely<SourceDatabase>; dialect: Dialect; view: SnapshotView; table: ResolvedTable; timezone: string }, token: string, now: number) => {
       const challenge = await liveLinkChallenge({ meta, keyId: ok.key.keyId, token, now });
       const login = challenge === null ? null : childLoginOf({ crypto: addressCrypto, addressSecret }, challenge);
       const person = login === null ? null : await childOfLogin(ok.key.connectionId, identity, found, login, now);
+      // Somebody's by now: it opens nothing, and is not used up either, so whoever asked sees nothing change.
+      if (login !== null && person !== null && (await holderOf(found, identity.email, login.address))) return null;
       return challenge === null || login === null || person === null ? null : { challenge, login, person };
     };
 
@@ -6137,8 +6151,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const { table } = found;
       const pk = Object.fromEntries(table.primaryKey.map((column) => [column, own.person[column]]));
       const address = own.login.address;
-      const holder = await found.db.selectFrom(table.id).select(sql<number>`1`.as('one')).where(sql`lower(trim(${sql.ref(identity.email)}))`, '=', address as never).limit(1).executeTakeFirst();
-      if (holder !== undefined) return null;
+      if (await holderOf(found, identity.email, address)) return null;
       const done = await writes
         .update({
           target: { connectionId: ok.key.connectionId, view: found.view, table, db: found.db, dialect: found.dialect, timezone: found.timezone },
@@ -7574,6 +7587,33 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     /* ------------------------------------------------------------ a family */
 
     // A birth date given once, and what a family does for itself (`family.ts`).
+    /**
+     * An invitation to an address a child's sign-in waits for. The address is its owner's to decide on, so nobody is made
+     * with it: the invitation is kept on a person with no address, one for the address however often it is invited, and
+     * waits in its maker's list as any other does. Its own mail finds no address and is not sent.
+     */
+    const standInFor = async (request: FastifyRequest, ok: { key: ResolvedKey; session: PublicSessionContext | null }, identity: LinkIdentity, place: FamilyPlace, address: string, values: Readonly<Row>): Promise<unknown> => {
+      const { found, keyColumn } = place;
+      const at = { connectionId: ok.key.connectionId, tableId: found.table.id, keyId: ok.key.keyId };
+      const known = await standInOf({ meta, addressSecret }, at, address, Date.now());
+      const kept = known === null ? null : await personByKey({ ...found, timezone: place.timezone, identity, value: known });
+      if (kept !== null) return kept[keyColumn];
+      try {
+        const made = await writes.create({
+          target: { connectionId: at.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: place.timezone },
+          values: { ...values },
+          context: await publicWriteContext(request, ok),
+          announce: async () => undefined,
+        });
+        await announcePerson(request, ok, found.table, made, identity.ref);
+        await keepStandIn({ meta, addressSecret }, at, address, String(made[keyColumn]), Date.now());
+        return made[keyColumn];
+      } catch (error) {
+        request.log.warn({ err: error, keyId: ok.key.keyId }, 'an invitation could not be kept');
+        return null;
+      }
+    };
+
     registerFamilyPublic(app as unknown as FastifyInstance, {
       writes,
       gate: (request, reply, limit) => gate(request, reply, limit),
@@ -7596,7 +7636,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       personFor: async (request, ok, place, address, values) => {
         const identity = linkIdentityOf(ok.key.scope);
         if (identity === null) return null;
-        const made = await personAt(request, ok, identity, { ...place.found, timezone: place.timezone }, address, values);
+        const waits = await childWaitsFor(ok, identity.ref, place.found.table.id, address);
+        const made = await personAt(request, ok, identity, { ...place.found, timezone: place.timezone }, address, values, waits);
         if (made === null || (made.link !== null && made.link !== undefined)) return made?.link ?? null;
         // On file in other letters (`Cap.Case@…`): the same mailbox, as signing in finds it, so its line waits like any
         // other's and the list never tells it apart. A database's own look-alike (`adà@` for `ada@`) is somebody else.
@@ -7607,14 +7648,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           .orderBy(place.found.db.dynamic.ref(place.session.grant.column) as never)
           .limit(20)
           .execute()) as Row[];
-        return alike.find((one) => normaliseAddress(String(one[identity.email])) === address)?.[place.session.grant.column] ?? null;
+        const same = alike.find((one) => normaliseAddress(String(one[identity.email])) === address)?.[place.session.grant.column] ?? null;
+        return same === null && waits && alike.length === 0 ? await standInFor(request, ok, identity, place, address, values) : same;
       },
       fresh: async (reply, ok) => {
         if (ok.session !== null && (await freshlyProved(ok.session, Date.now()))) return true;
         fail(reply, 403, 'PUBLIC_CODE_STEP_UP', 'Confirm a new code first.');
         return false;
       },
-      countMail: (ok, place) => countFamilyMail(challenges, ok.key.keyId, familyMailSubject(ok.key.connectionId, place.found.table.id, place.me), Date.now()),
+      countMail: (ok, place) => countFamilyMail(challenges, ok.key.keyId, familyMailSubject(ok.key.connectionId, place.found.table.id, String(place.row?.[place.email] ?? place.me)), Date.now()),
       takeBackLogin: (place, child) => takeBackChildLogin(meta, { connectionId: place.connectionId, tableId: place.found.table.id, child }, Date.now()),
       inviteLogin: async (request, ok, place, login) => {
         const identity = linkIdentityOf(ok.key.scope);
@@ -7624,15 +7666,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const base = await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, ok.key, surface);
         if (base === null) return 'no-address';
         // Somebody signs in with it, or one of this install's own mailboxes: nothing is sent, and nothing said.
-        const taken = await place.found.db
-          .selectFrom(place.found.table.id)
-          .select(sql<number>`1`.as('one'))
-          .where(sql`lower(trim(${sql.ref(identity.email)}))`, '=', login.address as never)
-          .limit(1)
-          .executeTakeFirst();
-        const silent = taken !== undefined || (await deps.deskLinks?.ownAddress?.(login.address)) === true;
+        const silent = (await holderOf(place.found, identity.email, login.address)) || (await deps.deskLinks?.ownAddress?.(login.address)) === true;
         const name = await greetingColumn(ok.key, place.found.table, identity.email);
         const locale = await linkLocale(request, undefined);
+        const store = { db: place.found.db as never, view: place.found.view, dialect: place.found.dialect };
+        const keyColumn = place.session.grant.column;
+        const people = async (keys: readonly unknown[]): Promise<Row[]> =>
+          keys.length === 0 ? [] : ((await place.found.db.selectFrom(place.found.table.id).selectAll().where((eb) => eb(place.found.db.dynamic.ref(keyColumn), 'in', keys as never)).execute()) as Row[]);
+        const [child] = await people([login.child]);
+        const childName = name === null || typeof child?.[name] !== 'string' ? null : (child[name] as string);
         const sent = await sendChildLogin(
           { meta, manager, crypto: addressCrypto, addressSecret },
           {
@@ -7643,6 +7685,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             tableId: place.found.table.id,
             login: { ...login, guardian: place.me },
             by: name === null || place.row === null || typeof place.row[name] !== 'string' ? null : (place.row[name] as string),
+            child: childName,
             base,
             surface: surface ?? null,
             locale,
@@ -7651,16 +7694,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           },
         );
         // Every guardian of the child hears of it, the same whether anything was sent: the address alone decides that, and is told to nobody.
-        const store = { db: place.found.db as never, view: place.found.view, dialect: place.found.dialect };
-        const keyColumn = place.session.grant.column;
-        const people = async (keys: readonly unknown[]): Promise<Row[]> =>
-          keys.length === 0 ? [] : ((await place.found.db.selectFrom(place.found.table.id).selectAll().where((eb) => eb(place.found.db.dynamic.ref(keyColumn), 'in', keys as never)).execute()) as Row[]);
-        const [child] = await people([login.child]);
         const others = await recipientLocale(meta, null);
         const guardians = (await people(await guardiansOf(store, place.spec, login.child))).map((one) => ({ address: String(one[identity.email] ?? ''), locale: String(one[keyColumn]) === place.me ? locale : others }));
         await tellGuardians(
           { meta, manager, crypto: addressCrypto, addressSecret },
-          { appKey: ok.key.managedBy, connectionId: ok.key.connectionId, guardians, child: name === null || typeof child?.[name] !== 'string' ? null : (child[name] as string), address: login.address, page: base },
+          { appKey: ok.key.managedBy, connectionId: ok.key.connectionId, guardians, child: childName, address: login.address, page: base },
         );
         return sent;
       },

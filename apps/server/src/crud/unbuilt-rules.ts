@@ -169,6 +169,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'states.planned',
   // A move refused once a date of its row has passed: judged under the write's locks, for every writer.
   'states.notPast',
+  // The latest of several moments a move waits for (`moments.ts` `momentOf`).
+  'states.latest',
   // A new child row moves its parent by the parent's own listed move (states.ts `moveParentsOnCreate`).
   'states.moveOnCreate',
   // A new row moves the earlier rows sharing its link on (states.ts `supersedeOnCreate`).

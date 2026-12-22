@@ -23303,6 +23303,14 @@
     "status": "mt",
     "srcHash": "7a5cff58ceca"
   },
+  "email.childLogin.askedFor": {
+    "status": "mt",
+    "srcHash": "02610a4c1114"
+  },
+  "email.childLogin.askedForNoName": {
+    "status": "mt",
+    "srcHash": "cd4045a2c12b"
+  },
   "email.childLogin.askedNoName": {
     "status": "mt",
     "srcHash": "8d9567c30fa1"
@@ -23367,6 +23375,10 @@
     "status": "mt",
     "srcHash": "0aa950d1e279"
   },
+  "email.childLoginAgain.several": {
+    "status": "mt",
+    "srcHash": "7e0c40fb73bd"
+  },
   "email.childLoginAgain.subject": {
     "status": "mt",
     "srcHash": "303fee37c25a"
@@ -23398,6 +23410,10 @@
   "email.childLoginAsked.name": {
     "status": "mt",
     "srcHash": "8637b77bf7c6"
+  },
+  "email.childLoginAsked.none": {
+    "status": "mt",
+    "srcHash": "5f0602035d27"
   },
   "email.childLoginAsked.preheader": {
     "status": "mt",

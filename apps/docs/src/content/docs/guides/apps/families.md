@@ -105,15 +105,21 @@ From `login.age` (or its setting), the guardian may give the child a sign-in:
 - The address becomes the child's **when the link is opened and Continue is pressed**, not before.
   The page's own sign-in page does it (`peekLink` greets them).
 - Another address takes the first link back.
-- An address somebody signs in with already is sent nothing, and the answer is the same.
+- An address somebody signs in with already is sent nothing, and the answer is the same. That may be the
+  child's own, typed on the sign-in page before you asked. The guardians' mail says so for every address:
+  if no email comes, get in touch. Say the same beside `loginAsked`, and never that it is so.
 - **Typed on the sign-in page instead**: while the invitation waits, a public create or change with
   [`identity`](/reference/manifest/) makes nobody for its address (the row is written with its link
   empty), and `POST /public/claim/link` sends the invitation again after answering. The answers are
-  the ones every address gets. An address is sent three of these mails in a quarter of an hour and
+  the ones every address gets. When several wait, one mail carries them all, each with who asks, the
+  child it is for, and the asker's address half hidden: anybody may invite an address and take a name. An address is sent three of these mails in a quarter of an hour and
   ten a day, the first one included; after that nothing is sent. Sending again never makes the
   invitation last longer.
 - Each of these mails also offers **an account of the reader's own**, good for a day, which ends every
   invitation that waits for the address. So nobody keeps an address from its owner by inviting it.
+  `loginAsked` stays until its day all the same, so whoever asked doesn't learn of the account.
+- Inviting an address (`POST /public/guardians/invites`) that a child's sign-in waits for ends nothing.
+  Nobody is made with it: that invitation is kept on a person with no address, and is mailed to nobody.
 - **Every guardian of the child is mailed** that a sign-in was asked for, with the address half hidden.
   Until it is used, any of them takes it back: `DELETE` on the same address (`takeBackLogin`). The link
   in `GET /public/guardians` carries `loginAsked` while one waits, so the page can show it with a
@@ -133,7 +139,7 @@ whose it is. Two guardians of one child never read each other's address. The app
 it: a producer on the link's creation.
 
 One person has at most **5 sign-ins and invitations a day** sent to others, and 20 in thirty days,
-together. Ending or taking back frees none. After that the answer is `PUBLIC_LIMIT_REACHED`.
+together. A person is their mailbox here: `me+1@` and `me+2@` share one count. Ending or taking back frees none. After that the answer is `PUBLIC_LIMIT_REACHED`.
 
 ## Coming of age
 
