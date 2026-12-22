@@ -102,7 +102,9 @@ export default {
     "translationsManage": "Übersetzungen bearbeiten, importieren und exportieren",
     "translationsAi": "Übersetzungen mit KI füllen",
     "reviewsDelete": "Bewertungen endgültig löschen",
-    "aiMake": "Inhalte mit KI erstellen"
+    "aiMake": "Inhalte mit KI erstellen",
+    "booksRead": "Sehen, was in die Buchhaltung geht",
+    "booksManage": "Zuordnen, senden und auslassen, was in die Buchhaltung geht"
   },
   "rename": {
     "failed": "Die Rolle konnte nicht umbenannt werden",

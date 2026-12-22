@@ -79,6 +79,122 @@
     "status": "mt",
     "srcHash": "e2102643184f"
   },
+  "addOns.books.notice.asksBody": {
+    "status": "mt",
+    "srcHash": "ed514e3a0af3"
+  },
+  "addOns.books.notice.asksTitle": {
+    "status": "mt",
+    "srcHash": "e8acbf5b6b11"
+  },
+  "addOns.books.notice.changedBody": {
+    "status": "mt",
+    "srcHash": "0d4281d5c98a"
+  },
+  "addOns.books.notice.changedTitle": {
+    "status": "mt",
+    "srcHash": "709e1d96cce9"
+  },
+  "addOns.books.notice.clockBody": {
+    "status": "mt",
+    "srcHash": "0934762251bd"
+  },
+  "addOns.books.notice.clockTitle": {
+    "status": "mt",
+    "srcHash": "bcbfe999f65a"
+  },
+  "addOns.books.notice.holdAway": {
+    "status": "mt",
+    "srcHash": "829ba61b120b"
+  },
+  "addOns.books.notice.holdCompany": {
+    "status": "mt",
+    "srcHash": "a9737222f56c"
+  },
+  "addOns.books.notice.holdCopied": {
+    "status": "mt",
+    "srcHash": "78dc745bf497"
+  },
+  "addOns.books.notice.holdPaused": {
+    "status": "mt",
+    "srcHash": "4bcd92c061f3"
+  },
+  "addOns.books.notice.holdPermission": {
+    "status": "mt",
+    "srcHash": "0b43b02fd467"
+  },
+  "addOns.books.notice.holdRestored": {
+    "status": "mt",
+    "srcHash": "84016e262193"
+  },
+  "addOns.books.notice.holdSetup": {
+    "status": "mt",
+    "srcHash": "0556e4b6c620"
+  },
+  "addOns.books.notice.holdSignIn": {
+    "status": "mt",
+    "srcHash": "66930fcd9317"
+  },
+  "addOns.books.notice.holdStopped": {
+    "status": "mt",
+    "srcHash": "600014a915eb"
+  },
+  "addOns.books.notice.holdSwitchedOff": {
+    "status": "mt",
+    "srcHash": "85c90e0bed6e"
+  },
+  "addOns.books.notice.holdTitle": {
+    "status": "mt",
+    "srcHash": "a19984311741"
+  },
+  "addOns.books.notice.lookBody": {
+    "status": "mt",
+    "srcHash": "a27eb5a4e88b"
+  },
+  "addOns.books.notice.lookTitle": {
+    "status": "mt",
+    "srcHash": "f22616759f05"
+  },
+  "addOns.books.notice.needsBody": {
+    "status": "mt",
+    "srcHash": "c939eb02e44c"
+  },
+  "addOns.books.notice.needsTitle": {
+    "status": "mt",
+    "srcHash": "96a3139f3a9b"
+  },
+  "addOns.books.notice.personBody": {
+    "status": "mt",
+    "srcHash": "750a3343316e"
+  },
+  "addOns.books.notice.personTitle": {
+    "status": "mt",
+    "srcHash": "bd58e3549f94"
+  },
+  "addOns.books.notice.slowAppBody": {
+    "status": "mt",
+    "srcHash": "2eb4a3db8b3b"
+  },
+  "addOns.books.notice.slowAppTitle": {
+    "status": "mt",
+    "srcHash": "79c34d9e037a"
+  },
+  "addOns.books.notice.slowBody": {
+    "status": "mt",
+    "srcHash": "2427b83d967a"
+  },
+  "addOns.books.notice.slowTitle": {
+    "status": "mt",
+    "srcHash": "477f424fa60e"
+  },
+  "addOns.books.notice.unsureBody": {
+    "status": "mt",
+    "srcHash": "39387517ee80"
+  },
+  "addOns.books.notice.unsureTitle": {
+    "status": "mt",
+    "srcHash": "af2834c3789a"
+  },
   "addOns.crashed.body": {
     "status": "mt",
     "srcHash": "009bc13b9030"
@@ -32534,6 +32650,14 @@
   "roles.permission.auditRead": {
     "status": "mt",
     "srcHash": "e26b54924cdc"
+  },
+  "roles.permission.booksManage": {
+    "status": "mt",
+    "srcHash": "7e21745ab97f"
+  },
+  "roles.permission.booksRead": {
+    "status": "mt",
+    "srcHash": "f9eb6e8faad1"
   },
   "roles.permission.connectionsManage": {
     "status": "mt",
@@ -72566,6 +72690,58 @@
   "xConnect.adminWhat": {
     "status": "mt",
     "srcHash": "9ecaae96accc"
+  },
+  "xConnect.books.denied": {
+    "status": "mt",
+    "srcHash": "cc174842d8d3"
+  },
+  "xConnect.books.doneNext": {
+    "status": "mt",
+    "srcHash": "b5a1dd4cfbe4"
+  },
+  "xConnect.books.doneTitle": {
+    "status": "mt",
+    "srcHash": "3cfb8e1a48f7"
+  },
+  "xConnect.books.nothing": {
+    "status": "mt",
+    "srcHash": "d3ed24fa8ad0"
+  },
+  "xConnect.books.other": {
+    "status": "mt",
+    "srcHash": "a462edb1e81b"
+  },
+  "xConnect.books.partial": {
+    "status": "mt",
+    "srcHash": "6997d433e98b"
+  },
+  "xConnect.books.title": {
+    "status": "mt",
+    "srcHash": "5101abff90bd"
+  },
+  "xConnect.books.titleBy": {
+    "status": "mt",
+    "srcHash": "3870177c8e2a"
+  },
+  "xConnect.books.titleReconnect": {
+    "status": "mt",
+    "srcHash": "9ce15246afb9"
+  },
+  "xConnect.books.titleReconnectBy": {
+    "status": "mt",
+    "srcHash": "bf6a66b9144c"
+  },
+  "xConnect.books.will1": {
+    "status": "mt",
+    "srcHash": "78019e35d210"
+  },
+  "xConnect.books.will2": {
+    "status": "mt",
+    "srcHash": "a094c2686859"
+  },
+  "xConnect.books.will3": {
+    "status": "mt",
+    "srcHash": "d1844ce9657f"
   },
   "xConnect.button": {
     "status": "mt",

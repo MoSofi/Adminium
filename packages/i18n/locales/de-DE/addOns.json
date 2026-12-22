@@ -52,5 +52,38 @@
       "namesLeftTitle": "Im Kalender von {person} steht möglicherweise noch der Name eines Kunden",
       "namesLeftBody": "Einige Termine im Kalender {calendar} konnten nicht entfernt werden, bevor diese Verbindung endete. Bitte {person}, sie dort zu löschen."
     }
+  },
+  "books": {
+    "notice": {
+      "holdTitle": "Im Moment geht nichts an {company}",
+      "holdSignIn": "Jemand muss sich beim Buchhaltungsdienst neu anmelden. Was wartet, bleibt erhalten und geht danach von selbst.",
+      "holdSetup": "Der Buchhaltungsdienst hat die App dieses Servers abgelehnt. Prüfen Sie Client-ID und Geheimnis in der Anleitung.",
+      "holdPermission": "Die Anmeldung hat in Ihrer Buchhaltung nicht mehr die nötigen Rechte. Geben Sie sie dort zurück, oder melden Sie sich mit einem anderen Konto an.",
+      "holdCompany": "Das angemeldete Konto erreicht diese Firma nicht. Melden Sie sich mit einem an, das sie erreicht. An eine andere Firma wird nichts gesendet.",
+      "holdSwitchedOff": "Das Buchhaltungs-Add-on ist ausgeschaltet. Was wartet, bleibt erhalten, bis es wieder an ist.",
+      "holdCopied": "Das sieht nach einer Kopie des verbundenen Servers aus. Nur einer von beiden darf senden. Öffnen Sie die Buchhaltung und sagen Sie, welcher.",
+      "holdRestored": "Eine Sicherung wurde zurückgespielt. Sehen Sie durch, was wartet, bevor wieder etwas gesendet wird.",
+      "holdAway": "Dieser Server stand mehr als einen Tag still. Sehen Sie durch, was wartet, bevor wieder etwas gesendet wird.",
+      "holdStopped": "In der Buchhaltung stehen andere Beträge als die gesendeten. Alles wartet, bis Sie es angesehen haben.",
+      "holdPaused": "Das Senden wurde von Hand angehalten. Es geht weiter, wenn es jemand wieder einschaltet.",
+      "slowTitle": "{company} hat seit sechs Stunden nichts angenommen",
+      "slowBody": "Der Buchhaltungsdienst ist überlastet oder nicht erreichbar. Was wartet, bleibt erhalten und geht von selbst. Nichts wird doppelt gesendet.",
+      "slowAppTitle": "Einige Datensätze konnten für die Buchhaltung nicht gelesen werden",
+      "slowAppBody": "Seit sechs Stunden konnte nicht alles gesammelt werden, was zu {company} gehört. Es wird alle zehn Minuten neu versucht. Prüfen Sie die Verbindung zu Ihrer Datenbank.",
+      "needsTitle": "{count, plural, one {Ein Eintrag für die Buchhaltung braucht Sie} other {# Einträge für die Buchhaltung brauchen Sie}}",
+      "needsBody": "Sie sind nicht an {company} gegangen. Öffnen Sie die Buchhaltung: Dort steht, warum, und was zu tun ist.",
+      "unsureTitle": "{count, plural, one {Ein Eintrag für die Buchhaltung hat noch keine Antwort} other {# Einträge für die Buchhaltung haben noch keine Antwort}}",
+      "unsureBody": "Sie warten seit Stunden. Wir sehen weiter in {company} nach und senden nichts doppelt. Sie müssen noch nichts tun.",
+      "changedTitle": "{count, plural, one {Ein Eintrag steht in der Buchhaltung nicht mehr so da} other {# Einträge stehen in der Buchhaltung nicht mehr so da}}",
+      "changedBody": "Sie wurden in {company} geändert, storniert, gelöscht oder doppelt angelegt, oder hier nach dem Senden geändert. Wir ändern dort nichts.",
+      "asksTitle": "Die Buchhaltung wartet auf eine Antwort von Ihnen",
+      "asksBody": "Ein Schalter für {company} ist an, aber eine Frage dazu ist offen. Davon wird nichts gesendet, bis sie beantwortet ist.",
+      "personTitle": "Für {company} meldet sich jetzt ein anderes Konto an",
+      "personBody": "{account} wurde anstelle des bisherigen verbunden. Wenn Sie es nicht kennen, trennen Sie es unter Add-ons.",
+      "lookTitle": "Was an {company} ging, wurde seit Tagen nicht geprüft",
+      "lookBody": "Jede Nacht sehen wir nach, ob das Gesendete dort noch gleich ist. Das gelingt seit drei Tagen nicht. Eine Änderung, eine Löschung oder ein doppelter Eintrag fiele also nicht auf.",
+      "clockTitle": "Nichts geht an {company}: Die Uhr dieses Servers geht falsch",
+      "clockBody": "Die Uhren dieses Servers und seiner Datenbank gehen um mehr als zwei Minuten auseinander. Das Senden wartet, bis sie übereinstimmen, damit nichts doppelt gesendet wird."
+    }
   }
 }

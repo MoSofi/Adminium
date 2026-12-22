@@ -52,5 +52,20 @@ export default {
   "cannotBody": "此地址无法从互联网访问，因此 {provider} 无法将您送回此处。",
   "deadTitle": "此链接已失效",
   "deadBody": "它可能已被使用或已超过 7 天。没有任何更改。请向发送者索取新链接。",
-  "nothingBody": "无法完成此次登录，您的日历未更改。请在此页面重试。"
+  "nothingBody": "无法完成此次登录，您的日历未更改。请在此页面重试。",
+  "books": {
+    "title": "连接 {business} 的账簿",
+    "titleReconnect": "重新登录 {business} 的账簿",
+    "titleBy": "{sender} 请您连接 {business} 的账簿",
+    "titleReconnectBy": "{sender} 请您重新登录 {business} 的账簿",
+    "will1": "{business} 的发票和每日营业额可以发送到您的 {account} 账户。在 {business} 有人开启之前，不会发送任何内容。",
+    "will2": "只会添加新条目。您账簿中已有的内容不会被更改或删除。",
+    "will3": "会读取您的公司、科目和税率，并按编号查找条目。",
+    "doneTitle": "完成：{business} 已连接到 {provider}。",
+    "doneNext": "请返回 {business} 并选择公司。在此之前不会发送任何内容。",
+    "denied": "您没有在 {provider} 的页面上允许访问，因此未建立连接，您的账簿没有变化。",
+    "partial": "{business} 需要勾选 {provider} 页面上的所有选项，否则条目会在无人察觉的情况下缺失。未建立连接。",
+    "other": "这里已连接了另一个账户。请让{who}先断开它。",
+    "nothing": "登录未能完成，因此未建立连接。请在此页面重试。"
+  }
 } as const;

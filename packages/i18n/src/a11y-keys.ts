@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4906 entries. */
+/** `namespace:key` — 4905 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -2173,6 +2173,8 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'roles:permission.analyticsView',
   'roles:permission.apiKeysManage',
   'roles:permission.auditRead',
+  'roles:permission.booksManage',
+  'roles:permission.booksRead',
   'roles:permission.connectionsManage',
   'roles:permission.designerUse',
   'roles:permission.exportsManage',
@@ -4907,6 +4909,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'xChat:with',
   'xChat:withNew',
   'xConnect:adminTitle',
+  'xConnect:books.doneTitle',
   'xConnect:cannotTitle',
   'xConnect:deadTitle',
   'xConnect:differentTitle',
@@ -4915,10 +4918,6 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'xConnect:otherTitle',
   'xConnect:partialTitle',
   'xConnect:setupTitle',
-  'xConnect:title',
-  'xConnect:titleBy',
-  'xConnect:titleReconnect',
-  'xConnect:titleReconnectBy',
 ]);
 
 /** Is blanking this key forbidden? `namespace` + dotted `key`. */

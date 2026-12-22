@@ -42,5 +42,20 @@
   "cannotBody": "Denne adresse kan ikke nås fra internettet, så {provider} kan ikke sende dig tilbage hertil.",
   "deadTitle": "Dette link virker ikke længere",
   "deadBody": "Det er måske allerede brugt eller over 7 dage gammelt. Intet er ændret. Bed den, der sendte det, om et nyt.",
-  "nothingBody": "Login kunne ikke gøres færdigt, så din kalender er uændret. Prøv igen fra denne side."
+  "nothingBody": "Login kunne ikke gøres færdigt, så din kalender er uændret. Prøv igen fra denne side.",
+  "books": {
+    "title": "Forbind regnskabet for {business}",
+    "titleReconnect": "Log ind igen til regnskabet for {business}",
+    "titleBy": "{sender} beder dig forbinde regnskabet for {business}",
+    "titleReconnectBy": "{sender} beder dig logge ind igen til regnskabet for {business}",
+    "will1": "Fakturaer og dagens omsætning fra {business} kan gå til din {account}-konto. Intet sendes, før nogen hos {business} slår det til.",
+    "will2": "Der kommer kun nye poster til. Intet i dit regnskab ændres eller slettes.",
+    "will3": "Dine firmaer, konti og momssatser læses, og poster slås op på deres nummer.",
+    "doneTitle": "Færdig – {business} er forbundet med {provider}.",
+    "doneNext": "Gå tilbage til {business}, og vælg firmaet. Intet sendes før det.",
+    "denied": "Du gav ikke adgang på siden hos {provider}, så intet blev forbundet, og dit regnskab er uændret.",
+    "partial": "{business} har brug for alle felter på siden hos {provider}, ellers ville poster mangle, uden at nogen så det. Intet blev forbundet.",
+    "other": "Der er allerede forbundet en anden konto her. Bed {who} om at afbryde den først.",
+    "nothing": "Login kunne ikke gøres færdigt, så intet blev forbundet. Prøv igen fra denne side."
+  }
 }

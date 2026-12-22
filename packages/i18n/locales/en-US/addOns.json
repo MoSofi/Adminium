@@ -52,5 +52,38 @@
       "namesLeftTitle": "{person}’s calendar may still show a customer’s name",
       "namesLeftBody": "Some events in the {calendar} calendar could not be removed before this connection ended. Ask {person} to delete them there."
     }
+  },
+  "books": {
+    "notice": {
+      "holdTitle": "Nothing goes to {company} right now",
+      "holdSignIn": "Someone has to sign in to the bookkeeping service again. What waits is kept and goes by itself after that.",
+      "holdSetup": "The bookkeeping service refused this server’s app. Check the client ID and secret in the setup guide.",
+      "holdPermission": "The sign-in no longer has the rights it needs in your books. Give them back there, or sign in with another account.",
+      "holdCompany": "The account that is signed in cannot reach this company. Sign in with one that can. Nothing is sent to another company.",
+      "holdSwitchedOff": "The bookkeeping add-on is switched off. What waits is kept until it is on again.",
+      "holdCopied": "This looks like a copy of the server that was connected. Only one of the two may send. Open the books and say which.",
+      "holdRestored": "A backup was put back. Look through what waits before anything is sent again.",
+      "holdAway": "This server stood still for more than a day. Look through what waits before anything is sent again.",
+      "holdStopped": "The books hold other figures than the ones that were sent. Everything waits until you have looked at it.",
+      "holdPaused": "Sending was paused by hand. It goes on when someone turns it on again.",
+      "slowTitle": "{company} has not taken anything for six hours",
+      "slowBody": "The bookkeeping service is busy or cannot be reached. What waits is kept and goes by itself. Nothing is sent twice.",
+      "slowAppTitle": "Some records could not be read for the books",
+      "slowAppBody": "For six hours, not everything that belongs in {company} could be collected. It is tried again every ten minutes. Check the connection to your database.",
+      "needsTitle": "{count, plural, one {One entry for the books needs you} other {# entries for the books need you}}",
+      "needsBody": "They have not gone to {company}. Open the books to see why, and what to do.",
+      "unsureTitle": "{count, plural, one {One entry for the books has no answer yet} other {# entries for the books have no answer yet}}",
+      "unsureBody": "They have waited for hours. We keep looking in {company} and send nothing twice. You don’t have to do anything yet.",
+      "changedTitle": "{count, plural, one {One entry is no longer the same in the books} other {# entries are no longer the same in the books}}",
+      "changedBody": "They were changed, voided, deleted or doubled in {company}, or changed here after they were sent. Nothing is changed there by us.",
+      "asksTitle": "The books wait for an answer from you",
+      "asksBody": "A switch for {company} is on, but a question about it is open. Nothing of it is sent until it is answered.",
+      "personTitle": "Another account now signs in for {company}",
+      "personBody": "{account} was connected in place of the one before. If you don’t know it, disconnect it in Add-ons.",
+      "lookTitle": "What was sent to {company} has not been checked for days",
+      "lookBody": "Every night we look whether what was sent is still the same there. That has failed for three days, so a change, a deletion or a double would not be noticed.",
+      "clockTitle": "Nothing goes to {company}: this server’s clock is wrong",
+      "clockBody": "The clocks of this server and of its database differ by more than two minutes. Sending waits until they agree, so that nothing is sent twice."
+    }
   }
 }

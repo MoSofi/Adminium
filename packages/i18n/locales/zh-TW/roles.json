@@ -92,7 +92,9 @@
     "translationsManage": "編輯、匯入和匯出翻譯",
     "translationsAi": "用 AI 填寫翻譯",
     "reviewsDelete": "永久刪除評價",
-    "aiMake": "用 AI 產生內容"
+    "aiMake": "用 AI 產生內容",
+    "booksRead": "檢視傳送到帳簿的內容",
+    "booksManage": "對應、傳送和排除帳簿內容"
   },
   "rename": {
     "failed": "無法重新命名角色",

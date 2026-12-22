@@ -102,7 +102,9 @@ export default {
     "translationsManage": "Redigere, importere og eksportere oversættelser",
     "translationsAi": "Udfylde oversættelser med AI",
     "reviewsDelete": "Slette anmeldelser for altid",
-    "aiMake": "Lave indhold med AI"
+    "aiMake": "Lave indhold med AI",
+    "booksRead": "Se, hvad der går til regnskabet",
+    "booksManage": "Matche, sende og udelade det, der går til regnskabet"
   },
   "rename": {
     "failed": "Rollen kunne ikke omdøbes",

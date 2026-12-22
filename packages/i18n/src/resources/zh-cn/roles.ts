@@ -102,7 +102,9 @@ export default {
     "translationsManage": "编辑、导入和导出翻译",
     "translationsAi": "用 AI 填写翻译",
     "reviewsDelete": "永久删除评价",
-    "aiMake": "用 AI 生成内容"
+    "aiMake": "用 AI 生成内容",
+    "booksRead": "查看发送到账簿的内容",
+    "booksManage": "匹配、发送和排除账簿内容"
   },
   "rename": {
     "failed": "无法重命名该角色",
