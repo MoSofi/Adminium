@@ -266,6 +266,10 @@ sample records alone (a mark for a sample booking) are sample records too, and g
 row it makes for one of your own records is yours, and so is one that names somebody real only by the
 address, phone number or name written in it: it stays, and the preview names the sample record it is about.
 
+What somebody makes while they [try the app as a customer](/guides/take-payments/#try-an-app-as-a-customer) goes too, whoever they tried it
+for: the membership or the booking, what they signed, a booking they cancelled again, and the messages Adminium
+wrote about them. The person they tried it for stays.
+
 A real record keeps the sample record it uses: a member's booking keeps its class, the class's room
 and teacher, and the weekly slot it came from. The class counts its bookings again without the
 sample's. A slot that stays goes on making classes: switch it off when you do not want them.
@@ -278,7 +282,10 @@ When it is done:
 - **Kept records are yours.** They leave Adminium's list and are never treated as sample data
   again.
 - **The list ends empty,** so the card reads **Not loaded** and **Add sample data** is offered
-  again. Adding it again starts afresh.
+  again. Adding it again starts afresh. Where a record you changed and kept holds something only one
+  record may hold (a pay code, a room and an hour), yours stands for the sample's: the sample's own is
+  left out, the rows that name it name yours, and yours stays when the sample goes. A record you made
+  yourself that is in the way stops the add, and the message names the table, the columns and the value.
 - **Images follow their records.** An image goes to the trash in **Files** unless a kept record
   still uses it, and is deleted for good like any other
   [trashed file](/guides/files/#deleting-is-not-deleting).

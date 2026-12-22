@@ -105,6 +105,7 @@ import type { ConnectionManager, DataHandle, SourceDatabase } from '../connectio
 import { SnapshotView, type ResolvedTable } from '../crud/identifiers.js';
 import { settingsRow } from '../crud/settings-row.js';
 import { literalDefault, tableRulesFor } from '../crud/column-rules.js';
+import { bindWriteValue } from '../crud/write-values.js';
 import { countersPastTheTable, isUniqueViolation, ruleDecidedColumns } from '../crud/decided-columns.js';
 import { RECEIPT_LINK } from '../crud/ledger-write.js';
 import { labelColumnFor } from '../crud/labels.js';
@@ -1724,6 +1725,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
           keptByTable.set(ref, [...(keptByTable.get(ref) ?? []), entry]);
         }
         const adopted = new Set<number>();
+        /** The kept rows the operator changed that stand for the sample's (`standsFor`): theirs, and still known for the next add. */
+        const standing = new Set<number>();
         /** Files a row taken back still names: the sample's again, binned with it on the next removal. */
         const adoptedFiles = new Set<string>();
         /** The rows this add took back (`<table id>\u0000<key>`), each marked when it came back as a part: none of their parts is written. */
@@ -1795,6 +1798,27 @@ export function createSampleDataService(deps: SampleDataDeps) {
             if (!adopted.has(child.entry.seq) && unchangedSince(child.entry, child.row, child.table, handle.dialect)) {
               await takeBack(child.entry, child.row, child.ref, child.table, child.entry.label, true);
             }
+          }
+        };
+        /*
+         * The operator's own row, kept by an earlier removal because they
+         * changed it, standing for the sample's row that could only clash
+         * with it: the sample's is left out, and the rows after it name
+         * theirs. Nothing is written to it but its totals, which count the
+         * sample's rows from here on; it is not on the list, and stays when
+         * the sample goes.
+         */
+        const standsFor = (entry: LedgerRow, current: Row, ref: string, resolved: ResolvedTable, label: string | null): void => {
+          standing.add(entry.seq);
+          const key = Object.fromEntries(resolved.primaryKey.map((column) => [column, current[column]]));
+          const single = resolved.primaryKey.length === 1 ? current[resolved.primaryKey[0]!] : undefined;
+          if (label !== null) labels.set(label, single ?? key);
+          // The lines of a document of theirs are theirs: the sample writes none under it.
+          if (single !== undefined && lockTied(resolved, current)) takenBack.set(`${resolved.id}\u0000${String(single)}`, true);
+          if ((tableRulesFor({ view, table: resolved })?.ownRollups?.length ?? 0) > 0) {
+            const bucket = totals.get(ref) ?? { target: { connectionId, view, table: resolved, db, dialect: handle.dialect }, rows: [] as { seq: number; key: Row; record: Row }[] };
+            bucket.rows.push({ seq: entry.seq, key, record: current });
+            totals.set(ref, bucket);
           }
         };
         // Kept entries hold their seq; new ones count on from the last.
@@ -1992,8 +2016,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
                * table does. Adding the sample again after a removal that kept it would otherwise stop at that key.
                */
               if (current !== undefined && resolved.primaryKey.some((column) => values[column] !== undefined && values[column] !== null)) {
-                const key = Object.fromEntries(resolved.primaryKey.map((column) => [column, current[column]]));
-                if (label !== null) labels.set(label, resolved.primaryKey.length === 1 ? current[resolved.primaryKey[0]!] : key);
+                standsFor(keptEntry, current, table.ref, resolved, label);
                 done += 1;
                 continue;
               }
@@ -2078,22 +2101,36 @@ export function createSampleDataService(deps: SampleDataDeps) {
               }
             }
             /*
-             * Any other one-of-a-kind value the table already holds is one of
-             * the operator's own records (their Monday opening hours, a day
-             * they already closed): the sample never overwrites it and never
-             * guesses around it, it stops — with the table, the column and
-             * the value named, not the database's own words. Nothing of the
-             * add is kept (it is one transaction).
+             * Any other one-of-a-kind value the table already holds — in one
+             * column, or in several together — is in one of the operator's
+             * own records. One the last removal kept because they changed it
+             * stands for the sample's row (`standsFor`). In any other (their
+             * Monday opening hours, a day they already closed) the sample
+             * never overwrites it and never guesses around it, it stops —
+             * with the table, the columns and the values named, not the
+             * database's own words. Nothing of the add is kept (it is one
+             * transaction).
              */
-            for (const column of resolved.table.columns) {
-              const value = values[column.name];
-              if (!column.isUnique || column.isPrimaryKey || value === undefined || value === null) continue;
-              const taken = await db
-                .selectFrom(resolved.id as never)
-                .select(sql`1`.as('taken'))
-                .where(sql.ref(column.name), '=', value as never)
-                .executeTakeFirst();
-              if (taken !== undefined) throw sampleClash(table.ref, column.name, value);
+            let stands = false;
+            for (const columns of uniqueSetsOf(resolved)) {
+              if (columns.some((column) => values[column] === undefined || values[column] === null)) continue;
+              let query = db.selectFrom(resolved.id as never).selectAll();
+              for (const column of columns) {
+                const bound = bindWriteValue(resolved.columns.get(column)!, values[column], handle.dialect);
+                query = query.where(sql.ref(column), '=', (handle.dialect === 'sqlite' && typeof bound === 'boolean' ? Number(bound) : bound) as never);
+              }
+              const holder = (await query.executeTakeFirst()) as Row | undefined;
+              if (holder === undefined) continue;
+              const held = keyIdOf(resolved, holder);
+              const entry = held === null ? undefined : (keptByTable.get(table.ref) ?? []).find((one) => !adopted.has(one.seq) && keyIdOf(resolved, entryKey(one)) === held);
+              if (entry === undefined) throw sampleClash(table.ref, columns.map((column) => ({ column, value: values[column] })));
+              standsFor(entry, holder, table.ref, resolved, label);
+              stands = true;
+              break;
+            }
+            if (stands) {
+              done += 1;
+              continue;
             }
             /*
              * A key Adminium makes (an add-on's `id` or `uuid` key) that the
@@ -2132,8 +2169,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
             try {
               stored = await insertRow(db, handle.dialect, resolved, good);
             } catch (error) {
-              // A unique rule over several columns, which the check above cannot see.
-              if (isUniqueViolation(error)) throw sampleClash(table.ref, null, null);
+              // A unique rule the check above cannot see (over part of the rows, or an expression).
+              if (isUniqueViolation(error)) throw sampleClash(table.ref, []);
               throw error;
             }
             const key = Object.fromEntries(resolved.primaryKey.map((column) => [column, stored[column]]));
@@ -2215,9 +2252,10 @@ export function createSampleDataService(deps: SampleDataDeps) {
             }
           }
         }
-        // A kept row not taken back stays the operator's, and leaves the ledger.
+        // A kept row not taken back stays the operator's, and leaves the ledger; one that stands for the sample's is known
+        // by it for the next add, which would clash with it again.
         const forgotten = entries
-          .filter((entry) => entry.table_ref.startsWith(KEPT_PREFIX) && !adopted.has(entry.seq) && pass.owns(entry.table_ref.slice(KEPT_PREFIX.length)))
+          .filter((entry) => entry.table_ref.startsWith(KEPT_PREFIX) && !adopted.has(entry.seq) && !standing.has(entry.seq) && pass.owns(entry.table_ref.slice(KEPT_PREFIX.length)))
           .map((entry) => entry.seq);
         for (let i = 0; i < forgotten.length; i += 500) {
           await db
@@ -3161,9 +3199,24 @@ function safeTable(view: SnapshotView, id: string): ResolvedTable | null {
 
 // ── the job ─────────────────────────────────────────────────────────────────
 
-/** A sample row that would repeat a value one of the operator's own records already holds. */
-function sampleClash(ref: string, column: string | null, value: unknown): ValidationFailedError {
-  const what = column === null ? 'a record already there' : `a record already there with ${column} "${String(value)}"`;
+/** The columns of a table that hold one of a kind, alone or several together; its own key is not among them. */
+function uniqueSetsOf(table: ResolvedTable): string[][] {
+  const out = new Map<string, string[]>();
+  const add = (columns: readonly string[]) => {
+    if (columns.length === 0 || columns.some((column) => !table.columns.has(column))) return;
+    if (columns.length === table.primaryKey.length && columns.every((column) => table.primaryKey.includes(column))) return;
+    out.set([...columns].sort().join('\u0000'), [...columns]);
+  };
+  for (const column of table.table.columns) if (column.isUnique && !column.isPrimaryKey) add([column.name]);
+  for (const unique of table.table.uniques) add(unique.columns);
+  for (const index of table.table.indexes) if (index.unique && !index.primary && !index.partial && index.expression === null) add(index.columns);
+  return [...out.values()];
+}
+
+/** A sample row that would repeat what one of the operator's own records already holds, one of a kind. */
+function sampleClash(ref: string, held: readonly { column: string; value: unknown }[]): ValidationFailedError {
+  const what = held.length === 0 ? 'a record already there' : `a record already there with ${held.map((one) => `${one.column} "${String(one.value)}"`).join(' and ')}`;
+  const column = held.length === 0 ? null : held.map((one) => one.column).join(', ');
   return new ValidationFailedError(
     `The sample data was not added: a sample row for "${ref}" clashes with ${what}. Sample data is for tables that hold none of your own records of that kind yet.`,
     { reason: 'SAMPLE_ROW_CLASH', table: ref, column },
