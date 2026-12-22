@@ -133,8 +133,7 @@ import { RuleNotBuiltError } from '../../crud/unbuilt-rules.js';
 import { rowKeyOf } from '../../payments/payables.js';
 import { timetableTables, timetableTarget } from '../../timetable/plan.js';
 import { previewTimetable, previewed, type TimetablePreview } from '../../timetable/preview.js';
-import { scrubRefusal, scrubUnreadRefusal } from './refusal-scrub.js';
-import { refusalTableOf } from '../../crud/refusal-table.js';
+import { tellRefusal } from './refusal-scrub.js';
 import { clientKeySecret } from '../public/tree.js';
 
 /**
@@ -490,8 +489,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     return resolved;
   }
 
-  /** The caller's context of a request whose reads are limited: its refusals leave out what they may not read. */
-  const readersOf = new WeakMap<FastifyRequest, DataContext>();
+  /** How the caller of a request reads: its refusals leave out what they may not read. */
+  const readersOf = new WeakMap<FastifyRequest, Pick<DataContext, 'readView' | 'readTable' | 'writer' | 'rows' | 'db'>>();
+  /** A refusal as that caller may be told it (`refusal-scrub.ts`). */
+  const toldTo = (ctx: Pick<DataContext, 'readView' | 'readTable' | 'writer' | 'rows' | 'db'>, error: AppError, table: ResolvedTable = ctx.readTable): Promise<AppError> =>
+    tellRefusal(error, { view: ctx.readView, reads: ctx.writer.reads, rows: ctx.rows, db: ctx.db }, table);
   return async (app) => {
     // For the instance's own people, not the public: kept while the public pages are hidden (`security/route-audience.ts`).
     tagRoutes(app, 'staff');
@@ -520,10 +522,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       app.hasDecorator('outbox') ? ((await app.outbox.releasing?.(connectionId, tableId)) ?? []) : [];
     /*
      * A write judges the row whole, and its refusal repeats some of what it
-     * judged (a strict row's stamps, a pool's key, a balance). A caller whose
-     * role reads the table only in part is told it without the values of the
-     * columns they may not read — the refusal of a child row as they read the
-     * child's table.
+     * judged (a strict row's stamps, a pool's key, a balance). The caller is
+     * told it without the values they may not read: a column of the table
+     * written, or anything of another row — an effect's, a parent's, a total's
+     * — whose table, column or row is not theirs to read. The refusal of a
+     * child row is told as they read the child's table.
      */
     app.addHook('onError', async (request, _reply, error) => {
       const ctx = readersOf.get(request);
@@ -534,26 +537,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const resolution = resolveChild(ctx.readView, ctx.readTable, relation);
         if (resolution.ok) table = resolution.child.child;
       }
-      const scrubbed = scrubRefusal(error, ctx.readView, table);
+      const scrubbed = await toldTo(ctx, error, table);
       if (scrubbed !== error) {
-        Object.defineProperty(error, 'details', { value: (scrubbed as AppError).details, configurable: true });
-        Object.defineProperty(error, 'message', { value: (scrubbed as AppError).message, configurable: true, writable: true });
+        Object.defineProperty(error, 'details', { value: scrubbed.details, configurable: true });
+        Object.defineProperty(error, 'message', { value: scrubbed.message, configurable: true, writable: true });
       }
-    });
-    /*
-     * A refusal about another row than the one written (an effect's row, the
-     * parent a new child moves) told to somebody who may not read that row's
-     * table: it names nothing of the row — its state, what its move waits for.
-     */
-    app.addHook('onError', async (request, _reply, error) => {
-      if (!(error instanceof AppError)) return;
-      const about = refusalTableOf(error);
-      const connectionId = (request.params as { connectionId?: unknown } | undefined)?.connectionId;
-      if (about === undefined || typeof connectionId !== 'string') return;
-      if (await request.can(`table:${connectionId}:${about}:read`)) return;
-      const scrubbed = scrubUnreadRefusal(error) as AppError;
-      Object.defineProperty(error, 'details', { value: scrubbed.details, configurable: true });
-      Object.defineProperty(error, 'message', { value: scrubbed.message, configurable: true, writable: true });
     });
     /*
      * A REQUEST OF SOMEBODY WHO REACHES ONLY SOME ROWS (`crud/row-limit.ts`).
@@ -748,7 +736,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         hiddenCreatable: (tableId, column) => createLimitOf(permissions, connectionId, tableId)?.writable.includes(column) === true,
       };
       // A refusal of this request is told as the caller reads the table (see the error hook below).
-      if (readView.readLimited) readersOf.set(request, ctx);
+      readersOf.set(request, ctx);
       if (ctx.rows !== null) limitedOf.set(request, ctx);
       return ctx;
     }
@@ -2135,6 +2123,16 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           writer: { reads: () => true, userId: null, today: () => venueDayOf(meta, entry.connectionId) },
           hiddenWritable: new Set(),
         };
+        // …but told as the person asking reads it, when it is refused.
+        const permissions = await app.rbac.resolve(request);
+        const readView = readViewOf(view, permissions);
+        readersOf.set(request, {
+          readView,
+          readTable: readView.table(table.id),
+          rows: undone.rows,
+          db,
+          writer: { ...undone.writer, reads: (tableId) => permissionSetAllows(permissions, `table:${entry.connectionId}:${tableId}:read`) },
+        });
         if (takesNumberBack(undone, entry.action, entry.children)) {
           throw new ConflictError(
             'This record has a number from an unbroken series, so creating it cannot be undone. Void it instead.',
@@ -2593,7 +2591,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           // A row's refusal leaves in the reply, not through the error hooks: what is left of a ledger's rows is for its readers here too,
           // and what a caller's role may not read of the table is left out as it is from a single save's refusal.
           await hideLedgerFigures(caught, wholeTableReader(meta, request));
-          const error = scrubRefusal(caught, ctx.readView, ctx.readTable) as AppError;
+          const error = await toldTo(ctx, caught);
           const reason = (error.details as { reason?: unknown } | undefined)?.reason;
           // A foreign key the database refused, to somebody who reaches only some rows: without the database's own sentence, as the error hook tells it.
           const details = ctx.rows !== null && error.code === 'FK_VIOLATION' ? { constraint: null, detail: null } : error.details;

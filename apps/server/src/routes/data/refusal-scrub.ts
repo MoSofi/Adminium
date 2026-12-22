@@ -17,12 +17,22 @@
  * name nothing of the row. And a refusal about another row — a linked row an
  * effect moves (a room a stay moves into) — is judged against that row's
  * table as the caller reads it.
+ *
+ * A figure can come from another row than the one written: a payment is
+ * refused by its invoice's balance, a ticket by its event's size, a line by
+ * its order's state. It is judged on the table and the row that hold it
+ * (`refusal-table.ts`), never on a column of the same name in the table
+ * written; where nobody said which row that is, a balance is left out.
  */
 import { AppError } from '../../errors.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
-import { refusalTableOf } from '../../crud/refusal-table.js';
+import { figureSourcesOf, refusalAbout, refusalTableOf, type RefusalSource } from '../../crud/refusal-table.js';
 import { strictSources } from '../../crud/state-conditions.js';
 import { stringsOf } from '../../crud/read-view.js';
+import type { RowLimitContext } from '../../crud/row-limit.js';
+import { rowTestOf } from '../../crud/row-limit-context.js';
+import { reachedKeys } from '../../crud/row-writes.js';
+import type { Db } from '../../crud/write-context.js';
 
 /** What a refusal may always say: where it happened and which rule, never a value of the row. */
 const STRUCTURAL: ReadonlySet<string> = new Set([
@@ -56,11 +66,15 @@ const TIMED: ReadonlySet<string> = new Set(['STATE_MOVE_REFUSED', 'STATE_TOO_LAT
 /** Refusals about a row's state: a lock, a delete, a move. */
 const stateRefusal = (code: string): boolean => code.startsWith('STATE_') || code === 'RECORD_LOCKED' || code === 'DELETE_REFUSED' || code === 'PAYMENT_IN_FLIGHT';
 
+/** Where a refusal happened: all that is told of one about a row the caller may not read. */
+const PLACE = ['column', 'effect', 'retry', 'relation', 'row', 'under', 'id'] as const;
+
 /** What a row's state is told by, in a state refusal's details. */
 const STATE_VALUES = ['state', 'from', 'to', 'named'] as const;
 
 /** A refusal told without its values: fixed words per code, naming nothing of the row. */
 const TOLD: Readonly<Record<string, string>> = {
+  BALANCE_EXCEEDED: 'That is more than the balance.',
   RECORD_LOCKED: 'This row cannot be changed now.',
   DELETE_REFUSED: 'This row cannot be deleted now.',
   STATE_MOVE_REFUSED: 'This move cannot be made now.',
@@ -90,10 +104,10 @@ function hiddenAnywhere(view: SnapshotView): Set<string> {
  * hides nothing, else a copy whose details leave out every value read from a
  * column they may not read, and whose words then name none either. `written`
  * is the table written, as the caller's view reads it; a refusal marked as
- * about another table is judged against that one.
+ * about another table is judged against that one. `unseen`: the caller may
+ * not read a row the refusal's figure was read from ({@link tellRefusal}).
  */
-export function scrubRefusal(error: unknown, view: SnapshotView, written: ResolvedTable): unknown {
-  if (!view.readLimited || !(error instanceof AppError)) return error;
+function scrubRefusal(error: AppError, view: SnapshotView, written: ResolvedTable, unseen: boolean): AppError {
   const details = error.details;
   if (typeof details !== 'object' || details === null || Array.isArray(details)) return error;
   const hidden = (at: ResolvedTable | null | undefined, column: unknown): boolean => typeof column === 'string' && at?.columns.get(column)?.unreadable === true;
@@ -107,12 +121,15 @@ export function scrubRefusal(error: unknown, view: SnapshotView, written: Resolv
   // A refusal about another row (an effect's): judged as the caller reads that row's table; one it cannot resolve tells nothing.
   const about = refusalTableOf(error);
   const table = about === undefined ? written : tableNamed(about);
-  if (table === null) return new AppError(error.statusCode, error.code, toldWithout(error.code), pick(details as Record<string, unknown>, ['column', 'effect', 'retry']));
+  if (table === null) return new AppError(error.statusCode, error.code, toldWithout(error.code), pick(details as Record<string, unknown>, PLACE));
   const out: Record<string, unknown> = { ...(details as Record<string, unknown>) };
+  // A balance's column is a column of the row that keeps it: judged on that table below, never by its name on this one.
+  const kept = error.code === 'BALANCE_EXCEEDED' ? figureSourcesOf(error)?.[0] : undefined;
+  const keeper = kept === undefined ? null : tableNamed(kept.table);
   // A value keyed by its column (a strict row's `show`).
-  for (const key of Object.keys(out)) if (hidden(table, key)) delete out[key];
+  if (error.code !== 'BALANCE_EXCEEDED') for (const key of Object.keys(out)) if (hidden(table, key)) delete out[key];
   // A refusal about a hidden column says which column, and nothing it holds.
-  if (hidden(table, out['column']) || hidden(table, out['via'])) {
+  if (hidden(error.code === 'BALANCE_EXCEEDED' ? keeper : table, out['column']) || hidden(table, out['via'])) {
     for (const key of Object.keys(out)) if (!STRUCTURAL.has(key)) delete out[key];
   }
   const everywhere = hiddenAnywhere(view);
@@ -125,7 +142,7 @@ export function scrubRefusal(error: unknown, view: SnapshotView, written: Resolv
     if (sources.by === undefined || hidden(table, sources.by)) delete out['by'];
   }
   // A full pool: its key and what is left are read from the rule's columns (its dates, its link, its size).
-  if (error.code.startsWith('CAPACITY_') && reads([table.table?.capacity, table.table?.capacityRules])) {
+  if (error.code.startsWith('CAPACITY_') && (unseen || reads([table.table?.capacity, table.table?.capacityRules]))) {
     delete out['pool'];
     delete out['left'];
     delete out['at'];
@@ -133,21 +150,25 @@ export function scrubRefusal(error: unknown, view: SnapshotView, written: Resolv
   // The last day of a move is the date column's: a caller who may not read it is told the column, never the day.
   if (error.code === 'STATE_DATE_PASSED' && hidden(table, out['date'])) delete out['until'];
   // A moment a move or a window waits for is read from the row's (or a linked row's) columns.
-  if (TIMED.has(error.code) && 'at' in out && reads([states, table.table?.stateParents])) delete out['at'];
+  if (TIMED.has(error.code) && (unseen || reads([states, table.table?.stateParents]))) {
+    delete out['at'];
+    delete out['rowAt'];
+  }
   // A parent's state, when the caller may not read the parent's state column.
   let parentHidden = false;
   if (typeof out['parent'] === 'string') {
     const parent = tableNamed(out['parent']);
-    parentHidden = parent === null || hidden(parent, parent.table?.states?.column);
+    parentHidden = unseen || parent === null || hidden(parent, parent.table?.states?.column);
     if (parentHidden) delete out['state'];
   }
   // The row's own state (a lock, a delete, a move), when the caller may not read the state column.
   const stateHidden = stateRefusal(error.code) && out['parent'] === undefined && states !== undefined && hidden(table, states.column);
   if (stateHidden) for (const key of STATE_VALUES) delete out[key];
-  // A balance: its figure is the balance column's.
-  if ('balance' in out && hidden(table, out['column'])) delete out['balance'];
+  // A balance: told to whoever reads the row that keeps it. One nobody said the row of is not told.
+  if (error.code === 'BALANCE_EXCEEDED' && (unseen || keeper === null)) delete out['balance'];
   // Words that may repeat what was left out are told as fixed words of the code.
   const left = Object.keys(details as Record<string, unknown>).some((key) => !(key in out));
+  if (!left && !stateHidden && !parentHidden) return error;
   const message = left || stateHidden || (parentHidden && stateRefusal(error.code)) ? toldWithout(error.code) : error.message;
   return new AppError(error.statusCode, error.code, message, out);
 }
@@ -157,15 +178,52 @@ export function scrubRefusal(error: unknown, view: SnapshotView, written: Resolv
  * the parent a new child moves (`moveOnCreate`) — as it is told to a caller
  * whose role does not read that row's table at all: fixed words of its code,
  * and where it happened, never the row's state or what its move waits for.
- * The same error when it is about the table written.
  */
-export function scrubUnreadRefusal(error: unknown): unknown {
-  if (!(error instanceof AppError) || refusalTableOf(error) === undefined) return error;
+function scrubUnreadRefusal(error: AppError): AppError {
   const details = error.details;
-  const kept = typeof details === 'object' && details !== null && !Array.isArray(details) ? pick(details as Record<string, unknown>, ['column', 'effect', 'retry']) : {};
+  const kept = typeof details === 'object' && details !== null && !Array.isArray(details) ? pick(details as Record<string, unknown>, PLACE) : {};
   return new AppError(error.statusCode, error.code, toldWithout(error.code), kept);
 }
 
 function pick(details: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
   return Object.fromEntries(keys.filter((key) => key in details).map((key) => [key, details[key]]));
+}
+
+/** Who a refusal is told to: how they read the connection, and which tables and rows of it. */
+export interface RefusalReader {
+  view: SnapshotView;
+  /** Whether their role reads a table at all. */
+  reads: (tableId: string) => boolean;
+  /** Which rows they reach (null: every row of what they read), and where to look. */
+  rows: RowLimitContext | null;
+  db: Db;
+}
+
+/** Whether they read every one of these rows. A table or a row that cannot be found, or looked for, is not read. */
+async function readsAll(reader: RefusalReader, sources: readonly RefusalSource[]): Promise<boolean> {
+  for (const source of sources) {
+    const table = reader.view.model.tables.find((one) => one.id === source.table || one.name === source.table);
+    if (table === undefined || !reader.reads(table.id)) return false;
+    if (source.row === undefined || rowTestOf(reader.rows, table.id, 'read') === null) continue;
+    const { column, value } = source.row;
+    if (value === null || value === undefined) return false;
+    const reached = await reachedKeys(reader.rows, reader.db, table.id, column, [value]).catch(() => new Set<string>());
+    if (reached.size === 0) return false;
+  }
+  return true;
+}
+
+/**
+ * A write's refusal as this caller may be told it: what it says of a row
+ * they may not read — by its table, its column or the row itself — left out,
+ * and told in words that name none of it. The same error when there is
+ * nothing to leave out. `written` is the table written, as their view reads it.
+ */
+export async function tellRefusal(error: AppError, reader: RefusalReader, written: ResolvedTable): Promise<AppError> {
+  const about = refusalAbout(error);
+  if (about !== undefined && !(await readsAll(reader, [about]))) return scrubUnreadRefusal(error);
+  const sources = figureSourcesOf(error);
+  const unseen = sources !== undefined && !(await readsAll(reader, sources));
+  if (!unseen && !reader.view.readLimited) return error;
+  return scrubRefusal(error, reader.view, written, unseen);
 }

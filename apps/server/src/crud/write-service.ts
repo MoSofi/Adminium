@@ -192,7 +192,7 @@ import { TREE_MAX_ROWS, type CreateTree, type TreeNode, type TreeOutcome, type T
 import { namesTemplate, withTemplateRows } from './from-template.js';
 import { hasLimits, judgeCapacity } from './capacity/judge.js';
 import { LockMoved, beginOn, heldNames, withNamedLocks, type NamedLock } from './capacity/locks.js';
-import { refusedOn } from './refusal-table.js';
+import { figureFrom, refusedOn } from './refusal-table.js';
 import type { JudgedRow, LockNameRow, PoolState } from './capacity/types.js';
 import { bindWriteValue, booleanOf, normalizeWriteValue, sameValue, zonedWriteValue } from './write-values.js';
 import type { WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
@@ -1182,10 +1182,14 @@ export async function capRefusal(
     const now = amountOf(after?.[balance.column]);
     const was = amountOf(before?.[balance.column]);
     if (now === null || now >= -1e-9 || (was !== null && now >= was - 1e-9)) continue;
-    return new ConflictError('That is more than the balance.', 'BALANCE_EXCEEDED', {
-      column: balance.column,
-      balance: was === null ? null : Math.max(was, 0),
-    });
+    // The balance is this row's: the row written, or a row its totals climb into (an invoice, its customer).
+    return figureFrom(
+      new ConflictError('That is more than the balance.', 'BALANCE_EXCEEDED', {
+        column: balance.column,
+        balance: was === null ? null : Math.max(was, 0),
+      }),
+      [{ table, row: { column: keyColumn, value: key } }],
+    );
   }
   return null;
 }
@@ -3535,7 +3539,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       }
       if ((theirs?.rollupsInto?.length ?? 0) === 0) continue;
       const prepared = await prepareEffect(db, target, context, clock, { via: parent.via, table: parent.table, key: parent.key }, key, parent.column, parent.moveOnCreate).catch((error: unknown) => {
-        throw refusedOn(error, parent.table);
+        throw refusedOn(error, parent.table, { column: parent.key, value: key });
       });
       if (prepared === null || sameValue(prepared.before[parent.column], parent.moveOnCreate)) continue;
       if (!movesTotal(prepared.rules, prepared.rules?.rollupsInto ?? [], prepared.checked)) continue;

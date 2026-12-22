@@ -71,7 +71,7 @@ import { inTransaction } from './capacity-guard.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
 import { copiedOf } from './decided-columns.js';
-import { refusedOn } from './refusal-table.js';
+import { figureFrom, refusedOn } from './refusal-table.js';
 import { lateRuleFor, lateVerdict, refusedBy } from './late.js';
 import { momentOf, momentSettings, momentVias, type MomentContext } from './moments.js';
 import { columnsEmptiedByUndo, emptyValue } from './undo-moves.js';
@@ -83,6 +83,7 @@ import {
   holdLinkedRows,
   judgeWaits,
   judgeWindow,
+  momentSources,
   linkMoved,
   stateLinkOf,
   strictEcho,
@@ -564,25 +565,33 @@ async function judgeParents(
       out.push({ parent, key, state: found.state });
       // A parent the same history brought in takes its own past children.
       if (guard.history && guard.created?.has(rowKey(parent.table, key)) === true) continue;
+      // The state either refusal repeats is the parent's: told to whoever reads that row.
+      const theirs = [{ table: parent.table, row: { column: parent.key, value: key } }];
       if (parent.lock === true && found.locked && !released(parent, found.state, sides, changed)) {
-        throw new RecordLocked(`${table.name} rows cannot change while their ${parent.name} is ${found.state ?? 'locked'}.`, {
-          table: table.name,
-          parent: parent.name,
-          state: found.state,
-        });
+        throw figureFrom(
+          new RecordLocked(`${table.name} rows cannot change while their ${parent.name} is ${found.state ?? 'locked'}.`, {
+            table: table.name,
+            parent: parent.name,
+            state: found.state,
+          }),
+          theirs,
+        );
       }
       // A parent the row comes to (a new row, or one moved under it) takes it in its `createIn` states; the parent it
       // stays with or leaves (a change, a delete) in its `changeIn` states. `parentIn` is both.
       const joins = was === null || was === undefined || String(was) !== String(key);
       const within = joins ? (parent.createIn ?? parent.parentIn) : (parent.changeIn ?? parent.parentIn);
       if (within !== undefined && (found.state === null || !within.includes(found.state))) {
-        throw new RecordLocked(`${table.name} rows can ${joins ? 'be added' : 'change'} only while their ${parent.name} is ${within.join(' or ')}.`, {
-          table: table.name,
-          parent: parent.name,
-          state: found.state,
-          parentIn: within,
-          on: joins ? 'create' : 'change',
-        });
+        throw figureFrom(
+          new RecordLocked(`${table.name} rows can ${joins ? 'be added' : 'change'} only while their ${parent.name} is ${within.join(' or ')}.`, {
+            table: table.name,
+            parent: parent.name,
+            state: found.state,
+            parentIn: within,
+            on: joins ? 'create' : 'change',
+          }),
+          theirs,
+        );
       }
     }
   }
@@ -773,7 +782,10 @@ async function judgeLate(db: Db, table: ResolvedTable, states: TableStatesRule, 
   if (rule === undefined) return;
   const verdict = await lateVerdict(rule, momentsOver(db, table, stored, guard, judging), nowOf(db, guard));
   if (verdict.inside && refusedBy(rule, guard.origin)) {
-    throw new StateTooLate(`It is too late to move this ${table.name} row to ${to}.`, { column: states.column, at: verdict.at?.toISOString() ?? null });
+    throw figureFrom(
+      new StateTooLate(`It is too late to move this ${table.name} row to ${to}.`, { column: states.column, at: verdict.at?.toISOString() ?? null }),
+      momentSources(rule.moment, table, stored),
+    );
   }
   if (rule.mode !== 'flag' || rule.flag === undefined) return;
   const flagged = Object.prototype.hasOwnProperty.call(values, rule.flag) && booleanOf(values[rule.flag]) === true;
@@ -968,7 +980,7 @@ async function moveParentsOnCreate(db: Db, table: ResolvedTable, parents: readon
     }
     // The parent's own rules may refuse its move: a refusal about that row, told as its table is read.
     const written = await guard.effect(db, { via: parent.via, table: parent.table, key: parent.key }, key, parent.column, to, guard).catch((error: unknown) => {
-      throw refusedOn(error, parent.table);
+      throw refusedOn(error, parent.table, { column: parent.key, value: key });
     });
     if (written !== null) (guard.effected ??= []).push(written);
   }
@@ -1267,6 +1279,7 @@ async function runLinkEffects(db: Db, table: ResolvedTable, values: Row, relinke
               effect: side,
             }),
             link.table,
+            { column: link.key, value: row[via] },
           );
         }
         if (guard.effect === undefined) {
@@ -1274,7 +1287,7 @@ async function runLinkEffects(db: Db, table: ResolvedTable, values: Row, relinke
         }
         // The linked row's own rules may refuse its move: a refusal about that row.
         const written = await guard.effect(db, link, row[via], column, state, guard).catch((error: unknown) => {
-          throw refusedOn(error, link.table);
+          throw refusedOn(error, link.table, { column: link.key, value: row[via] });
         });
         if (written !== null) (guard.effected ??= []).push(written);
       }
@@ -1321,7 +1334,7 @@ async function runEffects(db: Db, table: ResolvedTable, values: Row, moved: read
       }
       // The linked row's own rules may refuse its move: a refusal about that row.
       const written = await guard.effect(db, link, next[effect.via], column, state, guard).catch((error: unknown) => {
-        throw refusedOn(error, link.table);
+        throw refusedOn(error, link.table, { column: link.key, value: next[effect.via] });
       });
       if (written !== null) (guard.effected ??= []).push(written);
     }

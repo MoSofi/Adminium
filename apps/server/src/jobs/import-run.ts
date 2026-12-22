@@ -330,7 +330,7 @@ async function runImport(
       await writes.settle('create', writeTarget, [{ record: stored ?? current, before: null }]);
       await told(stored);
     } catch (error) {
-      const message = toldOf(error);
+      const message = await toldOf(error);
       if (!skipInvalid) fail(`row ${item.rowNumber}: ${message}`);
       skipped += 1;
       const code =
