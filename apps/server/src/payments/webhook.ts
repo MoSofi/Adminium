@@ -25,6 +25,9 @@
  *   4. stores the event once (a provider's retry and the sweep finding it
  *      too are the same row) and queues the settle job, which asks the
  *      provider for the status;
+ *      A service that puts several events in one delivery (`webhookBatches`)
+ *      has its events list read right after, by the sweeps' own jobs: the
+ *      provider half names one event of the delivery, the list has them all;
  *   5. answers at once. If the event cannot be stored it answers 5xx, and
  *      the provider tries again.
  *
@@ -43,11 +46,14 @@ import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
 import type { MembershipClaim } from '../memberships/events.js';
+import { MEMBERSHIPS_SWEEP_JOB, membershipsSweepKey } from '../memberships/sweep.js';
 import type { CheckoutService } from './checkout.js';
 import { eventBodyOf, followEvent, followUnattached, keptUnattached, PAYMENTS_SETTLE_JOB } from './events.js';
 import type { NoticeDeps } from './notices.js';
 import type { ProviderLookup } from './providers.js';
 import { mutateServiceState } from './services.js';
+import { PAYMENTS_SWEEP_JOB, paymentsSweepKey, sweepSoon } from './sweep.js';
+import { webhookDocName, webhookHealthSchema, type WebhookHealth } from './webhook-health.js';
 
 export { enqueueSettle, followEvent, PAYMENTS_SETTLE_JOB, PAYMENTS_SETTLE_MAX_ATTEMPTS } from './events.js';
 
@@ -67,25 +73,12 @@ export interface WebhookDeps {
 export type WebhookOutcome =
   | { status: 200; matched: boolean }
   | { status: 400; reason: 'signature' | 'mode' | 'malformed' }
+  /** A bad signature, for a service that asks for this status (`webhookBadSignatureStatus`): it does not send the delivery again. */
+  | { status: 498; reason: 'signature' }
   | { status: 404 }
   | { status: 503 };
 
-/** The health document for one service and mode. */
-export function webhookDocName(key: string, mode: PaymentMode): string {
-  return `webhook:${key}:${mode}`;
-}
-
-export const webhookHealthSchema = z
-  .object({
-    firstAt: z.number().int().nonnegative().nullable(),
-    lastAt: z.number().int().nonnegative().nullable(),
-    /** The last delivery whose signature did not verify. */
-    lastBadAt: z.number().int().nonnegative().nullable(),
-    /** The address (`https://host`) the last verified event came to: a moved webhook address is warned about. */
-    origin: z.string().max(300).nullable().default(null),
-  })
-  .strict();
-export type WebhookHealth = z.infer<typeof webhookHealthSchema>;
+export { webhookDocName, webhookHealthSchema, type WebhookHealth } from './webhook-health.js';
 
 const EMPTY_HEALTH: WebhookHealth = { firstAt: null, lastAt: null, lastBadAt: null, origin: null };
 
@@ -112,7 +105,7 @@ export async function receiveWebhook(
     if (event.code !== 'SIGNATURE_INVALID') return { status: 400, reason: 'malformed' };
     await paymentCountersRepo(deps.meta).hit(`webhook-bad:${input.provider}:${mode}`, now());
     await noteHealth(deps.meta, input.provider, mode, { lastBadAt: now() }, now());
-    return { status: 400, reason: 'signature' };
+    return { status: lookup.badSignatureStatus ?? 400, reason: 'signature' };
   }
   // A test event verified with a live secret (or the reverse) is not believed.
   if (event.livemode !== (mode === 'live')) {
@@ -129,6 +122,16 @@ export async function receiveWebhook(
   await mutateServiceState(deps.meta, input.provider, (state) => ({
     state: state[mode].firstEventAt === null ? { ...state, [mode]: { ...state[mode], firstEventAt: at } } : state,
   }), at);
+
+  if (lookup.batches === true) {
+    try {
+      await sweepSoon(deps, { kind: PAYMENTS_SWEEP_JOB, key: input.provider, mode, dedupeKey: paymentsSweepKey(input.provider, mode) });
+      if (deps.claimMembership !== undefined) await sweepSoon(deps, { kind: MEMBERSHIPS_SWEEP_JOB, key: input.provider, mode, dedupeKey: membershipsSweepKey(input.provider, mode) });
+    } catch {
+      // The rest of the delivery would wait for the next hourly look: the service sends it again instead.
+      return { status: 503 };
+    }
+  }
 
   const attempts = paymentAttemptsRepo(deps.meta);
   let attempt: PaymentAttempt | null = null;

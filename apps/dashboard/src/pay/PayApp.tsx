@@ -94,9 +94,10 @@ function Icon({ of: Of, size = 18, flip = false }: { of: LucideIcon | 'spinner';
   return <Of className={flip ? 'pp-icon pp-flip' : 'pp-icon'} size={size} strokeWidth={2} aria-hidden="true" />;
 }
 
-export function providerKind(source: string | null | undefined): 'stripe' | 'paypal' | 'demo' | 'other' {
+export function providerKind(source: string | null | undefined): 'stripe' | 'paypal' | 'gocardless' | 'demo' | 'other' {
   if (source === 'payments-stripe') return 'stripe';
   if (source === 'payments-paypal') return 'paypal';
+  if (source === 'payments-gocardless') return 'gocardless';
   if (source === 'demo') return 'demo';
   return 'other';
 }
@@ -261,7 +262,7 @@ export function PayApp({ route }: { route: Exclude<PayRoute, { kind: 'demo' } | 
   const amount = payable === null ? '' : money(payable.due, payable.currency, tag);
   const providerSource = phase.kind === 'redirecting' || phase.kind === 'getting-ready' ? phase.source : (page?.attempt?.provider ?? null);
   const kind = providerKind(providerSource);
-  const providerName = { stripe: t('pay:provider.stripe', 'Stripe'), paypal: t('pay:provider.paypal', 'PayPal'), demo: t('pay:provider.demo', 'the demo service'), other: t('pay:provider.other', 'the payment service') }[kind];
+  const providerName = { stripe: t('pay:provider.stripe', 'Stripe'), paypal: t('pay:provider.paypal', 'PayPal'), gocardless: 'GoCardless', demo: t('pay:provider.demo', 'the demo service'), other: t('pay:provider.other', 'the payment service') }[kind];
 
   // ── Pressing a provider's way ──────────────────────────────────────────
   async function pay(source: string): Promise<void> {

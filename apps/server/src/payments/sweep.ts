@@ -40,7 +40,7 @@
  * the slow cadence only, and the setup page warns.
  */
 import { DEMO_PAYMENT_KEY, isProviderError, type PaymentMode } from '@adminium/add-on-contracts';
-import { paymentAttemptsRepo, paymentEventsRepo, paymentSettingsRepo, refundsRepo, type MetaDb, type PayableRef, type PaymentAttempt } from '@adminium/meta';
+import { jobsRepo, paymentAttemptsRepo, paymentEventsRepo, paymentSettingsRepo, refundsRepo, type MetaDb, type PayableRef, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
@@ -50,8 +50,11 @@ import type { NoticeDeps } from './notices.js';
 import type { ProviderLookup } from './providers.js';
 import type { TerminalLookup } from './terminals.js';
 import { serviceDocName, serviceStateSchema } from './services.js';
+import { webhookDocName, webhookHealthSchema } from './webhook-health.js';
 
 export const PAYMENTS_SWEEP_JOB = 'payments.sweep';
+/** One run waits at a time for a service and mode. */
+export const paymentsSweepKey = (key: string, mode: PaymentMode): string => `payments-sweep:${key}:${mode}`;
 export const PAYMENTS_SWEEP_PLAN_NAME = 'payments-sweep-plan';
 export const PAYMENTS_SWEEP_PLAN_CRON = '*/5 * * * *';
 
@@ -177,7 +180,8 @@ export async function runSweep(deps: SweepDeps, key: string, mode: PaymentMode):
         result.events += 1;
         await followEvent(follow, stored.event, attempt, event.occurredAt);
         // The webhook never brought this one: it is not reaching this server. (A reader service has no webhook to miss.)
-        if (lookup.ok) state = { ...state, caughtAt: at };
+        // One delivery of a batching service names one event of several: it is missed only when none came since it happened.
+        if (lookup.ok && !(lookup.batches === true && (await heardSince(deps.meta, key, mode, event.occurredAt)))) state = { ...state, caughtAt: at };
       }
       cursor = answer.cursor;
       if (!answer.more) break;
@@ -266,6 +270,22 @@ async function readerTakenSince(meta: MetaDb, key: string, mode: PaymentMode, si
   return row !== undefined;
 }
 
+/** Whether a verified delivery of the service came at or after `at`. */
+async function heardSince(meta: MetaDb, key: string, mode: PaymentMode, at: number): Promise<boolean> {
+  const health = await paymentSettingsRepo(meta).get(webhookDocName(key, mode), webhookHealthSchema);
+  return health !== null && health.lastAt !== null && health.lastAt >= at;
+}
+
+/**
+ * Reads a service's events list as soon as the queue gets to it: a run waiting
+ * already does. One that has begun may be past the list, so one more waits
+ * behind it. Throws when nothing could be queued.
+ */
+export async function sweepSoon(deps: Pick<SweepDeps, 'meta' | 'enqueue'>, job: { kind: string; key: string; mode: PaymentMode; dedupeKey: string }): Promise<void> {
+  const begun = (await jobsRepo(deps.meta).active(job.dedupeKey))?.status === 'running';
+  await deps.enqueue({ kind: job.kind, payload: { key: job.key, mode: job.mode }, dedupeKey: begun ? `${job.dedupeKey}:next` : job.dedupeKey, maxAttempts: 3 });
+}
+
 /** Live payments are on for the service and no live event has arrived yet. */
 async function liveUnproven(meta: MetaDb, key: string, mode: PaymentMode): Promise<boolean> {
   if (mode !== 'live') return false;
@@ -298,7 +318,7 @@ export async function planSweeps(
   for (const { key, mode, readersOnly } of all) {
     if (!(await sweepDue(deps.meta, key, mode, at, readersOnly === true))) continue;
     try {
-      await deps.enqueue({ kind: PAYMENTS_SWEEP_JOB, payload: { key, mode }, dedupeKey: `payments-sweep:${key}:${mode}`, maxAttempts: 3 });
+      await deps.enqueue({ kind: PAYMENTS_SWEEP_JOB, payload: { key, mode }, dedupeKey: paymentsSweepKey(key, mode), maxAttempts: 3 });
       queued += 1;
     } catch {
       // Already queued by another process: theirs runs.

@@ -33,6 +33,8 @@ import { keepMembershipEvent, type MembershipEventDeps } from './events.js';
 import { enqueueMembershipSettle } from './settle-job.js';
 
 export const MEMBERSHIPS_SWEEP_JOB = 'memberships.sweep';
+/** One run waits at a time for a service and mode. */
+export const membershipsSweepKey = (key: string, mode: PaymentMode): string => `memberships-sweep:${key}:${mode}`;
 /** While a membership is pending or past due, or an event waits. */
 export const MEMBERSHIP_SWEEP_SOON_MS = 60 * 60_000;
 /** While any membership is live. */
@@ -150,7 +152,7 @@ export async function planMembershipSweeps(deps: Pick<MembershipSweepDeps, 'meta
   for (const { provider, mode } of await repo.servicesInUse()) {
     if (!(await membershipSweepDue(deps.meta, provider, mode, at))) continue;
     try {
-      await deps.enqueue({ kind: MEMBERSHIPS_SWEEP_JOB, payload: { key: provider, mode }, dedupeKey: `memberships-sweep:${provider}:${mode}`, maxAttempts: 3 });
+      await deps.enqueue({ kind: MEMBERSHIPS_SWEEP_JOB, payload: { key: provider, mode }, dedupeKey: membershipsSweepKey(provider, mode), maxAttempts: 3 });
       queued += 1;
     } catch {
       // Queued already, or the queue is away: the next plan tries again.

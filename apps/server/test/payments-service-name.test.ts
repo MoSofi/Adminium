@@ -13,6 +13,7 @@ describe('a payment service names itself as its mark', () => {
     expect(serviceMark('payments-paypal')).toBe('PayPal');
     expect(serviceMark('payments-stripe')).toBe('Stripe');
     expect(serviceMark('payments-square')).toBe('Square');
+    expect(serviceMark('payments-gocardless')).toBe('GoCardless');
     expect(serviceMark('demo')).toBe('Demo');
   });
 
@@ -23,7 +24,7 @@ describe('a payment service names itself as its mark', () => {
   });
 
   it('says the same name on a record and in a notice', () => {
-    for (const key of ['payments-stripe', 'payments-paypal', 'payments-square', 'demo', 'payments-other']) {
+    for (const key of ['payments-stripe', 'payments-paypal', 'payments-square', 'payments-gocardless', 'demo', 'payments-other']) {
       expect(recordedByOf(key)).toBe(`Online payment (${providerName(key)})`);
     }
   });

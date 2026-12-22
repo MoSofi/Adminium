@@ -72,6 +72,7 @@ function providerName(service: ServiceView): string {
   const provider = knownProvider(service.key);
   if (provider === 'stripe') return 'Stripe';
   if (provider === 'paypal') return 'PayPal';
+  if (provider === 'gocardless') return 'GoCardless';
   return service.name;
 }
 
@@ -396,7 +397,7 @@ function WayRow({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[14px] font-bold">{name}</span>
-          <Tag>{way.source === 'manual' ? t('studio:payments.ways.tagHand', 'By hand') : way.source === 'payments-paypal' ? 'PayPal' : way.source === 'payments-stripe' ? 'Stripe' : way.source}</Tag>
+          <Tag>{way.source === 'manual' ? t('studio:payments.ways.tagHand', 'By hand') : way.source === 'payments-paypal' ? 'PayPal' : way.source === 'payments-stripe' ? 'Stripe' : way.source === 'payments-gocardless' ? 'GoCardless' : way.source}</Tag>
         </div>
         <p className="text-[12.5px] text-fg-muted" data-testid={`${id}-rules`}>
           {followsCards ? t('studio:payments.ways.followsCards', 'It follows cards: it cannot be left out of one payment on its own. Switch it off in the Stripe dashboard.') : rulesLine(way.rules, onlyForName)}

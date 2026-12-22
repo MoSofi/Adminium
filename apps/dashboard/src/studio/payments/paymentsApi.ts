@@ -212,13 +212,14 @@ export function saveRefusalOf(error: unknown): SaveRefusal | null {
   return typeof reason === 'string' && (SAVE_REFUSALS as readonly string[]).includes(reason) ? (reason as SaveRefusal) : null;
 }
 
-/** The two first-party services, by their add-on key. Any other is named by its manifest. */
-export type KnownProvider = 'stripe' | 'paypal' | 'square' | null;
+/** The first-party services, by their add-on key. Any other is named by its manifest. */
+export type KnownProvider = 'stripe' | 'paypal' | 'square' | 'gocardless' | null;
 
 export function knownProvider(key: string): KnownProvider {
   if (key === 'payments-stripe') return 'stripe';
   if (key === 'payments-paypal') return 'paypal';
   if (key === 'payments-square') return 'square';
+  if (key === 'payments-gocardless') return 'gocardless';
   return null;
 }
 
