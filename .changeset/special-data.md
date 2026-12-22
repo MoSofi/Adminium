@@ -19,4 +19,6 @@ A person can hand in one file as proof for a request of theirs; of several sent 
 
 A role's listing can count around the day of a moment (`near`): an instructor reaches who is booked into their class from the day before it to the end of its day, on the business's calendar.
 
+No film or title of a special row goes to the video service, no file of one is sent for another row, and a film that was there before is given no address to play at.
+
 A Studio preset and a lead's notes no longer read a row of a read-logged table.
