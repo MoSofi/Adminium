@@ -10,7 +10,7 @@ import { membershipsRepo } from '@adminium/meta';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { guardiansOf } from '../src/book/home.js';
+import { bookHome, guardiansOf } from '../src/book/home.js';
 import { createBookKeepWatch } from '../src/book/keep.js';
 import { lookAt } from '../src/book/place.js';
 import { sheetOf } from '../src/book/sheet.js';
@@ -288,7 +288,7 @@ describe.each(LEGS)('a place in a class — %s', (dialect, available) => {
 
   it.skipIf(!available)('looks at the bookings as soon as a membership is told to have ended', async () => {
     const asked: unknown[] = [];
-    const watch = createBookKeepWatch({ viewFor: async () => w.view, enqueue: async (input) => void asked.push(input) });
+    const watch = createBookKeepWatch({ viewFor: async () => w.view, manager: h.manager, enqueue: async (input) => void asked.push(input) });
     await watch.onMembershipChange({ connectionId: h.connectionId });
     expect(asked).toMatchObject([{ kind: 'app.bookings', payload: { connectionId: h.connectionId } }]);
   });
@@ -317,4 +317,29 @@ describe.each(LEGS)('a place in a class — %s', (dialect, available) => {
     expect(await said(book(session, who))).toBe('started');
     expect((await book(session, who, { by: 'desk' })).row['state']).toBe('attended');
   }, 60_000);
+});
+
+describe('the age somebody buys for themself from', () => {
+  it('is the business’s own setting, wherever a place is booked', async () => {
+    const s = await openStudio('sqlite', (manifest) => {
+      const entry = (manifest['publicAccess'] as { guardians?: Row }[]).find((one) => one.guardians !== undefined)!;
+      entry.guardians!['minor'] = { born: 'born_on', age: 18, setting: { table: 'settings', column: 'majority' } };
+    });
+    try {
+      const { at, h, w } = s;
+      const db = w.targetOf('bookings').db;
+      const settings = await w.create('settings', { studio_name: 'Hafenlicht', majority: 21 });
+      expect((await bookHome(h.meta, at, db))!.minor).toMatchObject({ age: 21 });
+      s.home.minor = (await bookHome(h.meta, at, db))!.minor;
+      const born = new Date(Date.now() - 20 * 366 * DAY).toISOString().slice(0, 10);
+      const twenty = await s.person({ born_on: born });
+      const single = await s.klass({ price: '34.00' });
+      expect(await s.said(s.book(single, twenty, { want: { way: 'single' } }, { paysOnline: true }))).toBe('minor');
+      await w.update('settings', settings['id'], { majority: 18 });
+      s.home.minor = (await bookHome(h.meta, at, db))!.minor;
+      expect(await s.said(s.book(single, twenty, { want: { way: 'single' } }, { paysOnline: true }))).toBe('ok');
+    } finally {
+      await s.h.close();
+    }
+  }, 120_000);
 });

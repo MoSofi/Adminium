@@ -26,8 +26,10 @@ export const iso = (moment: number) => new Date(moment).toISOString();
 
 export type Studio = Awaited<ReturnType<typeof openStudio>>;
 
-export async function openStudio(dialect: Dialect) {
-  const h = await installInvoicing(dialect, classStudio(), undefined, { 'customer/index.html': '<!doctype html><html></html>' }, { database: 'class_studio' });
+export async function openStudio(dialect: Dialect, change: (manifest: ReturnType<typeof classStudio>) => void = () => undefined) {
+  const manifest = classStudio();
+  change(manifest);
+  const h = await installInvoicing(dialect, manifest, undefined, { 'customer/index.html': '<!doctype html><html></html>' }, { database: 'class_studio' });
   const w = await writerFor(h, 'Europe/Berlin');
   const target = w.targetOf('bookings');
   const at = bookAt({ connectionId: h.connectionId, view: w.view, dialect: target.dialect, zone: 'Europe/Berlin', table: target.table })!;

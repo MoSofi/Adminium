@@ -8,6 +8,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { readInstant } from '../src/crud/moments.js';
 import { quietAt, toldAt } from '../src/crud/quiet-hours.js';
+import { createBookKeepWatch } from '../src/book/keep.js';
+import { turnIn } from '../src/book/list.js';
 import { movesNow, movesUntil, offersNow } from '../src/book/line.js';
 import type { Row } from '../src/crud/mask.js';
 import { DAY, HOUR, iso, openStudio, type Studio } from './book-studio.helpers.js';
@@ -339,6 +341,50 @@ describe.each(LEGS)('a waiting list moves on — %s', (dialect, available) => {
     expect(new Set(rows.map((row) => String(row['person_id']))).size).toBe(rows.length);
     for (const row of rows) expect(row['state'] === 'booked').toBe(people.includes(String(row['person_id'])));
   }, 120_000);
+
+  it.skipIf(!available)('is looked at when a place frees and somebody waits, not for each booking made, marked or counted', async () => {
+    const asked: { kind: string; payload: { session?: string }; priority?: number }[] = [];
+    const watch = createBookKeepWatch({ viewFor: async () => s.w.view, manager: s.h.manager, enqueue: async (input) => void asked.push(input as never) });
+    const lists = () => asked.splice(0).filter((one) => one.kind === 'app.booking-list');
+    const tell = (ref: string, before: Row | null, after: Row, more: { cause?: 'settled' } = {}) => {
+      const { table } = s.w.targetOf(ref);
+      return watch.onRecordEvent({ connectionId: s.h.connectionId, table, action: before === null ? 'create' : 'update', entity: { connectionId: s.h.connectionId, table: table.id, pk: { id: after['id'] }, label: '' }, before, after, origin: 'bulk', ...more });
+    };
+    const { session, holder } = await full({}, at('2027-01-28T18:00:00Z'));
+    const [taken] = await s.bookings(`session_id = ${s.keyOf(session)}`);
+    // Nobody waits: a freed place is no list's.
+    await tell('bookings', taken!, { ...taken, state: 'cancelled' });
+    expect(lists()).toEqual([]);
+    const lena = await holds();
+    await s.wait(session, lena);
+    await tell('bookings', null, taken!);
+    await tell('bookings', taken!, { ...taken, state: 'attended' });
+    await tell('sessions', session, { ...session, places: 2 }, { cause: 'settled' });
+    await tell('sessions', session, { ...session, room_id: 99 });
+    expect(lists()).toEqual([]);
+    await tell('bookings', taken!, { ...taken, state: 'cancelled' });
+    await tell('bookings', { ...taken, state: 'held' }, taken!);
+    await tell('sessions', session, { ...session, places: 2 });
+    // …and behind whatever mail waits.
+    expect(lists().map((one) => [one.payload.session, one.priority])).toEqual(Array.from({ length: 3 }, () => [s.keyOf(session), -1]));
+    // The look itself costs little until there is a place to give.
+    const turn = (opts = {}) => turnIn(s.at, s.w.targetOf('bookings').db, s.keyOf(session), opts);
+    expect(await turn()).toBe(false);
+    await s.cancel(session, holder, 'free');
+    expect(await turn()).toBe(true);
+    expect(await turn({ fresh: true })).toBe(true);
+    expect(await s.move(session)).toMatchObject({ booked: 1 });
+    expect(await turn()).toBe(false);
+    // Somebody passed over with a place free: asked again by a full look, not by each minute's.
+    const other = await full({ price: null }, at('2027-01-29T18:00:00Z'));
+    await s.wait(other.session, await s.person());
+    await s.cancel(other.session, other.holder, 'free');
+    expect(await s.move(other.session)).toMatchObject({ passed: 1 });
+    const db = s.w.targetOf('bookings').db;
+    expect([await turnIn(s.at, db, s.keyOf(other.session)), await turnIn(s.at, db, s.keyOf(other.session), { fresh: true })]).toEqual([true, false]);
+    clock(at('2027-01-29T16:00:00Z'));
+    expect(await turnIn(s.at, db, s.keyOf(other.session), { fresh: true })).toBe(true);
+  }, 60_000);
 
   it.skipIf(!available)('lets nobody but Adminium write a turn; the business sets who goes first', async () => {
     const { session, holder } = await full({}, at('2027-01-25T18:00:00Z'));

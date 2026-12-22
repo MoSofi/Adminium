@@ -21,7 +21,7 @@
  * twice changes nothing. Each write is a save of its own, under the locks the
  * door takes for the same change.
  */
-import type { Book } from '@adminium/manifest';
+import { bookLimit, type Book } from '@adminium/manifest';
 import { membershipsRepo, type EnqueueJobInput, type Membership, type MetaDb } from '@adminium/meta';
 import type { FastifyInstance } from 'fastify';
 import { sql, type Kysely } from 'kysely';
@@ -29,6 +29,7 @@ import { z } from 'zod';
 
 import { rehashSampleRow } from '../apps/sample-data.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
+import type { EffectiveTable } from '../connections/effective-schema.js';
 import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { placesLock } from '../crud/capacity/judge.js';
 import { isWriteConflict } from '../crud/db-errors.js';
@@ -46,7 +47,7 @@ import { bookAt, standsNow, type BookAt } from './at.js';
 import { marksOf, wayOf } from './facts.js';
 import { bookHome, knowsOf } from './home.js';
 import { lineOf } from './line.js';
-import { moveOn, type Pass } from './list.js';
+import { anybodyWaits, moveOn, turnIn, type Pass } from './list.js';
 import { doorContext, targetOf } from './place.js';
 import { tellBooked } from './tell.js';
 
@@ -470,6 +471,9 @@ export function goneBy(membership: Membership, moment: number): boolean {
 
 /** One class's list moved on by Adminium itself, with what the app's memberships and payments say now; the end of an offer made is looked at when it comes. */
 async function moveClass(deps: KeepDeps, at: BookAt, db: Db, session: string, opts: { fresh?: boolean } = {}): Promise<Pass> {
+  // A look that costs little first: most classes with a list have no place to give.
+  const turn = await turnIn(at, db, session, opts);
+  if (!turn) return { booked: 0, offered: 0, passed: 0, ended: 0, next: null };
   const home = await bookHome(deps.meta, at, db);
   const paysOnline = home !== null && (await deps.paysOnline?.({ connectionId: at.connectionId, appKey: home.appKey, tableId: at.table.id })) === true;
   const knows = await knowsOf(deps, at, db, home, CONTEXT, { paysOnline });
@@ -478,6 +482,9 @@ async function moveClass(deps: KeepDeps, at: BookAt, db: Db, session: string, op
   return pass;
 }
 
+/** What waits in the queue goes before these looks: a mail never stands behind a hundred classes. */
+const AFTER_MAIL = -1;
+
 const listPayload = z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(256), session: z.string().min(1).max(200) }).strict();
 /** One look a class and second: an event while a look runs is a look of its own, never lost in it. */
 const askList = (connectionId: string, table: string, session: string, at: number = Date.now()): EnqueueJobInput => ({
@@ -485,6 +492,7 @@ const askList = (connectionId: string, table: string, session: string, at: numbe
   payload: { connectionId, table, session },
   dedupeKey: `${BOOK_LIST_JOB}:${connectionId}:${session}:${String(Math.floor(at / 1000))}`,
   maxAttempts: 3,
+  priority: AFTER_MAIL,
 });
 
 const payloadSchema = z.object({ connectionId: z.string().min(1).max(64) }).strict();
@@ -506,7 +514,7 @@ export function registerBookKeepHandler(registry: JobRegistry, deps: KeepDeps): 
   );
 }
 
-const ask = (connectionId: string): EnqueueJobInput => ({ kind: BOOK_KEEP_JOB, payload: { connectionId }, dedupeKey: `${BOOK_KEEP_JOB}:${connectionId}`, maxAttempts: 1 });
+const ask = (connectionId: string): EnqueueJobInput => ({ kind: BOOK_KEEP_JOB, payload: { connectionId }, dedupeKey: `${BOOK_KEEP_JOB}:${connectionId}`, maxAttempts: 1, priority: AFTER_MAIL });
 
 /** Once a minute: a look for each connection that keeps bookings. */
 export async function enqueueBookKeep(deps: Pick<KeepDeps, 'manager' | 'viewFor'> & { enqueue: (input: EnqueueJobInput) => Promise<unknown> }): Promise<number> {
@@ -521,19 +529,36 @@ export async function enqueueBookKeep(deps: Pick<KeepDeps, 'manager' | 'viewFor'
   return queued;
 }
 
-/** The class a write may have freed a place in: a booking that left or was paid, a class changed, an offer given up. */
-function freedIn(event: RecordWriteEvent, bookings: string, classes: string | undefined, rule: Book): string | null {
+/**
+ * The class a write may have freed a place in: a booking that takes none any
+ * more or whose payment came, a class with another size, time or state, an
+ * offer given up. A booking made, somebody marked as there, or a figure of the
+ * class that followed its bookings frees nothing.
+ */
+export function freedIn(event: Pick<RecordWriteEvent, 'table' | 'action' | 'before' | 'after' | 'cause'>, bookings: EffectiveTable, classes: string | undefined, rule: Book): string | null {
   const { before, after } = event;
   const list = rule.list!;
+  const { session } = rule;
   const of = (row: typeof after, column: string): string | null => (row === null || row === undefined || row[column] === null || row[column] === undefined ? null : String(row[column]));
-  if (event.table.id === classes) return event.action === 'update' ? of(after, event.table.primaryKey[0] ?? 'id') : null;
-  if (event.table.id === bookings && before !== null && String(before[rule.state.column]) !== String(after?.[rule.state.column])) return of(before, rule.session.column);
-  if (event.table.id === list.table && before !== null && String(before[list.state.column]) === list.state.offered && String(after?.[list.state.column]) !== list.state.offered) return of(before, list.session);
+  if (event.action !== 'update' || before === null || after === null) return null;
+  if (event.table.id === classes) {
+    if (event.cause === 'settled') return null;
+    const size = bookLimit(bookings.capacityRules as unknown, session.column)?.size;
+    const read = [size, session.starts, session.ends, session.online, session.cancelUntil, ...session.where.map((one) => one.column), list.on, list.cutoff];
+    return read.some((column) => column !== undefined && of(before, column) !== of(after, column)) ? of(after, event.table.primaryKey[0] ?? 'id') : null;
+  }
+  if (event.table.id === bookings.id) {
+    const [was, is] = [of(before, rule.state.column), of(after, rule.state.column)];
+    if (was === null || was === is) return null;
+    const takes = bookLimit(bookings.capacityRules as unknown, session.column)?.takes ?? [];
+    return was === rule.state.held || (takes.includes(was) && (is === null || !takes.includes(is))) ? of(before, session.column) : null;
+  }
+  if (event.table.id === list.table && of(before, list.state.column) === list.state.offered && of(after, list.state.column) !== list.state.offered) return of(before, list.session);
   return null;
 }
 
 /** Hears a class, a booking, a mark or a sale change, and looks at once instead of within the minute. Never throws. */
-export function createBookKeepWatch(deps: Pick<KeepDeps, 'viewFor'> & { enqueue: (input: EnqueueJobInput) => Promise<unknown> }) {
+export function createBookKeepWatch(deps: Pick<KeepDeps, 'viewFor' | 'manager'> & { enqueue: (input: EnqueueJobInput) => Promise<unknown> }) {
   return {
     /** A membership ended, or a pause was booked (`memberships/changes.ts`): what was booked with it past then is looked at. Heard twice, it finds nothing the second time. */
     async onMembershipChange(change: { connectionId: string }): Promise<void> {
@@ -542,18 +567,23 @@ export function createBookKeepWatch(deps: Pick<KeepDeps, 'viewFor'> & { enqueue:
     },
     async onRecordEvent(event: RecordWriteEvent): Promise<void> {
       try {
-        const lists: EnqueueJobInput[] = [];
+        const lists: { table: string; session: string }[] = [];
         const view = await deps.viewFor(event.connectionId);
         const heard = view?.model.tables.some((table) => {
           const rule = table.book;
           if (rule === undefined) return false;
           const classes = view.model.relations.find((one) => one.through === null && one.from.tableId === table.id && one.from.columns.length === 1 && one.from.columns[0] === rule.session.column)?.to.tableId;
-          const session = rule.list === undefined ? null : freedIn(event, table.id, classes, rule);
-          if (session !== null) lists.push(askList(event.connectionId, table.id, session));
+          const session = rule.list === undefined ? null : freedIn(event, table, classes, rule);
+          if (session !== null) lists.push({ table: table.id, session });
           return [table.id, classes, rule.marks?.table, rule.pack?.sold?.order.table].includes(event.table.id);
         });
-        for (const list of lists) await deps.enqueue(list);
         if (heard === true) await deps.enqueue(ask(event.connectionId));
+        for (const { table, session } of lists) {
+          const { db, dialect } = await deps.manager.data(event.connectionId);
+          const at = bookAt({ connectionId: event.connectionId, view: view!, dialect, zone: 'UTC', table: view!.table(table) });
+          // Nobody waits: nothing to look at.
+          if (at !== null && (await anybodyWaits(at, db, session))) await deps.enqueue(askList(event.connectionId, table, session));
+        }
       } catch {
         // The minute's own look finds it.
       }

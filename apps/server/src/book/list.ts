@@ -177,6 +177,35 @@ export async function moveOn(deps: BookDeps, input: ListInput, session: string, 
   return pass;
 }
 
+/** Whether anybody waits for a class, or was offered a place in it. */
+export async function anybodyWaits(at: BookAt, db: Db, session: string): Promise<boolean> {
+  const line = lineOf(at);
+  if (line === null) return false;
+  const { rule } = line;
+  const store = { db: db as never, view: at.view, dialect: at.dialect };
+  return (await rowsOf(store, line.table, [{ column: rule.session, op: 'eq', value: session as never }, { column: rule.state.column, op: 'in', value: [rule.state.waiting, rule.state.offered] as never }], 1)).length > 0;
+}
+
+/** Whether a pass would find anything to do: an offer to look at, a list to close, or a place free with somebody to ask. `fresh`: somebody nobody asked yet. */
+export async function turnIn(at: BookAt, db: Db, session: string, opts: { fresh?: boolean | undefined } = {}): Promise<boolean> {
+  const line = lineOf(at);
+  if (line === null) return false;
+  const { rule } = line;
+  const store = { db: db as never, view: at.view, dialect: at.dialect };
+  const rows = await rowsOf(store, line.table, [{ column: rule.session, op: 'eq', value: session as never }, { column: rule.state.column, op: 'in', value: [rule.state.waiting, rule.state.offered] as never }], 500);
+  if (rows.length === 0) return false;
+  if (rows.some((row) => String(row[rule.state.column]) === rule.state.offered || text(row[rule.booking]) !== null)) return true;
+  const row = await classOf({ at }, db, session);
+  if (row === undefined) return false;
+  const settings = await lineSettings(line, db);
+  const times = lineTimes(at, line, row, settings);
+  const now = Date.now();
+  if (now >= times.cutoff || !holdsAll(row, at.rule.session.where)) return true;
+  if (!lineOn(line, row) || !movesNow(times, settings, now, at.zone)) return false;
+  if (opts.fresh === true && rows.every((one) => ms(one[rule.passed.at]) !== null)) return false;
+  return (await freePlaces(at, line, db, row, now)).free > 0;
+}
+
 /** The spot given up last: whoever moves up sits there, if it is still free. */
 function freedSpot(at: BookAt, gone: readonly Row[]): string | null {
   const column = at.rule.spot?.column;

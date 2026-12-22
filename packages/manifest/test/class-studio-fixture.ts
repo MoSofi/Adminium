@@ -182,7 +182,7 @@ export function classStudio(edit: { book?: (book: Doc) => void; table?: (table: 
     requiredSchema: {
       prefixed: true,
       tables: [
-        { ref: 'settings', columns: [pk, { ref: 'studio_name', type: 'text', maxLength: 120 }, { ref: 'currency', type: 'text', maxLength: 3, default: 'EUR' }, text('quiet_from', 5), text('quiet_to', 5)] },
+        { ref: 'settings', columns: [pk, { ref: 'studio_name', type: 'text', maxLength: 120 }, { ref: 'currency', type: 'text', maxLength: 3, default: 'EUR' }, text('quiet_from', 5), text('quiet_to', 5), { ref: 'majority', type: 'int', default: 18 }] },
         { ref: 'people', columns: [pk, text('name', 80), text('email', 254, { nullable: false, unique: true, rules: { normalize: 'email' } }), { ref: 'born_on', type: 'date', nullable: true }, yes('minor', false), choice('state', ['active', 'blocked']), at('blocked_until')] },
         { ref: 'guardian_links', columns: [pk, fk('guardian_id', 'people'), fk('child_id', 'people'), choice('state', ['invited', 'active', 'ended']), at('guardian_at'), at('child_at'), at('office_at'), at('ended_at'), choice('ended_by', ['student', 'guardian', 'desk'], { nullable: true, default: undefined })] },
         { ref: 'rooms', columns: [pk, { ref: 'name', type: 'text', maxLength: 60 }, yes('pick_spot', false)] },
