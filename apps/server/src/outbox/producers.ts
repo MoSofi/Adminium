@@ -89,6 +89,7 @@ import { EACH_MOST, isTextKind, removalTableOf, EVERY_ROWS_MOST, STAFF_MOST, res
 import { eachRecipients } from './each.js';
 import { staffRecipients, type StaffRecipient } from './staff-recipients.js';
 import { clockMoment } from './clock-moment.js';
+import { dayHasCome } from './counted-before.js';
 import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, membershipsRepo, outboxDayCountsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
 import { dayKey } from '../sms/send/policy.js';
 
@@ -165,6 +166,8 @@ export interface LiveOutbox {
 const LIST_TTL_MS = 5_000;
 
 const HOUR = 3_600_000;
+/** When a look for times left behind is tried again after it failed. */
+const LOOK_AGAIN_MS = 600_000;
 const MINUTE = 60_000;
 
 /** The most rows one scan repairs, or judges, per producer or outbox; the next minute takes the rest. */
@@ -359,6 +362,8 @@ export interface OutboxProducers {
   scan(now?: number): Promise<number>;
   /** The live outboxes, for the sender. */
   live(): Promise<LiveOutbox[]>;
+  /** The look for times left behind before 0.4.11, done or waited for: the sender sends nothing by such a time before it. Never throws. */
+  timesRight(box: LiveOutbox, now?: number): Promise<void>;
   /** Every stored outbox, its app switched on or not — whose table's moves are guarded. */
   all(): Promise<LiveOutbox[]>;
   /** Whether an `onChange` producer compares this table's rows before and after. */
@@ -1081,20 +1086,32 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     for (const row of changed) deps.announce?.(box.connectionId, outbox, row, 'update');
   }
 
-  /** Connections whose times were looked through by this process, or when to try again one that could not be. */
-  const lookedThrough = new Map<string, number>();
+  /** Connections whose times this process looks or looked through, and until when that holds: one that failed is tried again. */
+  const lookedThrough = new Map<string, { until: number; look: Promise<void> }>();
 
-  /** Times left behind their followed column before 0.4.11, put right once, before anything goes by them. */
-  async function momentsRight(box: LiveOutbox, view: SnapshotView, db: Kysely<SourceDatabase>, dialect: Dialect, now: number): Promise<void> {
-    const { connectionId } = box;
-    if ((lookedThrough.get(connectionId) ?? 0) > now) return;
-    lookedThrough.set(connectionId, now + HOUR);
+  /** Times left behind their followed column before 0.4.11, put right once, before anything is timed or sent by them. */
+  function timesRight(box: LiveOutbox, now: number = Date.now()): Promise<void> {
+    const known = lookedThrough.get(box.connectionId);
+    if (known !== undefined && known.until > now) return known.look;
+    const entry = { until: now + LOOK_AGAIN_MS, look: Promise.resolve() };
+    entry.look = lookThrough(box.connectionId, now).then((done) => {
+      if (done) entry.until = Number.POSITIVE_INFINITY;
+    });
+    lookedThrough.set(box.connectionId, entry);
+    return entry.look;
+  }
+
+  async function lookThrough(connectionId: string, now: number): Promise<boolean> {
     try {
+      const view = await deps.viewFor(connectionId);
+      if (view === null) return false;
+      const { db, dialect } = await deps.manager.data(connectionId);
       const put = await putFollowedMomentsRight({ meta: deps.meta, connectionId, view, db, dialect, zone: await zoneOf(connectionId), now });
-      lookedThrough.set(connectionId, Number.POSITIVE_INFINITY);
       if (put !== null && put > 0) deps.logger?.info?.({ connectionId, rows: put }, 'times that had stayed behind the column they are counted from were put right');
+      return true;
     } catch (error) {
-      deps.logger?.warn({ err: error, connectionId }, 'times counted from a followed column could not be looked through; tried again in an hour');
+      deps.logger?.warn({ err: error, connectionId }, 'times counted from a followed column could not be looked through; tried again in ten minutes');
+      return false;
     }
   }
 
@@ -1105,7 +1122,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         const view = await deps.viewFor(box.connectionId);
         if (view === null) continue;
         const { db, dialect } = await deps.manager.data(box.connectionId);
-        await momentsRight(box, view, db, dialect, now);
+        await timesRight(box, now);
         const queued = await reminders(box, view, db, dialect, now);
         const made = await repair(box, view, db, now);
         await judge(box, view, now);
@@ -1262,6 +1279,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
   return {
     onRecordEvent,
     scan,
+    timesRight,
     live,
     all: stored,
     watches,
@@ -1391,6 +1409,11 @@ export async function verdictsFor(
     }
     if (producer.due !== undefined && !approved && !batched && linked !== null && cols.due !== undefined) {
       const next = await dueFor(producer.due, linked.row, linked.table.columns.get(producer.due.date), ctx.zone, ctx.read);
+      // "Tomorrow", when tomorrow is today or over: let go of, unless a person queued it.
+      if (next !== null && !decided && producer.hold !== true && (await dayHasCome(ctx, producer, linked, next))) {
+        out.set(row, { skip: 'no-longer-needed' });
+        continue;
+      }
       const moved = next === null ? due !== null : due === null || Math.abs(next - due) >= 1_000;
       // About to go: a due now AHEAD, or one that can no longer be worked out, holds it back.
       if (mode === 'send' ? moved && (next === null || next > now) : moved) out.set(row, { due: next });

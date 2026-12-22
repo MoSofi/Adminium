@@ -2,6 +2,14 @@
 
 # Manifest spec: Emails — outbox
 
+```json
+"producers": [
+  { "kind": "order-unpaid",   "link": "order_id", "onCreate": { "table": "orders" }, "payments": "on", "holdSeconds": 3600,
+    "dropWhen": [{ "column": "status", "eq": "paid", "reason": "paid" }] },
+  { "kind": "order-received", "link": "order_id", "onCreate": { "table": "orders" }, "payments": "off" }
+]
+```
+
 - A mail that only makes sense with payments on ("Your delivery quote is accepted — pay online")
   is `on` alone: with payments off nothing is sent.
 - A preheader that follows payments ("You owe {balance}" with them on, "{balance} still to settle"

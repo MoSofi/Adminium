@@ -2,7 +2,8 @@
 /**
  * Tickets that took a show's new door time and kept the old evening before it
  * (written so before 0.4.11), put right once, before the reminders that go by
- * that evening are looked at. On SQLite, Postgres and MySQL, through an app
+ * that evening are looked at or sent. And a reminder of tomorrow, once
+ * tomorrow has come. On SQLite, Postgres and MySQL, through an app
  * installed by the real installer and the server's own minute pass.
  */
 import { settingsRepo } from '@adminium/meta';
@@ -23,6 +24,7 @@ const EVE = '2027-05-19T18:00:00.000Z';
 const DUE = new Date(2027, 4, 19, 18).toISOString();
 const OLD = '2027-05-09T18:00:00.000Z';
 const OVER = '2027-04-10T18:00:00.000Z';
+const OVER_EVE = '2027-04-09T18:00:00.000Z';
 
 /** The shows and tickets, with buyers and a reminder at six on the evening before. */
 function withReminder(): Row {
@@ -31,13 +33,13 @@ function withReminder(): Row {
   const fk = (ref: string, references: string) => ({ ref, type: 'fk', references, nullable: true });
   const text = (ref: string, maxLength: number) => ({ ref, type: 'text', maxLength, nullable: true });
   const tables = base.requiredSchema.tables;
-  tables.find((table) => table.ref === 'tickets')!.columns.push(fk('buyer_id', 'buyers'), { ref: 'status', type: 'enum', enum: ['held', 'paid', 'cancelled'], default: 'held' });
+  tables.find((table) => table.ref === 'tickets')!.columns.push(fk('buyer_id', 'buyers'), { ref: 'status', type: 'enum', enum: ['held', 'reserved', 'paid', 'cancelled'], default: 'held' });
   tables.unshift({ ref: 'buyers', columns: [id, text('email', 254), text('name', 80)] }, { ref: 'settings', columns: [id, text('name', 80)] });
   tables.push({
     ref: 'messages',
     columns: [
       id,
-      { ref: 'kind', type: 'enum', enum: ['tomorrow'] },
+      { ref: 'kind', type: 'enum', enum: ['tomorrow', 'pay'] },
       { ref: 'status', type: 'enum', enum: ['held', 'queued', 'sent', 'failed', 'skipped'], default: 'queued' },
       text('to_address', 254),
       fk('buyer_id', 'buyers'),
@@ -56,9 +58,12 @@ function withReminder(): Row {
       links: { buyer: 'buyer_id', ticket: 'ticket_id' },
       recipient: { via: 'buyer_id', table: 'buyers', email: 'email', name: 'name' },
       settings: { table: 'settings', name: 'name' },
-      kinds: { tomorrow: 'gig-tomorrow' },
-      classes: { tomorrow: 'service' },
-      producers: [{ kind: 'tomorrow', link: 'ticket_id', onChange: { table: 'tickets', column: 'status', to: ['paid'] }, due: { date: 'eve_at', days: 0, at: '18:00' }, dropWhen: [{ column: 'status', in: ['cancelled'], reason: 'no-longer-needed' }] }],
+      kinds: { tomorrow: 'gig-tomorrow', pay: 'gig-tomorrow' },
+      classes: { tomorrow: 'service', pay: 'service' },
+      producers: [
+        { kind: 'tomorrow', link: 'ticket_id', onChange: { table: 'tickets', column: 'status', to: ['paid'] }, due: { date: 'eve_at', days: 0, at: '18:00' }, dropWhen: [{ column: 'status', in: ['cancelled'], reason: 'no-longer-needed' }] },
+        { kind: 'pay', link: 'ticket_id', onChange: { table: 'tickets', column: 'status', to: ['reserved'] }, due: { date: 'eve_at', days: 0, at: '18:00' }, dropWhen: [{ column: 'status', in: ['paid'], reason: 'paid' }] },
+      ],
     },
     emailTemplates: [{ key: 'gig-tomorrow', name: 'Tomorrow', locales: { 'en-US': { subject: 'Tomorrow', blocks: [{ block: 'email.text', data: { text: 'See you tomorrow.' } }] } } }],
   };
@@ -77,17 +82,18 @@ for (const [dialect, reachable] of LEGS) {
     const read = async (ref: string, key: number): Promise<Row> => ((await s.get('owner', `/api/v1/data/${s.connectionId}/${s.t(ref)}/${String(key)}`)).json() as { data: Row }).data;
     const eve = async (key: number) => at((await read('tickets', key))['eve_at']);
     const mails = async (): Promise<unknown[][]> => {
-      const rows = await s.rows('SELECT id, ticket_id, status FROM gig_messages ORDER BY ticket_id, id');
+      const rows = await s.rows('SELECT id, ticket_id, status, skip_reason FROM gig_messages ORDER BY ticket_id, id');
       const out: unknown[][] = [];
-      for (const row of rows) out.push([Number(row['ticket_id']), row['status'], at((await read('messages', Number(row['id'])))['due'])]);
+      for (const row of rows) out.push([Number(row['ticket_id']), row['skip_reason'] ?? row['status'], at((await read('messages', Number(row['id'])))['due'])]);
       return out;
     };
     const scan = (now: number) => (s.app as unknown as { outbox: { scan(now: number): Promise<number> } }).outbox.scan(now);
+    const sweep = (now: number) => (s.app as unknown as { outboxSender: { sweep(now: number): Promise<number> } }).outboxSender.sweep(now);
     const MANY = CHUNK + 3;
 
     beforeAll(async () => {
-      s = await wholeServer(dialect, withReminder(), {});
-      expect(said(await s.make('owner', 'buyers', { id: 1, email: 'ava@guests.example', name: 'Ava' }))).toBe('ok');
+      s = await wholeServer(dialect, withReminder(), { smtp: true });
+      expect(said(await s.make('owner', 'buyers', { id: 1, email: 'ava@guests-of-the-hall.org', name: 'Ava' }))).toBe('ok');
       expect(said(await s.make('owner', 'shows', { id: 1, name: 'To come', doors_at: DOORS }))).toBe('ok');
       expect(said(await s.make('owner', 'shows', { id: 2, name: 'Over', doors_at: OVER }))).toBe('ok');
       for (const [key, show] of [[1, 1], [2, 1], [3, 1], [4, 2]]) {
@@ -109,10 +115,10 @@ for (const [dialect, reachable] of LEGS) {
       await scan(NOW);
       for (const key of [1, 2, 3, 1000, 999 + MANY]) expect(await eve(key), String(key)).toBe(EVE);
       expect(await s.rows('SELECT COUNT(*) AS n FROM gig_tickets WHERE show_id = 1 GROUP BY eve_at')).toHaveLength(1);
-      // A show that is over keeps what its tickets say.
-      expect(await eve(4)).toBe(OLD);
+      // A show brought forward and over since: its evening is over as well, and nobody is told of tomorrow.
+      expect(await eve(4)).toBe(OVER_EVE);
       // Waiting: on the new evening. Sent: on record, and not again.
-      expect((await mails()).filter((row) => row[0] !== 4)).toEqual([[1, 'sent', OLD], [2, 'queued', DUE]]);
+      expect(await mails()).toEqual([[1, 'sent', OLD], [2, 'queued', DUE], [4, 'no-longer-needed', OLD]]);
       await scan(NOW + 60_000);
       expect((await mails()).filter((row) => row[0] === 1)).toEqual([[1, 'sent', OLD]]);
     });
@@ -123,5 +129,52 @@ for (const [dialect, reachable] of LEGS) {
       await scan(NOW + 2 * 3_600_000);
       expect(await eve(2)).toBe(OLD);
     });
+
+    it('lets go of a reminder of tomorrow once tomorrow has come, and still asks for a payment', async () => {
+      const now = Date.now();
+      const DAY = 86_400_000;
+      const from = Number((await s.rows('SELECT MAX(id) AS n FROM gig_messages'))[0]!['n']);
+      const mine = async () => (await s.rows(`SELECT ticket_id, kind, status, skip_reason FROM gig_messages WHERE id > ${String(from)} ORDER BY ticket_id`)).map((row) => [Number(row['ticket_id']), row['kind'], row['skip_reason'] ?? row['status']]);
+      const show = async (id: number, doors: number) => expect(said(await s.make('owner', 'shows', { id, name: `Show ${String(id)}`, doors_at: new Date(doors).toISOString() }))).toBe('ok');
+      const ticket = async (id: number, of: number, status: string) => {
+        expect(said(await s.make('owner', 'tickets', { id, show_id: of, buyer_id: 1 }))).toBe('ok');
+        expect(said(await s.change('owner', 'tickets', id, { status }))).toBe('ok');
+      };
+      await show(10, now + 9 * DAY);
+      await show(11, now);
+      await show(12, now + DAY);
+      await ticket(5000, 10, 'paid');
+      await ticket(5001, 10, 'reserved');
+      await scan(now);
+      expect(await mine()).toEqual([[5000, 'tomorrow', 'queued'], [5001, 'pay', 'queued']]);
+      // Brought forward to today: tomorrow is over, what is owed is not.
+      expect(said(await s.change('owner', 'shows', 10, { doors_at: new Date(now).toISOString() }))).toBe('ok');
+      await scan(now);
+      expect(await mine()).toEqual([[5000, 'tomorrow', 'no-longer-needed'], [5001, 'pay', 'queued']]);
+      // Bought on the day itself; and bought the day before, once the evening's time has come.
+      await ticket(5002, 11, 'paid');
+      await ticket(5003, 12, 'paid');
+      const evening = new Date(now);
+      evening.setHours(23, 0, 0, 0);
+      await sweep(evening.getTime());
+      expect(await mine()).toEqual([[5000, 'tomorrow', 'no-longer-needed'], [5001, 'pay', 'sent'], [5002, 'tomorrow', 'no-longer-needed'], [5003, 'tomorrow', 'sent']]);
+    }, 60_000);
+
+    it('looks before anything is sent, also when the sender comes first', async () => {
+      const other = await wholeServer(dialect, withReminder(), { smtp: true });
+      try {
+        expect(said(await other.make('owner', 'buyers', { id: 1, email: 'ava@guests-of-the-hall.org', name: 'Ava' }))).toBe('ok');
+        expect(said(await other.make('owner', 'shows', { id: 1, name: 'Later now', doors_at: DOORS }))).toBe('ok');
+        expect(said(await other.make('owner', 'tickets', { id: 1, show_id: 1, buyer_id: 1 }))).toBe('ok');
+        expect(said(await other.change('owner', 'tickets', 1, { status: 'paid' }))).toBe('ok');
+        await other.rows(`UPDATE gig_tickets SET eve_at = '${spelled(OLD)}'`);
+        await other.rows(`UPDATE gig_messages SET due = '${spelled(OLD)}'`);
+        await (other.app as unknown as { outboxSender: { sweep(now: number): Promise<number> } }).outboxSender.sweep(Date.parse(OLD) + 60_000);
+        expect(await other.rows('SELECT status FROM gig_messages')).toEqual([{ status: 'queued' }]);
+        expect(await settingsRepo(other.meta).get('apps.followedMomentsRight')).toEqual([other.connectionId]);
+      } finally {
+        await other.close();
+      }
+    }, 180_000);
   });
 }

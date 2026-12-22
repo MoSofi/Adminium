@@ -85,8 +85,8 @@
 | `references/manifest/emails.md` | Emails | 850 |
 | `references/manifest/emails--outbox.md` | Emails — outbox | 6884 |
 | `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 7756 |
-| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7764 |
-| `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 3248 |
+| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 7778 |
+| `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 3583 |
 | `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |
 
 More: `references/manifest/INDEX-2.md`
