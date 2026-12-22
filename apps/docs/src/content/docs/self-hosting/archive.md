@@ -88,9 +88,10 @@ After the restore:
 
 ### A copy that is only for trying things out
 
-Restoring an archive, or a backup made by the desktop app, holds what would go
-out to your books. **Copying the
-database and the data folder by hand does not**: such a copy has the same
+Restoring an archive holds what would go out to your books. So does restoring a
+backup made by the desktop app, opening an exported project, and
+`adminium new --import`. **Copying the database and the data folder by hand does
+not**: such a copy has the same
 secret and the same address as the real server, so it cannot tell that it is
 not the real one, and a test sale made on it could reach your real books.
 

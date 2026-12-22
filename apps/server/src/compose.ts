@@ -302,6 +302,7 @@ import { createPictureSearch, type PictureSearch } from './designer/picture-sear
 import { designerCallsOut, policyOf } from './trial/refuse.js';
 import { createPictureShelf, downloadPicture, openverse, pexels, pixabay, unsplash, type PictureSource } from './designer/pictures.js';
 import { readDotEnv } from './project/dotenv.js';
+import { exportedCopyOf } from './project/exported.js';
 import { createDesigner, type Designer } from './designer/service.js';
 import { createStarter } from './designer/start-with-app.js';
 import { createLive } from './designer/live.js';
@@ -3380,6 +3381,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     nodeEnv: process.env['NODE_ENV'],
     enqueue: (input) => jobs.enqueue(input),
     publicOrigin: () => storedPublicOrigin(meta),
+    exportedCopy: projectRoot === null ? null : exportedCopyOf(projectRoot),
     hub: paymentWatchDeps.hub,
     log: (message, fields) => app.log.warn(fields, message),
   });

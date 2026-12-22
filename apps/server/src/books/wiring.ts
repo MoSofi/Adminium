@@ -28,6 +28,8 @@ export interface BooksWiring {
   nodeEnv: string | undefined;
   enqueue: (input: EnqueueJobInput) => Promise<unknown>;
   publicOrigin: () => Promise<string | null>;
+  /** Set where this server's folder is an export of another one's (`project/exported.ts`): the two are not one server. */
+  exportedCopy?: string | null | undefined;
   hub?: NotificationPublisher | undefined;
   now?: (() => number) | undefined;
   log?: (message: string, fields: Record<string, unknown>) => void;
@@ -52,7 +54,7 @@ export function createBooks(wiring: BooksWiring) {
   const demo = demoBooksFor(wiring.nodeEnv);
   const notices = { meta, hub: wiring.hub, now };
   const provider = { accounts, runtime: wiring.runtime, demo, now, ...(wiring.log === undefined ? {} : { log: wiring.log }) };
-  const here = async () => ({ instanceId: String((await settingsRepo(meta).get('system.instanceId')) ?? ''), origin: await wiring.publicOrigin() });
+  const here = async () => ({ instanceId: `${String((await settingsRepo(meta).get('system.instanceId')) ?? '')}${wiring.exportedCopy == null ? '' : `@${wiring.exportedCopy}`}`, origin: await wiring.publicOrigin() });
 
   /** One notice for what is newly asked, however many questions it is; told first and noted after. */
   async function asks(channelId: string, questions: readonly BooksQuestion[], tell: () => Promise<void>): Promise<void> {
