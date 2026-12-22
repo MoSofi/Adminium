@@ -75,7 +75,7 @@
 | `references/guides/emails--upgrading.md` | Upgrading | 1762 |
 | `references/guides/status-pages--overview.md` | A status page by private link | 674 |
 | `references/guides/status-pages--what-the-page-shows.md` | What the page shows | 3166 |
-| `references/guides/status-pages--ask-for-an-answer.md` | Ask for an answer | 4692 |
+| `references/guides/status-pages--ask-for-an-answer.md` | Ask for an answer | 5131 |
 | `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1106 |
 | `references/guides/status-pages--send-the-link.md` | Send the link | 1296 |
 | `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 779 |

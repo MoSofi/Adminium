@@ -67,7 +67,8 @@
     "yes": "You said yes",
     "no": "You said no",
     "mind": "Changed your mind? Call soon: the work may already have begun.",
-    "print": "Print"
+    "print": "Print",
+    "apart": "“{name}” is taken off only when you say yes to everything. For anything else, call the business."
   },
   "pay": {
     "due": "To pay",

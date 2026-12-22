@@ -51,12 +51,14 @@ The guide [explains it with an example](https://docs.adminium.dev/guides/apps/st
 | `before` | An amount on the row it hangs from: what was agreed to earlier |
 | `button` | `orderWork` or `acceptQuote`: which words the button that makes the contract carries |
 | `say` | `call`, `question`, or both |
-| `upTo` | An amount in a settings table: anything over it is not answered on the page |
+| `upTo` | An amount in a settings table: what a link may agree to under one row, all its answers together. Over it the page asks for a call. An empty setting means no limit |
 | `terms` | A text in a settings table: the `https` address of the business's terms, linked above the button |
 | `record` | `table`, `row` (its link to the row the answer hangs from), `of` (its link to what was answered, may be empty), and `lines` with `table`, `via` and `of` |
 
 The record's two tables have these columns, by these names, and may have worked-out ones beside them.
-No role, public entry, rule, import or seed may write them.
+No role, public entry, rule, import or seed may write them, and none of these columns has a rule that
+fills it (a `formula`, a `copy`, a `stamp`). Where the app has [`people`](https://docs.adminium.dev/reference/manifest/#people), its `copies` name
+`name`, `question` and `sent_to`, so that they go when the person is erased.
 
 | Record | Type |
 | --- | --- |
@@ -65,13 +67,14 @@ No role, public entry, rule, import or seed may write them.
 | `said_at` | moment |
 | `version`, `seal` | as on what was answered; `seal` is a text of 64. Both may be empty |
 | `net`, `tax`, `gross` | money or decimal, may be empty |
+| `currency` | text of 3 or more, may be empty: what the amounts were in |
 | `lines_yes`, `lines_no` | int, may be empty |
 | `button` | text of 120 or more, may be empty: the very words that were pressed |
 | `language` | text of 10 or more, may be empty |
-| `question` | text of 500 or more, may be empty |
-| `sent_to` | text of 80 or more, may be empty: the address the link was last sent to, most of it hidden |
+| `question` | text of 500 or more, may be empty, marked `personal` |
+| `sent_to` | text of 80 or more, may be empty, marked `personal`: the address the link was last sent to, most of it hidden |
 | `copied_at`, `copied_by` | moment, and text of 36 or more, may be empty: who copied the link last before the answer |
-| `noted_by`, `name` | texts of 36 and 120 or more, may be empty: which member of staff noted it, and whose word it was |
+| `noted_by`, `name` | texts of 36 and 120 or more, may be empty: which member of staff noted it, and whose word it was (`name` is marked `personal`) |
 | `once` | text of 64, unique |
 
 | Record line | Type |

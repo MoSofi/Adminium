@@ -25,7 +25,7 @@ import { DAY_MS } from '../../public-api/claim-code.js';
 import type { FormCaps } from '../../forms/caps.js';
 import { offeredLanguages } from '../../i18n/public-words.js';
 import { sendPictureFile, type PictureServe } from '../../public-api/picture-serve.js';
-import { parentByRef, takeAnswer, takeWord, type AnswerDeps, type AnswerInput, type AnswerRefusal } from '../../status/answer.js';
+import { parentByRef, takeAnswer, takeWord, wordHeld, type WordInput, type AnswerDeps, type AnswerInput, type AnswerRefusal } from '../../status/answer.js';
 import { STATUS_PATH, statusTokenHash } from '../../status/links.js';
 import { cardFacts, linkScope, openStatusLink, pageLanguages, readOwed, type StatusReadDeps } from '../../status/live.js';
 import type { LiveStatusPage } from '../../status/pages.js';
@@ -99,8 +99,12 @@ export function statusAnswerRoutes(server: FastifyInstance, deps: StatusAnswerDo
     const reader = { key: deps.key, scope: linkScope(body.token) };
     const parent = await parentByRef(link.db, link.live, link.row, body.about, reader);
     if (parent === null) return unavailable(reply);
+    const word: WordInput = { live: link.live, row: link.row, parent, by: { channel: 'link', link: link.link }, scope: reader.scope, kind: body.kind, text: body.text ?? null, language: body.language, press: body.key, request };
+    // The same press again is the same word, and none of the day's.
+    const held = await wordHeld(deps.answers, word);
+    if (held !== null) return held ? { ok: true } : reply.status(409).send({ error: 'not-now' });
     if (!(await deps.caps.once(`status:${statusTokenHash(body.token)}`, 'status-say', WORDS_PER_DAY, DAY_MS, nowOf()))) return reply.status(429).send({ error: 'tries' });
-    await takeWord(deps.answers, { live: link.live, row: link.row, parent, by: { channel: 'link', link: link.link }, scope: reader.scope, kind: body.kind, text: body.text ?? null, language: body.language, press: body.key, request });
+    await takeWord(deps.answers, word);
     return { ok: true };
   });
 

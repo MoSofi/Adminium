@@ -61,8 +61,9 @@ orders a part for each line with a yes, a mail to thank the customer, a rule for
 Adminium does this after the answer is saved, in its own name.
 
 **When there is no answer yet.** With `say`, the reader asks to be called or asks a question of up to
-500 characters. Each is a record of its own `kind`, and what was sent goes on waiting. Five a day are
-taken from one link. Over the amount in `upTo` the page asks for a call instead of taking an answer.
+500 characters. Each is a record of its own `kind`, and what was sent goes on waiting. Five a day are taken from one link. `upTo` names a setting with the most a link may agree to under one row, all
+its answers together: over it the page asks for a call. So it does when somebody takes a deduction (a
+line below zero) and declines a part of the rest. Staff may note either.
 
 **What is due.** `pay` names one of the app's [payable](https://docs.adminium.dev/reference/manifest/#payments) tables. Once an
 invoice for the row is open, the page shows what is due, with a button to Adminium's own pay page
@@ -71,7 +72,11 @@ where the shop takes payments online.
 **An answer given in person.** Staff with the app's grant `answers:@:note` note what a customer said at
 the counter, on the phone or in a message, from the app's own screen:
 `GET /api/v1/status-answers` gives the cards as the customer sees them, and `POST` notes the answer to
-one, up to seven days after it was said. It makes the same record, which says who noted it. An add-on's role cannot
+one, up to seven days after it was said: what was said on the last day still counts. It makes the same
+record, which says who noted it. `unshown` in the reply counts what waits for an answer and cannot be
+shown, because a line has no price, the amounts are in several currencies or there are more than 60
+lines. An add-on's role cannot
 hold the grant: on an add-on's page, only the owner notes an answer.
 
-The connection needs a currency, or a card with an amount is not shown.
+The connection needs a currency, or a card with an amount is not shown. The record keeps the currency
+it was agreed in.

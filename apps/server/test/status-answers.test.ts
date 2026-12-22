@@ -6,13 +6,15 @@
  * stranger with a link, the desk, a mechanic, a greeter, never an admin but
  * where even an admin is refused.
  */
-import { formMarksRepo } from '@adminium/meta';
+import { formMarksRepo, permissionsRepo, rolesRepo } from '@adminium/meta';
 import { STATUS_PAGES_FLOOR } from '@adminium/manifest';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { NO_RECORD_HOOKS, type RecordHooks } from '../src/crud/write-service.js';
 import { ANSWER_TOLD_JOB } from '../src/status/answer.js';
 import { LEGS } from './invoicing-install.helpers.js';
+import { settledWriter } from './invoicing-writes.helpers.js';
 import { pictureFor, workshopVisits, type Card } from './status-answers.helpers.js';
 import { PUBLIC, statusWorld, tokenIn, type Answer, type Staff, type StatusWorld } from './status-page.helpers.js';
 
@@ -323,6 +325,95 @@ describe.each(LEGS)('an answer on a status page — %s', (dialect, available) =>
     expect((await w.call('owner', 'DELETE', `data/${w.h.connectionId}/${await w.id('answer_lines')}/${String(line!['id'])}`)).json().error.code).toBe('ANSWER_DOOR_ONLY');
     expect((await w.call('owner', 'POST', `data/${w.h.connectionId}/${answers}/bulk`, { action: 'delete', ids: [String(record!['id'])] })).statusCode).toBeGreaterThanOrEqual(400);
     expect(await rows('answers', { estimate_id: id })).toHaveLength(1);
+  });
+
+  it.skipIf(!available)('is made by no hook either, and carries nothing of its right to what a hook writes', async () => {
+    const { id } = await estimate();
+    const name = (await w.id('estimates')).split('.').at(-1)!;
+    const hooks: RecordHooks = { ...NO_RECORD_HOOKS, wants: async (timing) => timing === 'before', before: async (event) => void (event.values = { ...event.values, state: 'answered' }) };
+    const writer = await settledWriter({ ...w.h, meta: w.h.meta, manager: w.h.manager, connectionId: w.h.connectionId, real: (ref: string) => name.replace('estimates', ref) } as never, { hooks });
+    await expect(writer.update('estimates', id, { state: 'draft' })).rejects.toMatchObject({ code: 'ANSWER_DOOR_ONLY' });
+    expect((await rows('estimates', { id }))[0]!['state']).toBe('sent');
+  });
+
+  it.skipIf(!available)('takes nothing off by itself, and counts what links agreed to before against the limit', async () => {
+    const pair = await estimate({ lines: [{ kind: 'work', title: 'Frame', gross: '100.00' }, { kind: 'work', title: 'Wheel', gross: '50.00' }, { kind: 'work', title: 'Both together', gross: '-60.00' }] });
+    const token = await w.copy(pair.job);
+    expect(why(await say(token, await open(token), [true, false, true], '40.00'))).toBe('call');
+    expect(why(await say(token, await open(token), [true, true, true], '90.00'))).toBeNull();
+    // 90 by link so far: the limit of 500 leaves 410.
+    await estimate({ job: pair.job, version: 2, lines: [{ kind: 'work', title: 'Motor', gross: '411.00' }] });
+    const card = await open(token);
+    expect(card).toMatchObject({ before: '90.00', upTo: '410.00' });
+    expect(why(await say(token, card, [true], '411.00'))).toBe('call');
+    // A no costs nothing, whatever the limit.
+    expect(why(await say(token, card, [false], '0.00'))).toBeNull();
+  });
+
+  it.skipIf(!available)('is one press for one thing: its key brought along for another answers nothing', async () => {
+    const one = await estimate();
+    const token = await w.copy(one.job);
+    const key = press();
+    expect(why(await say(token, await open(token), [true, true], '71.40', { key }))).toBeNull();
+    const two = await estimate({ job: one.job, version: 2 });
+    expect(why(await say(token, await open(token), [true, true], '71.40', { key }))).toBe('changed');
+    expect((await rows('estimates', { id: two.id }))[0]!['state']).toBe('sent');
+    const about = (await w.open(token)).json().asks.about[0].ref as string;
+    expect((await door('say', { token, language: 'en-US', about, kind: 'call', key })).statusCode).toBe(409);
+    // The same question twice is one, and one of the day's five.
+    const again = press();
+    for (let i = 0; i < 7; i += 1) expect((await door('say', { token, language: 'en-US', about, kind: 'question', text: 'When?', key: again })).statusCode).toBe(200);
+    expect(await rows('answers', { job_id: one.job, kind: 'question' })).toHaveLength(1);
+  });
+
+  it.skipIf(!available)('keeps the currency it was agreed in, whatever the business changes to', async () => {
+    const { job } = await estimate();
+    const token = await w.copy(job);
+    expect(why(await say(token, await open(token), [true, false], '47.60'))).toBeNull();
+    const set = (currency: string) => w.h.meta.db.updateTable('adminium_connections').set({ currency }).where('id', '=', w.h.connectionId).execute();
+    await set('JPY');
+    try {
+      expect((await cards(token))[0]!.said).toMatchObject({ gross: '47.60', currency: 'EUR' });
+    } finally {
+      await set('EUR');
+    }
+  });
+
+  it.skipIf(!available)('is noted for the day it was said, also when that was the last one', async () => {
+    const { job } = await estimate({ validUntil: day(-2) });
+    const { card, note } = await noting('desk', job);
+    const body = { proof: card.proof, choices: [true, true], gross: '71.40', channel: 'phone' };
+    expect((await note(body)).statusCode).toBe(409);
+    expect((await note({ ...body, saidAt: new Date(Date.now() - 3 * DAY).toISOString() })).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('is handed out only by somebody who reads what was agreed and what is due as well', async () => {
+    const { job } = await estimate();
+    const role = (await rolesRepo(w.h.meta).findBySlug('workshop-mechanic'))!;
+    const grants = permissionsRepo(w.h.meta);
+    for (const ref of ['invoices', 'answers', 'answer_lines']) {
+      const table = `${w.h.connectionId}/${await w.id(ref)}`;
+      const held = (await grants.find(role.id, 'table', table))!;
+      await grants.revoke(role.id, 'table', table);
+      expect((await w.ask('mike', '', job)).statusCode, ref).toBe(403);
+      expect((await noting('mike', job)).res.statusCode, ref).toBe(403);
+      await grants.grant(role.id, 'table', table, held.actions);
+    }
+    expect((await w.ask('mike', '', job)).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('forgets the person with the rest of them, and keeps what was agreed', async () => {
+    await w.insert('customers', { id: 77, name: 'Uma', email: 'uma@rider.dev' });
+    const { job } = await estimate({ jobValues: { customer_id: 77 } });
+    const { card, note } = await noting('desk', job);
+    expect((await note({ proof: card.proof, choices: [true, true], gross: '71.40', channel: 'phone', name: 'Uma’s partner' })).statusCode).toBe(200);
+    const token = await w.copy(job);
+    const about = (await w.open(token)).json().asks.about[0].ref as string;
+    expect((await door('say', { token, language: 'en-US', about, kind: 'question', text: 'Uma asks', key: press() })).statusCode).toBe(200);
+    const gone = await w.call('owner', 'POST', 'privacy/erase', { address: 'uma@rider.dev', confirm: 'uma@rider.dev' });
+    expect(gone.statusCode, gone.body).toBeLessThan(300);
+    await jobs();
+    expect((await rows('answers', { job_id: job })).map((one) => [one['name'], one['question'], one['sent_to'], one['gross'] === null ? null : Number(one['gross'])])).toEqual([[null, null, null, 71.4], [null, null, null, null]]);
   });
 
   it.skipIf(!available)('takes a call and a question, five a day, and moves nothing', async () => {

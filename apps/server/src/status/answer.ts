@@ -32,6 +32,7 @@ import type { SourceDatabase } from '../connections/manager.js';
 import { afterRecordWrite, emitRecordEvent, heardOrigin, publishChildWrite } from '../crud/after-record-write.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { yesNoAsBoolean } from '../crud/yes-no.js';
 import { fetchByPk, pkLabel } from '../crud/records.js';
 import { fingerprintOf } from '../crud/seal.js';
 import type { WriteActor, WriteContext, WriteTarget } from '../crud/write-context.js';
@@ -42,7 +43,7 @@ import { tellPostings } from '../ledgers/announce.js';
 import { pkOfRowKey, rowKeyOf, type PayableSources } from '../payments/payables.js';
 import { maskAddress } from '../public-api/claim-code.js';
 import { announceEffects } from '../states/effects.js';
-import { amountText, buttonOf, choosable, drawOpen, lineAmounts, linesOfAsked, micro, parentsOf, readCards, refOf, stillValid, stillWanted, type CardFacts, type CardRows, type CardScope } from './cards.js';
+import { agreedByLink, amountText, buttonOf, choosable, drawOpen, lineAmounts, linesOfAsked, micro, parentsOf, readCards, refOf, stillValid, stillWanted, type CardFacts, type CardRows, type CardScope } from './cards.js';
 import { statusLinkStands } from './links.js';
 import type { LiveStatusPage } from './pages.js';
 
@@ -145,6 +146,9 @@ async function lastSentTo(db: Kysely<SourceDatabase>, live: LiveStatusPage, row:
   return to.includes('@') ? maskAddress(to) : `…${to.slice(-3)}`;
 }
 
+/** When it was said: what somebody said on the last day still counts when staff note it the day after. */
+const saidWhen = (by: AnswerBy, now: number): number => (by.channel === 'link' ? now : by.saidAt.getTime());
+
 /** What every record says of who gave it and how. */
 async function howItCame(deps: AnswerDeps, db: Kysely<SourceDatabase>, live: LiveStatusPage, row: Row, by: AnswerBy, now: number): Promise<Row> {
   if (by.channel !== 'link') return { channel: by.channel, said_at: by.saidAt.toISOString(), noted_by: by.userId, name: by.name };
@@ -181,6 +185,16 @@ async function recordByPress(db: Kysely<SourceDatabase>, live: LiveStatusPage, o
   return (await db.selectFrom(live.answers!.record.id).selectAll().where(db.dynamic.ref('once'), '=', once as never).executeTakeFirst()) as Row | undefined;
 }
 
+/** Whether a record is of this very press: the same thing answered, with the same choices. */
+async function sameAnswer(db: Kysely<SourceDatabase>, input: AnswerInput, record: Row): Promise<boolean> {
+  const answers = input.live.answers!;
+  const { record: names } = answers.word;
+  if (record['kind'] !== 'answered' || !input.proof.startsWith(`${refOf(input.key, input.scope, answers.table, { [answers.table.primaryKey[0]!]: record[names.of] })}.`)) return false;
+  const { ref } = db.dynamic;
+  const lines = (await db.selectFrom(answers.recordLines.id).selectAll().where(ref(names.lines.via), '=', record[answers.record.primaryKey[0]!] as never).orderBy(ref(answers.recordLines.primaryKey[0]!)).execute()) as Row[];
+  return lines.length === input.choices.length && lines.every((line, i) => yesNoAsBoolean(line['chosen']) === input.choices[i]);
+}
+
 /** Why the thing a proof names is not there to be answered, as it stands now. */
 async function whyNot(db: Kysely<SourceDatabase>, input: AnswerInput, now: number): Promise<AnswerRefusal> {
   const answers = input.live.answers!;
@@ -203,7 +217,17 @@ async function whyNot(db: Kysely<SourceDatabase>, input: AnswerInput, now: numbe
     return inItsPlace ? 'newer' : 'gone';
   }
   if (!stillWanted(answers, open.parent)) return 'gone';
-  return stillValid(answers, open.asked, now, input.zone) ? 'changed' : 'expired';
+  return stillValid(answers, open.asked, saidWhen(input.by, now), input.zone) ? 'changed' : 'expired';
+}
+
+/** Leaves word that a record is about to be made, for a server that stops before it has told anybody; hands back how to take it away. */
+async function toldLater(deps: AnswerDeps, live: LiveStatusPage, by: AnswerBy, once: string, moved: { row: string; from: string } | null): Promise<() => Promise<unknown>> {
+  const { table, record, recordLines, word } = live.answers!;
+  const payload = { connectionId: live.connectionId, installId: live.installId, page: live.page.id, table: table.id, moved, record: record.id, recordLines: recordLines.id, via: word.record.lines.via, state: word.state.column, once, staff: by.channel !== 'link' };
+  const add = () => jobsRepo(deps.meta).enqueue({ kind: ANSWER_TOLD_JOB, payload, dedupeKey: `${ANSWER_TOLD_JOB}:${once}`, maxAttempts: 10, runAt: Date.now() + TOLD_AFTER_MS });
+  // The same press sent twice at once: the second finds the first one's.
+  const job = await add().catch(add);
+  return () => jobsRepo(deps.meta).cancel(job.id);
 }
 
 /** Takes one answer, or says why not. Everything the reader saw is judged again under the row's lock. */
@@ -218,8 +242,9 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
   const { target } = found;
   const db = target.db;
   const once = onceOf(scope, input.press);
-  // The same press again: its answer stands, and the page shows it.
-  if ((await recordByPress(db, live, once)) !== undefined) return { ok: true };
+  // The same press again: its answer stands, and the page shows it. Its key brought along for anything else is no answer.
+  const again = await recordByPress(db, live, once);
+  if (again !== undefined) return (await sameAnswer(db, input, again)) ? { ok: true } : { ok: false, why: await whyNot(db, input, now) };
 
   const draw = (rows: CardRows) => drawOpen(live, rows, facts, { key, scope, picture: () => '' });
   const named = (await readCards(db, live, await parentsOf(db, live, input.row))).open.find((rows) => draw(rows)?.proof === input.proof);
@@ -229,6 +254,9 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
   const context = contextOf(by, input.request);
   const pk = pkOf(answers.table, named.asked);
   const made: { record: Told | null; lines: Told[] } = { record: null, lines: [] };
+  /** What follows the record's own saves, for when the answer is committed: nobody hears of one that is taken back. */
+  const follows: (() => Promise<void>)[] = [];
+  const afterCommit = { db, add: (run: () => Promise<void>) => void follows.push(run) };
   const how = await howItCame(deps, db, live, input.row, by, now);
 
   /** The record and its lines, written as Adminium inside the answer's own transaction. */
@@ -236,14 +264,23 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
     // An attempt that is made again starts with nothing made.
     made.record = null;
     made.lines = [];
+    follows.length = 0;
     const page = await fetchByPk(within, live.table, pkOf(live.table, input.row));
-    if (page === undefined || (by.channel === 'link' && !statusLinkStands(live, page, by.link, now))) throw new AnswerRefused('gone');
+    // The link as it is now: staff may have ended it since it was opened.
+    const link = by.channel === 'link' ? await statusLinksRepo(deps.meta).byHash(by.link.tokenHash) : null;
+    if (page === undefined || (by.channel === 'link' && (link === null || !statusLinkStands(live, page, link, now)))) throw new AnswerRefused('gone');
     const parent = (await parentsOf(within, live, page)).find((one) => String(one[(answers.from === 'row' ? live.table : live.lines!).primaryKey[0]!]) === String(asked[word.via]));
     if (parent === undefined || !stillWanted(answers, parent)) throw new AnswerRefused('gone');
-    if (!stillValid(answers, asked, now, input.zone)) throw new AnswerRefused('expired');
-    const rows: CardRows = { asked, parent, lines: await linesOfAsked(within, answers, asked, target.dialect !== 'sqlite') };
+    if (!stillValid(answers, asked, saidWhen(by, now), input.zone)) throw new AnswerRefused('expired');
+    const parents = answers.from === 'row' ? live.table : live.lines!;
+    const parentKey = parent[parents.primaryKey[0]!];
+    // Two of them answered at once under one row are counted one after the other where a limit is on their sum.
+    if (answers.upTo !== null && target.dialect !== 'sqlite') await within.selectFrom(parents.id).select(within.dynamic.ref(parents.primaryKey[0]!)).where(within.dynamic.ref(parents.primaryKey[0]!), '=', parentKey as never).forUpdate().execute();
+    const byLink = (await agreedByLink(within, answers, [parentKey])).get(String(parentKey)) ?? 0n;
+    const rows: CardRows = { asked, parent, lines: await linesOfAsked(within, answers, asked, target.dialect !== 'sqlite'), byLink };
     // The card as it was seen, drawn again from the rows as they are held.
-    if (draw(rows)?.proof !== input.proof) throw new AnswerRefused('changed');
+    const card = draw(rows);
+    if (card === null || card.proof !== input.proof) throw new AnswerRefused('changed');
     if (typeof seal !== 'object' || !('hashOf' in seal) || (await fingerprintOf(within, live.view, answers.table, asked, seal.hashOf, facts.currency)) !== String(asked[word.seal] ?? '')) throw new AnswerRefused('changed');
 
     const asks = rows.lines.filter((line) => choosable(answers, line));
@@ -257,7 +294,12 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
     // Added up here from the stored rows: what the page showed must come to the same.
     if (total.gross !== micro(input.gross)) throw new AnswerRefused('changed');
     // Less than nothing is a page that lets a deduction be chosen by itself: settled in person.
-    if (total.gross < 0n || (by.channel === 'link' && facts.upTo !== null && total.gross > facts.upTo)) throw new AnswerRefused('call');
+    if (total.gross < 0n) throw new AnswerRefused('call');
+    if (by.channel === 'link') {
+      if (facts.upTo !== null && total.gross > 0n && total.gross + byLink > facts.upTo) throw new AnswerRefused('call');
+      // Nor does the holder of a link take what is taken off and leave a part of what it was taken off for.
+      if (judged.some((one) => one.chosen && one.adds.gross < 0n) && judged.some((one) => !one.chosen)) throw new AnswerRefused('call');
+    }
 
     const yes = judged.filter((one) => one.chosen).length;
     const recordTarget: WriteTarget = { ...target, table: answers.record, db: within };
@@ -265,6 +307,7 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
       target: recordTarget,
       context,
       announce: () => Promise.resolve(),
+      afterCommit,
       values: valuesFor(answers.record, {
         ...how,
         kind: 'answered',
@@ -275,6 +318,7 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
         net: word.lines.net === undefined ? null : amountText(total.net),
         tax: word.lines.tax === undefined ? null : amountText(total.tax),
         gross: amountText(total.gross),
+        currency: card.currency,
         lines_yes: yes,
         lines_no: judged.length - yes,
         // The very words that were pressed. Saying no to everything makes no contract, and staff press no such button.
@@ -289,6 +333,7 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
         target: { ...target, table: answers.recordLines, db: within },
         context,
         announce: () => Promise.resolve(),
+        afterCommit,
         values: valuesFor(answers.recordLines, {
           [word.record.lines.via]: record[answers.record.primaryKey[0]!],
           [word.record.lines.of]: line[answers.lines.primaryKey[0]!],
@@ -303,10 +348,7 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
     }
   };
 
-  const job = await jobsRepo(deps.meta).enqueue(
-    { kind: ANSWER_TOLD_JOB, payload: { connectionId: live.connectionId, installId: live.installId, page: live.page.id, table: answers.table.id, row: rowKeyOf(answers.table, named.asked), record: answers.record.id, recordLines: answers.recordLines.id, via: word.record.lines.via, state: word.state.column, from, once, staff: by.channel !== 'link' }, dedupeKey: `${ANSWER_TOLD_JOB}:${once}`, maxAttempts: 10, runAt: Date.now() + TOLD_AFTER_MS },
-  );
-  const settled = () => jobsRepo(deps.meta).cancel(job.id);
+  const settled = await toldLater(deps, live, by, once, { row: rowKeyOf(answers.table, named.asked), from });
   try {
     const outcome = await deps.writes().update({
       target: { ...target, committedReads: true },
@@ -325,10 +367,15 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
         },
       },
       announce: async (saved) => {
-        if (saved.count === 0 || deps.app === undefined || made.record === null) return;
+        if (saved.count === 0 || made.record === null) return;
         const { app } = deps;
+        if (app === undefined) {
+          for (const follow of follows) await follow();
+          return;
+        }
         const told = { connectionId: live.connectionId, view: target.view, origin: context.origin, request: input.request, actor: context.actor ?? NOBODY };
         await tell(app, deps.meta, live.connectionId, context, { record: made.record, lines: made.lines });
+        for (const follow of follows) await follow();
         await afterRecordWrite(app, {
           request: by.channel === 'link' ? null : input.request,
           actor: heardActor(told.actor),
@@ -345,13 +392,17 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
         await tellPostings(app, { ...told, postings: saved.postings } as never);
       },
     });
-    await settled();
-    if (outcome.count > 0) return { ok: true };
-  } catch (error) {
-    // Saved, and only the telling failed: the job is left to say it.
-    if (made.record !== null && (await recordByPress(db, live, once)) !== undefined) {
-      input.request?.log.warn({ err: error }, 'status page: an answer was saved, and is told again by its job');
+    if (outcome.count > 0) {
+      await settled();
       return { ok: true };
+    }
+  } catch (error) {
+    // Saved, and only the telling failed: the job is left to say it. Or the same press, sent twice at once, was
+    // taken the other time: whoever took it tells it, and the job stays theirs.
+    const saved = await recordByPress(db, live, once);
+    if (saved !== undefined) {
+      if (made.record !== null && !(error instanceof AnswerRefused)) input.request?.log.warn({ err: error }, 'status page: an answer was saved, and is told again by its job');
+      return (await sameAnswer(db, input, saved)) ? { ok: true } : { ok: false, why: 'answered' };
     }
     await settled();
     if (!(error instanceof AnswerRefused)) throw error;
@@ -359,7 +410,9 @@ export async function takeAnswer(deps: AnswerDeps, input: AnswerInput): Promise<
     return { ok: false, why: error.why === 'changed' ? await whyNot(db, input, now) : error.why };
   }
   // Nothing moved: its state was no longer open when the row was held. The same press, sent twice at once, is one answer.
-  if ((await recordByPress(db, live, once)) !== undefined) return { ok: true };
+  const taken = await recordByPress(db, live, once);
+  if (taken !== undefined) return (await sameAnswer(db, input, taken)) ? { ok: true } : { ok: false, why: 'answered' };
+  await settled();
   return { ok: false, why: await whyNot(db, input, now) };
 }
 
@@ -370,8 +423,31 @@ export async function parentByRef(db: Kysely<SourceDatabase>, live: LiveStatusPa
   return (await parentsOf(db, live, row)).find((one) => refOf(reader.key, reader.scope, table, one) === ref) ?? null;
 }
 
+export interface WordInput {
+  live: LiveStatusPage;
+  row: Row;
+  parent: Row;
+  by: AnswerBy;
+  scope: CardScope;
+  kind: 'call' | 'question';
+  text: string | null;
+  language: string;
+  press: string;
+  request: FastifyRequest | null;
+}
+
+/** Whether this very word was kept already; false when its press was one for something else, null when it is new. */
+export async function wordHeld(deps: AnswerDeps, input: WordInput): Promise<boolean | null> {
+  const answers = input.live.answers!;
+  const found = await deps.sources.table(input.live.connectionId, answers.record.id);
+  const held = found === null ? undefined : await recordByPress(found.target.db, input.live, onceOf(input.scope, input.press));
+  if (held === undefined) return null;
+  const parents = answers.from === 'row' ? input.live.table : input.live.lines!;
+  return held['kind'] === input.kind && String(held[answers.word.record.row]) === String(input.parent[parents.primaryKey[0]!]);
+}
+
 /** Keeps that somebody asks to be called, or asks a question, about one row. Moves nothing. */
-export async function takeWord(deps: AnswerDeps, input: { live: LiveStatusPage; row: Row; parent: Row; by: AnswerBy; scope: CardScope; kind: 'call' | 'question'; text: string | null; language: string; press: string; request: FastifyRequest | null }): Promise<void> {
+export async function takeWord(deps: AnswerDeps, input: WordInput): Promise<void> {
   const { live, by } = input;
   const answers = live.answers!;
   const now = (deps.now ?? Date.now)();
@@ -381,6 +457,8 @@ export async function takeWord(deps: AnswerDeps, input: { live: LiveStatusPage; 
   if ((await recordByPress(found.target.db, live, once)) !== undefined) return;
   const parents = answers.from === 'row' ? live.table : live.lines!;
   const context = contextOf(by, input.request);
+  const settled = await toldLater(deps, live, by, once, null);
+  let kept = false;
   await deps.writes().create({
     target: found.target,
     context,
@@ -393,9 +471,18 @@ export async function takeWord(deps: AnswerDeps, input: { live: LiveStatusPage; 
       once,
     }),
     announce: async (record) => {
+      kept = true;
       if (deps.app !== undefined) await tell(deps.app, deps.meta, live.connectionId, context, { record: { table: answers.record, row: record }, lines: [] });
     },
+  }).catch(async (error: unknown) => {
+    // Kept, and only the telling failed, or the same press at once was kept the other time: the job stays.
+    if (!kept && (await recordByPress(found.target.db, live, once)) === undefined) {
+      await settled();
+      throw error;
+    }
+    kept = false;
   });
+  if (kept) await settled();
 }
 
 const toldPayload = z
@@ -404,12 +491,12 @@ const toldPayload = z
     installId: z.string(),
     page: z.string(),
     table: z.string(),
-    row: z.string(),
+    /** The row that was answered, and the state it left; null for a call or a question, which move nothing. */
+    moved: z.object({ row: z.string(), from: z.string() }).strict().nullable(),
     record: z.string(),
     recordLines: z.string(),
     via: z.string(),
     state: z.string(),
-    from: z.string(),
     once: z.string(),
     staff: z.boolean(),
   })
@@ -428,10 +515,12 @@ export async function tellAnswer(deps: Pick<AnswerDeps, 'meta' | 'sources' | 'ap
   const below = (await db.selectFrom(lines.table.id).selectAll().where(db.dynamic.ref(payload.via), '=', row[record.table.primaryKey[0]!] as never).orderBy(db.dynamic.ref(lines.table.primaryKey[0]!)).execute()) as Row[];
   const context = { origin: payload.staff ? ('dashboard' as const) : ('public' as const), actor: NOBODY, request: null };
   await tell(app, meta, connectionId, context, { record: { table: record.table, row }, lines: below.map((one) => ({ table: lines.table, row: one })) });
-  const pk = pkOfRowKey(asked.table, payload.row);
+  const { moved } = payload;
+  if (moved === null) return { told: true };
+  const pk = pkOfRowKey(asked.table, moved.row);
   const after = pk === null ? undefined : await fetchByPk(asked.target.db, asked.table, pk);
   if (pk !== null && after !== undefined) {
-    await afterRecordWrite(app, { request: null, actor: heardActor(NOBODY), meta, connectionId, table: asked.table, action: 'update', entity: { connectionId, table: asked.table.id, pk, label: pkLabel(asked.table, pk) }, before: { ...after, [payload.state]: payload.from }, after, origin: heardOrigin(context.origin) });
+    await afterRecordWrite(app, { request: null, actor: heardActor(NOBODY), meta, connectionId, table: asked.table, action: 'update', entity: { connectionId, table: asked.table.id, pk, label: pkLabel(asked.table, pk) }, before: { ...after, [payload.state]: moved.from }, after, origin: heardOrigin(context.origin) });
   }
   return { told: true };
 }

@@ -78,6 +78,11 @@ describe('an answer on a status page', () => {
   it('shows only what a stranger may read, a picture column that holds only pictures, and pays only what the app is paid for', () => {
     expect(said((doc) => (column(doc, 'estimate_lines', 'pictures')['rules'].file.accept = ['png', 'pdf']))).toContain('may hold more than pictures');
     expect(said((doc) => delete answers(doc)['lines'].tax)).toContain('a line says its net amount and its tax, or neither');
+    // What Adminium writes there stays as it was written, and is found when the person asks to be forgotten.
+    const kept = (doc: Doc, ref: string) => doc['requiredSchema'].tables.find((table: Doc) => table['ref'] === 'answers').columns.find((column: Doc) => column['ref'] === ref);
+    expect(said((doc) => (kept(doc, 'gross').rules = { formula: { mul: ['net', 2] } }))).toContain('"answers.gross" holds what Adminium writes, as it was given: take "formula" out of its rules');
+    expect(said((doc) => delete kept(doc, 'question').rules)).toContain('"answers.question" says something of a person: mark it "personal": true');
+    expect(said((doc) => doc['people'][0].copies.pop())).toContain('"answers.sent_to" would stay when the person is erased: name it in people.copies');
     expect(said((doc) => (answers(doc)['terms'] = { table: 'settings', column: 'online_limit' }))).toContain('"settings.online_limit" is not a text');
     expect(said((doc) => (doc['statusPages'][0].pay.table = 'parts'))).toContain('"parts" is not one of this app\'s payable tables');
     expect(said((doc) => (doc['statusPages'][0].pay.via = 'number'))).toContain('"invoices.number" is not a link to "jobs"');

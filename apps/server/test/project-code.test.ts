@@ -251,6 +251,16 @@ describe('the hook runner', () => {
     expect(hookMatchesTable('missing', target)).toBe(false);
   });
 
+  it('has no say in an answer given on a status page, and none of its right to write one', async () => {
+    const { hooks, db } = runner([hook('late', { table: 'orders', beforeUpdate: () => undefined, afterUpdate: async (event) => void event.db })]);
+    const answering = { ...context(), answersDoor: true as const };
+    expect(await hooks.wants('before', 'update', target, answering)).toBe(false);
+    await hooks.after({ action: 'update', target, record: { id: 7 }, before: { id: 7 }, context: answering });
+    const [scope] = db.mock.calls[0] as unknown as [{ context: Record<string, unknown> }];
+    expect(scope.context).toMatchObject({ origin: 'hook' });
+    expect(scope.context).not.toHaveProperty('answersDoor');
+  });
+
   it("turns reject() into the hook's own message, even when the hook swallows it", async () => {
     const { hooks } = runner([
       hook('guard', {

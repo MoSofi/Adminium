@@ -43,7 +43,7 @@ export interface OpenedStatus {
   /** The time zone its times are told in. */
   zone: string;
   status: DrawnStatus;
-  asks: DrawnAsks | null;
+  asks: Omit<DrawnAsks, 'unshown'> | null;
   /** What is due, each with a button where it can be paid online. */
   pay: { ref: string; label: string; due: string; currency: string; online: boolean }[];
 }
@@ -54,6 +54,8 @@ export interface DrawnAsks {
   /** What a call or a question may be about: one entry with no words for the page's own row, else one for each line. */
   about: { ref: string; label: StatusValue | null }[];
   say: ('call' | 'question')[];
+  /** How many wait for an answer and cannot be shown: a line without its price, too many lines, amounts of no one currency. */
+  unshown: number;
 }
 
 /** For whom a page is drawn: the key and the name its proofs and handles are bound to. */
@@ -84,6 +86,7 @@ export async function readAsks(db: Kysely<SourceDatabase>, live: LiveStatusPage,
   const parents = await parentsOf(db, live, row);
   const { open, answered } = await readCards(db, live, parents);
   const cards: StatusCard[] = [];
+  let unshown = 0;
   for (const rows of open) {
     if (!stillWanted(answers, rows.parent)) continue;
     if (!stillValid(answers, rows.asked, now, zone)) {
@@ -92,6 +95,7 @@ export async function readAsks(db: Kysely<SourceDatabase>, live: LiveStatusPage,
     }
     const card = drawOpen(live, rows, facts, { ...reader, picture: (line, file) => pictureHandle(reader.key, reader.scope, answers.lines, line, file, now) });
     if (card !== null) cards.push(card);
+    else unshown += 1;
   }
   for (const rows of answered) cards.push(await drawClosed(db, live, rows, 'answered', facts));
   const from = answers.from === 'row' ? live.table : live.lines!;
@@ -100,6 +104,7 @@ export async function readAsks(db: Kysely<SourceDatabase>, live: LiveStatusPage,
     cards,
     about: parents.map((parent) => ({ ref: refOf(reader.key, reader.scope, from, parent), label: answers.from === 'row' || first === undefined ? null : valueOf(from, parent, first.column, first.personal === true, facts) })),
     say: [...(answers.word.say ?? [])],
+    unshown,
   };
 }
 
@@ -200,7 +205,7 @@ export async function readStatus(deps: StatusReadDeps, token: unknown, reader: {
     languages: languages.length === 0 ? ['en-US'] : languages,
     zone,
     status: drawStatus({ page: said.page, table: said.table, row, lines: said.lines === null ? null : { table: said.lines, rows: await linesOf(said, row, db) }, language, currency: facts.currency, choice: facts.choice }),
-    asks: await readAsks(db, said, row, facts, zone, own, (deps.now ?? Date.now)()),
+    asks: await readAsks(db, said, row, facts, zone, own, (deps.now ?? Date.now)()).then((asks) => (asks === null ? null : { cards: asks.cards, about: asks.about, say: asks.say })),
     pay: (await readOwed(deps, db, said, row, own)).map(({ rowKey: _kept, ...entry }) => entry),
   };
 }

@@ -77,7 +77,8 @@ export default {
     "yes": "Vous avez dit oui",
     "no": "Vous avez dit non",
     "mind": "Vous avez changé d’avis ? Appelez vite : le travail a peut-être déjà commencé.",
-    "print": "Imprimer"
+    "print": "Imprimer",
+    "apart": "« {name} » n’est déduit que si vous acceptez tout. Pour autre chose, appelez l’entreprise."
   },
   "pay": {
     "due": "À payer",

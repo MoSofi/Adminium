@@ -77,7 +77,8 @@ export default {
     "yes": "Du sagde ja",
     "no": "Du sagde nej",
     "mind": "Har du skiftet mening? Ring snart: arbejdet kan være gået i gang.",
-    "print": "Udskriv"
+    "print": "Udskriv",
+    "apart": "“{name}” trækkes kun fra, når du siger ja til alt. Ring til virksomheden om alt andet."
   },
   "pay": {
     "due": "At betale",

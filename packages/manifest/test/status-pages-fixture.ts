@@ -184,16 +184,17 @@ export const answerRecordTables = (row: string, of: string): Doc[] => [
       money('net'),
       money('tax'),
       money('gross'),
+      { ref: 'currency', type: 'text', maxLength: 3, nullable: true },
       { ref: 'lines_yes', type: 'int', nullable: true },
       { ref: 'lines_no', type: 'int', nullable: true },
       { ref: 'button', type: 'text', maxLength: 160, nullable: true },
       { ref: 'language', type: 'text', maxLength: 10, nullable: true },
-      { ref: 'question', type: 'text', maxLength: 500, nullable: true },
-      { ref: 'sent_to', type: 'text', maxLength: 80, nullable: true },
+      { ref: 'question', type: 'text', maxLength: 500, nullable: true, rules: { personal: true } },
+      { ref: 'sent_to', type: 'text', maxLength: 80, nullable: true, rules: { personal: true } },
       { ref: 'copied_at', type: 'timestamptz', nullable: true },
       { ref: 'copied_by', type: 'text', maxLength: 36, nullable: true },
       { ref: 'noted_by', type: 'text', maxLength: 36, nullable: true },
-      { ref: 'name', type: 'text', maxLength: 120, nullable: true },
+      { ref: 'name', type: 'text', maxLength: 120, nullable: true, rules: { personal: true } },
       { ref: 'once', type: 'text', maxLength: 64, unique: true },
     ],
   },
@@ -310,8 +311,9 @@ export function workshopWithAnswers(change: (doc: Doc) => void = () => undefined
   };
   doc['issues'] = [{ key: 'order-part', when: { table: 'answer_lines', column: 'chosen', to: [true] }, make: 'orders', link: 'answer_line_id', values: { title: { from: 'title' } } }];
   const desk = doc['roles'][0];
-  desk.permissions.push(...['estimates', 'estimate_lines'].flatMap((ref) => ['read', 'create', 'update'].map((action) => `table:@${ref}:${action}`)), 'table:@answers:read', 'table:@answer_lines:read', 'answers:@:note');
+  desk.permissions.push(...['estimates', 'estimate_lines'].flatMap((ref) => ['read', 'create', 'update'].map((action) => `table:@${ref}:${action}`)), 'table:@answers:read', 'table:@answer_lines:read', 'table:@invoices:read', 'answers:@:note');
   doc['roles'][1].permissions.push('table:@estimates:read', 'table:@estimate_lines:read', 'table:@answers:read');
+  doc['people'][0].copies = ['name', 'question', 'sent_to'].map((column) => ({ table: 'answers', column, holds: 'details', via: ['job_id', 'customer_id'] }));
   const page = doc['statusPages'][0];
   page.answers = estimateAnswers();
   page.pay = { table: 'invoices', via: 'job_id' };

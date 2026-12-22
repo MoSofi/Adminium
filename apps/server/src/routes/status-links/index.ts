@@ -87,6 +87,10 @@ export function staffStatusRows(app: FastifyInstance, deps: StatusReadDeps) {
       if (shown.some((column) => column?.unreadable === true)) return false;
       if (shown.some((column) => column?.masked === true) && !(await canReadPii(request, live.connectionId, table.id))) return false;
     }
+    // What was answered before, and what is due, are on the page as well.
+    for (const table of [live.pay, answers?.record, answers?.recordLines]) if (table != null && !(await request.can(`table:${live.connectionId}:${table.id}:read`))) return false;
+    const before = answers?.word.before;
+    if (before !== undefined && view.table((answers!.from === 'row' ? live.table : live.lines!).id).columns.get(before)?.unreadable === true) return false;
     return true;
   }
 
@@ -116,9 +120,13 @@ export function staffStatusRows(app: FastifyInstance, deps: StatusReadDeps) {
     const own = [row[table.primaryKey[0]!]];
     const below = lines === null || page.lines === undefined ? [] : await under(lines, page.lines.via, own);
     if (below === null) return false;
+    if (live.pay !== null && page.pay !== undefined && (await under(live.pay, page.pay.via, own)) === null) return false;
     if (answers === null) return true;
-    const asked = await under(answers.table, answers.word.via, answers.from === 'row' ? own : below);
-    return asked !== null && (await under(answers.lines, answers.word.lines.via, asked)) !== null;
+    const from = answers.from === 'row' ? own : below;
+    const asked = await under(answers.table, answers.word.via, from);
+    if (asked === null || (await under(answers.lines, answers.word.lines.via, asked)) === null) return false;
+    const kept = await under(answers.record, answers.word.record.row, from);
+    return kept !== null && (await under(answers.recordLines, answers.word.record.lines.via, kept)) !== null;
   }
 
   /** The page and the row, as this person may hand them out (`read`) or change them (`update`). */

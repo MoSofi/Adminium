@@ -32,6 +32,7 @@ import { staffStatusRows, statusRowBody } from '../status-links/index.js';
 
 /** How long after it was said an answer may be noted. */
 export const NOTED_WITHIN_DAYS = 7;
+const DAY_MS = 86_400_000;
 
 const noteBody = statusRowBody
   .extend({
@@ -48,7 +49,7 @@ const noteBody = statusRowBody
   .strict();
 
 // The cards are what the page's own reader gets, drawn by `status/cards.ts`.
-const cardsReply = z.object({ data: z.object({ language: z.string(), zone: z.string(), cards: z.array(z.record(z.string(), z.unknown())), mayNote: z.boolean() }) });
+const cardsReply = z.object({ data: z.object({ language: z.string(), zone: z.string(), cards: z.array(z.record(z.string(), z.unknown())), /** How many wait for an answer and cannot be shown: a line without its price, too many lines, amounts of no one currency. */ unshown: z.number(), mayNote: z.boolean() }) });
 const notedReply = z.object({ data: z.object({ noted: z.literal(true) }) });
 
 const WHY: Record<AnswerRefusal, string> = {
@@ -79,9 +80,10 @@ export function statusAnswerStaffRoutes(deps: StatusReadDeps & { key: Buffer; an
     app.get('/status-answers', { preHandler: app.requireAuth, schema: { querystring: statusRowBody, response: { 200: cardsReply } } }, async (request) => {
       const { live, row } = await rowFor(request, request.query, 'read');
       const page = await drawn(live, request.user!.id);
-      const asks = await readAsks(page.db, page.said, row, page.facts, page.zone, page.reader, nowOf());
+      // One said in time is noted some days later: what ran out since is still there for it, with its last day on it.
+      const asks = await readAsks(page.db, page.said, row, page.facts, page.zone, page.reader, nowOf() - NOTED_WITHIN_DAYS * DAY_MS);
       const cards = (asks?.cards ?? []).map((card) => (card.state === 'open' ? { ...card, lines: card.lines.map(({ pictures, ...line }) => ({ ...line, pictures: pictures.length })) } : { ...card }));
-      return { data: { language: page.language, zone: page.zone, cards, mayNote: await mayNote(request, live) } };
+      return { data: { language: page.language, zone: page.zone, cards, unshown: asks?.unshown ?? 0, mayNote: await mayNote(request, live) } };
     });
 
     app.post('/status-answers', { preHandler: app.requireAuth, config: { audit: audited('rbac') }, schema: { body: noteBody, response: { 200: notedReply } } }, async (request) => {
@@ -92,7 +94,7 @@ export function statusAnswerStaffRoutes(deps: StatusReadDeps & { key: Buffer; an
       if (live.answers === null) throw new NotFoundError('Nothing is asked on this page.');
       const now = nowOf();
       const saidAt = body.saidAt === undefined ? new Date(now) : new Date(body.saidAt);
-      if (saidAt.getTime() > now + 60_000 || saidAt.getTime() < now - NOTED_WITHIN_DAYS * 86_400_000) throw new ValidationFailedError(`An answer is noted within ${String(NOTED_WITHIN_DAYS)} days of being given, and not before it is.`);
+      if (saidAt.getTime() > now + 60_000 || saidAt.getTime() < now - NOTED_WITHIN_DAYS * DAY_MS) throw new ValidationFailedError(`An answer is noted within ${String(NOTED_WITHIN_DAYS)} days of being given, and not before it is.`);
       const page = await drawn(live, request.user!.id);
       const outcome = await takeAnswer(deps.answers, {
         live: page.said,

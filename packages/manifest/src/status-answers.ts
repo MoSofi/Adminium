@@ -19,7 +19,8 @@
  *    adds up the yeses; a page never sends an amount that is believed.
  *  - `before`: what was agreed to earlier on the same row, for "you agreed to
  *    … before, the whole would then cost …".
- *  - `upTo`: a setting; an answer over that amount is given in person.
+ *  - `upTo`: a setting; what a link agrees to under one row, all its answers
+ *    together, stays within it, and more is agreed in person.
  *  - `terms`: a setting with the address of the business's terms, linked above
  *    the button.
  *  - `button`: the words on the button that makes the contract, one of the
@@ -132,6 +133,8 @@ export const ANSWER_RECORD_COLUMNS: Readonly<Record<string, Want>> = {
   net: { types: AMOUNT, nullable: true },
   tax: { types: AMOUNT, nullable: true },
   gross: { types: AMOUNT, nullable: true },
+  /** What the amounts are in: the business's currency may change, what was agreed to does not. */
+  currency: { types: ['text'], nullable: true, atLeast: 3 },
   lines_yes: { types: ['int'], nullable: true },
   lines_no: { types: ['int'], nullable: true },
   /** The very words on the button, and the language they were read in. */
@@ -159,6 +162,11 @@ export const ANSWER_LINE_COLUMNS: Readonly<Record<string, Want>> = {
   gross: { types: AMOUNT, nullable: true },
 };
 
+/** What a kept column may say of itself: how it is shown and who may read it, never what it holds. */
+const QUIET_RULES: ReadonlySet<string> = new Set(['personal', 'staff', 'enumLabels', 'options', 'format', 'plainText', 'linkable']);
+/** The columns of the record that say something of a person. */
+const PERSON_COLUMNS = ['name', 'question', 'sent_to'] as const;
+
 type Column = ColumnShape & { unique?: unknown; rules?: Record<string, unknown> | undefined };
 
 interface AnswersTable {
@@ -176,7 +184,9 @@ export interface AnswersManifest {
   publicAccess?: readonly { table: string; methods?: readonly string[] | undefined }[] | undefined;
   issues?: readonly { make: string }[] | undefined;
   statusPages?: readonly AnswerPage[] | undefined;
-  payments?: { payables?: readonly { table: string }[] | undefined } | undefined;
+  payments?: { payables?: readonly { table: string; status?: { column: string; paid: string; refunded?: string | undefined } | undefined }[] | undefined } | undefined;
+  outbox?: { producers?: readonly { onSent?: { table: string; set: Readonly<Record<string, unknown>> } | undefined }[] | undefined } | undefined;
+  people?: readonly { copies?: readonly { table: string; column: string; addOn?: string | undefined }[] | undefined }[] | undefined;
 }
 
 interface HashOf {
@@ -333,6 +343,9 @@ function otherWays(m: AnswersManifest, answers: StatusAnswers, asked: AnswersTab
       if (sets.some((set) => set?.[column] === to)) out.push(`a move of "${table.ref}" sets it (states.effects)`);
     }
   }
+  // These writes do pass the gate, which refuses them: a payment taken whose row then never says so.
+  if ((m.payments?.payables ?? []).some((one) => one.table === asked.ref && one.status?.column === column && [one.status.paid, one.status.refunded].includes(to))) out.push('a payment moves it there (payments.payables.status)');
+  if ((m.outbox?.producers ?? []).some((one) => one.onSent?.table === asked.ref && one.onSent.set[column] === to)) out.push('a message that has gone sets it (outbox.producers.onSent)');
   return out;
 }
 
@@ -369,6 +382,12 @@ function recordIssues(m: AnswersManifest, answers: StatusAnswers, parent: string
       else if (want.atLeast !== undefined && found.maxLength !== undefined && found.maxLength < want.atLeast) issue(part.path, `"${part.ref}.${name}" takes up to ${String(want.atLeast)} characters: make maxLength at least that`);
       else if (want.unique === true && found.unique !== true) issue(part.path, `"${part.ref}.${name}" makes a press sent twice one answer: make it unique`);
     }
+    // A formula or a copy would write its own value over what was agreed to.
+    for (const found of table.columns) {
+      if (part.columns[found.ref] === undefined && !part.links.includes(found.ref)) continue;
+      const loud = Object.keys(found.rules ?? {}).filter((rule) => !QUIET_RULES.has(rule));
+      if (loud.length > 0) issue(part.path, `"${part.ref}.${found.ref}" holds what Adminium writes, as it was given: take ${loud.map((rule) => `"${rule}"`).join(', ')} out of its rules`);
+    }
     // Any further column is worked out from these, never waited for.
     for (const found of table.columns) {
       if (part.columns[found.ref] !== undefined || part.links.includes(found.ref) || found.role === 'pk') continue;
@@ -390,6 +409,14 @@ function recordIssues(m: AnswersManifest, answers: StatusAnswers, parent: string
     });
     if ((m.publicAccess ?? []).some((entry) => entry.table === part.ref && (entry.methods ?? []).some((method) => method !== 'GET'))) issue(part.path, `${why}: a public entry may only read it`);
     if ((m.issues ?? []).some((entry) => entry.make === part.ref)) issue(part.path, `${why}: "issues" may not make its rows`);
+  }
+  // What somebody wrote, and where the link went, are theirs: marked so, and found when they ask to be forgotten.
+  const kept = tables.get(record.table);
+  for (const name of PERSON_COLUMNS) {
+    const found = kept?.columns.find((one) => one.ref === name);
+    if (found === undefined) continue;
+    if (found.rules?.['personal'] !== true) issue(at('record', 'table'), `"${record.table}.${name}" says something of a person: mark it "personal": true`);
+    if ((m.people ?? []).length > 0 && !m.people!.some((entry) => entry.copies?.some((copy) => copy.addOn === undefined && copy.table === record.table && copy.column === name))) issue(at('record', 'table'), `"${record.table}.${name}" would stay when the person is erased: name it in people.copies`);
   }
   if (tables.get(answers.table)?.postings !== undefined) issue(at('table'), `"${answers.table}" hands rows to an add-on, and the answer would do so in the name of whoever holds the link: make the rows that do so from the record with "issues"`);
   return out;

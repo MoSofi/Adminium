@@ -37,7 +37,7 @@ export function workshopVisits(): Doc {
       answers: structuredClone(page.answers),
     });
     doc['roles'][0].permissions.push('table:@visits:read', 'table:@visits:update');
-    doc['roles'][1].permissions.push('table:@visits:read');
+    doc['roles'][1].permissions.push('table:@visits:read', 'table:@answer_lines:read', 'table:@invoices:read');
     doc['roles'].push({ key: 'greeter', name: 'Greeter', permissions: ['table:@jobs:read', 'page:@workshop-jobs:view'] });
   });
 }

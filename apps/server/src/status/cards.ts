@@ -75,6 +75,8 @@ export interface CardRows {
   parent: Row;
   /** In the order they are shown. */
   lines: Row[];
+  /** What was agreed to by link before, under the same row: counted where a limit says how much a link may. */
+  byLink?: bigint | undefined;
 }
 
 export interface CardLine {
@@ -178,6 +180,17 @@ export async function parentsOf(db: Db, live: LiveStatusPage, row: Row): Promise
     .execute()) as Row[];
 }
 
+/** What was agreed to by link under each of some rows so far, where the page has a limit for that. */
+export async function agreedByLink(db: Db, answers: LiveAnswers, keys: readonly unknown[]): Promise<Map<string, bigint>> {
+  const out = new Map<string, bigint>();
+  if (answers.upTo === null || keys.length === 0) return out;
+  const { row } = answers.word.record;
+  const { ref } = db.dynamic;
+  const kept = (await db.selectFrom(answers.record.id).select([ref(row), ref('gross')] as never).where(ref(row), 'in', keys as never).where(ref('kind'), '=', 'answered' as never).where(ref('channel'), '=', 'link' as never).execute()) as Row[];
+  for (const one of kept) out.set(String(one[row]), (out.get(String(one[row])) ?? 0n) + (micro(one['gross']) ?? 0n));
+  return out;
+}
+
 /** Everything a page asks or asked: the open ones first, each with its rows. */
 export async function readCards(db: Db, live: LiveStatusPage, parents: readonly Row[]): Promise<{ open: CardRows[]; answered: CardRows[] }> {
   const answers = live.answers;
@@ -193,11 +206,12 @@ export async function readCards(db: Db, live: LiveStatusPage, parents: readonly 
       .orderBy(db.dynamic.ref(pkColumn(table)), 'desc')
       .limit(most)
       .execute() as Promise<Row[]>;
+  const linked = await agreedByLink(db, answers, parents.map((parent) => parent[parentKey]));
   const withRows = async (rows: readonly Row[], lines: boolean): Promise<CardRows[]> => {
     const out: CardRows[] = [];
     for (const asked of rows) {
       const parent = parents.find((one) => same(one[parentKey], asked[word.via]));
-      if (parent !== undefined) out.push({ asked, parent, lines: lines ? await linesOfAsked(db, answers, asked) : [] });
+      if (parent !== undefined) out.push({ asked, parent, lines: lines ? await linesOfAsked(db, answers, asked) : [], byLink: linked.get(String(parent[parentKey])) ?? 0n });
     }
     return out;
   };
@@ -251,6 +265,8 @@ export function drawOpen(live: LiveStatusPage, rows: CardRows, facts: CardFacts,
   const files: string[][] = [];
   const own = [rows.asked['currency'], rows.lines[0]?.['currency']].find((one) => typeof one === 'string' && /^[A-Z]{3}$/.test(one)) as string | undefined;
   const currency = own ?? facts.currency;
+  // Amounts of two currencies come to no sum.
+  if (rows.lines.some((line) => typeof line['currency'] === 'string' && line['currency'] !== '' && line['currency'] !== currency)) return null;
   const inCurrency: Facts = { ...facts, currency };
   const card: OpenCard = {
     state: 'open',
@@ -285,7 +301,7 @@ export function drawOpen(live: LiveStatusPage, rows: CardRows, facts: CardFacts,
     currency,
     taxed: l.net !== undefined,
     before: word.before === undefined || !openColumn(answers.from === 'row' ? live.table : live.lines!, word.before, false) || (micro(rows.parent[word.before]) ?? 0n) === 0n ? null : amountText(micro(rows.parent[word.before])!),
-    upTo: facts.upTo === null ? null : amountText(facts.upTo),
+    upTo: facts.upTo === null ? null : amountText(facts.upTo > (rows.byLink ?? 0n) ? facts.upTo - (rows.byLink ?? 0n) : 0n),
     terms: facts.terms,
     button: { pay: buttonOf(answers, facts.language, false), free: buttonOf(answers, facts.language, true) },
   };
@@ -323,7 +339,6 @@ async function recordOf(db: Db, answers: LiveAnswers, asked: Row): Promise<{ rec
 export async function drawClosed(db: Db, live: LiveStatusPage, rows: CardRows, state: 'answered' | 'expired', facts: CardFacts): Promise<AnsweredCard> {
   const answers = live.answers!;
   const kept = state === 'answered' ? await recordOf(db, answers, rows.asked) : null;
-  const own = rows.asked['currency'];
   const text = (value: unknown): string | null => {
     const held = micro(value);
     return held === null ? null : amountText(held);
@@ -341,7 +356,7 @@ export async function drawClosed(db: Db, live: LiveStatusPage, rows: CardRows, s
             channel: String(kept.record['channel']),
             gross: text(kept.record['gross']),
             tax: text(kept.record['tax']),
-            currency: typeof own === 'string' && /^[A-Z]{3}$/.test(own) ? own : facts.currency,
+            currency: typeof kept.record['currency'] === 'string' && kept.record['currency'] !== '' ? kept.record['currency'] : null,
             lines: kept.lines.map((line) => ({ title: String(line['title'] ?? ''), chosen: yesNoAsBoolean(line['chosen']) === true, gross: text(line['gross']) })),
           },
   };

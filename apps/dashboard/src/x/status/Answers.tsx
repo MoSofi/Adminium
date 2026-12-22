@@ -209,7 +209,10 @@ function Asked({ card, say, phone, onSend, onTouch, chosen, language }: { card: 
   const open = choices.flatMap((choice, i) => (choice === null ? [i] : []));
   const none = open.length === 0 && !choices.includes(true);
   const words = none ? t('xStatus:ask.decline', 'Decline') : choices.includes(true) && total.gross === 0n ? card.button.free : card.button.pay;
-  const over = card.upTo !== null && total.gross > micro(card.upTo);
+  const over = card.upTo !== null && total.gross > 0n && total.gross > micro(card.upTo);
+  // Something taken off goes with the whole of it.
+  const apart = choices.includes(false) ? asks.find((line, i) => choices[i] === true && micro(line.adds!.gross) < 0n) : undefined;
+  const held = over || apart !== undefined || total.gross < 0n;
 
   const choose = (at: number, yes: boolean): void => {
     setDeclining(false);
@@ -311,6 +314,12 @@ function Asked({ card, say, phone, onSend, onTouch, chosen, language }: { card: 
             </a>
           )}
         </p>
+        {apart !== undefined || total.gross < 0n ? (
+          <p className="x-alert" data-tone="warning" role="status">
+            <span>{t('xStatus:ask.apart', '“{name}” is taken off only when you say yes to everything. For anything else, call the business.', { name: apart?.title == null ? '–' : say(apart.title) })}</span>
+            {phone === null ? null : <CallLink phone={phone} />}
+          </p>
+        ) : null}
         {over ? (
           <p className="x-alert" data-tone="warning" role="status">
             <span>{t('xStatus:ask.over', 'The business asks you to call for an amount like this.')}</span>
@@ -318,7 +327,7 @@ function Asked({ card, say, phone, onSend, onTouch, chosen, language }: { card: 
           </p>
         ) : null}
         {declining && none ? <p className="x-status-small">{t('xStatus:ask.declining', 'You are about to say no to everything here.')}</p> : null}
-        <button type="button" className="x-button x-status-send" aria-disabled={open.length > 0 || sending || over} aria-describedby={`${id}-open`} onClick={() => (over ? undefined : void send())}>
+        <button type="button" className="x-button x-status-send" aria-disabled={open.length > 0 || sending || held} aria-describedby={`${id}-open`} onClick={() => (held ? undefined : void send())}>
           {sending ? <Icon of="spinner" /> : null}
           <span>{sending ? t('xStatus:ask.sending', 'Sending your answer …') : words}</span>
         </button>

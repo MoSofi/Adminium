@@ -1618,6 +1618,12 @@ export interface CreateRecordInput {
   announce: (row: Row, values: Row, posted?: readonly PostedOutcome[], adjusted?: readonly AdjustedOrder[]) => Promise<void>;
   /** A row a template made below this one (`table.fromTemplate`), announced after the commit as the row is. Left out, only the row is. */
   announceChild?: ((table: ResolvedTable, row: Row) => Promise<void>) | undefined;
+  /**
+   * For a row made inside somebody else's transaction: what follows it (its
+   * listeners, after hooks, counts) is handed to `add`, for the caller to run
+   * once that transaction has committed, on the database `db` and not on it.
+   */
+  afterCommit?: { db: WriteTarget['db']; add: (run: () => Promise<void>) => void } | undefined;
 }
 
 export interface UpdateRecordInput {
@@ -4475,6 +4481,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const event: BeforeWriteEvent = { action, target, values: { ...values }, record, context };
     await hooks.before(event);
     const out = valuesAfterHooks(target, values, event.values);
+    // A hook makes no answer either: what it left is judged as what the writer sent was.
+    if (action !== 'delete') refuseAnswersWrite(target, context, action === 'create' ? { action, created: [out] } : { action, values: [out], stored: [record] });
     // What the hook judged on travels with the values to the UPDATE's own WHERE, beside what the writer saw (kept by valuesAfterHooks).
     // Where both name a column, the writer's value stands: a hook reading the row as it is now never excuses a writer who saw it otherwise.
     return action === 'update' && event.expect !== undefined && Object.keys(event.expect).length > 0 ? attachExpect(out, { ...event.expect, ...(expectOf(out) ?? {}) }) : out;
@@ -5169,14 +5177,19 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         return save(posting);
       });
       (leaveAfter as (() => void) | null)?.();
-      await tellSamples(target, context, { created: [{ table: target.table, row }], effects: guardOf(checked)?.effected, postings: posted });
-      await input.announce(row, written, posted, adjusted);
-      await tellSettled(target, context);
-      await toldPeople('create', target, context, row, null);
-      if (await hooks.wants('after', 'create', target, context)) {
-        await hooks.after({ action: 'create', target, record: row, before: null, context });
-      }
-      await recountAfter(target, context);
+      const { afterCommit } = input;
+      const follow = async (on: WriteTarget): Promise<void> => {
+        await tellSamples(on, context, { created: [{ table: on.table, row }], effects: guardOf(checked)?.effected, postings: posted });
+        await input.announce(row, written, posted, adjusted);
+        await tellSettled(on, context);
+        await toldPeople('create', on, context, row, null);
+        if (await hooks.wants('after', 'create', on, context)) {
+          await hooks.after({ action: 'create', target: on, record: row, before: null, context });
+        }
+        await recountAfter(on, context);
+      };
+      if (afterCommit === undefined) await follow(target);
+      else afterCommit.add(() => follow({ ...target, db: afterCommit.db }));
       return row;
     },
 

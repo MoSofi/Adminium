@@ -162,6 +162,18 @@ describe('answering', () => {
     expect(screen.getAllByRole('link', { name: '+49 30 123456' })[0]!.getAttribute('href')).toBe('tel:+4930123456');
   });
 
+  it('takes nothing off while a part of the rest is declined', async () => {
+    const user = await draw(page([{ ...CARD, lines: [line('Frame', '100'), line('Both together', '-60')] }]));
+    await pick(user, 'Frame', 'No');
+    await pick(user, 'Both together', 'Yes');
+    screen.getByText(/“Both together” is taken off only when/);
+    await user.click(screen.getByRole('button', { name: 'Place the order: I agree to pay' }));
+    expect(of('answer')).toEqual([]);
+    await pick(user, 'Frame', 'Yes');
+    screen.getByText('€40.00');
+    expect(screen.getByRole('button', { name: 'Place the order: I agree to pay' }).getAttribute('aria-disabled')).toBe('false');
+  });
+
   it.each([
     ['answered', 'This was already answered', [DONE]],
     ['expired', 'This is no longer valid', [{ ...DONE, state: 'expired', said: null }]],

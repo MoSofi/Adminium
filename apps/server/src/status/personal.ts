@@ -25,7 +25,7 @@ export interface PersonalStatusPage {
 export function personalStatusPages(manifest: unknown): PersonalStatusPage[] {
   return ((manifest as WithStatusPages).statusPages ?? []).flatMap((page) => {
     const of = (table: string, entries: readonly StatusShown[]) => entries.filter((entry) => entry.personal === true).map((entry) => ({ label: { ...entry.label }, column: `${table}.${entry.column}` }));
-    const shows = [...of(page.table, page.show ?? []), ...(page.lines === undefined ? [] : of(page.lines.table, page.lines.show))];
+    const shows = [...of(page.table, page.show ?? []), ...(page.lines === undefined ? [] : of(page.lines.table, page.lines.show)), ...(page.answers?.show === undefined ? [] : of(page.answers.table, page.answers.show))];
     return shows.length === 0 ? [] : [{ page: page.id, title: { ...page.title }, shows }];
   });
 }

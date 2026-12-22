@@ -77,7 +77,8 @@ export default {
     "yes": "Řekli jste ano",
     "no": "Řekli jste ne",
     "mind": "Rozmysleli jste si to? Zavolejte brzy: práce už možná začala.",
-    "print": "Vytisknout"
+    "print": "Vytisknout",
+    "apart": "„{name}“ se odečte, jen když odsouhlasíte vše. Ohledně čehokoli jiného firmě zavolejte."
   },
   "pay": {
     "due": "K zaplacení",

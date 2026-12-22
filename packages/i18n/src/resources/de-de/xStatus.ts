@@ -77,7 +77,8 @@ export default {
     "yes": "Sie haben Ja gesagt",
     "no": "Sie haben Nein gesagt",
     "mind": "Anders überlegt? Rufen Sie bald an: Die Arbeit hat vielleicht schon begonnen.",
-    "print": "Drucken"
+    "print": "Drucken",
+    "apart": "„{name}“ wird nur abgezogen, wenn Sie zu allem Ja sagen. Für alles andere rufen Sie bitte das Unternehmen an."
   },
   "pay": {
     "due": "Zu zahlen",
