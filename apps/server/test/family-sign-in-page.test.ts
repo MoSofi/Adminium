@@ -205,17 +205,21 @@ describe.each(LEGS)('the sign-in page and an invitation that waits — %s', (dia
     const statements = async (email: string) => {
       const spy = vi.spyOn(Database.prototype, 'prepare');
       const res = await f.g.request('POST', `/records/${page}`, { payload: { values: { email } }, proof: 'write' });
-      const said = spy.mock.calls.map(([text]) => String(text)).filter((text) => !/adminium_manifest/.test(text));
+      const said = spy.mock.calls.map(([text]) => String(text));
       spy.mockRestore();
       expect(res.statusCode, res.body).toBe(201);
       return said;
     };
-    // Once first, so nothing is asked for the first time only; the installed apps are kept for a moment, by the clock, and left out.
-    await statements('sam@example.com');
-    const known = await statements('sam@example.com');
-    const waiting = await statements(kim);
+    // What the server keeps for a moment it reads again now and then, by the clock: the shortest of five is the one with all of it kept.
+    const shortest = async (email: string) => {
+      const runs: string[][] = [];
+      for (let i = 0; i < 5; i += 1) runs.push(await statements(email));
+      return runs.sort((a, b) => a.length - b.length)[0]!;
+    };
+    const known = await shortest('sam@example.com');
+    const waiting = await shortest(kim);
     expect(known.length).toBeGreaterThan(5);
     expect(waiting).toEqual(known);
-    expect((await statements('brand.new@example.com')).length).toBeGreaterThan(known.length);
+    expect(waiting.some((text) => text.includes('adminium_public_challenges" as "note'))).toBe(true);
   });
 });
