@@ -202,6 +202,13 @@ export const BUILTIN_EMAIL_TEMPLATE_KEYS = [
   'membership-price-offer',
   'membership-price-notice',
   /*
+   * Something a person told their own page, kept only while they say that it
+   * is still right: asked once, a month before it is deleted (`health/remind.ts`).
+   * Neither what it is about nor who it is about: not in the subject, the
+   * words, the values it is sent with, nor the key and the name staff see.
+   */
+  'still-right',
+  /*
    * A staff member's reply in a website chat, mailed to the address the
    * visitor left once they left the page. Service mail with the business's
    * name and the reply alone: never a word the visitor typed, never the
@@ -318,6 +325,8 @@ export const BUILTIN_EMAIL_TEMPLATE_VARS: Readonly<
   'membership-form-ending': ['appName', 'endsOn', 'receivedAt', 'page', 'endsLine', 'keepLine'],
   'membership-price-offer': ['appName', 'amount', 'previous', 'from', 'page', 'offerLine', 'acceptLine', 'keepLine', 'contactLine'],
   'membership-price-notice': ['appName', 'amount', 'previous', 'from', 'page', 'changeLine', 'howLine', 'contactLine'],
+  // The business, the day it is deleted, and the person's own page. Nothing more is ever put here: a name would say who.
+  'still-right': ['appName', 'until', 'page'],
   /*
    * `reply` is what the staff member wrote, as they wrote it; `postal` is the
    * sender's postal address, else the business's name. Nothing of the visitor.
@@ -1409,6 +1418,24 @@ function membershipRenewalReminderTemplate(t: Translate): BuiltinEmailTemplate {
   };
 }
 
+function stillRightTemplate(t: Translate): BuiltinEmailTemplate {
+  return {
+    key: 'still-right',
+    name: t('email:stillRight.name', { defaultValue: 'Details to confirm' }),
+    subject: t('email:stillRight.subject', { appName: VAR.appName, defaultValue: 'Is this still right? — {appName}' }),
+    preheader: t('email:stillRight.preheader', { defaultValue: 'A short look at your own page is enough.' }),
+    category: 'transactional',
+    blocks: [
+      heading(t('email:stillRight.heading', { defaultValue: 'Is what you told us still right?' })),
+      paragraph('intro', t('email:stillRight.intro', { appName: VAR.appName, defaultValue: 'You told {appName} something for your own page, about yourself or about a child you look after. We keep it only while you say that it is still right.' })),
+      paragraph('until', t('email:stillRight.until', { until: VAR.until, defaultValue: 'If we hear nothing from you, we delete it on {until}. Nothing else changes for you.' })),
+      button(t('email:stillRight.action', { defaultValue: 'Open my page' }), VAR.page),
+      paragraph('notice', t('email:stillRight.notice', { defaultValue: 'To keep it, sign in and tell us that it is still right. You can also change it there, or delete it now. To protect your privacy, this e-mail does not say what it is about.' })),
+    ],
+    footer: t('email:stillRight.footer', { appName: VAR.appName, defaultValue: '{appName}' }),
+  };
+}
+
 function membershipCoolingOffTemplate(t: Translate): BuiltinEmailTemplate {
   return {
     key: 'membership-cooling-off',
@@ -2043,6 +2070,7 @@ export function builtinEmailTemplates(t: Translate): BuiltinEmailTemplate[] {
     membershipEndingTemplate(t),
     membershipTrialReminderTemplate(t),
     membershipRenewalReminderTemplate(t),
+    stillRightTemplate(t),
     membershipCoolingOffTemplate(t),
     membershipCancelDecisionTemplate(t),
     membershipFormEndingTemplate(t),

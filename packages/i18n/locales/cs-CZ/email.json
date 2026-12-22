@@ -1561,5 +1561,16 @@
     "heading": "Od {from} platíte {amount}",
     "change": "Cena vašeho členství se mění z {previous} na {amount}, účtovaná od {from}.",
     "footer": "{appName}"
+  },
+  "stillRight": {
+    "name": "Údaje k potvrzení",
+    "subject": "Platí to ještě? — {appName}",
+    "preheader": "Stačí se krátce podívat na svou stránku.",
+    "heading": "Platí ještě to, co jste nám sdělili?",
+    "intro": "Na své stránce jste {appName} něco sdělili, o sobě nebo o dítěti, o které se staráte. Uchováváme to jen tak dlouho, dokud nám říkáte, že to stále platí.",
+    "until": "Pokud se neozvete, smažeme to {until}. Nic dalšího se pro vás nemění.",
+    "action": "Otevřít mou stránku",
+    "notice": "Chcete-li to ponechat, přihlaste se a potvrďte, že to stále platí. Můžete to tam také změnit nebo hned smazat. Kvůli ochraně vašeho soukromí v tomto e-mailu není uvedeno, čeho se týká.",
+    "footer": "{appName}"
   }
 }

@@ -262,6 +262,7 @@ export async function confirmAnswers(at: { db: Db; dialect: Dialect; setup: Heal
       consent_wording: wordsIn(health.consent, language, at.form!.form.definition.defaultLanguage),
       given_by: actor.is === 'guardian' ? actor.key : null,
       confirmed_at: bindWriteValue(setup.answers.columns.get('confirmed_at')!, new Date(clock.now).toISOString(), at.dialect),
+      reminded_at: null,
     };
     const moved = await onSpecialRows(setup.answers, () => db.updateTable(setup.answers.id as never).set(next as never).where(sql.ref(key), '=', row[key] as never).executeTakeFirst());
     // MySQL counts the rows it changed: a second press in the same second changes none, and is no refusal.
@@ -346,13 +347,54 @@ export async function heldUntil(db: Db, setup: HealthSetup, personKey: string, c
   return { held: false, ended: last };
 }
 
+/** `months` calendar months after a moment, never sooner: when what was confirmed then is over. */
+export function monthsAfter(at: number, months: number): number {
+  const day = new Date(at);
+  day.setUTCDate(1);
+  day.setUTCMonth(day.getUTCMonth() + months);
+  let end = day.getTime() + (new Date(at).getUTCDate() - 1) * DAY_MS;
+  // The 31st of a month that has 30 days is the 1st of the next.
+  while (monthsBefore(end - DAY_MS, months) >= at) end -= DAY_MS;
+  return end;
+}
+
+/** How long before their end a person is asked whether the answers are still right. */
+export const REMIND_DAYS = 30;
+
+/**
+ * The moment a row's answers go unless somebody says they are still right,
+ * when now is the time to ask that; null when it is not, when it was asked
+ * already, or when saying so would not keep them (nothing of the app holds
+ * them any more, or a second yes is still waited for).
+ */
+export async function askedStillRight(db: Db, setup: HealthSetup, row: Row, clock: HealthClock): Promise<number | null> {
+  if (filled(row['reminded_at']) || !filled(row['agreed_at'])) return null;
+  const confirmed = msOf(row['confirmed_at']);
+  if (confirmed === null) return null;
+  const end = monthsAfter(confirmed, setup.word.kept.months);
+  // Answers kept a month alone are asked about halfway, not the day they were given.
+  if (clock.now >= end || clock.now < Math.max(end - REMIND_DAYS * DAY_MS, confirmed + (end - confirmed) / 2)) return null;
+  return (await heldUntil(db, setup, String(row['person_key']), clock)).held ? end : null;
+}
+
+/** Writes down that they were asked, or that they were not after all. True for the one who wrote it: two passes at once ask once. */
+export async function markAsked(db: Db, dialect: Dialect, setup: HealthSetup, key: unknown, at: number | null): Promise<boolean> {
+  const { answers } = setup;
+  const value = at === null ? null : bindWriteValue(answers.columns.get('reminded_at')!, new Date(at).toISOString(), dialect);
+  const done = await onSpecialRows(answers, () => {
+    const query = db.updateTable(answers.id as never).set({ reminded_at: value } as never).where(sql.ref(answers.primaryKey[0]!), '=', key as never);
+    return (at === null ? query : query.where(sql.ref('reminded_at'), 'is', null)).executeTakeFirst();
+  });
+  return Number(done.numUpdatedRows) === 1;
+}
+
 /** Why this row of answers goes now, or null: it stays. */
 export async function dueOf(db: Db, setup: HealthSetup, row: Row, clock: HealthClock): Promise<HealthDue | null> {
   const { days, months } = setup.word.kept;
   const given = msOf(row['given_at']) ?? 0;
   if (!filled(row['agreed_at'])) return clock.now >= given + days * DAY_MS ? 'waited' : null;
   const confirmed = msOf(row['confirmed_at']) ?? given;
-  if (confirmed <= monthsBefore(clock.now, months)) return 'unconfirmed';
+  if (clock.now >= monthsAfter(confirmed, months)) return 'unconfirmed';
   const held = await heldUntil(db, setup, String(row['person_key']), clock);
   if (held.held) return null;
   // With nothing that ever held them, from the day they were given or last confirmed.

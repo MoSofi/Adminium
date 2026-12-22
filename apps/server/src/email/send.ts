@@ -231,6 +231,8 @@ export const MEMBERSHIP_CANCEL_DECISION_TEMPLATE_KEY = 'membership-cancel-decisi
 export const MEMBERSHIP_FORM_ENDING_TEMPLATE_KEY = 'membership-form-ending';
 export const MEMBERSHIP_PRICE_OFFER_TEMPLATE_KEY = 'membership-price-offer';
 export const MEMBERSHIP_PRICE_NOTICE_TEMPLATE_KEY = 'membership-price-notice';
+/** Asks whether something a person told their own page is still right, before it is deleted (`health/remind.ts`). */
+export const STILL_RIGHT_TEMPLATE_KEY = 'still-right';
 /** The mail that asks a person to confirm marketing texts (`sms/marketing/confirm.ts`). */
 export const TEXT_MARKETING_CONFIRM_TEMPLATE_KEY = 'text-marketing-confirm';
 /** A staff member's reply in a website chat, to the address the visitor left (`chat/reply-mail.ts`). */

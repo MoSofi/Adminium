@@ -97,6 +97,21 @@ location and teaches there reads the answers of their own classes, no more.
 
 The pass runs every hour, and once when the server starts, before it answers anybody.
 
+### The reminder
+
+Thirty days before the 12 months are over, Adminium asks once, by e-mail, whether what the person said is still
+right. The mail goes to the person. For a child it goes to each guardian whose link is active, and from the age of
+consent to 18 to both, since both have to agree. It says when it is deleted and leads to the page the app names in
+`health.page`, where they sign in. Neither its subject nor its words say that it is about health, or who it is about.
+
+It is a built-in mail, in the language the answers were given in. Reword it in **Email → Templates** ("Details to
+confirm") or in Translations. It is sent with three values and no more: your business's name, the day and the page.
+Your wording can say more than ours does, so keep health out of it: a subject is read on a locked phone.
+
+No mail goes when something else ends the answers sooner, when the person has no address, when e-mail is not set up, or when the app has no
+public address to lead to. The answers are deleted on their day all the same. The audit log says that a reminder went (`health.reminded`), never to
+which address.
+
 ## A proof for one request
 
 Somebody ends a contract for a serious reason and is asked for a letter. A special table with

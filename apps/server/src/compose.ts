@@ -1744,7 +1744,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const sweepSpecial = async (): Promise<void> => {
     // Nearly every server keeps no special table: one small question, and nothing more is read.
     if (!(await anySpecial(meta))) return;
-    const answers = await sweepHealth(specialRows);
+    const answers = await sweepHealth({ ...specialRows, contact: (connectionId, appKey) => appContact(meta, manager, appKey, connectionId) });
     const proofs = await proofRows.sweep();
     await forgetOlderCopies(specialRows);
     const abandoned = await emptyAbandoned(specialRows);

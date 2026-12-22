@@ -87,6 +87,24 @@ function tableOf(view: SnapshotView, id: string): ResolvedTable | null {
   }
 }
 
+/** The most guardians of one student a mail goes to. */
+const GUARDIANS_MOST = 10;
+
+/** The keys of everybody whose link reaches the student now, as the link rows hold them. */
+export async function guardiansOf(store: LinkStore, spec: GuardiansSpec, student: unknown): Promise<unknown[]> {
+  const table = tableOf(store.view, spec.table);
+  if (table === null) return [];
+  const filter: RecordFilter = { and: [{ column: spec.student, op: 'eq', value: student } as RecordFilter, reachingFilter(spec)] };
+  const db = store.db as unknown as Kysely<Record<string, Record<string, unknown>>>;
+  const rows = (await db
+    .selectFrom(spec.table)
+    .select(sql.ref(spec.guardian).as('guardian') as never)
+    .where((eb) => compileFilter(eb as never, { view: store.view, table, canReadPii: true, dynamic: db.dynamic as never, dialect: store.dialect }, filter) as never)
+    .limit(GUARDIANS_MOST)
+    .execute()) as { guardian?: unknown }[];
+  return [...new Map(rows.filter((row) => row.guardian !== null && row.guardian !== undefined).map((row) => [String(row.guardian), row.guardian])).values()];
+}
+
 /** The values a person column of the link table is compared with: as text, since a key travels as text. */
 const sameKey = (column: string, value: string): RecordFilter => ({ column, op: 'eq', value });
 

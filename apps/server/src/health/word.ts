@@ -23,6 +23,7 @@ import { sql, type Kysely } from 'kysely';
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
+import type { GuardiansSpec } from '../public-api/guardians.js';
 import type { Row } from '../crud/mask.js';
 import { settingsColumn } from '../crud/settings-row.js';
 import { isHealthRow, jsonOf } from '../forms/catalog.js';
@@ -43,6 +44,8 @@ export interface HealthSetup {
   app: string;
   /** The app's install here (`adminium_manifests.id`): whose privacy notice counts. */
   installId: string;
+  /** The app's own name, for a mail of a business that has set none. */
+  name: string;
   word: Health;
   /** The app's people, its consents, and the answers in the forms add-on. */
   people: ResolvedTable;
@@ -55,6 +58,8 @@ export interface HealthSetup {
   table: (ref: string) => ResolvedTable | null;
   /** The table a link of one of them points at; null when it links nowhere. */
   linked: (table: ResolvedTable, column: string) => ResolvedTable | null;
+  /** How a person of it is written to: the address they sign in with, and the links that make somebody a child's guardian. */
+  reach: { email: string | null; guardians: GuardiansSpec | null };
   /** Whether questions are asked now. */
   asks: boolean;
 }
@@ -95,12 +100,18 @@ export async function healthOf(meta: MetaDb, installs: AddOnInstalls, view: Snap
   if (consents.table.special === undefined || forms.health.table.special === undefined || people.primaryKey.length !== 1 || forms.health.primaryKey.length !== 1) return { state: 'broken' };
   const installed = installs.installed(connectionId, word.addOn);
   const on = installed !== null && installed.status === 'installed' && installed.hosts.get(appKey) === true && entry.row.status === 'installed';
+  // The entry people sign in through: a mail goes to the address that opens the page it leads to.
+  const entries = (read.manifest.publicAccess ?? []).filter((one) => one.table === peopleRef);
+  const signIn = entries.find((one) => typeof one.claim === 'object' && 'email' in one.claim && typeof one.claim.email === 'string')?.claim as { email?: string } | undefined;
+  const named = entries.find((one) => one.guardians !== undefined)?.guardians;
+  const links = named === undefined ? null : table(named.table);
   return {
     state: 'here',
     setup: {
       connectionId,
       app: appKey,
       installId: entry.row.id,
+      name: read.manifest.name,
       word,
       people,
       consents,
@@ -112,6 +123,7 @@ export async function healthOf(meta: MetaDb, installs: AddOnInstalls, view: Snap
         const relation = view.model.relations.find((one) => one.through === null && one.from.tableId === from.id && one.from.columns.length === 1 && one.from.columns[0] === column);
         return relation === undefined ? null : view.linkTable(relation.to.tableId);
       },
+      reach: { email: signIn?.email !== undefined && people.columns.has(signIn.email) ? signIn.email : null, guardians: named === undefined || links === null ? null : { ...named, table: links.id } },
       asks: on && (vouched === undefined || (await vouched({ key: word.addOn, version: installed.version }))),
     },
   };

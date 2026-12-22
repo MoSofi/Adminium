@@ -1571,5 +1571,16 @@ export default {
     "heading": "Ab {from} zahlen Sie {amount}",
     "change": "Der Preis Ihrer Mitgliedschaft ändert sich von {previous} auf {amount}, berechnet ab {from}.",
     "footer": "{appName}"
+  },
+  "stillRight": {
+    "name": "Angaben zu bestätigen",
+    "subject": "Stimmt das noch? — {appName}",
+    "preheader": "Ein kurzer Blick auf Ihre eigene Seite genügt.",
+    "heading": "Stimmt noch, was Sie uns mitgeteilt haben?",
+    "intro": "Sie haben {appName} auf Ihrer eigenen Seite etwas mitgeteilt, über sich selbst oder über ein Kind, für das Sie sorgen. Wir bewahren es nur auf, solange Sie sagen, dass es noch stimmt.",
+    "until": "Wenn wir nichts von Ihnen hören, löschen wir es am {until}. Sonst ändert sich für Sie nichts.",
+    "action": "Meine Seite öffnen",
+    "notice": "Um es zu behalten, melden Sie sich an und sagen Sie uns, dass es noch stimmt. Sie können es dort auch ändern oder sofort löschen. Zum Schutz Ihrer Privatsphäre steht in dieser E-Mail nicht, worum es geht.",
+    "footer": "{appName}"
   }
 } as const;

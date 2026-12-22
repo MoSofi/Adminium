@@ -1571,5 +1571,16 @@ export default {
     "heading": "À partir du {from}, vous payez {amount}",
     "change": "Le prix de votre abonnement passe de {previous} à {amount}, facturé à partir du {from}.",
     "footer": "{appName}"
+  },
+  "stillRight": {
+    "name": "Informations à confirmer",
+    "subject": "Est-ce toujours exact ? — {appName}",
+    "preheader": "Un coup d’œil à votre page personnelle suffit.",
+    "heading": "Ce que vous nous avez dit est-il toujours exact ?",
+    "intro": "Vous avez confié une information à {appName} sur votre page personnelle, à votre sujet ou au sujet d’un enfant dont vous vous occupez. Nous ne la conservons que tant que vous nous dites qu’elle est toujours exacte.",
+    "until": "Sans nouvelles de votre part, nous la supprimerons le {until}. Rien d’autre ne change pour vous.",
+    "action": "Ouvrir ma page",
+    "notice": "Pour la conserver, connectez-vous et dites-nous qu’elle est toujours exacte. Vous pouvez aussi la modifier ou la supprimer dès maintenant. Pour protéger votre vie privée, cet e-mail ne dit pas de quoi il s’agit.",
+    "footer": "{appName}"
   }
 } as const;
