@@ -132,7 +132,7 @@ export async function giveStatusLink(deps: StatusLinkDeps, live: LiveStatusPage,
 
 declare module 'fastify' {
   interface FastifyInstance {
-    /** Ends a deleted row's links. Never throws. */
-    statusLinks: { onRowDeleted(connectionId: string, tableName: string, rowKey: string): Promise<void> };
+    /** Ends every link of a row's key, as the row is deleted and as one is made: a key may be given again. Never throws. */
+    statusLinks: { endForKey(connectionId: string, tableName: string, rowKey: string): Promise<void> };
   }
 }

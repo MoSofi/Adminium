@@ -2057,7 +2057,8 @@ export default {
     "statusLinks": {
       "end": "Ukončit {count, plural, one {# odkaz} few {# odkazy} many {# odkazu} other {# odkazů}} na stránku stavu, které má zkopírované {name}",
       "why": "{name} je jinak může dál otevírat. Přestanou fungovat i v už odeslaných zprávách; další zpráva vytvoří nový odkaz.",
-      "confirm": "Ukončit odkazy"
+      "confirm": "Ukončit odkazy",
+      "endAny": "Ukončit odkazy na stránky stavu, které má zkopírované {name}"
     }
   },
   "invoices": {
@@ -2642,7 +2643,9 @@ export default {
     "renewConfirm": "Vytvořit nový odkaz",
     "endTitle": "Ukončit tento odkaz?",
     "endBody": "Teď přestane fungovat, i v už odeslaných zprávách.",
-    "endConfirm": "Ukončit odkaz"
+    "endConfirm": "Ukončit odkaz",
+    "copiedOnly": "Zkopírováno.",
+    "byHandOnly": "Zkopírujte tento odkaz."
   },
   "signOutKept": {
     "title": "Odhlásit se a přijít o neodeslané?",

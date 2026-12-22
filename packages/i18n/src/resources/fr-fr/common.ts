@@ -2057,7 +2057,8 @@ export default {
     "statusLinks": {
       "end": "Mettre fin {count, plural, one {au # lien de page de suivi copié} other {aux # liens de page de suivi copiés}} par {name}",
       "why": "{name} pourrait encore les ouvrir. Ils cessent aussi de fonctionner dans les messages déjà envoyés ; le prochain message crée un nouveau lien.",
-      "confirm": "Mettre fin aux liens"
+      "confirm": "Mettre fin aux liens",
+      "endAny": "Mettre fin aux liens de page de suivi copiés par {name}"
     }
   },
   "invoices": {
@@ -2642,7 +2643,9 @@ export default {
     "renewConfirm": "Créer un nouveau lien",
     "endTitle": "Mettre fin à ce lien ?",
     "endBody": "Il cesse de fonctionner maintenant, y compris dans les messages déjà envoyés.",
-    "endConfirm": "Mettre fin au lien"
+    "endConfirm": "Mettre fin au lien",
+    "copiedOnly": "Copié.",
+    "byHandOnly": "Copiez ce lien."
   },
   "signOutKept": {
     "title": "Se déconnecter et perdre ce qui n’a pas été envoyé ?",

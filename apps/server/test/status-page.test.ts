@@ -7,7 +7,7 @@
  * Each case asks as who it is about (a stranger, the desk, a mechanic held to
  * their own jobs), never as an admin.
  */
-import { manifestsRepo, overridesRepo } from '@adminium/meta';
+import { manifestsRepo, overridesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { STATUS_PAGES_FLOOR } from '@adminium/manifest';
@@ -18,6 +18,7 @@ import { giveStatusLink, statusTokenHash } from '../src/status/links.js';
 import { statusPagesOn } from '../src/status/pages.js';
 import { tidyStatusLinks } from '../src/status/tidy.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
+import { adminPasswordHash } from './auth-helpers.js';
 import { TEST_SECRET } from './helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { DAY, PUBLIC, statusWorld, tokenIn, workshopWithStages, type Answer, type StatusWorld } from './status-page.helpers.js';
@@ -155,6 +156,27 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     await tidyStatusLinks(deps());
     await w.insert('jobs', { id: other, number: 'J-again', customer_id: 1, state: 'waiting' });
     await dead(second);
+    // And with no night between: a row made with that key ends what the last one left.
+    const third = await job();
+    const left = await w.copy(third);
+    await w.h.rows(`DELETE FROM workshop_jobs WHERE id = ${String(third)}`);
+    const made = await w.call('owner', 'POST', `data/${w.h.connectionId}/${encodeURIComponent(await w.id('jobs'))}`, { values: { id: third, number: 'J-third', customer_id: 1, state: 'waiting' } });
+    expect(made.statusCode, made.body).toBe(201);
+    expect((await w.h.rows(`SELECT number FROM workshop_jobs WHERE id = ${String(third)}`))[0]).toEqual({ number: 'J-third' });
+    await dead(left);
+    // The pass forgets a link that ran out and one whose row is somebody else's, and keeps one whose app is only off.
+    const [ran, moved] = [await job(), await job()];
+    const [ranOut, theirs] = [await w.copy(ran), await w.copy(moved)];
+    await w.set('jobs', ran, { collected_at: new Date(Date.now() - 31 * DAY).toISOString() });
+    await w.set('jobs', moved, { customer_id: 2 });
+    const manifests = manifestsRepo(w.h.meta, { encrypt: (v: string) => v, decrypt: (v: string) => v } as never);
+    const install = (await manifests.listByKey('workshop'))[0]!;
+    await manifests.setStatus(install.row.id, 'disabled');
+    await tidyStatusLinks(deps());
+    expect(await w.links().byHash(statusTokenHash(ranOut))).not.toBeNull();
+    await manifests.setStatus(install.row.id, 'installed');
+    await tidyStatusLinks(deps());
+    for (const token of [ranOut, theirs]) expect(await w.links().byHash(statusTokenHash(token))).toBeNull();
     // The pass leaves every link of a row that stands.
     const kept = await w.copy(1);
     await tidyStatusLinks(deps());
@@ -230,6 +252,44 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     expect((await w.call('owner', 'GET', `status-links/copied-by/${w.people.mike}`)).json()).toEqual({ data: { links: 0 } });
     expect((await w.open(await w.copy(1))).statusCode).toBe(200);
     expect(desks).toHaveLength(32);
+  });
+
+  it.skipIf(!available)('ends the links of somebody whose account is closed, by the same call', async () => {
+    const id = await job();
+    const token = await w.copy(id, 'mike');
+    const hash = await adminPasswordHash();
+    const users = usersRepo(w.h.meta);
+    const leaver = (await users.create({ email: 'leaver@bikes.test', name: 'Lee', passwordHash: hash })).id;
+    const other = await w.copy(1);
+    await w.links().noteCopy(statusTokenHash(token), leaver, Date.now());
+    const kept = await w.call('owner', 'DELETE', `users/${leaver}`);
+    expect(kept.statusCode, kept.body).toBe(200);
+    expect((await w.open(token)).statusCode).toBe(200);
+    const res = await w.call('owner', 'DELETE', `users/${leaver}?permanent=true&endLinks=true`);
+    expect(res.statusCode, res.body).toBe(200);
+    await dead(token);
+    expect((await w.open(other)).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('tells no end of the link to somebody who may not read the day it closes by', async () => {
+    const id = await job({ collected_at: new Date(Date.now() - 2 * DAY).toISOString() });
+    expect((await w.ask('desk', '', id)).json().data.endsAt).toBe(new Date(Date.parse((await w.ask('owner', '', id)).json().data.endsAt)).toISOString());
+    const mark = await overridesRepo(w.h.meta).create({ connectionId: w.h.connectionId, op: 'column.pii', tableName: await w.id('jobs'), columnName: 'collected_at', value: { masked: true }, origin: 'user' } as never);
+    const told = await w.ask('desk', '', id);
+    expect(told.statusCode, told.body).toBe(200);
+    expect(told.json().data).toMatchObject({ link: expect.any(String), endsAt: null });
+    expect((await w.ask('owner', '', id)).json().data.endsAt).not.toBeNull();
+    await w.h.meta.db.deleteFrom('adminium_schema_overrides').where('id', '=', mark.id).execute();
+  });
+
+  it.skipIf(!available)('counts made-up links by the network they come from, and a genuine one by itself', async () => {
+    const token = await w.copy(1);
+    const from = (host: number, sent: string) => w.served.composed.app.inject({ method: 'POST', url: '/x/status/api/open', remoteAddress: `2001:db8:77:1::${host.toString(16)}`, headers: { host: 'bikes.example', origin: PUBLIC }, payload: { token: sent } });
+    const answers = [];
+    for (let i = 1; i <= 61; i += 1) answers.push((await from(i, NOBODY)).statusCode);
+    expect(answers.slice(0, 60).every((status) => status === 404)).toBe(true);
+    expect(answers[60]).toBe(429);
+    expect((await from(99, token)).statusCode).toBe(200);
   });
 
   it.skipIf(!available)('leaves off a column the owner has since marked personal or secret, and whoever may not read it hands out no link', async () => {
@@ -318,6 +378,35 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     expect((await w.open(tokenIn(/https:\/\/\S+#[A-Za-z0-9_-]{32}/.exec(sent.text)![0]))).statusCode).toBe(200);
   });
 
+  it.skipIf(!available)('goes to nobody but the person the row is about: not to an address somebody typed, nor to who had it before', async () => {
+    const id = await job();
+    const last = async () => (await w.h.rows('SELECT status, error FROM workshop_messages ORDER BY id DESC'))[0]!;
+    const refused = async (values: Record<string, unknown>) => {
+      const [mails, texts] = [(await w.send()).length, w.texts.length];
+      await w.insert('messages', { status: 'queued', job_id: id, ...values });
+      expect((await w.send()).length).toBe(mails);
+      expect(w.texts.length).toBe(texts);
+      expect(await last()).toMatchObject({ status: 'skipped', error: expect.stringContaining('only to the address of the person its row names') });
+    };
+    // A colleague's own address or number typed on the message, with and without the customer beside it.
+    await refused({ kind: 'job_ready', customer_id: null, to: 'colleague@rider.dev' });
+    await refused({ kind: 'job_ready_text', customer_id: null, to: '+4915199999999' });
+    // Another customer's message that names this job.
+    await refused({ kind: 'job_ready', customer_id: 2 });
+    // A message that waited while the job was given to somebody else.
+    await w.insert('messages', { kind: 'job_ready', status: 'queued', customer_id: 1, job_id: id });
+    await w.set('jobs', id, { customer_id: 2 });
+    const before = (await w.h.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', 'email.send').execute()).length;
+    expect((await w.send()).length).toBe(before);
+    expect(await last()).toMatchObject({ status: 'skipped' });
+    await refused({ kind: 'job_ready_text', customer_id: 1 });
+    // None of them made a link either.
+    expect((await w.h.meta.db.selectFrom('adminium_status_links').selectAll().where('rowKey', '=', String(id)).execute())).toEqual([]);
+    // To the one it is about, it goes.
+    await w.insert('messages', { kind: 'job_ready', status: 'queued', customer_id: 2, job_id: id });
+    expect((await w.send()).at(-1)!).toMatchObject({ to: 'ben@rider.dev', text: expect.stringContaining('/x/status#') });
+  });
+
   it.skipIf(!available)('goes with a text the app names, given apart from its values', async () => {
     const id = await job();
     await w.insert('messages', { kind: 'job_ready_text', status: 'queued', customer_id: 1, job_id: id });
@@ -359,7 +448,7 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     });
     await w.h.stageApp(wider);
     const plan = await w.h.inject({ method: 'POST', url: '/apps/plan', payload: { key: 'workshop', version: '1.1.0', connectionId: w.h.connectionId } });
-    expect(plan.json().plan).toMatchObject({ personalStatusPages: [{ page: 'repair', title: { 'en-US': 'Your repair' }, shows: [{ 'en-US': 'Pickup address' }] }], publicWider: [{ ref: 'repair', columns: ['jobs.pickup_address'] }] });
+    expect(plan.json().plan).toMatchObject({ personalStatusPages: [{ page: 'repair', title: { 'en-US': 'Your repair' }, shows: [{ label: { 'en-US': 'Pickup address' }, column: 'jobs.pickup_address' }] }], publicWider: [{ ref: 'repair', columns: ['jobs.pickup_address'] }] });
     const token = await w.copy(1);
     const refused = await w.h.inject({ method: 'POST', url: '/apps/workshop/update', payload: {} });
     expect(refused.statusCode).toBe(422);

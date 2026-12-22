@@ -11275,6 +11275,10 @@
     "status": "mt",
     "srcHash": "72affe3382bb"
   },
+  "common.statusLink.byHandOnly": {
+    "status": "mt",
+    "srcHash": "76f08a7d18f1"
+  },
   "common.statusLink.copied": {
     "status": "mt",
     "srcHash": "25bda22a3388"
@@ -11282,6 +11286,10 @@
   "common.statusLink.copiedBy": {
     "status": "mt",
     "srcHash": "14d458eadc3f"
+  },
+  "common.statusLink.copiedOnly": {
+    "status": "mt",
+    "srcHash": "dd2ce2e2886c"
   },
   "common.statusLink.copy": {
     "status": "mt",
@@ -11710,6 +11718,10 @@
   "common.team.statusLinks.end": {
     "status": "mt",
     "srcHash": "1679184cdba5"
+  },
+  "common.team.statusLinks.endAny": {
+    "status": "mt",
+    "srcHash": "56212f71b2b0"
   },
   "common.team.statusLinks.why": {
     "status": "mt",

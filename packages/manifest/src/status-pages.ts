@@ -13,7 +13,9 @@
  *  - a secret, a code, a staff member, a file, a place on the map and a link
  *    to another row are never shown;
  *  - a column holding personal data is shown only when its entry says so
- *    (`personal: true`), and the install names it to the owner;
+ *    (`personal: true`), and the install names it to the owner. A name that
+ *    reads as personal counts as personal here even where the column says
+ *    otherwise (`rules.personal: false`): that mark is for staff's screens;
  *  - a table whose rows are private, read by name, logged or special has no
  *    page at all;
  *  - a link ends: some days after a moment of the row (`until`), and never
@@ -129,6 +131,12 @@ export function neverOnStatusPage(column: Pick<Column, 'type' | 'role' | 'rules'
   return null;
 }
 
+/** Whether a status page takes a column for personal data: marked so, or named so, whatever `rules.personal: false` says. */
+function personalHere(table: StatusTable, ref: string): boolean {
+  const columns = table.columns.map((one) => (one.rules?.['personal'] === false ? { ...one, rules: { ...one.rules, personal: undefined } } : one));
+  return personalColumn({ ref: table.ref, columns } as never, ref) !== null;
+}
+
 /** The columns a page reads aloud, each with its table: what a member of staff must be able to read to hand the link out. */
 export function statusPageColumns(page: StatusPage): { table: string; column: string }[] {
   const shown = (table: string, entries: readonly StatusShown[]) => entries.flatMap((entry) => [entry.column, ...(entry.to === undefined ? [] : [entry.to])].map((column) => ({ table, column })));
@@ -142,10 +150,9 @@ export function statusPageColumns(page: StatusPage): { table: string; column: st
 
 /** The personal columns the pages of a manifest show to whoever holds a link, by page: what the owner is told before an install or an update. */
 export function statusPersonal(m: { statusPages?: readonly StatusPage[] | undefined }): { page: string; table: string; column: string }[] {
-  return (m.statusPages ?? []).flatMap((page) => [
-    ...(page.show ?? []).filter((entry) => entry.personal === true).map((entry) => ({ page: page.id, table: page.table, column: entry.column })),
-    ...(page.lines?.show ?? []).filter((entry) => entry.personal === true).map((entry) => ({ page: page.id, table: page.lines!.table, column: entry.column })),
-  ]);
+  const marked = (page: string, table: string, entries: readonly StatusShown[]) =>
+    entries.filter((entry) => entry.personal === true).flatMap((entry) => [entry.column, ...(entry.to === undefined ? [] : [entry.to])].map((column) => ({ page, table, column })));
+  return (m.statusPages ?? []).flatMap((page) => [...marked(page.id, page.table, page.show ?? []), ...(page.lines === undefined ? [] : marked(page.id, page.lines.table, page.lines.show))]);
 }
 
 /** Everything wrong with the status pages of a manifest. */
@@ -182,7 +189,7 @@ export function statusPageIssues(m: StatusManifest, index: TableIndex): Referenc
       if (found === undefined) return issue(path, `"${table}.${ref}" is not a column`);
       const never = neverOnStatusPage(found);
       if (never !== null) return issue(path, `"${table}.${ref}" is ${never}, and a status page never shows one`);
-      if (!marked && personalColumn(tables.get(table) as never, ref) !== null) {
+      if (!marked && personalHere(tables.get(table)!, ref)) {
         issue(path, `"${table}.${ref}" holds personal data, and whoever holds the link reads the page: leave it out, or say "personal": true and the owner is told at install`);
       }
     };
@@ -198,7 +205,7 @@ export function statusPageIssues(m: StatusManifest, index: TableIndex): Referenc
 
     if (closed(page.table, ['table'])) return;
     const steps = column(page.table, page.steps.column, ['steps', 'column'], (c) => c.type === 'enum', 'a choice of states');
-    if (steps !== undefined && personalColumn(tables.get(page.table) as never, page.steps.column) !== null) issue(['steps', 'column'], `"${page.table}.${page.steps.column}" holds personal data: it is no step of a page anyone with the link reads`);
+    if (steps !== undefined && personalHere(tables.get(page.table)!, page.steps.column)) issue(['steps', 'column'], `"${page.table}.${page.steps.column}" holds personal data: it is no step of a page anyone with the link reads`);
     const taken = new Set<string>();
     for (const part of ['path', 'stopped'] as const) {
       (page.steps[part] ?? []).forEach((step, s) => {
@@ -238,6 +245,38 @@ export function statusLinkColumn(m: Pick<StatusManifest, 'statusPages' | 'outbox
   return { column: links[0]![1] };
 }
 
+/**
+ * Whoever holds the link reads the page, so a message carries it only to an
+ * address the page's row holds or one of its people does. What can be told
+ * from the manifest is refused here; the rest as the message goes.
+ */
+function addressIssues(m: StatusManifest, entry: StatusLinkKind, index: Pick<TableIndex, 'column'>): { of: 'kind' | 'page'; message: string }[] {
+  const box = m.outbox!;
+  const page = m.statusPages!.find((one) => one.id === entry.page)!;
+  const columns = m.requiredSchema?.tables.find((table) => table.ref === page.table)?.columns ?? [];
+  const ofRow = (table: string | undefined) => table !== undefined && (table === page.table || columns.some((column) => column.type === 'fk' && column.references === table));
+  const out: { of: 'kind' | 'page'; message: string }[] = [];
+  const producers = (box.producers ?? []).filter((producer) => producer.kind === entry.kind);
+  let toPerson = producers.length === 0;
+  for (const producer of producers) {
+    if (producer.staff !== undefined || (producer.recipient !== undefined && 'setting' in producer.recipient)) {
+      out.push({ of: 'kind', message: `"${entry.kind}" goes to ${producer.staff !== undefined ? 'staff' : 'an address a setting holds'}, and a status link goes only to the person its row is about` });
+    } else if (producer.recipient !== undefined) {
+      const holds = index.column(box.table, producer.link)?.references;
+      if (!ofRow(holds)) out.push({ of: 'page', message: `"${entry.kind}" goes to an address of "${holds ?? producer.link}", which "${page.table}" does not link to: its status link would go to somebody the page is not about` });
+    } else toPerson = true;
+  }
+  if (!toPerson) return out;
+  const { recipient } = box;
+  const back = recipient.fallback === undefined ? undefined : index.column(box.table, recipient.fallback.via)?.references;
+  if (!ofRow(recipient.table) && !ofRow(back)) {
+    out.push({ of: 'page', message: `"${page.table}" does not link to "${recipient.table}", where the outbox reads the address: the status link of "${entry.kind}" would go to somebody the page is not about` });
+  } else if (recipient.table !== page.table && ofRow(recipient.table) && page.person === undefined) {
+    out.push({ of: 'page', message: `"${page.id}" says no "person": name the link of "${page.table}" to "${recipient.table}", so that a link stops when the row is given to somebody else` });
+  }
+  return out;
+}
+
 function statusLinkIssues(m: StatusManifest, index: TableIndex): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
   const box = m.outbox;
@@ -249,6 +288,7 @@ function statusLinkIssues(m: StatusManifest, index: TableIndex): ReferenceIssue[
     if (box!.kinds[entry.kind] === undefined) issue('kind', `"${entry.kind}" is not one of the outbox's kinds`);
     const found = statusLinkColumn(m, entry, index);
     if ('why' in found) issue(entry.link === undefined ? 'page' : 'link', found.why);
+    else for (const why of addressIssues(m, entry, index)) issue(why.of, why.message);
     // A text is read on a locked screen and kept by the carrier, and its number may be somebody else's by now.
     const personal = box!.channels?.[entry.kind] === 'sms' ? statusPersonal({ statusPages: (m.statusPages ?? []).filter((page) => page.id === entry.page) }) : [];
     if (personal.length > 0) {

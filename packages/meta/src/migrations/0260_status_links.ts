@@ -19,6 +19,7 @@ import type { Kysely } from 'kysely';
 
 import type { ColumnHelpers } from '../columns.js';
 import { metaTable } from '../prefix.js';
+import { createIndexUnlessMade } from './probe.js';
 
 export const STATUS_LINK_CONNECTION_WIDTH = 64;
 export const STATUS_LINK_INSTALL_WIDTH = 64;
@@ -46,6 +47,8 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('created_by', c.str(STATUS_LINK_BY_WIDTH))
     .addPrimaryKeyConstraint('pk_adminium_status_links', ['install_id', 'page', 'row_key'])
     .execute();
+  // Asked by a row's key at every row made and deleted.
+  await createIndexUnlessMade(db, c.dialect, 'idx_adminium_status_links_row', metaTable('status_links'), ['connection_id', 'table_name', 'row_key']);
   await db.schema
     .createTable(metaTable('status_link_copies'))
     .ifNotExists()

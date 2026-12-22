@@ -1789,11 +1789,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The status page a private link opens (`status/`): its page, the staff's link, and the links of a deleted row.
   const statusReads = { meta, viewFor: (connectionId: string, locale?: string) => factsViewFor(meta, connectionId, locale), data: (connectionId: string) => manager.data(connectionId) };
   app.decorate('statusLinks', {
-    onRowDeleted: async (connectionId: string, tableName: string, rowKey: string) => {
+    endForKey: async (connectionId: string, tableName: string, rowKey: string) => {
       try {
         await statusLinksRepo(meta).endForRow(connectionId, tableName, rowKey);
       } catch (error) {
-        app.log.warn({ err: error, connectionId, tableName }, 'a deleted row kept its status link');
+        app.log.warn({ err: error, connectionId, tableName }, 'a row that was deleted or made anew kept a status link');
       }
     },
   });

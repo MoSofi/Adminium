@@ -13,6 +13,8 @@ import StatusLinkPanel from './StatusLinkPanel.js';
 const LINK = `https://bikes.example/x/status#${'a'.repeat(32)}`;
 const record = { connection: 'c1', table: 'main.repairs', row: '7' };
 const page = { owner: 'workshop', page: 'repair', title: 'Your repair' };
+/** When the link ends, as the server says; null for somebody who may not read the day. */
+let endsAt: string | null = '2027-11-04T10:00:00.000Z';
 let calls: { method: string; url: string; body: unknown }[];
 let clipboard: ReturnType<typeof vi.fn>;
 let restore: () => void;
@@ -31,7 +33,7 @@ beforeEach(() => {
       calls.push({ method, url, body: init?.body === undefined || init.body === null ? null : JSON.parse(String(init.body)) });
       if (url.includes('/copies')) return Promise.resolve(jsonResponse(200, { data: [{ user: 'u1', name: 'Ivy Sandoval', at: '2026-11-04T10:00:00.000Z' }] }));
       if (url.endsWith('/end')) return Promise.resolve(jsonResponse(200, { data: { ended: true } }));
-      return Promise.resolve(jsonResponse(200, { data: { link: LINK, endsAt: '2027-11-04T10:00:00.000Z' } }));
+      return Promise.resolve(jsonResponse(200, { data: { link: LINK, endsAt } }));
     }),
   );
 });
@@ -70,6 +72,14 @@ describe('a record\'s status page', () => {
     expect(((await screen.findByRole('textbox', { name: 'Private link' })) as HTMLInputElement).value).toBe(LINK);
   });
 
+  it('names no end to somebody who may not read the day', async () => {
+    endsAt = null;
+    const user = draw();
+    await user.click(await screen.findByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByText('Copied.')).toBeTruthy();
+    endsAt = '2027-11-04T10:00:00.000Z';
+  });
+
   it('asks before a new link and before an ended one', async () => {
     const user = draw();
     await user.click(await screen.findByRole('button', { name: 'New link…' }));
@@ -95,7 +105,7 @@ describe('the install check', () => {
   it('names what a status page shows of people, and says nothing when it shows none', () => {
     const { container, rerender } = render(<StatusPagesCard pages={[]} />);
     expect(container.textContent).toBe('');
-    rerender(<StatusPagesCard pages={[{ page: 'repair', title: { 'en-US': 'Your repair', 'de-DE': 'Ihre Reparatur' }, shows: [{ 'en-US': 'Name' }, { 'en-US': 'Address' }] }]} />);
-    expect(screen.getByTestId('personal-status-pages').textContent).toContain('Your repair: Name and Address');
+    rerender(<StatusPagesCard pages={[{ page: 'repair', title: { 'en-US': 'Your repair', 'de-DE': 'Ihre Reparatur' }, shows: [{ label: { 'en-US': 'Name' }, column: 'jobs.rider' }, { label: { 'en-US': 'Address' }, column: 'jobs.address' }] }]} />);
+    expect(screen.getByTestId('personal-status-pages').textContent).toContain('Your repair: Name (jobs.rider) and Address (jobs.address)');
   });
 });

@@ -2057,7 +2057,8 @@ export default {
     "statusLinks": {
       "end": "終止 {name} 複製的 {count, plural, other {# 個狀態頁面連結}}",
       "why": "{name} 仍可能開啟這些連結。已傳送訊息中的連結也會失效；下一則訊息會產生新連結。",
-      "confirm": "終止連結"
+      "confirm": "終止連結",
+      "endAny": "終止 {name} 複製的所有狀態頁面連結"
     }
   },
   "invoices": {
@@ -2642,7 +2643,9 @@ export default {
     "renewConfirm": "產生新連結",
     "endTitle": "終止此連結？",
     "endBody": "它立即失效，已傳送訊息中的連結也一樣。",
-    "endConfirm": "終止連結"
+    "endConfirm": "終止連結",
+    "copiedOnly": "已複製。",
+    "byHandOnly": "請複製此連結。"
   },
   "signOutKept": {
     "title": "登出並遺失未傳送的內容？",

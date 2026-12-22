@@ -926,8 +926,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     async function keepChildRemovals(request: FastifyRequest, ctx: DataContext, events: readonly ChildEvent[]): Promise<void> {
       const by = actorOfRequest(request);
       for (const event of events) {
+        // Its status links end, and those a row of the same key left behind.
+        if (event.action !== 'update' && app.hasDecorator('statusLinks')) await app.statusLinks.endForKey(ctx.connectionId, event.table.id, rowKeyOf(event.table, event.pk as Row));
         if (event.action !== 'delete') continue;
-        if (event.row !== null && app.hasDecorator('statusLinks')) await app.statusLinks.onRowDeleted(ctx.connectionId, event.table.id, rowKeyOf(event.table, event.row));
         if (!keepsRemoved(event.table)) continue;
         await keepRemoved(meta, { connectionId: ctx.connectionId, table: event.table, rows: [{ pk: event.pk, before: event.row }], reason: null, actor: by, view: ctx.view }, (error) => request.log.warn({ err: error }, 'removals: a removed child row could not be kept'));
       }
@@ -2177,7 +2178,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         if (entry.action === 'create') await keepRemoved(meta, { connectionId: entry.connectionId, table, rows: changed.filter((row) => row.record !== null).map((row) => ({ pk: row.pk, before: row.record })), reason: null, actor: by, view: undone.view }, warnKept);
         // The key of a row that is gone may be given to another: its status links end.
         const gone = [...(entry.action === 'create' ? changed.flatMap((row) => (row.record === null ? [] : [{ of: table, row: row.record }])) : []), ...undoneChildren.flatMap((moved) => (moved.action === 'delete' ? moved.rows.map((row) => ({ of: moved.target.table, row: row.record })) : []))];
-        if (app.hasDecorator('statusLinks')) for (const one of gone) await app.statusLinks.onRowDeleted(entry.connectionId, one.of.id, rowKeyOf(one.of, one.row));
+        if (app.hasDecorator('statusLinks')) for (const one of gone) await app.statusLinks.endForKey(entry.connectionId, one.of.id, rowKeyOf(one.of, one.row));
         for (const moved of undoneChildren) {
           const pks = moved.rows.map((row) => Object.fromEntries(moved.target.table.primaryKey.map((c) => [c, row.record[c]])));
           if (moved.action === 'create') await forgetRemoved(meta, entry.connectionId, moved.target.table, pks);

@@ -38,7 +38,7 @@ function OnePage({ record, page, named, canChange }: { record: StatusLinkRecord;
   const queryClient = useQueryClient();
   const copies = useQuery(statusCopiesQuery(record, page));
   const [asking, setAsking] = useState<'renew' | 'end' | null>(null);
-  const [given, setGiven] = useState<{ link: string; endsAt: string; copied: boolean } | null>(null);
+  const [given, setGiven] = useState<{ link: string; endsAt: string | null; copied: boolean } | null>(null);
   const [ended, setEnded] = useState(false);
   const act = useMutation({
     mutationFn: async (what: 'copy' | 'renew' | 'end') => {
@@ -85,9 +85,13 @@ function OnePage({ record, page, named, canChange }: { record: StatusLinkRecord;
         {given === null ? null : (
           <>
             <p>
-              {given.copied
-                ? t('statusLink.copied', 'Copied. The link works until {date} at the latest.', { date: day(given.endsAt) })
-                : t('statusLink.byHand', 'Copy this link. It works until {date} at the latest.', { date: day(given.endsAt) })}
+              {given.endsAt === null
+                ? given.copied
+                  ? t('statusLink.copiedOnly', 'Copied.')
+                  : t('statusLink.byHandOnly', 'Copy this link.')
+                : given.copied
+                  ? t('statusLink.copied', 'Copied. The link works until {date} at the latest.', { date: day(given.endsAt) })
+                  : t('statusLink.byHand', 'Copy this link. It works until {date} at the latest.', { date: day(given.endsAt) })}
             </p>
             {given.copied ? null : <Input readOnly value={given.link} aria-label={t('statusLink.link', 'Private link')} onFocus={(event) => event.currentTarget.select()} />}
           </>

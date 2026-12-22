@@ -42,8 +42,8 @@ export const statusCopiesQuery = (record: StatusLinkRecord, page: StatusLinkPage
     retry: false,
   });
 
-export async function takeStatusLink(record: StatusLinkRecord, page: StatusLinkPage, renew: boolean): Promise<{ link: string; endsAt: string }> {
-  return (await api.post<{ data: { link: string; endsAt: string } }>(renew ? `${ROOT}/renew` : ROOT, named(record, page))).data;
+export async function takeStatusLink(record: StatusLinkRecord, page: StatusLinkPage, renew: boolean): Promise<{ link: string; endsAt: string | null }> {
+  return (await api.post<{ data: { link: string; endsAt: string | null } }>(renew ? `${ROOT}/renew` : ROOT, named(record, page))).data;
 }
 
 export async function endStatusLink(record: StatusLinkRecord, page: StatusLinkPage): Promise<boolean> {

@@ -97,7 +97,13 @@ export function statusLinksRepo(meta: MetaDb) {
       return Number(gone.numDeletedRows) > 0;
     },
 
-    /** Ends every link of a deleted row, whichever page it was on: its key may be given to another row. */
+    /** Ends one link by its hash: never the one put in its place since. How many. */
+    async endHash(tokenHash: string): Promise<number> {
+      const gone = await db.deleteFrom(table).where('tokenHash', '=', tokenHash).executeTakeFirst();
+      return Number(gone.numDeletedRows);
+    },
+
+    /** Ends every link of a row's key, whichever page it was on: the key may be given to another row. */
     async endForRow(connectionId: string, tableName: string, rowKey: string): Promise<number> {
       const gone = await db.deleteFrom(table).where('connectionId', '=', connectionId).where('tableName', '=', tableName).where('rowKey', '=', rowKey).executeTakeFirst();
       return Number(gone.numDeletedRows);

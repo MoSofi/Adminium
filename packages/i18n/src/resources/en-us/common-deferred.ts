@@ -711,7 +711,8 @@ export default {
     "statusLinks": {
       "end": "End the {count, plural, one {# status page link} other {# status page links}} {name} copied",
       "why": "{name} could still open them. Messages already sent with them stop working too; the next message makes a new link.",
-      "confirm": "End the links"
+      "confirm": "End the links",
+      "endAny": "End any status page links {name} copied"
     }
   },
   "quietHours": {
@@ -2249,7 +2250,9 @@ export default {
     "renewConfirm": "Make a new link",
     "endTitle": "End this link?",
     "endBody": "It stops working now, also in messages already sent.",
-    "endConfirm": "End the link"
+    "endConfirm": "End the link",
+    "copiedOnly": "Copied.",
+    "byHandOnly": "Copy this link."
   },
   "signOutKept": {
     "title": "Sign out and lose what was not sent?",

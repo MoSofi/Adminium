@@ -38,6 +38,8 @@ export function workshopWithStages(change: (doc: Doc) => void = () => undefined)
   const parts = doc['requiredSchema'].tables.find((table: Doc) => table['ref'] === 'parts');
   parts.columns.push({ ref: 'stage', type: 'enum', enum: ['ordered', 'here'], default: 'ordered', rules: { enumLabels: { labels: { ordered: { 'en-US': 'On order', 'de-DE': 'Bestellt' }, here: { 'en-US': 'Arrived', 'de-DE': 'Eingetroffen' } } } } });
   doc['statusPages'][0].lines.show.push({ column: 'stage', label: { 'en-US': 'State', 'de-DE': 'Stand' } });
+  // The page closes by a moment it does not show, which not everybody may read.
+  delete doc['statusPages'][0].steps.path[3].at;
   doc['modules'] = [{ id: 'parts-list', label: { 'en-US': 'Parts' }, default: 'on' }];
   parts.module = 'parts-list';
   doc['roles'].push({ key: 'greeter', name: 'Greeter', permissions: ['table:@jobs:read', 'table:@parts:read', 'page:@workshop-jobs:view'], limits: { jobs: { readable: doc['requiredSchema'].tables.find((table: Doc) => table['ref'] === 'jobs').columns.map((column: Doc) => String(column['ref'])).filter((ref: string) => ref !== 'total') } } });

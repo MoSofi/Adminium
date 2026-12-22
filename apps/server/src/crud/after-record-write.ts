@@ -298,9 +298,10 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
   if (event.action === 'delete' && event.before !== null && app.hasDecorator('shippingRows')) {
     await app.shippingRows.onRowDeleted(event.connectionId, event.table.id, rowKeyOf(event.table, event.before));
   }
-  // For the same reason its status links end: the next row of that key is somebody else's. Never throws.
-  if (event.action === 'delete' && event.before !== null && app.hasDecorator('statusLinks')) {
-    await app.statusLinks.onRowDeleted(event.connectionId, event.table.id, rowKeyOf(event.table, event.before));
+  // For the same reason its status links end: the next row of that key is somebody else's. Asked again as a row is
+  // made, for one that went where nobody heard of it (a parent deleted in the database took it along). Never throws.
+  if (event.action !== 'update' && app.hasDecorator('statusLinks')) {
+    await app.statusLinks.endForKey(event.connectionId, event.table.id, rowKeyOf(event.table, event.entity.pk as Row));
   }
   // An app's emails are queued whether or not any rule exists; the producers never throw.
   if (app.hasDecorator('outbox')) await app.outbox.onRecordEvent(event);

@@ -16,7 +16,8 @@
  *   no harm, and a link read twice is read twice.
  * - The page is in no search engine (`noindex`), sends no referrer, is kept
  *   by no cache and stands in no frame.
- * - A genuine link is counted by itself, a made-up one by network address.
+ * - A genuine link is counted by itself, a made-up one by network: an IPv6
+ *   network's addresses count as one.
  *
  * Tagged `public`: hidden with every other page strangers open.
  */
@@ -30,6 +31,7 @@ import { auditExempt } from '../../audit/coverage.js';
 import { formsReach, type FormsReachFacts } from '../../forms/reach.js';
 import { strangerBusiness } from '../../forms/view.js';
 import { offeredLanguages, publicI18n } from '../../i18n/public-words.js';
+import { rateAddress } from '../../public-api/limiter.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import { STATUS_PATH, STATUS_TOKEN, statusTokenHash } from '../../status/links.js';
 import { readStatus, type StatusReadDeps } from '../../status/live.js';
@@ -57,12 +59,13 @@ export function statusDoorRoutes(deps: StatusDoorDeps): FastifyPluginAsync {
   const { meta } = deps;
   const open = async (request: FastifyRequest): Promise<boolean> => (await formsReach(meta, deps, request)).state === 'reachable';
 
-  /** A link that was really made is counted by itself. Null, for anything else, counts by network address. */
-  const subject = async (request: FastifyRequest): Promise<string | null> => {
+  /** A link that was really made is counted by itself, anything else by the network it comes from. */
+  const subject = async (request: FastifyRequest): Promise<string> => {
+    const network = `net:${rateAddress(request.ip)}`;
     const token = (request.body as { token?: unknown } | null | undefined)?.token;
-    if (typeof token !== 'string' || !STATUS_TOKEN.test(token)) return null;
+    if (typeof token !== 'string' || !STATUS_TOKEN.test(token)) return network;
     const hash = statusTokenHash(token);
-    return (await statusLinksRepo(meta).byHash(hash)) === null ? null : hash;
+    return (await statusLinksRepo(meta).byHash(hash)) === null ? network : hash;
   };
 
   const door: FastifyPluginAsyncZod = async (app) => {

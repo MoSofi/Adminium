@@ -2057,7 +2057,8 @@ export default {
     "statusLinks": {
       "end": "终止 {name} 复制的 {count, plural, other {# 个状态页面链接}}",
       "why": "{name} 仍可能打开这些链接。已发送消息中的链接也会失效；下一条消息会生成新链接。",
-      "confirm": "终止链接"
+      "confirm": "终止链接",
+      "endAny": "终止 {name} 复制的所有状态页面链接"
     }
   },
   "invoices": {
@@ -2642,7 +2643,9 @@ export default {
     "renewConfirm": "生成新链接",
     "endTitle": "终止此链接？",
     "endBody": "它立即失效，已发送消息中的链接也一样。",
-    "endConfirm": "终止链接"
+    "endConfirm": "终止链接",
+    "copiedOnly": "已复制。",
+    "byHandOnly": "请复制此链接。"
   },
   "signOutKept": {
     "title": "退出登录并丢失未发送的内容？",

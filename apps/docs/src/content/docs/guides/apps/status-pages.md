@@ -63,8 +63,9 @@ manifest lists is shown, and some things cannot be listed at all:
 - a secret, a code, a member of staff, a file, a place on the map, or a link to another row;
 - anything of a table that is private, read only by the people it names, read-logged or special;
 - **personal data, unless the entry says `"personal": true`**. A customer's name or address is
-  refused without it. With it, the owner reads what the page shows of people before they install,
-  and an update that would show more asks first.
+  refused without it, also where the column itself says `"personal": false`: that mark is for
+  staff's screens. With it, the owner reads what the page shows of people, column by column, before
+  they install, and an update that would show more asks first.
 
 Say `person`, the link to whose row it is, wherever the table has one. If the row is ever given to
 another person, the old link stops.
@@ -85,6 +86,12 @@ Adminium makes the link as the message goes. Every message about one row carries
 message whose link would open nothing is not sent, and its row says why: the row is gone, the page
 has closed, or the server has no public address.
 
+The link goes only to an address the row's own people hold: the address on the row itself, or on
+the row of its `person`. So the page's table must link to the table the outbox reads the address
+from, and name that link as `person`. A message somebody typed another address into, one to an
+address from the settings or to staff, and one to the person the row belonged to before, is not sent
+with a link. A test mail to staff shows where the link would be, and it opens nothing.
+
 A **text** may carry the link too, to a page that shows no personal data. A text is read on a
 locked screen and kept by the carrier, so a page with a `personal` entry is refused for a text.
 
@@ -94,7 +101,7 @@ locked screen and kept by the carrier, so a page with a `personal` entry is refu
   it (30 when left out). While the moment is empty the link works on: a repair that is finished and
   not yet collected keeps its page.
 - No link works for more than a year after it was made.
-- The link ends at once when the row is deleted, when staff end it or make a new one, and when the
+- The link ends at once when the row is deleted or given to another person, when staff end it or make a new one, and when the
   app or add-on is removed. While it is switched off, its links open nothing.
 
 A link that has ended, a wrong one and one that never existed all open the same page, "This link
@@ -110,7 +117,7 @@ page shows:
 - **End link…** stops it.
 
 The part says who copied the link that works now, and when. When somebody leaves, **People** offers
-to end all the links that person copied, as you suspend or delete their account. The next message
+to end all the links that person copied, right after their account is closed. The next message
 about such a row makes a new link.
 
 Copying, renewing and ending are in the audit log. The link itself never is.

@@ -1818,8 +1818,9 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const { manifest, connectionId, names } = input;
     // What a status page would newly show of people to whoever holds a link, against the version that runs here.
     const status = async (next: Manifest): Promise<PublicWidening[]> => {
-      const running = (await manifests.listByKey(next.key)).find((one) => one.row.connectionId === connectionId);
-      return running === undefined ? [] : statusWidenings(running.document, next);
+      // Against each copy that runs here: which one is updated is not said, and an ask too many beats one left out.
+      const running = (await manifests.listByKey(next.key)).filter((one) => one.row.connectionId === connectionId);
+      return statusWidenings(running.map((one) => one.document), next);
     };
     const pages = await status(manifest);
     const access = deps.publicAccess;

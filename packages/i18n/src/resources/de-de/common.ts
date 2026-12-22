@@ -2057,7 +2057,8 @@ export default {
     "statusLinks": {
       "end": "{count, plural, one {# Link zu einer Statusseite} other {# Links zu Statusseiten}} beenden, die {name} kopiert hat",
       "why": "{name} könnte sie weiter öffnen. Auch in schon gesendeten Nachrichten funktionieren sie dann nicht mehr; die nächste Nachricht erstellt einen neuen Link.",
-      "confirm": "Links beenden"
+      "confirm": "Links beenden",
+      "endAny": "Links zu Statusseiten beenden, die {name} kopiert hat"
     }
   },
   "invoices": {
@@ -2642,7 +2643,9 @@ export default {
     "renewConfirm": "Neuen Link erstellen",
     "endTitle": "Diesen Link beenden?",
     "endBody": "Er funktioniert ab sofort nicht mehr, auch nicht in schon gesendeten Nachrichten.",
-    "endConfirm": "Link beenden"
+    "endConfirm": "Link beenden",
+    "copiedOnly": "Kopiert.",
+    "byHandOnly": "Kopieren Sie diesen Link."
   },
   "signOutKept": {
     "title": "Abmelden und nicht Gesendetes verlieren?",

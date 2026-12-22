@@ -64,7 +64,7 @@ const NAMED: NamedRows = {
   private: true,
 };
 
-function installFetch(named: NamedRows = NAMED, copiedLinks = 0) {
+function installFetch(named: NamedRows = NAMED, copiedLinks: number | null = 0) {
   const calls: { key: string; body: unknown }[] = [];
   vi.stubGlobal(
     'fetch',
@@ -78,7 +78,7 @@ function installFetch(named: NamedRows = NAMED, copiedLinks = 0) {
         return Promise.resolve(jsonResponse(200, { people: [me, dana, sam].map((one) => ({ id: one.id, name: one.name, sample: false })) }));
       }
       if (/^GET \/api\/v1\/users\/usr_[a-z]+\/rows$/.test(key)) return Promise.resolve(jsonResponse(200, named));
-      if (url.startsWith('/api/v1/status-links/copied-by/')) return Promise.resolve(jsonResponse(200, { data: { links: copiedLinks } }));
+      if (url.startsWith('/api/v1/status-links/copied-by/')) return Promise.resolve(copiedLinks === null ? jsonResponse(500, { error: { code: 'INTERNAL', message: 'down' } }) : jsonResponse(200, { data: { links: copiedLinks } }));
       if (key.startsWith('GET /api/v1/users')) return Promise.resolve(jsonResponse(200, { users: [me, ivy, dana, sam, leo], nextCursor: null, counts: { active: 4, invited: 0, suspended: 1, sample: 0 } }));
       if (key === 'GET /api/v1/roles') return Promise.resolve(jsonResponse(200, { roles: [] }));
       if (method !== 'GET') return Promise.resolve(jsonResponse(200, method === 'DELETE' && url.includes('/users/') ? { ok: true, permanent: true, user: null } : url.endsWith('/rows/hand-over') ? named : SALES));
@@ -290,7 +290,17 @@ describe('suspending a person rows still name', () => {
     const dialog = await openSuspend(dana);
     expect((await dialog.findByTestId('team-copied-links')).textContent).toContain('End the 3 status page links Dana Whitlock copied');
     await userEvent.click(dialog.getByTestId('team-suspend-confirm'));
-    await waitFor(() => expect(calls.map((call) => call.key)).toEqual(['POST /api/v1/status-links/copied-by/usr_dana/end', 'DELETE /api/v1/users/usr_dana']));
+    // One call: the server ends them once the account is closed, so none is copied in between.
+    await waitFor(() => expect(calls.map((call) => call.key)).toEqual(['DELETE /api/v1/users/usr_dana?endLinks=true']));
+  });
+
+  it('offers to end them too when how many there are could not be read', async () => {
+    const calls = installFetch({ total: 0, unreadable: [], named: [], private: false }, null);
+    renderTeam();
+    const dialog = await openSuspend(dana);
+    expect((await dialog.findByTestId('team-copied-links')).textContent).toContain('End any status page links Dana Whitlock copied');
+    await userEvent.click(dialog.getByTestId('team-suspend-confirm'));
+    await waitFor(() => expect(calls.map((call) => call.key)).toEqual(['DELETE /api/v1/users/usr_dana?endLinks=true']));
   });
 
   it('may leave the rows where they are: a suspension that hands nothing on', async () => {

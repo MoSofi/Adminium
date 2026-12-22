@@ -2057,7 +2057,8 @@ export default {
     "statusLinks": {
       "end": "Afslut {count, plural, one {# link til en statusside} other {# links til statussider}}, som {name} har kopieret",
       "why": "{name} kan ellers stadig åbne dem. De holder også op med at virke i beskeder, der allerede er sendt; den næste besked laver et nyt link.",
-      "confirm": "Afslut linkene"
+      "confirm": "Afslut linkene",
+      "endAny": "Afslut links til statussider, som {name} har kopieret"
     }
   },
   "invoices": {
@@ -2642,7 +2643,9 @@ export default {
     "renewConfirm": "Lav et nyt link",
     "endTitle": "Afslut dette link?",
     "endBody": "Det holder op med at virke nu, også i beskeder, der allerede er sendt.",
-    "endConfirm": "Afslut linket"
+    "endConfirm": "Afslut linket",
+    "copiedOnly": "Kopieret.",
+    "byHandOnly": "Kopiér dette link."
   },
   "signOutKept": {
     "title": "Log ud og mist det, der ikke er sendt?",

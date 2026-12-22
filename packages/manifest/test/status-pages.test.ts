@@ -76,6 +76,16 @@ describe('a status page', () => {
     expect(said(doc)).toEqual([]);
     expect(statusPersonal(doc)).toEqual([{ page: 'repair', table: 'jobs', column: 'pickup_address' }]);
     expect(statusPersonal(workshop())).toEqual([]);
+    // A mark that quiets the guess on staff's screens does not quiet it here, and a window's end is named too.
+    expect(
+      changed((d) => {
+        table(d, 'jobs')['columns'].find((c: Doc) => c['ref'] === 'pickup_address')['rules'] = { personal: false };
+        page(d)['show'].push({ column: 'pickup_address', label: en('Where') });
+      }),
+    ).toContain('"jobs.pickup_address" holds personal data');
+    const span = workshop();
+    page(span)['show'][3].personal = true;
+    expect(statusPersonal(span).map((one) => one.column)).toEqual(['from_at', 'to_at']);
     // Lines are read by the same people.
     expect(changed((d) => page(d)['lines'].show.push({ column: 'phone', label: en('Phone') }))).toContain('"parts.phone" is not a column');
     expect(
@@ -126,6 +136,29 @@ describe('a message that carries the link', () => {
         for (const entry of doc['outbox'].statusLinks) entry.link = 'job';
       }),
     ).toBe('');
+  });
+
+  it('goes only to somebody the page is about', () => {
+    // The page's rows link to nobody the outbox writes to.
+    const apart = (doc: Doc) => {
+      table(doc, 'jobs')['columns'].find((c: Doc) => c['ref'] === 'customer_id')['references'] = 'parts';
+      delete page(doc)['person'];
+    };
+    expect(changed(apart)).toContain('"jobs" does not link to "customers", where the outbox reads the address');
+    expect(changed((doc) => delete page(doc)['person'])).toContain('"repair" says no "person": name the link of "jobs" to "customers"');
+    // A page nobody sends needs none.
+    const quiet = workshop();
+    delete page(quiet)['person'];
+    delete quiet['outbox'].statusLinks;
+    quiet['emailTemplates'].shift();
+    quiet['textTemplates'][0].locales['en-US'].body = '{{appName}}: your bike is ready.';
+    quiet['outbox'].kinds.job_ready = 'workshop-thanks';
+    expect(said(quiet)).toEqual([]);
+    const producer = { kind: 'job_ready', link: 'job_id', onCreate: { table: 'jobs' } };
+    expect(changed((doc) => (doc['outbox'].producers = [producer]))).toBe('');
+    const setting = changed((doc) => (doc['outbox'].producers = [{ ...producer, recipient: { setting: { table: 'customers', column: 'email' } } }]));
+    expect(setting).toContain('"job_ready" goes to an address a setting holds, and a status link goes only to the person its row is about');
+    expect(changed((doc) => (doc['outbox'].producers = [{ ...producer, staff: { user: { table: 'jobs', column: 'mechanic_id' } } }]))).toContain('"job_ready" goes to staff');
   });
 
   it('prints it, and no other message does', () => {

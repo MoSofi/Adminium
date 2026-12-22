@@ -10,7 +10,7 @@ page shows:
 - **End link…** stops it.
 
 The part says who copied the link that works now, and when. When somebody leaves, **People** offers
-to end all the links that person copied, as you suspend or delete their account. The next message
+to end all the links that person copied, right after their account is closed. The next message
 about such a row makes a new link.
 
 Copying, renewing and ending are in the audit log. The link itself never is.

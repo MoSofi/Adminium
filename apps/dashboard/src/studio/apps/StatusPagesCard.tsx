@@ -2,7 +2,8 @@
 /**
  * The install check's word on a package whose status pages show personal
  * data (a name, an address) to whoever holds a row's private link: said
- * before anyone agrees, page by page, by the labels the page shows.
+ * before anyone agrees, page by page: the label the page shows, and the
+ * column it really is.
  */
 import { Eye } from 'lucide-react';
 
@@ -13,7 +14,7 @@ import { manifestWords, namesList } from './addOnWords.js';
 export interface PersonalStatusPage {
   page: string;
   title: Record<string, string>;
-  shows: Record<string, string>[];
+  shows: { label: Record<string, string>; column: string }[];
 }
 
 export function StatusPagesCard({ pages }: { pages: readonly PersonalStatusPage[] }) {
@@ -27,7 +28,7 @@ export function StatusPagesCard({ pages }: { pages: readonly PersonalStatusPage[
       <p className="mt-1 text-[12px] leading-[1.5] text-fg-muted">{t('studio:statusPages.body', 'Anyone who has the private link of a record sees this, without an account:')}</p>
       <ul className="mt-1 list-disc ps-5 text-[12px] leading-[1.5] text-fg-muted">
         {pages.map((page, index) => (
-          <li key={index}>{t('studio:statusPages.line', '{page}: {fields}', { page: manifestWords(page.title), fields: namesList(page.shows.map((label) => manifestWords(label))) })}</li>
+          <li key={index}>{t('studio:statusPages.line', '{page}: {fields}', { page: manifestWords(page.title), fields: namesList(page.shows.map((one) => `${manifestWords(one.label)} (${one.column})`)) })}</li>
         ))}
       </ul>
     </section>

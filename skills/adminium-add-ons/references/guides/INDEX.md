@@ -57,10 +57,10 @@
 | `references/guides/emails--upgrading.md` | Upgrading | 1762 |
 | `references/guides/status-pages--overview.md` | A status page by private link | 516 |
 | `references/guides/status-pages--what-the-page-shows.md` | What the page shows | 1914 |
-| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 902 |
-| `references/guides/status-pages--send-the-link.md` | Send the link | 818 |
-| `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 752 |
-| `references/guides/status-pages--what-staff-do.md` | What staff do | 776 |
+| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1012 |
+| `references/guides/status-pages--send-the-link.md` | Send the link | 1296 |
+| `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 779 |
+| `references/guides/status-pages--what-staff-do.md` | What staff do | 773 |
 | `references/guides/status-pages--what-keeps-the-link-private.md` | What keeps the link private | 723 |
 | `references/guides/postings--overview.md` | Rows that post into an add-on's ledger | 874 |
 | `references/guides/postings--a-posting.md` | A posting | 1971 |

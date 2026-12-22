@@ -58,7 +58,7 @@ const rowBody = tableQuery
   })
   .strict();
 const pagesReply = z.object({ data: z.array(z.object({ owner: z.string(), page: z.string(), title: z.string() })) });
-const linkReply = z.object({ data: z.object({ link: z.string(), endsAt: z.string() }) });
+const linkReply = z.object({ data: z.object({ link: z.string(), /** Null for somebody who may not read the column the page closes by. */ endsAt: z.string().nullable() }) });
 const copiesReply = z.object({ data: z.array(z.object({ user: z.string(), name: z.string().nullable(), at: z.string() })) });
 const countReply = z.object({ data: z.object({ links: z.number() }) });
 const userParams = z.object({ user: z.string().min(1).max(64) });
@@ -82,6 +82,13 @@ export function statusLinkRoutes(deps: StatusReadDeps & { secret: string }): Fas
         if (shown.some((column) => column?.masked === true) && !(await canReadPii(request, live.connectionId, table.id))) return false;
       }
       return true;
+    }
+
+    /** Whether this person may read the moment the page closes by: the day a link ends tells it. */
+    async function readsEnd(request: FastifyRequest, live: LiveStatusPage): Promise<boolean> {
+      const column = (await readViewFor(request, live.view)).table(live.table.id).columns.get(live.page.until.after);
+      if (column === undefined || column.unreadable === true) return false;
+      return column.masked !== true || (await canReadPii(request, live.connectionId, live.table.id));
     }
 
     /** Whether every line under a row is one this person reads. */
@@ -137,7 +144,7 @@ export function statusLinkRoutes(deps: StatusReadDeps & { secret: string }): Fas
       if (by !== null) await statusLinksRepo(deps.meta).noteCopy(statusTokenHash(given.token), by, nowOf());
       // Never the link: whoever reads the log would hold it.
       await app.rbac.audit(request, { category: 'settings', action: renew ? 'status-link.renew' : 'status-link.copy', changes: { after: { page: live.page.id, table: live.table.id, row: rowKeyOf(live.table, row), made: given.made } } });
-      return { data: { link: statusUrl(origin, given.token), endsAt: new Date(given.endsAt).toISOString() } };
+      return { data: { link: statusUrl(origin, given.token), endsAt: (await readsEnd(request, live)) ? new Date(given.endsAt).toISOString() : null } };
     }
 
     app.get('/status-links/pages', { preHandler: app.requireAuth, schema: { querystring: tableQuery, response: { 200: pagesReply } } }, async (request) => {

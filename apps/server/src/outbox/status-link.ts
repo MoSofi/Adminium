@@ -8,6 +8,11 @@
  * old mail still opens. A message whose link would open nothing (the row is
  * gone, the page is off or has closed, the server has no public address) is
  * not sent, and its row says why.
+ *
+ * Whoever holds the link reads the page, so it goes only to an address the
+ * row's own people hold: the person the page names, or the row itself. A
+ * message to an address somebody typed (their own), to a setting's, or to
+ * somebody the row belonged to before, is not sent either.
  */
 import { statusLinkColumn, type Outbox, type StatusLinkKind, type StatusPage } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
@@ -19,12 +24,14 @@ import type { Row } from '../crud/mask.js';
 import { fetchByPk } from '../crud/records.js';
 import { storedPublicOrigin } from '../email/door-reach.js';
 import { giveStatusLink, STATUS_PATH, statusUrl } from '../status/links.js';
-import { statusPageFor } from '../status/pages.js';
+import { statusPageFor, type LiveStatusPage } from '../status/pages.js';
+import { referenced } from './recipient.js';
 
 export const STATUS_LINK_SKIPS = {
   noRow: 'Not sent: the message names no row its status link could open',
   off: 'Not sent: the status page its link opens is switched off',
   closed: 'Not sent: the status page of its row has closed',
+  otherAddress: 'Not sent: a status link goes only to the address of the person its row names',
   noOrigin: 'Not sent: this server has no public address for the status link (set it in Settings)',
 } as const;
 
@@ -39,6 +46,21 @@ export function statusLinkKind(manifest: unknown, kind: string): StatusLinkKind 
   return (manifest as StatusManifest).outbox?.statusLinks?.find((entry) => entry.kind === kind);
 }
 
+/** The row that holds the address a message goes to. */
+export interface AddressHolder {
+  table: string;
+  id: unknown;
+}
+
+/** Whether a row holding the address is the page's own row, or one of its people: the one the page names, else one the row links. */
+function isOfRow(view: SnapshotView, live: LiveStatusPage, row: Row, holder: AddressHolder): boolean {
+  const same = (held: unknown) => held !== null && held !== undefined && String(held) === String(holder.id);
+  if (holder.table === live.table.id) return same(row[live.table.primaryKey[0]!]);
+  const { person } = live.page;
+  if (person !== undefined && referenced(view, live.table.id, person) === holder.table) return same(row[person]);
+  return view.model.relations.some((relation) => relation.through === null && relation.from.tableId === live.table.id && relation.from.columns.length === 1 && relation.to.tableId === holder.table && same(row[relation.from.columns[0]!]));
+}
+
 /** The status link one message carries, or why it is not sent. */
 export async function statusLinkFor(
   ctx: { meta: MetaDb; secret: string; db: Kysely<SourceDatabase>; view: SnapshotView; now: number },
@@ -47,6 +69,8 @@ export async function statusLinkFor(
     manifest: unknown;
     entry: StatusLinkKind;
     message: Row;
+    /** Every row the address was read from; none for one somebody typed, or a setting's. */
+    holders: readonly AddressHolder[];
     /** A test of the mail, sent to staff: it says where the link would be, and opens nobody's page. */
     rehearsal: boolean;
   },
@@ -62,6 +86,7 @@ export async function statusLinkFor(
   if (live === null) return { skip: STATUS_LINK_SKIPS.off };
   const row = await fetchByPk(ctx.db, live.table, { [live.table.primaryKey[0]!]: key });
   if (row === undefined) return { skip: STATUS_LINK_SKIPS.noRow };
+  if (input.holders.length === 0 || !input.holders.every((holder) => isOfRow(ctx.view, live, row, holder))) return { skip: STATUS_LINK_SKIPS.otherAddress };
   const given = await giveStatusLink({ meta: ctx.meta, secret: ctx.secret, now: ctx.now }, live, row, { by: null });
   return given === null ? { skip: STATUS_LINK_SKIPS.closed } : { link: statusUrl(origin, given.token) };
 }

@@ -8,8 +8,9 @@ manifest lists is shown, and some things cannot be listed at all:
 - a secret, a code, a member of staff, a file, a place on the map, or a link to another row;
 - anything of a table that is private, read only by the people it names, read-logged or special;
 - **personal data, unless the entry says `"personal": true`**. A customer's name or address is
-  refused without it. With it, the owner reads what the page shows of people before they install,
-  and an update that would show more asks first.
+  refused without it, also where the column itself says `"personal": false`: that mark is for
+  staff's screens. With it, the owner reads what the page shows of people, column by column, before
+  they install, and an update that would show more asks first.
 
 Say `person`, the link to whose row it is, wherever the table has one. If the row is ever given to
 another person, the old link stops.

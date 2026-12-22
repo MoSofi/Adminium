@@ -1893,7 +1893,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     if (status !== undefined && reads.has(STATUS_LINK_VARIABLE)) {
       const secret = deps.secret ?? emailRuntimeSecret();
       if (secret === null || secret === undefined || secret === '') return { status: 'failed', error: 'Email is not set up on this server' };
-      const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now }, { installId: box.row.manifestId, manifest, entry: status, message: row, rehearsal: rehearser !== null });
+      const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now }, { installId: box.row.manifestId, manifest, entry: status, message: row, holders: holder === null ? [] : [holder], rehearsal: rehearser !== null });
       if ('skip' in made) return { status: 'skipped', error: sentence(made.skip) };
       vars[STATUS_LINK_VARIABLE] = made.link;
     }
@@ -2429,7 +2429,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     if (status !== undefined && reads.has(STATUS_LINK_VARIABLE)) {
       const secret = deps.secret ?? emailRuntimeSecret();
       if (secret === null || secret === undefined || secret === '') return { status: 'failed', error: TEXT_NOT_CHECKED };
-      const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now }, { installId: box.row.manifestId, manifest, entry: status, message: row, rehearsal: false });
+      const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now }, { installId: box.row.manifestId, manifest, entry: status, message: row, holders: addressed.byColumn !== undefined ? [addressed.byColumn] : addressed.address === null ? [] : (addressed.numberOf ?? []), rehearsal: false });
       if ('skip' in made) return { status: 'skipped', error: sentence(made.skip) };
       statusLink = made.link;
     }
