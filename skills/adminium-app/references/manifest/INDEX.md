@@ -44,7 +44,7 @@
 | `references/manifest/requiredschema--states-4.md` | requiredSchema — States (part 4) | 7411 |
 | `references/manifest/requiredschema--states-5.md` | requiredSchema — States (part 5) | 5796 |
 | `references/manifest/requiredschema--buttons-on-a-record.md` | requiredSchema — Buttons on a record | 3020 |
-| `references/manifest/requiredschema--a-place-booked-by-what-a-person-holds.md` | requiredSchema — A place booked by what a person holds | 7323 |
+| `references/manifest/requiredschema--a-place-booked-by-what-a-person-holds.md` | requiredSchema — A place booked by what a person holds | 7311 |
 | `references/manifest/requiredschema--a-place-booked-by-what-a-person-holds-2.md` | requiredSchema — A place booked by what a person holds (part 2) | 6378 |
 | `references/manifest/requiredschema--postings.md` | requiredSchema — Postings | 4714 |
 | `references/manifest/requiredschema--a-price-an-add-on-lowers.md` | requiredSchema — A price an add-on lowers | 3110 |
