@@ -4,7 +4,7 @@
  * installer on SQLite, Postgres and MySQL: what the manifest may say of a
  * file's size, the store of rules keeps too.
  */
-import { FILE_COLUMN_MAX_BYTES, FILE_COLUMN_MEDIA_MAX_BYTES, MEDIA_LARGE_FLOOR } from '@adminium/manifest';
+import { FILE_COLUMN_MAX_BYTES, FILE_COLUMN_MEDIA_MAX_BYTES, MEDIA_LARGE_FLOOR, MEDIA_PLAY_KINDS } from '@adminium/manifest';
 import { overridePatchSchema, overridesRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -44,13 +44,21 @@ function films(): Record<string, unknown> {
 }
 
 describe('the most a file column may take', () => {
-  const kept = (maxBytes: number, upload?: number) =>
-    overridePatchSchema.safeParse({ op: 'column.file', value: { accept: ['mp4'], maxBytes, ...(upload === undefined ? {} : { upload: { kinds: ['mp4'], maxBytes: upload } }) } }).success;
+  const kept = (maxBytes: number, upload?: number, accept: readonly string[] = ['mp4']) =>
+    overridePatchSchema.safeParse({ op: 'column.file', value: { accept, maxBytes, ...(upload === undefined ? {} : { upload: { kinds: ['mp4'], maxBytes: upload } }) } }).success;
 
   it('is the same for the manifest and the store of rules', () => {
     expect([kept(FILE_COLUMN_MEDIA_MAX_BYTES), kept(FILE_COLUMN_MEDIA_MAX_BYTES + 1)]).toEqual([true, false]);
     // What a guest uploads stays within the smaller one.
     expect([kept(FILE_COLUMN_MEDIA_MAX_BYTES, FILE_COLUMN_MAX_BYTES), kept(FILE_COLUMN_MEDIA_MAX_BYTES, FILE_COLUMN_MAX_BYTES + 1)]).toEqual([true, false]);
+  });
+
+  it('is the smaller one in the store too, where the column takes anything but films and recordings', () => {
+    for (const kind of MEDIA_PLAY_KINDS) expect(kept(FILE_COLUMN_MEDIA_MAX_BYTES, undefined, [kind]), kind).toBe(true);
+    for (const accept of [['jpeg'], ['mp4', 'jpeg'], ['pdf'], ['mp4', 'vtt']]) {
+      expect(kept(FILE_COLUMN_MAX_BYTES + 1, undefined, accept), accept.join()).toBe(false);
+      expect(kept(FILE_COLUMN_MAX_BYTES, undefined, accept), accept.join()).toBe(true);
+    }
   });
 });
 
