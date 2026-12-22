@@ -216,6 +216,11 @@ describe.each(LEGS)('a family — %s', (dialect, available) => {
     await f.h.rows(`insert into customers (id, name, email) values (41, 'Other Tim', 'tim@example.com')`);
     expect((await open(tim.token)).statusCode).toBe(410);
     expect((await row('customers', 3))['email']).toBeNull();
+    // The guardian isn't told that it is somebody's: it waits until its day, or until they take it back.
+    const line = async () => (await links(s.gus)).following.find((one) => one.person.key === '3') as { loginAsked?: { to: string } } | undefined;
+    expect((await line())!.loginAsked).toMatchObject({ to: 't•••@e•••.com' });
+    expect((await f.g.request('DELETE', '/guardians/children/3/login', { session: s.gus })).statusCode).toBe(200);
+    expect((await line())!.loginAsked).toBeUndefined();
   });
 
   it.skipIf(!available)('somebody invited by address reaches nothing, and no answer or list says whose it is', async () => {
