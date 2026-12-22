@@ -121,7 +121,9 @@ describe('syncing the configured databases', () => {
   it('stores a failing database in error, keeps going, and connects it once it works', async () => {
     const [failed] = await sync({ main: 'sqlite:./later.db' });
     expect(failed).toMatchObject({ kind: 'created', ok: false });
-    expect(err.join('\n')).toContain('could not connect');
+    // The file is what is wrong, so the file is what is named.
+    expect(err.join('\n')).toContain(`Database "main": there is no file at ${join(dir, 'later.db')}.`);
+    expect(err.join('\n')).not.toContain('could not connect');
     expect((await manager.connections.findByProjectKey('main'))?.status).toBe('error');
 
     makeShop(join(dir, 'later.db'));

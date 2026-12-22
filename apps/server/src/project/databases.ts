@@ -24,7 +24,7 @@ import { isAbsolute, resolve } from 'node:path';
 
 import { snapshotsRepo, type MetaDb } from '@adminium/meta';
 
-import { maskDsn, parseDsn } from '../connections/dsn.js';
+import { maskDsn, missingSqliteFile, parseDsn } from '../connections/dsn.js';
 import { runIntrospection } from '../connections/introspect.js';
 import { testOutcome, type ConnectionManager } from '../connections/manager.js';
 import { runGeneration } from '../generate/run.js';
@@ -139,7 +139,11 @@ export async function syncProjectDatabases(opts: SyncProjectDatabasesOptions): P
           log(`Database "${key}": the URL changed, now ${masked}.`);
         }
         await manager.connections.recordTestResult(connectionId, testOutcome(summary), at);
-        if (!summary.ok) {
+        // A SQLite path with nothing at it is the file's fault, not a connection's: the file is named. A refusal says its own reason.
+        const absent = summary.ok || summary.error?.code === 'REFUSED' ? null : missingSqliteFile(url);
+        if (absent !== null) {
+          warn(`Database "${key}": there is no file at ${absent}. Put the database there, or correct its path in .env (or adminium.config.ts). Adminium started anyway; the next start tries again.`);
+        } else if (!summary.ok) {
           const reason = summary.error?.hint
             ? `${summary.error.message} (${summary.error.hint})`
             : (summary.error?.message ?? 'the connection test failed');

@@ -33,9 +33,9 @@ const DSN = 'postgres://app:secret@db.internal:5432/shop';
 const OTHER_DSN = 'postgres://app:secret@db.internal:5432/shop_corrected';
 
 /** Minimal adapter: `testDsn` only calls create/test/probeCapabilities/close. */
-function stubProvider(outcome: { ok: boolean; message?: string; hint?: string | null }) {
+function stubProvider(outcome: { ok: boolean; message?: string; hint?: string | null; dialect?: 'sqlite' }) {
   return {
-    dialect: 'postgres',
+    dialect: outcome.dialect ?? 'postgres',
     create: () => ({
       test: async () =>
         outcome.ok
@@ -70,7 +70,7 @@ interface Harness {
   seed: (dsn?: string) => ReturnType<typeof seedSourceConnection>;
 }
 
-function harness(outcome: { ok: boolean; message?: string; hint?: string | null }): Harness {
+function harness(outcome: { ok: boolean; message?: string; hint?: string | null; dialect?: 'sqlite' }): Harness {
   const meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
   const registry = new AdapterRegistry<AdapterProvider>();
   registry.register(stubProvider(outcome));
@@ -191,6 +191,14 @@ describe('answer 2 — a bad DSN does not stop the boot', () => {
     expect(h.lines.err.join('\n')).toContain('Adminium started anyway');
     // Never generated against a database it could not reach.
     expect(vi.mocked(runGeneration)).not.toHaveBeenCalled();
+  });
+
+  it('names the file when a SQLite path has none', async () => {
+    const h = harness({ ok: false, message: 'unable to open database file', dialect: 'sqlite' });
+    await firstRun(h.meta);
+    expect((await h.seed('sqlite:/nowhere/at/all/shop.db')).kind).toBe('failed');
+    expect(h.lines.err.join('\n')).toContain('ADMINIUM_SOURCE_URL names a database file that is not there: /nowhere/at/all/shop.db');
+    expect(h.lines.err.join('\n')).not.toContain('Could not connect');
   });
 
   it('never throws, even with an unmigrated store under --skip-migrate', async () => {
