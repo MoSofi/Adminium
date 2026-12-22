@@ -230,7 +230,7 @@ describe('TeamPage row actions', () => {
 
   it('says in the dialog why a delete was refused', async () => {
     installFetch({
-      [`DELETE /api/v1/users/${colleague.id}?permanent=true`]: () =>
+      [`DELETE /api/v1/users/${colleague.id}?permanent=true&endLinks=true`]: () =>
         jsonResponse(409, { error: { code: 'CONFLICT', message: 'Cannot remove the last Super Admin.' } }),
     });
     renderTeam(adminBootstrap);
@@ -248,7 +248,7 @@ describe('TeamPage row actions', () => {
 
   it('says in the suspend dialog why a suspend was refused', async () => {
     installFetch({
-      [`DELETE /api/v1/users/${colleague.id}`]: () =>
+      [`DELETE /api/v1/users/${colleague.id}?endLinks=true`]: () =>
         jsonResponse(403, { error: { code: 'FORBIDDEN', message: 'Only a Super Admin can change a Super Admin account.' } }),
     });
     renderTeam(adminBootstrap);

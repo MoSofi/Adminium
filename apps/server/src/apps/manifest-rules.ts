@@ -245,7 +245,7 @@ export interface RulesResult {
 }
 
 /** One label out of a manifest's `text | {bcp47: text}`: the store keeps one. */
-function oneLabel(value: unknown): string | undefined {
+export function oneLabel(value: unknown): string | undefined {
   if (typeof value === 'string') return value;
   if (typeof value === 'object' && value !== null) {
     const labels = value as Record<string, string>;

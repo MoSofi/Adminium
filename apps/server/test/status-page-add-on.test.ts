@@ -6,7 +6,7 @@
  * their own; and the page goes with the add-on, not with the app it is
  * attached to.
  */
-import { manifestsRepo, settingsRepo } from '@adminium/meta';
+import { manifestsRepo, optionListsRepo, settingsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { STATUS_PAGES_FLOOR } from '@adminium/manifest';
@@ -78,6 +78,18 @@ describe.each(LEGS)('an add-on\'s status page — %s', (dialect, available) => {
     });
     // Nothing of the row the page does not list: its driver, its margin, its run.
     for (const kept of ['margin', w.people.dana, 'run_id', 'Stop 1']) expect(read.body).not.toContain(kept);
+  });
+
+  it.skipIf(!available)('shows a word of a shared list the owner changed as they wrote it, in every language', async () => {
+    const lists = optionListsRepo(w.h.meta);
+    const list = (await lists.findByKey('deliveries-left-with'))!;
+    await lists.update(list.key, { items: list.items.map((item) => (item.value === 'neighbour' ? { ...item, label: 'Next door' } : item)) });
+    try {
+      const read = await open(await link('lena', 1), 'de-DE');
+      expect(read.json().status.show).toEqual([{ label: 'Abgegeben', value: { kind: 'text', value: 'Next door' } }]);
+    } finally {
+      await lists.update(list.key, { items: list.items });
+    }
   });
 
   it.skipIf(!available)('hands a link out only to somebody who reads the stop, and every line under it', async () => {

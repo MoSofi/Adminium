@@ -12,6 +12,7 @@ import { connectionTenantConfig, optionListsRepo, statusLinksRepo } from '@admin
 import { localeFromTag } from '@adminium/i18n';
 import type { Kysely } from 'kysely';
 
+import { oneLabel, storedLabel } from '../apps/manifest-rules.js';
 import { resolveColumnOptions } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
@@ -70,12 +71,12 @@ async function linesOf(live: LiveStatusPage, row: Row, db: Kysely<SourceDatabase
 }
 
 /** The words of the tables' choices, as the view resolved them for one language, and those of the lists they share. */
-async function choiceWords(deps: StatusReadDeps, tables: readonly ResolvedTable[], locale: string): Promise<ChoiceWord> {
+async function choiceWords(deps: StatusReadDeps, tables: readonly ResolvedTable[], lists: LiveStatusPage['lists'], locale: string): Promise<ChoiceWord> {
   const words = new Map<string, string>();
   for (const table of tables) {
     for (const column of table.table.columns) {
       const { options } = column;
-      const items = options === undefined ? [] : 'values' in options ? options.values : await itemsOf(deps, options.list, locale);
+      const items = options === undefined ? [] : 'values' in options ? options.values : await itemsOf(deps, options.list, lists, locale);
       for (const item of items) if (item.label !== undefined && item.label !== '') words.set(JSON.stringify([table.id, column.name, item.value]), item.label);
       for (const [value, label] of Object.entries(column.enumLabels ?? {})) words.set(JSON.stringify([table.id, column.name, value]), label);
     }
@@ -83,10 +84,16 @@ async function choiceWords(deps: StatusReadDeps, tables: readonly ResolvedTable[
   return (tableId, column, value) => words.get(JSON.stringify([tableId, column, value]));
 }
 
-async function itemsOf(deps: StatusReadDeps, list: string, locale: string): Promise<{ value: string; label?: string | undefined }[]> {
+/** A shared list's words. It is stored in one language, so a word the owner left as it came is read from the manifest, in the reader's. */
+async function itemsOf(deps: StatusReadDeps, list: string, lists: LiveStatusPage['lists'], locale: string): Promise<{ value: string; label?: string | undefined }[]> {
   const stored = await optionListsRepo(deps.meta).findByKey(list);
-  const read = stored === null ? null : resolveColumnOptions({ values: stored.items }, locale);
-  return read !== null && 'values' in read ? read.values : [];
+  if (stored === null) return [];
+  const values = stored.items.map((item) => {
+    const came = lists.get(list)?.find((one) => one.value === item.value)?.label;
+    return came !== undefined && oneLabel(came) === item.label ? { ...item, label: storedLabel(came) } : item;
+  });
+  const read = resolveColumnOptions({ values }, locale);
+  return 'values' in read ? read.values : [];
 }
 
 /** What a link shows, or null: the one door's whole answer about the row. */
@@ -103,7 +110,7 @@ export async function readStatus(deps: StatusReadDeps, token: unknown, reader: {
   // The same page with its choices' words in the reader's language.
   const locale = localeFromTag(language);
   const said = (bcp47(locale) === language ? await statusPageFor(deps, { installId: live.installId, page: live.page.id }, locale) : null) ?? live;
-  const choice = await choiceWords(deps, [said.table, ...(said.lines === null ? [] : [said.lines])], locale);
+  const choice = await choiceWords(deps, [said.table, ...(said.lines === null ? [] : [said.lines])], said.lists, locale);
   return {
     language,
     languages: languages.length === 0 ? ['en-US'] : languages,

@@ -13,6 +13,7 @@
 import { statusPagesSchema, type StatusPage } from '@adminium/manifest';
 import { appTablesRepo, manifestsRepo, realTableOf, type InstalledManifest, type MetaDb } from '@adminium/meta';
 
+import { listKeyFor } from '../apps/manifest-rules.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { loadAppParts, partIsOn } from '../rbac/app-parts.js';
 
@@ -41,6 +42,14 @@ export interface LiveStatusPage {
   view: SnapshotView;
   table: ResolvedTable;
   lines: ResolvedTable | null;
+  /** The lists its manifest brings, by the key they are stored under: a stored list keeps one language, the manifest all of them. */
+  lists: ReadonlyMap<string, readonly ListWord[]>;
+}
+
+/** One value of a manifest's list, with its label as the manifest writes it. */
+export interface ListWord {
+  value: string;
+  label?: string | Record<string, string> | undefined;
 }
 
 /** A table with one key column that anybody may be shown a row of; null for every other. */
@@ -59,7 +68,7 @@ function openTable(view: SnapshotView, real: string): ResolvedTable | null {
 /** Every page of one install that is live now. */
 async function pagesOf(deps: StatusPagesDeps, install: InstalledManifest, locale?: string): Promise<LiveStatusPage[]> {
   const { id, manifestKey: owner, connectionId, status, kind } = install.row;
-  const document = install.document as { statusPages?: unknown; requiredSchema?: { tables?: { ref: string; module?: string }[] } } | null;
+  const document = install.document as { statusPages?: unknown; optionLists?: Record<string, { values?: readonly ListWord[] }>; requiredSchema?: { tables?: { ref: string; module?: string }[] } } | null;
   if (connectionId === null || status !== 'installed' || document?.statusPages === undefined) return [];
   // An add-on switched off everywhere it is attached to is off; one that stands on its own is attached to nothing.
   if (kind === 'add-on' && install.attachments.length > 0 && install.attachments.every((attachment) => attachment.disabledAt !== null)) return [];
@@ -74,12 +83,13 @@ async function pagesOf(deps: StatusPagesDeps, install: InstalledManifest, locale
     if (record === undefined || !partIsOn(parts, document.requiredSchema?.tables?.find((one) => one.ref === ref)?.module)) return null;
     return openTable(view, realTableOf(record));
   };
+  const lists = new Map(Object.entries(document.optionLists ?? {}).map(([name, list]) => [listKeyFor(owner, name), list.values ?? []]));
   return read.data.flatMap((page) => {
     const table = tableOf(page.table);
     if (table === null) return [];
     const lines = page.lines === undefined ? null : tableOf(page.lines.table);
     // A part that is off takes its lines off the page; the page itself stays.
-    return [{ installId: id, owner, connectionId, page, view, table, lines }];
+    return [{ installId: id, owner, connectionId, page, view, table, lines, lists }];
   });
 }
 
