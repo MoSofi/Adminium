@@ -188,6 +188,25 @@ out of every role's `writable`.
 
 Reference: [Files in a column](/reference/manifest/#files-in-a-column).
 
+## A page a customer opens with a private link
+
+`statusPages` gives a row a page that says how far it is, and `outbox.statusLinks` puts its link in
+a mail or a text as `{{status_link}}`:
+
+```json
+"statusPages": [{
+  "id": "repair", "table": "jobs", "title": { "en-US": "Your repair" },
+  "steps": { "column": "state", "path": [
+    { "in": ["working"], "label": { "en-US": "On the stand" } },
+    { "in": ["ready"], "label": { "en-US": "Ready to collect" }, "at": "ready_at" }
+  ] },
+  "until": { "after": "collected_at" }
+}]
+```
+
+Guide: [A status page by private link](/guides/apps/status-pages/). Reference:
+[Status pages](/reference/manifest/#status-pages).
+
 ## Add a dashboard page
 
 One file per page, in `manifest/pages/`. A page is a `template` over one of the app's tables.

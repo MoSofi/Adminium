@@ -1,0 +1,127 @@
+---
+title: A status page by private link
+description: How an app or an add-on gives each repair, order or delivery a page its customer opens with a private link and no account, what the page shows, how the link reaches the customer, when it ends, and what staff do with it.
+---
+
+"Is my bike ready?" "Where is my delivery?" An app or an add-on can give each row of a table a page
+that answers. The customer opens it with a private link, on any phone, with no account. Adminium
+draws the page and serves it at `/x/status`: neither an app nor an add-on ships a screen for it.
+It needs Adminium 0.4.10.
+
+The page only shows. Nobody changes, pays or approves anything on it.
+
+## What the page shows
+
+The manifest names a table, the steps of one of its choice columns, and the few values the page
+shows. This is a repair:
+
+```json title="manifest.json"
+"statusPages": [
+  {
+    "id": "repair",
+    "table": "jobs",
+    "title": { "en-US": "Your repair", "de-DE": "Ihre Reparatur" },
+    "steps": {
+      "column": "state",
+      "path": [
+        { "in": ["waiting"], "label": { "en-US": "Booked in" } },
+        { "in": ["working", "testing"], "label": { "en-US": "On the stand" } },
+        { "in": ["ready"], "label": { "en-US": "Ready to collect" }, "at": "ready_at" },
+        { "in": ["collected"], "label": { "en-US": "Collected" }, "at": "collected_at" }
+      ],
+      "stopped": [{ "in": ["cancelled"], "label": { "en-US": "Cancelled" } }]
+    },
+    "show": [
+      { "column": "bike", "label": { "en-US": "Bike" } },
+      { "column": "total", "label": { "en-US": "Price" } },
+      { "column": "from_at", "to": "to_at", "label": { "en-US": "Pickup window" } }
+    ],
+    "lines": {
+      "table": "parts", "via": "job_id",
+      "show": [{ "column": "name", "label": { "en-US": "Part" } }, { "column": "state", "label": { "en-US": "State" } }]
+    },
+    "language": "language",
+    "person": "customer_id",
+    "until": { "after": "collected_at", "days": 30 }
+  }
+]
+```
+
+The page shows the business's name and logo, the title, the steps with the one it stands at, the
+values, and the lines. A value that is empty is left out. A state no step names (a draft) shows no
+step as reached. A choice is shown by its label in the reader's language, on the row and in a line
+alike.
+
+The reader sees the page in the language the row's `language` column names, or else in their
+browser's, and can change it. Times are on the business's clock.
+
+## What it never shows
+
+Whoever holds the link reads the page: a mail is forwarded, a phone is borrowed. So only what the
+manifest lists is shown, and some things cannot be listed at all:
+
+- a secret, a code, a member of staff, a file, a place on the map, or a link to another row;
+- anything of a table that is private, read only by the people it names, read-logged or special;
+- **personal data, unless the entry says `"personal": true`**. A customer's name or address is
+  refused without it. With it, the owner reads what the page shows of people before they install,
+  and an update that would show more asks first.
+
+Say `person`, the link to whose row it is, wherever the table has one. If the row is ever given to
+another person, the old link stops.
+
+## Send the link
+
+An outbox names the kinds of message that carry the link, and their templates print
+`{{status_link}}`:
+
+```json
+"outbox": {
+  "links": { "job": "job_id" },
+  "statusLinks": [{ "kind": "job_ready", "page": "repair" }]
+}
+```
+
+Adminium makes the link as the message goes. Every message about one row carries the same link. A
+message whose link would open nothing is not sent, and its row says why: the row is gone, the page
+has closed, or the server has no public address.
+
+A **text** may carry the link too, to a page that shows no personal data. A text is read on a
+locked screen and kept by the carrier, so a page with a `personal` entry is refused for a text.
+
+## When a link ends
+
+- `until` names a moment of the row, such as `collected_at`. The link works for `days` days after
+  it (30 when left out). While the moment is empty the link works on: a repair that is finished and
+  not yet collected keeps its page.
+- No link works for more than a year after it was made.
+- The link ends at once when the row is deleted, when staff end it or make a new one, and when the
+  app or add-on is removed. While it is switched off, its links open nothing.
+
+A link that has ended, a wrong one and one that never existed all open the same page, "This link
+doesn't work any more".
+
+## What staff do
+
+The record page of such a row has a **Status page** part, for somebody who may read everything the
+page shows:
+
+- **Copy link** puts the row's link on the clipboard, for a chat or a phone call.
+- **New link…** makes a new one. The old one stops, also in messages already sent.
+- **End link…** stops it.
+
+The part says who copied the link that works now, and when. When somebody leaves, **People** offers
+to end all the links that person copied, as you suspend or delete their account. The next message
+about such a row makes a new link.
+
+Copying, renewing and ending are in the audit log. The link itself never is.
+
+## What keeps the link private
+
+The link's secret is 24 random bytes. It stands behind a `#`, which a browser never sends to a
+server, so it is in no access log and no referrer. Adminium keeps a hash of it to find the row, and
+the secret itself encrypted, to print the same link again. If the server's own key changes, the
+next message or copy makes a new link.
+
+A mail scanner that opens the link changes nothing and uses nothing up. The page asks search
+engines not to list it, no other site can put it in a frame, and the number of tries from one
+address is limited.

@@ -1,0 +1,9 @@
+---
+"@adminium/server": patch
+"@adminium/manifest": patch
+"@adminium/meta": patch
+"@adminium/dashboard": patch
+"@adminium/i18n": patch
+---
+
+An app or an add-on can give each repair, order or delivery a status page that its customer opens with a private link and no account. The page shows how far it is, the few values the package lists and the lines under it, in the reader's language. Mails and texts carry the link, and staff can copy it, renew it or end it on the record. A link ends by itself some days after the row is done, and personal data is shown only where the package says so and the owner is told at install.
