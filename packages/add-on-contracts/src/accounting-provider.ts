@@ -17,6 +17,9 @@
  *    other way.
  *  - `mark` is stored on the document and given back by every read. It is how
  *    the core knows its own document from one a person typed.
+ *  - {@link AccountingProvider.marked} is asked after the server stood still:
+ *    has anything been made in its name that it knows nothing of? Then an old
+ *    copy of it is at work, or it is the old copy.
  *  - Of the error words only `UNAVAILABLE` may mean "perhaps it was saved".
  *    Every other one promises that nothing was.
  *
@@ -107,6 +110,10 @@ export const ACCOUNTING_NUMBER_MAX = 64;
 const documentNumber = line(ACCOUNTING_NUMBER_MAX);
 /** The core's own mark: letters and digits, short enough for any reference field. */
 export const accountingMarkSchema = z.string().regex(/^[A-Z0-9]{8,32}$/);
+/** How the marks of one line to one company all begin. */
+export const accountingMarkStartSchema = z.string().regex(/^[A-Z0-9]{4,32}$/);
+/** The most documents {@link AccountingProvider.marked} names. As many as this means: there may be more. */
+export const ACCOUNTING_MARKED_MAX = 500;
 
 export const accountingTraitsSchema = z
   .object({
@@ -120,6 +127,8 @@ export const accountingTraitsSchema = z
     settleMs: z.number().int().min(0).max(3_600_000),
     /** Whether a day may be written on which money moved and nothing was sold: its sales come to zero. */
     zeroTakings: z.boolean(),
+    /** Whether the service can list what was made or changed since a moment, with its marks, for every kind of document. */
+    findsMarked: z.boolean(),
   })
   .strict();
 export type AccountingTraits = z.infer<typeof accountingTraitsSchema>;
@@ -239,6 +248,8 @@ export const putAnswerSchema = z.object({ saved: heldDocumentSchema }).strict();
 export type PutAnswer = z.infer<typeof putAnswerSchema>;
 export const readAnswerSchema = z.object({ documents: z.array(heldDocumentSchema).max(100) }).strict();
 export type ReadAnswer = z.infer<typeof readAnswerSchema>;
+export const markedAnswerSchema = z.object({ documents: z.array(heldDocumentSchema).max(ACCOUNTING_MARKED_MAX) }).strict();
+export type MarkedAnswer = z.infer<typeof markedAnswerSchema>;
 
 export interface FindInput {
   company: string;
@@ -262,6 +273,14 @@ export interface ReadInput {
   documents: readonly { kind: AccountingDocumentKind; id: string }[];
 }
 
+export interface MarkedInput {
+  company: string;
+  /** What the marks begin with. */
+  mark: string;
+  /** A moment, in UTC (`2026-03-14T08:00:00.000Z`). */
+  since: string;
+}
+
 /** One bookkeeping service, for one account and one operation. */
 export interface AccountingProvider {
   readonly key: string;
@@ -277,6 +296,15 @@ export interface AccountingProvider {
   put(input: PutInput): Promise<AccountingAnswer<PutAnswer>>;
   /** The documents that are still there; a missing one is left out of the answer. */
   read(input: ReadInput): Promise<AccountingAnswer<ReadAnswer>>;
+  /**
+   * Every document of every kind whose mark begins so and that was made since
+   * then, the void ones too. A service that cannot search by mark lists what
+   * was made or changed since, and the provider picks out the marks; ones that
+   * are older and were only changed since may be among them. A list that could
+   * not be read to its end is an error, never a short answer. Asked only where
+   * {@link AccountingTraits.findsMarked}.
+   */
+  marked(input: MarkedInput): Promise<AccountingAnswer<MarkedAnswer>>;
 }
 
 /** What a factory is handed. */
@@ -351,11 +379,12 @@ export const ACCOUNTING_ANSWER_SCHEMAS = {
   find: findAnswerSchema,
   put: putAnswerSchema,
   read: readAnswerSchema,
+  marked: markedAnswerSchema,
 } as const;
 export type AccountingCall = keyof typeof ACCOUNTING_ANSWER_SCHEMAS;
 
 /** The least a service could do: what traits that cannot be read are taken for. */
-const LEAST_TRAITS: AccountingTraits = { numberMax: 20, batch: 1, readsClosed: false, settleMs: 3_600_000, zeroTakings: false };
+const LEAST_TRAITS: AccountingTraits = { numberMax: 20, batch: 1, readsClosed: false, settleMs: 3_600_000, zeroTakings: false, findsMarked: false };
 
 /**
  * A provider whose every question and answer is checked. A document that does
@@ -418,6 +447,10 @@ export function guardAccountingProvider(inner: AccountingProvider, log?: (messag
       if (input.documents.length > traits.batch) return accountingError('REFUSED');
       const asked = new Set(input.documents.map((one) => `${one.kind}:${one.id}`));
       return checked<ReadAnswer>('read', () => inner.read(input), undefined, (answer) => answer.documents.every((one) => asked.has(`${one.kind}:${one.id}`)));
+    },
+    async marked(input) {
+      if (!traits.findsMarked || !accountingMarkStartSchema.safeParse(input.mark).success) return accountingError('REFUSED');
+      return checked<MarkedAnswer>('marked', () => inner.marked(input), undefined, (answer) => answer.documents.every((one) => one.mark?.startsWith(input.mark) === true));
     },
   };
 }

@@ -13,6 +13,7 @@
  *   - every answer parses with the contract's schema, and a refusal is data;
  *   - what was created is found by its number, with its mark and its figures;
  *   - a number finds everything under it: the void ones and the doubles too;
+ *   - what was made since a moment is found by how its mark begins, whatever its kind;
  *   - creating never changes a document that is there;
  *   - the same repeat key makes no second document;
  *   - after every refusal but `UNAVAILABLE`, nothing was created.
@@ -264,6 +265,30 @@ export function accountingConformanceCases(options: AccountingConformanceOptions
     expect(await found(refund)).toMatchObject([{ kind: 'refund', total: credit.total }]);
   });
 
+  always('what carries our mark is found by when it was made, unless the traits say it cannot be', async () => {
+    const provider = make();
+    if (!provider.traits.findsMarked) return refusedWith(await provider.marked({ company, mark: 'CONF', since: new Date().toISOString() }), 'REFUSED');
+    const document = invoice(numbered());
+    const made = [await saved(document)];
+    const total = document.total;
+    made.push(await saved({ ...invoice(numbered()), kind: 'takings', due: null, party: null, money: [{ account: match.money, amount: total }] }));
+    if (options.payments !== false) {
+      made.push(await saved(moved('payment', numbered(), made[0]!.id, total)));
+      const credited = await saved(invoice(numbered()));
+      const note = await saved({ ...invoice(numbered()), kind: 'credit', on: credited.id });
+      made.push(credited, note, await saved(moved('refund', numbered(), note.id, total)));
+    }
+    // An hour back: this machine's clock and the service's are two.
+    const since = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const there = answered('marked', await make().marked({ company, mark: 'CONF', since: since(-1) })).documents;
+    expect(there.map((one) => `${one.kind}:${one.id}`)).toEqual(expect.arrayContaining(made.map((one) => `${one.kind}:${one.id}`)));
+    for (const one of there) expect(one.mark).toMatch(/^CONF/);
+    // Marks that begin otherwise, and a time nothing was made in.
+    expect(answered('marked', await make().marked({ company, mark: 'ZZZZ', since: since(-1) })).documents).toEqual([]);
+    expect(answered('marked', await make().marked({ company, mark: 'CONF', since: since(24) })).documents).toEqual([]);
+    refusedWith(await make().marked({ company: 'conformance-no-such-company', mark: 'CONF', since: since(-1) }), 'COMPANY_MISSING');
+  });
+
   when(options.payments !== false)('a payment on nothing is TARGET_MISSING', async () => {
     const payment = moved('payment', numbered(), 'conformance-none', 100);
     refusedWith(await put(payment), 'TARGET_MISSING');
@@ -276,6 +301,9 @@ export function accountingConformanceCases(options: AccountingConformanceOptions
     await driver.voidOutside!(made.id);
     expect(await found(document)).toMatchObject([{ id: made.id, state: 'void' }]);
     expect(answered('read', await make().read({ company, documents: [{ kind: 'invoice', id: made.id }] })).documents).toMatchObject([{ state: 'void' }]);
+    if (!make().traits.findsMarked) return;
+    const marked = answered('marked', await make().marked({ company, mark: markOf(document.number), since: new Date(Date.now() - 3_600_000).toISOString() })).documents;
+    expect(marked.find((one) => one.id === made.id)).toMatchObject({ state: 'void' });
   });
 
   when(driver.removeOutside)('a deleted document is left out of a read', async () => {

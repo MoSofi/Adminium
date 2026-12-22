@@ -10,6 +10,7 @@
  * comes. Nothing here is secret or kept: a restart empties it.
  */
 import {
+  ACCOUNTING_MARKED_MAX,
   accountingError,
   type AccountingAccount,
   type AccountingAnswer,
@@ -30,7 +31,7 @@ export const DEMO_ACCOUNTING_SUBJECT_PREFIX = 'demo-books:';
 /** How long a repeat key is remembered. After it, the same key is a new question. */
 export const DEMO_REPEAT_KEY_MS = 6 * 60_000;
 export const DEMO_ACCOUNTING_COMPANY = 'demo-company';
-export const DEMO_ACCOUNTING_TRAITS: AccountingTraits = { numberMax: 40, batch: 50, readsClosed: true, settleMs: 0, zeroTakings: true };
+export const DEMO_ACCOUNTING_TRAITS: AccountingTraits = { numberMax: 40, batch: 50, readsClosed: true, settleMs: 0, zeroTakings: true, findsMarked: true };
 
 const ACCOUNTS: readonly AccountingAccount[] = [
   { id: 'acc-sales', code: '200', name: 'Sales', use: 'sales', active: true },
@@ -69,6 +70,8 @@ interface DemoCompany {
   /** The company allows each number once. */
   numbersOnce: boolean;
   documents: HeldDocument[];
+  /** When a document was made or last changed. */
+  changed: Map<string, number>;
   keys: Map<string, { body: string; saved: HeldDocument; at: number }>;
 }
 
@@ -108,7 +111,7 @@ export function createDemoAccountingBackend(options: { now?: () => number; trait
   function company(entry: AccountingCompany): DemoCompany {
     let found = companies.get(entry.id);
     if (found === undefined) {
-      found = { entry, accounts: ACCOUNTS.map((one) => ({ ...one })), taxCodes: TAX_CODES.map((one) => ({ ...one })), closedUntil: null, numbersOnce: true, documents: [], keys: new Map() };
+      found = { entry, accounts: ACCOUNTS.map((one) => ({ ...one })), taxCodes: TAX_CODES.map((one) => ({ ...one })), closedUntil: null, numbersOnce: true, documents: [], changed: new Map(), keys: new Map() };
       companies.set(entry.id, found);
     }
     return found;
@@ -129,9 +132,12 @@ export function createDemoAccountingBackend(options: { now?: () => number; trait
     if (found === undefined) throw new Error(`The demo has no company "${id}".`);
     return found;
   };
+  /** A document a person is about to change. */
   const documentOf = (id: string, document: string): HeldDocument => {
-    const found = heldBy(id).documents.find((one) => one.id === document);
+    const books = heldBy(id);
+    const found = books.documents.find((one) => one.id === document);
     if (found === undefined) throw new Error(`The demo has no document "${document}".`);
+    books.changed.set(document, now());
     return found;
   };
 
@@ -161,6 +167,7 @@ export function createDemoAccountingBackend(options: { now?: () => number; trait
     const { kind, number, day, currency, total, tax, party } = document;
     const made: HeldDocument = { id: next('doc'), kind, number, day, currency, total, tax, party, state: 'live', mark, version: next('v') };
     books.documents.push(made);
+    books.changed.set(made.id, now());
     return made;
   }
 
@@ -211,6 +218,15 @@ export function createDemoAccountingBackend(options: { now?: () => number; trait
       read: (input) =>
         played('read', () =>
           inside(input.company, (books) => ({ documents: books.documents.filter((one) => input.documents.some((asked) => asked.id === one.id && asked.kind === one.kind)).map((one) => ({ ...one })) })),
+        ),
+      marked: (input) =>
+        played('marked', () =>
+          inside(input.company, (books) => ({
+            documents: books.documents
+              .filter((one) => one.mark?.startsWith(input.mark) === true && books.changed.get(one.id)! >= Date.parse(input.since))
+              .slice(0, ACCOUNTING_MARKED_MAX)
+              .map((one) => ({ ...one })),
+          })),
         ),
     };
   }

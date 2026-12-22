@@ -44,7 +44,7 @@ function demoOptions(backend: ReturnType<typeof createDemoAccountingBackend>, na
 accountingProviderConformance(demoOptions(createDemoAccountingBackend(), 'the built-in demo books'));
 
 /** A service of the other sort: one number a look, months it cannot name, numbers it lets repeat. */
-const plain = createDemoAccountingBackend({ traits: { batch: 1, readsClosed: false, numberMax: 21, zeroTakings: false } });
+const plain = createDemoAccountingBackend({ traits: { batch: 1, readsClosed: false, numberMax: 21, zeroTakings: false, findsMarked: false } });
 accountingProviderConformance({ ...demoOptions(plain, 'demo books that can do less'), payments: false, driver: {} });
 
 const invoice: AccountingDocument = {
@@ -136,7 +136,7 @@ describe('the guard around a provider', () => {
 
   it('never lets a document go that does not add up, is too long a number, or has no proper mark', async () => {
     let asked = 0;
-    const provider = broken({ traits: { numberMax: 8, batch: 1, readsClosed: true, settleMs: 0, zeroTakings: false }, put: async () => (asked++, { saved: held }) });
+    const provider = broken({ traits: { numberMax: 8, batch: 1, readsClosed: true, settleMs: 0, zeroTakings: false, findsMarked: false }, put: async () => (asked++, { saved: held }) });
     expect(await provider.put(put({ ...invoice, total: 1 }))).toEqual(accountingError('REFUSED'));
     expect(await provider.put(put({ ...invoice, number: 'INV-12345' }))).toEqual(accountingError('REFUSED'));
     expect(await provider.put({ ...put(invoice), mark: 'x' })).toEqual(accountingError('REFUSED'));
@@ -150,7 +150,7 @@ describe('the guard around a provider', () => {
   });
 
   it('reads as the least it could do when its traits are wrong', () => {
-    expect(broken({ traits: { batch: 'many' } as never }).traits).toEqual({ numberMax: 20, batch: 1, readsClosed: false, settleMs: 3_600_000, zeroTakings: false });
+    expect(broken({ traits: { batch: 'many' } as never }).traits).toEqual({ numberMax: 20, batch: 1, readsClosed: false, settleMs: 3_600_000, zeroTakings: false, findsMarked: false });
   });
 });
 
