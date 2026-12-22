@@ -86,7 +86,7 @@ const peopleByName: PeopleSource = async (query) =>
  * for every user, including the ones who never open that screen.
  *
  * What is NOT lazy is deliberate: the sign-in form, `AppShell`, `HomePage`,
- * `PageRenderer`, `StatePage` and `NotFoundPage` are the first paint. Putting a
+ * `PageRenderer` and `StatePage` are the first paint. Putting a
  * chunk fetch in front of those trades bytes for a blank frame, which is the
  * wrong trade at exactly the moment the app is being judged on speed.
  */

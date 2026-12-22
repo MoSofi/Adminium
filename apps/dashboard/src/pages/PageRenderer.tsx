@@ -52,7 +52,7 @@ import {
   type PagePadding,
   type PageSurfaceWidth,
 } from '../shell/PageSurface.js';
-import { NotFoundPage } from '../states/NotFoundPage.js';
+import { NotFound } from '../states/NotFound.js';
 import { StatePage } from '../states/StatePage.js';
 import { PageHostContext, type PageHost } from './pageHost.js';
 import { DEFAULT_TEMPLATE_SURFACE, templateSurface } from './surfaceDefaults.js';
@@ -92,7 +92,7 @@ export function PageRenderer() {
     );
   }
   // Unknown slug → branded 404 with NO pages round trip.
-  if (item === null) return <NotFoundPage />;
+  if (item === null) return <NotFound />;
   return <PageDocument key={item.pageId} pageId={item.pageId} slug={slug} recordId={recordId} />;
 }
 

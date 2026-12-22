@@ -12,6 +12,7 @@ packages/i18n/
   src/resources/<tag>/<ns>.ts    ← generated mirrors (never edit by hand)
   src/resources/index.ts         ← en-US, bundled statically (fallback text)
   src/resources/lazy.ts          ← per-locale dynamic imports (one Vite chunk each)
+  src/resources/lazy-pages.ts    ← the same for the public pages' words (PAGE_NAMESPACES)
   src/resources/parity.test.ts   ← the parity gate (see below)
 ```
 

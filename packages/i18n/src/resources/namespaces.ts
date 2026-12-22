@@ -47,6 +47,10 @@ export const NAMESPACES = [
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
+/** Spoken only by the pages outside the dashboard (and by the server for them). Deferred like the rest, with loaders of their own (./lazy-pages.ts). */
+export const PAGE_NAMESPACES = ['pay', 'mailDoor', 'x', 'xChat', 'xConnect', 'xStatus'] as const satisfies readonly Namespace[];
+export type PageNamespace = (typeof PAGE_NAMESPACES)[number];
+
 /**
  * Bundled into the caller's main chunk for en-US and loaded at init for every
  * locale: this is the text the first paint needs, and the fallback chain that

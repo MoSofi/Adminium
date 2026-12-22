@@ -30,7 +30,7 @@ import {
   type UnavailableApp,
 } from '../app/bootstrap.js';
 import { PageActions } from '../shell/PageActionsProvider.js';
-import { NotFoundPage } from '../states/NotFoundPage.js';
+import { NotFound } from '../states/NotFound.js';
 import { RetiredAddress } from './RetiredAddress.js';
 import { StatePage } from '../states/StatePage.js';
 import { Button, IconTile } from '@adminium/ui';
@@ -112,7 +112,7 @@ export function AppSurfacePage() {
           />
         );
       }
-      return <NotFoundPage />;
+      return <NotFound />;
     }
     if (unavailable.reason === 'external') {
       /*
