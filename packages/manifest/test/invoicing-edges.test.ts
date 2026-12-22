@@ -528,6 +528,10 @@ describe('exact arithmetic, every value form and comparison', () => {
     expect(toRatio('2.5E-1')).toEqual({ n: 1n, d: 4n });
     expect(toRatio(' 7 ')).toEqual({ n: 7n, d: 1n });
     expect(toRatio('.5')).toEqual({ n: 1n, d: 2n });
+    expect(toRatio('-007.250')).toEqual({ n: -29n, d: 4n });
+    expect(toRatio('0.000')).toEqual({ n: 0n, d: 1n });
+    expect(toRatio('0e5')).toEqual({ n: 0n, d: 1n });
+    expect(toRatio('12345678901234567890.123456789')).toEqual({ n: 12345678901234567890123456789n, d: 1000000000n });
     for (const bad of ['', '.', 'abc', '1,5', Number.NaN, Number.POSITIVE_INFINITY, {}, [], undefined, null]) expect(toRatio(bad)).toBeNull();
   });
 

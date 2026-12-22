@@ -210,6 +210,7 @@ describe('anonymous caps', () => {
     expect(mailboxOf('a.na+x@gmail.com.')).toBe('ana@gmail.com');
     expect(mailboxOf('ana@googlemail.com..')).toBe('ana@gmail.com');
     expect(capValue('Ana@Example.com.')).toBe('ana@example.com');
+    expect(capValue('ana@example.com..')).toBe('ana@example.com');
   });
 
   it('charges before it counts, so requests at once cannot all pass', async () => {
