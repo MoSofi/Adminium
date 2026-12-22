@@ -649,6 +649,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.orderable',
   'publicAccess.via',
   'publicAccess.count',
+  // The same words on a member's list, asked only of the rows its reader may read (public-api/shopper.ts, visible-with.ts).
+  'publicAccess.memberLists',
   'publicAccess.appPagination',
   // A rule's condition or branch step that asks an add-on's words about a link of the record (automations/words-condition.ts).
   'automations.words',

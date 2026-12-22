@@ -20,9 +20,10 @@
  * ── HOW IT REACHES THE LIST ────────────────────────────────────────────────
  * The list and the one-row read are `runList`, whose mandatory predicate is a
  * single-table filter. The EXISTS reaches it through the database handle
- * instead: a plugin that ANDs it into the WHERE of the one statement the list
- * runs — a SELECT from the child's own table — and refuses any other
- * statement outright. A read that became something else would fail closed,
+ * instead: a plugin that ANDs it into the WHERE of the statement the list
+ * runs — a SELECT from the child's own table, or the capped count of one
+ * (`select count(*) from (select … from child limit n)`, where it goes inside,
+ * before the limit) — and refuses any other statement outright. A read that became something else would fail closed,
  * never read unscoped.
  *
  * ── WHAT A CREATE PROVES ───────────────────────────────────────────────────
@@ -36,6 +37,7 @@
  * either seen withdrawn or stays as it was until the note is in.
  */
 import {
+  AliasNode,
   QueryNode,
   SelectQueryNode,
   sql,
@@ -197,9 +199,10 @@ export function visibleCondition(ctx: BuildContext, outer: string, steps: readon
 }
 
 /**
- * ANDs one condition into the single SELECT a scoped read runs on its table,
- * and refuses every other statement: a read through this handle that is not
- * that SELECT would be a read nobody scoped.
+ * ANDs one condition into the single SELECT a scoped read runs on its table
+ * (or into the SELECT a capped count wraps), and refuses every other
+ * statement: a read through this handle that is neither would be a read
+ * nobody scoped.
  */
 class VisibleRowsOnly implements KyselyPlugin {
   readonly #from: string;
@@ -212,11 +215,31 @@ class VisibleRowsOnly implements KyselyPlugin {
 
   transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
     const node = args.node;
+    if (this.#readsTheTable(node)) return QueryNode.cloneWithWhere(node, this.#condition);
+    const counted = this.#countedOnly(node);
+    if (counted !== null) return counted;
+    throw new Error('a read of rows visible with a parent runs one SELECT on its own table');
+  }
+
+  #readsTheTable(node: OperationNode): node is SelectQueryNode {
     const froms = SelectQueryNode.is(node) ? (node.from?.froms ?? []) : [];
-    if (!SelectQueryNode.is(node) || froms.length !== 1 || JSON.stringify(froms[0]) !== this.#from) {
-      throw new Error('a read of rows visible with a parent runs one SELECT on its own table');
-    }
-    return QueryNode.cloneWithWhere(node, this.#condition);
+    return froms.length === 1 && JSON.stringify(froms[0]) === this.#from;
+  }
+
+  /**
+   * The capped count, with the condition inside it: an outer SELECT that is
+   * nothing but a selection over ONE aliased SELECT on the table. Any other
+   * part on the outside (a join, a WITH, a union, a condition) could read
+   * rows of its own, so it is no count and null.
+   */
+  #countedOnly(node: RootOperationNode): SelectQueryNode | null {
+    if (!SelectQueryNode.is(node) || node.from?.froms.length !== 1) return null;
+    const said = Object.entries(node).filter(([, value]) => value !== undefined).map(([name]) => name);
+    if (said.some((name) => name !== 'kind' && name !== 'from' && name !== 'selections')) return null;
+    const [from] = node.from.froms;
+    if (from === undefined || !AliasNode.is(from) || !this.#readsTheTable(from.node)) return null;
+    const inner = { ...from, node: QueryNode.cloneWithWhere(from.node, this.#condition) };
+    return { ...node, from: { ...node.from, froms: [inner] } };
   }
 
   transformResult(args: PluginTransformResultArgs): Promise<QueryResult<UnknownRow>> {

@@ -1795,8 +1795,10 @@ function sameTable(a: string, b: string): boolean {
 }
 
 /**
- * A shopper's list, checked against the scope it sits in: the operators
- * name filterable columns; a filter through another resource reads one that
+ * A shopper's list, checked against the scope it sits in: it is read by
+ * anyone, or it is a member's (a verified session's, narrowed by a claim, a
+ * parent or a holding, that only reads); the operators name filterable
+ * columns; a filter through another resource reads one that
  * anyone reads (records, no claim, no parent, no level, no code, nothing
  * withheld), on another table, whose `on` column points here, and asks only
  * of columns it shows.
@@ -1810,6 +1812,14 @@ function shopperIssues(doc: PublicScopeDocument, columnsOf: TableColumnLookup | 
     const push = (code: string, message: string, column?: string): void => {
       issues.push({ code, message, ref: r.ref, ...(column === undefined ? {} : { column }) });
     };
+    // What a list is asked is ANDed with what its reader may read: so either everybody reads it, or a person proved who they are.
+    const asksNobody = r.claim === undefined && r.visibleWith === undefined && r.level === undefined && r.holds === undefined && r.sessionOnly !== true;
+    const members = r.level === 'verified' && (r.claim?.column !== undefined || r.visibleWith !== undefined || r.holds !== undefined) && doc.claim?.ref !== r.ref && doc.claim?.strategy !== 'token';
+    const narrowed = r.ofStaff !== true && r.family !== true && r.heldBy === undefined && r.unlockBy === undefined;
+    if (!(asksNobody || members) || !narrowed || r.actions.some((action) => action !== 'read')) {
+      push('SCOPE_SHOPPER_NOT_A_LIST', `ref "${r.ref}" takes filters, a search or an order, so it only reads, and either anyone reads it or a verified person does (their claim, a parent's rows, or what they hold)`);
+    }
+    if (members && shopper.via !== undefined) push('SCOPE_SHOPPER_VIA_NOT_OPEN', `ref "${r.ref}" is a member's list, which filters through no other list`);
     for (const column of Object.keys(shopper.ops)) {
       if (!r.filterable.includes(column)) push('SCOPE_SHOPPER_NOT_FILTERABLE', `"${column}" has operators but is not filterable`, column);
     }
