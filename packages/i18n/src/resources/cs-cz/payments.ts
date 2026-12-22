@@ -102,7 +102,8 @@ export default {
       "cash": "Hotovost",
       "card": "Karta na vlastním terminálu",
       "cheque": "Šek",
-      "other": "Jiný"
+      "other": "Jiný",
+      "till-receipt": "Účtenka z pokladny"
     },
     "date": "Datum",
     "note": "Poznámka",
@@ -112,6 +113,8 @@ export default {
     "approvalErr": "Jen písmena a číslice, nejvýše 12.",
     "last4": "Poslední čtyři číslice",
     "last4Err": "Zadejte jen poslední čtyři číslice.",
+    "receipt": "Číslo účtenky",
+    "receiptErr": "Zadejte číslo účtenky z pokladny.",
     "cardNumber": "Vypadá to jako celé číslo karty. Čísla karet sem nikdy nepište.",
     "amountErr": "Zadejte částku větší než nula.",
     "overDue": "To je víc než dlužná částka {amount}.",
@@ -308,10 +311,13 @@ export default {
       "card": "Platební terminál",
       "cardHint": "Váš vlastní platební terminál",
       "cash": "Hotovost",
+      "till": "Účtenka z pokladny",
+      "tillHint": "Zaplaceno na vaší pokladně: je potřeba číslo účtenky",
       "cashHint": "Spočítáno na recepci",
       "done": "Zaznamenáno {amount} · Recepce · {way}",
       "fixed": "určuje tarif",
       "reference": "Reference",
+      "receipt": "Číslo účtenky",
       "submit": "Zaznamenat {amount}",
       "title": "Přijmout platbu na recepci",
       "way": "Způsob"

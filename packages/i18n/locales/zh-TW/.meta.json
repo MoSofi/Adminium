@@ -23295,6 +23295,50 @@
     "status": "mt",
     "srcHash": "26cd776257f8"
   },
+  "email.childLogin.action": {
+    "status": "mt",
+    "srcHash": "abc61a3502f1"
+  },
+  "email.childLogin.asked": {
+    "status": "mt",
+    "srcHash": "7a5cff58ceca"
+  },
+  "email.childLogin.askedNoName": {
+    "status": "mt",
+    "srcHash": "8d9567c30fa1"
+  },
+  "email.childLogin.footer": {
+    "status": "src",
+    "srcHash": "401110dbbabf"
+  },
+  "email.childLogin.heading": {
+    "status": "mt",
+    "srcHash": "026676090ebc"
+  },
+  "email.childLogin.how": {
+    "status": "mt",
+    "srcHash": "70b3b97cb3c2"
+  },
+  "email.childLogin.keeps": {
+    "status": "mt",
+    "srcHash": "c000daab3e6c"
+  },
+  "email.childLogin.name": {
+    "status": "mt",
+    "srcHash": "863e11973871"
+  },
+  "email.childLogin.notice": {
+    "status": "mt",
+    "srcHash": "3893446dd1f4"
+  },
+  "email.childLogin.preheader": {
+    "status": "mt",
+    "srcHash": "db341f4c1084"
+  },
+  "email.childLogin.subject": {
+    "status": "mt",
+    "srcHash": "026676090ebc"
+  },
   "email.connectLink.action": {
     "status": "mt",
     "srcHash": "6e549e0320e1"
@@ -29479,6 +29523,10 @@
     "status": "mt",
     "srcHash": "f021b65f8b69"
   },
+  "payments.member.desk.receipt": {
+    "status": "mt",
+    "srcHash": "2d7434939bc9"
+  },
   "payments.member.desk.reference": {
     "status": "mt",
     "srcHash": "db1c784524e1"
@@ -29486,6 +29534,14 @@
   "payments.member.desk.submit": {
     "status": "mt",
     "srcHash": "a055b3c6e105"
+  },
+  "payments.member.desk.till": {
+    "status": "mt",
+    "srcHash": "6de15b27e112"
+  },
+  "payments.member.desk.tillHint": {
+    "status": "mt",
+    "srcHash": "9fead1ffeca5"
   },
   "payments.member.desk.title": {
     "status": "mt",
@@ -30763,6 +30819,14 @@
     "status": "mt",
     "srcHash": "61de33b7149d"
   },
+  "payments.record.receipt": {
+    "status": "mt",
+    "srcHash": "2d7434939bc9"
+  },
+  "payments.record.receiptErr": {
+    "status": "mt",
+    "srcHash": "522854cc12b7"
+  },
   "payments.record.submit": {
     "status": "mt",
     "srcHash": "86e5632264be"
@@ -30798,6 +30862,10 @@
   "payments.record.ways.other": {
     "status": "mt",
     "srcHash": "6e6a6f2086bb"
+  },
+  "payments.record.ways.till-receipt": {
+    "status": "mt",
+    "srcHash": "6de15b27e112"
   },
   "payments.refund.amount": {
     "status": "mt",
@@ -47183,6 +47251,74 @@
     "status": "mt",
     "srcHash": "4affa766ddf5"
   },
+  "studio.payments.handWays.bank": {
+    "status": "mt",
+    "srcHash": "ff1d79c5055b"
+  },
+  "studio.payments.handWays.bankHelp": {
+    "status": "mt",
+    "srcHash": "3d18df9927d5"
+  },
+  "studio.payments.handWays.card": {
+    "status": "mt",
+    "srcHash": "be73c8d71a11"
+  },
+  "studio.payments.handWays.cardHelp": {
+    "status": "mt",
+    "srcHash": "92bdef85ba7e"
+  },
+  "studio.payments.handWays.cash": {
+    "status": "mt",
+    "srcHash": "758ec54e430e"
+  },
+  "studio.payments.handWays.cashHelp": {
+    "status": "mt",
+    "srcHash": "28c8eb51ca4f"
+  },
+  "studio.payments.handWays.cheque": {
+    "status": "mt",
+    "srcHash": "6c0a1363765f"
+  },
+  "studio.payments.handWays.chequeHelp": {
+    "status": "mt",
+    "srcHash": "80425323ecdb"
+  },
+  "studio.payments.handWays.help": {
+    "status": "mt",
+    "srcHash": "61d195694df6"
+  },
+  "studio.payments.handWays.locked": {
+    "status": "mt",
+    "srcHash": "7de1e1c0b38f"
+  },
+  "studio.payments.handWays.other": {
+    "status": "mt",
+    "srcHash": "6e6a6f2086bb"
+  },
+  "studio.payments.handWays.otherHelp": {
+    "status": "mt",
+    "srcHash": "2966dc3ea85a"
+  },
+  "studio.payments.handWays.said": {
+    "status": "mt",
+    "srcHash": "de0c82c68ce0"
+  },
+  "studio.payments.handWays.till": {
+    "status": "mt",
+    "srcHash": "6de15b27e112"
+  },
+  "studio.payments.handWays.tillHelp": {
+    "status": "mt",
+    "srcHash": "ff7b57fc89c0"
+  },
+  "studio.payments.handWays.title": {
+    "status": "mt",
+    "srcHash": "6c26acc15202"
+  },
+  "studio.payments.handWays.unavailable": {
+    "status": "mt",
+    "srcHash": "2c9c1f79142d"
+  },
   "studio.payments.live.confirmBody": {
     "status": "mt",
     "srcHash": "a14c792a4c3e"
@@ -49571,6 +49707,42 @@
     "status": "mt",
     "srcHash": "48142c2d47a3"
   },
+  "studio.privacy.children.active": {
+    "status": "mt",
+    "srcHash": "de6cac9eb60f"
+  },
+  "studio.privacy.children.download": {
+    "status": "mt",
+    "srcHash": "a479c9c34e87"
+  },
+  "studio.privacy.children.downloadLabel": {
+    "status": "mt",
+    "srcHash": "a0c7eb53fe0f"
+  },
+  "studio.privacy.children.ended": {
+    "status": "mt",
+    "srcHash": "5982133cf892"
+  },
+  "studio.privacy.children.eraseLabel": {
+    "status": "mt",
+    "srcHash": "3bb2bf1ba750"
+  },
+  "studio.privacy.children.heading": {
+    "status": "mt",
+    "srcHash": "cd08a9ac869a"
+  },
+  "studio.privacy.children.noName": {
+    "status": "mt",
+    "srcHash": "f922925cb2f3"
+  },
+  "studio.privacy.children.sub": {
+    "status": "mt",
+    "srcHash": "ada2a6b90f98"
+  },
+  "studio.privacy.children.waiting": {
+    "status": "mt",
+    "srcHash": "7577814227ce"
+  },
   "studio.privacy.downloads.asked": {
     "status": "mt",
     "srcHash": "c89c1463c9c0"
@@ -49618,6 +49790,10 @@
   "studio.privacy.erase.confirm": {
     "status": "mt",
     "srcHash": "ef8073be8df3"
+  },
+  "studio.privacy.erase.confirmName": {
+    "status": "mt",
+    "srcHash": "6e124f17d6d3"
   },
   "studio.privacy.erase.confirmPhone": {
     "status": "mt",
@@ -49726,6 +49902,10 @@
   "studio.privacy.erase.mismatch": {
     "status": "mt",
     "srcHash": "3f0c1f6b3f02"
+  },
+  "studio.privacy.erase.nameMismatch": {
+    "status": "mt",
+    "srcHash": "40e718848003"
   },
   "studio.privacy.erase.nothingGoes": {
     "status": "mt",

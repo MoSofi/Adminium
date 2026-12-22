@@ -880,6 +880,19 @@
     "notice": "Wenn Sie das nicht erwartet haben, können Sie diese E-Mail ignorieren.",
     "footer": "{appName}"
   },
+  "childLogin": {
+    "name": "Eigene Anmeldung eines Kindes",
+    "subject": "Ihre eigene Anmeldung bei {appName}",
+    "preheader": "Der Link funktioniert einmal, {days} Tage lang.",
+    "heading": "Ihre eigene Anmeldung bei {appName}",
+    "asked": "{by} möchte, dass Sie eine eigene Anmeldung haben.",
+    "askedNoName": "Ein Elternteil oder eine sorgeberechtigte Person möchte, dass Sie eine eigene Anmeldung haben.",
+    "how": "Drücken Sie auf die Schaltfläche, um zuzustimmen. Danach melden Sie sich mit dieser E-Mail-Adresse an.",
+    "keeps": "Der Elternteil oder die sorgeberechtigte Person sieht weiterhin, was Ihnen dort gehört, und bezahlt dafür.",
+    "action": "Ja, anmelden",
+    "notice": "Der Link funktioniert einmal, {days} Tage lang. Sie wissen nicht, worum es geht? Ignorieren Sie diese E-Mail, dann ändert sich nichts.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Daten gelöscht",
     "subject": "Ihre Daten bei {appName} wurden gelöscht",

@@ -101,6 +101,8 @@ export interface PaymentPanelView {
   links: { on: boolean; reason: string | null };
   mayChange: boolean;
   mayRecord: boolean;
+  /** The ways it may be recorded by hand: what this business records, and no other. */
+  handWays: HandWay[];
   /** May refund online payments (the refund permission, signed in). */
   mayRefund: boolean;
   waiting: PanelWaiting[];
@@ -115,7 +117,7 @@ export interface PayLink {
   createdAt: number;
 }
 
-export const HAND_WAYS = ['bank-transfer', 'cash', 'card', 'cheque', 'other'] as const;
+export const HAND_WAYS = ['bank-transfer', 'cash', 'card', 'cheque', 'other', 'till-receipt'] as const;
 export type HandWay = (typeof HAND_WAYS)[number];
 
 export type RecordPaymentInput = PanelTarget & {
@@ -125,6 +127,8 @@ export type RecordPaymentInput = PanelTarget & {
   note: string | null;
   approvalCode: string | null;
   last4: string | null;
+  /** The number on the till receipt, for `till-receipt` alone. */
+  receipt?: string;
   key: string;
 };
 

@@ -39,7 +39,7 @@ import { createAppRouter } from '../../app/router.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../../test/fixtures.js';
 import { sampleCustom } from '../../tracking/trackingSamples.js';
-import type { EmbedApp, ErasePreview, KeepingRow, ListedWebsite, PersonFound, PrivacyExport, PrivacyNotice, PublicReach } from './privacyApi.js';
+import type { EmbedApp, ErasePreview, GuardedChild, KeepingRow, ListedWebsite, PersonFound, PrivacyExport, PrivacyNotice, PublicReach } from './privacyApi.js';
 
 class FakeWebSocket {
   onopen: (() => void) | null = null;
@@ -69,6 +69,8 @@ let eraseReply: { status: number; body: unknown };
 const STAFF_ADDRESS = 'olga@shop.dev';
 /** The erase preview never answers (the dialog stays on its loading state). */
 let previewHangs = false;
+/** The children found under the address. */
+let foundChildren: GuardedChild[] = [];
 let reach: PublicReach;
 let websites: ListedWebsite[];
 let embedApps: EmbedApp[] = [];
@@ -173,7 +175,7 @@ function stub(): Call[] {
       if (url === '/api/v1/privacy/find') {
         const address = (body as { address: string }).address.toLowerCase();
         if (address === STAFF_ADDRESS) return ok({ error: { code: 'STAFF_ADDRESS', message: 'This address belongs to a member of staff here.' } }, 403);
-        return ok({ data: address === MARTA ? FOUND : { address, found: false, person: null, sources: [] } });
+        return ok({ data: address === MARTA ? { ...FOUND, children: foundChildren } : { address, found: false, person: null, sources: [] } });
       }
       if (url === '/api/v1/privacy/exports' && method === 'GET') return ok({ data: exportsList });
       if (url === '/api/v1/privacy/exports' && method === 'POST') {
@@ -209,6 +211,9 @@ function stub(): Call[] {
       }
       if (url === '/api/v1/privacy/erase/preview') return previewHangs ? new Promise(() => undefined) : ok({ data: PREVIEW });
       if (url === '/api/v1/privacy/erase') return ok(eraseReply.body, eraseReply.status);
+      if (url === '/api/v1/privacy/child/erase/preview') return ok({ data: { ...PREVIEW, address: '' } });
+      if (url === '/api/v1/privacy/child/erase') return ok(eraseReply.body, eraseReply.status);
+      if (url === '/api/v1/privacy/child/exports') return ok({ data: { id: 'pex_child', status: 'processing', counts: null, createdAt: Date.now(), completedAt: null, expiresAt: null, jobId: 'job_3' } }, 202);
       if (url === '/api/v1/privacy/phone/erase/preview') {
         if (!(body as { phone: string }).phone.startsWith('+')) return ok({ error: { code: 'VALIDATION_FAILED', message: 'That is not a phone number that can be read.', details: { field: 'phone' } } }, 422);
         return ok({ data: PHONE_PREVIEW });
@@ -468,6 +473,34 @@ describe('a person’s data', () => {
     const link = await screen.findByTestId('privacy-download-get');
     expect(link.getAttribute('href')).toBe('/api/v1/privacy/exports/pex_2/download');
     expect(screen.getByTestId('privacy-download-status').textContent).toBe('Ready');
+  });
+
+  it('lists a guardian’s children with no address, and downloads and erases each by themself', async () => {
+    const child = { connectionId: 'con_1', table: 'people', key: '12', app: 'studio', name: 'Lea Berg', link: 'active' as const };
+    foundChildren = [child, { ...child, key: '13', name: null, link: 'waiting' }];
+    const { calls } = await findMarta();
+    const user = userEvent.setup();
+    const rows = within(await screen.findByTestId('privacy-children')).getAllByTestId('privacy-child');
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('Lea BergLinked now'), expect.stringContaining('No name (record 13)Not confirmed yet')]);
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Download everything about Lea Berg' }));
+    const ref = { connectionId: 'con_1', table: 'people', key: '12' };
+    await waitFor(() => expect(calls.find((call) => call.url === '/api/v1/privacy/child/exports')?.body).toEqual({ address: MARTA, child: ref }));
+    await user.click(within(rows[0]!).getByTestId('privacy-child-erase'));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('Lea Berg');
+    const confirm = await within(dialog).findByLabelText('Type the child’s name to confirm');
+    const erase = within(dialog).getByTestId('erase-for-good');
+    // The guardian's address is not whose this is.
+    await user.type(confirm, MARTA);
+    expect((erase as HTMLButtonElement).disabled).toBe(true);
+    await user.clear(confirm);
+    await user.type(confirm, 'lea berg');
+    await waitFor(() => expect((erase as HTMLButtonElement).disabled).toBe(false));
+    await user.click(erase);
+    await screen.findByTestId('privacy-erased');
+    foundChildren = [];
+    expect(calls.find((call) => call.url === '/api/v1/privacy/child/erase')!.body).toEqual({ address: MARTA, child: ref, confirm: 'lea berg' });
+    expect(calls.some((call) => call.url === '/api/v1/privacy/erase' || call.url === '/api/v1/privacy/erase/preview')).toBe(false);
   });
 
   it('"Download everything" by phone asks for the .zip of a person known only by their number, beside the search by address', async () => {

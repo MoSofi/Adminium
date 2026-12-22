@@ -102,7 +102,8 @@ export default {
       "cash": "Espèces",
       "card": "Carte sur notre propre terminal",
       "cheque": "Chèque",
-      "other": "Autre"
+      "other": "Autre",
+      "till-receipt": "Ticket de caisse"
     },
     "date": "Date",
     "note": "Note",
@@ -112,6 +113,8 @@ export default {
     "approvalErr": "Lettres et chiffres uniquement, jusqu’à 12.",
     "last4": "Quatre derniers chiffres",
     "last4Err": "Saisissez uniquement les quatre derniers chiffres.",
+    "receipt": "Numéro du ticket",
+    "receiptErr": "Saisissez le numéro du ticket de caisse.",
     "cardNumber": "Cela ressemble à un numéro de carte complet. N’écrivez jamais de numéro de carte ici.",
     "amountErr": "Saisissez un montant supérieur à zéro.",
     "overDue": "C’est plus que les {amount} dus.",
@@ -308,10 +311,13 @@ export default {
       "card": "Terminal de paiement",
       "cardHint": "Votre propre terminal de paiement",
       "cash": "Espèces",
+      "till": "Ticket de caisse",
+      "tillHint": "Payé à votre propre caisse : le numéro du ticket est nécessaire",
       "cashHint": "Compté à l’accueil",
       "done": "{amount} enregistré · Accueil · {way}",
       "fixed": "fixé par la formule",
       "reference": "Référence",
+      "receipt": "Numéro du ticket",
       "submit": "Enregistrer {amount}",
       "title": "Encaisser à l’accueil",
       "way": "Moyen"

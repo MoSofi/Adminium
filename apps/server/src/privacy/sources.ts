@@ -58,6 +58,7 @@ import type { ConnectionManager, SourceDatabase } from '../connections/manager.j
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { LoggedOpen } from '../crud/read-log-door.js';
+import { parseRecordId } from '../crud/records.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { ValidationFailedError } from '../errors.js';
 import { translatorFor } from '../i18n/server-i18n.js';
@@ -98,9 +99,22 @@ export interface LawLinkedRows {
 /** How many rows of one table an erasure reads when it looks for what hangs on them. */
 const ERASURE_ROWS_MAX = 1_000_000;
 
+/** One row of the people of an app, named by its key: somebody with no address or number to be found by (`children.ts`). */
+export interface RowTarget {
+  connectionId: string;
+  table: string;
+  key: string;
+}
+
+/** What the keyed hash of somebody with no address is made from: their one row (`children.ts`). */
+export const ROW_SUBJECT = 'row:';
+export const rowSubject = (one: RowTarget): string => `${ROW_SUBJECT}${JSON.stringify([one.connectionId, one.table, one.key])}`;
+
 export interface FindOptions {
   /** Only their rows in the apps' tables, past the download's cap: what an erasure needs to find their labels. */
   rowsOnly?: boolean;
+  /** Somebody with no address: their one row of an app's people (`children.ts`). The address given is then empty. */
+  row?: RowTarget;
 }
 
 /** An order that points at one of their rows by a key alone, on a table that has parcels booked. */
@@ -194,6 +208,18 @@ async function rowsWhere(db: Kysely<SourceDatabase>, table: ResolvedTable, condi
     .where(sql<boolean>`(${sql.join(conditions, sql` or `)})`)
     .limit(limit)
     .execute()) as Row[];
+}
+
+/** The row of a table with this key, as `rowKeyOf` spells it. */
+export async function rowsByKey(db: Kysely<SourceDatabase>, table: ResolvedTable, key: string): Promise<Row[]> {
+  let pk: Row;
+  try {
+    pk = parseRecordId(table, key);
+  } catch {
+    return [];
+  }
+  const rows = await rowsWhere(db, table, [sql<boolean>`(${sql.join(table.primaryKey.map((column) => sql<boolean>`${sql.ref(column)} = ${pk[column] as never}`), sql` and `)})`]);
+  return rows.filter((row) => rowKeyOf(table, row) === key);
 }
 
 /** Each installed app on a database: its key, the manifest it stored, and its records of its tables. */
@@ -311,9 +337,12 @@ export async function removedAtRequestOf(meta: MetaDb): Promise<string> {
  */
 export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps?: AppScope, options: FindOptions = {}): Promise<PersonFound> {
   const rowLimit = options.rowsOnly === true ? ERASURE_ROWS_MAX : ROWS_MAX;
-  const whole = apps === undefined || apps === null;
+  const { row: one } = options;
+  const address = one === undefined ? searchAddress(rawAddress) : '';
+  // What is found by an address alone: the whole workspace's, and nobody's without one.
+  const whole = (apps === undefined || apps === null) && address !== '';
+  const everyApp = apps === undefined || apps === null;
   const { meta, consent } = deps;
-  const address = searchAddress(rawAddress);
   const sources: FoundSource[] = [];
   const lawLinked: LawLinkedRows[] = [];
   const parcelRows: ParcelRow[] = [];
@@ -331,6 +360,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   const erasedName = await erasedNameOf(meta);
 
   for (const connectionId of connections) {
+    if (one !== undefined && one.connectionId !== connectionId) continue;
     let view: SnapshotView;
     try {
       view = await loadSnapshotView(meta, connectionId, { forPrivacy: true });
@@ -338,7 +368,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
       continue;
     }
     const onDatabase: AppOnDatabase[] = installed.filter((entry) => entry.row.connectionId === connectionId).map((entry) => ({ appKey: entry.row.manifestKey, document: entry.document as AppOnDatabase['document'] }));
-    const declared = (await peopleTablesOf(meta).all(connectionId, view.model)).filter((entry) => whole || onDatabase.some((app) => app.appKey === entry.appKey));
+    const declared = (await peopleTablesOf(meta).all(connectionId, view.model)).filter((entry) => everyApp || onDatabase.some((app) => app.appKey === entry.appKey));
     const ownOutboxes = outboxes.filter((one) => one.connectionId === connectionId && onDatabase.some((app) => app.appKey === one.appKey));
     if (declared.length === 0 && ownOutboxes.length === 0) continue;
     const { db } = await deps.manager.data(connectionId);
@@ -361,8 +391,8 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
     // ── the people tables ───────────────────────────────────────────────────
     for (const entry of declared) {
       const table = tableOf(view, entry.table);
-      if (table === null || entry.email === null) continue;
-      const rows = await rowsWhere(db, table, [addressIs(entry.email, address)], rowLimit);
+      if (table === null) continue;
+      const rows = one !== undefined ? (one.table === table.id && entry.kind === 'people' ? await rowsByKey(db, table, one.key) : []) : entry.email === null ? [] : await rowsWhere(db, table, [addressIs(entry.email, address)], rowLimit);
       if (rows.length === 0) continue;
       const found = appSource('people', `people-${entry.appKey}-${entry.ref}`, connectionId, table, entry.appKey, entry.ref, kept.get(table.id)?.reason ?? null);
       for (const row of rows) {
@@ -420,7 +450,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
       const recipients = tableOf(view, definition.recipient.table);
       const pks = recipients === null ? [] : (keysOf.get(recipients.id) ?? []);
       const conditions = [
-        addressIs(definition.columns.to, address),
+        ...(address === '' ? [] : [addressIs(definition.columns.to, address)]),
         ...(pks.length > 0 ? [sql<boolean>`${sql.ref(definition.recipient.via)} in (${sql.join(pks.map((pk) => sql`${pk as never}`))})`] : []),
       ];
       const rows = await rowsWhere(db, table, conditions);
@@ -536,7 +566,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   // ── what they looked at while signed in as a customer: kept under their own rows ──
   sources.push(...customerActivitySources(await findCustomerActivity(meta, theirs, ROWS_MAX)));
   // ── the people a source found: by the rows of theirs, and by the address their tell mails went to ──
-  if (whole) sources.push(...foundPeopleSources(await findFoundPeopleRows(deps, address, theirs, ROWS_MAX)));
+  if (whole || one !== undefined) sources.push(...foundPeopleSources(await findFoundPeopleRows(deps, address, theirs, ROWS_MAX)));
 
   // ── the customer surfaces their address was invited to: each invitation is the membership ──
   if (whole && deps.secret !== undefined) sources.push(...(await surfaceInviteSources(meta, deps.secret, address)));

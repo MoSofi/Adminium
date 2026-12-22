@@ -5126,6 +5126,25 @@ export default {
       "choose": "请选择…",
       "add": "添加"
     },
+    "handWays": {
+      "title": "员工可手动登记的方式",
+      "help": "用于在 Adminium 之外完成的付款。整个企业共用一项设置：前台收款、付款面板以及在外部给出的退款都只接受这些方式。",
+      "bank": "银行转账",
+      "bankHelp": "已付至企业账户",
+      "till": "收银小票",
+      "tillHelp": "在企业自己的收银台付款。必须填写小票编号。",
+      "card": "刷卡机",
+      "cardHelp": "在企业自己的刷卡机上付款",
+      "cash": "现金",
+      "cashHelp": "由员工清点并在此登记",
+      "cheque": "支票",
+      "chequeHelp": "当面交付或邮寄",
+      "other": "其他",
+      "otherHelp": "任何其他方式，在备注中说明",
+      "unavailable": "不可用",
+      "locked": "已安装的应用表明该企业不在此登记此方式：{apps}。",
+      "said": "由 {apps} 指定。移除该应用即可解除锁定。"
+    },
     "loading": "正在加载…",
     "payables": {
       "issue": {
@@ -5902,6 +5921,7 @@ export default {
         "membershipsKept": "会员资格结束后，其姓名和地址将被删除。"
       },
       "mismatch": "地址不一致。请重新输入。",
+      "nameMismatch": "姓名不一致。请重新输入。",
       "failed": "删除未完成。再次删除即可完成：已完成的部分保持完成。",
       "title": "删除有关此人的所有内容？",
       "cancel": "取消",
@@ -5918,6 +5938,7 @@ export default {
       "sharedTitle": "其某个号码也在他人的记录中",
       "sharedBody": "{numbers}：共用或已转给他人的号码。只删除其本人的短信记录。该号码与另一人的短信和对话会保留。",
       "confirmPhone": "输入号码以确认",
+      "confirmName": "输入孩子的姓名以确认",
       "phoneMismatch": "号码不一致。请重新输入。"
     },
     "title": "隐私与公开页面",
@@ -6308,6 +6329,17 @@ export default {
     },
     "tracking": {
       "tab": "Tracking"
+    },
+    "children": {
+      "heading": "没有自己邮箱地址的孩子",
+      "sub": "每个孩子单独下载和清除。清除此人不会影响他们。",
+      "active": "目前已关联",
+      "waiting": "尚未确认",
+      "ended": "已不再关联",
+      "noName": "无姓名（记录 {key}）",
+      "download": "下载",
+      "downloadLabel": "下载关于 {name} 的全部内容",
+      "eraseLabel": "清除……关于 {name} 的全部内容"
     }
   },
   "marketingMail": {

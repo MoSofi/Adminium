@@ -132,6 +132,7 @@ export { publicReadEntrySchema, publicReadFits, publicReadParentIndex, publicRea
 export { personPathIssue, personPathSchema } from './roles.js';
 export { changeGuardSchema, changeGuardsSchema, type ChangeGuard } from './change-guards.js';
 export { BELONGS_VIA_MAX_STEPS, NOT_THROUGH_MAX, ROW_LIMIT_ACTIONS, ROW_REACHES, ROW_REACHES_MAX, STAFF_SET_RULES, belongsSchema, belongsWaySchema, hostReachSchema, type HostReach, listedWhileList, listedWhileSchema, type ListedWhile, listingWhileSchema, listingsOf, notThroughList, reachList, rowReachSchema, rowReachesSchema, rowsLimitSchema, type BelongsWay, type ListingWhile, type RowReach, type RowReaches, type RowsLimit } from './roles.js';
+export { PASS_CODE_LENGTH, PASS_OPENS_MAX, appLookUpIssues, appLookUpSchema, type AppLookUp, type AppLookUpContext } from './app-look-up.js';
 export { lookUpIssues, lookUpKindSchema, lookUpSchema, type LookUp, type LookUpKind, type LookUpTable } from './look-up.js';
 export {
   PAGE_FILTER_CONTROLS,
@@ -794,7 +795,7 @@ export {
   type PartOrigin,
 } from './compose.js';
 export { EMBED_MAX_PATHS, EMBED_MODES, embedOfDocument, frontendEmbedSchema, isEmbedPath, type EmbedMode, type EmbedScreen, type FrontendEmbed } from './embed.js';
-export { ADD_ON_INSTALL_BLOCKS, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { ADD_ON_INSTALL_BLOCKS, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
 export {
   LEDGERS_MAX,
   LEDGER_ACTIONS_MAX,
@@ -919,6 +920,8 @@ export {
   type SavedPayments,
   type SavedReport,
   type SavedScheduledReport,
+  HAND_WAYS,
+  type HandWay,
 } from './saved-parts.js';
 export {
   MEMBERSHIPS_MAX,

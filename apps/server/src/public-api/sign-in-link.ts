@@ -484,6 +484,8 @@ export async function openLink(input: {
   const challenge = await liveLinkChallenge({ meta: input.deps.meta, keyId: input.keyId, token: input.token, now: input.now });
   if (challenge === null) return null;
   if (challenge.purpose === INVITE_LINK_PURPOSE) return inviteOfChallenge(input, challenge);
+  // A child's own sign-in is opened by its own reading (`child-login.ts`), never as a link of somebody on file.
+  if (challenge.purpose === CHILD_LINK_PURPOSE) return null;
   return personOfChallenge(input, challenge);
 }
 
@@ -495,13 +497,15 @@ export async function openLink(input: {
  */
 export async function liveLinkChallenge(input: { meta: MetaDb; keyId: string; token: string; now: number }): Promise<PublicChallenge | null> {
   const challenge = await publicChallengesRepo(input.meta).findByTokenHash(hashLinkToken(input.token));
-  if (challenge === null || !(OPENING_PURPOSES.has(challenge.purpose) || challenge.purpose === INVITE_LINK_PURPOSE) || challenge.keyId !== input.keyId) return null;
+  if (challenge === null || !(OPENING_PURPOSES.has(challenge.purpose) || challenge.purpose === INVITE_LINK_PURPOSE || challenge.purpose === CHILD_LINK_PURPOSE) || challenge.keyId !== input.keyId) return null;
   if (challenge.consumedAt !== null || challenge.expiresAt <= input.now) return null;
   return challenge;
 }
 
 /** An invitation's purpose (`surface-invite.ts`): it carries an address, and opens for someone not on file yet. */
 const INVITE_LINK_PURPOSE = 'invite';
+/** A child's own sign-in (`child-login.ts`). */
+const CHILD_LINK_PURPOSE = 'child-login';
 
 /**
  * The address an invitation was sent to, and the person on file with it, or

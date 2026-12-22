@@ -29,6 +29,7 @@ function viewOf(patch: Partial<PaymentPanelView> = {}): PaymentPanelView {
     links: { on: true, reason: null },
     mayChange: true,
     mayRecord: true,
+    handWays: ['bank-transfer', 'cash', 'card', 'cheque', 'other'],
     mayRefund: false,
     waiting: [],
     payments: [],
@@ -475,6 +476,23 @@ describe('the Record-a-payment dialog', () => {
     expect(sent).toMatchObject({ connectionId: 'conn_1', table: 'main.invoices', recordId: '42', amount: '50', way: 'cash', note: 'At the counter', approvalCode: null, last4: null });
     expect(String(sent['key'])).toMatch(/^[0-9a-f]{32}$/);
     expect(String(sent['paidOn'])).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('offers only the ways this business records, and a till receipt with its number', async () => {
+    const user = userEvent.setup();
+    answers['/api/v1/payments/record-payment'] = { data: { key: 'k', already: false, due: '0' } };
+    await show(viewOf({ handWays: ['bank-transfer', 'card', 'till-receipt'] }));
+    await user.click(screen.getByRole('button', { name: 'Record a payment' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Record a payment' });
+    expect(within(dialog).getAllByRole('option').map((one) => one.textContent)).toEqual(['Choose a way to pay', 'Bank transfer', 'Card on our own terminal', 'Till receipt']);
+    await user.selectOptions(within(dialog).getByLabelText('Way to pay'), 'till-receipt');
+    const submit = within(dialog).getByRole('button', { name: 'Record payment' });
+    await user.click(submit);
+    expect(within(dialog).getByText('Enter the number on the till receipt.')).toBeTruthy();
+    expect(calls.some((call) => call.url.endsWith('/record-payment'))).toBe(false);
+    await user.type(within(dialog).getByLabelText('Receipt number'), '0417');
+    await user.click(submit);
+    await waitFor(() => expect(calls.find((call) => call.url.endsWith('/record-payment'))?.body).toMatchObject({ way: 'till-receipt', receipt: '0417' }));
   });
 
   it('shows the server’s refusal under the field it names', async () => {

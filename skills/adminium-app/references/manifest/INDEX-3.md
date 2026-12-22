@@ -6,7 +6,9 @@
 |---|---|---|
 | `references/manifest/a-self-made-app--instance.md` | A self-made app — `instance` | 2455 |
 | `references/manifest/a-self-made-app--reports-invoicelayouts-and-scheduledreports.md` | A self-made app — `reports`, `invoiceLayouts` and `scheduledReports` | 1310 |
-| `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 7832 |
+| `references/manifest/a-self-made-app--payments.md` | A self-made app — `payments` | 3215 |
+| `references/manifest/a-self-made-app--payments-2.md` | A self-made app — `payments` (part 2) | 5535 |
+| `references/manifest/a-self-made-app--lookup.md` | A self-made app — `lookUp` | 2024 |
 | `references/manifest/a-self-made-app--a-buyer-s-withdrawal.md` | A self-made app — A buyer's withdrawal | 4462 |
 | `references/manifest/add-on-manifests.md` | Add-on manifests | 5803 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own.md` | Add-on manifests — An add-on with tables of its own | 7808 |

@@ -166,6 +166,9 @@ export const DESK_INTAKE_FLOOR = '0.4.5';
 /** The first Adminium that makes dated sessions from a weekly timetable, and lets a row take two resources at once. */
 export const TIMETABLE_FLOOR = '0.4.6';
 
+/** Families and the desk: a minor by birth date, a child a guardian adds, the ways money is recorded by hand, a pass read at the door. */
+export const FAMILY_FLOOR = '0.4.7';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -186,6 +189,7 @@ function openParent(entries: readonly unknown[], index: number, seen: ReadonlySe
 function learningAsksWords(document: Doc, out: ManifestWord[]): void {
   if (document['issues'] !== undefined) out.push({ word: 'issues', path: 'issues' });
   if (document['health'] !== undefined) out.push({ word: 'health', path: 'health' });
+  if (document['lookUp'] !== undefined && document['kind'] !== 'add-on') out.push({ word: 'lookUp', path: 'lookUp' });
   // One row per distinct key, and a month's first day (plan 92 LA56, 0.4.1).
   list(document['issues']).forEach((entry, i) => {
     if (!isDoc(entry)) return;
@@ -211,6 +215,7 @@ function learningAsksWords(document: Doc, out: ManifestWord[]): void {
     if (isDoc(entry) && isDoc(entry['member']) && entry['member']['payer'] !== undefined) out.push({ word: 'memberships.payer', path: `memberships.${String(m)}.member.payer` });
     if (isDoc(entry) && (entry['pauses'] !== undefined || (isDoc(entry['plans']) && entry['plans']['memberPause'] !== undefined))) out.push({ word: 'memberships.memberPause', path: `memberships.${String(m)}.plans.memberPause` });
     if (isDoc(entry) && entry['requests'] !== undefined) out.push({ word: 'memberships.requests', path: `memberships.${String(m)}.requests` });
+    if (isDoc(entry) && isDoc(entry['requests']) && entry['requests']['counted'] !== undefined) out.push({ word: 'memberships.requestsCounted', path: `memberships.${String(m)}.requests.counted` });
   });
 }
 
@@ -260,6 +265,11 @@ function learningNextWords(document: Doc, out: ManifestWord[]): void {
     // A way in by a membership whose plan opens the course (LEARNING_042_FLOOR).
     if (isDoc(entry['enrol']) && entry['enrol']['membership'] !== undefined) out.push({ word: 'publicAccess.enrol.membership', path: `${at}.enrol.membership` });
     // A guardian invitation that ends (plan 92 LA43).
+    if (isDoc(entry['guardians']) && entry['guardians']['adds'] !== undefined) out.push({ word: 'publicAccess.guardians.adds', path: `${at}.guardians.adds` });
+    if (isDoc(entry['guardians']) && entry['guardians']['comesOfAge'] !== undefined) out.push({ word: 'publicAccess.guardians.comesOfAge', path: `${at}.guardians.comesOfAge` });
+    if (entry['family'] !== undefined) out.push({ word: 'publicAccess.family', path: `${at}.family` });
+    if (entry['ofStaff'] !== undefined) out.push({ word: 'publicAccess.ofStaff', path: `${at}.ofStaff` });
+    if (isDoc(entry['guardians']) && isDoc(entry['guardians']['minor'])) out.push({ word: 'publicAccess.guardians.age', path: `${at}.guardians.minor` });
     if (isDoc(entry['guardians']) && entry['guardians']['expires'] !== undefined) out.push({ word: 'publicAccess.guardians.expires', path: `${at}.guardians.expires` });
     // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write kept for the guardian, the state a link waits in again.
     if (isDoc(entry['guardian']) && entry['guardian']['only'] !== undefined) out.push({ word: 'publicAccess.guardian.only', path: `${at}.guardian.only` });
@@ -899,6 +909,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'memberships.memberPause',
   // A serious-reason cancel told to the app, by its ref alone (MEMBERSHIP_PEOPLE_FLOOR).
   'memberships.requests',
+  'memberships.requestsCounted',
   // A signed-in person downloads their own data from the customer side.
   'publicAccess.download',
   // A child of a list anyone reads (a published course's outline).
@@ -926,6 +937,18 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'outbox.staff',
   // A guardian invitation that ends.
   'publicAccess.guardians.expires',
+  // A minor told by their birth date (FAMILY_FLOOR).
+  'publicAccess.guardians.age',
+  // A guardian adds a child, a link asked about when the child comes of age, rows for families alone (FAMILY_FLOOR).
+  'publicAccess.guardians.adds',
+  'publicAccess.guardians.comesOfAge',
+  'publicAccess.family',
+  // The ways money is recorded by hand (FAMILY_FLOOR).
+  'payments.handWays',
+  'payments.receipt',
+  // A pass read at the door, and a screen's entries held to its staff member's rows (FAMILY_FLOOR).
+  'lookUp',
+  'publicAccess.ofStaff',
   // Plan 92's review asks (LEARNING_REVIEW_FLOOR): a write the guardian alone makes for a student.
   'publicAccess.guardian.only',
   // The state a guardian link waits in again once an address change took its proofs.
@@ -1449,6 +1472,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'memberships.payer': MEMBERSHIP_PEOPLE_FLOOR,
   'memberships.memberPause': MEMBERSHIP_PEOPLE_FLOOR,
   'memberships.requests': MEMBERSHIP_PEOPLE_FLOOR,
+  'memberships.requestsCounted': FAMILY_FLOOR,
   'publicAccess.download': LEARNING_ASKS_FLOOR,
   'publicAccess.visibleWith.open': LEARNING_ASKS_FLOOR,
   issues: LEARNING_ASKS_FLOOR,
@@ -1463,6 +1487,14 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'outbox.every': LEARNING_MAIL_FLOOR,
   'outbox.staff': LEARNING_MAIL_FLOOR,
   'publicAccess.guardians.expires': LEARNING_MAIL_FLOOR,
+  'publicAccess.guardians.age': FAMILY_FLOOR,
+  'publicAccess.guardians.adds': FAMILY_FLOOR,
+  'publicAccess.guardians.comesOfAge': FAMILY_FLOOR,
+  'publicAccess.family': FAMILY_FLOOR,
+  'payments.handWays': FAMILY_FLOOR,
+  'payments.receipt': FAMILY_FLOOR,
+  lookUp: FAMILY_FLOOR,
+  'publicAccess.ofStaff': FAMILY_FLOOR,
   'publicAccess.guardian.only': LEARNING_REVIEW_FLOOR,
   'publicAccess.guardians.invited': LEARNING_REVIEW_FLOOR,
   'belongs.throughVia': LEARNING_REVIEW_FLOOR,
@@ -1648,6 +1680,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     // Payables any app carries, and what a payable says beyond the payments screen's mapping.
     const local = isDoc(document['publisher']) && document['publisher']['id'] === 'local';
     const payables = isDoc(document['payments']) ? list(document['payments']['payables']) : [];
+    if (isDoc(document['payments']) && document['payments']['handWays'] !== undefined) out.push({ word: 'payments.handWays', path: 'payments.handWays' });
     if (!local && payables.length > 0) out.push({ word: 'payments.appPayables', path: 'payments.payables' });
     const EXTRAS = ['shape', 'payableWhen', 'returnTo', 'receipt', 'onlyOnline', 'instantOnly', 'refunds', 'refundOn'];
     const PAYMENT_EXTRAS = ['paidAt', 'provider', 'approvalCode', 'last4', 'currency', 'refundedElsewhere', 'tip'];
@@ -1664,6 +1697,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (status !== null && status['set'] !== undefined) out.push({ word: 'payments.statusSet', path: `payments.payables.${String(p)}.status.set` });
       if (payments !== null && payments['events'] !== undefined) out.push({ word: 'payments.events', path: `payments.payables.${String(p)}.payments.events` });
       if (payments !== null && (payments['country'] !== undefined || payments['fee'] !== undefined)) out.push({ word: 'payments.evidence', path: `payments.payables.${String(p)}.payments` });
+      if (payments !== null && payments['receipt'] !== undefined) out.push({ word: 'payments.receipt', path: `payments.payables.${String(p)}.payments.receipt` });
       const refundOn = isDoc(payable['refundOn']) ? payable['refundOn'] : null;
       if (refundOn !== null && ((isDoc(refundOn['before']) && refundOn['before']['binds'] !== undefined) || list(refundOn['moves']).some((move) => isDoc(move) && list(move['by']).includes('staff')))) {
         out.push({ word: 'payments.refundOnStaff', path: `payments.payables.${String(p)}.refundOn` });

@@ -880,6 +880,19 @@
     "notice": "如果您沒有預期收到此郵件，可以忽略它。",
     "footer": "{appName}"
   },
+  "childLogin": {
+    "name": "孩子自己的登入",
+    "subject": "您在 {appName} 的專屬登入",
+    "preheader": "此連結僅可使用一次，{days} 天內有效。",
+    "heading": "您在 {appName} 的專屬登入",
+    "asked": "{by} 希望您擁有自己的登入。",
+    "askedNoName": "您的家長或監護人希望您擁有自己的登入。",
+    "how": "按下按鈕即表示同意。此後您將使用此電子郵件地址登入。",
+    "keeps": "您的家長或監護人仍可查看您在那裡的內容，並為其付款。",
+    "action": "同意並登入",
+    "notice": "此連結僅可使用一次，{days} 天內有效。不清楚這是什麼？忽略此郵件即可，不會有任何變更。",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "資料已刪除",
     "subject": "您在 {appName} 的資料已刪除",

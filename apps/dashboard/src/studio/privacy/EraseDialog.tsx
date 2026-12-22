@@ -25,7 +25,7 @@ import { Alert, Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Skele
 
 import { ApiError } from '../../app/api.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
-import { erasePerson, erasePhonePerson, previewErasure, previewPhoneErasure, type EraseResult } from './privacyApi.js';
+import { eraseChild, erasePerson, erasePhonePerson, previewChildErasure, previewErasure, previewPhoneErasure, type EraseResult, type GuardedChild } from './privacyApi.js';
 import { confirmMatches, goesWords, isStaffAddress, lockedWords, phoneConfirmMatches, staffAddressWords, staysWords } from './privacyWords.js';
 
 /** Digits in mono, the words around them as they are (the comp's counts). */
@@ -62,8 +62,8 @@ function JoinedList({ items }: { items: string[] }): ReactNode {
 
 const MICRO = 'text-micro uppercase';
 
-/** Who is erased: the person found by their address, or someone known only by a phone number. */
-export type EraseSubject = { kind: 'address'; address: string } | { kind: 'phone'; phone: string };
+/** Who is erased: the person found by their address, someone known only by a phone number, or a child found under their guardian's address. */
+export type EraseSubject = { kind: 'address'; address: string } | { kind: 'phone'; phone: string } | { kind: 'child'; address: string; child: GuardedChild };
 
 /** Why the preview could not be had, in words of its own. */
 function previewFailureWords(failure: unknown, byPhone: boolean): string {
@@ -81,30 +81,34 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const byPhone = subject.kind === 'phone';
-  const shown = subject.kind === 'phone' ? subject.phone : subject.address;
+  const byName = subject.kind === 'child';
+  // A child is typed by name; one with none on file by the key the server knows them by.
+  const shown = subject.kind === 'phone' ? subject.phone : subject.kind === 'child' ? (subject.child.name ?? subject.child.key) : subject.address;
   // Not cached: each opening asks again (an erasure in another tab changes the answer).
   const preview = useQuery({
     queryKey: ['privacy', 'erase-preview', previewKey],
-    queryFn: () => (subject.kind === 'phone' ? previewPhoneErasure(subject.phone) : previewErasure(subject.address)),
+    queryFn: () => (subject.kind === 'phone' ? previewPhoneErasure(subject.phone) : subject.kind === 'child' ? previewChildErasure(subject.address, subject.child) : previewErasure(subject.address)),
     gcTime: 0,
     retry: false,
   });
   // By phone, the preview gives back only the mask: the number is matched against the one typed to open this.
-  const ready = preview.data !== undefined && (subject.kind === 'phone' ? phoneConfirmMatches(typed, subject.phone) : confirmMatches(typed, preview.data.address));
+  const ready = preview.data !== undefined && (subject.kind === 'phone' ? phoneConfirmMatches(typed, subject.phone) : confirmMatches(typed, byName ? shown : preview.data.address));
 
   async function erase(): Promise<void> {
     if (!ready) return;
     setBusy(true);
     setError(null);
     try {
-      await onErased(subject.kind === 'phone' ? await erasePhonePerson(subject.phone, typed) : await erasePerson(subject.address, typed));
+      await onErased(subject.kind === 'phone' ? await erasePhonePerson(subject.phone, typed) : subject.kind === 'child' ? await eraseChild(subject.address, subject.child, typed) : await erasePerson(subject.address, typed));
     } catch (failure) {
       setBusy(false);
       setError(
         failure instanceof ApiError && failure.status === 409
           ? byPhone
             ? t('studio:privacy.erase.phoneMismatch', 'That isn’t the same number. Type it again.')
-            : t('studio:privacy.erase.mismatch', 'That isn’t the same address. Type it again.')
+            : byName
+              ? t('studio:privacy.erase.nameMismatch', 'That isn’t the same name. Type it again.')
+              : t('studio:privacy.erase.mismatch', 'That isn’t the same address. Type it again.')
           : failure instanceof ApiError && failure.status === 503
             ? lockedWords()
             : t('studio:privacy.erase.failed', 'The erasure did not finish. Erase again to finish it: what was already done stays done.'),
@@ -130,9 +134,13 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
         icon={<Trash2 />}
         title={t('studio:privacy.erase.title', 'Erase everything about this person?')}
         subtitle={
-          <span dir="ltr" className="font-mono text-[12px] text-fg-muted [overflow-wrap:anywhere]">
-            {shown}
-          </span>
+          byName ? (
+            <bdi className="text-body-sm font-semibold text-fg [overflow-wrap:anywhere]">{shown}</bdi>
+          ) : (
+            <span dir="ltr" className="font-mono text-[12px] text-fg-muted [overflow-wrap:anywhere]">
+              {shown}
+            </span>
+          )
         }
         closeLabel={t('studio:privacy.erase.cancel', 'Cancel')}
         className="border-b border-border"
@@ -200,15 +208,15 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
         )}
         <div className="flex flex-col gap-1.5">
           <label htmlFor={confirmId} className="text-body-sm font-bold text-fg">
-            {byPhone ? t('studio:privacy.erase.confirmPhone', 'Type the number to confirm') : t('studio:privacy.erase.confirm', 'Type the address to confirm')}
+            {byPhone ? t('studio:privacy.erase.confirmPhone', 'Type the number to confirm') : byName ? t('studio:privacy.erase.confirmName', 'Type the child’s name to confirm') : t('studio:privacy.erase.confirm', 'Type the address to confirm')}
           </label>
           <Input
             id={confirmId}
             autoFocus
             type={byPhone ? 'tel' : 'text'}
             inputMode={byPhone ? 'tel' : undefined}
-            dir="ltr"
-            mono
+            dir={byName ? 'auto' : 'ltr'}
+            mono={!byName}
             autoComplete="off"
             spellCheck={false}
             value={typed}

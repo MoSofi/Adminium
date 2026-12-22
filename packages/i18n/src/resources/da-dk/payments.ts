@@ -102,7 +102,8 @@ export default {
       "cash": "Kontant",
       "card": "Kort på vores egen terminal",
       "cheque": "Check",
-      "other": "Andet"
+      "other": "Andet",
+      "till-receipt": "Kassebon"
     },
     "date": "Dato",
     "note": "Note",
@@ -112,6 +113,8 @@ export default {
     "approvalErr": "Kun bogstaver og cifre, op til 12.",
     "last4": "Sidste fire cifre",
     "last4Err": "Indtast kun de sidste fire cifre.",
+    "receipt": "Bonnummer",
+    "receiptErr": "Indtast nummeret på kassebonen.",
     "cardNumber": "Det ligner et fuldt kortnummer. Skriv aldrig kortnumre her.",
     "amountErr": "Indtast et beløb over nul.",
     "overDue": "Det er mere end de {amount}, der skal betales.",
@@ -308,10 +311,13 @@ export default {
       "card": "Kortterminal",
       "cardHint": "Jeres egen kortterminal",
       "cash": "Kontanter",
+      "till": "Kassebon",
+      "tillHint": "Betalt ved jeres egen kasse: bonnummeret er nødvendigt",
       "cashHint": "Talt op i skranken",
       "done": "{amount} registreret · Skranke · {way}",
       "fixed": "fastsat af planen",
       "reference": "Reference",
+      "receipt": "Bonnummer",
       "submit": "Registrér {amount}",
       "title": "Tag imod en betaling i skranken",
       "way": "Betalingsmåde"

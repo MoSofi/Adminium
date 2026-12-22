@@ -19,6 +19,7 @@ import { onlineAttemptOf } from '../src/payments/taken-online.js';
 import { OutsideRefundRefused, recordOutsideRefund } from '../src/payments/money-events.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
+import { sayHandWays } from './hand-ways.helpers.js';
 import { servePublic } from './public-lane.helpers.js';
 import { ledgerWorld, type LedgerWorld } from './ledger.helpers.js';
 
@@ -221,8 +222,19 @@ describe.each(LEGS)('a refund given outside, as a money event — %s', (dialect,
       const online = await ask('4', 'row:4', '1.00');
       expect(online.statusCode).toBe(422);
       expect(online.body).toContain('ONLINE');
+      // Where an app says which ways this business has, a refund says which it was, and never one it has not.
+      const by = (over: Record<string, unknown>) =>
+        served.composed.app.inject({ method: 'POST', url: '/api/v1/payments/record-refund', headers: { cookie }, payload: { connectionId: w.h.connectionId, table: purchasesId, recordId: '5', payment: 'row:5', amount: '1.00', refundedOn: '2026-03-04', ...over } });
+      await sayHandWays(w.h.meta, ['bank-transfer', 'till-receipt']);
+      expect((await by({})).json()).toMatchObject({ error: { details: { field: 'way', reason: 'HAND_WAY', ways: ['bank-transfer', 'till-receipt'] } } });
+      expect((await by({ way: 'cash' })).json()).toMatchObject({ error: { details: { reason: 'HAND_WAY' } } });
+      expect((await by({ way: 'till-receipt' })).json()).toMatchObject({ error: { details: { reason: 'RECEIPT' } } });
+      expect(await events(5)).toHaveLength(1);
+      expect((await by({ way: 'bank-transfer' })).statusCode).toBe(200);
+      expect(await events(5)).toHaveLength(2);
+      await sayHandWays(w.h.meta, null);
       // The ledger's posting heard the refund through the server's own writer too.
-      expect(await receipts(5)).toBe(1);
+      expect(await receipts(5)).toBe(2);
     } finally {
       await served.close();
       if (trusted === undefined) delete process.env['ADMINIUM_ADD_ON_DEV_TRUST'];

@@ -102,7 +102,8 @@ export default {
       "cash": "Bargeld",
       "card": "Karte am eigenen Terminal",
       "cheque": "Scheck",
-      "other": "Anderer Weg"
+      "other": "Anderer Weg",
+      "till-receipt": "Kassenbon"
     },
     "date": "Datum",
     "note": "Notiz",
@@ -112,6 +113,8 @@ export default {
     "approvalErr": "Nur Buchstaben und Ziffern, bis zu 12.",
     "last4": "Letzte vier Ziffern",
     "last4Err": "Geben Sie nur die letzten vier Ziffern ein.",
+    "receipt": "Bonnummer",
+    "receiptErr": "Geben Sie die Nummer auf dem Kassenbon ein.",
     "cardNumber": "Das sieht nach einer vollständigen Kartennummer aus. Schreiben Sie hier nie Kartennummern.",
     "amountErr": "Geben Sie einen Betrag über null ein.",
     "overDue": "Das ist mehr als die fälligen {amount}.",
@@ -308,10 +311,13 @@ export default {
       "card": "Kartenterminal",
       "cardHint": "Ihr eigenes Kartenterminal",
       "cash": "Bargeld",
+      "till": "Kassenbon",
+      "tillHint": "An Ihrer eigenen Kasse bezahlt: Die Bonnummer ist nötig",
       "cashHint": "Am Empfang gezählt",
       "done": "{amount} erfasst · Empfang · {way}",
       "fixed": "vom Tarif festgelegt",
       "reference": "Referenz",
+      "receipt": "Bonnummer",
       "submit": "{amount} erfassen",
       "title": "Zahlung am Empfang annehmen",
       "way": "Zahlungsweg"
