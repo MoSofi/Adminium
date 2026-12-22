@@ -53,7 +53,7 @@ for (const engine of META_ENGINES) {
       notices: { meta: w.meta, now: () => w.clock.now },
       onMoneyMoved: async (attempt, failing) => failing !== undefined ? await heardRefundFailed(attempt, failing) : await periodMoneyMoved({ meta: w.meta, enqueue: async (job) => void queued.push(job.kind) }, attempt),
       subscriptionFor: async (key, mode) => {
-        const found = await w.deps().subscriptionFor(key, mode);
+        const found = await w.deps().subscriptionFor(key === 'stripe' ? 'demo' : key, mode);
         return found.ok ? { ...found, provider: { ...found.provider, refund: async (input: RefundInput) => answers(input), refundStatus: async () => stands ?? providerError('NOT_FOUND', 'no') } } : found;
       },
       log: { warn: (fields: unknown, message?: string) => void logs.push({ fields, message }) } as never,
@@ -86,6 +86,8 @@ for (const engine of META_ENGINES) {
     });
     const attempt = async () => (await paymentAttemptsRepo(w.meta).byId(attemptId))!;
     const told = async () => (await notificationsRepo(w.meta).listForUser(owner, { limit: 50 })).filter((note) => note.kind === 'payments.needs-look' || note.kind === 'payments.refund-failed');
+    /** Charged by a real service: what fails at the demo one is told to nobody. */
+    const byStripe = async () => await w.meta.db.updateTable('adminium_payment_attempts').set({ provider: 'stripe' }).where('id', '=', attemptId).execute();
     /** The looks queued for refunds that failed, run as the worker runs them. */
     const looks = async () => {
       const handlers: Record<string, (payload: unknown, ctx: unknown) => Promise<unknown>> = {};
@@ -99,6 +101,7 @@ for (const engine of META_ENGINES) {
 
     it('is owed, in the answer, in Activity and in the member’s notice; the managers are told', async () => {
       await open();
+      await byStripe();
       expect(await cancelNow(money(), w.mapping, member, '15.00')).toEqual({ ok: true, refunded: false, owed: { amount: '15.00', reason: WHY } });
       expect((await w.get(member.id)).status).toBe('ended');
       expect((await refundsRepo(w.meta).forAttempt(attemptId)).map((one) => [one.state, one.failureMessage])).toEqual([['failed', WHY]]);
@@ -117,6 +120,15 @@ for (const engine of META_ENGINES) {
       expect(ending!.text).not.toContain('Try again from');
     });
 
+    it('is told by whoever asked, never as a failed refund too, while the membership goes on', async () => {
+      await open();
+      await byStripe();
+      await refund(attemptId, '5.00', 'the-fee-of-a-pause');
+      expect((await refundsRepo(w.meta).forAttempt(attemptId)).map((one) => one.state)).toEqual(['failed']);
+      expect(await looks()).toEqual([]);
+      expect(await told()).toEqual([]);
+    });
+
     it('is owed no more once staff gave it back, by the service or another way', async () => {
       await open();
       await cancelNow(money(), w.mapping, member, '15.00');
@@ -132,6 +144,7 @@ for (const engine of META_ENGINES) {
 
     it('is owed too when the service took it and refused it days later', async () => {
       await open();
+      await byStripe();
       const state = (status: 'pending' | 'failed', failureMessage: string | null) => ({ ok: true, ref: 'rf_1', status, amount: '15.00', currency: 'EUR', failureMessage, livemode: false }) as never as RefundState;
       answers = () => state('pending', null);
       expect(await cancelNow(money(), w.mapping, member, '15.00')).toEqual({ ok: true, refunded: true });

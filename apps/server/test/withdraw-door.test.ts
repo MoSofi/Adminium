@@ -673,18 +673,31 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
       expect(await problem(paid)).toMatchObject({ code: 'REFUND_OWED', amount: '20.00' });
     }, 60_000);
 
-    it.skipIf(!available)('is told as a failed refund where nothing is owed for it', async () => {
+    it.skipIf(!available)('keeps the reason of the refund that failed last; one that nothing is owed for is told as failed', async () => {
       const paid = await half(75);
-      expect((await withdraw(75)).statusCode).toBe(201);
-      await runRefunds(paid, gives());
-      await byHand(paid, '10.00', slow);
       const before = await failures();
-      expect(await fails(paid, 'staff')).toBe('looked');
-      expect([await problem(paid), await failures(), await told(75)]).toEqual([null, before + 1, []]);
-      // Looked at again, it is not told again.
-      const one = (await refundsRepo(h.meta).forAttempt(paid)).find((row) => row.source === 'staff')!;
-      await lookedAfter(one.id);
+      expect((await withdraw(75)).statusCode).toBe(201);
+      await runRefunds(paid, service(() => ({ ok: false, code: 'REFUND_REFUSED', providerMessage: 'Not before Monday.', retryable: false })));
+      expect(await problem(paid)).toMatchObject({ code: 'REFUND_OWED', amount: '20.00', reason: 'Not before Monday.' });
+      expect((await told(75)).map((body) => body.includes('Not before Monday.'))).toEqual([true]);
+      await byHand(paid, '20.00');
+      expect(await problem(paid)).toBeNull();
+      // Ten more on top, which fail: nothing is owed for them.
+      await byHand(paid, '10.00', slow);
+      const staff = async (amount: string) => (await refundsRepo(h.meta).forAttempt(paid)).find((row) => row.source === 'staff' && Number(row.amount) === Number(amount))!;
+      const gone = (one: { providerRefundId: string | null; paymentRef: string; amount: string; currency: string }) => service(() => null, () => ({ ok: true, ref: one.providerRefundId, paymentRef: one.paymentRef, status: 'failed', amount: one.amount, currency: one.currency, failureMessage: 'The card was closed.' }));
+      const more10 = await staff('10');
+      await settleRefund(gone(more10), more10.id);
+      expect(await lookedAfter(more10.id)).toBe('looked');
+      expect([await problem(paid), await failures(), (await told(75)).length]).toEqual([null, before + 1, 1]);
+      await lookedAfter(more10.id);
       expect(await failures()).toBe(before + 1);
+      // The twenty that counted fail too: owed anew, with the newer reason, told once more and not as failed.
+      const counted = await staff('20');
+      await settleRefund(gone(counted), counted.id);
+      expect(await lookedAfter(counted.id)).toBe('looked');
+      expect(await problem(paid)).toMatchObject({ code: 'REFUND_OWED', amount: '20.00', reason: 'The card was closed.' });
+      expect([(await told(75)).length, await failures()]).toEqual([2, before + 1]);
     }, 60_000);
 
     it.skipIf(!available)('is given once when two people give it, at the same moment or from an old page', async () => {
@@ -703,6 +716,14 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
       // On purpose, for another reason, from a page that shows the first one.
       expect(await press('emil', '5.00', { left: '20.00' })).toMatchObject({ ok: true });
       expect(await given(paid)).toBe(25);
+    }, 60_000);
+
+    it.skipIf(!available)('is said to be given, also where less is left than was owed', async () => {
+      const paid = await half(78);
+      await paymentAttemptsRepo(h.meta).flagRecorded(paid, { code: 'REFUND_OWED', message: 'Owed.', amount: '30.00' });
+      const press = (who: string) => requestRefund(gives(), { attemptId: paid, amount: '30.00', reason: 'requested_by_customer', note: null, key: `${who}-78-${dialect}`.padEnd(24, 'x'), requestedBy: null, seen: { left: '40.00', owed: true } } as never);
+      expect(await press('ana')).toMatchObject({ ok: true });
+      expect(await press('ben')).toMatchObject({ ok: false, refusal: { code: 'OWED_GIVEN' } });
     }, 60_000);
 
     it.skipIf(!available)('is added to what was owed on the payment before', async () => {
