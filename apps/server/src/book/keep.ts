@@ -561,6 +561,8 @@ export async function holdSale<T>(deps: KeepDeps, input: { connectionId: string;
         for (const look of looks()) left += await look.clearAhead(input.key);
         if (left === 0) return;
         if (round === CLEAR_ROUNDS) throw writeConflict();
+        // One refused in the last instant before its class begins has begun a moment later.
+        if (round > 1) await new Promise((resolve) => setTimeout(resolve, 30 * round));
       }
     },
   };

@@ -9128,7 +9128,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         };
         if (!app.hasDecorator('bookKeep')) return withdraw(null);
         /** Somebody else wrote the same rows at that moment: nothing is wrong with the withdrawal itself. */
-        const passing = (error: unknown): boolean => isWriteConflict(error) || (error instanceof AppError && error.code === 'CAPACITY_BUSY') || (error instanceof PublicSlotRefused && error.code === 'PUBLIC_SLOT_BUSY');
+        const passing = (error: unknown): boolean => isWriteConflict(error) || (error instanceof AppError && (error.code === 'CAPACITY_BUSY' || error.code === 'WRITE_CONFLICT')) || (error instanceof PublicSlotRefused && error.code === 'PUBLIC_SLOT_BUSY');
         const held = async (sale: HeldSale | null) => {
           // Made again from the look at it, as often as it may take: what was done already is found done.
           for (let round = 1; sale !== null && round < WITHDRAW_ROUNDS; round += 1) {
