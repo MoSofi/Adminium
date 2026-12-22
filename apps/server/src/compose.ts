@@ -77,7 +77,6 @@ import {
   assistantSessionsRepo,
   type PayableRef,
   type PaymentAttempt,
-  type RefundRow,
   holdsRepo,
   isRowHeld,
   readLogRepo,
@@ -618,6 +617,7 @@ import { createPublicPay, type PublicPay } from './payments/public-pay.js';
 import { createRehearsalWatch, ledgerMaker } from './payments/rehearsal.js';
 import { PAYMENTS_INTEGRITY_CRON, PAYMENTS_INTEGRITY_NAME, PAYMENTS_WATCH_CRON, PAYMENTS_WATCH_NAME, runPaymentIntegrity, runPaymentWatch } from './payments/watch.js';
 import { gcNoticeClaims } from './payments/notices.js';
+import type { RefundFailing } from './payments/record-deps.js';
 import { endPaymentsForRows } from './payments/going-live.js';
 import { pickUpRefunds, registerPaymentsRefundHandler, type StillToGive } from './payments/refunds.js';
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
@@ -3022,10 +3022,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (forgotten > 0) app.log.info({ forgotten }, 'forgotten memberships sweep');
   });
   // A refund or a dispute on a membership period's charge: its membership settles again (`memberships/money.ts`).
-  const periodMoneyHeard = async (attempt: PaymentAttempt, failed?: RefundRow): Promise<void> => {
+  const periodMoneyHeard = async (attempt: PaymentAttempt, failing?: RefundFailing): Promise<void> => {
+    // A refund that fails after all, of a purchase withdrawn from: what is missing again is looked at.
+    if (failing !== undefined) return heardRefundFailed(attempt, failing);
     await periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
-    // A refund that failed after all, of a purchase withdrawn from: what is missing again is looked at.
-    if (failed !== undefined) await heardRefundFailed({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt, failed);
   };
   // A recorded live payment emails its receipt once, to the record's customer.
   registerPaymentsRecordHandler(jobs.registry, {

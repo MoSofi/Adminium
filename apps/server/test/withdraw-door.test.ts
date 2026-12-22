@@ -16,8 +16,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { school } from '../../../packages/manifest/test/courses-fixture.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { createPayableSources } from '../src/payments/payables.js';
-import { disputeEvent, requestRefund } from '../src/payments/refunds.js';
+import { disputeEvent, requestRefund, settleRefund } from '../src/payments/refunds.js';
+import { runPaymentWatch } from '../src/payments/watch.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
+import { attemptFlag } from '../src/routes/payments/activity.js';
 import { refusing } from './gigs.helpers.js';
 import { loseRaceAt } from './lose-race.helpers.js';
 import { guest, mailReady } from './person-fixture.js';
@@ -377,7 +379,7 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
         meta: h.meta,
         sources: createPayableSources({ meta: h.meta, manager: h.manager }),
         providerFor: async () => ({ ok: true, key: 'stripe', mode: 'live', provider: { refund: async (input: never) => refund(input), refundStatus: async () => refundStatus() }, redirectHosts: [] }),
-        onMoneyMoved: async (attempt: never, failed?: never) => (failed === undefined ? undefined : heardRefundFailed({ meta: h.meta, enqueue: (input) => shop.composed.app.jobs.enqueue(input) }, attempt, failed)),
+        onMoneyMoved: async (attempt: never, failing?: never) => (failing === undefined ? undefined : heardRefundFailed(attempt, failing)),
       }) as never;
     const gives = () => service((input) => ({ ok: true, ref: `re_${String((nth += 1))}${dialect}`, paymentRef: input.paymentRef, status: 'succeeded', amount: input.amount, currency: input.currency, failureMessage: null }));
     /** Taken by the service, and not done yet: it may still fail. */
@@ -601,6 +603,67 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
       }
       expect([await problem(paid), await problem(waits)]).toMatchObject([{ code: 'REFUND_OWED', amount: '20.00' }, { code: 'REFUND_OWED', amount: '20.00' }]);
       expect([(await told(68)).length, (await told(69)).length]).toEqual([1, 1]);
+    }, 60_000);
+
+    const watched = () => runPaymentWatch({ meta: h.meta, sources: createPayableSources({ meta: h.meta, manager: h.manager }), serviceKeys: async () => [] } as never);
+    const notices = async (purchase: number) => (await notificationsRepo(h.meta).listForUser(manager, { limit: 500 })).filter((one) => one.kind === 'payments.needs-look' && new RegExp(`Purchase ${String(purchase)}\\b`).test(String(one.body))).length;
+    const open = async (id: string) => (await paymentAttemptsRepo(h.meta).needingLook({ limit: 500 })).some((one) => one.id === id);
+    const flagOf = async (id: string) => attemptFlag((await paymentAttemptsRepo(h.meta).byId(id))!)?.code ?? null;
+
+    it.skipIf(!available)('is told once, and once it was paid by hand nothing more is said of it', async () => {
+      const paid = await half(71);
+      expect((await withdraw(71)).statusCode).toBe(201);
+      await runRefunds(paid, slow());
+      expect(await fails(paid)).toBe('looked');
+      await watched();
+      expect([await notices(71), await open(paid), await flagOf(paid)]).toEqual([1, true, 'refund-owed']);
+      await byHand(paid, '20.00');
+      await watched();
+      expect([await problem(paid), await notices(71), await open(paid), await flagOf(paid)]).toEqual([null, 1, false, null]);
+      // A dispute after that is looked at like any other.
+      await disputeEvent(gives(), (await paymentAttemptsRepo(h.meta).byId(paid))!, { type: 'charge.dispute.created', occurredAt: Date.now() + 1000, dispute: { status: 'open', amount: '40.00', currency: 'EUR' } } as never);
+      expect([await open(paid), await flagOf(paid)]).toEqual([true, 'disputed']);
+    }, 60_000);
+
+    it.skipIf(!available)('paid by hand while a dispute is open, leaves the dispute to look at', async () => {
+      const paid = await half(72);
+      await disputeEvent(gives(), (await paymentAttemptsRepo(h.meta).byId(paid))!, { type: 'charge.dispute.created', occurredAt: Date.now() - 1000, dispute: { status: 'open', amount: '40.00', currency: 'EUR' } } as never);
+      const attempts = paymentAttemptsRepo(h.meta);
+      await attempts.flagRecorded(paid, { code: 'REFUND_OWED', message: 'Owed.', amount: '20.00' });
+      expect(await attempts.flagRecorded(paid, null, Date.now(), 'REFUND_OWED')).toBe(true);
+      expect([await open(paid), await flagOf(paid)]).toEqual([true, 'disputed']);
+      await disputeEvent(gives(), (await attempts.byId(paid))!, { type: 'charge.dispute.closed', occurredAt: Date.now() + 1000, dispute: { status: 'won', amount: '40.00', currency: 'EUR' } } as never);
+      expect([await open(paid), await flagOf(paid)]).toEqual([false, null]);
+    }, 60_000);
+
+    it.skipIf(!available)('is told once where the payment was flagged for something else before', async () => {
+      const paid = await half(73);
+      await paymentAttemptsRepo(h.meta).flagRecorded(paid, { code: 'STATUS_REFUSED', message: 'Its record would not move.' }, Date.now() - DAY);
+      await paymentAttemptsRepo(h.meta).check(paid, null, 'Moved by hand.');
+      expect((await withdraw(73)).statusCode).toBe(201);
+      await runRefunds(paid, slow());
+      expect(await fails(paid)).toBe('looked');
+      await watched();
+      expect(await notices(73)).toBe(1);
+    }, 60_000);
+
+    it.skipIf(!available)('is looked at after a refund that failed, or the failure is not written either', async () => {
+      const paid = await half(74);
+      expect((await withdraw(74)).statusCode).toBe(201);
+      await runRefunds(paid, slow());
+      const one = (await refundsRepo(h.meta).forAttempt(paid))[0]!;
+      const failing = service(() => null, () => ({ ok: true, ref: one.providerRefundId, paymentRef: one.paymentRef, status: 'failed', amount: one.amount, currency: one.currency, failureMessage: 'The card was closed.' })) as object;
+      const stops = async (_attempt: never, during?: never) => {
+        if (during === undefined) return;
+        await heardRefundFailed(_attempt, during);
+        throw new Error('the server stopped');
+      };
+      await expect(settleRefund({ ...failing, onMoneyMoved: stops } as never, one.id)).rejects.toThrow('the server stopped');
+      expect([(await refundsRepo(h.meta).byId(one.id))!.state, await given(paid), await lookedAfter(one.id)]).toEqual([one.state, 20, 'not queued']);
+      // Heard again: all of it.
+      await settleRefund(failing as never, one.id);
+      expect([(await refundsRepo(h.meta).byId(one.id))!.state, await given(paid), await lookedAfter(one.id)]).toEqual(['failed', 0, 'looked']);
+      expect(await problem(paid)).toMatchObject({ code: 'REFUND_OWED', amount: '20.00' });
     }, 60_000);
 
     it.skipIf(!available)('is added to what was owed on the payment before', async () => {

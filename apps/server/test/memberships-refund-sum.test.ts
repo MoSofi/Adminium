@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
 import { configureEmailRuntime, resetEmailRuntime } from '../src/email/send.js';
 import { withdraw } from '../src/memberships/actions.js';
-import { DISPUTE_WAIT_MS, withdrawnChargePaid } from '../src/memberships/give-back.js';
+import { DISPUTE_WAIT_MS, givePauseFeeBack, withdrawnChargePaid } from '../src/memberships/give-back.js';
 import { runMembershipsDaily } from '../src/memberships/daily.js';
 import { linkPeriodPaid } from '../src/memberships/link.js';
 import { settleMembership } from '../src/memberships/settle.js';
@@ -24,6 +24,7 @@ import { DAY_MS } from '../src/memberships/states.js';
 import { membershipRefund, REFUND_OWED } from '../src/payments/refund-moves.js';
 import { gcNoticeClaims } from '../src/payments/notices.js';
 import { disputeEvent, requestRefund, settleRefund, type StillToGive } from '../src/payments/refunds.js';
+import { runPaymentWatch } from '../src/payments/watch.js';
 import { META_ENGINES } from './meta-dialects.js';
 import { makeWorld, type World } from './memberships-world.helpers.js';
 import { TEST_SECRET } from './helpers.js';
@@ -55,7 +56,7 @@ for (const engine of META_ENGINES) {
     };
     /** Whose money moved, as the settle job is queued with it. */
     let moved: string[];
-    const refunds = () => ({ meta: w.meta, sources: w.deps().sources, now: () => w.clock.now, providerFor: async () => ({ ok: true, provider: service }), subscriptionFor: async () => ({ ok: true, provider: service }), onMoneyMoved: async (attempt: { id: string }) => void moved.push(attempt.id) }) as never;
+    const refunds = () => ({ meta: w.meta, sources: w.deps().sources, now: () => w.clock.now, providerFor: async () => ({ ok: true, provider: service }), subscriptionFor: async () => ({ ok: true, provider: service }), onMoneyMoved: async (attempt: { id: string }, failing?: unknown) => void (failing === undefined && moved.push(attempt.id)) }) as never;
     const money = () => ({ ...w.deps(), refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) => membershipRefund(refunds(), { attemptId, amount, key, note: 'w', requestedBy: null, byMember: true, still }) });
     const settle = (id: string) => settleMembership({ ...w.deps(), withdrawnCharge: (attemptId: string) => withdrawnChargePaid(money(), attemptId) }, id);
 
@@ -121,6 +122,50 @@ for (const engine of META_ENGINES) {
       later(DAY_MS);
       return { member, id };
     };
+
+    it('is told once, by whoever finds it first, and nothing more is said once it was paid', async () => {
+      for (const watchFirst of [false, true]) {
+        // A store of its own: only one person here is told.
+        await open(true);
+        const { member, id } = await joined();
+        later(2 * DAY_MS);
+        await w.meta.db.updateTable('adminium_payment_attempts').set({ provider: 'stripe', mode: 'live' }).where('id', '=', id).execute();
+        const watched = async () => {
+          later(5 * 60_000);
+          await runPaymentWatch({ meta: w.meta, sources: w.deps().sources, serviceKeys: async () => [], now: () => w.clock.now } as never);
+        };
+        const refuses = { ...money(), refund: async () => false };
+        if (watchFirst) {
+          // Marked by a run that stopped before it told anybody: the watch finds it, then the next run.
+          const is = (status: 'active' | 'suspended') => w.meta.db.updateTable('adminium_users').set({ status }).where('id', '=', owner).execute();
+          await is('suspended');
+          await withdraw(refuses, w.mapping, await w.get(member));
+          await is('active');
+          expect([await mark(id), (await told()).length]).toEqual(['28.06', 0]);
+          await watched();
+          expect(await told()).toHaveLength(1);
+          expect(await withdrawnChargePaid(money(), id)).toBe('owed');
+        } else await withdraw(refuses, w.mapping, await w.get(member));
+        await watched();
+        expect([await mark(id), (await told()).length]).toEqual(['28.06', 1]);
+        await staff(id, '28.06');
+        await watched();
+        expect([await mark(id), (await told()).length, (await paymentAttemptsRepo(w.meta).needingLook({ limit: 50 })).length]).toEqual([null, 1, 0]);
+        if (!watchFirst) await w.close();
+      }
+    });
+
+    it('the fee of a pause taken back is told once too', async () => {
+      await open(true);
+      const { id } = await joined();
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ provider: 'stripe', mode: 'live' }).where('id', '=', id).execute();
+      const back = () => givePauseFeeBack({ meta: w.meta, now: () => w.clock.now }, { connectionId: w.connectionId, appKey: 'studio' }, { id: 'pause-1', fee: '5.00', currency: 'EUR' }, id);
+      expect(await back()).toBe('owed');
+      later(5 * 60_000);
+      await runPaymentWatch({ meta: w.meta, sources: w.deps().sources, serviceKeys: async () => [], now: () => w.clock.now } as never);
+      expect(await back()).toBe('owed');
+      expect([await mark(id), (await told()).length]).toEqual(['5.00', 1]);
+    });
 
     it('counts a refund by staff that lands between the look and the hold', async () => {
       // 28.06 is owed of 30.00. One from before the withdrawal was for something else; this one leaves less to ask for.

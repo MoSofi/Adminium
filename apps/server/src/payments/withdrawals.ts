@@ -31,7 +31,7 @@
  */
 import { compareAmounts, DEMO_PAYMENT_KEY, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { payableProfilesRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type EnqueueJobInput, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundRow } from '@adminium/meta';
+import { jobsRepo, payableProfilesRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type EnqueueJobInput, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -46,7 +46,8 @@ import type { RecordWriteService } from '../crud/write-service.js';
 import { AppError } from '../errors.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { rowsOf } from '../public-api/enrol.js';
-import { owedWords, tellPaymentManagers } from './notices.js';
+import { owedAbout, owedWords, tellPaymentManagers } from './notices.js';
+import type { RefundFailing } from './record-deps.js';
 import { exactAmount, fromMinorUnits, pkOfRowKey, rowKeyOf } from './payables.js';
 import { membershipRefund, REFUND_OWED } from './refund-moves.js';
 import { WITHDRAW_LOOK, changedByHand, movedByHand, withdrawalBegunHere, withdrawalMadeAt } from './withdrawal-begun.js';
@@ -173,7 +174,7 @@ async function markOwed(deps: MarkDeps, attemptId: string, share: (held: MetaDb,
     const at = (deps.now ?? Date.now)();
     const all = smaller(sum, holds);
     const flagged = await paymentAttemptsRepo(held).flagRecorded(attempt.id, { code: REFUND_OWED, message: earlier === null ? message : `${message} Owed before: ${earlier.message}`, amount: all }, at);
-    return flagged ? { attempt, amount: all, about: attempt.flaggedAt === null ? '' : `:${String(at)}` } : null;
+    return flagged ? { attempt, amount: all, at } : null;
   });
   if (marked !== null) await tellOwed(deps, marked);
 }
@@ -199,19 +200,19 @@ async function markFailed(deps: MarkDeps, profile: PayableProfile, ref: PayableR
     if (compareAmounts(amount, before) !== 1) return null;
     const at = (deps.now ?? Date.now)();
     const flagged = await paymentAttemptsRepo(held).flagRecorded(attempt.id, { code: REFUND_OWED, message: owedMessage(attempt, why, amount), amount }, at, undefined, mark === null ? at : attempt.flaggedAt!);
-    return flagged ? { attempt, amount, about: `:${String(at)}` } : null;
+    return flagged ? { attempt, amount, at } : null;
   });
   if (marked !== null) await tellOwed(deps, marked);
 }
 
 /** The payment managers are told of the sum, once a mark. */
-async function tellOwed(deps: MarkDeps, owes: { attempt: PaymentAttempt; amount: string; about: string }): Promise<void> {
+async function tellOwed(deps: MarkDeps, owes: { attempt: PaymentAttempt; amount: string; at: number }): Promise<void> {
   const { attempt, amount } = owes;
   if (attempt.provider === DEMO_PAYMENT_KEY) return;
   await tellPaymentManagers(deps.notices ?? { meta: deps.meta }, {
     kind: 'payments.needs-look',
-    // The first is the one the watch would tell of (`watch.ts`): told once.
-    about: `look:${attempt.id}:${REFUND_OWED}${owes.about}`,
+    about: `${owedAbout(attempt.id)}:${String(owes.at)}`,
+    mark: { attemptId: attempt.id, at: owes.at },
     urgent: true,
     actionUrl: '/studio/payments?tab=activity',
     words: (locale) => owedWords(attempt, amount, locale),
@@ -333,13 +334,17 @@ async function owesNow(meta: MetaDb, attemptId: string, owed: WithdrawalOwed): P
   return { profile, ref: attempt.payable, owed };
 }
 
-/** Hears that a refund failed after all: a purchase's is looked at by a job. */
-export async function heardRefundFailed(deps: { meta: MetaDb; enqueue: Enqueue }, attempt: PaymentAttempt, failed: RefundRow): Promise<void> {
+/**
+ * Hears that a refund failed after all: a purchase's is looked at by a job.
+ * Queued on the store the failure is being written on, so there is never one
+ * without the other.
+ */
+export async function heardRefundFailed(attempt: PaymentAttempt, { held, refund: failed }: RefundFailing): Promise<void> {
   const { kind, connectionId, tableName } = attempt.payable;
   if (attempt.subscription || kind !== 'profile' || connectionId === null || tableName === null) return;
-  const profile = await payableProfilesRepo(deps.meta).byTable(connectionId, tableName);
+  const profile = await payableProfilesRepo(held).byTable(connectionId, tableName);
   if (profile !== null && profile.mapping?.withdraw === undefined) return;
-  await deps.enqueue({ kind: PAYMENTS_WITHDRAW_FAILED_JOB, payload: { attemptId: attempt.id, refundId: failed.id, at: failed.updatedAt }, dedupeKey: `${PAYMENTS_WITHDRAW_FAILED_JOB}:${failed.id}`, maxAttempts: 20 });
+  await jobsRepo(held).enqueue({ kind: PAYMENTS_WITHDRAW_FAILED_JOB, payload: { attemptId: attempt.id, refundId: failed.id, at: failed.updatedAt }, dedupeKey: `${PAYMENTS_WITHDRAW_FAILED_JOB}:${failed.id}`, maxAttempts: 20 });
 }
 
 /**

@@ -33,7 +33,7 @@ import { keptPaymentsRepo, membershipsRepo, payableProfilesRepo, paymentAttempts
 
 import type { Row } from '../crud/mask.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
-import { noticeDay, noticeMoney, owedWords, providerName, tellPaymentManagers, toldAlready, type NoticeWords } from './notices.js';
+import { noticeDay, noticeMoney, owedAbout, owedWords, providerName, tellPaymentManagers, toldAlready, type NoticeWords } from './notices.js';
 import { START_ADDRESS_KEEP_MS } from './card-testing.js';
 import { exactAmount, fromMinorUnits, pkOfRowKey, type PayableSources } from './payables.js';
 import { fetchByPk } from '../crud/records.js';
@@ -146,7 +146,7 @@ export async function runPaymentWatch(deps: WatchDeps): Promise<WatchResult> {
 
   // A payment that needs a look.
   const looks = (await attempts.needingLook({ mode: 'live', limit: 200 })).filter((attempt) => attempt.provider !== DEMO_PAYMENT_KEY && attempt.updatedAt >= at - 7 * DAY_MS);
-  const lookAbout = (attempt: PaymentAttempt): string => `look:${attempt.id}:${attempt.problem?.code ?? 'flag'}`;
+  const lookAbout = (attempt: PaymentAttempt): string => (attempt.problem?.code === REFUND_OWED ? owedAbout(attempt.id) : `look:${attempt.id}:${attempt.problem?.code ?? 'flag'}`);
   const looksTold = await toldAlready(deps.meta, looks.map(lookAbout));
   for (const attempt of looks) {
     if (looksTold.has(lookAbout(attempt))) continue;

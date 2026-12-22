@@ -470,9 +470,10 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
   const at = nowOf(deps);
   const refunds = refundsRepo(deps.meta);
   if (to === 'requested') return refund;
+  const over = to === 'failed' || to === 'cancelled';
   let moved: boolean;
   try {
-    moved = await refunds.move(refund.id, to, patch, at);
+    moved = (over && refund.attemptId !== null ? await failIn(deps, refund, refund.attemptId, to, patch, at) : null) ?? (await refunds.move(refund.id, to, patch, at));
   } catch (error) {
     // Another row holds this provider refund already (an event recorded it while this answer was lost).
     if (!isDuplicateKeyError(error) || patch.providerRefundId === undefined) throw error;
@@ -480,20 +481,31 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
   }
   const now = (await refunds.byId(refund.id)) ?? refund;
   if (!moved) return now;
-  if (to === 'failed' || to === 'cancelled') {
-    // What it held is free again; a refund that had been done comes back out of the record.
-    if (refund.attemptId !== null) await moveHold(deps.meta, refund.attemptId, `-${refund.amount}`, at);
-    await tellRefundFailed(deps, now).catch(() => undefined);
-  }
+  if (over) await tellRefundFailed(deps, now).catch(() => undefined);
   if (refund.attemptId !== null && (to === 'succeeded' || refund.state === 'succeeded')) await followOrRetry(deps, refund.id, refund.attemptId);
-  if (refund.attemptId !== null && (to === 'failed' || to === 'cancelled')) {
+  if (refund.attemptId !== null && over) {
     // Where it was never done, the record says nothing of it; the charge holds that money again all the same.
     const attempt = await paymentAttemptsRepo(deps.meta).byId(refund.attemptId);
-    if (attempt !== null) await moneyMoved(deps, attempt, now);
+    if (attempt !== null) await moneyMoved(deps, attempt);
   }
   // An app's own refund row says where its refund stands: stamped again, by a job tried until it lands.
   if (now.appRow !== null) await enqueueAppRefund(deps, now.appRow).catch(() => undefined);
   return (await refunds.byId(refund.id)) ?? now;
+}
+
+/**
+ * A refund that failed, or was cancelled, in one step: what it held is free
+ * again, and who listens is told, so a server that stops here leaves none of
+ * it or all. A refund that had been done comes back out of the record after
+ * this. Null when its payment is gone.
+ */
+function failIn(deps: RefundDeps, refund: RefundRow, attemptId: string, to: 'failed' | 'cancelled', patch: { providerRefundId?: string; failureMessage?: string | null }, at: number): Promise<boolean | null> {
+  return asAttemptWriter(deps.meta, attemptId, async (held, attempt) => {
+    if (!(await refundsRepo(held).move(refund.id, to, patch, at))) return false;
+    await moveHold(held, attemptId, `-${refund.amount}`, at);
+    await deps.onMoneyMoved?.(attempt, { held, refund: { ...refund, state: to, updatedAt: at } });
+    return true;
+  });
 }
 
 /**
@@ -828,10 +840,10 @@ export function disputeMoveOf(event: { type: string; dispute?: PaymentDispute | 
 /** What `disputeEvent` needs: the record follows a lost dispute through the refund job, or here when its sources are at hand. */
 export type DisputeDeps = Pick<RefundDeps, 'meta' | 'notices' | 'now' | 'enqueue'> & Partial<Pick<RefundDeps, 'sources' | 'writes' | 'app' | 'log' | 'onMoneyMoved'>>;
 
-/** Tells who listens that a taken payment's money moved, and by which refund that failed after all; a throw is logged, never raised. */
-async function moneyMoved(deps: Pick<FollowDeps, 'onMoneyMoved' | 'log'>, attempt: PaymentAttempt, failed?: RefundRow): Promise<void> {
+/** Tells who listens that a taken payment's money moved; a throw is logged, never raised. */
+async function moneyMoved(deps: Pick<FollowDeps, 'onMoneyMoved' | 'log'>, attempt: PaymentAttempt): Promise<void> {
   if (deps.onMoneyMoved === undefined) return;
-  await (failed === undefined ? deps.onMoneyMoved(attempt) : deps.onMoneyMoved(attempt, failed)).catch((error: unknown) => deps.log?.warn({ attempt: attempt.id, err: error }, 'payment money moved; telling its listener failed'));
+  await deps.onMoneyMoved(attempt).catch((error: unknown) => deps.log?.warn({ attempt: attempt.id, err: error }, 'payment money moved; telling its listener failed'));
 }
 
 /**
@@ -960,12 +972,12 @@ async function disputeWon(deps: DisputeDeps, wonOn: PaymentAttempt): Promise<voi
     if (!(await heldRefunds.move(row.id, 'failed', { failureMessage: 'The dispute was won: the money came back.' }, at))) return null;
     // A row in another currency held nothing.
     if (row.problemCode !== 'CURRENCY_DIFFERS') await moveHold(held, attempt.id, `-${row.amount}`, at);
+    await deps.onMoneyMoved?.(attempt, { held, refund: { ...row, state: 'failed', updatedAt: at } });
     return row;
   });
   if (undone === null) return;
   await recordFollowsDispute(deps, undone.id, wonOn.id);
-  const back = await refundsRepo(deps.meta).byId(undone.id);
-  if (back !== null) await moneyMoved(deps, wonOn, back);
+  await moneyMoved(deps, wonOn);
 }
 
 /** The record follows a dispute's row: here when the record's sources are at hand, else through the refund job. */
