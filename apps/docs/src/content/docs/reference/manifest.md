@@ -2596,7 +2596,7 @@ what pays for it, or not at all. Needs Adminium 0.4.9 (the words `table.book` an
 | `state` | The table's `states` column with its states. `held`, `booked` and `came` take a place and are counted by the limit; the others take none. |
 | `way`, `channel` | The choices that say what paid, and where it was booked. A way is offered only when it has a value and its own block. |
 | `membership` | `column` links the member row of an app's [`memberships`](/guides/memberships/). `plan` names the plan's `perWeek`, `perMonth` and `aheadDays` columns (empty: no limit, 0: none). Weeks run Monday to Sunday, months from the day the membership began. Every one of `covers` must hold. |
-| `pack` | Packs of the add-on the table's [`adjust`](#a-price-an-add-on-lowers) names, typed as a code and spent by its `uses` posting; `adjust.order.customer.link` is `payer`. `sold` reads for whom alone a pack was bought. `gone`: what was booked ahead with it is cancelled. `used`: Adminium writes how many classes it was used for: those that have begun, and those the person was let in to before. A withdrawal has it worked out again before the refund is read. |
+| `pack` | Packs of the add-on the table's [`adjust`](#a-price-an-add-on-lowers) names, typed as a code and spent by its `uses` posting; `adjust.order.customer.link` is `payer`. `sold` reads for whom alone a pack was bought. `gone`: what was booked ahead with it is cancelled. `used`: Adminium writes how many classes it was used for: those that have begun, and those the person was let in to before. While somebody withdraws from the sale, its packs are out of use: what is booked ahead with them is cancelled, then what is used is counted, and only then is the refund read. |
 | `single` | `where`, `price` (the class's), `total` (the booking's), `toGiveBack?`. Online, the place is held until it is paid; at the desk it is booked with something to pay. Never chosen for a person: they press it. |
 | `free` | `where`: the class is said to be free. An empty price never is. |
 | `spot` | `{ "column", "table", "room", "number", "where"?, "session", "asked": { "table", "column" }, "out"?: { "table", "spot", "from", "until" } }`: a spot of the class's room, where the room asks for one. |
@@ -2618,7 +2618,7 @@ somebody else takes that place for good (paid, and past their own free moment), 
 
 **By itself**, within a minute, Adminium closes every booking of a class called off, also those
 cancelled late or missed; cancels what is booked past the end or into the pause of a membership, or
-with a pack given back; writes `refilled`, the person's `until` and the sale's `used`.
+with a pack given back (past its free moment too, everything comes back); writes `refilled`, the person's `until` and the sale's `used`.
 
 **The waiting list** (`list`) is a table of its own, one row a class and person:
 
@@ -3790,7 +3790,8 @@ delete reach, each on its own:
 "limits": { "deals": { "rows": { "read": { "reach": "team", "unowned": true }, "update": { "reach": "own" } } } }
 ```
 
-`reach` is `own`, `team` or `all`; `unowned: true` adds the rows nobody belongs to; `while`
+`reach` is `own`, `team` or `all`; `unowned: true` adds the rows nobody belongs to (a row linked to a
+colleague who has no account yet is that colleague's, not nobody's); `while`
 (`{ "column", "in": [...] }`) holds the reach to rows whose column has one of those values now,
 and `all` is written only with a `while`. An action left out reaches every row. The table must
 declare `belongs`. A manifest is refused when a role holds a limit on a table of which another

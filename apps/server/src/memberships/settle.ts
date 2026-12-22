@@ -44,7 +44,7 @@ import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } fro
 import { moneyStateOfAttempt } from './money.js';
 import { declinedResume } from './pause-rows.js';
 import { servedOut, type Served } from './served.js';
-import { isEnding, moveFor, readProviderState, type LookReason } from './states.js';
+import { isEnding, moveFor, readProviderState, takesLook, type LookReason } from './states.js';
 import { amountPlus, entryOf, quantityTimes } from './plans.js';
 
 export interface SettleDeps extends MirrorDeps {
@@ -324,7 +324,7 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
         // The service charged the first period on another day than the one kept (a first charge moved in its dashboard, a rehearsal's): it starts when it was paid for.
         ...(current.startsAt !== null && firstPaid !== null && firstPaid < current.startsAt ? { startsAt: firstPaid } : {}),
         ...(nextPaid && next !== null && current.nextPlanKey === next.planKey ? { planKey: next.planKey, priceId: next.id, priceRef: next.priceRef, priceAmount: next.amount, nextPlanKey: null } : {}),
-        ...(look !== null && (!current.needsLook || current.needsLookReason !== look) ? { needsLook: true, needsLookReason: look } : {}),
+        ...(look !== null && takesLook(current, look) ? { needsLook: true, needsLookReason: look } : {}),
       };
     },
     now(),
@@ -350,7 +350,7 @@ async function moveWith(deps: SettleDeps, membership: Membership, change: (curre
 }
 
 async function flag(deps: SettleDeps, membership: Membership, reason: LookReason, at: number): Promise<void> {
-  if (membership.needsLook && membership.needsLookReason === reason) return;
+  if (!takesLook(membership, reason)) return;
   await moveWith(deps, membership, () => ({ needsLook: true, needsLookReason: reason }), at);
 }
 

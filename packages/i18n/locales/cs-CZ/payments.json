@@ -195,6 +195,7 @@
       "pastDue": "Počet členství aplikace {app} po splatnosti: {n}.",
       "stuck": "Počet událostí o členstvích, které se nepodařilo vypořádat: {n}.",
       "chargedAfter": "Členství aplikace {app}, u nichž PayPal strhával platby i po zrušení: {n}. Teď jsou zrušena definitivně a nic nebylo vráceno. Podívejte se do Platby → Členství a vraťte, co bylo po každém zrušení strženo.",
+      "selfDeleted": "Členství aplikace {app}, za která se dál strhávají platby, i když si platící osoba sama smazala své údaje: {n}. Už se nemůže přihlásit a členství zrušit. Nic nebylo zrušeno ani vráceno. Podívejte se do Platby → Členství, každé z nich zrušte a vraťte, co bylo od té doby strženo.",
       "refundOwedTitle": "Dluží se vrácení peněz",
       "refundOwed": "Člen aplikace {app} odstoupil od smlouvy a platební služba nevrátila {amount}. Vraťte částku jinak, například převodem, do {date}.",
       "noticeOwed": "Členství v aplikaci {app} skončilo výpovědí a platební služba nevrátila {amount} za dobu po jejím uplynutí. Vraťte částku jinak, například převodem, do {date}.",
@@ -351,6 +352,7 @@
     "look": {
       "amount": "Za období se účtovala jiná částka než cena, kterou si toto členství drží.",
       "chargedAfter": "PayPal strhával platby i poté, co člen členství zrušil. Členství je teď zrušeno definitivně. Vraťte, co bylo po zrušení strženo.",
+      "selfDeleted": "Platící osoba si sama smazala své údaje a platební služba jí dál strhávala platby. Už se nemůže přihlásit a členství zrušit. Zrušte členství a vraťte, co bylo od toho dne strženo: den najdete v protokolu aktivity. Adminium nic nezrušilo ani nevrátilo.",
       "binding": "Předplatné u platební služby není to, se kterým se toto členství sjednalo. Člen nemá přístup, dokud se na to někdo nepodívá.",
       "discounted": "U platební služby platí sleva. Člen nemá přístup, dokud se na to někdo nepodívá.",
       "foreign": "Předplatné se u platební služby změnilo způsobem, jaký Adminium nikdy nedělá. Člen nemá přístup, dokud se na to někdo nepodívá.",

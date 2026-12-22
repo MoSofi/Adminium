@@ -87,7 +87,8 @@ delete reach, each on its own:
 "limits": { "deals": { "rows": { "read": { "reach": "team", "unowned": true }, "update": { "reach": "own" } } } }
 ```
 
-`reach` is `own`, `team` or `all`; `unowned: true` adds the rows nobody belongs to; `while`
+`reach` is `own`, `team` or `all`; `unowned: true` adds the rows nobody belongs to (a row linked to a
+colleague who has no account yet is that colleague's, not nobody's); `while`
 (`{ "column", "in": [...] }`) holds the reach to rows whose column has one of those values now,
 and `all` is written only with a `while`. An action left out reaches every row. The table must
 declare `belongs`. A manifest is refused when a role holds a limit on a table of which another

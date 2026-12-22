@@ -106,6 +106,15 @@ export interface Placed {
 /** The lock of one person's bookings: their week, their month, their other classes. */
 export const personLock = (at: BookAt, person: string): NamedLock => ({ name: `${at.connectionId}|${at.table.id}|book|person|${person}`, busy: 'CAPACITY_BUSY' });
 
+/**
+ * The turn of one sale's packs. Whoever books with one or takes a late cancel
+ * of one back takes it first of all (the name sorts before every other), and a
+ * withdrawal from the sale holds it from its beginning to its end: until then
+ * the pack is out of use, and after it there is none.
+ */
+export const saleLock = (at: BookAt, order: string): NamedLock => ({ name: `!book|sale|${at.connectionId}|${at.rule.pack?.sold?.order.table ?? ''}|${order}`, busy: 'CAPACITY_BUSY' });
+const turnsOf = (at: BookAt, who: BookFor, plan: BookPlan): NamedLock[] => [...(plan.order === null ? [] : [saleLock(at, plan.order)]), ...whoLocks(at, who)];
+
 /** The person's, and whoever books for them: the places somebody holds unpaid are counted over everybody they book for. */
 const whoLocks = (at: BookAt, who: BookFor): NamedLock[] => [...new Set([who.person, who.caller])].map((one) => personLock(at, one));
 
@@ -249,7 +258,7 @@ async function make(deps: BookDeps, input: PlaceInput, looked: { read: BookRead;
     },
     context,
     mode: 'save',
-    locks: whoLocks(at, who),
+    locks: turnsOf(at, who, plan),
     replay: async (trx) => {
       const found = await madeBy(at, trx, who, input.key);
       return found === null ? null : { root: found, rows: [] };
@@ -365,7 +374,7 @@ async function takeBack(deps: BookDeps, input: PlaceInput, looked: { read: BookR
     before: was,
     values,
     context: doorContext(at, input.context, ask.by, null),
-    locks: whoLocks(at, who),
+    locks: turnsOf(at, who, plan),
     // Still the late cancel that was looked at: not taken back by another press, and nobody has its place.
     refine: (query) => query.where((eb) => eb.and([eb(eb.ref(rule.state.column as never), '=', rule.state.late as never), eb(eb.ref(rule.stands as never), '=', 1 as never)])),
     skipIfNone: true,

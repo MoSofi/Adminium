@@ -5614,7 +5614,8 @@
         "other": "Something about this membership needs a look.",
         "pastDue": "The last renewal failed.",
         "price": "The payment service charges another price than the one this membership keeps.",
-        "second": "A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded."
+        "second": "A second subscription for this membership was found at the payment service: it was cancelled and what it took refunded.",
+        "selfDeleted": "The person who pays deleted their own details and is still charged. Cancel it, and give back what was charged since."
       },
       "lookBack": "Back to Memberships",
       "lookEmpty": "Nothing needs a look now.",

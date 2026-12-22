@@ -61,23 +61,21 @@
 | `references/guides/identity-and-own-links--keeping-a-session.md` | Keeping a session | 5480 |
 | `references/guides/identity-and-own-links--sign-out-everywhere.md` | Sign out everywhere | 992 |
 | `references/guides/identity-and-own-links--download-my-data.md` | Download my data | 581 |
-| `references/guides/identity-and-own-links--delete-my-details.md` | Delete my details | 7411 |
+| `references/guides/identity-and-own-links--delete-my-details.md` | Delete my details | 3138 |
+| `references/guides/identity-and-own-links--delete-my-details--stopping-own-links-too.md` | Delete my details — Stopping own links too | 816 |
+| `references/guides/identity-and-own-links--delete-my-details--emptying-their-copies-too.md` | Delete my details — Emptying their copies too | 1060 |
+| `references/guides/identity-and-own-links--delete-my-details--what-becomes-of-what-they-made.md` | Delete my details — What becomes of what they made | 3031 |
+| `references/guides/identity-and-own-links--delete-my-details--what-stops-being-sent.md` | Delete my details — What stops being sent | 852 |
 | `references/guides/identity-and-own-links--when-a-session-was-ended.md` | When a session was ended | 1276 |
 | `references/guides/identity-and-own-links--make-a-new-link.md` | Make a new link | 6391 |
 | `references/guides/identity-and-own-links--withheld-columns.md` | Withheld columns | 4012 |
 | `references/guides/identity-and-own-links--limits-on-a-guest-s-change.md` | Limits on a guest's change | 4391 |
 | `references/guides/identity-and-own-links--personal-columns-on-an-entry-anyone-may-call.md` | Personal columns on an entry anyone may call | 932 |
-| `references/guides/identity-and-own-links--refusals.md` | Refusals | 1796 |
+| `references/guides/identity-and-own-links--refusals.md` | Refusals | 1900 |
 | `references/guides/identity-and-own-links--upgrading.md` | Upgrading | 329 |
 | `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1664 |
 | `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2675 |
 | `references/guides/counting-visits--a-customer-side-s-own-screens-pageseen.md` | A customer side's own screens: pageSeen | 2160 |
 | `references/guides/counting-visits--the-visit-banner-on-a-customer-side.md` | The visit banner on a customer side | 3100 |
-| `references/guides/counting-visits--buttons-and-links-on-a-site-measure.md` | Buttons and links on a site: measure | 1551 |
-| `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 502 |
-| `references/guides/public-pictures--overview.md` | Pictures on public pages | 526 |
-| `references/guides/public-pictures--declaring-them.md` | Declaring them | 2279 |
-| `references/guides/public-pictures--what-a-page-puts-in-img-src.md` | What a page puts in `<img src>` | 1475 |
-| `references/guides/public-pictures--when-a-picture-is-served.md` | When a picture is served | 1448 |
 
 More: `references/guides/INDEX-2.md`

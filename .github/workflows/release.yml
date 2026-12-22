@@ -192,7 +192,7 @@ jobs:
     name: docker
     needs: [release-gate, bundled-add-ons]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: read
       # Push to ghcr.io and record build provenance against the repo.
@@ -282,9 +282,9 @@ jobs:
         with:
           context: .
           file: ./Dockerfile
-          # Multi-arch. The native modules (better-sqlite3, argon2) are
-          # compiled per-platform inside the build stage — arm64 goes through
-          # QEMU, hence the generous timeout above.
+          # Multi-arch. Adminium itself is built once, on the runner's own
+          # platform; only the packages are installed per platform, arm64
+          # through QEMU, hence the generous timeout above.
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}

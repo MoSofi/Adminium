@@ -29911,6 +29911,10 @@
     "status": "mt",
     "srcHash": "72b21805be53"
   },
+  "payments.member.look.selfDeleted": {
+    "status": "mt",
+    "srcHash": "53da81bd57c1"
+  },
   "payments.member.more": {
     "status": "mt",
     "srcHash": "4bab2d8fe13f"
@@ -30538,6 +30542,10 @@
   "payments.notice.memberships.refundOwedTitle": {
     "status": "mt",
     "srcHash": "30bfb763a4e4"
+  },
+  "payments.notice.memberships.selfDeleted": {
+    "status": "mt",
+    "srcHash": "b92376b48723"
   },
   "payments.notice.memberships.silent": {
     "status": "mt",
@@ -47718,6 +47726,10 @@
   "studio.payments.memberships.look.second": {
     "status": "mt",
     "srcHash": "72b21805be53"
+  },
+  "studio.payments.memberships.look.selfDeleted": {
+    "status": "mt",
+    "srcHash": "27ddf8bee22c"
   },
   "studio.payments.memberships.lookBack": {
     "status": "mt",

@@ -31,6 +31,7 @@ import type { ConnectionManager, SourceDatabase } from '../connections/manager.j
 import type { EffectiveTable } from '../connections/effective-schema.js';
 import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { placesLock } from '../crud/capacity/judge.js';
+import { holdingNames } from '../crud/capacity/locks.js';
 import { isWriteConflict, writeConflict } from '../crud/db-errors.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
@@ -46,9 +47,10 @@ import { cancelNow } from './cancel.js';
 import { bookAt, standsNow, type BookAt } from './at.js';
 import { marksOf, wayOf, type BookKnows } from './facts.js';
 import { bookHome, knowsOf, type BookHome } from './home.js';
+import type { HeldSale } from './held-sale.js';
 import { lineOf } from './line.js';
 import { anybodyWaits, LIST_CONTEXT, moveOn, turnIn, type Pass } from './list.js';
-import { doorContext, personLock, targetOf } from './place.js';
+import { doorContext, personLock, saleLock, targetOf } from './place.js';
 import { tellBooked } from './tell.js';
 
 export const BOOK_KEEP_JOB = 'app.bookings';
@@ -169,11 +171,11 @@ class Look {
   }
 
   /** One write of one row, told as any is; what it is refused by leaves the row alone for an hour, unless it passes. */
-  private async write(what: string, table: ResolvedTable, before: Row, values: Row, how: { from?: string; locks?: Parameters<RecordWriteService['update']>[0]['locks']; only?: Row; declared?: WriteContext['declared']; inside?: (trx: Db) => Promise<void> } = {}): Promise<boolean> {
+  private async write(what: string, table: ResolvedTable, before: Row, values: Row, how: { from?: string; locks?: Parameters<RecordWriteService['update']>[0]['locks']; only?: Row; declared?: WriteContext['declared']; inside?: (trx: Db) => Promise<void>; /** Asked again at once if refused: somebody waits for it. */ again?: boolean } = {}): Promise<boolean> {
     const { at, db, deps } = this;
     const pk = Object.fromEntries(table.primaryKey.map((column) => [column, before[column]]));
     const name = `${what}|${at.connectionId}|${table.id}|${JSON.stringify(pk)}`;
-    if ((LEFT.get(name) ?? 0) > this.now) return false;
+    if (how.again !== true && (LEFT.get(name) ?? 0) > this.now) return false;
     const target: WriteTarget = { ...targetOf(at, db), table };
     const only = Object.entries(how.only ?? {});
     try {
@@ -196,6 +198,7 @@ class Look {
       if (isConnectionWideError(error)) throw error;
       // It passes: the next minute looks again.
       if (error instanceof PaymentInFlight || isWriteConflict(error) || (error instanceof AppError && PASSES.has(error.code))) return false;
+      if (how.again === true) return false;
       this.tick.refused += 1;
       LEFT.set(name, this.now + LEAVE_ALONE_MS);
       deps.log?.warn({ connectionId: at.connectionId, table: table.id, pk, what, code: (error as { code?: unknown } | null)?.code ?? null, err: error }, 'bookings: a row could not be kept; left alone for an hour');
@@ -222,16 +225,15 @@ class Look {
     }
   }
 
-  /** A booking ahead whose holding is gone: cancelled as in time; past its free moment, late with nothing kept against the person. */
-  private async cancelFor(what: string, row: Row, session: Row): Promise<void> {
+  /** A booking ahead whose holding is gone: cancelled as in time; past its free moment, late, with everything given back and nothing kept against the person: nothing is left to take back. */
+  private async cancelFor(what: string, row: Row, session: Row, again = false): Promise<void> {
     const { rule } = this.at;
     const from = String(row[rule.state.column]);
     const { is } = cancelNow(this.at, row, session, this.now);
     if (is !== 'free' && is !== 'late') return;
-    if (is === 'late' && rule.excused === undefined) return;
     const to = is === 'free' ? rule.state.cancelled : rule.state.late;
-    const values = { [rule.state.column]: to, ...(is === 'late' ? { [rule.excused!.column]: true } : {}) };
-    if (await this.write(what, this.at.table, row, values, { declared: { from, to }, only: { [rule.state.column]: from } })) this.tick.ended += 1;
+    const values = { [rule.state.column]: to, ...(is === 'late' ? { [rule.refilled]: true, ...(rule.excused === undefined ? {} : { [rule.excused.column]: true }) } : {}) };
+    if (await this.write(what, this.at.table, row, values, { declared: { from, to }, only: { [rule.state.column]: from }, again })) this.tick.ended += 1;
   }
 
   private async sessionsOf(rows: readonly Row[]): Promise<Map<string, Row>> {
@@ -443,12 +445,25 @@ class Look {
     }
   }
 
+  /** Cancels what is booked ahead with an order's packs; answers how many it found: none is left once it found none. */
+  async clearAhead(order: string): Promise<number> {
+    const { rule } = this.at;
+    const rows = (await usesOf(this.at, this.db, await this.knows(), order)) ?? [];
+    const ahead = rows.filter((row) => String(row[rule.state.column]) === rule.state.booked && startOf(row) > this.now);
+    const sessions = await this.sessionsOf(ahead);
+    for (const { book_starts: _starts, ...row } of ahead) {
+      const session = sessions.get(String((row as Row)[rule.session.column]));
+      if (session !== undefined) await this.cancelFor('withdraw', row, session, true);
+    }
+    return ahead.length;
+  }
+
   /** One order's figure as it is now; false: it could not be settled. */
   async settleSaleNow(table: ResolvedTable, key: string): Promise<boolean> {
     const knows = await this.knows();
     const read = async (): Promise<Row | undefined> => (await rowsOf(this.store, table, [{ column: table.primaryKey[0] ?? 'id', op: 'eq', value: key as never }], 1))[0];
     const order = await read();
-    if (order === undefined || knows.packs === null) return true;
+    if (order === undefined || knows.packs === null || this.at.rule.pack!.sold!.order.used === undefined) return true;
     await this.settleUsed(order);
     const after = await read();
     return after !== undefined && Number(after[this.at.rule.pack!.sold!.order.used!] ?? 0) === (await usedOf(this.at, this.db, knows, key, Date.now()));
@@ -488,6 +503,15 @@ class Look {
  * to, whenever it begins.
  */
 async function usedOf(at: BookAt, db: Db, knows: BookKnows, order: string, now: number): Promise<number | null> {
+  const rows = await usesOf(at, db, knows, order);
+  const came = at.rule.state.came;
+  return rows === null ? null : rows.filter((row) => (came !== undefined && String(row[at.rule.state.column]) === came) || startOf(row) <= now).length;
+}
+
+const startOf = (row: Row): number => ms(row['book_starts']) ?? Infinity;
+
+/** The bookings that keep a use of an order's packs, each once, with when its class begins; null: the add-on cannot be asked. */
+async function usesOf(at: BookAt, db: Db, knows: BookKnows, order: string): Promise<Row[] | null> {
   const { rule } = at;
   const sold = rule.pack!.sold!;
   const codes = at.table.table.adjust?.codes;
@@ -495,32 +519,56 @@ async function usedOf(at: BookAt, db: Db, knows: BookKnows, order: string, now: 
   const lines = at.view.table(sold.table);
   const own = await everyRow({ db: db as never, view: at.view, dialect: at.dialect }, lines, [{ column: sold.order.column, op: 'eq', value: order as never }]);
   const packs = own.length === 0 ? [] : await knows.packs.held(db, { keys: [], sold: { table: knows.refOf(sold.table), rows: own.map((row) => String(row[lines.primaryKey[0] ?? 'id'])) } });
-  if (packs.length === 0) return 0;
+  if (packs.length === 0) return [];
   const rows = (
     await sql<Row>`select b.*, s.${sql.ref(rule.session.starts)} as book_starts from ${sql.table(at.table.id)} as b
       inner join ${sql.table(at.view.table(codes.table).id)} as c on c.${sql.ref(codes.via)} = b.${sql.ref(at.key)}
       inner join ${sql.table(at.sessions.table.id)} as s on b.${sql.ref(rule.session.column)} = s.${sql.ref(at.sessions.key)}
       where c.${sql.ref(codes.voucher)} in (${sql.join(packs.map((one) => Number(one.id)))})${codes.removed === undefined ? sql`` : sql` and c.${sql.ref(codes.removed)} is null`}`.execute(db)
   ).rows;
-  const isUsed = (row: Row): boolean => wayOf(at, row) === 'pack' && standsNow(at, row) && ((rule.state.came !== undefined && String(row[rule.state.column]) === rule.state.came) || (ms(row['book_starts']) ?? Infinity) <= now);
-  return new Set(rows.filter(isUsed).map((row) => String(row[at.key]))).size;
+  return [...new Map(rows.filter((row) => wayOf(at, row) === 'pack' && standsNow(at, row)).map((row) => [String(row[at.key]), row])).values()];
 }
 
+/** How often the bookings ahead are looked for again when one moved, or its class began, meanwhile. */
+const CLEAR_ROUNDS = 6;
+
 /**
- * A sale about to be withdrawn from: how many of its classes are used is
- * worked out now, not a minute ago, so what is given back is read from what is
- * so. Nothing for a table no booking rule sells packs with. A figure that
- * could not be settled refuses the withdrawal for the moment.
+ * A WITHDRAWAL FROM A SALE OF PACKS, held from its first look to its last save
+ * (`run`). From here on nobody books with a pack of it or takes a late cancel
+ * of one back: they wait their turn, and then there is no pack. What is booked
+ * ahead is cancelled before anything is counted. Whoever is let in at that very
+ * moment holds the booking's own row: they are first, and counted, or find it
+ * cancelled. When `run` fails the pack is whole again; what was cancelled stays so.
+ *
+ * One withdrawal at a time for a business: each keeps a connection while it
+ * waits for others. A sale no booking rule knows is held by nobody.
  */
-export async function settleSale(deps: KeepDeps, input: { connectionId: string; view: SnapshotView; db: Db; dialect: BookAt['dialect']; zone: string; table: ResolvedTable; key: string }): Promise<void> {
-  for (const table of input.view.model.tables) {
-    const sold = table.book?.pack?.sold;
-    if (sold?.order.used === undefined || sold.order.table !== input.table.id) continue;
+export async function holdSale<T>(deps: KeepDeps, input: { connectionId: string; view: SnapshotView; db: Db; dialect: BookAt['dialect']; zone: string; table: ResolvedTable; key: string }, run: (sale: HeldSale | null) => Promise<T>): Promise<T> {
+  const ats = input.view.model.tables.flatMap((table) => {
+    if (table.book?.pack?.sold?.order.table !== input.table.id) return [];
     const at = bookAt({ connectionId: input.connectionId, view: input.view, dialect: input.dialect, zone: input.zone, table: input.view.table(table.id) });
-    if (at === null) continue;
-    const look = new Look(deps, at, input.db, Date.now(), { closed: 0, ended: 0, refilled: 0, blocks: 0, used: 0, listed: 0, refused: 0 });
-    if (!(await look.settleSaleNow(input.table, input.key))) throw writeConflict();
-  }
+    return at === null ? [] : [at];
+  });
+  if (ats.length === 0) return run(null);
+  const tick: KeepTick = { closed: 0, ended: 0, refilled: 0, blocks: 0, used: 0, listed: 0, refused: 0 };
+  const looks = () => ats.map((at) => new Look(deps, at, input.db, Date.now(), tick));
+  const sale: HeldSale = {
+    async settle() {
+      for (const look of looks()) if (!(await look.settleSaleNow(input.table, input.key))) throw writeConflict();
+    },
+    async clear() {
+      for (let round = 1; ; round += 1) {
+        let left = 0;
+        for (const look of looks()) left += await look.clearAhead(input.key);
+        if (left === 0) return;
+        if (round === CLEAR_ROUNDS) throw writeConflict();
+        // One refused in the last instant before its class begins has begun a moment later.
+        if (round > 1) await new Promise((resolve) => setTimeout(resolve, 30 * round));
+      }
+    },
+  };
+  const one = { name: `!book|withdrawing|${input.connectionId}`, busy: 'CAPACITY_BUSY' as const };
+  return holdingNames({ db: input.db, dialect: input.dialect }, [one, ...ats.map((at) => saleLock(at, input.key))], () => run(sale));
 }
 
 /** The longest a mark can matter: so many days counted, and so many stopped, at most. */

@@ -44,7 +44,7 @@
 | `references/manifest/requiredschema--states-4.md` | requiredSchema — States (part 4) | 7411 |
 | `references/manifest/requiredschema--states-5.md` | requiredSchema — States (part 5) | 5796 |
 | `references/manifest/requiredschema--buttons-on-a-record.md` | requiredSchema — Buttons on a record | 3020 |
-| `references/manifest/requiredschema--a-place-booked-by-what-a-person-holds.md` | requiredSchema — A place booked by what a person holds | 7539 |
+| `references/manifest/requiredschema--a-place-booked-by-what-a-person-holds.md` | requiredSchema — A place booked by what a person holds | 7700 |
 | `references/manifest/requiredschema--a-place-booked-by-what-a-person-holds-2.md` | requiredSchema — A place booked by what a person holds (part 2) | 6534 |
 | `references/manifest/requiredschema--postings.md` | requiredSchema — Postings | 4714 |
 | `references/manifest/requiredschema--a-price-an-add-on-lowers.md` | requiredSchema — A price an add-on lowers | 3110 |
@@ -66,7 +66,7 @@
 | `references/manifest/pages--a-page-kept-off-the-sidebar.md` | Pages — A page kept off the sidebar | 1236 |
 | `references/manifest/pages--navlinks.md` | Pages — navLinks | 2645 |
 | `references/manifest/frontends.md` | Frontends | 6600 |
-| `references/manifest/whose-a-row-is.md` | Whose a row is | 7717 |
+| `references/manifest/whose-a-row-is.md` | Whose a row is | 7804 |
 | `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7367 |
 | `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 5688 |
 | `references/manifest/whose-a-row-is--special-data.md` | Whose a row is — Special data | 3943 |

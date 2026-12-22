@@ -236,8 +236,17 @@ Stripe and PayPal pricing.
 The **Needs a look** list on the card shows memberships Adminium will not guess about, with the
 reason: a subscription that is not the one the member signed up for, a discount, a change made at
 the service, a price or an amount that differs from the member's, a period marked paid with no money,
-or a second subscription that was cancelled and refunded. The first three hold the member's access
+a second subscription that was cancelled and refunded, or a person who deleted their own details and
+is still charged. The first three hold the member's access
 until someone looks.
+
+**Before Adminium 0.4.10** a person could delete their own details while they paid for a membership,
+their own or a child's. That signed them out for good, and the payment service went on charging
+them. Within an hour of the update Adminium looks once for those it can be certain of, marks each
+"needs a look", and tells the payment managers how many there are. It cancels and refunds nothing by
+itself: cancel each one, and give back what was charged since they deleted their details. The activity
+log has the day. A delete older than the activity log is kept (a year, unless you changed it) cannot
+be found.
 
 Open a member from the list, or from the member's record in the app: the **member panel** shows
 the status, plan, next plan, paid through, next renewal, how they pay, and every period with its

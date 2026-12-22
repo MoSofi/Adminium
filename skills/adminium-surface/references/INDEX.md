@@ -7,7 +7,7 @@ file. Every file is 8 KB or less.
 
 | Area | Files | Its index |
 |---|---|---|
-| guides | 136 | `references/guides/INDEX.md` |
+| guides | 140 | `references/guides/INDEX.md` |
 | public-api | 8 | `references/public-api/INDEX.md` |
 | errors | 42 | `references/errors/INDEX.md` |
 | projects | 10 | `references/projects/INDEX.md` |
