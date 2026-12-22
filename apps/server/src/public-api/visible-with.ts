@@ -72,7 +72,7 @@ import type { RowTest } from '../crud/row-limit.js';
 import type { HoldsAnswer } from './holds.js';
 import { claimPredicateFor, combinePredicates, type PublicSessionContext } from './claim.js';
 import { mandatoryAt } from './relative-filters.js';
-import { VISIBLE_WITH_MAX_STEPS, type CompiledResource, type CompiledScope, type VisibleWith } from './scope.js';
+import { VISIBLE_WITH_MAX_STEPS, type CompiledResource, type CompiledScope, type ScopeChild, type VisibleWith } from './scope.js';
 import { familyAsk, readersFor } from './readers.js';
 
 /** The parent a resource's rows are visible with, or null — absent reads as none. */
@@ -179,6 +179,40 @@ export function gatedOnTheWay(scope: CompiledScope, resource: CompiledResource):
     at = parent;
   }
   return true;
+}
+
+/**
+ * What a reader open only to holders adds when a row of its table is named: the rows this person holds, `null` when it
+ * asks nothing or they hold them all, and `'none'` when it shows them nothing. With nobody to ask, it shows nothing.
+ */
+export async function heldForNaming(reader: CompiledResource, holdsOf: HoldsOf | undefined): Promise<RecordFilter | null | 'none'> {
+  if (reader.holds === undefined) return null;
+  const answer = await holdsOf?.(reader);
+  if (answer === undefined || answer.kind === 'none') return 'none';
+  return answer.kind === 'only' ? answer.filter : null;
+}
+
+/**
+ * The readers a new row's references are asked of that are open only to holders, or seen with a parent that is: those of
+ * the tables the row, and the rows made with it, point at. Asked before the write opens its transaction, since what a person holds is read outside
+ * it, and a database of one connection would wait for itself.
+ */
+export function gatesNamedBy(scope: CompiledScope, view: SnapshotView, resource: Pick<CompiledResource, 'table' | 'children'>): CompiledResource[] {
+  const makes = new Set<string>();
+  const add = (table: string): void => {
+    const id = tableIdOf(view, table);
+    if (id !== null) makes.add(id);
+  };
+  add(resource.table);
+  for (const child of (resource.children ?? new Map<string, ScopeChild>()).values()) {
+    add(child.table);
+    for (const grandchild of Object.values(child.children ?? {})) add(grandchild.table);
+  }
+  const named = new Set(view.model.relations.filter((relation) => relation.through === null && makes.has(relation.from.tableId)).map((relation) => relation.to.tableId));
+  const readers = [...scope.byRef.values()].filter((reader) => reader.kind === 'records' && reader.actions.has('read') && named.has(tableIdOf(view, reader.table) ?? ''));
+  // And the parent a reader is seen with, where that is open only to holders.
+  const gates = readers.flatMap((reader) => [reader, ...(parentOf(reader)?.holds === true ? [scope.byRef.get(parentOf(reader)!.ref)] : [])]);
+  return [...new Set(gates)].filter((one): one is CompiledResource => one?.holds !== undefined);
 }
 
 /** Whether a child's chain of parents ends on a list anyone reads (LA24), so it is read with no session. */
@@ -309,7 +343,8 @@ const absent = (value: unknown): boolean => value === null || value === undefine
  *   (a denormalised `client_id`) is refused: that column is the desk's, and
  *   the parent's own copy rule fills it.
  * - Every foreign key present names a row that at least one of this key's
- *   read resources on that table shows this session, by its whole scope —
+ *   read resources on that table shows this session, by its whole scope and
+ *   by what the person holds where it is open only to holders —
  *   and a table the key does not read at all is refused.
  * - Where the referenced row is visible with a parent it points at, and the
  *   new row names that parent too, the two agree.
@@ -326,7 +361,7 @@ export async function referencesAllowed(input: {
   /** The columns the caller sent, before the server's own defaults. */
   supplied: ReadonlySet<string>;
   now?: Date;
-  /** What the person holds, for a parent that is asked for it. Absent: such a parent is not reached. */
+  /** What the person holds, for a reader open only to holders and for one whose parent is. Absent: such a reader shows nothing. */
   holdsOf?: HoldsOf | undefined;
 }): Promise<boolean> {
   const { db, dialect, view, scope, session, resource, table, values } = input;
@@ -437,7 +472,9 @@ export async function referencesAllowed(input: {
       if (reader.level === 'verified' && session.level !== 'verified') continue;
       const claim = claimPredicateFor(reader, session);
       if (!claim.reachable) continue;
-      const predicate = combinePredicates(mandatoryAt(reader.where, target, scope.timezone, input.now), claim.predicate);
+      const mine = await heldForNaming(reader, input.holdsOf);
+      if (mine === 'none') continue;
+      const predicate = combinePredicates(combinePredicates(mandatoryAt(reader.where, target, scope.timezone, input.now), claim.predicate), mine);
       const alias = 'adm_ref';
       let query = db.selectFrom(`${target.id} as ${alias}` as never).select(sql.lit(1).as('one'));
       relation.to.columns.forEach((column, i) => {

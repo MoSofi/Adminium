@@ -203,7 +203,7 @@ import {
   type SignInLinkDeps,
   type SignInLinkJob,
 } from '../../public-api/sign-in-link.js';
-import { gatedOnTheWay, opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type HoldsOf, type Visibility } from '../../public-api/visible-with.js';
+import { gatedOnTheWay, gatesNamedBy, opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type HoldsOf, type Visibility } from '../../public-api/visible-with.js';
 import {
   CLAIM_SESSION_TTL_MS,
   KIOSK_SESSION_TTL_MS,
@@ -2692,6 +2692,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       }
       personal.add(request);
     }
+    // What a new row may name: asked now, before its write holds the connection.
+    if (action === 'create' || action === 'batch') for (const gated of gatesNamedBy(ok.key.scope, view, resource)) await holdsOf(gated);
     return {
       resource,
       view,
