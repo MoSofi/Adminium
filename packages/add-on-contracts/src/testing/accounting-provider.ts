@@ -223,6 +223,21 @@ export function accountingConformanceCases(options: AccountingConformanceOptions
     expect(await found({ kind: 'invoice', number: document.number })).toEqual([]);
   });
 
+  always('a deposit may be a line with its tax, turned round on the day of the sale', async () => {
+    const tax = (net: number) => Math.round((net * match.tax.rateBp) / 10_000);
+    const line = (text: string, net: number) => ({ text, account: match.sales, taxCode: match.tax.code, net, tax: Math.sign(net) * tax(Math.abs(net)) });
+    const day = (lines: AccountingDocument['lines']): AccountingDocument => {
+      const net = lines.reduce((sum, one) => sum + one.net, 0);
+      const taxed = lines.reduce((sum, one) => sum + one.tax, 0);
+      return { ...invoice(numbered()), kind: 'takings', due: null, party: null, lines, net, tax: taxed, total: net + taxed, money: [{ account: match.money, amount: net + taxed }] };
+    };
+    for (const document of [day([line('Deposits', 2_000)]), day([line('Sales', 5_000), line('Deposits', -2_000)])]) {
+      expect(documentProblems(document)).toEqual([]);
+      await saved(document);
+      expect(await found(document)).toMatchObject([{ kind: 'takings', total: document.total, state: 'live' }]);
+    }
+  });
+
   always('a day on which money moved and nothing was sold is written, unless the traits say it cannot be', async () => {
     const provider = make();
     const document: AccountingDocument = { ...invoice(numbered()), kind: 'takings', due: null, party: null, lines: [], net: 0, tax: 0, total: 0, money: [{ account: match.money, amount: 2_000 }, { account: match.otherMoney ?? match.money, amount: -2_000 }] };

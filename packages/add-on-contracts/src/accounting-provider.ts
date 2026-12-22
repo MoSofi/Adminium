@@ -196,7 +196,8 @@ export const accountingDocumentSchema = z
      * How it was paid, account by account. A day has both sides: `lines` is
      * what was sold, `money` where it went, and they come to the same total.
      * A deposit for later is money on one account and minus the same on
-     * another, with no line at all.
+     * another, with no line at all; or, where its tax is due when it is paid,
+     * money and a line with that tax, turned round on the day of the sale.
      */
     money: z.array(accountingMoneySchema).max(50),
     net: amount,
