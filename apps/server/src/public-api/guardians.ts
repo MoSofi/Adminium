@@ -11,7 +11,8 @@
  *   - it is not ended (the end stamp, when named, is empty);
  *   - the guardian's proof is there (their mailbox, proved by a verified
  *     session of theirs through the prove door);
- *   - and the student's accept is there, or the office's outside check.
+ *   - and the student's accept is there, or the office's outside check, or
+ *     the guardian added the child themself.
  *
  * The guardian's and the student's proofs are Adminium's to write: the doors
  * here stamp them, and every other door refuses them (`crud/guardian-links.ts`).
@@ -26,6 +27,8 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 const ref = z.string().min(1).max(200);
 const column = z.string().min(1).max(128);
 
+const fixed = z.record(column, z.union([z.string(), z.number(), z.boolean()]));
+
 /** The wire's spelling of `guardians`, the link table by its real id. */
 export const guardiansWireSchema = z
   .object({
@@ -33,11 +36,23 @@ export const guardiansWireSchema = z
     guardian: column,
     student: column,
     state: z.object({ column, active: z.string().min(1).max(64), ended: z.string().min(1).max(64), invited: z.string().min(1).max(64).optional() }).strict(),
-    proofs: z.object({ guardian: column, student: column, office: column }).strict(),
+    proofs: z.object({ guardian: column, student: column, office: column, made: column.optional() }).strict(),
     ended: column.optional(),
     expires: column.optional(),
     endedBy: column.optional(),
-    minor: column.optional(),
+    minor: z.union([column, z.object({ born: column, age: z.number().int().min(1).max(120), setting: z.object({ table: ref, column }).strict().optional(), once: z.literal(true).optional() }).strict()]).optional(),
+    adds: z
+      .object({
+        name: column,
+        person: fixed.optional(),
+        link: fixed.optional(),
+        most: z.number().int().min(1).max(20).optional(),
+        login: z.object({ age: z.number().int().min(1).max(120), setting: z.object({ table: ref, column }).strict().optional() }).strict().optional(),
+        invites: z.object({ person: fixed.optional() }).strict().optional(),
+      })
+      .strict()
+      .optional(),
+    comesOfAge: z.object({ asked: column, days: z.number().int().min(1).max(60), endedBy: z.string().min(1).max(64).optional() }).strict().optional(),
   })
   .strict();
 export type GuardiansSpec = z.infer<typeof guardiansWireSchema>;
@@ -61,6 +76,11 @@ export function keptForGuardian(reach: GuardianReach | undefined, action: string
   return action !== 'read';
 }
 
+/** The proofs that stand for the child's side of a link, any one of them: their own yes, the office's check, or that the guardian added them. */
+export function agreedBy(spec: Pick<GuardiansSpec, 'proofs'>): string[] {
+  return [spec.proofs.student, spec.proofs.office, ...(spec.proofs.made === undefined ? [] : [spec.proofs.made])];
+}
+
 /** The links that reach: active, not ended, and proved on both sides. */
 export function reachingFilter(spec: GuardiansSpec): RecordFilter {
   return {
@@ -68,7 +88,7 @@ export function reachingFilter(spec: GuardiansSpec): RecordFilter {
       { column: spec.state.column, op: 'eq', value: spec.state.active },
       ...(spec.ended === undefined ? [] : [{ column: spec.ended, op: 'is_null' } as RecordFilter]),
       { column: spec.proofs.guardian, op: 'not_null' },
-      { or: [{ column: spec.proofs.student, op: 'not_null' }, { column: spec.proofs.office, op: 'not_null' }] },
+      { or: agreedBy(spec).map((column) => ({ column, op: 'not_null' })) },
     ],
   };
 }
@@ -136,4 +156,19 @@ export async function linkedStudent(store: LinkStore, spec: GuardiansSpec, guard
   // The key named, exactly: an engine that reads "1 or 1=1" as the number 1 (MySQL) reaches nobody by it.
   if (found?.student === undefined || found.student === null || String(found.student) !== student) return null;
   return found.student;
+}
+
+/** Whether a link that reaches joins this person to anybody now, on either side of it. */
+export async function inAFamily(store: LinkStore, spec: GuardiansSpec, person: unknown): Promise<boolean> {
+  const table = tableOf(store.view, spec.table);
+  if (table === null || person === null || person === undefined || person === '') return false;
+  const db = store.db as unknown as Kysely<Record<string, Record<string, unknown>>>;
+  const mine: RecordFilter = { or: [spec.guardian, spec.student].map((column) => ({ column, op: 'eq', value: person }) as RecordFilter) };
+  const found = await db
+    .selectFrom(spec.table)
+    .select(sql<number>`1`.as('one') as never)
+    .where((eb) => compileFilter(eb as never, { view: store.view, table, canReadPii: true, dynamic: db.dynamic as never, dialect: store.dialect }, { and: [mine, reachingFilter(spec)] }) as never)
+    .limit(1)
+    .executeTakeFirst();
+  return found !== undefined;
 }

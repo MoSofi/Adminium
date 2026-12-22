@@ -4,6 +4,10 @@
 
 | Code | Status | When | params |
 |---|---|---|---|
+| `PUBLIC_WRITE_REJECTED` | 400 | A project hook refused the write. Its `message` is the project's own text, meant for people. | none |
+| `PUBLIC_SLOT_FULL` | 409 | The time asked for has no room left. | `column` |
+| `PUBLIC_SLOT_BUSY` | 409 | The write lost a race. Send it again in a moment. | none, or the row's place |
+| `PUBLIC_SOLD_OUT` | 409 | What a line asks for is sold out. | `column`, and the row's place |
 | `PUBLIC_NO_ROOM` | 409 | No room of the type asked for is free on one of the nights. | `column`, `night` |
 | `PUBLIC_TOO_EARLY` | 409 | The guest's own row is not yet inside the window its change needs. | `at`, `from` |
 | `PUBLIC_TOO_LATE` | 409 | Too close to the time for this change online. | `at` when known |

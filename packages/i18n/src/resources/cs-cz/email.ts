@@ -890,6 +890,19 @@ export default {
     "notice": "Pokud jste to nečekali, můžete tento e-mail ignorovat.",
     "footer": "{appName}"
   },
+  "childLogin": {
+    "name": "Vlastní přihlášení dítěte",
+    "subject": "Vaše vlastní přihlášení do {appName}",
+    "preheader": "Odkaz funguje jednou, po dobu {days} dní.",
+    "heading": "Vaše vlastní přihlášení do {appName}",
+    "asked": "{by} si přeje, abyste měli vlastní přihlášení.",
+    "askedNoName": "Váš rodič nebo zákonný zástupce si přeje, abyste měli vlastní přihlášení.",
+    "how": "Souhlasíte-li, stiskněte tlačítko. Od té chvíle se přihlašujete touto e-mailovou adresou.",
+    "keeps": "Váš rodič nebo zákonný zástupce nadále vidí, co tam máte, a platí za to.",
+    "action": "Ano, přihlásit",
+    "notice": "Odkaz funguje jednou, po dobu {days} dní. Nevíte, o co jde? Tento e-mail ignorujte a nic se nezmění.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Údaje smazány",
     "subject": "Vaše údaje u {appName} byly smazány",

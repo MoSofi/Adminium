@@ -102,7 +102,8 @@ export default {
       "cash": "現金",
       "card": "我們自己的刷卡機",
       "cheque": "支票",
-      "other": "其他"
+      "other": "其他",
+      "till-receipt": "收銀收據"
     },
     "date": "日期",
     "note": "備註",
@@ -112,6 +113,8 @@ export default {
     "approvalErr": "只能使用字母和數字，最多 12 個。",
     "last4": "卡號末四碼",
     "last4Err": "只輸入卡號末四碼。",
+    "receipt": "收據編號",
+    "receiptErr": "請輸入收銀收據上的編號。",
     "cardNumber": "這看起來像完整的卡號。請勿在此填寫卡號。",
     "amountErr": "請輸入大於零的金額。",
     "overDue": "這超過了待付的 {amount}。",
@@ -308,10 +311,13 @@ export default {
       "card": "刷卡機",
       "cardHint": "您自己的刷卡機",
       "cash": "現金",
+      "till": "收銀收據",
+      "tillHint": "在您自己的收銀台付款：需要收據編號",
       "cashHint": "在前台點清",
       "done": "已記錄 {amount} · 前台 · {way}",
       "fixed": "由方案確定",
       "reference": "參考編號",
+      "receipt": "收據編號",
       "submit": "記錄 {amount}",
       "title": "在前台收款",
       "way": "方式"

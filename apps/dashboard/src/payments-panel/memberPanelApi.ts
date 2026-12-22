@@ -18,6 +18,9 @@ export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 export const STAFF_ACTIONS = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'upgrade', 'desk-payment', 'cancel-now', 'move-price', 'end-trial', 'record-cancel'] as const;
 export type StaffAction = (typeof STAFF_ACTIONS)[number];
 
+/** The ways a desk payment may be recorded, where the business records them. */
+export const DESK_WAYS = ['card', 'cash', 'bank-transfer', 'till-receipt'] as const;
+export type DeskWay = (typeof DESK_WAYS)[number];
 /** The front desk's own actions; the rest are a payment manager's. */
 export const DESK_ACTIONS: readonly StaffAction[] = ['pause', 'resume', 'cancel', 'undo-cancel', 'change', 'desk-payment', 'record-cancel'];
 
@@ -149,6 +152,8 @@ export interface MemberPanelView {
   plans: PlanLine[];
   /** Whether this person may give a period's payment back. */
   mayRefund: boolean;
+  /** The ways a desk payment is recorded here: what this business records, and no other. */
+  deskWays: DeskWay[];
   /** Whether a dearer price waits for the member's yes on this table. Absent from older servers. */
   priceConsent?: boolean;
   /** The newest price offered that needs the member's yes; null when none. Absent from older servers. */
@@ -167,7 +172,7 @@ export interface MemberRecord {
 export type MemberActionInput =
   | { id: string; action: 'pause' | 'resume' | 'cancel' | 'undo-cancel' | 'move-price' }
   | { id: string; action: 'change' | 'upgrade'; plan: string }
-  | { id: string; action: 'desk-payment'; periodId: string; way: 'card' | 'cash' | 'bank-transfer'; reference: string | null; key: string }
+  | { id: string; action: 'desk-payment'; periodId: string; way: DeskWay; reference: string | null; key: string }
   | { id: string; action: 'cancel-now'; refund: string | null }
   | { id: string; action: 'end-trial'; endsAt: string }
   | { id: string; action: 'record-cancel'; receivedAt: string; kind: 'ordinary' | 'extraordinary'; reason: string | null; endsOn: string | null; locale?: string };

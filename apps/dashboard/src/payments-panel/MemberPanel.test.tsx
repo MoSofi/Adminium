@@ -70,6 +70,7 @@ function viewOf(patch: Partial<MemberPanelView> = {}, membership: Partial<Member
     plan: planOf(),
     plans: PLANS,
     mayRefund: true,
+    deskWays: ['card', 'cash', 'bank-transfer'],
     ...patch,
   };
 }
@@ -310,6 +311,21 @@ describe('the member panel', () => {
     await user.click(screen.getByTestId('member-sheet-cancel-submit'));
     expect(await screen.findByText('The payment service did not answer. Nothing changed. Try again later.')).toBeTruthy();
     expect(screen.getByTestId('member-sheet-cancel')).toBeTruthy();
+  });
+
+  it('offers the desk only the ways this business records, and sends no till receipt without its number', async () => {
+    const user = userEvent.setup();
+    await show(viewOf({ actions: ['desk-payment'], deskWays: ['card', 'bank-transfer', 'till-receipt'], periods: [periodOf({ id: 'per_3', state: 'due', attemptId: null })] }, { way: 'link', provider: null }));
+    await user.click(screen.getByTestId('member-action-desk-payment'));
+    expect(screen.queryByTestId('member-desk-way-cash')).toBeNull();
+    await user.click(screen.getByRole('radio', { name: /Till receipt/ }));
+    const submit = screen.getByTestId('member-sheet-desk-submit');
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    await user.click(submit);
+    expect(calls.some((call) => call.url.endsWith('/memberships/action'))).toBe(false);
+    await user.type(screen.getByLabelText(/Receipt number/), '0417');
+    await user.click(submit);
+    await waitFor(() => expect(calls.find((call) => call.url.endsWith('/memberships/action'))?.body).toMatchObject({ action: 'desk-payment', way: 'till-receipt', reference: '0417' }));
   });
 
   it('takes a desk payment for the Due period with its way, reference and one key', async () => {

@@ -68,7 +68,7 @@ const HISTORY_ROWS = 50;
 /** An address as one is kept: something, an at, a host with a dot. */
 const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-interface Reader {
+export interface Reader {
   db: Kysely<SourceDatabase>;
   dialect: Awaited<ReturnType<ConnectionManager['data']>>['dialect'];
   request: FastifyRequest;
@@ -98,7 +98,7 @@ function meets(row: Row, where: LookUpKind['where']): boolean {
 }
 
 /** The listed columns of a row, as this caller reads the table: hidden ones left out, personal ones masked, no code ever. */
-async function shown(reader: Reader, table: ResolvedTable, row: Row, columns: readonly string[]): Promise<Row> {
+export async function shown(reader: Pick<Reader, 'readView' | 'request' | 'connectionId' | 'dialect'>, table: ResolvedTable, row: Row, columns: readonly string[]): Promise<Row> {
   const readTable = reader.readView.table(table.id);
   const masked = staffInstants(maskRow(row, readTable, await canReadPii(reader.request, reader.connectionId, table.id)), readTable, reader.dialect);
   const out: Row = {};

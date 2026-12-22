@@ -714,6 +714,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'memberships.memberPause',
   // A serious-reason cancel told to the app (memberships/request-rows.ts).
   'memberships.requests',
+  'memberships.requestsCounted',
   // A signed-in person's own data downloaded (routes/public/index.ts GET /public/account/data).
   'publicAccess.download',
   // A child of a list anyone reads (public-api/visible-with.ts visibilityOf, an open chain).
@@ -739,6 +740,18 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'outbox.staff',
   // A guardian invitation that ends (crud/guardian-links.ts invitationExpired; the guardian doors).
   'publicAccess.guardians.expires',
+  // A minor by birth date (public-api/minors.ts; the doors that sell, routes/public/buyer.ts).
+  'publicAccess.guardians.age',
+  // A guardian's own child, and what a family sees (routes/public/family.ts, public-api/child-login.ts); of age (family/of-age.ts).
+  'publicAccess.guardians.adds',
+  'publicAccess.guardians.comesOfAge',
+  'publicAccess.family',
+  // The ways staff record money by hand (payments/hand-ways.ts).
+  'payments.handWays',
+  'payments.receipt',
+  // A pass read at the door (passes/judge.ts, routes/passes, routes/public/passes.ts); a screen held to its staff member's rows (public-api/visible-with.ts).
+  'lookUp',
+  'publicAccess.ofStaff',
   // Plan 92's review asks: a role's row limit reached through a link to another row (crud/row-limit.ts); a
   // guardian's write methods kept for the guardian (public-api/guardians.ts); an address change sends a link back
   // to invited (crud/guardian-address.ts); time on a row the server measures (public-api/measured.ts).

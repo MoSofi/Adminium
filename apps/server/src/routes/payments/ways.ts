@@ -18,6 +18,7 @@
  * is a script waiting to happen.
  */
 import type { PaymentMode } from '@adminium/add-on-contracts';
+import { HAND_WAYS } from '@adminium/manifest';
 import {
   PAYABLE_KINDS,
   filesRepo,
@@ -43,6 +44,7 @@ import { raiseMoneyRedirect } from '../../payments/alarms.js';
 import { paymentProviderFor } from '../../payments/providers.js';
 import { paymentAddOnKeys, readyPaymentProviders } from '../../payments/ready.js';
 import { emptyServiceState, serviceDocName, serviceStateSchema } from '../../payments/services.js';
+import { handWaysState, setHandWays } from '../../payments/hand-ways.js';
 import { MANUAL_METHODS, MANUAL_SOURCE, waysFor } from '../../payments/ways.js';
 import type { FileStore } from '../../files/store.js';
 import { businessName } from '../../privacy/business.js';
@@ -63,6 +65,16 @@ export interface PaymentWaysDeps {
 
 /** The settings document's name for the pay page. */
 export const PAY_PAGE_DOC = 'pay-page';
+
+const handWaysReply = z.object({
+  data: z.object({
+    /** `lockedBy`: the apps, by name, that say this business does not record money that way. */
+    ways: z.array(z.object({ way: z.enum(HAND_WAYS), on: z.boolean(), lockedBy: z.array(z.string()) })),
+    /** The apps that say which ways there are. */
+    saidBy: z.array(z.string()),
+  }),
+});
+const handWaysBody = z.object({ on: z.partialRecord(z.enum(HAND_WAYS), z.boolean()) }).strict();
 
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
@@ -179,6 +191,23 @@ export function paymentWaysRoutes(deps: PaymentWaysDeps): FastifyPluginAsyncZod 
   return async (app) => {
     // For the instance's own people, not the public: kept while the public pages are hidden (`security/route-audience.ts`).
     tagRoutes(app, 'staff');
+    /** The ways staff may record money by hand, what each is held back by, and switching them (`payments/hand-ways.ts`). */
+    app.get('/payments/hand-ways', { schema: { response: { 200: handWaysReply } } }, async (request) => {
+      if (!(await canRead(request))) throw new ForbiddenError('Reading this needs payments.view.');
+      return { data: await handWaysState(meta) };
+    });
+    app.put('/payments/hand-ways', { preHandler: app.rbac.require(PERMISSIONS.paymentsManage), config: { audit: audited('rbac') }, schema: { body: handWaysBody, response: { 200: handWaysReply } } }, async (request) => {
+      requirePerson(request);
+      const before = await handWaysState(meta);
+      const after = await setHandWays(meta, request.body.on, app.rbac.now());
+      await app.rbac.audit(request, {
+        category: 'payments',
+        action: 'payments.hand-ways.changed',
+        changes: { before: { on: before.ways.filter((one) => one.on).map((one) => one.way) }, after: { on: after.ways.filter((one) => one.on).map((one) => one.way) } },
+      });
+      return { data: after };
+    });
+
     app.get('/payments/ways', { schema: { response: { 200: waysReply } } }, async (request) => {
       if (!(await canRead(request))) throw new ForbiddenError('Seeing payments needs payments.manage or payments.view.');
       return { data: { ways: (await ways.list()).map(toView), manualMethods: [...MANUAL_METHODS] } };

@@ -1036,6 +1036,16 @@ export const publicAccessSchema = z
      */
     guardian: guardianEntrySchema.optional(),
     /**
+     * Rows for families (children's classes): read by a signed-in person whom a guardian link joins to somebody now, as
+     * guardian or as child, and by nobody else. With `"level": "verified"` and GET alone. From Adminium 0.4.9.
+     */
+    family: z.literal(true).optional(),
+    /**
+     * On a screen's key (`requiresStaff`): only the rows that belong to the staff member signed in on it, as the table's
+     * `belongs` says (a tablet's own place, and no other's). GET alone. From Adminium 0.4.9.
+     */
+    ofStaff: z.literal(true).optional(),
+    /**
      * A number of the row the server measures, not the browser (time on a
      * lesson): a create through this entry counts none of it, and a change
      * keeps at most what the row held plus the whole seconds since `at`, a
@@ -1273,6 +1283,8 @@ export type PublicKey = z.infer<typeof publicKeySchema>;
 
 interface PublicAccessContext {
   index: TableIndex;
+  /** The staff-bound key the app's look-up lets people in through: it needs no entry of its own. */
+  lookUpKey?: string | undefined;
   /** The member tables of the app's memberships: what a `holds.membership` may name. Absent: not checked. */
   memberTables?: ReadonlySet<string> | undefined;
   /** Each member table's plans table: what an enrol door's credit reads its plans from. Absent: not checked. */
@@ -2011,6 +2023,8 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
      */
     entries.forEach((entry, i) => {
       if (entry.key !== name) return;
+      // Held to whoever signed the screen in: their own rows, and nobody else's.
+      if (entry.ofStaff === true) return;
       const limiting = ctx.roles.find((candidate) => candidate.limits?.[entry.table]?.rows !== undefined);
       if (limiting !== undefined) {
         out.push({
@@ -2025,10 +2039,21 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
         out.push({ path: [...at, 'enabledBy'], message: `"${key.enabledBy.table}.${key.enabledBy.column}" is not a bool of this app` });
       }
     }
-    if (!entries.some((entry) => entry.key === name)) {
+    if (name !== ctx.lookUpKey && !entries.some((entry) => entry.key === name)) {
       out.push({ path: at, message: `no entry is served through "${name}"` });
     }
   }
+
+  // A screen's entry held to the rows of whoever signed it in.
+  entries.forEach((entry, i) => {
+    if (entry.ofStaff === undefined) return;
+    const at = ['publicAccess', i, 'ofStaff'];
+    if (entry.key === undefined || ctx.publicKeys?.[entry.key]?.requiresStaff === undefined) out.push({ path: at, message: 'only a screen a staff member signs in is held to their rows: the entry names a key with `requiresStaff`' });
+    if (entry.methods.some((method) => method !== 'GET')) out.push({ path: at, message: 'an entry held to a staff member\'s rows only reads' });
+    if (entry.claim !== undefined || entry.claimedBy !== undefined || entry.visibleWith !== undefined || entry.kind !== undefined || entry.unlockBy !== undefined) out.push({ path: at, message: 'the rows are the staff member\'s: the entry takes no claim, claimedBy, visibleWith, unlockBy or kind' });
+    if ((index.table(entry.table) as { belongs?: unknown } | undefined)?.belongs === undefined) out.push({ path: at, message: `"${entry.table}" says of no row whose it is (belongs), so none would be shown` });
+    if (entries.some((other) => other.key === entry.key && other.visibleWith?.table === entry.table)) out.push({ path: at, message: `rows of another entry are seen with "${entry.table}" on this key: they are not held to a staff member, so this entry cannot be either` });
+  });
 
   // One identity per key: a session is minted by one key, on one table.
   const identities = new Map<string, { entry: PublicAccess; index: number }>();

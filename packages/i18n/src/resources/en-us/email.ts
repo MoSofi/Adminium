@@ -890,6 +890,19 @@ export default {
     "notice": "If you weren’t expecting this, you can ignore this email.",
     "footer": "{appName}"
   },
+  "childLogin": {
+    "name": "A child’s own sign-in",
+    "subject": "Your own sign-in at {appName}",
+    "preheader": "The link works once, for {days} days.",
+    "heading": "Your own sign-in at {appName}",
+    "asked": "{by} would like you to have your own sign-in.",
+    "askedNoName": "Your parent or guardian would like you to have your own sign-in.",
+    "how": "Press the button to say yes. From then on you sign in with this email address.",
+    "keeps": "Your parent or guardian still sees what is yours there, and pays for it.",
+    "action": "Yes, sign me in",
+    "notice": "The link works once, for {days} days. Don’t know what this is? Ignore this email, and nothing changes.",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "Details deleted",
     "subject": "Your details at {appName} were deleted",

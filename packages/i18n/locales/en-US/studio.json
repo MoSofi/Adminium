@@ -5116,6 +5116,25 @@
       "choose": "Choose…",
       "add": "Add"
     },
+    "handWays": {
+      "title": "Ways staff may record by hand",
+      "help": "For payments made outside Adminium. One setting for the business: the desk payment, the payments panel and a refund given outside take only these.",
+      "bank": "Bank transfer",
+      "bankHelp": "Paid into the business's account",
+      "till": "Till receipt",
+      "tillHelp": "Paid at the business's own till. The receipt number is required.",
+      "card": "Card terminal",
+      "cardHelp": "Paid on the business's own card terminal",
+      "cash": "Cash",
+      "cashHelp": "Counted by staff and recorded here",
+      "cheque": "Cheque",
+      "chequeHelp": "Handed in or sent by post",
+      "other": "Other",
+      "otherHelp": "Any other way, said in the note",
+      "unavailable": "Unavailable",
+      "locked": "An installed app says this business does not record it here: {apps}.",
+      "said": "Said by {apps}. Removing the app lifts the lock."
+    },
     "loading": "Loading…",
     "payables": {
       "issue": {
@@ -5892,6 +5911,7 @@
         "membershipsKept": "Their name and address go once the membership has ended."
       },
       "mismatch": "That isn’t the same address. Type it again.",
+      "nameMismatch": "That isn’t the same name. Type it again.",
       "failed": "The erasure did not finish. Erase again to finish it: what was already done stays done.",
       "title": "Erase everything about this person?",
       "cancel": "Cancel",
@@ -5908,6 +5928,7 @@
       "sharedTitle": "A number of theirs is also on someone else’s row",
       "sharedBody": "{numbers}: a shared or passed-on line. Only their own text records go. The texts and conversations of the number with the other person stay.",
       "confirmPhone": "Type the number to confirm",
+      "confirmName": "Type the child’s name to confirm",
       "phoneMismatch": "That isn’t the same number. Type it again."
     },
     "title": "Privacy & public pages",
@@ -6298,6 +6319,17 @@
     },
     "tracking": {
       "tab": "Tracking"
+    },
+    "children": {
+      "heading": "Children with no address of their own",
+      "sub": "Each is downloaded and erased separately. Erasing this person leaves them.",
+      "active": "Linked now",
+      "waiting": "Not confirmed yet",
+      "ended": "No longer linked",
+      "noName": "No name (record {key})",
+      "download": "Download",
+      "downloadLabel": "Download everything about {name}",
+      "eraseLabel": "Erase… everything about {name}"
     }
   },
   "marketingMail": {

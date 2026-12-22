@@ -78,7 +78,7 @@ import {
 
 import { t } from '../i18n/t.js';
 import { useAppToasts } from '../pages/toasts.js';
-import { DESK_ACTIONS, memberAction, memberPanelKey, previewUpgrade, type MemberActionAnswer, type MemberActionInput, type MemberPanelView, type MemberRecord, type MemberView, type PeriodView, type PlanLine, type StaffAction } from './memberPanelApi.js';
+import { DESK_ACTIONS, DESK_WAYS, type DeskWay, memberAction, memberPanelKey, previewUpgrade, type MemberActionAnswer, type MemberActionInput, type MemberPanelView, type MemberRecord, type MemberView, type PeriodView, type PlanLine, type StaffAction } from './memberPanelApi.js';
 import { CHIP_TONES, NOTICE_DAYS, chipOf, dayInput, dayOf, dayTimeOf, endOfDay, lastDayOf, oneDayOf, spanOf } from './memberText.js';
 import { actionErrorText, chipWord } from './memberWords.js';
 import MemberTestPanel from './MemberTestPanel.js';
@@ -515,17 +515,17 @@ function UpgradeSheet({ view, locale, run, pending, problem, onClose }: SheetPro
   );
 }
 
-const DESK_WAYS = ['card', 'cash', 'bank-transfer'] as const;
-type DeskWay = (typeof DESK_WAYS)[number];
-
 export function deskWayWord(way: DeskWay): string {
   if (way === 'card') return t('payments:member.desk.card', 'Card terminal');
   if (way === 'cash') return t('payments:member.desk.cash', 'Cash');
+  if (way === 'till-receipt') return t('payments:member.desk.till', 'Till receipt');
   return t('payments:member.desk.bank', 'Bank transfer');
 }
 
 function DeskSheet({ view, locale, run, pending, problem, onClose, period }: SheetProps & { period: PeriodView }): ReactNode {
-  const [way, setWay] = useState<DeskWay>('card');
+  // Only what this business records.
+  const ways = DESK_WAYS.filter((one) => view.deskWays.includes(one));
+  const [way, setWay] = useState<DeskWay | null>(ways[0] ?? null);
   const [reference, setReference] = useState('');
   // Made when the sheet opens: a retry after a lost answer is the same payment, never a second one.
   const [key] = useState(newPaymentKey);
@@ -534,7 +534,9 @@ function DeskSheet({ view, locale, run, pending, problem, onClose, period }: She
     card: t('payments:member.desk.cardHint', 'Your own card terminal'),
     cash: t('payments:member.desk.cashHint', 'Counted at the desk'),
     'bank-transfer': t('payments:member.desk.bankHint', 'Arrived in your account'),
+    'till-receipt': t('payments:member.desk.tillHint', 'Paid at your own till: the receipt number is needed'),
   };
+  const wanting = way === null || (way === 'till-receipt' && reference.trim() === '');
   return (
     <FormDialog open onOpenChange={(open) => (open ? undefined : onClose())} width={540}>
       <form
@@ -542,6 +544,7 @@ function DeskSheet({ view, locale, run, pending, problem, onClose, period }: She
         data-testid="member-sheet-desk"
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
+          if (wanting) return;
           run({ id: view.membership.id, action: 'desk-payment', periodId: period.id, way, reference: reference.trim() === '' ? null : reference.trim(), key });
         }}
       >
@@ -563,12 +566,12 @@ function DeskSheet({ view, locale, run, pending, problem, onClose, period }: She
             </bdi>
             <span className="text-[12.5px] text-fg-muted">{t('payments:member.desk.fixed', 'set by the plan')}</span>
           </div>
-          <RadioGroup aria-label={t('payments:member.desk.way', 'Way')} value={way} onValueChange={(value) => setWay((DESK_WAYS as readonly string[]).includes(value) ? (value as DeskWay) : 'card')} className="flex flex-col gap-2">
-            {DESK_WAYS.map((one) => (
+          <RadioGroup aria-label={t('payments:member.desk.way', 'Way')} value={way ?? ''} onValueChange={(value) => setWay(ways.find((one) => one === value) ?? null)} className="flex flex-col gap-2">
+            {ways.map((one) => (
               <Radio key={one} value={one} label={deskWayWord(one)} description={hints[one]} data-testid={`member-desk-way-${one}`} />
             ))}
           </RadioGroup>
-          <FormField label={t('payments:member.desk.reference', 'Reference')}>
+          <FormField label={way === 'till-receipt' ? t('payments:member.desk.receipt', 'Receipt number') : t('payments:member.desk.reference', 'Reference')} required={way === 'till-receipt'}>
             <Input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={64} autoComplete="off" className="max-w-[240px] font-mono" data-testid="member-desk-reference" />
           </FormField>
         </FormDialogBody>
@@ -576,7 +579,7 @@ function DeskSheet({ view, locale, run, pending, problem, onClose, period }: She
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('payments:member.dismiss', 'Cancel')}
           </Button>
-          <Button type="submit" loading={pending} data-testid="member-sheet-desk-submit">
+          <Button type="submit" loading={pending} aria-disabled={wanting || pending} data-testid="member-sheet-desk-submit">
             {t('payments:member.desk.submit', 'Record {amount}', { amount })}
           </Button>
         </FormDialogFooter>

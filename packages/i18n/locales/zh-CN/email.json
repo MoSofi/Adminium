@@ -880,6 +880,19 @@
     "notice": "如果您没有预期收到此邮件，可以忽略它。",
     "footer": "{appName}"
   },
+  "childLogin": {
+    "name": "孩子自己的登录",
+    "subject": "您在 {appName} 的专属登录",
+    "preheader": "该链接仅可使用一次，{days} 天内有效。",
+    "heading": "您在 {appName} 的专属登录",
+    "asked": "{by} 希望您拥有自己的登录。",
+    "askedNoName": "您的家长或监护人希望您拥有自己的登录。",
+    "how": "点击按钮即表示同意。此后您将使用此邮箱地址登录。",
+    "keeps": "您的家长或监护人仍可查看您在那里的内容，并为其付款。",
+    "action": "同意并登录",
+    "notice": "该链接仅可使用一次，{days} 天内有效。不清楚这是什么？忽略此邮件即可，不会有任何更改。",
+    "footer": "{appName}"
+  },
   "detailsDeleted": {
     "name": "资料已删除",
     "subject": "您在 {appName} 的资料已删除",

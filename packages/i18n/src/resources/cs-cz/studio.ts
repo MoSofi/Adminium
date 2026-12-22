@@ -5126,6 +5126,25 @@ export default {
       "choose": "Vyberte…",
       "add": "Přidat"
     },
+    "handWays": {
+      "title": "Způsoby, které může personál zapsat ručně",
+      "help": "Pro platby mimo Adminium. Jedno nastavení pro celou firmu: platba na recepci, panel plateb i vrácení peněz mimo systém přijímají jen tyto způsoby.",
+      "bank": "Bankovní převod",
+      "bankHelp": "Zaplaceno na účet firmy",
+      "till": "Účtenka z pokladny",
+      "tillHelp": "Zaplaceno na vlastní pokladně firmy. Číslo účtenky je povinné.",
+      "card": "Platební terminál",
+      "cardHelp": "Zaplaceno na vlastním terminálu firmy",
+      "cash": "Hotovost",
+      "cashHelp": "Spočítá personál a zapíše sem",
+      "cheque": "Šek",
+      "chequeHelp": "Odevzdaný nebo zaslaný poštou",
+      "other": "Jiné",
+      "otherHelp": "Jakýkoli jiný způsob, uvedený v poznámce",
+      "unavailable": "Nedostupné",
+      "locked": "Nainstalovaná aplikace uvádí, že to tato firma zde nezapisuje: {apps}.",
+      "said": "Určuje {apps}. Odebráním aplikace se zámek zruší."
+    },
     "loading": "Načítá se…",
     "payables": {
       "issue": {
@@ -5902,6 +5921,7 @@ export default {
         "membershipsKept": "Jméno a adresa zmizí, jakmile členství skončí."
       },
       "mismatch": "To není stejná adresa. Zadejte ji znovu.",
+      "nameMismatch": "To není stejné jméno. Napište ho znovu.",
       "failed": "Vymazání se nedokončilo. Vymažte znovu a dokončete ho: co už je hotové, zůstane hotové.",
       "title": "Vymazat vše o této osobě?",
       "cancel": "Zrušit",
@@ -5918,6 +5938,7 @@ export default {
       "sharedTitle": "Jedno z jejich čísel je i v řádku někoho jiného",
       "sharedBody": "{numbers}: sdílená nebo předaná linka. Smažou se jen jejich vlastní SMS záznamy. SMS a konverzace čísla s druhou osobou zůstanou.",
       "confirmPhone": "Pro potvrzení zadejte číslo",
+      "confirmName": "Pro potvrzení napište jméno dítěte",
       "phoneMismatch": "To není stejné číslo. Zadejte ho znovu."
     },
     "title": "Soukromí a veřejné stránky",
@@ -6308,6 +6329,17 @@ export default {
     },
     "tracking": {
       "tab": "Tracking"
+    },
+    "children": {
+      "heading": "Děti bez vlastní adresy",
+      "sub": "Každé se stahuje a maže zvlášť. Smazání této osoby je ponechá.",
+      "active": "Nyní propojeno",
+      "waiting": "Zatím nepotvrzeno",
+      "ended": "Už nepropojeno",
+      "noName": "Bez jména (záznam {key})",
+      "download": "Stáhnout",
+      "downloadLabel": "Stáhnout vše o osobě {name}",
+      "eraseLabel": "Smazat… vše o osobě {name}"
     }
   },
   "marketingMail": {

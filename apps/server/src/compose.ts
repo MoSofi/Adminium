@@ -384,6 +384,7 @@ import { createPayableSources } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createIssueWatch, registerIssueHandler } from './issues/watch.js';
 import { createLinkFillWatch, registerLinkFillHandler } from './link-fill/watch.js';
+import { enqueueOfAge, OF_AGE_CRON, OF_AGE_SCHEDULE_NAME, registerOfAgeHandler } from './family/of-age.js';
 import { TIMETABLE_JITTER_MS, TIMETABLE_SCHEDULE_NAME, createTimetableWatch, enqueueTimetables, registerTimetableHandler } from './timetable/run.js';
 import { createPeopleConsent, type PeopleConsent } from './people/consent-writes.js';
 import { createTickConfirm } from './people/confirm-tick.js';
@@ -462,6 +463,7 @@ import { addOnKitRoutes } from './routes/add-ons/kit.js';
 import { formSummaryRoutes } from './routes/add-ons/form-summary.js';
 import { addOnCodesRoutes } from './routes/add-ons/codes.js';
 import { addOnLookUpRoutes } from './routes/add-ons/look-up.js';
+import { passRoutes } from './routes/passes/index.js';
 import { wordsRoutes } from './routes/words/index.js';
 import { auditRoutes } from './routes/audit/index.js';
 import { desktopSessionRoutes } from './routes/auth/desktop-session.js';
@@ -2480,6 +2482,12 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
     { jitterMs: TIMETABLE_JITTER_MS },
   );
+  // A child who came of age: the guardian links that reach them are asked about again, once an hour.
+  const ofAge = { meta, manager, manifests: appManifests, app, writes: recordWrites, log: app.log, viewFor: (connectionId: string) => publicViews.viewFor(connectionId) };
+  registerOfAgeHandler(jobs.registry, ofAge);
+  jobs.scheduler.registerSchedule(OF_AGE_SCHEDULE_NAME, OF_AGE_CRON, async () => {
+    await enqueueOfAge(ofAge, (input: EnqueueJobInput) => jobs.enqueue(input));
+  });
   // Payments: the job that records a payment exactly once, and the
   // pickup that queues it again for any attempt a dead job left behind.
   const paymentSources = createPayableSources({ meta, manager });
@@ -3117,7 +3125,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // An erasure's and a download's half of a person's memberships, by their address.
   const membershipPrivacy = { ...membershipDeps, manager };
   const membershipErasure: MembershipErasure = {
-    preview: (address, apps) => liveMembershipsOf(membershipPrivacy, address, apps),
+    preview: (address, apps, rows) => liveMembershipsOf(membershipPrivacy, address, apps, rows),
     keepRows: (address, apps) => liveMemberRowsOf(membershipPrivacy, address, apps),
     forget: (address, apps, rows) => forgetMemberships(membershipPrivacy, address, apps, rows),
   };
@@ -3845,6 +3853,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(adjustRuleRoutes({ manager, meta, ledgers, crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET) }));
       // One typed code looked up across an add-on's code tables, as the caller reads them.
       await api.register(addOnLookUpRoutes({ manager, meta }));
+      // A pass read at the desk: whether whoever holds it may come in now, or why not.
+      await api.register(passRoutes({ manager, meta }));
       await api.register(addOnCodesRoutes({ manager, meta }));
       // What staff are told of the rows a screen shows, in an add-on's stock words: the figure for who reads the stock.
       await api.register(wordsRoutes({ manager, meta, ledgers }));
