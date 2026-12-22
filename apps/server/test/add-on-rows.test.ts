@@ -8,13 +8,14 @@
  * held to the person's rows of the add-on. Stop 3 is Omar's, and is what
  * neither may meet anywhere.
  */
+import { rolesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/version.js', async (load) => ({ ...(await load<typeof import('../src/version.js')>()), APP_VERSION: '0.4.12' }));
 
 import { widgetDataChannel, type RealtimeEvent } from '../src/realtime/hub.js';
 import { orderedSink, readLimitedFrames } from '../src/realtime/read-frames.js';
-import { rowsWorld, type Person, type RowsWorld } from './add-on-rows.helpers.js';
+import { heldOf, PEOPLE, rowsWorld, shop, type Person, type RowsWorld } from './add-on-rows.helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 
 type Doc = Record<string, unknown>;
@@ -261,6 +262,54 @@ describe.each(LEGS)('rows of an add-on that are somebody\'s — %s', (dialect, a
     // The driver's reaches them whatever they are.
     expect((await w.data('dana', 'PATCH', 'shifts/1', { values: { person_id: null } })).statusCode).toBe(200);
     expect((await w.data('dana', 'PATCH', 'shifts/1', { values: { person_id: 1 } })).statusCode).toBe(200);
+  });
+
+  it.skipIf(!available)('two apps on one add-on: each one\'s role is held to the person\'s rows, and neither app widens the other\'s', async () => {
+    // A second app with a courier of its own, the same one but for its name and its pages' addresses.
+    await w.h.stageApp({ ...(JSON.parse(JSON.stringify(shop()).replaceAll('"shop-', '"bakery-')) as Record<string, unknown>), key: 'bakery', name: 'Bakery' });
+    const installed = await w.h.install('bakery', String(shop()['version']), { roleTables: true });
+    expect(installed.statusCode, installed.body).toBe(200);
+    const attached = await w.h.inject({ method: 'POST', url: '/add-ons/deliveries/attachments', payload: { app: 'bakery' } });
+    expect(attached.statusCode, attached.body).toBe(200);
+    const roles = rolesRepo(w.h.meta);
+    const theirs = await roles.findBySlug('bakery-courier');
+    expect(theirs).not.toBeNull();
+    expect(await heldOf(w.h, 'bakery-courier', 'stops')).toEqual(await heldOf(w.h, 'shop-courier', 'stops'));
+    // Omar drives for the add-on; with the bakery's role alone he reads his stops, and nothing of the shop's courier.
+    const drives = (await roles.findBySlug(PEOPLE.omar))!.id;
+    await roles.removeFromUser(w.people.omar, drives);
+    await roles.assignToUser(w.people.omar, theirs!.id);
+    try {
+      expect(ids(await w.data('omar', 'GET', 'stops'))).toEqual([3]);
+      expect((await w.data('omar', 'GET', 'stops/5')).statusCode).toBe(404);
+      expect((await w.data('omar', 'PATCH', 'stops/5', { values: { state: 'done' } })).statusCode).toBe(404);
+      expect(ids(await w.data('kim', 'GET', 'stops'))).toEqual([5]);
+      expect((await w.data('kim', 'GET', 'stops/3')).statusCode).toBe(404);
+      // Somebody who works for both reads their own, once, and no more than that.
+      await roles.assignToUser(w.people.kim, theirs!.id);
+      expect(ids(await w.data('kim', 'GET', 'stops'))).toEqual([5]);
+      await roles.removeFromUser(w.people.kim, theirs!.id);
+    } finally {
+      await roles.removeFromUser(w.people.omar, theirs!.id);
+      await roles.assignToUser(w.people.omar, drives);
+    }
+  });
+
+  it.skipIf(!available)('a role taken away while its page is open: the next read and the next write are refused', async () => {
+    const roles = rolesRepo(w.h.meta);
+    const drives = (await roles.findBySlug(PEOPLE.dana))!.id;
+    expect(ids(await w.data('dana', 'GET', 'stops'))).toEqual([1, 2]);
+    await roles.removeFromUser(w.people.dana, drives);
+    try {
+      // The same session, as the open page holds it.
+      expect((await w.data('dana', 'GET', 'stops')).statusCode).toBe(403);
+      expect((await w.data('dana', 'GET', 'stops/1')).statusCode).toBe(403);
+      expect((await w.data('dana', 'PATCH', 'stops/1', { values: { state: 'done' } })).statusCode).toBe(403);
+      expect(await stopNow(1)).toMatchObject({ state: 'planned' });
+    } finally {
+      await roles.assignToUser(w.people.dana, drives);
+    }
+    expect(ids(await w.data('dana', 'GET', 'stops'))).toEqual([1, 2]);
   });
 
   it.skipIf(!available)('a copy of the courier\'s role is held alike', async () => {
