@@ -163,7 +163,7 @@ function createEntryWarnings(entries: readonly PublicAccess[], tables: readonly 
  * a draft saved half-filled is refused. Every app round has hit this once.
  */
 export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
-  if (manifest.kind !== 'app') return [];
+  if (manifest.kind !== 'app') return sharedRowWarnings(manifest.requiredSchema?.tables ?? []);
   const out: ManifestIssue[] = [];
   const declared = new Set((manifest.requiredSchema?.tables ?? []).map((table) => table.ref));
   (manifest.requiredSchema?.tables ?? []).forEach((table, t) => {
@@ -223,6 +223,26 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
 
 /** A size in MiB as people read it: `5 MiB`, `7.5 MiB`. */
 const mebibytes = (bytes: number): string => `${String(Math.round((bytes / (1024 * 1024)) * 10) / 10)} MiB`;
+
+/**
+ * Advice about an add-on's rows that are somebody's, on a table apps' roles
+ * read, with no column for the app a row is of. A role that also reads the
+ * rows nobody has yet then reads the other apps' too.
+ */
+export function sharedRowWarnings(tables: readonly { ref: string; belongs?: unknown; appGrants?: { actions: readonly string[]; appColumn?: string | undefined } | undefined }[]): ManifestIssue[] {
+  return tables.flatMap((table, t) =>
+    table.belongs === undefined || table.appGrants === undefined || !table.appGrants.actions.includes('read') || table.appGrants.appColumn !== undefined
+      ? []
+      : [
+          {
+            path: `requiredSchema.tables.${String(t)}.appGrants`,
+            message:
+              `"${table.ref}" says whose its rows are and names no "appColumn": when two apps use this add-on, a role that also reads the rows nobody has yet ("unowned") reads the other app's too, ` +
+              'so name the column that holds the app a row is of, or say in your guide that the rows are shared',
+          },
+        ],
+  );
+}
 
 /**
  * Advice about a picture every visitor sees (an entry's `pictures`) whose
