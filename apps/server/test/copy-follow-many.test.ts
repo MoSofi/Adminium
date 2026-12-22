@@ -10,6 +10,8 @@
  *    moves with it, so a reminder goes out before the new day, not the old.
  *  - A save that fails after its rows were written leaves none of them moved.
  *  - Two changes at once end with every ticket on the show's own time.
+ *  - Whoever watches the tickets is told once that they moved, and a refusal
+ *    tells how many there are only to somebody who reads them.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -33,7 +35,7 @@ for (const [dialect, reachable] of LEGS) {
       (await s.rows(`SELECT COUNT(*) AS n FROM gig_tickets WHERE show_id = 1 GROUP BY ${column} ORDER BY n`)).map((row) => Number(row['n']));
 
     beforeAll(async () => {
-      s = await wholeServer(dialect, gigs(), {});
+      s = await wholeServer(dialect, { ...gigs(), roles: [{ key: 'desk', name: 'Desk', permissions: ['table:@shows:read', 'table:@shows:update'] }] }, { people: { desk: ['desk'] } });
       await s.rows(`INSERT INTO gig_shows (id, name, price) VALUES (1, 'Full house', 10), (2, 'Another', 10)`);
       await s.rows(`INSERT INTO gig_tickets (id, show_id, places, price, due) VALUES ${Array.from({ length: MANY }, (_one, i) => `(${String(i + 1)}, 1, ${String((i % 3) + 1)}, 10, ${String(10 * ((i % 3) + 1))})`).join(', ')}`);
       await s.rows(`INSERT INTO gig_tickets (id, show_id, places, price, due) VALUES (9001, 2, 1, 10, 10)`);
@@ -62,6 +64,30 @@ for (const [dialect, reachable] of LEGS) {
       await s.rows('DELETE FROM gig_tickets WHERE id = 9002');
     });
 
+    it('says once that the tickets moved, whichever way the show was changed', async () => {
+      const { realtime } = s.app as unknown as { realtime: { subscribe(channel: string, sink: (event: { type: string; data: unknown }) => void): () => void } };
+      const heard: unknown[] = [];
+      const stop = realtime.subscribe(`widget-data:${s.connectionId}:${s.t('tickets')}`, (event) => heard.push([event.type, (event.data as { pk: unknown }).pk]));
+      const told = [['record.update', null]];
+      const later = async (run: () => Promise<{ statusCode: number; body: string }>) => {
+        heard.length = 0;
+        const res = await run();
+        expect(res.statusCode, res.body).toBe(200);
+        return heard.slice();
+      };
+      let token: string | undefined;
+      expect(await later(async () => {
+        const res = await s.change('owner', 'shows', 1, { doors_at: '2027-06-21T17:00:00.000Z' });
+        token = (res.json() as { undoToken?: string }).undoToken;
+        return res;
+      })).toEqual(told);
+      expect(await later(() => s.send('owner', 'POST', `/api/v1/data/undo/${String(token)}`, {}))).toEqual(told);
+      expect(await later(() => s.send('owner', 'POST', `/api/v1/data/${s.connectionId}/${s.t('shows')}/bulk`, { action: 'update', ids: [1, 2], values: { doors_at: '2027-06-20T17:00:00.000Z' } }))).toHaveLength(1);
+      // A change nothing follows: nobody hears of the tickets.
+      expect(await later(() => s.change('owner', 'shows', 1, { name: 'Full house again' }))).toEqual([]);
+      stop();
+    });
+
     it('works out what each owes, and the show’s total', async () => {
       expect(said(await s.change('owner', 'shows', 1, { price: 12.5 }))).toBe('ok');
       const rows = await s.rows('SELECT places, due FROM gig_tickets WHERE show_id = 1');
@@ -79,6 +105,11 @@ for (const [dialect, reachable] of LEGS) {
       expect(said(refused), refused.body).toBe('409 FOLLOW_TOO_MANY');
       expect(Number((await s.rows('SELECT price FROM gig_shows WHERE id = 3'))[0]!['price'])).toBe(10);
       expect(Number((await s.rows('SELECT COUNT(*) AS n FROM gig_tickets WHERE show_id = 3 AND price <> 10'))[0]!['n'])).toBe(0);
+      // To somebody who does not read the tickets: that it is too much, not of what, nor how much.
+      const blind = await s.change('desk', 'shows', 3, { price: 12.5 });
+      expect(said(blind), blind.body).toBe('409 FOLLOW_TOO_MANY');
+      expect(blind.body).not.toMatch(/tickets|10,?000|"max"|"count"/i);
+      expect(refused.body).toMatch(/tickets/);
       // Over two shows changed at once it is one save too.
       await s.rows(`INSERT INTO gig_shows (id, name, price) VALUES (4, 'Half', 10)`);
       await s.rows(`UPDATE gig_tickets SET show_id = 4 WHERE show_id = 3 AND id < ${String(20_000 + OWN / 2)}`);

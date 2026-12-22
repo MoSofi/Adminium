@@ -89,13 +89,14 @@ import { EACH_MOST, isTextKind, removalTableOf, EVERY_ROWS_MOST, STAFF_MOST, res
 import { eachRecipients } from './each.js';
 import { staffRecipients, type StaffRecipient } from './staff-recipients.js';
 import { clockMoment } from './clock-moment.js';
-import { dayHasCome } from './counted-before.js';
+import { dayHasCome, heldUntil } from './counted-before.js';
 import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, membershipsRepo, outboxDayCountsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
 import { dayKey } from '../sms/send/policy.js';
 
 import { noteRehearsalRow, rehearsalRowOwner } from '../payments/rehearsal-state.js';
 import { tableIdIn } from '../installs/table-id.js';
 import { sql, type Kysely } from 'kysely';
+import { z } from 'zod';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import { ledgersListing } from '../apps/sample-ledger.js';
@@ -103,6 +104,7 @@ import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { slotInstant, withNamedLock } from '../crud/capacity-guard.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';
 import { putFollowedMomentsRight } from '../crud/followed-moments-right.js';
+import { isWriteConflict, ranOutOfTime } from '../crud/db-errors.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { quietHours, toldAt } from '../crud/quiet-hours.js';
@@ -125,6 +127,8 @@ import { addressFor, referenced, rowOf } from './recipient.js';
 import { TEXT_NO_NUMBER } from './text-words.js';
 import { cameDue, dropReason, dueFor, groupRanks, producerOf, settingReader, skipSentence, sourceOf, type SettingReader, type SkipReason } from './timing.js';
 import { asksForPayment } from '../payments/reminder-hold.js';
+import { AppError } from '../errors.js';
+import type { JobRegistry } from '../jobs/registry.js';
 
 /** What a capped kind's message past its day's cap says until a person releases it (`dailyCap`). */
 export const DAILY_CAP_SENTENCE = 'Not sent: the daily limit for this message is reached. Release it to send it.';
@@ -152,7 +156,35 @@ export interface OutboxDeps {
    * payments are never on.
    */
   paymentsOn?: ((connectionId: string, appKey: string, table: string, rehearsing: boolean) => Promise<boolean>) | undefined;
+  /** Asks a little later for a message that could not be queued because the outbox was held (`OUTBOX_AGAIN_JOB_KIND`). Without it, it is only logged. */
+  askAgain?: ((payload: OutboxAgain) => Promise<unknown>) | undefined;
 }
+
+/** The job that queues a message the outbox had no room for in time. */
+export const OUTBOX_AGAIN_JOB_KIND = 'outbox.queue-again';
+
+/** Which message it was: its producer, the row that made it, and who it goes to where it goes to several. No address, and of the row only the old values the message is to say. */
+export const outboxAgainSchema = z
+  .object({
+    connectionId: z.string().min(1).max(64),
+    app: z.string().min(1).max(64),
+    /** The producer's place in the app's list, and its kind: an update may have moved it. */
+    producer: z.number().int().min(0),
+    kind: z.string().min(1).max(120),
+    table: z.string().min(1).max(300),
+    pk: z.union([z.string(), z.number()]),
+    person: z.union([z.string(), z.number()]).optional(),
+    staff: z.string().max(64).optional(),
+    before: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+export type OutboxAgain = z.infer<typeof outboxAgainSchema>;
+
+/** A key as a job keeps it. */
+const plainKey = (value: unknown): string | number => (typeof value === 'number' ? value : String(value));
+
+/** Whether the outbox, or a row of it, was only held by somebody else: the same message is queued a moment later. */
+const onlyHeld = (error: unknown): boolean => isWriteConflict(error) || ranOutOfTime(error) || (error instanceof AppError && (error.code === 'CAPACITY_BUSY' || error.code === 'WRITE_CONFLICT'));
 
 /** An installed app's outbox, as stored — its tables already real. */
 export interface LiveOutbox {
@@ -364,6 +396,8 @@ export interface OutboxProducers {
   live(): Promise<LiveOutbox[]>;
   /** The look for times left behind before 0.4.11, done or waited for: the sender sends nothing by such a time before it. Never throws. */
   timesRight(box: LiveOutbox, now?: number): Promise<void>;
+  /** Queues a message the outbox was held for (`askAgain`). Throws while it still is, so the job comes again. */
+  queueAgain(payload: OutboxAgain): Promise<boolean>;
   /** Every stored outbox, its app switched on or not — whose table's moves are guarded. */
   all(): Promise<LiveOutbox[]>;
   /** Whether an `onChange` producer compares this table's rows before and after. */
@@ -735,6 +769,63 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     return written[cols.status] === 'queued' || written[cols.status] === 'held';
   }
 
+  /**
+   * The same, for a message heard from a write: the write stands whatever becomes of its message, and nobody asks for
+   * it again. So one the outbox was held for is asked for by a job. One a removal announces has no row to be read again:
+   * it is only logged, as before.
+   */
+  async function queueOrAsk(box: LiveOutbox, producer: OutboxProducer, source: ResolvedTable, row: Row, opts: Parameters<typeof queue>[4]): Promise<boolean> {
+    try {
+      return await queue(box, producer, source, row, opts);
+    } catch (error) {
+      const key = source.primaryKey[0];
+      const pk = key === undefined ? undefined : row[key];
+      if (!onlyHeld(error) || deps.askAgain === undefined || opts.at !== undefined || opts.removed === true || pk === null || pk === undefined) throw error;
+      const { person, staff } = opts;
+      await deps.askAgain({
+        connectionId: box.connectionId,
+        app: box.appKey,
+        producer: (box.definition.producers ?? []).indexOf(producer),
+        kind: producer.kind,
+        table: source.id,
+        pk: plainKey(pk),
+        ...(person === undefined || person === null ? {} : { person: plainKey(person) }),
+        ...(staff === undefined ? {} : { staff: staff.user }),
+        ...(producer.was === undefined ? {} : { before: JSON.parse(wasOf(source, producer.was, opts.before ?? null)) as Row }),
+      });
+      deps.logger?.info?.({ appKey: box.appKey, kind: producer.kind }, 'the outbox was held; the message is queued a little later');
+      return false;
+    }
+  }
+
+  async function queueAgain(payload: OutboxAgain): Promise<boolean> {
+    const box = (await live()).find((one) => one.connectionId === payload.connectionId && one.appKey === payload.app);
+    const producers = box?.definition.producers ?? [];
+    const matches = (one: OutboxProducer | undefined): one is OutboxProducer => one !== undefined && one.kind === payload.kind && !('onDelete' in one) && sourceOf(one).table === payload.table;
+    const producer = matches(producers[payload.producer]) ? producers[payload.producer] : producers.find(matches);
+    if (box === undefined || producer === undefined) return false;
+    const view = await deps.viewFor(box.connectionId);
+    if (view === null) return false;
+    const { db } = await deps.manager.data(box.connectionId);
+    const row = await rowOf(db, view, payload.table, payload.pk);
+    // Gone meanwhile, or past needing it: nothing to say.
+    if (row === null || (sourceOf(producer).via === undefined && dropReason(producer.dropWhen, row) !== null)) return false;
+    let staff: StaffRecipient | undefined;
+    if (payload.staff !== undefined) {
+      const user = await usersRepo(deps.meta).findById(payload.staff);
+      if (user === null || user.status !== 'active') return false;
+      staff = { user: user.id, address: user.email, name: user.name ?? '' };
+    }
+    const queued = await queue(box, producer, view.table(payload.table), row, {
+      now: Date.now(),
+      ...(payload.before === undefined ? {} : { before: payload.before }),
+      ...(payload.person === undefined ? {} : { person: payload.person }),
+      ...(staff === undefined ? {} : { staff }),
+    });
+    if (queued && producer.hold !== true) deps.onQueued?.(box.appKey);
+    return queued;
+  }
+
   /** A row was removed: one message for each producer that announces removals of its table. */
   async function onRemoved(event: RecordWriteEvent): Promise<void> {
     const gone = event.before;
@@ -827,7 +918,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
             queued = (made > 0 && producer.hold !== true) || queued;
             continue;
           }
-          const made = await queue(box, producer, event.table, event.after, { now, before: event.before });
+          const made = await queueOrAsk(box, producer, event.table, event.after, { now, before: event.before });
           queued = (made && producer.hold !== true) || queued;
         }
         if (queued) deps.onQueued?.(box.appKey);
@@ -921,10 +1012,10 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         return 0;
       }
       let made = 0;
-      for (const one of staff) if (await queue(box, producer, source, row, { ...opts, staff: one })) made += 1;
+      for (const one of staff) if (await queueOrAsk(box, producer, source, row, { ...opts, staff: one })) made += 1;
       return made;
     }
-    if (producer.each === undefined) return (await queue(box, producer, source, row, opts)) ? 1 : 0;
+    if (producer.each === undefined) return (await queueOrAsk(box, producer, source, row, opts)) ? 1 : 0;
     const handle = await deps.manager.data(box.connectionId);
     const people = await eachRecipients({ db: handle.db, view, dialect: handle.dialect, each: producer.each, row, timezone: await zoneOf(box.connectionId), now: opts.now });
     if (people === 'too-many') {
@@ -932,7 +1023,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       return 0;
     }
     let made = 0;
-    for (const person of people) if (await queue(box, producer, source, row, { ...opts, person })) made += 1;
+    for (const person of people) if (await queueOrAsk(box, producer, source, row, { ...opts, person })) made += 1;
     return made;
   }
 
@@ -1040,13 +1131,14 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     const key = outbox.primaryKey[0];
     if (key === undefined) return;
     const zone = await zoneOf(box.connectionId);
-    const changed: Row[] = [];
-    await withNamedLock({ db: handle.db, dialect: handle.dialect }, `outbox|${box.connectionId}|${box.appKey}`, 'CAPACITY_BUSY', async (db) => {
-      const kinds = [...new Set(judged.map((producer) => producer.kind))];
-      const read = settingReader(deps.meta, db, view, box.connectionId);
-      // Every waiting message, a page at a time.
-      let last: unknown;
-      for (;;) {
+    const kinds = [...new Set(judged.map((producer) => producer.kind))];
+    // Every waiting message, a page at a time. The outbox is let go of after each: whoever queues a message meanwhile
+    // waits for one page, not for a whole show's reminders.
+    let last: unknown;
+    for (let more = true; more; ) {
+      const changed: Row[] = [];
+      await withNamedLock({ db: handle.db, dialect: handle.dialect }, `outbox|${box.connectionId}|${box.appKey}`, 'CAPACITY_BUSY', async (db) => {
+        const read = settingReader(deps.meta, db, view, box.connectionId);
         let page = db
           .selectFrom(outbox.id as never)
           .selectAll()
@@ -1054,7 +1146,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
           .where(cols.status as never, 'in', ['held', 'queued'] as never);
         if (last !== undefined) page = page.where(key as never, '>', last as never);
         const rows = (await page.orderBy(key as never).limit(SCAN_BATCH).execute()) as Row[];
-        if (rows.length === 0) break;
+        more = rows.length === SCAN_BATCH;
+        if (rows.length === 0) return;
         last = rows.at(-1)![key];
         const verdicts = await verdictsFor({ db, view, outbox, definition, zone, read, now }, rows, 'scan');
         for (const row of rows) {
@@ -1080,10 +1173,10 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
           });
           if (result.count > 0 && result.after !== null) changed.push(result.after);
         }
-        if (rows.length < SCAN_BATCH) break;
-      }
-    });
-    for (const row of changed) deps.announce?.(box.connectionId, outbox, row, 'update');
+      });
+      for (const row of changed) deps.announce?.(box.connectionId, outbox, row, 'update');
+      if (more) await new Promise((resolve) => setImmediate(resolve));
+    }
   }
 
   /** Connections whose times this process looks or looked through, and until when that holds: one that failed is tried again. */
@@ -1291,6 +1384,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     queueKind,
     addressKind,
     queueKindIn,
+    queueAgain,
   };
 }
 
@@ -1409,9 +1503,11 @@ export async function verdictsFor(
     }
     if (producer.due !== undefined && !approved && !batched && linked !== null && cols.due !== undefined) {
       const next = await dueFor(producer.due, linked.row, linked.table.columns.get(producer.due.date), ctx.zone, ctx.read);
-      // "Tomorrow", when tomorrow is today or over: let go of, unless a person queued it.
+      // "Tomorrow", when tomorrow is today or over: held back, unless a person queued it, and let go of a day later — a
+      // date typed wrong is put right by then, and the message timed again. While it waits, it stays as it is.
       if (next !== null && !decided && producer.hold !== true && (await dayHasCome(ctx, producer, linked, next))) {
-        out.set(row, { skip: 'no-longer-needed' });
+        const until = heldUntil(due, now, ctx.zone);
+        if (mode === 'send') out.set(row, until === null ? { skip: 'no-longer-needed' } : { due: until });
         continue;
       }
       const moved = next === null ? due !== null : due === null || Math.abs(next - due) >= 1_000;
@@ -1468,4 +1564,9 @@ export async function verdictsFor(
     }
   }
   return out;
+}
+
+/** The job of `askAgain`: internal. It comes again while the outbox is held. */
+export function registerOutboxAgainHandler(registry: JobRegistry, producers: Pick<OutboxProducers, 'queueAgain'>): void {
+  registry.registerJobHandler(OUTBOX_AGAIN_JOB_KIND, outboxAgainSchema, async (payload) => ({ queued: await producers.queueAgain(payload) }), { internal: true });
 }

@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { CHUNK } from '../src/crud/followed-moments-right.js';
 import { gigs } from './gigs.helpers.js';
+import { loseRaceAt } from './lose-race.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.10' }));
@@ -115,10 +116,10 @@ for (const [dialect, reachable] of LEGS) {
       await scan(NOW);
       for (const key of [1, 2, 3, 1000, 999 + MANY]) expect(await eve(key), String(key)).toBe(EVE);
       expect(await s.rows('SELECT COUNT(*) AS n FROM gig_tickets WHERE show_id = 1 GROUP BY eve_at')).toHaveLength(1);
-      // A show brought forward and over since: its evening is over as well, and nobody is told of tomorrow.
+      // A show brought forward and over since: its evening is over as well. Nobody is told of tomorrow: held, then let go of.
       expect(await eve(4)).toBe(OVER_EVE);
       // Waiting: on the new evening. Sent: on record, and not again.
-      expect(await mails()).toEqual([[1, 'sent', OLD], [2, 'queued', DUE], [4, 'no-longer-needed', OLD]]);
+      expect(await mails()).toEqual([[1, 'sent', OLD], [2, 'queued', DUE], [4, 'queued', OLD]]);
       await scan(NOW + 60_000);
       expect((await mails()).filter((row) => row[0] === 1)).toEqual([[1, 'sent', OLD]]);
     });
@@ -130,35 +131,132 @@ for (const [dialect, reachable] of LEGS) {
       expect(await eve(2)).toBe(OLD);
     });
 
-    it('lets go of a reminder of tomorrow once tomorrow has come, and still asks for a payment', async () => {
+    const DAY = 86_400_000;
+    /** What was queued for these tickets. */
+    const lines = async (from: number, to: number) => (await s.rows(`SELECT ticket_id, kind, status, skip_reason FROM gig_messages WHERE ticket_id BETWEEN ${String(from)} AND ${String(to)} ORDER BY ticket_id, id`)).map((row) => [Number(row['ticket_id']), row['kind'], row['skip_reason'] ?? row['status']]);
+    const show = async (id: number, doors: number) => expect(said(await s.make('owner', 'shows', { id, name: `Show ${String(id)}`, doors_at: new Date(doors).toISOString() }))).toBe('ok');
+    const ticket = async (id: number, of: number, status?: string) => {
+      expect(said(await s.make('owner', 'tickets', { id, show_id: of, buyer_id: 1 }))).toBe('ok');
+      if (status !== undefined) expect(said(await s.change('owner', 'tickets', id, { status }))).toBe('ok');
+    };
+    const moves = (id: number, doors: number) => s.change('owner', 'shows', id, { doors_at: new Date(doors).toISOString() });
+    /** At this hour, so many days from today, on this server's clock. */
+    const hour = (now: number, days: number, of: number) => new Date(now + days * DAY).setHours(of, 0, 0, 0);
+
+    it('never sends a reminder of tomorrow once tomorrow has come: held back, then let go of; and still asks for a payment', async () => {
       const now = Date.now();
-      const DAY = 86_400_000;
-      const from = Number((await s.rows('SELECT MAX(id) AS n FROM gig_messages'))[0]!['n']);
-      const mine = async () => (await s.rows(`SELECT ticket_id, kind, status, skip_reason FROM gig_messages WHERE id > ${String(from)} ORDER BY ticket_id`)).map((row) => [Number(row['ticket_id']), row['kind'], row['skip_reason'] ?? row['status']]);
-      const show = async (id: number, doors: number) => expect(said(await s.make('owner', 'shows', { id, name: `Show ${String(id)}`, doors_at: new Date(doors).toISOString() }))).toBe('ok');
-      const ticket = async (id: number, of: number, status: string) => {
-        expect(said(await s.make('owner', 'tickets', { id, show_id: of, buyer_id: 1 }))).toBe('ok');
-        expect(said(await s.change('owner', 'tickets', id, { status }))).toBe('ok');
-      };
       await show(10, now + 9 * DAY);
       await show(11, now);
       await show(12, now + DAY);
       await ticket(5000, 10, 'paid');
       await ticket(5001, 10, 'reserved');
       await scan(now);
-      expect(await mine()).toEqual([[5000, 'tomorrow', 'queued'], [5001, 'pay', 'queued']]);
+      expect(await lines(5000, 5003)).toEqual([[5000, 'tomorrow', 'queued'], [5001, 'pay', 'queued']]);
       // Brought forward to today: tomorrow is over, what is owed is not.
-      expect(said(await s.change('owner', 'shows', 10, { doors_at: new Date(now).toISOString() }))).toBe('ok');
+      expect(said(await moves(10, now))).toBe('ok');
       await scan(now);
-      expect(await mine()).toEqual([[5000, 'tomorrow', 'no-longer-needed'], [5001, 'pay', 'queued']]);
       // Bought on the day itself; and bought the day before, once the evening's time has come.
       await ticket(5002, 11, 'paid');
       await ticket(5003, 12, 'paid');
-      const evening = new Date(now);
-      evening.setHours(23, 0, 0, 0);
-      await sweep(evening.getTime());
-      expect(await mine()).toEqual([[5000, 'tomorrow', 'no-longer-needed'], [5001, 'pay', 'sent'], [5002, 'tomorrow', 'no-longer-needed'], [5003, 'tomorrow', 'sent']]);
+      await sweep(hour(now, 0, 23));
+      expect(await lines(5000, 5003)).toEqual([[5000, 'tomorrow', 'queued'], [5001, 'pay', 'sent'], [5002, 'tomorrow', 'queued'], [5003, 'tomorrow', 'sent']]);
+      // The day after: held still. Then both let go of, the one whose evening was days ahead once that is over too.
+      await sweep(hour(now, 1, 23));
+      expect((await lines(5002, 5002))[0]![2]).toBe('queued');
+      await sweep(hour(now, 2, 1));
+      expect((await lines(5002, 5002))[0]![2]).toBe('no-longer-needed');
+      await sweep(hour(now, 8, 23));
+      expect((await lines(5000, 5000))[0]![2]).toBe('queued');
+      await sweep(hour(now, 10, 1));
+      expect((await lines(5000, 5000))[0]![2]).toBe('no-longer-needed');
     }, 60_000);
+
+    it.each([['typed again', 14, false], ['by Undo', 15, true]] as const)('keeps the reminder of a show whose date was typed wrong and put right, %s', async (_how, id, undo) => {
+      const now = Date.now();
+      const of = 5000 + id;
+      await show(id, now + 9 * DAY);
+      await ticket(of, id, 'paid');
+      await scan(now);
+      const due = async () => at((await s.rows(`SELECT id FROM gig_messages WHERE ticket_id = ${String(of)}`)).length === 1 ? (await read('messages', Number((await s.rows(`SELECT id FROM gig_messages WHERE ticket_id = ${String(of)}`))[0]!['id'])))['due'] : null);
+      const evening = await due();
+      const wrong = await moves(id, now - 300 * DAY);
+      // Looked at and swept meanwhile: neither sent at once nor dropped.
+      await scan(now + 60_000);
+      await sweep(now + 60_000);
+      expect([await lines(of, of), await due()]).toEqual([[[of, 'tomorrow', 'queued']], evening]);
+      // Its evening comes while the date is still wrong: held, not lost.
+      await sweep(hour(now, 8, 19));
+      expect(await lines(of, of)).toEqual([[of, 'tomorrow', 'queued']]);
+      if (undo) expect((await s.send('owner', 'POST', `/api/v1/data/undo/${String((wrong.json() as { undoToken?: string }).undoToken)}`, {})).statusCode).toBe(200);
+      else expect(said(await moves(id, now + 9 * DAY))).toBe('ok');
+      await scan(now + 120_000);
+      expect([await lines(of, of), await due()]).toEqual([[[of, 'tomorrow', 'queued']], evening]);
+      await sweep(hour(now, 8, 19));
+      expect(await lines(of, of)).toEqual([[of, 'tomorrow', 'sent']]);
+    }, 60_000);
+
+    it('takes an undo back whole where a row that follows cannot come along, and lets it be tried again', async () => {
+      const now = Date.now();
+      await show(16, now + 20 * DAY);
+      await ticket(5016, 16);
+      const token = String(((await moves(16, now + 30 * DAY)).json() as { undoToken?: string }).undoToken);
+      const undo = () => s.send('owner', 'POST', `/api/v1/data/undo/${token}`, {});
+      const both = async () => [at((await read('shows', 16))['doors_at']), at((await read('tickets', 5016))['doors_at'])];
+      const moved = await both();
+      expect(moved[1]).toBe(moved[0]);
+      const restore = loseRaceAt(dialect, /^update \S*gig_tickets/i, 'race', 0, true);
+      const lost = await undo();
+      restore();
+      expect([lost.statusCode, await both()]).toEqual([409, moved]);
+      expect((await undo()).statusCode).toBe(200);
+      const back = await both();
+      expect(back[1]).toBe(back[0]);
+      expect(back[0]).not.toBe(moved[0]);
+    }, 60_000);
+
+    it('writes the message of a save made while the outbox was held: half a minute later, once', async () => {
+      const now = Date.now();
+      await show(17, now + 20 * DAY);
+      await ticket(5017, 17);
+      const restore = loseRaceAt(dialect, /^insert into \S*gig_messages/i, 'race', 0, true);
+      const paid = await s.change('owner', 'tickets', 5017, { status: 'paid' });
+      restore();
+      expect([said(paid), await lines(5017, 5017)]).toEqual(['ok', []]);
+      const asked = (await s.meta.db.selectFrom('adminium_jobs').select(['payload', 'runAt']).where('kind', '=', 'outbox.queue-again').execute()) as { payload: unknown; runAt: unknown }[];
+      expect(asked).toHaveLength(1);
+      const payload = (typeof asked[0]!.payload === 'string' ? JSON.parse(asked[0]!.payload) : asked[0]!.payload) as Row;
+      // The row it is about, by its key: no address, and no name.
+      expect(payload).toMatchObject({ kind: 'tomorrow', pk: 5017 });
+      expect(JSON.stringify(payload)).not.toMatch(/ava/i);
+      const again = () => (s.app as unknown as { outbox: { queueAgain(payload: unknown): Promise<boolean> } }).outbox.queueAgain(payload);
+      expect(await again()).toBe(true);
+      expect(await again()).toBe(false);
+      expect(await lines(5017, 5017)).toEqual([[5017, 'tomorrow', 'queued']]);
+    }, 60_000);
+
+    it('times a big show again page by page, and queues what is asked for meanwhile', async () => {
+      const now = Date.now();
+      const N = 700;
+      await show(18, now + 20 * DAY);
+      await show(19, now + 12 * DAY);
+      await ticket(5018, 18, 'paid');
+      await ticket(5019, 19);
+      await scan(now);
+      const kept = 'show_id, buyer_id, places, doors_at, eve_at, status';
+      await s.rows(`INSERT INTO gig_tickets (id, ${kept}) SELECT 300000 + a.n * 100 + b.n * 10 + c.n, ${kept.split(', ').map((column) => `t.${column}`).join(', ')} FROM ${['a', 'b', 'c'].map((name) => `(${Array.from({ length: 10 }, (_ten, i) => `SELECT ${String(i)} AS n`).join(' UNION ALL ')}) ${name}`).join(', ')}, gig_tickets t WHERE t.id = 5018 AND a.n < 7`);
+      await s.rows(`INSERT INTO gig_messages (kind, status, to_address, buyer_id, ticket_id, due) SELECT 'tomorrow', 'queued', m.to_address, m.buyer_id, t.id, m.due FROM gig_messages m, gig_tickets t WHERE m.ticket_id = 5018 AND t.id >= 300000`);
+      expect(said(await moves(18, now + 27 * DAY))).toBe('ok');
+      const order: string[] = [];
+      const looking = scan(now + 60_000).then(() => order.push('timed again'));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(said(await s.change('owner', 'tickets', 5019, { status: 'paid' }))).toBe('ok');
+      order.push('paid');
+      await looking;
+      expect(order).toEqual(['paid', 'timed again']);
+      expect(await lines(5019, 5019)).toEqual([[5019, 'tomorrow', 'queued']]);
+      expect(await s.rows('SELECT due, COUNT(*) AS n FROM gig_messages WHERE ticket_id >= 300000 GROUP BY due')).toHaveLength(1);
+      expect(Number((await s.rows(`SELECT COUNT(*) AS n FROM gig_messages WHERE ticket_id >= 300000 AND due > '${spelled(new Date(now + 24 * DAY).toISOString())}'`))[0]!['n'])).toBe(N);
+    }, 120_000);
 
     it('looks before anything is sent, also when the sender comes first', async () => {
       const other = await wholeServer(dialect, withReminder(), { smtp: true });

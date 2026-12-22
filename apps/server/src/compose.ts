@@ -379,7 +379,7 @@ import { automationsRoutes } from './routes/automations/index.js';
 import { automationRunsRoutes } from './routes/automations/runs.js';
 import { sealStoredWebhookSecrets } from './automations/webhook-secrets.js';
 import { createAutomations, decorateAutomations } from './automations/register.js';
-import { OUTBOX_SCAN_SCHEDULE_NAME, createOutboxProducers } from './outbox/producers.js';
+import { OUTBOX_AGAIN_JOB_KIND, OUTBOX_SCAN_SCHEDULE_NAME, createOutboxProducers, registerOutboxAgainHandler } from './outbox/producers.js';
 import { TIMED_MOVES_JITTER_MS, TIMED_MOVES_SCHEDULE_NAME, enqueueTimedMoves, registerTimedMovesHandler } from './states/timed-moves.js';
 import { createPayableSources } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
@@ -395,7 +395,7 @@ import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, appContact, createOut
 import { createMarketingMail, type MarketingSeams } from './email/marketing.js';
 import { tableAudienceSeams } from './email/audience-table.js';
 import { announceEffects } from './states/effects.js';
-import { afterRecordWrite, emitRecordEvent, invalidateWidgetData, publishChildWrite, tellRulesOfCreated } from './crud/after-record-write.js';
+import { afterRecordWrite, emitRecordEvent, invalidateWidgetData, publishChildWrite, publishTablesMoved, tellRulesOfCreated } from './crud/after-record-write.js';
 import { createSignInLinkMinter } from './public-api/sign-in-link-minter.js';
 import { addressKey } from './public-api/claim-code.js';
 import { customerHostIn } from './public-api/guest-base.js';
@@ -1886,6 +1886,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       ),
     // A figure an app announces, moved by a save of rows under it (a course's completion as its lessons are done):
     // a change of that row, said to be nobody's, once the save has committed — as a posting's moved figures are (`ledgers/announce.ts`).
+    // The rows that follow a changed row (a show's tickets): lists and figures of them are read anew, said once a table.
+    followersMoved: ({ connectionId, view, tables }) => publishTablesMoved(app, { connectionId, tables: view === undefined ? [] : tables.map((table) => view.table(table)) }),
     settled: ({ connectionId, moves, context }) => tellSettledMoves(app, { manager, connectionId, moves, context }),
     // A row a course's gate is held by: made, and its read columns moved, by a person only with the enrol right (`crud/holds-source-door.ts`).
     // Who a course is held for (the enrol right), and a guardian link's proofs (Adminium's doors and the office alone).
@@ -1965,6 +1967,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         app.log.warn({ err: error, appKey }, 'the app email send job could not be queued; the sweep will send it');
       });
     },
+    // The outbox was held for longer than a save waits: its message is queued by itself, half a minute on.
+    askAgain: (payload) => jobs.enqueue({ kind: OUTBOX_AGAIN_JOB_KIND, payload, runAt: Date.now() + 30_000, maxAttempts: 20 }),
   });
   outboxesChanged = () => {
     outboxProducers.reset();
@@ -2455,6 +2459,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     { jitterMs: AUTOMATION_WATCH_JITTER_MS },
   );
   registerOutboxSendHandler(jobs.registry, outboxSender);
+  registerOutboxAgainHandler(jobs.registry, outboxProducers);
   jobs.scheduler.registerSchedule(
     OUTBOX_SWEEP_SCHEDULE_NAME,
     AUTOMATION_POLL_CRON,

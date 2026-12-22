@@ -5,7 +5,13 @@
  * "See you tomorrow" goes by a time counted before a show (`moment … minus`:
  * the evening before its doors). When the show is brought forward, or a
  * ticket is bought on its day, that evening is already over, and the message
- * would go at once and name the wrong day. It is no longer needed instead.
+ * would go at once and name the wrong day. It is held back instead, and let go
+ * of when the day it was to remind of is over.
+ *
+ * Held back, not dropped at once: a date typed wrong reads just the same, and
+ * is put right a minute later. The message then still stands, and is timed by
+ * the right day. So one still waiting for its evening keeps that evening while
+ * the date reads as come; and when it comes, it waits a day and a night more.
  *
  * Only such a message: one that comes due some days after a date, or asks for
  * a payment, still goes late rather than not at all. And only from the day
@@ -19,7 +25,7 @@ import type { SourceDatabase } from '../connections/manager.js';
 import { tableRulesFor } from '../crud/column-rules.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { momentOf, momentSettings, momentVias } from '../crud/moments.js';
+import { dayPlus, momentOf, momentSettings, momentVias, wallOn } from '../crud/moments.js';
 import { venueClock } from '../crud/venue-time.js';
 import { asksForPayment } from '../payments/reminder-hold.js';
 import { referenced, rowOf } from './recipient.js';
@@ -50,4 +56,16 @@ export async function dayHasCome(ctx: { db: Kysely<SourceDatabase>; view: Snapsh
   for (const via of momentVias(date)) linked.set(via, await rowOf(db, view, referenced(view, table.id, via), row[via]));
   const day = await momentOf(date, { table, row, linked, zone, settings: momentSettings(db), db });
   return day !== null && venueClock(day, zone).day <= today;
+}
+
+/**
+ * Until when a message about to go is held back whose day reads as come: the
+ * end of the day after it was to go, the day it reminds of. Null once that is
+ * over (it then waits for a midnight): it is let go of.
+ */
+export function heldUntil(waitsFor: number | null, now: number, zone: string): number | null {
+  const clock = waitsFor === null ? null : venueClock(new Date(waitsFor), zone);
+  if (clock !== null && clock.minute === 0 && clock.second === 0) return null;
+  // A clock that skips midnight that night: a day's length later will do.
+  return wallOn(dayPlus(venueClock(new Date(now), zone).day, 2), '00:00', zone)?.getTime() ?? now + 2 * 86_400_000;
 }

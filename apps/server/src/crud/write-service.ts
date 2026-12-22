@@ -2052,6 +2052,8 @@ export interface SettledMove {
 
 /** The figures each write's settles moved, until it commits and they are told (a write that fails tells nothing). */
 const SETTLED = new WeakMap<WriteContext, SettledMove[]>();
+/** The tables whose rows followed a write's, told once each when it has committed (`WriteServiceOptions.followersMoved`). */
+const FOLLOWED = new WeakMap<WriteContext, Set<string>>();
 const settledBy = (context: WriteContext): SettledMove[] => {
   let moves = SETTLED.get(context);
   if (moves === undefined) {
@@ -2077,6 +2079,8 @@ export interface WriteServiceOptions {
    * gone through row by row, as one the consent log hears is.
    */
   addressProofs?: AddressProofs | undefined;
+  /** Told once a write has committed whose followers moved (a show's tickets took its new time): each table once, never row by row. */
+  followersMoved?: ((input: { connectionId: string; view: SnapshotView | undefined; tables: readonly string[] }) => void) | undefined;
   settled?: ((input: { connectionId: string; view: SnapshotView | undefined; moves: readonly SettledMove[]; context: WriteContext }) => Promise<void>) | undefined;
   /**
    * Told of each write once it has committed (`apps/sample-ledger.ts`): what Adminium itself moved on a sample row, or
@@ -2856,8 +2860,17 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * days a formula works out), worked out on the row as the formulas leave
    * it (`decide.ts`). The same object for a table with none.
    */
+  /** The tables whose rows followed the write's, told now it has committed — once each, however many rows moved. */
+  const tellFollowed = (target: WriteTarget, context: WriteContext): void => {
+    const tables = FOLLOWED.get(context);
+    if (tables === undefined) return;
+    FOLLOWED.delete(context);
+    opts.followersMoved?.({ connectionId: target.connectionId, view: target.view, tables: [...tables] });
+  };
+
   /** What the write's settles moved of an announced figure, told now it has committed — once, then forgotten. */
   const tellSettled = async (target: WriteTarget, context: WriteContext): Promise<void> => {
+    tellFollowed(target, context);
     const moves = SETTLED.get(context);
     if (moves === undefined || moves.length === 0) return;
     SETTLED.delete(context);
@@ -3650,7 +3663,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (count === 0) return null;
       let after = (await fetchByPk(db, within.table, pk)) ?? null;
       if (following && after !== null) {
-        await followAndSettle(within, rules, before, after, currency, 'save');
+        await followAndSettle(within, rules, before, after, currency, 'save', true, undefined, context);
         after = (await fetchByPk(db, within.table, pk)) ?? null;
       }
       if (rolls || ownMoved.length > 0) {
@@ -3984,6 +3997,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     judged = true,
     /** What a multi-row write has made for its followers so far (`followChanged`). */
     statements?: { made: number },
+    /** Whose write it is: the tables moved are told once it has committed ({@link tellFollowed}). */
+    context?: WriteContext,
   ): Promise<ReadonlySet<string>> {
     const written = mode === 'dry-written';
     const dry = mode === 'dry' || written;
@@ -4038,7 +4053,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       }
     }
     // The tables whose rows moved with it.
-    return new Set(followed.filter((moved) => moved.rows.length > 0).map((moved) => moved.table.id));
+    const tables = new Set(followed.filter((moved) => moved.rows.length > 0).map((moved) => moved.table.id));
+    if (!dry && context !== undefined && tables.size > 0) FOLLOWED.set(context, new Set([...(FOLLOWED.get(context) ?? []), ...tables]));
+    return tables;
   }
 
   /**
@@ -4142,7 +4159,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (row.before === null) continue;
           // The row as it now stands, held: its followers are taken after it, as a single change takes them.
           const after = (await fetchHeld(db, target, pkOf(target.table, row.record), true)) ?? null;
-          if (after !== null) await followAndSettle(within, rules, row.before, after, currency, followMode, true, settleOpts?.statements);
+          if (after !== null) await followAndSettle(within, rules, row.before, after, currency, followMode, true, settleOpts?.statements, settleOpts?.context);
         }
       }
       await settleRows(rules, within, sides, currency, settleOpts?.cap === true ? 'strict' : undefined, by);
@@ -6053,7 +6070,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             if (rolls && following && prior !== null) {
               const now = (await fetchByPk(db, target.table, pk)) ?? null;
               if (now !== null) {
-                const moved = await guardedValue(() => followAndSettle(within, rules, prior, now, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', false), input.mapError);
+                const moved = await guardedValue(() => followAndSettle(within, rules, prior, now, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', false, undefined, context), input.mapError);
                 // The order's own lines alone: a mark or a fee that follows it is nothing its price rests on.
                 followed = ownPricing.adjust.parts.some((part) => !part.self && moved.has(part.table));
                 followedFirst = true;
@@ -6078,7 +6095,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           const after = (await fetchByPk(db, target.table, pk)) ?? null;
           await guarded(async () => {
             // The rows that follow this one (a stay's extras), brought into step, and their totals settled into it — before its own balances are judged.
-            if (following && !followedFirst && prior !== null && after !== null) await followAndSettle(within, rules, prior, after, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save');
+            if (following && !followedFirst && prior !== null && after !== null) await followAndSettle(within, rules, prior, after, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', true, undefined, context);
             // A quote shows its own row: the totals it feeds elsewhere are not its to settle.
             if (!dry) await settleRows(rules, within, [{ record: after, before: prior }], currency, held, { context, clock });
             if (ownMoved.length > 0 || ranged) await settleOwn(rules, within, 'update', after, written, currency, ownBefore);
@@ -6608,6 +6625,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     async afterEach(action, target, context, rows, afterOpts) {
       if (rows.length === 0) return;
       if (afterOpts?.settled !== true) await settle(action, target, rows, { context });
+      tellFollowed(target, context);
       if (action !== 'update') await recountAfter(target, context);
       if (action !== 'delete') for (const row of rows) await toldPeople(action, target, context, row.record, row.before);
       const hooks = current();
@@ -6622,7 +6640,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     async followed(target, db, values) {
       const rules = rulesOf(target);
       if (!(rules?.copies ?? []).some((copy) => copy.follow === true)) return values;
-      const fresh = await followNow({ db, dialect: target.dialect, rules, values, currency: currencyFor(target) });
+      const fresh = await followNow({ db, dialect: target.dialect, rules, values, currency: currencyFor(target), stamps: { table: target.table, stored: null, zone: () => zoneFor(rules, target) } });
       return (fresh === values ? values : brand(fresh)) as typeof values;
     },
 

@@ -7,6 +7,9 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { createWriteService } from '../src/crud/write-service.js';
+import { writeStores } from '../src/crud/write-stores.js';
+import { fileColumnsOf } from '../src/files/named-uploads.js';
 import { gigs } from './gigs.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
@@ -49,6 +52,16 @@ for (const [dialect, reachable] of LEGS) {
       const answers = await Promise.all([s.change('owner', 'shows', 1, { doors_at: '2027-08-02T18:00:00.000Z' }), s.make('owner', 'tickets', { id: 14, show_id: 1 })]);
       expect(answers.map(said)).toEqual(['ok', 'ok']);
       for (const key of [11, 14]) expect(await times(key)).toEqual(['2027-08-02T18:00:00.000Z', '2027-08-01T18:00:00.000Z']);
+    });
+
+    it('is worked out anew for a line of a file read before the show moved', async () => {
+      const { view } = (await fileColumnsOf({ meta: s.meta, blocks: { forTable: async () => ({ byColumn: new Map() }) } } as never, s.connectionId))!;
+      const table = view.table(s.t('tickets'));
+      const { db } = await s.manager.data(s.connectionId);
+      const writes = createWriteService(writeStores(s.meta));
+      const read = { id: 15, show_id: 1, places: 1, doors_at: '2027-01-02T18:00:00.000Z', eve_at: '2027-01-01T18:00:00.000Z' };
+      const row = await writes.followed({ connectionId: s.connectionId, view, table, db, dialect }, db, read);
+      expect([at(row.doors_at), at(row.eve_at)]).toEqual(await times(11));
     });
   });
 }

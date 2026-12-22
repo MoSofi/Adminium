@@ -32,6 +32,7 @@ import type { ResolvedTable, SnapshotView } from './identifiers.js';
 import type { Row } from './mask.js';
 import { momentSettings } from './moments.js';
 import { sameValue } from './write-values.js';
+import { refusedOn } from './refusal-table.js';
 
 type Db = Kysely<SourceDatabase>;
 
@@ -119,22 +120,25 @@ export function movedFollows(rules: TableRules | null, after: Row, before: Row |
   );
 }
 
-/** The refusal of a change more rows follow than one change moves. */
+/** The refusal of a change more rows follow than one change moves. About the followers: how many there are is told to whoever reads them. */
 function tooMany(table: ResolvedTable, count: number): ConflictError {
-  return new ConflictError(`More ${table.name} rows follow this row than one change moves; change them in smaller steps.`, 'FOLLOW_TOO_MANY', {
-    table: table.id,
-    count,
-  });
+  return refusedOn(
+    new ConflictError(`More ${table.name} rows follow this row than one change moves; change them in smaller steps.`, 'FOLLOW_TOO_MANY', { table: table.id, count }),
+    table.id,
+  );
 }
 
 const spelled = (count: number): string => count.toLocaleString('en-US');
 
 /** …and of a change too many of whose followers take a value of their own: seen part of the way, and all of it taken back. */
 function tooManyOwn(table: ResolvedTable, batch: boolean): ConflictError {
-  return new ConflictError(
-    `More than ${spelled(FOLLOW_EACH_MAX)} ${table.name} rows would each take a value of their own in this one save, so nothing was changed. ${batch ? 'Change fewer rows at once.' : 'Change them in smaller steps.'}`,
-    'FOLLOW_TOO_MANY',
-    { table: table.id, max: FOLLOW_EACH_MAX },
+  return refusedOn(
+    new ConflictError(
+      `More than ${spelled(FOLLOW_EACH_MAX)} ${table.name} rows would each take a value of their own in this one save, so nothing was changed. ${batch ? 'Change fewer rows at once.' : 'Change them in smaller steps.'}`,
+      'FOLLOW_TOO_MANY',
+      { table: table.id, max: FOLLOW_EACH_MAX },
+    ),
+    table.id,
   );
 }
 
@@ -144,10 +148,13 @@ export async function refuseTooManyTogether(db: Db, view: SnapshotView, rules: T
   const count = followers.reduce((sum, one) => sum + one.count, 0);
   if (count <= max) return;
   const most = followers.reduce((a, b) => (b.count > a.count ? b : a));
-  throw new ConflictError(
-    `${spelled(count)} rows${followers.length === 1 ? ` of ${most.table.name}` : ''} follow the ${spelled(rows.length)} rows changed here, and one save moves ${spelled(max)} at most, so nothing was changed. Change fewer rows at once.`,
-    'FOLLOW_TOO_MANY',
-    { table: most.table.id, count, max },
+  throw refusedOn(
+    new ConflictError(
+      `${spelled(count)} rows${followers.length === 1 ? ` of ${most.table.name}` : ''} follow the ${spelled(rows.length)} rows changed here, and one save moves ${spelled(max)} at most, so nothing was changed. Change fewer rows at once.`,
+      'FOLLOW_TOO_MANY',
+      { table: most.table.id, count, max },
+    ),
+    most.table.id,
   );
 }
 

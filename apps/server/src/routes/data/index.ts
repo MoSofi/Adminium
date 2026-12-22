@@ -2122,7 +2122,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             const cutOff = ranOutOfTime(error);
             if (cutOff || isWriteConflict(error) || (error instanceof AppError && GIVEN_UP.has(error.code))) undoStore.giveBack(token, entry);
             if (cutOff) throw writeOutOfTime();
-            throw isWriteConflict(error) ? writeConflict() : error;
+            if (isWriteConflict(error)) throw writeConflict();
+            // About the rows that follow, to somebody who does not read them: as the hook above tells a save's (this address names no connection).
+            const about = refusalTableOf(error);
+            throw about === undefined || (await request.can(`table:${entry.connectionId}:${about}:read`)) ? error : scrubUnreadRefusal(error);
           }
         };
         const view = await viewFor(entry.connectionId);
@@ -2263,7 +2266,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             ...madeBelow.map(({ table: of, row }) => ({ connectionId: entry.connectionId, table: of.id, pk: Object.fromEntries(of.primaryKey.map((c) => [c, row[c]])), label: '' })),
           ]);
         }
-        await writes.afterEach(hookAction, target, context, written);
+        await writes.afterEach(hookAction, target, context, written, { settled: true });
         return { restoredIds };
       },
     );
@@ -2488,8 +2491,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           code: 'UNDO_CONFLICT',
         });
       };
-      const outcome = await target.db.transaction().execute(async (trx) => {
-        const tdb = trx as unknown as Kysely<SourceDatabase>;
+      const rules = tableRulesFor(target);
+      // Totals it feeds, or rows that follow it (an undone change of a stay's dates brings its extras back into step).
+      const settles = (rules?.rollupsInto?.length ?? 0) + (rules?.ownRollups?.length ?? 0) + (rules?.follows?.length ?? 0) > 0;
+      /** The rows as they stand once the undo has written them, for the totals they feed and for after hooks — read only when either needs them. */
+      const standing: WrittenRow[] = [];
+      const undo = async (tdb: Kysely<SourceDatabase>) => {
         const restored: unknown[] = [];
         const written: { pk: Row; before: Row | null; record: Row | null }[] = [];
         const moved: UndoneRows[] = [];
@@ -2556,21 +2563,29 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         }
         await settleUndone(moved);
         return { restored, written, moved };
+      };
+      /*
+       * One transaction with the totals the rows feed and the rows that follow
+       * them, as a bulk edit's: an undo that cannot bring them along takes
+       * nothing back, and can be tried again.
+       */
+      const outcome = await writes.inBatch(target, {
+        rows: undoRows(entry).map((row) => (row.match === undefined ? { values: row.values } : { pk: row.match, values: row.values })),
+        context,
+        run: async (tdb) => {
+          const done = await undo(tdb);
+          // …and a consent column the log hears of (an undone tick is a tick taken back).
+          if (done.written.length > 0 && (settles || (await writes.wants('after', UNDO_WRITE[entry.action], target, context)) || (await writes.mirrors(target)))) {
+            for (const row of done.written) {
+              const record = row.record ?? (await fetchByPk(tdb, table, row.pk));
+              if (record !== undefined) standing.push({ record, before: row.before });
+            }
+          }
+          return done;
+        },
+        written: () => [{ action: UNDO_WRITE[entry.action], rows: standing }],
       });
-      // The rows as they stand now, for the totals they feed and for after
-      // hooks — read only when either needs them.
-      const rules = tableRulesFor(target);
-      // Totals it feeds, or rows that follow it (an undone change of a stay's dates brings its extras back into step).
-      const settles = (rules?.rollupsInto?.length ?? 0) + (rules?.ownRollups?.length ?? 0) + (rules?.follows?.length ?? 0) > 0;
-      const written: WrittenRow[] = [];
-      // …and a consent column the log hears of (an undone tick is a tick taken back).
-      if (outcome.written.length > 0 && (settles || (await writes.wants('after', UNDO_WRITE[entry.action], target, context)) || (await writes.mirrors(target)))) {
-        for (const row of outcome.written) {
-          const record = row.record ?? (await fetchByPk(target.db, table, row.pk));
-          if (record !== undefined) written.push({ record, before: row.before });
-        }
-      }
-      return { restored: outcome.restored, written, changed: outcome.written, children: outcome.moved };
+      return { restored: outcome.restored, written: standing, changed: outcome.written, children: outcome.moved };
     }
 
     // --- one by one (static segment) --------------------------------------------
