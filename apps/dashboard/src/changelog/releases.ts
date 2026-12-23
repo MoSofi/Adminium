@@ -67,6 +67,17 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.12',
+    date: '2026-12-23',
+    title: 'Show an app to anybody, as a live demo',
+    summary:
+      'A server can be run as a public demo of an app with its sample data. Each visitor works in a copy of their own, which is deleted within a day. The setup is locked and nothing is sent. It is off unless you switch it on, and needs PostgreSQL. Nothing changes for your own server.',
+    changes: [
+      { tag: 'New', text: 'Demo mode (ADMINIUM_DEMO_MODE=on): a visitor’s first change gives them their own copy of the sample database, and nobody sees what somebody else does.' },
+      { tag: 'New', text: 'In a demo, emails and text messages are shown in an Outbox instead of being sent, and the sign-in page offers the demo accounts.' },
+    ],
+  },
+  {
     version: '0.4.11',
     date: '2026-12-22',
     title: 'Update soon if your apps are open to visitors',
