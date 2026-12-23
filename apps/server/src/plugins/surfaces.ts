@@ -533,15 +533,14 @@ async function sendUnavailablePage(
   const html = renderUnavailablePage({
     side: surface.side,
     reason,
+  // Without the core plugin (a bare harness) there is no token to mint, and a form that would be refused is worse than none.
+  const signOut = signedIn && request.server.hasDecorator('csrfTokenFor') ? { action: SURFACE_SIGN_OUT_PATH, field: CSRF_FORM_FIELD, token: request.server.csrfTokenFor(session.id) } : null;
+  // Under `no-referrer`, every page's default, a browser posts a plain form with `Origin: null`, which counts as foreign.
+  if (signOut !== null) void reply.header('referrer-policy', 'same-origin');
     appName: appNameOf(settings, surface.appKey, ownLabel === '' ? null : ownLabel),
     venueName: workspace === DEFAULT_WORKSPACE_NAME ? null : workspace,
     user: signedIn ? { name: user.name, email: user.email } : null,
-    // Without the core plugin (a bare harness) there is no token to mint, and
-    // a form that would be refused is worse than none.
-    signOut:
-      signedIn && request.server.hasDecorator('csrfTokenFor')
-        ? { action: SURFACE_SIGN_OUT_PATH, field: CSRF_FORM_FIELD, token: request.server.csrfTokenFor(session.id) }
-        : null,
+    signOut,
     lang: bcp47(locale),
     t: (key, fallback, args) => i18n.t(key, { defaultValue: fallback, ...args }),
   });

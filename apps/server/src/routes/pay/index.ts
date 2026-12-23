@@ -24,7 +24,7 @@
  * - Starting a checkout costs a human check bound to the link, and is capped
  *   per link, per network address and per install, in meta (every process
  *   counts the same). A link whose payments keep failing locks for the hour.
- * - Nothing is ever cached, and no referrer leaves the page.
+ * - Nothing is ever cached, and no referrer leaves the server.
  */
 import { publicWords } from '../../i18n/public-words.js';
 import { subtractAmounts, type PaymentMode } from '@adminium/add-on-contracts';

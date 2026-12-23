@@ -34,6 +34,7 @@ import { createApplyService } from '../src/llm/apply-service.js';
 import { createRunService } from '../src/llm/run-service.js';
 import type { MetaStoreHandle } from '../src/meta/store.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
+import { pressForm } from './browser-form.helpers.js';
 import { negotiateLocale, SURFACE_SIGN_OUT_PATH } from '../src/plugins/surfaces.js';
 import { generatePublishableKey } from '../src/public-api/keys.js';
 import { renderUnavailablePage } from '../src/surfaces/unavailable-page.js';
@@ -146,16 +147,13 @@ describe('the gate', () => {
     const token = /name="csrf" value="([^"]+)"/.exec(page.body)?.[1];
     expect(token).toBeTruthy();
 
-    const post = (body: string) =>
-      app.inject({
-        method: 'POST',
-        url: SURFACE_SIGN_OUT_PATH,
-        headers: { cookie: cookie!, 'content-type': 'text/plain', origin: 'http://localhost', host: 'localhost' },
-        payload: body,
-      });
-    // The same two legs as any mutation: a wrong token is refused.
-    expect((await post('csrf=not-the-token\r\n')).statusCode).toBe(403);
-    const out = await post(`csrf=${token!}\r\n`);
+    // What a browser posts from this very page.
+    const press = pressForm({ url: 'http://localhost/apps/clients/staff/', headers: page.headers, body: page.body }, SURFACE_SIGN_OUT_PATH, cookie!);
+    expect(press.payload).toBe(`csrf=${token!}\r\n`);
+    // The same two legs as any mutation: a wrong token is refused, and so is a post from anywhere else, or from nowhere told.
+    expect((await app.inject({ ...press, payload: 'csrf=not-the-token\r\n' })).statusCode).toBe(403);
+    for (const origin of ['null', 'https://elsewhere.example']) expect((await app.inject({ ...press, headers: { ...press.headers, origin } })).statusCode).toBe(403);
+    const out = await app.inject(press);
     expect(out.statusCode).toBe(303);
     expect(out.headers.location).toBe('/login');
     const after = await get(app, '/api/v1/bootstrap', { cookie: cookie! });

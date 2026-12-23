@@ -25,6 +25,8 @@ import { manageCard, type ActionDeps } from '../src/memberships/actions.js';
 import { settleMembership } from '../src/memberships/settle.js';
 import type { SubscriptionLookup } from '../src/payments/subscription-providers.js';
 import { payContentPolicy, payPageRoutes } from '../src/routes/pay/page.js';
+import { checkCsrf, csrfSigningKey, issueCsrfToken } from '../src/security/csrf.js';
+import { pressForm } from './browser-form.helpers.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
@@ -110,12 +112,17 @@ for (const engine of META_ENGINES) {
       app.setValidatorCompiler(validatorCompiler);
       app.setSerializerCompiler(serializerCompiler);
       app.decorate('spaRoot', null);
-      app.decorate('csrfTokenFor', (sessionId: string) => `token-${sessionId}`);
+      const key = csrfSigningKey(TEST_SECRET);
+      app.decorate('csrfTokenFor', (sessionId: string) => issueCsrfToken(key, sessionId));
       app.decorateRequest('can', null as never);
       app.decorateRequest('session', null);
       app.addHook('onRequest', async (request) => {
         (request as unknown as { can: () => Promise<boolean> }).can = async () => staff;
         (request as unknown as { session: { id: string } }).session = { id: 'staff1' };
+      });
+      // The server's own check, as `plugins/core.ts` has it.
+      app.addHook('preHandler', async (request, reply) => {
+        if (checkCsrf(request, { key, allowedOrigins: new Set() }) !== null) await reply.status(403).send('CSRF_FAILED');
       });
       await app.register(payPageRoutes({ meta, storage: { read: async () => Readable.from([]) }, demo: null, demoSubscriptions: backend, networkFeatures: true, desktop: false, trustProxy: false, now: () => clock }));
       await app.ready();
@@ -156,11 +163,17 @@ for (const engine of META_ENGINES) {
       expect(page.headers['content-security-policy']).toContain("form-action 'self'");
       expect(page.payload).toContain('The test card succeeds');
       expect(page.payload).toContain(`action="${url.pathname}/fails"`);
-      expect(page.payload).toContain('name="csrf" value="token-staff1"');
+      expect(page.payload).toContain(`name="csrf" value="${issueCsrfToken(csrfSigningKey(TEST_SECRET), 'staff1')}"`);
       expect(page.payload).toContain(`href="https://${HOST}/membership"`);
       expect(page.payload).not.toContain('<script');
 
-      const switched = await app.inject({ method: 'POST', url: `${url.pathname}/fails`, headers: { host: HOST, 'content-type': 'text/plain' }, payload: 'csrf=token-staff1\r\n' });
+      // Pressed in a browser: what it posts hangs on the page it was given.
+      const press = pressForm({ url: `http://${HOST}${url.pathname}`, headers: page.headers, body: page.payload }, '/fails');
+      expect(press.headers['origin']).toBe(`http://${HOST}`);
+      for (const origin of ['null', 'https://elsewhere.example']) expect((await app.inject({ ...press, headers: { ...press.headers, origin } })).statusCode).toBe(403);
+      expect((await app.inject({ ...press, payload: 'csrf=another\r\n' })).statusCode).toBe(403);
+      expect(backend.manageSession(decodeURIComponent(url.pathname.split('/').at(-1)!))!.card).toBe('succeeds');
+      const switched = await app.inject(press);
       expect(switched.statusCode).toBe(303);
       expect(switched.headers['location']).toBe(url.pathname);
       expect(backend.manageSession(decodeURIComponent(url.pathname.split('/').at(-1)!))!.card).toBe('fails');
@@ -168,9 +181,10 @@ for (const engine of META_ENGINES) {
       expect(again.payload).toContain('The test card is declined');
       expect(again.payload).toContain(`action="${url.pathname}/succeeds"`);
 
-      // Every other pay page still posts no form.
+      // Every other pay page still posts no form, and says nothing of where it is.
       const other = await app.inject({ method: 'GET', url: '/pay/AAAAAAAAAAAAAAAAAAAAAA', headers: { host: HOST } });
       expect(other.headers['content-security-policy']).toContain("form-action 'none'");
+      expect(other.headers['referrer-policy']).toBe('no-referrer');
     });
 
     it('opens the card page to staff only, and to no session the demo never made', async () => {
@@ -181,7 +195,7 @@ for (const engine of META_ENGINES) {
       const path = new URL(link.url).pathname;
       staff = false;
       expect((await app.inject({ method: 'GET', url: path, headers: { host: HOST } })).statusCode).toBe(404);
-      const refused = await app.inject({ method: 'POST', url: `${path}/fails`, headers: { host: HOST, 'content-type': 'text/plain' }, payload: 'csrf=token-staff1' });
+      const refused = await app.inject({ method: 'POST', url: `${path}/fails`, headers: { host: HOST, 'content-type': 'text/plain' }, payload: `csrf=${issueCsrfToken(csrfSigningKey(TEST_SECRET), 'staff1')}` });
       expect(refused.statusCode).toBe(404);
       expect(backend.manageSession(decodeURIComponent(path.split('/').at(-1)!))!.card).toBe('succeeds');
       staff = true;
