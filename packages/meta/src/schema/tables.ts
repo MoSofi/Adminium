@@ -62,6 +62,31 @@ export interface AdminiumRecordPeriodsTable {
   changedAt: number;
 }
 
+/** One look for files nothing names any more (0285), and the deletion a person asked for of what it found. */
+export interface AdminiumLeftLooksTable {
+  id: Id;
+  startedAt: Ts;
+  finishedAt: Ts | null;
+  /** looking | looked | failed | deleting */
+  state: string;
+  /** What could not be read, so no file it could name is listed: `LeftUnread[]`. */
+  unread: JsonColumn;
+  askedBy: Id | null;
+  askedLabel: string | null;
+  goneAt: Ts | null;
+  goneFiles: number;
+  goneBytes: number;
+  keptFiles: number;
+}
+
+/** A file the last look found named nowhere (0285). */
+export interface AdminiumLeftFilesTable {
+  fileId: Id;
+  lookId: Id;
+  /** Set while a deletion has it in the bin and asks once more. */
+  takenAt: Ts | null;
+}
+
 /** One nightly retention sweep (0152). */
 export interface AdminiumSweepRunsTable {
   id: string;
@@ -4254,6 +4279,8 @@ export interface MetaDB {
   adminium_landing_v1: AdminiumLandingV1Table;
   adminium_hold_keys: AdminiumHoldKeysTable;
   adminium_sweep_runs: AdminiumSweepRunsTable;
+  adminium_left_looks: AdminiumLeftLooksTable;
+  adminium_left_files: AdminiumLeftFilesTable;
   adminium_record_periods: AdminiumRecordPeriodsTable;
   adminium_surface_members: AdminiumSurfaceMembersTable;
   adminium_row_surfaces: AdminiumRowSurfacesTable;
@@ -4470,6 +4497,8 @@ export const META_TABLE_NAMES = [
   'adminium_holds',
   'adminium_hold_keys',
   'adminium_sweep_runs',
+  'adminium_left_looks',
+  'adminium_left_files',
   'adminium_record_periods',
   'adminium_notification_prefs',
   'adminium_llm_runs',

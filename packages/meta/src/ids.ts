@@ -46,6 +46,7 @@ export const ID_PREFIXES = {
   rlog: 'adminium_read_log',
   hold: 'adminium_holds',
   swrn: 'adminium_sweep_runs',
+  lflk: 'adminium_left_looks',
   auto: 'adminium_automations',
   arun: 'adminium_automation_runs',
   rep: 'adminium_scheduled_reports',

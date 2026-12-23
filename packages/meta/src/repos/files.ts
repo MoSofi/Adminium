@@ -576,6 +576,28 @@ export function filesRepo(meta: MetaDb) {
       return findById(id);
     },
 
+    /**
+     * Files something took, of these kinds and made before `before`, by id: not
+     * an upload still waiting, not one going with its row, nor one of the Files
+     * page's library (of a database, and of no record). `among`: only these, of
+     * any age and in the bin or not.
+     */
+    async listTaken(input: { kinds: readonly FileKind[]; before: number; afterId: string | null; limit: number; among?: readonly string[] | undefined }): Promise<StoredFile[]> {
+      let q = db
+        .selectFrom('adminium_files')
+        .selectAll()
+        .where('kind', 'in', [...input.kinds])
+        // Only an upload waits to be taken; a logo or a page's picture is kept by the setting that names it.
+        .where((eb) => eb.or([eb('attachedAt', 'is not', null), eb('kind', 'not in', ['upload', MAIL_FILE_KIND])]))
+        .where('leaving', 'is', null)
+        .where((eb) => eb.or([eb('entityTable', 'is not', null), eb('entityConnectionId', 'is', null)]));
+      if (input.among === undefined) q = q.where('deletedAt', 'is', null).where('createdAt', '<', input.before);
+      else if (input.among.length === 0) return [];
+      else q = q.where('id', 'in', [...input.among]);
+      if (input.afterId !== null) q = q.where('id', '>', input.afterId);
+      return (await q.orderBy('id').limit(input.limit).execute()).map(decode);
+    },
+
     /** Rename the DISPLAY name only — the storage key is never touched. */
     async rename(id: string, filename: string): Promise<StoredFile | null> {
       await db.updateTable('adminium_files').set({ filename }).where('id', '=', id).execute();
