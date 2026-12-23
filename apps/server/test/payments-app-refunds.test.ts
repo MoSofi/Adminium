@@ -8,17 +8,25 @@
  * row with the provider's reference and where the refund stands. A refund
  * that cannot be sent (cash taken by hand) is stamped "not sent" and kept for
  * a person; the sweep finds a row nothing queued; nobody else may stamp.
+ *
+ * And an automatic refund the service does not give, under both models: it is
+ * said to be refunded only once the service took it, else it is owed, with the
+ * service's reason, told once.
  */
-import { paymentAttemptsRepo, refundsRepo, type PaymentAttempt } from '@adminium/meta';
+import { providerError, type ProviderError, type RefundState } from '@adminium/add-on-contracts';
+import { notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRepo, type PaymentAttempt } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { WriteContext } from '../src/crud/write-context.js';
 import { askAppRefund, pickUpAppRefunds } from '../src/payments/app-refunds.js';
-import { createRefundMoveWatch, giveAutoRefund, membershipRefund, REFUND_OWED } from '../src/payments/refund-moves.js';
+import { createRefundMoveWatch, giveAutoRefund, membershipRefund, REFUND_OWED, registerAutoRefundHandler } from '../src/payments/refund-moves.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { mayRefundPayment, refundsKeptInApp } from '../src/payments/app-refund-queue.js';
-import { followRecord, requestRefund, type RefundDeps } from '../src/payments/refunds.js';
+import { disputeEvent, followRecord, requestRefund, settleRefund, type RefundDeps } from '../src/payments/refunds.js';
+import { runPaymentWatch } from '../src/payments/watch.js';
+import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
+import { attemptFlag } from '../src/routes/payments/activity.js';
 import { installInvoicing, invoicingManifest, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.3.60' }));
@@ -378,5 +386,178 @@ describe.each(LEGS)('a free cancellation refunded under the column model — %s'
     const [payment] = await h.rows(`select refunded from ${h.real('order_payments')} where id = 7`);
     expect(Number(payment!['refunded'])).toBe(15);
     expect(await giveAutoRefund(deps, made.id)).toBe('nothing');
+  });
+});
+
+const MODELS = LEGS.flatMap(([dialect, available]) => ([['rows', cancelling], ['column', columnModel]] as const).map(([model, manifest]) => [dialect, model, available, manifest] as const));
+
+describe.each(MODELS)('an automatic refund the service does not give — %s, the %s model', (dialect, model, available, manifest) => {
+  let h: InvoicingHarness;
+  let w: Awaited<ReturnType<typeof writerFor>>;
+  let manager: string;
+  let deps: RefundDeps;
+  let asks: string[];
+  let given: (input: { paymentRef: string; amount: string; currency: string }) => RefundState | ProviderError;
+  let stands: () => RefundState | ProviderError;
+  let n = 0;
+
+  const state = (status: RefundState['status'], failureMessage: string | null = null) => (input: { paymentRef: string; amount: string; currency: string }) =>
+    ({ ok: true, ref: `re_${input.paymentRef}`, paymentRef: input.paymentRef, status, amount: input.amount, currency: input.currency, failureMessage }) as RefundState;
+
+  beforeAll(async () => {
+    if (!available) return;
+    h = await installInvoicing(dialect, manifest());
+    w = await writerFor(h);
+    const person = await usersRepo(h.meta).create({ email: 'mara@adminium.test', name: 'Mara', status: 'active' });
+    await rolesRepo(h.meta).assignToUser(person.id, ((await rolesRepo(h.meta).findBySlug('super-admin')) ?? (await rolesRepo(h.meta).create({ slug: 'super-admin', name: 'Super admin' }))).id);
+    manager = person.id;
+    asks = [];
+    const provider = { refund: async (input: { paymentRef: string; amount: string; currency: string }) => (asks.push(input.paymentRef), given(input)), refundStatus: async () => stands() };
+    deps = {
+      meta: h.meta,
+      sources: createPayableSources({ meta: h.meta, manager: h.manager }),
+      providerFor: async () => ({ ok: true, provider }) as never,
+      enqueue: async () => undefined,
+      notices: { meta: h.meta },
+      onMoneyMoved: async (attempt, failing) => (failing === undefined ? undefined : heardRefundFailed(attempt, failing)),
+    };
+    await h.rows(`insert into ${h.real('settings')} (id, auto_refund) values (1, ${dialect === 'postgres' ? 'true' : '1'})`);
+  }, 180_000);
+  afterAll(async () => {
+    if (available) await h.close();
+  });
+
+  /** A cancelled order of 12.00, paid online. */
+  async function cancelled(): Promise<string> {
+    n += 1;
+    const order = 500 + n;
+    const attempts = paymentAttemptsRepo(h.meta);
+    const made = (await attempts.create({ provider: 'fakepay', mode: 'live', accountId: 'acct', payable: { kind: 'profile', connectionId: h.connectionId, tableName: w.targetOf('orders').table.id, rowKey: String(order) }, payableLabel: `D-${String(order)}`, amount: '12.00', currency: 'EUR', linkId: null, nonce: `owed-${model}-${dialect}-${String(n)}`.padEnd(22, 'x'), createdBy: null }))!;
+    await attempts.move(made.id, 'open', { providerRef: `cs_owed_${String(n)}` });
+    await attempts.move(made.id, 'succeeded', { takenAmount: '12.00', takenCurrency: 'EUR', paymentRef: `pi_owed_${String(n)}`, paidWith: { method: 'card', label: 'Visa', delayed: false } });
+    await attempts.move(made.id, 'recording', {});
+    await attempts.move(made.id, 'recorded', { recordedKey: `row:${w.targetOf('order_payments').table.id}:${String(order)}`, recordedAt: Date.now() });
+    await h.rows(`insert into ${h.real('orders')} (id, number, total, balance, status) values (${String(order)}, 'D-${String(order)}', 12.00, 0.00, 'cancelled')`);
+    await h.rows(`insert into ${h.real('order_payments')} (id, order_id, amount, method, payment_ref) values (${String(order)}, ${String(order)}, 12.00, 'online', '${made.id}')`);
+    return made.id;
+  }
+  const byId = async (id: string) => (await paymentAttemptsRepo(h.meta).byId(id))!;
+  const only = async (id: string) => {
+    const all = await refundsRepo(h.meta).forAttempt(id);
+    expect(all).toHaveLength(1);
+    return all[0]!;
+  };
+  /** What the payment managers were told of a payment, oldest first; a failed refund's notice names the card, so every one of those counts. */
+  const told = async (id: string) => {
+    const label = (await byId(id)).payableLabel;
+    const all = (await notificationsRepo(h.meta).listForUser(manager, { limit: 500 })).filter((one) => String(one.kind).startsWith('payments.') && one.kind !== 'payments.landed');
+    return all.filter((one) => one.kind === 'payments.refund-failed' || String(one.body).includes(label)).reverse();
+  };
+  const titles = async (id: string) => (await told(id)).map((one) => one.title).sort();
+  /** The looks queued for a refund that failed, run as the worker runs them. */
+  const looks = async (id: string) => {
+    const handlers: Record<string, (payload: unknown, ctx: unknown) => Promise<unknown>> = {};
+    registerWithdrawalHandlers({ registerJobHandler: (kind: string, _schema: unknown, run: never) => void (handlers[kind] = run) } as never, deps as never);
+    const jobs = await h.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', 'payments.withdraw-refund-failed').execute();
+    const mine = jobs.map((one) => (typeof one.payload === 'string' ? JSON.parse(one.payload) : one.payload) as { attemptId: string }).filter((one) => one.attemptId === id);
+    for (const payload of mine) await handlers['payments.withdraw-refund-failed']!(payload, { attempt: 1, maxAttempts: 20 });
+    return mine.length;
+  };
+  const watched = () => runPaymentWatch({ meta: h.meta, sources: deps.sources, serviceKeys: async () => [] });
+  const stamp = async (id: string) => (model === 'rows' ? (await h.rows(`select r.refund_state from ${h.real('order_refunds')} r join ${h.real('order_payments')} p on p.id = r.payment_id where p.payment_ref = '${id}'`)).map((row) => row['refund_state']) : null);
+
+  it.skipIf(!available)('refused at once: owed with the reason, told once, and never as refunded', async () => {
+    const id = await cancelled();
+    given = () => providerError('REFUND_REFUSED', 'Not before Monday.');
+    expect(await giveAutoRefund(deps, id)).toBe('refused');
+    expect((await byId(id)).problem).toMatchObject({ code: REFUND_OWED, amount: '12.00', reason: 'Not before Monday.', message: expect.stringContaining('was not made') });
+    expect(attemptFlag(await byId(id))).toMatchObject({ code: 'refund-owed', owed: '12.00', said: 'Not before Monday.' });
+    expect(await titles(id)).toEqual(['A refund is owed']);
+    expect((await told(id))[0]!.body).toContain('Not before Monday.');
+    // The look at the failure, the job again and the hourly watch: nothing asked again, nothing said again.
+    expect(await looks(id)).toBe(1);
+    expect(await giveAutoRefund(deps, id)).toBe('nothing');
+    await watched();
+    expect(await titles(id)).toEqual(['A refund is owed']);
+    expect(asks.filter((ref) => ref === `pi_owed_${String(n)}`)).toHaveLength(1);
+    if (model === 'rows') expect(await stamp(id)).toEqual(['not-sent']);
+  });
+
+  it.skipIf(!available)('not answered yet: nothing is said until the service takes it, then once', async () => {
+    const id = await cancelled();
+    given = () => providerError('UNAVAILABLE', 'Timed out.', true);
+    expect(await giveAutoRefund(deps, id)).toBe('asked');
+    expect([await titles(id), (await byId(id)).problem]).toEqual([[], null]);
+    given = state('succeeded');
+    await settleRefund(deps, (await only(id)).id);
+    expect((await only(id)).state).toBe('succeeded');
+    expect(await titles(id)).toEqual(['Refunded automatically']);
+    expect(await giveAutoRefund(deps, id)).toBe('nothing');
+    expect(await titles(id)).toEqual(['Refunded automatically']);
+  });
+
+  it.skipIf(!available)('not answered, and refused when asked again: owed, never said to be refunded', async () => {
+    const id = await cancelled();
+    given = () => providerError('UNAVAILABLE', 'Timed out.', true);
+    await giveAutoRefund(deps, id);
+    given = () => providerError('REFUND_REFUSED', 'The balance is too low.');
+    await settleRefund(deps, (await only(id)).id);
+    expect(await looks(id)).toBe(1);
+    expect((await byId(id)).problem).toMatchObject({ code: REFUND_OWED, amount: '12.00', reason: 'The balance is too low.' });
+    expect(await titles(id)).toEqual(['A refund is owed']);
+  });
+
+  it.skipIf(!available)('taken, and failed days later: owed then, and the app’s row is not asked for a second time', async () => {
+    const id = await cancelled();
+    given = state('pending');
+    expect(await giveAutoRefund(deps, id)).toBe('refunded');
+    expect(await titles(id)).toEqual(['Refunded automatically']);
+    const { appRow, paymentRef } = await only(id);
+    stands = () => state('failed', 'The card was closed.')({ paymentRef, amount: '12.00', currency: 'EUR' });
+    await settleRefund(deps, (await only(id)).id);
+    // The job that stamps the app's row again, as it is queued.
+    if (model === 'rows') expect(await askAppRefund(deps, appRow!)).toBe('stamped');
+    await looks(id);
+    await looks(id);
+    await only(id);
+    expect((await byId(id)).problem).toMatchObject({ code: REFUND_OWED, amount: '12.00', reason: 'The card was closed.' });
+    expect(await titles(id)).toEqual(['A refund is owed', 'Refunded automatically']);
+  });
+
+  it.skipIf(!available)('disputed when it is due: owed, however often it is asked for', async () => {
+    const id = await cancelled();
+    given = state('succeeded');
+    await disputeEvent(deps as never, await byId(id), { type: 'charge.dispute.created', occurredAt: Date.now(), dispute: { status: 'open', amount: '12.00', currency: 'EUR' } } as never);
+    expect(await giveAutoRefund(deps, id)).toBe('refused');
+    expect((await byId(id)).problem).toMatchObject({ code: REFUND_OWED, amount: '12.00', reason: expect.stringContaining('disputed') });
+    await giveAutoRefund(deps, id);
+    // A person looked at it: not marked again.
+    await paymentAttemptsRepo(h.meta).check(id, null, 'Answered at the service.');
+    await giveAutoRefund(deps, id);
+    expect((await byId(id)).check).not.toBeNull();
+    expect(await titles(id)).toEqual(['A refund is owed', 'Dispute opened']);
+  });
+
+  it.skipIf(!available || model !== 'rows')('cannot be asked for: the last try of its job leaves it owed', async () => {
+    const id = await cancelled();
+    let run: ((payload: unknown, ctx: unknown) => Promise<unknown>) | null = null;
+    const away = { ...deps, sources: { ...deps.sources, table: async () => Promise.reject(new Error('The database is away.')) } };
+    registerAutoRefundHandler({ registerJobHandler: (_kind: string, _schema: unknown, fn: never) => (run = fn) } as never, away as never);
+    await expect(run!({ attemptId: id }, { attempt: 1, maxAttempts: 20 })).rejects.toThrow('away');
+    expect([await titles(id), (await byId(id)).problem]).toEqual([[], null]);
+    await expect(run!({ attemptId: id }, { attempt: 20, maxAttempts: 20 })).rejects.toThrow('away');
+    expect([await titles(id), (await byId(id)).problem]).toMatchObject([['A refund is owed'], { code: REFUND_OWED, amount: '12.00' }]);
+  });
+
+  it.skipIf(!available || model !== 'rows')('a refund the engine asked for under a key of its own is asked once, also when its row is stamped again', async () => {
+    const id = await cancelled();
+    given = state('pending');
+    expect(await membershipRefund(deps, { attemptId: id, amount: '4.00', key: `mbw:stamped-${dialect}`, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true })).toBe(true);
+    const { appRow, paymentRef } = await only(id);
+    stands = () => state('succeeded')({ paymentRef, amount: '4.00', currency: 'EUR' });
+    await settleRefund(deps, (await only(id)).id);
+    expect(await askAppRefund(deps, appRow!)).toBe('stamped');
+    expect((await only(id)).amount).toBe('4.00');
+    expect(await stamp(id)).toEqual(['done']);
   });
 });

@@ -5410,7 +5410,7 @@ export default {
         "disputeWon": "Spor byl vyhrán.",
         "disputeLost": "Spor byl prohrán: peníze se vrátily zákazníkovi.",
         "refundDisputeWon": "Spor vyhrán — {amount} se vrátilo",
-        "refundAuto": "Vráceno automaticky po bezplatném zrušení: {amount}",
+        "refundAuto": "Vrácení {amount} zahájeno automaticky po zrušení",
         "refundInApp": "Refundace {amount} zahájena z vlastní refundace aplikace",
         "refundMember": "Odstoupení člena: vrácení {amount} zahájeno"
       },

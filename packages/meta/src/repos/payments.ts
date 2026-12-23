@@ -1461,9 +1461,21 @@ export function refundsRepo(meta: MetaDb) {
   }
 
   return {
-    /** The refund asked for an app's refund row, or null when none was. */
+    /** The refund asked for an app's refund row, or null when none was: under the row's own key, or the one the engine asked it under. */
     async forAppRow(row: AppRefundRow): Promise<RefundRow | null> {
-      return byKey(appRefundKeyOf(row));
+      const own = await byKey(appRefundKeyOf(row));
+      if (own !== null) return own;
+      const asked = await db
+        .selectFrom('adminium_refunds')
+        .selectAll()
+        .where('appConnection', '=', row.connectionId)
+        .where('appTable', '=', row.table)
+        .where('appRowKey', '=', row.rowKey)
+        .orderBy('createdAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return asked === undefined ? null : decodeRefund(asked);
     },
 
     /**

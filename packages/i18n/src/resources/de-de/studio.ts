@@ -5410,7 +5410,7 @@ export default {
         "disputeWon": "Die Rückbuchung wurde gewonnen.",
         "disputeLost": "Die Rückbuchung wurde verloren: Das Geld ging an die Kundschaft zurück.",
         "refundDisputeWon": "Rückbuchung gewonnen — {amount} kamen zurück",
-        "refundAuto": "Nach einer kostenlosen Stornierung von selbst erstattet: {amount}",
+        "refundAuto": "Erstattung von {amount} nach einer Stornierung von selbst gestartet",
         "refundInApp": "Erstattung von {amount} aus der eigenen Erstattung der App gestartet",
         "refundMember": "Widerruf durch das Mitglied: Erstattung von {amount} begonnen"
       },
