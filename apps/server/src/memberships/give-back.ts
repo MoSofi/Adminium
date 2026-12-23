@@ -35,7 +35,7 @@ import { currencyScale, type MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type Membership, type MembershipPause, type MembershipPeriod, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 
 import type { NotificationPublisher } from '../notifications/notify.js';
-import { noticeMoney, tellPaymentManagers } from '../payments/notices.js';
+import { noticeMoney, tellPaymentManagers, testOwedWords } from '../payments/notices.js';
 import { REFUND_OWED } from '../payments/refund-moves.js';
 import { asAttemptWriter, inTurn, refundableOf, SUM_CHANGED, type StillToGive } from '../payments/refunds.js';
 import { readPlan } from './link.js';
@@ -262,13 +262,16 @@ async function tellOwed(deps: GiveBackDeps, membership: Membership, period: Pick
       kind: 'payments.needs-look',
       about: `memberships-refund-owed:${period.id}${owes.corrected ? `:${owes.amount}` : ''}`,
       mark: { attemptId: owes.attemptId, at: owes.markedAt },
-      urgent: true,
-      words: (locale) => ({
-        title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
-        body: what.body,
-        values: { app, amount: noticeMoney(owes.amount, owes.currency, locale), ...(what.due === null ? {} : { date: dayText(what.due, locale, 'UTC') }) },
-        said: owes.reason,
-      }),
+      urgent: membership.mode === 'live',
+      words: (locale) =>
+        membership.mode !== 'live'
+          ? testOwedWords(app, noticeMoney(owes.amount, owes.currency, locale), owes.reason)
+          : {
+              title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
+              body: what.body,
+              values: { app, amount: noticeMoney(owes.amount, owes.currency, locale), ...(what.due === null ? {} : { date: dayText(what.due, locale, 'UTC') }) },
+              said: owes.reason,
+            },
     },
   ).catch(() => 0);
 }
@@ -286,7 +289,7 @@ export type PauseFeeDeps = Pick<GiveBackDeps, 'meta' | 'now' | 'appName' | 'hub'
  * payment, and told to the payment managers. A fee taken by hand (`attemptId`
  * null) has no payment to refund: they are told to give it back by hand.
  */
-export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Membership, 'connectionId' | 'appKey'>, pause: Pick<MembershipPause, 'id' | 'fee' | 'currency'>, attemptId: string | null): Promise<'nothing' | 'asked' | 'owed'> {
+export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Membership, 'connectionId' | 'appKey' | 'mode'>, pause: Pick<MembershipPause, 'id' | 'fee' | 'currency'>, attemptId: string | null): Promise<'nothing' | 'asked' | 'owed'> {
   if (pause.fee === null || isNothing(pause.fee)) return 'nothing';
   const attempt = attemptId === null ? null : await paymentAttemptsRepo(deps.meta).byId(attemptId);
   // One key a payment: a fee paid twice is given back twice.
@@ -311,16 +314,19 @@ export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Memb
       about: `memberships-pause-fee-owed:${attempt?.id ?? pause.id}`,
       // Marked by a run before this one: since then.
       mark: attempt === null ? undefined : { attemptId: attempt.id, at: attempt.problem?.message === message ? (attempt.flaggedAt ?? at) : at },
-      urgent: true,
-      words: (locale) => ({
-        title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
-        body:
-          attempt === null
-            ? { key: 'memberships.pauseFeeByHand', fallback: 'A pause at {app} was taken back before it began. Its fee of {amount} was taken by hand: give it back the same way.' }
-            : { key: 'memberships.pauseFeeOwed', fallback: 'A pause at {app} was taken back before it began, and the payment service did not give its fee of {amount} back. Pay it another way, by bank transfer for one.' },
-        values: { app, amount: noticeMoney(amount, currency, locale) },
-        said: reason,
-      }),
+      urgent: membership.mode === 'live',
+      words: (locale) =>
+        membership.mode !== 'live'
+          ? testOwedWords(app, noticeMoney(amount, currency, locale), reason)
+          : {
+              title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
+              body:
+                attempt === null
+                  ? { key: 'memberships.pauseFeeByHand', fallback: 'A pause at {app} was taken back before it began. Its fee of {amount} was taken by hand: give it back the same way.' }
+                  : { key: 'memberships.pauseFeeOwed', fallback: 'A pause at {app} was taken back before it began, and the payment service did not give its fee of {amount} back. Pay it another way, by bank transfer for one.' },
+              values: { app, amount: noticeMoney(amount, currency, locale) },
+              said: reason,
+            },
     },
   ).catch(() => 0);
   return 'owed';

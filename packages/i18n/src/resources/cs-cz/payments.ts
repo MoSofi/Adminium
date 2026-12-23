@@ -142,6 +142,7 @@ export default {
       "twice": "Zaplaceno dvakrát přes {provider}: {label}",
       "missing": "Zaznamenaná platba už tam není: {label}",
       "refundOwed": "Za {label} je třeba vrátit {amount} a nic se neodešle samo. Vraťte peníze, nebo je zaplaťte jinak.",
+      "refundOwedTest": "Vrácení {amount} za {label} se neprovedlo. Jde o testovací platbu: žádné peníze vracet není třeba.",
       "refundedThere": "Vráceno v ovládacím panelu {provider}: {amount} u {label}. Zaznamenáno."
     },
     "key": {
@@ -197,6 +198,7 @@ export default {
     },
     "autoRefund": {
       "title": "Automaticky vráceno",
+      "titleTest": "Testovací platba automaticky vrácena",
       "body": "{amount} za {label} po bezplatném zrušení v aplikaci {app}"
     },
     "memberships": {

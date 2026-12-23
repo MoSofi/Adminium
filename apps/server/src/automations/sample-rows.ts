@@ -11,14 +11,14 @@
  * handed to somebody who does not exist.
  *
  * What such a run makes is sample too: each row it creates is entered in the
- * lists that name the row it ran from (`listRuleMadeRow`), so "Remove sample
+ * lists that name the row it ran from (`listMadeRow`), so "Remove sample
  * data" takes it with them — but not one that names somebody real, by a link
  * or by the address or name written in it. A row a real person wrote is never
  * entered.
  */
 import type { User } from '@adminium/meta';
 
-import { listRuleMadeRow, sampleListsNaming, saysSample, type SampleList } from '../apps/sample-ledger.js';
+import { listMadeRow, sampleListsNaming, saysSample, type SampleList } from '../apps/sample-ledger.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { ActionContext } from './actions/types.js';
@@ -26,17 +26,33 @@ import type { ActionContext } from './actions/types.js';
 /** One look for each read of a run's record (a step reads the record again, and asks again). */
 const looked = new WeakMap<object, Promise<SampleList[]>>();
 
+function listsNaming(meta: ActionContext['meta'], source: NonNullable<ActionContext['source']>): Promise<SampleList[]> {
+  const pk = Object.fromEntries(source.table.primaryKey.map((column) => [column, source.row[column] ?? (source.record.pk as Row)[column]]));
+  return sampleListsNaming(meta, source.db, source.connectionId, source.table, pk).catch(() => []);
+}
+
 /** The sample lists that name the row this run is about; none for a real row, a removed row or a run about no row. */
 export function sampleListsOfRun(ctx: Pick<ActionContext, 'meta' | 'source'>): Promise<SampleList[]> {
   const source = ctx.source;
   if (source === null || source.removed === true) return Promise.resolve([]);
   let found = looked.get(source);
   if (found === undefined) {
-    const pk = Object.fromEntries(source.table.primaryKey.map((column) => [column, source.row[column] ?? (source.record.pk as Row)[column]]));
-    found = sampleListsNaming(ctx.meta, source.db, source.connectionId, source.table, pk).catch(() => []);
+    found = listsNaming(ctx.meta, source);
     looked.set(source, found);
   }
   return found;
+}
+
+/**
+ * Whether the row this run is about is a sample row, or was one until it was
+ * removed: a rehearsal's booking may name a real member, and a row the app
+ * came with an address somebody else has. Asked before a step writes to the
+ * address, or the number, on the record.
+ */
+export async function isSampleRun(ctx: Pick<ActionContext, 'meta' | 'source'>): Promise<boolean> {
+  const source = ctx.source;
+  if (source === null) return false;
+  return (await (source.removed === true ? listsNaming(ctx.meta, source) : sampleListsOfRun(ctx))).length > 0;
 }
 
 /** Whether a rule's write may name this person: a sample person, on a run about a sample row. */
@@ -55,5 +71,6 @@ export async function listWhenSample(ctx: Pick<ActionContext, 'meta' | 'source' 
   if ((await saysSample(ctx.meta, source, table, row, source.row).catch(() => null)) === null) return;
   const pk = Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
   // The row is made either way: a list that cannot be written leaves it the operator's, as every rule-made row was before.
-  await listRuleMadeRow(ctx.meta, { connectionId: source.connectionId, db: source.db, dialect: source.dialect, table }, pk, lists, ctx.now).catch(() => 0);
+  const from = [{ table: source.table, pk: Object.fromEntries(source.table.primaryKey.map((column) => [column, source.row[column] ?? (source.record.pk as Row)[column]])) }];
+  await listMadeRow(ctx.meta, { connectionId: source.connectionId, db: source.db, dialect: source.dialect, view: source.view, table }, pk, lists, ctx.now, from).catch(() => 0);
 }

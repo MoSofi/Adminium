@@ -74,7 +74,7 @@ import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { pkOfRowKey, resolvePayable, type PayableSources } from '../../payments/payables.js';
 import { createPublicViews } from '../../public-api/runtime.js';
 import type { PermissionSet } from '../../rbac/resolver.js';
-import { listPaymentOfSampleRow, setPaidStatus, writePaymentRow } from '../../payments/record.js';
+import { sampleListsOfPaid, setPaidStatus, writePaymentRow } from '../../payments/record.js';
 import type { StillToGive } from '../../payments/refunds.js';
 import { appMembershipsPermission, PERMISSIONS } from '../../rbac/permissions.js';
 import { tagRoutes } from '../../security/route-audience.js';
@@ -859,9 +859,9 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         if (await referenceOn(found, into, reference)) fresh = false;
         else {
           try {
-            const written = await writePaymentRow(recordDeps, payable, { ref, amount: period.amount, currency: period.currency, method, manual: true, note: body.reference, reference, paidAt: at, provider: null, approvalCode: null, cardLast4: null, receipt, actor, request });
+            const lists = membership.mode === 'test' ? await sampleListsOfPaid(recordDeps, payable) : [];
+            const written = await writePaymentRow(recordDeps, payable, { ref, amount: period.amount, currency: period.currency, method, manual: true, note: body.reference, reference, paidAt: at, provider: null, approvalCode: null, cardLast4: null, receipt, actor, request }, lists);
             if (written === 'refused') return { ok: false, code: 'NOT_NOW', message: "The payment cannot be written into this period's payments." };
-            if (membership.mode === 'test') await listPaymentOfSampleRow(recordDeps, payable, written);
           } catch (error) {
             if (!isUniqueViolation(error)) throw error;
             // Another request wrote this one meanwhile, or the reference is another payment's.

@@ -51,11 +51,13 @@ import { afterRecordWrite, type RecordWriteEvent } from '../crud/after-record-wr
 import { pkLabel } from '../crud/records.js';
 import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
+import { sampleListsNaming } from '../apps/sample-ledger.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { askAppRefund } from './app-refunds.js';
 import { markOwed, markedSince, REFUND_OWED } from './owed.js';
 import { rowKeyOf } from './payables.js';
 import { AUTO_REFUND_MARK, givesBackByItself, refundableOf, requestRefund, tellGivenByItself, type RefundDeps, type StillToGive } from './refunds.js';
+import { enterOf } from './sample-money.js';
 
 export { REFUND_OWED } from './owed.js';
 export { givesBackByItself } from './refunds.js';
@@ -284,8 +286,12 @@ async function refundAsAppRow(
       context: { origin: 'payment', hops: 0, actor, request: null },
       // Told as any new row is (the audit row, the app's rules and mail); asked for below.
       announce: async (created) => {
-        if (deps.app === undefined) return;
         const pk = Object.fromEntries(refundTable.table.primaryKey.map((column) => [column, created[column]]));
+        // The refund of a rehearsal's payment is the rehearsal's: entered before anybody hears of it, or its mail goes to whoever the row names.
+        const paid = Object.fromEntries(paymentTable.table.primaryKey.map((column) => [column, paymentRow[column]]));
+        const lists = await sampleListsNaming(deps.meta, paymentTable.target.db, place.connectionId, paymentTable.table, paid).catch(() => []);
+        if (lists.length > 0) await enterOf(deps, refundTable, pk, lists, { kind: 'profile', connectionId: place.connectionId, tableName: paymentTable.table.id, rowKey: rowKeyOf(paymentTable.table, paymentRow) });
+        if (deps.app === undefined) return;
         await afterRecordWrite(deps.app, {
           request: null,
           actor,

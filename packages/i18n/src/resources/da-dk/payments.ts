@@ -142,6 +142,7 @@ export default {
       "twice": "Betalt to gange hos {provider}: {label}",
       "missing": "Den registrerede betaling er der ikke længere: {label}",
       "refundOwed": "{amount} skal betales tilbage for {label}, og intet sender det af sig selv. Refundér beløbet, eller betal det på en anden måde.",
+      "refundOwedTest": "Refusionen af {amount} for {label} blev ikke gennemført. Det er en testbetaling: Der skal ikke betales penge tilbage.",
       "refundedThere": "Refunderet i {provider}-dashboardet: {amount} på {label}. Registreret."
     },
     "key": {
@@ -197,6 +198,7 @@ export default {
     },
     "autoRefund": {
       "title": "Refunderet automatisk",
+      "titleTest": "Testbetaling refunderet automatisk",
       "body": "{amount} for {label} efter den gratis annullering i {app}"
     },
     "memberships": {

@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { sampleListsNaming } from '../src/apps/sample-ledger.js';
 import { lineFor } from '../src/book/list.js';
 import type { Row } from '../src/crud/mask.js';
-import { rehearsalRowMaker, setRehearsal } from '../src/payments/rehearsal-state.js';
+import { rehearsalRowMaker, rehearsalRowOwner, setRehearsal } from '../src/payments/rehearsal-state.js';
 import { generatePublicSessionToken } from '../src/public-api/keys.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
 import { DAY, openStudio, type Studio } from './book-studio.helpers.js';
@@ -120,6 +120,26 @@ describe.each(LEGS)('a test membership on the waiting list — %s', (dialect, av
     expect(booking).toMatchObject({ way: 'membership' });
     // A sample row, noted as the rehearsal's of whoever rehearsed.
     expect(await marked('bookings', booking!)).toEqual([1, ownerId]);
+  }, 60_000);
+
+  it.skipIf(!available)('says days later, to whoever rehearsed, that nothing they hold books the class', async () => {
+    const [{ session, holder }, who] = [await full(), await s.person()];
+    const token = await signIn(who);
+    await setRehearsal(s.h.meta, ownerId, true);
+    expect((await join(session, token, staff)).joined).toBe(true);
+    await setRehearsal(s.h.meta, ownerId, false);
+    await s.cancel(session, holder, 'free');
+    const { table } = s.w.targetOf('waiting_list');
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * DAY });
+    try {
+      const [row] = await s.line(session);
+      const mailed = () => rehearsalRowOwner(s.h.meta, s.h.connectionId, table.id, { id: row!['id'] });
+      expect(await mailed()).toBeNull();
+      expect(await s.move(session)).toMatchObject({ booked: 0, passed: 1 });
+      expect(await mailed()).toBe(ownerId);
+    } finally {
+      vi.useRealTimers();
+    }
   }, 60_000);
 
   it.skipIf(!available)('promises nothing outside a rehearsal, and books nobody', async () => {

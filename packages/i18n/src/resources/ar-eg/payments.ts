@@ -142,6 +142,7 @@ export default {
       "twice": "تم الدفع مرتين عبر {provider}: {label}",
       "missing": "الدفعة المسجَّلة لم تعد موجودة: {label}",
       "refundOwed": "يجب ردّ {amount} عن {label}، ولن يُرسَل شيء تلقائيًا. رُدّ المبلغ، أو ادفعه بطريقة أخرى.",
+      "refundOwedTest": "لم يُنفَّذ استرداد {amount} عن {label}. هذه دفعة تجريبية: لا يوجد مبلغ مستحق الرد.",
       "refundedThere": "استُرد في لوحة تحكم {provider}: {amount} على {label}. مسجّل."
     },
     "key": {
@@ -197,6 +198,7 @@ export default {
     },
     "autoRefund": {
       "title": "تم الاسترداد تلقائيًا",
+      "titleTest": "تم استرداد دفعة تجريبية تلقائيًا",
       "body": "{amount} مقابل {label}، بعد إلغائه المجاني في {app}"
     },
     "memberships": {

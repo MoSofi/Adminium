@@ -142,6 +142,7 @@ export default {
       "twice": "在 {provider} 付款了两次：{label}",
       "missing": "已记录的付款已不存在：{label}",
       "refundOwed": "{label} 有 {amount} 待退还，且不会自动退款。请退款，或通过其他方式支付。",
+      "refundOwedTest": "{label} 的 {amount} 退款未能完成。这是一笔测试付款，无需退还任何款项。",
       "refundedThere": "已在 {provider} 控制台中退款：{label} 的 {amount}。已记录。"
     },
     "key": {
@@ -197,6 +198,7 @@ export default {
     },
     "autoRefund": {
       "title": "已自动退款",
+      "titleTest": "测试付款已自动退款",
       "body": "{label} 的 {amount}，在 {app} 中免费取消之后"
     },
     "memberships": {

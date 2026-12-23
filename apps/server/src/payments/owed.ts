@@ -74,7 +74,7 @@ export async function tellOwed(deps: MarkDeps, owes: { attempt: PaymentAttempt; 
     kind: 'payments.needs-look',
     about: `${owedAbout(attempt.id)}:${String(owes.at)}`,
     mark: { attemptId: attempt.id, at: owes.at },
-    urgent: true,
+    urgent: attempt.mode === 'live',
     actionUrl: '/studio/payments?tab=activity',
     words: (locale) => owedWords(attempt, amount, locale, owes.reason),
   }).catch(() => 0);

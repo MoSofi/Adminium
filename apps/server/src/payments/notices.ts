@@ -112,10 +112,21 @@ export function noticeDay(at: number, locale: string): string {
 
 /** The words for a payment marked "Refund owed": how much, and for what. */
 export function owedWords(attempt: Pick<PaymentAttempt, 'mode' | 'takenCurrency' | 'currency' | 'payableLabel'>, amount: string, locale: string, said: string | null = null): NoticeWords {
+  if (attempt.mode !== 'live') return testOwedWords(attempt.payableLabel, noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale), said);
   return {
-    title: attempt.mode === 'live' ? { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' } : { key: 'look.titleTest', fallback: 'A test payment needs a look' },
+    title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
     body: { key: 'look.refundOwed', fallback: '{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.' },
     values: { amount: noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale), label: attempt.payableLabel },
+    said,
+  };
+}
+
+/** A test payment's refund that was not made: told as a test, for no money is owed to anybody. */
+export function testOwedWords(label: string, amount: string, said: string | null = null): NoticeWords {
+  return {
+    title: { key: 'look.titleTest', fallback: 'A test payment needs a look' },
+    body: { key: 'look.refundOwedTest', fallback: 'The refund of {amount} for {label} was not made. It is a test payment: no money is owed.' },
+    values: { amount, label },
     said,
   };
 }
