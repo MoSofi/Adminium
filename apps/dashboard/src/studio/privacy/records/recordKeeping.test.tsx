@@ -212,6 +212,17 @@ describe('the sweep', () => {
     expect(lines[0]!.textContent).toBe('3 rows are past their time but can’t be deleted: other records still need them (Order lines, Refunds).');
   });
 
+  it('says which rows only wait for other records to be due, apart from those that stay', async () => {
+    actions = ['privacy.records'];
+    classes = base();
+    classes.apps[0]!.classes = [{ ...letters, together: { rows: 1, by: ['Objections'] } }, { ...letters, key: 'other', stays: null, together: null }];
+    await renderPage();
+    const lines = await screen.findAllByTestId('record-class-together');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toBe('1 row is past its time and goes together with other records, once those are due: Objections.');
+    expect(screen.queryByTestId('record-class-stays')).toBeNull();
+  });
+
   it('names a failed class of closed years too, and says what a class deleted before it failed', async () => {
     actions = ['privacy.records'];
     classes = base();

@@ -15,7 +15,8 @@
  *    not due yet, or is on hold, keeps the row it hangs on until its own time.
  *  - A LINK THAT CAN'T BE EMPTY, on a row the class does not name, keeps the
  *    row: deleting it would delete what nobody said may go. It stays, alone,
- *    and it is said (`stays.ts`).
+ *    and is counted (`stays.ts`). Where the other row goes in its own class's
+ *    time, this one goes after it. Where it never goes, somebody is told.
  *
  * TWO LINKS THAT MAY BE EMPTY ARE LEFT ALONE, and keep the row as well: one a
  * record class counts its period along or finds its person by (emptied, that
@@ -135,14 +136,14 @@ export interface Blocker {
   /** The key of the row that stays. */
   key: string;
   table: ResolvedTable;
-  /** The row that points at it, where which one it is matters: a row of the same class, or one on hold. */
+  /** The row that points at it, where which one it is matters: a row that goes in its own time, or one on hold. */
   row: Row | null;
   /** That row is on hold: the hold keeps both, and nothing is wrong. */
   onHold: boolean;
 }
 
-/** Everything that keeps one of these rows (`keys`: their single key's values). `own`: the class's tables, by id. */
-export async function blockersOf(one: LettingGo, keys: readonly unknown[], own: ReadonlySet<string>): Promise<Blocker[]> {
+/** Everything that keeps one of these rows (`keys`: their single key's values). `going`: the tables whose rows go in a time of their own, by id. */
+export async function blockersOf(one: LettingGo, keys: readonly unknown[], going: { has: (tableId: string) => boolean }): Promise<Blocker[]> {
   const out: Blocker[] = [];
   const { dynamic } = one.db;
   for (const link of one.inbound) {
@@ -150,7 +151,7 @@ export async function blockersOf(one: LettingGo, keys: readonly unknown[], own: 
     if (free && one.held.rows.size === 0) continue;
     const { table, column } = link;
     const named = one.db.selectFrom(table.id as never).where(dynamic.ref(column) as never, 'in', keys as never);
-    if (!free && !own.has(table.id)) {
+    if (!free && !going.has(table.id)) {
       const rows = (await named.select(dynamic.ref(column) as never).distinct().execute()) as Row[];
       for (const row of rows) out.push({ key: String(row[column]), table, row: null, onHold: false });
       continue;
@@ -163,6 +164,22 @@ export async function blockersOf(one: LettingGo, keys: readonly unknown[], own: 
       const onHold = isRowHeld(one.held, one.connectionId, table.id, label);
       if (!free || onHold) out.push({ key: String(row[column]), table, row, onHold });
     }
+  }
+  return out;
+}
+
+/**
+ * Of these rows of the table, the ones that hold the very row that holds them (`by`: a row's key, and the keys of the
+ * rows of `other` that point at it): each waits for the other, so neither ever goes.
+ */
+export async function heldBothWays(one: LettingGo, view: SnapshotView, other: ResolvedTable, by: ReadonlyMap<string, ReadonlySet<string>>, keys: readonly unknown[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  const single = one.table.primaryKey[0]!;
+  const { dynamic } = one.db;
+  for (const link of inboundOf(view, other)) {
+    if (link.table.id !== one.table.id || mayEmpty(one, link)) continue;
+    const rows = (await one.db.selectFrom(one.table.id as never).select([dynamic.ref(single), dynamic.ref(link.column)] as never).where(dynamic.ref(single) as never, 'in', keys as never).execute()) as Row[];
+    for (const row of rows) if (by.get(String(row[single]))?.has(String(row[link.column])) === true) out.add(String(row[single]));
   }
   return out;
 }

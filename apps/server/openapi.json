@@ -174412,6 +174412,32 @@
                                           "type": "null"
                                         }
                                       ]
+                                    },
+                                    "together": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "rows": {
+                                              "type": "number"
+                                            },
+                                            "by": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "rows",
+                                            "by"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -174428,7 +174454,8 @@
                                     "firstDue",
                                     "logged",
                                     "waits",
-                                    "stays"
+                                    "stays",
+                                    "together"
                                   ],
                                   "additionalProperties": false
                                 }

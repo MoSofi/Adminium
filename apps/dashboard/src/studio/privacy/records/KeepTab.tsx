@@ -117,6 +117,14 @@ function ClassRow({ app, entry, nextAt, manages, onChange }: { app: RecordApp; e
             </span>
           </p>
         ) : null}
+        {entry.together != null ? (
+          <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-subtle [text-wrap:pretty]" data-testid="record-class-together">
+            <Info aria-hidden className="mt-px size-[13px] shrink-0" />
+            <span>
+              {t('studio:privacy.records.goesTogether', '{count, plural, one {# row is past its time and goes} other {# rows are past their time and go}} together with other records, once those are due: {tables}.', { count: entry.together.rows, tables: entry.together.by.join(', ') })}
+            </span>
+          </p>
+        ) : null}
         {entry.then === 'bundle' ? (
           <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-subtle [text-wrap:pretty]">
             <Info aria-hidden className="mt-px size-[13px] shrink-0" />

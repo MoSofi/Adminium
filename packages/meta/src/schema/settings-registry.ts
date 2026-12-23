@@ -99,17 +99,21 @@ export type RecordClassStart = z.infer<typeof recordClassStartSchema>;
 /**
  * `retention.recordClassStays`: for each record class, the rows past their
  * time that the last nightly pass had to leave because another record needs
- * them, said once to whoever looks after privacy (`retention/stays.ts` in the
- * server). A class with none has no entry.
+ * them (`retention/stays.ts` in the server). Those that would stay for ever are
+ * said once to whoever looks after privacy. A class with none has no entry.
  */
 const recordClassStaysSchema = z.object({
   /** The install, the class and the period this was said for. */
   print: z.string(),
-  /** When it was said. */
-  since: z.number(),
+  /** When it was said; null while none would stay for ever. */
+  since: z.number().nullable(),
+  /** The rows that would stay for ever. */
   rows: z.number().int(),
   /** The tables of the records that need them, as the database names them. */
   by: z.array(z.string()),
+  /** The rows that go once a record of another class has gone in its own time, and the tables of those records. */
+  waits: z.number().int(),
+  waitsFor: z.array(z.string()),
 });
 export type RecordClassStays = z.infer<typeof recordClassStaysSchema>;
 

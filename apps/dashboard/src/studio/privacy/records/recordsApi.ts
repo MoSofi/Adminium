@@ -38,6 +38,8 @@ export interface RecordClassRow {
   waits?: { from: string; rows: number; why: 'new' | 'import' | 'many' } | null;
   /** Rows past their time that could not go: other records need them, and which. */
   stays?: { rows: number; by: string[] } | null;
+  /** Rows past their time that go once other records have gone in their own time, and which. */
+  together?: { rows: number; by: string[] } | null;
 }
 
 export interface RecordApp {

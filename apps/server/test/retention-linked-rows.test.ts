@@ -8,7 +8,8 @@
  *  - rows of the same class go before the row they hang on, whatever order the
  *    app lists them in;
  *  - a row another record really needs stays, alone: every other one goes, and
- *    the one that stays is counted and said.
+ *    the one that stays is counted. Nobody is told while the other goes in its
+ *    own class's time, and once when it never would.
  */
 import { WORD_FLOORS } from '@adminium/manifest';
 import { filesRepo, holdsRepo, sweepRunsRepo } from '@adminium/meta';
@@ -43,7 +44,7 @@ const app = (): Record<string, unknown> => ({
   license: 'MIT',
   description: { key: 'd', fallback: 'Studio.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: WORD_FLOORS['app.recordClasses'] },
+  compatibility: { minAdminiumVersion: WORD_FLOORS['recordClasses.while'] },
   requiredSchema: {
     prefixed: true,
     tables: [
@@ -62,6 +63,17 @@ const app = (): Record<string, unknown> => ({
       // Counted from its visit's day: without the link it would never be due.
       { ref: 'visits', columns: [id, fk('person_id', 'people'), date('on_day')] },
       { ref: 'visit_notes', columns: [id, fk('person_id', 'people'), fk('visit_id', 'visits', true), text('body')] },
+      // A decision and what was said against it, each kept its own time; a reply to that is only emptied, never deleted.
+      { ref: 'decisions', columns: [id, fk('person_id', 'people'), date('on_day')] },
+      { ref: 'objections', label: { 'en-US': 'Objection' }, labelPlural: { 'en-US': 'Objections' }, columns: [id, fk('person_id', 'people'), fk('decision_id', 'decisions'), date('on_day')] },
+      { ref: 'objection_marks', columns: [id, fk('person_id', 'people'), fk('objection_id', 'objections'), date('on_day')] },
+      // Kept while a pass holds their person; one that names nobody never falls due.
+      { ref: 'passes', columns: [id, fk('person_id', 'people'), { ref: 'state', type: 'enum', enum: ['active', 'ended'], default: 'active' }, at('ended_at')] },
+      { ref: 'flags', columns: [id, fk('person_id', 'people', true), fk('mark_id', 'objection_marks'), date('on_day')] },
+      { ref: 'replies', columns: [id, fk('person_id', 'people'), fk('decision_id', 'decisions'), date('on_day'), text('body')] },
+      // The first counts from its last message, and the message can't be without its thread.
+      { ref: 'threads', columns: [id, fk('person_id', 'people'), { ref: 'last_id', type: 'fk', references: 'thread_messages', nullable: true }] },
+      { ref: 'thread_messages', columns: [id, fk('person_id', 'people'), fk('thread_id', 'threads'), date('on_day')] },
       {
         ref: 'outbox',
         columns: [id, { ref: 'kind', type: 'enum', enum: ['free'] }, { ref: 'status', type: 'enum', enum: ['queued', 'held', 'sent', 'failed', 'skipped'], default: 'queued' }, text('to_address'), at('due_at'), at('sent_at'), text('error'), text('skip_reason'), fk('waiting_id', 'waiting', true), fk('person_id', 'people', true)],
@@ -77,7 +89,11 @@ const app = (): Record<string, unknown> => ({
     classes: { free: 'service' },
   },
   emailTemplates: [{ key: 'linkapp-free', name: 'A free place', locales: { 'en-US': { subject: 'A free place', blocks: [{ block: 'email.text', data: { text: 'Hello.' } }] } } }],
-  recordClasses: [cls('waiting', ['waiting']), cls('talk', ['posts', 'reports']), cls('chain', ['chain']), cls('orders', ['orders']), cls('visits', ['visits']), cls('visit-notes', ['visit_notes'], ['visit_id', 'on_day'])],
+  recordClasses: [cls('waiting', ['waiting']), cls('talk', ['posts', 'reports']), cls('chain', ['chain']), cls('orders', ['orders']), cls('visits', ['visits']), cls('visit-notes', ['visit_notes'], ['visit_id', 'on_day']),
+    cls('decisions', ['decisions']), cls('objections', ['objections', 'objection_marks']),
+    { ...cls('flags', ['flags']), keep: { n: 1, unit: 'years', from: ['on_day'], while: [{ table: 'passes', person: 'person_id', open: { column: 'state', in: ['active'] }, ended: 'ended_at' }] } },
+    { ...cls('replies', ['replies']), then: 'empty', empties: ['body'] },
+    cls('threads', ['threads'], ['last_id', 'on_day']), cls('thread-messages', ['thread_messages'])],
   roles: [{ key: 'clerk', name: 'Clerk', permissions: ['table:@people:read', 'page:@link-people:view'] }],
   pages: [{ ref: 'link-people', template: 'page-crud', title: { key: 't', fallback: 'People' }, nav: { group: 'records', icon: 'list', order: 1 }, bindings: { rows: 'people' } }],
   frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
@@ -110,14 +126,17 @@ for (const [dialect, reachable] of LEGS) {
     };
     const name = (key: string) => `${s.connectionId}/linkapp/${key}`;
     /** What Record keeping says of a class's rows that had to stay. */
-    const shown = async (key: string): Promise<unknown> => {
+    const shown = async (key: string): Promise<unknown> => (await figures(key)).stays;
+    /** And of those that only wait for a record of another class. */
+    const together = async (key: string): Promise<unknown> => (await figures(key)).together;
+    const figures = async (key: string): Promise<{ stays: unknown; together: unknown }> => {
       const res = await s.get('owner', '/api/v1/privacy/records/classes');
       expect(said(res), res.body).toBe('ok');
-      const { apps } = (res.json() as { data: { apps: { app: string; classes: { key: string; stays: unknown }[] }[] } }).data;
-      return apps.find((one) => one.app === 'linkapp')!.classes.find((one) => one.key === key)!.stays;
+      const { apps } = (res.json() as { data: { apps: { app: string; classes: { key: string; stays: unknown; together: unknown }[] }[] } }).data;
+      return apps.find((one) => one.app === 'linkapp')!.classes.find((one) => one.key === key)!;
     };
-    const told = async (): Promise<unknown[]> =>
-      (await s.meta.db.selectFrom('adminium_notifications').select(['title', 'body']).where('kind', '=', STAYS_NOTICE).orderBy('id').execute()).filter((row) => row.title.startsWith('Orders')).map((row) => [row.title, row.body]);
+    const told = async (of = 'Orders'): Promise<unknown[]> =>
+      (await s.meta.db.selectFrom('adminium_notifications').select(['title', 'body']).where('kind', '=', STAYS_NOTICE).orderBy('id').execute()).filter((row) => row.title.startsWith(`${of}:`)).map((row) => [row.title, row.body]);
 
     beforeAll(async () => {
       s = await wholeServer(dialect, app(), {});
@@ -236,9 +255,100 @@ for (const [dialect, reachable] of LEGS) {
       const run = await night();
       expect(run.classes[name('visits')]?.count).toBe(0);
       expect(run.classes[name('visit-notes')]?.count).toBe(1);
+      expect(await together('visits')).toEqual({ rows: 1, by: ['visit_notes'] });
       expect(await ids('visit_notes')).not.toContain(note);
       expect((await night()).classes[name('visits')]?.count).toBe(1);
       expect(await ids('visits')).toEqual([]);
+      expect([await together('visits'), await shown('visits'), await told('Visits')]).toEqual([null, null, []]);
+    });
+
+    it('shows a row that waits for another class\'s row, tells nobody, and lets it go after that one', async () => {
+      const [held, free] = [await add('decisions', { person_id: ada, on_day: OLD }), await add('decisions', { person_id: ada, on_day: OLD })];
+      const objection = await add('objections', { person_id: ada, decision_id: held, on_day: NEW });
+      expect((await night()).classes[name('decisions')]).toEqual({ action: 'delete', count: 1, failed: false });
+      expect(await ids('decisions')).toEqual([held]);
+      expect(await ids('decisions')).not.toContain(free);
+      expect(await together('decisions')).toEqual({ rows: 1, by: ['Objections'] });
+      expect([await shown('decisions'), await told('Decisions')]).toEqual([null, []]);
+
+      // Without a day it never goes: now the decision would stay for ever, and that is told, though it waited before.
+      await s.rows(`UPDATE ${quoted('objections')} SET on_day = NULL WHERE id = ${String(objection)}`);
+      await night();
+      expect([await shown('decisions'), await together('decisions')]).toEqual([{ rows: 1, by: ['Objections'] }, null]);
+      expect(await told('Decisions')).toHaveLength(1);
+      await night();
+      expect(await told('Decisions')).toHaveLength(1);
+
+      // With a day again it only waits; and what waits for a row of its own class that waits is counted with it.
+      await s.rows(`UPDATE ${quoted('objections')} SET on_day = '${OLD}' WHERE id = ${String(objection)}`);
+      const mark = await add('objection_marks', { person_id: ada, objection_id: objection, on_day: NEW });
+      await night();
+      expect(await ids('objections')).toEqual([objection]);
+      expect([await shown('decisions'), await together('decisions')]).toEqual([null, { rows: 1, by: ['Objections'] }]);
+      expect([await shown('objections'), await together('objections')]).toEqual([null, null]);
+      await s.rows(`UPDATE ${quoted('objection_marks')} SET on_day = '${OLD}' WHERE id = ${String(mark)}`);
+      await night();
+      await night();
+      expect([await ids('objections'), await ids('decisions')]).toEqual([[], []]);
+      expect([await shown('decisions'), await together('decisions')]).toEqual([null, null]);
+      expect(await told('Decisions')).toHaveLength(1);
+    });
+
+    it('counts what hangs on a row that waits, or that stays, with it', async () => {
+      const decision = await add('decisions', { person_id: ada, on_day: OLD });
+      const objection = await add('objections', { person_id: ada, decision_id: decision, on_day: OLD });
+      const mark = await add('objection_marks', { person_id: ada, objection_id: objection, on_day: OLD });
+      const flag = await add('flags', { person_id: ada, mark_id: mark, on_day: OLD });
+      await night();
+      expect([await shown('objections'), await together('objections')]).toEqual([null, { rows: 2, by: ['flags', 'objection_marks'] }]);
+      expect(await together('decisions')).toEqual({ rows: 1, by: ['Objections'] });
+      // Nobody's flag never falls due, so both would stay for ever. The decision still goes with the objection, which is told.
+      await s.rows(`UPDATE ${quoted('flags')} SET person_id = NULL WHERE id = ${String(flag)}`);
+      await night();
+      expect([await shown('objections'), await together('objections')]).toEqual([{ rows: 2, by: ['flags', 'objection_marks'] }, null]);
+      expect([await told('Objections'), await told('Decisions')].map((all) => all.length)).toEqual([1, 1]);
+      for (const ref of ['flags', 'objection_marks', 'objections', 'decisions']) await s.rows(`DELETE FROM ${quoted(ref)}`);
+    });
+
+    it('keeps silent about a row a hold on another class\'s row keeps', async () => {
+      const cy = await add('people', { name: 'Cy', email: 'cy@link.test' });
+      const decision = await add('decisions', { person_id: ada, on_day: OLD });
+      await add('objections', { person_id: cy, decision_id: decision, on_day: OLD });
+      const hold = await holdsRepo(s.meta).place({ connectionId: s.connectionId, appKey: 'linkapp', personTable: s.t('people'), personKey: String(cy), reason: 'A claim', placedBy: 'usr_owner' });
+      await night();
+      expect(await ids('decisions')).toEqual([decision]);
+      expect([await shown('decisions'), await together('decisions')]).toEqual([null, null]);
+      await holdsRepo(s.meta).lift(hold.id, 'usr_owner');
+      await night();
+      await night();
+      expect(await ids('decisions')).toEqual([]);
+    });
+
+    it('tells of a row a record needs that its class only empties', async () => {
+      const [both, waits] = [await add('decisions', { person_id: ada, on_day: OLD }), await add('decisions', { person_id: ada, on_day: OLD })];
+      await add('replies', { person_id: ada, decision_id: both, on_day: OLD, body: 'No' });
+      for (const one of [both, waits]) await add('objections', { person_id: ada, decision_id: one, on_day: NEW });
+      const before = (await told('Decisions')).length;
+      await night();
+      expect(await ids('decisions')).toEqual([both, waits]);
+      // One of them would stay for ever, whatever else it waits for: it is counted once.
+      expect([await shown('decisions'), await together('decisions')]).toEqual([{ rows: 1, by: ['replies'] }, { rows: 1, by: ['Objections'] }]);
+      expect((await told('Decisions')).slice(before)).toEqual([['Decisions: 1 row could not be deleted', expect.stringContaining('(replies)')]]);
+      for (const ref of ['replies', 'objections', 'decisions']) await s.rows(`DELETE FROM ${quoted(ref)}`);
+    });
+
+    it('tells of two rows that each wait for the other, though both have a time', async () => {
+      const thread = await add('threads', { person_id: ada });
+      const message = await add('thread_messages', { person_id: ada, thread_id: thread, on_day: OLD });
+      const earlier = await add('thread_messages', { person_id: ada, thread_id: thread, on_day: OLD });
+      await s.rows(`UPDATE ${quoted('threads')} SET last_id = ${String(message)} WHERE id = ${String(thread)}`);
+      await night();
+      expect(await ids('thread_messages')).toEqual([message]);
+      expect(await ids('thread_messages')).not.toContain(earlier);
+      expect(await ids('threads')).toEqual([thread]);
+      expect([await shown('threads'), await shown('thread-messages')]).toEqual([{ rows: 1, by: ['thread_messages'] }, { rows: 1, by: ['threads'] }]);
+      expect([await together('threads'), await together('thread-messages')]).toEqual([null, null]);
+      expect(await told('Threads')).toHaveLength(1);
     });
 
     it('keeps a row a held person\'s row names, without a word, until the hold is lifted', async () => {

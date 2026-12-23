@@ -6291,7 +6291,8 @@ export default {
       "years": "{count, plural, one {# Jahr} other {# Jahre}}",
       "countedOnly": "Bis {day} wird nur gezählt: {count, plural, =0 {Keine Zeile würde} one {# Zeile würde} other {# Zeilen würden}} gelöscht. Vorher wird nichts gelöscht. Wenn das nicht stimmt, längere Frist einstellen.",
       "staysBehind": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Frist abgelaufen, löschen geht aber nicht: Andere Datensätze brauchen sie noch.",
-      "staysBehindBy": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Frist abgelaufen, löschen geht aber nicht: Andere Datensätze brauchen sie noch ({tables})."
+      "staysBehindBy": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Frist abgelaufen, löschen geht aber nicht: Andere Datensätze brauchen sie noch ({tables}).",
+      "goesTogether": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Frist abgelaufen. Gelöscht wird zusammen mit anderen Datensätzen, sobald deren Frist abläuft: {tables}."
     },
     "phone": {
       "q": "Telefonnummer",

@@ -141,8 +141,10 @@ const classesReply = z.object({
             logged: z.boolean(),
             /** It only counts for now: the first day it deletes, how many rows would go, and why it waits. */
             waits: z.object({ from: z.string(), rows: z.number(), why: z.enum(['new', 'import', 'many']) }).nullable(),
-            /** Rows past their time the last sweep had to leave: other records need them, and which. */
+            /** Rows past their time that stay for as long as other records do that no class deletes, and which. */
             stays: z.object({ rows: z.number(), by: z.array(z.string()) }).nullable(),
+            /** Rows past their time that go once other records have gone in their own class's time, and which. */
+            together: z.object({ rows: z.number(), by: z.array(z.string()) }).nullable(),
           }),
         ),
       }),
@@ -312,7 +314,8 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
             counts: figures.tables.map((count) => ({ ...count, label: countLabel(one.tables.find((table) => table.ref === count.ref), count.rows, locale, edits) ?? count.label })),
             firstDue: waits?.from ?? figures.firstDue,
             waits,
-            stays: stays === undefined ? null : { rows: stays.rows, by: stays.by.map(nameOf) },
+            stays: stays === undefined || stays.rows === 0 ? null : { rows: stays.rows, by: stays.by.map(nameOf) },
+            together: stays === undefined || stays.waits === 0 ? null : { rows: stays.waits, by: stays.waitsFor.map(nameOf) },
             logged: figures.logged,
           });
         }

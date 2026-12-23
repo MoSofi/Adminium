@@ -22,7 +22,7 @@
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2533 |
-| `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 1640 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 2018 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--rows-kept-while-something-holds-their-person.md` | What an app keeps, and for how long — Rows kept while something holds their person | 4442 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--rows-that-belong-to-no-person.md` | What an app keeps, and for how long — Rows that belong to no person | 872 |
 | `references/manifest/health-questions.md` | Health questions | 4247 |

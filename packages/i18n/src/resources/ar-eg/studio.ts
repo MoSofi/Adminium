@@ -6291,7 +6291,8 @@ export default {
       "years": "{count, plural, one {سنة واحدة} two {سنتان} few {# سنوات} many {# سنة} other {# سنة}}",
       "countedOnly": "يجري العدّ فقط حتى {day}: {count, plural, =0 {لن يُحذف أي صف} one {سيُحذف صف واحد} two {سيُحذف صفان} few {ستُحذف # صفوف} many {سيُحذف # صفًا} other {سيُحذف # صف}}. لا يُحذف شيء قبل ذلك. إن كان هذا خطأً فاختر مدة أطول.",
       "staysBehind": "انتهت مدة {count, plural, zero {# صف} one {صف واحد} two {صفين} few {# صفوف} many {# صفًا} other {# صف}} ولا يمكن الحذف: سجلات أخرى ما زالت تحتاج إليها.",
-      "staysBehindBy": "انتهت مدة {count, plural, zero {# صف} one {صف واحد} two {صفين} few {# صفوف} many {# صفًا} other {# صف}} ولا يمكن الحذف: سجلات أخرى ما زالت تحتاج إليها ({tables})."
+      "staysBehindBy": "انتهت مدة {count, plural, zero {# صف} one {صف واحد} two {صفين} few {# صفوف} many {# صفًا} other {# صف}} ولا يمكن الحذف: سجلات أخرى ما زالت تحتاج إليها ({tables}).",
+      "goesTogether": "انتهت مدة {count, plural, zero {# صف} one {صف واحد} two {صفين} few {# صفوف} many {# صفًا} other {# صف}}، ويكون الحذف مع سجلات أخرى عندما تنتهي مدتها: {tables}."
     },
     "phone": {
       "q": "رقم الهاتف",

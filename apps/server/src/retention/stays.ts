@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: MIT
 /**
  * WHAT COULD NOT GO, SAID. A row past its time that another record can't do
- * without stays where it is (`let-go.ts`): the app promised it would be gone,
- * and only a person can say what becomes of the record that needs it. So how
- * many stay, and because of which records, is on Record keeping beside the
- * class, and whoever may change the period is told once: again only when none
- * stayed for a while, or the class or its period was changed. Never whose rows.
+ * without stays where it is (`let-go.ts`), and how many do, because of which
+ * records, is on Record keeping beside the class. Never whose rows.
+ *
+ *  - THE OTHER RECORD GOES IN ITS OWN CLASS'S TIME: the row goes after it. That
+ *    is only shown; nobody has anything to do.
+ *  - THE OTHER RECORD NEVER GOES BY ITSELF: the app promised the row would be
+ *    gone, and only a person can say what becomes of the record that needs it.
+ *    Whoever may change the period is told once: again only when none stayed
+ *    for a while, or the class or its period was changed.
  */
+import { isDeepStrictEqual } from 'node:util';
+
 import type { RecordClass } from '@adminium/manifest';
 import { settingsRepo, type MetaDb, type RecordClassStays } from '@adminium/meta';
 
@@ -27,6 +33,9 @@ export interface StayingRows {
   rows: number;
   /** The tables of the records that need them. */
   by: readonly string[];
+  /** Rows that go once a record of another class has gone in its own time, and the tables of those. */
+  waits: number;
+  waitsFor: readonly string[];
   /** A table's name in a language, as the app says it. */
   tableName: (tableId: string, language: string) => string;
 }
@@ -36,21 +45,23 @@ export async function stayingRows(meta: MetaDb): Promise<Readonly<Record<string,
   return settingsRepo(meta).get(SETTING);
 }
 
-/** Keeps what a pass left behind, and tells it the first time. */
+/** Keeps what a pass left behind, and tells the first time that some would stay for ever. */
 export async function sayStays(deps: { meta: MetaDb; hub?: NotifyOptions['hub']; log?: { warn: (object: unknown, message: string) => void } | undefined }, one: StayingRows, at: number): Promise<void> {
   const settings = settingsRepo(deps.meta);
   const all = await settings.get(SETTING);
   const said = all[one.name];
-  if (one.rows === 0) {
+  if (one.rows === 0 && one.waits === 0) {
     if (said === undefined) return;
     const { [one.name]: _gone, ...rest } = all;
     await settings.set(SETTING, rest, { updatedBy: null, at });
     return;
   }
-  const again = said !== undefined && said.print === one.print;
-  if (again && said.rows === one.rows && said.by.join('\n') === one.by.join('\n')) return;
-  await settings.set(SETTING, { ...all, [one.name]: { print: one.print, since: again ? said.since : at, rows: one.rows, by: [...one.by] } }, { updatedBy: null, at });
-  if (!again) await tell(deps, one, at);
+  // Told before of rows that would stay for ever, and some have stayed since.
+  const told = one.rows > 0 && said?.print === one.print ? said.since : null;
+  const next: RecordClassStays = { print: one.print, since: one.rows > 0 ? (told ?? at) : null, rows: one.rows, by: [...one.by], waits: one.waits, waitsFor: [...one.waitsFor] };
+  if (isDeepStrictEqual(said, next)) return;
+  await settings.set(SETTING, { ...all, [one.name]: next }, { updatedBy: null, at });
+  if (one.rows > 0 && told === null) await tell(deps, one, at);
 }
 
 /** Tells whoever may change the period. A notice that cannot be written changes nothing about the pass. */

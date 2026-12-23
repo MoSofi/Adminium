@@ -62,7 +62,7 @@ import { scrubHalfMadeRows } from '../privacy/erase-meta.js';
 import type { NotifyOptions } from '../notifications/notify.js';
 import { mayGoTonight, printOf } from './counted-first.js';
 import { personHeld, type Held, type HeldClock } from './held.js';
-import { blockersOf, childrenFirst, CHUNK, deleteRowsLettingGo, inboundOf, SweepStopped, walkedLinks, type Blocker, type LettingGo } from './let-go.js';
+import { blockersOf, childrenFirst, CHUNK, deleteRowsLettingGo, heldBothWays, inboundOf, SweepStopped, walkedLinks, type Blocker, type LettingGo } from './let-go.js';
 import { sayStays } from './stays.js';
 import type { ReleasedLink } from '../outbox/release.js';
 
@@ -231,6 +231,9 @@ interface Tally {
   /** Rows past their time that stay, because another record needs them, and the tables of those records. */
   stays: number;
   by: Set<string>;
+  /** Rows past their time that go once a row of another class has gone in its own time, and the tables of those. */
+  waits: number;
+  waitsFor: Set<string>;
   /** The first thing that failed, for rows that did not go for no reason of their own. */
   error: unknown;
 }
@@ -246,12 +249,22 @@ interface Pass {
   held: HeldKeys;
   /** The class's tables, children first. */
   own: ReadonlyMap<string, ResolvedTable>;
+  /** The class each table's rows are deleted by, over every class of the app. */
+  goesBy: ReadonlyMap<string, GoesBy>;
   walked: ReadonlySet<string>;
   /** Only count: nothing is written. */
   counting: boolean;
   tally: Tally;
   /** By table, the rows that stay for good as things are: what hangs on one of them stays as well. */
   stuck: Map<string, Set<string>>;
+  /** By table, the rows that wait for a row of another class: what hangs on one of them waits as well. */
+  waiting: Map<string, Set<string>>;
+}
+
+/** What a table's rows need to fall due: a day at the end of `from`, and in a class with `while` a person. */
+interface GoesBy {
+  from: readonly string[];
+  person: string | undefined;
 }
 
 const among = (kept: Map<string, Set<string>>, tableId: string): Set<string> => {
@@ -261,54 +274,85 @@ const among = (kept: Map<string, Set<string>>, tableId: string): Set<string> => 
 };
 
 /**
- * Of these rows, the ones that may go: nothing that can't let go points at them. One that waits for a row of its own
- * class (not due yet, or on hold) is left for that row's time; one another record needs is counted among what stays.
+ * Of these rows, the ones that may go: nothing that can't let go points at them. The others are left, for one of three
+ * reasons: a row of their own class that is not due yet, or a hold, which needs no word; a row of another class, that
+ * goes in its own time (`waits`); or a row that never goes by itself (`stays`).
  */
 async function freeOf(pass: Pass, letting: LettingGo, rows: readonly Record<string, unknown>[]): Promise<Record<string, unknown>[]> {
   const { table } = letting;
   const single = table.primaryKey.length === 1 ? table.primaryKey[0]! : undefined;
   if (single === undefined || rows.length === 0) return [...rows];
-  const blockers = await blockersOf(letting, rows.map((row) => row[single]), new Set(pass.own.keys()));
+  const { tally } = pass;
+  const keys = rows.map((row) => row[single]);
   const kept = new Set<string>();
   const stays = new Set<string>();
-  const undated = new Map<string, { table: ResolvedTable; blockers: Blocker[] }>();
-  for (const one of blockers) {
-    const child = one.row === null || one.table.primaryKey.length === 0 ? null : pkLabel(one.table, one.row);
+  const waits = new Map<string, Set<string>>();
+  const timed = new Map<string, { table: ResolvedTable; blockers: Blocker[] }>();
+  const stay = (one: Blocker): void => {
+    stays.add(one.key);
+    tally.by.add(one.table.id);
+  };
+  for (const one of await blockersOf(letting, keys, pass.goesBy)) {
     kept.add(one.key);
     if (one.onHold) continue;
-    if (child === null || pass.stuck.get(one.table.id)?.has(child) === true) {
-      stays.add(one.key);
-      pass.tally.by.add(one.table.id);
+    if (one.row === null || one.table.primaryKey.length === 0 || pass.stuck.get(one.table.id)?.has(pkLabel(one.table, one.row)) === true) {
+      stay(one);
       continue;
     }
-    const more = undated.get(one.table.id) ?? { table: one.table, blockers: [] };
+    const more = timed.get(one.table.id) ?? { table: one.table, blockers: [] };
     more.blockers.push(one);
-    undated.set(one.table.id, more);
+    timed.set(one.table.id, more);
   }
-  // A row of the class with a day of its own goes in its time. One without a day never does, and keeps what it hangs on.
-  for (const { table: child, blockers: rowsOf } of undated.values()) {
-    const dated = await datedAmong(pass, child, rowsOf.map((one) => one.row!));
-    for (const one of rowsOf) {
-      if (dated.has(pkLabel(child, one.row!))) continue;
-      stays.add(one.key);
-      pass.tally.by.add(child.id);
+  // A row with a day of its own goes in its time. One without a day never does, and keeps what it hangs on.
+  for (const { table: child, blockers } of timed.values()) {
+    const dated = await datedAmong(pass, child, blockers.map((one) => one.row!));
+    const ownClass = pass.own.has(child.id);
+    const by = new Map<string, Set<string>>();
+    for (const one of blockers) by.set(one.key, (by.get(one.key) ?? new Set()).add(pkLabel(child, one.row!)));
+    const both = ownClass ? new Set<string>() : await heldBothWays(letting, pass.view, child, by, keys);
+    for (const one of blockers) {
+      const label = pkLabel(child, one.row!);
+      if (!dated.has(label) || both.has(one.key)) stay(one);
+      else if (!ownClass || pass.waiting.get(child.id)?.has(label) === true) waits.set(one.key, (waits.get(one.key) ?? new Set()).add(child.id));
     }
   }
-  pass.tally.stays += stays.size;
+  tally.stays += stays.size;
   for (const key of stays) among(pass.stuck, table.id).add(key);
+  for (const [key, tables] of waits) {
+    if (stays.has(key)) continue;
+    tally.waits += 1;
+    for (const one of tables) tally.waitsFor.add(one);
+    among(pass.waiting, table.id).add(key);
+  }
   return rows.filter((row) => !kept.has(String(row[single])));
 }
 
-/** Of these rows, the ones whose period has a day it runs from. */
+/** Of these rows, the ones that fall due one day. */
 async function datedAmong(pass: Pass, table: ResolvedTable, rows: readonly Record<string, unknown>[]): Promise<Set<string>> {
   const out = new Set<string>();
   const single = table.primaryKey.length === 1 ? table.primaryKey[0]! : undefined;
-  if (single === undefined) return out;
+  const goes = pass.goesBy.get(table.id);
+  if (single === undefined || goes === undefined) return out;
+  const { dynamic } = pass.db;
   for (let at = 0; at < rows.length; at += CHUNK) {
     const keys = rows.slice(at, at + CHUNK).map((row) => row[single]);
-    const base = pass.db.selectFrom(table.id as never).select(pass.db.dynamic.ref(single) as never).where(pass.db.dynamic.ref(single) as never, 'in', keys as never) as Query;
-    const dated = whereDue(pass.db, pass.view, table, base, pass.entry.keep.from, '9999-12-31');
+    let base = pass.db.selectFrom(table.id as never).select(dynamic.ref(single) as never).where(dynamic.ref(single) as never, 'in', keys as never) as Query;
+    if (goes.person !== undefined) base = base.where(dynamic.ref(goes.person) as never, 'is not', null as never) as Query;
+    const dated = whereDue(pass.db, pass.view, table, base, goes.from, '9999-12-31');
     for (const row of dated === null ? [] : ((await dated.execute()) as Record<string, unknown>[])) out.add(pkLabel(table, row));
+  }
+  return out;
+}
+
+/** The class each table's rows are deleted by. One a class only empties, or no class names, is not among them: its rows stay. */
+function goingBy(classes: readonly RecordClass[], tableOf: (ref: string) => ResolvedTable | null): Map<string, GoesBy> {
+  const out = new Map<string, GoesBy>();
+  for (const entry of classes) {
+    if (entry.then === 'empty') continue;
+    for (const ref of entry.tables) {
+      const table = tableOf(ref);
+      if (table !== null) out.set(table.id, { from: entry.keep.from, person: entry.keep.while === undefined ? undefined : entry.person?.[ref] });
+    }
   }
   return out;
 }
@@ -473,7 +517,7 @@ export async function sweepRecordClasses(deps: ClassSweepDeps, at: number, held:
         out[name] = { action: 'bundle', count: 0, failed: false };
         continue;
       }
-      const fresh = (): Tally => ({ count: 0, stays: 0, by: new Set(), error: undefined });
+      const fresh = (): Tally => ({ count: 0, stays: 0, by: new Set(), waits: 0, waitsFor: new Set(), error: undefined });
       const done = fresh();
       try {
         const period = periods.get(name) ?? entry.keep;
@@ -502,13 +546,16 @@ export async function sweepRecordClasses(deps: ClassSweepDeps, at: number, held:
         const { order, circular } = childrenFirst(view, tables);
         const walked = walkedLinks(view, classes, tableOf);
         const own = new Map(order.map((table) => [table.id, table]));
+        const goesBy = goingBy(classes, tableOf);
         const pass = async (counting: boolean, tally: Tally): Promise<Tally> => {
           // Rows of one class that hang on one another in a circle, or on their own table, free the next ones as they go.
           for (let round = 0; ; round += 1) {
             const before = tally.count;
             tally.stays = 0;
             tally.by = new Set();
-            const one: Pass = { deps, db, view, entry, connectionId, cutoff, held, own, walked, counting, tally, stuck: new Map() };
+            tally.waits = 0;
+            tally.waitsFor = new Set();
+            const one: Pass = { deps, db, view, entry, connectionId, cutoff, held, own, goesBy, walked, counting, tally, stuck: new Map(), waiting: new Map() };
             for (const table of order) await sweepTable(one, table, mayGo === null ? null : { person: persons.get(table.id)!, mayGo });
             if (counting || !circular || tally.count === before || round >= ROUNDS) return tally;
           }
@@ -530,7 +577,7 @@ export async function sweepRecordClasses(deps: ClassSweepDeps, at: number, held:
         await pass(false, done);
         const refOf = new Map(Object.keys(real).map((ref) => [tableOf(ref)?.id, ref]));
         const tableName = (id: string, language: string): string => nameOfTable(declared.find((one) => one.ref === refOf.get(id)), language) ?? refOf.get(id) ?? view.linkTable(id)?.table.label ?? id;
-        if (entry.then === 'delete') await sayStays(deps, { name, print, entry, rows: done.stays, by: [...done.by].sort(), tableName }, at);
+        if (entry.then === 'delete') await sayStays(deps, { name, print, entry, rows: done.stays, by: [...done.by].sort(), waits: done.waits, waitsFor: [...done.waitsFor].sort(), tableName }, at);
         if (done.error !== undefined) throw done.error;
         out[name] = { action: entry.then, count: done.count, failed: false };
       } catch (error) {

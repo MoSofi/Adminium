@@ -6291,7 +6291,8 @@ export default {
       "years": "{count, plural, one {# rok} few {# roky} other {# let}}",
       "countedOnly": "Do {day} se jen počítá: {count, plural, =0 {nesmazal by se žádný řádek} one {smazal by se # řádek} few {smazaly by se # řádky} many {smazalo by se # řádku} other {smazalo by se # řádků}}. Dříve se nic nesmaže. Pokud to není správně, nastavte delší dobu.",
       "staysBehind": "{count, plural, one {# řádek má} few {# řádky mají} many {# řádku má} other {# řádků má}} po době uchování, ale nelze je smazat: jiné záznamy je ještě potřebují.",
-      "staysBehindBy": "{count, plural, one {# řádek má} few {# řádky mají} many {# řádku má} other {# řádků má}} po době uchování, ale nelze je smazat: jiné záznamy je ještě potřebují ({tables})."
+      "staysBehindBy": "{count, plural, one {# řádek má} few {# řádky mají} many {# řádku má} other {# řádků má}} po době uchování, ale nelze je smazat: jiné záznamy je ještě potřebují ({tables}).",
+      "goesTogether": "{count, plural, one {# řádek je po době uchování a smaže} few {# řádky jsou po době uchování a smažou} many {# řádku je po době uchování a smaže} other {# řádků je po době uchování a smaže}} se spolu s jinými záznamy, až uplyne jejich doba: {tables}."
     },
     "phone": {
       "q": "Telefonní číslo",
