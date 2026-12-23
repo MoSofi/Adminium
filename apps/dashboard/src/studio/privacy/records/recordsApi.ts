@@ -250,7 +250,7 @@ export async function exportLog(filters: LogFilters): Promise<void> {
 // ── files left behind ───────────────────────────────────────────────────────
 
 export interface LeftUnread {
-  kind: 'database' | 'table' | 'set-aside' | 'apart' | 'folder';
+  kind: 'database' | 'paused' | 'table' | 'folder' | 'removed' | 'set-aside' | 'apart';
   database: string | null;
   table: string | null;
 }
@@ -263,6 +263,8 @@ export interface LeftFile {
   at: number;
   /** Where a picture is read from; null for anything else. */
   picture: string | null;
+  /** The record it was attached to, where that is known. */
+  record: { database: string; table: string; label: string } | null;
 }
 
 export interface LeftFiles {
@@ -272,6 +274,8 @@ export interface LeftFiles {
   files: number;
   bytes: number;
   oldest: number | null;
+  /** Something could not be read, so nothing is listed. */
+  stopped: boolean;
   unread: LeftUnread[];
   gone: { at: number; files: number; bytes: number; kept: number } | null;
   list: LeftFile[];

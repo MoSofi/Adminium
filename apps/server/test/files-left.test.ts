@@ -6,9 +6,12 @@
  *  - a file that anything names is never listed: a row's column, a link in a
  *    text, a table Adminium does not read, a setting, a page, a queued mail
  *    and its sealed words, what is kept of a removed row, a hold on its row or
- *    on whoever uploaded it, the attachments a page shows, the project folder;
- *  - nor one it cannot tell of: a table set aside, one it may not read, a
- *    database that is away or no longer connected; the page says so;
+ *    on whoever uploaded it, a record it is attached to that still stands, the
+ *    project folder;
+ *  - nor one it cannot tell of: attached to a table set aside, or to one of a
+ *    database no longer connected; the page says so;
+ *  - while a database or a table cannot be read nothing at all is listed, and
+ *    the page names it;
  *  - nor a young one, an upload nothing took yet, one in the bin, one of the
  *    library, an export;
  *  - the look runs in the background, and never because the page opened;
@@ -70,7 +73,7 @@ interface Listed {
   oldest: number | null;
   unread: { kind: string; database: string | null; table: string | null }[];
   gone: { files: number; bytes: number; kept: number } | null;
-  list: { id: string; name: string; bytes: number; picture: string | null }[];
+  list: { id: string; name: string; bytes: number; picture: string | null; record: { database: string; table: string; label: string } | null }[];
 }
 const URL_OF = '/api/v1/privacy/records/files-left';
 const dataOf = <T>(res: Reply): T => (res.json() as { data: T }).data;
@@ -132,7 +135,8 @@ describe.each(LEGS)('files left behind — %s', (dialect, reachable) => {
 
     // Nothing names these.
     await keep('left: its row is gone', { table: items });
-    await keep('left: its row names another', { table: items, row: await row('items', { name: 'Bare' }) });
+    // Its row stands and names it nowhere: still that record's.
+    await keep('attached to a row that stands', { table: items, row: await row('items', { name: 'Bare' }) });
     await keep('left: an old logo', { connectionId: null, kind: 'branding', attached: false });
     await keep('left: its table is gone', { table: table('dropped') });
 
@@ -179,11 +183,7 @@ describe.each(LEGS)('files left behind — %s', (dialect, reachable) => {
     await holdsRepo(s.meta).place({ connectionId: s.connectionId, appKey: 'shelf', personTable: items, personKey: String(held), userId: s.ids['hanna']!, reason: 'A dispute', placedBy: s.ids['owner']! });
     await keep('a hold on who uploaded it', { table: items, by: s.ids['hanna']! });
 
-    // A page shows the attachments of its rows, for now or not.
-    const shown = await row('plain', { name: 'Shown' });
-    await keep('an attachment a page shows', { table: s.t('plain'), row: shown });
-    await keep('left: an attachment of a row gone', { table: s.t('plain'), row: 999_999 });
-    await pagesRepo(s.meta).create({ connectionId: s.connectionId, slug: 'shows-attachments', type: 'page-crud', title: 'Shows', config: { source: { table: s.t('plain') }, config: { attachments: { enabled: false } } } } as never);
+    await keep('left: another whose row is gone', { table: s.t('plain'), row: 999_999 });
 
     // The project's folder.
     const written = await keep('the project folder', { connectionId: null });
@@ -211,20 +211,45 @@ describe.each(LEGS)('files left behind — %s', (dialect, reachable) => {
     const found = await look();
     expect(names(found)).toEqual(Object.keys(files).filter((name) => name.startsWith('left:')));
     expect(found.unread).toContainEqual({ kind: 'set-aside', database: 'Whole', table: table('aside') });
-    expect(found.unread).toContainEqual({ kind: 'database', database: null, table: null });
+    expect(found.unread).toContainEqual({ kind: 'removed', database: null, table: null });
   });
 
-  it.skipIf(!reachable)('lists nothing a database that is away could name, and says which', async () => {
-    const away = await connectionsRepo(s.meta, dsnCryptoFromSecret(TEST_SECRET)).create({ name: 'Away', engine: 'postgres', introspectDsn: 'postgres://nobody@127.0.0.1:1/none', dataDsn: 'postgres://nobody@127.0.0.1:1/none' });
-    await keep('for the one away', { table: 'things', connectionId: away.id });
+  it.skipIf(!reachable)('lists nothing while a database is away or paused, and says which', async () => {
+    const repo = connectionsRepo(s.meta, dsnCryptoFromSecret(TEST_SECRET));
+    const away = await repo.create({ name: 'Away', engine: 'postgres', introspectDsn: 'postgres://nobody@127.0.0.1:1/none', dataDsn: 'postgres://nobody@127.0.0.1:1/none' });
     try {
       const found = await look();
+      expect(found).toMatchObject({ files: [], stopped: true });
       expect(found.unread).toContainEqual({ kind: 'database', database: 'Away', table: null });
-      // Whose rows it could be in is not known: neither its own files, nor those made for no database.
-      expect(names(found)).toEqual(['left: its row is gone', 'left: its row names another', 'left: its table is gone', 'left: an attachment of a row gone']);
+      await repo.setDisabled(away.id, true);
+      const paused = await look();
+      expect(paused).toMatchObject({ files: [], stopped: true });
+      expect(paused.unread).toContainEqual({ kind: 'paused', database: 'Away', table: null });
     } finally {
-      await connectionsRepo(s.meta, dsnCryptoFromSecret(TEST_SECRET)).delete(away.id);
+      await repo.delete(away.id);
     }
+    expect((await look()).files).toHaveLength(4);
+  });
+
+  it.skipIf(!reachable)('lists nothing while one table cannot be read, and says which', async () => {
+    // The database answers, and says it has a table this account may not read.
+    const closed = { name: 'closed_to_us', isView: false, isForeign: false, columns: [{ name: 'body', dataType: 'text', isNullable: true, isAutoIncrementing: false, hasDefaultValue: false }] };
+    const manager = {
+      data: async (connectionId: string) => {
+        const handle = await s.manager.data(connectionId);
+        const db = new Proxy(handle.db, {
+          get: (real, name) => {
+            if (name === 'introspection') return { getTables: async () => [...(await real.introspection.getTables()), closed] };
+            const value = Reflect.get(real, name, real) as unknown;
+            return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(real) : value;
+          },
+        });
+        return { ...handle, db };
+      },
+    };
+    const found = await filesLeft({ ...deps(), manager: manager as never }, { now: Date.now() });
+    expect(found).toMatchObject({ files: [], stopped: true });
+    expect(found.unread).toContainEqual({ kind: 'table', database: 'Whole', table: 'closed_to_us' });
   });
 
   it.skipIf(!reachable)('is for a Super Admin, signed in', async () => {
@@ -249,8 +274,11 @@ describe.each(LEGS)('files left behind — %s', (dialect, reachable) => {
     expect(await jobs()).toBe(1);
     await s.jobs();
     const listed = dataOf<Listed>(await s.get('owner', URL_OF));
-    expect(listed).toMatchObject({ state: 'looked', files: 5, bytes: 50, oldest: OLD, gone: null });
+    expect(listed).toMatchObject({ state: 'looked', files: 4, bytes: 40, oldest: OLD, stopped: false, gone: null });
     expect(listed.list.map((one) => one.name).sort()).toEqual(Object.keys(files).filter((name) => name.startsWith('left:')).map((name) => `${name}.png`).sort());
+    // Which record each belonged to, where that is known.
+    expect(listed.list.find((one) => one.name === 'left: its row is gone.png')!.record).toEqual({ database: 'Whole', table: table('items'), label: '900' });
+    expect(listed.list.find((one) => one.name === 'left: an old logo.png')!.record).toBeNull();
     expect(listed.list.find((one) => one.name === 'left: an old logo.png')!.picture).toBe(`${URL_OF}/${files['left: an old logo']!.id}/picture`);
     expect(listed.list.find((one) => one.name === 'left: its row is gone.png')!.picture).toBe(`/api/v1/files/${files['left: its row is gone']!.id}/content?inline=true`);
   });
@@ -269,14 +297,14 @@ describe.each(LEGS)('files left behind — %s', (dialect, reachable) => {
       const listed = dataOf<Listed>(await s.get('owner', URL_OF));
       expect(said(await s.send('owner', 'POST', `${URL_OF}/delete`, { look: 'lflk_another' }))).toBe('409 CONFLICT');
       // Named since the look.
-      const since = files['left: its row names another']!;
+      const since = files['left: another whose row is gone']!;
       await s.rows(`update ${table('items')} set photo = '${since.id}' where name = 'Bare'`);
       const asked = await s.send('owner', 'POST', `${URL_OF}/delete`, { look: listed.look });
       expect(asked.statusCode, asked.body).toBe(202);
       expect(said(await s.send('owner', 'POST', `${URL_OF}/delete`, { look: listed.look }))).toBe('409 CONFLICT');
       await s.jobs();
 
-      expect(dataOf<Listed>(await s.get('owner', URL_OF))).toMatchObject({ state: 'looked', files: 0, list: [], gone: { files: 4, bytes: 40, kept: 1 } });
+      expect(dataOf<Listed>(await s.get('owner', URL_OF))).toMatchObject({ state: 'looked', files: 0, list: [], gone: { files: 3, bytes: 30, kept: 1 } });
       for (const [name, one] of Object.entries(files)) {
         const now = await filesRepo(s.meta).findById(one.id);
         if (name.startsWith('left:') && one !== since) expect(now, name).toBeNull();
@@ -286,7 +314,7 @@ describe.each(LEGS)('files left behind — %s', (dialect, reachable) => {
       const lines = await s.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'privacy.files-left.delete').execute();
       expect(lines).toHaveLength(1);
       expect(lines[0]).toMatchObject({ actorId: s.ids['owner'], actorKind: 'user' });
-      expect(typeof lines[0]!.changes === 'string' ? JSON.parse(lines[0]!.changes) : lines[0]!.changes).toEqual({ after: { files: 4, bytes: 40, kept: 1 } });
+      expect(typeof lines[0]!.changes === 'string' ? JSON.parse(lines[0]!.changes) : lines[0]!.changes).toEqual({ after: { files: 3, bytes: 30, kept: 1 } });
     } finally {
       await stub.close();
     }

@@ -6296,7 +6296,7 @@
       "askedDue": "Due now",
       "askedWaits": "Waits for the hold",
       "leftUnreadFolder": "The project’s folder couldn’t be read.",
-      "leftUnreadGone": "Some files belong to a database that is no longer connected.",
+      "leftUnreadGone": "Files of a database that is no longer connected aren’t listed.",
       "leftUnreadDatabase": "{database}: the database couldn’t be read.",
       "leftUnreadAside": "{database}: the table {table} isn’t shown in Adminium, so files attached to its rows aren’t listed.",
       "leftUnreadApart": "{database}: a table is kept apart, so files attached to its rows aren’t listed.",
@@ -6323,7 +6323,10 @@
       "leftNone": "No files are left behind.",
       "leftShort": "The list may be short. Where Adminium can’t tell whether a file is used, it leaves the file out.",
       "tabFiles": "Files left behind",
-      "leftMore": "Show more"
+      "leftMore": "Show more",
+      "leftUnreadPaused": "{database}: the database is paused. Resume it to get a list.",
+      "leftStopped": "Nothing is listed, because Adminium couldn’t read everything and any row may use a file. Put right what is in the way, or remove a database you no longer use, then look again.",
+      "leftRecord": "Belonged to record {record} in {table}, {database}"
     },
     "phone": {
       "q": "Phone number",

@@ -51875,6 +51875,10 @@
     "status": "mt",
     "srcHash": "7bac7999cae0"
   },
+  "studio.privacy.records.leftRecord": {
+    "status": "mt",
+    "srcHash": "c2d18c7a5d2b"
+  },
   "studio.privacy.records.leftShort": {
     "status": "mt",
     "srcHash": "2c17cb3f55a1"
@@ -51882,6 +51886,10 @@
   "studio.privacy.records.leftSize": {
     "status": "mt",
     "srcHash": "b7152342a267"
+  },
+  "studio.privacy.records.leftStopped": {
+    "status": "mt",
+    "srcHash": "c2ef4d861a0f"
   },
   "studio.privacy.records.leftUnreadApart": {
     "status": "mt",
@@ -51902,6 +51910,10 @@
   "studio.privacy.records.leftUnreadGone": {
     "status": "mt",
     "srcHash": "3c698aec7ad4"
+  },
+  "studio.privacy.records.leftUnreadPaused": {
+    "status": "mt",
+    "srcHash": "345b19300f71"
   },
   "studio.privacy.records.leftUnreadTable": {
     "status": "mt",

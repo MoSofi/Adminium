@@ -6297,7 +6297,7 @@
       "askedWaits": "Attend la levée du gel",
       "tabFiles": "Fichiers restants",
       "leftUnreadFolder": "Le dossier du projet n’a pas pu être lu.",
-      "leftUnreadGone": "Certains fichiers appartiennent à une base de données qui n’est plus connectée.",
+      "leftUnreadGone": "Les fichiers d’une base de données qui n’est plus connectée ne sont pas listés.",
       "leftUnreadDatabase": "{database} : la base de données n’a pas pu être lue.",
       "leftUnreadAside": "{database} : la table {table} n’est pas affichée dans Adminium, les fichiers joints à ses lignes ne sont donc pas listés.",
       "leftUnreadApart": "{database} : une table est tenue à part, les fichiers joints à ses lignes ne sont donc pas listés.",
@@ -6323,7 +6323,10 @@
       "leftOldest": "Le plus ancien",
       "leftNone": "Il ne reste aucun fichier inutilisé.",
       "leftShort": "La liste est peut-être incomplète. Quand Adminium ne peut pas savoir si un fichier est utilisé, il ne le liste pas.",
-      "leftMore": "Afficher plus"
+      "leftMore": "Afficher plus",
+      "leftUnreadPaused": "{database} : la base de données est en pause. Réactivez-la pour obtenir une liste.",
+      "leftStopped": "Rien n’est listé, car Adminium n’a pas pu tout lire et n’importe quelle ligne peut utiliser un fichier. Réglez ce qui bloque, ou retirez une base de données que vous n’utilisez plus, puis relancez la recherche.",
+      "leftRecord": "Appartenait à l’enregistrement {record} dans {table}, {database}"
     },
     "phone": {
       "q": "Numéro de téléphone",

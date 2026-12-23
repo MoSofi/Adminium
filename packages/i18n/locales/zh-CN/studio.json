@@ -6297,7 +6297,7 @@
       "askedWaits": "等待保留解除",
       "tabFiles": "遗留文件",
       "leftUnreadFolder": "无法读取项目文件夹。",
-      "leftUnreadGone": "部分文件属于已不再连接的数据库。",
+      "leftUnreadGone": "未列出已不再连接的数据库的文件。",
       "leftUnreadDatabase": "{database}：无法读取该数据库。",
       "leftUnreadAside": "{database}：表 {table} 不在 Adminium 中显示，因此未列出附在其行上的文件。",
       "leftUnreadApart": "{database}：有一个表单独保管，因此未列出附在其行上的文件。",
@@ -6323,7 +6323,10 @@
       "leftOldest": "最早",
       "leftNone": "没有遗留文件。",
       "leftShort": "列表可能不完整。Adminium 无法判断文件是否在使用时，不会列出该文件。",
-      "leftMore": "显示更多"
+      "leftMore": "显示更多",
+      "leftUnreadPaused": "{database}：该数据库已暂停。恢复后才能得到列表。",
+      "leftStopped": "没有列出任何文件，因为 Adminium 未能读取全部内容，而任何一行都可能使用某个文件。请解决以下问题，或移除不再使用的数据库，然后重新查找。",
+      "leftRecord": "曾属于 {database} 的 {table} 中的记录 {record}"
     },
     "phone": {
       "q": "电话号码",

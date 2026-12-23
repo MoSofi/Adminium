@@ -329,14 +329,16 @@ left exactly as it is.
 
 ### Files left behind
 
-From Adminium 0.4.15, **Record keeping → Files left behind** lists the files nothing uses any more: how
-many, how large, the oldest, and each with its name and, for a picture, a look at it. Only a Super Admin
-sees it. A file is on the list when it is at least 30 days old and no row, setting, page, waiting message,
-hold or kept copy names it. Adminium looks once a week, or when you press **Look now**, and
+From Adminium 0.4.16, **Record keeping → Files left behind** lists the files nothing uses any more: how
+many, how large, the oldest, and each with its name, the record it belonged to where that is known and, for
+a picture, a look at it. Only a Super Admin sees it. A file is on the list when it is at least 30 days old and no row, setting, page, waiting message,
+hold or kept copy names it, and when the record it was attached to is gone. Adminium looks once a week, or when you press **Look now**, and
 **never deletes them by itself**: you press **Delete these files**. That can't be undone, so each file is
-checked once more first, and one that is used again by then stays. Where Adminium can't read a place that
-could name a file (a database that is away, a table you chose not to show), it leaves the file out, and the
-page says why the list may be short.
+checked once more first, and one that is used again by then stays. Any row may use a file, so while one database or
+table can't be read, nothing is listed: the page names what is in the way, such as a paused database to resume.
+
+If a copy of this installation, such as one for trying things out, shares the same file store, don't delete files
+in the copy: both know the same files, and deleting one there takes it from the other too. Give a copy a store of its own.
 
 ## Uploading a file that belongs to no record
 

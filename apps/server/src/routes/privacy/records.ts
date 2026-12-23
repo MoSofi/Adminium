@@ -26,6 +26,7 @@
 import { RECORD_CLASS_WHILE_DAYS_MIN, type RecordClass } from '@adminium/manifest';
 import {
   HoldExistsError,
+  connectionsRepo,
   appTablesRepo,
   holdsRepo,
   isRowHeld,
@@ -848,7 +849,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       return { data: { retried: failed.size, state } };
     });
 
-    if (deps.storage !== undefined) registerFilesLeft(app, { meta, storage: deps.storage });
+    if (deps.storage !== undefined) registerFilesLeft(app, { meta, storage: deps.storage, connections: () => connectionsRepo(meta, crypto).list() });
     registerRecordsStatement(app, { meta, crypto });
   };
 }

@@ -6307,7 +6307,7 @@ export default {
       "askedWaits": "等待保留解除",
       "tabFiles": "遺留檔案",
       "leftUnreadFolder": "無法讀取專案資料夾。",
-      "leftUnreadGone": "部分檔案屬於已不再連線的資料庫。",
+      "leftUnreadGone": "未列出已不再連線的資料庫的檔案。",
       "leftUnreadDatabase": "{database}：無法讀取該資料庫。",
       "leftUnreadAside": "{database}：資料表 {table} 不在 Adminium 中顯示，因此未列出附在其列上的檔案。",
       "leftUnreadApart": "{database}：有一個資料表另行保管，因此未列出附在其列上的檔案。",
@@ -6333,7 +6333,10 @@ export default {
       "leftOldest": "最早",
       "leftNone": "沒有遺留檔案。",
       "leftShort": "清單可能不完整。Adminium 無法判斷檔案是否使用中時，不會列出該檔案。",
-      "leftMore": "顯示更多"
+      "leftMore": "顯示更多",
+      "leftUnreadPaused": "{database}：該資料庫已暫停。恢復後才能取得清單。",
+      "leftStopped": "沒有列出任何檔案，因為 Adminium 未能讀取全部內容，而任何一列都可能使用某個檔案。請解決以下問題，或移除不再使用的資料庫，然後重新尋找。",
+      "leftRecord": "曾屬於 {database} 的 {table} 中的紀錄 {record}"
     },
     "phone": {
       "q": "電話號碼",

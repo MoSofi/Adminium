@@ -15,7 +15,7 @@
  * {@link MOST} rows counts as not read.
  */
 import type { Dialect } from '@adminium/engine';
-import { sql, type Kysely, type TableMetadata } from 'kysely';
+import { sql, type Kysely, type RawBuilder, type TableMetadata } from 'kysely';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the owner's databases and the store of our own are read alike.
 type AnyDb = Kysely<any>;
@@ -48,27 +48,38 @@ export async function* fileIdsOfTable(db: AnyDb, dialect: Dialect, table: TableM
   const asText = (column: string) => (dialect === 'mysql' ? sql<string>`cast(${sql.id(column)} as char)` : sql<string>`cast(${sql.id(column)} as text)`);
   const holds = (column: string) => sql<boolean>`${asText(column)} like ${'%file_%'}`;
   const named = sql.join(columns.map((column, at) => sql`case when ${holds(column)} then ${asText(column)} end as ${sql.id(`c${String(at)}`)}`));
+  const anyHolds = sql.join(columns.map(holds), sql` or `);
   const idsOf = (rows: readonly Record<string, unknown>[]): string[] =>
     rows.flatMap((row) => columns.flatMap((_, at) => {
       const value = row[`c${String(at)}`];
       return typeof value === 'string' ? fileIdsWritten(value) : Buffer.isBuffer(value) ? fileIdsWritten(value.toString('utf8')) : [];
     }));
 
+  async function* atOnce(which: RawBuilder<unknown>): AsyncGenerator<string[]> {
+    const { rows } = await sql<Record<string, unknown>>`select ${named} from ${from} where ${which} limit ${sql.lit(MOST + 1)}`.execute(db);
+    if (rows.length > MOST) throw new Error('This table has no key to be read by, and names too many files for one answer.');
+    yield idsOf(rows);
+  }
+
   const byKey = key.length === 1 ? table.columns.find((column) => column.name === key[0]) : undefined;
   if (byKey !== undefined && PLAIN_KEY.test(typeOf(byKey.dataType))) {
     const at = sql.id(byKey.name);
-    let after: unknown;
-    for (;;) {
-      const { rows } = await sql<Record<string, unknown>>`select ${at} as k, ${named} from ${from} ${after === undefined ? sql`` : sql`where ${at} > ${after}`} order by ${at} limit ${sql.lit(PART)}`.execute(db);
-      const last = rows.at(-1)?.['k'];
-      // A key that does not come back as it is kept would skip rows: the table is asked in one statement instead.
-      if (rows.length > 0 && (last === null || last === undefined || (typeof last === 'number' && !Number.isSafeInteger(last)) || last === after)) break;
+    // The key is the one the table had when it was last looked at, so two rows may share it by now: each part
+    // begins with the key the last one ended on, and one that ends where another did gets no further.
+    const ends = new Set<unknown>();
+    for (let after: unknown; ; ) {
+      const { rows } = await sql<Record<string, unknown>>`select ${at} as k, ${named} from ${from} ${after === undefined ? sql`` : sql`where ${at} >= ${after}`} order by ${at} limit ${sql.lit(PART)}`.execute(db);
       yield idsOf(rows);
-      if (rows.length < PART) return;
+      if (rows.length < PART) {
+        // Rows with no key come last for some, and are no `>=` of anything.
+        if (after !== undefined) yield* atOnce(sql`${at} is null and (${anyHolds})`);
+        return;
+      }
+      const last = rows.at(-1)!['k'];
+      if (last === null || last === undefined || (typeof last === 'number' && !Number.isSafeInteger(last)) || ends.has(last)) break;
+      ends.add(last);
       after = last;
     }
   }
-  const { rows } = await sql<Record<string, unknown>>`select ${named} from ${from} where ${sql.join(columns.map(holds), sql` or `)} limit ${sql.lit(MOST + 1)}`.execute(db);
-  if (rows.length > MOST) throw new Error('This table has no key to be read by, and names too many files for one answer.');
-  yield idsOf(rows);
+  yield* atOnce(anyHolds);
 }

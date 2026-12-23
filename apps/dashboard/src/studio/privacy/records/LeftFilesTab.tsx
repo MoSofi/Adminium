@@ -3,8 +3,9 @@
  * "Files left behind": files in Adminium's storage that nothing names any
  * more, for a Super Admin. Adminium lists them and never deletes one by
  * itself. The look runs in the background, once a week and when asked for
- * here; opening the page only reads what the last one found. What could not be
- * read is said, since the list may be short because of it.
+ * here; opening the page only reads what the last one found. While a database
+ * or a table can't be read nothing is listed, and the page names what is in
+ * the way.
  */
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { File as FileIcon, Info, RefreshCw, Trash2 } from 'lucide-react';
@@ -24,7 +25,9 @@ const CARD = 'rounded-[14px] border border-border bg-surface shadow-[var(--shado
 function unreadWords(one: LeftUnread): string {
   const names = { database: one.database ?? '', table: one.table ?? '' };
   if (one.kind === 'folder') return t('studio:privacy.records.leftUnreadFolder', 'The project’s folder couldn’t be read.');
-  if (one.kind === 'database') return one.database === null ? t('studio:privacy.records.leftUnreadGone', 'Some files belong to a database that is no longer connected.') : t('studio:privacy.records.leftUnreadDatabase', '{database}: the database couldn’t be read.', names);
+  if (one.kind === 'removed') return t('studio:privacy.records.leftUnreadGone', 'Files of a database that is no longer connected aren’t listed.');
+  if (one.kind === 'paused') return t('studio:privacy.records.leftUnreadPaused', '{database}: the database is paused. Resume it to get a list.', names);
+  if (one.kind === 'database') return t('studio:privacy.records.leftUnreadDatabase', '{database}: the database couldn’t be read.', names);
   if (one.kind === 'set-aside') return t('studio:privacy.records.leftUnreadAside', '{database}: the table {table} isn’t shown in Adminium, so files attached to its rows aren’t listed.', names);
   if (one.kind === 'apart') return t('studio:privacy.records.leftUnreadApart', '{database}: a table is kept apart, so files attached to its rows aren’t listed.', names);
   return t('studio:privacy.records.leftUnreadTable', '{database}: the table {table} couldn’t be read.', names);
@@ -113,7 +116,8 @@ export function LeftFilesTab(): ReactNode {
   if (left === undefined) return <Skeleton className="h-40 rounded-[14px]" />;
   const busy = left.state === 'looking' || left.state === 'deleting';
   const list = pages.data?.pages.flatMap((page) => page.list) ?? [];
-  const reasons = [...new Set(left.unread.map(unreadWords))];
+  const inTheWay = left.unread.filter((one) => ['database', 'paused', 'table', 'folder'].includes(one.kind));
+  const reasons = [...new Set((left.stopped ? inTheWay : left.unread).map(unreadWords))];
 
   return (
     <>
@@ -157,13 +161,17 @@ export function LeftFilesTab(): ReactNode {
             </Button>
           </div>
         ) : null}
-        {left.state === 'looked' && left.files === 0 ? <p className="border-t border-border pt-3.5 text-[13px] font-semibold">{t('studio:privacy.records.leftNone', 'No files are left behind.')}</p> : null}
+        {left.state === 'looked' && left.files === 0 && !left.stopped ? <p className="border-t border-border pt-3.5 text-[13px] font-semibold">{t('studio:privacy.records.leftNone', 'No files are left behind.')}</p> : null}
       </section>
       {left.state === 'looked' && reasons.length > 0 ? (
         <div role="note" className="flex items-start gap-2.5 rounded-[12px] bg-info-soft px-3.5 py-[11px] text-fg">
           <Info aria-hidden className="mt-px size-[17px] shrink-0 text-info" />
           <div className="text-[13px] leading-normal [text-wrap:pretty]">
-            <p className="font-semibold">{t('studio:privacy.records.leftShort', 'The list may be short. Where Adminium can’t tell whether a file is used, it leaves the file out.')}</p>
+            <p className="font-semibold">
+              {left.stopped
+                ? t('studio:privacy.records.leftStopped', 'Nothing is listed, because Adminium couldn’t read everything and any row may use a file. Put right what is in the way, or remove a database you no longer use, then look again.')
+                : t('studio:privacy.records.leftShort', 'The list may be short. Where Adminium can’t tell whether a file is used, it leaves the file out.')}
+            </p>
             <ul className="mt-1 list-disc ps-4">
               {reasons.map((reason) => (
                 <li key={reason}>{reason}</li>
@@ -185,6 +193,9 @@ export function LeftFilesTab(): ReactNode {
                   <span className="block text-[11.5px] text-fg-subtle">
                     {formatBytes(file.bytes)} · {dayWords(file.at)}
                   </span>
+                  {file.record === null ? null : (
+                    <span className="block truncate text-[11.5px] text-fg-subtle">{t('studio:privacy.records.leftRecord', 'Belonged to record {record} in {table}, {database}', { record: file.record.label, table: file.record.table, database: file.record.database })}</span>
+                  )}
                 </span>
               </li>
             ))}

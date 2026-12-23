@@ -54,7 +54,7 @@ let classes = base();
 let sweep: SweepReport = { state: 'ran', at: NEXT - 86_400_000, reason: null, classes: {} };
 let actions: string[] = [];
 let roles = ['record-keeper'];
-const noneLeft: LeftFiles = { look: null, state: 'never', at: null, files: 0, bytes: 0, oldest: null, unread: [], gone: null, list: [], next: null };
+const noneLeft: LeftFiles = { look: null, state: 'never', at: null, files: 0, bytes: 0, oldest: null, stopped: false, unread: [], gone: null, list: [], next: null };
 let left: LeftFiles = noneLeft;
 let holds: Record<string, unknown>[] = [];
 let asked: Record<string, unknown>[] | undefined;
@@ -487,14 +487,15 @@ describe('files left behind', () => {
     files: 3,
     bytes: 4_000,
     oldest: new Date('2026-08-02T10:00:00').getTime(),
+    stopped: false,
     unread: [
-      { kind: 'database', database: 'Shop', table: null },
-      { kind: 'table', database: 'Office', table: 'letters' },
+      { kind: 'removed', database: null, table: null },
+      { kind: 'set-aside', database: 'Office', table: 'letters' },
     ],
     gone: null,
     list: [
-      { id: 'file_1', name: 'passport.png', mime: 'image/png', bytes: 1_000, at: NEXT, picture: '/api/v1/files/file_1/content?inline=true' },
-      { id: 'file_2', name: 'offer.pdf', mime: 'application/pdf', bytes: 2_000, at: NEXT, picture: null },
+      { id: 'file_1', name: 'passport.png', mime: 'image/png', bytes: 1_000, at: NEXT, picture: '/api/v1/files/file_1/content?inline=true', record: { database: 'Office', table: 'people', label: 'Noa' } },
+      { id: 'file_2', name: 'offer.pdf', mime: 'application/pdf', bytes: 2_000, at: NEXT, picture: null, record: null },
     ],
     next: null,
   };
@@ -528,8 +529,24 @@ describe('files left behind', () => {
     expect(screen.getByText('passport.png')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open passport.png' }).getAttribute('href')).toBe('/api/v1/files/file_1/content?inline=true');
     expect(screen.queryByRole('link', { name: 'Open offer.pdf' })).toBeNull();
-    expect(screen.getByText('Shop: the database couldn\u2019t be read.')).toBeTruthy();
+    expect(screen.getAllByText(/^Belonged to record/).map((one) => one.textContent)).toEqual(['Belonged to record Noa in people, Office']);
+    expect(screen.getByText(/The list may be short/)).toBeTruthy();
+    expect(screen.getByText('Files of a database that is no longer connected aren\u2019t listed.')).toBeTruthy();
+    expect(screen.getByText(/^Office: the table letters isn\u2019t shown/)).toBeTruthy();
+  });
+
+  it('lists nothing while a database is paused, and says which', async () => {
+    actions = ['privacy.records'];
+    roles = ['super-admin'];
+    left = { ...listed, files: 0, bytes: 0, oldest: null, list: [], stopped: true, unread: [{ kind: 'paused', database: 'Shop', table: null }, { kind: 'table', database: 'Office', table: 'letters' }, { kind: 'removed', database: null, table: null }] };
+    await renderPage(PATH);
+    expect(await screen.findByText(/Nothing is listed, because Adminium couldn\u2019t read everything/)).toBeTruthy();
+    expect(screen.getByText('Shop: the database is paused. Resume it to get a list.')).toBeTruthy();
     expect(screen.getByText('Office: the table letters couldn\u2019t be read.')).toBeTruthy();
+    // Only what is in the way.
+    expect(screen.queryByText(/no longer connected/)).toBeNull();
+    expect(screen.queryByText('No files are left behind.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete these files' })).toBeNull();
   });
 
   it('deletes only once the person has read that it can\u2019t be undone', async () => {

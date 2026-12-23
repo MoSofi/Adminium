@@ -3063,7 +3063,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (run.clean > 0 || run.found > 0 || run.passed > 0 || run.skipped > 0 || run.stopped) app.log.info(run, 'files rescan');
   }, { jitterMs: 60_000 });
   // Files nothing names any more: looked for once a week, and deleted only when a Super Admin says so (`files/left`).
-  registerLeftFilesJobs(jobs.registry, { meta, manager, storage, projectRoot, secret: env.ADMINIUM_SECRET });
+  registerLeftFilesJobs(jobs.registry, { meta, manager, storage, projectRoot, dataDir: env.ADMINIUM_DATA_DIR, secret: env.ADMINIUM_SECRET });
   jobs.scheduler.registerSchedule(LEFT_FILES_SCHEDULE, LEFT_FILES_CRON, async () => void (await askForLook({ meta }, (job) => jobs.enqueue(job), Date.now())), { jitterMs: 600_000 });
   jobs.scheduler.registerSchedule(PRIVACY_EXPORTS_SWEEP_NAME, PRIVACY_EXPORTS_SWEEP_CRON, async () => {
     // A download of somebody on hold stays. If who that is cannot be read, none goes this run.

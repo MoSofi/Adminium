@@ -6307,7 +6307,7 @@ export default {
       "askedWaits": "Wartet auf die Sperre",
       "tabFiles": "Übrig gebliebene Dateien",
       "leftUnreadFolder": "Der Ordner des Projekts konnte nicht gelesen werden.",
-      "leftUnreadGone": "Einige Dateien gehören zu einer Datenbank, die nicht mehr verbunden ist.",
+      "leftUnreadGone": "Dateien einer Datenbank, die nicht mehr verbunden ist, sind nicht aufgeführt.",
       "leftUnreadDatabase": "{database}: Die Datenbank konnte nicht gelesen werden.",
       "leftUnreadAside": "{database}: Die Tabelle {table} wird in Adminium nicht angezeigt, daher fehlen hier die Dateien an ihren Zeilen.",
       "leftUnreadApart": "{database}: Eine Tabelle wird getrennt gehalten, daher fehlen hier die Dateien an ihren Zeilen.",
@@ -6333,7 +6333,10 @@ export default {
       "leftOldest": "Älteste",
       "leftNone": "Es sind keine Dateien übrig geblieben.",
       "leftShort": "Die Liste ist vielleicht nicht vollständig. Wo Adminium nicht feststellen kann, ob eine Datei verwendet wird, führt es sie nicht auf.",
-      "leftMore": "Mehr anzeigen"
+      "leftMore": "Mehr anzeigen",
+      "leftUnreadPaused": "{database}: Die Datenbank ist pausiert. Setzen Sie sie fort, um eine Liste zu bekommen.",
+      "leftStopped": "Es ist nichts aufgeführt, weil Adminium nicht alles lesen konnte und jede Zeile eine Datei verwenden kann. Beheben Sie, was im Weg ist, oder entfernen Sie eine Datenbank, die Sie nicht mehr brauchen, und suchen Sie noch einmal.",
+      "leftRecord": "Gehörte zum Datensatz {record} in {table}, {database}"
     },
     "phone": {
       "q": "Telefonnummer",

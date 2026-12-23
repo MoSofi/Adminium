@@ -11,7 +11,7 @@
  * A Super Admin's alone, signed in: a file's name may be a person's, and a
  * deletion cannot be undone.
  */
-import { filesRepo, leftFilesRepo, usersRepo, LEFT_LOOK_STATES, LEFT_UNREAD_KINDS, type EnqueueJobInput, type LeftFile, type MetaDb } from '@adminium/meta';
+import { filesRepo, leftFilesRepo, usersRepo, LEFT_IN_THE_WAY, LEFT_LOOK_STATES, LEFT_UNREAD_KINDS, type EnqueueJobInput, type LeftFile, type MetaDb } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -36,10 +36,15 @@ const reply = z.object({
     files: z.number(),
     bytes: z.number(),
     oldest: z.number().nullable(),
+    /** Something could not be read (`unread` says what), so nothing is listed. */
+    stopped: z.boolean(),
     unread: z.array(z.object({ kind: z.enum(LEFT_UNREAD_KINDS), database: z.string().nullable(), table: z.string().nullable() })),
     /** The last deletion of what this look found. */
     gone: z.object({ at: z.number(), files: z.number(), bytes: z.number(), kept: z.number() }).nullable(),
-    list: z.array(z.object({ id: z.string(), name: z.string(), mime: z.string(), bytes: z.number(), at: z.number(), picture: z.string().nullable() })),
+    list: z.array(z.object({ id: z.string(), name: z.string(), mime: z.string(), bytes: z.number(), at: z.number(), picture: z.string().nullable(),
+        /** The record it was attached to, where that is known. */
+        record: z.object({ database: z.string(), table: z.string(), label: z.string() }).nullable(),
+      })),
     next: z.string().nullable(),
   }),
 });
@@ -50,6 +55,7 @@ const pictureOf = (file: LeftFile): string | null =>
 export interface FilesLeftDeps {
   meta: MetaDb;
   storage: FileStore;
+  connections: () => Promise<readonly { id: string; name: string }[]>;
 }
 
 export function registerFilesLeft(instance: FastifyInstance, deps: FilesLeftDeps): void {
@@ -69,16 +75,22 @@ export function registerFilesLeft(instance: FastifyInstance, deps: FilesLeftDeps
     { preHandler: guard, config: { audit: auditExempt('reading which files are left behind changes nothing') }, schema: { querystring: z.object({ after: z.string().max(64).optional() }), response: { 200: reply } } },
     async (request) => {
       const look = await repo.latest();
-      if (look === null) return { data: { look: null, state: 'never' as const, at: null, files: 0, bytes: 0, oldest: null, unread: [], gone: null, list: [], next: null } };
+      if (look === null) return { data: { look: null, state: 'never' as const, at: null, files: 0, bytes: 0, oldest: null, stopped: false, unread: [], gone: null, list: [], next: null } };
       const totals = await repo.totals(look.id);
       const page = await repo.page(look.id, request.query.after ?? null, PAGE + 1);
-      const list = page.slice(0, PAGE).map((file) => ({ id: file.id, name: file.filename, mime: file.mime, bytes: file.sizeBytes, at: file.createdAt, picture: pictureOf(file) }));
+      const names = new Map((await deps.connections()).map((one) => [one.id, one.name]));
+      const recordOf = ({ record }: LeftFile) => {
+        const database = record === null ? undefined : names.get(record.connectionId);
+        return record === null || database === undefined ? null : { database, table: record.table.slice(record.table.lastIndexOf('.') + 1), label: record.label };
+      };
+      const list = page.slice(0, PAGE).map((file) => ({ id: file.id, name: file.filename, mime: file.mime, bytes: file.sizeBytes, at: file.createdAt, picture: pictureOf(file), record: recordOf(file) }));
       return {
         data: {
           look: look.id,
           state: look.state,
           at: look.finishedAt,
           ...totals,
+          stopped: look.unread.some((one) => LEFT_IN_THE_WAY.has(one.kind)),
           unread: look.unread,
           gone: look.goneAt === null ? null : { at: look.goneAt, files: look.goneFiles, bytes: look.goneBytes, kept: look.keptFiles },
           list,

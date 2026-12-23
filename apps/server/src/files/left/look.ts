@@ -12,23 +12,25 @@
  *    to show;
  *  - the project's own folder;
  *  - a hold on the row the file is attached to, or on whoever uploaded it;
- *  - the row it is attached to, where a page shows such a row's attachments:
- *    there no column names it, and it is shown all the same.
+ *  - the row it is attached to, for as long as that row stands: a file may be
+ *    a record's with no column naming it, whatever its pages show.
  *
- * WHEN UNSURE, NOT LISTED. What could not be read is written down, and no file
- * it could name is on the list: a database that did not answer keeps every file
- * made for it, and every file made for none.
+ * WHEN UNSURE, NOTHING. Any row anywhere may name any file, so one database or
+ * table that cannot be read empties the whole list, and what is in the way is
+ * written down for the page to say. A file attached to a row of a table that
+ * is read, but whose rows cannot be asked for, is left out by itself.
  *
  * Never on it: a file younger than {@link LEFT_AFTER_MS}, an upload nothing has
  * taken yet (its own sweep bins it), one in the bin, one of the Files page's
  * library, one of a table kept apart, and the kinds Adminium clears away itself
  * (exports, labels, package copies, a stranger's upload).
  */
-import { readdir, readFile, stat } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { createReadStream } from 'node:fs';
+import { readdir, realpath, stat } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 
 import { parseDatabaseModel } from '@adminium/engine';
-import { META_TABLE_NAMES, auditEntityKeyPart, connectionsRepo, filesRepo, holdsRepo, isRowHeld, overridesRepo, snapshotsRepo, type Connection, type FileKind, type LeftUnread, type MetaDb, type StoredFile } from '@adminium/meta';
+import { AUDIT_ENTITY_KEY_MAX, LEFT_IN_THE_WAY, META_TABLE_NAMES, auditEntityKeyPart, connectionsRepo, filesRepo, holdsRepo, isRowHeld, overridesRepo, snapshotsRepo, type Connection, type FileKind, type LeftUnread, type MetaDb, type StoredFile } from '@adminium/meta';
 import { sql, type Kysely, type TableMetadata } from 'kysely';
 
 import { addOnTablesFor } from '../../apps/add-on-tables.js';
@@ -39,7 +41,6 @@ import { SnapshotView, type ResolvedTable } from '../../crud/identifiers.js';
 import { fetchByPk, parseRecordId } from '../../crud/records.js';
 import { EMAIL_SEND_JOB_KIND, emailEnvelopeKey } from '../../email/send.js';
 import { openText, SMS_SEND_JOB_KIND } from '../../sms/send/job.js';
-import { tablesShowingAttachments } from '../column-blocks.js';
 import { fileIdsOfTable, fileIdsWritten } from './scan.js';
 
 /** A file is left alone this long after it was made. */
@@ -67,10 +68,14 @@ export interface LeftFilesDeps {
   secret: string;
   /** The project's own folder, where there is one. */
   projectRoot?: string | null | undefined;
+  /** Where this server keeps its own store and the files themselves: never read as part of the project. */
+  dataDir?: string | undefined;
 }
 
 export interface LeftFilesFound {
   files: string[];
+  /** Something could not be read, so nothing is listed. */
+  stopped: boolean;
   unread: LeftUnread[];
 }
 
@@ -89,7 +94,10 @@ export async function filesLeft(deps: LeftFilesDeps, input: { now: number; among
     after = page.at(-1)!.id;
   }
   const unread: LeftUnread[] = [];
-  const done = (): LeftFilesFound => ({ files: [...left.keys()].sort(), unread });
+  const done = (): LeftFilesFound => {
+    const stopped = unread.some((one) => LEFT_IN_THE_WAY.has(one.kind));
+    return { files: stopped ? [] : [...left.keys()].sort(), stopped, unread };
+  };
   const named = (ids: readonly string[]): void => {
     for (const id of ids) left.delete(id);
     input.signal?.throwIfAborted();
@@ -106,35 +114,38 @@ export async function filesLeft(deps: LeftFilesDeps, input: { now: number; among
   await inSealedMessages(deps, named);
   if (deps.projectRoot !== undefined && deps.projectRoot !== null) {
     try {
-      await inFolder(deps.projectRoot, named);
+      await inFolder(deps.projectRoot, deps.dataDir, named);
     } catch (error) {
       if (input.signal?.aborted === true) throw error;
       unread.push({ kind: 'folder', database: null, table: null });
-      left.clear();
     }
   }
 
   const connections = await connectionsRepo(meta, NO_SECRETS).list();
   for (const connection of connections) {
     if (left.size === 0) break;
-    // Files made for this database, and those made for none.
-    const theirs = (): StoredFile[] => [...left.values()].filter((file) => file.entityConnectionId === connection.id || file.entityConnectionId === null);
-    const drop = (some: readonly StoredFile[]): void => some.forEach((file) => left.delete(file.id));
+    const theirs = [...left.values()].filter((file) => file.entityConnectionId === connection.id);
+    // A schema kept as a file has no rows: none names a file, and none can be asked for.
+    if (connection.sourceKind !== 'dsn') {
+      for (const file of theirs) left.delete(file.id);
+      continue;
+    }
+    if (connection.disabled) {
+      unread.push({ kind: 'paused', database: connection.name, table: null });
+      continue;
+    }
     try {
-      const missed = await inDatabase(deps, connection, named, input.signal);
-      unread.push(...missed);
-      if (missed.length > 0) drop(theirs());
-      else drop(await stillShown(deps, connection, theirs(), unread));
+      unread.push(...(await inDatabase(deps, connection, named, input.signal)));
+      for (const file of await stillAttached(deps, connection, theirs.filter((one) => left.has(one.id)), unread)) left.delete(file.id);
     } catch (error) {
       if (input.signal?.aborted === true) throw error;
       unread.push({ kind: 'database', database: connection.name, table: null });
-      drop(theirs());
     }
   }
-  // Made for a database that is no longer connected: it may stand somewhere, and its rows name them.
+  // Made for a database that is no longer connected: its rows may stand somewhere, and cannot be asked for.
   const known = new Set(connections.map((connection) => connection.id));
   const away = [...left.values()].filter((file) => file.entityConnectionId !== null && !known.has(file.entityConnectionId));
-  if (away.length > 0) unread.push({ kind: 'database', database: null, table: null });
+  if (away.length > 0) unread.push({ kind: 'removed', database: null, table: null });
   for (const file of away) left.delete(file.id);
   return done();
 }
@@ -180,19 +191,42 @@ async function inSealedMessages(deps: LeftFilesDeps, named: (ids: readonly strin
   }
 }
 
-/** Folders nobody writes a file's name into by hand, and files that are no text. */
-const PASSED_BY: ReadonlySet<string> = new Set(['node_modules', '.git', 'dist', 'build', '.turbo', '.cache']);
-const TEXT_FILES: ReadonlySet<string> = new Set(['.json', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.css', '.html', '.md', '.mdx', '.txt', '.svg', '.yml', '.yaml', '.toml', '.sql', '.vue', '.svelte', '.astro']);
+/** Folders that hold other people's code, and what Git keeps. */
+const PASSED_BY: ReadonlySet<string> = new Set(['node_modules', '.git']);
+/** Files that are no text: pictures, sound, film, fonts, archives, programs, databases; and logs, which say what was and keep nothing. */
+const NO_TEXT_FILE =
+  /\.(?:png|jpe?g|gif|webp|avif|heic|bmp|tiff?|ico|icns|psd|mp3|m4a|aac|wav|ogg|oga|opus|flac|mp4|m4v|mov|webm|avi|mkv|woff2?|ttf|otf|eot|zip|gz|tgz|bz2|xz|zst|7z|rar|tar|jar|exe|dll|so|dylib|node|wasm|db|sqlite3?|(?:db|sqlite3?)-(?:wal|shm|journal)|log)$/i;
+/** Characters of a part that may hold the beginning of an id its end is not in. */
+const CARRIED = 64;
 
-async function inFolder(root: string, named: (ids: readonly string[]) => void): Promise<void> {
-  for (const entry of await readdir(root, { withFileTypes: true })) {
-    const path = join(root, entry.name);
-    if (entry.isDirectory()) {
-      if (!PASSED_BY.has(entry.name)) await inFolder(path, named);
-    } else if (entry.isFile() && TEXT_FILES.has(extname(entry.name).toLowerCase()) && (await stat(path)).size <= 16 * 1_048_576) {
-      named(fileIdsWritten(await readFile(path, 'utf8')));
+/** What the project's folder names: every file of it, of any size, read in parts. */
+async function inFolder(root: string, dataDir: string | undefined, named: (ids: readonly string[]) => void): Promise<void> {
+  const seen = new Set<string>();
+  if (dataDir !== undefined) seen.add(await realpath(dataDir).catch(() => resolve(dataDir)));
+  const walk = async (folder: string): Promise<void> => {
+    const place = await realpath(folder);
+    if (seen.has(place)) return;
+    seen.add(place);
+    for (const entry of await readdir(folder)) {
+      if (PASSED_BY.has(entry)) continue;
+      const path = join(folder, entry);
+      // A link to nothing, or a file deleted this moment, names nothing.
+      const kind = await stat(path).catch((error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+        throw error;
+      });
+      if (kind?.isDirectory() === true) await walk(path);
+      else if (kind?.isFile() === true && !NO_TEXT_FILE.test(entry)) {
+        let carried = '';
+        for await (const part of createReadStream(path, { encoding: 'latin1' })) {
+          const text = carried + (part as string);
+          named(fileIdsWritten(text));
+          carried = text.slice(-CARRIED);
+        }
+      }
     }
-  }
+  };
+  await walk(root);
 }
 
 /** Names of tables as a file's row keeps them. */
@@ -202,23 +236,29 @@ const partsOf = (table: { id: string; name: string }): string[] => [auditEntityK
 async function inDatabase(deps: LeftFilesDeps, connection: Connection, named: (ids: readonly string[]) => void, signal: AbortSignal | undefined): Promise<LeftUnread[]> {
   const { db, dialect } = await deps.manager.data(connection.id);
   const source = db as unknown as Kysely<SourceDatabase>;
+  // One connected and not read yet has rows all the same.
   const snapshot = await snapshotsRepo(deps.meta).latest(connection.id);
-  if (snapshot === null) throw new Error('This database was never read.');
-  const model = parseDatabaseModel(snapshot.schema);
-  const schemas = new Set(model.tables.map((table) => table.schema ?? 'public'));
+  const model = snapshot === null ? null : parseDatabaseModel(snapshot.schema);
   const missed: LeftUnread[] = [];
   for (const table of await tablesThere(source)) {
-    const read = model.tables.find((one) => one.name === table.name && (dialect !== 'postgres' || (one.schema ?? 'public') === (table.schema ?? 'public')));
+    const read = model?.tables.find((one) => one.name === table.name && (dialect !== 'postgres' || (one.schema ?? 'public') === (table.schema ?? 'public')));
     try {
       for await (const ids of fileIdsOfTable(source, dialect, table, read?.primaryKey ?? [])) named(ids);
     } catch {
       signal?.throwIfAborted();
-      // Another program's schema, closed to this account: nothing of Adminium's was ever written there.
-      if (dialect === 'postgres' && read === undefined && !schemas.has(table.schema ?? 'public')) continue;
-      missed.push({ kind: 'table', database: connection.name, table: table.name });
+      missed.push({ kind: 'table', database: connection.name, table: dialect === 'postgres' && (table.schema ?? 'public') !== 'public' ? `${table.schema!}.${table.name}` : table.name });
     }
   }
   return missed;
+}
+
+/** Whether the row of this key is there. One that cannot be asked for counts as there. */
+async function rowStands(db: Kysely<SourceDatabase>, table: ResolvedTable, key: string): Promise<boolean> {
+  try {
+    return (await fetchByPk(db, table, parseRecordId(table, key))) !== undefined;
+  } catch {
+    return true;
+  }
 }
 
 /** The tables that stand in a database now, but for Adminium's own. */
@@ -227,18 +267,18 @@ async function tablesThere(db: Kysely<SourceDatabase>): Promise<TableMetadata[]>
   return (await db.introspection.getTables()).filter((table) => !table.isView && !ours.has(table.name));
 }
 
-/** Of these files, attached to rows, those that a page still shows or a removed row would bring back, or that nothing can be told of. */
-async function stillShown(deps: LeftFilesDeps, connection: Connection, files: readonly StoredFile[], unread: LeftUnread[]): Promise<StoredFile[]> {
-  const attached = files.filter((file) => file.entityConnectionId === connection.id && file.entityTable !== null && file.entityId !== null);
-  if (attached.length === 0) return [];
+/** Of these files, all of one database, those whose row stands or was removed and is kept, or whose row cannot be asked for. */
+async function stillAttached(deps: LeftFilesDeps, connection: Connection, files: readonly StoredFile[], unread: LeftUnread[]): Promise<StoredFile[]> {
+  if (files.length === 0) return [];
   const { meta } = deps;
   const { db } = await deps.manager.data(connection.id);
   const source = db as unknown as Kysely<SourceDatabase>;
-  const model = parseDatabaseModel((await snapshotsRepo(meta).latest(connection.id))!.schema);
+  const snapshot = await snapshotsRepo(meta).latest(connection.id);
+  if (snapshot === null) return [...files];
+  const model = parseDatabaseModel(snapshot.schema);
   const active = await overridesRepo(meta).listForConnection(connection.id, { status: 'active' });
   const view = new SnapshotView(connection.id, applyOverrides(model, active, { addOnTables: await addOnTablesFor(meta, connection.id, model) }));
   const real = await tablesThere(source);
-  const showing = await tablesShowingAttachments(meta, connection.id);
   const out: StoredFile[] = [];
   const said = new Set<string>();
   const cannotTell = (kind: 'apart' | 'set-aside', table: string): void => {
@@ -246,8 +286,13 @@ async function stillShown(deps: LeftFilesDeps, connection: Connection, files: re
     said.add(`${kind}/${table}`);
     unread.push({ kind, database: connection.name, table });
   };
-  for (const file of attached) {
-    const found = view.model.tables.find((table) => partsOf(table).includes(file.entityTable!));
+  for (const file of files) {
+    // A key too long to be kept whole finds no row, though it may stand.
+    if (file.entityTable === null || file.entityId === null || file.entityId.length >= AUDIT_ENTITY_KEY_MAX) {
+      out.push(file);
+      continue;
+    }
+    const found = view.model.tables.find((table) => partsOf(table).includes(file.entityTable as string));
     if (found !== undefined && (found.special !== undefined || found.private === true)) {
       cannotTell('apart', found.name);
       out.push(file);
@@ -261,15 +306,15 @@ async function stillShown(deps: LeftFilesDeps, connection: Connection, files: re
     }
     if (table === null) {
       // Dropped with its rows, or there and only not read?
-      const bare = file.entityTable!.slice(file.entityTable!.lastIndexOf('.') + 1);
+      const bare = file.entityTable.slice(file.entityTable.lastIndexOf('.') + 1);
       const there = real.find((one) => auditEntityKeyPart(one.name) === bare || auditEntityKeyPart(one.name) === file.entityTable);
       if (there === undefined) continue;
       cannotTell('set-aside', there.name);
       out.push(file);
       continue;
     }
-    const removed = await meta.db.selectFrom('adminium_removed_rows').select('id').where('connectionId', '=', connection.id).where('entityTable', 'in', partsOf(table)).where('entityId', '=', file.entityId!).limit(1).executeTakeFirst();
-    if (removed !== undefined || (showing.has(table.id) && (await fetchByPk(source, table, parseRecordId(table, file.entityId!))) !== undefined)) out.push(file);
+    const removed = await meta.db.selectFrom('adminium_removed_rows').select('id').where('connectionId', '=', connection.id).where('entityTable', 'in', partsOf(table)).where('entityId', '=', file.entityId).limit(1).executeTakeFirst();
+    if (removed !== undefined || (await rowStands(source, table, file.entityId))) out.push(file);
   }
   return out;
 }

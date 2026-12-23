@@ -6307,7 +6307,7 @@ export default {
       "askedWaits": "Čeká na zrušení blokace",
       "tabFiles": "Zbylé soubory",
       "leftUnreadFolder": "Složku projektu se nepodařilo přečíst.",
-      "leftUnreadGone": "Některé soubory patří k databázi, která už není připojená.",
+      "leftUnreadGone": "Soubory databáze, která už není připojená, tu nejsou.",
       "leftUnreadDatabase": "{database}: databázi se nepodařilo přečíst.",
       "leftUnreadAside": "{database}: tabulka {table} se v Adminiu nezobrazuje, soubory u jejích řádků tu proto nejsou.",
       "leftUnreadApart": "{database}: jedna tabulka se vede odděleně, soubory u jejích řádků tu proto nejsou.",
@@ -6333,7 +6333,10 @@ export default {
       "leftOldest": "Nejstarší",
       "leftNone": "Žádné soubory nezbyly.",
       "leftShort": "Seznam možná není úplný. Kde Adminium nepozná, jestli se soubor používá, soubor neuvede.",
-      "leftMore": "Zobrazit další"
+      "leftMore": "Zobrazit další",
+      "leftUnreadPaused": "{database}: databáze je pozastavená. Obnovte ji, abyste dostali seznam.",
+      "leftStopped": "Nic tu není, protože Adminium nemohlo přečíst všechno a soubor může používat kterýkoli řádek. Odstraňte, co překáží, nebo odeberte databázi, kterou už nepoužíváte, a hledejte znovu.",
+      "leftRecord": "Patřil k záznamu {record} v tabulce {table}, {database}"
     },
     "phone": {
       "q": "Telefonní číslo",

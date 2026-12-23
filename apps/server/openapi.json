@@ -175856,6 +175856,9 @@
                             "null"
                           ]
                         },
+                        "stopped": {
+                          "type": "boolean"
+                        },
                         "unread": {
                           "type": "array",
                           "items": {
@@ -175865,10 +175868,12 @@
                                 "type": "string",
                                 "enum": [
                                   "database",
+                                  "paused",
                                   "table",
+                                  "folder",
+                                  "removed",
                                   "set-aside",
-                                  "apart",
-                                  "folder"
+                                  "apart"
                                 ]
                               },
                               "database": {
@@ -175948,6 +175953,33 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "record": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "database": {
+                                        "type": "string"
+                                      },
+                                      "table": {
+                                        "type": "string"
+                                      },
+                                      "label": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "database",
+                                      "table",
+                                      "label"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -175956,7 +175988,8 @@
                               "mime",
                               "bytes",
                               "at",
-                              "picture"
+                              "picture",
+                              "record"
                             ],
                             "additionalProperties": false
                           }
@@ -175975,6 +176008,7 @@
                         "files",
                         "bytes",
                         "oldest",
+                        "stopped",
                         "unread",
                         "gone",
                         "list",

@@ -6297,7 +6297,7 @@
       "askedWaits": "Venter på tilbageholdelsen",
       "tabFiles": "Efterladte filer",
       "leftUnreadFolder": "Projektets mappe kunne ikke læses.",
-      "leftUnreadGone": "Nogle filer hører til en database, der ikke længere er tilsluttet.",
+      "leftUnreadGone": "Filer fra en database, der ikke længere er tilsluttet, er ikke med.",
       "leftUnreadDatabase": "{database}: Databasen kunne ikke læses.",
       "leftUnreadAside": "{database}: Tabellen {table} vises ikke i Adminium, så filer knyttet til dens rækker er ikke med.",
       "leftUnreadApart": "{database}: En tabel holdes adskilt, så filer knyttet til dens rækker er ikke med.",
@@ -6323,7 +6323,10 @@
       "leftOldest": "Ældste",
       "leftNone": "Der er ingen efterladte filer.",
       "leftShort": "Listen er måske ikke fuldstændig. Hvor Adminium ikke kan se, om en fil er i brug, er den ikke med.",
-      "leftMore": "Vis flere"
+      "leftMore": "Vis flere",
+      "leftUnreadPaused": "{database}: Databasen er sat på pause. Genoptag den for at få en liste.",
+      "leftStopped": "Intet er på listen, fordi Adminium ikke kunne læse alt, og enhver række kan bruge en fil. Ret det, der er i vejen, eller fjern en database, du ikke længere bruger, og led så igen.",
+      "leftRecord": "Hørte til posten {record} i {table}, {database}"
     },
     "phone": {
       "q": "Telefonnummer",
