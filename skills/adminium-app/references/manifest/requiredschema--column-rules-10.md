@@ -119,4 +119,4 @@ Up to 50,000 rows follow one changed row, all in its own save: nobody reads some
 others not. When each of them works out a value of its own from what it takes (an amount from its own
 quantity), the most is 10,000, since each is then written by itself. More refuse the whole write,
 `409` `FOLLOW_TOO_MANY` (`details.table`, `details.count`), rather than leave some behind; somebody who may
-not read the followers is told only that they are too many. Before Adminium 0.4.13 the most was 500.
+not read the followers is told only that they are too many. Before Adminium 0.4.14 the most was 500.

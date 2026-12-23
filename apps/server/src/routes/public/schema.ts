@@ -663,7 +663,7 @@ export const PUBLIC_ERROR_CODES = [
    * `already-a-member`, `service-away`, `not-now`, `not-supported`,
    * `same-plan`, `not-an-upgrade`, `pauses-used` (no pause left this year, from
    * 0.4.9), `not-admitted` (the app has not let this person join: never
-   * why, from 0.4.13) or `right-ended` (a recorded plan's right of
+   * why, from 0.4.14) or `right-ended` (a recorded plan's right of
    * withdrawal ended at first access, from 0.4.0-rc.17), or, with 403,
    * `not-payer` (somebody else pays for it, a guardian: only they change it,
    * from 0.4.9). Never more.

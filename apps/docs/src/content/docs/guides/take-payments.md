@@ -252,7 +252,7 @@ While it is on, for you alone:
   and a test pay link that opens for you on this server's address. The test link is the one your
   checkout already opened while it works, else a new one for an hour.
 - What Adminium makes out of such a row is your rehearsal's too, days later as well (Adminium
-  0.4.13): the fee for a booking cancelled late, a payment and its refund, a row one of your
+  0.4.14): the fee for a booking cancelled late, a payment and its refund, a row one of your
   automations adds, a place offered from a waiting list, a test membership's next period. Its email
   comes to you, marked `[TEST]`. **Remove sample data** takes it, or keeps it beside an order you
   typed that it keeps.
@@ -320,7 +320,7 @@ people who set up payments are told. Answer the dispute in the Stripe or PayPal 
 is open, the payment cannot be refunded.
 
 A refund that becomes owed meanwhile (a cancelled booking, a purchase withdrawn from) waits for the
-bank, and Activity shows it beside the dispute (from Adminium 0.4.13). Do not pay it another way: if the
+bank, and Activity shows it beside the dispute (from Adminium 0.4.14). Do not pay it another way: if the
 dispute is won, Adminium sends it by itself; if it is lost, the bank has given the money back. If somebody
 marked it as paid another way and the bank gives the money back as well, the people who set up payments
 are told that both were paid.

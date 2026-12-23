@@ -6,9 +6,9 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { installFloorWords, STATUS_LINK_DAYS_MAX, STATUS_PAGES_FLOOR, statusPageColumns, statusPersonal, validateManifest, withoutModules, WORD_FLOORS } from '../src/index.js';
+import { installFloorWords, statusLinkNeeded, textNeedsStatusLink, STATUS_LINK_DAYS_MAX, STATUS_PAGES_FLOOR, statusPageColumns, statusPersonal, validateManifest, withoutModules, WORD_FLOORS } from '../src/index.js';
 import { deliveries } from './deliveries-fixture.js';
-import { workshop, type Doc } from './status-pages-fixture.js';
+import { mayGoWithout, workshop, type Doc } from './status-pages-fixture.js';
 
 const said = (doc: Doc): string[] => {
   const result = validateManifest(doc);
@@ -32,7 +32,7 @@ describe('a status page', () => {
     expect(said(addOn)).toEqual([]);
     expect(installFloorWords(workshop()).map((one) => one.word)).toEqual(expect.arrayContaining(['statusPages', 'outbox.statusLinks']));
     expect([WORD_FLOORS['statusPages'], WORD_FLOORS['outbox.statusLinks']]).toEqual([STATUS_PAGES_FLOOR, STATUS_PAGES_FLOOR]);
-    expect(changed((doc) => (doc['compatibility'].minAdminiumVersion = '0.4.9'))).toContain('"statusPages" is read by Adminium 0.4.13 and later');
+    expect(changed((doc) => (doc['compatibility'].minAdminiumVersion = '0.4.9'))).toContain('"statusPages" is read by Adminium 0.4.14 and later');
   });
 
   it('names a table of its own, once, and a moment its link ends after', () => {
@@ -199,6 +199,60 @@ describe('a message that carries the link', () => {
   it('prints it, and no other message does', () => {
     expect(changed((doc) => doc['outbox'].statusLinks.shift())).toContain('"workshop-ready" prints {{status_link}}, which is filled only for a kind the outbox names in statusLinks: name "job_ready" there');
     expect(changed((doc) => doc['outbox'].statusLinks.push({ kind: 'thanks', page: 'repair' }))).toContain('"thanks" is sent with "workshop-thanks", which prints no {{status_link}}');
+  });
+
+  describe('that a message may go without', () => {
+    const advised = (change: (doc: Doc) => void = () => undefined): string[] => {
+      const doc = workshop();
+      mayGoWithout(doc);
+      change(doc);
+      const result = validateManifest(doc);
+      expect(result.ok ? [] : result.issues).toEqual([]);
+      return result.warnings.filter((one) => one.path.startsWith('outbox.statusLinks')).map((one) => `${one.path}: ${one.message}`);
+    };
+
+    it('is a word of its own, said as true or not at all', () => {
+      const doc = workshop();
+      expect(installFloorWords(doc).map((one) => one.word)).not.toContain('outbox.statusLinks.orWithout');
+      mayGoWithout(doc);
+      expect(installFloorWords(doc)).toContainEqual(expect.objectContaining({ word: 'outbox.statusLinks.orWithout', path: 'outbox.statusLinks.2.orWithout' }));
+      expect(WORD_FLOORS['outbox.statusLinks.orWithout']).toBe(STATUS_PAGES_FLOOR);
+      expect(changed((one) => (one['outbox'].statusLinks[0].orWithout = false))).not.toBe('');
+    });
+
+    it('is advised of words that need the link, by language, and of a log that cannot say it', () => {
+      expect(advised()).toEqual([]);
+      expect(advised((doc) => (doc['outbox'].statusLinks[0].orWithout = true))).toEqual([expect.stringContaining('outbox.statusLinks.0.orWithout: "workshop-ready" (en-US) cannot do without {{status_link}}, so "job_ready" is not sent where nobody could open the link')]);
+      expect(advised((doc) => (doc['outbox'].statusLinks[1].orWithout = true))).toEqual([expect.stringContaining('"workshop-ready-text" (en-US) cannot do without {{status_link}}')]);
+      expect(advised((doc) => {
+        const { locales } = doc['emailTemplates'].find((one: Doc) => one['key'] === 'workshop-news');
+        locales['de-DE'] = { subject: 'Ihr Fahrrad: {{status_link}}', blocks: locales['en-US'].blocks };
+      })).toEqual([expect.stringContaining('"workshop-news" (de-DE) cannot do without')]);
+      expect(advised((doc) => delete doc['outbox'].columns.error)).toEqual([expect.stringContaining('names no "error" column'), expect.stringContaining('names no "error" column')]);
+    });
+
+    const text = (words: string, more: Doc = {}): Doc => ({ block: 'email.text', data: { text: words }, ...more });
+    const hello = text('Hello');
+    it.each<[string, Doc[], boolean]>([
+      ['a sentence that ends in it', [text('Here: {{status_link}}')], true],
+      ['a backup of nothing', [text('Hello {{status_link|}}')], false],
+      ['a block tied to it', [hello, text('Here: {{status_link}}', { showWhen: { var: 'status_link' } })], false],
+      ['a block tied to something else', [hello, text('Here: {{status_link}}', { showWhen: { var: 'job.bike' } })], true],
+      ['other words that print it after all', [text('Here', { showWhen: { var: 'status_link' }, otherwise: 'See {{status_link}}' })], true],
+      ['a block sent only with it', [hello, { block: 'email.text', data: { text: 'Here: {{status_link}}', onlyWith: 'status_link' } }], false],
+      ['a button of its own, which is left out', [hello, { block: 'email.button', data: { label: 'Open', url: ' {{status_link|}} ' } }], false],
+      ['a button with an address of its own instead', [hello, { block: 'email.button', data: { label: 'Open', url: '{{status_link|https://bikes.example}}' } }], false],
+      ['a button whose address has more to it', [hello, { block: 'email.button', data: { label: 'Open', url: '{{status_link|}}?from=mail' } }], true],
+      ['a chip, which is drawn with no address', [hello, { block: 'email.social', data: { links: [{ label: 'Open', url: '{{status_link|}}' }] } }], true],
+      ['nothing but the button', [{ block: 'email.button', data: { label: 'Open', url: '{{status_link}}' } }], true],
+    ])('tells whether an email holds without it: %s', (_what, blocks, needed) => {
+      expect(statusLinkNeeded({ subject: 'News', blocks })).toBe(needed);
+    });
+
+    it('tells it of the subject, the first line and the footer, and of a text', () => {
+      for (const part of ['subject', 'preheader', 'footer']) expect(statusLinkNeeded({ blocks: [hello], [part]: 'See {{status_link}}' })).toBe(true);
+      expect(['Ready. {{status_link}}', '{{status_link|}}', 'Ready. {{status_link|}}', '{{status_link|Ask at the desk}}'].map(textNeedsStatusLink)).toEqual([true, true, false, false]);
+    });
   });
 
   it('goes with the page when the part it belongs to is not made', () => {

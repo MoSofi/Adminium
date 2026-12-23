@@ -12,17 +12,21 @@
  *
  * Given and on its way are the refunds of the payment made since it became
  * due, whoever made them: Adminium, staff in Payments, or somebody in the
- * payment service's own dashboard. What a lost dispute took is a refund row
- * too, and counts whenever it was. A refund from before was for something else: it only lowers what is
- * left. So was what staff gave while Adminium's own refund had it covered.
+ * payment service's own dashboard, also while Adminium's own is on its way.
+ * What a lost dispute took is a refund row too, and counts whenever it was. A
+ * refund from before was for something else: it only lowers what is left.
  *
  * Ticked off is what a person marked as paid another way. It is kept with the
- * payment (`owedGiven`), so it counts after its mark is gone. So is what the
- * payment service says it gave back and nobody heard of (`refundsSaid`).
+ * payment (`owedGiven`), so it counts after its mark is gone.
+ *
+ * What the payment service says it gave back and nobody heard of
+ * (`refundsSaid`) is kept there too. It lowers what is left of the payment, but
+ * nothing says when it was given or what for: a sum it could be a part of is
+ * not sent by itself, and a person looks (`unsure`).
  */
 import { compareAmounts, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { paymentAttemptsRepo, refundsRepo, sumAmounts, type AttemptProblem, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
+import { jobsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type AttemptProblem, type GivenOtherwise, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 
 /** What a payment is flagged with when its money is to go back, and nothing sends it by itself. */
 export const REFUND_OWED = 'REFUND_OWED';
@@ -54,20 +58,27 @@ export function refundableOf(attempt: Pick<PaymentAttempt, 'takenAmount' | 'take
 /** Whether a refund stood at a moment: made by then, and not failed before it. */
 const stoodAt = (row: RefundRow, at: number): boolean => row.createdAt <= at && (stands(row) || row.updatedAt > at);
 
-/** What a person ticked off with the mark that is on the payment now: its sum, less what was given back by then. */
+/** What a person ticked off with the mark that is on the payment now: what it showed them then. Null once that is kept with the payment. */
 function tickedNow(attempt: PaymentAttempt, refunds: readonly RefundRow[]): { amount: string; at: number } | null {
-  const { problem, check, flaggedAt } = attempt;
+  const { problem, check, flaggedAt, owedGiven } = attempt;
   if (problem?.code !== REFUND_OWED || problem.waits === true || check === null || flaggedAt === null) return null;
+  if (owedGiven.some((one) => one.how === 'checked' && one.at === check.at)) return null;
   const by = refunds.filter((one) => stoodAt(one, check.at));
-  const amount = problem.amount === undefined ? lessOf(attempt, attempt.takenAmount ?? '0', sumOf(by)) : lessOf(attempt, problem.amount, sumOf(by.filter((one) => one.createdAt >= flaggedAt)));
+  const room = lessOf(attempt, attempt.reader?.asked ?? attempt.takenAmount ?? '0', sumAmounts([sumOf(by), sumOf(owedGiven.filter((one) => one.at <= check.at))]));
+  const said = problem.amount === undefined ? room : lessOf(attempt, problem.amount, sumOf(by.filter((one) => one.createdAt >= flaggedAt)));
+  const amount = attempt.takenAmount === null ? said : smaller(said, room);
   return above(amount) ? { amount, at: check.at } : null;
 }
 
-/** What was given back since a moment otherwise than by a refund here; `since` null: at any time. */
-export function givenOtherwise(attempt: PaymentAttempt, refunds: readonly RefundRow[], since: number | null = null, until: number | null = null): string {
+/** What was given back otherwise than by a refund here: since a moment, before one, ticked off or named by the service alone. */
+export function givenOtherwise(attempt: PaymentAttempt, refunds: readonly RefundRow[], of: { since?: number | null; until?: number | null; how?: GivenOtherwise['how'] } = {}): string {
   const now = tickedNow(attempt, refunds);
-  return sumOf([...attempt.owedGiven, ...(now === null ? [] : [now])].filter((one) => (since === null || one.at >= since) && (until === null || one.at < until)));
+  const { since = null, until = null, how } = of;
+  return sumOf([...attempt.owedGiven, ...(now === null ? [] : [{ ...now, how: 'checked' as const }])].filter((one) => (how === undefined || one.how === how) && (since === null || one.at >= since) && (until === null || one.at < until)));
 }
+
+/** The moment a refund was made. One heard of from the service was made when that says, give or take its clock; else when it was heard of. */
+const madeAt = (row: RefundRow): number => (row.source === 'provider' && row.occurredAt !== null ? Math.min(row.createdAt, row.occurredAt + AT_ONCE_MS) : row.createdAt);
 
 /** The most that may still go back of a payment, whatever for: what refunds left of it, less what was given back otherwise. */
 export const roomOf = (attempt: PaymentAttempt, refunds: readonly RefundRow[]): string => lessOf(attempt, refundableOf(attempt), givenOtherwise(attempt, refunds));
@@ -91,6 +102,8 @@ export interface StillOwed {
   left: string;
   /** Adminium's own refund of it, made or failed. */
   own: RefundRow | null;
+  /** The service named money it gave back that nobody heard of: `amount` may have been given in it. */
+  unsure: boolean;
 }
 
 /**
@@ -101,21 +114,13 @@ export async function owedOf(held: MetaDb, attempt: PaymentAttempt, due: DueBack
   const refunds = (await refundsRepo(held).forAttempt(attempt.id)).filter((one) => asOf === null || one.createdAt < asOf);
   const own = refunds.find((one) => one.idempotencyKey === due.key) ?? null;
   // Taken, and its amount not on record yet: nothing says less is left.
-  const room = attempt.takenAmount === null ? null : asOf === null ? roomOf(attempt, refunds) : lessOf(attempt, attempt.takenAmount, sumAmounts([sumOf(refunds.filter(stands)), givenOtherwise(attempt, refunds, null, asOf)]));
+  const room = attempt.takenAmount === null ? null : asOf === null ? roomOf(attempt, refunds) : lessOf(attempt, attempt.takenAmount, sumAmounts([sumOf(refunds.filter(stands)), givenOtherwise(attempt, refunds, { until: asOf })]));
   const { amount: whole, since } = due;
-  if (whole === null) return { amount: room ?? '0', left: room ?? '0', own };
-  /** What each refund gave of it, oldest first. */
-  const gave: { row: RefundRow; amount: string }[] = [];
-  /** What was open of it at a moment, by what stood then. */
-  const openAt = (at: number): string => lessOf(attempt, whole, sumAmounts([sumOf(gave.filter((one) => stoodAt(one.row, at))), since === null ? '0' : givenOtherwise(attempt, refunds, since, at)]));
-  for (const row of [...refunds].sort((a, b) => a.createdAt - b.createdAt)) {
-    if (row === own || row.source === 'dispute' || due.parts?.includes(row.idempotencyKey) === true) gave.push({ row, amount: row.amount });
-    else if (since === null || row.createdAt < since) continue;
-    // Made by a person while Adminium's own stood: only what was open of it then, the rest was given on top.
-    else gave.push({ row, amount: own !== null && own.createdAt < row.createdAt && stoodAt(own, row.createdAt) ? smaller(row.amount, openAt(row.createdAt)) : row.amount });
-  }
-  const left = lessOf(attempt, whole, sumAmounts([sumOf(gave.filter((one) => stands(one.row))), since === null ? '0' : givenOtherwise(attempt, refunds, since, asOf)]));
-  return { amount: room === null ? left : smaller(left, room), left, own };
+  if (whole === null) return { amount: room ?? '0', left: room ?? '0', own, unsure: false };
+  const gave = refunds.filter((row) => stands(row) && (row === own || row.source === 'dispute' || due.parts?.includes(row.idempotencyKey) === true || (since !== null && madeAt(row) >= since)));
+  const left = lessOf(attempt, whole, sumAmounts([sumOf(gave), since === null ? '0' : givenOtherwise(attempt, refunds, { since, until: asOf, how: 'checked' })]));
+  const amount = room === null ? left : smaller(left, room);
+  return { amount, left, own, unsure: since !== null && above(amount) && above(givenOtherwise(attempt, refunds, { since, until: asOf, how: 'service' })) };
 }
 
 /**
@@ -157,23 +162,59 @@ export async function clearOwed(held: MetaDb, attempt: PaymentAttempt, at: numbe
   await attempts.flagRecorded(attempt.id, null, at, REFUND_OWED);
 }
 
+/** What the service had named before a refund of its own was heard of, that this one may be. `made`: when it was, where the service says. */
+const named = (attempt: PaymentAttempt, made: number | null): GivenOtherwise[] => attempt.owedGiven.filter((one) => one.how === 'service' && (made === null || made <= one.at + AT_ONCE_MS));
+
 /** When the service first spoke of a refund of this sum nobody had heard of; null where it did not. */
-export function saidAt(attempt: PaymentAttempt, amount: string): number | null {
-  const said = attempt.owedGiven.filter((one) => one.how === 'service');
+export function saidAt(attempt: PaymentAttempt, amount: string, made: number | null): number | null {
+  const said = named(attempt, made);
   return said.length === 0 || compareAmounts(sumOf(said), amount) === -1 ? null : Math.min(...said.map((one) => one.at));
 }
 
-/** A refund the service had spoken of was heard of itself: it counts as that from now on. */
-export async function heardOf(held: MetaDb, attempt: PaymentAttempt, amount: string): Promise<void> {
-  if (!attempt.owedGiven.some((one) => one.how === 'service')) return;
+/** Takes a sum off what the service had named; `of`: the refund that was heard of itself. What was ticked off meanwhile is kept as it was shown. */
+async function takeOff(held: MetaDb, attempt: PaymentAttempt, from: readonly GivenOtherwise[], amount: string, of: string | null): Promise<void> {
+  const ticked = tickedNow(attempt, attempt.check === null ? [] : (await refundsRepo(held).forAttempt(attempt.id)).filter((one) => one.id !== of));
   let left = amount;
   const given = attempt.owedGiven.flatMap((one) => {
-    if (one.how !== 'service') return [one];
+    if (!from.includes(one)) return [one];
     const rest = lessOf(attempt, one.amount, left);
     left = lessOf(attempt, left, one.amount);
     return above(rest) ? [{ ...one, amount: rest }] : [];
   });
-  await paymentAttemptsRepo(held).setOwedGiven(attempt.id, given);
+  await paymentAttemptsRepo(held).setOwedGiven(attempt.id, ticked === null ? given : [...given, { ...ticked, how: 'checked' }]);
+}
+
+/** A refund the service had spoken of was heard of itself: it counts as that from now on, and what is owed is looked at again. */
+export async function heardOf(held: MetaDb, attempt: PaymentAttempt, refund: Pick<RefundRow, 'id' | 'amount'>, made: number | null): Promise<void> {
+  const said = named(attempt, made);
+  if (said.length === 0) return;
+  await takeOff(held, attempt, said, refund.amount, refund.id);
+  await lookAgain(held, attempt.id);
+}
+
+/** The service names less than it did: a refund it had spoken of failed. `more` too much is on record of it, and is owed again where it had counted. */
+export async function namedLess(held: MetaDb, attempt: PaymentAttempt, more: string): Promise<void> {
+  const said = attempt.owedGiven.filter((one) => one.how === 'service');
+  if (said.length === 0) return;
+  await takeOff(held, attempt, said, more, null);
+  await lookAgain(held, attempt.id, { less: true });
+}
+
+// ─── Looked at again ────────────────────────────────────────────────────────
+
+/** Looks once more at what is owed on a payment, and on the others of the same record (`withdrawals.ts`). */
+export const PAYMENTS_OWED_AGAIN_JOB = 'payments.owed-again';
+
+/** Queues that look, on the store the news is written on. `less`: less was given back than was thought. `ask`: the service is asked first. */
+export async function lookAgain(held: MetaDb, attemptId: string, how: { less?: true; ask?: true } = {}): Promise<void> {
+  await jobsRepo(held).enqueue({ kind: PAYMENTS_OWED_AGAIN_JOB, payload: { attemptId, ...how }, maxAttempts: 20 });
+}
+
+/** Money went back on one payment of a record: what is marked owed on its others may be less now. */
+export async function othersLookedAt(held: MetaDb, attempt: PaymentAttempt): Promise<void> {
+  if (attempt.payable.connectionId === null) return;
+  const others = await paymentAttemptsRepo(held).forPayable(attempt.payable, 50);
+  if (others.some((one) => one.id !== attempt.id && one.problem?.code === REFUND_OWED && one.check === null)) await lookAgain(held, attempt.id);
 }
 
 /** How long after money became owed it is sent by what is known here alone. Later (a server was stopped), the payment service is asked first what it gave back. */

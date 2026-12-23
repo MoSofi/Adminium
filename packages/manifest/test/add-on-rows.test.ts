@@ -36,7 +36,7 @@ describe('an add-on says whose its rows are', () => {
     expect(words).toContain('requiredSchema.tables.0.belongs');
     expect(words).toContain('requiredSchema.tables.0.columns.2.rules.staff');
     expect(WORD_FLOORS['addOn.belongs']).toBe(ADD_ON_ROWS_FLOOR);
-    expect(messages(deliveries({}, { compatibility: { minAdminiumVersion: '0.4.9' } })).some((message) => message.includes('"addOn.belongs" is read by Adminium 0.4.13 and later'))).toBe(true);
+    expect(messages(deliveries({}, { compatibility: { minAdminiumVersion: '0.4.9' } })).some((message) => message.includes('"addOn.belongs" is read by Adminium 0.4.14 and later'))).toBe(true);
     // An app that says it needs nothing new for it.
     expect(installFloorWords({ ...deliveries(), kind: 'app' }).some((found) => found.word === 'addOn.belongs')).toBe(false);
   });
@@ -89,7 +89,7 @@ describe('an app’s role held to the person’s rows of an add-on’s table', (
     expect(at(app({ update: { reach: 'all', notBy: 'planned_by' } }, ['update']))).toEqual(['roles.0.tables.0.limit.rows.update']);
     expect(at(app({ read: { reach: 'all', while: { column: 'state', in: ['done'] } } }))).toEqual([]);
     expect(at(app({ read: { reach: 'own', host: { table: 'orders', column: 'id' } } }))).toEqual([]);
-    expect(messages(app({ read: own }, ['read'], '0.4.9')).some((message) => message.includes('"roles.tables.own" is read by Adminium 0.4.13'))).toBe(true);
+    expect(messages(app({ read: own }, ['read'], '0.4.9')).some((message) => message.includes('"roles.tables.own" is read by Adminium 0.4.14'))).toBe(true);
   });
 
   it('names no link and no listing inside the add-on', () => {

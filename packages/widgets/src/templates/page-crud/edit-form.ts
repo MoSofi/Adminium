@@ -68,6 +68,24 @@ export function editableColumnsOf(
 }
 
 /**
+ * The line-items tables a form lists. The page's reply describes every table
+ * whose rows point at this one (a product's variants, and its order lines);
+ * only those the form shows are read for an edit, and only they are saved.
+ */
+export function listedChildFacts(
+  document: CrudFormConfig | null,
+  childFacts: Readonly<Record<string, ChildFacts>> | undefined,
+): Readonly<Record<string, ChildFacts>> | undefined {
+  if (childFacts === undefined) return undefined;
+  const listed = new Set(
+    (document?.sections ?? []).flatMap((section) =>
+      section.fields.flatMap((field) => ('relation' in field && field.control === 'child-rows' ? [field.relation] : [])),
+    ),
+  );
+  return Object.fromEntries(Object.entries(childFacts).filter(([relationId]) => listed.has(relationId)));
+}
+
+/**
  * The lines each line-items field already holds, for the row being edited.
  * One read per relation while `record` is set (the dialog is asked for), and
  * none at all for a form with no such field.

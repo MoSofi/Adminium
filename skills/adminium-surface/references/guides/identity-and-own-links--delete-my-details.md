@@ -44,6 +44,6 @@ The identity entry names what is emptied:
 | `forget.stamp` | A nullable `timestamptz`, not in `columns`. |
 | `forget.links` | `true` to stop the person's own links too ([below](https://docs.adminium.dev/guides/apps/identity-and-own-links/#stopping-own-links-too)). |
 | `forget.copies` | `true` to also empty the person's copies on the rows linked to them ([below](https://docs.adminium.dev/guides/apps/identity-and-own-links/#emptying-their-copies-too)). Needs Adminium 0.3.71. |
-| `forget.choices` | 2 to 4 named answers to what becomes of what the person made ([below](https://docs.adminium.dev/guides/apps/identity-and-own-links/#what-becomes-of-what-they-made)). Needs Adminium 0.4.13. |
+| `forget.choices` | 2 to 4 named answers to what becomes of what the person made ([below](https://docs.adminium.dev/guides/apps/identity-and-own-links/#what-becomes-of-what-they-made)). Needs Adminium 0.4.14. |
 
 See the [manifest reference](https://docs.adminium.dev/reference/manifest/#delete-my-details).

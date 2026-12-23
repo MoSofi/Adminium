@@ -6199,8 +6199,8 @@ export default {
       "kindPrivacy": "Údaje osoby",
       "kindRecord": "Záznam",
       "liftAria": "Zrušit blokaci: {name}",
-      "liftBody": "Vše o této osobě po uplynutí lhůty zmizí při dalším čištění, {when}. Zrušení se zapíše do protokolu aktivity.",
-      "liftBodySoon": "Vše o této osobě po uplynutí lhůty zmizí při dalším čištění. Zrušení se zapíše do protokolu aktivity.",
+      "liftBody": "Od příštího čištění, {when}, zmizí vše o této osobě po uplynutí lhůty: hned, nebo po týdnu, na který je to spočítáno. Zrušení se zapíše do protokolu aktivity.",
+      "liftBodySoon": "Od příštího čištění zmizí vše o této osobě po uplynutí lhůty: hned, nebo po týdnu, na který je to spočítáno. Zrušení se zapíše do protokolu aktivity.",
       "liftFailed": "Blokace nebyla zrušena. Nic se nezměnilo.",
       "liftHold": "Zrušit blokaci",
       "liftTitle": "Zrušit blokaci: {name}?",
@@ -6290,7 +6290,15 @@ export default {
       "whatCount": "{count, plural, one {Spočítán # řádek pro upozornění na vypršení} few {Spočítány # řádky pro upozornění na vypršení} many {Spočítáno # řádku pro upozornění na vypršení} other {Spočítáno # řádků pro upozornění na vypršení}}",
       "whoOpened": "Kdo otevřel",
       "years": "{count, plural, one {# rok} few {# roky} other {# let}}",
-      "countedOnly": "Do {day} se jen počítá: {count, plural, =0 {nesmazal by se žádný řádek} one {smazal by se # řádek} few {smazaly by se # řádky} many {smazalo by se # řádku} other {smazalo by se # řádků}}. Dříve se nic nesmaže. Pokud to není správně, nastavte delší dobu."
+      "countedOnly": "K {day} uplyne doba: {count, plural, =0 {žádný řádek} one {# řádek} few {# řádky} many {# řádku} other {# řádků}}. Do té doby se v nich nic nezmění. Pokud to není správně, nastavte delší dobu.",
+      "staysBehind": "{count, plural, one {# řádek má} few {# řádky mají} many {# řádku má} other {# řádků má}} po době uchování, ale nelze je smazat: jiné záznamy je ještě potřebují.",
+      "staysBehindBy": "{count, plural, one {# řádek má} few {# řádky mají} many {# řádku má} other {# řádků má}} po době uchování, ale nelze je smazat: jiné záznamy je ještě potřebují ({tables}).",
+      "goesTogether": "{count, plural, one {# řádek je po době uchování a smaže} few {# řádky jsou po době uchování a smažou} many {# řádku je po době uchování a smaže} other {# řádků je po době uchování a smaže}} se spolu s jinými záznamy, až uplyne jejich doba: {tables}.",
+      "countedOnlyOf": "K {day} uplyne doba: {count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}} ({tables}). Do té doby se v nich nic nezmění. Pokud to není správně, nastavte delší dobu nebo nastavte blokaci.",
+      "filesLeft": "Soubory řádků, které už neexistují: {count}. Samy se nesmažou.",
+      "belowLaw": "Zákon vyžaduje, aby se tyto záznamy uchovávaly {period}. Déle je to možné, kratší dobu ne.",
+      "shorterWarnClass": "Vše starší než nová lhůta se při dalším čištění, {when}, spočítá. Dozvíte se, kolik řádků to je, a o týden později se smažou. Nelze je vrátit.",
+      "lawKept": "Zákon vyžaduje uchování některých z těchto záznamů a {app} neuvádí, jak dlouho. Než dobu zkrátíte, ověřte si to."
     },
     "phone": {
       "q": "Telefonní číslo",

@@ -5,7 +5,7 @@
 ### What becomes of what they made
 
 Posts, comments and pictures are not a copy of the person: they stay as they are, unless the app asks.
-With `forget.choices` (from Adminium 0.4.13) it asks the person who leaves:
+With `forget.choices` (from Adminium 0.4.14) it asks the person who leaves:
 
 ```json
 "forget": { "columns": ["name", "email"], "stamp": "forgotten_at",

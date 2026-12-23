@@ -45,7 +45,7 @@ import { LEGAL_TEXT_KINDS } from './legal.js';
 import { bcp47TagSchema, isRef, settingRefSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
 
 /** The first Adminium that lists an app's points to check. If the release number moves, this line moves. */
-export const POINTS_FLOOR = '0.4.13';
+export const POINTS_FLOOR = '0.4.14';
 
 /** Whom a point is asked. */
 export const POINT_ASKS = ['lawyer', 'tax'] as const;

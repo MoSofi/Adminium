@@ -337,7 +337,7 @@ export interface UseLiveTableResult {
   connected: boolean;
 }
 
-/* ─── The phone parts (from Adminium 0.4.13; absent before) ─── */
+/* ─── The phone parts (from Adminium 0.4.14; absent before) ─── */
 
 /** One place on a map. */
 export interface MapViewPin {
@@ -749,7 +749,7 @@ export interface AddOnDataHooks {
    */
   useLiveTable: (table: string, options?: { enabled?: boolean }) => UseLiveTableResult;
   /**
-   * The session an offline queue sends this page's saves through (from Adminium 0.4.13; absent
+   * The session an offline queue sends this page's saves through (from Adminium 0.4.14; absent
    * before). The same object while the person, the add-on and its database are the same.
    */
   useQueueSession: () => QueueSessionResult;

@@ -1633,7 +1633,11 @@ export default {
   },
   "recordClass": {
     "countedTitle": "{name} : des lignes seront supprimées à partir du {day}",
-    "countedBody": "{count, plural, one {# ligne concerne} other {# lignes concernent}} des personnes qui n’ont plus rien en cours, d’après vos données. À partir du {day}, elles sont supprimées définitivement, sans copie. Si c’est une erreur, ajoutez avant ce jour ce qui manque ou allongez la durée dans « Conservation des données »."
+    "countedBody": "{count, plural, one {# ligne concerne} other {# lignes concernent}} des personnes qui n’ont plus rien en cours, d’après vos données. À partir du {day}, elles sont supprimées définitivement, sans copie. Si c’est une erreur, ajoutez avant ce jour ce qui manque ou allongez la durée dans « Conservation des données ».",
+    "countedLateTitle": "{name} : plus de lignes que d’habitude arrivent à échéance le {day}",
+    "countedLateBody": "Le {day}, {count, plural, one {# ligne aura dépassé sa durée} other {# lignes auront dépassé leur durée}} de conservation{named, select, yes { ({tables})} other {}}. C’est plus que les autres jours, donc rien ne leur arrive avant. Ce jour-là, {then, select, empty {leurs champs personnels sont vidés} other {elles sont supprimées}} définitivement. Si c’est une erreur, allongez la durée ou placez un gel dans « Conservation des données » avant cette date.",
+    "staysTitle": "{name} : {count, plural, one {# ligne n’a pas pu être supprimée} other {# lignes n’ont pas pu être supprimées}}",
+    "staysBody": "{count, plural, one {# ligne a dépassé sa durée de conservation, mais d’autres enregistrements en ont encore besoin} other {# lignes ont dépassé leur durée de conservation, mais d’autres enregistrements en ont encore besoin}}{named, select, yes { ({tables})} other {}}. Elles restent tant que ces enregistrements existent. Tout le reste de ce qui était dû a été supprimé. Le nombre figure dans « Conservation des données »."
   },
   "linkAway": {
     "mail": {

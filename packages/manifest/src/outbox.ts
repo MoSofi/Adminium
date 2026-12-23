@@ -472,8 +472,21 @@ const recipientSchema = z
   })
   .strict();
 
-/** A message kind that prints the link of the row it is about, and the outbox link naming that row when several could. */
-const statusLinkSchema = z.object({ kind: z.string().min(1).max(40), page: z.string().min(1).max(40), link: z.string().min(1).max(40).optional() }).strict();
+const statusLinkSchema = z
+  .object({
+    /** The message kind that prints the link, and the page it opens. */
+    kind: z.string().min(1).max(40),
+    page: z.string().min(1).max(40),
+    /** The outbox link naming the row, when several could. */
+    link: z.string().min(1).max(40).optional(),
+    /**
+     * The message goes also where nobody could open the link (a server with
+     * no public address, one on the business's own network), with
+     * `{{status_link}}` empty. Any other reason still stops it.
+     */
+    orWithout: z.literal(true).optional(),
+  })
+  .strict();
 
 export const outboxSchema = z
   .object({
@@ -626,7 +639,7 @@ export const outboxSchema = z
      * The kinds whose template may print `{{status_link}}`: the private link
      * to the status page of the row the message is about, made when the
      * message goes (`status-pages.ts`). A text may carry it too, to a page
-     * that shows no personal data. From Adminium 0.4.13.
+     * that shows no personal data. From Adminium 0.4.14.
      */
     statusLinks: z.array(statusLinkSchema).min(1).max(OUTBOX_PRODUCERS_MAX).optional(),
     /**

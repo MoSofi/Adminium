@@ -609,8 +609,9 @@ export interface PaymentProvider {
   refund(input: RefundInput): Promise<RefundState | ProviderError>;
   refundStatus(ref: string): Promise<RefundState | ProviderError>;
   /**
-   * What it gave back of a payment so far, refunds made in its own dashboard included. Adminium asks before it
-   * sends money back by itself. Optional: without it, only what became owed just now is sent. Later (a server that was
+   * What it gave back of a payment so far, refunds on their way and those made in its own dashboard included, failed
+   * ones not. Adminium asks before it sends money back by itself. A sum that no refund it was told of explains is
+   * looked at by a person. Optional: without it, only what became owed just now is sent. Later (a server that was
    * stopped meanwhile), a person is asked to look instead.
    */
   refundedOf?(paymentRef: string): Promise<RefundedTotal | ProviderError>;

@@ -6199,8 +6199,8 @@ export default {
       "kindPrivacy": "En persons data",
       "kindRecord": "Post",
       "liftAria": "Ophæv tilbageholdelsen for {name}",
-      "liftBody": "Alt om personen, der er over sin periode, forsvinder ved næste oprydning, {when}. Ophævelsen står i aktivitetsloggen.",
-      "liftBodySoon": "Alt om personen, der er over sin periode, forsvinder ved næste oprydning. Ophævelsen står i aktivitetsloggen.",
+      "liftBody": "Fra næste oprydning, {when}, forsvinder alt om personen, der er over sin periode: med det samme eller efter den uge, det er talt for. Ophævelsen står i aktivitetsloggen.",
+      "liftBodySoon": "Fra næste oprydning forsvinder alt om personen, der er over sin periode: med det samme eller efter den uge, det er talt for. Ophævelsen står i aktivitetsloggen.",
       "liftFailed": "Tilbageholdelsen blev ikke ophævet. Intet er ændret.",
       "liftHold": "Ophæv tilbageholdelse",
       "liftTitle": "Ophæv tilbageholdelsen for {name}?",
@@ -6290,7 +6290,15 @@ export default {
       "whatCount": "{count, plural, one {# række talt til en udløbsbesked} other {# rækker talt til en udløbsbesked}}",
       "whoOpened": "Hvem åbnede",
       "years": "{count, plural, one {# år} other {# år}}",
-      "countedOnly": "Der tælles kun indtil {day}: {count, plural, =0 {ingen rækker} one {# række} other {# rækker}} ville blive slettet. Intet slettes før. Gem dem længere, hvis det er forkert."
+      "countedOnly": "{count, plural, =0 {Ingen rækker} one {# række} other {# rækker}} forfalder {day}. Indtil da ændres intet i dem. Gem dem længere, hvis det er forkert.",
+      "staysBehind": "{count, plural, one {# række har} other {# rækker har}} overskredet tiden, men kan ikke slettes: Andre poster har stadig brug for dem.",
+      "staysBehindBy": "{count, plural, one {# række har} other {# rækker har}} overskredet tiden, men kan ikke slettes: Andre poster har stadig brug for dem ({tables}).",
+      "goesTogether": "{count, plural, one {# række har overskredet tiden og slettes} other {# rækker har overskredet tiden og slettes}} sammen med andre poster, når deres tid er gået: {tables}.",
+      "countedOnlyOf": "{count, plural, one {# række} other {# rækker}} forfalder {day} ({tables}). Indtil da ændres intet i dem. Gem dem længere, eller sæt en tilbageholdelse, hvis det er forkert.",
+      "filesLeft": "Filer fra rækker, der ikke længere findes: {count}. De bliver ikke slettet af sig selv.",
+      "belowLaw": "Loven kræver, at disse gemmes i {period}. De kan gemmes længere, ikke kortere.",
+      "shorterWarnClass": "Alt ældre end den nye periode tælles ved næste oprydning, {when}. Du får at vide, hvor mange rækker det er, og de slettes en uge senere. De kan ikke hentes tilbage.",
+      "lawKept": "Loven kræver, at nogle af disse poster gemmes, og {app} siger ikke, hvor længe. Undersøg det, før du gemmer dem i kortere tid."
     },
     "phone": {
       "q": "Telefonnummer",

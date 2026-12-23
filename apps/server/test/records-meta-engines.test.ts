@@ -17,6 +17,7 @@ import { bindWriteValue } from '../src/crud/write-values.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import type { EmailSendReport } from '../src/email/send.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
+import { weekIsOver } from './record-classes.helpers.js';
 import { said, wholeServer, type Reply, type WholeServer } from './whole-server.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -159,6 +160,8 @@ for (const engine of META_ENGINES) {
       expect(dataOf<{ id: string; active: boolean }[]>(await s.get('kim', '/api/v1/privacy/records/holds')).find((one) => one.id === holdId)?.active).toBe(true);
 
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+      await weekIsOver(s.meta);
+      await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       // The key refresh found the held person's letter: it stays, and the other one goes.
       expect((await holdsRepo(s.meta).heldKeys()).rows.size).toBeGreaterThan(0);
       expect(await letters()).toEqual([heldLetter]);
@@ -169,6 +172,8 @@ for (const engine of META_ENGINES) {
 
       expect(said(await s.send('kim', 'POST', `/api/v1/privacy/records/holds/${holdId}/lift`))).toBe('ok');
       expect(said(await s.send('kim', 'POST', `/api/v1/privacy/records/holds/${holdId}/lift`))).toBe('409 CONFLICT');
+      await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+      await weekIsOver(s.meta);
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       expect(await letters()).toEqual([]);
     });

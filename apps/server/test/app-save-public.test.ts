@@ -180,7 +180,7 @@ for (const [dialect, available] of ENGINES) {
 
       const result = await convertToApp(await sourceOf(h), choices());
       expect((result.manifest as unknown as { publicAccess: Doc[] }).publicAccess.map((entry) => entry['path'])).toEqual(['/my_client', '/my_orders']);
-      expect(result.manifest.compatibility.minAdminiumVersion).toBe('0.4.13');
+      expect(result.manifest.compatibility.minAdminiumVersion).toBe('0.4.14');
       expect(result.check.map((item) => item.code)).not.toContain('PUBLIC_ENDPOINT_LEFT_OUT');
     });
 

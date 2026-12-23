@@ -36,7 +36,7 @@ import { appsInTemplate, usedBy, type DemoApps } from './demo-apps.helpers.js';
 import { Browser, DEMO_TEST_URL, DemoServer, ORIGIN } from './demo-server.js';
 import { routeTable } from './helpers.js';
 
-vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.13' }));
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.14' }));
 
 const MARK = 'zqxmark';
 /** Finds the mark without being it: an answer that says back what was searched for shows nobody's words. */
@@ -185,11 +185,12 @@ describe.skipIf(DEMO_TEST_URL === undefined)('what one visitor of a demo does', 
     // Every schedule too, once for each of them.
     for (const name of server.composed.jobs.scheduler.names()) await server.demo.background.each(() => server.composed.jobs.scheduler.trigger(name));
     await server.demo.background.look();
-    // What the apps wrote is kept as every mail is: the workshop's thanks, and that the member's letter came. The other
-    // message carries a link that opens for nobody here, and is not written.
-    await expect.poll(async () => (await ada.send('GET', '/x/demo/latest')).body['count'], { timeout: 15_000 }).toBe(2);
-    const messages = (await ada.send('GET', `/api/v1/data/${server.connection}/${apps.t('workshop', 'messages')}`)).body['data'] as { kind: string; status: string }[];
-    expect(messages.map(({ kind, status }) => [kind, status]).sort()).toEqual([['job_ready', 'skipped'], ['thanks', 'sent']]);
+    // What the apps wrote is kept as every mail is: the workshop's thanks and its news, which goes without the link
+    // nobody could open here, and that the member's letter came. The message that needs the link is not written.
+    await expect.poll(async () => (await ada.send('GET', '/x/demo/latest')).body['count'], { timeout: 15_000 }).toBe(3);
+    const messages = (await ada.send('GET', `/api/v1/data/${server.connection}/${apps.t('workshop', 'messages')}`)).body['data'] as { kind: string; status: string; error: string | null }[];
+    expect(messages.map(({ kind, status }) => [kind, status]).sort()).toEqual([['job_news', 'sent'], ['job_ready', 'skipped'], ['thanks', 'sent']]);
+    expect(messages.find(({ kind }) => kind === 'job_news')?.error).toContain('Sent without its status link');
 
     // What only a schedule a demo has no use for would start, asked for all the same: the hourly run over the memberships, and the books.
     const { jobs, books } = server.composed;

@@ -10,7 +10,7 @@ import { parseDatabaseModel } from '@adminium/engine';
 import { expect } from 'vitest';
 
 import { app as studio, withRenewalReminder } from '../../../packages/manifest/test/memberships-fixture.js';
-import { workshopWithAnswers, type Doc } from '../../../packages/manifest/test/status-pages-fixture.js';
+import { mayGoWithout, workshopWithAnswers, type Doc } from '../../../packages/manifest/test/status-pages-fixture.js';
 import { sha512Integrity } from '../src/add-ons/store.js';
 import { channelMarkOf } from '../src/outside-sends/service.js';
 import { packageTarball } from './app-bundle-helpers.js';
@@ -35,7 +35,7 @@ export async function appsInTemplate(server: DemoServer, maker: Browser): Promis
   const second = studio();
   // Beside the workshop, whose tables have some of the same names.
   (second['requiredSchema'] as Doc)['prefixed'] = true;
-  for (const manifest of [workshopWithAnswers(), withRenewalReminder(second, 720)] as Doc[]) {
+  for (const manifest of [workshopWithAnswers(mayGoWithout), withRenewalReminder(second, 720)] as Doc[]) {
     const tarball = packageTarball({ 'manifest.json': JSON.stringify(manifest), 'staff/index.html': '<!doctype html><html><body></body></html>' });
     const staged = await maker.raw('POST', `/api/v1/apps/upload?expectedSha512=${encodeURIComponent(sha512Integrity(tarball))}`, Buffer.from(tarball) as unknown as object, { 'content-type': 'application/octet-stream' });
     expect(staged.statusCode, staged.body).toBe(200);
@@ -94,6 +94,7 @@ export async function usedBy(server: DemoServer, browser: Browser, apps: DemoApp
   await ok('PATCH', `${at('workshop', 'jobs')}/${job}`, { values: { state: 'ready' } });
   await make('workshop', 'messages', { kind: 'thanks', customer_id: customer, job_id: job });
   await make('workshop', 'messages', { kind: 'job_ready', customer_id: customer, job_id: job });
+  await make('workshop', 'messages', { kind: 'job_news', customer_id: customer, job_id: job });
   const invoice = await make('workshop', 'invoices', { number: `R-${mark}`, job_id: job, due: '47.60' });
   await ok('POST', '/api/v1/payments/record-payment', { connectionId: server.connection, table: apps.t('workshop', 'invoices'), recordId: invoice, amount: '20.00', paidOn: day(0), way: 'cash', note: mark, approvalCode: null, last4: null, key: 'the-first-press-1' });
 

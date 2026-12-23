@@ -26527,9 +26527,25 @@
     "status": "mt",
     "srcHash": "c393750034d4"
   },
+  "email.recordClass.countedLateBody": {
+    "status": "mt",
+    "srcHash": "1aebf21c747c"
+  },
+  "email.recordClass.countedLateTitle": {
+    "status": "mt",
+    "srcHash": "b18e723c58b9"
+  },
   "email.recordClass.countedTitle": {
     "status": "mt",
     "srcHash": "ce5ff5ca329f"
+  },
+  "email.recordClass.staysBody": {
+    "status": "mt",
+    "srcHash": "3f1c8a4406a4"
+  },
+  "email.recordClass.staysTitle": {
+    "status": "mt",
+    "srcHash": "88a8902798b0"
   },
   "email.rows.codes": {
     "status": "mt",
@@ -51455,6 +51471,10 @@
     "status": "mt",
     "srcHash": "f2cd10122437"
   },
+  "studio.privacy.records.belowLaw": {
+    "status": "mt",
+    "srcHash": "deb63c29a036"
+  },
   "studio.privacy.records.bundleNote": {
     "status": "mt",
     "srcHash": "c7d0944ff4e1"
@@ -51539,6 +51559,10 @@
     "status": "mt",
     "srcHash": "7c0e8844c042"
   },
+  "studio.privacy.records.countedOnlyOf": {
+    "status": "mt",
+    "srcHash": "626749d22110"
+  },
   "studio.privacy.records.days": {
     "status": "mt",
     "srcHash": "e7c9e031e81b"
@@ -51599,6 +51623,10 @@
     "status": "mt",
     "srcHash": "56fc4001b64d"
   },
+  "studio.privacy.records.filesLeft": {
+    "status": "mt",
+    "srcHash": "3fa7d0ae070e"
+  },
   "studio.privacy.records.filterLog": {
     "status": "mt",
     "srcHash": "42eb17a826d7"
@@ -51622,6 +51650,10 @@
   "studio.privacy.records.from": {
     "status": "mt",
     "srcHash": "3f66052a107e"
+  },
+  "studio.privacy.records.goesTogether": {
+    "status": "mt",
+    "srcHash": "3204398a7ebb"
   },
   "studio.privacy.records.hide": {
     "status": "mt",
@@ -51706,6 +51738,10 @@
   "studio.privacy.records.kindRecord": {
     "status": "mt",
     "srcHash": "1c54132b8e5a"
+  },
+  "studio.privacy.records.lawKept": {
+    "status": "mt",
+    "srcHash": "9b5eff74f6a7"
   },
   "studio.privacy.records.liftAria": {
     "status": "mt",
@@ -51947,6 +51983,10 @@
     "status": "mt",
     "srcHash": "ee1d45fe8b45"
   },
+  "studio.privacy.records.shorterWarnClass": {
+    "status": "mt",
+    "srcHash": "16287e363164"
+  },
   "studio.privacy.records.showMore": {
     "status": "mt",
     "srcHash": "25911d48e023"
@@ -51958,6 +51998,14 @@
   "studio.privacy.records.signInsWhat": {
     "status": "mt",
     "srcHash": "c12bd5c5fddd"
+  },
+  "studio.privacy.records.staysBehind": {
+    "status": "mt",
+    "srcHash": "73712809aefb"
+  },
+  "studio.privacy.records.staysBehindBy": {
+    "status": "mt",
+    "srcHash": "37bc2e73c2a5"
   },
   "studio.privacy.records.subtitle": {
     "status": "mt",

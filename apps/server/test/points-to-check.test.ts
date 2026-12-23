@@ -29,13 +29,13 @@ import { pointRoutes } from '../src/routes/points/index.js';
 import { addOnHarness, addOnManifest, appManifest, ENGINES, type Harness } from './app-add-ons.helpers.js';
 
 // The release that reads the block: the app's own floor.
-vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.13' }));
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.14' }));
 
 type Doc = Record<string, unknown>;
 type Point = { key: string; rev: number; concerns: boolean; title: string; does: string; where: Doc[]; checked: Doc | null; earlier: Doc | null; countries: string[] | null };
 type View = { installId: string; address: string; kind: string; version: string; repository: string | null; country: Doc; countrySetting: Doc | null; points: Point[] };
 
-const FLOOR = '0.4.13';
+const FLOOR = '0.4.14';
 const english = (title: string, over: Doc = {}): Doc => ({ title: { 'en-US': title }, does: { 'en-US': `${title}: does` }, why: { 'en-US': 'why' }, choice: { 'en-US': 'choice' }, ...over });
 const german = { title: { 'en-US': 'Starting early', 'de-DE': 'Früher beginnen' }, does: { 'en-US': 'It asks.', 'de-DE': 'Sie fragt.' }, why: { 'en-US': 'why', 'de-DE': 'warum' }, choice: { 'en-US': 'choice', 'de-DE': 'Wahl' } };
 

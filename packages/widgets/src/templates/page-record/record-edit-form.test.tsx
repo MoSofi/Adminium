@@ -172,6 +172,7 @@ describe("the record page's edit dialog", () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(api.update).toHaveBeenCalled());
     const children = (api.update as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]?.[3] as Record<string, unknown[]>;
-    expect(children[relation]).toEqual([{ key: { id: 41 }, values: expect.objectContaining({ mark: 'Kerning' }) }]);
+    // The line is named, so it stays; nothing in it was changed, so nothing of it is written.
+    expect(children[relation]).toEqual([{ key: { id: 41 }, values: {} }]);
   });
 });

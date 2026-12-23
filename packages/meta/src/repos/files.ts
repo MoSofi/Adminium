@@ -210,6 +210,9 @@ function entityColumns(entity: FileEntityKeys | null | undefined): {
   };
 }
 
+/** So many keys one statement names. */
+const KEYS_AT_ONCE = 500;
+
 export function filesRepo(meta: MetaDb) {
   const { db } = meta;
 
@@ -243,6 +246,7 @@ export function filesRepo(meta: MetaDb) {
         attachedAt: input.attachedAt ?? null,
         scan: null,
         made: made === null ? null : packJson(made),
+        leaving: null,
         ...entityColumns(
           entity === null
             ? null
@@ -434,6 +438,68 @@ export function filesRepo(meta: MetaDb) {
       if (limit !== null) query = query.limit(limit);
       // Compared exactly, as `search` does: another record whose key differs only in case is not this one.
       return (await query.execute()).map(decode).filter((file) => file.entityTable === keys.entityTable && file.entityId === keys.entityId);
+    },
+
+    /** Every live file attached to one of these records of a table, by the record's key. */
+    async listByRecords(connectionId: string, table: string, recordIds: readonly string[]): Promise<Map<string, StoredFile[]>> {
+      const out = new Map<string, StoredFile[]>();
+      const wanted = new Map(recordIds.map((id) => [auditEntityKeyPart(id), id]));
+      const keys = [...wanted.keys()];
+      for (let at = 0; at < keys.length; at += KEYS_AT_ONCE) {
+        const rows = await db
+          .selectFrom('adminium_files')
+          .selectAll()
+          .where('entityConnectionId', '=', connectionId)
+          .where('entityTable', '=', auditEntityKeyPart(table))
+          .where('entityId', 'in', keys.slice(at, at + KEYS_AT_ONCE))
+          .where('deletedAt', 'is', null)
+          .execute();
+        for (const file of rows.map(decode)) {
+          const id = file.entityTable === auditEntityKeyPart(table) ? wanted.get(file.entityId ?? '') : undefined;
+          if (id !== undefined) out.set(id, [...(out.get(id) ?? []), file]);
+        }
+      }
+      return out;
+    },
+
+    /** The keys of the records of a table that live uploads are attached to, a page after `after`, in key order. */
+    async recordKeysWithFiles(connectionId: string, table: string, after: string | null, limit: number): Promise<{ key: string; files: number }[]> {
+      let query = db
+        .selectFrom('adminium_files')
+        .select((eb) => ['entityId', eb.fn.countAll<number>().as('files')])
+        .where('entityConnectionId', '=', connectionId)
+        .where('entityTable', '=', auditEntityKeyPart(table))
+        .where('entityId', 'is not', null)
+        .where('kind', '=', 'upload')
+        .where('deletedAt', 'is', null)
+        .where('leaving', 'is', null);
+      if (after !== null) query = query.where('entityId', '>', after);
+      return (await query.groupBy('entityId').orderBy('entityId').limit(limit).execute()).map((row) => ({ key: row.entityId!, files: Number(row.files) }));
+    },
+
+    /** Marks files that go with their row, or (`leaving` null) that stay after all: `column:<name>`, or `row`. */
+    async setLeaving(ids: readonly string[], leaving: string | null): Promise<void> {
+      for (let at = 0; at < ids.length; at += KEYS_AT_ONCE) await db.updateTable('adminium_files').set({ leaving }).where('id', 'in', ids.slice(at, at + KEYS_AT_ONCE)).execute();
+    },
+
+    /** Files marked as going that never went, a page after `afterId`: the server stopped in between. */
+    async listLeaving(afterId: string | null, limit = 200): Promise<(StoredFile & { leaving: string })[]> {
+      let query = db.selectFrom('adminium_files').selectAll().where('leaving', 'is not', null);
+      if (afterId !== null) query = query.where('id', '>', afterId);
+      return (await query.orderBy('id', 'asc').limit(limit).execute()).map((row) => ({ ...decode(row), leaving: row.leaving! }));
+    },
+
+    /** The bin for files that went with their row. Answers how many. */
+    async binLeaving(ids: readonly string[], at: number = Date.now()): Promise<number> {
+      let count = 0;
+      for (let from = 0; from < ids.length; from += KEYS_AT_ONCE) {
+        const some = ids.slice(from, from + KEYS_AT_ONCE);
+        const res = await db.updateTable('adminium_files').set({ deletedAt: at, leaving: null }).where('id', 'in', some).where('deletedAt', 'is', null).executeTakeFirst();
+        count += affected(res.numUpdatedRows);
+        // One that was in the bin already: put back from there one day, it is no longer going.
+        await db.updateTable('adminium_files').set({ leaving: null }).where('id', 'in', some).where('leaving', 'is not', null).execute();
+      }
+      return count;
     },
 
     /**

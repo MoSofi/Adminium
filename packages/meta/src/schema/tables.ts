@@ -375,6 +375,9 @@ export interface AdminiumFilesTable {
   // ── wave 0237 ─────────────────────────────────────────────────────────────
   /** That AI made the file, and with what: `{ by: 'ai', service, model, at, preset? }`; null for every other file. */
   made: JsonColumn | null;
+  // ── wave 0282 ─────────────────────────────────────────────────────────────
+  /** It goes with its row, which the nightly deletion is taking: `row`, or `column:<name>`; null on any other day. */
+  leaving: string | null;
 }
 
 /** Where bytes may be written. */
@@ -2168,6 +2171,14 @@ export interface AdminiumBooksAnswersTable {
   toldAt: Ts | null;
 }
 
+/** A row of a record class somebody was told of before it goes, by a digest (wave 0282). */
+export interface AdminiumRecordsSaidTable {
+  id: string;
+  classId: string;
+  /** The first day it may go (`YYYY-MM-DD`). */
+  goesOn: string;
+}
+
 export interface AdminiumPictureUseTable {
   day: string;
   made: ColumnType<number, number | undefined, number>;
@@ -2853,6 +2864,8 @@ export interface AdminiumMembershipPeriodsTable {
   disputedAt: Ts | null;
   /** What staff give back of its charge as they end the membership (0271), written before the end. */
   endRefund: ColumnType<string | null, string | null | undefined, string | null>;
+  /** When that was written down first (0274): every refund from then on is a part of it. */
+  endRefundAt: ColumnType<Ts | null, Ts | null | undefined, Ts | null>;
   createdAt: Ts;
   updatedAt: Ts;
 }
@@ -4305,6 +4318,7 @@ export interface MetaDB {
   adminium_books_matches: AdminiumBooksMatchesTable;
   adminium_books_rules: AdminiumBooksRulesTable;
   adminium_books_answers: AdminiumBooksAnswersTable;
+  adminium_records_said: AdminiumRecordsSaidTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
@@ -4619,4 +4633,5 @@ export const META_TABLE_NAMES = [
   'adminium_books_matches',
   'adminium_books_rules',
   'adminium_books_answers',
+  'adminium_records_said',
 ] as const satisfies readonly (keyof MetaDB)[];

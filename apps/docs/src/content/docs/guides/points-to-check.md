@@ -3,7 +3,7 @@ title: Points to check
 description: What your apps decided and a lawyer or a tax adviser should look at for your country - where the list is, marking a point as checked, what an update does to a mark, suggesting a better wording, and, for app authors, writing the points.
 ---
 
-From Adminium 0.4.13, for an app or an add-on that names its points in its manifest (its
+From Adminium 0.4.14, for an app or an add-on that names its points in its manifest (its
 [`points` block](/reference/manifest/#points-to-check)).
 
 An app that signs people up, charges them or keeps their data makes choices: how a sentence is worded, how long a
@@ -75,7 +75,7 @@ An app that names no repository doesn't offer this.
 
 ## For app authors
 
-Write the points in `manifest/points.json`, and raise `minAdminiumVersion` to `0.4.13`:
+Write the points in `manifest/points.json`, and raise `minAdminiumVersion` to `0.4.14`:
 
 ```json title="manifest/points.json"
 {

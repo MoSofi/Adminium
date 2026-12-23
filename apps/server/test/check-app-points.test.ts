@@ -37,7 +37,7 @@ function app(where: string[], opts: { split?: boolean; words?: boolean } = {}): 
     license: 'UNLICENSED',
     description: { key: 'shop.description', fallback: 'A shop.' },
     categories: ['operations'],
-    compatibility: { minAdminiumVersion: '0.4.13' },
+    compatibility: { minAdminiumVersion: '0.4.14' },
     frontends: [{ side: 'staff', kind: 'none' }],
     requiredSchema: { prefixed: true, tables: [{ ref: 'parts', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 80, nullable: true }] }] },
     pages: [{ ref: 'shop-parts', template: 'page-crud', title: { key: 'shop.parts', fallback: 'Parts' }, nav: { group: 'manifest:shop', icon: 'box', order: 1 }, bindings: { main: 'parts' } }],
@@ -58,7 +58,7 @@ function app(where: string[], opts: { split?: boolean; words?: boolean } = {}): 
   }
 }
 /** What the check says of the points, as `file: path: message`. */
-const said = async (): Promise<string[]> => (await checkAppWithFiles(root, 'shop', { version: '0.4.13' })).findings.filter((one) => JSON.stringify(one).includes('early')).map((one) => `${one.file}: ${one.path ?? ''}: ${one.message}`);
+const said = async (): Promise<string[]> => (await checkAppWithFiles(root, 'shop', { version: '0.4.14' })).findings.filter((one) => JSON.stringify(one).includes('early')).map((one) => `${one.file}: ${one.path ?? ''}: ${one.message}`);
 
 describe('a point that names a word', () => {
   it('names one the app has', async () => {

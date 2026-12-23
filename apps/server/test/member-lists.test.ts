@@ -23,7 +23,7 @@ import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-insta
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.13' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.14' }));
 
 const DAY = 86_400_000;
 
@@ -35,7 +35,7 @@ const fk = (ref: string, references: string, more: Doc = {}) => ({ ref, type: 'f
 
 function manifest(): Doc {
   const doc = studio();
-  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.13';
+  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.14';
   (doc['requiredSchema'] as { tables: Doc[] }).tables.push(
     { ref: 'spaces', columns: [pk, text('name', 80)] },
     { ref: 'plan_spaces', columns: [pk, fk('plan_id', 'membership_plans'), fk('space_id', 'spaces')] },

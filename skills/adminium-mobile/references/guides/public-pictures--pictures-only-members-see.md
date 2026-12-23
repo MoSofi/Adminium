@@ -4,7 +4,7 @@
 
 The photos in a members' post, or of a course's lesson, are for the people who may read that row, and
 for as long as they may. Name them in `pictures` on an entry read at level `verified` with a
-`claimedBy`, a `visibleWith` or `holds` (Adminium 0.4.13):
+`claimedBy`, a `visibleWith` or `holds` (Adminium 0.4.14):
 
 ```json
 { "table": "posts", "methods": ["GET"], "level": "verified", "select": ["id", "title", "cover", "photos"],
