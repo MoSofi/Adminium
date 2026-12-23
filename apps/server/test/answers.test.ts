@@ -19,6 +19,7 @@ import { ledgerApp, type LedgerApp } from './ledger-app.helpers.js';
 // The words are read from the version that brings them, whatever this checkout calls itself.
 vi.mock('../src/version.js', async (original) => ({ ...(await original<object>()), APP_VERSION: (await import('@adminium/manifest')).ANSWERS_FLOOR }));
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- manifests and replies are read loosely here
 type Doc = Record<string, any>;
 const day = (value: unknown): string | null => (value === null ? null : value instanceof Date ? new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 10) : String(value).slice(0, 10));
 

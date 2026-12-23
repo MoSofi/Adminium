@@ -15,6 +15,7 @@ import { ledgerApp, type LedgerApp } from './ledger-app.helpers.js';
 
 vi.mock('../src/version.js', async (original) => ({ ...(await original<object>()), APP_VERSION: (await import('@adminium/manifest')).ANSWERS_FLOOR }));
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- manifests and replies are read loosely here
 type Doc = Record<string, any>;
 const pk = { ref: 'id', type: 'int', role: 'pk' };
 

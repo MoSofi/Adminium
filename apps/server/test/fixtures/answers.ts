@@ -4,6 +4,7 @@ import { ANSWERS_FLOOR } from '@adminium/manifest';
 
 import { ledgerKitManifest } from './ledger-kit/index.js';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- manifests and replies are read loosely here
 type Doc = Record<string, any>;
 const pk = { ref: 'id', type: 'int', role: 'pk' };
 const en = (text: string) => ({ 'en-US': text });
