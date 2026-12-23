@@ -255,6 +255,7 @@ While it is on, for you alone:
   automations adds, a place offered from a waiting list, a test membership's next period. Its email
   comes to you, marked `[TEST]`. **Remove sample data** takes it, or keeps it beside an order you
   typed that it keeps.
+- An automation's own **Send email** step to the address on such a row is skipped, and its log says so.
 - An email about a real row stays an ordinary email while you rehearse (Adminium 0.3.63). A note
   you add to a real order, or a message you queue about one, goes to the real customer as it always
   would, unmarked, with payments as they really are. Only a row you made in your rehearsal, and

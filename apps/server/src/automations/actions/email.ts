@@ -51,6 +51,14 @@
  * `listed`) or to addresses the rule's maker typed (`fixed`) has no class
  * and is never stopped. Mail of either class refused for good by a direct
  * relay puts the address on the do-not-email list.
+ *
+ * --- Sample rows ------------------------------------------------------------
+ *
+ * A sample row's address is nobody's to write to: a booking made in a
+ * rehearsal may name a real member. The step to the record's own address is
+ * skipped and says so, as a text is (`text.ts`). Mail to staff, or to an
+ * address the rule's maker typed, goes out with TEST in its subject, so it is
+ * never taken for a real customer's.
  */
 
 import { dirForLocale, isLocaleId } from '@adminium/i18n';
@@ -85,7 +93,9 @@ import { formatTag } from '../../i18n/bcp47.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { resolveEmailParts } from '../../jobs/email-send.js';
 import { valueForms } from '../../outbox/sender.js';
+import { TEST_MARK } from '../../payments/rehearsal-state.js';
 import { parseRelated } from '../related.js';
+import { isSampleRun } from '../sample-rows.js';
 import { resolveRuleTemplate, templateRequiredPlaceholders } from '../templates.js';
 import { substitute, tokensFor, type TokenMap } from '../templating.js';
 import { enqueueEmail } from '../../email/send.js';
@@ -144,7 +154,18 @@ async function resolve(action: EmailAction, ctx: ActionContext) {
     const column = action.to?.kind === 'field' ? action.to.column : 'the address list';
     throw new ActionFailure(ctx.text.emailNoRecipient(column));
   }
-  return { template, recipients, locale };
+  const sample = await isSampleRun(ctx);
+  return { template: sample ? marked(template) : template, recipients, locale, toNobody: sample && action.to?.kind === 'field' };
+}
+
+/** The template of a mail about a sample row: its subject says that it is a test. */
+function marked(template: EmailTemplate): EmailTemplate {
+  return { ...template, subject: `${TEST_MARK}${template.subject}` };
+}
+
+/** The step to a sample row's own address: skipped, with the reason in the log. */
+function skippedForSample(ctx: ActionContext, recipients: readonly string[]): ActionResult {
+  return { log: ctx.text.emailSkipped('Not sent: this is a sample row', recipients.join(', ')), skipped: true };
 }
 
 async function existsInAnyLocale(meta: MetaDb, key: string, locale: string): Promise<boolean> {
@@ -304,11 +325,12 @@ async function runListedEmail(action: EmailAction & { to: { kind: 'listed'; tabl
 async function mailPerson(action: EmailAction, ctx: ActionContext, user: User, reader: RecordReader, dryRun: boolean): Promise<string> {
   const templateKey = action.templateKey as string;
   const locale = await recipientLocale(ctx.meta, user.id);
-  const template = await resolveRuleTemplate(ctx.meta, templateKey, locale);
-  if (template === null) {
+  const found = await resolveRuleTemplate(ctx.meta, templateKey, locale);
+  if (found === null) {
     const exists = await existsInAnyLocale(ctx.meta, templateKey, locale);
     throw new ActionFailure(exists ? `Template ${templateKey} is archived or switched off.` : `Template ${templateKey} no longer exists.`);
   }
+  const template = (await isSampleRun(ctx)) ? marked(found) : found;
   // The record's address, for a person who can open it: what a notice's e-mail button carries. Last, so neither a
   // column nor a step's own vars named `recordUrl` can put another address in its place.
   const vars = { ...(await varsFor(action, ctx, template.locale, reader)), recordUrl: await recordUrlFor(ctx, user) };
@@ -398,7 +420,8 @@ export async function runEmailAction(
 ): Promise<ActionResult> {
   if (action.to?.kind === 'staff') return runStaffEmail(action as EmailAction & { to: { kind: 'staff'; column: string } }, ctx, false);
   if (action.to?.kind === 'listed') return runListedEmail(action as EmailAction & { to: { kind: 'listed'; table: string } }, ctx, false);
-  const { template, recipients } = await resolve(action, ctx);
+  const { template, recipients, toNobody } = await resolve(action, ctx);
+  if (toNobody) return skippedForSample(ctx, recipients);
   // On a trial every message goes through the operator's relay, counted and capped there: queued, never handed over here.
   // So does every message while the operator's mail server stands in for an installation's own.
   if (await relayInUse(ctx.meta)) return await queueThroughTrialRelay(action, ctx, template, recipients);
@@ -496,7 +519,7 @@ export async function dryRunEmailAction(
 ): Promise<ActionResult> {
   if (action.to?.kind === 'staff') return runStaffEmail(action as EmailAction & { to: { kind: 'staff'; column: string } }, ctx, true);
   if (action.to?.kind === 'listed') return runListedEmail(action as EmailAction & { to: { kind: 'listed'; table: string } }, ctx, true);
-  const { template, recipients } = await resolve(action, ctx);
+  const { template, recipients, toNobody } = await resolve(action, ctx);
   // Everything the real send does except the last line: the document is
   // resolved and RENDERED, so a broken template fails the test too.
   const prepared = await prepareEmail(ctx.meta, template, { about: aboutOf(ctx, template.key) });
@@ -508,7 +531,7 @@ export async function dryRunEmailAction(
   // `{{…}}` in it is a smaller fault than an order nobody was told about).
   const unfilled = unfilledIn(template, vars);
   if (unfilled.length > 0) throw new ActionFailure(ctx.text.emailUnfilledStop(listed(unfilled)));
-  return { log: would };
+  return toNobody ? skippedForSample(ctx, recipients) : { log: would };
 }
 
 /** The person a mail to the record's own address is about: the record, or the related row whose address it is. */

@@ -12,16 +12,19 @@
  * somebody rehearses, a fee of the app's sample data mails nobody, and a row
  * two people's rehearsals have a part in mails neither.
  */
-import { jobsRepo, paymentAttemptsRepo, settingsRepo } from '@adminium/meta';
+import { automationsRepo, jobsRepo, paymentAttemptsRepo, settingsRepo, type AutomationTriggerEvent } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { listRuleMadeRow, sampleListsNaming } from '../src/apps/sample-ledger.js';
+import { walkRule } from '../src/automations/runner.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
+import type { EmailTransport } from '../src/email/types.js';
 import { OUTBOX_SEND_JOB_KIND } from '../src/outbox/sender.js';
 import { PAYMENTS_AUTO_REFUND_JOB } from '../src/payments/refund-moves.js';
 import { PAYMENTS_RECORD_JOB } from '../src/payments/record.js';
 import { noteRehearsalRow, rehearsalRowMaker } from '../src/payments/rehearsal-state.js';
 import { runTimedMoves } from '../src/states/timed-moves.js';
+import { TEST_SECRET } from './helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.11' }));
@@ -58,6 +61,7 @@ function studio(): Record<string, unknown> {
             id,
             text('number', 40),
             fk('person_id', 'people'),
+            text('write_to', 200),
             { ref: 'late', type: 'enum', enum: ['no', 'yes'], default: 'no' },
             money('total'),
             { ref: 'paid', type: 'money', nullable: true, rules: { rollup: { from: 'booking_payments', via: 'booking_id', sum: 'amount', balance: { column: 'balance', of: 'total' } } } },
@@ -121,6 +125,21 @@ function studio(): Record<string, unknown> {
           ],
         },
       },
+      {
+        // Switched off: the test walks it by hand, with a transport that keeps what it is handed.
+        key: 'write',
+        name: en('A booking to write about'),
+        enabled: false,
+        trigger: { kind: 'record', event: 'updated', table: 'bookings' },
+        graph: {
+          version: 1,
+          nodes: [
+            { id: 't', kind: 'trigger', title: 'When' },
+            { id: 'member', kind: 'action', title: 'member', action: { kind: 'email', templateKey: 'studio-written', to: { kind: 'field', column: 'write_to' }, class: 'service' } },
+            { id: 'office', kind: 'action', title: 'office', action: { kind: 'email', templateKey: 'studio-written', to: { kind: 'fixed' } } },
+          ],
+        },
+      },
     ],
     outbox: {
       table: 'messages',
@@ -140,7 +159,7 @@ function studio(): Record<string, unknown> {
         { kind: 'refunded', link: 'refund_id', onCreate: { table: 'refunds' } },
       ],
     },
-    emailTemplates: KINDS.map((kind) => ({ key: `studio-${kind}`, name: kind, locales: { 'en-US': { subject: kind, blocks: [{ block: 'email.text', data: { text: `About: ${kind}` } }] } } })),
+    emailTemplates: [...KINDS, 'written'].map((kind) => ({ key: `studio-${kind}`, name: kind, locales: { 'en-US': { subject: kind, blocks: [{ block: 'email.text', data: { text: `About: ${kind}` } }] } } })),
     payments: {
       payables: [
         {
@@ -317,6 +336,36 @@ for (const [dialect, available] of LEGS) {
       expect(await makerOf('fees', fee)).toBeNull();
     }, 60_000);
 
+    it("a rule's own email never goes to the member a rehearsed booking names, before or after it is removed", async () => {
+      const [write_to, total, balance] = [RUTH, '10.00', '10.00'];
+      await rehearse(true);
+      const tried = await made('bookings', { number: 'R-7', person_id: ruth, write_to, total, balance });
+      await rehearse(false);
+      // Hers for real: a booking nobody rehearsed.
+      const own = await made('bookings', { number: 'C-3', person_id: ruth, write_to, total, balance });
+      await sent();
+      const rule = (await automationsRepo(s.meta).listManagedBy('studio', s.connectionId)).find((one) => one.templateKey === 'write')!;
+      const office = 'office@okafor-studio.de';
+      for (const node of rule.graph.nodes) if (node.kind === 'action' && node.action.kind === 'email' && node.action.to?.kind === 'fixed') node.action.to.addresses = [office];
+      const out: string[] = [];
+      const transport: EmailTransport = { send: async (mail) => (out.push(`${mail.to}: ${mail.subject}`), { response: '250 2.0.0 Ok' }) };
+      let runs = 0;
+      const walk = async (snapshot: Record<string, unknown>, event: 'record.updated' | 'record.deleted' = 'record.updated') => {
+        out.length = 0;
+        const happened = { event, origin: 'dashboard', ruleId: null, hops: 0, record: { connectionId: s.connectionId, table: s.t('bookings'), pk: { id: snapshot['id'] }, label: 'B' }, snapshot, occurredAt: Date.now() } as AutomationTriggerEvent;
+        const ran = await walkRule({ meta: s.meta, manager: s.manager, app: s.app as never, secret: TEST_SECRET, now: () => Date.now(), createTransport: () => transport }, { rule, runId: `arun_write_${String((runs += 1))}`, event: happened });
+        expect(ran.kind === 'finished' ? ran.status : ran.kind, JSON.stringify(ran)).toBe('succeeded');
+        return [...out].sort();
+      };
+      const rowOf = async (key: number) => (await all('bookings', `id = ${String(key)}`))[0]!;
+      const row = await rowOf(tried);
+      expect(await walk(row)).toEqual([`${office}: [TEST] written`]);
+      expect(await walk(await rowOf(own))).toEqual([`${office}: written`, `${RUTH}: written`]);
+      await s.rows(`UPDATE ${real('messages')} SET booking_id = NULL WHERE booking_id = ${String(tried)}`);
+      expect(said(await s.send('owner', 'DELETE', `/api/v1/data/${s.connectionId}/${s.t('bookings')}/${String(tried)}`))).toBe('ok');
+      expect(await walk(row, 'record.deleted')).toEqual([`${office}: [TEST] written`]);
+    }, 60_000);
+
     it("mails nobody about a fee of the app's sample data", async () => {
       const booking = Number((await all('bookings', `number = 'S-1'`))[0]!['id']);
       await change('bookings', booking, { late: 'yes' });
@@ -352,7 +401,7 @@ for (const [dialect, available] of LEGS) {
       expect(await all('refunds')).toEqual([]);
       expect(await all('booking_payments')).toEqual([]);
       // What is real is there, and so is who it is about.
-      expect((await all('bookings', `number LIKE 'C-%'`)).length).toBe(2);
+      expect((await all('bookings', `number LIKE 'C-%'`)).length).toBe(3);
       expect(await all('people', `id = ${String(ruth)}`)).toHaveLength(1);
     }, 60_000);
   });

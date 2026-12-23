@@ -55,6 +55,9 @@ export async function rehearsalConfig(
 }
 
 
+/** The subject mark every mail about a rehearsal's row carries: never taken for a real customer's. */
+export const TEST_MARK = '[TEST] ';
+
 /** How long a rehearsal row stays its rehearsing person's, for the mail it makes: as long as a rehearsal lasts, and a day more. */
 const REHEARSAL_ROW_MS = 28 * 3_600_000;
 /** Rows by table id and key: what a row was made out of. */
