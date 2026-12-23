@@ -146,7 +146,7 @@ describe.each(LEGS)('an answer goes where it was asked for, and nowhere else —
     await w.jobs();
     await ok(w.remove('boss', 'fixit_parts', old));
     let fresh = await w.made(w.make('boss', 'fixit_parts', { account, qty: '1', name: 'New customer' }));
-    // SQLite hands the key out again by itself; the other two do after a restore or a reinstall (R1).
+    // SQLite hands the key out again by itself; the other two do after a restore or a reinstall.
     if (dialect === 'sqlite') expect(fresh).toBe(old);
     else await w.rows(`update {fixit_parts} set id = ${String(old)} where id = ${String(fresh)}`);
     fresh = old;
