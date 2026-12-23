@@ -78,9 +78,9 @@ export const fileScannerSchema = z
   .nullable();
 
 /**
- * `retention.recordClassStarts`: for each record class kept "while" something
- * holds its people, what the nightly pass last said it would delete, and from
- * which day it may (`retention/counted-first.ts` in the server).
+ * `retention.recordClassStarts`: for each record class, what the nightly pass
+ * last said it would delete, and from which day it may, or when it last looked
+ * (`retention/counted-first.ts` in the server).
  */
 const recordClassStartSchema = z.object({
   /** The install, the class and the period this was said for. */
@@ -93,6 +93,8 @@ const recordClassStartSchema = z.object({
   why: z.enum(['new', 'import', 'many']),
   /** What went beyond that count, over seven days from a moment. */
   week: z.object({ from: z.number(), taken: z.number().int() }),
+  /** The rows by table, as the database names it; left out where it was not said by table. */
+  of: z.array(z.object({ table: z.string(), rows: z.number().int() })).optional(),
 });
 export type RecordClassStart = z.infer<typeof recordClassStartSchema>;
 
@@ -114,6 +116,8 @@ const recordClassStaysSchema = z.object({
   /** The rows that go once a record of another class has gone in its own time, and the tables of those records. */
   waits: z.number().int(),
   waitsFor: z.array(z.string()),
+  /** Files of rows that are not there any more: an earlier version deleted the rows and left them. */
+  files: z.number().int(),
 });
 export type RecordClassStays = z.infer<typeof recordClassStaysSchema>;
 

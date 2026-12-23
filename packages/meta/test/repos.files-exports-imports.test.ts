@@ -65,6 +65,31 @@ for (const dialect of TEST_DIALECTS) {
       expect(await files.findById(file.id)).toBeNull();
     });
 
+    it('files: finds those of many records at once, and writes down which are leaving with their row', async () => {
+      const files = filesRepo(meta());
+      const attached = async (table: string, label: string) =>
+        (await files.create({ filename: 'a.pdf', mime: 'application/pdf', sizeBytes: 1, sha256: SHA, kind: 'upload', entity: { connectionId, table, pk: { id: label }, label } })).id;
+      const [one, two, other, loose] = [await attached('public.papers', '1'), await attached('public.papers', '1'), await attached('public.papers', '2'), await attached('public.letters', '1')];
+      const found = await files.listByRecords(connectionId, 'public.papers', ['1', '2', '3']);
+      expect([...found].map(([key, list]) => [key, list.map((file) => file.id).sort()])).toEqual([['1', [one, two].sort()], ['2', [other]]]);
+      expect(await files.listByRecords(connectionId, 'public.papers', [])).toEqual(new Map());
+      expect(await files.recordKeysWithFiles(connectionId, 'public.papers', null, 10)).toEqual([{ key: '1', files: 2 }, { key: '2', files: 1 }]);
+      expect(await files.recordKeysWithFiles(connectionId, 'public.papers', '1', 10)).toEqual([{ key: '2', files: 1 }]);
+
+      await files.setLeaving([one, two], 'row');
+      await files.setLeaving([loose], 'column:scan');
+      const leaving = await files.listLeaving(null);
+      expect(leaving.map((file) => [file.id, file.leaving]).sort()).toEqual([[one, 'row'], [two, 'row'], [loose, 'column:scan']].sort());
+      expect((await files.listLeaving(leaving[0]!.id, 1)).map((file) => file.id)).toEqual([leaving[1]!.id]);
+      // One that is leaving is no file without a row.
+      expect(await files.recordKeysWithFiles(connectionId, 'public.papers', null, 10)).toEqual([{ key: '2', files: 1 }]);
+      await files.setLeaving([two], null);
+      await files.markDeleted(loose, 1000);
+      expect(await files.binLeaving([one, loose], 2000)).toBe(1);
+      expect([(await files.findById(one))?.deletedAt, (await files.findById(two))?.deletedAt, (await files.findById(loose))?.deletedAt]).toEqual([2000, null, 1000]);
+      expect(await files.listLeaving(null)).toEqual([]);
+    });
+
     it('files: honours a pre-minted id from the storage layer', async () => {
       const files = filesRepo(meta());
       const { newId } = await import('../src/ids.js');

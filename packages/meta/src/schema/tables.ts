@@ -375,6 +375,9 @@ export interface AdminiumFilesTable {
   // ── wave 0237 ─────────────────────────────────────────────────────────────
   /** That AI made the file, and with what: `{ by: 'ai', service, model, at, preset? }`; null for every other file. */
   made: JsonColumn | null;
+  // ── wave 0282 ─────────────────────────────────────────────────────────────
+  /** It goes with its row, which the nightly deletion is taking: `row`, or `column:<name>`; null on any other day. */
+  leaving: string | null;
 }
 
 /** Where bytes may be written. */
