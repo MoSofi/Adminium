@@ -10,7 +10,11 @@ said first and goes seven days later:
 
 - everything the first week after an app is installed, or after a class or its period is changed;
 - rows that should have gone before: an earlier version could not delete them, a file of old rows was
-  read in, or what kept them is gone.
+  read in, or what kept them is gone;
+- in a class with [`while`](https://docs.adminium.dev/reference/manifest/#rows-kept-while-something-holds-their-person), rows that all fall due in
+  one night, if they are more than five and more than a tenth of the class.
+
+A period that was changed and changed back counts as changed, also within a day.
 
 **Privacy → Records** shows how many rows of which tables go on which day, the audit log has a line
 (`privacy.records.counted`), and whoever may change the period gets a notice, but not for five rows or

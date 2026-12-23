@@ -4,7 +4,7 @@
 
 ### When something still points at a row
 
-A row that is due may still be named by another. From Adminium 0.4.12, a `delete` class deals with
+A row that is due may still be named by another. From Adminium 0.4.13, a `delete` class deals with
 it like this, and one row that stays never stops the others. The rule is that a kept record is kept
 whole: a link is emptied only where nobody promised to keep the record that holds it, or where that
 record is kept for no longer than the row it names.
@@ -22,13 +22,17 @@ record is kept for no longer than the row it names.
 | Any link of a row that is somebody's on hold | It is left as it is until the hold is lifted, also in a table no class names, and the row it points at stays as long. |
 
 So list a row's own lines in the same class: an order with its `order_lines`, a conversation with its
-messages. Left out, they keep the order for good. Before 0.4.12 the first row something pointed at
+messages. Left out, they keep the order for good. Before 0.4.13 the first row something pointed at
 stopped its whole class, every night.
 
 A total ([`rollup`](https://docs.adminium.dev/reference/manifest/#column-rules)) that counted the rows is added up again as they go, and the totals
 above it. A total in a record that is kept for longer than its rows stays as it was, as does one in a
 row of somebody on hold: an invoice goes on saying what it came to. Where such a total must go on
 matching its rows, keep the rows as long as the record.
+
+A record in no class at all is kept for ever and has no period to compare, so its totals **are** added
+up again. A customer's balance that adds up old movements changes when those movements go. Where it
+must not, leave the movements out of every class, or keep them as long as the balance is needed.
 
 A row's files go to the bin with it, as those of any deleted row do, and a file goes when a class
 empties the column that names it. Files whose rows were deleted by an earlier version are counted on

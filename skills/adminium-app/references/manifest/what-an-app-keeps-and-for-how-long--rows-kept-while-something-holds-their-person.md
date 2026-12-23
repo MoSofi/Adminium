@@ -33,7 +33,8 @@ stays, and so does a row of somebody on hold (**Privacy → Records**).
   people's rows are never deleted. Rows about people who never had anything are for somebody to delete by hand.
 - **Said first, deleted a week later**, as in [What waits a week](https://docs.adminium.dev/reference/manifest/#what-waits-a-week). A row's day is the day the last of them ended, or its own
   if that is later. So a membership that ended thirty days ago lets the notes go that night, and one a script or an imported file ended on a day long
-  past is said first, and can be put right.
+  past is said first, and can be put right. When more than a tenth of the class, and more than five rows, would go in one night, they are said first
+  too: a script that ended everybody's membership by mistake looks like that thirty days later.
 - **No copy is left.** There is no undo and no removed row's history, and the row's values are taken out of the audit log. The log still
   says who changed which row and when, and one line says how many rows went, never whose. A row somebody deletes by hand before then
   leaves its values in the log for the log's own time, so mark such a column [`personal`](https://docs.adminium.dev/reference/manifest/#column-rules): the log never holds it.

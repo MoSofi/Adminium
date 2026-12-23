@@ -5705,7 +5705,7 @@ tables. Needs Adminium 0.3.80.
 
 ### When something still points at a row
 
-A row that is due may still be named by another. From Adminium 0.4.12, a `delete` class deals with
+A row that is due may still be named by another. From Adminium 0.4.13, a `delete` class deals with
 it like this, and one row that stays never stops the others. The rule is that a kept record is kept
 whole: a link is emptied only where nobody promised to keep the record that holds it, or where that
 record is kept for no longer than the row it names.
@@ -5723,13 +5723,17 @@ record is kept for no longer than the row it names.
 | Any link of a row that is somebody's on hold | It is left as it is until the hold is lifted, also in a table no class names, and the row it points at stays as long. |
 
 So list a row's own lines in the same class: an order with its `order_lines`, a conversation with its
-messages. Left out, they keep the order for good. Before 0.4.12 the first row something pointed at
+messages. Left out, they keep the order for good. Before 0.4.13 the first row something pointed at
 stopped its whole class, every night.
 
 A total ([`rollup`](#column-rules)) that counted the rows is added up again as they go, and the totals
 above it. A total in a record that is kept for longer than its rows stays as it was, as does one in a
 row of somebody on hold: an invoice goes on saying what it came to. Where such a total must go on
 matching its rows, keep the rows as long as the record.
+
+A record in no class at all is kept for ever and has no period to compare, so its totals **are** added
+up again. A customer's balance that adds up old movements changes when those movements go. Where it
+must not, leave the movements out of every class, or keep them as long as the balance is needed.
 
 A row's files go to the bin with it, as those of any deleted row do, and a file goes when a class
 empties the column that names it. Files whose rows were deleted by an earlier version are counted on
@@ -5743,7 +5747,11 @@ said first and goes seven days later:
 
 - everything the first week after an app is installed, or after a class or its period is changed;
 - rows that should have gone before: an earlier version could not delete them, a file of old rows was
-  read in, or what kept them is gone.
+  read in, or what kept them is gone;
+- in a class with [`while`](#rows-kept-while-something-holds-their-person), rows that all fall due in
+  one night, if they are more than five and more than a tenth of the class.
+
+A period that was changed and changed back counts as changed, also within a day.
 
 **Privacy → Records** shows how many rows of which tables go on which day, the audit log has a line
 (`privacy.records.counted`), and whoever may change the period gets a notice, but not for five rows or
@@ -5757,7 +5765,8 @@ A class with `law` is never kept for less than its own `keep`: the page takes no
 ### What the nightly deletion costs
 
 Rows go a few at a time, with a pause after each few, so the server goes on answering. A night deletes
-for an hour at most, and the next one goes on where it stopped. For each row the database looks up
+for an hour at most, and the next one goes on where it stopped. Of a class too large for one night,
+each night says the part it found, still at most once a week. For each row the database looks up
 what points at it, so the first night makes an index on each link to a table of a class where there is
 none, on the tables Adminium made for the app. PostgreSQL makes it while others go on writing. SQLite
 answers nobody for about a tenth of a second for each hundred thousand rows, and on a table with more
@@ -5795,7 +5804,8 @@ stays, and so does a row of somebody on hold (**Privacy → Records**).
   people's rows are never deleted. Rows about people who never had anything are for somebody to delete by hand.
 - **Said first, deleted a week later**, as in [What waits a week](#what-waits-a-week). A row's day is the day the last of them ended, or its own
   if that is later. So a membership that ended thirty days ago lets the notes go that night, and one a script or an imported file ended on a day long
-  past is said first, and can be put right.
+  past is said first, and can be put right. When more than a tenth of the class, and more than five rows, would go in one night, they are said first
+  too: a script that ended everybody's membership by mistake looks like that thirty days later.
 - **No copy is left.** There is no undo and no removed row's history, and the row's values are taken out of the audit log. The log still
   says who changed which row and when, and one line says how many rows went, never whose. A row somebody deletes by hand before then
   leaves its values in the log for the log's own time, so mark such a column [`personal`](#column-rules): the log never holds it.
