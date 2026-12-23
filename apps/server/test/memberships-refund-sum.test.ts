@@ -159,7 +159,7 @@ for (const engine of META_ENGINES) {
       await open(true);
       const { id } = await joined();
       await w.meta.db.updateTable('adminium_payment_attempts').set({ provider: 'stripe', mode: 'live' }).where('id', '=', id).execute();
-      const back = () => givePauseFeeBack({ meta: w.meta, now: () => w.clock.now }, { connectionId: w.connectionId, appKey: 'studio' }, { id: 'pause-1', fee: '5.00', currency: 'EUR' }, id);
+      const back = () => givePauseFeeBack({ meta: w.meta, now: () => w.clock.now }, { connectionId: w.connectionId, appKey: 'studio', mode: 'live' }, { id: 'pause-1', fee: '5.00', currency: 'EUR' }, id);
       expect(await back()).toBe('owed');
       later(5 * 60_000);
       await runPaymentWatch({ meta: w.meta, sources: w.deps().sources, serviceKeys: async () => [], now: () => w.clock.now } as never);
