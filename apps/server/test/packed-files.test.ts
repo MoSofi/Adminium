@@ -13,7 +13,7 @@ import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildServer, type AdminiumServer } from '../src/app.js';
-import { createPackedFiles, encodingFor, PACKED_DIR, type PackedFiles } from '../src/apps/packed-files.js';
+import { createPackedFiles, encodingFor, PACKED_DIR, REST_MS, type PackedFiles } from '../src/apps/packed-files.js';
 import { discoverSurfaces, type HostedSurface } from '../src/cli/surfaces-root.js';
 import { makeEnv } from './helpers.js';
 
@@ -151,6 +151,21 @@ describe('an app’s own files, packed', () => {
     }, { timeout: 20_000 });
   });
 
+  it('nor is one of the same length that a build gave the same time', async () => {
+    const server = await prepared();
+    const path = join(side, 'assets', 'app.js');
+    const url = `${BASE}/assets/app.js`;
+    const fixed = new Date(1_000_000_000);
+    await utimes(path, fixed, fixed);
+    await vi.waitFor(async () => expect((await server.inject({ url, headers: BROWSER })).headers['content-encoding']).toBe('br'), { timeout: 20_000 });
+    const next = SCRIPT.replaceAll('morning', 'evening');
+    expect(next.length).toBe(SCRIPT.length);
+    await writeFile(path, next);
+    await utimes(path, fixed, fixed);
+    const sent = await server.inject({ url, headers: BROWSER });
+    expect(sent.headers['content-encoding'] === 'br' ? brotliDecompressSync(sent.rawPayload).toString('utf8') : sent.body).toBe(next);
+  });
+
   it('keeps the packed files over a restart, makes a spoiled one anew, and drops those of an app that left', async () => {
     const roots = surfaces.map((one) => one.root);
     await packed.prepare(roots);
@@ -188,6 +203,35 @@ describe('an app’s own files, packed', () => {
     expect((await server.inject({ url: `${BASE}/assets/app.js`, headers: BROWSER })).body).toBe(SCRIPT);
     expect(warn).toHaveBeenCalledTimes(1);
     await chmod(data, 0o700);
+  });
+});
+
+describe('a disk that takes nothing', () => {
+  it('is asked once, then left alone for a while, and used again after it', async () => {
+    // A file stands where the folder belongs: nothing can be written, whoever runs this.
+    await mkdir(data);
+    await writeFile(join(data, PACKED_DIR), 'in the way');
+    const warn = vi.fn();
+    let at = 1_000_000;
+    const own = createPackedFiles({ dataDir: data, warn, now: () => at });
+    packed = own;
+    const server = await prepared();
+    const url = `${BASE}/assets/app.js`;
+    const plain = async () => {
+      const sent = await server.inject({ url, headers: BROWSER });
+      expect([sent.statusCode, sent.headers['content-encoding'], sent.body]).toEqual([200, undefined, SCRIPT]);
+    };
+    await plain();
+    // The disk has room again. Nothing is tried until the rest is over…
+    await rm(join(data, PACKED_DIR));
+    for (let ask = 0; ask < 5; ask += 1) await plain();
+    await new Promise((done) => setTimeout(done, 300));
+    expect(await kept()).toEqual([]);
+    at += REST_MS;
+    // …and then the first who asks has it packed.
+    await vi.waitFor(async () => expect((await server.inject({ url, headers: BROWSER })).headers['content-encoding']).toBe('br'), { timeout: 20_000 });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect((await kept()).some((name) => name.startsWith('.'))).toBe(false);
   });
 });
 
