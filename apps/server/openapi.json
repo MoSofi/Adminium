@@ -174386,6 +174386,32 @@
                                           "type": "null"
                                         }
                                       ]
+                                    },
+                                    "stays": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "rows": {
+                                              "type": "number"
+                                            },
+                                            "by": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "rows",
+                                            "by"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -174401,7 +174427,8 @@
                                     "counts",
                                     "firstDue",
                                     "logged",
-                                    "waits"
+                                    "waits",
+                                    "stays"
                                   ],
                                   "additionalProperties": false
                                 }

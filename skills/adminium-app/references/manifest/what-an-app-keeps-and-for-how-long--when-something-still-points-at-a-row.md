@@ -17,3 +17,5 @@ it like this, and one row that stays never stops the others:
 So list a row's own lines in the same class: an order with its `order_lines`, a conversation with its
 messages. Left out, they keep the order for good. Before 0.4.12 the first row something pointed at
 stopped its whole class, every night.
+
+A row's files go to the bin with it, as those of any deleted row do.

@@ -11,7 +11,7 @@
  *    the one that stays is counted and said.
  */
 import { WORD_FLOORS } from '@adminium/manifest';
-import { holdsRepo, sweepRunsRepo } from '@adminium/meta';
+import { filesRepo, holdsRepo, sweepRunsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RETENTION_GC_SCHEDULE_NAME } from '../src/compose.js';
@@ -49,11 +49,13 @@ const app = (): Record<string, unknown> => ({
     tables: [
       { ref: 'people', keyField: 'name', columns: [id, text('name', false), text('email')] },
       // Named by a mail and by a note, whose links may be empty.
-      { ref: 'waiting', columns: [id, fk('person_id', 'people'), date('on_day')] },
+      { ref: 'waiting', columns: [id, fk('person_id', 'people'), date('on_day'), { ref: 'scan', type: 'text', maxLength: 191, nullable: true, rules: { file: { accept: ['pdf'], maxBytes: 1_048_576 } } }] },
       { ref: 'remarks', columns: [id, fk('waiting_id', 'waiting', true), text('body')] },
       // Listed before the rows that hang on it; a post may answer a post.
       { ref: 'posts', columns: [id, fk('person_id', 'people'), fk('parent_id', 'posts', true), date('on_day')] },
       { ref: 'reports', columns: [id, fk('person_id', 'people'), fk('post_id', 'posts'), date('on_day')] },
+      // Each hangs on another of its own table, the first on itself.
+      { ref: 'chain', columns: [id, fk('person_id', 'people'), fk('after_id', 'chain'), date('on_day')] },
       // Held by its lines, which no class names.
       { ref: 'orders', columns: [id, fk('person_id', 'people'), date('on_day')] },
       { ref: 'order_lines', label: { 'en-US': 'Order line' }, labelPlural: { 'en-US': 'Order lines' }, columns: [id, fk('order_id', 'orders'), text('title')] },
@@ -75,7 +77,7 @@ const app = (): Record<string, unknown> => ({
     classes: { free: 'service' },
   },
   emailTemplates: [{ key: 'linkapp-free', name: 'A free place', locales: { 'en-US': { subject: 'A free place', blocks: [{ block: 'email.text', data: { text: 'Hello.' } }] } } }],
-  recordClasses: [cls('waiting', ['waiting']), cls('talk', ['posts', 'reports']), cls('orders', ['orders']), cls('visits', ['visits']), cls('visit-notes', ['visit_notes'], ['visit_id', 'on_day'])],
+  recordClasses: [cls('waiting', ['waiting']), cls('talk', ['posts', 'reports']), cls('chain', ['chain']), cls('orders', ['orders']), cls('visits', ['visits']), cls('visit-notes', ['visit_notes'], ['visit_id', 'on_day'])],
   roles: [{ key: 'clerk', name: 'Clerk', permissions: ['table:@people:read', 'page:@link-people:view'] }],
   pages: [{ ref: 'link-people', template: 'page-crud', title: { key: 't', fallback: 'People' }, nav: { group: 'records', icon: 'list', order: 1 }, bindings: { rows: 'people' } }],
   frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
@@ -150,6 +152,18 @@ for (const [dialect, reachable] of LEGS) {
       expect((await all('remarks')).map((row) => [row['waiting_id'], row['body']])).toEqual([[null, 'Asked twice']]);
     });
 
+    it('puts a row\'s files in the bin as it goes, and leaves those of a row that stays', async () => {
+      const file = async (row: number, filename: string, attached: boolean): Promise<string> =>
+        (await filesRepo(s.meta).create({ filename, mime: 'application/pdf', sizeBytes: 10, sha256: 'x', kind: 'upload', ...(attached ? { entity: { connectionId: s.connectionId, table: s.t('waiting'), pk: { id: row }, label: String(row) } } : {}) })).id;
+      const binned = async (one: string): Promise<boolean> => ((await filesRepo(s.meta).findById(one))?.deletedAt ?? null) !== null;
+      const [old, young] = [await add('waiting', { person_id: ada, on_day: OLD }), await add('waiting', { person_id: ada, on_day: NEW })];
+      const [scan, beside, kept] = [await file(old, 'scan.pdf', false), await file(old, 'beside.pdf', true), await file(young, 'kept.pdf', true)];
+      await s.rows(`UPDATE ${quoted('waiting')} SET scan = '${scan}' WHERE id = ${String(old)}`);
+      await night();
+      expect(await ids('waiting')).not.toContain(old);
+      expect([await binned(scan), await binned(beside), await binned(kept)]).toEqual([true, true, false]);
+    });
+
     it('deletes the rows that hang on a row of the same class first, whatever the app lists first', async () => {
       const asked = await add('posts', { person_id: ada, on_day: OLD });
       const answer = await add('posts', { person_id: ada, parent_id: asked, on_day: OLD });
@@ -159,6 +173,16 @@ for (const [dialect, reachable] of LEGS) {
       expect(run.classes[name('talk')]).toEqual({ action: 'delete', count: 3, failed: false });
       expect((await all('posts')).map((row) => [Number(row['id']), row['parent_id']])).toEqual([[late, null]]);
       expect(await ids('reports')).toEqual([]);
+    });
+
+    it('takes rows of one table that hang on one another in one night, the last first', async () => {
+      await s.rows(`INSERT INTO ${quoted('chain')} (id, person_id, after_id, on_day) VALUES (1, ${String(ada)}, 1, '${OLD}'), (2, ${String(ada)}, 1, '${OLD}'), (3, ${String(ada)}, 2, '${OLD}')`);
+      const { classes } = await night();
+      // MySQL never deletes a row that names itself: a refusal nothing says ahead, so the row stays, is counted, and names no other record.
+      const left = dialect === 'mysql' ? [1] : [];
+      expect(classes[name('chain')]).toEqual({ action: 'delete', count: 3 - left.length, failed: false });
+      expect(await ids('chain')).toEqual(left);
+      expect(await shown('chain')).toEqual(left.length === 0 ? null : { rows: 1, by: [] });
     });
 
     it('leaves only the row another record needs, says so on Record keeping, and tells it once', async () => {
@@ -177,12 +201,15 @@ for (const [dialect, reachable] of LEGS) {
       const audited = await s.meta.db.selectFrom('adminium_audit_log').select('changes').where('action', '=', 'privacy.records.swept').execute();
       expect(audited.map((row) => JSON.stringify(row.changes)).filter((line) => line.includes('orders'))).toHaveLength(1);
 
-      // The next night says nothing more.
+      // The next night has one more, which Record keeping shows; nobody is told again.
+      const second = await add('orders', { person_id: ada, on_day: OLD });
+      await add('order_lines', { order_id: second, title: 'Mat' });
       await night();
+      expect(await shown('orders')).toEqual({ rows: 2, by: ['Order lines'] });
       expect(await told()).toHaveLength(1);
       // The record that needed it is gone: so is the row, and what was said.
       await s.rows(`DELETE FROM ${quoted('order_lines')}`);
-      expect((await night()).classes[name('orders')]?.count).toBe(1);
+      expect((await night()).classes[name('orders')]?.count).toBe(2);
       expect(await ids('orders')).toEqual([]);
       expect(await shown('orders')).toBeNull();
     });

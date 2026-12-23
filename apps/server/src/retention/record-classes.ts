@@ -38,6 +38,9 @@
  * record can't do without stays, alone, and is said (`let-go.ts`, `stays.ts`).
  * One row that will not go never stops the next.
  *
+ * A ROW'S FILES GO WITH IT, to the bin, as any deleted row's do: a class that
+ * keeps a person's documents for two years keeps the documents for two years.
+ *
  * NO WAITING FOR A PLAIN CLASS: each row goes by a day written on it, which is
  * no guess, so a first night with years of rows due takes them that night, a
  * hundred to a transaction.
@@ -46,12 +49,14 @@
  * many and never whose.
  */
 import type { RecordClass } from '@adminium/manifest';
-import { appTablesRepo, auditRepo, connectionTenantConfig, isRowHeld, manifestsRepo, removedRowsRepo, recordPeriodsRepo, type CredentialCrypto, type HeldKeys, type MetaDb, type SweepClasses } from '@adminium/meta';
+import { appTablesRepo, auditEntityKeyPart, auditRepo, connectionTenantConfig, isRowHeld, manifestsRepo, removedRowsRepo, recordPeriodsRepo, type CredentialCrypto, type HeldKeys, type MetaDb, type SweepClasses } from '@adminium/meta';
 import { sql, type Kysely, type SelectQueryBuilder } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { pkLabel } from '../crud/records.js';
+import { ruledBlocksOf } from '../files/column-blocks.js';
+import type { FileReconciler } from '../files/reconcile.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { scrubHalfMadeRows } from '../privacy/erase-meta.js';
 import type { NotifyOptions } from '../notifications/notify.js';
@@ -74,6 +79,8 @@ export interface ClassSweepDeps {
   hub?: NotifyOptions['hub'];
   /** The links of an app's message table that let go of a table's rows as they go (the producers' `releasing`), its waiting messages skipped. */
   releases?: ((connectionId: string, tableId: string) => Promise<readonly ReleasedLink[]>) | undefined;
+  /** The bin a deleted row's files go to; absent, only the rows go. */
+  files?: Pick<FileReconciler, 'trashForRecord'> | undefined;
   /** The leave engine's step for a `bundle` class: each person's years past `cutoff`, whole. Left out, a bundle class is only counted. */
   bundle?: ((input: { connectionId: string; appKey: string; cutoff: string; held: HeldKeys; at: number }) => Promise<{ count: number; failed: number }>) | undefined;
 }
@@ -245,8 +252,6 @@ interface Pass {
   tally: Tally;
   /** By table, the rows that stay for good as things are: what hangs on one of them stays as well. */
   stuck: Map<string, Set<string>>;
-  /** By table, the rows a counting pass would have deleted by now. */
-  would: Map<string, Set<string>>;
 }
 
 const among = (kept: Map<string, Set<string>>, tableId: string): Set<string> => {
@@ -269,7 +274,6 @@ async function freeOf(pass: Pass, letting: LettingGo, rows: readonly Record<stri
   const undated = new Map<string, { table: ResolvedTable; blockers: Blocker[] }>();
   for (const one of blockers) {
     const child = one.row === null || one.table.primaryKey.length === 0 ? null : pkLabel(one.table, one.row);
-    if (child !== null && pass.would.get(one.table.id)?.has(child) === true) continue;
     kept.add(one.key);
     if (one.onHold) continue;
     if (child === null || pass.stuck.get(one.table.id)?.has(child) === true) {
@@ -309,6 +313,13 @@ async function datedAmong(pass: Pass, table: ResolvedTable, rows: readonly Recor
   return out;
 }
 
+/** Whether rows of a table have files: a column for them, or one hanging on a row. */
+async function holdsFiles(meta: MetaDb, connectionId: string, table: ResolvedTable): Promise<boolean> {
+  if ([...table.columns.values()].some((column) => column.file !== undefined)) return true;
+  const one = await meta.db.selectFrom('adminium_files').select('id').where('entityConnectionId', '=', connectionId).where('entityTable', '=', auditEntityKeyPart(table.id)).where('deletedAt', 'is', null).limit(1).executeTakeFirst();
+  return one !== undefined;
+}
+
 /** One table of a class: its due rows deleted or emptied, or with `counting` only counted, into the pass's tally. */
 async function sweepTable(pass: Pass, table: ResolvedTable, gone: { person: string; mayGo: (person: unknown) => Promise<boolean> } | null): Promise<void> {
   const { deps, db, view, entry, connectionId, held, tally, counting } = pass;
@@ -319,6 +330,8 @@ async function sweepTable(pass: Pass, table: ResolvedTable, gone: { person: stri
   const letting: LettingGo | null = !deletes
     ? null
     : { db, table, connectionId, inbound: inboundOf(view, table), walked: pass.walked, released: (await deps.releases?.(connectionId, table.id)) ?? [], held };
+  const single = table.primaryKey.length === 1 ? table.primaryKey[0] : undefined;
+  const files = letting !== null && !counting && deps.files !== undefined && (await holdsFiles(deps.meta, connectionId, table));
   // What stays is first in the order, so the next page starts past it.
   let kept = 0;
   for (;;) {
@@ -341,7 +354,6 @@ async function sweepTable(pass: Pass, table: ResolvedTable, gone: { person: stri
     if (letting !== null) going = await freeOf(pass, letting, going);
     if (counting) {
       tally.count += going.length;
-      if (deletes) for (const row of going) among(pass.would, table.id).add(pkLabel(table, row));
       kept += page.length;
       if (page.length < BATCH) return;
       continue;
@@ -354,11 +366,31 @@ async function sweepTable(pass: Pass, table: ResolvedTable, gone: { person: stri
       await scrubHalfMadeRows(deps.meta, connectionId, deletes ? table : { id: table.id, columns: new Map(empties.map((name) => [name, table.columns.get(name)!])) }, keys);
     };
     if (letting !== null) {
-      const done = await deleteRowsLettingGo(letting, going, forget).catch((error: unknown) => {
-        if (error instanceof SweepStopped) tally.count += error.sofar.went.length;
+      // Read whole while it is there: what the row says is how its files are found once it is gone.
+      const whole = new Map<string, Record<string, unknown>>();
+      const read = async (rows: readonly Record<string, unknown>[]): Promise<void> => {
+        await forget(rows);
+        if (!files || single === undefined) return;
+        const found = (await db.selectFrom(table.id as never).selectAll().where(db.dynamic.ref(single) as never, 'in', rows.map((row) => row[single]) as never).execute()) as Record<string, unknown>[];
+        for (const row of found) whole.set(pkLabel(table, row), row);
+      };
+      const toTheBin = async (rows: readonly Record<string, unknown>[]): Promise<void> => {
+        for (const row of rows) {
+          const label = pkLabel(table, row);
+          const full = whole.get(label);
+          if (full === undefined || single === undefined) continue;
+          await deps.files?.trashForRecord({ connectionId, table: table.id, entity: { connectionId, table: table.id, pk: { [single]: row[single] }, label }, row: full, ruled: ruledBlocksOf(table.columns.values()) });
+        }
+      };
+      const done = await deleteRowsLettingGo(letting, going, read).catch(async (error: unknown) => {
+        if (error instanceof SweepStopped) {
+          tally.count += error.sofar.went.length;
+          await toTheBin(error.sofar.went);
+        }
         throw error;
       });
       tally.count += done.went.length;
+      await toTheBin(done.went);
       tally.stays += done.refused.length;
       for (const row of done.refused) among(pass.stuck, table.id).add(pkLabel(table, row));
       if (done.failed.length > 0) tally.error ??= done.error;
@@ -476,7 +508,7 @@ export async function sweepRecordClasses(deps: ClassSweepDeps, at: number, held:
             const before = tally.count;
             tally.stays = 0;
             tally.by = new Set();
-            const one: Pass = { deps, db, view, entry, connectionId, cutoff, held, own, walked, counting, tally, stuck: new Map(), would: new Map() };
+            const one: Pass = { deps, db, view, entry, connectionId, cutoff, held, own, walked, counting, tally, stuck: new Map() };
             for (const table of order) await sweepTable(one, table, mayGo === null ? null : { person: persons.get(table.id)!, mayGo });
             if (counting || !circular || tally.count === before || round >= ROUNDS) return tally;
           }

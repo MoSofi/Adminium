@@ -5719,6 +5719,8 @@ So list a row's own lines in the same class: an order with its `order_lines`, a 
 messages. Left out, they keep the order for good. Before 0.4.12 the first row something pointed at
 stopped its whole class, every night.
 
+A row's files go to the bin with it, as those of any deleted row do.
+
 ### Rows kept while something holds their person
 
 Staff's notes about a member may hold what nobody should keep once the member has left, and no column says when that was:

@@ -81,6 +81,8 @@ export interface RecordKeepingDeps {
   bundle?: ClassSweepDeps['bundle'];
   /** The message links that let go of a row as it goes, as the nightly sweep reads them. */
   releases?: ClassSweepDeps['releases'];
+  /** The bin a deleted row's files go to. */
+  files?: ClassSweepDeps['files'];
 }
 
 const CONFIDENTIAL = 'A confidential document';
@@ -736,7 +738,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       } catch {
         throw new AppError(503, 'HOLDS_UNREADABLE', 'The people on hold could not be read, so nothing was deleted. Try again in a moment.');
       }
-      const again = await sweepRecordClasses({ meta, crypto, manager, log: request.log, bundle: deps.bundle, releases: deps.releases }, at, held, failed);
+      const again = await sweepRecordClasses({ meta, crypto, manager, log: request.log, bundle: deps.bundle, releases: deps.releases, files: deps.files }, at, held, failed);
       const classes = { ...last.classes, ...again };
       const state = Object.values(classes).some((one) => one.failed) ? ('partial' as const) : ('ran' as const);
       await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: app.rbac.now(), state, classes });
