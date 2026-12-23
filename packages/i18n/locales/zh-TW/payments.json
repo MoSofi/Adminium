@@ -232,7 +232,8 @@
       "cancelFormSeriousWaiting": "一項因重大理由終止 {app} 的申請正等待擁有者決定。",
       "cancelLetterSerious": "一份因重大理由提交的 {app} 取消請求（透過信件或郵件收到）正在「付款 → 會員資格」中等待您的決定。",
       "turnedAwayTest": "{app} 的一份測試會員資格已停止，因為該會員不再獲准加入。沒有支付任何款項。",
-      "noticeSumTest": "{app} 的一位測試會員提出了解約，並被告知 {date} 將退還 {before}。此後又有一筆測試退款，現為 {amount}。不會退還真實款項。"
+      "noticeSumTest": "{app} 的一位測試會員提出了解約，並被告知 {date} 將退還 {before}。此後又有一筆測試退款，現為 {amount}。不會退還真實款項。",
+      "withdrewByHand": "{app} 的一名會員已撤回合約。其人工支付的款項中有 {amount} 須退還：請在 {date} 前以同樣方式退還，並扣除您已退還的部分。"
     },
     "serviceSaid": "付款服務的答覆：「{said}」"
   },

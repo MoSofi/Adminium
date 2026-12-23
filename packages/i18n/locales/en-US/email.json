@@ -1484,7 +1484,9 @@
     "refundNone": "The refund we told you about has changed: your payment was refunded in the meantime, so nothing more is refunded on that day.",
     "notice": "Keep this email for your records.",
     "footer": "{appName}",
-    "refundBank": "Your payment is disputed at your bank. Your refund of {refund} waits for the bank’s decision: if the bank does not give you the money back, we do."
+    "refundBank": "Your payment is disputed at your bank. Your refund of {refund} waits for the bank’s decision: if the bank does not give you the money back, we do.",
+    "withdrew": "We have received your withdrawal. Your membership had already ended, on {endsOn}.",
+    "refundNothing": "Nothing more is refunded to you."
   },
   "membershipTrialReminder": {
     "name": "Trial ending reminder",

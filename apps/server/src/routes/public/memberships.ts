@@ -47,9 +47,9 @@ import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
-import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
+import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps, type WithdrawAnswer } from '../../memberships/actions.js';
 import { mayPayPeriod } from '../../memberships/admitted.js';
-import { noticeSum } from '../../memberships/give-back.js';
+import { everPaid, noticeSum } from '../../memberships/give-back.js';
 import { cancelEnds } from '../../memberships/notice-end.js';
 import { planCurrency, planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
 import { COOLING_OFF_DAYS, coolingOffPeriod, minimumTotal, UK_RULES_FROM, ukRulesOn } from '../../memberships/uk.js';
@@ -61,7 +61,7 @@ import { entryOf, settleMembership } from '../../memberships/settle.js';
 import { memberOf, payerOf } from '../../memberships/who.js';
 import { joinFromTrial, startMembership, type SignupDeps, type StartAnswer } from '../../memberships/signup.js';
 import { endsAtOf, isCurrent, LIVE_STATUSES, noticeEndOf, noticeIsOver, RENEW_DAYS_DEFAULT } from '../../memberships/states.js';
-import { appZone, withdrawUntil } from '../../memberships/terms.js';
+import { appZone, endLeavesWithdrawal, withdrawUntil } from '../../memberships/terms.js';
 import type { CancelFormInput } from '../../memberships/cancel-form.js';
 import type { NotificationPublisher } from '../../notifications/notify.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
@@ -319,7 +319,14 @@ const mineLine = z.object({
   actions: z.array(z.enum(ACTIONS)),
 });
 export const membershipsMineReply = z.object({ data: z.object({ member: z.boolean(), memberships: z.array(mineLine) }) });
-export const membershipActionReply = z.object({ data: z.object({ done: z.literal(true), url: z.string().nullable() }) });
+export const membershipActionReply = z.object({
+  data: z.object({
+    done: z.literal(true),
+    url: z.string().nullable(),
+    refund: z.string().nullable().optional().describe('Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.'),
+    pending: z.boolean().optional().describe('Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.'),
+  }),
+});
 
 const errors = { 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply };
 
@@ -430,7 +437,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     fail(reply, refusedStatus(answer.code), 'PUBLIC_MEMBERSHIP_REFUSED', answer.message, { reason: answer.code.toLowerCase().replaceAll('_', '-') });
 
   /** What a person may do with one membership, now. */
-  function actionsOf(membership: Membership, settings: MembershipSettings, service: boolean, at: number, due: boolean, atOnce = true, extra: { offer?: boolean; cooling?: boolean } = {}): (typeof ACTIONS)[number][] {
+  function actionsOf(membership: Membership, settings: MembershipSettings, service: boolean, at: number, due: boolean, atOnce = true, extra: { offer?: boolean; cooling?: boolean; bought?: boolean } = {}): (typeof ACTIONS)[number][] {
     const out: (typeof ACTIONS)[number][] = [];
     // A pay-link member's period due (the first, a renewal, a difference): its pay page.
     if (membership.way === 'link' && membership.status !== 'ended' && due) out.push('pay');
@@ -446,7 +453,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       if (settings.upgradesAtOnce && atOnce) out.push('upgrade');
     }
     if (membership.way === 'trial' && membership.status === 'trialing' && service && settings.ways.includes('provider')) out.push('join');
-    if (membership.status !== 'ended' && (at <= withdrawUntil(membership) || extra.cooling === true)) out.push('withdraw');
+    // An end by staff, or by a cancel of their own, leaves the right to withdraw until its days are over; not where nothing was ever paid.
+    if ((membership.status !== 'ended' || (endLeavesWithdrawal(membership) && extra.bought === true)) && (at <= withdrawUntil(membership) || extra.cooling === true)) out.push('withdraw');
     if (extra.offer === true) out.push('accept-price');
     return out;
   }
@@ -639,12 +647,14 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
         const offer = await openOffer(meta, one);
         if (offer !== null) offers.set(one.id, offer);
         const period = await coolingOffPeriod(deps.signup, entry, settings, one, at).catch(() => null);
-        if (period !== null) cooling.set(one.id, period.period.startsAt + COOLING_OFF_DAYS * 86_400_000);
+        if (period !== null && endLeavesWithdrawal(one)) cooling.set(one.id, period.period.startsAt + COOLING_OFF_DAYS * 86_400_000);
       }
+      const bought = new Set<string>();
+      for (const one of shown) if (one.status === 'ended' && endLeavesWithdrawal(one) && (at <= withdrawUntil(one) || cooling.has(one.id)) && (await everPaid(meta, entry.periods.table, one))) bought.add(one.id);
       const pays = (one: Membership) => payerOf(one) === person.customerKey;
       // A minor agrees to pay nothing: such an action is not drawn. One whose age is not known is asked for it when they press.
       const minor = ((await deps.buyerRefused?.(ok)) ?? null)?.reason === 'minor';
-      const lines = shown.map((one) => ({ one, actions: !pays(one) ? [] : actionsOf(one, settings, service, at, dues.has(one.id), atOnce.has(one.id), { offer: offers.has(one.id), cooling: cooling.has(one.id) }) }));
+      const lines = shown.map((one) => ({ one, actions: !pays(one) ? [] : actionsOf(one, settings, service, at, dues.has(one.id), atOnce.has(one.id), { offer: offers.has(one.id), cooling: cooling.has(one.id), bought: bought.has(one.id) }) }));
       // The plans, read once, for when a cancel would take effect (a minimum term may hold it), and what a plan sells (LA27).
       // A pause of their own, and whether another may be asked for: only where the app has pauses.
       const pauses = new Map<string, z.infer<typeof mineLine>['pause']>();
@@ -723,7 +733,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
   );
 
   /** One action of a person on their own membership: the session, the row, the action, the audit. */
-  function action<B extends { id: string }>(path: string, body: z.ZodType<B>, run: (input: { request: FastifyRequest; ok: Ok; person: MembershipPerson; membership: Membership; settings: MembershipSettings; entry: MembershipEntry; body: B }) => Promise<ActionAnswer>) {
+  function action<B extends { id: string }>(path: string, body: z.ZodType<B>, run: (input: { request: FastifyRequest; ok: Ok; person: MembershipPerson; membership: Membership; settings: MembershipSettings; entry: MembershipEntry; body: B }) => Promise<ActionAnswer | WithdrawAnswer>) {
     app.options(path, { schema: { hide: true } }, deps.preflight);
     app.post(path, { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { body, response: { 200: membershipActionReply, ...errors } } }, async (request, reply) => {
       const ok = await deps.gate(request, reply, 'public-write');
@@ -738,11 +748,12 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const answer = await run({ request, ok, person, ...found, body: parsed });
       if (!answer.ok) return refuse(reply, answer);
       // A period now due (an upgrade's difference): its pay page.
-      let url = answer.url ?? null;
-      if (answer.pay !== undefined) url = await payPage(request, ok, answer.pay.periodsTable, answer.pay.periodKey, found.membership.mode);
-      if (answer.pay !== undefined && url === null && (path.endsWith('/pay') || path.endsWith('/pause'))) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be paid online now. Try again later.' });
+      const pay = 'pay' in answer ? answer.pay : undefined;
+      let url = 'url' in answer ? (answer.url ?? null) : null;
+      if (pay !== undefined) url = await payPage(request, ok, pay.periodsTable, pay.periodKey, found.membership.mode);
+      if (pay !== undefined && url === null && (path.endsWith('/pay') || path.endsWith('/pause'))) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be paid online now. Try again later.' });
       await deps.auditWrite(request, ok, `membership.${path.split('/').pop()!}`, { membership: found.membership.id });
-      return reply.send({ data: { done: true, url } });
+      return reply.send({ data: { done: true, url, ...('pending' in answer ? { refund: answer.refund, pending: answer.pending } : {}) } });
     });
   }
 

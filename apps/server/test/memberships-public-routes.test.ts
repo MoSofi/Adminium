@@ -195,6 +195,36 @@ describe.each(LEGS)('the public membership routes — %s', (dialect, available) 
     await repo.move(held.id, (await repo.get(held.id))!.version, { status: 'ended' });
   });
 
+  it.skipIf(!available)('offers a withdrawal after the business ended it, until the 14 days are over, and says what still comes back', async () => {
+    const repo = membershipsRepo(h.meta);
+    const day = 86_400_000;
+    const at = Date.now();
+    const ended = async (joinedAt: number, paid: boolean, earlyStart = false) => {
+      const started = await repo.start({ connectionId: h.connectionId, appKey: 'studio', membersTable: tableId('memberships'), customerKey: '1', way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'active', earlyStart } as never, joinedAt);
+      if (!started.ok) throw new Error('slot taken');
+      await repo.addPeriod({ membershipId: started.membership.id, kind: 'period', attemptId: null, providerRef: null, periodKey: null, amount: '30.00', currency: 'EUR', startsAt: joinedAt, endsAt: joinedAt + 2 * day, state: paid ? 'paid' : 'void' }, joinedAt);
+      await repo.move(started.membership.id, started.membership.version, { status: 'ended' }, joinedAt + 2 * day);
+      return started.membership.id;
+    };
+    const [paid, used, unpaid, old] = [await ended(at - 5 * day, true), await ended(at - 6 * day, true, true), await ended(at - 7 * day, false), await ended(at - 15 * day, true)];
+    const offered = async () => {
+      const { data } = (await g.request('GET', '/memberships/mine', { session: mia })).json() as { data: { memberships: { id: string; actions: string[] }[] } };
+      return [paid, used, unpaid, old].map((id) => data.memberships.find((one) => one.id === id)!.actions);
+    };
+    expect(await offered()).toEqual([['withdraw'], ['withdraw'], [], []]);
+    const press = (id: string, session = mia) => g.request('POST', '/memberships/withdraw', { payload: { id }, session });
+    const first = await press(paid);
+    expect(first.statusCode, first.body).toBe(200);
+    expect(first.json()).toEqual({ data: { done: true, url: null, refund: '30.00', pending: false } });
+    expect((await press(used)).json()).toEqual({ data: { done: true, url: null, refund: null, pending: false } });
+    const late = await press(old);
+    expect(late.statusCode, late.body).toBe(409);
+    expect(late.json()).toMatchObject({ error: { params: { reason: 'not-now' } } });
+    expect(await offered()).toEqual([[], [], [], []]);
+    // Another action answers no sum.
+    expect((await repo.get(old))!.withdrawal).toBeNull();
+  });
+
   it.skipIf(!available)("starts no sign-up while the app's payments are switched off, a no-card trial neither", async () => {
     const repo = membershipsRepo(h.meta);
     const [settings] = await repo.settingsOfApp(h.connectionId, 'studio');

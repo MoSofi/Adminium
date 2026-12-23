@@ -232,7 +232,7 @@ for (const engine of META_ENGINES) {
         refunds.push(amount);
         return true;
       };
-      expect(await withdraw({ ...deps(), refund }, mapping, one)).toEqual({ ok: true });
+      expect(await withdraw({ ...deps(), refund }, mapping, one)).toMatchObject({ ok: true });
       expect(refunds).toEqual(['30.00']);
       expect(await get(one.id)).toMatchObject({ status: 'ended', paidThrough: clock });
       expect(rowOf('1')).toMatchObject({ status: 'ended', paid_through: new Date(clock - 1).toISOString().slice(0, 10) });

@@ -65,6 +65,14 @@ describe('the plans, and joining', () => {
 });
 
 describe('what a person holds, and what they do with it', () => {
+  it('says what a withdrawal still gives back, and nothing where the server says nothing', async () => {
+    const answers = [{ refund: '16.06', pending: false }, { refund: null, pending: true }, {}];
+    const { c } = client(() => ({ data: { done: true, url: null, ...answers.shift() } }));
+    expect(await c.memberships.withdraw('mbr_1')).toEqual({ url: null, refund: '16.06', pending: false });
+    expect(await c.memberships.withdraw('mbr_1')).toEqual({ url: null, refund: null, pending: true });
+    expect(await c.memberships.withdraw('mbr_1')).toEqual({ url: null });
+  });
+
   it('reads what they hold, and acts on it by its id', async () => {
     const { c, calls } = client((url) => (url.includes('/mine') ? { data: { member: true, memberships: [HELD] } } : { data: { done: true, url: url.endsWith('/manage') ? 'https://billing.stripe.com/p/session/x' : null } }));
     expect(await c.memberships.mine()).toEqual({ member: true, memberships: [HELD] });

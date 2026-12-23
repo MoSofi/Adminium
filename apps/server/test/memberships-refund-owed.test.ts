@@ -263,7 +263,7 @@ for (const engine of META_ENGINES) {
 
     it('is owed in the notice of a member who withdrew, with the reason beside the mark', async () => {
       await open();
-      expect(await withdraw(money() as never, w.mapping, member)).toEqual({ ok: true });
+      expect(await withdraw(money() as never, w.mapping, member)).toMatchObject({ ok: true });
       const [ending] = await mail('membership-ending');
       expect(ending!.text).toContain('We owe you a refund of €30.00');
       expect((await attempt()).problem).toMatchObject({ code: REFUND_OWED, amount: '30.00', reason: WHY });

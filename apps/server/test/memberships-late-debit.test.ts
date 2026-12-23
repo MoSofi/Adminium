@@ -98,7 +98,7 @@ for (const engine of META_ENGINES) {
         await open();
         const one = await debited(early);
         w.clock.now = T0 + 2 * DAY_MS;
-        expect(await withdraw(money(), w.mapping, one)).toEqual({ ok: true });
+        expect(await withdraw(money(), w.mapping, one)).toMatchObject({ ok: true });
         expect(asked).toEqual([]);
         expect(await w.get(one.id)).toMatchObject({ status: 'ended', withdrawal: 'contract' });
         const period = await confirm(one.id);
@@ -149,7 +149,7 @@ for (const engine of META_ENGINES) {
       const started = await startMembership(w.deps(), w.request({ way: 'link', legal: { version: '1', acceptedAt: T0, earlyStart: false } }));
       if (!started.ok) throw new Error('no start');
       const [due] = await w.repo().periodsOf(started.membershipId);
-      expect(await withdraw(money(), w.mapping, await w.get(started.membershipId))).toEqual({ ok: true });
+      expect(await withdraw(money(), w.mapping, await w.get(started.membershipId))).toMatchObject({ ok: true });
       expect((await w.repo().periodsOf(started.membershipId)).map((period) => period.state)).toEqual(['void']);
       const attempt = await w.attempt('membership_periods', due!.periodKey!, '30.00');
       await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', takenAmount: '30.00', takenCurrency: 'EUR' }).where('id', '=', attempt).execute();

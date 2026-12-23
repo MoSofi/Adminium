@@ -209,6 +209,7 @@ import { up as up0245 } from './0245_point_marks.js';
 import { up as up0260 } from './0260_status_links.js';
 import { up as up0270 } from './0270_membership_notice.js';
 import { up as up0271 } from './0271_refund_waits.js';
+import { up as up0272 } from './0272_membership_withdrawn_at.js';
 import { up as up0280 } from './0280_outside_sends.js';
 import { up as up0281 } from './0281_books.js';
 import { up as up0030 } from './0030_report_documents.js';
@@ -407,6 +408,7 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0260_status_links', up: up0260 },
   { name: '0270_membership_notice', up: up0270 },
   { name: '0271_refund_waits', up: up0271 },
+  { name: '0272_membership_withdrawn_at', up: up0272 },
   { name: '0280_outside_sends', up: up0280 },
   { name: '0281_books', up: up0281 },
 ];

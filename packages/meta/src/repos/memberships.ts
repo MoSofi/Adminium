@@ -117,6 +117,8 @@ export interface Membership extends MemberTableName {
   noticeEnd: number | null;
   /** That it ended by a withdrawal (wave 0244), from the contract or from a renewal in its cooling-off, or by a notice (wave 0270); null for any other end. */
   withdrawal: MembershipWithdrawal | null;
+  /** When the member withdrew (wave 0272): after its end where that came first. Null for any other end, and for a withdrawal from before this was kept. */
+  withdrawnAt: number | null;
   /** The day a member's own pause ends, when it resumes by itself (wave 0242); null for a pause staff made, or none. */
   pauseUntil: number | null;
   /** What its pauses added to the minimum term, in milliseconds (wave 0242). Read it through the server's `minimumTermEnd`. */
@@ -203,6 +205,7 @@ export type MembershipMove = Partial<
     | 'termMovedBy'
     | 'noticeEnd'
     | 'withdrawal'
+    | 'withdrawnAt'
     | 'needsLook'
     | 'needsLookReason'
   >
@@ -443,6 +446,7 @@ function membershipOf(row: Record<string, unknown>): Membership {
     joiningFee: (row['joiningFee'] as string | null) ?? null,
     noticeEnd: numOrNull(row['noticeEnd']),
     withdrawal: MEMBERSHIP_WITHDRAWALS.find((one) => one === row['withdrawal']) ?? null,
+    withdrawnAt: numOrNull(row['withdrawnAt']),
     pauseUntil: numOrNull(row['pauseUntil']),
     termMovedBy: Number(row['termMovedBy'] ?? 0),
     payerKey: (row['payerKey'] as string | null) ?? null,
@@ -1576,6 +1580,8 @@ export function membershipsRepo(meta: MetaDb) {
           const periods = eb.selectFrom('adminium_membership_periods').select('adminium_membership_periods.id').whereRef('adminium_membership_periods.membershipId', '=', 'adminium_memberships.id');
           return eb.or([
             eb.exists(periods.where('adminium_membership_periods.state', '=', 'due').where('adminium_membership_periods.providerRef', 'is not', null)),
+            // Withdrawn from after its end, which had closed what was due: a debit on its way then may still come.
+            eb.and([eb('withdrawnAt', '>', eb.ref('endedAt')), eb.exists(periods.where('adminium_membership_periods.state', '=', 'void').where('adminium_membership_periods.attemptId', 'is', null).where('adminium_membership_periods.providerRef', 'is not', null))]),
             // Turned away before its charge was written down.
             eb.and([eb('withdrawal', '=', 'refused'), eb('way', '=', 'provider'), eb.not(eb.exists(periods))]),
           ]);
@@ -1649,11 +1655,14 @@ export function membershipsRepo(meta: MetaDb) {
       return rows.map((row) => ({ endedAt: Number(row.membershipEndedAt), period: periodOf(row as never) }));
     },
 
-    /** A withdrawal from a membership that was ended a moment before, by somebody else: it counts all the same. Null where it ended by one already. */
+    /**
+     * A withdrawal from a membership that had ended before, by its business or by itself: it counts all the same. Null where
+     * it ended by a withdrawal already, by a notice, or because its member was turned away.
+     */
     async withdrawEnded(id: string, withdrawal: MembershipWithdrawal, at: number = Date.now()): Promise<Membership | null> {
       const result = await db
         .updateTable('adminium_memberships')
-        .set((eb) => ({ withdrawal, version: eb('version', '+', 1), updatedAt: at }) as never)
+        .set((eb) => ({ withdrawal, withdrawnAt: at, version: eb('version', '+', 1), updatedAt: at }) as never)
         .where('id', '=', id)
         .where('status', '=', 'ended')
         .where('withdrawal', 'is', null)

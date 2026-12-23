@@ -2812,6 +2812,8 @@ export interface AdminiumMembershipsTable {
   noticeEnd: ColumnType<number | null, number | null | undefined, number | null>;
   /** Ended by a withdrawal (wave 0244), or by a notice (wave 0270): `contract`, `renewal`, `notice`, or null. */
   withdrawal: ColumnType<string | null, string | null | undefined, string | null>;
+  /** When the member withdrew (wave 0272): after its end, where that came first. */
+  withdrawnAt: ColumnType<number | null, number | null | undefined, number | null>;
   /** The day a member's own pause ends (wave 0242); null for one staff made. */
   pauseUntil: ColumnType<number | null, number | null | undefined, number | null>;
   /** What its pauses added to the minimum term, in milliseconds (wave 0242). */

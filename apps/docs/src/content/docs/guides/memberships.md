@@ -597,7 +597,7 @@ The public client's `memberships` (Adminium 0.4.0-rc.14) makes the calls under t
 | `pause(id, { periods, quote })` | proved | The pause as it was previewed. With a fee, `url` is its pay page. `payPause(id)` answers that page again. |
 | `resume(id)` | proved | Takes a pause back before it begins, ends one running (charged now), or tries a declined card again. |
 | `join(id, { locale? })` | proved | A no-card trial into a paid membership: the service's page, with the first charge at the trial's end (now, when the trial ends in under two days). |
-| `withdraw(id)` | proved | Withdrawal within 14 days of joining: ended now, and refunded (below). |
+| `withdraw(id)` | proved | Withdrawal within 14 days of joining: ended now, and refunded (below). Answers `refund` and `pending` too (Adminium 0.4.12). |
 | `cancelForm({ kind?, reason?, name, email, plan?, endsOn?, members?, locale? })` | none | The cancel page anyone may use (below). Answers `{ sentTo, receivedAt, kind, endsOn, plan }`, the address masked, the same for every address. A proof is owed. |
 
 **Proved** means a session that proved the person's mailbox: signed in by an
@@ -659,7 +659,7 @@ Draw a button for each entry of `actions`, and nothing else:
 | `change` | Active or in a trial, not cancelled. |
 | `upgrade` | The same, while the business allows upgrades at once. Call `preview`, then `change(id, plan, 'now')`. |
 | `join` | A no-card trial, while the business takes payments through a service. |
-| `withdraw` | Within 14 days of joining, or of a UK renewal cooling-off (`coolingOffUntil`). |
+| `withdraw` | Within 14 days of joining, or of a UK renewal cooling-off (`coolingOffUntil`). From Adminium 0.4.12 also on a membership that ended meanwhile, where something was paid for it. |
 | `pause` | The plan lets its member pause, and nothing stands in the way now. Call `previewPause`, then `pause`. Adminium 0.4.9. |
 | `pay-pause` | A pause waits for its fee: `payPause(id)`. |
 | `resume` | The member's own pause is waiting, booked or running, or its card was declined on the day it ended (`pause.state` is `declined`). |
@@ -692,10 +692,25 @@ service for it again by itself; the mark goes once staff refund it. What staff r
 withdrawal for another reason is not counted against it, but a charge gives back no more than it
 still holds. While the bank has a dispute open on the charge, the refund is marked as owed and
 waits: won, it is asked by itself; lost, what the bank gave back counts, and only the rest is asked.
-A withdrawal counts also when staff ended the membership in the hour before it: the member gets what
-the withdrawal gives, less what staff gave back as they ended it. Staff see the refund as "Withdrawal by the
-member". Your app shows the withdrawal information and records the
+What was paid at the desk goes back by hand: the payment managers are told how much, by when. Staff see
+the refund as "Withdrawal by the member". Your app shows the withdrawal information and records the
 member's early-start request at sign-up (`legal.earlyStart`).
+
+**After the membership ended** (Adminium 0.4.12). The 14 days run on when staff ended the membership, or
+when it ended by the member's own cancel: `withdraw` stays among the `actions` of the ended membership in
+`mine()` until they are over, where something was paid for it. It gives what the withdrawal gives by the
+day the membership ended, less every refund made since that day, and never more than was paid. A refund
+staff gave as they ended it and still owe becomes a part of it. Not where the member was turned away
+(`startRequires`), or gave the right up as below.
+
+`withdraw` answers `{ url, refund, pending }`. `refund` is what still comes back to the member, as decimal
+text in the membership's currency; `null` when nothing more does. `pending` is true while a payment is
+still on its way at the member's bank: it goes back once it arrives. Say each plainly on your page:
+"€16.06 comes back to you", "Nothing more comes back: it was refunded already". An Adminium before 0.4.12
+answers `url` alone.
+
+A declaration sent through a form of your app's own (the [withdrawal form](/guides/legal-texts/) that
+works without signing in) is a row for staff to act on: Adminium moves no money by it.
 
 **By what the plan sells** (`plans.content`, Adminium 0.4.0-rc.17). A plan that sells recorded
 content only gives no share back: a withdrawal refunds each paid period whole. Its right of
@@ -766,7 +781,8 @@ Kingdom, or when the Memberships settings set them on. Adminium then sends, itse
 app's own mails say:
 
 - the end-of-contract notice when a membership is cancelled or withdrawn from: the day it ends and
-  any refund;
+  any refund, or that nothing more is refunded for a withdrawal. One withdrawn from after it ended gets
+  a notice of its own;
 - a reminder before a trial with a card turns into its first charge: the amount, the minimum the
   member pays by doing nothing, and how and by when to cancel;
 - a reminder before each renewal the rules name (Adminium 0.4.4): the one that ends each six months

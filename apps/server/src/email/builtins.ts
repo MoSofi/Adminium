@@ -1317,11 +1317,14 @@ function refundLineOf(t: Translate, refund: string | null, owed: string | null, 
 }
 
 /** The end-of-contract notice's sentences (s.261 DMCCA): the end, and a refund when there is one. */
-export function ukEndingLines(t: Translate, input: { endsOn: string; refund: string | null; owed: string | null; bank?: string | null }): { endsOn: string; endsLine: string; refundLine: string } {
+export function ukEndingLines(t: Translate, input: { endsOn: string; refund: string | null; owed: string | null; bank?: string | null; nothing?: boolean; withdrew?: boolean }): { endsOn: string; endsLine: string; refundLine: string } {
   return {
     endsOn: input.endsOn,
-    endsLine: t('email:membershipEnding.ends', { endsOn: input.endsOn, defaultValue: 'Your membership has been cancelled. It ends on {endsOn}, and nothing more is charged after that.' }),
-    refundLine: refundLineOf(t, input.refund, input.owed, input.bank ?? null),
+    endsLine:
+      input.withdrew === true
+        ? t('email:membershipEnding.withdrew', { endsOn: input.endsOn, defaultValue: 'We have received your withdrawal. Your membership had already ended, on {endsOn}.' })
+        : t('email:membershipEnding.ends', { endsOn: input.endsOn, defaultValue: 'Your membership has been cancelled. It ends on {endsOn}, and nothing more is charged after that.' }),
+    refundLine: input.nothing === true ? t('email:membershipEnding.refundNothing', { defaultValue: 'Nothing more is refunded to you.' }) : refundLineOf(t, input.refund, input.owed, input.bank ?? null),
   };
 }
 

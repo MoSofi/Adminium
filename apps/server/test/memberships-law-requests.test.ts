@@ -28,7 +28,7 @@ import { cancelDeclared } from '../src/memberships/cancel-form.js';
 import { runMembershipsDaily } from '../src/memberships/daily.js';
 import { acceptedFrom, acceptPrice, openOffer } from '../src/memberships/price-consent.js';
 import { decideRequest, earliestFromReceipt, recordLetter } from '../src/memberships/requests.js';
-import { movePrice } from '../src/memberships/staff.js';
+import { cancelNow, movePrice } from '../src/memberships/staff.js';
 import { DAY_MS } from '../src/memberships/states.js';
 import type { SignupDeps } from '../src/memberships/signup.js';
 import { remindsBefore, sendRenewalReminder, ukHoldsAppMail } from '../src/memberships/uk.js';
@@ -247,7 +247,7 @@ for (const engine of META_ENGINES) {
       expect(notice!.subject).toMatch(/^You can still cancel until January 19, 2028/);
       expect(notice!.text).toContain('Your membership renewed on January 5, 2028.');
       clock = renewal + 3 * DAY_MS;
-      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!)).toEqual({ ok: true });
+      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!)).toMatchObject({ ok: true });
       expect(refunds).toHaveLength(1);
       expect(refunds[0]!.attemptId).toBe((await repo().periodsOf(member.id)).find((one) => one.startsAt === renewal)!.attemptId);
       expect(Number(refunds[0]!.amount)).toBeGreaterThan(296);
@@ -258,6 +258,21 @@ for (const engine of META_ENGINES) {
       await repo().addPeriod({ membershipId: other.id, kind: 'period', state: 'paid', amount: '300.00', currency: 'GBP', startsAt: renewal, endsAt: addInterval(renewal, 'year', 1), attemptId: await attempt('300.00'), periodKey: null, providerRef: null }, renewal);
       clock = renewal + 15 * DAY_MS;
       expect(await withdraw({ ...deps(), refund }, mapping, other)).toMatchObject({ ok: false, code: 'NOT_NOW' });
+    });
+
+    it('keeps a renewal’s cooling-off open when staff ended it meanwhile', async () => {
+      const renewal = Date.UTC(2028, 0, 5, 9);
+      const member = await held({ planKey: '8', price: '300.00', at: Date.UTC(2027, 0, 5, 9), renewal: addInterval(renewal, 'year', 1) });
+      await repo().addPeriod({ membershipId: member.id, kind: 'period', state: 'paid', amount: '300.00', currency: 'GBP', startsAt: renewal, endsAt: addInterval(renewal, 'year', 1), attemptId: await attempt('300.00'), periodKey: null, providerRef: null }, renewal);
+      clock = renewal + DAY_MS;
+      await cancelNow({ ...deps(), refund }, mapping, (await repo().get(member.id))!, null);
+      clock += 2 * DAY_MS;
+      const answer = await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!);
+      expect(answer).toMatchObject({ ok: true, pending: false });
+      expect(refunds).toHaveLength(1);
+      expect(await repo().get(member.id)).toMatchObject({ status: 'ended', withdrawal: 'renewal' });
+      clock += 14 * DAY_MS;
+      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!)).toMatchObject({ ok: false, code: 'NOT_NOW' });
     });
 
     it('gives a monthly renewal no cooling-off', async () => {

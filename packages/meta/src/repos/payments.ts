@@ -274,6 +274,8 @@ export interface AttemptProblem {
   due?: number;
   /** The bank has the money while it decides a dispute (`REFUND_OWED`): what is owed after that is asked for by itself. */
   waits?: true;
+  /** What a person had seen to of an earlier mark, before this one took its place (`REFUND_OWED`): it is not owed again. */
+  settled?: string;
 }
 
 /** All that a lost dispute took, refunds that were a part of it included. */
