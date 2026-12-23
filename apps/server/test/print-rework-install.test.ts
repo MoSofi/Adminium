@@ -18,7 +18,7 @@
  * - a job's ready-by comes from Adminium, in working days from Wednesday
  *   10:20 before the two o'clock cut-off: Mon 10 August standard, Thu 6
  *   express, Wed 12 with a printed proof by post; a change asked on its proof
- *   moves it to Tue 11, and the proof's approval counts it again from then;
+ *   moves it to Tue 11, and the proof's approval counts it again, never to an earlier day;
  *   the works' own next order is MP-4127;
  * - a guest's order of a business card made in the Customiser, paying for the
  *   back it prints, is taken by the design check, and the order snapshots the
@@ -28,8 +28,9 @@
  * Without either checkout the suite is skipped, by name.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
+import { filesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createSampleDataService, findSampleApp } from '../src/apps/sample-data.js';
@@ -38,6 +39,7 @@ import { createWriteService } from '../src/crud/write-service.js';
 import { writeStores } from '../src/crud/write-stores.js';
 import { normalizeWriteValue } from '../src/crud/write-values.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
+import { createFileColumnJudge } from '../src/files/column-judge.js';
 import { solveProof } from '../src/public-api/proof.js';
 import { builtAddOn } from './add-ons/harness.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
@@ -51,11 +53,14 @@ const CUSTOMISER = 'customiser';
 const built = builtAddOn(CUSTOMISER);
 
 /** The Print Shop checkout: its manifest and the sample files it ships. */
-function printApp(): { manifest: Doc; files: Record<string, string> } | null {
+function printApp(): { manifest: Doc; files: Record<string, string | Uint8Array> } | null {
   const root = process.env['ADMINIUM_PRINT_REPO'];
   if (root === undefined || root === '' || !existsSync(join(root, 'manifest.json'))) return null;
-  const files: Record<string, string> = {};
-  if (existsSync(join(root, 'seeds'))) for (const name of readdirSync(join(root, 'seeds'))) if (name.endsWith('.json')) files[`seeds/${name}`] = readFileSync(join(root, 'seeds', name), 'utf8');
+  const files: Record<string, string | Uint8Array> = {};
+  // The sample's pictures too: a row naming one the package does not hold is refused.
+  if (existsSync(join(root, 'seeds')))
+    for (const entry of readdirSync(join(root, 'seeds'), { recursive: true, withFileTypes: true }))
+      if (entry.isFile()) files[relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')] = readFileSync(join(entry.parentPath, entry.name));
   return { manifest: JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8')) as Doc, files };
 }
 const print = printApp();
@@ -109,9 +114,15 @@ describe.each(LEGS)('Print Shop, reworked, installed with the built Customiser â
     return { connectionId: h.connectionId, view, table: view.table(view.model.tables.find((candidate) => candidate.name === table)!.id), db, dialect: engine, timezone: 'Europe/London' };
   };
   const normal = (at: WriteTarget, values: Doc) => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, normalizeWriteValue(at.table.columns.get(k)!, v)]));
+  let rosa = '';
   const staffCreate = async (table: string, values: Doc) => {
     const at = await target(table);
-    return createWriteService(writeStores(h.meta)).create({ target: at, values: normal(at, values), context: DESK, announce: async () => {} });
+    return createWriteService({ ...writeStores(h.meta), files: createFileColumnJudge({ meta: h.meta }) }).create({ target: at, values: normal(at, values), context: { ...DESK, actor: { kind: 'user', id: rosa, label: 'Rosa' } }, announce: async () => {} });
+  };
+  /** A proof's PDF, uploaded and not on a row yet: no proof is made without one. */
+  const proofPdf = async () => {
+    if (rosa === '') rosa = (await usersRepo(h.meta).create({ email: 'rosa@example.com', name: 'Rosa', passwordHash: 'x' })).id;
+    return (await filesRepo(h.meta).create({ filename: 'proof.pdf', mime: 'application/pdf', sizeBytes: 1200, sha256: 'a'.repeat(64), kind: 'upload', uploadedBy: rosa, entityConnectionId: h.connectionId })).id;
   };
   const staffUpdate = async (table: string, key: number, values: Doc) => {
     const at = await target(table);
@@ -248,22 +259,22 @@ describe.each(LEGS)('Print Shop, reworked, installed with the built Customiser â
     expect(await one(`SELECT number, number_code FROM printing_orders WHERE number_seq IS NOT NULL ORDER BY id DESC`)).toMatchObject({ number: 'MP-4127', number_code: 'MP4127' });
   });
 
-  it.skipIf(!runs)('moves a job a working day for a change asked, to Tue 11, and counts it again from its approval', async () => {
+  it.skipIf(!runs)('moves a job a working day for a change asked, to Tue 11, and never earlier at its approval', async () => {
     const job = await one(`SELECT j.id, j.order_id, j.ready_by FROM printing_jobs j JOIN printing_orders o ON o.id = j.order_id WHERE o.number = 'MP-4127'`);
     expect(dateOf(job['ready_by'])).toBe('2026-08-10');
-    const first = await staffCreate('printing_proofs', { order_id: Number(job['order_id']), job_id: Number(job['id']), kind: 'email', note: 'Proof by email.' });
+    const first = await staffCreate('printing_proofs', { order_id: Number(job['order_id']), job_id: Number(job['id']), kind: 'email', note: 'Proof by email.', file: await proofPdf() });
     await staffUpdate('printing_proofs', Number(first['id']), { state: 'change_asked', change_note: 'Make the date line bigger.' });
     const changed = await one(`SELECT changes, turnaround_days, ready_by FROM printing_jobs WHERE id = ${String(job['id'])}`);
     expect([Number(changed['changes']), Number(changed['turnaround_days']), dateOf(changed['ready_by'])]).toEqual([1, 4, '2026-08-11']);
     // The order's ready-by is its newest job's: it moves with it.
     expect(dateOf((await one(`SELECT ready_by FROM printing_orders WHERE id = ${String(job['order_id'])}`))['ready_by'])).toBe('2026-08-11');
-    // The second proof approved: the job's own three days, counted from now.
+    // The second proof approved: the job's own three days, counted from now, and no earlier than the day the customer was told.
     await staffUpdate('printing_proofs', Number(first['id']), { state: 'superseded' });
-    const second = await staffCreate('printing_proofs', { order_id: Number(job['order_id']), job_id: Number(job['id']), kind: 'email', note: 'Second proof.' });
+    const second = await staffCreate('printing_proofs', { order_id: Number(job['order_id']), job_id: Number(job['id']), kind: 'email', note: 'Second proof.', file: await proofPdf() });
     await staffUpdate('printing_proofs', Number(second['id']), { state: 'approved' });
     const approved = await one(`SELECT proof_state, proof_ok, turnaround_days, ready_by FROM printing_jobs WHERE id = ${String(job['id'])}`);
-    expect([approved['proof_state'], Number(approved['proof_ok']), Number(approved['turnaround_days']), dateOf(approved['ready_by'])]).toEqual(['approved', 1, 3, '2026-08-10']);
-    expect(dateOf((await one(`SELECT ready_by FROM printing_orders WHERE id = ${String(job['order_id'])}`))['ready_by'])).toBe('2026-08-10');
+    expect([approved['proof_state'], Number(approved['proof_ok']), Number(approved['turnaround_days']), dateOf(approved['ready_by'])]).toEqual(['approved', 1, 3, '2026-08-11']);
+    expect(dateOf((await one(`SELECT ready_by FROM printing_orders WHERE id = ${String(job['order_id'])}`))['ready_by'])).toBe('2026-08-11');
   });
 
   it.skipIf(!runs)("refuses a card made in the Customiser whose back is not paid for", async () => {

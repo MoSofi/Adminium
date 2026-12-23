@@ -32,6 +32,8 @@ import { fakeDeps, fakeIo } from './cli-helpers.js';
 
 /** Offers' shapes, ledger and adjuster as its manifest declares them (`test/add-ons/offers/designer.test.ts` holds this file to the built add-on). */
 export const OFFERS = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'offers-shapes.json'), 'utf8')) as Record<string, unknown>;
+/** The first Adminium the add-on itself runs on. */
+const OFFERS_FLOOR = (OFFERS['compatibility'] as { minAdminiumVersion: string }).minAdminiumVersion;
 
 /** This build's own version: what a new app's floor is written as, and what the server says it is. */
 const VERSION = APP_VERSION;
@@ -147,7 +149,7 @@ describe('build_on_shape, for a shape added to the app\'s own tables', () => {
     expect((lines['columns'] as { ref: string; rules?: unknown }[]).find((column) => column.ref === 'gift_card_id')).toMatchObject({ type: 'int', nullable: true, rules: { addOnLink: { addOn: 'offers', table: 'gift_cards' } } });
     expect(json('add-ons.json')['requires']).toEqual([expect.objectContaining({ key: 'offers', range: `>=${String(OFFERS['version'])}` })]);
     // The first Adminium the add-on itself runs on.
-    expect((json('app.json')['compatibility'] as { minAdminiumVersion: string }).minAdminiumVersion).toBe('0.3.22'); // what Offers & gift cards itself runs on
+    expect((json('app.json')['compatibility'] as { minAdminiumVersion: string }).minAdminiumVersion).toBe(OFFERS_FLOOR);
     expect(done.content).toContain('apps/till/manifest/tables/ticket_lines.json: added gift_card_id (int, a link to offers.gift_cards), load_amount (money); the rule "card-load" posts into offers/value (issue)');
     expect(done.content).toContain('apps/till/manifest/tables/tickets.json: no column added');
     expect(done.content).toContain('"tables" on the role');
@@ -339,7 +341,7 @@ describe('build_on_shape, for a shape added to the app\'s own tables', () => {
   it('a server older than the add-on runs on is told so, and nothing is written', async () => {
     till();
     const done = await build({ shape: 'card-sale@1', tables: { order: 'tickets', lines: 'ticket_lines' }, when: PAID }, '0.3.18');
-    expect(done).toMatchObject({ isError: true, content: 'This server is Adminium 0.3.18, and Offers & gift cards needs 0.3.22 or later. Tell the person; build the app without it.' });
+    expect(done).toMatchObject({ isError: true, content: `This server is Adminium 0.3.18, and Offers & gift cards needs ${OFFERS_FLOOR} or later. Tell the person; build the app without it.` });
     expect(columns('ticket_lines')).toEqual(['id', 'ticket_id', 'item_id', 'line_total']);
   });
 

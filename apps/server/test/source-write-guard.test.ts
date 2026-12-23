@@ -129,6 +129,12 @@ const ALLOWED: Record<string, string> = {
     "health answers and consents whose time is up deleted for good by key, as the system, when the server starts and every hour, for the reasons `special/rows.ts` gives; one audit line a person, with why and never what",
   'special/archive.ts': 
     "special tables emptied in the COPY of a database that \"export everything\" packs, never in the database itself: the rows a person agreed to have kept here do not leave in a file",
+  'backup/backup-service.ts':
+    "Adminium's own table of lines to the books, in the COPY of the metadata file a backup packs, never in the live one: every line is held there, so a restore sends nothing by itself",
+  'crud/followed-moments-right.ts':
+    "a time Adminium worked out itself, left behind by a parent that moved before a save moved both, worked out again once a connection: the rows are held and read again first, only that time is written, and it runs before the connection's messages are looked at, so the waiting ones are timed again; no person changed the row, so no rule, hook or live frame is owed",
+  'privacy/forget-choice.ts':
+    "a person's own rows emptied or set as they chose with the delete of their details, inside the transaction that empties their own row: a post under report is taken back though its state locks it, and no rule, message or move runs for somebody who is gone; the formulas, following copies and totals fed by those rows are settled there as a save settles them",
   'forms/files.ts':
     "a form answer's files in the forms add-on's own files table, which Adminium alone writes (the manifest refuses any role, grant, step or public entry that would): written with the answer they belong to and removed with it, as a ledger's receipts are — no rule, hook or live frame is owed for rows no person writes",
 };

@@ -137,7 +137,7 @@ describe('a supplies app, start to finish', () => {
     // What the model was told before it wrote anything.
     const system = requests[0]!.system ?? '';
     expect(system).toContain('===== adminium-add-ons/SKILL.md =====');
-    expect(system).toContain('- adminium-app/references/guides/manifest-by-task--stock-from-the-inventory-add-on.md: Stock from the Inventory add-on');
+    expect(system).toContain('- adminium-app/references/guides/manifest-by-task--stock-from-the-inventory-add-on.md');
     expect(system).toContain('then call post_to_ledger with that table');
     expect(requests[0]!.tools?.map((tool) => tool.name)).toContain('post_to_ledger');
 

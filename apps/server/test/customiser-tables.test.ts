@@ -180,9 +180,12 @@ describe.each(LEGS)("every table of the built Customiser, written at its widths 
     // The manifest lists a table after the tables it points at, so each row's links have their rows.
     for (const table of tables) {
       const values = Object.fromEntries(table.columns.map((column) => [column.ref, valueOf(table, column)]).filter(([, value]) => value !== undefined));
-      const res = await served.composed.app.inject({ method: 'POST', url: `/api/v1/data/${h.connectionId}/${encodeURIComponent(ids.get(table.ref)!)}`, headers: { cookie }, payload: { values } });
+      const url = `/api/v1/data/${h.connectionId}/${encodeURIComponent(ids.get(table.ref)!)}`;
+      // The settings table keeps the one row its install wrote: that row takes the widths.
+      const [kept] = table.ref === 'settings' ? await h.rows('SELECT id FROM customiser_settings') : [];
+      const res = await served.composed.app.inject({ method: kept === undefined ? 'POST' : 'PATCH', url: kept === undefined ? url : `${url}/${String(kept['id'])}`, headers: { cookie }, payload: { values } });
       // Each table takes a staff write through the data route, its ledger's receipts among them.
-      if (res.statusCode !== 201) throw new Error(`${table.ref}: ${String(res.statusCode)} ${res.body.slice(0, 600)}`);
+      if (res.statusCode !== (kept === undefined ? 201 : 200)) throw new Error(`${table.ref}: ${String(res.statusCode)} ${res.body.slice(0, 600)}`);
       const row = (res.json() as { data: Doc }).data;
       made.set(table.ref, Number(row['id']));
       const read = await served.composed.app.inject({ method: 'GET', url: `/api/v1/data/${h.connectionId}/${encodeURIComponent(ids.get(table.ref)!)}/${String(row['id'])}`, headers: { cookie } });
