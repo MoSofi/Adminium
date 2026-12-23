@@ -28,7 +28,7 @@ lines stay as hidden as the draft.
 | `table` | The parent's table. Exactly one other entry on the same key reads it with `GET`: that entry is the parent. |
 | `via` | This table's foreign key to the parent, or the parent's foreign key to this table. |
 | `entry` | The parent's `name`, when more than one entry on the key reads `table` (a catalogue anyone reads beside the courses a person holds). Needs Adminium 0.4.0-rc.19. |
-| `holds` | `true`: the parent's own `holds` is asked too. See [below](https://docs.adminium.dev/reference/manifest/#rows-seen-only-with-a-parent-open-to-holders). Needs Adminium 0.4.13. |
+| `holds` | `true`: the parent's own `holds` is asked too. See [below](https://docs.adminium.dev/reference/manifest/#rows-seen-only-with-a-parent-open-to-holders). Needs Adminium 0.4.14. |
 
 A row is reached only where the parent entry reaches the row it belongs to, with the parent's
 filters and claim. An entry may be at most two steps from the entry its person claims (a
@@ -47,7 +47,7 @@ reads writes nothing, so it does not count.
 #### Rows seen only with a parent open to holders
 
 A parent's filters and claim always count for its children. Its `holds` counts only where the child
-says so, with `"holds": true` (from 0.4.13):
+says so, with `"holds": true` (from 0.4.14):
 
 ```json
 { "table": "posts", "name": "feed", "methods": ["GET"], "level": "verified",

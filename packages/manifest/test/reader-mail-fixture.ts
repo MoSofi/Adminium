@@ -17,7 +17,7 @@ export const HID_THEM = { table: 'hidden_people', person: 'person_id', other: 'h
 
 export function readerMail(): Doc {
   const doc = studio();
-  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.13';
+  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.14';
   const tables = (doc['requiredSchema'] as { tables: Doc[] }).tables;
   (tables.find((one) => one['ref'] === 'customers')!['columns'] as Doc[]).push({ ref: 'weekly_mail', type: 'bool', default: true });
   tables.push(

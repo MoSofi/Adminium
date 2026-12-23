@@ -36,7 +36,7 @@ import { appsInTemplate, usedBy, type DemoApps } from './demo-apps.helpers.js';
 import { Browser, DEMO_TEST_URL, DemoServer, ORIGIN } from './demo-server.js';
 import { routeTable } from './helpers.js';
 
-vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.13' }));
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.14' }));
 
 const MARK = 'zqxmark';
 /** Finds the mark without being it: an answer that says back what was searched for shows nobody's words. */

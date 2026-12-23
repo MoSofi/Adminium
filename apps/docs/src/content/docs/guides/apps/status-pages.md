@@ -6,7 +6,7 @@ description: How an app or an add-on gives each repair, order or delivery a page
 "Is my bike ready?" "Where is my delivery?" An app or an add-on can give each row of a table a page
 that answers. The customer opens it with a private link, on any phone, with no account. Adminium
 draws the page and serves it at `/x/status`: neither an app nor an add-on ships a screen for it.
-It needs Adminium 0.4.13.
+It needs Adminium 0.4.14.
 
 The page shows, and nothing on it changes by opening it. It can also [ask for an
 answer](#ask-for-an-answer): a yes or a no to each line of an estimate, a cost plan or a proof.

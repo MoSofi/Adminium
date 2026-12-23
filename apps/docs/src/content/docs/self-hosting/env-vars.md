@@ -848,7 +848,7 @@ whose only public consumers are its own hosted surfaces needs exactly this and n
 ADMINIUM_PUBLIC_API_ORIGINS='self'
 ```
 
-A project made by `adminium new` starts with this line in its `.env`. A project from before 0.4.13
+A project made by `adminium new` starts with this line in its `.env`. A project from before 0.4.14
 keeps what it has.
 
 Combine it with real origins (`self,https://shop.example.com`) when standalone pages call in from

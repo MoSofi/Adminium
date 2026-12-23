@@ -5,7 +5,7 @@
 `statusPages` gives each row of a table a page that whoever holds the row's private link opens, with
 no account ("is my bike ready?"). Adminium draws and serves it, for an app and an add-on alike. See
 [A status page by private link](https://docs.adminium.dev/guides/apps/status-pages/) for an example and for what staff do
-with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.13" }`.
+with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.14" }`.
 
 | Field | Meaning |
 | --- | --- |

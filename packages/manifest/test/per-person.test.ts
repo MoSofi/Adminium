@@ -9,7 +9,7 @@ type Doc = Record<string, unknown>;
 
 function withPosts(entry: Doc): Doc {
   const doc = studio();
-  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.13';
+  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.14';
   (doc['requiredSchema'] as { tables: Doc[] }).tables.push({
     ref: 'posts',
     columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'person_id', type: 'fk', references: 'customers', nullable: true }, { ref: 'title', type: 'text', maxLength: 40, nullable: true }],
@@ -32,7 +32,7 @@ describe('perPerson', () => {
     expect(said({ perPerson: { hour: 20, day: 100 } })).toBe('');
     expect(said({ perPerson: { day: 5 } })).toBe('');
     expect(installFloorWords(withPosts({ perPerson: { hour: 2 } })).some((one) => one.word === 'publicAccess.perPerson')).toBe(true);
-    expect(WORD_FLOORS['publicAccess.perPerson']).toBe('0.4.13');
+    expect(WORD_FLOORS['publicAccess.perPerson']).toBe('0.4.14');
   });
 
   it('is refused where it would count nothing, or be passed by', () => {

@@ -16,7 +16,7 @@ import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-insta
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.13' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.14' }));
 
 type Doc = Record<string, unknown>;
 const HOUR = 3_600_000;
@@ -27,7 +27,7 @@ const fk = (ref: string, references: string, more: Doc = {}) => ({ ref, type: 'f
 
 function manifest(): Doc {
   const doc = studio();
-  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.13';
+  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.14';
   (doc['requiredSchema'] as { tables: Doc[] }).tables.push(
     { ref: 'posts', columns: [pk, fk('person_id', 'customers'), text('title', 40), { ref: 'kind', type: 'enum', enum: ['talk', 'news'], default: 'talk' }] },
     { ref: 'comments', columns: [pk, fk('post_id', 'posts'), text('body', 200)] },

@@ -436,7 +436,7 @@ function definitionOf(
     ...(entry.requireSetting === undefined
       ? {}
       : { require_setting: (nested.requireSetting ?? []).map((setting) => ({ ...setting })) }),
-    // From 0.4.13 on, what a plain create or a change names is a row its caller may see.
+    // From 0.4.14 on, what a plain create or a change names is a row its caller may see.
     ...(entry.methods.some((method) => method !== 'GET' && method !== 'DELETE') && namesOnlyShown(manifest) ? { names_shown: true as const } : {}),
     ...(entry.perPerson === undefined ? {} : { per_person: { ...entry.perPerson } }),
     ...(entry.anonymous === undefined

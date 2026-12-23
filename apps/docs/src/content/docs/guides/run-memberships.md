@@ -273,7 +273,7 @@ price they joined at until you move each of them with **Move to the plan's new p
 The member's panel shows the day the new price starts. Until a period at the new price is paid, the
 member's price stays the old one there, because that is what they pay. Stripe and PayPal are given
 the new price three days before the renewal. A bank debit is made longer ahead, so that service gets
-it as many days earlier as it asks for (from Adminium 0.4.13). It never reaches a renewal before the
+it as many days earlier as it asks for (from Adminium 0.4.14). It never reaches a renewal before the
 day the member was told. When a debit was already made at the old price, that period costs the old
 price and the day moves on to the next renewal.
 
@@ -292,7 +292,7 @@ A period's payment is a payment like any other: refund it from the member's pane
   withdrawal period ended. Their joining fee and an upgrade's difference are refunded too. It shows
   as "Withdrawal by the member". In an app that keeps its refunds as rows of its own, Adminium writes
   the app's refund row for it, so the app's books say so.
-  The 14 days run on after **Cancel now**, and after a cancel of the member's own (from Adminium 0.4.13):
+  The 14 days run on after **Cancel now**, and after a cancel of the member's own (from Adminium 0.4.14):
   the member may still withdraw on their page, and gets what the withdrawal gives by the day the
   membership ended, less what you refunded since. What they paid at the desk you give back by hand:
   whoever manages payments is told how much, by when.
@@ -305,7 +305,7 @@ A period's payment is a payment like any other: refund it from the member's pane
 
 A payment service can refuse a refund, at once or days after it was asked. A bank debit, for one, may
 be given back only some days after it was taken. The money is then owed to the member (from Adminium
-0.4.13):
+0.4.14):
 
 - You read it as you end the membership, with the service's own reason, such as the day to try again
   from. Everyone who manages payments is told.
@@ -326,7 +326,7 @@ still on its way. Should that one fail, only the rest is owed.
 
 ### A refund while the bank holds a dispute
 
-While a dispute on the payment is open, no refund can be sent (from Adminium 0.4.13). A membership that
+While a dispute on the payment is open, no refund can be sent (from Adminium 0.4.14). A membership that
 ends meanwhile, by a withdrawal, a notice or **Cancel now**, owes its refund all the same:
 
 - Everyone who manages payments is told once: the sum, the day it is due by law where there is one, and

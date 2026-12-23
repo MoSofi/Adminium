@@ -94,9 +94,9 @@ const recordClassStartSchema = z.object({
   print: z.string(),
   /** When it was last looked at. */
   since: z.number(),
-  /** From this day (`YYYY-MM-DD`) what falls due goes the same night; left out by versions before 0.4.13. */
+  /** From this day (`YYYY-MM-DD`) what falls due goes the same night; left out by versions before 0.4.14. */
   free: z.string().optional(),
-  /** Rows dated before this day were due the last time the class was gone over whole; left out by versions before 0.4.13. */
+  /** Rows dated before this day were due the last time the class was gone over whole; left out by versions before 0.4.14. */
   seen: z.string().optional(),
   /** The first day the rows said last go (`YYYY-MM-DD`); empty when none ever were. */
   from: z.string(),

@@ -4,7 +4,7 @@
 
 ### When something still points at a row
 
-A row that is due may still be named by another. From Adminium 0.4.13, a `delete` class deals with
+A row that is due may still be named by another. From Adminium 0.4.14, a `delete` class deals with
 it like this, and one row that stays never stops the others. The rule is that a kept record is kept
 whole: a link is emptied only where nobody promised to keep the record that holds it, or where that
 record is kept for no longer than the row it names.
@@ -22,7 +22,7 @@ record is kept for no longer than the row it names.
 | Any link of a row that is somebody's on hold | It is left as it is until the hold is lifted, also in a table no class names, and the row it points at stays as long. |
 
 So list a row's own lines in the same class: an order with its `order_lines`, a conversation with its
-messages. Left out, they keep the order for good. Before 0.4.13 the first row something pointed at
+messages. Left out, they keep the order for good. Before 0.4.14 the first row something pointed at
 stopped its whole class, every night.
 
 A total ([`rollup`](https://docs.adminium.dev/reference/manifest/#column-rules)) that counted the rows is added up again as they go, and the totals
