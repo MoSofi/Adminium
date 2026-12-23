@@ -40,7 +40,7 @@ import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { fetchVisible, rowLimitFor, type RowLimitContext } from '../../crud/row-limit.js';
 import { doorShutWhy, mailDoorReach, type MailDoorReachFacts } from '../../email/door-reach.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../errors.js';
-import { pickLabel } from '../../i18n/bcp47.js';
+import { labelEditsOfInstall, labelIn } from '../../i18n/label-for.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { rowKeyOf } from '../../payments/payables.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
@@ -156,7 +156,7 @@ export function statusLinkRoutes(deps: StatusReadDeps & { secret: string; reach:
       const locale = await recipientLocale(deps.meta, userIdOf(request));
       const out: z.infer<typeof pagesReply>['data'] = [];
       for (const live of await statusPagesOn(deps, request.query.connection, request.query.table)) {
-        if (await readsAll(request, live)) out.push({ owner: live.owner, page: live.page.id, title: pickLabel(live.page.title, locale) ?? live.page.id });
+        if (await readsAll(request, live)) out.push({ owner: live.owner, page: live.page.id, title: labelIn(await labelEditsOfInstall(deps.meta, live.installId, locale), live.page.title, locale) ?? live.page.id });
       }
       return { data: out };
     });

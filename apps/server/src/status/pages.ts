@@ -16,6 +16,7 @@ import { appTablesRepo, manifestsRepo, realTableOf, type InstalledManifest, type
 import { listKeyFor } from '../apps/manifest-rules.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { loadAppParts, partIsOn } from '../rbac/app-parts.js';
+import { inOwnWords } from './words.js';
 
 const NO_SECRETS = {
   encrypt: (): string => {
@@ -109,8 +110,9 @@ async function pagesOf(deps: StatusPagesDeps, install: InstalledManifest, locale
     if (record === undefined || !partIsOn(parts, document.requiredSchema?.tables?.find((one) => one.ref === ref)?.module)) return null;
     return openTable(view, realTableOf(record));
   };
+  const pages = locale === undefined ? read.data : await inOwnWords(deps.meta, install, read.data, locale);
   const lists = new Map(Object.entries(document.optionLists ?? {}).map(([name, list]) => [listKeyFor(owner, name), list.values ?? []]));
-  return read.data.flatMap((page) => {
+  return pages.flatMap((page) => {
     const table = tableOf(page.table);
     if (table === null) return [];
     const lines = page.lines === undefined ? null : tableOf(page.lines.table);

@@ -7,7 +7,7 @@
  * Each case asks as who it is about (a stranger, the desk, a mechanic held to
  * their own jobs), never as an admin.
  */
-import { apiKeysRepo, manifestsRepo, overridesRepo, rolesRepo, settingsRepo, usersRepo } from '@adminium/meta';
+import { apiKeysRepo, manifestsRepo, overridesRepo, rolesRepo, settingsRepo, translationsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { STATUS_PAGES_FLOOR } from '@adminium/manifest';
@@ -92,6 +92,21 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     expect((await w.open(token, { headers: { 'accept-language': 'en-US' } })).json()).toMatchObject({ language: 'de-DE', status: german });
     expect((await w.open(token, { language: 'en-US' })).json()).toMatchObject({ language: 'en-US', status: { title: 'Your repair' } });
     await w.set('jobs', 1, { lang: null });
+  });
+
+  it.skipIf(!available)('speaks the words the owner changed, in the language they changed, and no draft nobody approved', async () => {
+    const token = await w.copy(await job({ state: 'ready' }));
+    const { title } = workshopWithStages()['statusPages'][0];
+    const repo = translationsRepo(w.h.meta);
+    const word = (key: string, value: string, origin: 'person' | 'ai' = 'person') => ({ scope: 'app:workshop', locale: 'de_DE', namespace: 'manifest', key, value, origin });
+    const told = async (language: string) => (await w.open(token, { language })).json().status as { title: string; steps: { label: string }[] };
+    const [english, german] = [await told('en-US'), await told('de-DE')];
+    await repo.upsertMany([word(title['en-US'], 'Ihr Rad bei uns'), word(english.steps[0]!.label, 'Nur ein Entwurf', 'ai')]);
+    expect(await told('de-DE')).toEqual({ ...german, title: 'Ihr Rad bei uns' });
+    expect(await told('en-US')).toEqual(english);
+    await repo.upsert(word(english.steps[0]!.label, 'Bei uns angekommen'));
+    const after = await told('de-DE');
+    expect(after.steps.map((step) => step.label)).toEqual(['Bei uns angekommen', ...german.steps.slice(1).map((step) => step.label)]);
   });
 
   it.skipIf(!available)('is one page for a visit with several bikes: each with its own steps and price, and no other visit\'s', async () => {
