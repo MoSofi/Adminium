@@ -228,7 +228,7 @@ const MEMBER_LIST_KEYS = ['filterable', 'searchable', 'orderable', 'count'] as c
 const SIGNED_IN_KEYS = ['claim', 'identity', 'claimedBy', 'visibleWith', 'level', 'holds'] as const;
 
 /** The first Adminium that writes back onto a row what an add-on's ledger answered (`answers.ts`). */
-export const ANSWERS_FLOOR = '0.4.13';
+export const ANSWERS_FLOOR = '0.4.14';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
