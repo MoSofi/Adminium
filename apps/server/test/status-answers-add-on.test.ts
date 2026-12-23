@@ -16,7 +16,7 @@ import { LEGS } from './invoicing-install.helpers.js';
 import type { Card } from './status-answers.helpers.js';
 
 // The queue stands still here but where a case runs it: what waits for it is `status-answers-rules.test.ts`.
-vi.mock('../src/status/settled.js', () => ({ followedUp: () => Promise.resolve(true) }));
+vi.mock('../src/status/settled.js', () => ({ createFollowUp: () => () => Promise.resolve(true) }));
 vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: STATUS_PAGES_FLOOR }));
 
 const PUBLIC = 'https://road.example';

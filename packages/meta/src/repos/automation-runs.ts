@@ -46,6 +46,7 @@ import {
   type AutomationRunStatus,
   type AutomationTrace,
   type AutomationTriggerEvent,
+  type RecordRef,
 } from '../schema/json-payloads.js';
 import type { AdminiumAutomationRunsTable } from '../schema/tables.js';
 import { holdsNothing, refIsHeld, sweepKeeping } from './held-sweep.js';
@@ -355,21 +356,23 @@ export function automationRunsRepo(meta: MetaDb) {
     },
 
     /**
-     * Whether a run begun since then, for a row of one of these tables, still
-     * has its work before it. One inside its undo window and one in a wait
+     * The rows of one database that runs begun since then are for, where the
+     * run still has its work before it. One inside its undo window and one in a wait
      * step hold a time to wake at: neither is waited for.
      */
-    async underWay(input: { connectionId: string; tables: readonly string[]; since: number }): Promise<boolean> {
+    async underWaySince(connectionId: string, since: number): Promise<RecordRef[]> {
       const rows = await db
         .selectFrom('adminium_automation_runs')
-        .select('triggerEvent')
-        .where('status', 'in', ['pending', 'running'])
-        .where('startedAt', '>=', input.since)
-        .where('wakeAt', 'is', null)
+        .innerJoin('adminium_automations', 'adminium_automations.id', 'adminium_automation_runs.automationId')
+        .select('adminium_automation_runs.triggerEvent as triggerEvent')
+        .where('adminium_automation_runs.status', 'in', ['pending', 'running'])
+        .where('adminium_automation_runs.startedAt', '>=', since)
+        .where('adminium_automation_runs.wakeAt', 'is', null)
+        .where((eb) => eb.or([eb('adminium_automations.connectionId', '=', connectionId), eb('adminium_automations.connectionId', 'is', null)]))
         .execute();
-      return rows.some((row) => {
+      return rows.flatMap((row) => {
         const { record } = automationTriggerEventSchema.parse(readJson(row.triggerEvent));
-        return record !== null && record.connectionId === input.connectionId && input.tables.includes(record.table);
+        return record === null || record.connectionId !== connectionId ? [] : [record];
       });
     },
 

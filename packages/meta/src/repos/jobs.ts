@@ -131,6 +131,22 @@ export function jobsRepo(meta: MetaDb) {
       return rows.map(mapJob);
     },
 
+    /** Whether a job that holds one of these keys is running, or due and waiting for its turn. One put off after a failure is neither. */
+    async anyDue(dedupeKeys: readonly string[], at: number = Date.now()): Promise<boolean> {
+      for (let from = 0; from < dedupeKeys.length; from += 500) {
+        const row = await db
+          .selectFrom('adminium_jobs')
+          .select('id')
+          .where('dedupeKey', 'in', dedupeKeys.slice(from, from + 500))
+          .where('status', 'in', ['pending', 'running'])
+          .where('runAt', '<=', at)
+          .limit(1)
+          .executeTakeFirst();
+        if (row !== undefined) return true;
+      }
+      return false;
+    },
+
     /** The job holding `dedupeKey` that has not finished yet (waiting or running), or null. */
     async active(dedupeKey: string): Promise<Job | null> {
       const row = await db

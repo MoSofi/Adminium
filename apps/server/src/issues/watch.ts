@@ -68,7 +68,7 @@ export interface IssueDeps {
 }
 
 /** One install's issue, with its tables' real names. */
-interface Declared {
+export interface Declared {
   installId: string;
   appKey: string;
   connectionId: string;
@@ -122,7 +122,7 @@ export function monthOf(value: unknown, zone: string): string | null {
 }
 
 /** Every install that issues rows, read at most every 30 seconds. */
-function declaredList(meta: MetaDb) {
+export function declaredList(meta: MetaDb) {
   let cached: { at: number; list: Declared[] } | null = null;
   return async (now: number): Promise<Declared[]> => {
     if (cached !== null && now - cached.at < LIST_TTL_MS) return cached.list;
@@ -141,7 +141,10 @@ function declaredList(meta: MetaDb) {
 }
 
 /** Whether a table is the one a real name says (`public.enrolments`, `enrolments`). */
-const isTable = (table: { id: string; name: string }, real: string | undefined): boolean => real !== undefined && (table.id === real || table.name === real || table.id.endsWith(`.${real}`));
+export const isTable = (table: { id: string; name: string }, real: string | undefined): boolean => real !== undefined && (table.id === real || table.name === real || table.id.endsWith(`.${real}`));
+
+/** The one job that makes what a watched row is owed. */
+export const issueJobKey = (one: Pick<Declared, 'installId' | 'issue'>, rowKey: string): string => `${ISSUES_MAKE_JOB}:${one.installId}:${one.issue.key}:${rowKey}`;
 
 /** Hears every announced write: a watched column moved into its values queues its row. Never throws. */
 export function createIssueWatch(deps: IssueDeps) {
@@ -156,7 +159,7 @@ export function createIssueWatch(deps: IssueDeps) {
           const moved = among(event.after[issue.when.column], issue.when.to) && (event.before === null || !among(event.before[issue.when.column], issue.when.to));
           if (!moved) continue;
           const rowKey = rowKeyOf(event.table, event.after);
-          await deps.enqueue?.({ kind: ISSUES_MAKE_JOB, payload: { installId: one.installId, key: issue.key, connectionId: one.connectionId, rowKey }, dedupeKey: `${ISSUES_MAKE_JOB}:${one.installId}:${issue.key}:${rowKey}`, maxAttempts: 10 });
+          await deps.enqueue?.({ kind: ISSUES_MAKE_JOB, payload: { installId: one.installId, key: issue.key, connectionId: one.connectionId, rowKey }, dedupeKey: issueJobKey(one, rowKey), maxAttempts: 10 });
         }
       } catch (error) {
         deps.warn?.({ err: error, table: event.table.id }, 'issues: a move could not be heard');

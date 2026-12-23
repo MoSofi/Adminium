@@ -140,6 +140,24 @@ for (const dialect of TEST_DIALECTS) {
       expect((await jobs.findById(job.id))?.status).toBe('succeeded');
     });
 
+    it('says whether a job that holds one of these keys is due or running', async () => {
+      const jobs = jobsRepo(meta());
+      const enqueue = (key: string, runAt = T0) => jobs.enqueue({ kind: 'x', payload: {}, dedupeKey: key, runAt }, T0);
+      await enqueue('x:later', T0 + 60_000);
+      await enqueue('x:other');
+      const many = Array.from({ length: 600 }, (_, at) => `x:${String(at)}`);
+      expect(await jobs.anyDue([], T0)).toBe(false);
+      expect(await jobs.anyDue(['x:later', ...many], T0)).toBe(false);
+      // Past the first few hundred keys too.
+      const job = await enqueue('x:599');
+      expect(await jobs.anyDue(many, T0)).toBe(true);
+      await jobs.cancel((await jobs.active('x:other'))!.id, T0);
+      expect((await jobs.claim('w', T0))?.id).toBe(job.id);
+      expect(await jobs.anyDue(many, T0)).toBe(true);
+      await jobs.complete(job.id, T0);
+      expect(await jobs.anyDue(many, T0)).toBe(false);
+    });
+
     it('cancel works on pending jobs only', async () => {
       const jobs = jobsRepo(meta());
       const job = await jobs.enqueue({ kind: 'x', payload: {} }, T0);

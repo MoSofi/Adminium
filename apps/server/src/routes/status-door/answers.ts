@@ -30,7 +30,7 @@ import { STATUS_PATH, statusTokenHash } from '../../status/links.js';
 import { cardFacts, linkScope, openStatusLink, pageLanguages, readOwed, type StatusReadDeps } from '../../status/live.js';
 import type { LiveStatusPage } from '../../status/pages.js';
 import { PICTURE_HANDLE_MAX, pictureOf } from '../../status/pictures.js';
-import { followedUp } from '../../status/settled.js';
+import { createFollowUp } from '../../status/settled.js';
 
 /** Calls and questions one link may leave a day. */
 export const WORDS_PER_DAY = 5;
@@ -75,6 +75,8 @@ export function statusAnswerRoutes(server: FastifyInstance, deps: StatusAnswerDo
   const nowOf = () => (deps.now ?? Date.now)();
   const config = (rateLimitBucket: 'status-answer' | 'status-file' | 'status-pay') => ({ rateLimitBucket, rateLimitSubject: door.subject, rateLimitHook: 'preHandler' as const, csrf: 'exempt' as const });
 
+  const followedUp = createFollowUp({ meta: deps.meta, sources: deps.answers.sources, nudge: deps.nudge });
+
   /** The link's row, when the request may be heard at all. */
   const opened = async (request: FastifyRequest, given: string) => (!(await door.asked(request)) ? null : openStatusLink(deps, given));
 
@@ -88,7 +90,7 @@ export function statusAnswerRoutes(server: FastifyInstance, deps: StatusAnswerDo
     const input: AnswerInput = { live: said, row: link.row, by: { channel: 'link', link: link.link }, scope: linkScope(body.token), key: deps.key, facts, zone, proof: body.proof, choices: body.choices, gross: body.gross, press: body.key, request };
     const outcome = await takeAnswer(deps.answers, input);
     // The page as it stands after the answer, whoever gave it: what the app does next may move the rows on.
-    const settled = outcome.ok || outcome.why === 'answered' ? await followedUp(deps.meta, link.live, deps.nudge) : true;
+    const settled = outcome.ok || outcome.why === 'answered' ? await followedUp(link.live, link.row, link.db, (error) => request.log.warn({ err: error }, 'status page: what an answer set off could not be waited for')) : true;
     const page = await door.page(request, body.token, body.language);
     if (page === null) return unavailable(reply);
     const why: AnswerRefusal | null = outcome.ok ? null : outcome.why;

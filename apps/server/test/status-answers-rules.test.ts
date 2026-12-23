@@ -8,9 +8,11 @@
  * is up, but in the case about one that stands still.
  */
 import { STATUS_PAGES_FLOOR } from '@adminium/manifest';
+import { automationRunsRepo, automationsRepo, jobsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { Doc } from '../../../packages/manifest/test/status-pages-fixture.js';
+import { ISSUES_MAKE_JOB } from '../src/issues/watch.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { workshopVisits, type Card } from './status-answers.helpers.js';
 import { PUBLIC, statusWorld, type Answer, type StatusWorld } from './status-page.helpers.js';
@@ -47,7 +49,7 @@ describe.each(LEGS)('a status page after its answer — %s', (dialect, available
   const table = async (ref: string) => `data/${w.h.connectionId}/${await w.id(ref)}`;
 
   /** A job whose estimate waits for its answer, and its page as it is opened. */
-  async function asked(): Promise<{ token: string; card: Card }> {
+  async function asked(): Promise<{ token: string; card: Card; job: number }> {
     const job = (next += 1);
     await w.insert('jobs', { id: job, number: `J-${String(job)}`, customer_id: 1, state: 'waiting', bike: 'Red tourer', go: 0 });
     const made = await w.call('desk', 'POST', await table('estimates'), { values: { job_id: job, version: 1 } });
@@ -60,7 +62,7 @@ describe.each(LEGS)('a status page after its answer — %s', (dialect, available
     const token = await w.copy(job);
     const page = (await w.open(token)).json();
     expect(at(page)).toBe('Booked in');
-    return { token, card: (page.asks.cards as Card[]).find((one) => one.state === 'open')! };
+    return { token, job, card: (page.asks.cards as Card[]).find((one) => one.state === 'open')! };
   }
   /** The step a page stands at, and the price on it. */
   const at = (page: { status: { steps: { label: string; state: string }[] } }): string | undefined => page.status.steps.find((step) => step.state === 'now')?.label;
@@ -106,6 +108,43 @@ describe.each(LEGS)('a status page after its answer — %s', (dialect, available
     const both = (await beside(() => Promise.all([say(token, card, [true], '47.60'), say(token, card, [true], '47.60')]))).map((res) => res.json());
     expect(both.map((one) => one.why as string | null).sort()).toEqual(['answered', null].sort());
     for (const one of both) expect([one.settled, at(one.page), Number(price(one.page))]).toEqual([true, 'On the stand', 99]);
+  });
+
+  it.skipIf(!available)('waits for nobody else: another customer\'s rule still at work and their rows still to be issued hold no answer', async () => {
+    const other = await asked();
+    const { token, card, job } = await asked();
+    const { meta } = w.h;
+    const [some] = await automationsRepo(meta).list();
+    const runs = automationRunsRepo(meta);
+    const record = { connectionId: w.h.connectionId, table: await w.id('jobs'), pk: { id: other.job }, label: 'theirs' };
+    const begin = async (key: string, of: typeof record) => (await runs.begin({ automationId: some!.id, dedupeKey: key, origin: 'public', triggerEvent: { event: 'record.updated', origin: 'public', hops: 0, record: of, snapshot: null, occurredAt: Date.now() } }))!;
+    const theirs = await begin(`theirs-${String(job)}`, record);
+    await runs.start(theirs.id);
+    const queued = await jobsRepo(meta).enqueue({ kind: ISSUES_MAKE_JOB, payload: { installId: 'theirs', key: 'order-part', connectionId: w.h.connectionId, rowKey: '999999' }, dedupeKey: `${ISSUES_MAKE_JOB}:theirs:order-part:${String(job)}` });
+    await jobsRepo(meta).claim('elsewhere');
+    const res = (await beside(() => say(token, card, [true], '47.60'))).json();
+    expect([res.settled, at(res.page)]).toEqual([true, 'On the stand']);
+
+    // The same run on this page's own row is waited for.
+    const ours = await begin(`ours-${String(job)}`, { ...record, pk: { id: job } });
+    await runs.start(ours.id);
+    expect((await beside(() => say(token, card, [false], '0.00'))).json()).toMatchObject({ why: 'answered', settled: false });
+    for (const run of [ours, theirs]) await runs.finish(run.id, { status: 'cancelled', trace: { version: 1, steps: [], resume: null }, durationMs: 1 });
+    await jobsRepo(meta).complete(queued.id);
+  });
+
+  it.skipIf(!available)('answers with the page when the wait itself fails: the answer is saved, and the page reads again', async () => {
+    const { token, card } = await asked();
+    // A run nobody can read, as a hand or an older server may have left it.
+    const [some] = await automationsRepo(w.h.meta).list();
+    const broken = (await automationRunsRepo(w.h.meta).begin({ automationId: some!.id, dedupeKey: `broken-${dialect}`, origin: 'public', triggerEvent: { event: 'record.updated', origin: 'public', hops: 0, record: null, snapshot: null, occurredAt: Date.now() } }))!;
+    await w.h.meta.db.updateTable('adminium_automation_runs').set({ triggerEvent: '{"event":"nothing"}' } as never).where('id', '=', broken.id).execute();
+    const res = await beside(() => say(token, card, [true], '47.60'));
+    await w.h.meta.db.deleteFrom('adminium_automation_runs').where('id', '=', broken.id).execute();
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ ok: true, why: null, settled: false });
+    expect((res.json().page.asks.cards as Card[]).map((one) => one.state)).toEqual(['answered']);
+    expect(w.log()).toContain('could not be waited for');
   });
 
   it.skipIf(!available)('waits a moment only: a queue that stands still is told, and the answer counts', async () => {
