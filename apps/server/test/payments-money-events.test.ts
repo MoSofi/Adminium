@@ -171,6 +171,21 @@ describe.each(LEGS)('dated money events — %s', (dialect, available) => {
     expect((await refundsRepo(h.meta).forAttempt(attempt.id)).map((row) => row.source)).toEqual(['dispute']);
   });
 
+  it.skipIf(!available)('says of a lost dispute only what the bank took besides a refund given during it', async () => {
+    for (const [given, rest] of [['15.00', 25], ['40.00', null]] as const) {
+      const attempt = await paid();
+      const opened = Date.UTC(2026, 4, 2, 8);
+      const at = (status: 'open' | 'lost', when: number) => disputeEvent(deps, attempt, { type: status === 'open' ? 'charge.dispute.created' : 'charge.dispute.closed', occurredAt: when, dispute: { status, amount: '40.00', currency: 'EUR', openedAt: opened } });
+      await at('open', opened);
+      const ref = `re_${String(n)}_settles`;
+      refundsAt.set(ref, { amount: given, createdAt: opened + 86_400_000 });
+      await refundEvent(deps, { provider: 'fakepay', mode: 'live', refundRef: ref });
+      await at('lost', opened + 2 * 86_400_000);
+      const back = (await eventsOf(n)).filter((event) => event.kind === 'refund' || event.kind === 'dispute_lost').map((event) => [event.kind, event.amount]);
+      expect(back).toEqual([['refund', Number(given)], ...(rest === null ? [] : [['dispute_lost', rest]])]);
+    }
+  });
+
   it.skipIf(!available)('writes a won dispute as its own close', async () => {
     const attempt = await paid();
     const opened = Date.UTC(2026, 6, 1);

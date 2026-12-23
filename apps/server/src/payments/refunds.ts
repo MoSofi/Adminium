@@ -930,17 +930,19 @@ export async function disputeEvent(deps: DisputeDeps, attempt: PaymentAttempt, e
   // A lost one's money is told of below, once what the bank gave back is written down: nobody is asked for it twice.
   if (moved && now !== null && !lost) await moneyMoved(deps, now);
   // The dispute as dated rows the app's ledger hears (LA21): its opening now; a close once the record follows it.
-  if (moved && now !== null) {
-    await writeMoneyEvents(deps, now, event.dispute == null ? null : { amount: event.dispute.amount, currency: event.dispute.currency }).catch((error: unknown) => {
+  const written = (as: PaymentAttempt) =>
+    writeMoneyEvents(deps, as, event.dispute == null ? null : { amount: event.dispute.amount, currency: event.dispute.currency }).catch((error: unknown) => {
       deps.log?.warn({ attempt: attempt.id, err: error }, 'dispute noted; writing its money event failed, written when the record next follows');
     });
-  }
+  // A lost one's sum is known only once the bank's money is written down below: what was refunded meanwhile is not in it.
+  if (moved && now !== null) await written(lost ? { ...now, dispute: { ...now.dispute!, state: 'open', closedAt: null, outcome: null } } : now);
   if (now?.dispute?.state !== 'closed') return;
   // A lost dispute is money gone back, once; one since won gives it back.
   if (lost) {
     let made = false;
     try {
       made = await disputeLost(deps, now, event.dispute ?? null);
+      if (moved || made) await written(now);
     } finally {
       // Told too when the event is heard a second time, after a server that stopped in between.
       if (moved || made) await moneyMoved(deps, now);
@@ -955,7 +957,7 @@ function openedAtOf(said: PaymentDispute | null | undefined): number | null {
 }
 
 /** The key of the refund row a lost dispute makes: one per dispute, by when it started. */
-function disputeKeyOf(attempt: PaymentAttempt & { dispute: NonNullable<PaymentAttempt['dispute']> }): string {
+export function disputeKeyOf(attempt: { id: string; dispute: NonNullable<PaymentAttempt['dispute']> }): string {
   return `dispute:${attempt.id}:${String(attempt.dispute.at)}`.slice(0, 80);
 }
 
@@ -1010,6 +1012,8 @@ async function disputeLost(deps: DisputeDeps, lostOn: PaymentAttempt, said: Paym
         source: 'dispute',
         requestedBy: null,
         state: 'succeeded',
+        // The day the bank decided, kept with the row: the dispute's own moment moves on if it is decided again.
+        occurredAt: attempt.dispute.closedAt ?? at,
       },
       at,
     );
