@@ -16,12 +16,17 @@
 | `references/manifest/texts--text-kinds-in-the-outbox.md` | Texts — Text kinds in the outbox | 3005 |
 | `references/manifest/texts--textreplies.md` | Texts — textReplies | 819 |
 | `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
-| `references/manifest/status-pages.md` | Status pages | 6789 |
+| `references/manifest/status-pages.md` | Status pages | 7107 |
 | `references/manifest/people.md` | People | 979 |
 | `references/manifest/people-2.md` | People (part 2) | 7098 |
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
-| `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 7325 |
+| `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2533 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 4115 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--what-waits-a-week.md` | What an app keeps, and for how long — What waits a week | 1742 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--what-the-nightly-deletion-costs.md` | What an app keeps, and for how long — What the nightly deletion costs | 1007 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--rows-kept-while-something-holds-their-person.md` | What an app keeps, and for how long — Rows kept while something holds their person | 4423 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--rows-that-belong-to-no-person.md` | What an app keeps, and for how long — Rows that belong to no person | 872 |
 | `references/manifest/health-questions.md` | Health questions | 4247 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
@@ -72,15 +77,5 @@
 | `references/manifest/automations--once-per-spell.md` | Automations — Once per spell | 691 |
 | `references/manifest/automations--quiet-hours-and-urgent.md` | Automations — Quiet hours and urgent | 1412 |
 | `references/manifest/automations--a-summary-for-each-person.md` | Automations — A summary for each person | 7417 |
-| `references/manifest/automations--a-summary-for-each-person-2.md` | Automations — A summary for each person (part 2) | 1837 |
-| `references/manifest/automations--a-row-a-step-makes.md` | Automations — A row a step makes | 3179 |
-| `references/manifest/sample-data.md` | Sample data | 975 |
-| `references/manifest/sample-data--sample-members.md` | Sample data — Sample members | 1773 |
-| `references/manifest/sample-data--sample-people.md` | Sample data — Sample people | 5060 |
-| `references/manifest/sample-data--sample-people-2.md` | Sample data — Sample people (part 2) | 7569 |
-| `references/manifest/sample-data--sample-people-3.md` | Sample data — Sample people (part 3) | 1094 |
-| `references/manifest/seeds-and-widgets.md` | seeds and widgets | 2826 |
-| `references/manifest/a-self-made-app.md` | A self-made app | 669 |
-| `references/manifest/a-self-made-app--new-in-0-3-49.md` | A self-made app — New in 0.3.49 | 2847 |
 
 More: `references/manifest/INDEX-3.md`

@@ -125,7 +125,7 @@ describe("a member's lists", () => {
   /** The kitchen with a person's own orders asked about, read signed in. */
   const own = (lists: Doc = {}, change: (m: Doc) => void = () => undefined): Doc => {
     const m = kitchen();
-    m['compatibility'] = { minAdminiumVersion: '0.4.13' };
+    m['compatibility'] = { minAdminiumVersion: '0.4.14' };
     const entry = (m['publicAccess'] as Doc[]).find((one) => one['table'] === 'orders' && one['claimedBy'] !== undefined && one['level'] === 'verified' && (one['methods'] as string[]).join() === 'GET')!;
     entry['select'] = ['id', 'status', 'note', 'pickup_at', 'number', 'email'];
     Object.assign(entry, { filterable: ['status', { column: 'pickup_at', ops: ['gte', 'lt'] }], searchable: ['note'], orderable: ['pickup_at'], count: true, ...lists });
@@ -138,10 +138,10 @@ describe("a member's lists", () => {
     expect(messages(own())).toEqual([]);
     expect(installFloorWords(own()).map((found) => found.word)).toContain('publicAccess.memberLists');
     expect(installFloorWords(shop()).map((found) => found.word)).not.toContain('publicAccess.memberLists');
-    expect(WORD_FLOORS['publicAccess.memberLists']).toBe('0.4.13');
+    expect(WORD_FLOORS['publicAccess.memberLists']).toBe('0.4.14');
     const older = own();
     older['compatibility'] = { minAdminiumVersion: '0.4.9' };
-    expect(issuesText(older)).toContain('0.4.13');
+    expect(issuesText(older)).toContain('0.4.14');
   });
 
   it('are read at level "verified", GET alone, by a signed-in person', () => {

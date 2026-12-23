@@ -14,7 +14,7 @@ import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-insta
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.13' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.14' }));
 
 const DAY = 86_400_000;
 type Doc = Record<string, unknown>;

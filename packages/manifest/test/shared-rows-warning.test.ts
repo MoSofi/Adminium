@@ -8,7 +8,7 @@ import { deliveries } from './deliveries-fixture.js';
 const SHIFTS = { readable: ['id', 'day', 'state'], actions: ['read'] };
 const said = (shifts: Record<string, unknown>, table = 'shifts') => {
   const doc = deliveries({ [table]: shifts });
-  const read = validateManifest({ ...doc, compatibility: { minAdminiumVersion: '0.4.13' } });
+  const read = validateManifest({ ...doc, compatibility: { minAdminiumVersion: '0.4.14' } });
   expect(read.ok, JSON.stringify(read.ok ? [] : read.issues)).toBe(true);
   return read.warnings.filter((one) => one.path.endsWith('appGrants'));
 };

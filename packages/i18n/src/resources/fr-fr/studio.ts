@@ -6198,8 +6198,8 @@ export default {
       "kindPrivacy": "Données d’une personne",
       "kindRecord": "Fiche",
       "liftAria": "Lever le gel pour {name}",
-      "liftBody": "Tout ce qui la concerne et dont la durée est dépassée part au prochain nettoyage, {when}. La levée est inscrite au journal d’activité.",
-      "liftBodySoon": "Tout ce qui la concerne et dont la durée est dépassée part au prochain nettoyage. La levée est inscrite au journal d’activité.",
+      "liftBody": "À partir du prochain nettoyage, {when}, tout ce qui la concerne et dont la durée est dépassée part : tout de suite, ou après la semaine pour laquelle c’est compté. La levée est inscrite au journal d’activité.",
+      "liftBodySoon": "À partir du prochain nettoyage, tout ce qui la concerne et dont la durée est dépassée part : tout de suite, ou après la semaine pour laquelle c’est compté. La levée est inscrite au journal d’activité.",
       "liftFailed": "Le gel n’a pas été levé. Rien n’a changé.",
       "liftHold": "Lever le gel",
       "liftTitle": "Lever le gel pour {name} ?",
@@ -6289,7 +6289,15 @@ export default {
       "whatCount": "{count, plural, one {# ligne comptée pour un avis d’échéance} other {# lignes comptées pour un avis d’échéance}}",
       "whoOpened": "Qui a ouvert",
       "years": "{count, plural, one {# an} other {# ans}}",
-      "countedOnly": "Simple comptage jusqu’au {day} : {count, plural, =0 {aucune ligne ne serait supprimée} one {# ligne serait supprimée} other {# lignes seraient supprimées}}. Rien n’est supprimé avant. Si c’est une erreur, allongez la durée."
+      "countedOnly": "{count, plural, =0 {Aucune ligne n’arrive} one {# ligne arrive} other {# lignes arrivent}} à échéance le {day}. Rien n’y change avant ce jour. Si c’est une erreur, allongez la durée.",
+      "staysBehind": "{count, plural, one {# ligne a dépassé sa durée mais ne peut pas être supprimée} other {# lignes ont dépassé leur durée mais ne peuvent pas être supprimées}} : d’autres enregistrements en ont encore besoin.",
+      "staysBehindBy": "{count, plural, one {# ligne a dépassé sa durée mais ne peut pas être supprimée} other {# lignes ont dépassé leur durée mais ne peuvent pas être supprimées}} : d’autres enregistrements en ont encore besoin ({tables}).",
+      "goesTogether": "{count, plural, one {# ligne a dépassé sa durée et part} other {# lignes ont dépassé leur durée et partent}} avec d’autres enregistrements, quand leur durée à eux est écoulée : {tables}.",
+      "countedOnlyOf": "{count, plural, one {# ligne arrive} other {# lignes arrivent}} à échéance le {day} ({tables}). Rien n’y change avant ce jour. Si c’est une erreur, allongez la durée ou placez un gel.",
+      "filesLeft": "Fichiers de lignes qui n’existent plus : {count}. Rien ne les supprime automatiquement.",
+      "belowLaw": "La loi demande de conserver ces données {period}. La durée peut être plus longue, pas plus courte.",
+      "shorterWarnClass": "Tout ce qui dépasse la nouvelle durée est compté au prochain nettoyage, {when}. On vous indique combien de lignes, et elles partent une semaine plus tard. Elles ne peuvent pas être récupérées.",
+      "lawKept": "La loi demande de conserver certaines de ces données, et {app} ne dit pas combien de temps. Vérifiez-le avant de réduire la durée."
     },
     "phone": {
       "q": "Numéro de téléphone",

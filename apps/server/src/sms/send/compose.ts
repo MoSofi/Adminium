@@ -14,7 +14,7 @@ import type { TextComposeRefusal } from './types.js';
 export interface ComposeInput {
   template: string;
   values: Readonly<Record<string, string>>;
-  /** The one link a text may carry, made by the engine for this message. */
+  /** The one link a text may carry, made by the engine for this message; '' when it goes without one, as its kind allows. */
   statusLink?: string | undefined;
   /** Columns the app declares as codes. */
   codeNames?: readonly string[] | undefined;

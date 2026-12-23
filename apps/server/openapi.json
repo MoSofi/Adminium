@@ -174484,12 +174484,32 @@
                                                 "import",
                                                 "many"
                                               ]
+                                            },
+                                            "of": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "label": {
+                                                    "type": "string"
+                                                  },
+                                                  "rows": {
+                                                    "type": "number"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "label",
+                                                  "rows"
+                                                ],
+                                                "additionalProperties": false
+                                              }
                                             }
                                           },
                                           "required": [
                                             "from",
                                             "rows",
-                                            "why"
+                                            "why",
+                                            "of"
                                           ],
                                           "additionalProperties": false
                                         },
@@ -174497,6 +174517,64 @@
                                           "type": "null"
                                         }
                                       ]
+                                    },
+                                    "stays": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "rows": {
+                                              "type": "number"
+                                            },
+                                            "by": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "rows",
+                                            "by"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "together": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "rows": {
+                                              "type": "number"
+                                            },
+                                            "by": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "rows",
+                                            "by"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "filesLeft": {
+                                      "type": "number"
+                                    },
+                                    "lawKept": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -174512,7 +174590,11 @@
                                     "counts",
                                     "firstDue",
                                     "logged",
-                                    "waits"
+                                    "waits",
+                                    "stays",
+                                    "together",
+                                    "filesLeft",
+                                    "lawKept"
                                   ],
                                   "additionalProperties": false
                                 }

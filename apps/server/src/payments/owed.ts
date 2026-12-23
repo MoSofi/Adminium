@@ -30,7 +30,7 @@
  */
 import { compareAmounts, DEMO_PAYMENT_KEY, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { paymentAttemptsRepo, refundsRepo, sumAmounts, type AttemptWait, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
+import { paymentAttemptsRepo, refundsRepo, sumAmounts, type AttemptProblem, type AttemptWait, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 
 import { noticeDay, noticeMoney, owedAbout, owedDisputedWords, owedTold, owedWords, providerName, tellPaymentManagers, type NoticeWords, type OwedMark } from './notices.js';
 import { exactAmount } from './payables.js';
@@ -124,7 +124,7 @@ export const bankHasIt = (attempt: PaymentAttempt): boolean => attempt.state ===
 export interface Owes {
   /** Marked for this already: it is neither marked nor told again. */
   marked: (attempt: PaymentAttempt) => boolean;
-  /** Marked for a person already, for less than is owed now: the mark is put right, and told again. */
+  /** Marked for a person already, for another sum than is owed now: the mark is put right, and told again. */
   raises?: true | undefined;
   /** What is still to go back (`owedOf`). */
   amount: (held: MetaDb, attempt: PaymentAttempt) => Promise<string | null>;
@@ -141,6 +141,12 @@ export interface Owes {
   /** How it is told where no dispute is open, for one with words of its own. */
   words?: OwedWording | undefined;
 }
+
+/** In a mark's sentence, before what the payment was marked for earlier. */
+export const OWED_BEFORE = 'Owed before: ';
+
+/** Whether a mark for a person is for one debt, so its sum may be lowered to what is left of that. */
+export const standsAlone = (mark: AttemptProblem | null): boolean => mark !== null && mark.waits !== true && !mark.message.includes(OWED_BEFORE);
 
 /** The words of what is owed, by its sum in the reader's language. */
 export type OwedWording = (locale: string, attempt: PaymentAttempt, amount: string, reason: string | null) => NoticeWords;
@@ -159,13 +165,16 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
     const amount = await owes.amount(held, attempt);
     const at = (deps.now ?? Date.now)();
     if (amount === null || compareAmounts(amount, '0') !== 1) {
-      if (job !== undefined && attempt.problem?.waits === true) await endWait(held, attempt, job, at);
+      if (owes.raises === true && standsAlone(openMark(attempt))) await clearOwed(held, attempt, at);
+      else if (job !== undefined && attempt.problem?.waits === true) await endWait(held, attempt, job, at);
       return null;
     }
     const attempts = paymentAttemptsRepo(held);
     const open = owes.raises === true ? openMark(attempt) : null;
     if (open !== null && open.waits !== true) {
-      if (compareAmounts(amount, (await owedLeft(held, attempt)) ?? '0') !== 1) return null;
+      const now = compareAmounts(amount, (await owedLeft(held, attempt)) ?? '0');
+      // For less only where the mark is for this alone.
+      if (now === 0 || (now === -1 && !standsAlone(open))) return null;
       // A mark's sum is counted from the day it was set: what was given back since is a part of it.
       const since = (await refundsRepo(held).forAttempt(attempt.id)).filter((one) => stands(one) && one.createdAt >= attempt.flaggedAt!).map((one) => one.amount);
       const raised = { ...open, message: owes.message(attempt, amount), amount: written(attempt, sumAmounts([amount, ...since])), ...saidReason(await owes.reason(held, attempt)) };
@@ -187,7 +196,7 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
       attempt,
       {
         code: REFUND_OWED,
-        message: other === null ? message : `${message} Owed before: ${other.message}`,
+        message: other === null ? message : `${message} ${OWED_BEFORE}${other.message}`,
         amount: all,
         ...saidReason(reason),
         ...(Number.isFinite(due) ? { due } : {}),

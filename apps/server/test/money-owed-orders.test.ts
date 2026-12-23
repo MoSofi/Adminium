@@ -2,9 +2,10 @@
 /**
  * What is owed back of a payment, in whatever order things happen to it: an end by staff, a withdrawal, refunds by
  * hand, refusals, refunds that fail days later, a dispute won or lost, a sum ticked off as paid another way, and a
- * server stopped right after the end. A few hundred orders by a fixed seed; the seed and the steps are named where
- * one goes wrong. Two things hold in each: Adminium never sends more than is owed or was paid, and nothing is owed
- * at the end that nobody was told of.
+ * server stopped: after the payment service was told of the end and before that is written here, or right after it. A
+ * few hundred orders by a fixed seed; the seed and the steps are named where one goes wrong. Three things hold in each:
+ * Adminium never sends more than is owed or was paid, nothing is owed at the end that nobody was told of, and what is
+ * marked is what is missing: every refund since the end was decided counts. Money paid at the desk is told once.
  */
 import { compareAmounts, subtractAmounts } from '@adminium/add-on-contracts';
 import { notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, sumAmounts, usersRepo, type PaymentAttempt, type RefundRow } from '@adminium/meta';
@@ -15,7 +16,8 @@ import { runMembershipsDaily } from '../src/memberships/daily.js';
 import { givePauseFeeBack, registerPauseFeeJob, withdrawalOwes, withdrawnChargePaid } from '../src/memberships/give-back.js';
 import { periodMoneyMoved } from '../src/memberships/money.js';
 import { settleMembership } from '../src/memberships/settle.js';
-import { cancelNow } from '../src/memberships/staff.js';
+import { startMembership } from '../src/memberships/signup.js';
+import { cancelNow, deskPaid } from '../src/memberships/staff.js';
 import { DAY_MS } from '../src/memberships/states.js';
 import { disputeMoved } from '../src/payments/owed.js';
 import { giveAutoRefund, membershipRefund, registerAutoRefundHandler } from '../src/payments/refund-moves.js';
@@ -42,6 +44,8 @@ const dice = (seed: number) => {
   };
 };
 
+/** Between two orders the runner gets a turn: SQLite never gives it one, and it takes a long silence for a hang. */
+const turn = () => new Promise<void>((done) => void setImmediate(done));
 const sum = (amounts: readonly string[]): string => subtractAmounts(sumAmounts(amounts), '0', 2) ?? '0.00';
 /** `a` less `b`, never below nothing. */
 const less = (a: string, b: string): string => subtractAmounts(a, b, 2) ?? '0.00';
@@ -49,7 +53,7 @@ const least = (a: string, b: string): string => (compareAmounts(a, b) === 1 ? b 
 const some = (a: string): boolean => compareAmounts(a, '0') === 1;
 const stands = (row: RefundRow): boolean => row.state !== 'failed' && row.state !== 'cancelled';
 
-type Kind = 'membership' | 'cancelled' | 'pause fee';
+type Kind = 'membership' | 'cancelled' | 'pause fee' | 'desk';
 
 for (const engine of META_ENGINES) {
   describe.skipIf(!engine.available)(`money owed back, in any order of events [${engine.name}]`, () => {
@@ -109,15 +113,52 @@ for (const engine of META_ENGINES) {
       await w.close();
     });
 
+    /** A pay-link membership paid at the desk: no service to ask, so the managers are told what goes back by hand, once. */
+    const desk = async (seed: number, roll: () => number): Promise<string[]> => {
+      w.planRow({ period: 'week' });
+      const started = await startMembership(w.deps(), w.request({ way: 'link', plan: w.plan({ interval: 'week' }), legal: { version: '1', acceptedAt: T0, earlyStart: roll() < 0.5 } }));
+      if (!started.ok) throw new Error('not started');
+      const member = started.membershipId;
+      const [paid] = await w.repo().periodsOf(member);
+      expect(await deskPaid(w.deps(), w.mapping, await w.get(member), paid!.id)).toEqual({ ok: true });
+      const hourly = () => runMembershipsDaily({ ...w.deps(), refund: money().refund, giveBack: money().refund, heard: money().heard, withdrawnCharge: (one: string) => withdrawnChargePaid(money(), one) } as never, w.connectionId);
+      const events: Record<string, () => Promise<unknown>> = {
+        end: async () => ((await w.get(member)).endedAt === null ? cancelNow(money(), w.mapping, await w.get(member), null) : null),
+        withdraw: async () => withdraw(money(), w.mapping, await w.get(member)),
+        'withdraw, stopped': async () => {
+          const now = await w.get(member);
+          if (now.withdrawal !== null) return null;
+          return now.endedAt === null ? w.repo().move(member, now.version, { status: 'ended', withdrawal: 'contract', withdrawnAt: w.clock.now }, w.clock.now) : w.repo().withdrawEnded(member, 'contract', w.clock.now);
+        },
+        'the server runs': hourly,
+      };
+      for (let n = 0; n < 6; n += 1) {
+        later([MINUTE, 5 * HOUR, DAY_MS][Math.floor(roll() * 3)]!);
+        const name = Object.keys(events)[Math.floor(roll() * 4)]!;
+        steps.push(name);
+        await events[name]!();
+      }
+      for (let n = 0; n < 3; n += 1) {
+        later(HOUR);
+        await hourly();
+      }
+      const now = await w.get(member);
+      const amount = now.withdrawal === null ? null : withdrawalOwes({ ...now, withdrawal: now.withdrawal }, (await w.repo().period(paid!.id))!, false, 'UTC');
+      const told = (await notificationsRepo(w.meta).listForUser(owner, { limit: 100 })).map((one) => String(one.body));
+      if (told.length !== (amount === null ? 0 : 1) || (amount !== null && !told[0]!.includes(amount))) wrong.push(`${String(amount)} goes back by hand, and the managers were told: ${told.join(' | ')}`);
+      return wrong.length === 0 ? [] : [`seed ${String(seed)}: ${wrong.join('; ')}\n    ${steps.join(' > ')}`];
+    };
+
     const order = async (seed: number): Promise<string[]> => {
       const roll = dice(seed);
       const pick = <T>(from: readonly T[]): T => from[Math.floor(roll() * from.length)]!;
-      const kind: Kind = pick(['membership', 'membership', 'membership', 'cancelled', 'pause fee']);
+      const kind: Kind = pick(['membership', 'membership', 'membership', 'membership', 'cancelled', 'pause fee', 'desk']);
       w = await makeWorld(engine, { at: T0, fresh: true });
       [steps, wrong, answers, queued, says, books] = [[kind], [], [], [], true, new Map()];
       const person = await usersRepo(w.meta).create({ email: `any-${w.connectionId.toLowerCase()}@adminium.test`, name: 'Mara', status: 'active' });
       await rolesRepo(w.meta).assignToUser(person.id, (await rolesRepo(w.meta).findBySlug('super-admin'))!.id);
       owner = person.id;
+      if (kind === 'desk') return desk(seed, roll);
       const member = (await w.joined({ legal: { version: '1', acceptedAt: T0, earlyStart: true } })).id;
       const period = async () => (await w.repo().periodsOf(member)).find((one) => one.attemptId !== null)!;
       const id = (await period()).attemptId!;
@@ -128,6 +169,8 @@ for (const engine of META_ENGINES) {
 
       /** Ticked off as paid another way. */
       const ticked: { amount: string; at: number }[] = [];
+      /** When staff decided on the refund at the end, written here or not. */
+      let decided: number | null = null;
       /** Since when a cancelled order's or a pause fee's money is owed. */
       let since: number | null = null;
       let dispute = 'none' as 'none' | 'open' | 'lost' | 'won' | 'over';
@@ -139,7 +182,7 @@ for (const engine of META_ENGINES) {
           const [now, paid] = [await w.get(member), await period()];
           if (now.endedAt === null) return null;
           const amount = now.withdrawal === null ? paid.endRefund : withdrawalOwes({ ...now, withdrawal: now.withdrawal }, paid, false, 'UTC');
-          return amount === null ? null : { amount, since: now.endedAt, mine: (key) => /^mb[wcn]:/.test(key) };
+          return amount === null ? null : { amount, since: Math.min(now.endedAt, decided ?? now.endedAt), mine: (key) => /^mb[wcn]:/.test(key) };
         }
         if (since === null) return null;
         if (kind === 'pause fee') return { amount: FEE, since, mine: (key) => key.startsWith('mbu:') };
@@ -209,9 +252,24 @@ for (const engine of META_ENGINES) {
           const now = await w.get(member);
           if (now.endedAt !== null) return null;
           const amount = pick([null, '12.00', '12.00', PAID]);
-          if (roll() < 0.3) {
+          decided = amount === null ? null : (decided ?? w.clock.now);
+          const how = roll();
+          if (how < 0.3) {
+            // The service has ended it, and nothing of that is written here.
             stopped = true;
-            if (amount !== null) await w.repo().setEndRefund((await period()).id, amount, w.clock.now);
+            const found = await w.deps().subscriptionFor(now.provider!, now.mode);
+            if (!found.ok) throw new Error('no service');
+            const cancel = async (ref: string, at: never) => {
+              await found.provider.cancel(ref, at);
+              throw new Error('stopped');
+            };
+            await cancelNow({ ...money(), subscriptionFor: async () => ({ ...found, provider: { ...found.provider, cancel } }) } as never, w.mapping, now, amount).catch(() => undefined);
+            return `${String(amount)}, stopped at the service`;
+          }
+          if (how < 0.5) {
+            stopped = true;
+            // A sum of an end that never came goes first, as staff end it anew.
+            await w.repo().setEndRefund((await period()).id, amount, w.clock.now);
             await w.repo().move(member, now.version, { status: 'ended' }, w.clock.now);
             return `${String(amount)}, stopped`;
           }
@@ -283,12 +341,19 @@ for (const engine of META_ENGINES) {
         const can = least(await holds(), pick(['5.00', '12.00', PAID]));
         if (!some(can)) return;
         const ref = `re_abroad_${w.connectionId}_${String((count += 1))}`;
-        books.set(ref, { amount: can, paymentRef: (await charge()).paymentRef!, status: 'succeeded' });
+        books.set(ref, { amount: can, paymentRef: (await charge()).paymentRef!, status: roll() < 0.3 ? 'pending' : 'succeeded' });
         steps.push(`at the service ${can}`);
         return ref;
       };
 
       let unheard: string | undefined;
+      /** The refund made at the service is heard of here: done, or failed after all. */
+      const heard = async (ref: string) => {
+        const one = books.get(ref)!;
+        if (one.status === 'pending') one.status = roll() < 0.6 ? 'failed' : 'succeeded';
+        steps.push(`heard of ${one.amount} ${one.status}`);
+        await refundEvent(refunds(), { provider: 'stripe', mode: 'live', refundRef: ref });
+      };
       /** Refunds that fail late and sums ticked off are where it is easily counted wrong: drawn more often. */
       const draw = [...Object.keys(events), 'refund', 'on its way next', 'a refund fails', 'a refund fails', 'ticked off', 'ticked off'];
       const length = 6 + Math.floor(roll() * 9);
@@ -303,7 +368,7 @@ for (const engine of META_ENGINES) {
           await events['the server runs']!();
           says = true;
           if (unheard !== undefined && roll() < 0.5) {
-            await refundEvent(refunds(), { provider: 'stripe', mode: 'live', refundRef: unheard });
+            await heard(unheard);
             [unheard] = [undefined];
           }
         }
@@ -318,13 +383,13 @@ for (const engine of META_ENGINES) {
         later(DAY_MS);
         steps.push(`dispute ${String(await events['dispute']!())}`);
       }
-      if (unheard !== undefined) await refundEvent(refunds(), { provider: 'stripe', mode: 'live', refundRef: unheard });
+      if (unheard !== undefined) await heard(unheard);
       for (let n = 0; n < 10; n += 1) {
         await events['the server runs']!();
         later(DAY_MS);
       }
 
-      // What is left of it at the end: no less than all that was given since leaves, no more than Adminium's own, the bank's and what was ticked off leave.
+      // What is marked at the end is what is missing.
       const owes = await due();
       const now = await charge();
       const left = (await owedLeft(w.meta, now)) ?? '0.00';
@@ -333,10 +398,9 @@ for (const engine of META_ENGINES) {
       } else {
         const standing = (await rows()).filter(stands);
         const paid = ticked.filter((one) => one.at >= owes.since).map((one) => one.amount);
-        const [atLeast, atMost] = [standing.filter((one) => one.source === 'dispute' || one.createdAt >= owes.since || owes.mine(one.idempotencyKey)), standing.filter((one) => one.source === 'dispute' || owes.mine(one.idempotencyKey))].map((given) => sum([...given!.map((one) => one.amount), ...paid]));
-        const room = await holds();
-        const [low, high] = [least(less(owes.amount, atLeast!), room), least(less(owes.amount, atMost!), room)];
-        if (compareAmounts(left, low) === -1 || compareAmounts(left, high) === 1) wrong.push(`${left} is marked owed: it is between ${low} and ${high} of ${owes.amount}`);
+        const given = sum([...standing.filter((one) => one.source === 'dispute' || one.createdAt >= owes.since || owes.mine(one.idempotencyKey)).map((one) => one.amount), ...paid]);
+        const missing = least(less(owes.amount, given), await holds());
+        if (compareAmounts(left, missing) !== 0) wrong.push(`${left} is marked owed, and ${missing} of ${owes.amount} is missing`);
         if (some(left)) {
           const told = (await notificationsRepo(w.meta).listForUser(owner, { limit: 100 })).filter((one) => String(one.title).includes('refund is owed'));
           if (!told.some((one) => Number(/[\d.]+/.exec(String(one.body).split('€')[1] ?? '')?.[0] ?? 0) >= Number(left))) wrong.push(`${now.problem?.amount ?? left} is owed, and nobody was told: ${told.map((one) => String(one.body)).join(' | ')}`);
@@ -354,9 +418,20 @@ for (const engine of META_ENGINES) {
       const found: string[] = [];
       for (let n = 0; n < EACH; n += 1) {
         found.push(...(await order(FROM + 1000 * run + n)));
+        await turn();
         if (n < EACH - 1) await w.close();
       }
       expect(found.join('\n'), `${String(found.length)} of ${String(EACH)} orders`).toBe('');
+    }, 240_000);
+
+    /** Orders from further on that once went wrong: a sum ticked off while the service named a refund nobody had heard of yet. */
+    it('orders that once went wrong', async () => {
+      const found: string[] = [];
+      for (const [n, seed] of [303041, 305013, 332023, 332054].entries()) {
+        if (n > 0) await w.close();
+        found.push(...(await order(seed)));
+      }
+      expect(found.join('\n')).toBe('');
     }, 240_000);
   });
 }

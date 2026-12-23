@@ -4,7 +4,7 @@
 
 `points` lists what an app or an add-on decided for everybody and a business should have checked in its own country: a
 wording, a period, a tax left out. The owner reads them in **Admin → Points to check** and marks each one as checked.
-Nothing waits for a mark. In an app folder it is its own part, `points.json`. Needs Adminium 0.4.13 (the word
+Nothing waits for a mark. In an app folder it is its own part, `points.json`. Needs Adminium 0.4.14 (the word
 `points`). See [Points to check](https://docs.adminium.dev/guides/points-to-check/) for what the owner sees and how to write one.
 
 ```json

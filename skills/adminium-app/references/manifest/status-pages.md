@@ -5,7 +5,7 @@
 `statusPages` gives each row of a table a page that whoever holds the row's private link opens, with
 no account ("is my bike ready?"). Adminium draws and serves it, for an app and an add-on alike. See
 [A status page by private link](https://docs.adminium.dev/guides/apps/status-pages/) for an example and for what staff do
-with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.13" }`.
+with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.14" }`.
 
 | Field | Meaning |
 | --- | --- |
@@ -30,7 +30,10 @@ refused.
 `outbox.statusLinks` names the kinds of message that carry the link: `{ "kind": "job_ready", "page":
 "repair" }`, up to 96. The kind's template prints `{{status_link}}`, and no other template may. The
 outbox needs a link to the page's table (`outbox.links`); where it has several, `link` names the
-one. A kind sent as a text may carry it when the page has no `personal` entry.
+one. A kind sent as a text may carry it when the page has no `personal` entry. `"orWithout": true`
+sends the message with `{{status_link}}` empty where strangers cannot reach the server, and its
+`error` column says so beside `sent`; for any other reason, or in words that
+[need the link](https://docs.adminium.dev/guides/apps/status-pages/#a-message-that-may-go-without-its-link), it is not sent.
 
 ### Answers
 

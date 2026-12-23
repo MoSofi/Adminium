@@ -29,7 +29,7 @@ import type { FileFieldUpload } from './FileField.js';
 import type { PictureChooser } from '../../pictures/PictureField.js';
 import { RecordForm, type ChildFacts, type StateMovesFact } from './RecordForm.js';
 import { RecordFormDialog } from './RecordFormDialog.js';
-import { editableColumnsOf, editFormDocumentOf, readChildFacts, readRelations, useEditChildren, useEditLinks } from './edit-form.js';
+import { editableColumnsOf, editFormDocumentOf, listedChildFacts, readChildFacts, readRelations, useEditChildren, useEditLinks } from './edit-form.js';
 import {
   filterControlFor,
   type CrudFilterField,
@@ -759,10 +759,16 @@ function PageCrudPage({
   const editLinks = editLinkRead.links;
   const editRelations = useMemo(() => readRelations(formRelations, editLinkRead.unread), [formRelations, editLinkRead.unread]);
 
+  const formDocument = useMemo(
+    () => editFormDocumentOf(form, formColumns, formRelations, columns),
+    [form, formColumns, formRelations, columns],
+  );
+
   // The lines each line-items field already holds, read when the edit dialog is asked for: it opens once they are in.
-  const { children: editChildren, unread: unreadChildren, pending: editChildrenPending } = useEditChildren(editRecord, childFacts, api);
+  const listedChildren = useMemo(() => listedChildFacts(formDocument, childFacts), [formDocument, childFacts]);
+  const { children: editChildren, unread: unreadChildren, pending: editChildrenPending } = useEditChildren(editRecord, listedChildren, api);
   // A line-items field whose lines could not be read is left out: saved as no lines, it would remove them.
-  const editChildFacts = useMemo(() => readChildFacts(childFacts, unreadChildren), [childFacts, unreadChildren]);
+  const editChildFacts = useMemo(() => readChildFacts(listedChildren, unreadChildren), [listedChildren, unreadChildren]);
 
   // One record: the row being edited is always the table's first, read again after each save.
   const settingsRow = oneRecord ? (list.rows[0] ?? null) : null;
@@ -1077,10 +1083,6 @@ function PageCrudPage({
   };
 
   // The form document: designed, or derived from the live column facts (see `edit-form.ts`).
-  const formDocument = useMemo(
-    () => editFormDocumentOf(form, formColumns, formRelations, columns),
-    [form, formColumns, formRelations, columns],
-  );
 
   // The columns the FORM renders: every column of the table, the stored spec winning.
   const editableColumns = useMemo(() => editableColumnsOf(columns, formColumns), [columns, formColumns]);

@@ -25,11 +25,12 @@
  */
 import { z } from 'zod';
 
-import { isCodeColumn, type Outbox, type StatusLinkKind } from './outbox.js';
-import { placeholdersIn } from './placeholders.js';
+import { isCodeColumn, ONLY_WITH, type EmailTemplate, type Outbox, type StatusLinkKind } from './outbox.js';
+import { blocksShownFor, placeholdersIn, showWhenOf } from './placeholders.js';
 import { hiddenFromStaff, personalColumn } from './public-access.js';
 import { labelsSchema, refSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
 import { statusAnswerIssues, statusAnswersSchema, statusPaySchema } from './status-answers.js';
+import type { TextTemplate } from './text-messages.js';
 
 /** The most status pages one manifest declares. */
 export const STATUS_PAGES_MAX = 4;
@@ -116,17 +117,53 @@ interface StatusTable {
 interface StatusManifest {
   statusPages?: readonly StatusPage[] | undefined;
   outbox?: Outbox | undefined;
-  emailTemplates?: readonly { key: string }[] | undefined;
-  textTemplates?: readonly { key: string }[] | undefined;
+  emailTemplates?: readonly Pick<EmailTemplate, 'key' | 'locales'>[] | undefined;
+  textTemplates?: readonly Pick<TextTemplate, 'key' | 'locales'>[] | undefined;
   requiredSchema?: { tables: readonly StatusTable[] } | undefined;
 }
 
 /** Whether a template's words print the status link. */
 const printsStatusLink = (template: unknown): boolean => placeholdersIn(JSON.stringify(template)).some((one) => one.name === STATUS_LINK_VARIABLE);
 
+/** Whether one value of a block needs the link: read bare, or as an address that is not the link whole. */
+function readsLink(value: unknown, key: string): boolean {
+  if (Array.isArray(value)) return value.some((one) => readsLink(one, key));
+  if (typeof value === 'object' && value !== null) return Object.entries(value).some(([name, one]) => readsLink(one, name));
+  if (typeof value !== 'string') return false;
+  const read = placeholdersIn(value).filter((one) => one.name === STATUS_LINK_VARIABLE);
+  // An address is never left empty or cut short: only a backup of its own stands in for it.
+  if (key === 'url') return read.some((one) => one.whole !== value.trim() || (one.backup ?? '') === '');
+  return read.some((one) => one.backup === undefined);
+}
+
+/**
+ * Whether an email with no `{{status_link}}` would have a hole in it: a
+ * sentence cut short, an address of nothing, or no words at all. What is tied
+ * to the link (`showWhen`, `onlyWith`) is gone by then, `{{status_link|}}`
+ * prints nothing, and a button whose address is the link alone is left out by
+ * the renderer. The validator warns of what the sender refuses by this.
+ */
+export function statusLinkNeeded(email: { subject?: unknown; preheader?: unknown; blocks: readonly unknown[]; footer?: unknown }): boolean {
+  const blocks = email.blocks.filter((block) => (block as { data?: Record<string, unknown> } | null)?.data?.[ONLY_WITH] !== STATUS_LINK_VARIABLE).flatMap((block) => (showWhenOf(block)?.var === STATUS_LINK_VARIABLE ? blocksShownFor([block], {}) : [block]));
+  const leftOut = (block: unknown): boolean => {
+    const { block: kind, data } = block as { block?: unknown; data?: Record<string, unknown> };
+    const url = kind === 'email.button' && typeof data?.['url'] === 'string' ? data['url'].trim() : '';
+    const [only] = placeholdersIn(url);
+    return only !== undefined && only.whole === url && only.name === STATUS_LINK_VARIABLE && (only.backup ?? '') === '';
+  };
+  const said = blocks.filter((block) => !leftOut(block));
+  return said.length === 0 || readsLink([email.subject, email.preheader, said, email.footer], '');
+}
+
 const MOMENTS: ReadonlySet<string> = new Set(['timestamptz', 'timestamp', 'datetime', 'date']);
 /** The kinds of value a page shows. */
 const SHOWN: ReadonlySet<string> = new Set(['text', 'int', 'bigint', 'decimal', 'money', 'float', 'bool', 'enum', 'date', 'timestamptz', 'time']);
+
+/** Whether a text with no `{{status_link}}` would have a hole in it: it prints the link with no backup, or says nothing else. */
+export function textNeedsStatusLink(body: string): boolean {
+  const read = placeholdersIn(body).filter((one) => one.name === STATUS_LINK_VARIABLE);
+  return read.some((one) => one.backup === undefined) || read.reduce((rest, one) => rest.replace(one.whole, one.backup ?? ''), body).trim() === '';
+}
 
 /** Why no status page ever shows a column, marked or not; null when one may. */
 export function neverOnStatusPage(column: Pick<Column, 'type' | 'role' | 'rules'>): string | null {
@@ -311,6 +348,25 @@ function addressIssues(m: StatusManifest, entry: StatusLinkKind, index: Pick<Tab
   } else if (recipient.table !== page.table && ofRow(recipient.table) && page.person === undefined) {
     out.push({ of: 'page', message: `"${page.id}" says no "person": name the link of "${page.table}" to "${recipient.table}", so that a link stops when the row is given to somebody else` });
   }
+  return out;
+}
+
+/** Advice about a kind that may go without its link (`orWithout`), and would not: its words need the link, or its log cannot say so. */
+export function statusLinkWarnings(m: Pick<StatusManifest, 'outbox' | 'emailTemplates' | 'textTemplates'>): ReferenceIssue[] {
+  const box = m.outbox;
+  const out: ReferenceIssue[] = [];
+  (box?.statusLinks ?? []).forEach((entry, i) => {
+    if (entry.orWithout !== true) return;
+    const path = ['outbox', 'statusLinks', i, 'orWithout'];
+    if (box!.columns.error === undefined) out.push({ path, message: `"${entry.kind}" may go without its status link, and the outbox names no "error" column: nobody could read that it did, and why` });
+    const text = box!.channels?.[entry.kind] === 'sms';
+    const key = box!.kinds[entry.kind];
+    const template = (text ? m.textTemplates : m.emailTemplates)?.find((one) => one.key === key);
+    const needed = Object.entries(template?.locales ?? {}).filter(([, content]) => ('body' in content ? textNeedsStatusLink(content.body) : statusLinkNeeded(content))).map(([locale]) => locale);
+    if (needed.length === 0) return;
+    const how = text ? `write {{${STATUS_LINK_VARIABLE}|}}, which then prints nothing, beside words that hold without it` : `put what needs it in a block of its own with showWhen or onlyWith "${STATUS_LINK_VARIABLE}", or write {{${STATUS_LINK_VARIABLE}|}} where it may print nothing`;
+    out.push({ path, message: `"${String(key)}" (${needed.join(', ')}) cannot do without {{${STATUS_LINK_VARIABLE}}}, so "${entry.kind}" is not sent where nobody could open the link: ${how}` });
+  });
   return out;
 }
 

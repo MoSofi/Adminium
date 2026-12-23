@@ -22,7 +22,7 @@ describe('a mail judged for its reader', () => {
   it('is taken, each word with its floor', () => {
     expect(said()).toBe('');
     expect(new Set(installFloorWords(readerMail()).map((one) => one.word))).toEqual(new Set([...installFloorWords(readerMail()).map((one) => one.word), 'outbox.readsAs', 'outbox.except', 'outbox.onlyWithRows', 'outbox.everySetting', 'emailTemplates.rowsAsReader']));
-    expect(said((doc) => ((doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.10'))).toContain('"outbox.readsAs" is read by Adminium 0.4.13 and later');
+    expect(said((doc) => ((doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.10'))).toContain('"outbox.readsAs" is read by Adminium 0.4.14 and later');
   });
 
   it('names an entry that asks who reads it, by a sign-in and nothing more', () => {

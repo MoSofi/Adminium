@@ -10,6 +10,7 @@ import { holdsRepo, sweepRunsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { RETENTION_GC_SCHEDULE_NAME } from '../src/compose.js';
+import { weekIsOver } from './record-classes.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 // The words install here as they will once the release runs them.
@@ -78,6 +79,8 @@ for (const [dialect, reachable] of LEGS) {
     });
 
     it('sweeps what is due, never what a hold on somebody keeps', async () => {
+      await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+      await weekIsOver(s.meta);
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       const run = await sweepRunsRepo(s.meta).latest();
       expect(run?.state).toBe('ran');

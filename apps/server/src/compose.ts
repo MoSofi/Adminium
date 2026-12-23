@@ -1919,7 +1919,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     ...(opts.leaveClock === undefined ? {} : { now: opts.leaveClock }),
   });
   // A record class marked `bundle`: each person's closed years past their period, deleted whole by the leave engine.
-  const leaveBundle = (input: LeaveBundleInput) => sweepLeaveBundles({ meta, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, appKeyOf: (connectionId, tableId) => appKeyOfTable(meta, connectionId, tableId), isSample: (target, rule, employeeId) => leaveRuntime.isSample(target, rule, employeeId), log: app.log }, input);
+  const leaveBundle = (input: LeaveBundleInput) => sweepLeaveBundles({ meta, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, appKeyOf: (connectionId, tableId) => appKeyOfTable(meta, connectionId, tableId), releases: async (connectionId, tableId) => (await app.outbox.releasing?.(connectionId, tableId)) ?? [], isSample: (target, rule, employeeId) => leaveRuntime.isSample(target, rule, employeeId), log: app.log }, input);
   // A person's leave feed: their own leave and their reports', read again on every fetch.
   const leaveFeed = createLeaveFeed({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), leave: () => leaveRuntime, now: () => leaveRuntime.clock() });
   app.decorate('leavePeople', createLeavePeopleWatch({ runtime: leaveRuntime, viewFor: (connectionId) => factsViewFor(meta, connectionId), data: (connectionId) => manager.data(connectionId) as never, warn: (fields, message) => app.log.warn(fields, message) }));
@@ -4522,7 +4522,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // A person's data by address, the privacy notice and the sender's postal address: the privacy action's.
       // A reviews add-on's holds and its delete (`routes/reviews`).
       await api.register(reviewRoutes({ meta, manager, installs: () => addOnInstalls.fresh() }));
-      await api.register(recordKeepingRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, sweepCron: RETENTION_GC_CRON, bundle: leaveBundle }));
+      await api.register(recordKeepingRoutes({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, sweepCron: RETENTION_GC_CRON, bundle: leaveBundle, releases: app.outbox.releasing, files: fileReconciler }));
       await api.register(
         privacyRoutes({
           meta,
@@ -7152,7 +7152,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       app.log.warn({ err: error }, 'retention sweep: Studio runs purge failed');
     }
     // Last: what each app said it keeps, a class at a time. One that fails is said, and the others go on.
-    const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log, hub: jobs.hub, bundle: leaveBundle }, at, held);
+    const classes = await sweepRecordClasses({ meta, crypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET), manager, log: app.log, hub: jobs.hub, bundle: leaveBundle, releases: app.outbox.releasing, files: fileReconciler }, at, held);
     const failedClass = Object.values(classes).some((one) => one.failed);
     await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: Date.now(), state: failedClass ? 'partial' : 'ran', classes });
 

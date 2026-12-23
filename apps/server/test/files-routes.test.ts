@@ -200,6 +200,7 @@ describe('files routes', () => {
     // it against real blocks.
     validateWrite: async () => null,
     filesForRecord: async () => [],
+    goingWith: async () => [],
     trashForRecord: async () => [],
     restoreAll: async () => undefined,
   };

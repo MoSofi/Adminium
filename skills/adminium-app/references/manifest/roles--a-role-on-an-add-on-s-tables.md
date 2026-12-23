@@ -48,7 +48,7 @@ A driver of the app then reads the stops of their own runs, on every door, whate
 stop is somebody's. `via`, `notThrough` and `listedWhile` name a link or a listing inside the add-on and are
 taken only in the add-on's own roles. An add-on that does not say whose its rows are gives such an entry
 nothing: the role holds no row of the table, never all of them, and the install check says so
-(`skipped: "no-people"`). Needs Adminium 0.4.13.
+(`skipped: "no-people"`). Needs Adminium 0.4.14.
 
 A reach on an add-on's table may also go **through the app's own rows** (`host`): the rows the app's rows
 link to, of those the person reaches. `host.table` is one of the app's tables and `host.column` its

@@ -12,8 +12,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { STATUS_PAGES_FLOOR } from '@adminium/manifest';
 
+import { mayGoWithout } from '../../../packages/manifest/test/status-pages-fixture.js';
 import { composeText } from '../src/sms/send/compose.js';
 import { fillText } from '../src/sms/send/template.js';
+import type { TextSendReport } from '../src/sms/send/types.js';
 import { giveStatusLink, statusTokenHash } from '../src/status/links.js';
 import { statusPagesOn } from '../src/status/pages.js';
 import { tidyStatusLinks } from '../src/status/tidy.js';
@@ -47,7 +49,7 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
   };
 
   beforeAll(async () => {
-    if (available) w = await statusWorld(dialect);
+    if (available) w = await statusWorld(dialect, workshopWithStages(mayGoWithout));
   }, 240_000);
   afterAll(async () => {
     if (available) await w?.close();
@@ -515,6 +517,134 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     expect((await w.open(kept)).statusCode).toBe(200);
   }, 240_000);
 
+  it.skipIf(!available)('is left out of a message that may go without it, where nobody could open it and nowhere else', async () => {
+    const settings = settingsRepo(w.h.meta);
+    const id = await job();
+    const last = async () => (await w.h.rows('SELECT id, status, error FROM workshop_messages ORDER BY id DESC'))[0]!;
+    const links = async () => (await w.h.meta.db.selectFrom('adminium_status_links').selectAll().where('rowKey', '=', String(id)).execute()).length;
+    const queue = (kind: string, values: Record<string, unknown> = {}) => w.insert('messages', { kind, status: 'queued', customer_id: 1, job_id: id, ...values });
+    /** Queues one and lets the outbox send: the mail it made, or null. */
+    const goes = async (kind: string, values: Record<string, unknown> = {}) => {
+      const before = (await w.send()).length;
+      await queue(kind, values);
+      const after = await w.send();
+      return after.length === before ? null : after.at(-1)!;
+    };
+    const shut: [string, () => Promise<unknown>][] = [
+      ['has no public address', () => settings.set('system.publicOrigin', null as never, { updatedBy: null })],
+      ['is not https', () => settings.set('system.publicOrigin', 'http://bikes.example', { updatedBy: null })],
+      ['on a private network', () => settings.set('system.publicOrigin', 'https://192.168.1.20', { updatedBy: null })],
+      ['desktop app', async () => (w.reach.desktop = true)],
+      ['network features are switched off', async () => (w.reach.networkFeatures = false)],
+    ];
+    const open = async () => {
+      Object.assign(w.reach, { desktop: false, networkFeatures: true });
+      await settings.set('system.publicOrigin', PUBLIC, { updatedBy: null });
+    };
+    try {
+      for (const [why, close] of shut) {
+        await close();
+        const mail = (await goes('job_news'))!;
+        expect(await last(), why).toMatchObject({ status: 'sent', error: expect.stringMatching(new RegExp(`^Sent without its status link: it would open for nobody, because .*${why}`)) });
+        for (const body of [mail.text, mail.html]) {
+          expect(body).toContain('Ring us to hear how far it is.');
+          expect(body).toContain('We ring you when it is ready.');
+          for (const hole of ['Follow it here', 'See how far it is', 'until you have your bike', '/x/status', 'status_link', 'href="#"']) expect(body, `${why}: ${hole}`).not.toContain(hole);
+        }
+        // Its neighbour, which does not say so, is not sent.
+        expect(await goes('job_ready'), why).toBeNull();
+        expect(await last()).toMatchObject({ status: 'skipped', error: expect.stringContaining('would open for nobody') });
+        await open();
+      }
+      expect(await links()).toBe(0);
+
+      // Every other reason stops it, on a server nobody reaches as on any other.
+      const refusals: [string, () => Promise<Record<string, unknown>>][] = [
+        ['names no row', async () => ({ job_id: null })],
+        ['only to the address of the person', async () => ({ customer_id: null, to: 'colleague@rider.dev' })],
+        ['only to the address of the person', async () => ({ customer_id: 2 })],
+        ['has closed', async () => ({ job_id: await job({ state: 'collected', collected_at: new Date(Date.now() - 40 * DAY).toISOString() }) })],
+      ];
+      for (const reachable of [true, false]) {
+        w.reach.networkFeatures = reachable;
+        for (const [why, values] of refusals) {
+          expect(await goes('job_news', await values()), why).toBeNull();
+          expect(await last(), why).toMatchObject({ status: 'skipped', error: expect.stringContaining(why) });
+        }
+        const texts = w.texts.length;
+        await goes('job_news_text', { customer_id: null, to: '+4915199999999' });
+        expect(await last()).toMatchObject({ status: 'skipped', error: expect.stringContaining('only to the address of the person') });
+        expect(w.texts.length).toBe(texts);
+      }
+
+      // Words the owner changed so that they need the link: not sent with a hole.
+      w.reach.networkFeatures = false;
+      const words = await w.h.meta.db.selectFrom('adminium_email_templates').selectAll().where('key', '=', 'workshop-news').executeTakeFirstOrThrow();
+      const blocks = typeof words.blocks === 'string' ? words.blocks : JSON.stringify(words.blocks);
+      const put = (value: string) => w.h.meta.db.updateTable('adminium_email_templates').set({ blocks: value as never }).where('id', '=', words.id).execute();
+      await put(blocks.replace('Bike {{job.number}} is on the stand.', 'Bike {{job.number}}: {{status_link}}'));
+      expect(await goes('job_news')).toBeNull();
+      expect(await last()).toMatchObject({ status: 'skipped', error: expect.stringContaining('network features are switched off') });
+      await put(blocks);
+
+      // One that went is never sent again, whoever sets it back to queued with nothing asked.
+      expect(await goes('job_news')).not.toBeNull();
+      const went = await last();
+      await w.set('messages', Number(went['id']), { status: 'queued', sent_at: new Date().toISOString() });
+      const mails = (await w.send()).length;
+      expect((await w.send()).length).toBe(mails);
+      expect(await last()).toEqual({ ...went });
+    } finally {
+      await open();
+    }
+    // Reachable: the link, and nothing to say about it.
+    const mail = (await goes('job_news'))!;
+    expect(mail.text).toContain(`Follow it here: ${PUBLIC}/x/status#`);
+    expect(mail.text).toContain('See how far it is: https://');
+    expect(mail.text).not.toContain('Ring us');
+    expect(await last()).toMatchObject({ status: 'sent', error: null });
+  }, 240_000);
+
+  it.skipIf(!available)('is left out of a text as well, and the row says so until the text has gone and after', async () => {
+    const id = await job();
+    const last = async () => (await w.h.rows('SELECT status, error FROM workshop_messages ORDER BY id DESC'))[0]!;
+    const reports: TextSendReport[] = [];
+    let opensAt: number | null = null;
+    w.texting = {
+      prepare: async (input) => (w.texts.push(input), { action: 'send', opensAt, text: { to: input.phone } } as never),
+      queue: async (_text, about) => (reports.push(about.report!), { queued: true } as never),
+    };
+    w.reach.networkFeatures = false;
+    try {
+      const send = async () => {
+        await w.insert('messages', { kind: 'job_news_text', status: 'queued', customer_id: 1, job_id: id });
+        await w.send();
+        return w.texts.at(-1)!;
+      };
+      const asked = await send();
+      const composed = composeText({ template: asked.template, values: { ...asked.values, appName: 'Bikes' }, statusLink: asked.statusLink, codeNames: asked.codeNames, optOut: 'reply-stop' as never, country: 'DE', sender: { kind: 'number', value: '+14155550100' } as never, business: asked.business });
+      expect(composed.ok ? composed.body : composed.reason).toMatch(/^Bikes: your bike is on the stand\.(?!.*status)/);
+      const note = expect.stringMatching(/^Sent without its status link: .*network features are switched off/) as string;
+      expect(await last()).toEqual({ status: 'sent', error: note });
+      await w.sender().markText(reports.at(-1)!, { state: 'accepted', reason: null } as never);
+      expect(await last()).toEqual({ status: 'sent', error: note });
+      // Held for its hours: the row says that first, and the other once it went.
+      opensAt = Date.now() + 3_600_000;
+      await send();
+      expect(await last()).toEqual({ status: 'sent', error: expect.stringContaining('Waiting for the sending hours') });
+      await w.sender().markText(reports.at(-1)!, { state: 'accepted', reason: null } as never);
+      expect(await last()).toEqual({ status: 'sent', error: note });
+      // A text that needs its link is not handed over.
+      const before = w.texts.length;
+      await w.insert('messages', { kind: 'job_ready_text', status: 'queued', customer_id: 1, job_id: id });
+      await w.send();
+      expect([w.texts.length, await last()]).toEqual([before, { status: 'skipped', error: expect.stringContaining('would open for nobody') }]);
+    } finally {
+      w.reach.networkFeatures = true;
+      w.texting = null;
+    }
+  });
+
   it.skipIf(!available)('stays with a walk-in whom the desk adds later, and with nobody after them', async () => {
     const id = await job({ customer_id: null });
     const token = await w.copy(id);
@@ -604,10 +734,11 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
   it.skipIf(!available)('asks the owner before an update shows more of people, and says it at the install', async () => {
     const wider = workshopWithStages((doc) => {
       doc['version'] = '1.1.0';
+      mayGoWithout(doc);
       doc['statusPages'][0].show.push({ column: 'pickup_address', personal: true, label: { 'en-US': 'Pickup address' } });
       // A text links only to a page that shows nothing personal.
-      doc['outbox'].statusLinks = doc['outbox'].statusLinks.filter((one: { kind: string }) => one.kind === 'job_ready');
-      doc['textTemplates'][0].locales['en-US'].body = '{{appName}}: your bike is ready.';
+      doc['outbox'].statusLinks = doc['outbox'].statusLinks.filter((one: { kind: string }) => !one.kind.endsWith('_text'));
+      for (const template of doc['textTemplates']) template.locales['en-US'].body = '{{appName}}: your bike is ready.';
     });
     await w.h.stageApp(wider);
     const plan = await w.h.inject({ method: 'POST', url: '/apps/plan', payload: { key: 'workshop', version: '1.1.0', connectionId: w.h.connectionId } });
@@ -692,6 +823,10 @@ describe('a status link in a text', () => {
     expect(fillText('See {{status_link}}', {}, LINK)).toEqual({ ok: true, body: `See ${LINK}` });
     expect(fillText('See {{status_link}}', { status_link: LINK })).toEqual({ ok: false, reason: 'unfilled-placeholder' });
     expect(fillText('See {{status_link|here}}', {})).toEqual({ ok: false, reason: 'unfilled-placeholder' });
+    // One that goes without its link prints the words in its place, and a template with none does not go.
+    expect(fillText('Ready. {{status_link|}} Bye', {}, '')).toEqual({ ok: true, body: 'Ready. Bye' });
+    expect(fillText('Ready. {{status_link|Ask us}}', { status_link: LINK }, '')).toEqual({ ok: true, body: 'Ready. Ask us' });
+    expect(fillText('Ready. {{status_link}}', {}, '')).toEqual({ ok: false, reason: 'unfilled-placeholder' });
     for (const wrong of ['http://bikes.example/x/status#' + NOBODY, `${PUBLIC}/x/pay#${NOBODY}`, `${LINK}&x=1`, `https://evil.example/?${LINK}`]) expect(fillText('See {{status_link}}', {}, wrong)).toEqual({ ok: false, reason: 'unfilled-placeholder' });
     // Every other value stays held to its rule.
     expect(fillText('See {{note}}', { note: LINK }, LINK)).toEqual({ ok: false, reason: 'value-has-link' });

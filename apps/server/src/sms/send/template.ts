@@ -67,14 +67,17 @@ function cleanValue(raw: string): string {
 
 export type FillResult = { ok: true; body: string } | { ok: false; reason: TextComposeRefusal };
 
-/** The template with every placeholder written out once, or why it cannot be. */
+/** The template with every placeholder written out once, or why it cannot be. `statusLink` '' is a text that goes without its link. */
 export function fillText(template: string, values: Readonly<Record<string, string>>, statusLink?: string): FillResult {
   let body = '';
   let cursor = 0;
   for (const placeholder of placeholdersIn(template)) {
     if (placeholder.name === STATUS_LINK_VARIABLE) {
-      if (statusLink === undefined || !STATUS_LINK.test(statusLink)) return { ok: false, reason: 'unfilled-placeholder' };
-      body += template.slice(cursor, placeholder.at) + statusLink;
+      const written = statusLink === '' ? placeholder.backup : statusLink;
+      if (written === undefined || (statusLink !== '' && !STATUS_LINK.test(written))) return { ok: false, reason: 'unfilled-placeholder' };
+      body += template.slice(cursor, placeholder.at) + written;
+      // Where it prints nothing, the space before it goes too.
+      if (written === '') body = body.replace(/[^\S\n]+$/, '');
       cursor = placeholder.at + placeholder.whole.length;
       continue;
     }

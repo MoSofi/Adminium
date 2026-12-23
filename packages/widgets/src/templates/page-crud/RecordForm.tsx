@@ -174,6 +174,22 @@ export interface ChildRow {
   values: CrudRow;
 }
 
+/**
+ * What this form changed in a line: all of a new one, and of one that was
+ * there only the columns that moved. The rest is as it was when the dialog
+ * opened, and sending it back would undo what the save itself moves (a
+ * variant's base price, which follows the product's).
+ */
+function changedValues(row: ChildRow, opened: readonly ChildRow[] | undefined): CrudRow {
+  if (row.key === undefined) return row.values;
+  const key = JSON.stringify(row.key);
+  const before = opened?.find((other) => JSON.stringify(other.key) === key)?.values;
+  if (before === undefined) return row.values;
+  return Object.fromEntries(
+    Object.entries(row.values).filter(([name, value]) => !Object.is(value, before[name]) && JSON.stringify(value) !== JSON.stringify(before[name])),
+  );
+}
+
 /** A table's states as the form reads them: the column, the first state, and the moves out of each. */
 export interface StateMovesFact {
   column: string;
@@ -519,6 +535,8 @@ export function RecordForm({
   const [children, setChildren] = useState<Record<string, ChildRow[]>>(() => ({
     ...(initialChildren ?? {}),
   }));
+  /** The same lines as the dialog opened with them, to tell what this form changed. */
+  const [openedChildren] = useState(initialChildren);
   /**
    * The keys each relation should end up pointing at. Seeded from the links the
    * record already has, so a save that touches nothing else replaces a set with
@@ -717,7 +735,13 @@ export function RecordForm({
               return [relationId];
             }),
           );
-    const childFields = sections === null ? [] : Object.keys(children);
+    // Only the lines this form shows: a list it does not show is not its to save.
+    const listed = new Set(
+      (sections ?? []).flatMap((section) =>
+        section.entries.flatMap(({ field }) => ('relation' in field && field.control === 'child-rows' ? [field.relation] : [])),
+      ),
+    );
+    const childFields = Object.keys(children).filter((relationId) => listed.has(relationId));
 
     /*
      * A chips field marked "one record each" is not a value of this row: its
@@ -761,7 +785,7 @@ export function RecordForm({
               // an existing row as an update, a new one as an insert.
               stampLineTotals(relationId, children[relationId] ?? []).map((row) => ({
                 ...row,
-                values: grantedValues(row.values, childFacts?.[relationId]?.facts, row.key === undefined ? 'create' : 'edit'),
+                values: grantedValues(changedValues(row, openedChildren?.[relationId]), childFacts?.[relationId]?.facts, row.key === undefined ? 'create' : 'edit'),
               })),
             ]),
           ),

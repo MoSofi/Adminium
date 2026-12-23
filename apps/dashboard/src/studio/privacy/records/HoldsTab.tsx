@@ -50,8 +50,8 @@ function LiftDialog({ hold, nextAt, onClose, onLifted }: { hold: RecordHold; nex
       <ModalBody className="flex flex-col gap-3">
         <p className="text-[13px] leading-[1.55] text-fg-muted [text-wrap:pretty]">
           {nextAt === null
-            ? t('studio:privacy.records.liftBodySoon', 'Anything about them that is past its period goes in the next sweep. Lifting is recorded in the activity log.')
-            : t('studio:privacy.records.liftBody', 'Anything about them that is past its period goes in the next sweep, {when}. Lifting is recorded in the activity log.', { when: dayWords(nextAt) })}
+            ? t('studio:privacy.records.liftBodySoon', 'From the next sweep on, anything about them that is past its period goes: at once, or after the week it is counted for. Lifting is recorded in the activity log.')
+            : t('studio:privacy.records.liftBody', 'From the next sweep on, {when}, anything about them that is past its period goes: at once, or after the week it is counted for. Lifting is recorded in the activity log.', { when: dayWords(nextAt) })}
         </p>
         {error === null ? null : <Alert tone="danger" title={error} />}
       </ModalBody>

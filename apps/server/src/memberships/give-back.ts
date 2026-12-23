@@ -64,7 +64,7 @@ import type { JobRegistry } from '../jobs/registry.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { noticeMoney, tellPaymentManagers, testOwedWords } from '../payments/notices.js';
 import { IN_FLIGHT_STATES } from '../payments/in-flight.js';
-import { bankDecides, bankHasIt, isMarked, keepWait, markOwed, serviceSaid, tellOwed, waitedFor, type OwedWording } from '../payments/owed.js';
+import { bankDecides, bankHasIt, isMarked, keepWait, markOwed, openMark, serviceSaid, standsAlone, tellOwed, waitedFor, type OwedWording } from '../payments/owed.js';
 import { asAttemptWriter, inTurn, refundsKnown, SUM_CHANGED, type StillToGive } from '../payments/refunds.js';
 import { AT_ONCE_MS, clearOwed, markAnew, owedOf, REFUND_OWED, stands, type DueBack, type RefundsSaid } from '../payments/still-owed.js';
 import { readPlan } from './link.js';
@@ -163,6 +163,9 @@ const written = (amounts: readonly string[], currency: string): string => subtra
 const markOf = (attempt: PaymentAttempt, since: number | null): { amount: string; at: number; waits: boolean } | null =>
   attempt.problem?.code === REFUND_OWED && attempt.problem.amount !== undefined && attempt.flaggedAt !== null && since !== null && attempt.flaggedAt >= since ? { amount: attempt.problem.amount, at: attempt.flaggedAt, waits: attempt.problem.waits === true } : null;
 
+/** Since when refunds of a period's charge count towards what its end owes: the end, or before it the moment staff's refund was written down. */
+const owedSince = (endedAt: number | null, period: Pick<MembershipPeriod, 'endRefundAt'> | null): number | null => (period?.endRefundAt == null ? endedAt : Math.min(endedAt ?? period.endRefundAt, period.endRefundAt));
+
 /** The sum due under a period's key since its membership ended; what staff gave as they ended it is a part of it. */
 const dueOf = (key: string, amount: string, since: number | null): DueBack => ({ amount, since, key, parts: [endedOf(key)] });
 
@@ -170,19 +173,20 @@ const dueOf = (key: string, amount: string, since: number | null): DueBack => ({
  * What of `owed` a charge is still to give back under `key` (`owedOf`): what a member is told, and what the service is
  * asked. `given`: it was given already, `amount` then what came back.
  *
- * `asks`: the service may be asked for it. Not once it refused, nor once the payment was marked owed for a person,
+ * `asks`: the service may be asked for it. Not once it refused, nor where it
+ * named money it gave back that nobody heard of, nor once the payment was marked owed for a person,
  * since `marks` (the withdrawal, where that came after the end: a mark from before it was for the end). One they have
  * not seen to yet counts whenever it was set.
  *
  * `asOf`: as it stood then, by the refunds made before it.
  */
 export async function stillOwed(meta: MetaDb, attempt: PaymentAttempt, key: string, owed: string, since: number | null, asOf: number | null = null, marks: number | null = since): Promise<{ given: boolean; amount: string; asks: boolean }> {
-  const { amount, left, own } = await owedOf(meta, attempt, dueOf(key, owed, since), asOf);
+  const { amount, left, own, unsure } = await owedOf(meta, attempt, dueOf(key, owed, since), asOf);
   const some = compareAmounts(amount, '0') === 1;
   if (own !== null && stands(own) && !some) return { given: true, amount: own.amount, asks: false };
   if (compareAmounts(left, '0') !== 1) return { given: true, amount: owed, asks: false };
   const theirs = (isMarked(attempt) && attempt.check === null) || (attempt.flaggedAt !== null && marks !== null && attempt.flaggedAt >= marks && (attempt.problem === null || isMarked(attempt)));
-  return { given: false, amount, asks: own === null && !theirs };
+  return { given: false, amount, asks: own === null && !theirs && !unsure };
 }
 
 /**
@@ -198,7 +202,7 @@ export async function noticeSum(meta: MetaDb, periods: readonly MembershipPeriod
     const owed = pastNotice(period, end, zone);
     if (isNothing(owed)) continue;
     const attempt = period.attemptId === null ? null : await paymentAttemptsRepo(meta).byId(period.attemptId);
-    sum = amountPlus(sum, attempt === null ? owed : (await stillOwed(meta, attempt, giveBackKey({ withdrawal: 'notice' }, period), owed, null, asOf)).amount);
+    sum = amountPlus(sum, attempt === null ? owed : (await stillOwed(meta, attempt, giveBackKey({ withdrawal: 'notice' }, period), owed, owedSince(null, period), asOf)).amount);
   }
   return isNothing(sum) ? null : sum;
 }
@@ -302,15 +306,15 @@ export function giveBackAtEnd(deps: GiveBackDeps, membership: Membership, period
 
 /**
  * Whether a sum was only just owed, or waited for the bank and somebody was told so: it is sent by what is known here.
- * Counted from the end or the withdrawal, or what came after it: the charge on record, a decision, a dispute decided,
+ * Counted from the withdrawal, or the end by staff (`since`, when they decided it), or what came after it: the charge on record, a decision, a dispute decided,
  * another refund of it that failed.
  */
-async function justOwed(held: MetaDb, membership: Pick<Membership, 'endedAt' | 'withdrawnAt'>, attempt: PaymentAttempt, what: GiveBackFor, at: number): Promise<boolean> {
+async function justOwed(held: MetaDb, membership: Pick<Membership, 'endedAt' | 'withdrawnAt'>, attempt: PaymentAttempt, what: GiveBackFor, since: number | null, at: number): Promise<boolean> {
   if (attempt.problem?.code === REFUND_OWED && attempt.problem.waits === true) return true;
   const { dispute } = attempt;
   const said = dispute?.state === 'closed' && dispute.outcome !== null ? (dispute.closedAt ?? 0) : 0;
   const failed = (await refundsRepo(held).forAttempt(attempt.id)).filter((one) => !stands(one) && one.failureMessage !== SUM_CHANGED).map((one) => one.updatedAt);
-  return at - Math.max(...failed, membership.withdrawnAt ?? membership.endedAt ?? at, attempt.state === 'recorded' ? (attempt.recordedAt ?? 0) : at, what.decided ?? 0, said) <= AT_ONCE_MS;
+  return at - Math.max(...failed, (what.staff ? since : (membership.withdrawnAt ?? membership.endedAt)) ?? at, attempt.state === 'recorded' ? (attempt.recordedAt ?? 0) : at, what.decided ?? 0, said) <= AT_ONCE_MS;
 }
 
 /** What one look at a charge says: where its money stands, the sum to ask the service for, or that the service has to say first what it gave back. `tell`: the mark is news, or its sum was put right. */
@@ -318,7 +322,7 @@ type Look = (GivenBack & { tell: false | 'marked' | 'corrected' }) | { ask: stri
 
 async function giveBackNow(deps: GiveBackDeps, membership: Membership, period: Pick<MembershipPeriod, 'id'>, attemptId: string, owed: string, what: GiveBackFor): Promise<GivenBack> {
   const { key } = what;
-  const since = membership.endedAt;
+  const since = owedSince(membership.endedAt, await membershipsRepo(deps.meta).period(period.id));
   /** Marks from here on are this money's: a withdrawal after the end does not go by those the end left. */
   const marks = !what.staff && withdrewLater(membership) ? membership.withdrawnAt : since;
   /** Staff's own refund, and the member withdrew meanwhile: that decides what goes back. */
@@ -365,7 +369,7 @@ async function giveBackNow(deps: GiveBackDeps, membership: Membership, period: P
       if (asks && (refused === null || compareAmounts(amount, refused) !== 0)) {
         // Somebody may have given it back at the payment service: that says so first. Where it cannot, only what became owed just now is asked for.
         if (heard === null) return { hear: true };
-        if ((heard === 'known' && what.old !== true) || (await justOwed(held, membership, attempt, what, at))) return { ask: amount };
+        if ((heard === 'known' && what.old !== true) || (await justOwed(held, membership, attempt, what, since, at))) return { ask: amount };
       }
       // Taken, and not on record yet: refused only for that, and asked again once it is.
       if (attempt.state !== 'recorded') return says('waiting', amount);
@@ -567,11 +571,16 @@ export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Memb
     // A mark is set after what the service said, never dated before it.
     at = (deps.now ?? Date.now)();
   }
-  const { amount } = await owedOf(deps.meta, (await paymentAttemptsRepo(deps.meta).byId(attempt.id)) ?? attempt, due);
+  const { amount, unsure: named } = await owedOf(deps.meta, (await paymentAttemptsRepo(deps.meta).byId(attempt.id)) ?? attempt, due);
+  // The service named money it gave back that nobody heard of: the fee may be in it.
+  unsure ||= before === null && named;
   /** Nothing is left to ask for. Should a refund fail later, or the bank give back what it took, it is a person's. */
   const settled = async (person: boolean): Promise<void> => {
     await waitedFor(marking(deps, at), attempt.id, MEMBERSHIPS_PAUSE_FEE_JOB);
-    await asAttemptWriter(deps.meta, attempt.id, async (held, now) => keepWait(held, now, { kind: MEMBERSHIPS_PAUSE_FEE_JOB, payload: { ...job, ...(person ? { person: true } : {}) }, amount: fee }));
+    await asAttemptWriter(deps.meta, attempt.id, async (held, now) => {
+      if (standsAlone(openMark(now)) && isNothing((await owedOf(held, now, due)).amount)) await clearOwed(held, now, at);
+      await keepWait(held, now, { kind: MEMBERSHIPS_PAUSE_FEE_JOB, payload: { ...job, ...(person ? { person: true } : {}) }, amount: fee });
+    });
   };
   // Given back already, by a person or by the bank: that may still have to give it back.
   if (before === null && attempt.takenAmount !== null && isNothing(amount)) {

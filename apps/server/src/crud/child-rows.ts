@@ -208,6 +208,8 @@ const KEY_SEPARATOR = String.fromCharCode(1);
  * A key the request names that does not exist is treated as an ADD carrying
  * that key, not a silent drop: the database is the thing that decides whether a
  * key may be reused, and refusing on its behalf would refuse writes that work.
+ * One that names nothing BUT its key is a line the form left as it was: if it
+ * has gone since, it stays gone.
  */
 export function diffChildRows(
   primaryKey: readonly string[],
@@ -226,6 +228,7 @@ export function diffChildRows(
     }
     const text = keyText(row.key);
     if (!have.has(text)) {
+      if (Object.keys(row.values).length === 0) continue;
       diff.added.push({ ...row.key, ...row.values });
       continue;
     }

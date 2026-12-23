@@ -22,7 +22,7 @@ import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-insta
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.13' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.14' }));
 /** `during`: run once, right after the delete stands; `stopped`: the server ends there, and lets go of nothing. The job is the real one. */
 const seam = vi.hoisted(() => ({ during: null as (() => Promise<void>) | null, stopped: false }));
 vi.mock('../src/privacy/let-go.js', async (original) => {

@@ -230,6 +230,8 @@ export interface MembershipPeriod {
   disputedAt: number | null;
   /** What staff give back of its charge as they end the membership, written before the end; it counts only once that has ended. */
   endRefund: string | null;
+  /** When it was written down first, before the payment service was told of the end. */
+  endRefundAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -477,6 +479,7 @@ function periodOf(row: Record<string, unknown>): MembershipPeriod {
     failureMessage: (row['failureMessage'] as string | null) ?? null,
     disputedAt: numOrNull(row['disputedAt']),
     endRefund: (row['endRefund'] as string | null) ?? null,
+    endRefundAt: numOrNull(row['endRefundAt']),
     createdAt: Number(row['createdAt']),
     updatedAt: Number(row['updatedAt']),
   };
@@ -994,7 +997,7 @@ export function membershipsRepo(meta: MetaDb) {
     // ─── Periods ─────────────────────────────────────────────────────────
 
     /** A period added to a membership. A service's invoice is kept once: the same ref answers the period already kept. */
-    async addPeriod(input: Omit<MembershipPeriod, 'id' | 'createdAt' | 'updatedAt' | 'recordedKey' | 'failureMessage' | 'disputedAt' | 'endRefund'>, at: number = Date.now()): Promise<MembershipPeriod> {
+    async addPeriod(input: Omit<MembershipPeriod, 'id' | 'createdAt' | 'updatedAt' | 'recordedKey' | 'failureMessage' | 'disputedAt' | 'endRefund' | 'endRefundAt'>, at: number = Date.now()): Promise<MembershipPeriod> {
       fits({ connectionId: '', appKey: '', membersTable: '' }, [input.periodKey], [input.providerRef]);
       const id = newId('mbp');
       try {
@@ -1610,12 +1613,12 @@ export function membershipsRepo(meta: MetaDb) {
 
     /**
      * What staff give back of a period's charge as they end its membership (null: nothing), while that still runs. False
-     * once it has ended: what was written then stands.
+     * once it has ended: what was written then stands. Written again, it keeps the moment it was written first.
      */
     async setEndRefund(periodId: string, amount: string | null, at: number = Date.now()): Promise<boolean> {
       const result = await db
         .updateTable('adminium_membership_periods')
-        .set({ endRefund: amount, updatedAt: at })
+        .set((eb) => ({ endRefund: amount, endRefundAt: amount === null ? null : eb.fn.coalesce('endRefundAt', eb.val(at)), updatedAt: at }) as never)
         .where('id', '=', periodId)
         .where((eb) => eb.exists(eb.selectFrom('adminium_memberships').select('adminium_memberships.id').whereRef('adminium_memberships.id', '=', 'adminium_membership_periods.membershipId').where('adminium_memberships.endedAt', 'is', null)))
         .executeTakeFirst();

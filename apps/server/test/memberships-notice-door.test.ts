@@ -22,7 +22,7 @@ import { addInterval } from './memberships-world.helpers.js';
 import { openFamily, type Family } from './memberships-family.helpers.js';
 import { mailOf } from './person-fixture.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.13' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.14' }));
 
 const DAY = 86_400_000;
 
@@ -35,7 +35,7 @@ function withNotice(doc: Doc): void {
   tables.find((one) => one.ref === 'memberships')!.columns.push({ ref: 'ends_at', type: 'timestamptz', nullable: true });
   const entries = doc['publicAccess'] as { table: string; select: string[] }[];
   entries.find((one) => one.table === 'membership_plans')!.select.push('notice_months');
-  doc['compatibility'] = { minAdminiumVersion: '0.4.13' };
+  doc['compatibility'] = { minAdminiumVersion: '0.4.14' };
 }
 
 /** The clock of the family's app. */

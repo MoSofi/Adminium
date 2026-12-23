@@ -201,11 +201,14 @@ async function withdrawalSaid(meta: ActionDeps['meta'], ended: Membership, perio
  * not make is owed: said in the answer and in the member's notice, marked on
  * its payment, and told to the payment managers (`give-back.ts`).
  *
- * The sum is written down first, so whatever stops this after the end, the
- * hourly run gives it. A member who withdraws at the same moment comes first:
+ * The sum and the moment are written down before the service is asked, so
+ * whatever stops this after the end, the hourly run gives it, less every
+ * refund made since that moment. `by`: a person ends it now, or it is finished
+ * by itself, and then what was owed for a while is not sent unless the service
+ * says that nobody gave it back. A member who withdraws at the same moment comes first:
  * then the withdrawal decides what goes back, and nothing is given on top.
  */
-export async function cancelNow(deps: ActionDeps & { refund: RefundFn } & Partial<Pick<GiveBackDeps, 'appName' | 'hub'>>, entry: MembershipEntry, membership: Membership, refund: string | null): Promise<ActionAnswer & EndRefund> {
+export async function cancelNow(deps: ActionDeps & { refund: RefundFn } & Partial<Pick<GiveBackDeps, 'appName' | 'hub'>>, entry: MembershipEntry, membership: Membership, refund: string | null, by: 'person' | 'itself' = 'person'): Promise<ActionAnswer & EndRefund> {
   const at = (deps.now ?? Date.now)();
   if (membership.status === 'ended') return refused('NOT_NOW', 'This membership has ended.');
   const running = refund === null ? null : await runningPeriod(deps, membership, at);
@@ -236,7 +239,7 @@ export async function cancelNow(deps: ActionDeps & { refund: RefundFn } & Partia
   if (ended === null) return refused('NOT_NOW', CHANGED);
   const attempt = gives === null ? null : await paymentAttemptsRepo(deps.meta).byId(gives.period.attemptId!);
   // The money before the app's own row: a write that fails keeps nobody from it.
-  const back = gives === null || attempt === null || ended.withdrawal !== null ? null : await giveBackAtEnd(deps, ended, gives.period, attempt, gives.amount);
+  const back = gives === null || attempt === null || ended.withdrawal !== null ? null : await giveBackAtEnd(deps, ended, gives.period, attempt, gives.amount, by === 'person' ? at : undefined);
   const now = (await repo.get(membership.id)) ?? ended;
   if (now.withdrawal !== null) return { ok: true, ...(await withdrawalSaid(deps.meta, now, running)) };
   const said = refundSaid(back);
@@ -262,8 +265,10 @@ export async function refundAfterEnd(deps: ActionDeps & { refund: RefundFn } & P
   if (running === null || attempt === null || Number(refund) > Number(running.amount)) return refused('NOT_NOW', TOO_MUCH);
   const repo = membershipsRepo(deps.meta);
   const gave = promised ? running.endRefund : null;
-  if (gave === null || Number(gave) < Number(refund)) await repo.addEndRefund(running.id, refund, at, gave);
-  const back = await giveBackAtEnd(deps, membership, running, attempt, (await repo.period(running.id))?.endRefund ?? refund, at);
+  // A promise written down already is carried out by itself, after a run that was cut short: it was decided then.
+  const decided = gave === null || Number(gave) < Number(refund);
+  if (decided) await repo.addEndRefund(running.id, refund, at, gave);
+  const back = await giveBackAtEnd(deps, membership, running, attempt, (await repo.period(running.id))?.endRefund ?? refund, decided ? at : undefined);
   const now = (await repo.get(membership.id)) ?? membership;
   return { ok: true, ...(now.withdrawal !== null ? await withdrawalSaid(deps.meta, now, running) : refundSaid(back)) };
 }

@@ -134,6 +134,36 @@ export function workshop(): Doc {
   });
 }
 
+/** News of a job, by mail and by text, that goes also where nobody could open its link, in words that hold without it. */
+export function mayGoWithout(doc: Doc): void {
+  const box = doc['outbox'];
+  const { columns } = doc['requiredSchema'].tables.find((table: Doc) => table['ref'] === 'messages');
+  columns.find((column: Doc) => column['ref'] === 'kind').enum.push('job_news', 'job_news_text');
+  columns.push({ ref: 'sent_at', type: 'timestamptz', nullable: true });
+  box.columns.sentAt = 'sent_at';
+  Object.assign(box.kinds, { job_news: 'workshop-news', job_news_text: 'workshop-news-text' });
+  Object.assign(box.classes, { job_news: 'service', job_news_text: 'service' });
+  box.channels.job_news_text = 'sms';
+  box.statusLinks.push({ kind: 'job_news', page: 'repair', orWithout: true }, { kind: 'job_news_text', page: 'repair', orWithout: true });
+  doc['emailTemplates'].push({
+    key: 'workshop-news',
+    name: 'News',
+    locales: {
+      'en-US': {
+        subject: 'News of your bike',
+        blocks: [
+          { block: 'email.text', data: { text: 'Bike {{job.number}} is on the stand.' } },
+          { block: 'email.text', showWhen: { var: 'status_link' }, otherwise: 'Ring us to hear how far it is.', data: { text: 'Follow it here: {{status_link}}' } },
+          { block: 'email.text', data: { text: 'The page works until you have your bike.', onlyWith: 'status_link' } },
+          { block: 'email.text', data: { text: 'We ring you when it is ready.', onlyWithout: 'status_link' } },
+          { block: 'email.button', data: { label: 'See how far it is', url: '{{status_link}}' } },
+        ],
+      },
+    },
+  });
+  doc['textTemplates'].push({ key: 'workshop-news-text', name: 'News', locales: { 'en-US': { body: '{{appName}}: your bike is on the stand. {{status_link|}}' } } });
+}
+
 const money = (ref: string, more: Doc = {}): Doc => ({ ref, type: 'money', scale: 2, nullable: true, ...more });
 
 /** The words of the workshop's estimate on its page. */

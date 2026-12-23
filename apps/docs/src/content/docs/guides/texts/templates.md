@@ -55,7 +55,8 @@ send path refuses again for every text:
 
 A placeholder that has no value stops the text: it is never sent with `{{name}}` in it. Give the
 placeholder a backup, `{{name|there}}`, or take it out. A value that holds a link is refused too:
-the status page's link comes from its own placeholder, `{{status_link}}`, and from no other.
+the status page's link comes from its own placeholder, `{{status_link}}`, and from no other. Where
+the app lets a text go without that link, write it `{{status_link|}}`, which then prints nothing.
 
 Adminium has no link shortener. Carriers filter public short links, so leave them out.
 

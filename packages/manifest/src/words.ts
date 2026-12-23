@@ -178,16 +178,16 @@ export const DESK_INTAKE_FLOOR = '0.4.5';
 export const TIMETABLE_FLOOR = '0.4.9';
 
 /** The first Adminium whose signed-in members filter, search, sort and count the lists they read. */
-export const MEMBER_LISTS_FLOOR = '0.4.13';
+export const MEMBER_LISTS_FLOOR = '0.4.14';
 
 /** The first Adminium that limits how many rows one signed-in person makes in an hour and a day. */
-export const PER_PERSON_FLOOR = '0.4.13';
+export const PER_PERSON_FLOOR = '0.4.14';
 
 /**
  * The first Adminium where a plain create and a change name only rows their caller may see. No word of its own: an
  * app written for it or later gets it on every entry, and one written before keeps what it sends today.
  */
-export const NAMES_SHOWN_FLOOR = '0.4.13';
+export const NAMES_SHOWN_FLOOR = '0.4.14';
 
 /** Whether an app is written for an Adminium that holds every row its callers name to what they may see. */
 export function namesOnlyShown(manifest: { compatibility?: { minAdminiumVersion?: string | undefined } | undefined }): boolean {
@@ -196,22 +196,22 @@ export function namesOnlyShown(manifest: { compatibility?: { minAdminiumVersion?
 }
 
 /** The first Adminium whose child rows are seen only where their parent's `holds` lets the person in too. */
-export const PARENT_HOLDS_FLOOR = '0.4.13';
+export const PARENT_HOLDS_FLOOR = '0.4.14';
 
 /** The first Adminium that shows pictures to signed-in people alone, by links bound to the reader. */
-export const MEMBER_PICTURES_FLOOR = '0.4.13';
+export const MEMBER_PICTURES_FLOOR = '0.4.14';
 
 /** The first Adminium that asks whether a person was let in before they join and pay (`memberships.startRequires`). */
-export const START_REQUIRES_FLOOR = '0.4.13';
+export const START_REQUIRES_FLOOR = '0.4.14';
 
 /** What becomes of what a person made, said by them as they delete their details. */
-export const FORGET_CHOICES_FLOOR = '0.4.13';
+export const FORGET_CHOICES_FLOOR = '0.4.14';
 
 /** The first Adminium where a member may leave with some months' notice after the first term, and that writes the day a membership ends. */
-export const MEMBERSHIP_NOTICE_FLOOR = '0.4.13';
+export const MEMBERSHIP_NOTICE_FLOOR = '0.4.14';
 
 /** Mail judged for its reader (`outbox.producers[].readsAs`, `except`, `onlyWithRows`, a rows block's `from.entry`), and a clock kept in a setting. */
-export const READER_MAIL_FLOOR = '0.4.13';
+export const READER_MAIL_FLOOR = '0.4.14';
 
 /** Families and the desk: a minor by birth date, a child a guardian adds, the ways money is recorded by hand, a pass read at the door. */
 export const FAMILY_FLOOR = '0.4.9';
@@ -219,9 +219,9 @@ export const FAMILY_FLOOR = '0.4.9';
  * The first Adminium that reads whose a row is on an add-on's table (`belongs`, a staff column), and an app's role held
  * to the person's rows there. The release round sets the real version here, in this one edit.
  */
-export const ADD_ON_ROWS_FLOOR = '0.4.13';
+export const ADD_ON_ROWS_FLOOR = '0.4.14';
 /** The first Adminium that serves a status page. The release round sets the real version here, in this one edit. */
-export const STATUS_PAGES_FLOOR = '0.4.13';
+export const STATUS_PAGES_FLOOR = '0.4.14';
 
 /** What a list may be asked, and what makes an entry ask who its reader is (`readBySomebody`, raw). */
 const MEMBER_LIST_KEYS = ['filterable', 'searchable', 'orderable', 'count'] as const;
@@ -1104,6 +1104,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'statusPages.pay',
   'roles.answersNote',
   'outbox.statusLinks',
+  'outbox.statusLinks.orWithout',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1667,6 +1668,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'statusPages.pay': STATUS_PAGES_FLOOR,
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
+  'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -2441,7 +2443,12 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   list(document['statusPages']).forEach((page, p) => {
     for (const key of ['answers', 'pay'] as const) if (isDoc(page) && page[key] !== undefined) out.push({ word: `statusPages.${key}`, path: `statusPages.${String(p)}.${key}` });
   });
-  if (isDoc(document['outbox']) && document['outbox']['statusLinks'] !== undefined) out.push({ word: 'outbox.statusLinks', path: 'outbox.statusLinks' });
+  if (isDoc(document['outbox']) && document['outbox']['statusLinks'] !== undefined) {
+    out.push({ word: 'outbox.statusLinks', path: 'outbox.statusLinks' });
+    list(document['outbox']['statusLinks']).forEach((entry, i) => {
+      if (isDoc(entry) && entry['orWithout'] !== undefined) out.push({ word: 'outbox.statusLinks.orWithout', path: `outbox.statusLinks.${String(i)}.orWithout` });
+    });
+  }
   return out;
 }
 
