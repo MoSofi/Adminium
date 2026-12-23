@@ -40,7 +40,7 @@ import { normalizeWriteValue } from '../crud/write-values.js';
 import type { Row } from '../crud/mask.js';
 import { tellPostings } from '../ledgers/announce.js';
 import { pkOfRowKey, resolvePayable, rowKeyOf } from './payables.js';
-import { enterOf } from './record.js';
+import { enterOf } from './sample-money.js';
 import type { RecordDeps } from './record-deps.js';
 import { takenOnline } from './taken-online.js';
 

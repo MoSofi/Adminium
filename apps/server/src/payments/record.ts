@@ -47,19 +47,19 @@ import { isWriteConflict } from '../crud/db-errors.js';
 import { isUniqueViolation } from '../crud/decided-columns.js';
 import { pkLabel } from '../crud/records.js';
 import type { Row } from '../crud/mask.js';
-import type { ResolvedTable } from '../crud/identifiers.js';
-import type { WriteActor, WriteContext, WriteTarget } from '../crud/write-context.js';
+import type { WriteActor, WriteContext } from '../crud/write-context.js';
 import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
 import { AppError } from '../errors.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { pkOfRowKey, resolvePayable, rowKeyOf, type ResolvedPayable } from './payables.js';
-import { listMadeRow, rehashSampleRow, sampleListsNaming, type SampleList } from '../apps/sample-ledger.js';
+import { rehashSampleRow, sampleListsNaming, type SampleList } from '../apps/sample-ledger.js';
 import { followDocumentStatus } from './document-status.js';
 import type { RecordDeps } from './record-deps.js';
 import { renewRehearsalRow } from './rehearsal-state.js';
 import { followRefundsOnRecord } from './refunds.js';
+import { enterOf } from './sample-money.js';
 import { serviceMark } from './service-name.js';
 
 export const PAYMENTS_RECORD_JOB = 'payments.record';
@@ -478,17 +478,6 @@ export async function writePaymentRow(deps: RecordDeps, payable: ResolvedPayable
   // What the write's own rules settled on it since is no change of the owner's.
   if (sample.length > 0) await rehashSampleRow(deps.meta, found.target, Object.fromEntries(found.table.primaryKey.map((column) => [column, row[column]]))).catch(() => undefined);
   return `row:${into.tableName}:${rowKeyOf(found.table, row)}`;
-}
-
-/** A row the engine wrote for a sample row, entered beside it as the same rehearsal's. The row stands whether or not it could be. */
-export async function enterOf(deps: Pick<RecordDeps, 'meta' | 'sources'> & { log?: RecordDeps['log'] | undefined; now?: RecordDeps['now'] | undefined }, at: { target: WriteTarget; table: ResolvedTable }, pk: Row, lists: readonly SampleList[], of: PayableRef): Promise<void> {
-  try {
-    const parent = of.connectionId === null || of.tableName === null ? null : await deps.sources.table(of.connectionId, of.tableName);
-    const key = parent === null ? null : pkOfRowKey(parent.table, of.rowKey);
-    await listMadeRow(deps.meta, { ...at.target, table: at.table }, pk, lists, (deps.now ?? Date.now)(), parent === null || key === null ? [] : [{ table: parent.table, pk: key }]);
-  } catch (error) {
-    deps.log?.warn({ table: at.table.id, err: error }, 'a row written for a sample row could not be entered as sample data');
-  }
 }
 
 /** `YYYY-MM-DD` of an instant in a time zone. */

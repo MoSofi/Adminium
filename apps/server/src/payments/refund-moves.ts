@@ -53,7 +53,7 @@ import type { JobRegistry } from '../jobs/registry.js';
 import { askAppRefund } from './app-refunds.js';
 import { noticeMoney, tellPaymentManagers } from './notices.js';
 import { rowKeyOf } from './payables.js';
-import { enterOf } from './record.js';
+import { enterOf } from './sample-money.js';
 import { refundableOf, requestRefund, type RefundDeps } from './refunds.js';
 
 export const PAYMENTS_AUTO_REFUND_JOB = 'payments.auto-refund';
