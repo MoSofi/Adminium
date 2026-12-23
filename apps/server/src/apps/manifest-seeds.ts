@@ -31,10 +31,13 @@ import { sql, type Kysely } from 'kysely';
 
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { tableRulesFor } from '../crud/column-rules.js';
+import { postingScope } from '../crud/ledger-points.js';
 import { createWriteService, insertRow, type WriteContext, type WriteTarget } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import { ValidationFailedError } from '../errors.js';
+import { setAsideForNew } from '../ledgers/old-receipts.js';
 import { pickText } from './sample-data.js';
+import { storedTableRef, tableRefIndex } from './table-ref.js';
 
 type Row = Record<string, unknown>;
 type Dialect = WriteTarget['dialect'];
@@ -177,6 +180,9 @@ export async function writeManifestSeeds(input: SeedsInput): Promise<SeedsResult
 
   /** Every label a row about to be written carries: a link to one not yet in is filled in the second pass. */
   const ahead = new Set(todo.flatMap((entry) => entry.rows.map((row) => row['@label']).filter((label): label is string => typeof label === 'string')));
+  /** How each table is named in another's rows: read once, before the transaction. */
+  const refIndex = await tableRefIndex(input.meta, view.connectionId, view.model);
+  const filled = new Set<string>();
   await (source.db as Kysely<Record<string, never>>).transaction().execute(async (trx) => {
     const db = trx as unknown as WriteTarget['db'];
     const labels = new Map<string, unknown>();
@@ -202,6 +208,10 @@ export async function writeManifestSeeds(input: SeedsInput): Promise<SeedsResult
       const stored = await insertRow(db, source.dialect, table, good).catch((error: unknown) => {
         throw refused(ref, [{ message: error instanceof Error ? error.message : String(error) }], `A starting row for "${ref}" was refused by the database: it names a row that is not there, or breaks a rule of the table.`);
       });
+      filled.add(table.id);
+      // Of an app installed before, whose tables were dropped: what still names this number names a row of those.
+      const posts = postingScope(tableRulesFor(target));
+      await setAsideForNew(db, source.dialect, view, { ref: storedTableRef(refIndex, table.id), keys: [table.primaryKey.map((column) => String(stored[column])).join('/')], receipts: posts !== null, lines: (posts?.asLine.length ?? 0) > 0, except: filled });
       if (typeof label === 'string') {
         labels.set(label, table.primaryKey.length === 1 ? stored[table.primaryKey[0]!] : Object.fromEntries(table.primaryKey.map((column) => [column, stored[column]])));
       }

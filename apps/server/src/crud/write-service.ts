@@ -515,6 +515,34 @@ export async function insertRows(db: Db, dialect: Dialect, table: ResolvedTable,
 }
 
 /**
+ * {@link insertRows}, answering the rows' keys in no order: each row's key
+ * columns, and nothing else of it. Empty where the database made keys it does
+ * not tell (MySQL, a key it does not count).
+ */
+export async function insertRowsForKeys(db: Db, dialect: Dialect, table: ResolvedTable, rows: readonly CheckedRow[]): Promise<Row[]> {
+  const keyOf = (row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
+  const lacks = (row: Row): boolean => table.primaryKey.some((column) => row[column] === undefined || row[column] === null);
+  if (rows.length === 0) return [];
+  if (table.primaryKey.length === 0 || (dialect === 'mysql' && !rows.some(lacks))) {
+    await insertRows(db, dialect, table, rows);
+    return table.primaryKey.length === 0 ? [] : rows.map(keyOf);
+  }
+  const alone = rows.some((row) => claimsNumbers(row) || (guardOf(row) !== undefined && tiedToStates(table)) || sealsOf(row) !== undefined);
+  // MySQL counts the rows of one statement on from the first, when it counts them all.
+  if (alone || (dialect === 'mysql' && (table.primaryKey.length > 1 || !rows.every(lacks)))) {
+    const out: Row[] = [];
+    for (const row of rows) out.push(keyOf(await insertRow(db, dialect, table, row)));
+    return out;
+  }
+  const insert = db.insertInto(table.id).values(rows.map((row) => storable(table, row, dialect)) as never);
+  if (dialect !== 'mysql') return (await insert.returning(table.primaryKey.map((column) => db.dynamic.ref(column)) as never).execute()) as Row[];
+  const { insertId } = await insert.executeTakeFirstOrThrow();
+  if (insertId === undefined || insertId <= 0n) return [];
+  const step = (await sql<{ step: unknown }>`select @@session.auto_increment_increment as step`.execute(db)).rows[0]?.step;
+  return rows.map((_row, n) => ({ [table.primaryKey[0]!]: String(insertId + BigInt(n) * BigInt(String(step ?? 1))) }));
+}
+
+/**
  * The conditions a column required by another was judged on
  * (`RequiredGuard`), in an UPDATE's WHERE: the column still holds an answer,
  * or the other column still holds none of the values. A value the rule lists
@@ -1980,12 +2008,12 @@ export interface RecordWriteService {
    */
   followed<V extends Row>(target: WriteTarget, db: Db, values: V): Promise<V>;
   /**
-   * Rows a path has just inserted itself, before anything else is done with
-   * them: old receipts under their keys are set aside. Every path that makes
-   * new rows without {@link create} calls it; one that puts a row back does
-   * not. `before`: when the insert began, for rows already committed.
+   * Rows a path has just inserted itself, in the same transaction and before
+   * anything else is done with them: what named their keys before is set
+   * aside. Every path that makes new rows without {@link create} calls it;
+   * one that puts a row back does not.
    */
-  startsNew(target: WriteTarget, rows: readonly Row[], before?: number): Promise<void>;
+  startsNew(target: WriteTarget, rows: readonly Row[]): Promise<void>;
   /**
    * One transaction for rows prepared by {@link beforeEach} or {@link check},
    * holding the lock of every series without gaps they take a number in until
@@ -3766,16 +3794,16 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   }
 
   /**
-   * A row just made has no receipt: one that names its key was written for a
-   * row gone since, and would say its phases are done already
-   * (`ledgers/old-receipts.ts`).
+   * Nothing names a row just made: a receipt that does was written for a row
+   * gone since, and would say its phases are done already; an add-on's own
+   * row that does would speak of this one (`ledgers/old-receipts.ts`).
    */
-  async function startsNew(target: WriteTarget, rows: readonly Row[], before?: number): Promise<void> {
+  async function startsNew(target: WriteTarget, rows: readonly Row[]): Promise<void> {
     const { ledgers } = opts;
+    if (ledgers === undefined || target.view?.model === undefined || target.table.primaryKey.length === 0) return;
     const scope = postingScope(rulesOf(target));
-    if (ledgers === undefined || scope === null || target.view?.model === undefined) return;
     const keys = rows.map((row) => target.table.primaryKey.map((column) => String(row[column])).join('/'));
-    await setAsideForNew(target.db, target.dialect, target.view, { ref: ledgers.refOf(target.view.connectionId, target.table.id), keys, lines: scope.asLine.length > 0 }, before);
+    await setAsideForNew(target.db, target.dialect, target.view, { ref: ledgers.refOf(target.view.connectionId, target.table.id), keys, receipts: scope !== null, lines: (scope?.asLine.length ?? 0) > 0 });
   }
 
   /** A guard's refusal travels the caller's own `mapError`, like a check's. */
@@ -4642,7 +4670,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     update: async (target, set, key) => {
       await updateRows(target.db, target.dialect, target.table, brand(set), key);
     },
-    insert: (target, rows) => insertRows(target.db, target.dialect, target.table, rows.map((row) => brand(row))),
+    insert: async (target, rows) => startsNew(target, await insertRowsForKeys(target.db, target.dialect, target.table, rows.map((row) => brand(row)))),
     remove: async (target, match) => {
       await deleteRows(target.db, target.table, match);
     },

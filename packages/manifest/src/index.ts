@@ -849,6 +849,7 @@ export {
   type SwitchedOff,
 } from './ledgers.js';
 export { ledgerIndexIssues, ledgerIndexes, type LedgerIndex } from './ledger-indexes.js';
+export { namedRowColumn } from './named-rows.js';
 export {
   ADJUST_PARTS_MAX,
   adjustDecidedColumns,

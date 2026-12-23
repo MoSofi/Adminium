@@ -1682,8 +1682,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
       if (moves.length > 0 && deps.writes === undefined) {
         throw new ValidationFailedError(`The sample rows of "${app.key}" for "${pass.section ?? ''}" ask for moves, which this instance cannot make.`, { reason: 'SAMPLE_MOVES_UNAVAILABLE' });
       }
-      /** Whether the file has brought receipts of its own by now. */
-      let ownReceipts = false;
+      /** The tables the file has rows of its own in by now. */
+      const filled = new Set<string>();
       const wrote: { ref: string; label: string | null; table: ResolvedTable; key: Row; seq: number }[] = [];
       const quizKeysFile = pass.section === undefined || app.manifest.kind !== 'app' ? undefined : app.manifest.sampleData?.addOns?.[pass.section]?.quizKeys;
       /** Every row this add wrote, for whoever is told of them once they are in (`onRowsAdded`). */
@@ -2141,12 +2141,11 @@ export function createSampleDataService(deps: SampleDataDeps) {
               throw error;
             }
             const key = Object.fromEntries(resolved.primaryKey.map((column) => [column, stored[column]]));
-            // Receipts of a row gone since, under the number this one got, are not the sample's: listed as its own, they would go with it. (Once the file's own receipts are in, one that names this row may be its.)
-            if (isReceipts(resolved)) ownReceipts = true;
+            // What names a row gone since, under the number this one got, is not the sample's: listed as its own, a receipt would go with it. (Once the file has rows of its own in a table, one there that names this row may be its.)
+            filled.add(resolved.id);
             const posts = postingScope(tableRulesFor(target));
-            if (posts !== null && !ownReceipts) {
-              await setAsideForNew(db, handle.dialect, view, { ref: storedTableRef(refIndex, resolved.id), keys: [resolved.primaryKey.map((column) => String(stored[column])).join('/')], lines: posts.asLine.length > 0 });
-            }
+            const keys = [resolved.primaryKey.map((column) => String(stored[column])).join('/')];
+            await setAsideForNew(db, handle.dialect, view, { ref: storedTableRef(refIndex, resolved.id), keys, receipts: posts !== null, lines: (posts?.asLine.length ?? 0) > 0, except: filled });
             if (label !== null) {
               labels.set(label, resolved.primaryKey.length === 1 ? stored[resolved.primaryKey[0]!] : key);
             }

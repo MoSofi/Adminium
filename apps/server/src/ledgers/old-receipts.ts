@@ -12,10 +12,12 @@
  * deleted: the add-on's own rows point at them. The table they name gets the
  * receipt's own number behind it (`shop:orders~812`), which is no table's
  * name, so no row is ever taken for theirs again, and two of them never meet
- * in the receipt table's key.
+ * in the receipt table's key. An add-on's own rows that name such a row (which
+ * stock a product takes, which card paid an order) go with them, by the same
+ * mark (`ledgers/old-links.ts`).
  *
  * Three moments: an app's tables are dropped (`apps/removal.ts`); a new row
- * is made (`setAsideForNew`: it cannot have a receipt yet); and once a server
+ * is made (`setAsideForNew`: nothing can name it yet); and once a server
  * start, for what was dropped before this was known (`lookForOldReceipts`).
  */
 import type { Dialect } from '@adminium/engine';
@@ -25,50 +27,17 @@ import { sql, type Kysely } from 'kysely';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { bindWriteValue } from '../crud/write-values.js';
+import { linksOf, linksToTables, setLinksAside } from './old-links.js';
+import { asideOf, receiptTablesOf, type Where } from './set-aside.js';
 
 type Db = Kysely<SourceDatabase>;
 
-/** Stands between a table's name and the receipt's number; in no table's stored name. */
-const MARK = '~';
-/** The digits a receipt's number may take. */
-const DIGITS = 20;
-/** The narrowest a receipt's table column is in a published add-on, for a database that does not say. */
-const NARROWEST = 96;
 const STEP = 500;
-
-const TABLES = new WeakMap<object, ResolvedTable[]>();
-/** The receipt tables of a database, whether or not their add-on is here, on, or connected to the app. */
-export function receiptTablesOf(view: SnapshotView): ResolvedTable[] {
-  let found = TABLES.get(view.model);
-  if (found === undefined) {
-    found = view.model.tables
-      .filter((table) => {
-        const named = (name: string) => table.columns.find((column) => column.name === name);
-        return named('source_table')?.tableRef === true && named('line_table')?.tableRef === true && ['source_row', 'source_line', 'posting', 'phase', 'at'].every((name) => named(name) !== undefined);
-      })
-      .flatMap((table) => {
-        try {
-          const resolved = view.table(table.id);
-          return resolved.primaryKey.length === 1 ? [resolved] : [];
-        } catch {
-          return [];
-        }
-      });
-    TABLES.set(view.model, found);
-  }
-  return found;
-}
-
-type Where = (eb: { and: (parts: unknown[]) => unknown; or: (parts: unknown[]) => unknown; (left: unknown, op: string, right: unknown): unknown }) => unknown;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Gives the receipts a condition picks a table's name no table has. How many. */
 async function setAside(db: Db, dialect: Dialect, receipts: ResolvedTable, where: Where): Promise<number> {
-  const id = sql.ref(receipts.primaryKey[0]!);
-  const aside = (name: string) => {
-    const width = receipts.table.columns.find((column) => column.name === name)?.maxLength ?? NARROWEST;
-    const cut = sql`substr(${sql.ref(name)}, 1, ${sql.lit(width - MARK.length - DIGITS)})`;
-    return dialect === 'mysql' ? sql`concat(${cut}, ${sql.lit(MARK)}, ${id})` : sql`${cut} || ${sql.lit(MARK)} || cast(${id} as ${sql.raw(dialect === 'sqlite' ? 'text' : 'varchar')})`;
-  };
+  const aside = (name: string) => asideOf(dialect, receipts, name);
   const done = await db
     .updateTable(receipts.id as never)
     .set({ source_table: aside('source_table'), line_table: sql`case when ${sql.ref('line_table')} = '' then '' else ${aside('line_table')} end` } as never)
@@ -85,10 +54,21 @@ const namesOneOf = (receipts: ResolvedTable, dialect: Dialect, refs: readonly st
 
 const anyOf = async (db: Db, receipts: ResolvedTable, where: Where): Promise<boolean> => (await db.selectFrom(receipts.id as never).select(sql`1`.as('n')).where(where as never).limit(1).executeTakeFirst()) !== undefined;
 
-/** The receipts of tables that were dropped, by their stored names (`shop:orders`). */
+/**
+ * What names tables that were dropped, by their stored names (`shop:orders`):
+ * receipts, and the add-ons' own rows. `before`: only what is known to be
+ * older. A receipt says when it was written, and so when the rows of its
+ * round were; any other row does not, and is left.
+ */
 export async function setAsideForDropped(db: Db, dialect: Dialect, view: SnapshotView, refs: readonly string[], before?: number): Promise<number> {
+  if (refs.length === 0) return 0;
+  // The rows of a round first: their age is read from its receipt.
   let count = 0;
-  for (const receipts of refs.length === 0 ? [] : receiptTablesOf(view)) {
+  for (const link of linksOf(view)) {
+    const where = linksToTables(db, dialect, link, refs, before);
+    if (where !== null && (await anyOf(db, link.table, where))) count += await setLinksAside(db, dialect, link, where);
+  }
+  for (const receipts of receiptTablesOf(view)) {
     const where = namesOneOf(receipts, dialect, refs, before);
     // Asked first: an update that finds nothing still holds a stretch of the index on MySQL.
     if (await anyOf(db, receipts, where)) count += await setAside(db, dialect, receipts, where);
@@ -97,24 +77,32 @@ export async function setAsideForDropped(db: Db, dialect: Dialect, view: Snapsho
 }
 
 /**
- * The receipts that name rows just made, by the write that made them and
- * before anything of theirs is posted: all are of rows gone since. `before`:
- * for rows already committed, whose own receipts another save may have
- * written meanwhile.
+ * What names rows just made, set aside by the write that made them and before
+ * anything of theirs is posted or linked: all of it is of rows gone since.
+ * One question for all tables that could name them, and mostly the only one.
+ * `lines`: whether a receipt may name them as a line. `except`: tables that
+ * may name them already, by their ids (a sample's own rows).
  */
-export async function setAsideForNew(db: Db, dialect: Dialect, view: SnapshotView, made: { ref: string; keys: readonly string[]; lines: boolean }, before?: number): Promise<number> {
+export async function setAsideForNew(db: Db, dialect: Dialect, view: SnapshotView, made: { ref: string; keys: readonly string[]; receipts: boolean; lines: boolean; except?: ReadonlySet<string> }): Promise<number> {
+  const places: { table: ResolvedTable; where: (keys: readonly string[]) => Where; aside: (where: Where) => Promise<number> }[] = [];
+  for (const receipts of made.receipts ? receiptTablesOf(view) : []) {
+    const aside = (where: Where) => setAside(db, dialect, receipts, where);
+    places.push({ table: receipts, aside, where: (keys) => (eb) => eb.and([eb(sql.ref('source_table'), '=', made.ref), eb(sql.ref('source_row'), 'in', keys)]) });
+    if (made.lines) places.push({ table: receipts, aside, where: (keys) => (eb) => eb.and([eb(sql.ref('line_table'), '=', made.ref), eb(sql.ref('source_line'), 'in', keys)]) });
+  }
+  // A key nobody counts is never given again by chance: the same one again is the same row brought back.
+  const counted = made.keys.filter((key) => !UUID.test(key));
+  for (const link of counted.length === 0 ? [] : linksOf(view)) {
+    places.push({ table: link.table, aside: (where) => setLinksAside(db, dialect, link, where), where: (keys) => (eb) => eb.and([eb(sql.ref(link.names), '=', made.ref), eb(sql.ref(link.row), 'in', keys)]) });
+  }
+  const asked = places.filter((place) => made.except?.has(place.table.id) !== true);
   let count = 0;
-  for (const receipts of receiptTablesOf(view)) {
-    const bound = before === undefined ? undefined : bindWriteValue(receipts.columns.get('at')!, new Date(before).toISOString(), dialect);
-    for (let i = 0; i < made.keys.length; i += STEP) {
-      const keys = made.keys.slice(i, i + STEP);
-      const where: Where = (eb) =>
-        eb.and([
-          eb.or([eb.and([eb(sql.ref('source_table'), '=', made.ref), eb(sql.ref('source_row'), 'in', keys)]), ...(made.lines ? [eb.and([eb(sql.ref('line_table'), '=', made.ref), eb(sql.ref('source_line'), 'in', keys)])] : [])]),
-          ...(bound === undefined ? [] : [eb(sql.ref('at'), '<', bound)]),
-        ]);
-      if (await anyOf(db, receipts, where)) count += await setAside(db, dialect, receipts, where);
-    }
+  for (let i = 0; asked.length > 0 && i < made.keys.length; i += STEP) {
+    const keys = made.keys.slice(i, i + STEP);
+    const found = (await db
+      .selectNoFrom((eb) => asked.map((place, n) => eb.exists(db.selectFrom(place.table.id as never).select(sql`1`.as('n')).where(place.where(keys) as never)).as(`p${String(n)}`)))
+      .executeTakeFirstOrThrow()) as Record<string, unknown>;
+    for (const [n, place] of asked.entries()) if (Number(found[`p${String(n)}`]) === 1) count += await place.aside(place.where(keys));
   }
   return count;
 }
@@ -130,7 +118,7 @@ export interface OldReceiptsDeps {
 export async function dropReceiptsOf(deps: OldReceiptsDeps, connectionId: string, refs: readonly string[]): Promise<void> {
   try {
     const view = await deps.viewFor(connectionId);
-    if (view === null || receiptTablesOf(view).length === 0) return;
+    if (view === null || (receiptTablesOf(view).length === 0 && linksOf(view).length === 0)) return;
     const { db, dialect } = await deps.manager.data(connectionId);
     await setAsideForDropped(db, dialect, view, refs);
   } catch (error) {
