@@ -168,7 +168,7 @@ curl -X POST https://admin.example.com/api/v1/public/claim/verify \
 | `PUBLIC_CODE_LOCKED` | 429 | The session's last code died of wrong tries; it waits 15 minutes. `params.retryAfter`. |
 | `PUBLIC_CLAIM_LOCKED` | 403 | Too many wrong tries for this person today. |
 | `PUBLIC_CLAIM_NO_EMAIL` | 409 | The person has no address on file. The page says to ring. |
-| `PUBLIC_CODE_UNAVAILABLE` | 503 | Email cannot be sent from this server. No code is left open. |
+| `PUBLIC_CODE_UNAVAILABLE` | 503 | Email cannot be sent from this server, or a sign-in link would lead nowhere. No code is left open. |
 
 **Limits per person.** The person is their row, whichever page, key or session asks. Each person
 gets at most 3 codes in 15 minutes and 10 a day. Past that the answer looks the same but nothing
@@ -209,10 +209,13 @@ check](#the-human-check), and Adminium emails a link and a six-digit code for an
   in every count and lock, so a stranger learns nothing.
 - **The link** lasts 20 minutes and is used once. It leads to the app's customer side, on its
   domain or under **Address in email links** ([Links](/guides/apps/emails/#links)), with the token
-  after `#` so no server log holds it. With neither address set, nothing is sent and the server log
-  says why. Opening it shows a page to continue: reading the greeting spends nothing, and only
+  after `#` so no server log holds it. Opening it shows a page to continue: reading the greeting spends nothing, and only
   **Continue** uses the link and opens the session. It opens nothing once the person's address has
   changed.
+- **When none can go.** With no mail service, or neither address set, the answer is `503`
+  `PUBLIC_CODE_UNAVAILABLE` for every address alike (before Adminium 0.4.15, a missing address
+  answered `202`): say that signing in does not work right now. Super Admins get a notification
+  that says what is missing, once a day.
 - **The session** starts **verified**, the only level such a person has, and every entry it reads
   asks for verified.
 - **Limits per address:** 3 links in 15 minutes, 10 a day, at most 3 open at once. A new link

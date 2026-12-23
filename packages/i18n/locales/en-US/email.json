@@ -1628,5 +1628,15 @@
     "countedLateBody": "On {day}, {count, plural, one {# row is} other {# rows are}} past the time you keep them{named, select, yes { ({tables})} other {}}. That is more than on other days, so they do not go before then. On that day {then, select, empty {their personal fields are emptied} other {they are deleted}} for good. If that is wrong, keep them longer or place a hold under Record keeping before then.",
     "staysTitle": "{name}: {count, plural, one {# row} other {# rows}} could not be deleted",
     "staysBody": "{count, plural, one {# row is} other {# rows are}} past the time you keep them, but other records still need them{named, select, yes { ({tables})} other {}}. They stay until those records are gone. Everything else that was due was deleted. The number is under Record keeping."
+  },
+  "linkAway": {
+    "mail": {
+      "title": "Nobody can sign in to {app}",
+      "body": "Somebody asked for a sign-in link, and Adminium has no mail service to send it with. Set one up in Settings, under Email."
+    },
+    "address": {
+      "title": "Nobody can sign in to {app}",
+      "body": "Somebody asked for a sign-in link, and {app} has no public address it could open. Set the public address in Settings, or give the app a domain of its own."
+    }
   }
 }

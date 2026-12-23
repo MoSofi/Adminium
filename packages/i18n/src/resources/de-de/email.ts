@@ -1638,5 +1638,15 @@ export default {
     "countedLateBody": "Am {day} ist für {count, plural, one {# Zeile} other {# Zeilen}} die Frist abgelaufen{named, select, yes { ({tables})} other {}}. Das sind mehr als an anderen Tagen, deshalb geschieht mit ihnen vorher nichts. An diesem Tag werden {then, select, empty {ihre persönlichen Felder endgültig geleert} other {sie endgültig gelöscht}}. Wenn das nicht stimmt, stellen Sie vorher unter „Aufbewahrung“ eine längere Frist ein oder setzen Sie eine Sperre.",
     "staysTitle": "{name}: {count, plural, one {# Zeile konnte} other {# Zeilen konnten}} nicht gelöscht werden",
     "staysBody": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Aufbewahrungsfrist abgelaufen, aber andere Datensätze brauchen sie noch{named, select, yes { ({tables})} other {}}. Sie bleiben, bis es diese Datensätze nicht mehr gibt. Alles andere, was fällig war, wurde gelöscht. Die Anzahl steht unter „Aufbewahrung“."
+  },
+  "linkAway": {
+    "mail": {
+      "title": "Niemand kann sich bei {app} anmelden",
+      "body": "Jemand hat einen Anmeldelink angefordert, und Adminium hat keinen E-Mail-Dienst, um ihn zu senden. Richten Sie einen in den Einstellungen unter E-Mail ein."
+    },
+    "address": {
+      "title": "Niemand kann sich bei {app} anmelden",
+      "body": "Jemand hat einen Anmeldelink angefordert, und {app} hat keine öffentliche Adresse, die er öffnen könnte. Legen Sie die öffentliche Adresse in den Einstellungen fest oder geben Sie der App eine eigene Domain."
+    }
   }
 } as const;

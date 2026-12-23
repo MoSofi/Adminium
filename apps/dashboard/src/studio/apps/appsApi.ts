@@ -693,6 +693,8 @@ export interface SampleRemovePlan {
   kept: { ref: string; label: string | null; title: string | null; usedBy: number }[];
   /** Sample records you changed since they were added. */
   changed: { ref: string; label: string | null; title: string | null; columns: string[] }[];
+  /** What goes of trying the app's payments out, by name (the first hundred); absent from a server that does not say it. */
+  tried?: { ref: string; title: string }[];
   total: number;
   /** Adminium is still writing rows of this sample: what would be kept cannot be told yet. */
   moving?: boolean;

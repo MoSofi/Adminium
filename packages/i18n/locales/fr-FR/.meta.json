@@ -25555,6 +25555,22 @@
     "status": "mt",
     "srcHash": "e98b328eb93b"
   },
+  "email.linkAway.address.body": {
+    "status": "mt",
+    "srcHash": "2e537b708d2f"
+  },
+  "email.linkAway.address.title": {
+    "status": "mt",
+    "srcHash": "6e38a98f3a3d"
+  },
+  "email.linkAway.mail.body": {
+    "status": "mt",
+    "srcHash": "c37e89b51978"
+  },
+  "email.linkAway.mail.title": {
+    "status": "mt",
+    "srcHash": "6e38a98f3a3d"
+  },
   "email.linkFallback": {
     "status": "mt",
     "srcHash": "458547886527"
@@ -53977,7 +53993,7 @@
   },
   "studio.sampleData.changedList": {
     "status": "mt",
-    "srcHash": "61e3dcd57c32"
+    "srcHash": "98bc9c491d14"
   },
   "studio.sampleData.close": {
     "status": "mt",
@@ -54078,6 +54094,10 @@
   "studio.sampleData.total": {
     "status": "mt",
     "srcHash": "b25928c69902"
+  },
+  "studio.sampleData.tried": {
+    "status": "mt",
+    "srcHash": "44bd02499f14"
   },
   "studio.sampleData.usedBy": {
     "status": "mt",

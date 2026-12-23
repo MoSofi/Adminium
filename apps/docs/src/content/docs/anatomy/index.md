@@ -188,6 +188,14 @@ Everything goes under `ADMINIUM_DATA_DIR` (`./data` beside a project, `~/.admini
   `{ v, metaUrl?, createdAt, instanceId }`. Any `metaUrl` in it is AES-256-GCM
   ciphertext. Written only by the terminal door, only when you chose an external
   meta database.
+- `data/packed/` — the scripts, styles and words of your apps' pages, packed for the way (below).
+  Made from the installed apps: it may be deleted, and needs no backup.
+
+**App pages are sent packed** (from 0.4.15). When an app is installed or updated, Adminium packs each
+script, style, JSON and SVG file of its sides with Brotli and gzip, and sends whichever the browser takes, a third
+of the size or less, with `Vary: Accept-Encoding`. A proxy in front needs no setting for it and
+leaves them as they are. Only an app's own files are packed, the same for everybody. A page, its configuration
+and the answers of the API leave as they are: Adminium never packs what may hold a secret.
 
 Where the meta store lives is a strict three-rung precedence:
 

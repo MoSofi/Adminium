@@ -451,7 +451,7 @@ describe.each(LEGS)('signing in by an emailed link — %s', (dialect, available)
     expect(answers.map((res) => res.statusCode).sort()).toEqual([200, 410, 410, 410, 410, 410]);
   });
 
-  it.skipIf(!available)('names the app’s own address whatever host asked, and sends nothing when there is none', async () => {
+  it.skipIf(!available)('names the app’s own address whatever host asked, and says so to everybody alike when there is none', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     tick(5 * 24 * 60 * 60_000);
     await h.rows(`insert into ${h.real('clients')} (contact_name, email) values ('Cy Cole', 'cy@example.com')`);
@@ -460,11 +460,28 @@ describe.each(LEGS)('signing in by an emailed link — %s', (dialect, available)
     expect(linkOf((await links('cy@example.com')).at(-1)!).url.startsWith(`${PUBLIC_ORIGIN}/apps/studio/customer/c#`)).toBe(true);
 
     await settingsRepo(h.meta).set('system.publicOrigin', null as never);
-    const sent = (await mail(h.meta)).length;
-    const res = await ask('cy@example.com', 'evil.example');
-    expect(res.statusCode).toBe(202);
+    const subjects = async () => (await mail(h.meta)).map((one) => one.subject);
+    const sent = await subjects();
+    const told = async () => await h.meta.db.selectFrom('adminium_notifications').select(['title', 'body', 'actionUrl']).where('kind', '=', 'publicApi.linkAway').execute();
+    const before = (await told()).length;
+    // A client's address, a stranger's, and one that is none: one answer, so it tells nobody whose it is.
+    const answers = [await ask('cy@example.com', 'evil.example'), await ask('nobody@example.com', 'evil.example'), await ask('not-an-address', 'evil.example'), await send('/claim/link/resend', { token: 'A'.repeat(43) })];
+    for (const res of answers) {
+      expect(res.statusCode, res.body).toBe(503);
+      expect(res.json()).toMatchObject({ error: { code: 'PUBLIC_CODE_UNAVAILABLE' } });
+      expect(res.body.replace(/"requestId":"[^"]*"/, '')).toBe(answers[0]!.body.replace(/"requestId":"[^"]*"/, ''));
+    }
     expect(await drain()).toBe(0);
-    expect(await mail(h.meta)).toHaveLength(sent);
+    // The owner hears of it, once a day, and not whose address it was.
+    const notices = await told();
+    expect(notices).toHaveLength(before + 1);
+    expect(notices.at(-1)).toMatchObject({ title: expect.stringContaining('Nobody can sign in to') as string, body: expect.stringContaining('public address') as string, actionUrl: '/studio/settings' });
+    expect(JSON.stringify(notices)).not.toContain('example.com');
+    // One mail more: the owner's own notification, never anything to the address typed.
+    const after = await subjects();
+    expect(after).toHaveLength(sent.length + 1);
+    const ofTheNotice = (all: string[]) => all.filter((subject) => subject.includes('Nobody can sign in to')).length;
+    expect(ofTheNotice(after)).toBe(ofTheNotice(sent) + 1);
     const flagged = await h.meta.db.selectFrom('adminium_audit_log').select('action').where('action', '=', 'public.claim.link.no-address').execute();
     expect(flagged.length).toBeGreaterThan(0);
     await settingsRepo(h.meta).set('system.publicOrigin', PUBLIC_ORIGIN);

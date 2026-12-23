@@ -208,7 +208,9 @@ export function payPageRoutes(deps: PayPageDeps): FastifyPluginAsyncZod {
     // Last word on the headers of everything this plugin answers.
     app.addHook('onSend', async (request, reply, payload) => {
       void reply.header('content-security-policy', payContentPolicy(originOf(request), request.url === '/pay/preview' || request.url.startsWith('/pay/preview?'), request.url.startsWith(MANAGE_PREFIX)));
-      void reply.header('referrer-policy', 'no-referrer');
+      // The card page posts a plain form: under `no-referrer` a browser says `Origin: null` for it, and the check on where
+      // a post comes from refuses that. To any other site it says nothing either way.
+      void reply.header('referrer-policy', request.url.startsWith(MANAGE_PREFIX) ? 'same-origin' : 'no-referrer');
       void reply.header('x-content-type-options', 'nosniff');
       if (!request.url.startsWith('/pay/assets/')) void reply.header('cache-control', 'no-store');
       return payload;

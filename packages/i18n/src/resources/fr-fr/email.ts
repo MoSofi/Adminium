@@ -1638,5 +1638,15 @@ export default {
     "countedLateBody": "Le {day}, {count, plural, one {# ligne aura dépassé sa durée} other {# lignes auront dépassé leur durée}} de conservation{named, select, yes { ({tables})} other {}}. C’est plus que les autres jours, donc rien ne leur arrive avant. Ce jour-là, {then, select, empty {leurs champs personnels sont vidés} other {elles sont supprimées}} définitivement. Si c’est une erreur, allongez la durée ou placez un gel dans « Conservation des données » avant cette date.",
     "staysTitle": "{name} : {count, plural, one {# ligne n’a pas pu être supprimée} other {# lignes n’ont pas pu être supprimées}}",
     "staysBody": "{count, plural, one {# ligne a dépassé sa durée de conservation, mais d’autres enregistrements en ont encore besoin} other {# lignes ont dépassé leur durée de conservation, mais d’autres enregistrements en ont encore besoin}}{named, select, yes { ({tables})} other {}}. Elles restent tant que ces enregistrements existent. Tout le reste de ce qui était dû a été supprimé. Le nombre figure dans « Conservation des données »."
+  },
+  "linkAway": {
+    "mail": {
+      "title": "Personne ne peut se connecter à {app}",
+      "body": "Quelqu’un a demandé un lien de connexion, et Adminium n’a aucun service d’e-mail pour l’envoyer. Configurez-en un dans les paramètres, sous E-mail."
+    },
+    "address": {
+      "title": "Personne ne peut se connecter à {app}",
+      "body": "Quelqu’un a demandé un lien de connexion, et {app} n’a aucune adresse publique qu’il pourrait ouvrir. Définissez l’adresse publique dans les paramètres, ou donnez à l’application son propre domaine."
+    }
   }
 } as const;

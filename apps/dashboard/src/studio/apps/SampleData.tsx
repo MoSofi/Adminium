@@ -481,6 +481,15 @@ export function RemoveSampleDataDialog({
                     })}
                   </ul>
                 </div>
+                {data.tried === undefined || data.tried.length === 0 ? null : (
+                  <p className="text-[12.5px] leading-[1.5] text-fg-muted" data-testid="sample-remove-tried">
+                    {t(
+                      'studio:sampleData.tried',
+                      '{count, plural, one {# of them was made trying out payments: {names}.} other {# of them were made trying out payments: {names}.}}',
+                      { count: data.tried.length, names: fmt.list(data.tried.map((row) => row.title)) },
+                    )}
+                  </p>
+                )}
                 {data.moving === true ? (
                   <Alert role="status" tone="info" title={t('studio:sampleData.movingTitle', 'Adminium is still at work on it')}>
                     {t(
@@ -525,7 +534,7 @@ export function RemoveSampleDataDialog({
                       <span className="mt-0.5 block text-[11.5px] leading-[1.45] text-fg-subtle">
                         {t(
                           'studio:sampleData.changedList',
-                          '{count, plural, one {# sample record you edited: {names}.} other {# sample records you edited: {names}.}}',
+                          '{count, plural, one {# record that was changed, or added while payments were tried out: {names}.} other {# records that were changed, or added while payments were tried out: {names}.}}',
                           { count: data.changed.length, names: fmt.list(changedNames.slice(0, 6)) },
                         )}
                       </span>

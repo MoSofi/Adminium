@@ -46,12 +46,16 @@ const MANIFEST = {
           text('number'),
           text('email'),
           fk('member_id', 'members'),
+          fk('address_id', 'addresses'),
           { ref: 'total', type: 'money', default: 0 },
           { ref: 'paid', type: 'money', nullable: true, rules: { rollup: { from: 'order_payments', via: 'order_id', sum: 'amount', balance: { column: 'balance', of: 'total' } } } },
           { ref: 'balance', type: 'money', nullable: true },
           { ref: 'status', type: 'enum', enum: ['paying', 'placed'], default: 'paying' },
         ],
       },
+      { ref: 'team', keyField: 'name', columns: [id, text('name'), fk('member_id', 'members')] },
+      { ref: 'posts', keyField: 'name', columns: [id, text('name'), fk('member_id', 'members'), fk('team_id', 'team'), fk('answers_id', 'posts')] },
+      { ref: 'addresses', keyField: 'name', columns: [id, text('name'), fk('member_id', 'members')] },
       { ref: 'order_lines', keyField: 'name', columns: [id, fk('order_id', 'orders'), fk('price_id', 'prices'), text('name')] },
       {
         ref: 'order_payments',
@@ -66,6 +70,7 @@ const MANIFEST = {
       },
     ],
   },
+  people: [{ table: 'members', kind: 'people', email: 'email', name: 'name' }],
   sampleData: { file: 'seeds/studio.sample.json' },
   payments: {
     payables: [
@@ -100,6 +105,7 @@ const BUNDLE = {
 interface Plan {
   kept: { title: string | null }[];
   changed: { title: string | null; ref: string }[];
+  tried: { title: string; ref: string }[];
 }
 
 describe.each(LEGS)('what an owner types while they rehearse — %s', (dialect, available) => {
@@ -173,6 +179,8 @@ describe.each(LEGS)('what an owner types while they rehearse — %s', (dialect, 
     expect(said_).toContain('S-1');
     expect(said_).toContain('South, now ours');
     expect(said_).not.toContain('R-1');
+    // What goes of the trying out is said by name.
+    expect(listed.tried.map((row) => row.title).sort()).toEqual(['R-1', 'Ten, tried']);
     // The owner's own rows are no sample data at all, so the removal has nothing to say of them.
     for (const one of ['Our studio, renamed', 'Loft', 'Ten classes', 'Omar', 'Harbour hall']) expect(said_).not.toContain(one);
 
@@ -219,5 +227,51 @@ describe.each(LEGS)('what an owner types while they rehearse — %s', (dialect, 
     expect(await names('settings')).toEqual(['Our studio']);
     expect(await names('locations')).toEqual(['Loft']);
     expect(await names('orders', 'number')).toEqual(['R-4', 'R-5']);
+  }, 180_000);
+
+  it.runIf(available)('stays where it only names the person who tried the checkout, and what a real account wrote stays too', async () => {
+    await open();
+    const real = await made('members', { name: 'Nina, a member', email: 'nina@okafor-studio.de' });
+    await rehearse(true);
+    const { stampRehearsalRow } = await import('../src/payments/rehearsal.js');
+    const { loadSnapshotView } = await import('../src/data-io/snapshot-view.js');
+    const ledger = (await appTablesRepo(s!.meta).forConnection(s!.connectionId)).find((record) => record.role === 'sample-ledger')!.tableName;
+    const { db } = await s!.manager.data(s!.connectionId);
+    const view = await loadSnapshotView(s!.meta, s!.connectionId);
+    /** A row a customer screen made for the person rehearsing: listed, noted and logged as the public door does. */
+    const atTheDoor = async (ref: string, values: Record<string, unknown>): Promise<number> => {
+      await rehearse(false);
+      const key = await made(ref, values);
+      await rehearse(true);
+      await stampRehearsalRow({ meta: s!.meta, ledgerFor: async () => ledger }, { connectionId: s!.connectionId, db: db as never, dialect, table: view.table(s!.t(ref)) }, { id: key }, 'studio', Date.now(), s!.ids['owner']!);
+      await s!.meta.db.updateTable('adminium_audit_log').set({ actorKind: 'api-key', action: 'public.record.create' }).where('entityTable', '=', s!.t(ref)).where('entityId', '=', String(key)).execute();
+      return key;
+    };
+    // The owner joins as a customer would and pays in test mode…
+    const me = await atTheDoor('members', { name: 'Ada, trying', email: 'ada@okafor-studio.de' });
+    const home = await atTheDoor('addresses', { name: 'Mill lane 4', member_id: me });
+    await paidInTest(await atTheDoor('orders', { number: 'T-1', member_id: me, address_id: home, total: '9.00', balance: '9.00' }), '9.00');
+    const hello = await atTheDoor('posts', { name: 'Trying to write', member_id: me });
+    // …then goes on setting up: their own entry in the team, and the welcome.
+    const host = await made('team', { name: 'Ada', member_id: me });
+    await made('posts', { name: 'Welcome', team_id: host });
+    // Somebody with a real account wrote in the same browser: one thing by itself, one in the trial's own post, and one order.
+    await atTheDoor('posts', { name: 'My first week', member_id: real });
+    await atTheDoor('posts', { name: 'An answer', member_id: real, answers_id: hello });
+    const depot = await atTheDoor('addresses', { name: 'Depot 9', member_id: real });
+    await atTheDoor('orders', { number: 'T-2', member_id: real, address_id: depot, total: '9.00', balance: '9.00' });
+    await s!.jobs();
+    await rehearse(false);
+
+    const listed = await plan();
+    expect(listed.changed.map((row) => row.title).sort()).toEqual(['Ada', 'My first week', 'Welcome']);
+    // The team's entry keeps the person it names, so they are not said to go.
+    expect(listed.tried.map((row) => row.title).sort()).toEqual(['An answer', 'Depot 9', 'Mill lane 4', 'T-1', 'T-2', 'Trying to write']);
+    await remove();
+    expect(await names('team')).toEqual(['Ada']);
+    expect((await names('posts')).sort()).toEqual(['My first week', 'Welcome']);
+    expect((await names('members')).sort()).toEqual(['Ada, trying', 'Nina, a member']);
+    expect(await names('orders', 'number')).toEqual([]);
+    expect(await names('addresses')).toEqual([]);
   }, 180_000);
 });

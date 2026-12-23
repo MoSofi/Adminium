@@ -97,7 +97,7 @@ import {
 import { createAppFiles, type AppFiles } from './app-files.js';
 import { roleSlugFor } from './manifest-roles.js';
 import { tableOfReal } from '../installs/table-id.js';
-import { typedWhileRehearsing, type ListedRow } from './sample-by-hand.js';
+import { typedWhileRehearsing, type ListedRow, type RehearsedRows } from './sample-by-hand.js';
 import { asDb, canonicalJson, entryKey, hashRow, isReceipts, keyIdOf, LEDGER_DATES_AS_DAYS, normaliseValue, REF_WIDTH, rehashSampleRow, safeJson, writingWithin, type LedgerRow } from './sample-ledger.js';
 import type { AppStore } from './store.js';
 import { applyOverrides, type EffectiveModel } from '../connections/effective-schema.js';
@@ -203,6 +203,9 @@ export interface RemoveResult {
   later: boolean;
   held: Record<string, number[]>;
 }
+
+/** How many of a rehearsal's rows a preview names. */
+const TRIED_NAMED = 100;
 
 /** One look of a removal at a list and at every row on it. */
 interface RemovalLook {
@@ -2706,7 +2709,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
     async removePreview(app: SampleApp) {
       const connectionId = await connectionOf(app);
       const ledger = await ledgerRecord(app, connectionId);
-      if (ledger === undefined) return { tables: [], kept: [], changed: [], total: 0, moving: false };
+      if (ledger === undefined) return { tables: [], kept: [], changed: [], tried: [], total: 0, moving: false };
       await runIntrospection({ manager: deps.manager, meta: deps.meta, connectionId });
       const handle = await deps.manager.data(connectionId);
       const view = await viewFor(connectionId);
@@ -2727,7 +2730,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
       };
       const tables = [...counts.entries()].map(([ref, count]) => ({ ref, count }));
       // Adminium is writing still: a row it has just made would pass for the owner's here, and one it moved for a change of theirs.
-      if (moving) return { tables, kept: [], changed: [], total: rows.length, moving };
+      if (moving) return { tables, kept: [], changed: [], tried: [], total: rows.length, moving };
       return {
         tables,
         kept: rows
@@ -2741,6 +2744,12 @@ export function createSampleDataService(deps: SampleDataDeps) {
             title: titleOf(row),
             columns: analysis.changed.get(row.seq)!,
           })),
+        // By name, so an owner sees what of their trying out goes: a row that says no name of its own is in the counts.
+        tried: rows
+          .filter((row) => analysis.tried.has(row.seq) && !analysis.keep.has(row.seq))
+          .map((row) => ({ ref: row.table_ref, title: titleOf(row) }))
+          .filter((row): row is { ref: string; title: string } => row.title !== null)
+          .slice(0, TRIED_NAMED),
         total: rows.length,
         moving,
       };
@@ -2772,8 +2781,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
   };
 
   /** Asked by `analyse`: which of an owner's listed rows somebody typed while they rehearsed. */
-  function typedAmong(connectionId: string) {
-    return (rows: readonly ListedRow[]) => typedWhileRehearsing(deps.meta, connectionId, rows);
+  function typedAmong(connectionId: string, view: SnapshotView) {
+    return (rows: readonly ListedRow[]) => typedWhileRehearsing(deps.meta, connectionId, view.model, rows);
   }
 
   /**
@@ -2809,7 +2818,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
       // A row another installed app's sample lists too is not this app's alone to delete: it leaves this ledger and stays.
       const shared = await alsoAnothers(app, connectionId, handle, view, names, resolved);
       const rows = resolved.filter((row) => !shared.has(row.seq));
-      const analysis = await analyse(handle, view, names, rows, opts.keepChanged, await deps.storedRefs?.(connectionId), typedAmong(connectionId), stays);
+      const analysis = await analyse(handle, view, names, rows, opts.keepChanged, await deps.storedRefs?.(connectionId), typedAmong(connectionId, view), stays);
       if (analysis.used.size > 0 || analysis.changed.size > 0) {
         const enough = Date.now() + LIST_SETTLES_AT_MOST_MS;
         do await pause(LIST_SETTLES_MS);
@@ -3079,7 +3088,7 @@ async function analyse(
   rows: readonly LedgerRow[],
   keepChanged = true,
   storedRef?: (tableId: string) => string,
-  typedAmong?: (rows: readonly ListedRow[]) => Promise<ReadonlySet<number>>,
+  typedAmong?: (rows: readonly ListedRow[]) => Promise<RehearsedRows>,
   /** What an earlier go of the same removal kept: it stays, and so do its parts. */
   held?: ReadonlySet<number>,
 ): Promise<{
@@ -3090,6 +3099,8 @@ async function analyse(
   keptValues: string[];
   /** Each sample row as it reads now; null once it is gone. */
   current: Map<number, Row | null>;
+  /** The rows somebody made trying the app's payments out. */
+  tried: ReadonlySet<number>;
 }> {
   const db = asDb(handle.db);
   // Sample rows by table and by key value (single-column keys, which is what a
@@ -3147,8 +3158,8 @@ async function analyse(
   }
   // A record typed while somebody rehearsed, and never paid in test mode, may be a real one: the owner's, like a row
   // they changed. The sample's own rows are none of these, and are not asked about.
-  const typed = await typedAmong?.(rows.flatMap((row) => (current.get(row.seq) == null ? [] : [{ seq: row.seq, table: tableOf(row), pk: JSON.parse(row.pk) as Row, row: current.get(row.seq)! }])));
-  for (const seq of typed ?? []) if (!changed.has(seq)) changed.set(seq, []);
+  const rehearsed = await typedAmong?.(rows.flatMap((row) => (current.get(row.seq) == null ? [] : [{ seq: row.seq, table: tableOf(row), pk: JSON.parse(row.pk) as Row, row: current.get(row.seq)! }])));
+  for (const seq of rehearsed?.typed ?? []) if (!changed.has(seq)) changed.set(seq, []);
 
   // Referrers that are not sample rows keep what they point at.
   const sampleSeqs = new Set(rows.map((row) => row.seq));
@@ -3326,7 +3337,7 @@ async function analyse(
   for (const seq of keep) {
     for (const value of Object.values(current.get(seq) ?? {})) if (typeof value === 'string') keptValues.push(value);
   }
-  return { used, changed, gone, keep, keptValues, current };
+  return { used, changed, gone, keep, keptValues, current, tried: rehearsed?.tried ?? new Set() };
 }
 
 /**

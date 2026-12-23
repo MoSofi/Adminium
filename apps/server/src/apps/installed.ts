@@ -147,6 +147,8 @@ export function createInstalledApps(deps: {
   files?: AppFiles | undefined;
   /** Installed app rows, newest first — `manifestsRepo(...).list('app')`. */
   list: () => Promise<readonly InstalledAppRef[]>;
+  /** Hears of the sides served, each time they are read: at the start, and after an install, an update and an uninstall. */
+  served?: ((surfaces: readonly HostedSurface[]) => void) | undefined;
 }): InstalledApps {
   const files = deps.files ?? createAppFiles({ store: deps.store });
   let surfaces: readonly HostedSurface[] = [];
@@ -194,6 +196,7 @@ export function createInstalledApps(deps: {
       }
       surfaces = next;
       absent = gone;
+      deps.served?.(surfaces);
       return surfaces;
     },
   };

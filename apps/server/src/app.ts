@@ -30,6 +30,7 @@ import { createAuditCoverageRegistry } from './audit/coverage.js';
 import { createRowCoverageRegistry } from './rbac/row-coverage.js';
 import { ROW_COVERAGE } from './rbac/row-coverage-table.js';
 import type { InstalledApps } from './apps/installed.js';
+import type { PackedFiles } from './apps/packed-files.js';
 import type { HostedSurface } from './cli/surfaces-root.js';
 import { hashPassword } from './auth/passwords.js';
 import { SESSION_COOKIE, sessionCookieNameOf } from './auth/sessions.js';
@@ -291,6 +292,8 @@ export interface BuildServerOptions {
    * served.
    */
   installedApps?: InstalledApps | undefined;
+  /** The app sides' own files, packed (`apps/packed-files.ts`). Omitted ⇒ each is sent as it is. */
+  packedFiles?: PackedFiles | undefined;
   /** `adminium dev` only: the build stamp of an app the project folder carries (see the surfaces plugin). */
   appDevBuild?: ((appKey: string) => string | null) | undefined;
   /**
@@ -714,6 +717,7 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   await app.register(surfacesPlugin, {
     ...(opts.surfaces === undefined ? {} : { surfaces: opts.surfaces }),
     ...(opts.installedApps === undefined ? {} : { installed: opts.installedApps }),
+    ...(opts.packedFiles === undefined ? {} : { packed: opts.packedFiles }),
     ...(opts.appDevBuild === undefined ? {} : { devBuild: opts.appDevBuild }),
     ...(opts.metaDb === undefined ? {} : { metaDb: opts.metaDb }),
     ...(opts.surfaceAssistant === undefined ? {} : { assistant: { on: opts.surfaceAssistant, loaderPresent: () => loaderPresent } }),

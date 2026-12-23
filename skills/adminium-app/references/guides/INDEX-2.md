@@ -88,7 +88,7 @@
 | `references/guides/public-access--orders-with-their-lines.md` | Orders with their lines | 592 |
 | `references/guides/public-access--guests-finding-their-own-booking.md` | Guests finding their own booking | 1498 |
 | `references/guides/public-access--a-person-s-own-rows.md` | A person's own rows | 3259 |
-| `references/guides/public-access--the-emailed-code.md` | The emailed code | 4418 |
-| `references/guides/public-access--signing-in-with-an-emailed-link.md` | Signing in with an emailed link | 1744 |
+| `references/guides/public-access--the-emailed-code.md` | The emailed code | 4456 |
+| `references/guides/public-access--signing-in-with-an-emailed-link.md` | Signing in with an emailed link | 1993 |
 
 More: `references/guides/INDEX-3.md`

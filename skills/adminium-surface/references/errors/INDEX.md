@@ -16,7 +16,7 @@
 | `references/errors/public-api-codes--a-refused-query.md` | Public API codes — A refused query | 1715 |
 | `references/errors/public-api-codes--limits-reached.md` | Public API codes — Limits reached | 1299 |
 | `references/errors/public-api-codes--switched-off.md` | Public API codes — Switched off | 445 |
-| `references/errors/public-api-codes--no-email-can-go.md` | Public API codes — No email can go | 488 |
+| `references/errors/public-api-codes--no-email-can-go.md` | Public API codes — No email can go | 669 |
 | `references/errors/public-api-codes--a-typed-code.md` | Public API codes — A typed code | 512 |
 | `references/errors/public-api-codes--out-of-stock-and-a-refused-card.md` | Public API codes — Out of stock, and a refused card | 1500 |
 | `references/errors/how-a-desk-refusal-reaches-a-guest.md` | How a desk refusal reaches a guest | 2488 |

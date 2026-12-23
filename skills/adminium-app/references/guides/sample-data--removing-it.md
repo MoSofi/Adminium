@@ -22,8 +22,11 @@ What somebody makes while they [try the app as a customer](https://docs.adminium
 for: the membership or the booking, what they signed, a booking they cancelled again, and the messages Adminium
 wrote about them. The person they tried it for stays. What they typed on the app's own staff screens meanwhile
 stays too, a location or a price or a customer. An order or a booking typed there goes only when a test payment was
-taken on it, or when it names something the trial made. Any other may be a real one: the preview names it among the
-records you changed.
+taken on it, or when it names an order, a booking or a membership the trial made. Any other may be a real one: the
+preview names it among the records you changed. A record that only names the **person** who tried it (your own entry
+in the team, a note about them) is yours and stays, and that person with it (Adminium 0.4.15). So does what somebody
+with a real account wrote on the customer screens in those hours, when it is no part of what was tried out. The
+preview says by name what goes of the trying out.
 
 A real record keeps the sample record it uses: a member's booking keeps its class, the class's room
 and teacher, and the weekly slot it came from. The class counts its bookings again without the

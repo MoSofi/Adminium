@@ -1638,5 +1638,15 @@ export default {
     "countedLateBody": "到{day}，有 {count, plural, other {# 行}}超过保留期限{named, select, yes {（{tables}）} other {}}。这比其他日子多，因此在那之前不会对它们执行任何操作。当天{then, select, empty {它们的个人信息字段将被永久清空} other {它们将被永久删除}}。如果不对，请在此之前在“记录保管”中延长保留期限或设置保留。",
     "staysTitle": "{name}：有 {count, plural, other {# 行}}无法删除",
     "staysBody": "有 {count, plural, other {# 行}}已超过保留期限，但其他记录仍需要它们{named, select, yes {（{tables}）} other {}}。在那些记录消失之前，它们会保留。其他到期的内容都已删除。数量可在“记录保管”中查看。"
+  },
+  "linkAway": {
+    "mail": {
+      "title": "没有人能登录 {app}",
+      "body": "有人请求了登录链接，但 Adminium 没有可用来发送的邮件服务。请在“设置”的“电子邮件”中设置一个。"
+    },
+    "address": {
+      "title": "没有人能登录 {app}",
+      "body": "有人请求了登录链接，但 {app} 没有可供链接打开的公开地址。请在“设置”中填写公开地址，或为应用设置自己的域名。"
+    }
   }
 } as const;

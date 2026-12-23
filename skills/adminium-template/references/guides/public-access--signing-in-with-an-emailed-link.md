@@ -11,10 +11,13 @@ check](https://docs.adminium.dev/guides/apps/public-access/#the-human-check), an
   in every count and lock, so a stranger learns nothing.
 - **The link** lasts 20 minutes and is used once. It leads to the app's customer side, on its
   domain or under **Address in email links** ([Links](https://docs.adminium.dev/guides/apps/emails/#links)), with the token
-  after `#` so no server log holds it. With neither address set, nothing is sent and the server log
-  says why. Opening it shows a page to continue: reading the greeting spends nothing, and only
+  after `#` so no server log holds it. Opening it shows a page to continue: reading the greeting spends nothing, and only
   **Continue** uses the link and opens the session. It opens nothing once the person's address has
   changed.
+- **When none can go.** With no mail service, or neither address set, the answer is `503`
+  `PUBLIC_CODE_UNAVAILABLE` for every address alike (before Adminium 0.4.15, a missing address
+  answered `202`): say that signing in does not work right now. Super Admins get a notification
+  that says what is missing, once a day.
 - **The session** starts **verified**, the only level such a person has, and every entry it reads
   asks for verified.
 - **Limits per address:** 3 links in 15 minutes, 10 a day, at most 3 open at once. A new link

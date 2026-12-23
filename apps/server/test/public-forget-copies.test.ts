@@ -10,13 +10,16 @@
  *  - a table the law keeps stays whole, but for a copy declared `evenIfKept`,
  *    one on its own row or on a row reached through its parent (a receipt's
  *    line, through the receipt);
+ *  - the files their blanked rows and their own row named go with them, and
+ *    nobody else's do;
  *  - no rule, mail or hook runs for the rows blanked;
  *  - an app without the word behaves as before.
  */
 import { validateManifest } from '@adminium/manifest';
-import { auditRepo } from '@adminium/meta';
+import { auditRepo, filesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { LET_GO_JOB } from '../src/privacy/let-go.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 
 // A copy reached through its parent row is read from the release to come.
@@ -31,9 +34,14 @@ type Doc = Record<string, unknown>;
 function shop(word: boolean): Doc {
   const manifest = shopManifest({
     entries: (entries) =>
-      entries.map((entry) => (entry['table'] === 'customers' && entry['forget'] !== undefined ? { ...entry, forget: { columns: ['email', 'name', 'phone'], stamp: 'forgotten_at', ...(word ? { copies: true } : {}) } } : entry)),
+      entries.map((entry) => (entry['table'] === 'customers' && entry['forget'] !== undefined ? { ...entry, forget: { columns: ['email', 'name', 'phone', ...(word ? ['portrait'] : [])], stamp: 'forgotten_at', ...(word ? { copies: true } : {}) } } : entry)),
   });
   const tables = (manifest['requiredSchema'] as { tables: Doc[] }).tables;
+  const file = (ref: string) => ({ ref, type: 'text', maxLength: 64, nullable: true, rules: { file: { accept: ['png'], maxBytes: 1_048_576 } } });
+  const columnsOf = (ref: string) => tables.find((table) => table['ref'] === ref)!['columns'] as Doc[];
+  columnsOf('customers').push(file('portrait'));
+  // What they sent in, and what staff put on the order: no copy of theirs.
+  columnsOf('orders').push(file('photo'), file('worksheet'));
   tables.push({
     ref: 'receipts',
     keep: { law: 'tax' },
@@ -66,6 +74,7 @@ function shop(word: boolean): Doc {
         { table: 'orders', column: 'email', holds: 'email', via: 'customer_id' },
         { table: 'orders', column: 'name', holds: 'name', via: 'customer_id' },
         { table: 'orders', column: 'note', holds: 'details', via: 'customer_id' },
+        { table: 'orders', column: 'photo', holds: 'details', via: 'customer_id' },
         { table: 'receipts', column: 'buyer_email', holds: 'email', via: 'customer_id' },
         { table: 'receipts', column: 'buyer_phone', holds: 'details', via: 'customer_id', evenIfKept: true },
         { table: 'receipt_lines', column: 'words', holds: 'details', via: ['receipt_id', 'customer_id'], evenIfKept: true },
@@ -109,6 +118,13 @@ describe.each(LEGS)('"delete my details" with its copies — %s', (dialect, avai
   let on: Awaited<ReturnType<typeof stand>>;
   let off: Awaited<ReturnType<typeof stand>>;
   const ids = {} as Record<string, number>;
+  const files = {} as Record<string, string>;
+  /** A file on a row of the app, named by one of its columns. */
+  const fileOn = async (name: string, ref: string, row: number, column: string) => {
+    const made = await filesRepo(on.h.meta).create({ filename: `${name}.png`, mime: 'image/png', sizeBytes: 5, sha256: '0'.repeat(64), kind: 'upload', attachedAt: Date.now(), entity: { connectionId: on.h.connectionId, table: on.h.real(ref), pk: { id: row }, label: String(row) } });
+    files[name] = made.id;
+    await on.h.rows(`update ${on.h.real(ref)} set ${column} = '${files[name]}' where id = ${String(row)}`);
+  };
 
   const order = async (s: { h: InvoicingHarness; g: ReturnType<typeof guest> }, email: string, name: string, note: string) => {
     const res = await s.g.request('POST', `/records/${s.h.real('orders')}_verified_2`, { payload: { values: { email, name, note }, children: { order_items: [{ values: { dish: 'Soup', qty: 1 } }] } }, proof: 'write' });
@@ -137,6 +153,10 @@ describe.each(LEGS)('"delete my details" with its copies — %s', (dialect, avai
       const [receipt] = await on.h.rows(`select id from ${on.h.real('receipts')} where customer_id = ${String(who)}`);
       await on.h.rows(`insert into ${on.h.real('receipt_lines')} (receipt_id, price, words) values (${String(receipt!['id'])}, 1200, '${words}')`);
     }
+    await fileOn('portrait', 'customers', ids['lea']!, 'portrait');
+    await fileOn('photo', 'orders', ids['mine']!, 'photo');
+    await fileOn('worksheet', 'orders', ids['mine']!, 'worksheet');
+    await fileOn('other', 'orders', ids['other']!, 'photo');
     const session = await on.g.signIn('lea@fieldmail.io');
     const gone = await on.g.request('DELETE', '/account', { session });
     expect(gone.statusCode, gone.body).toBe(200);
@@ -163,6 +183,14 @@ describe.each(LEGS)('"delete my details" with its copies — %s', (dialect, avai
     expect(Number(row['customer_id'])).toBe(ids['lea']);
     expect(row['status']).toBe('placed');
     expect(Number(row['item_count'])).toBe(1);
+  });
+
+  it.skipIf(!available)('takes the files those rows and their own named, and nobody else\'s', async () => {
+    const left: string[] = [];
+    for (const [name, id] of Object.entries(files)) if ((await filesRepo(on.h.meta).findById(id)) !== null) left.push(name);
+    expect(left.sort()).toEqual(['other', 'worksheet']);
+    // Written down before the delete stood, should the server stop in between: found done when it is looked at.
+    expect((await on.h.meta.db.selectFrom('adminium_jobs').select('kind').where('kind', '=', LET_GO_JOB).execute()).length).toBe(2);
   });
 
   it.skipIf(!available)("leaves another customer's row", async () => {

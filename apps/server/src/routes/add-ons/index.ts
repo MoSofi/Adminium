@@ -2897,7 +2897,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const target = await sampleOwnerOf(request, request.params.key);
-        if (samples === null) return { tables: [], kept: [], changed: [], total: 0, moving: false };
+        if (samples === null) return { tables: [], kept: [], changed: [], tried: [], total: 0, moving: false };
         return samples.removePreview(target);
       },
     );
