@@ -327,6 +327,17 @@ A value Adminium does not recognise as one of its own files — a link some othe
 application wrote into that column — is never attached and never trashed. It is
 left exactly as it is.
 
+### Files left behind
+
+From Adminium 0.4.15, **Record keeping → Files left behind** lists the files nothing uses any more: how
+many, how large, the oldest, and each with its name and, for a picture, a look at it. Only a Super Admin
+sees it. A file is on the list when it is at least 30 days old and no row, setting, page, waiting message,
+hold or kept copy names it. Adminium looks once a week, or when you press **Look now**, and
+**never deletes them by itself**: you press **Delete these files**. That can't be undone, so each file is
+checked once more first, and one that is used again by then stays. Where Adminium can't read a place that
+could name a file (a database that is away, a table you chose not to show), it leaves the file out, and the
+page says why the list may be short.
+
 ## Uploading a file that belongs to no record
 
 Not every file is a row's. A price list, a logo, a template you will attach to

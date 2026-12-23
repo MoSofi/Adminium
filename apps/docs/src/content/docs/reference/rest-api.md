@@ -1310,6 +1310,10 @@ GET /api/v1/privacy/records/log
 POST /api/v1/privacy/records/log/export
 GET /api/v1/privacy/records/sweep
 POST /api/v1/privacy/records/sweep/retry
+GET /api/v1/privacy/records/files-left
+POST /api/v1/privacy/records/files-left/look
+POST /api/v1/privacy/records/files-left/delete
+GET /api/v1/privacy/records/files-left/{id}/picture
 GET /api/v1/privacy/notice
 PUT /api/v1/privacy/notice
 GET /api/v1/privacy/notice/public
