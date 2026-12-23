@@ -1,5 +1,73 @@
 # @adminium/dashboard
 
+## 0.4.14
+
+### Patch Changes
+
+- 214dc78: An add-on can say whose its rows are: a delivery run is its driver's, a shift its employee's. The add-on's own roles, and an app's roles on its tables, can then be held to the person's own rows or their team's, on every way to a row. While an add-on does not say it, such a role holds none of the table. An update that would show a role more rows asks first. Three answers no longer tell a reader held to some rows about the rest: a stock figure summed over all rows, how many rows hold something under a stock rule, and the stored discount codes that read like a new one.
+- 2a15d60: Payments: when a booking or an order is cancelled and its automatic refund is refused by the payment service, staff no longer read "Refunded automatically". That is said once the service has taken the refund. A refund it refuses, at once or days later, or that cannot be asked for, is listed as "Refund owed" with the service's reason, and the payment managers are told once. For a test payment, also one of a membership, they read that it was a test and that no money is owed. For an app that keeps its refunds as rows, a refund asked for a member's or a buyer's withdrawal is no longer asked a second time when its row is brought up to date.
+- 5995d84: The books' desk, for add-ons that reach a bookkeeping service: one company, confirmed by its name; accounts and tax codes for each line; switches that stay off until the owner turns them on; and what waits, was sent or needs a person. Two new permissions, "See what goes to the books" and "Match, send and leave out what goes to the books", and a built-in Bookkeeper role that holds both. The account that reaches the books may pass to another person: the managers are told. An entry that holds a row of the sample data, or one a rehearsal made, is stopped and names the row.
+- 2d9b6ee: A closed year of somebody's time off is deleted when its time is over, also when a notice or an e-mail was written about one of its requests. Until now that kept the year for good. The notice and the e-mail stay for their own time and no longer name the request. A year that can't be deleted no longer keeps the person's later years, and Record keeping lists it among what failed.
+- f07b7d9: The English words of an app or an add-on can be changed in Translations, with the shipped text beside your own, as in every other language. A business that serves in English could not reword a sentence before.
+- 2d9b6ee: The files of a row go with it when its time is over: a document or a recording an app keeps for a time was removed from the list, but its file stayed in the file store. It now goes to the bin, as the files of any deleted row do, and is gone for good when the bin is emptied. That holds when the server stops in the middle too: the next night finishes it. Files that earlier versions left behind are counted on Record keeping, and nothing deletes them by itself.
+- 6886ef4: A membership can be left with a month's notice once its first term is over. An app maps `"noticeMonths"` on its plans: a cancel then ends the membership that many months after it arrived, or with what is paid when that is sooner. Nothing more is charged, access ends on that day, and what was paid for the days after it goes back by itself; where the payment service refuses, the payment is marked "Refund owed" and the payment managers are told. The member's page, the cancel page's receipt and a recorded letter name the day and the sum. `"endsAt"` on the member row holds the day a cancelled membership ends. A plan without the column ends as before. What staff refunded earlier for another reason does not count against that sum, up to what the payment still holds; if they refund between the cancel and the day, the member and the payment managers are told the new sum. A charge in dispute waits until the bank has decided.
+- 60fd337: Payments: a refund that is owed is given once. When two people refund the same payment, at the same moment or one of them from a page opened earlier, one refund goes out and the other person is told that it was given already. The refund dialog starts with the sum that is owed and shows the last refund of the payment, so a second one for another reason stays possible. The payment service's reason for a refund it refused is now kept with what is owed on a purchase too, and staff are told once, not also of a failed refund.
+- 3261d01: A refund that is owed while the bank holds a dispute on its payment waits for the bank, and nobody is asked to pay it another way meanwhile. That holds for a withdrawal, a notice, a membership staff end, a cancelled order or booking and a pause fee.
+  
+  - The payment managers are told once, as it becomes owed: the sum, the day it is due by law where there is one, that the payment is disputed, and the two ways out. They are told again shortly before that day while the dispute is open. The member's mail says that the refund waits for the bank's decision.
+  - A dispute that is won sends the refund by itself. One that is lost settles it with what the bank gave back.
+  - Payments › Activity shows "Refund owed" beside "Disputed". The two are checked apart: a check on the dispute leaves the refund owed.
+  - Where a refund was marked as paid another way and the bank gives the money back as well, the payment managers are told that both were paid.
+  
+  What staff give back as they end a membership is written down before it ends, and the hourly run finishes an end or a refund that was cut short. The answers and the mails name the sum that was sent or is on its way.
+- f204fa9: An add-on's console pages can draw a map with a route and pins to move (`MapView`), take a signature (`SignaturePad`) and photos (`PhotoInput`), and send an offline queue's saves (`useQueueSession`). Signing out asks first while such a page still holds saves that were never sent. An add-on whose pages show maps says `"maps": true`, and its install asks whether maps are shown, as an app's does.
+- 4f3118f: **Points to check.** An app or an add-on can name what it decided for everybody and a lawyer or a tax adviser should look at in your country: how a sentence is worded, how long a period is, which tax it leaves out. Admin lists these points per app, those of your own country first, says whom to ask and links the text or the setting. Mark a point as checked with a name and a day; when an update changes it, it is open again and says who checked it before. A better wording can be suggested to the app’s publisher from your own browser; your server sends nothing. An app writes them as `points` in its manifest and needs Adminium 0.4.14.
+- 2f65237: A refund the payment service refuses when a membership is ended is owed, and is said to be. "Cancel now", a serious reason accepted and a letter that arrived late used to answer that the money was on its way, and the member's mail said the same. The answer, the mail and Payments › Activity now say that it is owed, and the people who manage payments are told, also when the service refuses it days later. A member who withdrew is told so in their mail too.
+  
+  "Refund owed" carries the sum and the payment service's own reason, such as the day to try again from. When a service refuses another action on a member, payment managers read its reason in the panel, and the server's log has it without names, addresses, account numbers or keys. The front desk and members are told only that it could not be done.
+- 68613ae: The TEST band in Payments says what "Remove sample data" does with the orders of a rehearsal: it takes them away, but keeps those typed on a staff screen and not paid for, unless you choose otherwise there.
+- e83f7d9: "Remove sample data" pressed while Adminium is still writing rows of the sample (a round of memberships, a timetable being made) takes all of it. Rows made or moved during the removal used to pass for records of your own, and kept every person and place they named. The removal now waits for the writing to end; when that takes longer than half a minute, the dialog says so and the rest goes by itself.
+- 3d6e094: What an app says it keeps for a time is deleted when the time is over, also when something still points at it. Until now the nightly deletion stopped at the first row that an e-mail or another record named, and that row and everything after it in the same record class stayed, every night. Now an e-mail or a record that only names the row lets go of it, in a table you made yourself too, rows that belong together go in the right order, and one row that has to stay no longer keeps the others. A kept record is kept whole: a payment the law keeps, a record that is kept longer, an answer that is not due yet, and whatever belongs to somebody on hold never lose their link. The row they point at stays, and Record keeping shows how many and because of which records. When the other record has a time of its own, the row goes after it; when it has none, the row would stay for ever, and whoever may change the period is told once.
+  
+  Nothing goes by surprise. What falls due day by day goes the same night. Rows that should have gone before are said a week ahead: the first night after this update, after a period is made shorter, or when old rows are read in. Whoever may change the period reads how many rows of what go on which day, and can keep them longer or place a hold until then. Only the rows that were said go on that day, it never moves, and there is at most one notice a week for each record class. What staff wrote about members who left is said first as well when more than a tenth of it, and more than five rows, would go in one night: a script that ended everybody's membership by mistake looks like that a month later. A record class one night is too short for is gone over in parts, and each night goes on where the last one stopped. A period the law asks for can't be made shorter. A hold counts from the moment it is placed, also during the night. The audit log says how many rows went and how many links were emptied, by table. A total that counted such rows is added up again, except in a record that is kept longer than they are.
+  
+  An e-mail in an app's own outbox never keeps a row, however long the outbox is kept: it keeps its words and lets go of the link.
+  
+  The server goes on answering while many rows go: they go a few at a time, for an hour a night at most. The first night makes a missing index on each link to such rows, on the tables Adminium made for an app. On SQLite that takes about a tenth of a second for each hundred thousand rows.
+- ae8fc77: Staff can change the plan of a member whom a payment service bills: the change is booked at the service for the next renewal, as the member's own change is. Before, it was always refused as if the service were away. Where the member must approve the change at the service (PayPal), nothing is booked and staff are told to ask them. A change taken back leaves the member at the price they pay, not at the plan's price of today, and previewing an upgrade no longer makes a price at the service.
+  
+  A member moved to a plan's new price is charged it from the day they were told, at a bank-debit service too. A payment add-on may say how many days before a renewal it makes its charge (`priceChangeLeadDays`, 3 to 28, else 3), and the new price reaches it that early, but never so early that a renewal before that day takes it. The member's price on record stays the old one until a period at the new one is paid. If a charge was already made at the old price, the day moves on to the next renewal, and the membership is no longer marked for a person to look at.
+- 3cc3339: A status page can ask for an answer. Whoever holds the link says yes or no to each line of an estimate, a cost plan or a proof, sees what it adds up to, and presses a button with the words a contract needs in their language. Adminium takes the answer only while everything the reader saw still stands, and keeps a record nobody else can write: what was agreed to, which version, when and how. A newer version, a second person or a day that has passed is said plainly. The page can also take a call request or a question, and link to the payment of what is due. Staff with the right note an answer given at the counter, on the phone or in a message.
+- 6ab16f0: An app or an add-on can give each repair, order or delivery a status page that its customer opens with a private link and no account. The page shows how far it is, the few values the package lists and the lines under it, in the reader's language and in the words the owner changed. One link can cover several things, such as the bikes of one visit, each with its own steps and price. Mails and texts carry the link, and staff can copy it, renew it or end it on the record. The link is handed out, by mail, text or copy, only while strangers can reach the server, and it goes only to the person the page names. A link ends by itself some days after the row is done, and with the person when they are erased or delete their own details, and personal data is shown only where the package says so and the owner is told at install.
+- Updated dependencies [43b869f]
+- Updated dependencies [214dc78]
+- Updated dependencies [2a15d60]
+- Updated dependencies [5995d84]
+- Updated dependencies [2d9b6ee]
+- Updated dependencies [6886ef4]
+- Updated dependencies [60fd337]
+- Updated dependencies [ba2ca2e]
+- Updated dependencies [3261d01]
+- Updated dependencies [f204fa9]
+- Updated dependencies [2f65237]
+- Updated dependencies [68613ae]
+- Updated dependencies [e83f7d9]
+- Updated dependencies [3d6e094]
+- Updated dependencies [ae8fc77]
+- Updated dependencies [3cc3339]
+- Updated dependencies [6ab16f0]
+- Updated dependencies [a66cf6a]
+- Updated dependencies [59c8013]
+  - @adminium/add-on-contracts@0.4.14
+  - @adminium/i18n@0.4.14
+  - @adminium/legal-kit@0.4.14
+  - @adminium/widgets@0.4.14
+  - @adminium/charts@0.4.14
+  - @adminium/engine@0.4.14
+  - @adminium/site@0.4.14
+  - @adminium/tokens@0.4.14
+  - @adminium/ui@0.4.14
+
 ## 0.4.13
 
 ### Patch Changes

@@ -1,5 +1,70 @@
 # @adminium/desktop
 
+## 0.4.14
+
+### Patch Changes
+
+- Updated dependencies [191b967]
+- Updated dependencies [d0e62e5]
+- Updated dependencies [b2cf56b]
+- Updated dependencies [6c0f473]
+- Updated dependencies
+- Updated dependencies [ceef59f]
+- Updated dependencies [7889f7d]
+- Updated dependencies [d52be34]
+- Updated dependencies [b63ed17]
+- Updated dependencies [4ea9558]
+- Updated dependencies [214dc78]
+- Updated dependencies [2a15d60]
+- Updated dependencies [42e4c6c]
+- Updated dependencies [799446f]
+- Updated dependencies [5995d84]
+- Updated dependencies [2c03bf0]
+- Updated dependencies [6886ef4]
+- Updated dependencies [2d9b6ee]
+- Updated dependencies [d105bc2]
+- Updated dependencies [79bb9fe]
+- Updated dependencies [d535b06]
+- Updated dependencies [7136026]
+- Updated dependencies [2d9b6ee]
+- Updated dependencies [6886ef4]
+- Updated dependencies [6886ef4]
+- Updated dependencies [414cd85]
+- Updated dependencies [024df99]
+- Updated dependencies [89d7ad1]
+- Updated dependencies [c9f90e4]
+- Updated dependencies [6886ef4]
+- Updated dependencies [6886ef4]
+- Updated dependencies [0cd1315]
+- Updated dependencies [1c5efd2]
+- Updated dependencies [513231f]
+- Updated dependencies [60fd337]
+- Updated dependencies [ba2ca2e]
+- Updated dependencies [3261d01]
+- Updated dependencies [6886ef4]
+- Updated dependencies [0599399]
+- Updated dependencies [f204fa9]
+- Updated dependencies [4f3118f]
+- Updated dependencies [e7ab0f8]
+- Updated dependencies [6886ef4]
+- Updated dependencies [2f65237]
+- Updated dependencies [d9632f8]
+- Updated dependencies [e83f7d9]
+- Updated dependencies [148fc0c]
+- Updated dependencies [3d6e094]
+- Updated dependencies [6886ef4]
+- Updated dependencies [ae8fc77]
+- Updated dependencies [6886ef4]
+- Updated dependencies [3cc3339]
+- Updated dependencies [2bf8f1d]
+- Updated dependencies [6ab16f0]
+- Updated dependencies [a66cf6a]
+- Updated dependencies [59c8013]
+  - @adminium/server@0.4.14
+  - @adminium/adapter-postgres@0.4.14
+  - @adminium/adapter-mysql@0.4.14
+  - @adminium/adapter-sqlite@0.4.14
+
 ## 0.4.13
 
 ### Patch Changes
