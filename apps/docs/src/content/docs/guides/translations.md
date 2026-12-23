@@ -61,7 +61,7 @@ unless one has its own) and each install, with how many edits it has and **Copy 
 ### English
 
 If your business works in English, an app's or an add-on's English is yours to change like any other language. From
-Adminium 0.4.12 its page lists English first, "your wording wins": **Open** it, and each word shows what the package
+Adminium 0.4.13 its page lists English first, "your wording wins": **Open** it, and each word shows what the package
 ships beside your own. **Reset** brings the shipped word back.
 
 - What you change is shown to people reading in English. The other languages keep their own words.

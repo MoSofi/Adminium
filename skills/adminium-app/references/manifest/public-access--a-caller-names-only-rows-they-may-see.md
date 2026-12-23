@@ -5,7 +5,7 @@
 ### A caller names only rows they may see
 
 A row a caller writes often points at another one: the post they report, the course they enrol on.
-In an app whose `minAdminiumVersion` is 0.4.12 or later, every such value is a row that an entry
+In an app whose `minAdminiumVersion` is 0.4.13 or later, every such value is a row that an entry
 with `GET` on the same key shows this caller: its `filters`, whose rows it lists (`claimedBy`,
 `heldBy`), its parent (`visibleWith`) and what it is open for (`holds`) are all asked. This holds for
 a create, a change, a replace and a batch, and there is no word to write for it.

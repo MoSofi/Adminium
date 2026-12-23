@@ -21,7 +21,7 @@ describe('forget.choices', () => {
   it('is taken, with its floor', () => {
     expect(said()).toBe('');
     expect(installFloorWords(forgetChoicesApp()).map((one) => one.word)).toContain('publicAccess.forget.choices');
-    expect(said((_, doc) => ((doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.10'))).toContain('"publicAccess.forget.choices" is read by Adminium 0.4.12 and later');
+    expect(said((_, doc) => ((doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.10'))).toContain('"publicAccess.forget.choices" is read by Adminium 0.4.13 and later');
   });
 
   it('offers two to four answers, each about the same tables', () => {

@@ -51,7 +51,7 @@ Some of these have a guide of their own:
   app's public pages (from 0.3.43).
 - [Filters, search and sort on public lists](https://docs.adminium.dev/guides/apps/shopper-lists/): what a shopper may
   filter, search, sort and count on a list anyone reads, and filter through another list (from
-  0.3.68), and what a signed-in member may on theirs (from 0.4.12).
+  0.3.68), and what a signed-in member may on theirs (from 0.4.13).
 - [Customer reviews](https://docs.adminium.dev/guides/apps/reviews/): a `review` word on the table of the rows customers review,
   kept by an add-on, with totals Adminium keeps (from 0.3.68).
 - [Quizzes](https://docs.adminium.dev/guides/apps/quizzes/): a `quiz` word on an attempts table, a key Adminium keeps, goes

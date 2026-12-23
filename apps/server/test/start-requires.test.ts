@@ -19,13 +19,13 @@ import { createPayableSources } from '../src/payments/payables.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { openFamily, type Family } from './memberships-family.helpers.js';
 
-vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.12' }));
+vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.13' }));
 
 const LEGAL = { version: '2027-01', earlyStart: true };
 const REFUSED = { error: { code: 'PUBLIC_MEMBERSHIP_REFUSED', params: { reason: 'not-admitted' } } };
 
 const asking = (doc: Doc): void => {
-  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.12';
+  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.13';
   (doc['memberships'] as Doc[])[0]!['startRequires'] = { table: 'admissions', by: 'person_id', where: [{ column: 'let_in_at', notAfter: 'now' }, { column: 'state', in: ['active'] }] };
   (doc['requiredSchema'] as { tables: Doc[] }).tables.push({
     ref: 'admissions',

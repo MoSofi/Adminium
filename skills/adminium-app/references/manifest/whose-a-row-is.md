@@ -55,7 +55,7 @@ for. Each staff column a way names, and each link a `via` follows, should be fir
 table's [`indexes`](https://docs.adminium.dev/reference/manifest/#tables): a limited list is as fast as an unlimited one with the index, and
 several times slower without it.
 
-**On an add-on's table** the same words are read from Adminium 0.4.12 (`compatibility.minAdminiumVersion`):
+**On an add-on's table** the same words are read from Adminium 0.4.13 (`compatibility.minAdminiumVersion`):
 a staff column, `belongs` with every way above, and `rows` in the add-on's own roles. A way names the
 add-on's own tables and nothing of an app's; `private`, `access` and `readLog` stay an app's. See
 [Rows that are somebody's](https://docs.adminium.dev/guides/add-ons-with-tables/#rows-that-are-somebodys).

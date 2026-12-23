@@ -7,7 +7,7 @@ people who set up payments are told. Answer the dispute in the Stripe or PayPal 
 is open, the payment cannot be refunded.
 
 A refund that becomes owed meanwhile (a cancelled booking, a purchase withdrawn from) waits for the
-bank, and Activity shows it beside the dispute (from Adminium 0.4.12). Do not pay it another way: if the
+bank, and Activity shows it beside the dispute (from Adminium 0.4.13). Do not pay it another way: if the
 dispute is won, Adminium sends it by itself; if it is lost, the bank has given the money back. If somebody
 marked it as paid another way and the bank gives the money back as well, the people who set up payments
 are told that both were paid.

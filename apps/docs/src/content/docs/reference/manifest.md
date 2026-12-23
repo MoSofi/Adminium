@@ -1162,14 +1162,14 @@ Up to 50,000 rows follow one changed row, all in its own save: nobody reads some
 others not. When each of them works out a value of its own from what it takes (an amount from its own
 quantity), the most is 10,000, since each is then written by itself. More refuse the whole write,
 `409` `FOLLOW_TOO_MANY` (`details.table`, `details.count`), rather than leave some behind; somebody who may
-not read the followers is told only that they are too many. Before Adminium 0.4.12 the most was 500.
+not read the followers is told only that they are too many. Before Adminium 0.4.13 the most was 500.
 
 While they are written, anyone who saves one of those rows waits; reading, and saving any other row,
 does not. On a database next to the server, 50,000 rows that take the same value need one to two
 seconds, and 10,000 with a value each about two. A slower or distant one needs more. On SQLite, which
 runs inside the server, everybody waits while they are written: for so many rows, some seconds.
 
-Since Adminium 0.4.12 the rows of a bulk edit or a public batch and what follows them are one save
+Since Adminium 0.4.13 the rows of a bulk edit or a public batch and what follows them are one save
 too, so both numbers hold for all of its rows together. Past them it is refused, `409`
 `FOLLOW_TOO_MANY`, with how many rows follow, and changes nothing: change fewer rows at once. Each
 line of an import is a save of its own. An undo is one save too: where what follows cannot be brought
@@ -3195,7 +3195,7 @@ once somebody has answered, no later install asks again. Needs Adminium 0.3.28.
 
 An add-on whose pages use the [`MapView` part](/guides/add-ons-with-tables/#on-a-phone) says
 `"maps": true` at the top of its own manifest, and its install check asks the same question, on
-its own or as one of the add-ons an app brings. Needs Adminium 0.4.12.
+its own or as one of the add-ons an app brings. Needs Adminium 0.4.13.
 
 Until somebody answers, maps are shown: the core's own map widget works on a fresh install. The
 answer is changed in **Settings → Maps**, and the operator can switch maps off for the install
@@ -3792,7 +3792,7 @@ for. Each staff column a way names, and each link a `via` follows, should be fir
 table's [`indexes`](#tables): a limited list is as fast as an unlimited one with the index, and
 several times slower without it.
 
-**On an add-on's table** the same words are read from Adminium 0.4.12 (`compatibility.minAdminiumVersion`):
+**On an add-on's table** the same words are read from Adminium 0.4.13 (`compatibility.minAdminiumVersion`):
 a staff column, `belongs` with every way above, and `rows` in the add-on's own roles. A way names the
 add-on's own tables and nothing of an app's; `private`, `access` and `readLog` stay an app's. See
 [Rows that are somebody's](/guides/add-ons-with-tables/#rows-that-are-somebodys).
@@ -4136,7 +4136,7 @@ A manifest cannot know the real table names or page ids, so it grants through pl
 | `privacy:@:people` | Find, download and erase a person's data, on the dashboard's privacy page (`/studio/privacy?tab=person`). See below. Needs Adminium 0.3.47. |
 | `legal:@:edit` | Write and publish this install's own [legal texts](#legal-texts) and its business identity, in Admin → Legal texts (`/studio/legal`); never another install's, and never the server's own set, which needs the privacy settings permission. Only an app's role, and only in an app with a `legal` block. The install check names each role that holds it, and an update that gives it to a role asks first. Needs Adminium 0.3.86. |
 | `holds:@:enrol` | Make the rows a public entry's [`holds`](/guides/apps/course-gates/#enrolling-the-source-door) reads (an enrolment, a credit, an accepted application, a class place), and move the columns it reads, from the dashboard, a bulk edit, an undo or an import. Without it such a write answers `403`. Only an app's role, and only in an app with an entry that holds by `rows`. Needs Adminium 0.4.0-rc.16. |
-| `answers:@:note` | Note an answer a customer gave in person to something a [status page](#answers) asks. The role also reads all of that page and may change its row. Only an app's role, and only in an app with a page that has `answers`. Needs Adminium 0.4.12. |
+| `answers:@:note` | Note an answer a customer gave in person to something a [status page](#answers) asks. The role also reads all of that page and may change its row. Only an app's role, and only in an app with a page that has `answers`. Needs Adminium 0.4.13. |
 
 `privacy:@:people` is given as the console key `system:privacy:people`: the role may search what
 the app keeps about one e-mail address, download it for the person, and erase them, past every
@@ -4313,7 +4313,7 @@ A driver of the app then reads the stops of their own runs, on every door, whate
 stop is somebody's. `via`, `notThrough` and `listedWhile` name a link or a listing inside the add-on and are
 taken only in the add-on's own roles. An add-on that does not say whose its rows are gives such an entry
 nothing: the role holds no row of the table, never all of them, and the install check says so
-(`skipped: "no-people"`). Needs Adminium 0.4.12.
+(`skipped: "no-people"`). Needs Adminium 0.4.13.
 
 A reach on an add-on's table may also go **through the app's own rows** (`host`): the rows the app's rows
 link to, of those the person reaches. `host.table` is one of the app's tables and `host.column` its
@@ -4771,7 +4771,7 @@ message, however large the table: 5000 are written in one look, and the next min
 none of `due`, `batchMinutes`, `holdSeconds` and `repeatBy`. Needs Adminium 0.4.0-rc.19 (the word
 `outbox.every`).
 
-From Adminium 0.4.12 (the word `outbox.everySetting`) `day` and `at` may each be read from the app's settings row, so the
+From Adminium 0.4.13 (the word `outbox.everySetting`) `day` and `at` may each be read from the app's settings row, so the
 business picks them: `"day": { "setting": { "table": "settings", "column": "weekly_day" } }`, an enum column of the seven
 days, and `"at": { "setting": { … } }`, a text column holding `08:00`. A setting that is empty or cannot be read sends
 none. A day or a time changed after this week's message went does not send that week's again.
@@ -4779,7 +4779,7 @@ none. A day or a time changed after this week's message went does not send that 
 #### Mail that holds only what its reader may read
 
 A mail reads the database itself, so it can print what a page would refuse: a post of a group the reader has left, a
-draft hidden a minute ago. From Adminium 0.4.12 a producer and a list are judged by a public entry, as the page is.
+draft hidden a minute ago. From Adminium 0.4.13 a producer and a list are judged by a public entry, as the page is.
 
 ```json
 "publicAccess": [{ "table": "comments", "name": "answers", "methods": ["GET"], "level": "verified",
@@ -4880,7 +4880,7 @@ A producer may also say:
 |---|---|
 | `hold` | `true`: its rows are written `held` and sent only once a person approves one. See [Held messages](#held-messages). |
 | `dailyCap` | 1–10,000: the most messages of this kind one install lets go in a day, on the venue's clock, from Adminium 0.3.86 (a receipt anyone may ask for by typing an address). Past it the message is still written, `held`, its `error` saying "Not sent: the daily limit for this message is reached", and goes once a person releases it (held → queued). What the visitor is answered does not change. The outbox's status column offers `held`. |
-| `due` | `{ "date", "days", "at"? }`: when the message comes due, `days` after `date` (a `date` or `timestamptz` of the row it is about), at `at` (`"HH:MM"`, 09:00 by default) on the venue's clock. Not on a `before` producer, which is due by its lead. Since Adminium 0.4.12, when `date` is a time [counted before another](#moments) (`minus`: the evening before a show) and that day has come, a waiting message is held back instead of going late, unless a person queued it or it asks for a payment (a `dropWhen` with the reason `paid`). Is the date moved ahead again (it was typed wrong), the message is timed by it; otherwise it is skipped as `no-longer-needed` once the day after it was due is over. |
+| `due` | `{ "date", "days", "at"? }`: when the message comes due, `days` after `date` (a `date` or `timestamptz` of the row it is about), at `at` (`"HH:MM"`, 09:00 by default) on the venue's clock. Not on a `before` producer, which is due by its lead. Since Adminium 0.4.13, when `date` is a time [counted before another](#moments) (`minus`: the evening before a show) and that day has come, a waiting message is held back instead of going late, unless a person queued it or it asks for a payment (a `dropWhen` with the reason `paid`). Is the date moved ahead again (it was typed wrong), the message is timed by it; otherwise it is skipped as `no-longer-needed` once the day after it was due is over. |
 | `supersede` | A group name (kebab-case, up to 40 characters). When a message of the group comes due for a row, the earlier ones not yet sent are skipped as overtaken, so an invoice never has two reminders ready at once. Needs `due`. |
 | `dropWhen` | 1–4 conditions on the row the message is about: `{ "column", <one test>, "reason" }`, the test being `eq`, `in`, `isNull`, `lte` or `gte`. While one holds, its waiting messages are skipped with the `reason`: `paid`, `void` or `no-longer-needed`. Only a message that waits (`hold`, or `due`) can be dropped. |
 | `recipient` | `{ "setting" }`: send to the address a setting holds (a studio's own `reply_to`), never to the person the row links. The setting is `{ "table", "column" }` of the settings row, or `{ "addOn", "setting" }` of a required add-on, or of one the producer's part needs (see [An add-on a part needs](#an-add-on-a-part-needs-in-the-outbox)). Or `{ "column", "name"?, "language"? }`: send to the address a `text` column of the producing row holds (the friend a ticket is offered to), with that row's `name` column as the name and its `language` column as the message's language. |
@@ -5468,7 +5468,7 @@ answer is audited. An API key never reads or answers a conversation.
 `statusPages` gives each row of a table a page that whoever holds the row's private link opens, with
 no account ("is my bike ready?"). Adminium draws and serves it, for an app and an add-on alike. See
 [A status page by private link](/guides/apps/status-pages/) for an example and for what staff do
-with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.12" }`.
+with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.13" }`.
 
 | Field | Meaning |
 | --- | --- |
@@ -5979,7 +5979,7 @@ rows and a copy that found nothing was never tried again.
 
 `points` lists what an app or an add-on decided for everybody and a business should have checked in its own country: a
 wording, a period, a tax left out. The owner reads them in **Admin → Points to check** and marks each one as checked.
-Nothing waits for a mark. In an app folder it is its own part, `points.json`. Needs Adminium 0.4.12 (the word
+Nothing waits for a mark. In an app folder it is its own part, `points.json`. Needs Adminium 0.4.13 (the word
 `points`). See [Points to check](/guides/points-to-check/) for what the owner sees and how to write one.
 
 ```json
@@ -6207,7 +6207,7 @@ the update's check, which sends `"publicAccess": true` to `POST /api/v1/apps/{ke
 | `withhold` | no | Columns left out of a row for some readers. See [Withheld columns](#withheld-columns). |
 | `limits` | no | Limits on a change a guest makes. See [Limits on a guest's change](#limits-on-a-guests-change). |
 | `unlockBy` | no | Rows readable only with a code that unlocks them. See [Codes that unlock rows](#codes-that-unlock-rows). |
-| `pictures` | no | 1–6 image columns any visitor may see (1–4 before Adminium 0.3.91), or, on an entry read at level `verified`, signed-in people alone (from 0.4.12). See [Pictures](#pictures). |
+| `pictures` | no | 1–6 image columns any visitor may see (1–4 before Adminium 0.3.91), or, on an entry read at level `verified`, signed-in people alone (from 0.4.13). See [Pictures](#pictures). |
 | `assets` | no | 1–8 file columns of product assets (models, fonts, SVG pieces) any visitor's browser may load. See [Assets](#assets). Needs Adminium 0.3.43. |
 | `media` | no | 1–8 file columns of films, recordings and captions a page plays by a signed link: a signed-in person's on an entry with a claim, anyone's on one that only reads. See [Media](#media). Needs Adminium 0.4.0-rc.16. |
 | `everySurface` | no | `true`: the entry answers on every [customer surface](/guides/apps/building-a-side/#which-customer-surface-it-is) of the install, whatever its audience and on one switched off. For what a shop must keep reachable for everyone: its legal pages and the form to cancel a contract. |
@@ -6475,7 +6475,7 @@ lines stay as hidden as the draft.
 | `table` | The parent's table. Exactly one other entry on the same key reads it with `GET`: that entry is the parent. |
 | `via` | This table's foreign key to the parent, or the parent's foreign key to this table. |
 | `entry` | The parent's `name`, when more than one entry on the key reads `table` (a catalogue anyone reads beside the courses a person holds). Needs Adminium 0.4.0-rc.19. |
-| `holds` | `true`: the parent's own `holds` is asked too. See [below](#rows-seen-only-with-a-parent-open-to-holders). Needs Adminium 0.4.12. |
+| `holds` | `true`: the parent's own `holds` is asked too. See [below](#rows-seen-only-with-a-parent-open-to-holders). Needs Adminium 0.4.13. |
 
 A row is reached only where the parent entry reaches the row it belongs to, with the parent's
 filters and claim. An entry may be at most two steps from the entry its person claims (a
@@ -6494,7 +6494,7 @@ reads writes nothing, so it does not count.
 #### Rows seen only with a parent open to holders
 
 A parent's filters and claim always count for its children. Its `holds` counts only where the child
-says so, with `"holds": true` (from 0.4.12):
+says so, with `"holds": true` (from 0.4.13):
 
 ```json
 { "table": "posts", "name": "feed", "methods": ["GET"], "level": "verified",
@@ -6639,7 +6639,7 @@ to a create, and not to a row visible with a parent.
 ### A caller names only rows they may see
 
 A row a caller writes often points at another one: the post they report, the course they enrol on.
-In an app whose `minAdminiumVersion` is 0.4.12 or later, every such value is a row that an entry
+In an app whose `minAdminiumVersion` is 0.4.13 or later, every such value is a row that an entry
 with `GET` on the same key shows this caller: its `filters`, whose rows it lists (`claimedBy`,
 `heldBy`), its parent (`visibleWith`) and what it is open for (`holds`) are all asked. This holds for
 a create, a change, a replace and a batch, and there is no word to write for it.
@@ -6885,7 +6885,7 @@ stays as it is. A table with `keep` stays whole. The rows are written directly: 
 booking is judged again, and no mail or rule runs. The manifest is refused when no copy of the person
 has a `via`.
 
-`choices` (Adminium 0.4.12 or later) lets the person say what becomes of what they made: 2–4 answers
+`choices` (Adminium 0.4.13 or later) lets the person say what becomes of what they made: 2–4 answers
 by name (`a–z`, digits, `-`, `_`), each a list of 1–12 tables. The delete takes `{ "choice": "<name>" }`
 and is refused without one (`400` `PUBLIC_FORGET_CHOICE`). See
 [what becomes of what they made](/guides/apps/identity-and-own-links/#what-becomes-of-what-they-made).
@@ -7060,7 +7060,7 @@ There a column may also be `json` with a `file` rule that takes only pictures (t
 
 The page asks `POST /api/v1/public/picture-links/{ref}` for addresses, each also in a small size.
 See [Pictures only members see](/guides/apps/public-pictures/#pictures-only-members-see). Needs
-Adminium 0.4.12.
+Adminium 0.4.13.
 
 ### Guests' uploads
 
@@ -7198,7 +7198,7 @@ file the column of that row names, read as `GET /public/files` reads it. The rep
 the player's source on the API's origin; it lasts the film's length and half an hour (three hours
 when its length is unknown), and is refused once the session ends, the key is revoked, the entry
 stops playing the column, the person may no longer read the row (a membership that ended, a row
-hidden; from 0.4.12) or the file leaves the row. A link the player is refused for (`410
+hidden; from 0.4.13) or the file leaves the row. A link the player is refused for (`410
 PUBLIC_MEDIA_EXPIRED`, `401 PUBLIC_MEDIA_SESSION_ENDED`) is asked for again, and played from the
 second it reached. The page keeps a person's place with `PUT /public/media/positions` every half
 minute or so, and reads it back with `GET /public/media/positions`. See
@@ -7267,7 +7267,7 @@ the manifest names.
 
 ### Limits on what one person makes
 
-`perPerson` limits how many rows one signed-in person makes through an entry (from 0.4.12):
+`perPerson` limits how many rows one signed-in person makes through an entry (from 0.4.13):
 
 ```json
 { "table": "posts", "methods": ["GET", "POST"], "level": "verified",
@@ -8306,7 +8306,7 @@ What Adminium guards in the payments table, whoever writes (staff, an API key, t
 | Field | Rule |
 |---|---|
 | `handWays` | The ways this business records money by hand, each once: `bank-transfer`, `cash`, `card` (its own terminal), `cheque`, `other`, `till-receipt` (paid at its own till; the receipt's number is needed). Everything on the install that records money by hand then takes these and no other. Where the payments table's method column is a choice, `payments.method.values` names the word for each. See [Ways staff may record by hand](/guides/take-payments/#ways-staff-may-record-by-hand). Needs Adminium 0.4.9. |
-| `payables` | Up to 16 payable tables, each once: `table`; `amount: { "column", "unit"? }` (`units` or `minor`); `currency` as `{ "column" }`, `{ "fixed": "EUR" }` or `{ "connection": true }`; `due: { "column" }`; `payments` as `{ "kind": "kept" }` (Adminium keeps them) or the table's own payments table, column by column (then `due` is required); and optionally `label`, `status: { "column", "paid", "refunded"?, "from"?, "refundedFrom"?, "set"? }`, `customerEmail`, `customerCountry` and up to 50 `pageFields`. Every column is one of that table's. `currency` may also be `{ "setting": { "table", "column" } }`, a text column of the app's one-row settings table. The payments table may leave out `date` when it names `paidAt` (the moment), and names `provider`, `approvalCode`, `last4` and `currency` columns, which Adminium fills on a payment taken online (a payment recorded by hand fills them as its person writes them: what is guarded is listed above). `status.from` lists the states a payment moves a row to `paid` from (`["paying"]`); a row in any other state keeps its state. `status.set` (Adminium 0.3.62 and later) names up to 4 more columns of the record, with fixed values, that a payment made on the pay page writes in the same write as its move to `paid` — a ticket order's `{ "paid_method": "online" }`; a payment recorded by hand, or taken on a card reader, writes none of them. Only plain columns of the payable's own table: never the state column, the amount, the balance, the currency, a money column, a key or a link. Also: `payableWhen` (1–8 conditions on the row, the `requires` grammar: outside them there is no link and no checkout), `returnTo` (a path on the app's customer side, no query and no fragment), `receipt` (`app` or `engine`, the default: who mails the receipt of a live payment. Say `app` where your own email about the payment is the receipt: then the buyer gets one, not two. Adminium leaves its own out only for a payment your outbox has a message about: an `onChange` producer on the move to `status.paid`, or an `onCreate` one on the payments table. Adminium's goes when there is none, or when yours is switched off, has no address, or is skipped or fails; until Adminium 0.4.12, it went as well as yours), `onlyOnline` (the pay page offers no way to pay by hand) and `instantOnly` (`true`, or `{ "where": [...] }`: only ways that settle at once). And `withdraw` (Adminium 0.4.4, the word `payments.withdraw`): a buyer withdraws from their own purchase online, `{ "table", "link", "within": { "days", "from" }, "refund", "kept"?, "noRight"?: { "column", "filled": true }, "state": { "column", "to" } }` — see [A buyer's withdrawal](#a-buyers-withdrawal). An invoice built on the Invoices shape at version 2 or later is `{ "table", "shape": true }` with only `returnTo`, `receipt` and `onlyOnline`. |
+| `payables` | Up to 16 payable tables, each once: `table`; `amount: { "column", "unit"? }` (`units` or `minor`); `currency` as `{ "column" }`, `{ "fixed": "EUR" }` or `{ "connection": true }`; `due: { "column" }`; `payments` as `{ "kind": "kept" }` (Adminium keeps them) or the table's own payments table, column by column (then `due` is required); and optionally `label`, `status: { "column", "paid", "refunded"?, "from"?, "refundedFrom"?, "set"? }`, `customerEmail`, `customerCountry` and up to 50 `pageFields`. Every column is one of that table's. `currency` may also be `{ "setting": { "table", "column" } }`, a text column of the app's one-row settings table. The payments table may leave out `date` when it names `paidAt` (the moment), and names `provider`, `approvalCode`, `last4` and `currency` columns, which Adminium fills on a payment taken online (a payment recorded by hand fills them as its person writes them: what is guarded is listed above). `status.from` lists the states a payment moves a row to `paid` from (`["paying"]`); a row in any other state keeps its state. `status.set` (Adminium 0.3.62 and later) names up to 4 more columns of the record, with fixed values, that a payment made on the pay page writes in the same write as its move to `paid` — a ticket order's `{ "paid_method": "online" }`; a payment recorded by hand, or taken on a card reader, writes none of them. Only plain columns of the payable's own table: never the state column, the amount, the balance, the currency, a money column, a key or a link. Also: `payableWhen` (1–8 conditions on the row, the `requires` grammar: outside them there is no link and no checkout), `returnTo` (a path on the app's customer side, no query and no fragment), `receipt` (`app` or `engine`, the default: who mails the receipt of a live payment. Say `app` where your own email about the payment is the receipt: then the buyer gets one, not two. Adminium leaves its own out only for a payment your outbox has a message about: an `onChange` producer on the move to `status.paid`, or an `onCreate` one on the payments table. Adminium's goes when there is none, or when yours is switched off, has no address, or is skipped or fails; until Adminium 0.4.13, it went as well as yours), `onlyOnline` (the pay page offers no way to pay by hand) and `instantOnly` (`true`, or `{ "where": [...] }`: only ways that settle at once). And `withdraw` (Adminium 0.4.4, the word `payments.withdraw`): a buyer withdraws from their own purchase online, `{ "table", "link", "within": { "days", "from" }, "refund", "kept"?, "noRight"?: { "column", "filled": true }, "state": { "column", "to" } }` — see [A buyer's withdrawal](#a-buyers-withdrawal). An invoice built on the Invoices shape at version 2 or later is `{ "table", "shape": true }` with only `returnTo`, `receipt` and `onlyOnline`. |
 | `payments.country`, `payments.fee` | Adminium 0.4.0-rc.17 and later (plan 92 LA16). Columns of the payments table Adminium fills on a payment taken online with what the payment service says: `country`, the two-letter country it knows the payer by (a card's issuing country, a PayPal account's), a third party's word on where the buyer is for EU VAT, never typed by the buyer; `fee`, what the service kept, in the amount's unit, written when it is in the payment's currency. Either may stay empty: a service that does not say. |
 | `payments.receipt` | A column of the payments table for the number of the till receipt a payment recorded by hand names (`till-receipt`). Without it, the number goes in `reference`. Needs Adminium 0.4.9. |
 | `payments.events` | Adminium 0.4.0-rc.17 and later (plan 92 LA21). `{ "table", "payment", "ref", "kind", "amount", "at", "currency"?, "source"? }`: a table of the app's own where Adminium writes one row for each refund done (`refund`) or undone (`refund_undone`) and each dispute opened (`dispute_opened`), won (`dispute_won`) or lost (`dispute_lost`) on a payment taken online and recorded in the payments table. `payment` links to the payments table; `ref` is a unique text column (Adminium's key: each event is written once, however often a payment's record follows); `kind` holds the five kinds (an enum lists them all); `amount` is in the amount's unit; `at` is a `timestamptz`, when the money moved (a refund as the payment service dates it, else when its event was made, else when it succeeded; a dispute when it opened and when it closed); `source` says who sent a refund (`staff`, `member`, `app`, `auto`, `provider` for one made in the service's dashboard). A lost dispute's money is its own event, never a refund too. The rows are written as a payment's and told to the app's outbox, rules and postings as every write is, so an add-on's ledger posts dated lines from them. No public entry writes the table. A test payment writes none. |
@@ -8354,7 +8354,7 @@ theirs to settle: the buyer is told `already`. A refusal is `409 PUBLIC_WITHDRAW
 `window` (past the days), `no-right`, `not-paid` or `already`; somebody else's purchase is not there (`404`). Needs
 Adminium 0.4.4.
 
-Once the withdrawal row is there, the rest follows (Adminium 0.4.12). Is the server stopped or the write cut off
+Once the withdrawal row is there, the rest follows (Adminium 0.4.13). Is the server stopped or the write cut off
 halfway, the buyer's next ask finishes it, or Adminium does by itself within a few minutes: the purchase moves, and the
 refund is asked for once. A purchase paid in parts online is given back payment by payment. Where it cannot be finished
 (the app's rules refuse the move, the purchase was moved elsewhere meanwhile, the refund is refused), the payment is

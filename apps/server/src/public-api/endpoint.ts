@@ -443,7 +443,7 @@ export const publicEndpointDefinitionSchema = z
       })
       .strict()
       .optional(),
-    /** A plain create and a change name only rows their caller may see: what an app written for 0.4.12 or later gets. */
+    /** A plain create and a change name only rows their caller may see: what an app written for 0.4.13 or later gets. */
     names_shown: z.literal(true).optional(),
     /** How many rows one signed-in person makes in an hour and in a day. */
     per_person: z.object({ hour: z.number().int().min(1).max(1000).optional(), day: z.number().int().min(1).max(5000).optional() }).strict().optional(),

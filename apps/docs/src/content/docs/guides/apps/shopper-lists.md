@@ -25,7 +25,7 @@ refused.
 ```
 
 These words need Adminium 0.3.68 or later: set `compatibility.minAdminiumVersion` to it. On a
-[member's list](#a-members-list) they need 0.4.12.
+[member's list](#a-members-list) they need 0.4.13.
 
 ## Which lists may say them
 
