@@ -4,9 +4,9 @@
  * on every engine: the first night after an update that can delete them at
  * last, after the period was made shorter, or when old rows were brought in.
  * What falls due day by day goes that night, without a word (`retention-week`
- * has the ways round that week). Then the night
- * itself: it ends when its time is over and goes on the next, it lets others
- * have their turn, and it indexes the links it follows.
+ * has the ways round that week). Then the night itself: it ends when its time
+ * is over and goes on the next, it lets others have their turn, and it indexes
+ * the links it follows.
  */
 import { holdsRepo, NO_HELD_KEYS, settingsRepo, type SweepClasses } from '@adminium/meta';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
