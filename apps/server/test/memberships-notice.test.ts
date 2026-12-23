@@ -481,8 +481,9 @@ for (const engine of META_ENGINES) {
       await run();
       expect(await w.get(held.id)).toMatchObject({ status: 'ended', withdrawal: 'notice' });
       expect(asked).toEqual([]);
-      expect((await paymentAttemptsRepo(w.meta).byId(id))!.problem, 'nobody is asked to pay it by hand').toBeNull();
-      expect(await told()).toEqual([]);
+      expect((await paymentAttemptsRepo(w.meta).byId(id))!.problem, 'it is owed, and waits').toMatchObject({ code: 'REFUND_OWED', amount: '137.42', waits: true });
+      expect(await told()).toHaveLength(1);
+      expect((await told())[0]!.body).toMatch(/disput/);
       await dispute('closed', 'won');
       expect(await withdrawnChargePaid(money(), id)).toBe('asked');
       expect(asked.map((ask) => ask.amount)).toEqual(['137.42']);

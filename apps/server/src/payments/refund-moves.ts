@@ -54,7 +54,7 @@ import { writeStores } from '../crud/write-stores.js';
 import { sampleListsNaming } from '../apps/sample-ledger.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { askAppRefund } from './app-refunds.js';
-import { markOwed, markedSince, REFUND_OWED } from './owed.js';
+import { bankDecides, isMarked, markOwed, markedSince, REFUND_OWED, serviceSaid, waitedFor } from './owed.js';
 import { rowKeyOf } from './payables.js';
 import { AUTO_REFUND_MARK, givesBackByItself, refundableOf, requestRefund, tellGivenByItself, type RefundDeps, type StillToGive } from './refunds.js';
 import { enterOf } from './sample-money.js';
@@ -175,31 +175,61 @@ const autoMark = (attemptId: string): string => `${AUTO_REFUND_MARK}${attemptId}
 export async function autoRefundOwed(deps: Pick<RefundDeps, 'meta' | 'notices' | 'now'>, attemptId: string, refund: RefundRow | null, why: string | null = null): Promise<void> {
   await markOwed(deps, attemptId, {
     // With no refund on record it may be tried again and again: owed is owed, looked at by a person or not.
-    marked: (attempt) => (refund === null ? attempt.problem?.code === REFUND_OWED : markedSince(attempt, refund.createdAt)),
+    marked: (attempt) => (refund === null ? isMarked(attempt) : markedSince(attempt, refund.createdAt)),
     amount: async (_held, attempt) => refund?.amount ?? refundableOf(attempt),
     message: (attempt, amount) => `The automatic refund of ${attempt.payableLabel} was not made: ${amount} ${attempt.takenCurrency ?? attempt.currency}. Someone who may refund gives the money back.`,
-    reason: async () => refund?.failureMessage ?? why,
+    reason: async () => (refund === null ? why : serviceSaid(refund)),
+    job: PAYMENTS_AUTO_REFUND_JOB,
+  });
+  // Whatever it waited for before, it is a person's now.
+  await waitedFor(deps, attemptId, PAYMENTS_AUTO_REFUND_JOB);
+}
+
+/** What the paid record reads now in its status column; null where it cannot be told. */
+async function recordStatus(deps: Pick<RefundDeps, 'meta' | 'sources'>, attempt: PaymentAttempt): Promise<string | null> {
+  const { connectionId, tableName, rowKey } = attempt.payable;
+  if (connectionId === null || tableName === null) return null;
+  const column = (await payableProfilesRepo(deps.meta).byTable(connectionId, tableName))?.mapping?.status?.column;
+  if (column === undefined) return null;
+  const row = await deps.sources.readRow(connectionId, tableName, rowKey);
+  return row === null ? null : String(row[column] ?? '');
+}
+
+/** The bank decides a dispute on the payment: its automatic refund waits for that, and is told as owed meanwhile. */
+async function autoRefundWaits(deps: RefundDeps, attempt: PaymentAttempt, was: string | null): Promise<void> {
+  const status = was ?? (await recordStatus(deps, attempt));
+  await markOwed(deps, attempt.id, {
+    marked: isMarked,
+    amount: async (_held, now) => refundableOf(now),
+    message: (now, amount) => `The automatic refund of ${now.payableLabel} waits until the dispute on its payment is decided: ${amount} ${now.takenCurrency ?? now.currency}.`,
+    reason: async () => null,
+    job: PAYMENTS_AUTO_REFUND_JOB,
+    after: { attemptId: attempt.id, ...(status === null ? {} : { while: status }) },
   });
 }
 
-export type AutoRefundOutcome = 'refunded' | 'asked' | 'nothing' | 'refused';
+export type AutoRefundOutcome = 'refunded' | 'asked' | 'nothing' | 'refused' | 'waits';
 
 /**
  * Gives an automatic refund: once per payment, for what it still holds.
  * `asked`: the service has not answered yet, and is asked again. Throws while
  * it cannot finish (a database away), so the job tries again; `last` is its
- * last try, after which the money is owed.
+ * last try, after which the money is owed. `waits`: a dispute is open, and it
+ * is asked for once the bank has decided. `was`: it waited for that, while the
+ * record read so.
  */
-export async function giveAutoRefund(deps: RefundDeps, attemptId: string, last = false): Promise<AutoRefundOutcome> {
+export async function giveAutoRefund(deps: RefundDeps, attemptId: string, last = false, was: string | null = null): Promise<AutoRefundOutcome> {
   try {
-    return await giveOnce(deps, attemptId);
+    const outcome = await giveOnce(deps, attemptId, was);
+    if (outcome === 'refunded' || outcome === 'asked') await waitedFor(deps, attemptId, PAYMENTS_AUTO_REFUND_JOB);
+    return outcome;
   } catch (error) {
     if (last) await autoRefundOwed(deps, attemptId, null);
     throw error;
   }
 }
 
-async function giveOnce(deps: RefundDeps, attemptId: string): Promise<AutoRefundOutcome> {
+async function giveOnce(deps: RefundDeps, attemptId: string, was: string | null): Promise<AutoRefundOutcome> {
   const attempt = await paymentAttemptsRepo(deps.meta).byId(attemptId);
   if (attempt === null) return 'nothing';
   const refunds = refundsRepo(deps.meta);
@@ -208,9 +238,22 @@ async function giveOnce(deps: RefundDeps, attemptId: string): Promise<AutoRefund
   if (before !== null) {
     // Asked before by a run that stopped before it said so.
     if (givesBackByItself(before)) await sayHowItStands(deps, attempt, before);
+    await waitedFor(deps, attempt.id, PAYMENTS_AUTO_REFUND_JOB);
     return 'nothing';
   }
   if (!refundable(attempt)) return 'nothing';
+  if (await bankDecides(deps.meta, attempt, (deps.now ?? Date.now)())) {
+    await autoRefundWaits(deps, attempt, was);
+    return 'waits';
+  }
+  // Somebody moved the record elsewhere while the bank decided: what was cancelled may stand again, so a person looks.
+  if (was !== null) {
+    const now = await recordStatus(deps, attempt);
+    if (now !== was) {
+      await autoRefundOwed(deps, attempt.id, null);
+      return 'refused';
+    }
+  }
   const amount = refundableOf(attempt);
   const ref = attempt.payable;
   const profile = ref.kind === 'profile' && ref.connectionId !== null && ref.tableName !== null ? await payableProfilesRepo(deps.meta).byTable(ref.connectionId, ref.tableName) : null;
@@ -235,7 +278,7 @@ async function giveOnce(deps: RefundDeps, attemptId: string): Promise<AutoRefund
 }
 
 /** Tells where an automatic refund stands, once: given, or owed. One the service has not answered yet is told when it does. */
-async function sayHowItStands(deps: RefundDeps, attempt: PaymentAttempt, refund: RefundRow): Promise<Exclude<AutoRefundOutcome, 'nothing'>> {
+async function sayHowItStands(deps: RefundDeps, attempt: PaymentAttempt, refund: RefundRow): Promise<Exclude<AutoRefundOutcome, 'nothing' | 'waits'>> {
   if (refund.state === 'requested') return 'asked';
   if (refund.state === 'failed' || refund.state === 'cancelled') {
     await autoRefundOwed(deps, attempt.id, refund);
@@ -337,8 +380,9 @@ export async function membershipRefund(asked: RefundDeps, input: { attemptId: st
   return (await refundAsAppRow(deps, attempt, { rows, payments, connectionId: ref.connectionId }, input.amount, `mbr:${input.key}`.slice(0, 60), input.requestedBy, 'auto', input.key, input.still)) === 'asked';
 }
 
-const autoRefundPayload = z.object({ attemptId: z.string().min(1).max(64) }).strict();
+/** `while`: what its record read as it began to wait for a dispute. */
+const autoRefundPayload = z.object({ attemptId: z.string().min(1).max(64), while: z.string().max(200).optional() }).strict();
 
 export function registerAutoRefundHandler(registry: JobRegistry, deps: RefundDeps): void {
-  registry.registerJobHandler(PAYMENTS_AUTO_REFUND_JOB, autoRefundPayload, async (payload, ctx) => ({ outcome: await giveAutoRefund(deps, payload.attemptId, ctx.attempt >= ctx.maxAttempts) }), { internal: true });
+  registry.registerJobHandler(PAYMENTS_AUTO_REFUND_JOB, autoRefundPayload, async (payload, ctx) => ({ outcome: await giveAutoRefund(deps, payload.attemptId, ctx.attempt >= ctx.maxAttempts, payload.while ?? null) }), { internal: true });
 }

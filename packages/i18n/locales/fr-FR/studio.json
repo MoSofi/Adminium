@@ -5366,7 +5366,11 @@
         "disputeLost": "Litige perdu : {amount} est revenu au client sur {record}. Enregistré comme remboursement.",
         "refundOwed": "Remboursement dû : {record} · {amount} a été annulé, et son remboursement n’a pas démarré tout seul. Remboursez-le, ou marquez-le comme vérifié.",
         "refundOwedPart": "Remboursement dû : {owed} sur {amount} pour {record}. Le service de paiement ne l’a pas versé. Remboursez de nouveau plus tard, ou rendez la somme autrement et marquez-la comme vérifiée.",
-        "serviceSaid": "Le service de paiement a répondu : « {reason} »"
+        "serviceSaid": "Le service de paiement a répondu : « {reason} »",
+        "refundOwedNext": "Remboursement dû : {owed} pour {record}. Le litige est tranché, et Adminium le demande tout seul au service de paiement.",
+        "disputedOwed": "Remboursement dû : {owed}. Ne le versez pas autrement tant que le litige est ouvert.",
+        "disputedWaits": "Remboursement dû : {owed}. Ne le versez pas autrement : si le litige est gagné, Adminium envoie l’argent tout seul.",
+        "disputedWaitsBy": "Remboursement dû : {owed} avant le {date}. Ne le versez pas autrement : si le litige est gagné, Adminium envoie l’argent tout seul."
       },
       "why": {
         "alreadyPaid": "La facture était déjà entièrement payée.",
@@ -5783,7 +5787,9 @@
         "showDecided": "Afficher celles décidées",
         "noneDecided": "Aucune décidée pour l’instant.",
         "none": "Rien n’attend de décision.",
-        "count": "Résiliations pour motif grave : {count}"
+        "count": "Résiliations pour motif grave : {count}",
+        "acceptedDisputed": "Accepté. Un remboursement de {amount} est dû, et le paiement est en litige. Ne le versez pas autrement : si le litige est gagné, Adminium envoie l’argent tout seul.",
+        "acceptedRefund": "Accepté. {amount} est en cours de remboursement, et le membre reçoit la décision par e-mail."
       },
       "close": "Fermer",
       "priceConsent": "Un prix plus élevé exige l’accord du membre",

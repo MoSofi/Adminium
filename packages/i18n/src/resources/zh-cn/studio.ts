@@ -5376,7 +5376,11 @@ export default {
         "disputeLost": "争议败诉：{record} 的 {amount} 已退回客户。已记为退款。",
         "refundOwed": "待退款：{record} · {amount} 已取消，但退款没有自动开始。请退还，或标记为已检查。",
         "refundOwedPart": "待退款：{record} 的 {amount} 中应退 {owed}。支付服务没有付出这笔退款。请稍后再次退款，或以其他方式支付并标记为已检查。",
-        "serviceSaid": "支付服务的答复：“{reason}”"
+        "serviceSaid": "支付服务的答复：“{reason}”",
+        "refundOwedNext": "待退款：{record} 应退 {owed}。争议已裁定，Adminium 会自动向支付服务申请退款。",
+        "disputedOwed": "待退款：{owed}。争议未结束前，请勿以其他方式支付。",
+        "disputedWaits": "待退款：{owed}。请勿以其他方式支付：如果胜诉，Adminium 会自动退款。",
+        "disputedWaitsBy": "待退款：{owed}，期限 {date}。请勿以其他方式支付：如果胜诉，Adminium 会自动退款。"
       },
       "why": {
         "alreadyPaid": "该发票已全额付清。",
@@ -5793,7 +5797,9 @@ export default {
         "showDecided": "显示已决定的",
         "noneDecided": "尚无已决定的。",
         "none": "没有等待决定的请求。",
-        "count": "重大理由取消：{count}"
+        "count": "重大理由取消：{count}",
+        "acceptedDisputed": "已接受。应退还 {amount}，而该付款存在争议。请勿以其他方式支付：如果胜诉，Adminium 会自动退款。",
+        "acceptedRefund": "已接受。{amount} 正在退回，会员将通过邮件收到决定。"
       },
       "close": "关闭",
       "priceConsent": "更高价格需要会员同意",

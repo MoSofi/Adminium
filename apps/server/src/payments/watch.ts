@@ -16,6 +16,10 @@
  *     reached the server for a day ("silent"), once a day;
  *   - a service and mode whose sweep slowed this month (half the provider's
  *     read allowance used), once a month.
+ *   - money owed back on a live payment, told again shortly before it is due
+ *     while a dispute holds it back (`owed.ts`).
+ * What waited for a dispute the bank has decided is asked for, should the news
+ * of its end have been lost.
  * Test and demo payments tell nobody: staff made them, and are looking.
  *
  * ─── THE INTEGRITY CHECK (daily) ───────────────────────────────────────────
@@ -33,12 +37,12 @@ import { keptPaymentsRepo, membershipsRepo, payableProfilesRepo, paymentAttempts
 
 import type { Row } from '../crud/mask.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
-import { noticeDay, noticeMoney, owedAbout, owedWords, providerName, tellPaymentManagers, toldAlready, type NoticeWords } from './notices.js';
+import { noticeDay, noticeMoney, providerName, tellPaymentManagers, toldAlready, type NoticeWords } from './notices.js';
 import { START_ADDRESS_KEEP_MS } from './card-testing.js';
 import { exactAmount, fromMinorUnits, pkOfRowKey, type PayableSources } from './payables.js';
 import { fetchByPk } from '../crud/records.js';
-import { REFUND_OWED } from './refund-moves.js';
-import { refundableOf } from './refunds.js';
+import { askAfterDispute, DISPUTE_DECIDED_MS, openMark, REFUND_OWED, tellOwed, tellOwedInTime } from './owed.js';
+import type { RefundDeps } from './refunds.js';
 import { sweepDocName, sweepStateSchema } from './sweep.js';
 import { serviceDocName, serviceStateSchema, emptyServiceState } from './services.js';
 import { webhookDocName, webhookHealthSchema } from './webhook.js';
@@ -64,6 +68,8 @@ export interface WatchDeps {
   /** The installed payment add-ons' keys. */
   serviceKeys: () => Promise<string[]>;
   hub?: NotificationPublisher;
+  /** Queues what waited for a dispute (`owed.ts`). */
+  enqueue?: RefundDeps['enqueue'];
   now?: () => number;
 }
 
@@ -83,7 +89,6 @@ function told(count: number): number {
 /** The words of a "needs a look" notice, by what went wrong. */
 export function lookWords(attempt: PaymentAttempt): (locale: string) => NoticeWords {
   const code = attempt.problem?.code ?? '';
-  if (code === REFUND_OWED) return (locale) => owedWords(attempt, attempt.problem?.amount ?? refundableOf(attempt), locale, attempt.problem?.reason);
   const kind =
     code === 'AMOUNT_DIFFERS' || code === 'CURRENCY_DIFFERS' || code === 'MORE_THAN_DUE'
       ? { key: 'look.amount', fallback: 'Paid at {provider}, not the amount asked: {label}' }
@@ -145,13 +150,25 @@ export async function runPaymentWatch(deps: WatchDeps): Promise<WatchResult> {
   }
 
   // A payment that needs a look.
-  const looks = (await attempts.needingLook({ mode: 'live', limit: 200 })).filter((attempt) => attempt.provider !== DEMO_PAYMENT_KEY && attempt.updatedAt >= at - 7 * DAY_MS);
-  const lookAbout = (attempt: PaymentAttempt): string => (attempt.problem?.code === REFUND_OWED ? owedAbout(attempt.id) : `look:${attempt.id}:${attempt.problem?.code ?? 'flag'}`);
+  const open = (await attempts.disputed('open', 1000)).filter((attempt) => attempt.mode === 'live' && attempt.provider !== DEMO_PAYMENT_KEY);
+  const needing = (await attempts.needingLook({ mode: 'live', limit: 200 })).filter((attempt) => attempt.provider !== DEMO_PAYMENT_KEY);
+  // Money owed back is told as it stands: its sum, and any dispute on it, looked at by a person or not.
+  const owing = new Map([...needing, ...open].filter((attempt) => openMark(attempt) !== null).map((attempt) => [attempt.id, attempt]));
+  for (const attempt of owing.values()) {
+    result.looks += told(await tellOwed({ meta: deps.meta, notices, now: () => at }, attempt.id));
+    result.looks += told(await tellOwedInTime({ meta: deps.meta, notices, now: () => at }, attempt));
+  }
+  // A dispute alone is told as one, when it opens (`refunds.ts`).
+  const looks = needing.filter((attempt) => attempt.problem?.code !== REFUND_OWED && attempt.updatedAt >= at - 7 * DAY_MS && (attempt.state === 'record_refused' || attempt.flaggedAt !== null) && attempt.check === null);
+  const lookAbout = (attempt: PaymentAttempt): string => `look:${attempt.id}:${attempt.problem?.code ?? 'flag'}`;
   const looksTold = await toldAlready(deps.meta, looks.map(lookAbout));
   for (const attempt of looks) {
     if (looksTold.has(lookAbout(attempt))) continue;
     result.looks += told(await tellPaymentManagers(notices, { kind: 'payments.needs-look', about: lookAbout(attempt), urgent: true, words: lookWords(attempt) }));
   }
+
+  // What waited for a dispute that is decided, and was not asked for as its end was heard: test payments too.
+  for (const attempt of await attempts.owedWaiting(at - DISPUTE_DECIDED_MS)) await askAfterDispute({ meta: deps.meta, now: () => at, enqueue: deps.enqueue }, attempt).catch(() => 0);
 
   // Taken, and still not recorded: the newest of the last week first, so old stuck ones never crowd out new ones.
   const unrecorded = (await attempts.movedBetween(['succeeded', 'recording'], { mode: 'live', since: at - 7 * DAY_MS, before: at - UNRECORDED_AFTER_MS, limit: 200 })).filter((attempt) => attempt.provider !== DEMO_PAYMENT_KEY);

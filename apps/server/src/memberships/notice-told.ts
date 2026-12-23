@@ -59,7 +59,9 @@ export async function tellNoticeSum(deps: NoticeToldDeps, entry: MembershipEntry
       about: `memberships-notice-sum:${membership.id}:${String(at)}`,
       words: (locale) => ({
         title: { key: 'memberships.noticeSumTitle', fallback: 'A refund told to a member has changed' },
-        body: { key: 'memberships.noticeSum', fallback: 'A member of {app} gave notice and was told {before} goes back on {date}. After a refund made since, it is {amount}. They were told.' },
+        body: membership.mode !== 'live'
+          ? { key: 'memberships.noticeSumTest', fallback: 'A member with a test membership of {app} gave notice and was told {before} goes back on {date}. After a test refund made since, it is {amount}. No real money goes back.' }
+          : { key: 'memberships.noticeSum', fallback: 'A member of {app} gave notice and was told {before} goes back on {date}. After a refund made since, it is {amount}. They were told.' },
         values: { app: app.appName, before: noticeMoney(before ?? '0', membership.currency, locale), amount: noticeMoney(now ?? '0', membership.currency, locale), date: dayText(end, locale, app.zone) },
       }),
     },

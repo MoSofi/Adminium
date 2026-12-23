@@ -159,7 +159,7 @@ for (const engine of META_ENGINES) {
       await byStripe();
       const state = (status: 'pending' | 'failed', failureMessage: string | null) => ({ ok: true, ref: 'rf_1', status, amount: '15.00', currency: 'EUR', failureMessage, livemode: false }) as never as RefundState;
       answers = () => state('pending', null);
-      expect(await cancelNow(money(), w.mapping, member, '15.00')).toEqual({ ok: true, refunded: true });
+      expect(await cancelNow(money(), w.mapping, member, '15.00')).toEqual({ ok: true, refunded: true, amount: '15.00' });
       expect((await mail('membership-ending'))[0]!.text).toContain('We refund €15.00 to you');
       expect((await attempt()).problem).toBeNull();
       w.clock.now += 2 * DAY_MS;
@@ -185,7 +185,7 @@ for (const engine of META_ENGINES) {
       await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', recordedAt: w.clock.now, takenAmount: '30.00', takenCurrency: 'EUR', paymentRef: 'pi_link' }).where('id', '=', attemptId).execute();
       const state = (status: 'pending' | 'failed', failureMessage: string | null) => ({ ok: true, ref: 'rf_2', status, amount: '15.00', currency: 'EUR', failureMessage, livemode: false }) as never as RefundState;
       answers = () => state('pending', null);
-      expect(await cancelNow(money(), w.mapping, await w.get(one.id), '15.00')).toEqual({ ok: true, refunded: true });
+      expect(await cancelNow(money(), w.mapping, await w.get(one.id), '15.00')).toEqual({ ok: true, refunded: true, amount: '15.00' });
       stands = state('failed', 'The account is closed.');
       const [row] = await refundsRepo(w.meta).forAttempt(attemptId);
       await settleRefund(refunding(), row!.id);
@@ -242,7 +242,7 @@ for (const engine of META_ENGINES) {
         const done = await endByNotice(money(), w.mapping, await w.get(member.id), w.clock.now);
         const amount = later ? back : ((await attempt()).problem?.amount ?? '');
         expect(Number(amount)).toBeGreaterThan(20);
-        expect(done).toEqual({ ok: true, refunded: later ? amount : null, owed: later ? null : { amount, reason: WHY } });
+        expect(done).toEqual({ ok: true, refunded: later ? amount : null, bank: null, owed: later ? null : { amount, reason: WHY } });
         const [ending] = await mail('membership-ending');
         expect(ending!.text.includes('We owe you a refund of €')).toBe(!later);
         if (later) {

@@ -1493,7 +1493,8 @@ export default {
     "refundChanged": "Die Ihnen genannte Erstattung hat sich geändert, weil ein Teil Ihrer Zahlung inzwischen erstattet wurde. An diesem Tag erstatten wir Ihnen {refund} auf dem Weg, auf dem Sie gezahlt haben.",
     "refundNone": "Die Ihnen genannte Erstattung hat sich geändert: Ihre Zahlung wurde inzwischen erstattet, deshalb wird an diesem Tag nichts mehr erstattet.",
     "notice": "Bewahren Sie diese E-Mail für Ihre Unterlagen auf.",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundBank": "Ihre Zahlung ist bei Ihrer Bank strittig. Ihre Rückzahlung von {refund} wartet auf die Entscheidung der Bank: Gibt die Bank Ihnen das Geld nicht zurück, tun wir es."
   },
   "membershipTrialReminder": {
     "name": "Erinnerung: Probezeit endet",
@@ -1557,7 +1558,8 @@ export default {
     "refused": "Wir können den wichtigen Grund, den Sie bei Ihrer Kündigung vom {receivedAt} genannt haben, nicht anerkennen.",
     "ordinary": "Ihre Kündigung gilt als ordentliche Kündigung: Ihre Mitgliedschaft endet am {endsOn}.",
     "note": "Begründung: {note}",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundThen": "An diesem Tag erstatten wir Ihnen {refund} auf dem Weg, auf dem Sie gezahlt haben."
   },
   "membershipFormEnding": {
     "name": "Mitgliedschaft endet bald",

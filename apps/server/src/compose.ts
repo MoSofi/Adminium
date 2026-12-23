@@ -608,6 +608,7 @@ import { paymentProviderFor } from './payments/providers.js';
 import { createPayLinkFor, createPayLinkWithExpiryFor, type PayLinkWithExpiry } from './payments/pay-link-for.js';
 import { createAppRefundWatch, pickUpAppRefunds, registerAppRefundHandler } from './payments/app-refunds.js';
 import { createRefundMoveWatch, membershipRefund, refundHeld, registerAutoRefundHandler } from './payments/refund-moves.js';
+import { disputeMoved } from './payments/owed.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from './payments/withdrawals.js';
 import type { HeldSale } from './book/held-sale.js';
 import { BOOK_KEEP_JITTER_MS, BOOK_KEEP_SCHEDULE_NAME, createBookKeepWatch, enqueueBookKeep, holdSale, registerBookKeepHandler } from './book/keep.js';
@@ -638,7 +639,7 @@ import { registerMembershipsStrayHandler } from './memberships/stray.js';
 import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
 import { movedByPeriodPaid, registerPeriodPaidJob } from './memberships/link.js';
 import { periodPaidJob } from './memberships/settle-job.js';
-import { giveBackNote, withdrawnChargePaid } from './memberships/give-back.js';
+import { giveBackNote, registerPauseFeeJob, withdrawnChargePaid } from './memberships/give-back.js';
 import { pauseFeePaid } from './memberships/pauses.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
 import { plansInDatabase } from './memberships/staff.js';
@@ -3071,7 +3072,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const periodMoneyHeard = async (attempt: PaymentAttempt, failing?: RefundFailing): Promise<unknown> => {
     // A refund that fails after all, of a purchase withdrawn from or an ended membership: what is missing again is looked at.
     if (failing !== undefined) return heardRefundFailed(attempt, failing);
-    await periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
+    const enqueue = (job: EnqueueJobInput) => jobs.enqueue(job);
+    await periodMoneyMoved({ meta, enqueue }, attempt);
+    // Money owed back on it: what waited for a dispute is asked for once that is decided, and staff hear where it stands now.
+    await disputeMoved({ meta, enqueue, notices: paymentNotices }, attempt.id).catch((err: unknown) => app.log.warn({ err, attemptId: attempt.id }, 'the payment watch looks at money owed on a disputed payment'));
+    return undefined;
   };
   // A recorded live payment emails its receipt once, to the record's customer.
   // One receipt per payment: Adminium's, or the app's own where it really mails one (`payments/receipt-mail.ts`).
@@ -3198,6 +3203,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     sources: paymentSources,
     serviceKeys: () => paymentAddOnKeys({ manifests: appManifests }),
     hub: { publish: (channel: string, event: string, payload: unknown) => app.realtime.publish(channel, event, payload as never) },
+    enqueue: (input: EnqueueJobInput) => jobs.enqueue(input),
   };
   const paymentNotices = { meta, hub: paymentWatchDeps.hub };
   // Starting and settling checkouts: the pay page, the webhook and the sweep share this one.
@@ -3254,6 +3260,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) =>
       await membershipRefund(paymentRefundDeps, { attemptId, amount, key, still, note: 'A serious reason accepted: the unused part of a membership ended on the day asked.', requestedBy: null, byMember: false }),
   });
+  registerPauseFeeJob(jobs.registry, { ...membershipDeps, refund: refundPauseFee });
   registerPeriodPaidJob(jobs.registry, membershipDeps, async (attemptId, outcome) => {
     if (outcome === 'not-ours') return pauseFeePaid({ ...membershipDeps, appName: withdrawalMoney.appName, refund: refundPauseFee }, attemptId);
     const back = await withdrawnChargePaid({ ...membershipDeps, ...withdrawalMoney }, attemptId);

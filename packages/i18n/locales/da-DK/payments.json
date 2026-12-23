@@ -133,7 +133,19 @@
       "missing": "Den registrerede betaling er der ikke længere: {label}",
       "refundOwed": "{amount} skal betales tilbage for {label}, og intet sender det af sig selv. Refundér beløbet, eller betal det på en anden måde.",
       "refundOwedTest": "Refusionen af {amount} for {label} blev ikke gennemført. Det er en testbetaling: Der skal ikke betales penge tilbage.",
-      "refundedThere": "Refunderet i {provider}-dashboardet: {amount} på {label}. Registreret."
+      "refundedThere": "Refunderet i {provider}-dashboardet: {amount} på {label}. Registreret.",
+      "refundOwedBy": "{amount} skal betales tilbage for {label} senest {date}, og intet sender det af sig selv. Refundér beløbet, eller betal det på en anden måde.",
+      "owedDisputed": "{amount} skal betales tilbage for {label}. Der er gjort indsigelse mod betalingen: betal ikke beløbet på en anden måde. Besvar indsigelsen: vindes den, sender Adminium selv pengene. Eller acceptér den hos {provider}: så giver banken pengene tilbage, og der skyldes ikke mere.",
+      "owedDisputedBy": "{amount} skal betales tilbage for {label} senest {date}. Der er gjort indsigelse mod betalingen: betal ikke beløbet på en anden måde. Besvar indsigelsen: vindes den, sender Adminium selv pengene. Eller acceptér den hos {provider}: så giver banken pengene tilbage, og der skyldes ikke mere.",
+      "owedDisputedTest": "Refusionen af {amount} for {label} venter på, at en indsigelse afgøres. Det er en testbetaling: Der skal ikke betales penge tilbage.",
+      "owedThenDisputed": "{amount} skal betales tilbage for {label}, og der er gjort indsigelse mod betalingen. Betal ikke beløbet på en anden måde, mens indsigelsen er åben. Vindes den, får du besked igen. Tabes den, giver banken pengene tilbage, og der skyldes ikke mere.",
+      "owedDueTitle": "En refundering skal snart betales",
+      "owedDue": "{amount} for {label} skal betales tilbage senest {date}, og indsigelsen mod betalingen er stadig åben. Betal ikke beløbet på en anden måde: besvar indsigelsen, eller acceptér den hos {provider}, så giver banken pengene tilbage.",
+      "owedLongTitle": "En indsigelse er stadig åben",
+      "owedLong": "{amount} skal stadig betales tilbage for {label}, og indsigelsen har været åben i {days} dage. Se hos {provider}, hvordan den står. Er den vundet, så refundér beløbet dér. Er den tabt, har banken givet pengene tilbage, og der skyldes ikke mere.",
+      "paidTwiceTitle": "En refundering er måske betalt to gange",
+      "paidTwice": "Refusionen af {amount} for {label} blev markeret som tjekket, og derefter blev indsigelsen tabt: banken gav også kunden {back}. Har du betalt refusionen på en anden måde, er begge betalt. Bed kunden om at sende det ene beløb tilbage.",
+      "paidTwiceTest": "Refusionen af {amount} for {label} blev markeret som tjekket, og derefter blev indsigelsen tabt. Det er en testbetaling: Der er ikke betalt penge."
     },
     "key": {
       "title": "{provider} afviste nøglen",
@@ -218,7 +230,9 @@
       "cancelForm": "En opsigelse via opsigelsesformularen i {app} passede ikke af sig selv til noget medlemskab. Slå {name} ({address}) op, og tjek med medlemmet på den registrerede adresse, før du handler.",
       "cancelFormSerious": "{name} ({address}) har opsagt sit medlemskab af {app} af væsentlig grund: “{reason}”. Det ophører den {ends}, medmindre du accepterer grunden og afslutter det før. Tjek med medlemmet på den registrerede adresse, og afgør det så under Betalinger → Medlemskaber: medlemmet får din afgørelse pr. e-mail.",
       "cancelFormSeriousWaiting": "En opsigelse af {app} af en væsentlig grund venter på ejerens afgørelse.",
-      "cancelLetterSerious": "En opsigelse af {app} af væsentlig grund, modtaget pr. brev eller e-mail, venter på din afgørelse under Betalinger → Medlemskaber."
+      "cancelLetterSerious": "En opsigelse af {app} af væsentlig grund, modtaget pr. brev eller e-mail, venter på din afgørelse under Betalinger → Medlemskaber.",
+      "turnedAwayTest": "Et testmedlemskab i {app} blev stoppet, fordi medlemmet ikke længere lukkes ind. Der er ikke betalt penge.",
+      "noticeSumTest": "Et medlem med et testmedlemskab i {app} sagde op og fik at vide, at {before} går tilbage den {date}. Efter en testrefusion siden da er det {amount}. Der går ingen rigtige penge tilbage."
     },
     "serviceSaid": "Betalingstjenesten svarede: “{said}”"
   },
@@ -296,7 +310,10 @@
       "question": "Afslut dette medlemskab nu? Intet refunderes.",
       "questionRefund": "Afslut dette medlemskab nu og refundér {amount}?",
       "refund": "Refundér den ubrugte del",
-      "title": "Opsig dette medlemskab nu"
+      "title": "Opsig dette medlemskab nu",
+      "doneDisputed": "Medlemskabet er afsluttet. Der skyldes en refusion på {amount}, og der er gjort indsigelse mod betalingen. Betal den ikke på en anden måde: vindes indsigelsen, sender Adminium selv pengene.",
+      "doneWithdrew": "Medlemmet fortrød i samme øjeblik. Fortrydelsen afgør, hvad der går tilbage.",
+      "doneWithdrewRefund": "Medlemmet fortrød i samme øjeblik. Fortrydelsen giver {amount} tilbage, og der lægges ikke noget til."
     },
     "cantUndo": "Det kan ikke fortrydes.",
     "change": {

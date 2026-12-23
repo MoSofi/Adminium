@@ -20,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { WriteContext } from '../src/crud/write-context.js';
 import { askAppRefund, pickUpAppRefunds } from '../src/payments/app-refunds.js';
+import { askAfterDispute } from '../src/payments/owed.js';
 import { createRefundMoveWatch, giveAutoRefund, membershipRefund, REFUND_OWED, registerAutoRefundHandler } from '../src/payments/refund-moves.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { mayRefundPayment, refundsKeptInApp } from '../src/payments/app-refund-queue.js';
@@ -557,18 +558,29 @@ describe.each(MODELS)('an automatic refund the service does not give — %s, the
     expect(await titles(id)).toEqual(['A refund is owed', 'Refunded automatically']);
   });
 
-  it.skipIf(!available)('disputed when it is due: owed, however often it is asked for', async () => {
+  it.skipIf(!available)('disputed when it is due: waits for the bank, told once, and is sent by itself once that is won', async () => {
     const id = await cancelled();
     given = state('succeeded');
-    await disputeEvent(deps as never, await byId(id), { type: 'charge.dispute.created', occurredAt: Date.now(), dispute: { status: 'open', amount: '12.00', currency: 'EUR' } } as never);
-    expect(await giveAutoRefund(deps, id)).toBe('refused');
-    expect((await byId(id)).problem).toMatchObject({ code: REFUND_OWED, amount: '12.00', reason: expect.stringContaining('disputed') });
-    await giveAutoRefund(deps, id);
-    // A person looked at it: not marked again.
+    const asked: { kind: string; payload: unknown; dedupeKey?: string | null }[] = [];
+    const enqueue = async (job: never) => void asked.push(job);
+    const dispute = async (status: 'open' | 'won') => disputeEvent(deps as never, await byId(id), { type: status === 'open' ? 'charge.dispute.created' : 'charge.dispute.closed', occurredAt: Date.now(), dispute: { status, amount: '12.00', currency: 'EUR' } } as never);
+    await dispute('open');
+    expect(await giveAutoRefund(deps, id)).toBe('waits');
+    expect(await giveAutoRefund(deps, id)).toBe('waits');
+    expect(await byId(id)).toMatchObject({ problem: { code: REFUND_OWED, amount: '12.00', waits: true }, owedWaits: [{ kind: 'payments.auto-refund', amount: '12.00', payload: { attemptId: id } }] });
+    // A person looked at the dispute: that is no look at what is owed.
     await paymentAttemptsRepo(h.meta).check(id, null, 'Answered at the service.');
-    await giveAutoRefund(deps, id);
-    expect((await byId(id)).check).not.toBeNull();
+    expect(await byId(id)).toMatchObject({ check: null, disputeCheck: { note: 'Answered at the service.' } });
+    expect(await askAfterDispute({ meta: h.meta, enqueue } as never, await byId(id))).toBe(0);
     expect(await titles(id)).toEqual(['A refund is owed', 'Dispute opened']);
+    await dispute('won');
+    expect(await askAfterDispute({ meta: h.meta, enqueue } as never, await byId(id))).toBe(1);
+    expect(asked).toMatchObject([{ kind: 'payments.auto-refund', dedupeKey: `payments.auto-refund:${id}` }]);
+    let run: ((payload: unknown, ctx: unknown) => Promise<unknown>) | null = null;
+    registerAutoRefundHandler({ registerJobHandler: (_kind: string, _schema: unknown, fn: never) => (run = fn) } as never, deps as never);
+    expect(await run!(asked[0]!.payload, { attempt: 1, maxAttempts: 20 })).toEqual({ outcome: 'refunded' });
+    const now = await byId(id);
+    expect([now.problem, now.owedWaits, Number(now.refundCommitted)]).toEqual([null, [], 12]);
   });
 
   it.skipIf(!available || model !== 'rows')('cannot be asked for: the last try of its job leaves it owed', async () => {

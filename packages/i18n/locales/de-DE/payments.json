@@ -133,7 +133,19 @@
       "missing": "Die verbuchte Zahlung ist nicht mehr da: {label}",
       "refundOwed": "{amount} für {label} sind zurückzuzahlen, und nichts geht von selbst. Erstatten Sie den Betrag oder zahlen Sie ihn auf anderem Weg zurück.",
       "refundOwedTest": "Die Erstattung von {amount} für {label} wurde nicht ausgeführt. Es ist eine Testzahlung: Es ist kein Geld zurückzuzahlen.",
-      "refundedThere": "Im Dashboard von {provider} erstattet: {amount} für {label}. Erfasst."
+      "refundedThere": "Im Dashboard von {provider} erstattet: {amount} für {label}. Erfasst.",
+      "refundOwedBy": "{amount} für {label} sind bis {date} zurückzuzahlen, und nichts geht von selbst. Erstatten Sie den Betrag oder zahlen Sie ihn auf anderem Weg zurück.",
+      "owedDisputed": "{amount} für {label} sind zurückzuzahlen. Die Zahlung ist strittig: Zahlen Sie den Betrag nicht auf anderem Weg zurück. Beantworten Sie die Rückbuchung: Wird sie gewonnen, sendet Adminium das Geld von selbst. Oder nehmen Sie sie bei {provider} an: Dann gibt die Bank das Geld zurück, und es ist nichts mehr offen.",
+      "owedDisputedBy": "{amount} für {label} sind bis {date} zurückzuzahlen. Die Zahlung ist strittig: Zahlen Sie den Betrag nicht auf anderem Weg zurück. Beantworten Sie die Rückbuchung: Wird sie gewonnen, sendet Adminium das Geld von selbst. Oder nehmen Sie sie bei {provider} an: Dann gibt die Bank das Geld zurück, und es ist nichts mehr offen.",
+      "owedDisputedTest": "Die Erstattung von {amount} für {label} wartet auf die Entscheidung einer Rückbuchung. Es ist eine Testzahlung: Es ist kein Geld zurückzuzahlen.",
+      "owedThenDisputed": "{amount} für {label} sind zurückzuzahlen, und die Zahlung ist strittig. Zahlen Sie den Betrag nicht auf anderem Weg zurück, solange die Rückbuchung offen ist. Wird sie gewonnen, werden Sie erneut benachrichtigt. Wird sie verloren, gibt die Bank das Geld zurück, und es ist nichts mehr offen.",
+      "owedDueTitle": "Eine Rückzahlung wird bald fällig",
+      "owedDue": "{amount} für {label} sind bis {date} zurückzuzahlen, und die Zahlung ist noch strittig. Zahlen Sie den Betrag nicht auf anderem Weg zurück: Beantworten Sie die Rückbuchung, oder nehmen Sie sie bei {provider} an, dann gibt die Bank das Geld zurück.",
+      "owedLongTitle": "Eine Rückbuchung ist noch offen",
+      "owedLong": "{amount} für {label} sind noch zurückzuzahlen, und die Rückbuchung ist seit {days} Tagen offen. Sehen Sie bei {provider} nach, wie sie steht. Wurde sie gewonnen, erstatten Sie den Betrag dort. Wurde sie verloren, hat die Bank das Geld zurückgegeben, und es ist nichts mehr offen.",
+      "paidTwiceTitle": "Eine Rückzahlung ging vielleicht doppelt hinaus",
+      "paidTwice": "Die Rückzahlung von {amount} für {label} wurde als geprüft markiert, danach ging die Rückbuchung verloren: Die Bank hat der Kundschaft zusätzlich {back} zurückgegeben. Falls Sie auf anderem Weg zurückgezahlt haben, wurde beides gezahlt. Bitten Sie die Kundschaft, einen der Beträge zurückzugeben.",
+      "paidTwiceTest": "Die Rückzahlung von {amount} für {label} wurde als geprüft markiert, danach ging die Rückbuchung verloren. Es ist eine Testzahlung: Es ist kein Geld geflossen."
     },
     "key": {
       "title": "{provider} hat den Schlüssel abgelehnt",
@@ -218,7 +230,9 @@
       "cancelForm": "Eine Kündigung über das Kündigungsformular von {app} passte von selbst zu keiner Mitgliedschaft. Suchen Sie {name} ({address}) und fragen Sie unter der hinterlegten Adresse beim Mitglied nach, bevor Sie handeln.",
       "cancelFormSerious": "{name} ({address}) hat die Mitgliedschaft bei {app} aus wichtigem Grund gekündigt: „{reason}“. Sie endet am {ends}, wenn Sie den Grund nicht anerkennen und sie früher beenden. Klären Sie es mit dem Mitglied über die hinterlegte Adresse und entscheiden Sie dann unter Zahlungen → Mitgliedschaften: Das Mitglied erhält Ihre Entscheidung per E-Mail.",
       "cancelFormSeriousWaiting": "Eine Kündigung bei {app} aus wichtigem Grund wartet auf die Entscheidung der Inhaberin oder des Inhabers.",
-      "cancelLetterSerious": "Eine Kündigung von {app} aus wichtigem Grund, die per Brief oder E-Mail einging, wartet unter Zahlungen → Mitgliedschaften auf Ihre Entscheidung."
+      "cancelLetterSerious": "Eine Kündigung von {app} aus wichtigem Grund, die per Brief oder E-Mail einging, wartet unter Zahlungen → Mitgliedschaften auf Ihre Entscheidung.",
+      "turnedAwayTest": "Eine Testmitgliedschaft bei {app} wurde gestoppt, weil das Mitglied nicht mehr zugelassen ist. Es ist kein Geld geflossen.",
+      "noticeSumTest": "Ein Mitglied mit einer Testmitgliedschaft bei {app} hat gekündigt und erfahren, dass am {date} {before} zurückgehen. Nach einer Testerstattung seitdem sind es {amount}. Es geht kein echtes Geld zurück."
     },
     "serviceSaid": "Der Zahlungsdienst meldete: „{said}“"
   },
@@ -296,7 +310,10 @@
       "question": "Diese Mitgliedschaft jetzt beenden? Es wird nichts erstattet.",
       "questionRefund": "Diese Mitgliedschaft jetzt beenden und {amount} erstatten?",
       "refund": "Den ungenutzten Teil erstatten",
-      "title": "Diese Mitgliedschaft jetzt kündigen"
+      "title": "Diese Mitgliedschaft jetzt kündigen",
+      "doneDisputed": "Die Mitgliedschaft ist beendet. Eine Rückzahlung von {amount} steht aus, und die Zahlung ist strittig. Zahlen Sie sie nicht auf anderem Weg: Wird die Rückbuchung gewonnen, sendet Adminium das Geld von selbst.",
+      "doneWithdrew": "Das Mitglied hat im selben Moment widerrufen. Der Widerruf entscheidet, was zurückgeht.",
+      "doneWithdrewRefund": "Das Mitglied hat im selben Moment widerrufen. Der Widerruf gibt {amount} zurück, und es kommt nichts hinzu."
     },
     "cantUndo": "Das lässt sich nicht rückgängig machen.",
     "change": {

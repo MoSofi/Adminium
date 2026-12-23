@@ -5366,7 +5366,11 @@
         "disputeLost": "Spor prohrán: {amount} se vrátilo zákazníkovi u {record}. Zaznamenáno jako vrácení peněz.",
         "refundOwed": "Dlužná refundace: {record} · {amount} bylo zrušeno a refundace se nespustila sama. Vraťte peníze, nebo to označte jako zkontrolované.",
         "refundOwedPart": "Dlužná refundace: {owed} z {amount} za {record}. Platební služba ji nevyplatila. Zkuste to později znovu, nebo peníze vraťte jinak a označte to jako zkontrolované.",
-        "serviceSaid": "Platební služba uvedla: „{reason}“"
+        "serviceSaid": "Platební služba uvedla: „{reason}“",
+        "refundOwedNext": "Dlužná refundace: {owed} za {record}. O sporu je rozhodnuto a Adminium o ni platební službu požádá samo.",
+        "disputedOwed": "Dlužná refundace: {owed}. Dokud spor trvá, neplaťte ji jinak.",
+        "disputedWaits": "Dlužná refundace: {owed}. Neplaťte ji jinak: pokud spor vyhrajete, Adminium peníze odešle samo.",
+        "disputedWaitsBy": "Dlužná refundace: {owed} do {date}. Neplaťte ji jinak: pokud spor vyhrajete, Adminium peníze odešle samo."
       },
       "why": {
         "alreadyPaid": "Faktura už byla zaplacena v plné výši.",
@@ -5783,7 +5787,9 @@
         "showDecided": "Zobrazit rozhodnuté",
         "noneDecided": "Zatím žádná rozhodnutá.",
         "none": "Nic nečeká na rozhodnutí.",
-        "count": "Výpovědi ze závažného důvodu: {count}"
+        "count": "Výpovědi ze závažného důvodu: {count}",
+        "acceptedDisputed": "Přijato. Dlužíte vrácení {amount} a platba je předmětem sporu. Neplaťte peníze jinak: pokud spor vyhrajete, Adminium je odešle samo.",
+        "acceptedRefund": "Přijato. {amount} je na cestě zpět a člen dostane rozhodnutí e-mailem."
       },
       "close": "Zavřít",
       "priceConsent": "Vyšší cena potřebuje souhlas člena",

@@ -25519,6 +25519,10 @@
     "status": "mt",
     "srcHash": "8a660d36d2b9"
   },
+  "email.membershipCancelDecision.refundThen": {
+    "status": "mt",
+    "srcHash": "4543387c25de"
+  },
   "email.membershipCancelDecision.refused": {
     "status": "mt",
     "srcHash": "f098a9a4247a"
@@ -25682,6 +25686,10 @@
   "email.membershipEnding.refund": {
     "status": "mt",
     "srcHash": "f5b9fd9a47dc"
+  },
+  "email.membershipEnding.refundBank": {
+    "status": "mt",
+    "srcHash": "f2d7da708a27"
   },
   "email.membershipEnding.refundChanged": {
     "status": "mt",
@@ -29647,6 +29655,10 @@
     "status": "mt",
     "srcHash": "467d9d71d521"
   },
+  "payments.member.cancelNow.doneDisputed": {
+    "status": "mt",
+    "srcHash": "95f05b46ba11"
+  },
   "payments.member.cancelNow.doneNothingLeft": {
     "status": "mt",
     "srcHash": "2277459e6748"
@@ -29658,6 +29670,14 @@
   "payments.member.cancelNow.doneRefund": {
     "status": "mt",
     "srcHash": "ee516fa2445d"
+  },
+  "payments.member.cancelNow.doneWithdrew": {
+    "status": "mt",
+    "srcHash": "9e5527d6bd50"
+  },
+  "payments.member.cancelNow.doneWithdrewRefund": {
+    "status": "mt",
+    "srcHash": "5747d6fd7186"
   },
   "payments.member.cancelNow.keep": {
     "status": "mt",
@@ -30623,9 +30643,57 @@
     "status": "mt",
     "srcHash": "dda4a2ffa09a"
   },
+  "payments.notice.look.owedDisputed": {
+    "status": "mt",
+    "srcHash": "c4c3bb8398cf"
+  },
+  "payments.notice.look.owedDisputedBy": {
+    "status": "mt",
+    "srcHash": "9d01aa46b64d"
+  },
+  "payments.notice.look.owedDisputedTest": {
+    "status": "mt",
+    "srcHash": "95ba26363179"
+  },
+  "payments.notice.look.owedDue": {
+    "status": "mt",
+    "srcHash": "048801dd7bf2"
+  },
+  "payments.notice.look.owedDueTitle": {
+    "status": "mt",
+    "srcHash": "6042cd21b972"
+  },
+  "payments.notice.look.owedLong": {
+    "status": "mt",
+    "srcHash": "c9256d53ec7b"
+  },
+  "payments.notice.look.owedLongTitle": {
+    "status": "mt",
+    "srcHash": "4f3c3b0d50d9"
+  },
+  "payments.notice.look.owedThenDisputed": {
+    "status": "mt",
+    "srcHash": "a3aa945516c7"
+  },
+  "payments.notice.look.paidTwice": {
+    "status": "mt",
+    "srcHash": "37b1fd13f293"
+  },
+  "payments.notice.look.paidTwiceTest": {
+    "status": "mt",
+    "srcHash": "32d2d692a638"
+  },
+  "payments.notice.look.paidTwiceTitle": {
+    "status": "mt",
+    "srcHash": "01b29cbf1bb4"
+  },
   "payments.notice.look.refundOwed": {
     "status": "mt",
     "srcHash": "452723f82df1"
+  },
+  "payments.notice.look.refundOwedBy": {
+    "status": "mt",
+    "srcHash": "a8f9140ee4c6"
   },
   "payments.notice.look.refundOwedTest": {
     "status": "mt",
@@ -30691,6 +30759,10 @@
     "status": "mt",
     "srcHash": "c40e591d0650"
   },
+  "payments.notice.memberships.noticeSumTest": {
+    "status": "mt",
+    "srcHash": "ab2fd8b454b3"
+  },
   "payments.notice.memberships.noticeSumTitle": {
     "status": "mt",
     "srcHash": "78b1ae88ea5e"
@@ -30754,6 +30826,10 @@
   "payments.notice.memberships.turnedAwayBefore": {
     "status": "mt",
     "srcHash": "e8ab8a2b39df"
+  },
+  "payments.notice.memberships.turnedAwayTest": {
+    "status": "mt",
+    "srcHash": "55104f56c5f2"
   },
   "payments.notice.memberships.turnedAwayTitle": {
     "status": "mt",
@@ -46927,6 +47003,18 @@
     "status": "mt",
     "srcHash": "d1a45faf2e63"
   },
+  "studio.payments.activity.flag.disputedOwed": {
+    "status": "mt",
+    "srcHash": "5cf8e42a1bd8"
+  },
+  "studio.payments.activity.flag.disputedWaits": {
+    "status": "mt",
+    "srcHash": "be5d7a5b225e"
+  },
+  "studio.payments.activity.flag.disputedWaitsBy": {
+    "status": "mt",
+    "srcHash": "c9c58a7b2786"
+  },
   "studio.payments.activity.flag.modeMismatch": {
     "status": "mt",
     "srcHash": "8da3b4f3fd27"
@@ -46966,6 +47054,10 @@
   "studio.payments.activity.flag.refundOwed": {
     "status": "mt",
     "srcHash": "2a825ea742ed"
+  },
+  "studio.payments.activity.flag.refundOwedNext": {
+    "status": "mt",
+    "srcHash": "3749cafc6b28"
   },
   "studio.payments.activity.flag.refundOwedPart": {
     "status": "mt",
@@ -48091,6 +48183,10 @@
     "status": "mt",
     "srcHash": "61a0572c4893"
   },
+  "studio.payments.memberships.requests.acceptedDisputed": {
+    "status": "mt",
+    "srcHash": "6c148b74c13e"
+  },
   "studio.payments.memberships.requests.acceptedDone": {
     "status": "mt",
     "srcHash": "165206881ea2"
@@ -48102,6 +48198,10 @@
   "studio.payments.memberships.requests.acceptedOwed": {
     "status": "mt",
     "srcHash": "8faf50da1b49"
+  },
+  "studio.payments.memberships.requests.acceptedRefund": {
+    "status": "mt",
+    "srcHash": "c1e0db6c262a"
   },
   "studio.payments.memberships.requests.amount": {
     "status": "mt",

@@ -158,6 +158,10 @@ const rowView = z.object({
       owed: z.string().optional(),
       /** A refund owed: why the payment service refused it, in its own words. */
       said: z.string().optional(),
+      /** A refund owed: the moment it is due by law. */
+      due: z.number().optional(),
+      /** A refund owed that waits for the bank to decide a dispute: Adminium asks for it by itself then. */
+      waits: z.boolean().optional(),
     })
     .nullable(),
   check: z.object({ at: z.number(), by: z.string().nullable(), byName: z.string().nullable(), note: z.string().nullable() }).nullable(),
@@ -175,10 +179,19 @@ const PAGE = 50;
 /** Whether the mark a payment had was cleared by what was done since (`flagRecorded`), and no person checked it: nothing is left to say. */
 const markCleared = (attempt: PaymentAttempt): boolean => attempt.problem === null && attempt.flaggedAt !== null && attempt.check !== null && attempt.check.by === null && attempt.check.note === null;
 
+/** What a payment marked "Refund owed" says of it. */
+const owedView = (problem: NonNullable<PaymentAttempt['problem']>) => ({
+  ...(problem.amount === undefined ? {} : { owed: problem.amount }),
+  ...(problem.reason === undefined ? {} : { said: problem.reason }),
+  ...(problem.due === undefined ? {} : { due: problem.due }),
+  ...(problem.waits === undefined ? {} : { waits: problem.waits }),
+});
+
 /** The flag an attempt carries, if any; `now` decides how long a payment has waited for the bank. */
 export function attemptFlag(attempt: PaymentAttempt, now: number = Date.now()): RowView['flag'] {
   const problem = attempt.problem;
-  if (attempt.dispute?.state === 'open') return { code: 'disputed', reason: null, message: null };
+  // A refund owed is said beside the dispute that holds it back.
+  if (attempt.dispute?.state === 'open') return { code: 'disputed', reason: null, message: null, ...(problem?.code === 'REFUND_OWED' && attempt.check === null ? owedView(problem) : {}) };
   if (problem?.code === 'MODE_MISMATCH') return { code: 'mode-mismatch', reason: problem.code, message: problem.message };
   if (attempt.flaggedAt !== null && attempt.state !== 'record_refused') {
     if (markCleared(attempt)) return null;
@@ -186,7 +199,7 @@ export function attemptFlag(attempt: PaymentAttempt, now: number = Date.now()): 
     // Written down, but the record would not move to its paid state: a person moves it, or refunds.
     if (problem?.code === 'STATUS_REFUSED') return { code: 'status-refused', reason: problem.code, message: problem.message };
     // Its record was cancelled by someone who may not refund (or with the app's switch off): a person gives it back.
-    if (problem?.code === 'REFUND_OWED') return { code: 'refund-owed', reason: problem.code, message: problem.message, ...(problem.amount === undefined ? {} : { owed: problem.amount }), ...(problem.reason === undefined ? {} : { said: problem.reason }) };
+    if (problem?.code === 'REFUND_OWED') return { code: 'refund-owed', reason: problem.code, message: problem.message, ...owedView(problem) };
     return { code: 'record-changed', reason: problem?.code ?? null, message: problem?.message ?? null };
   }
   if (attempt.state === 'processing' && now - attempt.createdAt > WAITING_LONG_MS) return { code: 'waiting-long', reason: null, message: null };
@@ -209,8 +222,8 @@ const TOOK_MONEY: ReadonlySet<AttemptState> = new Set(['succeeded', 'recording',
 function attemptRow(attempt: PaymentAttempt, names: Names, now: number): RowView {
   const paidWith = attempt.paidWith as { label?: string; method?: string } | null;
   const flag = attemptFlag(attempt, now);
-  // A check from before the dispute opened is not a look at the dispute.
-  const check = flag?.code === 'disputed' && attempt.check !== null && attempt.check.at < (attempt.dispute?.at ?? 0) ? null : flag === null && markCleared(attempt) ? null : checkView(attempt.check, names);
+  // A dispute is looked at for itself: a look at anything else is none at it.
+  const check = flag?.code === 'disputed' ? checkView(attempt.disputeCheck, names) : flag === null && markCleared(attempt) ? null : checkView(attempt.check, names);
   return {
     id: attempt.id,
     kind: 'attempt',

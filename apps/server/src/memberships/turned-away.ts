@@ -75,7 +75,7 @@ export async function endTurnedAway(deps: TurnedAwayDeps, entry: MembershipEntry
 }
 
 /** Tells the payment managers, once a membership. `charged`: money was taken, or is on its way. */
-export async function tellTurnedAway(deps: TurnedAwayDeps, membership: Pick<Membership, 'id' | 'connectionId' | 'appKey'>, charged: boolean): Promise<void> {
+export async function tellTurnedAway(deps: TurnedAwayDeps, membership: Pick<Membership, 'id' | 'connectionId' | 'appKey' | 'mode'>, charged: boolean): Promise<void> {
   const app = deps.appName === undefined ? membership.appKey : await deps.appName(membership.connectionId, membership.appKey).catch(() => membership.appKey);
   await tellPaymentManagers(
     { meta: deps.meta, ...(deps.now === undefined ? {} : { now: deps.now }), ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
@@ -84,7 +84,10 @@ export async function tellTurnedAway(deps: TurnedAwayDeps, membership: Pick<Memb
       about: `memberships-turned-away:${membership.id}`,
       words: () => ({
         title: { key: 'memberships.turnedAwayTitle', fallback: 'A membership was turned away' },
-        body: charged
+        // A test membership took no money, so none goes back.
+        body: membership.mode !== 'live'
+          ? { key: 'memberships.turnedAwayTest', fallback: 'A test membership of {app} was stopped, because its member is no longer let in. No money was paid.' }
+          : charged
           ? { key: 'memberships.turnedAway', fallback: 'Somebody {app} no longer lets in paid for a membership. It was not opened, and what they paid goes back by itself.' }
           : { key: 'memberships.turnedAwayBefore', fallback: 'A membership of {app} was stopped before its first payment, because its member is no longer let in. Nothing was charged.' },
         values: { app },

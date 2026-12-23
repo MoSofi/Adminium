@@ -5376,7 +5376,11 @@ export default {
         "disputeLost": "Dispute lost: {amount} went back to the customer on {record}. Recorded as a refund.",
         "refundOwed": "Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked.",
         "refundOwedPart": "Refund owed: {owed} of {amount} for {record}. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked.",
-        "serviceSaid": "The payment service said: “{reason}”"
+        "serviceSaid": "The payment service said: “{reason}”",
+        "refundOwedNext": "Refund owed: {owed} for {record}. The dispute is decided, and Adminium asks the payment service for it by itself.",
+        "disputedOwed": "Refund owed: {owed}. Do not pay it another way while the dispute is open.",
+        "disputedWaits": "Refund owed: {owed}. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.",
+        "disputedWaitsBy": "Refund owed: {owed} by {date}. Do not pay it another way: if the dispute is won, Adminium sends the money by itself."
       },
       "why": {
         "alreadyPaid": "The invoice was already paid in full.",
@@ -5793,7 +5797,9 @@ export default {
         "showDecided": "Show the decided ones",
         "noneDecided": "None decided yet.",
         "none": "Nothing waits for a decision.",
-        "count": "Serious-reason cancellations: {count}"
+        "count": "Serious-reason cancellations: {count}",
+        "acceptedDisputed": "Accepted. A refund of {amount} is owed, and the payment is disputed. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.",
+        "acceptedRefund": "Accepted. {amount} is on its way back, and the member is mailed the decision."
       },
       "close": "Close",
       "priceConsent": "A dearer price needs the member’s yes",

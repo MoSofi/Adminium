@@ -53,15 +53,15 @@ import { membershipsRepo, paymentAttemptsRepo, type EnqueueJobInput, type Member
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
-import { REFUND_OWED } from '../payments/refund-moves.js';
-import { cancelAtEnd, endByNotice } from './actions.js';
+import { DISPUTE_DECIDED_MS, isMarked } from '../payments/owed.js';
+import { cancelAtEnd, canTakeBack, endByNotice } from './actions.js';
 import { markDeletedPayers } from './deleted-payers.js';
-import { DISPUTE_WAIT_MS, giveNoticeBack } from './give-back.js';
+import { giveNoticeBack, neverSeenTo } from './give-back.js';
 import { billStart, renewLink, RENEW_DAYS_DEFAULT, startLink } from './link.js';
 import { healLostCancels } from './lost-cancels.js';
 import { tellNoticeSum } from './notice-told.js';
 import { beforeStart, termStart } from './terms.js';
-import { swapDueMs, swapPrice } from './staff.js';
+import { cancelNow, swapDueMs, swapPrice } from './staff.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { entryOf, lastPeriodPaid, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
 import { DAY_MS, isEnding, noticeIsOver, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
@@ -253,12 +253,34 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   for (const one of await repo.withdrawnSince(connectionId, now() - 60 * DAY_MS)) {
     if (one.way === 'provider') await settleMembership(deps, one.id).catch(() => undefined);
   }
-  // The money of a withdrawal waits for a dispute: looked at once it was decided, whoever was told of that, and once it has
-  // waited long enough for one that nobody told the end of. Asked for once (one key a period); one marked owed is staff's.
-  const attempts = paymentAttemptsRepo(deps.meta);
-  const waited = (await attempts.disputed('open', 1000)).filter((one) => one.dispute !== null && now() - one.dispute.at >= DISPUTE_WAIT_MS);
-  for (const held of [...waited, ...(await attempts.disputesClosed(now() - DISPUTE_DECIDED_MS, 1000))]) {
-    if (held.payable.connectionId !== connectionId || held.payable.kind !== 'profile' || held.problem?.code === REFUND_OWED) continue;
+  // An end by staff that was cut short with its refund written down: ended at its service, it is ended here too, and the refund given. Else the service was never told, and it is theirs to press again.
+  for (const { membership, period } of await repo.endRefundsLeft(connectionId, now() - HOUR_MS)) {
+    if (membership.way === 'provider' && (await settleMembership(deps, membership.id).then(() => false, () => true))) continue;
+    const left = await repo.get(membership.id);
+    const entry = entries.get(`${membership.appKey}\u0000${membership.membersTable}`)?.entry ?? null;
+    if (left !== null && entry !== null && left.status === 'cancelling' && left.way === 'provider' && !canTakeBack(left)) {
+      const ended = await cancelNow({ ...deps, refund: deps.refund ?? (async () => false) }, entry, left, period.endRefund).catch(() => null);
+      if (ended === null || (!ended.ok && ended.code === 'SERVICE_AWAY')) continue;
+      if (ended.ok) tally.ended += 1;
+    }
+    await repo.setEndRefund(period.id, null, now());
+  }
+  // Ended with money to give back that was neither asked for nor marked, because the server was stopped right after: for two months.
+  for (let page = await repo.endedCharges(connectionId, now() - 60 * DAY_MS); page.length > 0; ) {
+    for (const { period } of page) {
+      const membership = await repo.get(period.membershipId);
+      if (membership === null || period.attemptId === null || !(await neverSeenTo(deps.meta, membership, period))) continue;
+      await deps.withdrawnCharge?.(period.attemptId).catch(() => {
+        tally.failed += 1;
+      });
+    }
+    const last = page[page.length - 1]!;
+    page = await repo.endedCharges(connectionId, now() - 60 * DAY_MS, { endedAt: last.endedAt, id: last.period.id });
+  }
+  // The money of an end waited for a dispute: looked at once it was decided, whoever was told of that. Asked for once (one
+  // key a period); one marked owed for a person is staff's.
+  for (const held of await paymentAttemptsRepo(deps.meta).disputesClosed(now() - DISPUTE_DECIDED_MS, 1000)) {
+    if (held.payable.connectionId !== connectionId || held.payable.kind !== 'profile' || isMarked(held)) continue;
     await deps.withdrawnCharge?.(held.id).catch(() => undefined);
   }
   // What ended or was paused while nobody was told (a server stopped in between): the last three days' ends, every pause.
@@ -270,9 +292,6 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   }
   return tally;
 }
-
-/** How long a decided dispute is looked at again: whoever was told of it, and whatever stopped in between. */
-const DISPUTE_DECIDED_MS = 60 * DAY_MS;
 
 /** What time asks of one membership, done now; counted in the tally. */
 export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSettings, entry: MembershipEntry, membership: Membership, at: number, tally: MembershipsDailyTally): Promise<void> {

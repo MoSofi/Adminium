@@ -1493,7 +1493,8 @@ export default {
     "refundChanged": "先前告知您的退款金額有變，因為您的部分付款已在此期間退還。屆時我們將以您的付款方式退還 {refund}。",
     "refundNone": "先前告知您的退款金額有變：您的付款已在此期間退還，因此屆時不再退款。",
     "notice": "請保留此郵件以供查閱。",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundBank": "您的付款在銀行處有爭議。{refund} 的退款需等待銀行裁定：如果銀行不退還給您，我們會退還。"
   },
   "membershipTrialReminder": {
     "name": "試用即將結束提醒",
@@ -1557,7 +1558,8 @@ export default {
     "refused": "我們無法接受您在 {receivedAt} 取消時提出的重大理由。",
     "ordinary": "您的取消按一般取消處理：您的會員資格將於 {endsOn} 終止。",
     "note": "原因：{note}",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundThen": "屆時我們將以您的付款方式退還 {refund}。"
   },
   "membershipFormEnding": {
     "name": "會員資格即將終止",

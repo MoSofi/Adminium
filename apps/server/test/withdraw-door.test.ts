@@ -418,7 +418,7 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
       return ((await job('payments.withdraw-refund-failed', payload)) as { outcome: string }).outcome;
     };
     /** What the payment managers were told is owed, for a payment. */
-    const told = async (purchase: number) => (await notificationsRepo(h.meta).listForUser(manager, { limit: 200 })).filter((one) => one.kind === 'payments.needs-look' && String(one.body).includes(`Purchase ${String(purchase)},`)).map((one) => String(one.body));
+    const told = async (purchase: number) => (await notificationsRepo(h.meta).listForUser(manager, { limit: 200 })).filter((one) => one.kind === 'payments.needs-look' && new RegExp(`Purchase ${String(purchase)}(,| by )`).test(String(one.body))).map((one) => String(one.body));
     /** The refunds queued for a payment, run with `deps`, as the worker runs them. */
     const runRefunds = async (attemptId: string, deps: never, attempt = 1) => {
       const handlers: Record<string, (payload: unknown, ctx: unknown) => Promise<unknown>> = {};

@@ -133,7 +133,19 @@
       "missing": "已记录的付款已不存在：{label}",
       "refundOwed": "{label} 有 {amount} 待退还，且不会自动退款。请退款，或通过其他方式支付。",
       "refundOwedTest": "{label} 的 {amount} 退款未能完成。这是一笔测试付款，无需退还任何款项。",
-      "refundedThere": "已在 {provider} 控制台中退款：{label} 的 {amount}。已记录。"
+      "refundedThere": "已在 {provider} 控制台中退款：{label} 的 {amount}。已记录。",
+      "refundOwedBy": "{label} 有 {amount} 须在 {date} 前退还，且不会自动退款。请退款，或通过其他方式支付。",
+      "owedDisputed": "{label} 有 {amount} 待退还。该付款存在争议：请勿以其他方式支付。请答复争议：如果胜诉，Adminium 会自动退款。或者在 {provider} 接受争议：银行将退还款项，您无需再退。",
+      "owedDisputedBy": "{label} 有 {amount} 须在 {date} 前退还。该付款存在争议：请勿以其他方式支付。请答复争议：如果胜诉，Adminium 会自动退款。或者在 {provider} 接受争议：银行将退还款项，您无需再退。",
+      "owedDisputedTest": "{label} 的 {amount} 退款正在等待争议裁定。这是一笔测试付款，无需退还任何款项。",
+      "owedThenDisputed": "{label} 有 {amount} 待退还，且该付款存在争议。争议未结束前，请勿以其他方式支付。如果胜诉，您会再次收到通知。如果败诉，银行将退还款项，您无需再退。",
+      "owedDueTitle": "有一笔退款即将到期",
+      "owedDue": "{label} 的 {amount} 须在 {date} 前退还，而该付款仍有争议。请勿以其他方式支付：请答复争议，或在 {provider} 接受争议，由银行退还款项。",
+      "owedLongTitle": "有一项争议仍未结束",
+      "owedLong": "{label} 仍有 {amount} 待退还，其争议已持续 {days} 天。请在 {provider} 查看进展。如果已胜诉，请在那里退款。如果已败诉，银行已退还款项，您无需再退。",
+      "paidTwiceTitle": "有一笔退款可能支付了两次",
+      "paidTwice": "{label} 的 {amount} 退款已被标记为已检查，之后争议败诉：银行又向客户退还了 {back}。如果您已通过其他方式退款，则两笔都已支付。请让客户退回其中一笔。",
+      "paidTwiceTest": "{label} 的 {amount} 退款已被标记为已检查，之后争议败诉。这是一笔测试付款，没有支付任何款项。"
     },
     "key": {
       "title": "{provider} 拒绝了密钥",
@@ -218,7 +230,9 @@
       "cancelForm": "通过 {app} 终止表单提交的终止请求未能自动匹配任何会员资格。请查找 {name}（{address}），并在采取行动前通过登记的地址向会员确认。",
       "cancelFormSerious": "{name}（{address}）因重大理由取消了 {app} 的会员资格：“{reason}”。除非您接受该理由并提前终止，否则将于 {ends} 终止。请通过存档地址与会员核实，然后在“付款 → 会员资格”中作出决定：会员将通过邮件收到您的决定。",
       "cancelFormSeriousWaiting": "一项因重大理由终止 {app} 的请求正等待所有者决定。",
-      "cancelLetterSerious": "一份因重大理由提交的 {app} 取消请求（通过信件或邮件收到）正在“付款 → 会员资格”中等待您的决定。"
+      "cancelLetterSerious": "一份因重大理由提交的 {app} 取消请求（通过信件或邮件收到）正在“付款 → 会员资格”中等待您的决定。",
+      "turnedAwayTest": "{app} 的一份测试会员资格已停止，因为该会员不再获准加入。没有支付任何款项。",
+      "noticeSumTest": "{app} 的一位测试会员提出了解约，并被告知 {date} 将退还 {before}。此后又有一笔测试退款，现为 {amount}。不会退还真实款项。"
     },
     "serviceSaid": "支付服务的答复：“{said}”"
   },
@@ -296,7 +310,10 @@
       "question": "立即结束此会员资格？不会退款。",
       "questionRefund": "立即结束此会员资格并退还 {amount}？",
       "refund": "退还未使用的部分",
-      "title": "立即取消此会员资格"
+      "title": "立即取消此会员资格",
+      "doneDisputed": "会员资格已结束。应退还 {amount}，而该付款存在争议。请勿以其他方式支付：如果胜诉，Adminium 会自动退款。",
+      "doneWithdrew": "会员同时撤回了合同。退款金额由该撤回决定。",
+      "doneWithdrewRefund": "会员同时撤回了合同。该撤回将退还 {amount}，不再另加。"
     },
     "cantUndo": "此操作无法撤销。",
     "change": {

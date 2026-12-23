@@ -143,7 +143,19 @@ export default {
       "missing": "Le paiement enregistré n’y est plus : {label}",
       "refundOwed": "{amount} sont à rendre pour {label}, et rien ne part tout seul. Remboursez ce montant, ou rendez-le autrement.",
       "refundOwedTest": "Le remboursement de {amount} pour {label} n’a pas été effectué. C’est un paiement de test : aucun argent n’est dû.",
-      "refundedThere": "Remboursé dans le tableau de bord {provider} : {amount} sur {label}. Enregistré."
+      "refundedThere": "Remboursé dans le tableau de bord {provider} : {amount} sur {label}. Enregistré.",
+      "refundOwedBy": "{amount} sont à rendre pour {label} avant le {date}, et rien ne part tout seul. Remboursez ce montant, ou rendez-le autrement.",
+      "owedDisputed": "{amount} sont à rendre pour {label}. Le paiement est en litige : ne rendez pas la somme autrement. Répondez au litige : s’il est gagné, Adminium envoie l’argent tout seul. Ou acceptez-le chez {provider} : la banque rend alors l’argent, et plus rien n’est dû.",
+      "owedDisputedBy": "{amount} sont à rendre pour {label} avant le {date}. Le paiement est en litige : ne rendez pas la somme autrement. Répondez au litige : s’il est gagné, Adminium envoie l’argent tout seul. Ou acceptez-le chez {provider} : la banque rend alors l’argent, et plus rien n’est dû.",
+      "owedDisputedTest": "Le remboursement de {amount} pour {label} attend la décision d’un litige. C’est un paiement de test : aucun argent n’est dû.",
+      "owedThenDisputed": "{amount} sont à rendre pour {label}, et le paiement est en litige. Ne rendez pas la somme autrement tant que le litige est ouvert. S’il est gagné, vous êtes prévenu de nouveau. S’il est perdu, la banque rend l’argent, et plus rien n’est dû.",
+      "owedDueTitle": "Un remboursement arrive à échéance",
+      "owedDue": "{amount} pour {label} sont à rendre avant le {date}, et le paiement est toujours en litige. Ne rendez pas la somme autrement : répondez au litige, ou acceptez-le chez {provider}, et la banque rend l’argent.",
+      "owedLongTitle": "Un litige est toujours ouvert",
+      "owedLong": "{amount} sont toujours à rendre pour {label}, et le litige est ouvert depuis {days} jours. Regardez chez {provider} où il en est. S’il a été gagné, remboursez-y la somme. S’il a été perdu, la banque a rendu l’argent, et plus rien n’est dû.",
+      "paidTwiceTitle": "Un remboursement a peut-être été versé deux fois",
+      "paidTwice": "Le remboursement de {amount} pour {label} a été marqué comme vérifié, puis le litige a été perdu : la banque a aussi rendu {back} au client. Si vous avez rendu la somme autrement, les deux ont été versés. Demandez au client d’en rendre un.",
+      "paidTwiceTest": "Le remboursement de {amount} pour {label} a été marqué comme vérifié, puis le litige a été perdu. C’est un paiement de test : aucun argent n’a été versé."
     },
     "key": {
       "title": "{provider} a refusé la clé",
@@ -228,7 +240,9 @@ export default {
       "cancelForm": "Une résiliation via le formulaire de {app} ne correspondait d’elle-même à aucun abonnement. Recherchez {name} ({address}) et vérifiez auprès du membre à l’adresse enregistrée avant d’agir.",
       "cancelFormSerious": "{name} ({address}) a résilié son abonnement à {app} pour un motif grave : « {reason} ». Il prend fin le {ends}, sauf si vous acceptez le motif et y mettez fin plus tôt. Vérifiez auprès du membre à l’adresse enregistrée, puis décidez dans Paiements → Abonnements : le membre reçoit votre décision par e-mail.",
       "cancelFormSeriousWaiting": "Une résiliation de {app} pour motif grave attend la décision du propriétaire.",
-      "cancelLetterSerious": "Une résiliation de {app} pour motif grave, reçue par courrier ou par e-mail, attend votre décision dans Paiements → Abonnements."
+      "cancelLetterSerious": "Une résiliation de {app} pour motif grave, reçue par courrier ou par e-mail, attend votre décision dans Paiements → Abonnements.",
+      "turnedAwayTest": "Une adhésion de test à {app} a été arrêtée, car son membre n’est plus admis. Aucun argent n’a été versé.",
+      "noticeSumTest": "Un membre de {app} avec une adhésion de test a donné son préavis et a appris que {before} seraient rendus le {date}. Après un remboursement de test fait depuis, ce sont {amount}. Aucun argent réel n’est rendu."
     },
     "serviceSaid": "Le service de paiement a répondu : « {said} »"
   },
@@ -306,7 +320,10 @@ export default {
       "question": "Terminer cette adhésion maintenant ? Rien n’est remboursé.",
       "questionRefund": "Terminer cette adhésion maintenant et rembourser {amount} ?",
       "refund": "Rembourser la partie non utilisée",
-      "title": "Résilier cette adhésion maintenant"
+      "title": "Résilier cette adhésion maintenant",
+      "doneDisputed": "L’adhésion est terminée. Un remboursement de {amount} est dû, et le paiement est en litige. Ne le versez pas autrement : si le litige est gagné, Adminium envoie l’argent tout seul.",
+      "doneWithdrew": "Le membre s’est rétracté au même moment. Sa rétractation décide de ce qui est rendu.",
+      "doneWithdrewRefund": "Le membre s’est rétracté au même moment. Sa rétractation rend {amount}, et rien ne s’y ajoute."
     },
     "cantUndo": "Cette action est irréversible.",
     "change": {

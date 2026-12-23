@@ -5376,7 +5376,11 @@ export default {
         "disputeLost": "Indsigelse tabt: {amount} gik tilbage til kunden på {record}. Registreret som en refusion.",
         "refundOwed": "Refundering skyldes: {record} · {amount} blev annulleret, og refunderingen startede ikke af sig selv. Giv pengene tilbage, eller markér den som tjekket.",
         "refundOwedPart": "Refundering skyldes: {owed} af {amount} for {record}. Betalingstjenesten udbetalte den ikke. Refundér igen senere, eller betal på en anden måde og markér den som tjekket.",
-        "serviceSaid": "Betalingstjenesten svarede: “{reason}”"
+        "serviceSaid": "Betalingstjenesten svarede: “{reason}”",
+        "refundOwedNext": "Refundering skyldes: {owed} for {record}. Indsigelsen er afgjort, og Adminium beder selv betalingstjenesten om den.",
+        "disputedOwed": "Refundering skyldes: {owed}. Betal den ikke på en anden måde, mens indsigelsen er åben.",
+        "disputedWaits": "Refundering skyldes: {owed}. Betal den ikke på en anden måde: vindes indsigelsen, sender Adminium selv pengene.",
+        "disputedWaitsBy": "Refundering skyldes: {owed} senest {date}. Betal den ikke på en anden måde: vindes indsigelsen, sender Adminium selv pengene."
       },
       "why": {
         "alreadyPaid": "Fakturaen var allerede betalt fuldt ud.",
@@ -5793,7 +5797,9 @@ export default {
         "showDecided": "Vis de afgjorte",
         "noneDecided": "Ingen afgjort endnu.",
         "none": "Intet venter på en afgørelse.",
-        "count": "Opsigelser af væsentlig grund: {count}"
+        "count": "Opsigelser af væsentlig grund: {count}",
+        "acceptedDisputed": "Accepteret. Der skyldes en refusion på {amount}, og der er gjort indsigelse mod betalingen. Betal den ikke på en anden måde: vindes indsigelsen, sender Adminium selv pengene.",
+        "acceptedRefund": "Accepteret. {amount} er på vej tilbage, og medlemmet får afgørelsen pr. e-mail."
       },
       "close": "Luk",
       "priceConsent": "En højere pris kræver medlemmets ja",

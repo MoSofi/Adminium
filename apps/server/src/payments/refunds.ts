@@ -341,6 +341,18 @@ export async function owedLeft(meta: MetaDb, attempt: PaymentAttempt): Promise<s
   return compareAmounts(owed, left) === 1 ? left : owed;
 }
 
+/**
+ * Takes the mark "Refund owed" off a payment that owes nothing now. One that only waited for the bank goes without a
+ * trace. One a person checked stays where a lost dispute gave the money back: they saw to it, and are not asked again
+ * should the bank's money come back.
+ */
+export async function clearOwed(held: MetaDb, attempt: PaymentAttempt, at: number): Promise<void> {
+  if (attempt.problem?.code !== 'REFUND_OWED' || (attempt.check !== null && attempt.dispute?.outcome === 'lost')) return;
+  const attempts = paymentAttemptsRepo(held);
+  if (attempt.problem.waits === true) await attempts.unflagWaiting(attempt.id, 'REFUND_OWED', at);
+  else await attempts.flagRecorded(attempt.id, null, at, 'REFUND_OWED');
+}
+
 /** Why a refund is not given to somebody who looked before another one was made. */
 async function goneSince(meta: MetaDb, attempt: PaymentAttempt, seen: RefundSeen | undefined): Promise<RefundRefusal | null> {
   if (seen === undefined) return null;
@@ -674,7 +686,7 @@ export async function followRecord(deps: FollowDeps, attemptId: string): Promise
   const { problem, flaggedAt } = attempt;
   const towards = rows.filter((row) => row.state !== 'failed' && row.state !== 'cancelled' && (problem?.amount === undefined || flaggedAt === null || row.createdAt >= flaggedAt));
   if (problem?.code === 'REFUND_OWED' && attempt.takenAmount !== null && (refundableOf(attempt) === '0' || compareAmounts(sumAmounts(towards.map((row) => row.amount)), problem.amount ?? attempt.takenAmount) !== -1)) {
-    await attempts.flagRecorded(attempt.id, null, at, 'REFUND_OWED');
+    await clearOwed(deps.meta, attempt, at);
   }
   if (outcome === 'written' || outcome === 'kept-only') {
     for (const row of done) if (row.appliedAt === null) await refunds.markApplied(row.id, at);
@@ -995,6 +1007,8 @@ async function disputeLost(deps: DisputeDeps, lostOn: PaymentAttempt, said: Paym
     );
     const amount = covered.reduce<string | null>((left, row) => (left === null ? null : subtractAmounts(left, row.amount, scale)), disputed) ?? disputed;
     if (compareAmounts(amount, '0') !== 1) return { kind: 'covered', key } as const;
+    // Owed, and seen to by a person, who may have paid it another way: with the bank's, the customer has it twice.
+    const seenTo = attempt.problem?.code === 'REFUND_OWED' && attempt.check !== null ? (attempt.problem.amount ?? attempt.takenAmount) : null;
     const made = await heldRefunds.create(
       {
         attemptId: attempt.id,
@@ -1016,7 +1030,7 @@ async function disputeLost(deps: DisputeDeps, lostOn: PaymentAttempt, said: Paym
     if (!made.fresh) return null;
     if (currency !== paidIn) await heldRefunds.setProblem(made.refund.id, 'CURRENCY_DIFFERS', at);
     else await moveHold(held, attempt.id, amount, at, true);
-    return { kind: 'made', key, refund: made.refund } as const;
+    return { kind: 'made', key, refund: made.refund, seenTo } as const;
   });
   if (decided === null) return false;
   if (decided.kind === 'covered') {
@@ -1024,6 +1038,7 @@ async function disputeLost(deps: DisputeDeps, lostOn: PaymentAttempt, said: Paym
     return false;
   }
   await tellDisputeLost(deps, lostOn, { amount: decided.refund.amount, currency: decided.refund.currency, about: decided.key }).catch(() => undefined);
+  if (decided.seenTo !== null) await tellPaidTwice(deps, lostOn, { owed: decided.seenTo, back: decided.refund, about: decided.key }).catch(() => undefined);
   if (currency !== paidIn) return true;
   await recordFollowsDispute(deps, decided.refund.id, lostOn.id);
   return true;
@@ -1162,6 +1177,25 @@ async function tellDisputeLost(deps: Pick<RefundDeps, 'notices'>, attempt: Payme
       title: test ? { key: 'dispute.lostTitleTest', fallback: 'Test dispute lost' } : { key: 'dispute.lostTitle', fallback: 'Dispute lost' },
       body: { key: 'dispute.lostBody', fallback: '{label} · {amount} went back to the customer' },
       values: { label: attempt.payableLabel, amount: noticeMoney(refund.amount, refund.currency, locale) },
+    }),
+  });
+}
+
+/** Money that was owed was ticked off by a person, and the bank gave it back as well: once per dispute. */
+async function tellPaidTwice(deps: Pick<RefundDeps, 'notices'>, attempt: PaymentAttempt, both: { owed: string; back: Pick<RefundRow, 'amount' | 'currency'>; about: string }): Promise<void> {
+  if (deps.notices === undefined || !told(attempt.provider)) return;
+  const test = attempt.mode !== 'live';
+  await tellPaymentManagers(deps.notices, {
+    kind: 'payments.needs-look',
+    about: `twice:${both.about}`,
+    urgent: !test,
+    actionUrl: '/studio/payments?tab=activity',
+    words: (locale) => ({
+      title: test ? { key: 'look.titleTest', fallback: 'A test payment needs a look' } : { key: 'look.paidTwiceTitle', fallback: 'A refund may have been paid twice' },
+      body: test
+        ? { key: 'look.paidTwiceTest', fallback: 'The refund of {amount} for {label} was marked as checked, and then the dispute was lost. It is a test payment: no money was paid.' }
+        : { key: 'look.paidTwice', fallback: 'The refund of {amount} for {label} was marked as checked, and then the dispute was lost: the bank gave the customer {back} as well. If you paid the refund another way, both were paid. Ask the customer to return one of them.' },
+      values: { amount: noticeMoney(both.owed, attempt.takenCurrency ?? attempt.currency, locale), back: noticeMoney(both.back.amount, both.back.currency, locale), label: attempt.payableLabel },
     }),
   });
 }

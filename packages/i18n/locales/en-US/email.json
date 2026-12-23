@@ -1483,7 +1483,8 @@
     "refundChanged": "The refund we told you about has changed, because part of your payment was refunded in the meantime. On that day we refund {refund} to you, to the way you paid.",
     "refundNone": "The refund we told you about has changed: your payment was refunded in the meantime, so nothing more is refunded on that day.",
     "notice": "Keep this email for your records.",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundBank": "Your payment is disputed at your bank. Your refund of {refund} waits for the bank’s decision: if the bank does not give you the money back, we do."
   },
   "membershipTrialReminder": {
     "name": "Trial ending reminder",
@@ -1547,7 +1548,8 @@
     "refused": "We could not accept the serious reason you gave when you cancelled on {receivedAt}.",
     "ordinary": "Your cancellation stands as an ordinary one: your membership ends on {endsOn}.",
     "note": "Why: {note}",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundThen": "On that day we refund {refund} to you, to the way you paid."
   },
   "membershipFormEnding": {
     "name": "Membership ends soon",

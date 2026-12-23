@@ -16,6 +16,7 @@ import { linkPeriodPaid } from '../src/memberships/link.js';
 import { settleMembership } from '../src/memberships/settle.js';
 import { startMembership } from '../src/memberships/signup.js';
 import { DAY_MS, isCurrent } from '../src/memberships/states.js';
+import { tellTurnedAway } from '../src/memberships/turned-away.js';
 import { REFUND_OWED } from '../src/payments/refund-moves.js';
 import { META_ENGINES } from './meta-dialects.js';
 import { makeWorld, type World, type WorldOptions } from './memberships-world.helpers.js';
@@ -94,7 +95,8 @@ for (const engine of META_ENGINES) {
       expect(asked.every((ask) => ask.key.startsWith('mbf:'))).toBe(true);
       const notes = await told();
       expect(notes).toHaveLength(1);
-      expect(notes[0]).toContain('goes back by itself');
+      // A test membership took no money, and its words say so.
+      expect(notes[0]).toContain('No money was paid');
       expect(notes[0]).not.toContain('mia@example.com');
       // Told again: the same refunds, by their keys, and nobody told twice. Let in later, it stays ended.
       const keys = new Set(asked.map((ask) => ask.key));
@@ -120,6 +122,15 @@ for (const engine of META_ENGINES) {
       expect(await told()).toHaveLength(2);
     });
 
+    it('says of a live one whether its money goes back, or none was taken', async () => {
+      await open();
+      const turned = { id: `mbm_${w.connectionId}`, connectionId: w.connectionId, appKey: 'studio', mode: 'live' as const };
+      await tellTurnedAway(money() as never, turned, true);
+      await tellTurnedAway(money() as never, { ...turned, id: `${turned.id}b` }, false);
+      expect((await told()).filter((note) => note.includes('what they paid goes back by itself'))).toHaveLength(1);
+      expect((await told()).filter((note) => note.includes('Nothing was charged'))).toHaveLength(1);
+    });
+
     it('gives a bank debit back when it is confirmed, days after', async () => {
       await open();
       const one = await started();
@@ -132,7 +143,9 @@ for (const engine of META_ENGINES) {
       // No webhook: the hourly run asks the service again.
       w.clock.now += 3 * DAY_MS;
       await run();
-      expect(asked.map((ask) => ask.amount)).toEqual(['30.00']);
+      // Asked under one key, however often: one refund.
+      expect(new Set(asked.map((ask) => `${ask.key} ${ask.amount}`)).size).toBe(1);
+      expect(asked[0]!.amount).toBe('30.00');
     });
 
     it('is tried again while the service is away, and opens nothing meanwhile', async () => {
@@ -162,7 +175,7 @@ for (const engine of META_ENGINES) {
       await run();
       expect(await w.get(one.id)).toMatchObject({ status: 'ended', withdrawal: 'refused' });
       expect(await atService(one.subscriptionRef!)).toMatchObject({ status: 'ended' });
-      expect((await told()).join()).toContain('Nothing was charged');
+      expect((await told()).join()).toContain('No money was paid');
       w.clock.now = STARTS + DAY_MS;
       await settle(one.id);
       expect(await w.repo().periodsOf(one.id)).toEqual([]);

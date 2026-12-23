@@ -1483,7 +1483,8 @@
     "refundChanged": "此前告知您的退款金额有变，因为您的部分付款已在此期间退还。届时我们将以您的付款方式退还 {refund}。",
     "refundNone": "此前告知您的退款金额有变：您的付款已在此期间退还，因此届时不再退款。",
     "notice": "请保留此邮件以备查。",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundBank": "您的付款在银行处存在争议。{refund} 的退款需等待银行裁定：如果银行不退还给您，我们会退还。"
   },
   "membershipTrialReminder": {
     "name": "试用即将结束提醒",
@@ -1547,7 +1548,8 @@
     "refused": "我们无法接受您在 {receivedAt} 取消时提出的重大理由。",
     "ordinary": "您的取消按普通取消处理：您的会员资格将于 {endsOn} 终止。",
     "note": "原因：{note}",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundThen": "届时我们将以您的付款方式退还 {refund}。"
   },
   "membershipFormEnding": {
     "name": "会员资格即将终止",

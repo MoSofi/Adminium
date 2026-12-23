@@ -5366,7 +5366,11 @@
         "disputeLost": "爭議敗訴：{record} 的 {amount} 已退回客戶。已記為退款。",
         "refundOwed": "待退款：{record} · {amount} 已取消，但退款沒有自動開始。請退還，或標記為已檢查。",
         "refundOwedPart": "待退款：{record} 的 {amount} 中應退 {owed}。付款服務沒有付出這筆退款。請稍後再次退款，或以其他方式支付並標記為已檢查。",
-        "serviceSaid": "付款服務的答覆：「{reason}」"
+        "serviceSaid": "付款服務的答覆：「{reason}」",
+        "refundOwedNext": "待退款：{record} 應退 {owed}。爭議已裁定，Adminium 會自動向付款服務申請退款。",
+        "disputedOwed": "待退款：{owed}。爭議未結束前，請勿以其他方式支付。",
+        "disputedWaits": "待退款：{owed}。請勿以其他方式支付：如果勝訴，Adminium 會自動退款。",
+        "disputedWaitsBy": "待退款：{owed}，期限 {date}。請勿以其他方式支付：如果勝訴，Adminium 會自動退款。"
       },
       "why": {
         "alreadyPaid": "該發票已全額付清。",
@@ -5783,7 +5787,9 @@
         "showDecided": "顯示已決定的",
         "noneDecided": "尚無已決定的。",
         "none": "沒有等待決定的請求。",
-        "count": "重大理由取消：{count}"
+        "count": "重大理由取消：{count}",
+        "acceptedDisputed": "已接受。應退還 {amount}，而該付款有爭議。請勿以其他方式支付：如果勝訴，Adminium 會自動退款。",
+        "acceptedRefund": "已接受。{amount} 正在退回，會員將透過郵件收到決定。"
       },
       "close": "關閉",
       "priceConsent": "更高價格需要會員同意",

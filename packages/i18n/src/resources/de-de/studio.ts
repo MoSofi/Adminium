@@ -5376,7 +5376,11 @@ export default {
         "disputeLost": "Rückbuchung verloren: {amount} ging bei {record} an die Kundschaft zurück. Als Erstattung erfasst.",
         "refundOwed": "Erstattung offen: {record} · {amount} wurde storniert, und die Erstattung startete nicht von selbst. Erstatten Sie den Betrag oder markieren Sie ihn als geprüft.",
         "refundOwedPart": "Erstattung offen: {owed} von {amount} für {record}. Der Zahlungsdienst hat sie nicht ausgeführt. Erstatten Sie später erneut, oder zahlen Sie auf anderem Weg zurück und markieren Sie es als geprüft.",
-        "serviceSaid": "Der Zahlungsdienst meldete: „{reason}“"
+        "serviceSaid": "Der Zahlungsdienst meldete: „{reason}“",
+        "refundOwedNext": "Erstattung offen: {owed} für {record}. Über die Rückbuchung ist entschieden, und Adminium beauftragt den Zahlungsdienst von selbst.",
+        "disputedOwed": "Erstattung offen: {owed}. Zahlen Sie sie nicht auf anderem Weg, solange die Rückbuchung offen ist.",
+        "disputedWaits": "Erstattung offen: {owed}. Zahlen Sie sie nicht auf anderem Weg: Wird die Rückbuchung gewonnen, sendet Adminium das Geld von selbst.",
+        "disputedWaitsBy": "Erstattung offen: {owed} bis {date}. Zahlen Sie sie nicht auf anderem Weg: Wird die Rückbuchung gewonnen, sendet Adminium das Geld von selbst."
       },
       "why": {
         "alreadyPaid": "Die Rechnung war bereits vollständig bezahlt.",
@@ -5793,7 +5797,9 @@ export default {
         "showDecided": "Entschiedene zeigen",
         "noneDecided": "Noch keine entschieden.",
         "none": "Nichts wartet auf eine Entscheidung.",
-        "count": "Kündigungen aus wichtigem Grund: {count}"
+        "count": "Kündigungen aus wichtigem Grund: {count}",
+        "acceptedDisputed": "Anerkannt. Eine Rückzahlung von {amount} steht aus, und die Zahlung ist strittig. Zahlen Sie sie nicht auf anderem Weg: Wird die Rückbuchung gewonnen, sendet Adminium das Geld von selbst.",
+        "acceptedRefund": "Anerkannt. {amount} ist auf dem Weg zurück, und das Mitglied erhält die Entscheidung per E-Mail."
       },
       "close": "Schließen",
       "priceConsent": "Ein höherer Preis braucht die Zustimmung des Mitglieds",

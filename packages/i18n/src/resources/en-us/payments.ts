@@ -143,7 +143,19 @@ export default {
       "missing": "Its recorded payment is no longer there: {label}",
       "refundOwed": "{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.",
       "refundOwedTest": "The refund of {amount} for {label} was not made. It is a test payment: no money is owed.",
-      "refundedThere": "Refunded in the {provider} dashboard: {amount} on {label}. Recorded."
+      "refundedThere": "Refunded in the {provider} dashboard: {amount} on {label}. Recorded.",
+      "refundOwedBy": "{amount} is owed back for {label} by {date}, and nothing sends it by itself. Refund it, or pay it another way.",
+      "owedDisputed": "{amount} is owed back for {label}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.",
+      "owedDisputedBy": "{amount} is owed back for {label} by {date}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.",
+      "owedDisputedTest": "The refund of {amount} for {label} waits for a dispute to be decided. It is a test payment: no money is owed.",
+      "owedThenDisputed": "{amount} is owed back for {label}, and the payment is disputed. Do not pay it another way while the dispute is open. If it is won, you are told again. If it is lost, the bank gives the money back, and nothing more is owed.",
+      "owedDueTitle": "A refund is due soon",
+      "owedDue": "{amount} for {label} is to be given back by {date}, and the payment is still disputed. Do not pay it another way: answer the dispute, or accept it at {provider}, and the bank gives the money back.",
+      "owedLongTitle": "A dispute is still open",
+      "owedLong": "{amount} is still owed back for {label}, and its dispute has been open for {days} days. Look at {provider} how it stands. If it was won, give the refund there. If it was lost, the bank gave the money back, and nothing more is owed.",
+      "paidTwiceTitle": "A refund may have been paid twice",
+      "paidTwice": "The refund of {amount} for {label} was marked as checked, and then the dispute was lost: the bank gave the customer {back} as well. If you paid the refund another way, both were paid. Ask the customer to return one of them.",
+      "paidTwiceTest": "The refund of {amount} for {label} was marked as checked, and then the dispute was lost. It is a test payment: no money was paid."
     },
     "key": {
       "title": "{provider} refused the key",
@@ -228,7 +240,9 @@ export default {
       "cancelForm": "A cancellation through the cancel form of {app} matched no membership by itself. Look up {name} ({address}), and check with the member at the address on file before acting.",
       "cancelFormSerious": "{name} ({address}) cancelled their membership of {app} for a serious reason: “{reason}”. It ends on {ends} unless you accept the reason and end it sooner. Check with the member at the address on file, then decide it under Payments → Memberships: the member is mailed your decision.",
       "cancelFormSeriousWaiting": "A cancellation of {app} for a serious reason is waiting for the owner’s decision.",
-      "cancelLetterSerious": "A cancellation of {app} for a serious reason, received by letter or e-mail, waits for your decision under Payments → Memberships."
+      "cancelLetterSerious": "A cancellation of {app} for a serious reason, received by letter or e-mail, waits for your decision under Payments → Memberships.",
+      "turnedAwayTest": "A test membership of {app} was stopped, because its member is no longer let in. No money was paid.",
+      "noticeSumTest": "A member with a test membership of {app} gave notice and was told {before} goes back on {date}. After a test refund made since, it is {amount}. No real money goes back."
     },
     "serviceSaid": "The payment service said: “{said}”"
   },
@@ -306,7 +320,10 @@ export default {
       "question": "End this membership now? Nothing is refunded.",
       "questionRefund": "End this membership now and refund {amount}?",
       "refund": "Refund the unused part",
-      "title": "Cancel this membership now"
+      "title": "Cancel this membership now",
+      "doneDisputed": "The membership has ended. A refund of {amount} is owed, and the payment is disputed. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.",
+      "doneWithdrew": "The member withdrew at the same moment. Their withdrawal decides what goes back.",
+      "doneWithdrewRefund": "The member withdrew at the same moment. Their withdrawal gives {amount} back, and nothing is added."
     },
     "cantUndo": "This can't be undone.",
     "change": {

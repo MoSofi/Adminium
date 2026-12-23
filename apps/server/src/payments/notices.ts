@@ -77,7 +77,8 @@ export async function paymentManagers(meta: MetaDb, audience: 'all' | 'owners' |
 export const NOTICE_CLAIM_DAYS = 90;
 export const NOTICE_CLAIM_PREFIX = 'notice:';
 
-const claimSchema = z.object({ at: z.number() }).strict();
+/** `amount`, `state`: what was told of a payment marked "Refund owed" (`OwedMark`). */
+const claimSchema = z.object({ at: z.number(), amount: z.string().optional(), state: z.string().optional() }).strict();
 
 export interface NoticeDeps {
   meta: MetaDb;
@@ -110,14 +111,48 @@ export function noticeDay(at: number, locale: string): string {
   }
 }
 
+type OwedOf = Pick<PaymentAttempt, 'mode' | 'provider' | 'takenCurrency' | 'currency' | 'payableLabel' | 'dispute'> & { problem?: PaymentAttempt['problem'] };
+
+const OWED_TITLE = { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' };
+
 /** The words for a payment marked "Refund owed": how much, and for what. */
-export function owedWords(attempt: Pick<PaymentAttempt, 'mode' | 'takenCurrency' | 'currency' | 'payableLabel'>, amount: string, locale: string, said: string | null = null): NoticeWords {
-  if (attempt.mode !== 'live') return testOwedWords(attempt.payableLabel, noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale), said);
+export function owedWords(attempt: OwedOf, amount: string, locale: string, said: string | null = null): NoticeWords {
+  const sum = noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale);
+  if (attempt.mode !== 'live') return testOwedWords(attempt.payableLabel, sum, said);
+  const due = attempt.problem?.due;
   return {
-    title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
-    body: { key: 'look.refundOwed', fallback: '{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.' },
-    values: { amount: noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale), label: attempt.payableLabel },
+    title: OWED_TITLE,
+    body:
+      due === undefined
+        ? { key: 'look.refundOwed', fallback: '{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.' }
+        : { key: 'look.refundOwedBy', fallback: '{amount} is owed back for {label} by {date}, and nothing sends it by itself. Refund it, or pay it another way.' },
+    values: { amount: sum, label: attempt.payableLabel, ...(due === undefined ? {} : { date: noticeDay(due, locale) }) },
     said,
+  };
+}
+
+/**
+ * The same while the payment is disputed: the bank has the money, so nobody pays it another way. `waits`: won, it is
+ * sent by itself; otherwise its refund was refused or failed before, and a person gives it once the bank has decided.
+ */
+export function owedDisputedWords(attempt: OwedOf, amount: string, locale: string, waits: boolean): NoticeWords {
+  const sum = noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale);
+  if (attempt.mode !== 'live') {
+    return {
+      title: { key: 'look.titleTest', fallback: 'A test payment needs a look' },
+      body: { key: 'look.owedDisputedTest', fallback: 'The refund of {amount} for {label} waits for a dispute to be decided. It is a test payment: no money is owed.' },
+      values: { amount: sum, label: attempt.payableLabel },
+    };
+  }
+  const due = attempt.problem?.due;
+  return {
+    title: OWED_TITLE,
+    body: !waits
+      ? { key: 'look.owedThenDisputed', fallback: '{amount} is owed back for {label}, and the payment is disputed. Do not pay it another way while the dispute is open. If it is won, you are told again. If it is lost, the bank gives the money back, and nothing more is owed.' }
+      : due === undefined
+        ? { key: 'look.owedDisputed', fallback: '{amount} is owed back for {label}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.' }
+        : { key: 'look.owedDisputedBy', fallback: '{amount} is owed back for {label} by {date}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.' },
+    values: { amount: sum, label: attempt.payableLabel, provider: providerName(attempt.provider), ...(due === undefined ? {} : { date: noticeDay(due, locale) }) },
   };
 }
 
@@ -131,16 +166,36 @@ export function testOwedWords(label: string, amount: string, said: string | null
   };
 }
 
-/** What the watch tells of a payment marked "Refund owed" under. */
+/** What is told of a payment marked "Refund owed" is kept under. */
 export const owedAbout = (attemptId: string): string => `look:${attemptId}:REFUND_OWED`;
 
-/** Takes the watch's name for a mark. False where a mark set then was told of since. */
-async function firstOfMark(docs: ReturnType<typeof paymentSettingsRepo>, mark: { attemptId: string; at: number }, at: number): Promise<boolean> {
+/**
+ * A payment marked "Refund owed", as it is told: when it was marked, the sum of the mark, and where a dispute on it
+ * stands (`owedState`). Another sum, or another state, is news.
+ */
+export interface OwedMark {
+  attemptId: string;
+  at: number;
+  amount?: string | undefined;
+  state?: string | undefined;
+}
+
+/** Whether a mark was told of, as it is now. What was told before sums and states were kept counts as told. */
+const toldOf = (told: z.infer<typeof claimSchema> | null, mark: OwedMark): boolean =>
+  told !== null && told.at >= mark.at && (told.amount === undefined || mark.amount === undefined || told.amount === mark.amount) && (told.state ?? '') === (mark.state ?? '');
+
+/** Whether the payment managers were told of a mark as it is now. */
+export async function owedTold(meta: MetaDb, mark: OwedMark): Promise<boolean> {
+  return toldOf(await paymentSettingsRepo(meta).get(`${NOTICE_CLAIM_PREFIX}${owedAbout(mark.attemptId)}`, claimSchema), mark);
+}
+
+/** Takes the payment's name for a mark. False where it was told of as it is now. */
+async function firstOfMark(docs: ReturnType<typeof paymentSettingsRepo>, mark: OwedMark, at: number): Promise<boolean> {
   const name = `${NOTICE_CLAIM_PREFIX}${owedAbout(mark.attemptId)}`;
-  if (await docs.claim(name, claimSchema, { at }, at)) return true;
-  const told = await docs.get(name, claimSchema);
-  if (told !== null && told.at >= mark.at) return false;
-  await docs.set(name, claimSchema, { at }, at);
+  const say = { at, ...(mark.amount === undefined ? {} : { amount: mark.amount }), ...(mark.state === undefined || mark.state === '' ? {} : { state: mark.state }) };
+  if (await docs.claim(name, claimSchema, say, at)) return true;
+  if (toldOf(await docs.get(name, claimSchema), mark)) return false;
+  await docs.set(name, claimSchema, say, at);
   return true;
 }
 
@@ -161,7 +216,7 @@ export async function owedToldAt(meta: MetaDb, attemptId: string): Promise<numbe
  */
 export async function tellPaymentManagers(
   deps: NoticeDeps,
-  notice: { kind: NoticeKind | 'payments.money-redirect'; about: string; urgent?: boolean; actionUrl?: string; actorLabel?: string | null; actorId?: string | null; audience?: 'all' | 'owners' | 'others'; mark?: { attemptId: string; at: number } | undefined; words: (locale: string) => NoticeWords },
+  notice: { kind: NoticeKind | 'payments.money-redirect'; about: string; urgent?: boolean; actionUrl?: string; actorLabel?: string | null; actorId?: string | null; audience?: 'all' | 'owners' | 'others'; mark?: OwedMark | undefined; words: (locale: string) => NoticeWords },
 ): Promise<number> {
   const at = (deps.now ?? Date.now)();
   const docs = paymentSettingsRepo(deps.meta);

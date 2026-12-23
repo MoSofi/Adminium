@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
 import { configureEmailRuntime, resetEmailRuntime } from '../src/email/send.js';
 import { withdraw } from '../src/memberships/actions.js';
-import { DISPUTE_WAIT_MS, givePauseFeeBack, withdrawnChargePaid } from '../src/memberships/give-back.js';
+import { givePauseFeeBack, withdrawnChargePaid } from '../src/memberships/give-back.js';
 import { runMembershipsDaily } from '../src/memberships/daily.js';
 import { linkPeriodPaid } from '../src/memberships/link.js';
 import { periodMoneyMoved } from '../src/memberships/money.js';
@@ -26,6 +26,7 @@ import { cancelNow } from '../src/memberships/staff.js';
 import { DAY_MS } from '../src/memberships/states.js';
 import { membershipRefund, REFUND_OWED } from '../src/payments/refund-moves.js';
 import { gcNoticeClaims } from '../src/payments/notices.js';
+import { DISPUTE_LONG_MS } from '../src/payments/owed.js';
 import { disputeEvent, requestRefund, settleRefund, type StillToGive } from '../src/payments/refunds.js';
 import { runPaymentWatch } from '../src/payments/watch.js';
 import { META_ENGINES } from './meta-dialects.js';
@@ -417,9 +418,11 @@ for (const engine of META_ENGINES) {
         later(1000);
         await leave(member);
         await settle(member);
+        // Told once: it is owed, and nobody is to pay it another way.
         expect(sent).toEqual([]);
-        expect(await mark(id)).toBeNull();
-        expect(await told()).toEqual([]);
+        expect((await charge(id)).problem).toMatchObject({ code: REFUND_OWED, amount: '28.06', waits: true });
+        expect(await told()).toHaveLength(1);
+        expect((await told())[0]).toMatch(/disput/);
         later(20 * DAY_MS);
         return { member, id };
       };
@@ -447,28 +450,26 @@ for (const engine of META_ENGINES) {
         }
       });
 
-      it('is marked for a person when nobody tells how it ended', async () => {
-        await open();
+      it('waits for as long as the bank decides, and the managers are told to look once it is very long', async () => {
+        await open(true);
         const { id } = await disputed();
+        await w.meta.db.updateTable('adminium_payment_attempts').set({ provider: 'stripe', mode: 'live' }).where('id', '=', id).execute();
+        const watched = () => runPaymentWatch({ meta: w.meta, sources: w.deps().sources, serviceKeys: async () => [], now: () => w.clock.now } as never);
+        const long = async () => (await told()).filter((one) => one.includes('has been open for')).length;
         await run();
-        expect(await mark(id)).toBeNull();
-        later(DISPUTE_WAIT_MS);
+        await watched();
+        expect(await long()).toBe(0);
+        later(DISPUTE_LONG_MS);
+        for (let n = 0; n < 3; n += 1) {
+          await run();
+          await watched();
+          later(DAY_MS);
+        }
+        expect([sent, await mark(id), await long()]).toEqual([[], '28.06', 1]);
+        // Won after all, and the money is asked for.
+        await dispute(id, 'won');
         await run();
-        await run();
-        expect(await mark(id)).toBe('28.06');
-        expect(await told()).toHaveLength(1);
-        // "Told once" is kept for a while only: an old mark, or one somebody checked, is no news when it is gone.
-        const forgotten = () => gcNoticeClaims(w.meta, w.clock.now + 400 * DAY_MS);
-        await paymentAttemptsRepo(w.meta).check(id, owner, 'paid by transfer', w.clock.now);
-        await forgotten();
-        await run();
-        expect(await told()).toHaveLength(1);
-        await w.meta.db.updateTable('adminium_payment_attempts').set({ checkedAt: null, checkCode: null }).where('id', '=', id).execute();
-        later(100 * DAY_MS);
-        await forgotten();
-        await run();
-        expect(await told()).toHaveLength(1);
-        expect(await mark(id)).toBe('28.06');
+        expect([sent, await mark(id)]).toEqual([['28.06'], null]);
       });
 
       const run = () => runMembershipsDaily({ ...w.deps(), withdrawnCharge: (attemptId: string) => withdrawnChargePaid(money(), attemptId) }, w.connectionId);
@@ -490,7 +491,7 @@ for (const engine of META_ENGINES) {
           await run();
           expect(sent).toEqual([again ? '18.06' : '28.06']);
           expect(await mark(id)).toBeNull();
-          expect(await told()).toEqual([]);
+          expect(await told()).toHaveLength(1);
           await w.close();
         }
         await open();
@@ -514,7 +515,7 @@ for (const engine of META_ENGINES) {
           expect(sent).toEqual([]);
           later(HOUR);
           await run();
-          await stillQuiet(id, { sent: [...asked], mark: null, told: 0 });
+          await stillQuiet(id, { sent: [...asked], mark: null, told: 1 });
           await w.close();
         }
         // Refused by the service: marked and told once, also when somebody checked it.
@@ -526,7 +527,7 @@ for (const engine of META_ENGINES) {
           later(HOUR);
           await run();
           if (checked) await paymentAttemptsRepo(w.meta).check(id, owner, 'paid by transfer', w.clock.now);
-          await stillQuiet(id, { sent: ['28.06'], mark: '28.06', told: 1 });
+          await stillQuiet(id, { sent: ['28.06'], mark: '28.06', told: 2 });
           if (!checked) await w.close();
         }
       });
@@ -539,8 +540,7 @@ for (const engine of META_ENGINES) {
           await dispute(id, 'open');
           later(1000);
           await leave(member);
-          expect(await mark(id)).toBeNull();
-          expect(await told()).toEqual([]);
+          expect([await mark(id), (await told()).length]).toEqual(['28.06', 1]);
           later(20 * DAY_MS);
           queued = [];
           await dispute(id, status, amount);
@@ -550,28 +550,27 @@ for (const engine of META_ENGINES) {
           await withdrawnChargePaid(money(), id);
           await withdrawnChargePaid(money(), id);
           expect(sent).toEqual(asked);
-          expect(await mark(id)).toBeNull();
-          expect(await told()).toEqual([]);
+          expect([await mark(id), (await told()).length]).toEqual([null, 1]);
           await w.close();
         }
         await open();
       });
 
-      it('is marked at once where staff ended the membership with a refund: no withdrawal, so nobody would look again', async () => {
+      it('waits where staff ended the membership with a refund too, and is sent by itself once the dispute is won', async () => {
         for (const make of [joined, linked]) {
-          for (const [status, amount, rest] of [['won', '30.00', '12.00'], ['lost', '30.00', null]] as const) {
+          for (const [status, amount, rest] of [['won', '30.00', ['12.00']], ['lost', '30.00', []]] as const) {
             await open();
             const { member, id } = await make();
             later(DAY_MS);
             await dispute(id, 'open');
             later(HOUR);
-            expect(await cancelNow(money(), w.mapping, await w.get(member), '12.00')).toMatchObject({ ok: true, refunded: false, owed: { amount: '12.00' } });
+            expect(await cancelNow(money(), w.mapping, await w.get(member), '12.00')).toEqual({ ok: true, refunded: false, bank: '12.00' });
             expect([sent, await mark(id), (await told()).length]).toEqual([[], '12.00', 1]);
             later(20 * DAY_MS);
             await dispute(id, status, amount);
             later(HOUR);
             await run();
-            expect([sent, await mark(id), (await told()).length]).toEqual([[], rest, 1]);
+            expect([sent, await mark(id), (await told()).length]).toEqual([rest, null, 1]);
             await w.close();
           }
         }
@@ -597,8 +596,7 @@ for (const engine of META_ENGINES) {
           );
           expect(heard).toBeGreaterThan(0);
           expect(sent).toEqual([]);
-          expect(await mark(id)).toBeNull();
-          expect(await told()).toEqual([]);
+          expect([await mark(id), (await told()).length]).toEqual([null, 1]);
           await w.close();
         }
         await open();
