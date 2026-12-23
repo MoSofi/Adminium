@@ -108,10 +108,10 @@ export function createDemoPages({ outbox, about, customer, now = Date.now }: Dem
       );
   }
   const nameOf = (message: KeptMessage): string => (message.kind === 'email' && message.subject !== '' ? message.subject : message.text.replace(/\s+/g, ' ').slice(0, 120));
-  const kindOf = (message: KeptMessage, say: Say): string => (message.kind === 'email' ? say('demo.outbox.email', 'Email') : say('demo.outbox.text', 'Text message'));
-  const back = (say: Say): string => `<a class="back" href="${DEMO_PREFIX}/outbox">${escapeHtml(say('demo.outbox.back', 'All messages'))}</a>`;
+  const kindOf = (message: KeptMessage, say: Say): string => (message.kind === 'email' ? say('x:demo.outbox.email', 'Email') : say('x:demo.outbox.text', 'Text message'));
+  const back = (say: Say): string => `<a class="back" href="${DEMO_PREFIX}/outbox">${escapeHtml(say('x:demo.outbox.back', 'All messages'))}</a>`;
   const gone = (request: FastifyRequest, reply: FastifyReply) =>
-    page(request, reply, (say) => say('demo.outbox.title', 'Outbox'), (say) => `${back(say)}<p class="none">${escapeHtml(say('demo.outbox.gone', 'This message is not here any more.'))}</p>`, 404);
+    page(request, reply, (say) => say('x:demo.outbox.title', 'Outbox'), (say) => `${back(say)}<p class="none">${escapeHtml(say('x:demo.outbox.gone', 'This message is not here any more.'))}</p>`, 404);
 
   return {
     register(app) {
@@ -133,16 +133,16 @@ export function createDemoPages({ outbox, about, customer, now = Date.now }: Dem
         return page(
           request,
           reply,
-          (say) => say('demo.outbox.title', 'Outbox'),
-          (say, locale) => `<h1>${escapeHtml(say('demo.outbox.title', 'Outbox'))}</h1>
-<p class="lead">${escapeHtml(say('demo.outbox.lead', 'Every email and text message your demo would send is kept here for you to read. None of them is sent.'))}</p>
+          (say) => say('x:demo.outbox.title', 'Outbox'),
+          (say, locale) => `<h1>${escapeHtml(say('x:demo.outbox.title', 'Outbox'))}</h1>
+<p class="lead">${escapeHtml(say('x:demo.outbox.lead', 'Every email and text message your demo would send is kept here for you to read. None of them is sent.'))}</p>
 ${
   messages.length === 0
-    ? `<p class="none">${escapeHtml(say('demo.outbox.empty', 'Nothing yet. Place an order, book a time or sign in as a customer, then look here again.'))}</p>`
+    ? `<p class="none">${escapeHtml(say('x:demo.outbox.empty', 'Nothing yet. Place an order, book a time or sign in as a customer, then look here again.'))}</p>`
     : `<ul>${messages
         .map(
           (message) =>
-            `<li><a href="${DEMO_PREFIX}/outbox/${message.id}"><b dir="auto">${escapeHtml(nameOf(message))}</b><span>${escapeHtml(ago(message.at, locale))}</span><span dir="auto">${escapeHtml(say('demo.outbox.toWhom', 'To {address}', { address: message.to }))}</span><span>${escapeHtml(kindOf(message, say))}</span></a></li>`,
+            `<li><a href="${DEMO_PREFIX}/outbox/${message.id}"><b dir="auto">${escapeHtml(nameOf(message))}</b><span>${escapeHtml(ago(message.at, locale))}</span><span dir="auto">${escapeHtml(say('x:demo.outbox.toWhom', 'To {address}', { address: message.to }))}</span><span>${escapeHtml(kindOf(message, say))}</span></a></li>`,
         )
         .join('')}</ul>`
 }`,
@@ -154,10 +154,10 @@ ${
         if (message === null) return gone(request, reply);
         return page(request, reply, () => nameOf(message), (say, locale) => {
           const meta = [
-            say('demo.outbox.fromWhom', 'From {address}', { address: message.from }),
-            say('demo.outbox.toWhom', 'To {address}', { address: message.to }),
+            say('x:demo.outbox.fromWhom', 'From {address}', { address: message.from }),
+            say('x:demo.outbox.toWhom', 'To {address}', { address: message.to }),
             ago(message.at, locale),
-            ...(message.files.length === 0 ? [] : [say('demo.outbox.files', 'With {files}', { files: message.files.join(', ') })]),
+            ...(message.files.length === 0 ? [] : [say('x:demo.outbox.files', 'With {files}', { files: message.files.join(', ') })]),
           ];
           const title = message.kind === 'email' ? nameOf(message) : kindOf(message, say);
           const body =
@@ -180,16 +180,16 @@ ${
             {
               dir: dirForLocale(locale),
               lang: bcp47(locale),
-              demo: say('demo.mark.tab', 'Demo'),
-              title: say('demo.accounts.title', 'This is a demo'),
-              body: say('demo.mark.body', 'Nothing you do leaves this demo. Your changes are in your own copy, which is deleted within a day.'),
-              customer: customer === null ? '' : say('demo.mark.customer', 'To sign in as a customer, use {address}. The code arrives in the Outbox.', { address: customer }),
-              outbox: say('demo.outbox.title', 'Outbox'),
-              about: say('demo.mark.about', 'About this app'),
-              newEmail: say('demo.mark.newEmail', 'New email in your Outbox'),
-              newText: say('demo.mark.newText', 'New text message in your Outbox'),
-              open: say('demo.mark.open', 'Read it'),
-              close: say('demo.mark.close', 'Close'),
+              demo: say('x:demo.mark.tab', 'Demo'),
+              title: say('x:demo.mark.title', 'This is a demo'),
+              body: say('x:demo.mark.body', 'Nothing you do leaves this demo. Your changes are in your own copy, which is deleted within a day.'),
+              customer: customer === null ? '' : say('x:demo.mark.customer', 'To sign in as a customer, use {address}. The code arrives in the Outbox.', { address: customer }),
+              outbox: say('x:demo.outbox.title', 'Outbox'),
+              about: say('x:demo.mark.about', 'About this app'),
+              newEmail: say('x:demo.mark.newEmail', 'New email in your Outbox'),
+              newText: say('x:demo.mark.newText', 'New text message in your Outbox'),
+              open: say('x:demo.mark.open', 'Read it'),
+              close: say('x:demo.mark.close', 'Close'),
             },
             about,
           ),

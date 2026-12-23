@@ -124,5 +124,30 @@ export default {
   "connect": {
     "noScript": "连接账户需要 JavaScript。",
     "unavailable": "此链接已失效，请索取新的链接。"
+  },
+  "demo": {
+    "mark": {
+      "title": "这是演示",
+      "tab": "演示",
+      "body": "您所做的一切都不会离开此演示。您的更改保存在您自己的副本中，并会在一天内删除。",
+      "about": "关于此应用",
+      "newEmail": "发件箱中有新邮件",
+      "newText": "发件箱中有新短信",
+      "open": "查看",
+      "close": "关闭",
+      "customer": "要以客户身份登录，请使用 {address}。验证码会出现在发件箱中。"
+    },
+    "outbox": {
+      "title": "发件箱",
+      "lead": "您的演示本应发送的每封邮件和每条短信都保存在这里供您查看，不会真正发送。",
+      "empty": "暂无内容。请下一个订单、预约一个时间或以客户身份登录，然后再来这里查看。",
+      "email": "邮件",
+      "text": "短信",
+      "toWhom": "发给 {address}",
+      "fromWhom": "来自 {address}",
+      "files": "附带 {files}",
+      "back": "所有消息",
+      "gone": "此消息已不在这里。"
+    }
   }
 } as const;
