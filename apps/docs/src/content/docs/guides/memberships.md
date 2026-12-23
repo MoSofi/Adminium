@@ -250,8 +250,8 @@ a plan that holds nothing, it ends as it always did.
 - Taken back with `undoCancel`, the day and the sum are gone. A later cancel counts from its own arrival.
 - The cancel page counts from the moment it was sent, and a letter that staff record from the day it arrived. A day asked for (`endsOn`)
   is kept when it is later than the notice.
-- **Staff's own "Cancel" button**, and a cancel made at the payment service itself (PayPal's list of automatic
-  payments), end with what is paid: no notice is counted. Record a member's letter as a letter.
+- **Staff's own "Cancel" button**, and a cancel made at the payment service itself (in the list of automatic
+  payments at PayPal), end with what is paid: no notice is counted. Record a member's letter as a letter.
 
 Tell people the notice where they join: `available()` answers each plan's `noticeMonths`.
 
