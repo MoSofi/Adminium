@@ -23,6 +23,9 @@ export interface CliIo {
   onListening?: (server: Server) => void;
 }
 
+/** A released app's manifest is read from its archive, and can be larger than Node's 1 MiB. */
+const MAX_OUTPUT = 64 * 1024 * 1024;
+
 export function processIo(): CliIo {
   return {
     cwd: process.cwd(),
@@ -30,7 +33,7 @@ export function processIo(): CliIo {
     fetch: (input, init) => fetch(input, init),
     out: (line) => process.stdout.write(`${line}\n`),
     err: (line) => process.stderr.write(`${line}\n`),
-    exec: (command, args, { cwd }) => execFileSync(command, [...args], { cwd, encoding: 'utf8', stdio: 'pipe' }),
+    exec: (command, args, { cwd }) => execFileSync(command, [...args], { cwd, encoding: 'utf8', stdio: 'pipe', maxBuffer: MAX_OUTPUT }),
   };
 }
 
