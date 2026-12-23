@@ -5,7 +5,7 @@
  * (itself logged, one row a page, a title only for the table's very reader),
  * the sweep's three states and a retry that is safe to repeat.
  */
-import { manifestsRepo, permissionsRepo, readLogRepo, rolesRepo, sweepRunsRepo } from '@adminium/meta';
+import { holdsRepo, manifestsRepo, permissionsRepo, readLogRepo, rolesRepo, sweepRunsRepo } from '@adminium/meta';
 import { WORD_FLOORS, validateManifest } from '@adminium/manifest';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -172,6 +172,38 @@ for (const [dialect, reachable] of LEGS) {
       expect(dataOf<{ id: string; active: boolean }[]>(await s.get('kim', '/api/v1/privacy/records/holds')).find((one) => one.id === holdId)?.active).toBe(true);
       expect(said(await s.send('kim', 'POST', `/api/v1/privacy/records/holds/${holdId}/lift`))).toBe('ok');
       expect(said(await s.send('kim', 'POST', `/api/v1/privacy/records/holds/${holdId}/lift`))).toBe('409 CONFLICT');
+    });
+
+    it('lists who asked to be deleted under a hold, waiting and then due, until they are gone', async () => {
+      const mai = String((await s.make('owner', 'people', { name: 'Mai' }).then((reply) => dataOf<{ id: unknown }>(reply))).id);
+      const holds = '/api/v1/privacy/records/holds';
+      const place = async () => dataOf<{ id: string }>(await s.send('kim', 'POST', holds, { person: { connectionId: s.connectionId, table: s.t('people'), key: mai }, reason: 'A claim' })).id;
+      const asked = async () => ((await s.get('kim', holds)).json() as { asked: unknown[] }).asked;
+      const told = async () => (await s.meta.db.selectFrom('adminium_notifications').select(['title', 'body', 'actionUrl']).where('kind', '=', 'privacy.forgetAsked').where('userId', '=', s.ids['kim']!).execute()).map((one) => one);
+      expect(await asked()).toEqual([]);
+      const first = await place();
+      // This table has no address: any column that empties with the person says when it is done.
+      await holdsRepo(s.meta).askForget([first], { table: s.t('people'), key: mai, email: 'name', choice: 'keep', at: 5_000 });
+      const line = { connectionId: s.connectionId, table: s.t('people'), person: mai, personName: 'Mai', appName: 'Staff', askedAt: 5_000, choice: 'keep' };
+      expect(await asked()).toEqual([{ ...line, due: false }]);
+      expect(said(await s.get('olga', holds))).toBe('403 FORBIDDEN');
+      expect(await told()).toEqual([]);
+
+      expect(said(await s.send('kim', 'POST', `${holds}/${first}/lift`))).toBe('ok');
+      expect(await asked()).toEqual([{ ...line, due: true }]);
+      expect(await told()).toEqual([{ title: 'A deletion somebody asked for is due', body: expect.stringContaining('Staff') as string, actionUrl: '/studio/privacy/records?tab=holds' }]);
+      expect(JSON.stringify(await told())).not.toContain('Mai');
+
+      // Held again: it waits again, and is one line however many holds refused it: the first day, the last answer.
+      const second = await place();
+      expect(await asked()).toEqual([{ ...line, due: false }]);
+      await holdsRepo(s.meta).askForget([second], { table: s.t('people'), key: mai, email: 'name', choice: null, at: 9_000 });
+      expect(await asked()).toEqual([{ ...line, choice: null, due: false }]);
+      expect(said(await s.send('kim', 'POST', `${holds}/${second}/lift`))).toBe('ok');
+      expect(await asked()).toEqual([{ ...line, choice: null, due: true }]);
+
+      expect(said(await s.change('owner', 'people', mai, { name: null }))).toBe('ok');
+      expect(await asked()).toEqual([]);
     });
 
     it('finds a person by name, says who is on hold, and gives no names from a logged table', async () => {

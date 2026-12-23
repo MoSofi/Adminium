@@ -1638,5 +1638,15 @@
       "title": "Niemand kann sich bei {app} anmelden",
       "body": "Jemand hat einen Anmeldelink angefordert, und {app} hat keine öffentliche Adresse, die er öffnen könnte. Legen Sie die öffentliche Adresse in den Einstellungen fest oder geben Sie der App eine eigene Domain."
     }
+  },
+  "forgetAsked": {
+    "waits": {
+      "title": "Eine gesperrte Person möchte gelöscht werden",
+      "body": "{app}: Es wurde nichts gelöscht. Der Person wurde gesagt, dass ihre Anfrage bei Ihnen angekommen ist, nicht dass es eine Sperre gibt. Wer es ist, steht unter Aufbewahrung, Sperren. Fällig ist es, sobald die Sperre aufgehoben ist."
+    },
+    "due": {
+      "title": "Eine gewünschte Löschung ist fällig",
+      "body": "{app}: Die Sperre der Person ist aufgehoben. Wer es ist, steht unter Aufbewahrung, Sperren. Löschen Sie die Person unter Datenschutz."
+    }
   }
 }

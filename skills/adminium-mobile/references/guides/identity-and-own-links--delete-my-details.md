@@ -26,6 +26,12 @@ The identity entry names what is emptied:
   where they cancel, then let them try again. A membership cancelled for the end of its paid time
   does not stand in the way, nor a trial without a card. An erasure by staff is not refused: it
   cancels the membership for them.
+- **Not while it can't be done.** From 0.4.15, the delete is refused `409` `PUBLIC_FORGET_LATER` while
+  your team has a hold on the person, or on a record the delete would empty, as it is for staff.
+  Nothing is changed and they stay signed in. The answer says only that it can't be done right now and
+  that the request has reached the team: show both, and never guess at a reason. The request stands under
+  **Record keeping → Holds**, with the day and what they answered (`forget.choices`). Whoever may open that page is told,
+  and told again once the hold is lifted: then staff erase the person, or the person asks again.
 - **The person's row keeps its key.** Every column in `forget.columns` is emptied (a yes/no that
   cannot be empty is set to no), the address first, so no link or code can sign them in again.
   `stamp` gets the time. The rows that point at the person stay theirs: a ticket still opens at

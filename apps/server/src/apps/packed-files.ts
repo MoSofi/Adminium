@@ -20,6 +20,7 @@
  *  - NEVER WAITED FOR. Until a file is packed, or when it cannot be, or would
  *    hardly be smaller, it is sent as it is. One is packed at a time, off the
  *    thread that answers requests.
+ *    A disk that takes none is left alone for a while ({@link REST_MS}).
  *  - A file both kinds of reader ask for says so (`Vary`), packed or not, so
  *    no cache on the way hands one's answer to the other.
  */
@@ -47,6 +48,8 @@ const SMALLEST = 1_024;
 const LARGEST = 16 * 1_048_576;
 /** The slowest, smallest Brotli up to here; past it, one that takes a tenth of the time. */
 const BEST_UP_TO = 2 * 1_048_576;
+/** How long nothing is packed after a packed file could not be written: a full disk is not asked at every request. */
+export const REST_MS = 10 * 60_000;
 /** Kept only when it saves this much. */
 const WORTH = 0.9;
 
@@ -55,12 +58,16 @@ const ENCODINGS: readonly Encoding[] = ['br', 'gzip'];
 const NAMED = /^[0-9a-f]{64}\.(?:br|gzip)$/;
 
 interface Packed {
-  /** The file as it was when it was packed: another size or time, and it is packed anew. */
+  /** The file as it was when it was packed: another size or time, and it is packed anew. `ctimeMs`: a build that gives its files a fixed time cannot set this one. */
   size: number;
   mtimeMs: number;
+  ctimeMs: number;
   /** The packed files' names; one not worth it is not there. */
   names: Partial<Record<Encoding, string>>;
 }
+
+type FileMark = Pick<Packed, 'size' | 'mtimeMs' | 'ctimeMs'>;
+const same = (one: FileMark, other: FileMark): boolean => one.size === other.size && one.mtimeMs === other.mtimeMs && one.ctimeMs === other.ctimeMs;
 
 export interface PackedFiles {
   /** Packs what these folders hold, and forgets what no folder holds any more. Done when all of them are. */
@@ -104,7 +111,7 @@ export function encodingFor(accepts: string | undefined, there: Partial<Record<E
 
 const packable = (file: string): boolean => TYPES[extname(file).toLowerCase()] !== undefined && !file.split(/[\\/]/).some((part) => part === '' || part.startsWith('.'));
 
-export function createPackedFiles(deps: { dataDir: string; warn?: (fields: Record<string, unknown>, message: string) => void }): PackedFiles {
+export function createPackedFiles(deps: { dataDir: string; now?: () => number; warn?: (fields: Record<string, unknown>, message: string) => void }): PackedFiles {
   const dir = resolve(deps.dataDir, PACKED_DIR);
   /** By the file's whole path. */
   const known = new Map<string, Packed>();
@@ -114,6 +121,8 @@ export function createPackedFiles(deps: { dataDir: string; warn?: (fields: Recor
   let walks = 0;
   /** One warning a server: a folder that cannot be written is said once, not once a file. */
   let warned = false;
+  const now = deps.now ?? Date.now;
+  let restsUntil = 0;
 
   const inLine = (work: () => Promise<void>): Promise<void> => {
     line = line.then(async () => {
@@ -129,7 +138,7 @@ export function createPackedFiles(deps: { dataDir: string; warn?: (fields: Recor
   async function pack(path: string): Promise<void> {
     const is = await stat(path);
     const before = known.get(path);
-    if (before !== undefined && before.size === is.size && before.mtimeMs === is.mtimeMs) return;
+    if (before !== undefined && same(before, is)) return;
     const names: Packed['names'] = {};
     if (is.isFile() && is.size >= SMALLEST && is.size <= LARGEST) {
       const bytes = await readFile(path);
@@ -141,22 +150,29 @@ export function createPackedFiles(deps: { dataDir: string; warn?: (fields: Recor
         if (!kept) {
           const packed = await PACK[encoding](bytes);
           if (packed.length > bytes.length * WORTH) continue;
-          await mkdir(dir, { recursive: true });
           const made = join(dir, `.${name}.${randomBytes(6).toString('hex')}`);
-          await writeFile(made, packed);
-          await rename(made, join(dir, name));
+          try {
+            await mkdir(dir, { recursive: true });
+            await writeFile(made, packed);
+            await rename(made, join(dir, name));
+          } catch (error) {
+            restsUntil = now() + REST_MS;
+            await rm(made, { force: true }).catch(() => undefined);
+            throw error;
+          }
         }
         names[encoding] = name;
       }
     }
-    known.set(path, { size: is.size, mtimeMs: is.mtimeMs, names });
+    known.set(path, { size: is.size, mtimeMs: is.mtimeMs, ctimeMs: is.ctimeMs, names });
   }
 
   const ask = (path: string): void => {
-    if (closed || waiting.has(path)) return;
+    if (closed || waiting.has(path) || now() < restsUntil) return;
     waiting.add(path);
     void inLine(async () => {
       waiting.delete(path);
+      if (now() < restsUntil) return;
       // Gone meanwhile: the app was taken out.
       await pack(path).catch((error: unknown) => {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -194,13 +210,13 @@ export function createPackedFiles(deps: { dataDir: string; warn?: (fields: Recor
       if (!said.some((one) => one === '*' || one.toLowerCase() === 'accept-encoding')) void reply.header('vary', [...said, 'Accept-Encoding'].join(', '));
       const path = resolve(root, file);
       const packed = known.get(path);
-      let is: { size: number; mtimeMs: number };
+      let is: FileMark;
       try {
         is = statSync(path);
       } catch {
         return false;
       }
-      if (packed === undefined || packed.size !== is.size || packed.mtimeMs !== is.mtimeMs) {
+      if (packed === undefined || !same(packed, is)) {
         ask(path);
         return false;
       }

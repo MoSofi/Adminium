@@ -1648,5 +1648,15 @@ export default {
       "title": "Personne ne peut se connecter à {app}",
       "body": "Quelqu’un a demandé un lien de connexion, et {app} n’a aucune adresse publique qu’il pourrait ouvrir. Définissez l’adresse publique dans les paramètres, ou donnez à l’application son propre domaine."
     }
+  },
+  "forgetAsked": {
+    "waits": {
+      "title": "Une personne sous gel demande sa suppression",
+      "body": "{app} : rien n’a été supprimé. La personne sait que sa demande vous est parvenue, pas qu’il y a un gel. Son nom figure dans Conservation des données, Gels. La suppression sera due dès la levée du gel."
+    },
+    "due": {
+      "title": "Une suppression demandée est à faire",
+      "body": "{app} : le gel est levé. Le nom de la personne figure dans Conservation des données, Gels. Effacez-la dans Confidentialité."
+    }
   }
 } as const;

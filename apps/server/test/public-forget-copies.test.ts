@@ -12,11 +12,14 @@
  *    line, through the receipt);
  *  - the files their blanked rows and their own row named go with them, and
  *    nobody else's do;
+ *  - a file that another row, or another column, names as well stays;
+ *  - while a hold is in the way nothing at all is deleted, the answer does not
+ *    say why, and what they asked for waits for the team;
  *  - no rule, mail or hook runs for the rows blanked;
  *  - an app without the word behaves as before.
  */
 import { validateManifest } from '@adminium/manifest';
-import { auditRepo, filesRepo } from '@adminium/meta';
+import { auditRepo, filesRepo, holdsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { LET_GO_JOB } from '../src/privacy/let-go.js';
@@ -254,6 +257,68 @@ describe.each(LEGS)('"delete my details" with its copies — %s', (dialect, avai
     expect(JSON.stringify(logged[0]!.changes)).not.toMatch(/Yan Cole|Peanut/);
     const kept = await on.h.meta.db.selectFrom('adminium_removed_rows').select('image').where('id', '=', `rmv_${String(id)}`).executeTakeFirstOrThrow();
     expect(JSON.stringify(kept.image)).not.toMatch(/Yan Cole|Peanut/);
+  });
+
+  const there = async (name: string) => (await filesRepo(on.h.meta).findById(files[name]!)) !== null;
+  const customerOf = async (email: string) => Number((await on.h.rows(`select id from ${on.h.real('customers')} where email = '${email}'`))[0]!['id']);
+  const tableId = async (ref: string) => (await loadSnapshotView(on.h.meta, on.h.connectionId)).model.tables.find((table) => table.name === on.h.real(ref))!.id;
+
+  it.skipIf(!available)('keeps a file that another row, or another column of the row, names as well', async () => {
+    const mine = await order(on, 'ann@fieldmail.io', 'Ann Reed', 'Aisle');
+    const theirs = await order(on, 'bob@fieldmail.io', 'Bob Lane', 'Bench');
+    await fileOn('shared', 'orders', mine, 'photo');
+    await on.h.rows(`update ${on.h.real('orders')} set photo = '${files['shared']!}' where id = ${String(theirs)}`);
+    const twice = await order(on, 'cat@fieldmail.io', 'Cat Moss', 'Corner');
+    await fileOn('twice', 'orders', twice, 'photo');
+    await on.h.rows(`update ${on.h.real('orders')} set worksheet = '${files['twice']!}' where id = ${String(twice)}`);
+    for (const email of ['ann@fieldmail.io', 'cat@fieldmail.io']) {
+      const gone = await on.g.request('DELETE', '/account', { session: await on.g.signIn(email) });
+      expect(gone.statusCode, gone.body).toBe(200);
+    }
+    expect([(await orderRow(on, mine))['photo'], (await orderRow(on, twice))['photo']]).toEqual([null, null]);
+    expect([await there('shared'), await there('twice')]).toEqual([true, true]);
+  });
+
+  it.skipIf(!available)('deletes nothing while a hold is in the way, does not say why, and keeps what they asked for', async () => {
+    const mine = await order(on, 'hal@fieldmail.io', 'Hal Marsh', 'By the door');
+    const hal = await customerOf('hal@fieldmail.io');
+    await fileOn('held', 'orders', mine, 'photo');
+    const whole = async () => JSON.stringify([await orderRow(on, mine), await on.h.rows(`select * from ${on.h.real('customers')} where id = ${String(hal)}`)]);
+    const before = await whole();
+    const holds = holdsRepo(on.h.meta);
+    const input = { connectionId: on.h.connectionId, appKey: 'shop', personTable: await tableId('customers'), reason: 'A claim at court', placedBy: 'usr_keeper' };
+    const own = await holds.place({ ...input, personKey: String(hal) });
+
+    const session = await on.g.signIn('hal@fieldmail.io');
+    const ask = async () => {
+      const said = await on.g.request('DELETE', '/account', { session });
+      expect(said.statusCode, said.body).toBe(409);
+      expect(said.json()).toMatchObject({ error: { code: 'PUBLIC_FORGET_LATER', message: "We can't delete this right now. Your request has reached the team." } });
+      expect(said.body).not.toMatch(/hold|held|court|claim|legal|dispute/i);
+      expect(await whole()).toBe(before);
+      expect(await there('held')).toBe(true);
+    };
+    await ask();
+    const first = (await holds.asked()).find((one) => one.id === own.id)!.asks;
+    expect(first).toEqual([{ table: input.personTable, key: String(hal), email: 'email', choice: null, at: expect.any(Number) }]);
+    // Asked twice: still signed in, one request, the first day.
+    await ask();
+    expect((await holds.asked()).find((one) => one.id === own.id)!.asks).toEqual(first);
+    await holds.lift(own.id, 'usr_keeper');
+
+    // Somebody else's hold that keeps the order is as much in the way of emptying it.
+    const other = await holds.place({ ...input, personKey: '999999' });
+    await holds.replaceKeys(other.id, [{ connectionId: on.h.connectionId, tableRef: await tableId('orders'), rowKey: String(mine) }]);
+    await ask();
+    await holds.lift(other.id, 'usr_keeper');
+
+    // A hold on somebody else entirely is in nobody's way.
+    const max = await holds.place({ ...input, personKey: String(await customerOf('max@fieldmail.io')) });
+    const gone = await on.g.request('DELETE', '/account', { session });
+    expect(gone.statusCode, gone.body).toBe(200);
+    expect((await orderRow(on, mine))['note']).toBeNull();
+    expect(await there('held')).toBe(false);
+    await holds.lift(max.id, 'usr_keeper');
   });
 
   it.skipIf(!available)('without the word, the rows linked to them stay as they were', async () => {

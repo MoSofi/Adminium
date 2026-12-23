@@ -369,6 +369,12 @@ The identity entry names what is emptied:
   where they cancel, then let them try again. A membership cancelled for the end of its paid time
   does not stand in the way, nor a trial without a card. An erasure by staff is not refused: it
   cancels the membership for them.
+- **Not while it can't be done.** From 0.4.15, the delete is refused `409` `PUBLIC_FORGET_LATER` while
+  your team has a hold on the person, or on a record the delete would empty, as it is for staff.
+  Nothing is changed and they stay signed in. The answer says only that it can't be done right now and
+  that the request has reached the team: show both, and never guess at a reason. The request stands under
+  **Record keeping → Holds**, with the day and what they answered (`forget.choices`). Whoever may open that page is told,
+  and told again once the hold is lifted: then staff erase the person, or the person asks again.
 - **The person's row keeps its key.** Every column in `forget.columns` is emptied (a yes/no that
   cannot be empty is set to no), the address first, so no link or code can sign them in again.
   `stamp` gets the time. The rows that point at the person stay theirs: a ticket still opens at
@@ -412,7 +418,7 @@ empties each copy the app declares in `people[].copies` with a `via` link:
 - **In one transaction** with their own row: all of it happens or none does.
 - **A file goes with the copy that named it** (Adminium 0.4.15): a picture they sent in is deleted
   for good, as when staff erase them, and so is one on their own row in `forget.columns`. A file
-  that belongs to another row, or that staff attached, stays.
+  that belongs to another row, that another row or column still names, or that staff attached, stays.
 - **Tables the law keeps stay whole** (`keep`): invoices, payments and the like keep what they hold.
 - **Nothing else runs.** No state moves, no booking is judged again, no mail or rule fires. The key,
   the links and the row's other columns stay.
@@ -767,6 +773,7 @@ A column whose name only looks personal says so with `personal: false`:
 | `PUBLIC_CLAIM_LEVEL` | 403 | A lookup session on a verified read, sign-out everywhere or delete. |
 | `PUBLIC_CLAIM_UNAVAILABLE` | 403 | Sign-out everywhere or delete from a row's own link, or on a key with no `forget`. |
 | `PUBLIC_MEMBERSHIP_RUNNING` | 409 | Delete my details while the person still pays for a membership. |
+| `PUBLIC_FORGET_LATER` | 409 | Delete my details, which can't be done right now. Nothing was deleted; the request has reached the team. |
 | `PUBLIC_CODE_STEP_UP` | 403 | Delete my details without a mailbox proved in the last 10 minutes. |
 | `PUBLIC_FORGET_CHOICE` | 400 | Delete my details without one of the answers the app asks for (`params.choices`), or with one where it asks nothing. |
 | `PUBLIC_REF_NOT_FOUND` | 404 | A session-only read with no session; a new link asked for a row that is not the person's, or by a session that may not. |

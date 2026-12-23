@@ -6,10 +6,10 @@
  * reads that no link can be sent; without this, nobody who can mend it does.
  *
  * Every Super Admin, in their own language, at most once a day for each
- * reason: the first ask of a day claims it in the "told once" store the
- * payment notices use, in whichever process. Best effort: a notice that
- * cannot be written never changes the answer it is about. It says nothing of
- * the address typed.
+ * reason, and for a missing address once for each app, since each has its own:
+ * the first ask of a day claims it in the "told once" store the payment notices
+ * use, in whichever process. Best effort: a notice that cannot be written never
+ * changes the answer it is about. It says nothing of the address typed.
  */
 import { paymentSettingsRepo, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
@@ -44,9 +44,9 @@ const WORDS: Readonly<Record<LinkLacks, { titleKey: string; title: string; bodyK
 };
 
 /** Tells the owner once a day. Answers how many were told. */
-export async function tellLinkAway(deps: { meta: MetaDb; hub?: NotificationPublisher | undefined }, lacks: LinkLacks, app: string, at: number): Promise<number> {
+export async function tellLinkAway(deps: { meta: MetaDb; hub?: NotificationPublisher | undefined }, lacks: LinkLacks, app: string, appKey: string, at: number): Promise<number> {
   const docs = paymentSettingsRepo(deps.meta);
-  const name = `${NOTICE_CLAIM_PREFIX}link-away:${lacks}:${String(Math.floor(at / DAY_MS))}`;
+  const name = `${NOTICE_CLAIM_PREFIX}link-away:${lacks}:${lacks === 'address' ? `${appKey}:` : ''}${String(Math.floor(at / DAY_MS))}`;
   let told = 0;
   try {
     const people = await owners(deps.meta);

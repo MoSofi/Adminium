@@ -87,6 +87,8 @@ export interface AdminiumHoldsTable {
   placedAt: number;
   liftedBy: string | null;
   liftedAt: number | null;
+  /** Whose "delete my details" it refused: JSON, `ForgetAsk[]` (0284). */
+  forgetAsked: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** A landing page's version 1 copy, kept when its install's pages moved to the site format (0162). */

@@ -27,6 +27,7 @@ import {
   HoldExistsError,
   appTablesRepo,
   holdsRepo,
+  isRowHeld,
   manifestsRepo,
   type CredentialCrypto,
   readLogRepo,
@@ -61,6 +62,7 @@ import { grantKeyOf } from '../../installs/resolve.js';
 import { labelEdits, type LabelEdits, labelFor, labelIn, packageScope } from '../../i18n/label-for.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
+import { tellForgetAsked } from '../../privacy/forget-later.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { SUPER_ADMIN_SLUG, permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
 import { periodTouched, printOf, waitingUntil } from '../../retention/counted-first.js';
@@ -179,7 +181,20 @@ const holdReplyRow = z.object({
   placedByName: z.string().nullable(),
   appName: z.string().nullable(),
 });
-const holdsReply = z.object({ data: z.array(holdReplyRow) });
+/** Somebody whose "delete my details" a hold refused, until they are deleted. */
+const forgetAskedRow = z.object({
+  connectionId: z.string(),
+  table: z.string(),
+  person: z.string(),
+  personName: z.string().nullable(),
+  appName: z.string(),
+  askedAt: z.number(),
+  /** What they answered when the app asked what becomes of what they made. */
+  choice: z.string().nullable(),
+  /** No hold is in the way any more. */
+  due: z.boolean(),
+});
+const holdsReply = z.object({ data: z.array(holdReplyRow), asked: z.array(forgetAskedRow) });
 const holdReply = z.object({ data: holdReplyRow });
 const logReply = z.object({
   data: z.array(
@@ -459,6 +474,53 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       return out;
     }
 
+    /** Who asked to be deleted while a hold stood in the way and still holds an address: one line a person, the longest waiting first. */
+    async function askedShown(set: PermissionSet): Promise<z.infer<typeof forgetAskedRow>[]> {
+      const holds = await holdsRepo(meta).asked();
+      if (holds.length === 0) return [];
+      const held = await holdsRepo(meta).heldKeys();
+      const views = new Map<string, Promise<SnapshotView | null>>();
+      const out = new Map<string, z.infer<typeof forgetAskedRow>>();
+      for (const hold of holds) {
+        const names = await appNames(hold.connectionId);
+        for (const ask of hold.asks) {
+          const id = `${hold.connectionId}\u0000${ask.table}\u0000${ask.key}`;
+          const before = out.get(id);
+          const due = hold.liftedAt !== null && !isRowHeld(held, hold.connectionId, ask.table, ask.key);
+          if (before !== undefined) {
+            before.due &&= due;
+            if (ask.at < before.askedAt) before.askedAt = ask.at;
+            continue;
+          }
+          const view = await viewOf(hold.connectionId, views);
+          const table = view?.linkTable(ask.table) ?? null;
+          // A database that cannot be read now loses nobody's request: it is listed without a name.
+          let done = false;
+          if (table !== null) {
+            try {
+              const { db } = await manager.data(hold.connectionId);
+              const row = await fetchByPk(db as unknown as Kysely<SourceDatabase>, table, parseRecordId(table, ask.key));
+              done = row === undefined || row[ask.email] === null || row[ask.email] === '';
+            } catch {
+              done = false;
+            }
+          }
+          if (done) continue;
+          out.set(id, {
+            connectionId: hold.connectionId,
+            table: ask.table,
+            person: ask.key,
+            personName: view === null || table === null ? null : await nameOfRow(view, hold.connectionId, table, ask.key, set),
+            appName: names.get(bareName(ask.table))?.name ?? hold.appKey,
+            askedAt: ask.at,
+            choice: ask.choice,
+            due,
+          });
+        }
+      }
+      return [...out.values()].sort((a, b) => a.askedAt - b.askedAt);
+    }
+
     // People to place a hold on: the tables an app's record classes say a row's person lives in.
     app.get(
       '/privacy/records/people',
@@ -505,9 +567,10 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
     );
 
     // ── holds ────────────────────────────────────────────────────────────
-    app.get('/privacy/records/holds', { preHandler: records, config: { audit: auditExempt('reading the holds changes nothing') }, schema: { response: { 200: holdsReply } } }, async (request) => ({
-      data: await holdsShown(await holdsRepo(meta).list({ active: true }), await app.rbac.resolve(request)),
-    }));
+    app.get('/privacy/records/holds', { preHandler: records, config: { audit: auditExempt('reading the holds changes nothing') }, schema: { response: { 200: holdsReply } } }, async (request) => {
+      const set = await app.rbac.resolve(request);
+      return { data: await holdsShown(await holdsRepo(meta).list({ active: true }), set), asked: await askedShown(set) };
+    });
 
     app.post(
       '/privacy/records/holds',
@@ -563,7 +626,14 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
         if (hold === null) throw new NotFoundError('No such hold.', { id: request.params.id });
         if (!(await holdsRepo(meta).lift(hold.id, by, app.rbac.now()))) throw new ConflictError('This hold has already been lifted.', 'CONFLICT', { reason: 'HOLD_LIFTED' });
         await app.rbac.audit(request, { category: 'settings', action: 'privacy.records.lift', connectionId: hold.connectionId, changes: { after: { holdId: hold.id } } });
-        return { data: (await holdsShown([(await holdsRepo(meta).findById(hold.id))!], await app.rbac.resolve(request)))[0]! };
+        const set = await app.rbac.resolve(request);
+        // Whoever asked to be deleted while it stood: due from now on, unless another hold is on them.
+        const asks = (await holdsRepo(meta).asked()).find((one) => one.id === hold.id)?.asks ?? [];
+        if (asks.length > 0) {
+          const due = (await askedShown(set)).find((one) => one.due && one.connectionId === hold.connectionId && asks.some((ask) => ask.table === one.table && ask.key === one.person));
+          if (due !== undefined) await tellForgetAsked({ meta, hub: app.hasDecorator('realtime') ? app.realtime : undefined }, 'due', due.appName, app.rbac.now());
+        }
+        return { data: (await holdsShown([(await holdsRepo(meta).findById(hold.id))!], set))[0]! };
       },
     );
 

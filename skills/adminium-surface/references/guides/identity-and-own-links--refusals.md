@@ -9,6 +9,7 @@
 | `PUBLIC_CLAIM_LEVEL` | 403 | A lookup session on a verified read, sign-out everywhere or delete. |
 | `PUBLIC_CLAIM_UNAVAILABLE` | 403 | Sign-out everywhere or delete from a row's own link, or on a key with no `forget`. |
 | `PUBLIC_MEMBERSHIP_RUNNING` | 409 | Delete my details while the person still pays for a membership. |
+| `PUBLIC_FORGET_LATER` | 409 | Delete my details, which can't be done right now. Nothing was deleted; the request has reached the team. |
 | `PUBLIC_CODE_STEP_UP` | 403 | Delete my details without a mailbox proved in the last 10 minutes. |
 | `PUBLIC_FORGET_CHOICE` | 400 | Delete my details without one of the answers the app asks for (`params.choices`), or with one where it asks nothing. |
 | `PUBLIC_REF_NOT_FOUND` | 404 | A session-only read with no session; a new link asked for a row that is not the person's, or by a session that may not. |

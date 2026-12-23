@@ -6298,7 +6298,13 @@ export default {
       "filesLeft": "Fichiers de lignes qui n’existent plus : {count}. Rien ne les supprime automatiquement.",
       "belowLaw": "La loi demande de conserver ces données {period}. La durée peut être plus longue, pas plus courte.",
       "shorterWarnClass": "Tout ce qui dépasse la nouvelle durée est compté au prochain nettoyage, {when}. On vous indique combien de lignes, et elles partent une semaine plus tard. Elles ne peuvent pas être récupérées.",
-      "lawKept": "La loi demande de conserver certaines de ces données, et {app} ne dit pas combien de temps. Vérifiez-le avant de réduire la durée."
+      "lawKept": "La loi demande de conserver certaines de ces données, et {app} ne dit pas combien de temps. Vérifiez-le avant de réduire la durée.",
+      "askedTitle": "Demandes de suppression",
+      "askedIntro": "Ces personnes ont demandé à une application de supprimer leurs données alors qu’un gel l’empêchait. Rien n’a été supprimé. Elles savent que leur demande vous est parvenue, pas qu’il y a un gel. Une fois le gel levé, effacez-les dans Confidentialité.",
+      "askedOn": "Demandé le {day}",
+      "askedChoice": "Pour ce qu’elles ont créé, la réponse est « {choice} »",
+      "askedDue": "À faire maintenant",
+      "askedWaits": "Attend la levée du gel"
     },
     "phone": {
       "q": "Numéro de téléphone",

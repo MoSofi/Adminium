@@ -1638,5 +1638,15 @@
       "title": "Ingen kan logge ind på {app}",
       "body": "Nogen bad om et login-link, og {app} har ingen offentlig adresse, det kan åbne. Angiv den offentlige adresse i Indstillinger, eller giv appen sit eget domæne."
     }
+  },
+  "forgetAsked": {
+    "waits": {
+      "title": "En person med tilbageholdelse vil slettes",
+      "body": "{app}: Intet blev slettet. Personen fik at vide, at anmodningen er nået frem til jer, ikke at der er en tilbageholdelse. Hvem det er, står under Registrering, Tilbageholdelser. Det skal gøres, når tilbageholdelsen er ophævet."
+    },
+    "due": {
+      "title": "En ønsket sletning skal udføres",
+      "body": "{app}: Tilbageholdelsen af personen er ophævet. Hvem det er, står under Registrering, Tilbageholdelser. Slet personen under Privatliv."
+    }
   }
 }

@@ -6298,7 +6298,13 @@ export default {
       "filesLeft": "Dateien von Zeilen, die es nicht mehr gibt: {count}. Von selbst werden sie nicht gelöscht.",
       "belowLaw": "Das Gesetz verlangt, dass diese Daten {period} aufbewahrt werden. Länger geht, kürzer nicht.",
       "shorterWarnClass": "Alles, was älter als die neue Frist ist, wird bei der nächsten Bereinigung am {when} gezählt. Sie erfahren, wie viele Zeilen es sind, und eine Woche später werden sie gelöscht. Zurückholen lassen sie sich nicht.",
-      "lawKept": "Das Gesetz verlangt, dass einige dieser Daten aufbewahrt werden, und {app} sagt nicht, wie lange. Prüfen Sie das, bevor Sie die Frist verkürzen."
+      "lawKept": "Das Gesetz verlangt, dass einige dieser Daten aufbewahrt werden, und {app} sagt nicht, wie lange. Prüfen Sie das, bevor Sie die Frist verkürzen.",
+      "askedTitle": "Möchten gelöscht werden",
+      "askedIntro": "Diese Personen haben eine App gebeten, ihre Angaben zu löschen, während eine Sperre im Weg stand. Es wurde nichts gelöscht. Ihnen wurde gesagt, dass ihre Anfrage bei Ihnen angekommen ist, nicht dass es eine Sperre gibt. Ist sie aufgehoben, löschen Sie die Person unter Datenschutz.",
+      "askedOn": "Angefragt am {day}",
+      "askedChoice": "Zu dem, was sie erstellt haben, lautet die Antwort „{choice}“",
+      "askedDue": "Jetzt fällig",
+      "askedWaits": "Wartet auf die Sperre"
     },
     "phone": {
       "q": "Telefonnummer",

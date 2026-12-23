@@ -484,6 +484,11 @@ describe.each(LEGS)('signing in by an emailed link — %s', (dialect, available)
     expect(ofTheNotice(after)).toBe(ofTheNotice(sent) + 1);
     const flagged = await h.meta.db.selectFrom('adminium_audit_log').select('action').where('action', '=', 'public.claim.link.no-address').execute();
     expect(flagged.length).toBeGreaterThan(0);
+    // Another app without an address is told of the same day, once; a missing mail service is the whole server's.
+    const { tellLinkAway } = await import('../src/public-api/link-away-notice.js');
+    const said = async (lacks: 'mail' | 'address', app: string, key: string) => (await tellLinkAway({ meta: h.meta }, lacks, app, key, Date.now())) > 0;
+    const others = [await said('address', 'Bakery', 'bakery'), await said('address', 'Bakery', 'bakery'), await said('mail', 'Bakery', 'bakery'), await said('mail', 'Studio', 'studio')];
+    expect(others).toEqual([true, false, true, false]);
     await settingsRepo(h.meta).set('system.publicOrigin', PUBLIC_ORIGIN);
   });
 

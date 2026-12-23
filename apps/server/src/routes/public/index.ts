@@ -69,6 +69,7 @@ import type { ConnectionManager, SourceDatabase } from '../../connections/manage
 import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
 import { forgetChoice, ForgetStepGone, type ForgetChoice, type ForgottenRow } from '../../privacy/forget-choice.js';
 import { filesOf, LET_GO_JOB, letGoOf, noteLetGo, registerLetGoJob, type LetGoDeps } from '../../privacy/let-go.js';
+import { askedToForget, holdsOver, type TouchedRow } from '../../privacy/forget-later.js';
 import { blankOwnCopies, keptOn, ownCopyRows, ownCopyTables, rowsWithFiles } from '../../privacy/forget-copies.js';
 import { parcelRowsOfPerson } from '../../privacy/forget-labels.js';
 import { eraseLabelsOfRows } from '../../shipping/labels.js';
@@ -2922,8 +2923,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     };
     // A link's job on the shared queue, and the watch on a signed-in person's address.
     /** What a forgotten person's rows let go of (`privacy/let-go.ts`), for the delete and for the job that makes sure. */
-    const letGoDeps: LetGoDeps = { meta, storage: deps.storage, calendars: deps.calendars, changed: (connectionId, table) => invalidateWidgetData(app, connectionId, table) };
-    if (app.hasDecorator('jobs') && !app.jobs.registry.has(LET_GO_JOB)) registerLetGoJob(app.jobs.registry, { ...letGoDeps, manager });
+    const letGoDeps: LetGoDeps = { meta, manager, storage: deps.storage, calendars: deps.calendars, changed: (connectionId, table) => invalidateWidgetData(app, connectionId, table) };
+    if (app.hasDecorator('jobs') && !app.jobs.registry.has(LET_GO_JOB)) registerLetGoJob(app.jobs.registry, letGoDeps);
     if (app.hasDecorator('jobs')) registerSignInLinkJob(app.jobs.registry, { ...linkDeps, waiting: sendWaiting, logger: app.log, hostFor: hostForOf(app), ownAddress: deps.deskLinks?.ownAddress });
     if (deps.stats !== undefined) {
       const stats = deps.stats;
@@ -6256,7 +6257,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       if (lacks === null) return true;
       request.log.warn({ keyId: ok.key.keyId, app: ok.key.managedBy }, lacks === 'mail' ? 'sign-in link not sent: no mail service is set up' : 'sign-in link not sent: the app has no public address (map a customer domain or set the public origin)');
       if (lacks === 'address') await auditWrite(request, ok, 'public.claim.link.no-address', { ref: identity.ref });
-      await tellLinkAway({ meta, hub: app.hasDecorator('realtime') ? app.realtime : undefined }, lacks, (await senderOf(ok.key)).appName, Date.now());
+      await tellLinkAway({ meta, hub: app.hasDecorator('realtime') ? app.realtime : undefined }, lacks, (await senderOf(ok.key)).appName, ok.key.installId ?? ok.key.managedBy ?? '', Date.now());
       fail(reply, 503, 'PUBLIC_CODE_UNAVAILABLE', 'A sign-in link cannot be sent right now. Get in touch instead.');
       return false;
     };
@@ -9107,6 +9108,24 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             return fail(reply, 409, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
           }
         }
+        const personKey = row[found.table.primaryKey[0]!];
+        // Somebody on hold is not deleted, here as little as by staff (`privacy/forget-later.ts`): refused whole, and what they asked for waits.
+        const inTheWay = await holdsOver(meta, found.view, ok.key.connectionId, async (): Promise<TouchedRow[]> => [
+          { table: found.table, key: rowKeyOf(found.table, row) },
+          ...(found.table.primaryKey.length === 1 ? await ownCopyRows(found.db, found.dialect, await ownCopyTables(meta, ok.key.connectionId, found.view, found.table, forget.copies === true), personKey, '') : []).map(({ table, key, before }) => ({ table, key, row: before })),
+          ...(chosen === null ? [] : await chosen.rows(found.db)).map(({ table, key, before }) => ({ table, key, row: before })),
+          ...(await parcelRowsOfPerson(meta, found.db, ok.key.connectionId, found.view, found.table, row)).map(({ table, key }) => ({ table: { id: table }, key })),
+        ]);
+        if (inTheWay.length > 0) {
+          await askedToForget(
+            { meta, hub: app.hasDecorator('realtime') ? app.realtime : undefined },
+            inTheWay,
+            { table: found.table.id, key: rowKeyOf(found.table, row), email: person.claim.email, choice: answer ?? null, at: now },
+            (await senderOf(ok.key)).appName,
+          );
+          await auditWrite(request, ok, 'public.identity.forget-asked', { ref: person.claim.ref });
+          return fail(reply, 409, 'PUBLIC_FORGET_LATER', "We can't delete this right now. Your request has reached the team.");
+        }
         /*
          * What somebody else pays for them ends with what was paid, as when the
          * owner erases them: nobody goes on paying for a person with no name.
@@ -9215,7 +9234,6 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const heldNames = heldAddress === null ? null : await heldIndex(meta, ok.key.connectionId, found.view);
         let heldKept = 0;
         // Their files on those rows, and on their own: written down before the write stands, as a choice's are.
-        const personKey = row[found.table.primaryKey[0]!];
         const own: ForgottenRow = { table: found.table, key: rowKeyOf(found.table, row), before: row, emptied: [...forget.columns] };
         const noted = rowsWithFiles([own, ...(await ownCopyRows(found.db, found.dialect, ownCopies, personKey, erasedName))]);
         if (noted.length > 0) await coming(noted);
