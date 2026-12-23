@@ -312,6 +312,12 @@ be given back only some days after it was taken. The money is then owed to the m
 - The payment is marked "Refund owed" in **Admin → Payments → Activity**, with the sum and the reason.
   Refund it there again later, which clears the mark, or pay it another way and mark it as checked.
 - The mail about the end tells the member that the refund is owed, not that it is on its way.
+- What you mark as checked counts as paid. Should more become owed later, only the rest is asked for.
+
+Before Adminium sends money back by itself, it asks the payment service what was given back of that payment
+already, in the service's own dashboard too. Where the service cannot say, and the money became owed a while ago
+(your server was stopped meanwhile), nothing is sent: everyone who manages payments is told the sum, and
+looks at the payment service first.
 
 ### A refund while the bank holds a dispute
 
@@ -322,7 +328,8 @@ ends meanwhile, by a withdrawal, a notice or **Cancel now**, owes its refund all
   that the payment is disputed. They are told again shortly before that day if the dispute is still open.
 - **Do not pay it another way.** The bank may give the same money back, and the member would have it twice.
 - There are two ways out. Answer the dispute: if it is won, Adminium sends the refund by itself. Or accept
-  it at the payment service: the bank gives the money back, and what it gave is no longer owed.
+  it at the payment service: the bank gives the money back, and what it gave is no longer owed. Should a
+  lost dispute be won after all, the refund is owed again, and you are told or it is sent, as before.
 - **Activity** shows the refund owed beside the dispute. Marking the dispute as checked leaves the refund
   owed.
 - The member's mail says that the refund waits for the bank's decision, and names no day.

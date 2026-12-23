@@ -652,6 +652,17 @@ for (const dialect of TEST_DIALECTS) {
         await attempts.setOwedWaits(one.id, []);
         expect((await attempts.byId(one.id))!.owedWaits).toEqual([]);
       });
+
+      it('keeps what was given back otherwise than by a refund, whatever becomes of its mark', async () => {
+        const attempts = paymentAttemptsRepo(meta());
+        const one = (await attempts.create(attempt({ ...DOCUMENT, rowKey: 'given' }, { mode: 'live', nonce: 'n-given' }), T0))!;
+        expect(one.owedGiven).toEqual([]);
+        const given = [{ amount: '12.00', at: T0, how: 'checked' as const }, { amount: '3.50', at: T0 + 1, how: 'service' as const }];
+        await attempts.setOwedGiven(one.id, given);
+        expect((await attempts.byId(one.id))!.owedGiven).toEqual(given);
+        await attempts.setOwedGiven(one.id, []);
+        expect((await attempts.byId(one.id))!.owedGiven).toEqual([]);
+      });
     });
 
     describe('refunds', () => {

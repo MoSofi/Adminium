@@ -450,6 +450,16 @@ export const refundStateSchema = z
   })
   .strict();
 
+/** What a provider says it gave back of one payment so far, whoever asked for it. */
+export interface RefundedTotal {
+  readonly ok: true;
+  /** Every refund of the payment made or on its way, in major units: "0" for none. Money a dispute took is not in it. */
+  readonly amount: string;
+  readonly currency: string;
+}
+
+export const refundedTotalSchema = z.object({ ok: z.literal(true), amount: decimalAmountSchema, currency: currencyCodeSchema }).strict();
+
 /** A webhook's identity, after its signature verified. Never a status to trust. */
 export interface PaymentEvent {
   readonly ok: true;
@@ -598,6 +608,12 @@ export interface PaymentProvider {
   expire(ref: string): Promise<ExpireResult | ProviderError>;
   refund(input: RefundInput): Promise<RefundState | ProviderError>;
   refundStatus(ref: string): Promise<RefundState | ProviderError>;
+  /**
+   * What it gave back of a payment so far, refunds made in its own dashboard included. Adminium asks before it
+   * sends money back by itself. Optional: without it, only what became owed just now is sent. Later (a server that was
+   * stopped meanwhile), a person is asked to look instead.
+   */
+  refundedOf?(paymentRef: string): Promise<RefundedTotal | ProviderError>;
   verifyWebhook(delivery: WebhookDelivery): Promise<PaymentEvent | ProviderError>;
   listMissedEvents(cursor: string | null): Promise<MissedEvents | ProviderError>;
   methodsFor(query: MethodQuery): Promise<MethodList | ProviderError>;

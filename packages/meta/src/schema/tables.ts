@@ -2329,6 +2329,8 @@ export interface AdminiumPaymentAttemptsTable {
   owedWaits: ColumnType<unknown, string | null | undefined, string | null>;
   /** What the bank took with the lost dispute (0271): `DisputeTook`. */
   disputeTook: ColumnType<unknown, string | null | undefined, string | null>;
+  /** What was given back otherwise than by a refund here (0273): `GivenOtherwise[]`. */
+  owedGiven: ColumnType<unknown, string | null | undefined, string | null>;
   /** A keyed hash of the address a public checkout started from (0090), cleared after the breakers' window; NULL otherwise. */
   startAddress: ColumnType<string | null, string | null | undefined, string | null>;
   /** Wave 0092 — a payment taken on a card reader: `reader` (NULL is a pay page's); its reader; the reader's id while its charge is on its way. */

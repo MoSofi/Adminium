@@ -37,6 +37,7 @@ import {
   isProviderError,
   providerError,
   providerErrorSchema,
+  refundedTotalSchema,
   type CreateSubscriptionProvider,
   type DemoSubscriptionBackend,
   type PaymentMode,
@@ -129,7 +130,7 @@ export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: Pay
     return providerError('UNAVAILABLE', 'The payment service answered in a way Adminium does not understand.');
   };
 
-  async function checked(call: SubscriptionCall, run: () => Promise<unknown>): Promise<unknown> {
+  async function checked(call: SubscriptionCall | 'refundedOf', run: () => Promise<unknown>): Promise<unknown> {
     let answer: unknown;
     try {
       answer = await run();
@@ -144,7 +145,7 @@ export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: Pay
       if (!NO_REFUSAL.has(code)) log?.('the payment service refused', { key: inner.key, mode: inner.mode, call, code, retryable, said: saidForLog(providerMessage) });
       return parsed.data;
     }
-    const parsed = SUBSCRIPTION_ANSWER_SCHEMAS[call].safeParse(answer);
+    const parsed = (call === 'refundedOf' ? refundedTotalSchema : SUBSCRIPTION_ANSWER_SCHEMAS[call]).safeParse(answer);
     if (!parsed.success) return outside(call);
     if (modesOf(parsed.data as Record<string, unknown>).some((mode) => mode !== live)) {
       log?.('subscription provider answered for the other mode', { key: inner.key, call });
@@ -166,6 +167,8 @@ export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: Pay
     const method = inner[call] as (...args: unknown[]) => Promise<unknown>;
     guarded[call] = (...args: unknown[]) => checked(call, () => method.apply(inner, args));
   }
+  // The one it may leave out.
+  if (typeof inner.refundedOf === 'function') guarded['refundedOf'] = (chargeRef: string) => checked('refundedOf', () => inner.refundedOf!(chargeRef));
   return guarded as unknown as SubscriptionProvider;
 }
 

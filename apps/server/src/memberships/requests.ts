@@ -289,7 +289,7 @@ export async function carryOutRequests(deps: ActionDeps & Pick<UkNoticeDeps, 'co
       const answer = await cancelNow(giving, entry, membership, request.refund);
       // A service away: the next run tries again.
       if (!answer.ok) continue;
-    } else if (membership !== null) await refundAfterEnd(giving, membership, request.refund);
+    } else if (membership !== null) await refundAfterEnd(giving, membership, request.refund, true);
     if (await repo.requestDone(request.id, now)) done += 1;
   }
   return done;

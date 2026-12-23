@@ -431,6 +431,32 @@ for (const engine of META_ENGINES) {
       expect(await mayPause(w.deps(), w.mapping, await w.get(ending.id), plan())).toMatchObject({ code: 'NOT_NOW' });
     });
 
+    it('dropped, and the server stopped before its fee was seen to: a person is told, once, and nothing is sent', async () => {
+      await open({ pause_fee: '5.00' });
+      const mara = await usersRepo(w.meta).create({ email: `drop-${w.connectionId.toLowerCase()}@adminium.test`, name: 'Mara', status: 'active' });
+      await rolesRepo(w.meta).assignToUser(mara.id, (await rolesRepo(w.meta).findBySlug('super-admin'))!.id);
+      const told = async () => (await w.meta.db.selectFrom('adminium_notifications').selectAll().where('userId', '=', mara.id).execute()).length;
+      refunds.length = 0;
+      const one = await joined();
+      await pause(one.id);
+      const paid = await w.attempt('pauses', String(w.rows.get('pauses')![0]!['id']), '5.00');
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', recordedAt: w.clock.now, takenAmount: '5.00', takenCurrency: 'EUR' }).where('id', '=', paid).execute();
+      expect(await pauseFeePaid(withRefund(), paid)).toBe('booked');
+      const [booked] = await w.repo().pausesOf(one.id);
+      expect(await w.repo().movePause(booked!.id, ['booked'], { state: 'dropped' }, w.clock.now)).toBe(true);
+      const { runMembershipsDaily } = await import('../src/memberships/daily.js');
+      const problem = async () => (await paymentAttemptsRepo(w.meta).byId(paid))!.problem;
+      // Another server may be at it right now.
+      await runMembershipsDaily(withRefund(), w.connectionId);
+      expect(await problem()).toBeNull();
+      for (let n = 0; n < 3; n += 1) {
+        w.clock.now += 2 * 3_600_000;
+        await runMembershipsDaily(withRefund(), w.connectionId);
+      }
+      expect(await problem()).toMatchObject({ code: 'REFUND_OWED', amount: '5.00', message: expect.not.stringContaining('did not give') });
+      expect([refunds, await told()]).toEqual([[], 1]);
+    });
+
     it('ended by staff, or cancelled before it begins, is closed, and its fee given back', async () => {
       await open({ pause_fee: '5.00' });
       refunds.length = 0;

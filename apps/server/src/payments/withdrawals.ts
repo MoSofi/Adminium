@@ -31,7 +31,7 @@
  */
 import { compareAmounts, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { jobsRepo, membershipsRepo, payableProfilesRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type EnqueueJobInput, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundRow } from '@adminium/meta';
+import { jobsRepo, membershipsRepo, payableProfilesRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type AttemptWait, type EnqueueJobInput, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -51,7 +51,8 @@ import type { RefundFailing } from './record-deps.js';
 import { exactAmount, fromMinorUnits, pkOfRowKey, rowKeyOf } from './payables.js';
 import { autoRefundOwed, givesBackByItself, membershipRefund } from './refund-moves.js';
 import { WITHDRAW_LOOK, changedByHand, movedByHand, withdrawalBegunHere, withdrawalMadeAt } from './withdrawal-begun.js';
-import { asAttemptWriter, failureLooked, refundableOf, type RefundDeps, type StillToGive } from './refunds.js';
+import { asAttemptWriter, failureLooked, refundsKnown, refundsSaid, type RefundDeps, type StillToGive } from './refunds.js';
+import { AT_ONCE_MS, markAnew, owedOf, refundableOf, stands } from './still-owed.js';
 
 /** The refund of what the app gives back, on one payment. */
 export const PAYMENTS_WITHDRAW_REFUND_JOB = 'payments.withdraw-refund';
@@ -78,9 +79,6 @@ export function purchaseRef(profile: PayableProfile, connectionId: string, table
 /** Its online payments that were taken and are on record, the newest first. */
 const paidOnline = async (meta: MetaDb, ref: PayableRef): Promise<PaymentAttempt[]> => (await paymentAttemptsRepo(meta).forPayable(ref, 50)).filter((attempt) => attempt.state === 'recorded' && attempt.paymentRef !== null);
 
-/** A refund that was made or is on its way. */
-const stands = (one: Pick<RefundRow, 'state'>): boolean => one.state !== 'failed' && one.state !== 'cancelled';
-
 const refundKey = (attempt: PaymentAttempt): string => `withdraw:${attempt.id}`;
 
 /** What a withdrawal gives back (`refund`, the purchase's own figure in its own unit), and since when it stands. */
@@ -91,8 +89,9 @@ export interface WithdrawalOwed {
 
 /**
  * What is still to give back, taken apart over the purchase's online payments
- * as far as each goes. Every refund that stands and was made since the
- * withdrawal counts towards it, on whichever of them. `asks`: the service may
+ * as far as each goes (`still-owed.ts`). Every refund that stands and was made
+ * since the withdrawal counts towards it, on whichever of them, and so does
+ * what a person ticked off as paid another way. `asks`: the service may
  * be asked for this part by itself. Not where it was asked already, and
  * nowhere once one of the payments was marked "Refund owed" for a person. `profile` null: its app cannot be read, and the figure
  * is taken as written.
@@ -104,17 +103,22 @@ async function shares(meta: MetaDb, profile: PayableProfile | null, ref: Payable
   const scale = currencyScale(first.takenCurrency ?? first.currency);
   const whole = profile?.mapping?.amount.unit === 'minor' ? fromMinorUnits(owed.refund, scale) : exactAmount(owed.refund, scale);
   if (whole === null || compareAmounts(whole, '0') !== 1) return [];
-  const refunds = (await Promise.all(attempts.map((attempt) => refundsRepo(meta).forAttempt(attempt.id)))).flat();
-  const back = sumAmounts(refunds.filter((one) => stands(one) && one.createdAt >= owed.since).map((one) => one.amount));
-  let left = subtractAmounts(whole, back, scale) ?? '0';
+  /** What each payment gave of it since, and has left. */
+  const each = await Promise.all(
+    attempts.map(async (attempt) => {
+      const { left } = await owedOf(meta, attempt, { amount: whole, since: owed.since, key: '' });
+      const { amount: room, own } = await owedOf(meta, attempt, { amount: null, since: null, key: refundKey(attempt) });
+      return { attempt, given: subtractAmounts(whole, left, scale) ?? '0', room, own };
+    }),
+  );
+  let left = subtractAmounts(whole, sumAmounts(each.map((one) => one.given)), scale) ?? '0';
   const marked = attempts.some((attempt) => markedSince(attempt, owed.since) || isMarked(attempt));
   const out: { attempt: PaymentAttempt; amount: string; asks: boolean }[] = [];
-  for (const attempt of attempts) {
+  for (const { attempt, room: can, own } of each) {
     if (compareAmounts(left, '0') !== 1) break;
-    const can = refundableOf(attempt);
     if (compareAmounts(can, '0') !== 1) continue;
     const amount: string = compareAmounts(left, can) === 1 ? can : left;
-    out.push({ attempt, amount, asks: !marked && !refunds.some((one) => one.idempotencyKey === refundKey(attempt)) });
+    out.push({ attempt, amount, asks: !marked && own === null });
     left = subtractAmounts(left, amount, scale) ?? '0';
   }
   return out;
@@ -187,7 +191,8 @@ async function markFailed(deps: MarkDeps, profile: PayableProfile, ref: PayableR
     const amount = written(attempt, smaller(sumAmounts([before, failed.amount]), sumAmounts([missing, ...since])));
     if (compareAmounts(amount, before) !== 1) return null;
     const at = (deps.now ?? Date.now)();
-    return paymentAttemptsRepo(held).flagRecorded(attempt.id, { code: REFUND_OWED, message: owedMessage(attempt, why, amount), amount, ...saidReason(failed.reason), due: owed.since + REFUND_DUE_MS }, at, undefined, mark === null ? at : attempt.flaggedAt!);
+    const problem = { code: REFUND_OWED, message: owedMessage(attempt, why, amount), amount, ...saidReason(failed.reason), due: owed.since + REFUND_DUE_MS };
+    return mark === null ? markAnew(held, attempt, problem, at) : paymentAttemptsRepo(held).flagRecorded(attempt.id, problem, at, undefined, attempt.flaggedAt!);
   });
   if (marked === true) await tellOwed(deps, failed.attemptId, { corrected: true });
 }
@@ -330,6 +335,9 @@ async function mayBeOwed(held: MetaDb, attempt: PaymentAttempt): Promise<boolean
   return period !== null && (await memberships.get(period.membershipId))?.status === 'ended';
 }
 
+/** What is owed on a payment for something else than a withdrawal, a cancelled order or a pause fee, is worked out again by this job; null for none. */
+const askedAgain = (attempt: PaymentAttempt): AttemptWait | null => attempt.owedWaits.find((one) => one.kind !== PAYMENTS_WITHDRAW_REFUND_JOB) ?? null;
+
 /**
  * Hears that a refund failed after all: a purchase's, an ended membership's,
  * or one that started by itself after a cancellation, is looked at by a job,
@@ -339,7 +347,7 @@ async function mayBeOwed(held: MetaDb, attempt: PaymentAttempt): Promise<boolean
 export async function heardRefundFailed(attempt: PaymentAttempt, { held, refund: failed }: RefundFailing): Promise<boolean> {
   // A dispute lost and then won: what waited for it is asked for by its own job (`owed.ts`).
   if (failed.source === 'dispute' && attempt.owedWaits.length > 0) return false;
-  if (!givesBackByItself(failed) && !(await mayBeOwed(held, attempt))) return false;
+  if (!givesBackByItself(failed) && askedAgain(attempt) === null && !(await mayBeOwed(held, attempt))) return false;
   await jobsRepo(held).enqueue({ kind: PAYMENTS_WITHDRAW_FAILED_JOB, payload: { attemptId: attempt.id, refundId: failed.id, at: failed.updatedAt }, dedupeKey: `${PAYMENTS_WITHDRAW_FAILED_JOB}:${failed.id}`, maxAttempts: 20 });
   return true;
 }
@@ -357,6 +365,12 @@ export async function withdrawalRefundFailed(deps: WithdrawalDeps, input: z.infe
   if (attempt === null || refund === null || stands(refund)) return 'nothing';
   if (givesBackByItself(refund)) {
     await autoRefundOwed(deps, attempt.id, refund);
+    return 'looked';
+  }
+  // One a person made of what a cancelled order or a pause fee owes: that is owed again.
+  const again = askedAgain(attempt);
+  if (again !== null) {
+    await jobsRepo(meta).enqueue({ kind: again.kind, payload: again.payload, dedupeKey: `${again.kind}:${attempt.id}:${refund.id}`, maxAttempts: 20 });
     return 'looked';
   }
   const { connectionId, tableName, rowKey } = attempt.payable;
@@ -426,6 +440,9 @@ export function registerWithdrawalHandlers(registry: JobRegistry, deps: Withdraw
           return { asked: false };
         }
         if (payload.waited === true && owes !== null && (await movedElsewhere(deps, owes))) return await mark(shareOf(owes.profile, owes.ref, owes.owed), 'its record was moved while its dispute was open, so its refund did not start by itself');
+        // Somebody may have given it back at the payment service. Where that cannot say, only what became owed just now is asked for: later, a server was stopped, and a person looks.
+        if (owes !== null && !(await refundsKnown(() => refundsSaid(deps, payload.attemptId))) && payload.waited !== true && (deps.now ?? Date.now)() - since > AT_ONCE_MS)
+          return await mark(shareOf(owes.profile, owes.ref, owes.owed), 'its refund did not start by itself, for it may have been given back already');
         let refused: string | null = null;
         for (;;) {
           if (owes !== null) {

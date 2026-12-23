@@ -31,14 +31,23 @@
  * given for the end. It may come days later, while the withdrawal period runs.
  *
  * Asked by one key a period: run again, by a late webhook or a second try, it
- * gives nothing twice. What staff gave back of the charge for another reason is
- * not that money and is not counted against it, but a charge gives back no more
- * than it still holds: the sum told and the sum asked are both `stillOwed`.
+ * gives nothing twice. What is still to go back is worked out in one place for
+ * every payment (`payments/still-owed.ts`): what is due, less every refund made
+ * since the end, less what a person ticked off as paid another way, less what
+ * the bank took. A refund from before the end was for something else, and only
+ * lowers what the charge still holds.
  *
  * Once a payment is marked "Refund owed" for a person, the service is never
  * asked by itself for that money again: a person may have paid it back another
  * way, or have done so without a word here. Only the sum of the mark is kept
- * right.
+ * right. One they ticked off is settled: what a withdrawal after it adds is
+ * asked for.
+ *
+ * Asked at once, or not by itself. Where the money became owed a while ago and
+ * nothing here says what came of it (a server was stopped right after the end),
+ * somebody may have given it back meanwhile. So the payment service is asked
+ * first what it gave back of that charge (`heard`). Where it cannot say, and for
+ * a withdrawal from before this was kept, a person is told the sum instead.
  *
  * While the bank decides a dispute on the charge, nothing is asked and nobody
  * is to pay it another way: it is marked as waiting, and the managers are told
@@ -47,15 +56,16 @@
  */
 import { compareAmounts, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale, type MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type Membership, type MembershipPause, type MembershipPeriod, type MembershipWithdrawal, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type Membership, type MembershipPause, type MembershipPeriod, type MembershipWithdrawal, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { noticeMoney, tellPaymentManagers, testOwedWords } from '../payments/notices.js';
 import { IN_FLIGHT_STATES } from '../payments/in-flight.js';
-import { bankDecides, isMarked, markOwed, REFUND_OWED, serviceSaid, tellOwed, waitedFor, type OwedWording } from '../payments/owed.js';
-import { asAttemptWriter, clearOwed, inTurn, refundableOf, SUM_CHANGED, type StillToGive } from '../payments/refunds.js';
+import { bankDecides, bankHasIt, isMarked, keepWait, markOwed, serviceSaid, tellOwed, waitedFor, type OwedWording } from '../payments/owed.js';
+import { asAttemptWriter, inTurn, refundsKnown, SUM_CHANGED, type StillToGive } from '../payments/refunds.js';
+import { AT_ONCE_MS, clearOwed, markAnew, owedOf, REFUND_OWED, stands, type DueBack, type RefundsSaid } from '../payments/still-owed.js';
 import { readPlan } from './link.js';
 import { mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { dayText } from './moments.js';
@@ -71,6 +81,8 @@ export type GiveBackDeps = MirrorDeps & {
   now?: () => number;
   /** `still`: whether the amount is still the one to give, asked again where it is held. */
   refund: (attemptId: string, amount: string, key: string, still?: StillToGive) => Promise<boolean>;
+  /** What the payment service says it gave back of a payment, asked before money is sent back by itself (`refundsSaid`). Without it, nobody can say. */
+  heard?: ((attemptId: string) => Promise<RefundsSaid>) | undefined;
   /** An app's name as staff know it. */
   appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined;
   hub?: NotificationPublisher | undefined;
@@ -143,63 +155,33 @@ const KEYS: Readonly<Record<MembershipWithdrawal, string>> = { contract: 'mbw', 
 /** Why the money of such a key goes back, as the refund keeps it. */
 export const giveBackNote = (key: string): string => (key.startsWith(`${KEYS.notice}:`) ? 'Ended by notice: what was paid for after the end.' : key.startsWith(`${KEYS.refused}:`) ? 'Paid by somebody who is no longer let in.' : 'Withdrawn within the legal period.');
 
-const stands = (one: Pick<RefundRow, 'state'>): boolean => one.state !== 'failed' && one.state !== 'cancelled';
-
-const smaller = (a: string, b: string): string => (compareAmounts(a, b) === 1 ? b : a);
-
 /** A sum in the places its currency is written in: `sumAmounts` leaves out the zeros at the end. */
 const written = (amounts: readonly string[], currency: string): string => subtractAmounts(sumAmounts(amounts), '0', currencyScale(currency)) ?? sumAmounts(amounts);
-
-/** Whether a charge was not on record yet, or disputed, at `at`: the service could not be asked for it then. A dispute opened since kept it from being asked where it never was. */
-const outOfReach = (attempt: PaymentAttempt, at: number, asked: boolean): boolean =>
-  attempt.recordedAt === null || attempt.recordedAt > at || (attempt.dispute !== null && (!asked || attempt.dispute.at <= at) && (attempt.dispute.closedAt === null || attempt.dispute.closedAt > at));
 
 /** The mark a withdrawal of `since` left on its payment, with its sum; null for none, or one set for something else. */
 const markOf = (attempt: PaymentAttempt, since: number | null): { amount: string; at: number; waits: boolean } | null =>
   attempt.problem?.code === REFUND_OWED && attempt.problem.amount !== undefined && attempt.flaggedAt !== null && since !== null && attempt.flaggedAt >= since ? { amount: attempt.problem.amount, at: attempt.flaggedAt, waits: attempt.problem.waits === true } : null;
 
+/** The sum due under a period's key since its membership ended; what staff gave as they ended it is a part of it. */
+const dueOf = (key: string, amount: string, since: number | null): DueBack => ({ amount, since, key, parts: [endedOf(key)] });
+
 /**
- * What of `owed` a charge is still to give back under `key`: what a member is told, and what the service is asked.
+ * What of `owed` a charge is still to give back under `key` (`owedOf`): what a member is told, and what the service is
+ * asked. `given`: it was given already, `amount` then what came back.
  *
- * `given`: it was given already, `amount` then what came back. A refund of the charge counts as that money when it
- * is the one under the key; when staff made it after the payment was marked owed, or after the refund under the key
- * failed; and for a charge out of reach at the end (`since`), when staff made it after that end. Any other was for
- * something else: it only lowers what the charge still holds. Where one of those fails later, what the refund under
- * the key could not ask for then is still owed. What staff gave as they ended the membership is always a part of what
- * a withdrawal gives. `late`: the member withdrew after it had ended, and every refund made since the end is.
- *
- * `asks`: the service may be asked for it. Not once it refused, nor once the payment was marked owed for a person.
+ * `asks`: the service may be asked for it. Not once it refused, nor once the payment was marked owed for a person,
+ * since `marks` (the withdrawal, where that came after the end: a mark from before it was for the end). One they have
+ * not seen to yet counts whenever it was set.
  *
  * `asOf`: as it stood then, by the refunds made before it.
  */
-export async function stillOwed(meta: MetaDb, attempt: PaymentAttempt, key: string, owed: string, since: number | null, asOf: number | null = null, late = false): Promise<{ given: boolean; amount: string; asks: boolean }> {
-  const refunds = (await refundsRepo(meta).forAttempt(attempt.id)).filter((one) => asOf === null || one.createdAt < asOf);
-  const scale = currencyScale(attempt.takenCurrency ?? attempt.currency);
-  const own = refunds.find((one) => one.idempotencyKey === key) ?? null;
-  const ended = refunds.find((one) => one !== own && one.idempotencyKey === endedOf(key)) ?? null;
-  // A row of the app's own refused because the sum had changed held nothing, so it frees nothing.
-  const others = refunds.filter((one) => one !== own && one !== ended && one.failureMessage !== SUM_CHANGED);
-  const less = (from: string, what: string): string => subtractAmounts(from, what, scale) ?? '0';
-  const flagged = attempt.flaggedAt !== null && since !== null && attempt.flaggedAt >= since && attempt.problem?.waits !== true ? attempt.flaggedAt : null;
-  if (ended !== null && stands(ended)) owed = less(owed, ended.amount);
-  let left = owed;
-  let from: number | null;
-  if (own !== null && stands(own)) {
-    const freed = [...others, ...(ended === null ? [] : [ended])].filter((one) => !stands(one) && one.createdAt <= own.createdAt && one.updatedAt >= own.createdAt);
-    left = freed.length === 0 ? '0' : smaller(less(owed, own.amount), written(freed.map((one) => one.amount), attempt.takenCurrency ?? attempt.currency));
-    from = freed.length === 0 ? null : Math.min(...freed.map((one) => one.updatedAt));
-  } else if (since !== null && (late || outOfReach(attempt, since, own !== null))) from = since;
-  else from = own === null ? flagged : Math.min(own.updatedAt, flagged ?? own.updatedAt);
-  const back = from === null ? [] : others.filter((one) => one.createdAt >= from);
-  left = less(left, sumAmounts(back.filter(stands).map((one) => one.amount)));
-  // Taken, and its amount not on record yet: nothing says less is left.
-  const holds = attempt.takenAmount === null ? left : asOf === null ? refundableOf(attempt) : less(attempt.takenAmount, sumAmounts(refunds.filter(stands).map((one) => one.amount)));
-  const amount = smaller(left, holds);
-  if (own !== null && stands(own) && !(compareAmounts(amount, '0') === 1)) return { given: true, amount: own.amount, asks: false };
+export async function stillOwed(meta: MetaDb, attempt: PaymentAttempt, key: string, owed: string, since: number | null, asOf: number | null = null, marks: number | null = since): Promise<{ given: boolean; amount: string; asks: boolean }> {
+  const { amount, left, own } = await owedOf(meta, attempt, dueOf(key, owed, since), asOf);
+  const some = compareAmounts(amount, '0') === 1;
+  if (own !== null && stands(own) && !some) return { given: true, amount: own.amount, asks: false };
   if (compareAmounts(left, '0') !== 1) return { given: true, amount: owed, asks: false };
-  // Marked, or marked until staff gave something back towards it.
-  const marked = isMarked(attempt) || (flagged !== null && others.some((one) => one.createdAt >= flagged));
-  return { given: false, amount, asks: own === null && !marked };
+  const theirs = (isMarked(attempt) && attempt.check === null) || (attempt.flaggedAt !== null && marks !== null && attempt.flaggedAt >= marks && (attempt.problem === null || isMarked(attempt)));
+  return { given: false, amount, asks: own === null && !theirs };
 }
 
 /**
@@ -226,6 +208,11 @@ export type GivenBack = { outcome: 'asked' | 'covered' | 'owed' | 'waiting'; amo
 /** Whether the money is owed as things stand: marked so, or refused and marked once the charge is on record. */
 export const isOwed = (back: GivenBack): boolean => back.outcome === 'owed' || (back.outcome === 'waiting' && back.refused && !isNothing(back.amount));
 
+/** Why a sum is marked: the service gave nothing back, the bank decides a dispute first, or it was not asked for by itself. */
+type MarkedFor = 'refused' | 'disputed' | 'unsent';
+
+const UNSENT = 'It was not asked of the payment service by itself, for some of it may have been given back already. Look there first, then refund what is missing.';
+
 /** What a sum is given back for: the key it is asked by, and the words where it is owed. */
 interface GiveBackFor {
   key: string;
@@ -233,8 +220,12 @@ interface GiveBackFor {
   due: number | null;
   /** Given by staff as they ended it: nothing, once the member's withdrawal is on record. */
   staff: boolean;
-  /** The mark's sentence, for the record. `disputed`: the bank decides first. */
-  mark: (sum: string, disputed: boolean) => string;
+  /** When it became owed by what was decided last, for a sum decided on after the end. */
+  decided?: number | undefined;
+  /** Withdrawn from before the moment of a withdrawal was kept: nothing says what came of it, so it is a person's. */
+  old?: boolean | undefined;
+  /** The mark's sentence, for the record. */
+  mark: (sum: string, why: MarkedFor) => string;
   body: { key: string; fallback: string };
 }
 
@@ -269,20 +260,25 @@ const forWithdrawal = (membership: Withdrawn, period: Pick<MembershipPeriod, 'id
     key: giveBackKey(membership, period),
     due,
     staff: false,
-    mark: (sum, disputed) => {
+    old: (membership.withdrawal === 'contract' || membership.withdrawal === 'renewal') && membership.withdrawnAt === null,
+    mark: (sum, marked) => {
       const owes = `${sum} is owed to them until ${new Date(due).toISOString().slice(0, 10)}`;
-      return disputed ? `${why}: ${owes}. The payment is disputed, and the bank decides first.` : `${why}, and the payment service gave nothing back: ${owes}. Refund it another way.`;
+      if (marked === 'disputed') return `${why}: ${owes}. The payment is disputed, and the bank decides first.`;
+      return marked === 'unsent' ? `${why}: ${owes}. ${UNSENT}` : `${why}, and the payment service gave nothing back: ${owes}. Refund it another way.`;
     },
     body,
   };
 };
 
-const forEnd = (period: Pick<MembershipPeriod, 'id'>): GiveBackFor => ({
+const forEnd = (period: Pick<MembershipPeriod, 'id'>, decided?: number): GiveBackFor => ({
   key: endedKey(period),
   due: null,
   staff: true,
-  mark: (sum, disputed) =>
-    disputed
+  decided,
+  mark: (sum, marked) =>
+    marked === 'unsent'
+      ? `The membership was ended with a refund: ${sum} is owed to the member. ${UNSENT}`
+      : marked === 'disputed'
       ? `The membership was ended with a refund: ${sum} is owed to the member. The payment is disputed, and the bank decides first.`
       : `The membership was ended with a refund, and the payment service gave nothing back: ${sum} is owed to the member. Refund it again later, or another way.`,
   body: { key: 'memberships.refundOwedEnded', fallback: 'A membership of {app} was ended with a refund, and the payment service did not give {amount} back. Refund it again later in Payments, or pay it another way.' },
@@ -298,23 +294,39 @@ export function giveBack(deps: GiveBackDeps, membership: Withdrawn, period: Pick
   return inTurn(turns, attempt.id, () => giveBackNow(deps, membership, period, attempt.id, owed, forWithdrawal(membership, period, (deps.now ?? Date.now)())));
 }
 
-/** What staff give back of a charge as they end its membership, asked or marked owed as a withdrawal's money is. */
-export function giveBackAtEnd(deps: GiveBackDeps, membership: Membership, period: Pick<MembershipPeriod, 'id'>, attempt: Pick<PaymentAttempt, 'id'>, amount: string): Promise<GivenBack> {
-  return inTurn(turns, attempt.id, () => giveBackNow(deps, membership, period, attempt.id, amount, forEnd(period)));
+/** What staff give back of a charge as they end its membership, asked or marked owed as a withdrawal's money is. `decided`: when they did, where that was after the end. */
+export function giveBackAtEnd(deps: GiveBackDeps, membership: Membership, period: Pick<MembershipPeriod, 'id'>, attempt: Pick<PaymentAttempt, 'id'>, amount: string, decided?: number): Promise<GivenBack> {
+  return inTurn(turns, attempt.id, () => giveBackNow(deps, membership, period, attempt.id, amount, forEnd(period, decided)));
 }
 
-/** What one look at a charge says: where its money stands, or the sum to ask the service for. `tell`: the mark is news, or its sum was put right. */
-type Look = (GivenBack & { tell: false | 'marked' | 'corrected' }) | { ask: string };
+/**
+ * Whether a sum was only just owed, or waited for the bank and somebody was told so: it is sent by what is known here.
+ * Counted from the end or the withdrawal, or what came after it: the charge on record, a decision, a dispute decided,
+ * another refund of it that failed.
+ */
+async function justOwed(held: MetaDb, membership: Pick<Membership, 'endedAt' | 'withdrawnAt'>, attempt: PaymentAttempt, what: GiveBackFor, at: number): Promise<boolean> {
+  if (attempt.problem?.code === REFUND_OWED && attempt.problem.waits === true) return true;
+  const { dispute } = attempt;
+  const said = dispute?.state === 'closed' && dispute.outcome !== null ? (dispute.closedAt ?? 0) : 0;
+  const failed = (await refundsRepo(held).forAttempt(attempt.id)).filter((one) => !stands(one) && one.failureMessage !== SUM_CHANGED).map((one) => one.updatedAt);
+  return at - Math.max(...failed, membership.withdrawnAt ?? membership.endedAt ?? at, attempt.state === 'recorded' ? (attempt.recordedAt ?? 0) : at, what.decided ?? 0, said) <= AT_ONCE_MS;
+}
+
+/** What one look at a charge says: where its money stands, the sum to ask the service for, or that the service has to say first what it gave back. `tell`: the mark is news, or its sum was put right. */
+type Look = (GivenBack & { tell: false | 'marked' | 'corrected' }) | { ask: string } | { hear: true };
 
 async function giveBackNow(deps: GiveBackDeps, membership: Membership, period: Pick<MembershipPeriod, 'id'>, attemptId: string, owed: string, what: GiveBackFor): Promise<GivenBack> {
   const { key } = what;
   const since = membership.endedAt;
-  const at = (deps.now ?? Date.now)();
-  const late = !what.staff && withdrewLater(membership);
+  /** Marks from here on are this money's: a withdrawal after the end does not go by those the end left. */
+  const marks = !what.staff && withdrewLater(membership) ? membership.withdrawnAt : since;
   /** Staff's own refund, and the member withdrew meanwhile: that decides what goes back. */
   const overtaken = async (held: MetaDb): Promise<boolean> => what.staff && ((await membershipsRepo(held).get(membership.id))?.withdrawal ?? null) !== null;
   let refused: string | null = null;
+  let heard: RefundsSaid | null = null;
   for (;;) {
+    // Of this look: a mark is set after what the service said, never dated before it.
+    const at = (deps.now ?? Date.now)();
     // Looked at and marked while nobody else writes a refund of it, here or in another process.
     const look = await asAttemptWriter(deps.meta, attemptId, async (held, attempt): Promise<Look> => {
       const currency = attempt.takenCurrency ?? attempt.currency;
@@ -323,51 +335,53 @@ async function giveBackNow(deps: GiveBackDeps, membership: Membership, period: P
       const reason = failed ? serviceSaid(own) : null;
       const says = (outcome: GivenBack['outcome'], amount: string, tell: false | 'marked' | 'corrected' = false, bank?: string): Look => ({ outcome, amount, tell, refused: failed || refused !== null, reason, ...(bank === undefined ? {} : { bank }) });
       if (await overtaken(held)) return says('covered', '0');
-      const attempts = paymentAttemptsRepo(held);
-      const { given, amount: left, asks } = await stillOwed(held, attempt, key, owed, since, null, late);
+      const { given, amount, asks } = await stillOwed(held, attempt, key, owed, since, null, marks);
       const mark = markOf(attempt, since);
-      /** One left by the end the member withdrew after: the withdrawal's takes its place. */
-      const replaced = mark !== null && late && mark.at < membership.withdrawnAt!;
-      const besides = async (from: number) => (await refundsRepo(held).forAttempt(attemptId)).filter((one) => one.idempotencyKey !== key && stands(one) && one.createdAt >= from).map((one) => one.amount);
-      // What a person had seen to of that mark, another way than by a refund here, was given.
-      const settled = !replaced ? (attempt.problem?.settled ?? null) : attempt.check === null || mark.waits ? null : subtractAmounts(mark.amount, sumAmounts(await besides(mark.at)), currencyScale(currency));
-      const amount = settled === null ? left : (subtractAmounts(left, settled, currencyScale(currency)) ?? '0');
       if (given || isNothing(amount)) {
-        // A mark somebody has seen to stands, when it covers the withdrawal too.
-        if (mark !== null && settled === null) await clearOwed(held, attempt, at);
+        if (mark !== null && attempt.check === null) await clearOwed(held, attempt, at);
         return says('covered', amount);
       }
-      /** Marks what is owed, or puts the mark right. One a person is to see to after it only waited is a new one. */
-      const marks = async (waits: boolean): Promise<false | 'marked' | 'corrected'> => {
-        const problem = { code: REFUND_OWED, message: what.mark(`${amount} ${currency}`, attempt.dispute?.state === 'open' || waits), amount, ...(reason === null ? {} : { reason }), ...(what.due === null ? {} : { due: what.due }), ...(waits ? { waits: true as const } : {}), ...(settled === null || isNothing(settled) ? {} : { settled }) };
+      /** Marks what is owed, or puts the mark right. One left by the end the member withdrew after, one a person ticked off, and one a person is to see to after it only waited are made anew. */
+      const marked = async (waits: boolean): Promise<false | 'marked' | 'corrected'> => {
+        const why: MarkedFor = attempt.dispute?.state === 'open' || waits ? 'disputed' : failed || refused !== null ? 'refused' : 'unsent';
+        const problem = { code: REFUND_OWED, message: what.mark(`${amount} ${currency}`, why), amount, ...(reason === null ? {} : { reason }), ...(what.due === null ? {} : { due: what.due }), ...(waits ? { waits: true as const } : {}) };
         // Marked before for something else: that stands.
-        if (attempt.problem?.code === REFUND_OWED && mark === null) return false;
-        if (mark === null || replaced || (mark.waits && !waits)) return (await attempts.flagRecorded(attemptId, problem, at)) ? 'marked' : false;
+        if (attempt.problem?.code === REFUND_OWED && mark === null && attempt.check === null) return false;
+        if (mark === null || attempt.check !== null || mark.at < marks! || (mark.waits && !waits)) return (await markAnew(held, attempt, problem, at)) ? 'marked' : false;
         // The sum of a mark is counted from the day it was set: what staff gave back since is a part of it.
-        const total = written([amount, ...(await besides(mark.at))], currency);
+        const total = written([amount, ...(await refundsRepo(held).forAttempt(attemptId)).filter((one) => one.idempotencyKey !== key && stands(one) && one.createdAt >= mark.at).map((one) => one.amount)], currency);
         const corrected = compareAmounts(total, mark.amount) !== 0;
-        if (corrected || attempt.problem!.message !== problem.message || (reason !== null && attempt.problem!.reason !== reason)) await attempts.flagRecorded(attemptId, { ...problem, amount: total }, at, undefined, mark.at);
-        // Checked by a person: only another sum is news.
-        return corrected ? 'corrected' : attempt.check !== null ? false : 'marked';
+        if (corrected || attempt.problem!.message !== problem.message || (reason !== null && attempt.problem!.reason !== reason)) await paymentAttemptsRepo(held).flagRecorded(attemptId, { ...problem, amount: total }, at, undefined, mark.at);
+        return corrected ? 'corrected' : 'marked';
       };
       // The bank has the money until it has decided: neither the service nor a person gives it back before.
       if (await bankDecides(held, attempt, at)) {
         const open = attempt.dispute?.state === 'open';
         // Just decided, and what the bank gave back is about to be written down: the hourly run looks again.
-        const tell = attempt.state !== 'recorded' || (!open && mark === null) ? false : await marks(asks);
+        const tell = attempt.state !== 'recorded' || (!open && mark === null) ? false : await marked(asks);
         return says('waiting', '0', open ? tell : false, amount);
       }
-      if (asks && (refused === null || compareAmounts(amount, refused) !== 0)) return { ask: amount };
+      if (asks && (refused === null || compareAmounts(amount, refused) !== 0)) {
+        // Somebody may have given it back at the payment service: that says so first. Where it cannot, only what became owed just now is asked for.
+        if (heard === null) return { hear: true };
+        if ((heard === 'known' && what.old !== true) || (await justOwed(held, membership, attempt, what, at))) return { ask: amount };
+      }
       // Taken, and not on record yet: refused only for that, and asked again once it is.
       if (attempt.state !== 'recorded') return says('waiting', amount);
-      return says('owed', amount, await marks(false));
+      return says('owed', amount, await marked(false));
     });
     if (look === null) return { outcome: 'covered', amount: '0', refused: false, reason: null };
+    if ('hear' in look) {
+      heard = (await deps.heard?.(attemptId).catch(() => 'unknown' as const)) ?? 'unknown';
+      // It gave back what nobody knew of: that counts now, and it is asked once more.
+      if (heard === 'more') heard = null;
+      continue;
+    }
     if ('ask' in look) {
       // Another refund of the charge may land between this look and the hold: the sum is worked out once more there, and looked at again where it is another.
       const still: StillToGive = async (held, attempt, amount) => {
         if (await overtaken(held)) return false;
-        const now = await stillOwed(held, attempt, key, owed, since, null, late);
+        const now = await stillOwed(held, attempt, key, owed, since, null, marks);
         return !now.given && now.asks && compareAmounts(now.amount, amount) === 0;
       };
       const asked = await deps.refund(attemptId, look.ask, key, still).catch(() => false);
@@ -384,11 +398,15 @@ async function giveBackNow(deps: GiveBackDeps, membership: Membership, period: P
     const { tell, ...said } = look;
     if (tell !== false) {
       const app = await appNamed(deps, membership);
-      await tellOwed(marking(deps, at), attemptId, { corrected: tell === 'corrected', words: owedWording(app, what) });
+      await tellOwed(marking(deps, at), attemptId, { corrected: tell === 'corrected', words: owedWording(app, said.refused ? what : { body: what.due === null ? UNSENT_BODY : UNSENT_BY_BODY, due: what.due }) });
     }
     return said;
   }
 }
+
+/** What the managers are told of money that was not asked of the service by itself. */
+const UNSENT_BY_BODY = { key: 'memberships.owedUnsentBy', fallback: '{amount} is owed back to a member of {app} by {date}. Adminium did not send it by itself, for some of it may have been given back already. Look at the payment service first, then refund what is missing, or pay it another way.' };
+const UNSENT_BODY = { key: 'memberships.owedUnsent', fallback: '{amount} is owed back to a member of {app}. Adminium did not send it by itself, for some of it may have been given back already. Look at the payment service first, then refund what is missing, or pay it another way.' };
 
 /** What marks and tells of owed money here, in the words of `payments/owed.ts`. */
 const marking = (deps: Pick<GiveBackDeps, 'meta' | 'hub'>, at: number) => ({ meta: deps.meta, now: () => at, notices: { meta: deps.meta, now: () => at, ...(deps.hub === undefined ? {} : { hub: deps.hub }) } });
@@ -483,30 +501,42 @@ export async function markNoticeTold(meta: MetaDb, membershipId: string, end: nu
   if (was !== null && was < at) await repo.noticeAgain(membershipId, 'notice-told', end, was, at);
 }
 
-export type PauseFeeDeps = Pick<GiveBackDeps, 'meta' | 'now' | 'appName' | 'hub'> & { refund?: GiveBackDeps['refund'] | undefined };
+export type PauseFeeDeps = Pick<GiveBackDeps, 'meta' | 'now' | 'appName' | 'hub' | 'heard'> & { refund?: GiveBackDeps['refund'] | undefined };
 
 /** Asks for the fee of a pause again, once the bank has decided a dispute on it. */
 export const MEMBERSHIPS_PAUSE_FEE_JOB = 'memberships.pause-fee-back';
 
 const pauseFeePayload = z
-  .object({ attemptId: z.string().min(1).max(64), pauseId: z.string().min(1).max(64), fee: z.string().min(1).max(40), currency: z.string().length(3), connectionId: z.string().min(1).max(64), appKey: z.string().min(1).max(120), mode: z.enum(['test', 'live']) })
+  .object({ attemptId: z.string().min(1).max(64), pauseId: z.string().min(1).max(64), fee: z.string().min(1).max(40), currency: z.string().length(3), connectionId: z.string().min(1).max(64), appKey: z.string().min(1).max(120), mode: z.enum(['test', 'live']), since: z.number().int().optional(), person: z.literal(true).optional() })
   .strict();
 
 export function registerPauseFeeJob(registry: JobRegistry, deps: PauseFeeDeps): void {
-  registry.registerJobHandler(MEMBERSHIPS_PAUSE_FEE_JOB, pauseFeePayload, async ({ attemptId, pauseId, fee, currency, ...membership }) => ({ outcome: await givePauseFeeBack(deps, membership, { id: pauseId, fee, currency }, attemptId) }), { internal: true });
+  registry.registerJobHandler(MEMBERSHIPS_PAUSE_FEE_JOB, pauseFeePayload, async ({ attemptId, pauseId, fee, currency, since, person, ...membership }) => ({ outcome: await givePauseFeeBack(deps, membership, { id: pauseId, fee, currency }, attemptId, { since, person }) }), { internal: true });
 }
+
+/** Whether somebody saw to the fee of a dropped pause: asked back, marked owed, or found given. */
+export async function pauseFeeSeenTo(meta: MetaDb, attemptId: string): Promise<boolean> {
+  const attempt = await paymentAttemptsRepo(meta).byId(attemptId);
+  return attempt === null || isMarked(attempt) || attempt.owedWaits.some((one) => one.kind === MEMBERSHIPS_PAUSE_FEE_JOB) || (await refundsRepo(meta).byKey(pauseFeeKey(attemptId))) !== null;
+}
+
+/** One key a payment: a fee paid twice is given back twice. */
+const pauseFeeKey = (attemptId: string): string => `mbu:${attemptId}`.padEnd(20, 'x');
 
 /**
  * The fee of a pause that never began, given back. Where the service refuses,
  * or nobody can ask it, it is owed as a withdrawal's money is: marked on its
  * payment, and told to the payment managers. While its payment is disputed it
- * waits for the bank (`waits`). A fee taken by hand (`attemptId` null) has no
- * payment to refund: they are told to give it back by hand.
+ * waits for the bank (`waits`); one the bank took with a lost dispute is owed
+ * again if that is won after all. A fee taken by hand (`attemptId` null) has no
+ * payment to refund: they are told to give it back by hand. `since`: when it
+ * became owed, now where left out. `person`: marked for a person before, so it
+ * is not asked for by itself.
  */
-export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Membership, 'connectionId' | 'appKey' | 'mode'>, pause: Pick<MembershipPause, 'id' | 'fee' | 'currency'>, attemptId: string | null): Promise<'nothing' | 'asked' | 'owed' | 'waits'> {
+export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Membership, 'connectionId' | 'appKey' | 'mode'>, pause: Pick<MembershipPause, 'id' | 'fee' | 'currency'>, attemptId: string | null, how: { since?: number | undefined; person?: true | undefined } = {}): Promise<'nothing' | 'asked' | 'owed' | 'waits'> {
   const { fee } = pause;
   if (fee === null || isNothing(fee)) return 'nothing';
-  const at = (deps.now ?? Date.now)();
+  let at = (deps.now ?? Date.now)();
   const attempt = attemptId === null ? null : await paymentAttemptsRepo(deps.meta).byId(attemptId);
   const app = await appNamed(deps, membership);
   if (attempt === null) {
@@ -522,36 +552,60 @@ export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Memb
     }).catch(() => 0);
     return 'owed';
   }
-  // One key a payment: a fee paid twice is given back twice.
-  const key = `mbu:${attempt.id}`.padEnd(20, 'x');
-  const refunds = refundsRepo(deps.meta);
-  const before = await refunds.byKey(key);
-  const waiting = before === null && (await bankDecides(deps.meta, attempt, at));
-  // Given back in full already.
-  if (before === null && attempt.takenAmount !== null && refundableOf(attempt) === '0') return 'nothing';
-  if (!waiting && deps.refund !== undefined) {
-    const asked = await deps.refund(attempt.id, fee, key).catch(() => false);
-    const made = await refunds.byKey(key);
+  const key = pauseFeeKey(attempt.id);
+  const { connectionId, appKey } = membership;
+  const before = await refundsRepo(deps.meta).byKey(key);
+  const since = Math.min(how.since ?? at, before?.createdAt ?? at);
+  const due: DueBack = { amount: fee, since, key };
+  const job = { attemptId: attempt.id, pauseId: pause.id, fee, currency: pause.currency, connectionId, appKey, mode: membership.mode, since };
+  const waiting = before === null && how.person !== true && (await bankDecides(deps.meta, attempt, at));
+  /** Not asked for by itself: late, for a server was stopped, and the payment service cannot say whether somebody gave it back there meanwhile. */
+  let unsure = before === null && how.person === true;
+  if (!waiting && before === null && how.person !== true) {
+    unsure = !(await refundsKnown(async () => (await deps.heard?.(attempt.id)) ?? 'unknown')) && attempt.problem?.waits !== true && at - since > AT_ONCE_MS;
+    // A mark is set after what the service said, never dated before it.
+    at = (deps.now ?? Date.now)();
+  }
+  const { amount } = await owedOf(deps.meta, (await paymentAttemptsRepo(deps.meta).byId(attempt.id)) ?? attempt, due);
+  /** Nothing is left to ask for. Should a refund fail later, or the bank give back what it took, it is a person's. */
+  const settled = async (person: boolean): Promise<void> => {
+    await waitedFor(marking(deps, at), attempt.id, MEMBERSHIPS_PAUSE_FEE_JOB);
+    await asAttemptWriter(deps.meta, attempt.id, async (held, now) => keepWait(held, now, { kind: MEMBERSHIPS_PAUSE_FEE_JOB, payload: { ...job, ...(person ? { person: true } : {}) }, amount: fee }));
+  };
+  // Given back already, by a person or by the bank: that may still have to give it back.
+  if (before === null && attempt.takenAmount !== null && isNothing(amount)) {
+    await settled(how.person === true || !bankHasIt(attempt));
+    return 'nothing';
+  }
+  if (!waiting && !unsure && before === null && how.person !== true && deps.refund !== undefined) {
+    const still: StillToGive = async (held, now, sum) => compareAmounts((await owedOf(held, now, due)).amount, sum) === 0;
+    const asked = await deps.refund(attempt.id, amount, key, still).catch(() => false);
+    const made = await refundsRepo(deps.meta).byKey(key);
     if (made === null ? asked : stands(made)) {
-      await waitedFor(marking(deps, at), attempt.id, MEMBERSHIPS_PAUSE_FEE_JOB);
+      await settled(true);
       return 'asked';
     }
+  } else if (before !== null && stands(before) && isNothing(amount)) {
+    await settled(true);
+    return 'asked';
   }
-  const { connectionId, appKey } = membership;
   const marked = await markOwed(marking(deps, at), attempt.id, {
-    marked: isMarked,
-    amount: async (_held, now) => smaller(fee, refundableOf(now)),
+    marked: () => false,
+    raises: true,
+    amount: async (held, now) => (await owedOf(held, now, due)).amount,
     message: (now, amount) => {
       const sum = `${amount} ${now.takenCurrency ?? now.currency}`;
+      if (unsure) return `A pause was taken back before it began: its fee of ${sum} is owed to the member. ${UNSENT}`;
       return waiting ? `A pause was taken back before it began: its fee of ${sum} goes back once the dispute on its payment is decided.` : `A pause was taken back before it began, and the payment service did not give its fee of ${sum} back. Refund it another way.`;
     },
     reason: async (held) => {
       const own = await refundsRepo(held).byKey(key);
       return own === null || stands(own) ? null : serviceSaid(own);
     },
-    words: owedWording(app, { body: { key: 'memberships.pauseFeeOwed', fallback: 'A pause at {app} was taken back before it began, and the payment service did not give its fee of {amount} back. Pay it another way, by bank transfer for one.' } }),
+    words: owedWording(app, unsure ? { body: UNSENT_BODY } : { body: { key: 'memberships.pauseFeeOwed', fallback: 'A pause at {app} was taken back before it began, and the payment service did not give its fee of {amount} back. Pay it another way, by bank transfer for one.' } }),
     job: MEMBERSHIPS_PAUSE_FEE_JOB,
-    ...(waiting && deps.refund !== undefined ? { after: { attemptId: attempt.id, pauseId: pause.id, fee, currency: pause.currency, connectionId, appKey, mode: membership.mode } } : {}),
+    again: { ...job, person: true },
+    ...(waiting && deps.refund !== undefined ? { after: job } : {}),
   });
   return marked === 'waits' ? 'waits' : 'owed';
 }
@@ -567,6 +621,17 @@ export async function neverSeenTo(meta: MetaDb, membership: Pick<Membership, 'wi
   const key = membership.withdrawal === null ? endedKey(period) : giveBackKey({ withdrawal: membership.withdrawal }, period);
   return (await refundsRepo(meta).byKey(key)) === null;
 }
+
+/** What a withdrawal from a pay-link membership gives back of a period paid at the desk is told to the managers, once a period: a server stopped right after the withdrawal had told nobody. */
+export async function deskMoneyTold(deps: GiveBackDeps, membership: Membership, period: MembershipPeriod): Promise<void> {
+  if (!isWithdrawn(membership) || membership.withdrawal === 'notice' || membership.way !== 'link' || period.attemptId !== null || !wasPaid(period)) return;
+  const entry = await entryOf(await membershipsRepo(deps.meta).settingsFor(membership));
+  const amount = entry === null ? null : withdrawalOwes(membership, period, await recordedOnly(deps, entry, membership), await appZone(deps.meta, membership.connectionId));
+  if (amount !== null) await tellByHand(deps, membership, period, amount);
+}
+
+/** Whether what a member's plan sells is recorded content only. */
+const recordedOnly = async (deps: GiveBackDeps, entry: MembershipEntry, membership: Membership): Promise<boolean> => entry.plans.content != null && (await readPlan(deps, entry, membership, membership.planKey))?.recorded === true;
 
 /** Whether anything was ever paid for a membership, or is on its way: only then is there something to withdraw from once it has ended. Reads only. */
 export async function everPaid(meta: MetaDb, periodsTable: string, membership: Pick<Membership, 'id' | 'connectionId'>): Promise<boolean> {
@@ -625,8 +690,7 @@ export async function withdrawnChargePaid(deps: GiveBackDeps, attemptId: string)
     if (period.attemptId === null && (await repo.movePeriod(period.id, ['due', 'void'], { state: 'paid', attemptId: attempt.id }, (deps.now ?? Date.now)())) && period.periodKey !== null) {
       await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'paid');
     }
-    const recorded = entry.plans.content != null && (await readPlan(deps, entry, membership, membership.planKey))?.recorded === true;
-    const amount = withdrawalOwes(membership, period, recorded, await appZone(deps.meta, membership.connectionId));
+    const amount = withdrawalOwes(membership, period, await recordedOnly(deps, entry, membership), await appZone(deps.meta, membership.connectionId));
     return amount === null ? 'nothing' : (await giveBack(deps, membership, period, attempt, amount)).outcome;
   }
   return 'not-ours';

@@ -28,6 +28,7 @@ import { membershipRefund, REFUND_OWED } from '../src/payments/refund-moves.js';
 import { gcNoticeClaims } from '../src/payments/notices.js';
 import { DISPUTE_LONG_MS } from '../src/payments/owed.js';
 import { disputeEvent, requestRefund, settleRefund, type StillToGive } from '../src/payments/refunds.js';
+import { owedOf } from '../src/payments/still-owed.js';
 import { runPaymentWatch } from '../src/payments/watch.js';
 import { META_ENGINES } from './meta-dialects.js';
 import { makeWorld, type World } from './memberships-world.helpers.js';
@@ -173,8 +174,8 @@ for (const engine of META_ENGINES) {
     });
 
     it('counts a refund by staff that lands between the look and the hold', async () => {
-      // 28.06 is owed of 30.00. One from before the withdrawal was for something else; this one leaves less to ask for.
-      for (const [hand, back] of [['10.00', '20.00'], ['30.00', null]] as const) {
+      // 28.06 is owed of 30.00, and what was given since the withdrawal is a part of it.
+      for (const [hand, back] of [['10.00', '18.06'], ['30.00', null]] as const) {
         await open();
         const { member, id } = await joined();
         later(2 * DAY_MS);
@@ -263,7 +264,7 @@ for (const engine of META_ENGINES) {
       }
     });
 
-    it('never asks by itself for a payment marked before, checked or not, and sets its sum right', async () => {
+    it('never asks by itself for a payment marked before, and sets its sum right; one a person ticked off is settled', async () => {
       for (const checked of [false, true]) {
         await open();
         const { member, id } = await markedBefore();
@@ -272,11 +273,11 @@ for (const engine of META_ENGINES) {
         await settle(member);
         await settle(member);
         expect(sent).toEqual([]);
-        expect(await charge(id)).toMatchObject({ problem: { code: REFUND_OWED, amount: '20.00', message: expect.stringContaining('20.00 EUR is owed') } });
+        expect(await charge(id)).toMatchObject({ problem: { code: REFUND_OWED, amount: checked ? '28.06' : '20.00', message: expect.stringContaining(`${checked ? '28.06' : '20.00'} EUR is owed`) } });
         expect((await charge(id)).check !== null).toBe(checked);
         // The mark said another sum before: the managers are told once more, and once only.
-        expect(await told()).toHaveLength(before + 1);
-        expect((await told()).filter((one) => one.includes('20.00')).length).toBeGreaterThan(0);
+        expect(await told()).toHaveLength(before + (checked ? 0 : 1));
+        if (!checked) expect((await told()).some((one) => one.includes('20.00'))).toBe(true);
         if (!checked) await w.close();
       }
     });
@@ -367,6 +368,33 @@ for (const engine of META_ENGINES) {
       expect(await mark(id)).toBe('29.03');
     });
 
+    it('counts a refund made beside Adminium’s own as far as something was open then, and what the bank took before it was due', async () => {
+      await open();
+      const { id } = await joined();
+      later(DAY_MS);
+      const since = w.clock.now;
+      const first = await staff(id, '20.00');
+      const due = { amount: '28.06', since, key: first.idempotencyKey };
+      later(HOUR);
+      const second = await staff(id, '5.00');
+      expect(await owedOf(w.meta, await charge(id), due)).toMatchObject({ amount: '3.06', left: '3.06' });
+      later(HOUR);
+      await staff(id, '4.00');
+      expect(await owedOf(w.meta, await charge(id), due)).toMatchObject({ amount: '0', left: '0' });
+      // 0.94 of the last was given on top: what fails is owed again without it.
+      later(HOUR);
+      await fails(second.id);
+      expect(await owedOf(w.meta, await charge(id), due)).toMatchObject({ left: '5.00' });
+      await w.close();
+
+      await open();
+      const paid = (await joined()).id;
+      later(DAY_MS);
+      for (const status of ['open', 'lost'] as const) await disputeEvent(refunds(), await charge(paid), { type: status === 'open' ? 'charge.dispute.created' : 'charge.dispute.closed', occurredAt: w.clock.now, dispute: { status, amount: '5.00', currency: 'EUR' } });
+      later(DAY_MS);
+      expect(await owedOf(w.meta, await charge(paid), { amount: '20.00', since: w.clock.now, key: 'none' })).toMatchObject({ amount: '15.00', left: '15.00' });
+    });
+
     it('counts what staff gave back after a withdrawal while the charge was not on record', async () => {
       for (const [given, asked, refuses, left] of [['28.06', [], false, null], ['10.00', ['18.06'], false, null], ['10.00', ['18.06'], true, '18.06']] as const) {
         await open();
@@ -402,7 +430,7 @@ for (const engine of META_ENGINES) {
       };
       await withdraw({ ...money(), refund: meanwhile }, w.mapping, await w.get(member));
       await settle(member);
-      expect((await own(id)).amount).toBe('20.00');
+      expect((await own(id)).amount).toBe('18.06');
       expect(await mark(id)).toBeNull();
       expect(await told()).toEqual([]);
     });

@@ -234,6 +234,8 @@ export interface PaymentAttempt {
   owedWaits: AttemptWait[];
   /** What the bank took with the dispute it decided last against the shop; null before one, or where nobody said. */
   disputeTook: DisputeTook | null;
+  /** What was given back otherwise than by a refund here: it is not owed again. */
+  owedGiven: GivenOtherwise[];
   /** A keyed hash of the address a public checkout started from, until the breakers' window is over; null otherwise. */
   startAddress: string | null;
   /** A payment on a card reader at the counter (0092), or null for a pay page's. */
@@ -274,8 +276,16 @@ export interface AttemptProblem {
   due?: number;
   /** The bank has the money while it decides a dispute (`REFUND_OWED`): what is owed after that is asked for by itself. */
   waits?: true;
-  /** What a person had seen to of an earlier mark, before this one took its place (`REFUND_OWED`): it is not owed again. */
-  settled?: string;
+}
+
+/**
+ * Money given back that no refund here says: `checked`, a mark a person ticked off as paid another way; `service`, a
+ * refund the payment service says it made and that was not heard of yet.
+ */
+export interface GivenOtherwise {
+  amount: string;
+  at: number;
+  how: 'checked' | 'service';
 }
 
 /** All that a lost dispute took, refunds that were a part of it included. */
@@ -395,6 +405,7 @@ function decodeAttempt(row: Selectable<AdminiumPaymentAttemptsTable>): PaymentAt
     disputeCheck: disputeCheckHolds(row) ? { at: Number(row.disputeCheckedAt), by: row.disputeCheckedBy ?? null, note: row.disputeCheckNote ?? null } : null,
     owedWaits: readJsonOrNull<AttemptWait[]>(row.owedWaits ?? null) ?? [],
     disputeTook: readJsonOrNull<DisputeTook>(row.disputeTook ?? null),
+    owedGiven: readJsonOrNull<GivenOtherwise[]>(row.owedGiven ?? null) ?? [],
     startAddress: row.startAddress ?? null,
     // `recur`: the column holds eight characters.
     subscription: row.channel === 'recur',
@@ -682,6 +693,11 @@ export function paymentAttemptsRepo(meta: MetaDb) {
     /** What is asked again once the bank has decided. Written as the payment's one writer (`holding`). */
     async setOwedWaits(id: string, waits: readonly AttemptWait[]): Promise<void> {
       await db.updateTable('adminium_payment_attempts').set({ owedWaits: waits.length === 0 ? null : packJson(waits) }).where('id', '=', id).execute();
+    },
+
+    /** What was given back otherwise than by a refund here. Written as the payment's one writer (`holding`). */
+    async setOwedGiven(id: string, given: readonly GivenOtherwise[]): Promise<void> {
+      await db.updateTable('adminium_payment_attempts').set({ owedGiven: given.length === 0 ? null : packJson(given) }).where('id', '=', id).execute();
     },
 
     /** What the bank took with a lost dispute. Written as the payment's one writer (`holding`). */

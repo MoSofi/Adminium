@@ -60,7 +60,7 @@ for (const engine of META_ENGINES) {
       w.clock.now += 3 * DAY_MS;
       await settleMembership({ ...w.deps(), withdrawnCharge: (attemptId: string) => withdrawnChargePaid(money(), attemptId) }, id);
       const period = (await w.repo().periodsOf(id)).find((one) => one.attemptId !== null)!;
-      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded' }).where('id', '=', period.attemptId!).execute();
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', recordedAt: w.clock.now }).where('id', '=', period.attemptId!).execute();
       return period;
     };
 
