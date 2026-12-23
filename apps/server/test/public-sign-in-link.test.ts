@@ -460,7 +460,8 @@ describe.each(LEGS)('signing in by an emailed link — %s', (dialect, available)
     expect(linkOf((await links('cy@example.com')).at(-1)!).url.startsWith(`${PUBLIC_ORIGIN}/apps/studio/customer/c#`)).toBe(true);
 
     await settingsRepo(h.meta).set('system.publicOrigin', null as never);
-    const sent = (await mail(h.meta)).length;
+    const subjects = async () => (await mail(h.meta)).map((one) => one.subject);
+    const sent = await subjects();
     const told = async () => await h.meta.db.selectFrom('adminium_notifications').select(['title', 'body', 'actionUrl']).where('kind', '=', 'publicApi.linkAway').execute();
     const before = (await told()).length;
     // A client's address, a stranger's, and one that is none: one answer, so it tells nobody whose it is.
@@ -477,7 +478,10 @@ describe.each(LEGS)('signing in by an emailed link — %s', (dialect, available)
     expect(notices.at(-1)).toMatchObject({ title: expect.stringContaining('Nobody can sign in to') as string, body: expect.stringContaining('public address') as string, actionUrl: '/studio/settings' });
     expect(JSON.stringify(notices)).not.toContain('example.com');
     // One mail more: the owner's own notification, never anything to the address typed.
-    expect((await mail(h.meta)).slice(sent).map((one) => one.subject)).toEqual([expect.stringContaining('Nobody can sign in to')]);
+    const after = await subjects();
+    expect(after).toHaveLength(sent.length + 1);
+    const ofTheNotice = (all: string[]) => all.filter((subject) => subject.includes('Nobody can sign in to')).length;
+    expect(ofTheNotice(after)).toBe(ofTheNotice(sent) + 1);
     const flagged = await h.meta.db.selectFrom('adminium_audit_log').select('action').where('action', '=', 'public.claim.link.no-address').execute();
     expect(flagged.length).toBeGreaterThan(0);
     await settingsRepo(h.meta).set('system.publicOrigin', PUBLIC_ORIGIN);

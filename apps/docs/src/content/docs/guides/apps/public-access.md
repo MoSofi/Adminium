@@ -213,7 +213,7 @@ check](#the-human-check), and Adminium emails a link and a six-digit code for an
   **Continue** uses the link and opens the session. It opens nothing once the person's address has
   changed.
 - **When none can go.** With no mail service, or neither address set, the answer is `503`
-  `PUBLIC_CODE_UNAVAILABLE` for every address alike (before Adminium 0.4.14, a missing address
+  `PUBLIC_CODE_UNAVAILABLE` for every address alike (before Adminium 0.4.15, a missing address
   answered `202`): say that signing in does not work right now. Super Admins get a notification
   that says what is missing, once a day.
 - **The session** starts **verified**, the only level such a person has, and every entry it reads

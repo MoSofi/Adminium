@@ -240,7 +240,7 @@ While it is on, for you alone:
   to the app on this server's address (Adminium 0.4.11).
 - Every row you make on the app's customer screens is sample data, and **Remove sample data** takes
   it away. Only what an account that was there before wrote, and that is no part of what you tried
-  out (a post, a message), is named and kept (Adminium 0.4.14). A test payment is written into the app's tables like a real one, but only on such a row;
+  out (a post, a message), is named and kept (Adminium 0.4.15). A test payment is written into the app's tables like a real one, but only on such a row;
   a test payment never reaches a real order.
 - On the app's staff screens, an order, a booking or an invoice you add is sample data too, so you
   can pay for it with a test payment. Everything else you type is yours and stays: a location, a

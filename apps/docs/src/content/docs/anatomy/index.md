@@ -191,7 +191,7 @@ Everything goes under `ADMINIUM_DATA_DIR` (`./data` beside a project, `~/.admini
 - `data/packed/` — the scripts, styles and words of your apps' pages, packed for the way (below).
   Made from the installed apps: it may be deleted, and needs no backup.
 
-**App pages are sent packed** (from 0.4.14). When an app is installed or updated, Adminium packs each
+**App pages are sent packed** (from 0.4.15). When an app is installed or updated, Adminium packs each
 script, style, JSON and SVG file of its sides with Brotli and gzip, and sends whichever the browser takes, a third
 of the size or less, with `Vary: Accept-Encoding`. A proxy in front needs no setting for it and
 leaves them as they are. Only an app's own files are packed, the same for everybody. A page, its configuration

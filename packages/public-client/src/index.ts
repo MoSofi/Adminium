@@ -2354,7 +2354,7 @@ export interface PublicClient {
    * Email a sign-in link (and a code for another device) to an address.
    * Answers the same for every address — whether it is a client's is never
    * said. Throws `PUBLIC_CODE_UNAVAILABLE` when this server cannot
-   * send mail, or (from 0.4.14) the app has no public address a link could open: say so, for nothing is on its way.
+   * send mail, or (from 0.4.15) the app has no public address a link could open: say so, for nothing is on its way.
    */
   requestLink: (input: { email: string; lang?: string }) => Promise<LinkRequested>;
   /**
