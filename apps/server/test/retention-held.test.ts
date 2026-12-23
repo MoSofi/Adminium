@@ -6,13 +6,14 @@
  * held.
  */
 import BetterSqlite3 from 'better-sqlite3';
-import { Kysely, sql, SqliteDialect } from 'kysely';
+import { Kysely, MysqlDialect, sql, SqliteDialect } from 'kysely';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SourceDatabase } from '../src/connections/manager.js';
 import type { ResolvedTable } from '../src/crud/identifiers.js';
 import { peopleHeld, personHeld, type Holds } from '../src/retention/held.js';
 
+const MYSQL = process.env['TEST_MYSQL_URL'] || undefined;
 const NOW = Date.parse('2026-06-15T10:00:00Z');
 const clock = { now: NOW, timezone: 'UTC' };
 const tableOf = (id: string, columns: Record<string, string>): ResolvedTable => ({ id, name: id, primaryKey: ['id'], columns: new Map(Object.entries(columns).map(([name, logicalType]) => [name, { name, logicalType }])) }) as unknown as ResolvedTable;
@@ -84,6 +85,29 @@ describe('many people, asked about together', () => {
     const together = await peopleHeld(db, holds(), people, clock);
     expect(together).toEqual(await alone(people));
     expect([...together.values()].filter((one) => one.held === true).length).toBe(collate === 'BINARY' ? 1 : people.length);
+  });
+
+  it.skipIf(MYSQL === undefined)('holds everybody MySQL takes for the one a row names, accents and all', async () => {
+    const { createPool } = await import('mysql2');
+    const name = `held_${String(process.pid)}_${String(Date.now())}`;
+    const admin = new Kysely<SourceDatabase>({ dialect: new MysqlDialect({ pool: createPool({ uri: MYSQL!, connectionLimit: 1 }) }) });
+    await sql.raw(`CREATE DATABASE ${name}`).execute(admin);
+    try {
+      const uri = new URL(MYSQL!);
+      uri.pathname = `/${name}`;
+      db = new Kysely<SourceDatabase>({ dialect: new MysqlDialect({ pool: createPool({ uri: uri.toString(), connectionLimit: 1 }) }) });
+      await run('CREATE TABLE passes (id INT AUTO_INCREMENT PRIMARY KEY, person VARCHAR(40) COLLATE utf8mb4_0900_ai_ci, state VARCHAR(20), ended VARCHAR(40)) DEFAULT CHARSET utf8mb4');
+      await run('CREATE TABLE packs (id INT AUTO_INCREMENT PRIMARY KEY, person VARCHAR(40), order_id VARCHAR(40), days INT)');
+      await run('CREATE TABLE orders (id VARCHAR(40) PRIMARY KEY, paid VARCHAR(40))');
+      await run(`INSERT INTO passes (person, state) VALUES ('müller', 'active')`);
+      for (const people of [['muller', 'müller', 'bob'], ['muller', 'bob']]) {
+        const together = await peopleHeld(db, holds(), people, clock);
+        expect([...together].filter(([, one]) => one.held === true).map(([key]) => key)).toEqual(people.filter((one) => one !== 'bob'));
+      }
+    } finally {
+      await sql.raw(`DROP DATABASE IF EXISTS ${name}`).execute(admin);
+      await admin.destroy();
+    }
   });
 
   it('finds the row a link names, however it is spelled', async () => {
