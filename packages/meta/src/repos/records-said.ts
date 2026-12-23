@@ -16,8 +16,8 @@ export const SAID_AT_ONCE = 200;
 const digest = (...parts: readonly string[]): string => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 /** A class (`<connection>/<app>/<class>`), as its lines name it. */
 export const saidClass = (name: string): string => digest(name);
-/** One row of a class, by its table and its key. */
-export const saidRow = (name: string, tableId: string, key: string): string => digest(name, tableId, key);
+/** One row of a class, by its table, its key and the day it counts from: a later row that was given the number of a deleted one is another. */
+export const saidRow = (name: string, tableId: string, key: string, day: string): string => digest(name, tableId, key, day);
 
 export function recordsSaidRepo(meta: MetaDb) {
   const { db } = meta;

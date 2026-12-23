@@ -63,7 +63,7 @@ import { recipientLocale } from '../../i18n/server-i18n.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { SUPER_ADMIN_SLUG, permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
-import { printOf, waitingUntil } from '../../retention/counted-first.js';
+import { periodTouched, printOf, waitingUntil } from '../../retention/counted-first.js';
 import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
 import { holdsLock } from '../../retention/hold-now.js';
 import { refreshHoldKeys } from '../../retention/holds.js';
@@ -390,6 +390,9 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
         if (keep !== null && least !== null && shorterThan(keep, least)) {
           throw new ValidationFailedError(`The law asks that these are kept for ${String(least.n)} ${least.unit}: a shorter period is not taken.`, { keep: 'out-of-range', floor: least });
         }
+        // The week before the period: stopped in between, the class waits for no reason, and nothing goes too early.
+        const [had, has] = [periodInForce(entry, before), periodInForce(entry, keep)];
+        if (had.n !== has.n || had.unit !== has.unit) await periodTouched(meta, `${install.connectionId}/${appKey}/${key}`, app.rbac.now());
         if (keep === null) await repo.clear(name);
         else await repo.set({ ...name, n: keep.n, unit: keep.unit, reason, changedBy: userId, changedAt: app.rbac.now() });
         await app.rbac.audit(request, {

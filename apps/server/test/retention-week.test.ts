@@ -4,11 +4,12 @@
  *
  * GOING ROUND IT: a period made shorter by a few days, a night that failed or
  * ran late, a file read in before somebody presses "Try again", everybody's
- * membership ended by a slip, a hold placed as rows go.
+ * membership ended by a slip, a number given out again, a hold placed as rows
+ * go.
  *
  * BEING STOPPED BY IT: more old rows every few days, rows the database refuses,
  * a clock that was far ahead for a night, a talk whose messages name it, a
- * short class whose rows wait for another's.
+ * short class whose rows wait for another's, a class one night is too short for.
  */
 import { WORD_FLOORS } from '@adminium/manifest';
 import { filesRepo, holdsRepo, importsRepo, NO_HELD_KEYS } from '@adminium/meta';
@@ -321,6 +322,178 @@ for (const [dialect, reachable] of LEGS) {
       expect(gone).toEqual([1, 1, 1, 1, 1, 1, 1, 252, 1, 1]);
       expect([await count('talks'), await count('lines'), await notices()]).toEqual([0, 0, 1]);
     }, 170_000);
+
+    /** So many people, each with an old note, and a pass that holds it. */
+    const withNotes = async (tag: string, many: number): Promise<number[]> => {
+      await s.rows(`INSERT INTO ${quoted('people')} (name) VALUES ${Array.from({ length: many }, () => `('${tag}')`).join(', ')}`);
+      const people = (await s.rows(`SELECT id FROM ${quoted('people')} WHERE name = '${tag}' ORDER BY id`)).map((row) => Number(row['id']));
+      await s.rows(`INSERT INTO ${quoted('notes')} (person_id, on_day) VALUES ${people.map((one) => `(${String(one)}, '${dayOf(OLD)}')`).join(', ')}`);
+      await s.rows(`INSERT INTO ${quoted('passes')} (person_id, state) VALUES ${people.map((one) => `(${String(one)}, 'active')`).join(', ')}`);
+      return people;
+    };
+    const endPasses = async (people: readonly number[], day: number): Promise<unknown> =>
+      s.rows(`UPDATE ${quoted('passes')} SET state = 'ended', ended_on = '${instant(day)}' WHERE person_id IN (${people.join(', ')})`);
+    /** What went of a class, by the night it went. */
+    const wentOn = async (days: readonly number[], only: string, more: Partial<ClassSweepDeps> = {}): Promise<Record<string, number>> => {
+      const out: Record<string, number> = {};
+      for (const day of days) {
+        const { count: gone } = (await night(day, more, only))[only]!;
+        if (gone > 0) out[String(day)] = gone;
+      }
+      return out;
+    };
+
+    it('says the notes of many whose passes a script ended before they go, though each falls due on its day', async () => {
+      const people = await withNotes('Script', 40);
+      const others = await withNotes('Later', 8);
+      await night(0, {}, 'notes');
+      await night(1, {}, 'notes');
+      await endPasses(people, 1);
+      // And eight more a day later: they fall due while the others wait, and are no part of what was said.
+      await endPasses(others, 2);
+      expect(await wentOn([2, 30, 31], 'notes')).toEqual({});
+      expect(await notices()).toBe(0);
+      expect(await wentOn([32], 'notes')).toEqual({});
+      expect([await notices(), await start('notes')]).toEqual([1, expect.objectContaining({ from: dayOf(39), rows: 40 })]);
+      expect(await wentOn([33, 34, 35, 36, 37, 38], 'notes')).toEqual({});
+      expect(await notices()).toBe(1);
+      expect(await wentOn([39, 40, 41, 42, 43, 44, 45, 46], 'notes')).toEqual({ 39: 40, 46: 8 });
+      expect([await count('notes'), await notices()]).toEqual([0, 2]);
+    }, 120_000);
+
+    it('lets the notes of a few go on their day, and of a tenth of the class, but not of more', async () => {
+      const few = await withNotes('Few', 5);
+      const tenth = await withNotes('Tenth', 9);
+      const more = await withNotes('More', 11);
+      await withNotes('Rest', 76);
+      await night(0, {}, 'notes');
+      await endPasses(few, 0);
+      await endPasses(tenth, 1);
+      await endPasses(more, 2);
+      // Of 101: five; nine of the 96 that are left; and eleven of 87, which is more than a tenth.
+      expect(await wentOn([30, 31, 32, 33, 34], 'notes')).toEqual({ 31: 5, 32: 9 });
+      expect([await count('notes'), await notices(), (await start('notes'))?.rows]).toEqual([87, 1, 11]);
+    }, 120_000);
+
+    it('takes nobody\'s notes the night a script ended every pass on a day long past', async () => {
+      const people = await withNotes('Past', 40);
+      await night(0, {}, 'notes');
+      await endPasses(people, 1 - 31);
+      expect(await wentOn([1, 2, 7], 'notes')).toEqual({});
+      expect([await count('notes'), await notices()]).toEqual([40, 1]);
+      expect(await wentOn([8], 'notes')).toEqual({ 8: 40 });
+    }, 120_000);
+
+    it('goes over a class kept by its people in parts, and says and takes all of it', async () => {
+      const [most, some] = [await withNotes('Most', 1_200), await withNotes('Some', 700)];
+      await endPasses(most, -300);
+      await endPasses(some, -20);
+      await night(0, {}, 'notes');
+      expect(await start('notes')).toMatchObject({ rows: 1_200 });
+      // What was said goes from its day on, and the 700 of one day are said first, however little of the class a night sees.
+      let parts = 0;
+      let day = 1;
+      for (; day < 200 && (await count('notes')) > 0; day += 1) {
+        const { count: gone } = (await night(day, { forMs: 60 }, 'notes'))['notes']!;
+        if (day < 7) expect(gone).toBe(0);
+        if ((await start('notes'))?.swept !== undefined) parts += 1;
+      }
+      expect([await count('notes'), parts > 0, await notices()]).toEqual([0, true, expect.any(Number)]);
+      expect(await notices()).toBeGreaterThan(1);
+    }, 170_000);
+
+    it('lets a new row under the number of one that was said wait its own week', async () => {
+      const old = await add('sales', 20, OLD);
+      await night(0, {}, 'sales');
+      // Another row under that number, as a database that gives numbers out again would write it.
+      await s.rows(`UPDATE ${quoted('sales')} SET on_day = '${dayOf(-300)}' WHERE id = ${String(old.at(-1))}`);
+      expect((await night(7, {}, 'sales'))['sales']!.count).toBe(19);
+      expect([await ids('sales'), (await start('sales'))?.from]).toEqual([[old.at(-1)], dayOf(14)]);
+      expect((await night(14, {}, 'sales'))['sales']!.count).toBe(1);
+    });
+
+    it('says more late rows than one night can go over, a part at a time, and takes what falls due beside them', async () => {
+      const many = 12_000;
+      for (let at = 0; at < many; at += 4_000) await s.rows(`INSERT INTO ${quoted('sales')} (person_id, on_day) VALUES ${Array.from({ length: 4_000 }, () => `(${String(ada)}, '${dayOf(OLD)}')`).join(', ')}`);
+      for (let day = 2; day <= 6; day += 1) await add('sales', 1, dueOn(day));
+      const short = { forMs: 100 };
+      let gone = 0;
+      const places: unknown[] = [];
+      for (let day = 0; day <= 6; day += 1) {
+        gone += (await night(day, short, 'sales'))['sales']!.count;
+        places.push((await start('sales'))?.swept?.after);
+      }
+      // The first night says what it found, and each night goes on where the last one stopped.
+      const { rows, from } = (await start('sales'))!;
+      expect([from, rows > 0, rows < many, await notices()]).toEqual([dayOf(7), true, true, 1]);
+      expect(new Set(places).size).toBeGreaterThan(1);
+      const said = (await night(7, {}, 'sales'))['sales']!.count;
+      expect(said).toBeGreaterThanOrEqual(rows);
+      expect(await start('sales')).toMatchObject({ from: dayOf(14), rows: many - rows });
+      // Those that fell due day by day went on the way or with a whole night, and none of them was said.
+      expect(gone + said).toBe(rows + 5);
+      expect((await night(14, {}, 'sales'))['sales']!.count).toBe(many - rows);
+      expect(await count('sales')).toBe(0);
+    }, 170_000);
+
+    it('begins again at the first row after a night that failed part of the way through', async () => {
+      await add('sales', 3_000, OLD);
+      let day = 0;
+      for (; day < 7 && (await start('sales'))?.swept === undefined; day += 1) await night(day, { forMs: 20 }, 'sales');
+      expect((await start('sales'))?.swept).toMatchObject({ table: s.t('sales'), after: expect.any(Number), seen: expect.any(String) });
+      await add('sales', 1, dueOn(day));
+      const failed = (await night(day, failing, 'sales'))['sales'];
+      expect([failed?.failed, (await start('sales'))?.swept]).toEqual([true, undefined]);
+      expect((await night(day + 1, {}, 'sales'))['sales']).toMatchObject({ failed: false });
+    }, 120_000);
+
+    it('goes on the next night with what was said when a night ends half way through it', async () => {
+      await add('sales', 600, OLD);
+      await night(0, {}, 'sales');
+      const [first, second] = [(await night(7, { forMs: 40 }, 'sales'))['sales']!.count, (await night(8, {}, 'sales'))['sales']!.count];
+      expect([first + second, await count('sales'), await notices()]).toEqual([600, 0, 1]);
+      expect(await s.meta.db.selectFrom('adminium_records_said').select('id').execute()).toEqual([]);
+    }, 120_000);
+
+    it('lets what a longer period taken back leaves behind wait, though no night saw the longer one', async () => {
+      await period('sales', { n: 300, unit: 'days' });
+      await forgetStarts(s.meta);
+      await add('sales', 500, dueOn(0));
+      await period('sales', null);
+      expect(await wentOn([0, 1, 6], 'sales')).toEqual({});
+      expect(await notices()).toBe(1);
+      expect(await wentOn([7], 'sales')).toEqual({ 7: 500 });
+      // The same with a class that was gone over every night; and the same period written again changes nothing.
+      await add('sales', 500, dueOn(9));
+      await night(8, {}, 'sales');
+      await period('sales', { n: 300, unit: 'days' });
+      await period('sales', null);
+      expect(await wentOn([9], 'sales')).toEqual({});
+      await period('sales', { n: 100, unit: 'days' });
+      expect(await wentOn([15, 16], 'sales')).toEqual({ 16: 500 });
+      await period('sales', null);
+    }, 120_000);
+
+    it('says a row that came late while something said before still waits, though its day is only days ago', async () => {
+      await add('sales', 20, OLD);
+      await night(0, {}, 'sales');
+      for (const day of [1, 2, 3, 4]) await night(day, {}, 'sales');
+      // Due on the third night, written on the fifth day.
+      const [late] = await add('sales', 1, dueOn(3));
+      expect(await wentOn([5, 6, 7], 'sales')).toEqual({ 7: 20 });
+      expect(await ids('sales')).toEqual([late]);
+      expect(await wentOn([13, 14], 'sales')).toEqual({ 14: 1 });
+    });
+
+    it('lets rows that only hold one another wait their week as well', async () => {
+      const [talk] = await add('talks', 1, OLD);
+      const [line] = await add('lines', 1, OLD);
+      await s.rows(`UPDATE ${quoted('lines')} SET talk_id = ${String(talk)}`);
+      await s.rows(`UPDATE ${quoted('talks')} SET last_id = ${String(line)}`);
+      expect(await wentOn([0, 1, 6], 'talks')).toEqual({});
+      expect((await start('talks'))?.rows).toBe(2);
+      expect(await wentOn([7], 'talks')).toEqual({ 7: 2 });
+    });
 
     it('forgets what was said of a class that is gone or was changed', async () => {
       const lines = async () => (await s.meta.db.selectFrom('adminium_records_said').select('id').execute()).length;

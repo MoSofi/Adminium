@@ -12,7 +12,8 @@
  * A NIGHT ENDS. A first night with years of rows due stops after
  * {@link NIGHT_MS}, and the next night goes on where it stopped. Each class has
  * its share of what is left of the night, so one that is slow never keeps the
- * others from their turn.
+ * others from their turn; and where it does two things, neither keeps the other
+ * from its half.
  */
 
 /** How long one night deletes, over every class of every app. */

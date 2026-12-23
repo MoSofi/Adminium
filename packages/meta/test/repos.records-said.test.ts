@@ -11,7 +11,7 @@ const SALES = 'conn_1/studio/sales';
 for (const dialect of TEST_DIALECTS) {
   describe.skipIf(!dialect.available)(`recordsSaidRepo [${dialect.name}]`, () => {
     const meta = useMetaDb(dialect, firstRun);
-    const lines = (name: string, count: number, from = 0) => Array.from({ length: count }, (_, at) => saidRow(name, 'public.t', String(from + at)));
+    const lines = (name: string, count: number, from = 0) => Array.from({ length: count }, (_, at) => saidRow(name, 'public.t', String(from + at), '2020-01-01'));
 
     it('writes a line once, with the day it was first said for, and names nobody', async () => {
       const said = recordsSaidRepo(meta());
@@ -19,10 +19,10 @@ for (const dialect of TEST_DIALECTS) {
       await said.add(NOTES, [one], '2030-01-08');
       await said.add(NOTES, [one, two], '2030-01-15');
       await said.add(NOTES, [], '2030-01-15');
-      expect(await said.among([one, two, saidRow(SALES, 'public.t', '0')])).toEqual(new Map([[one, '2030-01-08'], [two, '2030-01-15']]));
+      expect(await said.among([one, two, saidRow(SALES, 'public.t', '0', '2020-01-01')])).toEqual(new Map([[one, '2030-01-08'], [two, '2030-01-15']]));
       expect(await said.among([])).toEqual(new Map());
-      // A row of a class, of a table, of a key: three different lines.
-      expect(new Set([saidRow(NOTES, 'public.t', '1'), saidRow(SALES, 'public.t', '1'), saidRow(NOTES, 'public.u', '1'), saidRow(NOTES, 'public.t', '2')]).size).toBe(4);
+      // Another class, another table, another key, or the same key on another day: each a line of its own.
+      expect(new Set([[NOTES, 'public.t', '1', '2020-01-01'], [SALES, 'public.t', '1', '2020-01-01'], [NOTES, 'public.u', '1', '2020-01-01'], [NOTES, 'public.t', '2', '2020-01-01'], [NOTES, 'public.t', '1', '2021-01-01']].map((one) => saidRow(...(one as [string, string, string, string])))).size).toBe(5);
       const rows = await meta().db.selectFrom('adminium_records_said').selectAll().execute();
       expect(JSON.stringify(rows)).not.toMatch(/studio|notes|public/);
       await expect(said.add(NOTES, lines(NOTES, SAID_AT_ONCE + 1), '2030-01-15')).rejects.toThrow('At most');

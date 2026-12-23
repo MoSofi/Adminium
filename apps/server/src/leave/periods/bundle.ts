@@ -44,7 +44,7 @@ import { personLock } from '../locks.js';
 import type { ReleasedLink } from '../../outbox/release.js';
 import { holdsLock, holdsNow, type HoldsNow } from '../../retention/hold-now.js';
 import { blockersOf, emptyLinks, inboundOf, type LettingGo } from '../../retention/let-go.js';
-import type { BundleDone, BundleInput } from '../../retention/record-classes.js';
+import type { BundleDone, BundleInput, DueYear } from '../../retention/record-classes.js';
 import { keptRows, type KeptRows } from '../rows.js';
 import type { LeaveDb } from '../types.js';
 
@@ -199,7 +199,7 @@ async function keptBy(db: LeaveDb, holds: HoldsNow, people: ResolvedTable, perso
  * they are (`counting`). One person-year failing is counted and stops no other.
  */
 export async function sweepLeaveBundles(deps: LeaveBundleDeps, input: LeaveBundleInput): Promise<BundleDone> {
-  const out = { count: 0, failed: 0, stays: 0, by: new Set<string>(), years: [] as string[], left: [] as string[] };
+  const out = { count: 0, failed: 0, stays: 0, by: new Set<string>(), years: [] as DueYear[], left: [] as DueYear[] };
   const done = (): BundleDone => ({ ...out, by: [...out.by].sort() });
   const view = await deps.viewFor(input.connectionId);
   if (view === null) return done();
@@ -230,11 +230,13 @@ export async function sweepLeaveBundles(deps: LeaveBundleDeps, input: LeaveBundl
           const began = Date.now();
           const named = `${personId}:${String(year)}`;
           let due = false;
+          let last: string | null = null;
           const step = async (tx: LeaveDb): Promise<number> => {
             const kept = keptRows(tx, view, rule, dialect);
             const bundle = await bundleOf(tx, kept, target.table, personId, year, input.cutoff, types);
             due = bundle !== null;
             if (bundle === null) return 0;
+            last = bundle.last;
             const by = await keptBy(tx, await holdsOf(), people, personId, requests, bundle);
             if (by !== null) {
               out.stays += by.requests.size;
@@ -249,11 +251,11 @@ export async function sweepLeaveBundles(deps: LeaveBundleDeps, input: LeaveBundl
             const gone = input.counting ? await step(db as LeaveDb) : await withNamedLocks(target, [personLock(input.connectionId, personId), holdsLock(input.connectionId)], step);
             if (gone > 0) {
               out.count += gone;
-              out.years.push(named);
+              out.years.push({ year: named, last });
               if (!input.counting) await auditRepo(deps.meta).append({ category: 'data', action: 'leave.year.removed', changes: { after: { connectionId: input.connectionId, table: table.id, employeeId: personId, year, rows: gone } }, actorKind: 'system', actorId: null, actorLabel: 'Adminium', ip: null, userAgent: null, requestId: null }, input.at);
-            } else if (due) out.left.push(named);
+            } else if (due) out.left.push({ year: named, last });
           } catch (error) {
-            out.left.push(named);
+            out.left.push({ year: named, last });
             failed(error, year);
           }
           await input.pace.rest(Date.now() - began);

@@ -11,13 +11,16 @@
  * tonight at all: it was said, or it fell due in the ordinary way
  * (`counted-first.ts`).
  *
+ * A class too large for one night is gone over in parts: the pass says where it
+ * stopped ({@link Place}), and the next night goes on there.
+ *
  * A portion the database refuses is tried again a row at a time: one row that
  * will not go never stops the next.
  */
 import type { Dialect } from '@adminium/engine';
 import type { RecordClass } from '@adminium/manifest';
-import { filesRepo, removedRowsRepo, saidRow, type MetaDb } from '@adminium/meta';
-import { sql, type Kysely, type SelectQueryBuilder } from 'kysely';
+import { filesRepo, recordsSaidRepo, removedRowsRepo, saidRow, type MetaDb } from '@adminium/meta';
+import { sql, type Kysely, type RawBuilder, type SelectQueryBuilder } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';
@@ -29,7 +32,7 @@ import { ruledBlocksOf } from '../files/column-blocks.js';
 import type { FileReconciler } from '../files/reconcile.js';
 import type { ReleasedLink } from '../outbox/release.js';
 import { scrubHalfMadeRows } from '../privacy/erase-meta.js';
-import type { Counted, Look } from './counted-first.js';
+import type { Counted, Look, Place } from './counted-first.js';
 import { holdsLock, type HoldsNow } from './hold-now.js';
 import { withColumn, WITH_ROW } from './leaving-files.js';
 import { blockersOf, deleteRows, emptyLinks, heldBothWays, inboundOf, untie, type Blocker, type LettingGo } from './let-go.js';
@@ -41,6 +44,9 @@ export type Db = Kysely<SourceDatabase>;
 export type Query = SelectQueryBuilder<Record<string, Record<string, unknown>>, string, Record<string, unknown>>;
 
 const PAGE = 500;
+/** What a row is read with beside its columns: the day it counts from, and in a class with `while` the day the last that held its person ended. */
+const DAY = 'adminium_counts_from';
+const ENDED = 'adminium_held_until';
 /** How often a class whose rows hang on one another is gone over in one night, at most. */
 const ROUNDS = 100;
 /** So many rows in a row that fail for no reason of their own: the database is not there, and the rest waits for the next night. */
@@ -62,6 +68,20 @@ export function whereDue(db: Db, view: SnapshotView, table: ResolvedTable, query
   if (target === undefined) return null;
   const inner = whereDue(db, view, next, db.selectFrom(next.id as never).select(db.dynamic.ref(target) as never) as Query, rest, cutoff);
   return inner === null ? null : (query.where(db.dynamic.ref(step) as never, 'in', inner as never) as Query);
+}
+
+/** The day a row's path ends on, as it is stored: a link at a time, as {@link whereDue} follows it. */
+function dayOfRow(view: SnapshotView, table: ResolvedTable, name: string, from: readonly string[], depth = 0): RawBuilder<unknown> | null {
+  const [step, ...rest] = from;
+  if (step === undefined) return null;
+  if (rest.length === 0) return sql`${sql.ref(`${name}.${step}`)}`;
+  const relation = view.model.relations.find((one) => one.from.tableId === table.id && one.from.columns.length === 1 && one.from.columns[0] === step);
+  const next = relation === undefined ? null : view.linkTable(relation.to.tableId);
+  const target = relation?.to.columns[0];
+  if (next === null || target === undefined) return null;
+  const as = `adminium_linked_${String(depth)}`;
+  const inner = dayOfRow(view, next, as, rest, depth + 1);
+  return inner === null ? null : sql`(select ${inner} from ${sql.table(next.id)} as ${sql.id(as)} where ${sql.ref(`${as}.${target}`)} = ${sql.ref(`${name}.${step}`)})`;
 }
 
 /** What went since it was last written down in the audit log: rows by table, and links emptied in other tables. */
@@ -105,6 +125,8 @@ export interface Going extends Look {
   name: string;
   /** Of these lines, the ones that were said, each with its day; null when nothing of the class was. */
   said: ((ids: readonly string[]) => Promise<ReadonlyMap<string, string>>) | null;
+  /** The lines of the rows that may go in the ordinary way, where they were counted first; null where nothing counts them. */
+  clear: ReadonlySet<string> | null;
 }
 
 /** What a pass over one class works with. */
@@ -130,8 +152,8 @@ export interface Pass {
   released: ReadonlyMap<string, readonly ReleasedLink[]>;
   /** The holds, read now. */
   holds: () => Promise<HoldsNow>;
-  /** With `while`: the column that names a row's person, by table, and who asks whether their rows may go, each person once. */
-  whose: { person: ReadonlyMap<string, string>; asker: (db: Db, cutoff: string) => (person: unknown) => Promise<boolean> } | null;
+  /** With `while`: the column that names a row's person, by table, and who says of these people for whom nothing is left, each with the day the last of it ended. */
+  whose: { person: ReadonlyMap<string, string>; ended: (db: Db, people: readonly unknown[]) => Promise<ReadonlyMap<string, string>> } | null;
   going: Going;
   /** What of a table's totals is added up again as its rows go. */
   totals: (table: ResolvedTable) => Totals | null;
@@ -151,6 +173,8 @@ interface Round {
   /** Rows all of whose holders are due rows of the class: they wait for a round, or hold one another. */
   tied: { table: ResolvedTable; key: unknown }[];
   saidAt: number;
+  /** Something was gone over tonight: however short the night, it gets on. */
+  begun: boolean;
 }
 
 const among = (kept: Map<string, Set<string>>, tableId: string): Set<string> => {
@@ -167,6 +191,8 @@ function dueRows(pass: Pass, db: Db, table: ResolvedTable, columns: readonly str
   const empties = emptiesOf(pass, table);
   if (pass.entry.then !== 'delete' && empties.length === 0) return null;
   let base = db.selectFrom(table.id as never).select(columns.map((name) => db.dynamic.ref(name)) as never) as Query;
+  const day = dayOfRow(pass.view, table, table.id, pass.entry.keep.from);
+  if (day !== null) base = base.select(day.as(DAY) as never) as Query;
   // An emptied row is finished: it is not asked about again.
   if (empties.length > 0) base = base.where((eb) => eb.or(empties.map((name) => eb(db.dynamic.ref(name) as never, 'is not', null)))) as Query;
   const due = whereDue(db, pass.view, table, base, pass.entry.keep.from, cutoff);
@@ -179,6 +205,19 @@ interface From {
   after?: unknown;
   skip: number;
 }
+/** The first page of a table, where the pass starts at `place`. */
+const startOf = (place: Place | null, table: ResolvedTable): From => (place?.table !== table.id ? { skip: 0 } : place.after === undefined ? { skip: place.skip } : { after: place.after, skip: 0 });
+/** Behind a row, written down for another night; null where its key cannot be: the next starts anew. */
+function behind(table: ResolvedTable, from: From): Place | null {
+  if (singleOf(table) === undefined) return { table: table.id, skip: from.skip };
+  const { after } = from;
+  if (after === undefined) return { table: table.id, skip: 0 };
+  return typeof after === 'string' || typeof after === 'number' ? { table: table.id, after, skip: 0 } : typeof after === 'bigint' ? { table: table.id, after: String(after), skip: 0 } : null;
+}
+/** Rows that hang on their own table are mostly younger than the row they hang on: the last first. */
+const lastFirst = (pass: Pass, table: ResolvedTable): boolean => inboundOf(pass.view, table).some((link) => link.table.id === table.id);
+/** The class's tables from `place` on. One that is not there any more: from the first. */
+const tablesFrom = (pass: Pass, place: Place | null): readonly ResolvedTable[] => pass.order.slice(Math.max(0, place === null ? 0 : pass.order.findIndex((table) => table.id === place.table)));
 
 /** The next page, by key. Past a key and not past a count: that would read every earlier row again for each page. */
 async function pageOf(db: Db, table: ResolvedTable, due: Query, from: From, backwards = false): Promise<Row[]> {
@@ -224,25 +263,36 @@ async function nothingLeft(pass: Pass, db: Db, table: ResolvedTable, rows: reado
   if (pass.whose === null) return rows;
   const person = pass.whose.person.get(table.id);
   // Asked again for every portion: somebody may have come back since the last.
-  const mayGo = pass.whose.asker(db, cutoff);
+  const theirs = person === undefined ? [] : rows.filter((row) => row[person] !== null && row[person] !== undefined);
+  if (theirs.length === 0) return [];
+  const ended = await pass.whose.ended(db, theirs.map((row) => row[person!]));
   const out: Row[] = [];
-  for (const row of rows) if (person !== undefined && row[person] !== null && row[person] !== undefined && (await mayGo(row[person]))) out.push(row);
+  for (const row of theirs) {
+    const day = ended.get(String(row[person!]));
+    if (day === undefined || day >= cutoff) continue;
+    row[ENDED] = day;
+    out.push(row);
+  }
   return out;
 }
 
-const lineOf = (pass: Pass, table: ResolvedTable, row: Row): string => saidRow(pass.going.name, table.id, pkLabel(table, row));
+/** A row as it is said: by its key and the day it counts from, so that a later row under the number of a deleted one is another. */
+function lineOf(pass: Pass, table: ResolvedTable, row: Row): string {
+  const day = row[DAY];
+  return saidRow(pass.going.name, table.id, pkLabel(table, row), day instanceof Date ? day.toISOString() : String(day));
+}
 
-/** Of these rows, those that should have gone before the class was last gone over. */
+/** Of these rows of nobody who has something left, those that should have gone before the class was last gone over. */
 async function lateAmong(pass: Pass, db: Db, table: ResolvedTable, rows: readonly Row[]): Promise<Set<string>> {
-  const person = pass.whose?.person.get(table.id);
-  const late = await dueOf(pass, db, table, rows, [...table.primaryKey, ...(person === undefined ? [] : [person])], pass.going.seen);
-  return new Set((await nothingLeft(pass, db, table, late, pass.going.seen)).map((row) => pkLabel(table, row)));
+  const { seen } = pass.going;
+  const late = new Set((await dueOf(pass, db, table, rows, table.primaryKey, seen)).map((row) => pkLabel(table, row)));
+  return new Set(rows.filter((row) => pass.whose === null || (row[ENDED] as string) < seen).map((row) => pkLabel(table, row)).filter((label) => late.has(label)));
 }
 
 /** Of these rows, those that may go tonight: they were said and their day has come, or they fell due in the ordinary way. */
 async function mayGoAmong(pass: Pass, db: Db, table: ResolvedTable, rows: readonly Row[]): Promise<Row[]> {
   if (rows.length === 0) return [];
-  const { free, today, said } = pass.going;
+  const { free, today, said, clear } = pass.going;
   const days = said === null ? new Map<string, string>() : await said(rows.map((row) => lineOf(pass, table, row)));
   const told = new Set<Row>();
   const others = new Set<Row>();
@@ -252,16 +302,16 @@ async function mayGoAmong(pass: Pass, db: Db, table: ResolvedTable, rows: readon
     else if (day <= today) told.add(row);
   }
   const late = free ? await lateAmong(pass, db, table, [...others]) : null;
-  return rows.filter((row) => told.has(row) || (late !== null && others.has(row) && !late.has(pkLabel(table, row))));
+  return rows.filter((row) => told.has(row) || (late !== null && others.has(row) && !late.has(pkLabel(table, row)) && (clear === null || clear.has(lineOf(pass, table, row)))));
 }
 
-/** Of these rows, those nobody was told of and that go only once somebody was. */
-async function toSayAmong(pass: Pass, db: Db, table: ResolvedTable, rows: readonly Row[]): Promise<Set<string>> {
-  if (rows.length === 0) return new Set();
+/** Of these rows, those nobody was told of, and which of them go only once somebody was. */
+async function unsaidAmong(pass: Pass, db: Db, table: ResolvedTable, rows: readonly Row[]): Promise<{ unsaid: Row[]; toSay: Set<string> }> {
+  if (rows.length === 0) return { unsaid: [], toSay: new Set() };
   const { free, said } = pass.going;
   const days = said === null ? new Map<string, string>() : await said(rows.map((row) => lineOf(pass, table, row)));
   const unsaid = rows.filter((row) => !days.has(lineOf(pass, table, row)));
-  return free ? lateAmong(pass, db, table, unsaid) : new Set(unsaid.map((row) => pkLabel(table, row)));
+  return { unsaid, toSay: free ? await lateAmong(pass, db, table, unsaid) : new Set(unsaid.map((row) => pkLabel(table, row))) };
 }
 
 /** What is left where it is of a portion, and why. */
@@ -356,6 +406,8 @@ interface Took extends Left {
   due: number;
   /** Those that are due and did not go, as they would have been said. */
   still: string[];
+  /** Those that went and may have been said: that is done with. */
+  done: string[];
   gone: number;
   emptied: Map<string, number>;
   files: string[];
@@ -420,7 +472,8 @@ const take = (pass: Pass, round: Round, letting: LettingGo, rows: readonly Row[]
     // Due, and not going: what was said of it stands.
     const goes = new Set(left.free);
     const still = pass.going.said === null ? [] : [...held, ...mine].filter((row) => !goes.has(row)).map((row) => lineOf(pass, table, row));
-    if (left.free.length === 0) return { ...left, still, due, gone: 0, emptied: new Map(), files: [] };
+    const done = pass.going.said === null ? [] : left.free.map((row) => lineOf(pass, table, row));
+    if (left.free.length === 0) return { ...left, still, done, due, gone: 0, emptied: new Map(), files: [] };
     const files = await ahead(pass, tx, table, left.free);
     if (!deletes) {
       const nothing = Object.fromEntries(emptiesOf(pass, table).map((name) => [name, null]));
@@ -429,7 +482,7 @@ const take = (pass: Pass, round: Round, letting: LettingGo, rows: readonly Row[]
         for (const key of table.primaryKey) statement = statement.where(tx.dynamic.ref(key) as never, '=', row[key] as never);
         await statement.execute();
       }
-      return { ...left, still, due, gone: left.free.length, emptied: new Map(), files };
+      return { ...left, still, done, due, gone: left.free.length, emptied: new Map(), files };
     }
     const single = singleOf(table);
     let emptied = new Map<string, number>();
@@ -441,17 +494,19 @@ const take = (pass: Pass, round: Round, letting: LettingGo, rows: readonly Row[]
     const settle = await holdTotals(pass.totals(table), tx, pass.dialect, left.free, holds);
     const gone = await deleteRows(tx, table, left.free);
     await settle();
-    return { ...left, still, due, gone, emptied, files };
+    return { ...left, still, done, due, gone, emptied, files };
   });
 
 /** What a transaction did, once it is done: counted, and its files in the bin. */
-async function settle(pass: Pass, round: Round, tableId: string, took: Pick<Took, 'gone' | 'emptied' | 'files'>): Promise<void> {
+async function settle(pass: Pass, round: Round, tableId: string, took: Pick<Took, 'gone' | 'emptied' | 'files' | 'done'>): Promise<void> {
   const { tally } = pass;
   tally.count += took.gone;
   plus(tally.unsaid.rows, tableId, took.gone);
   for (const [emptied, count] of took.emptied) plus(tally.unsaid.emptied, emptied, count);
   // They are written down as leaving: one that fails here goes the next night.
   if (took.files.length > 0) await filesRepo(pass.meta).binLeaving(took.files, pass.at).catch((error: unknown) => pass.log?.warn({ err: error, table: tableId }, 'retention sweep: the files of deleted rows are not in the bin yet; the next night puts them there'));
+  // One left behind names a row that is not there, and nothing else.
+  if (took.done.length > 0) await recordsSaidRepo(pass.meta).drop(took.done).catch((error: unknown) => pass.log?.warn({ err: error, table: tableId }, 'retention sweep: what was said of rows that are gone could not be forgotten'));
   if (Date.now() - round.saidAt < SAY_EVERY_MS) return;
   round.saidAt = Date.now();
   await sayUnsaid(pass);
@@ -465,13 +520,13 @@ export async function sayUnsaid(pass: Pass): Promise<void> {
   pass.tally.unsaid = nothingUnsaid();
 }
 
-/** One table of the class, a portion after another. */
-async function goOver(pass: Pass, round: Round, table: ResolvedTable): Promise<void> {
+/** One table of the class, a portion after another, from `from` up to `until`. Answers where the night ended in it; null when it is done. */
+async function goOver(pass: Pass, round: Round, table: ResolvedTable, from: From, until: From | null): Promise<From | null> {
   const { tally, pace } = pass;
   if (table.primaryKey.length === 0) throw new Error(`"${table.id}" has no primary key, so its rows cannot be named one by one.`);
   const letting = lettingOf(pass, table);
-  // Rows that hang on their own table are mostly younger than the row they hang on: the last first.
-  const last = letting.inbound.some((link) => link.table.id === table.id);
+  const last = lastFirst(pass, table);
+  const single = singleOf(table);
   const portion = portionOf();
   const leave = (left: Took): void => {
     for (const line of left.still) tally.left.add(line);
@@ -483,19 +538,25 @@ async function goOver(pass: Pass, round: Round, table: ResolvedTable): Promise<v
     for (const key of left.tied) round.tied.push({ table, key });
   };
   // Without a key of one column: what stays is first in the order, so the next page starts past it.
-  const from: From = { skip: 0 };
+  const reached: From = { ...from };
+  /** Of a key with several columns, how many rows `until` leaves to go over. */
+  let left = until === null || single !== undefined ? Infinity : until.skip - from.skip;
   let inARow = 0;
   for (;;) {
     const started = Date.now();
-    const due = dueRows(pass, pass.db, table, columnsOf(pass, await pass.holds(), table), pass.cutoff);
-    if (due === null) return;
-    const page = await pageOf(pass.db, table, due, from, last);
+    let due = dueRows(pass, pass.db, table, columnsOf(pass, await pass.holds(), table), pass.cutoff);
+    if (due === null) return null;
+    if (single !== undefined && until?.after !== undefined) due = due.where(pass.db.dynamic.ref(single) as never, last ? '>=' : '<=', until.after as never) as Query;
+    const whole = await pageOf(pass.db, table, due, from, last);
+    const page = whole.slice(0, Math.min(whole.length, left));
+    left -= page.length;
     await pace.rest(Date.now() - started);
     for (let at = 0; at < page.length; ) {
-      if (pace.late()) {
+      if (round.begun && pace.late()) {
         tally.late = true;
-        return;
+        return reached;
       }
+      round.begun = true;
       const rows = page.slice(at, at + portion.size());
       at += rows.length;
       const began = Date.now();
@@ -512,6 +573,7 @@ async function goOver(pass: Pass, round: Round, table: ResolvedTable): Promise<v
         leave(took);
         await settle(pass, round, table.id, took);
         from.skip += took.due - took.free.length;
+        Object.assign(reached, { skip: from.skip, ...(single === undefined ? {} : { after: rows.at(-1)![single] }) });
         continue;
       }
       for (const row of rows) {
@@ -537,8 +599,9 @@ async function goOver(pass: Pass, round: Round, table: ResolvedTable): Promise<v
         }
         await pace.rest(Date.now() - one);
       }
+      Object.assign(reached, { skip: from.skip, ...(single === undefined ? {} : { after: rows.at(-1)![single] }) });
     }
-    if (page.length < PAGE) return;
+    if (page.length < PAGE) return null;
   }
 }
 
@@ -590,7 +653,7 @@ async function takeCircles(pass: Pass, round: Round): Promise<void> {
         const circle = await circleOf(pass, tx, holds, seed);
         if (circle === null) return null;
         const keys = new Map(pass.order.flatMap((table) => (circle.has(table.id) ? [[table.id, circle.get(table.id)!.map((row) => row[singleOf(table)!])] as const] : [])));
-        const out: { tableId: string; gone: number; emptied: Map<string, number>; files: string[] }[] = [];
+        const out: { tableId: string; gone: number; emptied: Map<string, number>; files: string[]; done: string[] }[] = [];
         const totals: (() => Promise<void>)[] = [];
         for (const table of pass.order) if (circle.has(table.id)) totals.push(await holdTotals(pass.totals(table), tx, pass.dialect, circle.get(table.id)!, holds));
         for (const table of pass.order) {
@@ -599,7 +662,7 @@ async function takeCircles(pass: Pass, round: Round): Promise<void> {
           const files = await ahead(pass, tx, table, circle.get(table.id)!);
           const emptied = await emptyLinks(lettingOf(pass, table), tx, theirs);
           await untie(pass.view, tx, table, theirs, keys);
-          out.push({ tableId: table.id, gone: 0, emptied, files });
+          out.push({ tableId: table.id, gone: 0, emptied, files, done: pass.going.said === null ? [] : circle.get(table.id)!.map((row) => lineOf(pass, table, row)) });
         }
         for (const one of out) one.gone = await deleteRows(tx, pass.order.find((table) => table.id === one.tableId)!, circle.get(one.tableId)!);
         for (const settle of totals) await settle();
@@ -620,31 +683,78 @@ async function takeCircles(pass: Pass, round: Round): Promise<void> {
   }
 }
 
-/** The class's due rows, deleted or emptied, as far as the night goes. */
-export async function sweepClass(pass: Pass): Promise<void> {
+/** How far a night came: over all it was given (`whole`) or not, and where the next one starts; null: at the first row. */
+export interface Reached {
+  whole: boolean;
+  at: Place | null;
+}
+
+/** The class's due rows, deleted or emptied, from `begin` up to `end`, as far as the night goes. */
+export async function sweepClass(pass: Pass, begin: Place | null = null, end: Place | null = null): Promise<Reached> {
   const { tally } = pass;
   const saidAt = Date.now();
+  const tables = tablesFrom(pass, begin);
+  let after: Place | null = end;
   // Rows of one class that hang on one another free the next ones as they go.
   for (let n = 0; ; n += 1) {
     const before = tally.count;
     Object.assign(tally, { stays: 0, by: new Set(), waits: 0, waitsFor: new Set(), left: new Set() });
-    const round: Round = { stuck: new Map(), tied: [], saidAt };
-    for (const table of pass.order) {
-      await goOver(pass, round, table);
-      if (tally.late) return;
+    const round: Round = { stuck: new Map(), tied: [], saidAt, begun: n > 0 };
+    for (const table of tables) {
+      const from = startOf(begin, table);
+      const stopped = await goOver(pass, round, table, from, end?.table === table.id ? startOf(end, table) : null);
+      // Cut short in a later round, every row was gone over once: the same part again, for those that others kept until now.
+      if (stopped !== null) return { whole: false, at: n > 0 ? begin : behind(table, stopped) };
+      if (end?.table === table.id) {
+        // Where rows are counted off, those that went are not among them any more.
+        if (singleOf(table) === undefined) after = behind(table, from);
+        break;
+      }
     }
-    if (!pass.circular || n >= ROUNDS) return;
+    if (!pass.circular || n >= ROUNDS) return { whole: true, at: after };
     if (tally.count === before) await takeCircles(pass, round);
-    if (tally.count === before || tally.late) return;
+    if (tally.late) return { whole: false, at: begin };
+    if (tally.count === before) return { whole: true, at: after };
   }
+}
+
+/** Rows by table, each by its key and as it is said. */
+type Lines = ReadonlyMap<string, ReadonlyMap<string, string>>;
+
+/** Rows as a person reads of them, and as they are written down. */
+export function countedOf(...some: readonly Lines[]): Counted & { lines: string[] } {
+  const rows = new Map<string, number>();
+  const lines: string[] = [];
+  for (const one of some) for (const [table, of] of one) {
+    plus(rows, table, of.size);
+    for (const line of of.values()) lines.push(line);
+  }
+  return { rows: lines.length, of: [...rows].map(([table, count]) => ({ table, rows: count })), lines };
+}
+
+/** What counting found. */
+export interface Found {
+  /** The rows nobody was told of that go only once somebody was. */
+  toSay: Lines;
+  /** With `while`: those nobody was told of that would go tonight in the ordinary way. */
+  ordinary: Lines;
+  /** How many rows it read. */
+  read: number;
+  reached: Reached;
 }
 
 /**
  * The rows due before a day that nobody was told of, and that would go if somebody was: every row nothing keeps, and
- * those that only wait for rows that go. Nothing is written. A night that ends first answers what it found.
+ * those that only wait for rows that go. Nothing is written. A night that ends first answers what it found, and where.
  */
-export async function countToSay(pass: Pass, cutoff: string): Promise<Counted & { keys: Map<string, Set<string>> }> {
-  const counted = new Map<string, Set<string>>();
+export async function countToSay(pass: Pass, cutoff: string, begin: Place | null = null): Promise<Found> {
+  const toSay = new Map<string, Map<string, string>>();
+  const ordinary = new Map<string, Map<string, string>>();
+  const put = (into: Map<string, Map<string, string>>, tableId: string, label: string, line: string): void => {
+    const lines = into.get(tableId);
+    if (lines === undefined) into.set(tableId, new Map([[label, line]]));
+    else lines.set(label, line);
+  };
   /** Rows others of the class hang on: which of them go decides about those. */
   const holding = new Set<string>();
   for (const table of pass.order) for (const link of inboundOf(pass.view, table)) if (pass.order.some((one) => one.id === link.table.id)) holding.add(link.table.id);
@@ -652,18 +762,25 @@ export async function countToSay(pass: Pass, cutoff: string): Promise<Counted & 
   const stays = new Set<string>();
   const waiting = new Map<string, string[]>();
   const spot = (tableId: string, key: string): string => `${tableId}\u0000${key}`;
-  for (const table of pass.order) {
+  let read = 0;
+  let reached: Reached = { whole: true, at: null };
+  for (const table of tablesFrom(pass, begin)) {
     const letting = lettingOf(pass, table, pass.keptOn);
     const single = singleOf(table);
-    for (const from: From = { skip: 0 }; ; from.skip += PAGE) {
-      if (pass.pace.late()) break;
+    for (const from = startOf(begin, table); ; from.skip += PAGE) {
       const started = Date.now();
       const holds = await pass.holds();
       const due = dueRows(pass, pass.db, table, columnsOf(pass, holds, table), cutoff);
       if (due === null) break;
-      const page = await pageOf(pass.db, table, due, from);
+      if (read > 0 && pass.pace.late()) {
+        reached = { whole: false, at: behind(table, from) };
+        break;
+      }
+      const page = await pageOf(pass.db, table, due, from, lastFirst(pass, table));
+      read += page.length;
       const { mine } = await letBy(pass, pass.db, holds, table, page, cutoff);
-      const toSay = await toSayAmong(pass, pass.db, table, mine);
+      const { unsaid, toSay: late } = await unsaidAmong(pass, pass.db, table, mine);
+      const lines = new Map(unsaid.map((row) => [pkLabel(table, row), row] as const).filter(([label]) => pass.whose !== null || late.has(label)).map(([label, row]) => [label, lineOf(pass, table, row)]));
       const kept = new Set<string>();
       if (pass.entry.then === 'delete' && single !== undefined && mine.length > 0) {
         for (const one of await blockersOf(letting, pass.db, mine.map((row) => row[single]), pass.goesBy, holds)) {
@@ -679,13 +796,15 @@ export async function countToSay(pass: Pass, cutoff: string): Promise<Counted & 
         const label = pkLabel(table, row);
         if (kept.has(label)) stays.add(spot(table.id, label));
         else {
-          if (toSay.has(label)) among(counted, table.id).add(label);
+          const line = lines.get(label);
+          if (line !== undefined) put(late.has(label) ? toSay : ordinary, table.id, label, line);
           if (holding.has(table.id)) going.add(spot(table.id, label));
         }
       }
       await pass.pace.rest(Date.now() - started);
       if (page.length < PAGE) break;
     }
+    if (!reached.whole) break;
   }
   // Whoever hangs on a row that stays, stays: from the rows that hold others and do not go themselves.
   const open = [...waiting.keys()].filter((holder) => !going.has(holder));
@@ -696,9 +815,15 @@ export async function countToSay(pass: Pass, cutoff: string): Promise<Counted & 
       seen.add(one);
       open.push(one);
       const cut = one.indexOf('\u0000');
-      if (!stays.has(one)) counted.get(one.slice(0, cut))?.delete(one.slice(cut + 1));
+      if (!stays.has(one)) for (const lines of [toSay, ordinary]) lines.get(one.slice(0, cut))?.delete(one.slice(cut + 1));
     }
   }
-  const of = [...counted].map(([table, keys]) => ({ table, rows: keys.size })).filter((one) => one.rows > 0);
-  return { rows: of.reduce((sum, one) => sum + one.rows, 0), of, keys: counted };
+  return { toSay, ordinary, read, reached };
+}
+
+/** How many rows the class's tables hold. */
+export async function rowsOf(pass: Pass): Promise<number> {
+  let rows = 0;
+  for (const table of pass.order) rows += Number(((await pass.db.selectFrom(table.id as never).select(sql<number>`count(*)`.as('n') as never).executeTakeFirst()) as { n?: unknown } | undefined)?.n ?? 0);
+  return rows;
 }

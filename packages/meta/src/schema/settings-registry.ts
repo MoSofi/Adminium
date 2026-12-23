@@ -83,14 +83,20 @@ export const fileScannerSchema = z
  * (`retention/counted-first.ts` in the server). Which rows were said is in
  * `adminium_records_said`.
  */
+const stoppedAtSchema = z.object({
+  /** The table, as the database names it, and the last key of it that was gone over; without one, how many of its rows were passed. */
+  table: z.string(),
+  after: z.union([z.string(), z.number()]).optional(),
+  skip: z.number().int(),
+});
 const recordClassStartSchema = z.object({
   /** The install, the class and the period this is about. */
   print: z.string(),
   /** When it was last looked at. */
   since: z.number(),
-  /** From this day (`YYYY-MM-DD`) what falls due goes the same night; left out by versions before 0.4.12. */
+  /** From this day (`YYYY-MM-DD`) what falls due goes the same night; left out by versions before 0.4.13. */
   free: z.string().optional(),
-  /** Rows dated before this day were due the last time the class was gone over whole; left out by versions before 0.4.12. */
+  /** Rows dated before this day were due the last time the class was gone over whole; left out by versions before 0.4.13. */
   seen: z.string().optional(),
   /** The first day the rows said last go (`YYYY-MM-DD`); empty when none ever were. */
   from: z.string(),
@@ -98,6 +104,10 @@ const recordClassStartSchema = z.object({
   why: z.enum(['new', 'import', 'many']),
   /** Those rows by table, as the database names it; left out where it was not said by table. */
   of: z.array(z.object({ table: z.string(), rows: z.number().int() })).optional(),
+  /** Where the last night stopped, of a class one night was too short for: the next goes on there. With what it found so far, and the day (`seen`) the first of these nights went by. */
+  swept: stoppedAtSchema.extend({ seen: z.string(), stays: z.number().int(), by: z.array(z.string()), waits: z.number().int(), waitsFor: z.array(z.string()) }).optional(),
+  /** And where counting what is said ahead stopped. */
+  told: stoppedAtSchema.optional(),
 });
 export type RecordClassStart = z.infer<typeof recordClassStartSchema>;
 

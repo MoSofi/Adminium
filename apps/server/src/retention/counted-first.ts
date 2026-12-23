@@ -5,7 +5,8 @@
  *
  *  - IN THE ORDINARY WAY: it fell due since the class was last gone over, day
  *    by day, under a class and a period that have stood for a week. It goes
- *    that night, without a word.
+ *    that night, without a word. With `keep.while` only as long as they are few
+ *    ({@link tooMany}).
  *  - IT WAS SAID: somebody was told of it {@link WAIT_DAYS} days ahead, and the
  *    day has come.
  *
@@ -41,11 +42,17 @@
  * period (not for {@link FEW} rows or fewer, unless the class or its period is
  * new). Doing nothing lets it go on, or the promise would wait for a click
  * nobody makes.
+ *
+ * ── A CLASS ONE NIGHT IS TOO SHORT FOR ─────────────────────────────────────
+ * It is gone over in parts: where a night stopped is kept ({@link Swept}), and
+ * the next goes on there. `seen` moves once all of it was gone over, to the day
+ * the first of those nights went by. What is said ahead is counted in parts as
+ * well, with a place of its own, and each part is said as it is found.
  */
 import { createHash } from 'node:crypto';
 
 import type { RecordClass } from '@adminium/manifest';
-import { auditRepo, importsRepo, recordsSaidRepo, SAID_AT_ONCE, saidRow, settingsRepo, type MetaDb, type RecordClassStart } from '@adminium/meta';
+import { auditRepo, importsRepo, recordsSaidRepo, SAID_AT_ONCE, settingsRepo, type MetaDb, type RecordClassStart } from '@adminium/meta';
 
 import { holdersOf } from '../forms/mail.js';
 import { translatorFor } from '../i18n/server-i18n.js';
@@ -58,6 +65,13 @@ export const WAIT_DAYS = 7;
 /** So few rows are on Record keeping, and nobody is written to about them. */
 export const FEW = 5;
 export const COUNTED_NOTICE = 'privacy.records-counted';
+
+/**
+ * More than a tenth of a class with `keep.while` in one night, and more than {@link FEW}: a script that ended
+ * everybody's membership by a slip looks like this thirty days later, when all they wrote falls due on one day. The
+ * dates of other classes' rows are their own, and a busy day is a busy day.
+ */
+export const tooMany = (rows: number, of: number): boolean => rows > Math.max(FEW, Math.floor(of / 10));
 export const RECORDS_PAGE = '/studio/privacy/records';
 const SETTING = 'retention.recordClassStarts';
 const DAY_MS = 86_400_000;
@@ -133,7 +147,15 @@ export interface Look {
   seen: string;
   /** Whether something may be said now: nothing said before is still waiting for its day. */
   mayTell: boolean;
+  /** Where the last night stopped, if it came to no end. */
+  swept: Swept | null;
+  /** And where counting what is said did. */
+  told: Place | null;
 }
+
+/** Where a pass over a class stopped, or starts: behind this row of this table. */
+export type Place = NonNullable<RecordClassStart['told']>;
+export type Swept = NonNullable<RecordClassStart['swept']>;
 
 const saveStart = async (meta: MetaDb, name: string, next: RecordClassStart, at: number): Promise<void> => {
   const settings = settingsRepo(meta);
@@ -150,34 +172,43 @@ export async function lookAt(meta: MetaDb, one: CountedClass, pace: Pace, at: nu
   await saveStart(meta, one.name, { ...now, since: at }, at);
   const today = dayOn(at);
   const oldest = cutoffAt(at - WAIT_DAYS * DAY_MS);
-  return { today, cutoff: cutoffAt(at), free: today >= now.free, fresh: was === null, seen: now.seen > oldest ? now.seen : oldest, mayTell: today >= now.from };
+  return { today, cutoff: cutoffAt(at), free: today >= now.free, fresh: was === null, seen: now.seen > oldest ? now.seen : oldest, mayTell: today >= now.from, swept: now.swept ?? null, told: now.told ?? null };
 }
 
-/** The class was gone over whole: what is due from here on fell due since. */
+/** The class was gone over whole: what is due from here on fell due since the night that began it. */
 export async function wasSeen(meta: MetaDb, name: string, look: Look, at: number): Promise<void> {
   const start = (await startsNow(meta))[name];
-  if (start !== undefined && start.seen !== look.cutoff) await saveStart(meta, name, { ...start, seen: look.cutoff }, at);
+  const seen = look.swept?.seen ?? look.cutoff;
+  if (start !== undefined && (start.seen !== seen || start.swept !== undefined)) await saveStart(meta, name, { ...start, seen, swept: undefined }, at);
 }
+
+/** Where the next night goes on; null: at the first row. */
+export async function stoppedAt(meta: MetaDb, name: string, where: { swept: Swept | null } | { told: Place | null }, at: number): Promise<void> {
+  const start = (await startsNow(meta))[name];
+  if (start !== undefined) await saveStart(meta, name, { ...start, ...('swept' in where ? { swept: where.swept ?? undefined } : { told: where.told ?? undefined }) }, at);
+}
+
+/**
+ * Somebody changed how long a class keeps its rows. Whatever the period is by the next night, even the one it was, it
+ * starts its week: rows that a longer period kept until a moment ago are due under a shorter one.
+ */
+export const periodTouched = (meta: MetaDb, name: string, at: number): Promise<void> => saveStart(meta, name, { print: '', since: at, from: '', rows: 0, why: 'new' }, at);
 
 type Telling = { meta: MetaDb; hub?: NotifyOptions['hub']; log?: { warn: (object: unknown, message: string) => void } | undefined };
 
-/** Says that these rows go in a week: `keys` by table, `counted` as a person reads it. */
-export async function sayAhead(deps: Telling, one: CountedClass, look: Look, counted: Counted, keys: ReadonlyMap<string, Iterable<string>>, pace: Pace, at: number): Promise<void> {
+/** Says that these rows go in a week: `lines` as they are written down, `counted` as a person reads it. */
+export async function sayAhead(deps: Telling, one: CountedClass, look: Look, counted: Counted, lines: readonly string[], pace: Pace, at: number): Promise<void> {
   const start = (await startsNow(deps.meta))[one.name]!;
   const from = dayOn(at, WAIT_DAYS);
   const why = look.fresh || !look.free ? 'new' : (await importsRepo(deps.meta).touchedSince(one.connectionId, one.tables, at - WAIT_DAYS * DAY_MS)) ? 'import' : 'many';
   // First that it is said, then of which rows: stopped in between, those left out are said again, and none goes unsaid.
   await saveStart(deps.meta, one.name, { ...start, from, rows: counted.rows, why, of: counted.of }, at);
   const said = recordsSaidRepo(deps.meta);
-  let some: string[] = [];
-  const write = async (): Promise<void> => {
+  for (let next = 0; next < lines.length; next += SAID_AT_ONCE) {
     const began = Date.now();
-    await said.add(one.name, some.splice(0), from);
+    await said.add(one.name, lines.slice(next, next + SAID_AT_ONCE), from);
     await pace.rest(Date.now() - began);
-  };
-  for (const [table, labels] of keys) for (const label of labels) if (some.push(saidRow(one.name, table, label)) === SAID_AT_ONCE) await write();
-  await write();
-  some = [];
+  }
   await auditRepo(deps.meta).append(
     { actorKind: 'system', actorId: null, actorLabel: 'system', category: 'data', action: 'privacy.records.counted', connectionId: one.connectionId, entity: null, changes: { after: { app: one.app, class: one.entry.key, then: one.entry.then, rows: counted.rows, from, why, ...(counted.of.length === 0 ? {} : { tables: tablesOf(counted.of) }) } } },
     at,

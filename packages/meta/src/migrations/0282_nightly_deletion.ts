@@ -14,7 +14,7 @@
  * `adminium_records_said`: the rows of a record class somebody was told of a
  * week before they go, one line each, so that what goes on the day is what was
  * said, and nothing that turned up since. A line says neither whose nor which
- * row it is: `id` is a digest of the class, the table and the row's key.
+ * row it is: `id` is a digest of the class, the table, the row's key and its day.
  */
 import type { Kysely } from 'kysely';
 

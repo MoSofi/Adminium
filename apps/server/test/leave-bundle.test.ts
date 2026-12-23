@@ -195,5 +195,31 @@ for (const { name, dialect, available, meta } of CASES) {
       expect((await w.rows(`SELECT year FROM ${balances} WHERE employee_id = '${String(PERSON.bob)}' ORDER BY year`)).map((row) => Number(row['year']))).toEqual([2021]);
       await w.rows('DROP TRIGGER stuck');
     });
+
+    it.skipIf(dialect !== 'sqlite')('takes on its day only the year that was said: another under the same number waits its own week', async () => {
+      const balances = w.real('leave_balances');
+      const at = Date.UTC(2034, 0, 10, 3, 0);
+      const day = 86_400_000;
+      await w.rows(`DELETE FROM ${balances} WHERE employee_id = '${String(PERSON.bob)}' AND year < 2026`);
+      await w.rows(`INSERT INTO ${balances} (id, employee_id, leave_type_id, year) VALUES (920, '${String(PERSON.bob)}', '${String(TYPE.annual)}', 2020), (921, '${String(PERSON.bob)}', '${String(TYPE.annual)}', 2021)`);
+      const lot = async (id: number, balance: number, expires: string) => {
+        const [like] = await w.rows(`SELECT * FROM ${w.real('leave_lots')} LIMIT 1`);
+        const row = { ...like, id, balance_id: balance, employee_id: String(PERSON.bob), state: 'sealed', amount: 0, used: 0, moved: 0, left: 0, expires_on: expires, post_key: null } as Record<string, unknown>;
+        const value = (one: unknown): string => (one === null ? 'NULL' : typeof one === 'number' ? String(one) : `'${String(one)}'`);
+        await w.rows(`INSERT INTO ${w.real('leave_lots')} (${Object.keys(row).map((name) => `"${name}"`).join(', ')}) VALUES (${Object.values(row).map(value).join(', ')})`);
+      };
+      await lot(920, 920, '2020-12-31');
+      await lot(921, 921, '2021-12-31');
+      await forgetStarts(w.meta);
+      const years = async () => (await w.rows(`SELECT year FROM ${balances} WHERE employee_id = '${String(PERSON.bob)}' AND year < 2026 ORDER BY year`)).map((row) => Number(row['year']));
+      await once(at);
+      await w.rows(`UPDATE ${w.real('leave_lots')} SET expires_on = '2022-03-31' WHERE id = 921`);
+      await once(at + 7 * day);
+      expect(await years()).toEqual([2021]);
+      await once(at + 13 * day);
+      expect(await years()).toEqual([2021]);
+      await once(at + 14 * day);
+      expect(await years()).toEqual([]);
+    });
   });
 }
