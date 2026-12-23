@@ -154,6 +154,27 @@ describe('a ledger\'s own tables', () => {
     expect(result.ok && ledgerIndexes(result.manifest as Manifest)).toEqual([]);
   });
 
+  it('rows that name a row of another table are found by an index of the two columns, unless one begins with them', () => {
+    const text = (ref: string, more: Doc = {}): Doc => ({ ref, type: 'text', maxLength: 64, ...more });
+    const names = { rules: { tableRef: true } };
+    const id = { ref: 'id', type: 'int', role: 'pk' };
+    const result = validateManifest(
+      ledgerKit({}, (tables) => [
+        ...tables,
+        { ref: 'links', columns: [id, text('source_table', names), text('source_row'), text('sale_table', names), text('sale_key')], unique: [['source_table', 'source_row', 'sale_key']] },
+        { ref: 'finds', columns: [id, text('table_ref', names), text('row_key')] },
+        // Names a table and no row; and a row by a text without a width.
+        { ref: 'notes', columns: [id, text('moved_table', names), text('for_table', names), { ref: 'for_record', type: 'text' }] },
+        { ref: 'wide', columns: [id, text('source_table', names), text('source_row', { maxLength: 800 })] },
+      ]),
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    expect(ledgerIndexes(result.manifest as Manifest).slice(5)).toEqual([
+      { table: 'links', columns: ['sale_table', 'sale_key'], unique: false },
+      { table: 'finds', columns: ['table_ref', 'row_key'], unique: false },
+    ]);
+  });
+
   it('passes the MySQL bound for the fixture\'s widths; a receipt table with 255-wide source columns is refused', () => {
     expect(issuesOf(ledgerKit())).toEqual([]);
     const wide = (tables: Doc[]) =>

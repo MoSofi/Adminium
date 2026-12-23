@@ -14,12 +14,17 @@
  *  - every ledger table an action inserts into: an index on `receipt_id`,
  *    which a reverse reads the round's rows by.
  *
+ * With or without a ledger, a table whose rows name a row of another table
+ * by its number (`named-rows.ts`) gets an index on the two columns: each new
+ * row anywhere is asked for by them, so that nothing old is taken for its own.
+ *
  * One function, called by the path that creates the tables and by the
  * planner that edits a reused one. Pure.
  */
 import { RECEIPT_KEY, type Ledger } from './ledgers.js';
 import { MYSQL_UNIQUE_KEY_BYTES, uniqueSetBytes } from './key-bytes.js';
-import { ledgersOf, type Manifest, type RequiredColumn } from './schema.js';
+import { namedRowColumn } from './named-rows.js';
+import { ledgersOf, type Manifest, type RequiredColumn, type RequiredTable } from './schema.js';
 
 export interface LedgerIndex {
   /** The add-on's own short name for the table. */
@@ -30,7 +35,24 @@ export interface LedgerIndex {
 
 /** Every key and index a manifest's ledgers need, each table and column set once, in declaration order. */
 export function ledgerIndexes(manifest: Manifest): LedgerIndex[] {
-  return indexesOf(ledgersOf(manifest));
+  const ledgers = indexesOf(ledgersOf(manifest));
+  return [...ledgers, ...namedRowIndexes(manifest, ledgers)];
+}
+
+/** The index of each place a row is named at, but where one the manifest or a ledger has begins with the same two columns. */
+function namedRowIndexes(manifest: Manifest, ledgers: readonly LedgerIndex[]): LedgerIndex[] {
+  const tables = (manifest.requiredSchema?.tables ?? []) as readonly RequiredTable[];
+  return tables.flatMap((table) => {
+    const text = (ref: string): boolean => table.columns.some((column) => column.ref === ref && column.type === 'text' && column.maxLength !== undefined);
+    const has = [...(table.unique ?? []), ...(table.indexes ?? []), ...ledgers.filter((index) => index.table === table.ref).map((index) => index.columns)];
+    return table.columns.flatMap((column) => {
+      const row = column.rules?.tableRef === true ? namedRowColumn(column.ref, text) : undefined;
+      // A text with no width, or too wide, is one MySQL makes no index of: such rows are found without.
+      if (row === undefined || !text(column.ref) || uniqueSetBytes([column.ref, row], table, tables) > MYSQL_UNIQUE_KEY_BYTES) return [];
+      if (has.some((columns) => columns[0] === column.ref && columns[1] === row)) return [];
+      return [{ table: table.ref, columns: [column.ref, row], unique: false }];
+    });
+  });
 }
 
 function indexesOf(ledgers: readonly Ledger[]): LedgerIndex[] {
