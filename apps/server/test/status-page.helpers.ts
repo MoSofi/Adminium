@@ -20,7 +20,7 @@ import { emailSecretKey } from '../src/email/config.js';
 import type { MailDoorReachFacts } from '../src/email/door-reach.js';
 import { emailEnvelopeKey } from '../src/email/send.js';
 import { createOutboxProducers } from '../src/outbox/producers.js';
-import { createOutboxSender } from '../src/outbox/sender.js';
+import { createOutboxSender, type OutboxSender } from '../src/outbox/sender.js';
 import type { TextPrepareInput, TextSendPath } from '../src/sms/send/path.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { addOnHarness, type Dialect, type Harness } from './app-add-ons.helpers.js';
@@ -97,6 +97,10 @@ export interface StatusWorld {
   reach: MailDoorReachFacts;
   /** What the outbox handed to the texts' path. */
   texts: TextPrepareInput[];
+  /** The texts' path itself, where a case needs one that sends. */
+  texting: Pick<TextSendPath, 'prepare' | 'queue'> | null;
+  /** The sender those mails and texts go through. */
+  sender: (secret?: string) => OutboxSender;
   close: () => Promise<void>;
 }
 
@@ -171,7 +175,13 @@ export async function statusWorld(dialect: Dialect, manifest: Doc = workshopWith
   const texts: TextPrepareInput[] = [];
   const reach: MailDoorReachFacts = { networkFeatures: true, desktop: false, trustProxy: false };
   const path = { prepare: async (input: TextPrepareInput) => (texts.push(input), { action: 'skip', reason: 'not-connected' }) } as unknown as TextSendPath;
-  return {
+  const sender: StatusWorld['sender'] = (secret = TEST_SECRET) => {
+    const viewFor = (connectionId: string) => factsViewFor(h.meta, connectionId);
+    const writes = createWriteService({ sequences: documentSequencesRepo(h.meta) });
+    const producers = createOutboxProducers({ meta: h.meta, manager: h.manager, viewFor, writes });
+    return createOutboxSender({ meta: h.meta, manager: h.manager, viewFor, writes, live: () => producers.live(), secret, reach, texts: () => (world.texting as TextSendPath | null) ?? path });
+  };
+  const world: StatusWorld = {
     h,
     served,
     log: () => lines.join(''),
@@ -190,10 +200,7 @@ export async function statusWorld(dialect: Dialect, manifest: Doc = workshopWith
     open: async (token, more = {}) => served.composed.app.inject({ method: 'POST', url: '/x/status/api/open', headers: { host: 'bikes.example', origin: PUBLIC, ...more.headers }, payload: { token, ...(more.language === undefined ? {} : { language: more.language }) } }),
     links: () => statusLinksRepo(h.meta),
     send: async (secret = TEST_SECRET) => {
-      const viewFor = (connectionId: string) => factsViewFor(h.meta, connectionId);
-      const writes = createWriteService({ sequences: documentSequencesRepo(h.meta) });
-      const producers = createOutboxProducers({ meta: h.meta, manager: h.manager, viewFor, writes });
-      await createOutboxSender({ meta: h.meta, manager: h.manager, viewFor, writes, live: () => producers.live(), secret, reach, texts: () => path }).sendApp('workshop', Date.now());
+      await sender(secret).sendApp('workshop', Date.now());
       return (await h.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', 'email.send').orderBy('createdAt').orderBy('id').execute()).flatMap((job) => {
         const payload = (typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload) as { envelope: string };
         try {
@@ -205,9 +212,12 @@ export async function statusWorld(dialect: Dialect, manifest: Doc = workshopWith
     },
     reach,
     texts,
+    texting: null,
+    sender,
     close: async () => {
       await served.close();
       await h.close();
     },
   };
+  return world;
 }

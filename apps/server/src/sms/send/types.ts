@@ -149,6 +149,8 @@ export interface TextSendReport {
   pk: Record<string, string | number>;
   /** When the source row was claimed: a row sent again since is another message's. */
   sentAt?: number | undefined;
+  /** What the row says beside `sent` once it went (it carries no status link). */
+  note?: string | undefined;
 }
 
 /** What is sealed into the job: the only place the number and the words are held. */

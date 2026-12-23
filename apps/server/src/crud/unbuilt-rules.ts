@@ -841,6 +841,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'statusPages.pay',
   'roles.answersNote',
   'outbox.statusLinks',
+  // …sent without it where nobody could open it.
+  'outbox.statusLinks.orWithout',
 ];
 
 /**
