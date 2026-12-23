@@ -28,6 +28,10 @@ text (`now`, `today`, `zone`). It answers the rows to insert or update, any refu
   refused `add-on-unavailable` until that version is released. On a developer's own server,
   `ADMINIUM_ADD_ON_DEV_TRUST` names the add-ons whose code runs as it is.
 
+**An uninstall lets go of holds.** When an app is removed with its tables, Adminium first gives back
+every round of its rows that only holds something, by a `reverse` your code answers like any other.
+A round taken for good stays as it is.
+
 **A receipt belongs to one row, not to its number.** When an app is removed with its tables, or a new
 row gets the number of one that is gone, the old receipts are set aside: the table they name gets
 `~` and the receipt's id behind it (`shop:orders~812`), so they are never taken for the new row's.

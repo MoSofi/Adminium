@@ -262,6 +262,8 @@ export interface AppRoutesDeps {
   schemaTarget?: AppSchemaTarget | undefined;
   /** Tables an uninstall is about to delete: their shipping labels let go of them. */
   retireShippingTables?: ((connectionId: string, tableNames: readonly string[]) => Promise<unknown>) | undefined;
+  /** Tables about to be dropped, by their stored names: what their rows hold is given back (`ledgers/give-back.ts`). */
+  giveBackHeld?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;
   /** Dropped tables, by their stored names: the receipts of their rows are set aside (`ledgers/old-receipts.ts`). */
   setReceiptsAside?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;
   /**
@@ -835,6 +837,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     schemaTarget: deps.schemaTarget,
     retireShippingTables: deps.retireShippingTables,
     setReceiptsAside: deps.setReceiptsAside,
+    giveBackHeld: deps.giveBackHeld,
     invalidateKey: (keyId) => deps.publicAccess?.invalidateKey?.(keyId),
     names: () => installedAppNames(),
     dropEndpointGrants: async (connectionId, endpointIds) => deps.publicAccess?.service.dropEndpointGrants({ connectionId, endpointIds }),

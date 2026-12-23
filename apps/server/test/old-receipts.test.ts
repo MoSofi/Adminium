@@ -7,6 +7,7 @@
  * should. No receipt is ever deleted, and one is set aside only when its row
  * is known to be gone.
  */
+import { auditRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { lookForOldReceipts, OLD_RECEIPTS_ACTION } from '../src/ledgers/old-receipts.js';
@@ -17,6 +18,12 @@ import { ledgerApp, type LedgerApp } from './ledger-app.helpers.js';
 
 vi.mock('../src/version.js', async (original) => ({ ...(await original<object>()), APP_VERSION: (await import('@adminium/manifest')).ANSWERS_FLOOR }));
 
+/** `on`: an uninstall as it was before what the rows held was given back. */
+const older = vi.hoisted(() => ({ on: false }));
+vi.mock('../src/ledgers/give-back.js', async (original) => {
+  const real = await original<typeof import('../src/ledgers/give-back.js')>();
+  return { ...real, giveBackHeld: (...input: Parameters<typeof real.giveBackHeld>) => (older.on ? Promise.resolve({ given: 0, left: 0 }) : real.giveBackHeld(...input)) };
+});
 // The server's own look is left out: each test looks when it is ready for it.
 vi.mock('../src/ledgers/old-receipts.js', async (original) => ({ ...(await original<object>()), createOldReceiptLooks: () => async () => undefined }));
 
@@ -39,6 +46,7 @@ describe.each(LEGS)('a key given again — %s', (dialect, available) => {
   let w: LedgerApp;
   let account: number;
   afterEach(async () => {
+    older.on = false;
     await w?.close();
   });
   const start = async () => {
@@ -78,7 +86,9 @@ describe.each(LEGS)('a key given again — %s', (dialect, available) => {
     expect(before).toHaveLength(4);
 
     await again(true);
-    expect(await receipts()).toEqual(before.map(([id, table, row, line]) => [id, `${String(table)}~${String(id)}`, row, line === '' ? '' : `${String(line)}~${String(id)}`]));
+    // Each hold given back first, by a receipt of its own.
+    expect(await receipts()).toHaveLength(8);
+    expect((await receipts()).slice(0, 4)).toEqual(before.map(([id, table, row, line]) => [id, `${String(table)}~${String(id)}`, row, line === '' ? '' : `${String(line)}~${String(id)}`]));
     const had = await holds();
     for (let n = 1; n <= 5; n += 1) {
       expect(await part()).toBe(n);
@@ -86,12 +96,14 @@ describe.each(LEGS)('a key given again — %s', (dialect, available) => {
     }
     // A second life ends as the first did: no two old receipts meet.
     await again(true);
-    expect(await receipts()).toHaveLength(9);
+    expect(await receipts()).toHaveLength(18);
+    expect((await receipts()).every((row) => String(row[1]).includes('~'))).toBe(true);
     await part();
     expect((await holds()) - had).toBe(6);
   }, 400_000);
 
   it.skipIf(!available)('a shop that was installed again before this was known: healed once, and nothing of its present rows is touched', async () => {
+    older.on = true;
     await start();
     for (let n = 0; n < 3; n += 1) await part();
     await earlier();
@@ -116,6 +128,7 @@ describe.each(LEGS)('a key given again — %s', (dialect, available) => {
   }, 400_000);
 
   it.skipIf(!available)('where the log no longer says what became of the tables, nothing is guessed, and it is said once', async () => {
+    older.on = true;
     await start();
     await part();
     await earlier();
@@ -123,6 +136,8 @@ describe.each(LEGS)('a key given again — %s', (dialect, available) => {
     await w.rows(`update {ledger_kit_postings} set source_table = 'fixit:parts'`);
     await w.h.meta.db.deleteFrom('adminium_audit_log').where('action', '=', 'app.uninstalled').execute();
     warned.length = 0;
+    // Said before of a table whose name only begins the same: that is another table.
+    await auditRepo(w.h.meta).append({ actorKind: 'system', actorLabel: 'System', category: 'data', action: OLD_RECEIPTS_ACTION, connectionId: w.h.connectionId, changes: { after: { setAside: 0, tables: [], unsure: ['fixit:parts_old'] } } });
     expect(await look()).toEqual({ aside: 0, unsure: ['fixit:parts'] });
     expect((await receipts()).map((row) => row[1])).toEqual(['fixit:parts']);
     expect(await look()).toEqual({ aside: 0, unsure: [] });
@@ -130,6 +145,7 @@ describe.each(LEGS)('a key given again — %s', (dialect, available) => {
   }, 400_000);
 
   it.skipIf(!available)('a database put back from a copy after the tables were dropped: its rows are the old ones, and so are their receipts', async () => {
+    older.on = true;
     await start();
     await part();
     await earlier();
@@ -218,5 +234,41 @@ describe.each(LEGS)('a key given again — %s', (dialect, available) => {
     expect(next === id).toBe(dialect === 'sqlite');
     expect((await holds()) - had).toBe(1);
     expect((await receipts())[0]![1]).toBe(dialect === 'sqlite' ? 'fixit:parts~1' : 'fixit:parts');
+  }, 400_000);
+
+  it.skipIf(!available)('an uninstall gives back what the rows only held, kept until a time or not, and leaves what was taken', async () => {
+    await start();
+    const timed = await part({ hold_until: new Date(Date.now() + 3_600_000).toISOString() });
+    await part();
+    const taken = await part();
+    await ok(w.change('boss', 'fixit_parts', taken, { stage: 'used' }));
+    const order = await w.made(w.make('boss', 'fixit_orders', { state: 'new' }));
+    for (let n = 0; n < 2; n += 1) await w.made(w.make('boss', 'fixit_lines', { order_id: order, account, qty: '1' }));
+    await ok(w.change('boss', 'fixit_orders', order, { state: 'ready' }));
+    const states = async () => (await w.rows('select state from {ledger_kit_holds} order by id')).map((row) => row['state']);
+    const before = await states();
+    expect(timed).toBe(1);
+    expect(before.filter((state) => state === 'held')).toHaveLength(4);
+
+    await again(true);
+    const after = await states();
+    expect(after.slice(0, before.length)).toEqual(before.map((state) => (state === 'held' ? 'released' : state)));
+    expect(await count('select count(*) as n from {ledger_kit_postings} where held_until is not null')).toBe(0);
+    expect((await receipts()).every((row) => String(row[1]).includes('~'))).toBe(true);
+  }, 400_000);
+
+  it.skipIf(!available)('a file that brings its own numbers: a new row under an old one is handed over when it moves', async () => {
+    await start();
+    const id = await part();
+    await w.rows('delete from {fixit_parts}');
+    const had = await holds();
+    const sent = await ok(w.send('boss', 'POST', '/api/v1/imports/upload?filename=parts.csv', `id,account,qty,stage\n${String(id)},${String(account)},1,wanted\n`, { 'content-type': 'text/csv' }));
+    const columns = ['id', 'account', 'qty', 'stage'].map((name) => ({ from: name, to: name }));
+    const ready = await ok(w.send('boss', 'POST', '/api/v1/imports', { fileId: (sent.json() as Doc)['data'].fileId, connectionId: w.h.connectionId, table: w.t('fixit_parts'), mapping: { columns } }));
+    await ok(w.send('boss', 'POST', `/api/v1/imports/${String((ready.json() as Doc)['data'].import.id)}/run`, {}));
+    await w.jobs();
+    expect((await w.rows('select id from {fixit_parts}')).map((row) => Number(row['id']))).toEqual([id]);
+    await ok(w.change('boss', 'fixit_parts', id, { stage: 'asked' }));
+    expect((await holds()) - had).toBe(1);
   }, 400_000);
 });

@@ -97,6 +97,8 @@ export interface RemovalDeps {
   dropEndpointGrants?: ((connectionId: string, endpointIds: readonly string[]) => Promise<unknown>) | undefined;
   /** Tables about to be deleted: their shipping labels let go of them, as a reinstall restarts their ids. */
   retireShippingTables?: ((connectionId: string, tableNames: readonly string[]) => Promise<unknown>) | undefined;
+  /** Tables about to be dropped, by their stored names: what their rows still hold of an add-on is given back, while they are there (`ledgers/give-back.ts`). */
+  giveBackHeld?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;
   /** Tables just dropped, by their stored names: the receipts add-ons keep of their rows are set aside, for the same reason (`ledgers/old-receipts.ts`). */
   setReceiptsAside?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;
 }
@@ -469,6 +471,8 @@ export function createRemovals(deps: RemovalDeps) {
     for (const endpoint of list.endpoints) await publicEndpointsRepo(deps.meta).remove(endpoint.id);
     // Every other process drops what it remembers of the keys at once (a revoked key is else served from memory for a while yet).
     if (list.keys.length > 0 || list.endpoints.length > 0) await publicApiStateRepo(deps.meta).bump();
+    // Once no guest can add to it, and while its rules are still there to ask: what its rows hold goes back.
+    if (doomed.length > 0 && list.connectionId !== null) await deps.giveBackHeld?.(list.connectionId, doomed.map((entry) => `${entry.record.appKey}:${entry.record.ref}`));
     /*
      * 2. Pages: one nobody touched goes, with its grants (a grant is a
      *    polymorphic string no FK reaches); one somebody edited stays, as
