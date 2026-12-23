@@ -82,6 +82,8 @@ export async function bankDecides(meta: MetaDb, attempt: PaymentAttempt, at: num
   if (dispute === null) return false;
   if (dispute.state === 'open') return true;
   if (dispute.closedAt === null || dispute.outcome === 'won' || at - dispute.closedAt >= EVENT_AGAIN_MS) return false;
+  // Written down, and refunds made meanwhile were all of it.
+  if (attempt.disputeTook?.dispute === dispute.at) return false;
   return !(await refundsRepo(meta).forAttempt(attempt.id)).some((one) => one.source === 'dispute' && one.createdAt >= dispute.at);
 }
 

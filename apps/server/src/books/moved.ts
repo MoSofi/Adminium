@@ -11,8 +11,8 @@ import { appTablesRepo, type MetaDb, type OutsidePart, type PaymentAttempt, type
 
 import { sampleKeyOf, sampleKeysOf } from '../apps/sample-ledger.js';
 import type { SendRow } from '../outside-sends/service.js';
+import { isOfDispute } from '../payments/dispute-rows.js';
 import { pkOfRowKey, type PayableSources } from '../payments/payables.js';
-import { disputeKeyOf } from '../payments/refunds.js';
 
 /** Money that went back after a payment, or that came back again because its refund failed or its dispute was won. */
 export interface Moved {
@@ -39,13 +39,13 @@ export function movedBack(attempt: Pick<PaymentAttempt, 'id' | 'mode' | 'provide
   if (!realMoney(attempt)) return [];
   const { id, dispute } = attempt;
   // A dispute won after all: the bank's own day for it, not the one it was heard on.
-  const won = dispute !== null && dispute.outcome === 'won' ? { key: disputeKeyOf({ id, dispute }), at: dispute.closedAt } : null;
+  const won = dispute !== null && dispute.outcome === 'won' ? { of: { id, dispute }, at: dispute.closedAt } : null;
   const out: Moved[] = [];
   for (const one of refunds) {
     if (one.settledAt === null) continue;
     const about = { because: one.source === 'dispute' ? 'dispute' : 'refund', amount: one.amount, currency: one.currency } as const;
     out.push({ ref: `back:${one.id}`, way: 'back', ...about, at: one.occurredAt ?? one.settledAt });
-    if (one.state === 'failed') out.push({ ref: `returned:${one.id}`, way: 'returned', ...about, at: (won?.key === one.idempotencyKey ? won.at : null) ?? one.undoneAt ?? one.updatedAt });
+    if (one.state === 'failed') out.push({ ref: `returned:${one.id}`, way: 'returned', ...about, at: (won !== null && isOfDispute(one, won.of) ? won.at : null) ?? one.undoneAt ?? one.updatedAt });
   }
   return out;
 }

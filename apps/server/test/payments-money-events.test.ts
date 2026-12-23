@@ -87,7 +87,7 @@ describe.each(LEGS)('dated money events — %s', (dialect, available) => {
   let w: Awaited<ReturnType<typeof writerFor>>;
   let deps: RefundDeps;
   const heard: { table: { id: string }; action: string; after: unknown }[] = [];
-  const refundsAt = new Map<string, { amount: string; createdAt?: number }>();
+  const refundsAt = new Map<string, { amount: string; createdAt?: number; status?: 'pending' | 'failed' }>();
   let n = 0;
 
   /** A purchase paid online, recorded into the app's payments table. */
@@ -120,7 +120,7 @@ describe.each(LEGS)('dated money events — %s', (dialect, available) => {
     const provider = {
       refundStatus: async (ref: string) => {
         const known = refundsAt.get(ref)!;
-        return { ok: true as const, ref, paymentRef: `pi_${dialect}_${ref.split('_')[1]!}`, status: 'succeeded' as const, amount: known.amount, currency: 'EUR', failureMessage: null, ...(known.createdAt === undefined ? {} : { createdAt: known.createdAt }) };
+        return { ok: true as const, ref, paymentRef: `pi_${dialect}_${ref.split('_')[1]!}`, status: known.status ?? ('succeeded' as const), amount: known.amount, currency: 'EUR', failureMessage: null, ...(known.createdAt === undefined ? {} : { createdAt: known.createdAt }) };
       },
     };
     const app = {
@@ -183,6 +183,29 @@ describe.each(LEGS)('dated money events — %s', (dialect, available) => {
       await at('lost', opened + 2 * 86_400_000);
       const back = (await eventsOf(n)).filter((event) => event.kind === 'refund' || event.kind === 'dispute_lost').map((event) => [event.kind, event.amount]);
       expect(back).toEqual([['refund', Number(given)], ...(rest === null ? [] : [['dispute_lost', rest]])]);
+    }
+  });
+
+  it.skipIf(!available)('says what the bank took besides, once a refund on its way as the dispute was lost has failed', async () => {
+    for (const [given, rest] of [['15.00', 25], ['40.00', null]] as const) {
+      const attempt = await paid();
+      const opened = Date.UTC(2026, 4, 2, 8);
+      const closed = opened + 2 * 86_400_000;
+      const at = (status: 'open' | 'lost', when: number) => disputeEvent(deps, attempt, { type: status === 'open' ? 'charge.dispute.created' : 'charge.dispute.closed', occurredAt: when, dispute: { status, amount: '40.00', currency: 'EUR', openedAt: opened } });
+      await at('open', opened);
+      const ref = `re_${String(n)}_waits`;
+      refundsAt.set(ref, { amount: given, createdAt: opened + 86_400_000, status: 'pending' });
+      await refundEvent(deps, { provider: 'fakepay', mode: 'live', refundRef: ref });
+      await at('lost', closed);
+      const back = async () => (await eventsOf(n)).filter((event) => event.kind !== 'dispute_opened').map((event) => [event.kind, event.amount, event.at]);
+      const first = rest === null ? [] : [['dispute_lost', rest, closed]];
+      expect(await back()).toEqual(first);
+      refundsAt.set(ref, { ...refundsAt.get(ref)!, status: 'failed' });
+      await refundEvent(deps, { provider: 'fakepay', mode: 'live', refundRef: ref });
+      expect(await back()).toEqual([...first, ['dispute_lost', Number(given), closed]]);
+      // The record's own total is all that went back.
+      const [row] = await h.rows(`select refunded from ${h.real('payments')} where payment_ref = '${attempt.id}'`);
+      expect(Number(row!['refunded'])).toBe(40);
     }
   });
 

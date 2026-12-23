@@ -64,10 +64,10 @@ describe.each(META_ENGINES)('what moved, meta store on $name', ({ available, mak
   const told = async (id: string) => (await moved(id)).map((one) => [one.way, one.because, one.amount, one.at]);
   const ask = (id: string, amount: string, key: string) => requestRefund(deps, { attemptId: id, amount, key: `${id}:${key}`, reason: 'other', note: null, requestedBy: null });
   /** Given back in the payment service's own pages: how a seller settles a dispute. */
-  const settle = async (id: string, amount: string) => {
+  const settle = async (id: string, amount: string, status: RefundState['status'] = 'succeeded') => {
     n += 1;
     const ref = `re_there_${String(n)}`;
-    there.set(ref, { ok: true, ref, paymentRef: (await paymentAttemptsRepo(handle.meta).byId(id))!.paymentRef!, status: 'succeeded', amount, currency: 'EUR', failureMessage: null } as RefundState);
+    there.set(ref, { ok: true, ref, paymentRef: (await paymentAttemptsRepo(handle.meta).byId(id))!.paymentRef!, status, amount, currency: 'EUR', failureMessage: null } as RefundState);
     await refundEvent(deps, { provider: 'fakepay', mode: 'live', refundRef: ref });
   };
   const dispute = async (id: string, at: number, status: 'open' | 'won' | 'lost', amount = '40.00', currency = 'EUR') => {
@@ -144,6 +144,33 @@ describe.each(META_ENGINES)('what moved, meta store on $name', ({ available, mak
     await settle(settled.id, '40.00');
     await dispute(settled.id, MARCH + 5 * DAY, 'lost');
     expect(await told(settled.id)).toEqual([['back', 'refund', '40.00', MARCH + 4 * DAY]]);
+  });
+
+  it.skipIf(!available)('has all the bank took when a refund on its way as the dispute was lost is refused afterwards', async () => {
+    for (const [given, rest] of [['15.00', '25.00'], ['40.00', null]] as const) {
+      const { id } = await paid();
+      await dispute(id, MARCH + DAY, 'open');
+      clock = MARCH + 2 * DAY;
+      await settle(id, given, 'pending');
+      const [waits] = await refundsRepo(handle.meta).forAttempt(id);
+      clock = MARCH + 10 * DAY;
+      await dispute(id, MARCH + 10 * DAY, 'lost');
+      const first = rest === null ? [] : [['back', 'dispute', rest, MARCH + 10 * DAY]];
+      expect(await told(id)).toEqual(first);
+      clock = MARCH + 14 * DAY;
+      there.set(waits!.providerRefundId!, { ...there.get(waits!.providerRefundId!)!, status: 'failed', failureMessage: 'Disputed.' } as RefundState);
+      // Heard of twice: written down once.
+      for (let i = 0; i < 2; i += 1) await refundEvent(deps, { provider: 'fakepay', mode: 'live', refundRef: waits!.providerRefundId! });
+      const all = [...first, ['back', 'dispute', given, MARCH + 10 * DAY]];
+      expect((await told(id)).sort()).toEqual([...all].sort());
+      expect((await paymentAttemptsRepo(handle.meta).byId(id))!.refundCommitted).toMatch(/^40(\.0+)?$/);
+      // Won after all: every part of it is here again, on the day of the second word.
+      clock = MARCH + 31 * DAY;
+      await dispute(id, MARCH + 30 * DAY, 'won');
+      expect((await told(id)).sort()).toEqual([...all, ...all.map(([, , amount]) => ['returned', 'dispute', amount, MARCH + 30 * DAY])].sort());
+      expect((await paymentAttemptsRepo(handle.meta).byId(id))!.refundCommitted).toMatch(/^0(\.0+)?$/);
+      expect(new Set((await moved(id)).map((one) => one.ref)).size).toBe(all.length * 2);
+    }
   });
 
   it.skipIf(!available)("keeps a bank's money in the currency it was taken in", async () => {

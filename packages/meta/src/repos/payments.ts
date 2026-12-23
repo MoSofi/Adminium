@@ -232,6 +232,8 @@ export interface PaymentAttempt {
   disputeCheck: AttemptCheck | null;
   /** What is asked again by itself once the bank has decided the dispute. */
   owedWaits: AttemptWait[];
+  /** What the bank took with the dispute it decided last against the shop; null before one, or where nobody said. */
+  disputeTook: DisputeTook | null;
   /** A keyed hash of the address a public checkout started from, until the breakers' window is over; null otherwise. */
   startAddress: string | null;
   /** A payment on a card reader at the counter (0092), or null for a pay page's. */
@@ -272,6 +274,19 @@ export interface AttemptProblem {
   due?: number;
   /** The bank has the money while it decides a dispute (`REFUND_OWED`): what is owed after that is asked for by itself. */
   waits?: true;
+}
+
+/** All that a lost dispute took, refunds that were a part of it included. */
+export interface DisputeTook {
+  /** The dispute, by its own moment (`dispute.at`). */
+  dispute: number;
+  amount: string;
+  currency: string;
+  /** Refunds made from here on, up to `until`, were a part of it. */
+  since: number;
+  until: number;
+  /** The day the bank decided. */
+  closedAt: number;
 }
 
 /** A job that waits for the bank to decide a dispute, and how much it gives back. */
@@ -377,6 +392,7 @@ function decodeAttempt(row: Selectable<AdminiumPaymentAttemptsTable>): PaymentAt
         : null,
     disputeCheck: disputeCheckHolds(row) ? { at: Number(row.disputeCheckedAt), by: row.disputeCheckedBy ?? null, note: row.disputeCheckNote ?? null } : null,
     owedWaits: readJsonOrNull<AttemptWait[]>(row.owedWaits ?? null) ?? [],
+    disputeTook: readJsonOrNull<DisputeTook>(row.disputeTook ?? null),
     startAddress: row.startAddress ?? null,
     // `recur`: the column holds eight characters.
     subscription: row.channel === 'recur',
@@ -664,6 +680,11 @@ export function paymentAttemptsRepo(meta: MetaDb) {
     /** What is asked again once the bank has decided. Written as the payment's one writer (`holding`). */
     async setOwedWaits(id: string, waits: readonly AttemptWait[]): Promise<void> {
       await db.updateTable('adminium_payment_attempts').set({ owedWaits: waits.length === 0 ? null : packJson(waits) }).where('id', '=', id).execute();
+    },
+
+    /** What the bank took with a lost dispute. Written as the payment's one writer (`holding`). */
+    async setDisputeTook(id: string, took: DisputeTook): Promise<void> {
+      await db.updateTable('adminium_payment_attempts').set({ disputeTook: packJson(took) }).where('id', '=', id).execute();
     },
 
     /** Payments with something to ask again, whose dispute was closed at or after `since`. */

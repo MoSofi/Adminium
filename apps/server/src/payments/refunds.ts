@@ -148,6 +148,7 @@ import type { SubscriptionLookup } from './subscription-providers.js';
 import type { TerminalLookup } from './terminals.js';
 import { followDocumentStatus } from './document-status.js';
 import { writeCreditNotes } from './credit-notes.js';
+import { disputeKeyOf, isOfDispute, moreKeyOf } from './dispute-rows.js';
 import { writeMoneyEvents } from './money-events.js';
 import type { RecordDeps } from './record-deps.js';
 import { saidForLog } from './said.js';
@@ -530,9 +531,11 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
   const over = to === 'failed' || to === 'cancelled';
   let moved: boolean;
   let looked = false;
+  let more: RefundRow | null = null;
   try {
     const failed = over && refund.attemptId !== null ? await failIn(deps, refund, refund.attemptId, to, patch, at) : null;
     looked = failed?.looked === true;
+    more = failed?.more ?? null;
     moved = failed?.moved ?? (await refunds.move(refund.id, to, patch, at));
   } catch (error) {
     // Another row holds this provider refund already (an event recorded it while this answer was lost).
@@ -545,6 +548,7 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
   if (over && !looked && deps.refusalTold !== true) await tellRefundFailed(deps, now).catch(() => undefined);
   if (!over && refund.state === 'requested' && givesBackByItself(refund)) await tellGivenByItself(deps, now).catch(() => undefined);
   if (refund.attemptId !== null && (to === 'succeeded' || refund.state === 'succeeded')) await followOrRetry(deps, refund.id, refund.attemptId);
+  if (more !== null) await tookMoreFollows(deps, more);
   if (refund.attemptId !== null && over) {
     // Where it was never done, the record says nothing of it; the charge holds that money again all the same.
     const attempt = await paymentAttemptsRepo(deps.meta).byId(refund.attemptId);
@@ -561,12 +565,13 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
  * it or all. A refund that had been done comes back out of the record after
  * this. Null when its payment is gone.
  */
-function failIn(deps: RefundDeps, refund: RefundRow, attemptId: string, to: 'failed' | 'cancelled', patch: { providerRefundId?: string; failureMessage?: string | null }, at: number): Promise<{ moved: boolean; looked: boolean } | null> {
+function failIn(deps: RefundDeps, refund: RefundRow, attemptId: string, to: 'failed' | 'cancelled', patch: { providerRefundId?: string; failureMessage?: string | null }, at: number): Promise<{ moved: boolean; looked: boolean; more: RefundRow | null } | null> {
   return asAttemptWriter(deps.meta, attemptId, async (held, attempt) => {
-    if (!(await refundsRepo(held).move(refund.id, to, patch, at))) return { moved: false, looked: false };
+    if (!(await refundsRepo(held).move(refund.id, to, patch, at))) return { moved: false, looked: false, more: null };
     await moveHold(held, attemptId, `-${refund.amount}`, at);
+    const more = await bankTookMore(held, attemptId, refund, at);
     const looked = await deps.onMoneyMoved?.(attempt, { held, refund: { ...refund, state: to, updatedAt: at } });
-    return { moved: true, looked: looked === true };
+    return { moved: true, looked: looked === true, more };
   });
 }
 
@@ -594,8 +599,16 @@ async function mergeInto(deps: RefundDeps, twin: RefundRow, providerRefundId: st
   const at = nowOf(deps);
   const refunds = refundsRepo(deps.meta);
   const holder = await refunds.byProviderId(twin.provider, twin.mode, providerRefundId);
-  if (await refunds.move(twin.id, 'cancelled', { failureMessage: 'The same refund as one already recorded: counted once.' }, at)) {
-    if (twin.attemptId !== null) await moveHold(deps.meta, twin.attemptId, `-${twin.amount}`, at);
+  const closed = { failureMessage: 'The same refund as one already recorded: counted once.' };
+  const { attemptId } = twin;
+  if (attemptId === null) await refunds.move(twin.id, 'cancelled', closed, at);
+  else {
+    const more = await asAttemptWriter(deps.meta, attemptId, async (held) => {
+      if (!(await refundsRepo(held).move(twin.id, 'cancelled', closed, at))) return null;
+      await moveHold(held, attemptId, `-${twin.amount}`, at);
+      return bankTookMore(held, attemptId, twin, at);
+    });
+    if (more !== null) await tookMoreFollows(deps, more);
   }
   deps.log?.warn({ refund: twin.id, holder: holder?.id ?? null }, 'refund answered with an id another row holds; counted once');
   return holder ?? (await refunds.byId(twin.id)) ?? twin;
@@ -968,9 +981,56 @@ function openedAtOf(said: PaymentDispute | null | undefined): number | null {
   return typeof at === 'number' && Number.isFinite(at) && at > 0 ? at : null;
 }
 
-/** The key of the refund row a lost dispute makes: one per dispute, by when it started. */
-export function disputeKeyOf(attempt: { id: string; dispute: NonNullable<PaymentAttempt['dispute']> }): string {
-  return `dispute:${attempt.id}:${String(attempt.dispute.at)}`.slice(0, 80);
+const standing = (row: Pick<RefundRow, 'state'>): boolean => row.state !== 'failed' && row.state !== 'cancelled';
+
+/**
+ * A refund that was on its way as a dispute was lost counted as part of what
+ * the bank took (`disputeLost`). It failed after all, so the bank's own money
+ * was that much more: written down now as a further row of the dispute, on
+ * the day the bank decided. Under the payment's one writer.
+ */
+async function bankTookMore(held: MetaDb, attemptId: string, failed: RefundRow, at: number): Promise<RefundRow | null> {
+  const attempt = await paymentAttemptsRepo(held).byId(attemptId);
+  const took = attempt?.disputeTook ?? null;
+  if (attempt === null || took === null || attempt.paymentRef === null || attempt.dispute?.outcome !== 'lost' || attempt.dispute.at !== took.dispute) return null;
+  if (took.currency !== (attempt.takenCurrency ?? attempt.currency)) return null;
+  const refunds = refundsRepo(held);
+  const lost = { id: attempt.id, dispute: attempt.dispute };
+  const counted = (await refunds.forAttempt(attemptId)).filter((row) => standing(row) && row.currency === took.currency && (isOfDispute(row, lost) || (row.source !== 'dispute' && row.createdAt >= took.since && row.createdAt <= took.until)));
+  const amount = subtractAmounts(took.amount, sumAmounts(counted.map((row) => row.amount)), currencyScale(took.currency));
+  if (amount === null || compareAmounts(amount, '0') !== 1) return null;
+  const made = await refunds.create(
+    {
+      attemptId,
+      paymentId: null,
+      provider: attempt.provider,
+      mode: attempt.mode,
+      paymentRef: attempt.paymentRef,
+      amount,
+      currency: took.currency,
+      reason: 'other',
+      note: null,
+      idempotencyKey: moreKeyOf(took.dispute, failed.id),
+      source: 'dispute',
+      requestedBy: null,
+      state: 'succeeded',
+      occurredAt: took.closedAt,
+    },
+    at,
+  );
+  if (!made.fresh) return null;
+  await moveHold(held, attemptId, amount, at, true);
+  return made.refund;
+}
+
+/** What the bank took besides, told and written to the record. */
+async function tookMoreFollows(deps: RefundDeps, more: RefundRow): Promise<void> {
+  const attempt = await paymentAttemptsRepo(deps.meta).byId(more.attemptId!);
+  if (attempt === null) return;
+  // Where refunds were to be all of it, the loss was told with the whole sum already.
+  const own = attempt.dispute === null ? null : await refundsRepo(deps.meta).byKey(disputeKeyOf({ id: attempt.id, dispute: attempt.dispute }));
+  if (own !== null) await tellDisputeLost(deps, attempt, { amount: more.amount, currency: more.currency, about: more.idempotencyKey }).catch(() => undefined);
+  await followOrRetry(deps, more.id, attempt.id);
 }
 
 /**
@@ -1007,6 +1067,7 @@ async function disputeLost(deps: DisputeDeps, lostOn: PaymentAttempt, said: Paym
     const covered = (await heldRefunds.forAttempt(attempt.id)).filter(
       (row) => row.source !== 'dispute' && row.currency === currency && row.createdAt >= since && row.state !== 'failed' && row.state !== 'cancelled',
     );
+    await paymentAttemptsRepo(held).setDisputeTook(attempt.id, { dispute: attempt.dispute.at, amount: disputed, currency, since, until: at, closedAt: attempt.dispute.closedAt ?? at });
     const amount = covered.reduce<string | null>((left, row) => (left === null ? null : subtractAmounts(left, row.amount, scale)), disputed) ?? disputed;
     if (compareAmounts(amount, '0') !== 1) return { kind: 'covered', key } as const;
     // Owed, and seen to by a person, who may have paid it another way: with the bank's, the customer has it twice.
@@ -1051,8 +1112,8 @@ async function disputeLost(deps: DisputeDeps, lostOn: PaymentAttempt, said: Paym
 /**
  * A dispute recorded lost, then won (the provider read a chargeback being
  * filed as lost; the bank then decided for the seller): the money came back.
- * Its row is undone the way a refund done and then failed is: it fails, what
- * it held is given back, and the record follows. A refund the provider
+ * Its rows are undone the way a refund done and then failed is: they fail, what
+ * they held is given back, and the record follows. A refund the provider
  * reported that the row had taken on (a seller's settling refund) happened,
  * and stays.
  */
@@ -1061,16 +1122,21 @@ async function disputeWon(deps: DisputeDeps, wonOn: PaymentAttempt): Promise<voi
   const undone = await asAttemptWriter(deps.meta, wonOn.id, async (held, attempt) => {
     if (attempt.dispute === null || attempt.dispute.state !== 'closed' || attempt.dispute.outcome !== 'won') return null;
     const heldRefunds = refundsRepo(held);
-    const row = await heldRefunds.byKey(disputeKeyOf({ ...attempt, dispute: attempt.dispute }));
-    if (row === null || row.source !== 'dispute' || row.state !== 'succeeded' || row.providerRefundId !== null) return null;
-    if (!(await heldRefunds.move(row.id, 'failed', { failureMessage: 'The dispute was won: the money came back.' }, at))) return null;
-    // A row in another currency held nothing.
-    if (row.problemCode !== 'CURRENCY_DIFFERS') await moveHold(held, attempt.id, `-${row.amount}`, at);
-    await deps.onMoneyMoved?.(attempt, { held, refund: { ...row, state: 'failed', updatedAt: at } });
-    return row;
+    const won = { id: attempt.id, dispute: attempt.dispute };
+    const undone: RefundRow[] = [];
+    for (const row of await heldRefunds.forAttempt(attempt.id)) {
+      if (!isOfDispute(row, won) || row.state !== 'succeeded' || row.providerRefundId !== null) continue;
+      if (!(await heldRefunds.move(row.id, 'failed', { failureMessage: 'The dispute was won: the money came back.' }, at))) continue;
+      // A row in another currency held nothing.
+      if (row.problemCode !== 'CURRENCY_DIFFERS') await moveHold(held, attempt.id, `-${row.amount}`, at);
+      undone.push(row);
+    }
+    // Heard once all of it is here again: what is owed of it is worked out from the whole.
+    for (const row of undone) await deps.onMoneyMoved?.(attempt, { held, refund: { ...row, state: 'failed', updatedAt: at } });
+    return undone;
   });
-  if (undone === null) return;
-  await recordFollowsDispute(deps, undone.id, wonOn.id);
+  if (undone === null || undone.length === 0) return;
+  for (const row of undone) await recordFollowsDispute(deps, row.id, wonOn.id);
   await moneyMoved(deps, wonOn);
 }
 
