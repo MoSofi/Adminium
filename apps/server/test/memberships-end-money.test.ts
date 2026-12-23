@@ -9,13 +9,14 @@
  * 30.00 was paid on the 10th, by a member who asked to start at once. Withdrawn
  * from two days later, 28.06 is owed.
  */
-import { notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRepo, type PaymentAttempt } from '@adminium/meta';
+import { subtractAmounts } from '@adminium/add-on-contracts';
+import { notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, sumAmounts, usersRepo, type PaymentAttempt } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
 import { configureEmailRuntime, resetEmailRuntime } from '../src/email/send.js';
 import { cancelAtEnd, withdraw } from '../src/memberships/actions.js';
-import { everPaid, giveBackAtEnd, givePauseFeeBack, registerPauseFeeJob, withdrawnChargePaid } from '../src/memberships/give-back.js';
+import { everPaid, giveBackAtEnd, givePauseFeeBack, MEMBERSHIPS_PAUSE_FEE_JOB, registerPauseFeeJob, withdrawnChargePaid } from '../src/memberships/give-back.js';
 import { bankDecides, disputeMoved, serviceSaid } from '../src/payments/owed.js';
 import { runMembershipsDaily } from '../src/memberships/daily.js';
 import { linkPeriodPaid } from '../src/memberships/link.js';
@@ -29,7 +30,7 @@ import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/w
 import { decideRequest, recordLetter } from '../src/memberships/requests.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { attemptFlag } from '../src/routes/payments/activity.js';
-import { disputeEvent, owedLeft, refundEvent, requestRefund, settleRefund, SUM_CHANGED, type StillToGive } from '../src/payments/refunds.js';
+import { disputeEvent, owedLeft, refundEvent, refundsSaid, requestRefund, settleRefund, SUM_CHANGED, type StillToGive } from '../src/payments/refunds.js';
 import { runPaymentWatch } from '../src/payments/watch.js';
 import { META_ENGINES } from './meta-dialects.js';
 import { makeWorld, type World } from './memberships-world.helpers.js';
@@ -51,21 +52,31 @@ for (const engine of META_ENGINES) {
     /** Refunds made in the service's own dashboard. */
     const abroad = new Map<string, { amount: string; paymentRef: string }>();
 
+    /** Whether the service says what it gave back of a payment. */
+    let says: boolean;
+    /** What it gave back of each payment, by its own books. */
+    const books = new Map<string, { amount: string; paymentRef: string }>();
     const service = {
-      refund: async (input: { amount: string; currency: string }) => {
+      refund: async (input: { amount: string; currency: string; paymentRef: string }) => {
         sent.push(input.amount);
         const answer = answers.shift() ?? 'succeeded';
         if (answer === false) return { ok: false, code: 'REFUND_REFUSED', message: 'no', providerMessage: 'Not possible for this payment.', retryable: false };
         const ref = `re_${w.connectionId}_${String((count += 1))}`;
         states.set(ref, answer);
+        books.set(ref, { amount: input.amount, paymentRef: input.paymentRef });
         return { ref, status: answer, failureMessage: null, amount: input.amount, currency: input.currency, paymentRef: 'x', createdAt: null };
       },
       refundStatus: async (ref: string) => ({ ref, status: states.get(ref), failureMessage: null, amount: abroad.get(ref)?.amount ?? '0', currency: 'EUR', paymentRef: abroad.get(ref)?.paymentRef ?? 'x', createdAt: null }),
+      refundedOf: async (paymentRef: string) => {
+        if (!says) return { ok: false, code: 'PROVIDER_UNREACHABLE', message: 'away', retryable: true };
+        const all = [...books, ...abroad].filter(([ref, one]) => one.paymentRef === paymentRef && states.get(ref) !== 'failed').map(([, one]) => one.amount);
+        return { amount: subtractAmounts(sumAmounts(all), '0', 2)!, currency: 'EUR' };
+      },
     };
     /** What was queued as money moved. */
     let queued: { kind: string; payload: Record<string, unknown> }[];
     const refunds = () => ({ meta: w.meta, sources: w.deps().sources, now: () => w.clock.now, notices: { meta: w.meta, now: () => w.clock.now }, providerFor: async () => ({ ok: true, provider: service }), subscriptionFor: async () => ({ ok: true, provider: service }), onMoneyMoved: async (attempt: PaymentAttempt, failing?: unknown) => { if (failing !== undefined) return heardRefundFailed(attempt, failing as never); const enqueue = async (job: unknown) => void queued.push(job as never); await periodMoneyMoved({ meta: w.meta, enqueue }, attempt); await disputeMoved({ meta: w.meta, notices: { meta: w.meta, now: () => w.clock.now }, now: () => w.clock.now, enqueue }, attempt.id); } }) as never;
-    const money = () => ({ ...w.deps(), refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) => membershipRefund(refunds(), { attemptId, amount, key, note: 'w', requestedBy: null, byMember: true, still }) });
+    const money = () => ({ ...w.deps(), refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) => membershipRefund(refunds(), { attemptId, amount, key, note: 'w', requestedBy: null, byMember: true, still }), heard: async (attemptId: string) => refundsSaid(refunds(), attemptId) });
     const settle = (id: string) => settleMembership({ ...w.deps(), withdrawnCharge: (attemptId: string) => withdrawnChargePaid(money(), attemptId) }, id);
 
     const open = async (fresh = false) => {
@@ -74,6 +85,7 @@ for (const engine of META_ENGINES) {
       answers = [];
       queued = [];
       states = new Map();
+      says = true;
       const person = await usersRepo(w.meta).create({ email: `sum-${w.connectionId.toLowerCase()}@adminium.test`, name: 'Mara', status: 'active' });
       await rolesRepo(w.meta).assignToUser(person.id, (await rolesRepo(w.meta).findBySlug('super-admin'))!.id);
       owner = person.id;
@@ -405,7 +417,7 @@ for (const engine of META_ENGINES) {
     });
 
     it('the decision mail names the sum that goes back, not the one asked for', async () => {
-      const out = await decidedAfter(async (_member, id) => staff(id, '25.00'));
+      const out = await decidedAfter(async (_member, id) => staff(id, '25.00').then(() => later(60_000)));
       expect(out.sent).toEqual(['5.00']);
       expect(out.text).toContain('We refund €5.00');
     });
@@ -477,6 +489,213 @@ for (const engine of META_ENGINES) {
     };
     const owedNotes = async () => (await bodies()).filter((one) => one.startsWith('A refund is owed'));
 
+    it.each(['cancelled', 'pause fee', 'withdrawal'] as const)('%s: refused and marked, then the dispute lost and won after all: owed again, and told again', async (kind) => {
+      await open(true);
+      const { member, id } = await joined();
+      await real(id);
+      later(2 * DAY_MS);
+      answers = [false];
+      if (kind === 'cancelled') await giveAutoRefund(refunds(), id);
+      else if (kind === 'pause fee') await givePauseFeeBack(money(), { connectionId: w.connectionId, appKey: 'studio', mode: 'live' }, { id: 'pause-1', fee: '5.00', currency: 'EUR' }, id);
+      else await leave(member);
+      const first = await mark(id);
+      expect(first).toBe(kind === 'cancelled' ? '30.00' : kind === 'pause fee' ? '5.00' : '28.06');
+      later(DAY_MS);
+      await dispute(id, 'open');
+      later(DAY_MS);
+      await dispute(id, 'lost', '30.00');
+      await waited();
+      expect(await mark(id)).toBeNull();
+      const before = (await owedNotes()).length;
+      later(20 * DAY_MS);
+      await dispute(id, 'won');
+      for (let n = 0; n < 7; n += 1) {
+        later(DAY_MS);
+        await waited();
+        await looks();
+        await watch();
+        await hourly();
+      }
+      expect([await mark(id), (await owedNotes()).length, sent]).toEqual([first, before + 1, [first]]);
+    });
+
+    it('a pause fee that was given back, and whose refund fails days later, is told as owed', async () => {
+      await open(true);
+      const { id } = await joined();
+      await real(id);
+      later(DAY_MS);
+      answers = ['pending'];
+      expect(await givePauseFeeBack(money(), { connectionId: w.connectionId, appKey: 'studio', mode: 'live' }, { id: 'pause-1', fee: '5.00', currency: 'EUR' }, id)).toBe('asked');
+      later(DAY_MS);
+      await fails((await refundsRepo(w.meta).forAttempt(id))[0]!.id);
+      await looks();
+      for (const job of await w.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', MEMBERSHIPS_PAUSE_FEE_JOB).execute()) queued.push({ kind: job.kind, payload: typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload } as never);
+      await waited();
+      expect([await mark(id), (await owedNotes()).length, sent]).toEqual(['5.00', 1, ['5.00']]);
+    });
+
+    /** What a failed refund has looked at again for a cancelled order, as the worker runs it. */
+    const again = async () => {
+      await looks();
+      for (const job of await w.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', 'payments.auto-refund').execute()) queued.push({ kind: job.kind, payload: typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload } as never);
+      await waited();
+    };
+
+    it('a cancelled order, given back beside a refund of staff’s that fails later: the rest is told as owed', async () => {
+      await open(true);
+      const { id } = await joined();
+      await real(id);
+      later(DAY_MS);
+      answers = ['pending'];
+      const part = await staff(id, '10.00');
+      later(DAY_MS);
+      expect(await giveAutoRefund(refunds(), id)).toBe('refunded');
+      later(DAY_MS);
+      await fails(part.id);
+      await again();
+      expect([sent, await mark(id), (await owedNotes()).length]).toEqual([['10.00', '20.00'], '10.00', 1]);
+    });
+
+    it('marked for less than is owed since another refund failed: the mark is put right, and told again', async () => {
+      await open(true);
+      const { id } = await joined();
+      await real(id);
+      later(DAY_MS);
+      answers = ['pending', false, 'pending'];
+      const first = await staff(id, '7.00');
+      later(DAY_MS);
+      expect(await giveAutoRefund(refunds(), id)).toBe('refused');
+      expect(await mark(id)).toBe('23.00');
+      later(DAY_MS);
+      await staff(id, '23.00');
+      later(DAY_MS);
+      await fails(first.id);
+      await again();
+      expect([await owedLeft(w.meta, await charge(id)), (await owedNotes()).length]).toEqual(['7.00', 2]);
+      expect((await charge(id)).problem!.message).toContain('7.00 EUR');
+    });
+
+    it('a pause fee asked for late: the service says first what it gave back, and where it cannot, a person is told', async () => {
+      for (const [can, abroadToo, answer, left] of [[true, false, 'asked', null], [true, true, 'nothing', null], [false, false, 'owed', '5.00']] as const) {
+        await open(true);
+        const { id } = await joined();
+        await real(id);
+        const since = w.clock.now;
+        later(HOUR);
+        says = can;
+        if (abroadToo) {
+          abroad.set(`re_fee_${w.connectionId}`, { amount: '5.00', paymentRef: (await charge(id)).paymentRef! });
+          states.set(`re_fee_${w.connectionId}`, 'succeeded');
+        }
+        expect(await givePauseFeeBack(money(), { connectionId: w.connectionId, appKey: 'studio', mode: 'live' }, { id: 'pause-1', fee: '5.00', currency: 'EUR' }, id, { since })).toBe(answer);
+        expect([sent, await mark(id)]).toEqual([answer === 'asked' ? ['5.00'] : [], left]);
+        if (left !== null) expect((await owedNotes())[0]).toContain('did not send it by itself');
+        await w.close();
+      }
+      await open(true);
+    });
+
+    it('a refund the service had spoken of, heard of after what is left was marked: it takes nothing off the mark', async () => {
+      await open(true);
+      const { id } = await joined();
+      await real(id);
+      later(DAY_MS);
+      const ref = `re_spoken_${w.connectionId}`;
+      abroad.set(ref, { amount: '12.00', paymentRef: (await charge(id)).paymentRef! });
+      states.set(ref, 'succeeded');
+      answers = [false];
+      let tick = 0;
+      expect(await giveAutoRefund({ ...(refunds() as object), now: () => w.clock.now + (tick += 1) } as never, id)).toBe('refused');
+      expect([sent, await mark(id)]).toEqual([['18.00'], '18.00']);
+      later(HOUR);
+      await refundEvent(refunds(), { provider: 'stripe', mode: 'live', refundRef: ref });
+      expect([await owedLeft(w.meta, await charge(id)), (await charge(id)).owedGiven]).toEqual(['18.00', []]);
+    });
+
+    it('a cancelled order covered by a refund of staff’s that fails later is told as owed; one ticked off is owed only what failed', async () => {
+      await open(true);
+      const { id } = await joined();
+      await real(id);
+      later(DAY_MS);
+      answers = ['pending'];
+      const all = await staff(id, '30.00');
+      later(DAY_MS);
+      expect(await giveAutoRefund(refunds(), id)).toBe('nothing');
+      later(DAY_MS);
+      await fails(all.id);
+      await again();
+      expect([await mark(id), (await owedNotes()).length]).toEqual(['30.00', 1]);
+      // Some of it by a refund on its way, and the rest ticked off as paid another way.
+      later(DAY_MS);
+      answers = ['pending'];
+      const part = await staff(id, '12.00');
+      later(DAY_MS);
+      await paymentAttemptsRepo(w.meta).check(id, owner, 'paid by transfer', w.clock.now);
+      later(DAY_MS);
+      await fails(part.id);
+      await again();
+      expect([await mark(id), (await charge(id)).owedGiven, (await owedNotes()).length]).toEqual(['12.00', [{ amount: '18.00', at: expect.any(Number), how: 'checked' }], 2]);
+    });
+
+    it('a dispute settled by a refund and lost, the refund fails, and the end is heard again: the bank took it once', async () => {
+      await open(true);
+      const { id } = await joined();
+      await real(id);
+      later(DAY_MS);
+      await dispute(id, 'open');
+      const ref = `re_settled_${w.connectionId}`;
+      const heard = async (status: string) => {
+        later(DAY_MS);
+        abroad.set(ref, { amount: '30.00', paymentRef: (await charge(id)).paymentRef! });
+        states.set(ref, status);
+        await refundEvent(refunds(), { provider: 'stripe', mode: 'live', refundRef: ref });
+      };
+      await heard('pending');
+      later(DAY_MS);
+      await dispute(id, 'lost', '30.00');
+      await heard('failed');
+      later(HOUR);
+      await dispute(id, 'lost', '30.00');
+      expect(await given(id)).toBe(30);
+    });
+
+    it('a dispute closed with no word of its outcome, staff end it the next day and refund it by hand: given once', async () => {
+      await open(true);
+      const { member, id } = await joined();
+      await real(id);
+      later(DAY_MS);
+      await dispute(id, 'open');
+      later(DAY_MS);
+      await disputeEvent(refunds(), await charge(id), { type: 'charge.dispute.closed', occurredAt: w.clock.now, dispute: { status: 'closed', amount: '30.00', currency: 'EUR' } as never });
+      later(HOUR);
+      await cancelNow(money(), w.mapping, await w.get(member), '12.00');
+      later(HOUR);
+      await staff(id, '12.00');
+      await week(member, id);
+      expect(await given(id)).toBe(12);
+    });
+
+    it('paid at the desk, and the server stopped right after the withdrawal: the managers are told once', async () => {
+      await open(true);
+      w.planRow({ period: 'week' });
+      const started = await startMembership(w.deps(), w.request({ way: 'link', plan: w.plan({ interval: 'week' }), legal: { version: '1', acceptedAt: T0, earlyStart: false } }));
+      if (!started.ok) throw new Error('not started');
+      const member = started.membershipId;
+      const [due] = await w.repo().periodsOf(member);
+      expect(await deskPaid(w.deps(), w.mapping, await w.get(member), due!.id)).toEqual({ ok: true });
+      later(2 * DAY_MS);
+      await cancelNow(money(), w.mapping, await w.get(member), null);
+      later(DAY_MS);
+      await hourly();
+      expect(await told(), 'ended by staff with nothing to give').toEqual([]);
+      expect(await w.repo().withdrawEnded(member, 'contract', w.clock.now)).not.toBeNull();
+      for (let n = 0; n < 5; n += 1) {
+        later(HOUR);
+        await hourly();
+      }
+      expect(await told()).toHaveLength(1);
+    });
+
     it.each(['cancelled', 'withdrawn', 'pause fee'] as const)('%s during a dispute: sent by itself once it is won, also when nobody heard of that', async (kind) => {
       for (const heard of [true, false]) {
         await open(true);
@@ -504,7 +723,7 @@ for (const engine of META_ENGINES) {
           await watch();
         }
         await waited();
-        expect([sent, await mark(id), (await charge(id)).owedWaits, (await owedNotes()).length]).toEqual([[sum], null, [], 1]);
+        expect([sent, await mark(id), (await charge(id)).owedWaits.filter((one) => one.payload['person'] !== true), (await owedNotes()).length]).toEqual([[sum], null, [], 1]);
         // Never a second time.
         await watch();
         await waited();
@@ -628,19 +847,90 @@ for (const engine of META_ENGINES) {
       expect([sent, await mark(id)]).toEqual([[], null]);
     });
 
-    it.each(['the member withdrew', 'staff gave a sum'] as const)('%s, and the server stopped right after the end: the hourly run gives it back, once', async (who) => {
+    describe.each(['the member withdrew', 'staff gave a sum'] as const)('%s, and the server stopped right after the end', (who) => {
+      const owed = who === 'staff gave a sum' ? '12.00' : '28.06';
+      /** Ended, and nothing asked or marked. `kept`: with the moment of the withdrawal, as it is written now. */
+      const stopped = async (kept = true) => {
+        await open(true);
+        const { member, id } = await joined();
+        await real(id);
+        later(2 * DAY_MS);
+        const [period] = (await w.repo().periodsOf(member)).filter((one) => one.attemptId === id);
+        if (who === 'staff gave a sum') await w.repo().setEndRefund(period!.id, '12.00', w.clock.now);
+        const now = await w.get(member);
+        await w.repo().move(member, now.version, { status: 'ended', ...(who === 'staff gave a sum' ? {} : { withdrawal: 'contract' as const, withdrawnAt: kept ? w.clock.now : null }) }, w.clock.now);
+        later(HOUR);
+        return { member, id };
+      };
+
+      it('the hourly run gives it back, once, where the service says nothing was given yet', async () => {
+        const { member, id } = await stopped();
+        await hourly();
+        expect(sent).toEqual([owed]);
+        await week(member, id);
+        expect([sent.length, await mark(id), (await bodies()).filter((one) => one.startsWith('A refund is owed'))]).toEqual([1, null, []]);
+      });
+
+      it('staff gave it back by hand meanwhile: not given again, whatever the service says', async () => {
+        for (const can of [true, false]) {
+          const { member, id } = await stopped();
+          says = can;
+          await staff(id, owed);
+          await week(member, id);
+          expect([sent, await mark(id)]).toEqual([[owed], null]);
+          await w.close();
+        }
+        // A part of it: only the rest is sent.
+        const { member, id } = await stopped();
+        await staff(id, '10.00');
+        await week(member, id);
+        expect([sent, await mark(id)]).toEqual([['10.00', who === 'staff gave a sum' ? '2.00' : '18.06'], null]);
+      });
+
+      it('somebody gave it back at the service, and nobody here heard of it: the service says so', async () => {
+        const { member, id } = await stopped();
+        const ref = `re_unheard_${w.connectionId}`;
+        abroad.set(ref, { amount: '10.00', paymentRef: (await charge(id)).paymentRef! });
+        states.set(ref, 'succeeded');
+        await hourly();
+        const rest = who === 'staff gave a sum' ? '2.00' : '18.06';
+        expect(sent).toEqual([rest]);
+        expect((await charge(id)).owedGiven).toMatchObject([{ amount: '10.00', how: 'service' }]);
+        // Heard of after all: counted once.
+        await refundEvent(refunds(), { provider: 'stripe', mode: 'live', refundRef: ref });
+        expect((await charge(id)).owedGiven).toEqual([]);
+        await week(member, id);
+        expect([sent, await given(id), await mark(id)]).toEqual([[rest], Number(owed), null]);
+      });
+
+      it('the service cannot say: nothing is sent, and a person is told the sum, once', async () => {
+        const { member, id } = await stopped();
+        says = false;
+        await hourly();
+        await week(member, id);
+        expect([sent, await mark(id)]).toEqual([[], owed]);
+        const told = (await bodies()).filter((one) => one.startsWith('A refund is owed'));
+        expect(told).toHaveLength(1);
+        expect(told[0]).toContain('did not send it by itself');
+        expect(told[0]).not.toContain('did not give');
+        expect((await charge(id)).problem!.message).not.toContain('gave nothing back');
+      });
+    });
+
+    it('withdrawn from before the moment of a withdrawal was kept: what is left is told to a person, never sent', async () => {
+      for (const [by, left] of [[null, '28.06'], ['10.00', '18.06'], ['28.06', null]] as const) {
+        await open(true);
+        const { member, id } = await joined();
+        later(2 * DAY_MS);
+        const now = await w.get(member);
+        await w.repo().move(member, now.version, { status: 'ended', withdrawal: 'contract' }, w.clock.now);
+        later(HOUR);
+        if (by !== null) await staff(id, by);
+        await week(member, id);
+        expect([sent, await mark(id)]).toEqual([by === null ? [] : [by], left]);
+        await w.close();
+      }
       await open(true);
-      const { member, id } = await joined();
-      later(2 * DAY_MS);
-      const [period] = (await w.repo().periodsOf(member)).filter((one) => one.attemptId === id);
-      if (who === 'staff gave a sum') await w.repo().setEndRefund(period!.id, '12.00', w.clock.now);
-      const now = await w.get(member);
-      await w.repo().move(member, now.version, { status: 'ended', ...(who === 'staff gave a sum' ? {} : { withdrawal: 'contract' as const }) }, w.clock.now);
-      later(HOUR);
-      await hourly();
-      expect(sent).toEqual([who === 'staff gave a sum' ? '12.00' : '28.06']);
-      await week(member, id);
-      expect([sent.length, await mark(id)]).toEqual([1, null]);
     });
 
     it('a refund accepted for a later day is given on that day, also where staff ended the membership before it', async () => {
@@ -658,6 +948,27 @@ for (const engine of META_ENGINES) {
       await hourly();
       await week(member, id);
       expect([sent, await mark(id)]).toEqual([['12.00'], null]);
+    });
+
+    it('a refund accepted for a later day, and staff end it before with less: what is missing is told to a person on that day', async () => {
+      for (const [by, left] of [['5.00', '7.00'], ['12.00', null], ['20.00', null]] as const) {
+        await open(true);
+        const { member, id } = await joined();
+        await real(id);
+        later(DAY_MS);
+        const deciding = { ...money(), crypto };
+        await recordLetter(deciding, w.mapping, await w.get(member), { receivedAt: w.clock.now, kind: 'extraordinary', reason: 'A long illness.', endsOn: '2027-01-20', locale: 'en_US' });
+        const [asked] = await w.repo().cancelRequestsOf(w.table(), { open: true });
+        await decideRequest(deciding, asked!, { accept: true, end: 'asked', refund: '12.00' }, owner);
+        later(DAY_MS);
+        await cancelNow(money(), w.mapping, await w.get(member), by);
+        w.clock.now = Date.UTC(2027, 0, 21, 9);
+        await hourly();
+        await week(member, id);
+        expect([sent, await mark(id), (await bodies()).filter((one) => one.startsWith('A refund is owed')).length]).toEqual([[by], left, left === null ? 0 : 1]);
+        await w.close();
+      }
+      await open(true);
     });
 
     it('staff’s refund that comes after the member’s withdrawal is on record gives nothing', async () => {
@@ -835,9 +1146,10 @@ for (const engine of META_ENGINES) {
       await cancelNow(money(), w.mapping, await w.get(member), '12.00');
       await paymentAttemptsRepo(w.meta).check(id, owner, 'paid by transfer', w.clock.now);
       expect(await leavesLater(member)).toEqual({ ok: true, refund: '16.06', pending: false });
-      expect(await charge(id)).toMatchObject({ check: null, problem: { amount: '16.06', settled: '12.00' } });
+      expect(await charge(id)).toMatchObject({ problem: null, owedGiven: [{ amount: '12.00', how: 'checked' }] });
       await week(member, id);
-      expect(await mark(id)).toBe('16.06');
+      // The rest is really asked for.
+      expect([sent, await mark(id)]).toEqual([['12.00', '16.06'], null]);
     });
 
     it('all of it paid another way for the end: nothing more, and nobody is told again', async () => {

@@ -580,7 +580,8 @@ describe.each(MODELS)('an automatic refund the service does not give — %s, the
     registerAutoRefundHandler({ registerJobHandler: (_kind: string, _schema: unknown, fn: never) => (run = fn) } as never, deps as never);
     expect(await run!(asked[0]!.payload, { attempt: 1, maxAttempts: 20 })).toEqual({ outcome: 'refunded' });
     const now = await byId(id);
-    expect([now.problem, now.owedWaits, Number(now.refundCommitted)]).toEqual([null, [], 12]);
+    // Given; should it fail later, or the bank take it back, it is a person's.
+    expect([now.problem, now.owedWaits.map((one) => one.payload), Number(now.refundCommitted)]).toEqual([null, [{ attemptId: id, person: true }], 12]);
   });
 
   it.skipIf(!available || model !== 'rows')('cannot be asked for: the last try of its job leaves it owed', async () => {

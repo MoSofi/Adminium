@@ -62,6 +62,7 @@ import {
   type ProviderError,
   type RefundInput,
   type RefundState,
+  type RefundedTotal,
   type WebhookDelivery,
 } from './payment-provider.js';
 
@@ -706,6 +707,8 @@ export interface SubscriptionProvider {
   /** Refunds a period's charge (`SubscriptionPeriod.chargeRef`). */
   refund(input: RefundInput): Promise<RefundState | ProviderError>;
   refundStatus(refundRef: string): Promise<RefundState | ProviderError>;
+  /** What it gave back of a charge so far, as `PaymentProvider.refundedOf`. Optional. */
+  refundedOf?(chargeRef: string): Promise<RefundedTotal | ProviderError>;
   ensurePortal(input: PortalInput): Promise<PortalEnsured | ProviderError>;
   manageLink(customerRef: string, input: ManageLinkInput): Promise<ManageLink | ProviderError>;
   /** Verifies the delivery's signature and answers its identity. An event about one-off payments only is kind `other`. */

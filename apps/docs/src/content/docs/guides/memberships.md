@@ -688,7 +688,8 @@ early, otherwise its unused part, pro rata to the day. A joining fee is refunded
 upgrade's difference is refunded as its period is. A bank debit still on its way is refunded once it
 is confirmed. When the payment service gives nothing back, the payment is marked "Refund owed" in
 Payments › Activity and the payment managers are told how much, by when. Adminium never asks the
-service for it again by itself; the mark goes once staff refund it. What staff refunded before the
+service for that sum again by itself; the mark goes once staff refund it, and what they mark as checked counts as
+paid another way. Every refund made since the membership ended counts towards what it owes. What staff refunded before the
 withdrawal for another reason is not counted against it, but a charge gives back no more than it
 still holds. While the bank has a dispute open on the charge, the refund is marked as owed and
 waits: won, it is asked by itself; lost, what the bank gave back counts, and only the rest is asked.

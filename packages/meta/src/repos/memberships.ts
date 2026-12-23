@@ -1551,6 +1551,22 @@ export function membershipsRepo(meta: MetaDb) {
       return rows.map((row) => pauseOf(row as never));
     },
 
+    /** The pauses dropped since `since` and before `before` whose fee was paid online: each was to be given back. */
+    async pausesDropped(connectionId: string, since: number, before: number, limit = 1000): Promise<MembershipPause[]> {
+      const rows = await db
+        .selectFrom('adminium_membership_pauses')
+        .selectAll()
+        .where('connectionId', '=', connectionId)
+        .where('state', '=', 'dropped')
+        .where('attemptId', 'is not', null)
+        .where('endedAt', '>=', since)
+        .where('endedAt', '<', before)
+        .orderBy('endedAt', 'desc')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => pauseOf(row as never));
+    },
+
     /** A pause moved, if it still stands in one of `from`: false when it moved already. Over or dropped, its slot is let go. */
     async movePause(id: string, from: readonly MembershipPauseState[], move: Partial<Pick<MembershipPause, 'state' | 'pauseKey' | 'fromAt' | 'untilAt' | 'attemptId' | 'toldAt' | 'tries' | 'nextTryAt' | 'endedAt'>>, at: number = Date.now()): Promise<boolean> {
       if (from.length === 0) return false;
@@ -1606,9 +1622,14 @@ export function membershipsRepo(meta: MetaDb) {
       return affected(result.numUpdatedRows) > 0;
     },
 
-    /** The same for a membership that has ended with nothing given back, once: a refund decided on afterwards. */
-    async addEndRefund(periodId: string, amount: string, at: number = Date.now()): Promise<boolean> {
-      const result = await db.updateTable('adminium_membership_periods').set({ endRefund: amount, updatedAt: at }).where('id', '=', periodId).where('endRefund', 'is', null).executeTakeFirst();
+    /** The same for a membership that has ended with `was` given back (null: nothing), once: a refund decided on afterwards, or promised for more before. */
+    async addEndRefund(periodId: string, amount: string, at: number = Date.now(), was: string | null = null): Promise<boolean> {
+      const result = await db
+        .updateTable('adminium_membership_periods')
+        .set({ endRefund: amount, updatedAt: at })
+        .where('id', '=', periodId)
+        .where((eb) => (was === null ? eb('endRefund', 'is', null) : eb('endRefund', '=', was)))
+        .executeTakeFirst();
       return affected(result.numUpdatedRows) > 0;
     },
 
@@ -1636,7 +1657,8 @@ export function membershipsRepo(meta: MetaDb) {
 
     /**
      * The paid charges of memberships that ended since `since` and owe money back: withdrawn from, turned away, or ended
-     * by staff with a refund. Oldest first and after `cursor`; whether each was seen to already is for the caller to say.
+     * by staff with a refund. What was paid at the desk is among them (no `attemptId`) where the member withdrew. Oldest
+     * first and after `cursor`; whether each was seen to already is for the caller to say.
      */
     async endedCharges(connectionId: string, since: number, cursor: { endedAt: number; id: string } | null = null, limit = 500): Promise<{ endedAt: number; period: MembershipPeriod }[]> {
       let query = db
@@ -1647,7 +1669,7 @@ export function membershipsRepo(meta: MetaDb) {
         .where('adminium_memberships.connectionId', '=', connectionId)
         .where('adminium_memberships.status', '=', 'ended')
         .where('adminium_memberships.endedAt', '>=', since)
-        .where('adminium_membership_periods.attemptId', 'is not', null)
+        .where((eb) => eb.or([eb('adminium_membership_periods.attemptId', 'is not', null), eb.and([eb('adminium_memberships.way', '=', 'link'), eb('adminium_memberships.withdrawal', 'in', ['contract', 'renewal'])])]))
         .where('adminium_membership_periods.state', 'in', ['paid', 'disputed'])
         .where((eb) => eb.or([eb('adminium_membership_periods.endRefund', 'is not', null), eb('adminium_memberships.withdrawal', 'in', ['contract', 'renewal', 'refused'])]));
       if (cursor !== null) query = query.where((eb) => eb.or([eb('adminium_memberships.endedAt', '>', cursor.endedAt), eb.and([eb('adminium_memberships.endedAt', '=', cursor.endedAt), eb('adminium_membership_periods.id', '>', cursor.id)])]));

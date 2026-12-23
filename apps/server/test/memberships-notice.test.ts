@@ -115,7 +115,7 @@ for (const engine of META_ENGINES) {
       return !refuse;
     };
     const money = () => ({ ...w.deps(), refund });
-    const run = () => runMembershipsDaily({ ...w.deps(), giveBack: refund }, w.connectionId);
+    const run = () => runMembershipsDaily({ ...w.deps(), giveBack: refund, heard: async () => 'known' }, w.connectionId);
     const plan = () => w.plan({ name: 'Yearly', amount: '190.00', interval: 'year', noticeMonths: 1 });
     afterEach(async () => {
       resetEmailRuntime();

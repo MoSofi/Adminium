@@ -233,7 +233,9 @@
       "cancelLetterSerious": "Výpověď {app} ze závažného důvodu, doručená dopisem nebo e-mailem, čeká na vaše rozhodnutí v Platby → Členství.",
       "turnedAwayTest": "Testovací členství v {app} bylo zastaveno, protože jeho člen už není vpuštěn. Žádné peníze se nezaplatily.",
       "noticeSumTest": "Člen s testovacím členstvím v {app} dal výpověď a bylo mu sděleno, že {date} se vrátí {before}. Po testovacím vrácení peněz provedeném mezitím je to {amount}. Skutečné peníze se nevracejí.",
-      "withdrewByHand": "Člen aplikace {app} odstoupil od smlouvy. Z částky, kterou zaplatil ručně, se vrací {amount}: vraťte je stejným způsobem do {date}, po odečtení toho, co jste už vrátili."
+      "withdrewByHand": "Člen aplikace {app} odstoupil od smlouvy. Z částky, kterou zaplatil ručně, se vrací {amount}: vraťte je stejným způsobem do {date}, po odečtení toho, co jste už vrátili.",
+      "owedUnsentBy": "Členovi aplikace {app} je třeba vrátit {amount} do {date}. Adminium částku samo neodeslalo, protože její část už mohla být vrácena. Nejprve se podívejte do platební služby a pak vraťte, co chybí, nebo to zaplaťte jinak.",
+      "owedUnsent": "Členovi aplikace {app} je třeba vrátit {amount}. Adminium částku samo neodeslalo, protože její část už mohla být vrácena. Nejprve se podívejte do platební služby a pak vraťte, co chybí, nebo to zaplaťte jinak."
     },
     "serviceSaid": "Platební služba uvedla: „{said}“"
   },

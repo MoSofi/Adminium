@@ -55,7 +55,7 @@ import { isYearly, quantityTimes, renewalNoticeDays, type MembershipPlan } from 
 import { handedPrice } from './price-move.js';
 import { servedOut } from './served.js';
 import { DAY_MS, endingOf, noticeEndOf, RENEW_DAYS_DEFAULT } from './states.js';
-import { noticeSum } from './give-back.js';
+import { noticeSum, wasPaid } from './give-back.js';
 import { appZone, endLeavesWithdrawal, minimumTermEndsOn, termStart } from './terms.js';
 
 export { remindsBefore, UK_RULES_FROM, ukCovers, ukHoldsAppMail, ukRulesOn } from './uk-hold.js';
@@ -350,7 +350,7 @@ export async function coolingOffPeriod(
   // Ended meanwhile by its business or by itself: the 14 days run on. Asked again once withdrawn from, it answers the same.
   if ((!endLeavesWithdrawal(membership) && membership.withdrawal !== 'renewal') || membership.way === 'trial' || !ukCovers(membership)) return null;
   const repo = membershipsRepo(deps.meta);
-  const periods = (await repo.periodsOf(membership.id)).filter((one) => one.kind === 'period' && one.state === 'paid' && one.startsAt <= now && now < one.startsAt + COOLING_OFF_DAYS * DAY_MS);
+  const periods = (await repo.periodsOf(membership.id)).filter((one) => one.kind === 'period' && wasPaid(one) && one.startsAt <= now && now < one.startsAt + COOLING_OFF_DAYS * DAY_MS);
   if (periods.length === 0) return null;
   const period = periods.sort((a, b) => b.startsAt - a.startsAt)[0]!;
   const afterTrial = membership.trialEndsAt !== null && Math.abs(period.startsAt - membership.trialEndsAt) < DAY_MS;

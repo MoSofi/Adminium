@@ -625,7 +625,7 @@ import { PAYMENTS_INTEGRITY_CRON, PAYMENTS_INTEGRITY_NAME, PAYMENTS_WATCH_CRON, 
 import { gcNoticeClaims } from './payments/notices.js';
 import type { RefundFailing } from './payments/record-deps.js';
 import { endPaymentsForRows } from './payments/going-live.js';
-import { pickUpRefunds, registerPaymentsRefundHandler, type StillToGive } from './payments/refunds.js';
+import { pickUpRefunds, refundsSaid, registerPaymentsRefundHandler, type StillToGive } from './payments/refunds.js';
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, SUBSCRIPTION_PROVIDER_CONTRACT, SUBSCRIPTION_PROVIDER_VERSION, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
@@ -3232,11 +3232,14 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The member's own refund, whenever its charge arrives (`memberships/give-back.ts`).
   const withdrawalMoney = {
     refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: giveBackNote(key), requestedBy: null, byMember: true, still }),
+    // Asked before money is sent back by itself: what the service gave back of that payment already.
+    heard: async (attemptId: string) => await refundsSaid(paymentRefundDeps, attemptId),
     appName: async (connectionId: string, appKey: string) => (await appContact(meta, manager, appKey, connectionId).catch(() => null))?.name ?? appKey,
   };
   const membershipDeps = {
     changes: membershipChanges,
     appName: withdrawalMoney.appName,
+    heard: withdrawalMoney.heard,
     withdrawnCharge: async (attemptId: string): Promise<unknown> => await withdrawnChargePaid({ meta, sources: paymentSources, writes: recordWrites, app, ...withdrawalMoney }, attemptId),
     meta,
     sources: paymentSources,
@@ -3255,7 +3258,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     forget: (address, apps, rows) => forgetMemberships(membershipPrivacy, address, apps, rows),
   };
   // The fee of a pause that never began.
-  const refundPauseFee = async (attemptId: string, amount: string, key: string) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'The fee of a pause that did not begin.', requestedBy: null, byMember: false });
+  const refundPauseFee = async (attemptId: string, amount: string, key: string, still?: StillToGive) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, still, note: 'The fee of a pause that did not begin.', requestedBy: null, byMember: false });
   registerMembershipsSettleHandler(jobs.registry, membershipDeps);
   registerMembershipsStrayHandler(jobs.registry, membershipDeps);
   // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
@@ -6338,7 +6341,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         cardTesting,
         // Memberships from an app's page: joining, what a member holds, and what they do themselves.
         memberships: {
-          signup: { meta, sources: paymentSources, writes: recordWrites, app, changes: membershipChanges, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
+          signup: { meta, sources: paymentSources, writes: recordWrites, app, changes: membershipChanges, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET, heard: withdrawalMoney.heard },
           service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true, policy: policyOf(app) },
           // The member's own refund, never a person on the staff's.
           refund: async (attemptId, amount, key, still) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true, still }),

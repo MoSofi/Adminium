@@ -35,7 +35,7 @@ import type { MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipPause, type MembershipSettings } from '@adminium/meta';
 
 import { serviceAway, serviceLookup, type ActionAnswer, type ActionDeps } from './actions.js';
-import { givePauseFeeBack, type PauseFeeDeps } from './give-back.js';
+import { givePauseFeeBack, pauseFeeSeenTo, type PauseFeeDeps } from './give-back.js';
 import { readPlan } from './link.js';
 import { mirrorMember, mirrorNewPause, mirrorPause } from './mirror.js';
 import { closePause, pauseLeft, termMovedBy } from './pause-rows.js';
@@ -44,6 +44,8 @@ import { entryOf, settleMembership } from './settle.js';
 import { pauseMembership, resumeMembership, type RefundFn } from './staff.js';
 import { DAY_MS, ruleOnPastDue } from './states.js';
 import { minimumTermEndsOn } from './terms.js';
+
+const HOUR_MS = 3_600_000;
 
 /** Days after a declined resume it is tried again; after the last, the membership lapses. */
 export const RESUME_TRIES_DAYS = [1, 3, 7, 14] as const;
@@ -168,7 +170,7 @@ async function bookNow(deps: ActionDeps, entry: MembershipEntry, membership: Mem
 }
 
 /** `appName`, `hub`: who is told of a fee the service does not give back, and how. */
-export type PauseDeps = ActionDeps & { refund?: RefundFn | undefined } & Pick<PauseFeeDeps, 'appName' | 'hub'>;
+export type PauseDeps = ActionDeps & { refund?: RefundFn | undefined } & Pick<PauseFeeDeps, 'appName' | 'hub' | 'heard'>;
 
 /**
  * The member ends their own pause: one not begun is taken back, nothing
@@ -285,6 +287,16 @@ export async function stepPauses(deps: PauseDeps, connectionId: string, tally: {
       const entry = await entryOf(settings);
       if (settings === null || entry === null) continue;
       if (await stepPause(deps, entry, settings, pause, (deps.now ?? Date.now)())) tally.resumed += 1;
+    } catch {
+      tally.failed += 1;
+    }
+  }
+  // Dropped before it began, and nobody saw to its fee (a server stopped in between, or staff resumed the membership): a person is told, for two months.
+  const now = (deps.now ?? Date.now)();
+  for (const pause of await repo.pausesDropped(connectionId, now - 60 * DAY_MS, now - HOUR_MS)) {
+    try {
+      const membership = await repo.get(pause.membershipId);
+      if (membership !== null && !(await pauseFeeSeenTo(deps.meta, pause.attemptId!))) await givePauseFeeBack(deps, membership, pause, pause.attemptId, { since: pause.endedAt ?? now, person: true });
     } catch {
       tally.failed += 1;
     }

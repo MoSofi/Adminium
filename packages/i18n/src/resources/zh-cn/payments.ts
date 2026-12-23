@@ -243,7 +243,9 @@ export default {
       "cancelLetterSerious": "一份因重大理由提交的 {app} 取消请求（通过信件或邮件收到）正在“付款 → 会员资格”中等待您的决定。",
       "turnedAwayTest": "{app} 的一份测试会员资格已停止，因为该会员不再获准加入。没有支付任何款项。",
       "noticeSumTest": "{app} 的一位测试会员提出了解约，并被告知 {date} 将退还 {before}。此后又有一笔测试退款，现为 {amount}。不会退还真实款项。",
-      "withdrewByHand": "{app} 的一名会员已撤回合同。其人工支付的款项中有 {amount} 须退还：请在 {date} 前以同样方式退还，并扣除您已退还的部分。"
+      "withdrewByHand": "{app} 的一名会员已撤回合同。其人工支付的款项中有 {amount} 须退还：请在 {date} 前以同样方式退还，并扣除您已退还的部分。",
+      "owedUnsentBy": "须在 {date} 前向 {app} 的一名会员退还 {amount}。Adminium 没有自动发送，因为其中一部分可能已经退还。请先查看支付服务，再退还不足的部分，或以其他方式支付。",
+      "owedUnsent": "须向 {app} 的一名会员退还 {amount}。Adminium 没有自动发送，因为其中一部分可能已经退还。请先查看支付服务，再退还不足的部分，或以其他方式支付。"
     },
     "serviceSaid": "支付服务的答复：“{said}”"
   },

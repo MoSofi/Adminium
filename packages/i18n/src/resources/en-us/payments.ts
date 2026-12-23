@@ -243,7 +243,9 @@ export default {
       "cancelLetterSerious": "A cancellation of {app} for a serious reason, received by letter or e-mail, waits for your decision under Payments → Memberships.",
       "turnedAwayTest": "A test membership of {app} was stopped, because its member is no longer let in. No money was paid.",
       "noticeSumTest": "A member with a test membership of {app} gave notice and was told {before} goes back on {date}. After a test refund made since, it is {amount}. No real money goes back.",
-      "withdrewByHand": "A member of {app} withdrew. {amount} of what they paid by hand goes back: give it back the same way, by {date}, less what you gave back already."
+      "withdrewByHand": "A member of {app} withdrew. {amount} of what they paid by hand goes back: give it back the same way, by {date}, less what you gave back already.",
+      "owedUnsentBy": "{amount} is owed back to a member of {app} by {date}. Adminium did not send it by itself, for some of it may have been given back already. Look at the payment service first, then refund what is missing, or pay it another way.",
+      "owedUnsent": "{amount} is owed back to a member of {app}. Adminium did not send it by itself, for some of it may have been given back already. Look at the payment service first, then refund what is missing, or pay it another way."
     },
     "serviceSaid": "The payment service said: “{said}”"
   },

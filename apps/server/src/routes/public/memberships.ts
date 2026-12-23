@@ -49,7 +49,7 @@ import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
 import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps, type WithdrawAnswer } from '../../memberships/actions.js';
 import { mayPayPeriod } from '../../memberships/admitted.js';
-import { everPaid, noticeSum } from '../../memberships/give-back.js';
+import { everPaid, noticeSum, type GiveBackDeps } from '../../memberships/give-back.js';
 import { cancelEnds } from '../../memberships/notice-end.js';
 import { planCurrency, planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
 import { COOLING_OFF_DAYS, coolingOffPeriod, minimumTotal, UK_RULES_FROM, ukRulesOn } from '../../memberships/uk.js';
@@ -125,10 +125,11 @@ export interface MembershipsPublicDeps {
   /** A period's charge given back, through the refund flow. */
   refund(attemptId: string, amount: string, key: string, still?: StillToGive): Promise<boolean>;
   /** The fee of a pause taken back before it began, given back; `refund` where none is said. */
-  refundPause?(attemptId: string, amount: string, key: string): Promise<boolean>;
+  refundPause?(attemptId: string, amount: string, key: string, still?: StillToGive): Promise<boolean>;
   /** How the staff are told of a fee nobody could give back. */
   staff?: { hub?: NotificationPublisher | undefined; appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined } | undefined;
-  signup: SignupDeps & ActionDeps;
+  /** `heard`: what the payment service says it gave back of a payment, asked before money goes back by itself. */
+  signup: SignupDeps & ActionDeps & Pick<GiveBackDeps, 'heard'>;
   service: MembershipServiceDeps;
   now?: () => number;
 }

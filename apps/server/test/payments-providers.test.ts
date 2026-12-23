@@ -290,6 +290,14 @@ describe('a guarded provider', () => {
     }
   });
 
+  it('asks what was given back of a payment where the provider can say, and takes no other answer', async () => {
+    expect('refundedOf' in guardProvider(real)).toBe(false);
+    const said = (answer: unknown) => guardProvider({ ...real, refundedOf: async () => answer as never }).refundedOf!('pi_1');
+    expect(await said({ ok: true, amount: '12.00', currency: 'EUR' })).toEqual({ ok: true, amount: '12.00', currency: 'EUR' });
+    for (const wrong of [{ ok: true, amount: 12, currency: 'EUR' }, { ok: true, amount: '-1.00', currency: 'EUR' }, { ok: true, amount: '12.00' }, null]) expect(((await said(wrong)) as ProviderError).code).toBe('UNAVAILABLE');
+    expect(((await said(providerError('UNAVAILABLE', 'Down.', true))) as ProviderError).retryable).toBe(true);
+  });
+
   it('passes a refusal through as data', async () => {
     const guarded = guardProvider({ ...real, status: async () => providerError('NOT_FOUND', 'No such checkout.') });
     expect(await guarded.status('x')).toEqual({ ok: false, code: 'NOT_FOUND', providerMessage: 'No such checkout.', retryable: false });
