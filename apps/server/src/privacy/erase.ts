@@ -70,15 +70,17 @@
  * keeps, the stores kept for a set time, and the do-not-email entry.
  */
 import { holdsRepo, isRowHeld, privacyExportsRepo, filesRepo, surfaceMembersRepo, type ConsentPerson, type MetaDb } from '@adminium/meta';
+import type { Kysely } from 'kysely';
 
 import { addressKey, hashAddress } from '../public-api/claim-code.js';
 import { recordKept } from '../retention/holds.js';
 
 import type { ConsentService } from '../consent/index.js';
-import type { ConnectionManager } from '../connections/manager.js';
+import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { pkLabel } from '../crud/records.js';
 import { ValidationFailedError } from '../errors.js';
+import { filesStillNamed, type LettingGo } from '../files/named-still.js';
 import type { FileStore } from '../files/store.js';
 import { maskPhone } from '../sms/consent/redact.js';
 import { textSubject } from '../sms/consent/service.js';
@@ -327,6 +329,43 @@ function copyRows(rows: PersonRows): CopyRowFiles[] {
   return rows.databases.flatMap((database) =>
     database.sources.filter((source) => source.kind === 'copy').flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table, key: row.key, row: row.before, columns: new Set(row.columns) }))),
   );
+}
+
+/**
+ * Of a person's files, those no other row names. Their own rows still name
+ * them now, and let go of them in a moment. Where a database cannot say, its
+ * files stay and are counted: the erasure is reported as not whole, and can
+ * be asked for again.
+ */
+async function withoutNamed(deps: Pick<EraseDeps, 'meta' | 'manager'>, ids: readonly string[], lettingGo: readonly (LettingGo & { connectionId: string })[]): Promise<{ going: string[]; unasked: number }> {
+  const by = new Map<string, Set<string>>();
+  // One made for no database is asked about wherever a row of theirs is.
+  const theirs = [...new Set(lettingGo.map((one) => one.connectionId))];
+  for (const id of ids) {
+    const at = (await filesRepo(deps.meta).findById(id))?.entityConnectionId ?? null;
+    for (const connectionId of at === null ? theirs : [at]) by.set(connectionId, (by.get(connectionId) ?? new Set()).add(id));
+  }
+  const named = new Set<string>();
+  const unasked = new Set<string>();
+  for (const [connectionId, some] of by) {
+    try {
+      const { db, dialect } = await deps.manager.data(connectionId);
+      const view = await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true });
+      for (const id of await filesStillNamed(db as Kysely<SourceDatabase>, dialect, view, [...some], lettingGo.filter((one) => one.connectionId === connectionId))) named.add(id);
+    } catch {
+      for (const id of some) unasked.add(id);
+    }
+  }
+  return { going: ids.filter((id) => !named.has(id) && !unasked.has(id)), unasked: [...unasked].filter((id) => !named.has(id)).length };
+}
+
+/** The files of their rows and of their copies that go with them. */
+async function theirFilesOf(deps: Pick<EraseDeps, 'meta' | 'manager'>, people: readonly PersonRowRef[], rows: PersonRows): Promise<{ going: string[]; unasked: number }> {
+  const copies = copyRows(rows);
+  return withoutNamed(deps, [...new Set([...(await rowFileIds(deps.meta, people)), ...(await copyFileIds(deps.meta, copies))])], [
+    ...people.map((row) => ({ connectionId: row.connectionId, table: row.table, key: row.key })),
+    ...copies.map((row) => ({ connectionId: row.connectionId, table: row.table.id, key: row.key, columns: row.columns })),
+  ]);
 }
 
 /** Their own rows, as Adminium's stores find a row (by the table's id or its name). */
@@ -585,7 +624,7 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   if (sends > 0) goes.push({ kind: 'campaign-mail', count: sends });
   const labelFiles = new Set((await bookingsOfRows(deps.meta, everyRow)).flatMap((one) => [one.labelRef, one.customsRef].filter((id): id is string => id !== null)));
   if (labelFiles.size > 0) goes.push({ kind: 'shipping-labels', count: labelFiles.size });
-  const files = new Set([...(await rowFileIds(deps.meta, people)), ...(await copyFileIds(deps.meta, copyRows(rows)))].filter((id) => !labelFiles.has(id))).size;
+  const files = (await theirFilesOf(deps, people, rows)).going.filter((id) => !labelFiles.has(id)).length;
   if (files > 0) goes.push({ kind: 'files', count: files });
   // By phone there is no address to search the stores with: what stays is the law's tables that hold the number.
   const stays: StaysItem[] =
@@ -765,9 +804,10 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   const labels = await eraseLabelsOfRows({ meta, storage: deps.storage }, everyRow, now());
   if (labels.deleted > 0) counts['shipping-labels'] = labels.deleted;
   filesFailed += labels.failed;
-  const files = await purgeRowFiles(meta, deps.storage, [...new Set([...(await rowFileIds(meta, people)), ...(await copyFileIds(meta, copyRows(rows)))])]);
+  const theirFiles = await theirFilesOf(deps, people, rows);
+  const files = await purgeRowFiles(meta, deps.storage, theirFiles.going);
   counts['files'] = files.purged;
-  filesFailed += files.failed;
+  filesFailed += files.failed + theirFiles.unasked;
 
   // Their reviews, found while their rows still name them: blanked with their rows, and scrubbed from the log with them.
   const reviewed = await findReviewsOf(deps, people, apps);
@@ -808,9 +848,10 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     targets.push(...ticketTargets);
     if (desk.fileIds.length > 0) {
       // `desk-files` counts their rows; the stored files go with their bytes, counted with the rest.
-      const gone = await purgeRowFiles(meta, deps.storage, [...new Set(desk.fileIds)]);
+      const ticketFiles = await withoutNamed(deps, [...new Set(desk.fileIds)], desk.tickets);
+      const gone = await purgeRowFiles(meta, deps.storage, ticketFiles.going);
       counts['files'] = (counts['files'] ?? 0) + gone.purged;
-      filesFailed += gone.failed;
+      filesFailed += gone.failed + ticketFiles.unasked;
     }
   }
   // What they hold on an add-on's table: emptied where its value has ended, kept and marked where it has not.

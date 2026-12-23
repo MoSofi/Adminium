@@ -21,6 +21,8 @@
  * is not taking it. Ben's proofs keep theirs, the binned one too. Her own
  * row's files go, the binned one too.
  *
+ * A file of her own row that Ben's quote names as well stays too.
+ *
  * On every engine this run can reach.
  */
 import { auditRepo, filesRepo, newId, type StoredFile } from '@adminium/meta';
@@ -166,12 +168,18 @@ describe.each(LEGS)("a copy's files in the bin, erased with the person — %s", 
     expect(counted.goes).toBe(counted.listed);
   });
 
+  it.skipIf(!available)('leaves out a file of her row that somebody else\'s row names as well', async () => {
+    const shared = await keep('shared', 'shop_customers', 1);
+    await h.rows(`INSERT INTO shop_quotes (id, customer_id, terms) VALUES (2, 2, '${shared}')`);
+    expect((await filesCounted()).goes).toBe(6);
+  });
+
   it.skipIf(!available)('erases a proof made again with her: the picture it replaced too, bytes and row; what is not hers stays', async () => {
     const done = await erasePerson(deps, MARTA);
     expect(done.filesFailed).toBe(0);
     expect(done.counts['files']).toBe(6);
     for (const name of ['ownold', 'ownnew', 'proofold', 'proofnew', 'quotepicold', 'quotepic']) expect(await gone(name), name).toBe(true);
-    for (const name of ['bennew', 'benold', 'terms', 'termsold', 'quoteold', 'proofdoc']) expect(await kept(name), name).toBe(true);
+    for (const name of ['bennew', 'benold', 'terms', 'termsold', 'quoteold', 'proofdoc', 'shared']) expect(await kept(name), name).toBe(true);
     expect((await h.rows('SELECT id, picture FROM shop_proofs ORDER BY id')).map((row) => row['picture'] ?? null)).toEqual([null, files['bennew']!.id, null]);
     // Nothing more of hers is listed, and nothing more is counted.
     expect(await filesCounted()).toMatchObject({ listed: 0, goes: 0 });
