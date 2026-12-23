@@ -47,7 +47,8 @@ for (const dialect of TEST_DIALECTS) {
       // Of classes that are not there any more.
       expect(await said.ofOthers([NOTES, SALES])).toEqual([]);
       expect((await said.ofOthers([NOTES])).sort()).toEqual(lines(SALES, 3).sort());
-      expect((await said.ofOthers([])).length).toBe(33);
+      await said.drop(lines(SALES, 3));
+      expect([await said.ofOthers([NOTES]), (await said.ofOthers([])).length]).toEqual([[], 30]);
     });
   });
 }

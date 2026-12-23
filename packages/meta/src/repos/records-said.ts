@@ -59,11 +59,16 @@ export function recordsSaidRepo(meta: MetaDb) {
       return affected((await db.deleteFrom('adminium_records_said').where('id', 'in', [...ids]).executeTakeFirst()).numDeletedRows);
     },
 
-    /** A page of the lines of classes that are not among these (an app that was removed). */
+    /** Lines of a class that is not among these (an app that was removed). */
     async ofOthers(names: readonly string[]): Promise<string[]> {
-      let query = db.selectFrom('adminium_records_said').select('id');
-      if (names.length > 0) query = query.where('classId', 'not in', names.map(saidClass));
-      return (await query.orderBy('id', 'asc').limit(SAID_AT_ONCE).execute()).map((row) => row.id);
+      const there = new Set(names.map(saidClass));
+      // A class after another, so nobody's lines are read but those that are answered.
+      for (let after = ''; ; ) {
+        const next = await db.selectFrom('adminium_records_said').select('classId').where('classId', '>', after).orderBy('classId', 'asc').limit(1).executeTakeFirst();
+        if (next === undefined) return [];
+        if (!there.has(next.classId)) return (await db.selectFrom('adminium_records_said').select('id').where('classId', '=', next.classId).orderBy('id', 'asc').limit(SAID_AT_ONCE).execute()).map((row) => row.id);
+        after = next.classId;
+      }
     },
   };
 }
