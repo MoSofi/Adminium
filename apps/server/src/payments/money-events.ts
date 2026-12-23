@@ -31,6 +31,7 @@ import { DEMO_PAYMENT_KEY, decimalToMinor } from '@adminium/add-on-contracts';
 import { currencyScale, type MoneyEventKind } from '@adminium/manifest';
 import { refundsRepo, type MoneyEventsMapping, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 
+import { sampleListsNaming } from '../apps/sample-ledger.js';
 import { afterRecordWrite } from '../crud/after-record-write.js';
 import { pkLabel } from '../crud/records.js';
 import { createWriteService } from '../crud/write-service.js';
@@ -39,6 +40,7 @@ import { normalizeWriteValue } from '../crud/write-values.js';
 import type { Row } from '../crud/mask.js';
 import { tellPostings } from '../ledgers/announce.js';
 import { pkOfRowKey, resolvePayable, rowKeyOf } from './payables.js';
+import { enterOf } from './record.js';
 import type { RecordDeps } from './record-deps.js';
 import { takenOnline } from './taken-online.js';
 
@@ -298,8 +300,11 @@ export async function recordOutsideRefund(
         values: prepared,
         context: { origin: 'payment', hops: 0, actor: input.actor, request: null },
         announce: async (created, _values, postings) => {
-          if (deps.app === undefined) return;
           const createdPk = Object.fromEntries(found.table.primaryKey.map((column) => [column, created[column]]));
+          // Of a rehearsal's payment, the rehearsal's: entered before anybody hears of it, or its mail goes to whoever the row names.
+          const lists = await sampleListsNaming(deps.meta, db, connectionId, paymentsTable.table, { [pkColumn]: pk }).catch(() => []);
+          if (lists.length > 0) await enterOf(deps, found, createdPk, lists, { kind: 'profile', connectionId, tableName: paymentsTable.table.id, rowKey: rowKeyOf(paymentsTable.table, row) });
+          if (deps.app === undefined) return;
           await afterRecordWrite(deps.app, {
             request: null,
             actor: input.actor,

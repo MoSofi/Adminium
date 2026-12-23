@@ -47,16 +47,18 @@ import { isWriteConflict } from '../crud/db-errors.js';
 import { isUniqueViolation } from '../crud/decided-columns.js';
 import { pkLabel } from '../crud/records.js';
 import type { Row } from '../crud/mask.js';
-import type { WriteActor, WriteContext } from '../crud/write-context.js';
+import type { ResolvedTable } from '../crud/identifiers.js';
+import type { WriteActor, WriteContext, WriteTarget } from '../crud/write-context.js';
 import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
 import { AppError } from '../errors.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { pkOfRowKey, resolvePayable, rowKeyOf, type ResolvedPayable } from './payables.js';
-import { listRuleMadeRow, rehashSampleRow, sampleListsNaming, type SampleList } from '../apps/sample-ledger.js';
+import { listMadeRow, rehashSampleRow, sampleListsNaming, type SampleList } from '../apps/sample-ledger.js';
 import { followDocumentStatus } from './document-status.js';
 import type { RecordDeps } from './record-deps.js';
+import { renewRehearsalRow } from './rehearsal-state.js';
 import { followRefundsOnRecord } from './refunds.js';
 import { serviceMark } from './service-name.js';
 
@@ -127,6 +129,8 @@ export async function recordAttempt(deps: RecordDeps, attemptId: string): Promis
     // The paid status first, so a crash or a failure here leaves the attempt
     // `recording` and the next run (which finds the row) sets it again.
     // Paid on the pay page: the payable's further columns (`status.set`) go with the move. A card reader's charge at the counter writes none.
+    // A rehearsal's row, paid days later as it may be: the mail that says so is still the rehearsal's.
+    if (sampleLists !== null && payable !== null) await renewPayable(deps, attempt!.payable);
     const unmoved = payable === null ? null : await setPaidStatus(deps, attempt!.payable, payable, actorOf(attempt!), null, { resumed, mode: attempt!.mode, online: attempt!.reader == null });
     // A sample row Adminium moved to paid is still the sample's own to take away.
     if (sampleLists !== null && payable !== null) await rehashPayable(deps, attempt!.payable);
@@ -214,11 +218,10 @@ export async function recordAttempt(deps: RecordDeps, attemptId: string): Promis
     already = kept.already;
   } else {
     try {
-      const written = await writePaymentRow(deps, payable, attemptWrite(attempt, taken, takenCurrency, now()));
+      // A rehearsal's payment goes in the same lists as the row it pays: a sample row too.
+      const written = await writePaymentRow(deps, payable, attemptWrite(attempt, taken, takenCurrency, now()), sampleLists ?? []);
       if (written === 'refused') return refuse({ code: 'NOT_PAYABLE', message: 'The payment cannot be written into its payments table.' });
       key = written;
-      // A rehearsal's payment goes in the same lists as the row it pays: a sample row too.
-      if (sampleLists !== null) await listSamplePayment(deps, payable, written, sampleLists);
     } catch (error) {
       // Whatever went wrong, a row carrying this attempt means the payment is
       // written (a hook that failed after the save, a racing run): finish.
@@ -247,33 +250,14 @@ async function sampleListsOf(deps: RecordDeps, ref: PayableRef): Promise<SampleL
   return lists.length === 0 ? null : lists;
 }
 
-/** A rehearsal's payment row, entered in the lists its paid row is in. */
-async function listSamplePayment(deps: RecordDeps, payable: ResolvedPayable, written: string, lists: readonly SampleList[]): Promise<void> {
-  const into = payable.recordInto;
-  if (into.kind !== 'table' || payable.ref.connectionId === null) return;
-  const found = await deps.sources.table(payable.ref.connectionId, into.tableName);
-  if (found === null) return;
-  const pk = pkOfRowKey(found.table, written.slice(`row:${into.tableName}:`.length));
-  if (pk === null) return;
-  await listRuleMadeRow(deps.meta, found.target, pk, lists, (deps.now ?? Date.now)());
-}
-
 /**
- * A payment written by hand against a sample row (a test membership's period
- * paid at the desk): a sample row too, whoever wrote it, unless a rehearsal
- * listed it already. Else a front desk that is not rehearsing leaves a payment
- * that holds the sample period, and its membership, in place.
+ * The sample lists for a payment written by hand against a sample row (a test
+ * membership's period paid at the desk): a sample row too, whoever writes it.
+ * Else a front desk that is not rehearsing leaves a payment that holds the
+ * sample period, and its membership, in place. None for a real row's.
  */
-export async function listPaymentOfSampleRow(deps: RecordDeps, payable: ResolvedPayable, written: string): Promise<void> {
-  const lists = await sampleListsOf(deps, payable.ref);
-  const into = payable.recordInto;
-  if (lists === null || into.kind !== 'table' || payable.ref.connectionId === null) return;
-  const found = await deps.sources.table(payable.ref.connectionId, into.tableName);
-  if (found === null) return;
-  const pk = pkOfRowKey(found.table, written.slice(`row:${into.tableName}:`.length));
-  if (pk === null) return;
-  if ((await sampleListsNaming(deps.meta, found.target.db, payable.ref.connectionId, found.table, pk)).length > 0) return;
-  await listRuleMadeRow(deps.meta, found.target, pk, lists, (deps.now ?? Date.now)());
+export async function sampleListsOfPaid(deps: RecordDeps, payable: ResolvedPayable): Promise<readonly SampleList[]> {
+  return (await sampleListsOf(deps, payable.ref)) ?? [];
 }
 
 /** A sample row Adminium changed, recorded again as it now stands. */
@@ -283,6 +267,14 @@ async function rehashPayable(deps: RecordDeps, ref: PayableRef): Promise<void> {
   const pk = found === null ? null : pkOfRowKey(found.table, ref.rowKey);
   if (found === null || pk === null) return;
   await rehashSampleRow(deps.meta, found.target, pk).catch(() => undefined);
+}
+
+/** A rehearsal's row about to be moved by its test payment: whoever rehearsed it still hears of it. */
+async function renewPayable(deps: RecordDeps, ref: PayableRef): Promise<void> {
+  if (ref.connectionId === null || ref.tableName === null) return;
+  const found = await deps.sources.table(ref.connectionId, ref.tableName);
+  const pk = found === null ? null : pkOfRowKey(found.table, ref.rowKey);
+  if (found !== null && pk !== null) await renewRehearsalRow(deps.meta, ref.connectionId, found.table.id, pk).catch(() => undefined);
 }
 
 /** Inserts the kept payment, or finds the one this attempt already made. */
@@ -402,8 +394,14 @@ function countryOf(paidWith: unknown): string | null {
   return typeof country === 'string' && /^[A-Z]{2}$/.test(country) ? country : null;
 }
 
-/** Writes a payment into the payable's payments table through the write service. */
-export async function writePaymentRow(deps: RecordDeps, payable: ResolvedPayable, write: PaymentWrite): Promise<string | 'refused'> {
+/**
+ * Writes a payment into the payable's payments table through the write
+ * service. `sample`: the lists the row it pays is in, when that is a sample
+ * row and the payment is no real one. The payment is entered in them before
+ * anybody hears of it: told first, it would be mailed as a real payment, to
+ * whoever the rehearsed row names.
+ */
+export async function writePaymentRow(deps: RecordDeps, payable: ResolvedPayable, write: PaymentWrite, sample: readonly SampleList[] = []): Promise<string | 'refused'> {
   const into = payable.recordInto;
   if (into.kind !== 'table') throw new Error('not a table payable');
   if (write.ref.connectionId === null) return 'refused';
@@ -458,8 +456,9 @@ export async function writePaymentRow(deps: RecordDeps, payable: ResolvedPayable
     values: prepared,
     context,
     announce: async (created, _values, postings) => {
-      if (deps.app === undefined) return;
       const pk = Object.fromEntries(found.table.primaryKey.map((column) => [column, created[column]]));
+      if (sample.length > 0) await enterOf(deps, found, pk, sample, payable.ref);
+      if (deps.app === undefined) return;
       await afterRecordWrite(deps.app, {
         request: write.request,
         actor: write.actor,
@@ -476,7 +475,20 @@ export async function writePaymentRow(deps: RecordDeps, payable: ResolvedPayable
       await tellPostings(deps.app, { connectionId: found.target.connectionId, view: found.target.view, postings, origin: 'payment', request: write.request, actor: write.actor });
     },
   });
+  // What the write's own rules settled on it since is no change of the owner's.
+  if (sample.length > 0) await rehashSampleRow(deps.meta, found.target, Object.fromEntries(found.table.primaryKey.map((column) => [column, row[column]]))).catch(() => undefined);
   return `row:${into.tableName}:${rowKeyOf(found.table, row)}`;
+}
+
+/** A row the engine wrote for a sample row, entered beside it as the same rehearsal's. The row stands whether or not it could be. */
+export async function enterOf(deps: Pick<RecordDeps, 'meta' | 'sources'> & { log?: RecordDeps['log'] | undefined; now?: RecordDeps['now'] | undefined }, at: { target: WriteTarget; table: ResolvedTable }, pk: Row, lists: readonly SampleList[], of: PayableRef): Promise<void> {
+  try {
+    const parent = of.connectionId === null || of.tableName === null ? null : await deps.sources.table(of.connectionId, of.tableName);
+    const key = parent === null ? null : pkOfRowKey(parent.table, of.rowKey);
+    await listMadeRow(deps.meta, { ...at.target, table: at.table }, pk, lists, (deps.now ?? Date.now)(), parent === null || key === null ? [] : [{ table: parent.table, pk: key }]);
+  } catch (error) {
+    deps.log?.warn({ table: at.table.id, err: error }, 'a row written for a sample row could not be entered as sample data');
+  }
 }
 
 /** `YYYY-MM-DD` of an instant in a time zone. */

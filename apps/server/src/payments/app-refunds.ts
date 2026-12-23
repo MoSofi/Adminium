@@ -38,6 +38,7 @@ import { afterRecordWrite, type RecordWriteEvent } from '../crud/after-record-wr
 import { pkLabel } from '../crud/records.js';
 import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
+import { rehashSampleRow } from '../apps/sample-ledger.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { conditionHolds, exactAmount, fromMinorUnits, pkOfRowKey, rowKeyOf } from './payables.js';
 import { PAYMENTS_APP_REFUND_JOB, enqueueAppRefund } from './app-refund-queue.js';
@@ -101,7 +102,10 @@ async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRo
     context: { origin: 'payment', hops: 0, actor, request: null },
     skipIfNone: true,
     announce: async (outcome) => {
-      if (deps.app === undefined || outcome.count === 0 || outcome.after === null || outcome.after === undefined) return;
+      if (outcome.count === 0 || outcome.after === null || outcome.after === undefined) return;
+      // A sample row Adminium stamped is still the sample's own to take away.
+      await rehashSampleRow(deps.meta, found.target, pk, { before: outcome.before ?? was, after: outcome.after, set: new Set([rows.providerRef, rows.state]) }).catch(() => undefined);
+      if (deps.app === undefined) return;
       const before = outcome.before ?? was;
       // Written again as it stood: nothing changed, nothing to say.
       if (before !== null && before[rows.state] === outcome.after[rows.state] && before[rows.providerRef] === outcome.after[rows.providerRef]) return;

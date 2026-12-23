@@ -9,7 +9,9 @@
  * location, a price, the app's own settings. Such a row is the owner's, and
  * the removal treats it as one they changed: named, and kept unless they say
  * otherwise. It is the rehearsal's only when that can be seen: a test payment
- * was taken on it, or it names a row the rehearsal made that goes.
+ * was taken on it, or it names a row the rehearsal made that goes. What
+ * Adminium made out of such a row (a fee for a booking they typed) stays with
+ * it, and goes with it.
  */
 import { auditEntityKeyOf, membershipsRepo, paymentAttemptsRepo, type MetaDb } from '@adminium/meta';
 
@@ -32,8 +34,10 @@ export async function typedWhileRehearsing(meta: MetaDb, connectionId: string, r
   /** The rehearsal's rows, as `<table id>\u0000<key>`: those that go, once the typed ones are taken out. */
   const rehearsed = new Set<string>();
   const nameOf = ({ table, pk }: ListedRow): string => `${table.id}\u0000${String(pk[table.primaryKey[0]!])}`;
-  for (const [index, made] of noted) {
+  const madeOf = new Map<number, readonly string[]>();
+  for (const [index, { made, from }] of noted) {
     const one = rows[index]!;
+    madeOf.set(one.seq, from.map(([table, key]) => `${table}\u0000${key}`));
     if ((made === 'staff' || (made === null && !(await madeByADoor(meta, connectionId, one)))) && !(await paidInTest(meta, connectionId, one))) typed.set(one.seq, one);
     else rehearsed.add(nameOf(one));
   }
@@ -42,7 +46,7 @@ export async function typedWhileRehearsing(meta: MetaDb, connectionId: string, r
     found = false;
     for (const [seq, one] of typed) {
       const names = one.table.table.columns.some((column) => column.references !== null && one.row[column.name] != null && rehearsed.has(`${column.references.tableId}\u0000${String(one.row[column.name])}`));
-      if (!names) continue;
+      if (!names && !(madeOf.get(seq) ?? []).some((parent) => rehearsed.has(parent))) continue;
       typed.delete(seq);
       rehearsed.add(nameOf(one));
       found = true;

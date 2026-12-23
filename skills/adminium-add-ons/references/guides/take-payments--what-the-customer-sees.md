@@ -62,6 +62,11 @@ While it is on, for you alone:
   address on the order. They carry what a customer's would (Adminium 0.3.63): the order's own link,
   and a test pay link that opens for you on this server's address. The test link is the one your
   checkout already opened while it works, else a new one for an hour.
+- What Adminium makes out of such a row is your rehearsal's too, days later as well (Adminium
+  0.4.12): the fee for a booking cancelled late, a payment and its refund, a row one of your
+  automations adds, a place offered from a waiting list, a test membership's next period. Its email
+  comes to you, marked `[TEST]`. **Remove sample data** takes it, or keeps it beside an order you
+  typed that it keeps.
 - An email about a real row stays an ordinary email while you rehearse (Adminium 0.3.63). A note
   you add to a real order, or a message you queue about one, goes to the real customer as it always
   would, unmarked, with payments as they really are. Only a row you made in your rehearsal, and

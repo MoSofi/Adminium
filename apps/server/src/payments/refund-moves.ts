@@ -48,10 +48,12 @@ import { afterRecordWrite, type RecordWriteEvent } from '../crud/after-record-wr
 import { pkLabel } from '../crud/records.js';
 import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
+import { sampleListsNaming } from '../apps/sample-ledger.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { askAppRefund } from './app-refunds.js';
 import { noticeMoney, tellPaymentManagers } from './notices.js';
 import { rowKeyOf } from './payables.js';
+import { enterOf } from './record.js';
 import { refundableOf, requestRefund, type RefundDeps } from './refunds.js';
 
 export const PAYMENTS_AUTO_REFUND_JOB = 'payments.auto-refund';
@@ -236,8 +238,12 @@ async function refundAsAppRow(
       context: { origin: 'payment', hops: 0, actor, request: null },
       // Told as any new row is (the audit row, the app's rules and mail); asked for below.
       announce: async (created) => {
-        if (deps.app === undefined) return;
         const pk = Object.fromEntries(refundTable.table.primaryKey.map((column) => [column, created[column]]));
+        // The refund of a rehearsal's payment is the rehearsal's: entered before anybody hears of it, or its mail goes to whoever the row names.
+        const paid = Object.fromEntries(paymentTable.table.primaryKey.map((column) => [column, paymentRow[column]]));
+        const lists = await sampleListsNaming(deps.meta, paymentTable.target.db, place.connectionId, paymentTable.table, paid).catch(() => []);
+        if (lists.length > 0) await enterOf(deps, refundTable, pk, lists, { kind: 'profile', connectionId: place.connectionId, tableName: paymentTable.table.id, rowKey: rowKeyOf(paymentTable.table, paymentRow) });
+        if (deps.app === undefined) return;
         await afterRecordWrite(deps.app, {
           request: null,
           actor,
@@ -284,11 +290,13 @@ export async function membershipRefund(deps: RefundDeps, input: { attemptId: str
 /** The payment managers are told of each automatic refund, once. */
 async function tellAuto(deps: RefundDeps, attempt: PaymentAttempt, profile: PayableProfile | null, amount: string): Promise<void> {
   if (deps.notices === undefined) return;
+  // A try-out's refund is told as one, or it reads as a member's.
+  const test = attempt.mode !== 'live';
   await tellPaymentManagers(deps.notices, {
     kind: 'payments.auto-refund',
     about: `auto-refund:${attempt.id}`,
     words: (locale) => ({
-      title: { key: 'autoRefund.title', fallback: 'Refunded automatically' },
+      title: test ? { key: 'autoRefund.titleTest', fallback: 'Test payment refunded automatically' } : { key: 'autoRefund.title', fallback: 'Refunded automatically' },
       body: { key: 'autoRefund.body', fallback: '{amount} for {label}, after its free cancellation in {app}' },
       values: { amount: noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale), label: attempt.payableLabel, app: profile?.ownerApp ?? '' },
     }),
