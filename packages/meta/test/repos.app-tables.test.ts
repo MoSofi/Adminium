@@ -84,6 +84,18 @@ for (const dialect of TEST_DIALECTS) {
       expect(found).toMatchObject({ state: 'adopted', owned: false });
     });
 
+    it('remembers which uninstall was looked into, through the next install', async () => {
+      const connectionId = await connection(t.meta);
+      const repo = appTablesRepo(t.meta);
+      const input = { appKey: 'pos', manifestId: null, connectionId, ref: 'tickets', tableName: 'tickets', owned: true, state: 'created' as const };
+      const rec = await repo.record(input);
+      expect(rec.receiptsLookedAt).toBeNull();
+      const at = 1_790_000_000_123;
+      await repo.setReceiptsLooked(rec.id, at);
+      await repo.setState(rec.id, 'dropped');
+      expect((await repo.record(input)).receiptsLookedAt).toBe(at);
+    });
+
     it('keeps the rules it wrote, and ignores an entry it cannot read', async () => {
       const connectionId = await connection(t.meta);
       const repo = appTablesRepo(t.meta);

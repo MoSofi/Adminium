@@ -33,6 +33,8 @@ type Doc = Record<string, any>;
 /** The workshop with nothing that hears: what is tested is older than that. */
 const app = (): Doc => {
   const doc = fixit();
+  // Its rows say when they were made.
+  (doc['requiredSchema'].tables as Doc[]).find((table) => table['ref'] === 'parts')!['columns'].push({ ref: 'made_at', type: 'timestamptz', nullable: true, rules: { stamp: { set: 'now', on: 'create' } } });
   for (const table of doc['requiredSchema'].tables as Doc[]) {
     for (const posting of (table['postings'] ?? []) as Doc[]) {
       delete posting['hears'];

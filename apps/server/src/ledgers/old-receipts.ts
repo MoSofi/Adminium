@@ -238,6 +238,33 @@ const INSTALLED = 'app.installed';
 const afterOf = (changes: unknown): Record<string, unknown> | undefined => (typeof changes === 'string' ? (JSON.parse(changes) as { after?: Record<string, unknown> } | null) : (changes as { after?: Record<string, unknown> } | null))?.after;
 const namesOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
+/** What a table's rows say of an uninstall: all made since (`since`, none at all too), some older, or nothing that could be told. */
+type Rows = 'since' | 'older' | 'unknown';
+
+/**
+ * When a table's rows were made, by a column Adminium fills with the moment a
+ * row is made. A row made before its table was dropped came back with a copy.
+ */
+async function rowsSince(db: Db, dialect: Dialect, view: SnapshotView, id: string, at: number): Promise<Rows> {
+  const table = view.table(id);
+  const any = async (where?: Where): Promise<boolean> => {
+    const rows = db.selectFrom(table.id as never).select(sql`1`.as('n')).limit(1);
+    return (await (where === undefined ? rows : rows.where(where as never)).executeTakeFirst()) !== undefined;
+  };
+  if (!(await any())) return 'since';
+  const made = view.model.tables.find((one) => one.id === id)?.columns.find((column) => {
+    if (column.logicalType !== 'timestamp' && column.logicalType !== 'timestamptz') return false;
+    const { stamp } = column;
+    if (stamp !== undefined) return stamp.set === 'now' && stamp.on === 'create' && stamp.notEarlier !== true;
+    return column.semantics?.primary === 'created-at';
+  });
+  const column = made === undefined ? undefined : table.columns.get(made.name);
+  if (column === undefined) return 'unknown';
+  const moment = sql.ref(column.name);
+  if (await any((eb) => eb(moment, '<', bindWriteValue(column, new Date(at).toISOString(), dialect)))) return 'older';
+  return (await any((eb) => eb(moment, 'is', null))) ? 'unknown' : 'since';
+}
+
 /**
  * What was dropped before receipts were set aside with it. Only what is known
  * for sure: the audit log says which tables an uninstall dropped, and when; a
@@ -249,6 +276,14 @@ const namesOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [
  * is such a copy; one that made it says the old rows are gone. And what an
  * uninstall set aside itself (`setAside`) is never looked for again: names it
  * left none of can only have come back with a copy.
+ *
+ * Each uninstall is followed up once, and the table's record keeps that
+ * (`receiptsLookedAt`): a copy may be put back at any later time, over the
+ * tables of the new install, and the log would say the same as before. One put
+ * back already shows in the rows: with any of the app's tables holding a row
+ * older than the uninstall, all of them are left as they are, as they went
+ * together and come back together. A table whose rows do not say when they
+ * were made is left too, and that is said.
  *
  * Older receipts than the app's present install, with no such entry (the log
  * is kept for a time only, or says the tables stayed), are left as they are.
@@ -270,6 +305,8 @@ export async function lookForOldReceipts(deps: OldReceiptsDeps, connectionId: st
   /** Dropped, and no install since; and those an install has made anew. */
   const waiting = new Map<string, number>();
   const dropped = new Map<string, number>();
+  /** Those whose last uninstall was followed up before. */
+  const looked = new Set<string>();
   const stayed = new Set<string>();
   const entries = await deps.meta.db.selectFrom('adminium_audit_log').select(['action', 'createdAt', 'changes']).where('action', 'in', [UNINSTALLED, INSTALLED]).orderBy('createdAt').orderBy('id').execute();
   for (const entry of entries) {
@@ -284,7 +321,10 @@ export async function lookForOldReceipts(deps: OldReceiptsDeps, connectionId: st
       const ref = `${key}:${record.ref}`;
       if (gone.has(realTableOf(record))) {
         dropped.delete(ref);
-        if (after?.['setAside'] === true) waiting.delete(ref);
+        waiting.delete(ref);
+        looked.delete(ref);
+        if (after?.['setAside'] === true) continue;
+        if (Number(entry.createdAt) <= Number(record.receiptsLookedAt ?? 0)) looked.add(ref);
         else waiting.set(ref, Number(entry.createdAt));
       }
       if (waiting.has(ref) && (made.has(realTableOf(record)) || made.has(record.ref))) {
@@ -299,35 +339,59 @@ export async function lookForOldReceipts(deps: OldReceiptsDeps, connectionId: st
       if (after?.['resumed'] !== true) stayed.add(ref);
     }
   }
+  const unsure: string[] = [];
+  const named = async (ref: string, before: number): Promise<boolean> => {
+    for (const receipts of receiptTablesOf(view, kept)) if (await anyOf(db, receipts, namesOneOf(receipts, dialect, [ref], before))) return true;
+    return false;
+  };
+  const rows = new Map<AppTableRecord, Rows>();
+  /** The uninstalls whose rows are back: an app, and when it left. */
+  const back = new Set<string>();
+  const uninstall = (record: AppTableRecord): string => `${record.appKey} ${String(dropped.get(`${record.appKey}:${record.ref}`))}`;
+  for (const record of mine) {
+    const at = dropped.get(`${record.appKey}:${record.ref}`);
+    const id = tableIdOrNull(view.model, realTableOf(record));
+    // Not read yet: decided once it is.
+    if (at === undefined || id === null) continue;
+    const say = await rowsSince(db, dialect, view, id, at);
+    rows.set(record, say);
+    if (say === 'older') back.add(uninstall(record));
+  }
   let aside = 0;
   const links = new Map<string, number>();
-  for (const [ref, at] of dropped) {
+  const cleared: string[] = [];
+  for (const [record, say] of rows) {
+    const ref = `${record.appKey}:${record.ref}`;
+    const at = dropped.get(ref)!;
+    if (back.has(uninstall(record))) continue;
+    if (say === 'unknown') {
+      if (await named(ref, at)) unsure.push(ref);
+      continue;
+    }
+    cleared.push(ref);
     const done = await setAsideForDropped(db, dialect, view, [ref], kept, at);
     aside += done.receipts;
     for (const [table, count] of done.links) links.set(table, (links.get(table) ?? 0) + count);
   }
-  await sayLinksAside(deps.meta, connectionId, [...dropped.keys()], links);
+  await sayLinksAside(deps.meta, connectionId, cleared, links);
 
   const installs = await deps.meta.db.selectFrom('adminium_manifests').select(['id', 'installedAt']).execute();
   const since = new Map(installs.map((install) => [install.id, Number(install.installedAt)]));
-  const unsure: string[] = [];
   for (const record of mine) {
     const ref = `${record.appKey}:${record.ref}`;
     const installed = record.manifestId === null ? undefined : since.get(record.manifestId);
-    if (installed === undefined || record.state !== 'created' || dropped.has(ref) || stayed.has(ref)) continue;
-    for (const receipts of receiptTablesOf(view, kept)) {
-      if (!(await anyOf(db, receipts, namesOneOf(receipts, dialect, [ref], installed)))) continue;
-      unsure.push(ref);
-      break;
-    }
+    if (installed === undefined || record.state !== 'created' || dropped.has(ref) || looked.has(ref) || stayed.has(ref)) continue;
+    if (await named(ref, installed)) unsure.push(ref);
   }
   const told = await deps.meta.db.selectFrom('adminium_audit_log').select('changes').where('action', '=', OLD_RECEIPTS_ACTION).where('connectionId', '=', connectionId).execute();
   const said = new Set(told.flatMap((entry) => namesOf(afterOf(entry.changes)?.['unsure'])));
   const fresh = unsure.filter((ref) => !said.has(ref));
   if (fresh.length > 0) deps.warn({ connectionId, tables: fresh }, 'these tables have receipts older than their app, and nothing says whether the tables are older too: left as they are');
   if (aside > 0 || fresh.length > 0) {
-    await auditRepo(deps.meta).append({ actorKind: 'system', actorLabel: 'System', category: 'data', action: OLD_RECEIPTS_ACTION, connectionId, changes: { after: { setAside: aside, tables: [...dropped.keys()], unsure: fresh } } });
+    await auditRepo(deps.meta).append({ actorKind: 'system', actorLabel: 'System', category: 'data', action: OLD_RECEIPTS_ACTION, connectionId, changes: { after: { setAside: aside, tables: cleared, unsure: fresh } } });
   }
+  // Last: what stopped before is followed up at the next start.
+  for (const record of rows.keys()) await appTablesRepo(deps.meta).setReceiptsLooked(record.id, dropped.get(`${record.appKey}:${record.ref}`)!);
   return { aside, unsure: fresh };
 }
 

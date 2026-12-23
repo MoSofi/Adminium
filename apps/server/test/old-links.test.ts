@@ -24,8 +24,10 @@ type Doc = Record<string, any>;
 
 const PARTS = 'fixit:parts';
 
-const app = (jobs = 0): Doc => {
+const app = (jobs = 0, dated = true): Doc => {
   const doc = fixit();
+  // Its rows say when they were made.
+  if (dated) (doc['requiredSchema'].tables as Doc[]).find((table) => table['ref'] === 'parts')!['columns'].push({ ref: 'made_at', type: 'timestamptz', nullable: true, rules: { stamp: { set: 'now', on: 'create' } } });
   doc['requiredSchema'].tables.push({ ref: 'shelves', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 40 }] });
   // Its key is made, not counted.
   doc['requiredSchema'].tables.push({ ref: 'boxes', columns: [{ ref: 'id', type: 'uuid', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 40 }] });
@@ -93,8 +95,9 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
   };
   /** The uninstall as an older version wrote it down: it says nothing of what named the dropped rows. */
   const asOlder = async () => {
-    for (const { id, after } of await auditOf('app.uninstalled')) {
-      expect(after['setAside']).toBe(true);
+    const entries = await auditOf('app.uninstalled');
+    expect(entries.at(-1)!.after['setAside']).toBe(true);
+    for (const { id, after } of entries) {
       delete after['setAside'];
       await w.h.meta.db.updateTable('adminium_audit_log').set({ changes: JSON.stringify({ after }) } as never).where('id', '=', id).execute();
     }
@@ -327,23 +330,116 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     await part({ stage: 'asked' });
     await w.rows(dialect === 'mysql' ? "update {ledger_kit_postings} set `at` = '2026-01-05 10:00:00'" : `update {ledger_kit_postings} set "at" = '2026-01-05T10:00:00.000Z'`);
     await leave();
-    await come();
-    await w.rows(`update {ledger_kit_postings} set source_table = '${PARTS}'`);
-    // This version set all of it aside as the tables went: a name that is there again came back with a copy, and stays.
-    expect(await look()).toMatchObject({ aside: 0 });
-    await asOlder();
     const real = await vi.importActual<typeof import('../src/ledgers/old-receipts.js')>('../src/ledgers/old-receipts.js');
     const looks = real.createOldReceiptLooks(deps());
     const aside = async () => (await receipts()).filter((row) => String(row[1]).includes('~')).length;
-    await looks.turn();
     const all = await aside();
     expect(all).toBeGreaterThan(0);
     await w.rows(`update {ledger_kit_postings} set source_table = '${PARTS}'`);
+    // Not installed again: nothing to do yet.
+    await looks.turn();
+    await come();
+    // This version set all of it aside as the tables went: a name that is there again came back with a copy, and stays.
+    expect(await look()).toMatchObject({ aside: 0 });
+    await asOlder();
     await looks.turn();
     expect(await aside()).toBe(0);
     looks.again();
     await looks.turn();
     expect(await aside()).toBe(all);
+    // Followed up once: names that are there again came back with a copy.
+    await w.rows(`update {ledger_kit_postings} set source_table = '${PARTS}'`);
+    looks.again();
+    await looks.turn();
+    expect(await aside()).toBe(0);
+  }, 400_000);
+
+  /** One part that was asked for, with what names it, all of an earlier day; and a copy of it, to put back. */
+  const copied = async (doc: Doc) => {
+    await start(doc);
+    await part({ stage: 'asked' });
+    const early = dialect === 'mysql' ? "'2026-01-05 10:00:00'" : "'2026-01-05T10:00:00.000Z'";
+    await w.rows(`update {ledger_kit_postings} set {at} = ${early}`);
+    if ((doc['requiredSchema'].tables as Doc[]).some((table) => (table['columns'] as Doc[]).some((column) => column['ref'] === 'made_at'))) await w.rows(`update {fixit_parts} set {made_at} = ${early}`);
+    await link(1);
+    await note(1, { receipt: 1 });
+    await w.rows('create table {copy_parts} as select * from {fixit_parts}');
+    const names = Object.keys((await w.rows('select * from {copy_parts}'))[0]!).map((name) => `{${name}}`).join(', ');
+    // The uninstall gives the hold back by a receipt of its own, after the copy.
+    const stand = async () => ({ links: (await links()).map((row) => row[1]), notes: (await notes()).map((row) => [row[1], row[5]]), receipts: (await receipts()).slice(0, 1).map((row) => row[1]) });
+    return {
+      before: await stand(),
+      stand,
+      put: async () => {
+        await w.rows('delete from {fixit_parts}');
+        await w.rows(`insert into {fixit_parts} (${names}) ${dialect === 'postgres' ? 'overriding system value ' : ''}select ${names} from {copy_parts}`);
+        await w.rows(`update {ledger_kit_links} set source_table = '${PARTS}' where id = 1`);
+        await w.rows(`update {ledger_kit_notes} set for_table = '${PARTS}', {ref} = '${PARTS}:1:credit' where id = 1`);
+        await w.rows(`update {ledger_kit_postings} set source_table = '${PARTS}'`);
+      },
+    };
+  };
+
+  for (const dated of [true, false]) {
+    const doc = () => app(0, dated);
+    it.skipIf(!available)(`removed by an older version, installed again, and then the data put back from a copy: it stays, before the first start and after it (${dated ? 'the rows say when they were made' : 'nothing says when the rows were made'})`, async () => {
+      const copy = await copied(doc());
+      await leave();
+      await asOlder();
+      await come(doc());
+      await copy.put();
+      expect(await copy.stand()).toEqual(copy.before);
+      // Rows older than the uninstall are the old ones. Where they do not say it, that is said, once.
+      expect(await look()).toEqual({ aside: 0, unsure: dated ? [] : [PARTS] });
+      expect(await copy.stand()).toEqual(copy.before);
+      expect(await look()).toEqual({ aside: 0, unsure: [] });
+      // Decided once: also with its rows gone for a moment, as in the middle of another copy.
+      await w.rows('delete from {fixit_parts}');
+      expect(await look()).toEqual({ aside: 0, unsure: [] });
+      expect(await copy.stand()).toEqual(copy.before);
+    }, 400_000);
+
+    it.skipIf(!available)(`the same, and the server had started before the copy came (${dated ? 'the rows say when they were made' : 'nothing says when the rows were made'})`, async () => {
+      const copy = await copied(doc());
+      await leave();
+      await w.rows(`update {ledger_kit_postings} set source_table = '${PARTS}'`);
+      await asOlder();
+      await come(doc());
+      // No row yet, so none is an old one: what an older version left is set aside.
+      expect((await look()).aside).toBeGreaterThan(0);
+      expect((await copy.stand()).receipts).toEqual([`${PARTS}~1`]);
+      await copy.put();
+      expect(await look()).toEqual({ aside: 0, unsure: [] });
+      expect(await copy.stand()).toEqual(copy.before);
+      // Removed once more by an older version: that is another uninstall, and followed up again.
+      await leave();
+      await w.rows(`update {ledger_kit_postings} set source_table = '${PARTS}'`);
+      await asOlder();
+      await come(doc());
+      expect((await look()).aside).toBeGreaterThan(0);
+      expect((await copy.stand()).receipts).toEqual([`${PARTS}~1`]);
+    }, 400_000);
+  }
+
+  it.skipIf(!available)('one table of the app is back from a copy: the others came with it, and a row with no moment is no new one', async () => {
+    const copy = await copied(app());
+    await leave();
+    await asOlder();
+    await come();
+    await copy.put();
+    // A shelf has no moment, and there is none: by itself it would count as made anew.
+    await w.rows(`update {ledger_kit_postings} set source_table = 'fixit:shelves' where id = 1`);
+    const stood = await copy.stand();
+    expect(await look()).toEqual({ aside: 0, unsure: [] });
+    expect(await copy.stand()).toEqual(stood);
+
+    await leave();
+    await asOlder();
+    await come();
+    await copy.put();
+    await w.rows('update {fixit_parts} set {made_at} = null');
+    expect(await look()).toEqual({ aside: 0, unsure: [PARTS] });
+    expect(await copy.stand()).toEqual(copy.before);
   }, 400_000);
 
   for (const older of [false, true]) {

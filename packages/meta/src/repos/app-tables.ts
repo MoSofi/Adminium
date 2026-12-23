@@ -83,6 +83,8 @@ export interface AppTableRecord {
   createdAt: number;
   updatedAt: number;
   releasedAt: number | null;
+  /** The last uninstall that was looked into for old receipts, by its moment. */
+  receiptsLookedAt: number | null;
 }
 
 export interface RecordAppTableInput {
@@ -169,6 +171,7 @@ function toRecord(row: Selectable<AdminiumAppTablesTable>): AppTableRecord {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     releasedAt: row.releasedAt,
+    receiptsLookedAt: row.receiptsLookedAt ?? null,
   };
 }
 
@@ -309,6 +312,11 @@ export function appTablesRepo(meta: MetaDb) {
         })
         .where('id', '=', id)
         .execute();
+    },
+
+    /** The uninstall of this moment was looked into for old receipts of the table: it is not looked into again. */
+    async setReceiptsLooked(id: string, at: number): Promise<void> {
+      await db.updateTable('adminium_app_tables').set({ receiptsLookedAt: at }).where('id', '=', id).execute();
     },
 
     /** Replace the column rules the installer wrote for one table. */

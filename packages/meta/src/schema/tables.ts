@@ -1757,6 +1757,8 @@ export interface AdminiumAppTablesTable {
   createdAt: Ts;
   updatedAt: Ts;
   releasedAt: Ts | null;
+  /** The last uninstall whose dropped rows a later start looked for old receipts of (wave 0283). */
+  receiptsLookedAt: ColumnType<number | null, number | null | undefined, number | null>;
 }
 
 /** Hourly request counts per key and ref (wave 0038). No foreign key, by design. */
