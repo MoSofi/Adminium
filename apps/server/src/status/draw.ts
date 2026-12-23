@@ -16,7 +16,7 @@ import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { clockOf, readDay, readInstant } from '../crud/moments.js';
 import { yesNoAsBoolean } from '../crud/yes-no.js';
-import { pickLabel } from '../i18n/bcp47.js';
+import { labelIn, NO_EDITS } from '../i18n/label-for.js';
 
 /** A value as the page writes it out: the reader's browser formats a number, a day and a moment. */
 export type StatusValue =
@@ -48,7 +48,8 @@ const TEXT_MAX = 2_000;
 const NUMBERS: ReadonlySet<string> = new Set(['integer', 'bigint', 'decimal', 'float']);
 const MOMENTS: ReadonlySet<string> = new Set(['timestamp', 'timestamptz', 'datetime']);
 
-export const say = (labels: Readonly<Record<string, string>>, language: string): string => pickLabel(labels, language) ?? labels['en-US'] ?? '';
+/** (The page comes with the owner's own words in it: `words.ts`.) */
+export const say = (labels: Readonly<Record<string, string>>, language: string): string => labelIn(NO_EDITS, labels, language) ?? '';
 
 /** Whether anybody with the link may read a column as it stands now. */
 export function openColumn(table: ResolvedTable, name: string, personal: boolean): boolean {
