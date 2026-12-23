@@ -22,6 +22,9 @@
  * row: all of it happens or none does. Not a save: a save would judge the
  * booking again, move or lock on a state, stamp, mail and fire the app's rules.
  * A second run finds every column already blank and writes nothing.
+ *
+ * A file such a copy names goes as well, once the delete stands
+ * ({@link rowsWithFiles}), as it does when staff erase the person.
  */
 import type { Dialect } from '@adminium/engine';
 import { manifestsRepo, type MetaDb } from '@adminium/meta';
@@ -31,11 +34,13 @@ import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { DeclaredCopy } from '../people/declared.js';
+import { fileColumnsOf } from '../files/column-judge.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { chainLeadsTo, chainOf, linkColumnsOf, type ChainStep } from './copy-rows.js';
 import { blankRow, pkOf } from './erase-rows.js';
 import type { ErasedRole } from './erase-values.js';
+import type { ForgottenRow } from './forget-choice.js';
 import { keptTablesOf, NO_SECRETS, PRESENT, tableOf, type AppOnDatabase } from './sources.js';
 
 /** One table's copies kept through one link to the person, or through one chain of links (`chain`, whose first link is `via`). */
@@ -90,23 +95,47 @@ export async function ownCopyTables(meta: MetaDb, connectionId: string, view: Sn
   return [...out.values()];
 }
 
-/** Empties those copies on the rows linked to this person, inside the caller's transaction. Answers the rows changed, for whatever keeps a copy elsewhere. */
-export async function blankOwnCopies(db: Kysely<SourceDatabase>, dialect: Dialect, tables: readonly OwnCopyTable[], personKey: unknown, erasedName: string): Promise<{ table: string; key: string }[]> {
+/** Those rows as they stand, with the columns of each that go: what is emptied, and what their files are read from. */
+export async function ownCopyRows(db: Kysely<SourceDatabase>, dialect: Dialect, tables: readonly OwnCopyTable[], personKey: unknown, erasedName: string): Promise<(ForgottenRow & { held: OwnCopyTable; values: Row })[]> {
   if (personKey === null || personKey === undefined) return [];
-  const changed: { table: string; key: string }[] = [];
+  const found: (ForgottenRow & { held: OwnCopyTable; values: Row })[] = [];
   for (const held of tables) {
     const { table, columns } = held;
     const rows = (await db.selectFrom(table.id as never).selectAll().where(theirsBy(held, personKey)).execute()) as Row[];
     for (const row of rows) {
       const { values } = blankRow(table, row, columns, dialect, erasedName, new Map());
-      if (Object.keys(values).length === 0) continue;
-      let update = db.updateTable(table.id as never).set(values as never);
-      for (const [column, value] of Object.entries(pkOf(table, row))) update = update.where(sql.ref(column), '=', value as never);
+      if (Object.keys(values).length > 0) found.push({ table, key: rowKeyOf(table, row), before: row, emptied: Object.keys(values), held, values });
+    }
+  }
+  return found;
+}
+
+/** Empties those copies on the rows linked to this person, inside the caller's transaction. Answers the rows changed, for whatever keeps a copy elsewhere. */
+export async function blankOwnCopies(db: Kysely<SourceDatabase>, dialect: Dialect, tables: readonly OwnCopyTable[], personKey: unknown, erasedName: string): Promise<ForgottenRow[]> {
+  const changed: ForgottenRow[] = [];
+  // A table at a time: two links of one table may both lead to a row, and the second reads it as the first left it.
+  for (const table of tables) {
+    for (const { held, values, ...row } of await ownCopyRows(db, dialect, [table], personKey, erasedName)) {
+      let update = db.updateTable(row.table.id as never).set(values as never);
+      for (const [column, value] of Object.entries(pkOf(row.table, row.before))) update = update.where(sql.ref(column), '=', value as never);
       // Still theirs at the moment of the write.
       update = update.where(theirsBy(held, personKey));
       await update.execute();
-      changed.push({ table: table.id, key: rowKeyOf(table, row) });
+      changed.push(row);
     }
   }
   return changed;
+}
+
+/**
+ * Of rows that are emptied, those with a file in what goes, by the columns
+ * that hold one. The write is a direct one, so nothing hears that the row
+ * names the file no more: whoever empties the row lets go of it (`let-go.ts`).
+ */
+export function rowsWithFiles(rows: readonly ForgottenRow[]): ForgottenRow[] {
+  return rows.flatMap(({ table, key, before, emptied }) => {
+    const holding = new Set(fileColumnsOf(table).map((column) => column.name));
+    const columns = emptied.filter((column) => holding.has(column));
+    return columns.length === 0 ? [] : [{ table, key, before, emptied: columns }];
+  });
 }

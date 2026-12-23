@@ -69,7 +69,7 @@ import type { ConnectionManager, SourceDatabase } from '../../connections/manage
 import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../privacy/erase-meta.js';
 import { forgetChoice, ForgetStepGone, type ForgetChoice, type ForgottenRow } from '../../privacy/forget-choice.js';
 import { filesOf, LET_GO_JOB, letGoOf, noteLetGo, registerLetGoJob, type LetGoDeps } from '../../privacy/let-go.js';
-import { blankOwnCopies, keptOn, ownCopyTables } from '../../privacy/forget-copies.js';
+import { blankOwnCopies, keptOn, ownCopyRows, ownCopyTables, rowsWithFiles } from '../../privacy/forget-copies.js';
 import { parcelRowsOfPerson } from '../../privacy/forget-labels.js';
 import { eraseLabelsOfRows } from '../../shipping/labels.js';
 import type { StatusErasure } from '../../status/erased.js';
@@ -9215,7 +9215,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const heldAddress = heldTables.length === 0 ? null : provedAddressOf(ok.key.scope, session, row, addressSecret);
         const heldNames = heldAddress === null ? null : await heldIndex(meta, ok.key.connectionId, found.view);
         let heldKept = 0;
-        let blanked: { table: string; key: string }[] = [];
+        // Their files on those rows, and on their own: written down before the write stands, as a choice's are.
+        const personKey = row[found.table.primaryKey[0]!];
+        const own: ForgottenRow = { table: found.table, key: rowKeyOf(found.table, row), before: row, emptied: [...forget.columns] };
+        const noted = rowsWithFiles([own, ...(await ownCopyRows(found.db, found.dialect, ownCopies, personKey, erasedName))]);
+        if (noted.length > 0) await coming(noted);
+        let blanked: ForgottenRow[] = [];
         let left: ForgottenRow[] = [];
         try {
           await writes.update({
@@ -9226,7 +9231,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
               ? {}
               : {
                   inside: async (db: Kysely<SourceDatabase>) => {
-                    blanked = await blankOwnCopies(db, found.dialect, ownCopies, row[found.table.primaryKey[0]!], erasedName);
+                    blanked = await blankOwnCopies(db, found.dialect, ownCopies, personKey, erasedName);
                     if (chosen !== null) left = await chosen.inside(db);
                     if (heldAddress !== null && heldNames !== null) {
                       const asker = { address: heldAddress, key: installedCustomerKey(ok.key.connectionId, heldAddress), person: { table: found.table, key: row[found.table.primaryKey[0]!] } };
@@ -9259,6 +9264,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
          * another browser of theirs may have been writing all along, and what
          * it wrote since the choice read their rows is chosen about too.
          */
+        // The files alone: the calendars and the log hear of these rows below.
+        const filed = rowsWithFiles([own, ...blanked]);
+        await letGoOf({ ...letGone, calendars: undefined }, ok.key.connectionId, filed, await filesOf(meta, ok.key.connectionId, filed));
         await sessions.endBySubject(person.subject, 'forgotten', now);
         await letGo(left);
         for (let tries = 1; chosen !== null; tries += 1) {
@@ -9269,16 +9277,17 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             if (lostRace(error) && tries < 3) continue;
             request.log.warn({ err: error }, 'what a forgotten person wrote during the delete could not be changed');
             break;
+        const blankedRows = blanked.map((one) => ({ connectionId: ok.key.connectionId, table: one.table.id, key: one.key }));
           }
         }
         // Those rows were written without an announcement, now committed: what they put in staff calendars is written again, nameless.
         if (blanked.length > 0) {
-          await deps.calendars?.onErased({ address: '', rows: blanked.map((one) => ({ connectionId: ok.key.connectionId, ...one })) }).catch((error: unknown) => {
+          await deps.calendars?.onErased({ address: '', rows: blankedRows }).catch((error: unknown) => {
             request.log.warn({ err: error }, 'a forgotten person\'s calendar events could not be queued');
           });
         }
         // …and the links of their copies' rows, with any made in the moment between: a message on its way, or somebody at the desk.
-        await deps.statusLinks?.end([linked, ...blanked.map((one) => ({ connectionId: ok.key.connectionId, ...one }))]).catch((error: unknown) => {
+        await deps.statusLinks?.end([linked, ...blankedRows]).catch((error: unknown) => {
           request.log.warn({ err: error }, 'a forgotten person\'s private links could not all be ended');
         });
         // Once more, now the row is empty: for a label bought in the moment before it was.
@@ -9293,7 +9302,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const copied = new Map<string, Set<string>>();
           for (const copy of ownCopies) copied.set(copy.table.id, new Set([...(copied.get(copy.table.id) ?? []), ...copy.columns.keys()]));
           const byTable = new Map<string, Set<string>>();
-          for (const one of blanked) byTable.set(one.table, (byTable.get(one.table) ?? new Set<string>()).add(one.key));
+          for (const one of blanked) byTable.set(one.table.id, (byTable.get(one.table.id) ?? new Set<string>()).add(one.key));
           const images: ImageTarget[] = [
             { connectionId: ok.key.connectionId, table: found.table.id, keys: [ownKey], columns: new Map([[ownKey, [...forget.columns]]]), own: true },
             ...[...byTable].map(([table, keys]): ImageTarget => ({ connectionId: ok.key.connectionId, table, keys: [...keys], columns: new Map([...keys].map((key) => [key, [...(copied.get(table) ?? [])]])), own: false })),
