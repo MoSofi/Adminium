@@ -5410,7 +5410,7 @@ export default {
         "disputeWon": "رُبح النزاع.",
         "disputeLost": "خُسر النزاع: عاد المال إلى العميل.",
         "refundDisputeWon": "كُسب النزاع — عاد {amount}",
-        "refundAuto": "تم الاسترداد تلقائيًا بعد إلغاء مجاني: {amount}",
+        "refundAuto": "بدأ استرداد {amount} تلقائيًا بعد إلغاء",
         "refundInApp": "بدأ استرداد {amount} من استرداد التطبيق نفسه",
         "refundMember": "انسحاب من العضو: بدأ استرداد {amount}"
       },

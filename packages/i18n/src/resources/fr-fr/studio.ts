@@ -5410,7 +5410,7 @@ export default {
         "disputeWon": "Le litige a été gagné.",
         "disputeLost": "Le litige a été perdu : l’argent est revenu au client.",
         "refundDisputeWon": "Litige gagné — {amount} sont revenus",
-        "refundAuto": "Remboursé automatiquement après une annulation gratuite : {amount}",
+        "refundAuto": "Remboursement de {amount} lancé automatiquement après une annulation",
         "refundInApp": "Remboursement de {amount} lancé depuis le remboursement de l’application",
         "refundMember": "Rétractation du membre : remboursement de {amount} commencé"
       },

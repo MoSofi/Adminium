@@ -306,7 +306,7 @@ export function storyOf(row: ActivityRow, services: readonly ServiceView[], loca
             ? { text: t('studio:payments.activity.story.refundDisputeWon', 'Dispute won — {amount} came back', { amount }), at: row.times.started, tone: 'pos' }
             : { text: t('studio:payments.activity.story.refundDispute', 'Dispute lost — {amount} returned to the customer', { amount }), at: row.times.started, tone: 'warn' }
           : row.refundSource === 'auto'
-            ? { text: t('studio:payments.activity.story.refundAuto', 'Refunded by itself after a free cancellation: {amount}', { amount }), at: row.times.started, tone: 'neutral' }
+            ? { text: t('studio:payments.activity.story.refundAuto', 'Refund of {amount} started by itself after a cancellation', { amount }), at: row.times.started, tone: 'neutral' }
             : row.refundSource === 'app'
               ? { text: t('studio:payments.activity.story.refundInApp', 'Refund of {amount} started from the app’s own refund', { amount }), at: row.times.started, tone: 'neutral' }
               : row.refundSource === 'member'

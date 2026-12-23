@@ -123,6 +123,7 @@ import { currencyScale } from '@adminium/manifest';
 import {
   isDuplicateKeyError,
   keptPaymentsRepo,
+  payableProfilesRepo,
   paymentAttemptsRepo,
   paymentEventsRepo,
   refundsRepo,
@@ -530,6 +531,7 @@ async function moveTo(deps: RefundDeps, refund: RefundRow, to: RefundRowState, p
   if (!moved) return now;
   // One notice: what the refund was owed for is looked at, and that look tells (`failureLooked`), or whoever asked does.
   if (over && !looked && deps.refusalTold !== true) await tellRefundFailed(deps, now).catch(() => undefined);
+  if (!over && refund.state === 'requested' && givesBackByItself(refund)) await tellGivenByItself(deps, now).catch(() => undefined);
   if (refund.attemptId !== null && (to === 'succeeded' || refund.state === 'succeeded')) await followOrRetry(deps, refund.id, refund.attemptId);
   if (refund.attemptId !== null && over) {
     // Where it was never done, the record says nothing of it; the charge holds that money again all the same.
@@ -1076,6 +1078,32 @@ async function tellRefundFailed(deps: Pick<RefundDeps, 'meta' | 'notices'>, refu
       values: { amount: noticeMoney(refund.amount, refund.currency, locale), paidWith },
     }),
   });
+}
+
+/** The key of a refund that starts by itself after a move, before its payment's id (`refund-moves.ts`). */
+export const AUTO_REFUND_MARK = 'auto:';
+
+/** Whether a refund is the one that started by itself when what was paid for was cancelled. */
+export function givesBackByItself(refund: Pick<RefundRow, 'source' | 'idempotencyKey'>): boolean {
+  return refund.source === 'auto' && refund.idempotencyKey.startsWith(AUTO_REFUND_MARK);
+}
+
+/** The payment managers are told of an automatic refund once, when the service took it. */
+export async function tellGivenByItself(deps: Pick<RefundDeps, 'meta' | 'notices'>, refund: RefundRow): Promise<void> {
+  if (deps.notices === undefined || refund.attemptId === null) return;
+  const attempt = await paymentAttemptsRepo(deps.meta).byId(refund.attemptId);
+  if (attempt === null) return;
+  const { connectionId, tableName } = attempt.payable;
+  const profile = connectionId === null || tableName === null ? null : await payableProfilesRepo(deps.meta).byTable(connectionId, tableName);
+  await tellPaymentManagers(deps.notices, {
+    kind: 'payments.auto-refund',
+    about: `auto-refund:${attempt.id}`,
+    words: (locale) => ({
+      title: { key: 'autoRefund.title', fallback: 'Refunded automatically' },
+      body: { key: 'autoRefund.body', fallback: '{amount} for {label}, after its free cancellation in {app}' },
+      values: { amount: noticeMoney(refund.amount, refund.currency, locale), label: attempt.payableLabel, app: profile?.ownerApp ?? '' },
+    }),
+  }).catch(() => 0);
 }
 
 async function tellMadeAtProvider(deps: RefundDeps, attempt: PaymentAttempt, refund: RefundRow): Promise<void> {
