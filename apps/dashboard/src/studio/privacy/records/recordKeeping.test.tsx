@@ -54,6 +54,7 @@ let classes = base();
 let sweep: SweepReport = { state: 'ran', at: NEXT - 86_400_000, reason: null, classes: {} };
 let actions: string[] = [];
 let holds: Record<string, unknown>[] = [];
+let asked: Record<string, unknown>[] | undefined;
 let log: { data: Record<string, unknown>[]; next: null; total: number; all: number; options: { who: { id: string; label: string }[]; whose: { key: string; label: string }[] } } = { data: [], next: null, total: 0, all: 0, options: { who: [], whose: [] } };
 const holdRow = { id: 'hold_1', connectionId: 'conn_1', app: 'people', table: 'public.hr_employees', person: '7', userId: null, reason: 'Waiting for advice', placedBy: 'usr_1', placedAt: new Date('2026-11-17T10:00:00').getTime(), liftedBy: null, liftedAt: null, active: true, personName: 'Callum Priestley', placedByName: 'Priya Nair', appName: 'People Ops' };
 const logRow = (over: Record<string, unknown> = {}) => ({ id: 'rlog_1', at: new Date('2026-11-16T14:05:00').getTime(), actorId: 'usr_1', actorLabel: 'Priya Nair', connectionId: 'conn_1', table: 'public.hr_documents', row: '59', subject: '12', door: 'record', title: 'Right-to-work check', whose: 'Hamid Sadeghi', app: 'People Ops', top: false, ...over });
@@ -75,7 +76,7 @@ function stub(): Call[] {
       if (url.startsWith('/api/v1/bootstrap')) return ok({ data: makeBootstrap({ roles: ['record-keeper'], nav: { groups: [] }, systemActions: actions as never }) });
       if (url === '/api/v1/privacy/records/classes') return ok({ data: classes });
       if (url === '/api/v1/privacy/records/sweep') return ok({ data: sweep });
-      if (url === '/api/v1/privacy/records/holds' && method === 'GET') return ok({ data: holds });
+      if (url === '/api/v1/privacy/records/holds' && method === 'GET') return ok({ data: holds, asked });
       if (url === '/api/v1/privacy/records/holds' && method === 'POST') {
         holds = [{ ...holdRow, id: 'hold_2', personName: 'Noa Lindqvist', person: '9', reason: 'A claim' }];
         return ok({ data: holds[0] });
@@ -376,6 +377,24 @@ describe('holds', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Place a hold' }));
     await waitFor(() => expect(calls.find((call) => call.method === 'POST' && call.url.endsWith('/holds'))?.body).toEqual({ person: { connectionId: 'conn_1', table: 'public.hr_employees', key: '9' }, reason: 'A claim' }));
     expect(await screen.findByText('“A claim”')).toBeTruthy();
+  });
+
+  it('lists who asked to be deleted while a hold stood, waiting or due', async () => {
+    actions = ['privacy.records'];
+    const ask = { connectionId: 'conn_1', table: 'public.hr_employees', person: '7', personName: 'Callum Priestley', appName: 'People Ops', askedAt: new Date('2026-11-18T10:00:00').getTime(), choice: null, due: false };
+    asked = [ask, { ...ask, person: '9', personName: null, choice: 'Keep my posts', due: true }];
+    try {
+      await renderPage('/studio/privacy/records?tab=holds');
+      const card = within(await screen.findByTestId('forget-asked'));
+      const [waits, due] = card.getAllByRole('listitem');
+      expect(within(waits!).getByText('Callum Priestley')).toBeTruthy();
+      expect(within(waits!).getByText('Waits for the hold')).toBeTruthy();
+      expect(within(due!).getByText('Person 9')).toBeTruthy();
+      expect(within(due!).getByText('Due now')).toBeTruthy();
+      expect(within(due!).getByText(/Keep my posts/)).toBeTruthy();
+    } finally {
+      asked = undefined;
+    }
   });
 
   it('asks before lifting a hold', async () => {

@@ -117,6 +117,20 @@ export interface RecordHold {
   appName: string | null;
 }
 
+/** Somebody whose "delete my details" a hold refused, until they are deleted. */
+export interface ForgetAsked {
+  connectionId: string;
+  table: string;
+  person: string;
+  personName: string | null;
+  appName: string;
+  askedAt: number;
+  /** What they answered when the app asked what becomes of what they made. */
+  choice: string | null;
+  /** No hold is in the way any more. */
+  due: boolean;
+}
+
 export interface HoldCandidate {
   connectionId: string;
   app: string;
@@ -132,7 +146,10 @@ export const RECORD_HOLDS_KEY = ['privacy', 'records', 'holds'] as const;
 export function recordHoldsQuery() {
   return queryOptions({
     queryKey: RECORD_HOLDS_KEY,
-    queryFn: async () => (await api.get<{ data: RecordHold[] }>('/api/v1/privacy/records/holds')).data,
+    queryFn: async () => {
+      const { data, asked } = await api.get<{ data: RecordHold[]; asked?: ForgetAsked[] }>('/api/v1/privacy/records/holds');
+      return { holds: data, asked: asked ?? [] };
+    },
   });
 }
 

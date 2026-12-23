@@ -7,7 +7,7 @@
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { auditEntityKeyPart } from '../schema/json-payloads.js';
-import { affected } from './util.js';
+import { affected, packJson, readJsonOrNull } from './util.js';
 
 export interface Hold {
   id: string;
@@ -31,6 +31,27 @@ export interface PlaceHoldInput {
   userId?: string | null | undefined;
   reason: string;
   placedBy: string;
+}
+
+/** Somebody whose "delete my details" a hold refused: by their row, never by what it holds. */
+export interface ForgetAsk {
+  table: string;
+  key: string;
+  /** The column their address is in: once it is empty, what they asked for is done. */
+  email: string;
+  /** What they answered when the app asked what becomes of what they made. */
+  choice: string | null;
+  /** When they first asked. */
+  at: number;
+}
+
+/** A hold with those it refused, lifted or not. */
+export interface AskedHold {
+  id: string;
+  connectionId: string;
+  appKey: string;
+  liftedAt: number | null;
+  asks: ForgetAsk[];
 }
 
 export interface HoldKey {
@@ -76,7 +97,7 @@ const KEY_BATCH = 500;
 
 export function holdsRepo(meta: MetaDb) {
   const { db } = meta;
-  const mapped = (row: Hold): Hold => ({
+  const mapped = ({ forgetAsked: _asked, ...row }: Hold & { forgetAsked?: string | null }): Hold => ({
     ...row,
     placedAt: Number(row.placedAt),
     liftedAt: row.liftedAt === null ? null : Number(row.liftedAt),
@@ -144,6 +165,30 @@ export function holdsRepo(meta: MetaDb) {
     async active(): Promise<Hold[]> {
       const rows = await db.selectFrom('adminium_holds').selectAll().where('liftedAt', 'is', null).execute();
       return rows.map((row) => mapped(row as Hold));
+    },
+
+    /** Writes down that these holds refused somebody's wish to be deleted. Asked again, the first day stands. Answers whether it is new to any of them. */
+    async askForget(ids: readonly string[], ask: ForgetAsk): Promise<boolean> {
+      let fresh = false;
+      for (const id of ids) {
+        await db.transaction().execute(async (trx) => {
+          const held = trx.selectFrom('adminium_holds').select('forgetAsked').where('id', '=', id);
+          const row = await (meta.dialect === 'sqlite' ? held : held.forUpdate()).executeTakeFirst();
+          if (row === undefined) return;
+          const asks = readJsonOrNull<ForgetAsk[]>(row.forgetAsked) ?? [];
+          const before = asks.find((one) => one.table === ask.table && one.key === ask.key);
+          if (before === undefined) fresh = true;
+          const next = before === undefined ? [...asks, ask] : asks.map((one) => (one === before ? { ...ask, at: one.at } : one));
+          await trx.updateTable('adminium_holds').set({ forgetAsked: packJson(next) }).where('id', '=', id).execute();
+        });
+      }
+      return fresh;
+    },
+
+    /** The holds, lifted ones too, that refused somebody, the newest first. */
+    async asked(limit = 500): Promise<AskedHold[]> {
+      const rows = await db.selectFrom('adminium_holds').select(['id', 'connectionId', 'appKey', 'liftedAt', 'forgetAsked']).where('forgetAsked', 'is not', null).orderBy('placedAt', 'desc').orderBy('id', 'desc').limit(limit).execute();
+      return rows.map(({ forgetAsked, liftedAt, ...row }) => ({ ...row, liftedAt: liftedAt === null ? null : Number(liftedAt), asks: readJsonOrNull<ForgetAsk[]>(forgetAsked) ?? [] }));
     },
 
     /** The hold's snapshot of keys, replaced whole: a failure leaves the one before. */

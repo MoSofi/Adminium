@@ -6298,7 +6298,13 @@ export default {
       "filesLeft": "Soubory řádků, které už neexistují: {count}. Samy se nesmažou.",
       "belowLaw": "Zákon vyžaduje, aby se tyto záznamy uchovávaly {period}. Déle je to možné, kratší dobu ne.",
       "shorterWarnClass": "Vše starší než nová lhůta se při dalším čištění, {when}, spočítá. Dozvíte se, kolik řádků to je, a o týden později se smažou. Nelze je vrátit.",
-      "lawKept": "Zákon vyžaduje uchování některých z těchto záznamů a {app} neuvádí, jak dlouho. Než dobu zkrátíte, ověřte si to."
+      "lawKept": "Zákon vyžaduje uchování některých z těchto záznamů a {app} neuvádí, jak dlouho. Než dobu zkrátíte, ověřte si to.",
+      "askedTitle": "Žádosti o smazání",
+      "askedIntro": "Tyto osoby požádaly aplikaci o smazání svých údajů, když tomu bránila blokace. Nic se nesmazalo. Vědí, že jejich žádost k vám dorazila, ne že existuje blokace. Po jejím zrušení je vymažte v části Soukromí.",
+      "askedOn": "Požádáno {day}",
+      "askedChoice": "K tomu, co vytvořily, zní odpověď „{choice}“",
+      "askedDue": "Smazat nyní",
+      "askedWaits": "Čeká na zrušení blokace"
     },
     "phone": {
       "q": "Telefonní číslo",

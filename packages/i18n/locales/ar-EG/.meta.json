@@ -24791,6 +24791,22 @@
     "status": "mt",
     "srcHash": "947ef2398606"
   },
+  "email.forgetAsked.due.body": {
+    "status": "mt",
+    "srcHash": "bf79f012a2bf"
+  },
+  "email.forgetAsked.due.title": {
+    "status": "mt",
+    "srcHash": "7ea28ab9bc50"
+  },
+  "email.forgetAsked.waits.body": {
+    "status": "mt",
+    "srcHash": "b2fe2739770a"
+  },
+  "email.forgetAsked.waits.title": {
+    "status": "mt",
+    "srcHash": "20d0cfee5fa2"
+  },
   "email.forms.answerTitle": {
     "status": "mt",
     "srcHash": "cf41edd0d369"
@@ -51462,6 +51478,30 @@
   "studio.privacy.records.appDefault": {
     "status": "mt",
     "srcHash": "e30de12e17d9"
+  },
+  "studio.privacy.records.askedChoice": {
+    "status": "mt",
+    "srcHash": "bed731009f2b"
+  },
+  "studio.privacy.records.askedDue": {
+    "status": "mt",
+    "srcHash": "ffec2f4ac9b1"
+  },
+  "studio.privacy.records.askedIntro": {
+    "status": "mt",
+    "srcHash": "fd984e7c9e2b"
+  },
+  "studio.privacy.records.askedOn": {
+    "status": "mt",
+    "srcHash": "70c433d6ea79"
+  },
+  "studio.privacy.records.askedTitle": {
+    "status": "mt",
+    "srcHash": "76bd0f651271"
+  },
+  "studio.privacy.records.askedWaits": {
+    "status": "mt",
+    "srcHash": "27bb408372ed"
   },
   "studio.privacy.records.banner": {
     "status": "mt",

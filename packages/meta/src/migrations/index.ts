@@ -215,6 +215,7 @@ import { up as up0274 } from './0274_end_refund_at.js';
 import { up as up0280 } from './0280_outside_sends.js';
 import { up as up0281 } from './0281_books.js';
 import { up as up0282 } from './0282_nightly_deletion.js';
+import { up as up0284 } from './0284_forget_asked.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -417,4 +418,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0280_outside_sends', up: up0280 },
   { name: '0281_books', up: up0281 },
   { name: '0282_nightly_deletion', up: up0282 },
+  { name: '0284_forget_asked', up: up0284 },
 ];

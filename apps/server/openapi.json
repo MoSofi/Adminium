@@ -174959,10 +174959,60 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "asked": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "connectionId": {
+                            "type": "string"
+                          },
+                          "table": {
+                            "type": "string"
+                          },
+                          "person": {
+                            "type": "string"
+                          },
+                          "personName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "appName": {
+                            "type": "string"
+                          },
+                          "askedAt": {
+                            "type": "number"
+                          },
+                          "choice": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "due": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "connectionId",
+                          "table",
+                          "person",
+                          "personName",
+                          "appName",
+                          "askedAt",
+                          "choice",
+                          "due"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
-                    "data"
+                    "data",
+                    "asked"
                   ],
                   "additionalProperties": false
                 }

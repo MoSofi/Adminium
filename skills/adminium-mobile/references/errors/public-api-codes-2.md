@@ -4,6 +4,8 @@
 
 | Code | Status | When | params |
 |---|---|---|---|
+| `PUBLIC_NOT_GUARDIAN` | 403 | A guardian's request for a student (`x-adminium-public-for`) that no active link of theirs reaches: not linked, still invited, ended, or proved on one side only. Never more. | — |
+| `PUBLIC_SEATS_REFUSED` | 409 | A seat a buyer hands out or frees, refused: the purchase is not open (`closed`), every seat is held (`full`), today's invitations are spent (`invites`), the address holds a seat already (`taken`), or a taken seat moved as often as a period allows (`moved`). | `reason` |
 | `PUBLIC_NOT_HOLDING` | 403 | The entry is open only to members (or to people holding a row the app keeps: an enrolment, a ticket), and the signed-in person holds none, or the row asked for is one their plan does not cover. Never more. | — |
 | `PUBLIC_WRITE_REFUSED` | 400, or 409 | A write refused. See [below](https://docs.adminium.dev/reference/errors/#a-refused-write). | several shapes |
 | `PUBLIC_WRITE_REJECTED` | 400 | A project hook refused the write. Its `message` is the project's own text, meant for people. | none |

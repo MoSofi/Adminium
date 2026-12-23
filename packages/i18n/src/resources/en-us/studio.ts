@@ -6298,7 +6298,13 @@ export default {
       "filesLeft": "Files of rows that are no longer there: {count}. Nothing deletes them by itself.",
       "belowLaw": "The law asks that these are kept for {period}. They can be kept longer, not shorter.",
       "shorterWarnClass": "Anything older than the new period is counted in the next sweep, {when}. You are told how many rows, and they go a week later. They can’t be brought back.",
-      "lawKept": "The law asks that some of these records are kept, and {app} doesn’t say for how long. Check that before you keep them for less."
+      "lawKept": "The law asks that some of these records are kept, and {app} doesn’t say for how long. Check that before you keep them for less.",
+      "askedTitle": "Asked to be deleted",
+      "askedIntro": "They asked an app to delete their details while a hold stood in the way. Nothing was deleted. They were told that their request has reached you, not that there is a hold. Once it is lifted, erase them under Privacy.",
+      "askedOn": "Asked on {day}",
+      "askedChoice": "What they made: they answered “{choice}”",
+      "askedDue": "Due now",
+      "askedWaits": "Waits for the hold"
     },
     "phone": {
       "q": "Phone number",

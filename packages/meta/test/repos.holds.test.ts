@@ -73,6 +73,22 @@ for (const dialect of TEST_DIALECTS) {
       expect(await holds.keysOf(hold.id)).toEqual([]);
     });
 
+    it('writes down who asked to be deleted under it, once each, and keeps it over the lift', async () => {
+      const holds = holdsRepo(meta());
+      const input = person({ connectionId: await connection() });
+      const hold = await holds.place(input, T0);
+      const ask = (key: string, at: number, choice: string | null = null) => ({ table: 'public.people', key, email: 'email', choice, at });
+      expect((await holds.asked()).some((one) => one.id === hold.id)).toBe(false);
+      expect(await holds.askForget([hold.id], ask('1', T0 + 1))).toBe(true);
+      expect(await holds.askForget([hold.id], ask('1', T0 + 9, 'keep'))).toBe(false);
+      expect(await holds.askForget([hold.id, 'hold_gone'], ask('2', T0 + 2))).toBe(true);
+      expect(await holds.askForget(['hold_gone'], ask('2', T0 + 2))).toBe(false);
+      await holds.lift(hold.id, 'usr_keeper', T0 + 10);
+      expect((await holds.asked()).find((one) => one.id === hold.id)).toEqual({ id: hold.id, connectionId: input.connectionId, appKey: 'people', liftedAt: T0 + 10, asks: [ask('1', T0 + 1, 'keep'), ask('2', T0 + 2)] });
+      // A hold as it is read elsewhere says nothing of it.
+      expect(await holds.findById(hold.id)).not.toHaveProperty('forgetAsked');
+    });
+
     it('writes a large snapshot', async () => {
       const holds = holdsRepo(meta());
       const input = person({ connectionId: await connection() });

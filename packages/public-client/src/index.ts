@@ -123,6 +123,11 @@ export const PUBLIC_ERROR_CODES = [
    */
   'PUBLIC_MEMBERSHIP_RUNNING',
   /**
+   * "Delete my details" cannot be done right now. Nothing was deleted, and the
+   * person's request has reached the team: say both. The answer never says why.
+   */
+  'PUBLIC_FORGET_LATER',
+  /**
    * An entry open only to members (or to holders of a row the app keeps),
    * asked by a person who holds none, or for a row their plan does not cover
    * (403): offer them the plans that do.

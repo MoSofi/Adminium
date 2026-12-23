@@ -237,16 +237,18 @@ function grouped(starts: readonly ClimbStart[]): ClimbStart[] {
 }
 
 /** The rows the next write of `limit` rows takes, as it would leave them. Nothing is written or held. */
-async function rowsComing(db: Db, input: ForgetChoiceInput, steps: readonly Step[], limit: number): Promise<ForgottenRow[]> {
+async function rowsComing(db: Db, input: ForgetChoiceInput, steps: readonly Step[], limit: number | null): Promise<ForgottenRow[]> {
   const out: ForgottenRow[] = [];
   for (const step of steps) {
-    if (out.length >= limit) break;
-    for (const row of await rowsOf(db, input.dialect, step, input.personKey, limit - out.length, false)) out.push({ table: step.resolved, key: rowKeyOf(step.resolved, row), before: row, emptied: changeOf(step, row, input.dialect).emptied });
+    if (limit !== null && out.length >= limit) break;
+    for (const row of await rowsOf(db, input.dialect, step, input.personKey, limit === null ? null : limit - out.length, false)) out.push({ table: step.resolved, key: rowKeyOf(step.resolved, row), before: row, emptied: changeOf(step, row, input.dialect).emptied });
   }
   return out;
 }
 
 export interface ForgetChoice {
+  /** Every row it would write, as it is now. Nothing is written or held. */
+  rows(db: Db): Promise<ForgottenRow[]>;
   /**
    * Before the transaction: nothing for most people; for somebody with more than {@link AT_ONCE} rows, batches of
    * them, each in a transaction of its own, until few enough are left. False when time ran out first.
@@ -264,6 +266,7 @@ export interface ForgetChoice {
 export function forgetChoice(input: ForgetChoiceInput): ForgetChoice {
   const steps = stepsOn(input.view, input.person, input.steps, input.kept);
   return {
+    rows: (db) => rowsComing(db, input, steps, null),
     async before(db, wrote, coming = async () => undefined, now = Date.now) {
       const until = now() + BATCHES_FOR_MS;
       while ((await rowsToWrite(db, input.dialect, steps, input.personKey, AT_ONCE + 1)) > AT_ONCE) {

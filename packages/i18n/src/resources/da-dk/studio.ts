@@ -6298,7 +6298,13 @@ export default {
       "filesLeft": "Filer fra rækker, der ikke længere findes: {count}. De bliver ikke slettet af sig selv.",
       "belowLaw": "Loven kræver, at disse gemmes i {period}. De kan gemmes længere, ikke kortere.",
       "shorterWarnClass": "Alt ældre end den nye periode tælles ved næste oprydning, {when}. Du får at vide, hvor mange rækker det er, og de slettes en uge senere. De kan ikke hentes tilbage.",
-      "lawKept": "Loven kræver, at nogle af disse poster gemmes, og {app} siger ikke, hvor længe. Undersøg det, før du gemmer dem i kortere tid."
+      "lawKept": "Loven kræver, at nogle af disse poster gemmes, og {app} siger ikke, hvor længe. Undersøg det, før du gemmer dem i kortere tid.",
+      "askedTitle": "Har bedt om at blive slettet",
+      "askedIntro": "De bad en app om at slette deres oplysninger, mens en tilbageholdelse stod i vejen. Intet blev slettet. De fik at vide, at anmodningen er nået frem til jer, ikke at der er en tilbageholdelse. Når den er ophævet, sletter I dem under Privatliv.",
+      "askedOn": "Bedt om den {day}",
+      "askedChoice": "Om det, de har lavet, svarede de “{choice}”",
+      "askedDue": "Skal gøres nu",
+      "askedWaits": "Venter på tilbageholdelsen"
     },
     "phone": {
       "q": "Telefonnummer",

@@ -40,7 +40,7 @@ export function RecordKeepingPage(): ReactNode {
   const erases = manages || holdsSystemAction(bootstrap, 'privacy.people');
   const title = t('studio:privacy.records.title', 'Record keeping');
   const holds = useQuery(recordHoldsQuery());
-  const holdCount = holds.data?.length ?? 0;
+  const holdCount = holds.data?.holds.length ?? 0;
 
   return (
     <>

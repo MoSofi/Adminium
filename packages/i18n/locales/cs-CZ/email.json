@@ -1638,5 +1638,15 @@
       "title": "Do aplikace {app} se nikdo nemůže přihlásit",
       "body": "Někdo požádal o přihlašovací odkaz a aplikace {app} nemá veřejnou adresu, kterou by mohl otevřít. Zadejte veřejnou adresu v Nastavení, nebo dejte aplikaci vlastní doménu."
     }
+  },
+  "forgetAsked": {
+    "waits": {
+      "title": "Osoba s blokací žádá o smazání",
+      "body": "{app}: nic se nesmazalo. Osoba ví, že její žádost k vám dorazila, ne že existuje blokace. O koho jde, najdete v části Vedení záznamů, Blokace. Smazat ji máte, jakmile se blokace zruší."
+    },
+    "due": {
+      "title": "Je čas provést požadované smazání",
+      "body": "{app}: blokace osoby je zrušená. O koho jde, najdete v části Vedení záznamů, Blokace. Osobu vymažte v části Soukromí."
+    }
   }
 }

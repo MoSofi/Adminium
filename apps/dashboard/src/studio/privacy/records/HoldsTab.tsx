@@ -8,13 +8,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, LockOpen, Search } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
-import { Alert, Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Skeleton, Textarea } from '@adminium/ui';
+import { Alert, Badge, Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Skeleton, Textarea } from '@adminium/ui';
 
 import { ApiError } from '../../../app/api.js';
 import { t } from '../../../i18n/t.js';
 import { useAppToasts } from '../../../pages/toasts.js';
 import { dayWords } from './recordWords.js';
-import { RECORD_HOLDS_KEY, holdCandidatesQuery, liftHold, placeHold, recordClassesQuery, recordHoldsQuery, type HoldCandidate, type RecordHold } from './recordsApi.js';
+import { RECORD_HOLDS_KEY, holdCandidatesQuery, liftHold, placeHold, recordClassesQuery, recordHoldsQuery, type ForgetAsked, type HoldCandidate, type RecordHold } from './recordsApi.js';
 
 const GRID = 'grid gap-x-3.5 gap-y-2.5 border-b border-border px-[var(--card-pad)] py-3.5 last:border-b-0 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.5fr)_120px] md:gap-3.5 md:py-3 max-md:grid-cols-2';
 const CELL_LABEL = 'mb-[3px] block text-[10px] font-bold uppercase tracking-[var(--ls)] text-fg-subtle md:hidden';
@@ -213,6 +213,41 @@ function PlaceDialog({ onClose, onPlaced }: { onClose: () => void; onPlaced: () 
   );
 }
 
+/** Who asked to be deleted while a hold stood in the way: they wait for it, or are due. */
+function AskedCard({ asked }: { asked: readonly ForgetAsked[] }): ReactNode {
+  return (
+    <section aria-labelledby="rk-a-h" data-testid="forget-asked" className="overflow-hidden rounded-[14px] border border-border bg-surface shadow-[var(--shadow)]">
+      <div className="p-[var(--card-pad)]">
+        <h2 id="rk-a-h" className="text-[14.5px] font-bold tracking-[-0.01em]">
+          {t('studio:privacy.records.askedTitle', 'Asked to be deleted')}
+        </h2>
+        <p className="mt-[3px] text-[12.5px] leading-normal text-fg-muted [text-wrap:pretty]">
+          {t('studio:privacy.records.askedIntro', 'They asked an app to delete their details while a hold stood in the way. Nothing was deleted. They were told that their request has reached you, not that there is a hold. Once it is lifted, erase them under Privacy.')}
+        </p>
+      </div>
+      <ul className="border-t border-border">
+        {asked.map((one) => {
+          const name = one.personName ?? t('studio:privacy.records.personUnnamed', 'Person {key}', { key: one.person });
+          return (
+            <li key={`${one.connectionId}/${one.table}/${one.person}`} className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-border px-[var(--card-pad)] py-3 last:border-b-0">
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-[11px] font-bold text-fg">{initials(name)}</div>
+              <div className="min-w-0 flex-[1_1_200px]">
+                <div className="text-[13px] font-bold">{name}</div>
+                <div className="text-[11.5px] text-fg-subtle">{one.appName}</div>
+              </div>
+              <div className="min-w-0 flex-[1_1_200px] text-[12.5px]">
+                <div>{t('studio:privacy.records.askedOn', 'Asked on {day}', { day: dayWords(one.askedAt) })}</div>
+                {one.choice === null ? null : <div className="text-[11.5px] text-fg-subtle">{t('studio:privacy.records.askedChoice', 'What they made: they answered “{choice}”', { choice: one.choice })}</div>}
+              </div>
+              <Badge tone={one.due ? 'warn' : 'neutral'}>{one.due ? t('studio:privacy.records.askedDue', 'Due now') : t('studio:privacy.records.askedWaits', 'Waits for the hold')}</Badge>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export function HoldsTab(): ReactNode {
   const holds = useQuery(recordHoldsQuery());
   const classes = useQuery(recordClassesQuery());
@@ -234,97 +269,100 @@ export function HoldsTab(): ReactNode {
     );
   }
   if (holds.data === undefined) return <Skeleton className="h-[220px] w-full" />;
-  const rows = holds.data;
+  const { holds: rows, asked } = holds.data;
 
   return (
-    <section aria-labelledby="rk-h-h" className="overflow-hidden rounded-[14px] border border-border bg-surface shadow-[var(--shadow)]">
-      <div className="flex flex-wrap items-start gap-3 p-[var(--card-pad)]">
-        <div className="min-w-0 flex-[1_1_260px]">
-          <h2 id="rk-h-h" className="text-[14.5px] font-bold tracking-[-0.01em]">
-            {t('studio:privacy.records.tabHolds', 'Holds')}
-          </h2>
-          <p className="mt-[3px] text-[12.5px] leading-normal text-fg-muted [text-wrap:pretty]">{t('studio:privacy.records.holdIntro', 'A hold stops anything about this person being deleted, whatever the periods say.')}</p>
-        </div>
-        <Button size="sm" className="whitespace-nowrap max-sm:min-h-11" onClick={() => setPlacing(true)}>
-          <Lock aria-hidden />
-          {t('studio:privacy.records.placeHold', 'Place a hold')}
-        </Button>
-      </div>
-      {rows.length > 0 ? (
-        <div role="table" aria-label={t('studio:privacy.records.activeHolds', 'Active holds')} className="border-t border-border">
-          <div role="row" className="hidden items-end gap-3.5 border-b border-border bg-surface-2 px-[var(--card-pad)] py-[9px] md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.5fr)_120px]">
-            <div role="columnheader" className={HEAD}>{t('studio:privacy.records.person', 'Person')}</div>
-            <div role="columnheader" className={HEAD}>{t('studio:privacy.records.placedBy', 'Placed by')}</div>
-            <div role="columnheader" className={HEAD}>{t('studio:privacy.records.placedOn', 'Placed on')}</div>
-            <div role="columnheader" className={HEAD}>{t('studio:privacy.records.reason', 'Reason')}</div>
-            <div role="columnheader" className={HEAD}>
-              <span className="sr-only">{t('studio:privacy.records.liftHold', 'Lift hold')}</span>
-            </div>
+    <>
+      <section aria-labelledby="rk-h-h" className="overflow-hidden rounded-[14px] border border-border bg-surface shadow-[var(--shadow)]">
+        <div className="flex flex-wrap items-start gap-3 p-[var(--card-pad)]">
+          <div className="min-w-0 flex-[1_1_260px]">
+            <h2 id="rk-h-h" className="text-[14.5px] font-bold tracking-[-0.01em]">
+              {t('studio:privacy.records.tabHolds', 'Holds')}
+            </h2>
+            <p className="mt-[3px] text-[12.5px] leading-normal text-fg-muted [text-wrap:pretty]">{t('studio:privacy.records.holdIntro', 'A hold stops anything about this person being deleted, whatever the periods say.')}</p>
           </div>
-          {rows.map((hold) => {
-            const name = nameOf(hold);
-            return (
-              <div key={hold.id} role="row" className={GRID}>
-                <div role="cell" className="min-w-0 max-md:col-span-2">
-                  <div className="flex items-center gap-[9px]">
-                    <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-[11px] font-bold text-fg">{initials(name)}</div>
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-bold">{name}</div>
-                      {hold.appName === null ? null : <div className="text-[11.5px] text-fg-subtle">{hold.appName}</div>}
+          <Button size="sm" className="whitespace-nowrap max-sm:min-h-11" onClick={() => setPlacing(true)}>
+            <Lock aria-hidden />
+            {t('studio:privacy.records.placeHold', 'Place a hold')}
+          </Button>
+        </div>
+        {rows.length > 0 ? (
+          <div role="table" aria-label={t('studio:privacy.records.activeHolds', 'Active holds')} className="border-t border-border">
+            <div role="row" className="hidden items-end gap-3.5 border-b border-border bg-surface-2 px-[var(--card-pad)] py-[9px] md:grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.5fr)_120px]">
+              <div role="columnheader" className={HEAD}>{t('studio:privacy.records.person', 'Person')}</div>
+              <div role="columnheader" className={HEAD}>{t('studio:privacy.records.placedBy', 'Placed by')}</div>
+              <div role="columnheader" className={HEAD}>{t('studio:privacy.records.placedOn', 'Placed on')}</div>
+              <div role="columnheader" className={HEAD}>{t('studio:privacy.records.reason', 'Reason')}</div>
+              <div role="columnheader" className={HEAD}>
+                <span className="sr-only">{t('studio:privacy.records.liftHold', 'Lift hold')}</span>
+              </div>
+            </div>
+            {rows.map((hold) => {
+              const name = nameOf(hold);
+              return (
+                <div key={hold.id} role="row" className={GRID}>
+                  <div role="cell" className="min-w-0 max-md:col-span-2">
+                    <div className="flex items-center gap-[9px]">
+                      <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface-3 text-[11px] font-bold text-fg">{initials(name)}</div>
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-bold">{name}</div>
+                        {hold.appName === null ? null : <div className="text-[11.5px] text-fg-subtle">{hold.appName}</div>}
+                      </div>
                     </div>
                   </div>
+                  <div role="cell" className="min-w-0">
+                    <span className={CELL_LABEL}>{t('studio:privacy.records.placedBy', 'Placed by')}</span>
+                    <div className="text-[12.5px]">{hold.placedByName ?? '—'}</div>
+                  </div>
+                  <div role="cell" className="min-w-0">
+                    <span className={CELL_LABEL}>{t('studio:privacy.records.placedOn', 'Placed on')}</span>
+                    <div className="font-mono text-[12.5px] font-medium">{dayWords(hold.placedAt)}</div>
+                  </div>
+                  <div role="cell" className="min-w-0 max-md:col-span-2">
+                    <span className={CELL_LABEL}>{t('studio:privacy.records.reason', 'Reason')}</span>
+                    <div className="text-[12.5px] text-fg">“{hold.reason}”</div>
+                  </div>
+                  <div role="cell" className="flex min-w-0 md:justify-end max-md:col-span-2">
+                    <Button variant="secondary" size="sm" className="whitespace-nowrap max-sm:min-h-11" aria-label={t('studio:privacy.records.liftAria', 'Lift the hold on {name}', { name })} onClick={() => setLifting(hold)}>
+                      <LockOpen aria-hidden />
+                      {t('studio:privacy.records.liftHold', 'Lift hold')}
+                    </Button>
+                  </div>
                 </div>
-                <div role="cell" className="min-w-0">
-                  <span className={CELL_LABEL}>{t('studio:privacy.records.placedBy', 'Placed by')}</span>
-                  <div className="text-[12.5px]">{hold.placedByName ?? '—'}</div>
-                </div>
-                <div role="cell" className="min-w-0">
-                  <span className={CELL_LABEL}>{t('studio:privacy.records.placedOn', 'Placed on')}</span>
-                  <div className="font-mono text-[12.5px] font-medium">{dayWords(hold.placedAt)}</div>
-                </div>
-                <div role="cell" className="min-w-0 max-md:col-span-2">
-                  <span className={CELL_LABEL}>{t('studio:privacy.records.reason', 'Reason')}</span>
-                  <div className="text-[12.5px] text-fg">“{hold.reason}”</div>
-                </div>
-                <div role="cell" className="flex min-w-0 md:justify-end max-md:col-span-2">
-                  <Button variant="secondary" size="sm" className="whitespace-nowrap max-sm:min-h-11" aria-label={t('studio:privacy.records.liftAria', 'Lift the hold on {name}', { name })} onClick={() => setLifting(hold)}>
-                    <LockOpen aria-hidden />
-                    {t('studio:privacy.records.liftHold', 'Lift hold')}
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="flex flex-col items-center gap-2 border-t border-border px-6 py-10 text-center">
-          <div className="mb-1 flex size-11 items-center justify-center rounded-[13px] bg-surface-3 text-fg-muted">
-            <LockOpen aria-hidden className="size-5" />
+              );
+            })}
           </div>
-          <h3 className="text-[15px] font-extrabold">{t('studio:privacy.records.noHolds', 'No holds')}</h3>
-          <p className="max-w-[420px] text-[12.5px] leading-[1.55] text-fg-muted [text-wrap:pretty]">{t('studio:privacy.records.noHoldsBody', 'Nothing is being kept past its period. Place a hold when you’re told to keep everything about someone, for example during a dispute.')}</p>
-        </div>
-      )}
-      {placing ? (
-        <PlaceDialog
-          onClose={() => setPlacing(false)}
-          onPlaced={() => {
-            setPlacing(false);
-            refresh();
-          }}
-        />
-      ) : null}
-      {lifting === null ? null : (
-        <LiftDialog
-          hold={lifting}
-          nextAt={classes.data?.nextSweepAt ?? null}
-          onClose={() => setLifting(null)}
-          onLifted={() => {
-            setLifting(null);
-            refresh();
-          }}
-        />
-      )}
-    </section>
+        ) : (
+          <div className="flex flex-col items-center gap-2 border-t border-border px-6 py-10 text-center">
+            <div className="mb-1 flex size-11 items-center justify-center rounded-[13px] bg-surface-3 text-fg-muted">
+              <LockOpen aria-hidden className="size-5" />
+            </div>
+            <h3 className="text-[15px] font-extrabold">{t('studio:privacy.records.noHolds', 'No holds')}</h3>
+            <p className="max-w-[420px] text-[12.5px] leading-[1.55] text-fg-muted [text-wrap:pretty]">{t('studio:privacy.records.noHoldsBody', 'Nothing is being kept past its period. Place a hold when you’re told to keep everything about someone, for example during a dispute.')}</p>
+          </div>
+        )}
+        {placing ? (
+          <PlaceDialog
+            onClose={() => setPlacing(false)}
+            onPlaced={() => {
+              setPlacing(false);
+              refresh();
+            }}
+          />
+        ) : null}
+        {lifting === null ? null : (
+          <LiftDialog
+            hold={lifting}
+            nextAt={classes.data?.nextSweepAt ?? null}
+            onClose={() => setLifting(null)}
+            onLifted={() => {
+              setLifting(null);
+              refresh();
+            }}
+          />
+        )}
+      </section>
+      {asked.length === 0 ? null : <AskedCard asked={asked} />}
+    </>
   );
 }

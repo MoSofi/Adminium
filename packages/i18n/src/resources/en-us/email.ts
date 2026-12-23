@@ -1648,5 +1648,15 @@ export default {
       "title": "Nobody can sign in to {app}",
       "body": "Somebody asked for a sign-in link, and {app} has no public address it could open. Set the public address in Settings, or give the app a domain of its own."
     }
+  },
+  "forgetAsked": {
+    "waits": {
+      "title": "Somebody on hold asked to be deleted",
+      "body": "{app}: nothing was deleted. They were told that their request has reached you, not that there is a hold. Who it is stands under Record keeping, Holds. It is due once the hold is lifted."
+    },
+    "due": {
+      "title": "A deletion somebody asked for is due",
+      "body": "{app}: the hold on them is lifted. Who it is stands under Record keeping, Holds. Erase them under Privacy."
+    }
   }
 } as const;
