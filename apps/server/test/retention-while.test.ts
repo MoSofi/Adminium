@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { addOnCredentialCryptoFromSecret } from '../src/add-ons/credential-crypto.js';
 import { sweepRecordClasses } from '../src/retention/record-classes.js';
 import { TEST_SECRET } from './helpers.js';
+import { weekIsOver } from './record-classes.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 // The release that reads these words, whatever this checkout's own number still says.
@@ -81,7 +82,14 @@ describe.each(LEGS)('notes kept while something holds their person — %s', (dia
   };
   const quoted = (ref: string) => (dialect === 'postgres' ? `"${s.t(ref).split('.')[0]!}"."${s.t(ref).split('.').pop()!}"` : s.t(ref).split('.').pop()!);
   const notes = async () => (await s.rows(`SELECT id FROM ${quoted('notes')} ORDER BY id`)).map((row) => Number(row['id']));
-  const sweep = async (days = 0, held = nobody) => (await sweepRecordClasses({ meta: s.meta, crypto: addOnCredentialCryptoFromSecret(TEST_SECRET), manager: s.manager }, NOW + days * DAY, held))[`${s.connectionId}/studio/notes`]!;
+  const once = async (days: number, held: typeof nobody) => (await sweepRecordClasses({ meta: s.meta, crypto: addOnCredentialCryptoFromSecret(TEST_SECRET), manager: s.manager }, NOW + days * DAY, held))[`${s.connectionId}/studio/notes`]!;
+  /** The night rows go: they were said, and their week is over. */
+  const sweep = async (days = 0, held = nobody) => {
+    const first = await once(days, held);
+    await weekIsOver(s.meta, NOW + days * DAY);
+    const then = await once(days, held);
+    return { ...then, count: first.count + then.count, failed: first.failed || then.failed };
+  };
   const note = (person: number | null, days = -400) => add('notes', { person_id: person, made_at: iso(days), body: MARKER, subject: MARKER });
   const person = (name: string) => add('people', { name });
   /** Somebody whose pass ended long ago. */

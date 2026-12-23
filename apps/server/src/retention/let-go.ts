@@ -21,6 +21,10 @@
  *    its own class's time, this one goes after it. Where it never goes,
  *    somebody is told.
  *
+ * THE APP'S MAIL LOG KEEPS NOTHING BACK, whatever its own period: it says what
+ * was written to whom, in its own words, and is no record of the row. Its link
+ * is emptied and the mail stays as it was.
+ *
  * These links are kept though they may be empty: one in a table the law keeps
  * (the payment says what it was for as long as the payment is there), one on a
  * row kept longer than the row it points at, one a record class counts its
@@ -118,12 +122,13 @@ export function walkedLinks(view: SnapshotView, classes: readonly RecordClass[],
 
 /**
  * The links to a class's tables that are never emptied, though they may be empty: beside the {@link walkedLinks}, those
- * of the class's own rows, of rows the law keeps, and of rows kept for longer than the class's.
+ * of rows `keeps` answers yes for (the class's own, those the law keeps, those kept for longer than the class's). Never
+ * one of a message log (`mails`).
  */
-export function keptLinks(view: SnapshotView, tables: readonly ResolvedTable[], walked: ReadonlySet<string>, keeps: (tableId: string) => boolean): Set<string> {
-  const own = new Set(tables.map((table) => table.id));
+export function keptLinks(view: SnapshotView, tables: readonly ResolvedTable[], walked: ReadonlySet<string>, keeps: (tableId: string) => boolean, mails: readonly ReleasedLink[]): Set<string> {
+  const logs = new Set(mails.filter((link) => link.status !== undefined).map((link) => spot(link.outbox, link.link)));
   const out = new Set(walked);
-  for (const table of tables) for (const link of inboundOf(view, table)) if (own.has(link.table.id) || keeps(link.table.id)) out.add(spot(link.table.id, link.column));
+  for (const table of tables) for (const link of inboundOf(view, table)) if (keeps(link.table.id) && !logs.has(spot(link.table.id, link.column))) out.add(spot(link.table.id, link.column));
   return out;
 }
 

@@ -121,9 +121,11 @@ for (const [dialect, reachable] of LEGS) {
     const mail = async (status: string, waiting: number): Promise<void> => {
       await s.rows(`INSERT INTO ${quoted('outbox')} (kind, status, to_address, waiting_id, person_id) VALUES ('free', '${status}', 'ada@link.test', ${String(waiting)}, ${String(ada)})`);
     };
-    /** One night. Each is a class's first, so a few old rows go at once (`retention-late-rows` has what waits). */
-    const night = async (first = true) => {
-      if (first) await forgetStarts(s.meta);
+    /** The night old rows go: they were said, and their week is over (`retention-late-rows` has what waits). */
+    const night = async () => {
+      await forgetStarts(s.meta);
+      await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+      await weekIsOver(s.meta);
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       return (await sweepRunsRepo(s.meta).latest())!;
     };
@@ -394,11 +396,7 @@ for (const [dialect, reachable] of LEGS) {
       const every = await ids('orders');
       const stay = [every[0]!, every[600]!, every[1_249]!];
       for (const one of stay) await s.rows(`INSERT INTO ${quoted('order_lines')} (order_id, title) VALUES (${String(one)}, 'Mat')`);
-      // Years of rows at once: counted, and gone a week later.
-      expect((await night()).classes[name('orders')]).toEqual({ action: 'delete', count: 0, failed: false });
-      expect(await ids('orders')).toHaveLength(1_250);
-      await weekIsOver(s.meta);
-      expect((await night(false)).classes[name('orders')]).toEqual({ action: 'delete', count: 1_247, failed: false });
+      expect((await night()).classes[name('orders')]).toEqual({ action: 'delete', count: 1_247, failed: false });
       expect(await ids('orders')).toEqual(stay);
       expect(await shown('orders')).toEqual({ rows: 3, by: ['Order lines'] });
     });

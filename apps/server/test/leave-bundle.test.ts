@@ -18,7 +18,7 @@ import { appKeyOfTable } from '../src/leave/runtime.js';
 import { sweepRecordClasses } from '../src/retention/record-classes.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { TEST_SECRET } from './helpers.js';
-import { forgetStarts, weekIsOver } from './record-classes.helpers.js';
+import { forgetStarts, startsOf, weekIsOver } from './record-classes.helpers.js';
 import { inPersonTransaction, LEAVE_NOW, leaveMailManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { LEGS, type Dialect } from './whole-server.helpers.js';
@@ -76,7 +76,7 @@ for (const { name, dialect, available, meta } of CASES) {
       await forgetStarts(w.meta);
       const first = await once(at, held);
       if (Object.values(first).some((one) => one.count > 0 || one.failed)) return first;
-      await weekIsOver(w.meta);
+      await weekIsOver(w.meta, at);
       return once(at, held);
     };
     const counted = async (at: number, held?: HeldKeys): Promise<number> => Object.values(await sweep(at, held)).reduce((sum, one) => sum + (one.action === 'bundle' ? one.count : 0), 0);
@@ -158,7 +158,17 @@ for (const { name, dialect, available, meta } of CASES) {
       expect(await stays()).toEqual([expect.objectContaining({ rows: 1, by: [expect.stringContaining('sick_pay')] })]);
       await w.rows(`DELETE FROM ${w.real('sick_pay')}`);
 
-      const gone = await counted(late);
+      // Two years late: said first, with its week, and gone on the day.
+      await forgetStarts(w.meta);
+      const nights = [];
+      for (const day of [0, 6]) nights.push(Object.values(await once(late + day * 86_400_000)).map((one) => one.count));
+      expect(nights).toEqual([[0], [0]]);
+      const [start] = Object.values(await startsOf(w.meta));
+      expect(start).toMatchObject({ from: '2034-01-17', why: 'new' });
+      expect(await w.rows(`SELECT id FROM ${w.real('leave_requests')}`)).toHaveLength(1);
+      const [week] = Object.values(await once(late + 7 * 86_400_000));
+      const gone = week!.count;
+      expect(start!.rows).toBe(gone);
       expect(gone).toBeGreaterThan(0);
       expect(await w.rows(`SELECT id FROM ${w.real('leave_balances')} WHERE employee_id = '${String(PERSON.ann)}' AND year = 2026`)).toEqual([]);
       expect((await w.rows(`SELECT state FROM ${w.real('leave_lots')} WHERE employee_id = '${String(PERSON.ann)}'`)).map((row) => row['state'])).toEqual(['open']);
@@ -174,7 +184,7 @@ for (const { name, dialect, available, meta } of CASES) {
       expect(await audited()).toEqual([expect.objectContaining({ after: expect.objectContaining({ employeeId: String(PERSON.ann), year: 2026, rows: gone }) })]);
       expect(await counted(late)).toBe(0);
       expect(await audited()).toHaveLength(1);
-    });
+    }, 120_000);
 
     it.skipIf(dialect !== 'sqlite')('takes the later years of somebody one of whose years cannot go, and says that one failed', async () => {
       const balances = w.real('leave_balances');

@@ -22,8 +22,7 @@
  *
  * NOTHING GOES ON A GUESS: somebody nothing of the app ever held may be
  * somebody whose membership was not brought in yet, and one that ended without
- * a day may have ended yesterday. Their rows stay. And what would go is
- * counted, and said, a week before the first of it does (`counted-first.ts`).
+ * a day may have ended yesterday. Their rows stay.
  *
  * What goes leaves NO COPY: no undo, no removed row's history, and the row's
  * values are taken out of the audit log, whose entries (who changed which row,
@@ -41,10 +40,10 @@
  * A ROW'S FILES GO WITH IT, to the bin, as any deleted row's do, and also when
  * the server stopped in between (`leaving-files.ts`).
  *
- * A PLAIN CLASS GOES DAY BY DAY, without a word, by a day written on each row.
- * Only rows that should have gone before are counted and said a week ahead
- * (`counted-first.ts`): the first night after an update that lets years of rows
- * go, or after somebody shortened the period.
+ * WHAT FALLS DUE DAY BY DAY GOES, without a word. Rows that should have gone
+ * before are counted and said a week ahead (`counted-first.ts`): the first night
+ * after an update that lets years of rows go, or after somebody shortened the
+ * period, or old rows that were read in.
  *
  * THE SERVER GOES ON ANSWERING: a portion of rows at a time, by the clock, and
  * a night that ends (`pace.ts`); the links that are followed for each row get
@@ -54,7 +53,7 @@
  * tables, how many links it emptied in which others, and never whose.
  */
 import type { RecordClass } from '@adminium/manifest';
-import { appTablesRepo, auditRepo, connectionTenantConfig, manifestsRepo, recordPeriodsRepo, type CredentialCrypto, type HeldKeys, type InstalledManifest, type MetaDb, type SweepClasses } from '@adminium/meta';
+import { appTablesRepo, auditRepo, connectionTenantConfig, manifestsRepo, recordPeriodsRepo, recordsSaidRepo, saidRow, type CredentialCrypto, type HeldKeys, type InstalledManifest, type MetaDb, type SweepClasses } from '@adminium/meta';
 import type { Dialect } from '@adminium/engine';
 import { sql } from 'kysely';
 
@@ -64,8 +63,8 @@ import type { FileReconciler } from '../files/reconcile.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import type { NotifyOptions } from '../notifications/notify.js';
 import type { ReleasedLink } from '../outbox/release.js';
-import { countDue, countGoing, newTally, sayUnsaid, sweepClass, type Db, type GoesBy, type Pass, type Query } from './class-pass.js';
-import { lateRowsMayGo, leaveForTomorrow, mayGoTonight, printOf, tablesOf, type Counted, type DatedClass } from './counted-first.js';
+import { countDue, countToSay, newTally, sayUnsaid, sweepClass, type Db, type GoesBy, type Pass, type Query } from './class-pass.js';
+import { forgetOthers, isFree, lookAt, printOf, saidIsDone, sayAhead, startsNow, tablesOf, WAIT_DAYS, wasSeen, type CountedClass, type Look, type Starts } from './counted-first.js';
 import { personHeld, type Held, type HeldClock } from './held.js';
 import { holdsNow } from './hold-now.js';
 import { filesWithoutRow, settleLeaving } from './leaving-files.js';
@@ -74,6 +73,7 @@ import { indexLinks } from './link-indexes.js';
 import { NIGHT_MS, paceUntil, shareOf, type Pace } from './pace.js';
 import { addPeriod, cutoffDay, periodInForce, type Period } from './period.js';
 import { sayStays } from './stays.js';
+import { totalsOf, type Totals } from './totals.js';
 
 export interface BundleInput {
   connectionId: string;
@@ -86,6 +86,8 @@ export interface BundleInput {
   pace: Pace;
   /** Only counted: nothing goes. */
   counting: boolean;
+  /** Whether a due year goes, or, counted, is one of those asked for: by its name, and the day the last of it expired (null: none says). Left out, every one is. */
+  goes?: ((year: string, last: string | null) => Promise<boolean>) | undefined;
 }
 
 export interface BundleDone {
@@ -94,6 +96,9 @@ export interface BundleDone {
   /** Requests whose year stays, because a kept record points at them, and the tables of those records. */
   stays: number;
   by: readonly string[];
+  /** The years counted or gone, and those that are due and stayed, by name. */
+  years: readonly string[];
+  left: readonly string[];
 }
 
 export interface ClassSweepDeps {
@@ -185,7 +190,7 @@ export async function classFigures(deps: ClassSweepDeps, connectionId: string, a
 }
 
 /** Asks, once a person, whether a class with `while` lets their rows go: something held them, nothing does, and the last of it ended, on a day it says, before the period. */
-function letGo(view: SnapshotView, entry: RecordClass, tableOf: (ref: string) => ResolvedTable | null, cutoff: string, clock: HeldClock): (db: Db) => (person: unknown) => Promise<boolean> {
+function letGo(view: SnapshotView, entry: RecordClass, tableOf: (ref: string) => ResolvedTable | null, clock: HeldClock): (db: Db, cutoff: string) => (person: unknown) => Promise<boolean> {
   const holds = {
     by: entry.keep.while ?? [],
     table: tableOf,
@@ -194,7 +199,7 @@ function letGo(view: SnapshotView, entry: RecordClass, tableOf: (ref: string) =>
       return relation === undefined ? null : view.linkTable(relation.to.tableId);
     },
   };
-  return (db) => {
+  return (db, cutoff) => {
     const asked = new Map<string, Promise<Held>>();
     return async (person) => {
       const key = String(person);
@@ -248,6 +253,8 @@ interface KeptThere {
   view: SnapshotView;
   /** The tables the law keeps, by the table's own word or its class's, and those of a class that waits for its person. */
   always: ReadonlySet<string>;
+  /** The tables of classes whose period is too new for anything to go by it: their links are kept as well. */
+  unsettled: ReadonlySet<string>;
   /** The day before which a class's rows are due, by table: the earlier, the longer they are kept. */
   cutoff: ReadonlyMap<string, string>;
   /** How each class's rows fall due, by table. */
@@ -256,11 +263,15 @@ interface KeptThere {
   walked: ReadonlySet<string>;
 }
 
-type Periods = ReadonlyMap<string, Period>;
+type Periods = ReadonlyMap<string, Period & { changedAt: number }>;
 
-async function keptThere(meta: MetaDb, connectionId: string, installs: readonly InstalledManifest[], periods: Periods, at: number): Promise<KeptThere> {
+/** Whether neither the app nor the period somebody set was touched for a week. */
+const standsFor = (install: InstalledManifest, set: { changedAt: number } | undefined, at: number): boolean => Math.max(install.row.updatedAt, set?.changedAt ?? 0) <= at - WAIT_DAYS * 86_400_000;
+
+async function keptThere(meta: MetaDb, connectionId: string, installs: readonly InstalledManifest[], periods: Periods, starts: Starts, at: number): Promise<KeptThere> {
   const view = await loadSnapshotView(meta, connectionId, { forPrivacy: true });
   const always = new Set<string>();
+  const unsettled = new Set<string>();
   const cutoff = new Map<string, string>();
   const goesBy = new Map<string, GoesBy>();
   const walked = new Set<string>();
@@ -276,19 +287,23 @@ async function keptThere(meta: MetaDb, connectionId: string, installs: readonly 
       if (id !== undefined) always.add(id);
     }
     for (const entry of document.recordClasses ?? []) {
-      const period = periodInForce(entry, periods.get(`${connectionId}/${install.row.manifestKey}/${entry.key}`));
+      const name = `${connectionId}/${install.row.manifestKey}/${entry.key}`;
+      const set = periods.get(name);
+      const period = periodInForce(entry, set);
+      const settled = isFree(starts, { name, print: printOf(install.row.id, entry, period), stands: standsFor(install, set, at) }, at);
       for (const ref of entry.tables) {
         const id = idOf(ref);
         if (id === undefined) continue;
         if (entry.law !== undefined || entry.keep.while !== undefined) always.add(id);
         // A class that only empties columns lets no row go, and says nothing of how long one stays.
         if (entry.then === 'empty') continue;
+        if (!settled) unsettled.add(id);
         cutoff.set(id, cutoffDay(at, period.n, period.unit));
         goesBy.set(id, { from: entry.keep.from, person: entry.keep.while === undefined ? undefined : entry.person?.[ref] });
       }
     }
   }
-  return { view, always, cutoff, goesBy, walked };
+  return { view, always, unsettled, cutoff, goesBy, walked };
 }
 
 /** The line a class leaves for what it did, or did since its last line: how many rows, and never whose or which. `more`: the night ended before it did. */
@@ -333,23 +348,78 @@ export async function sweepRecordClasses(deps: ClassSweepDeps, at: number, held:
   } catch (error) {
     deps.log?.warn({ err: error }, 'retention sweep: the files of rows deleted earlier could not be settled; the next night tries again');
   }
-  const periods: Periods = new Map((await recordPeriodsRepo(deps.meta).list()).map((one) => [`${one.connectionId}/${one.appKey}/${one.classKey}`, { n: one.n, unit: one.unit }]));
+  const periods: Periods = new Map((await recordPeriodsRepo(deps.meta).list()).map((one) => [`${one.connectionId}/${one.appKey}/${one.classKey}`, { n: one.n, unit: one.unit, changedAt: one.changedAt }]));
+  const starts = await startsNow(deps.meta);
   const installs = await manifestsRepo(deps.meta, deps.crypto).list('app');
   const work = installs.flatMap((install) => {
     const connectionId = install.row.connectionId;
     return connectionId === null ? [] : ((install.document as AppWords).recordClasses ?? []).map((entry) => ({ install, connectionId, entry, name: `${connectionId}/${install.row.manifestKey}/${entry.key}` }));
   }).filter((one) => only === undefined || only.has(one.name));
+  if (only === undefined) {
+    try {
+      await forgetOthers(deps.meta, work.map((one) => one.name), paceUntil(end));
+    } catch (error) {
+      deps.log?.warn({ err: error }, 'retention sweep: what was said of classes that are gone could not be forgotten; the next night tries again');
+    }
+  }
   const databases = new Map<string, Promise<KeptThere>>();
   for (const [index, { install, connectionId, entry, name }] of work.entries()) {
     if (entry.then === 'bundle' && deps.bundle === undefined) {
       out[name] = { action: 'bundle', count: 0, failed: false };
       continue;
     }
-    if (!databases.has(connectionId)) databases.set(connectionId, keptThere(deps.meta, connectionId, installs, periods, at));
+    if (!databases.has(connectionId)) databases.set(connectionId, keptThere(deps.meta, connectionId, installs, periods, starts, at));
     const pace = paceUntil(shareOf(Date.now(), end, work.length - index));
-    out[name] = await sweepOne(deps, { install, connectionId, entry, name, set: periods.get(name) ?? null, there: databases.get(connectionId)!, pace }, at, held);
+    out[name] = await sweepOne(deps, { install, connectionId, entry, name, set: periods.get(name), there: databases.get(connectionId)!, pace }, at, held);
   }
   return out;
+}
+
+/** What the step for person-years needs of its class. */
+interface Years {
+  connectionId: string;
+  app: string;
+  /** The links that are never emptied tonight, and those that still will not be in a week. */
+  kept: ReadonlySet<string>;
+  keptOn: ReadonlySet<string>;
+  held: HeldKeys;
+  pace: Pace;
+  look: Look;
+  counted: CountedClass;
+  sayUntil: string;
+  anySaid: () => Promise<boolean>;
+}
+
+/** What the lines of a class's person-years are said under, where a row has its table. */
+const YEARS = 'years';
+
+/** A `bundle` class: person-years are said and go like rows, each by the day the last of it expired. */
+async function sweepYears(deps: ClassSweepDeps, one: Years, at: number): Promise<SweepClasses[string]> {
+  const { connectionId, app, kept, keptOn, held, pace, look, counted } = one;
+  const { name } = counted;
+  const said = recordsSaidRepo(deps.meta);
+  const line = (year: string): string => saidRow(name, YEARS, year);
+  const dayOfYear = async (year: string): Promise<string | undefined> => (await said.among([line(year)])).get(line(year));
+  const late = (last: string | null): boolean => last === null || last < look.seen;
+  const step = (cutoff: string, counting: boolean, goes: NonNullable<BundleInput['goes']>) => deps.bundle!({ connectionId, appKey: app, cutoff, held, at, kept: counting ? keptOn : kept, pace, counting, goes });
+  if (look.mayTell) {
+    const ahead = await step(one.sayUntil, true, async (year, last) => (!look.free || late(last)) && (await dayOfYear(year)) === undefined);
+    if (ahead.count > 0) await sayAhead(deps, counted, look, { rows: ahead.count, of: [] }, new Map([[YEARS, ahead.years]]), pace, at);
+  }
+  if (!look.free) {
+    await wasSeen(deps.meta, name, look, at);
+    return { action: 'bundle', count: 0, failed: false };
+  }
+  const years = await step(look.cutoff, false, async (year, last) => {
+    const day = await dayOfYear(year);
+    return day === undefined ? !late(last) : day <= look.today;
+  });
+  if (!pace.late() && years.failed === 0) {
+    if (await one.anySaid()) await saidIsDone(deps.meta, name, look, new Set(years.left.map(line)), pace);
+    await wasSeen(deps.meta, name, look, at);
+    await sayStays(deps, { name, print: counted.print, entry: counted.entry, rows: years.stays, by: [...years.by], waits: 0, waitsFor: [], files: 0, tableName: counted.tableName }, at);
+  }
+  return { action: 'bundle', count: years.count, failed: years.failed > 0 };
 }
 
 interface OneClass {
@@ -358,7 +428,7 @@ interface OneClass {
   entry: RecordClass;
   name: string;
   /** The period the owner set, if one. */
-  set: Period | null;
+  set: (Period & { changedAt: number }) | undefined;
   there: Promise<KeptThere>;
   pace: Pace;
 }
@@ -369,17 +439,16 @@ async function sweepOne(deps: ClassSweepDeps, one: OneClass, at: number, held: H
   const app = install.row.manifestKey;
   const done = newTally();
   let pass: Pass | null = null;
-  let bundled = 0;
   const failed = (error: unknown, message: string): SweepClasses[string] => {
     deps.log?.warn({ err: error, class: name }, message);
-    return { action: entry.then, count: bundled + done.count, failed: true };
+    return { action: entry.then, count: done.count, failed: true };
   };
   let result: SweepClasses[string];
   try {
     const document = install.document as AppWords;
     const period = periodInForce(entry, one.set);
     const cutoff = cutoffDay(at, period.n, period.unit);
-    const { view, always, cutoff: cutoffs, goesBy, walked } = await one.there;
+    const { view, always, unsettled, cutoff: cutoffs, goesBy, walked } = await one.there;
     const real = await appTablesRepo(deps.meta).realNames(connectionId, app);
     const tableOf = (ref: string): ResolvedTable | null => (real[ref] === undefined ? null : view.linkTable(real[ref]!));
     const { db: handle, dialect } = await deps.manager.data(connectionId);
@@ -394,46 +463,40 @@ async function sweepOne(deps: ClassSweepDeps, one: OneClass, at: number, held: H
       if (entry.keep.while !== undefined && (person === undefined || !table.columns.has(person))) throw new Error(`"${table.id}" does not say whose its rows are.`);
       if (person !== undefined) persons.set(table.id, person);
     }
-    const kept = keptLinks(view, tables, walked, (tableId) => always.has(tableId) || (cutoffs.get(tableId) ?? cutoff) < cutoff);
+    // What is kept whole beside these rows: the class's own, what the law keeps, and what is kept for longer, or was until this week.
+    const own = new Set(tables.map((table) => table.id));
+    const keepsOn = (tableId: string): boolean => own.has(tableId) || always.has(tableId) || (cutoffs.get(tableId) ?? cutoff) < cutoff;
+    const keeps = (tableId: string): boolean => keepsOn(tableId) || unsettled.has(tableId);
+    const released = new Map<string, readonly ReleasedLink[]>();
+    if (entry.then !== 'empty') for (const table of tables) released.set(table.id, (await deps.releases?.(connectionId, table.id)) ?? []);
+    const mails = [...released.values()].flat();
+    const kept = keptLinks(view, tables, walked, keeps, mails);
+    const keptOn = keptLinks(view, tables, walked, keepsOn, mails);
     if (entry.then !== 'empty') await indexLinks(deps, db, dialect as Dialect, view, connectionId, tables.flatMap((table) => inboundOf(view, table)), pace);
 
     const print = printOf(install.row.id, entry, period);
     const refOf = new Map(Object.keys(real).map((ref) => [tableOf(ref)?.id, ref]));
     const tableName = (id: string, language: string): string => nameOfTable((document.requiredSchema?.tables ?? []).find((words) => words.ref === refOf.get(id)), language) ?? refOf.get(id) ?? view.linkTable(id)?.table.label ?? id;
-    const allRows = async (): Promise<number> => {
-      let total = 0;
-      for (const table of tables) {
-        const counted = (await db.selectFrom(table.id as never).select(sql<number>`count(*)`.as('n') as never).executeTakeFirst()) as { n?: unknown } | undefined;
-        total += Number(counted?.n ?? 0);
-      }
-      return total;
-    };
-    const mayGo = (figures: Pick<DatedClass, 'past' | 'going'>): Promise<boolean> =>
-      lateRowsMayGo(deps, { name, print, connectionId, app, entry, tables: tables.map((table) => table.id), period, changed: one.set !== null, total: allRows, tableName, ...figures }, at);
+    const counted: CountedClass = { name, print, connectionId, app, entry, period, tables: entry.keep.while === undefined ? [...own] : tablesRead(view, entry, tableOf), stands: standsFor(install, one.set, at), tableName };
+    const said = recordsSaidRepo(deps.meta);
+    const anySaid = (): Promise<boolean> => said.any(name);
+    const look = await lookAt(deps.meta, counted, pace, at);
+    // Until its first week is over, a class says everything that will have fallen due by then.
+    const sayUntil = look.fresh && !look.free ? cutoffDay(at + WAIT_DAYS * 86_400_000, period.n, period.unit) : cutoff;
 
     if (entry.then === 'bundle') {
-      const step = (day: string, counting: boolean) => deps.bundle!({ connectionId, appKey: app, cutoff: day, held, at, kept, pace, counting });
-      const counted = new Map<string, Promise<Counted>>();
-      const count = (day: string): Promise<Counted> => {
-        if (!counted.has(day)) counted.set(day, step(day, true).then((years) => ({ rows: years.count, of: [] })));
-        return counted.get(day)!;
-      };
-      if (!(await mayGo({ past: count, going: count }))) return { action: 'bundle', count: 0, failed: false };
-      const years = await step(cutoff, false);
-      bundled = years.count;
-      if (pace.late() || years.failed > 0) await leaveForTomorrow(deps.meta, name, print, (await step(cutoff, true)).count, at);
-      else await sayStays(deps, { name, print, entry, rows: years.stays, by: [...years.by], waits: 0, waitsFor: [], files: 0, tableName }, at);
-      return { action: 'bundle', count: years.count, failed: years.failed > 0 };
+      result = await sweepYears(deps, { connectionId, app, kept, keptOn, held, pace, look, counted, sayUntil, anySaid }, at);
+      return result;
     }
 
     const { order, circular } = childrenFirst(view, tables);
-    const released = new Map<string, readonly ReleasedLink[]>();
-    if (entry.then === 'delete') for (const table of order) released.set(table.id, (await deps.releases?.(connectionId, table.id)) ?? []);
     const owners = new Map<string, string>();
     for (const other of document.recordClasses ?? []) for (const ref of other.tables) {
       const id = tableOf(ref)?.id;
       if (id !== undefined && other.person?.[ref] !== undefined) owners.set(id, other.person[ref]);
     }
+    const totals = new Map<string, Totals | null>();
+    const currency = async (): Promise<string | null> => (await connectionTenantConfig(deps.meta, connectionId))?.currency ?? null;
     pass = {
       meta: deps.meta,
       db,
@@ -446,9 +509,16 @@ async function sweepOne(deps: ClassSweepDeps, one: OneClass, at: number, held: H
       circular,
       goesBy,
       kept,
+      keptOn,
       released,
       holds: () => holdsNow(deps.meta, view, connectionId, held, owners),
-      whose: entry.keep.while === undefined ? null : { person: persons, asker: letGo(view, entry, tableOf, cutoff, { now: at, timezone: (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC' }) },
+      whose: entry.keep.while === undefined ? null : { person: persons, asker: letGo(view, entry, tableOf, { now: at, timezone: (await connectionTenantConfig(deps.meta, connectionId))?.timezone ?? 'UTC' }) },
+      going: { ...look, name, said: null },
+      totals: (table) => {
+        if (entry.then !== 'delete') return null;
+        if (!totals.has(table.id)) totals.set(table.id, totalsOf(view, table, keeps, currency));
+        return totals.get(table.id)!;
+      },
       files: deps.files,
       pace,
       at,
@@ -456,26 +526,26 @@ async function sweepOne(deps: ClassSweepDeps, one: OneClass, at: number, held: H
       say: (unsaid) => auditSweep(deps.meta, { connectionId, app, entry, rows: [...unsaid.rows.values()].reduce((sum, rows) => sum + rows, 0), tables: countsOf(unsaid.rows), emptied: countsOf(unsaid.emptied), more: done.late }, at),
       log: deps.log,
     };
-    const counting = pass;
-    if (entry.keep.while !== undefined) {
-      const due = await countGoing(counting, cutoff);
-      if (due.late) throw new Error('What is due could not be counted in the time the night has for it.');
-      if (!(await mayGoTonight(deps, { name, print, connectionId, app, entry, tables: tablesRead(view, entry, tableOf), due: due.rows, total: await allRows() }, at))) return { action: entry.then, count: 0, failed: false };
-    } else {
-      const going = async (day: string): Promise<Counted> => {
-        const exact = await countGoing(counting, day);
-        // No time to ask what keeps each of them: all that are due, which is as many or more.
-        return exact.late ? countDue(counting, day) : exact;
-      };
-      if (!(await mayGo({ past: (day) => countDue(counting, day), going }))) return { action: entry.then, count: 0, failed: false };
+    const { going } = pass;
+    const among = (ids: readonly string[]) => said.among(ids);
+    if (await anySaid()) going.said = among;
+    // Said first, then gone: what is said tonight goes in a week.
+    if (look.mayTell && (!look.free || (await countDue(pass, look.seen)).rows > 0)) {
+      const { keys, ...ahead } = await countToSay(pass, sayUntil);
+      if (ahead.rows > 0) {
+        await sayAhead(deps, counted, look, ahead, keys, pace, at);
+        going.said = among;
+      }
     }
-    let whole = false;
-    try {
-      await sweepClass(pass);
-      whole = !done.late && done.error === undefined;
-    } finally {
-      // What was said and did not go tonight goes on the next night, without being said again.
-      if (!whole) await leaveForTomorrow(deps.meta, name, print, (await countDue(pass, cutoff)).rows, at);
+    if (!look.free) {
+      await wasSeen(deps.meta, name, look, at);
+      return { action: entry.then, count: 0, failed: false };
+    }
+    await sweepClass(pass);
+    // A night that failed or ran out moves nothing: what it left is as due, and as much said, as it was.
+    if (!done.late && done.error === undefined) {
+      if (going.said !== null) await saidIsDone(deps.meta, name, look, done.left, pace);
+      await wasSeen(deps.meta, name, look, at);
     }
     if (entry.then === 'delete' && !done.late) {
       let files = 0;

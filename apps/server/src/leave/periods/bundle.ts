@@ -67,6 +67,8 @@ export type LeaveBundleInput = BundleInput;
 
 /** The rows one person-year is, by kept table; null when the year must stay. */
 interface Bundle {
+  /** The day the last of its lots expired; null when it has none. */
+  last: string | null;
   lots: string[];
   entries: string[];
   charges: string[];
@@ -95,6 +97,7 @@ async function deleteIn(db: LeaveDb, tableId: string, column: string, values: re
 async function bundleOf(db: LeaveDb, kept: KeptRows, requestTable: ResolvedTable, employeeId: string, year: number, cutoff: string, types: readonly string[]): Promise<Bundle | null> {
   const balances: string[] = [];
   const lots: string[] = [];
+  let last: string | null = null;
   for (const typeId of types) {
     const balance = await kept.balance(employeeId, typeId, year);
     if (balance === null) continue;
@@ -104,6 +107,7 @@ async function bundleOf(db: LeaveDb, kept: KeptRows, requestTable: ResolvedTable
       // Sealed, and past its period: a lot with no last day is never due.
       if (lot.state !== 'sealed' || lot.date === null || lot.date >= cutoff) return null;
       lots.push(lot.id);
+      if (last === null || lot.date > last) last = lot.date;
     }
   }
   if (balances.length === 0) return null;
@@ -134,6 +138,7 @@ async function bundleOf(db: LeaveDb, kept: KeptRows, requestTable: ResolvedTable
   // A line an entry kept in another year still names stays with it.
   const named = new Set((await rowsIn(db, kept.table('entries').id, 'run_line_id', lines, ['run_line_id', 'lot_id'])).filter((one) => !lotIds.has(String(one['lot_id']))).map((one) => String(one['run_line_id'])));
   return {
+    last,
     lots,
     entries: entries.map((one) => String(one['id'])),
     charges: [...new Set([...onDays.map((one) => one.id), ...onLots.map((one) => String(one['id']))])],
@@ -194,7 +199,7 @@ async function keptBy(db: LeaveDb, holds: HoldsNow, people: ResolvedTable, perso
  * they are (`counting`). One person-year failing is counted and stops no other.
  */
 export async function sweepLeaveBundles(deps: LeaveBundleDeps, input: LeaveBundleInput): Promise<BundleDone> {
-  const out = { count: 0, failed: 0, stays: 0, by: new Set<string>() };
+  const out = { count: 0, failed: 0, stays: 0, by: new Set<string>(), years: [] as string[], left: [] as string[] };
   const done = (): BundleDone => ({ ...out, by: [...out.by].sort() });
   const view = await deps.viewFor(input.connectionId);
   if (view === null) return done();
@@ -223,9 +228,12 @@ export async function sweepLeaveBundles(deps: LeaveBundleDeps, input: LeaveBundl
         const years = [...new Set((await rowsIn(db as LeaveDb, view.table(rule.tables.balances).id, 'employee_id', [personId], ['year'])).map((row) => Number(row['year'])))].filter((year) => year < current).sort((a, b) => a - b);
         for (const year of years) {
           const began = Date.now();
+          const named = `${personId}:${String(year)}`;
+          let due = false;
           const step = async (tx: LeaveDb): Promise<number> => {
             const kept = keptRows(tx, view, rule, dialect);
             const bundle = await bundleOf(tx, kept, target.table, personId, year, input.cutoff, types);
+            due = bundle !== null;
             if (bundle === null) return 0;
             const by = await keptBy(tx, await holdsOf(), people, personId, requests, bundle);
             if (by !== null) {
@@ -233,6 +241,7 @@ export async function sweepLeaveBundles(deps: LeaveBundleDeps, input: LeaveBundl
               for (const one of by.by) out.by.add(one);
               return 0;
             }
+            if (input.goes !== undefined && !(await input.goes(named, bundle.last))) return 0;
             return input.counting ? sizeOf(tx, kept, bundle) : deleteBundle(tx, kept, rule, requests, bundle);
           };
           try {
@@ -240,9 +249,11 @@ export async function sweepLeaveBundles(deps: LeaveBundleDeps, input: LeaveBundl
             const gone = input.counting ? await step(db as LeaveDb) : await withNamedLocks(target, [personLock(input.connectionId, personId), holdsLock(input.connectionId)], step);
             if (gone > 0) {
               out.count += gone;
+              out.years.push(named);
               if (!input.counting) await auditRepo(deps.meta).append({ category: 'data', action: 'leave.year.removed', changes: { after: { connectionId: input.connectionId, table: table.id, employeeId: personId, year, rows: gone } }, actorKind: 'system', actorId: null, actorLabel: 'Adminium', ip: null, userAgent: null, requestId: null }, input.at);
-            }
+            } else if (due) out.left.push(named);
           } catch (error) {
+            out.left.push(named);
             failed(error, year);
           }
           await input.pace.rest(Date.now() - began);

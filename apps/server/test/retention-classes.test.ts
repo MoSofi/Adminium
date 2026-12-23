@@ -98,6 +98,9 @@ for (const [dialect, reachable] of LEGS) {
     it('deals with what is due, and leaves a held person\'s, the undated and the young', async () => {
       const hold = await holdsRepo(s.meta).place({ connectionId: s.connectionId, appKey: 'staffapp', personTable: s.t('people'), personKey: held, reason: 'A claim', placedBy: 'usr_owner' });
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+      expect((await sweepRunsRepo(s.meta).latest())?.classes[name('notes')]?.count).toBe(0);
+      await weekIsOver(s.meta);
+      await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       const run = await sweepRunsRepo(s.meta).latest();
       expect(run?.state).toBe('ran');
       expect(run?.classes[name('notes')]).toEqual({ action: 'delete', count: 1, failed: false });
@@ -107,10 +110,13 @@ for (const [dialect, reachable] of LEGS) {
       expect(letters.map((row) => row['body'])).toEqual([null, 'text', 'text']);
       expect(letters.map((row) => row['title'])).toEqual(['T1', 'T2', 'T3']);
 
-      // Again: nothing more. Lifted: the held person's go on the next sweep.
+      // Again: nothing more. Lifted: the held person's are said, and go a week later.
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       expect((await sweepRunsRepo(s.meta).latest())?.classes[name('letters')]?.count).toBe(0);
       await holdsRepo(s.meta).lift(hold.id, 'usr_owner');
+      await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+      expect(await ids('notes')).toHaveLength(3);
+      await weekIsOver(s.meta);
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       expect(await ids('notes')).toHaveLength(2);
       expect((await s.rows(`SELECT body FROM ${quoted('letters')} WHERE title = 'T2'`))[0]?.['body']).toBeNull();

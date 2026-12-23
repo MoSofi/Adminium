@@ -3,7 +3,8 @@
  * Rows that should have gone before are counted and said a week before they go,
  * on every engine: the first night after an update that can delete them at
  * last, after the period was made shorter, or when old rows were brought in.
- * What falls due day by day goes that night, without a word. Then the night
+ * What falls due day by day goes that night, without a word (`retention-week`
+ * has the ways round that week). Then the night
  * itself: it ends when its time is over and goes on the next, it lets others
  * have their turn, and it indexes the links it follows.
  */
@@ -16,7 +17,7 @@ import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { COUNTED_NOTICE } from '../src/retention/counted-first.js';
 import { sweepRecordClasses } from '../src/retention/record-classes.js';
 import { TEST_SECRET } from './helpers.js';
-import { forgetStarts, startsOf } from './record-classes.helpers.js';
+import { forgetStarts, longInstalled, startsOf } from './record-classes.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -93,6 +94,7 @@ for (const [dialect, reachable] of LEGS) {
       const res = await s.make('owner', 'people', { name: 'Ada' });
       expect(said(res), res.body).toBe('ok');
       ada = Number((res.json() as { data: { id: unknown } }).data.id);
+      await longInstalled(s.meta, NOW);
     }, 180_000);
     afterAll(async () => {
       await s?.close();
@@ -109,21 +111,21 @@ for (const [dialect, reachable] of LEGS) {
     it('counts years of rows the first night, says how many of what go on which day, and takes them then', async () => {
       const [first] = await due(20, -400);
       await s.rows(`INSERT INTO ${quoted('lines')} (person_id, order_id, on_day) VALUES (${String(ada)}, ${String(first)}, '${dayOf(-400)}')`);
-      // Due within the week that is waited, and one that never goes: a bill needs it.
+      // Due within the week that is waited, which goes on its own day, and one that never goes: a bill needs it.
       const [soon, billed] = [await due(3, 4), await due(1, -400)];
       await s.rows(`INSERT INTO ${quoted('bills')} (order_id) VALUES (${String(billed[0])})`);
       const before = (await lines('privacy.records.counted')).length;
       expect(await night(0)).toEqual(gone(0));
       expect(await left()).toBe(24);
-      expect(await waits()).toEqual({ from: dayOf(7), rows: 24, why: 'new', of: [{ label: 'Lines', rows: 1 }, { label: 'Orders', rows: 23 }] });
-      expect((await lines('privacy.records.counted')).slice(before)).toEqual([{ app: 'lateapp', class: 'orders', then: 'delete', rows: 24, from: dayOf(7), why: 'new', tables: { [bare('lines')]: 1, [bare('orders')]: 23 } }]);
-      expect(await told()).toEqual([[expect.stringContaining('Orders: more rows than usual are due on'), expect.stringMatching(/24 rows are past the time you keep them \(Lines: 1 and Orders: 23\).*they are deleted for good/)]]);
-      for (const day of [1, 3, 6]) expect(await night(day)).toEqual(gone(0));
-      expect(await left()).toBe(24);
+      expect(await waits()).toEqual({ from: dayOf(7), rows: 21, why: 'new', of: [{ label: 'Lines', rows: 1 }, { label: 'Orders', rows: 20 }] });
+      expect((await lines('privacy.records.counted')).slice(before)).toEqual([{ app: 'lateapp', class: 'orders', then: 'delete', rows: 21, from: dayOf(7), why: 'new', tables: { [bare('lines')]: 1, [bare('orders')]: 20 } }]);
+      expect(await told()).toEqual([[expect.stringContaining('Orders: more rows than usual are due on'), expect.stringMatching(/21 rows are past the time you keep them \(Lines: 1 and Orders: 20\).*they are deleted for good/)]]);
+      for (const [day, count] of [[1, 0], [3, 0], [4, 3], [6, 0]] as const) expect(await night(day)).toEqual(gone(count));
+      expect(await left()).toBe(21);
       const swept = (await lines('privacy.records.swept')).length;
-      expect(await night(7)).toEqual(gone(24));
+      expect(await night(7)).toEqual(gone(21));
       expect(await left()).toBe(1);
-      expect((await lines('privacy.records.swept')).slice(swept)).toEqual([{ app: 'lateapp', class: 'orders', then: 'delete', rows: 24, tables: { [bare('lines')]: 1, [bare('orders')]: 23 } }]);
+      expect((await lines('privacy.records.swept')).slice(swept)).toEqual([{ app: 'lateapp', class: 'orders', then: 'delete', rows: 21, tables: { [bare('lines')]: 1, [bare('orders')]: 20 } }]);
       expect(await told()).toHaveLength(1);
       expect(soon).toHaveLength(3);
     });
@@ -137,9 +139,29 @@ for (const [dialect, reachable] of LEGS) {
       expect(await told()).toEqual([]);
     });
 
-    it('takes a few late rows of a class it never looked at', async () => {
+    it('lets a few late rows wait as well, on Record keeping and without a notice', async () => {
       await due(5, -400);
-      expect(await night(0)).toEqual(gone(5));
+      expect(await night(0)).toEqual(gone(0));
+      expect(await told()).toHaveLength(1);
+      // Of a class that was looked at before, a few are nobody's news.
+      await due(5, -400);
+      expect(await night(7)).toEqual(gone(5));
+      expect(await waits()).toMatchObject({ from: dayOf(14), rows: 5, why: 'many' });
+      expect(await told()).toHaveLength(1);
+      expect(await night(14)).toEqual(gone(5));
+    });
+
+    it('lets nothing go in the first week of an app, and says once what will have fallen due by its end', async () => {
+      await longInstalled(s.meta, NOW + 400 * DAY_MS);
+      await due(3, 0);
+      await due(2, 5);
+      expect(await night(0)).toEqual(gone(0));
+      expect(await waits()).toMatchObject({ from: dayOf(7), rows: 5, why: 'new' });
+      expect(await night(6)).toEqual(gone(0));
+      await due(1, 7);
+      expect(await night(7)).toEqual(gone(6));
+      expect(await told()).toHaveLength(1);
+      await longInstalled(s.meta, NOW);
     });
 
     it('waits a week for a single row once the period was made shorter, and lets it stay when it is made longer again', async () => {
@@ -185,10 +207,12 @@ for (const [dialect, reachable] of LEGS) {
       expect(some!.count).toBeLessThan(3_000);
       expect(await left()).toBe(3_000 - some!.count);
       if (some!.count > 0) expect((await lines('privacy.records.swept')).slice(swept)).toEqual([expect.objectContaining({ rows: some!.count, more: true })]);
-      expect((await startsOf(s.meta))[name()]?.rows).toBe(3_000 - some!.count);
+      // What was said is what goes on: old rows that turn up now are not among it.
+      await due(40, -300);
       expect(await night(8)).toEqual(gone(3_000 - some!.count));
-      expect(await told()).toHaveLength(1);
-    });
+      expect(await left()).toBe(40);
+      expect(await told()).toHaveLength(2);
+    }, 120_000);
 
     it('lets others have their turn while many rows go', async () => {
       const rows = await due(3_000, -300);
@@ -208,7 +232,7 @@ for (const [dialect, reachable] of LEGS) {
       // On SQLite nothing else ever runs between two statements but what a pause lets in.
       expect(turns).toBeGreaterThan(10);
       expect((await s.rows(`SELECT id FROM ${quoted('mails')} WHERE order_id IS NOT NULL`)).length).toBe(0);
-    });
+    }, 120_000);
 
     it('indexes the links to rows that go, once, where the database did not', async () => {
       await s.rows(`CREATE TABLE my_list (id INTEGER PRIMARY KEY, order_id INTEGER NULL, CONSTRAINT my_list_order FOREIGN KEY (order_id) REFERENCES ${quoted('orders')}(id))`);
@@ -228,7 +252,7 @@ for (const [dialect, reachable] of LEGS) {
     it('keeps what it was told in the setting, and forgets nothing of a class it did not look at', async () => {
       await due(20, -300);
       await night(0);
-      const other = { print: 'x', since: 1, from: '2020-01-01', rows: 0, why: 'new' as const, week: { from: 1, taken: 0 } };
+      const other = { print: 'x', since: 1, from: '2020-01-01', rows: 0, why: 'new' as const };
       await settingsRepo(s.meta).set('retention.recordClassStarts', { ...(await startsOf(s.meta)), other }, { updatedBy: null });
       await night(7);
       expect((await startsOf(s.meta))['other']).toEqual(other);

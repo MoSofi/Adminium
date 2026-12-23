@@ -70,6 +70,15 @@ const app = (): Record<string, unknown> => ({
       // Kept twice as long as the order it names, and half as long.
       { ref: 'claims', columns: [id, fk('person_id', 'people'), fk('order_id', 'orders', true), date('on_day')] },
       { ref: 'mails', columns: [id, fk('person_id', 'people'), fk('order_id', 'orders', true), date('on_day')] },
+      // The app's own mail log, kept longer than the paper it writes about.
+      {
+        ref: 'outbox',
+        columns: [id, { ref: 'kind', type: 'enum', enum: ['paper'] }, { ref: 'status', type: 'enum', enum: ['queued', 'held', 'sent', 'failed', 'skipped'], default: 'queued' }, text('to_address'), { ref: 'due_at', type: 'timestamptz', nullable: true }, { ref: 'sent_at', type: 'timestamptz', nullable: true }, text('error'), text('skip_reason'), fk('paper_id', 'papers', true), fk('person_id', 'people', true), date('on_day')],
+      },
+      // How many questions a topic has, and what an order the law keeps came to.
+      { ref: 'topics', columns: [id, text('name'), fk('person_id', 'people', true), { ref: 'asked', type: 'int', default: 0, rules: { rollup: { from: 'questions', via: 'topic_id', count: true } } }] },
+      { ref: 'questions', columns: [id, fk('person_id', 'people'), fk('topic_id', 'topics', true), fk('bill_id', 'bills', true), date('on_day')] },
+      { ref: 'bills', keep: { law: 'tax' }, columns: [id, text('name'), { ref: 'answered', type: 'int', default: 0, rules: { rollup: { from: 'questions', via: 'bill_id', count: true } } }] },
       { ref: 'papers', columns: [id, fk('person_id', 'people'), date('on_day'), scan] },
       { ref: 'letters', columns: [id, fk('person_id', 'people'), date('on_day'), text('body'), scan] },
       // Two rows of a class that name each other, by links that may be empty.
@@ -79,7 +88,18 @@ const app = (): Record<string, unknown> => ({
       { ref: 'receipts', columns: [id, fk('person_id', 'people'), fk('order_id', 'orders', true), date('on_day')] },
     ],
   },
+  outbox: {
+    table: 'outbox',
+    columns: { kind: 'kind', status: 'status', to: 'to_address', due: 'due_at', sentAt: 'sent_at', error: 'error', skipReason: 'skip_reason' },
+    links: { paper: 'paper_id' },
+    recipient: { via: 'person_id', table: 'people', email: 'email', name: 'name' },
+    kinds: { paper: 'keptapp-paper' },
+    classes: { paper: 'service' },
+  },
+  emailTemplates: [{ key: 'keptapp-paper', name: 'A paper', locales: { 'en-US': { subject: 'A paper', blocks: [{ block: 'email.text', data: { text: 'Hello.' } }] } } }],
   recordClasses: [
+    cls('outbox', ['outbox'], { keep: { n: 20, unit: 'years', from: ['on_day'] } }),
+    cls('questions', ['questions']),
     cls('orders', ['orders']),
     cls('posts', ['posts']),
     cls('claims', ['claims'], { keep: { n: 20, unit: 'years', from: ['on_day'] } }),
@@ -118,8 +138,11 @@ for (const [dialect, reachable] of LEGS) {
       expect(said(res), res.body).toBe('ok');
       return Number((res.json() as { data: { id: unknown } }).data.id);
     };
+    /** The night old rows go: they were said, and their week is over. */
     const night = async () => {
       await forgetStarts(s.meta);
+      await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+      await weekIsOver(s.meta);
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       return (await sweepRunsRepo(s.meta).latest())!;
     };
@@ -184,6 +207,30 @@ for (const [dialect, reachable] of LEGS) {
       await clear('receipts', 'orders');
     });
 
+    it('lets no mail in the app\'s own log keep a row, however long the log is kept, unless somebody on hold is written to', async () => {
+      const [paper, held] = [await add('papers', { person_id: ada, on_day: OLD }), await add('papers', { person_id: ada, on_day: OLD })];
+      for (const [about, to] of [[paper, ada], [held, bo]]) await s.rows(`INSERT INTO ${quoted('outbox')} (kind, status, to_address, paper_id, person_id, on_day) VALUES ('paper', 'sent', 'ada@kept.test', ${String(about)}, ${String(to)}, '${ago(3)}')`);
+      const hold = await holding(bo);
+      await night();
+      await holdsRepo(s.meta).lift(hold.id, 'usr_owner');
+      expect([await one('papers', paper), await one('papers', held)]).toEqual([undefined, expect.anything()]);
+      expect((await s.rows(`SELECT paper_id, to_address FROM ${quoted('outbox')} ORDER BY id`)).map((row) => [row['paper_id'] === null ? null : Number(row['paper_id']), row['to_address']])).toEqual([[null, 'ada@kept.test'], [held, 'ada@kept.test']]);
+      await clear('outbox', 'papers');
+    });
+
+    it('adds up a total again as its rows go, but not one in a record the law keeps, or in a row of somebody on hold', async () => {
+      const [topic, theirs, bill] = [await add('topics', { name: 'T' }), await add('topics', { name: 'T', person_id: bo }), await add('bills', { name: 'B' })];
+      for (const about of [topic, topic, theirs]) await add('questions', { person_id: ada, topic_id: about, bill_id: bill, on_day: OLD });
+      await add('questions', { person_id: ada, topic_id: topic, on_day: NEW });
+      expect([await link('topics', topic, 'asked'), await link('topics', theirs, 'asked'), await link('bills', bill, 'answered')]).toEqual([3, 1, 3]);
+      const hold = await holding(bo);
+      await night();
+      await holdsRepo(s.meta).lift(hold.id, 'usr_owner');
+      expect((await s.rows(`SELECT id FROM ${quoted('questions')}`)).length).toBe(1);
+      expect([await link('topics', topic, 'asked'), await link('topics', theirs, 'asked'), await link('bills', bill, 'answered')]).toEqual([1, 1, 3]);
+      await clear('questions', 'topics', 'bills');
+    });
+
     it('leaves what a refunded order opened shut', async () => {
       const order = await add('orders', { person_id: ada, on_day: OLD, state: 'refunded' });
       const access = await add('access', { person_id: ada, order_id: order });
@@ -245,6 +292,8 @@ for (const [dialect, reachable] of LEGS) {
       const order = await add('orders', { person_id: cy, on_day: OLD, state: 'paid' });
       let hold: { id: string } | undefined;
       await forgetStarts(s.meta);
+      await direct();
+      await weekIsOver(s.meta);
       // Asked as the class starts, long after the night read who is on hold.
       await direct({
         releases: async () => {
@@ -277,6 +326,8 @@ for (const [dialect, reachable] of LEGS) {
       const order = await add('orders', { person_id: cy, on_day: OLD, state: 'paid' });
       const { db, dialect: engine } = await s.manager.data(s.connectionId);
       await forgetStarts(s.meta);
+      await direct();
+      await weekIsOver(s.meta);
       let sweeping: Promise<unknown> | undefined;
       let hold: { id: string } | undefined;
       await withNamedLocks({ db: db as never, dialect: engine }, [holdsLock(s.connectionId)], async () => {

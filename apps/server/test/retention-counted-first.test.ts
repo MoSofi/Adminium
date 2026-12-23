@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 /**
  * A class kept "while" something holds its people deletes for good, by what
- * other tables say: so its first night only counts, and so does one after a
- * file was read in or when more would go than was said. On every engine,
- * through a real install: nothing goes in that week, the page, the log and a
- * notice say from when, and what is put right in it stays.
+ * other tables say: so whatever should have gone before is counted and said
+ * first, after a file was read in or a script ended everybody's membership on
+ * a day long past. On every engine, through a real install: none of that goes
+ * for a week, the page, the log and a notice say from when, what is put right
+ * in it stays, and whoever left thirty days ago goes the same night.
  */
 import { WORD_FLOORS } from '@adminium/manifest';
 import { auditRepo, filesRepo, importsRepo, manifestsRepo, recordPeriodsRepo } from '@adminium/meta';
@@ -85,12 +86,12 @@ describe.each(LEGS)('a class that deletes by what other tables say — %s', (dia
   const crypto = addOnCredentialCryptoFromSecret(TEST_SECRET);
   const night = async (days: number) => (await sweepRecordClasses({ meta: s.meta, crypto, manager: s.manager }, NOW + days * DAY, nobody))[`${s.connectionId}/studio/notes`]!;
   const left = async () => Number((await s.rows(`SELECT count(*) AS n FROM ${quoted('notes')}`))[0]!['n']);
-  /** People with an old note each, whose pass ended long ago as far as anybody can tell. */
-  const gone = async (count: number): Promise<number[]> => {
+  /** People with an old note each, whose pass ended long ago as far as anybody can tell, or on a day. */
+  const gone = async (count: number, ended = -300): Promise<number[]> => {
     const people: number[] = [];
     for (let i = 0; i < count; i += 1) {
       const id = await add('people', { name: `P${String(i)}` });
-      await add('passes', { person_id: id, state: 'ended', ended_at: iso(-300) });
+      await add('passes', { person_id: id, state: 'ended', ended_at: iso(ended) });
       await add('notes', { person_id: id, made_at: iso(-400), body: MARKER, subject: MARKER });
       people.push(id);
     }
@@ -115,7 +116,7 @@ describe.each(LEGS)('a class that deletes by what other tables say — %s', (dia
     const people = await gone(12);
     expect(await night(0)).toEqual({ action: 'delete', count: 0, failed: false });
     expect(await left()).toBe(12);
-    const line = { app: 'studio', class: 'notes', then: 'delete', rows: 12, from: dayOn(7), why: 'new' };
+    const line = { app: 'studio', class: 'notes', then: 'delete', rows: 12, from: dayOn(7), why: 'new', tables: { [quoted('notes').replaceAll('"', '').split('.').pop()!]: 12 } };
     expect(await counted()).toEqual([line]);
     expect(await shown()).toMatchObject({ firstDue: dayOn(7), waits: { from: dayOn(7), rows: 12, why: 'new' } });
     const [notice, ...more] = await notices();
@@ -152,7 +153,7 @@ describe.each(LEGS)('a class that deletes by what other tables say — %s', (dia
     await gone(2);
     await read('notes');
     expect(await night(0)).toMatchObject({ count: 0 });
-    expect(await counted()).toContainEqual({ app: 'studio', class: 'notes', then: 'delete', rows: 2, from: dayOn(7), why: 'import' });
+    expect(await counted()).toContainEqual(expect.objectContaining({ class: 'notes', rows: 2, from: dayOn(7), why: 'import' }));
     expect(await night(7)).toMatchObject({ count: 2 });
     // An order's day is where a pack's end comes from.
     await gone(1);
@@ -161,33 +162,39 @@ describe.each(LEGS)('a class that deletes by what other tables say — %s', (dia
     expect(await night(16)).toMatchObject({ count: 1 });
     await gone(1);
     await s.meta.db.updateTable('adminium_imports').set({ tableName: 'somewhere_else', startedAt: NOW + 17 * DAY, finishedAt: NOW + 17 * DAY }).execute();
-    expect(await night(18)).toMatchObject({ count: 1 });
+    expect(await night(18)).toMatchObject({ count: 0 });
+    expect((await counted()).filter((line) => (line as { why: string }).why === 'many')).toHaveLength(1);
+    expect(await night(25)).toMatchObject({ count: 1 });
     // A shorter period would take more: said first.
     await gone(1);
     await recordPeriodsRepo(s.meta).set({ connectionId: s.connectionId, appKey: 'studio', classKey: 'notes', n: 8, unit: 'days', reason: 'Sooner', changedBy: 'usr_owner', changedAt: Date.now() });
-    expect(await night(19)).toMatchObject({ count: 0 });
-    expect(await night(26)).toMatchObject({ count: 1 });
+    expect(await night(26)).toMatchObject({ count: 0 });
+    expect(await night(33)).toMatchObject({ count: 1 });
     expect(await manifestsRepo(s.meta, crypto).list('app')).toHaveLength(1);
   });
 
-  it.skipIf(!reachable)('stops at a night that would take an unusual share, at once or in small portions, and tells', async () => {
+  it.skipIf(!reachable)('takes who left thirty days ago the same night, and lets everybody a slip ended wait, while the others go on', async () => {
     await night(-8);
-    // A few leave: nothing unusual.
-    await gone(3);
+    // A few leave as people do: nothing to say.
+    await gone(3, -31);
     expect(await night(0)).toMatchObject({ count: 3 });
-    // Two a day more, all in one week: the sixth is one too many.
-    await gone(2);
-    expect(await night(1)).toMatchObject({ count: 2 });
-    await gone(2);
-    expect(await night(2)).toMatchObject({ count: 0 });
-    expect(await counted()).toContainEqual({ app: 'studio', class: 'notes', then: 'delete', rows: 2, from: dayOn(9), why: 'many' });
+    expect(await notices()).toEqual([]);
+    // Everybody's ended by a slip, on a day long past.
+    await gone(12);
+    expect(await night(1)).toMatchObject({ count: 0 });
+    expect(await counted()).toContainEqual(expect.objectContaining({ class: 'notes', rows: 12, from: dayOn(8), why: 'many' }));
     expect(await notices()).toHaveLength(1);
-    // Everybody's ended by a slip while it waits: that was not said, and the week begins again.
+    await gone(2, -29);
+    expect(await night(2)).toMatchObject({ count: 2 });
+    // Another slip while the first waits: it moves nothing, and goes with nothing.
     await gone(10);
-    expect(await night(9)).toMatchObject({ count: 0 });
-    expect(await left()).toBe(12);
-    expect((await notices()).length).toBe(2);
-    expect(await night(15)).toMatchObject({ count: 0 });
-    expect(await night(16)).toMatchObject({ count: 12 });
+    for (const day of [3, 7]) expect(await night(day)).toMatchObject({ count: 0 });
+    expect(await notices()).toHaveLength(1);
+    expect(await night(8)).toMatchObject({ count: 12 });
+    expect(await left()).toBe(10);
+    expect(await counted()).toContainEqual(expect.objectContaining({ class: 'notes', rows: 10, from: dayOn(15), why: 'many' }));
+    expect(await notices()).toHaveLength(2);
+    expect(await night(14)).toMatchObject({ count: 0 });
+    expect(await night(15)).toMatchObject({ count: 10 });
   });
 });
