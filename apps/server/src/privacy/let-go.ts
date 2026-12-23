@@ -20,6 +20,7 @@ import type { ConnectionManager, SourceDatabase } from '../connections/manager.j
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
+import { filesStillNamed } from '../files/named-still.js';
 import type { FileStore } from '../files/store.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { rowKeyOf } from '../payments/payables.js';
@@ -34,6 +35,7 @@ const ROWS_A_JOB = 200;
 
 export interface LetGoDeps {
   meta: MetaDb;
+  manager: Pick<ConnectionManager, 'data'>;
   storage?: FileStore | undefined;
   calendars?: { onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<unknown> } | undefined;
   now?: (() => number) | undefined;
@@ -60,8 +62,13 @@ export async function letGoOf(deps: LetGoDeps, connectionId: string, rows: reado
   for (const table of new Set(rows.map((one) => one.table.id))) deps.changed?.(connectionId, table);
   // Out of reach at once, then deleted. One that cannot be deleted now is in the bin, whose sweep tries again.
   await attempt('files', async () => {
-    for (const id of files) await filesRepo(deps.meta).markDeleted(id, now);
-    if (deps.storage !== undefined) await purgeRowFiles(deps.meta, deps.storage, files, now);
+    if (files.length === 0) return;
+    // One that another row, or another column, names as well is still needed there.
+    const { db, dialect } = await deps.manager.data(connectionId);
+    const named = await filesStillNamed(db as Kysely<SourceDatabase>, dialect, await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true }), files);
+    const going = files.filter((id) => !named.has(id));
+    for (const id of going) await filesRepo(deps.meta).markDeleted(id, now);
+    if (deps.storage !== undefined) await purgeRowFiles(deps.meta, deps.storage, going, now);
   });
   await attempt('the log', async () => {
     const byTable = new Map<string, Map<string, string[]>>();
@@ -98,7 +105,7 @@ const letGoSchema = z.object({
 });
 
 /** The job: whatever of it the delete did not get to. A part that fails is tried again with the whole. */
-export function registerLetGoJob(registry: JobRegistry, deps: LetGoDeps & { manager: Pick<ConnectionManager, 'data'> }): void {
+export function registerLetGoJob(registry: JobRegistry, deps: LetGoDeps): void {
   registry.registerJobHandler(
     LET_GO_JOB,
     letGoSchema,

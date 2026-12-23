@@ -2922,8 +2922,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     };
     // A link's job on the shared queue, and the watch on a signed-in person's address.
     /** What a forgotten person's rows let go of (`privacy/let-go.ts`), for the delete and for the job that makes sure. */
-    const letGoDeps: LetGoDeps = { meta, storage: deps.storage, calendars: deps.calendars, changed: (connectionId, table) => invalidateWidgetData(app, connectionId, table) };
-    if (app.hasDecorator('jobs') && !app.jobs.registry.has(LET_GO_JOB)) registerLetGoJob(app.jobs.registry, { ...letGoDeps, manager });
+    const letGoDeps: LetGoDeps = { meta, manager, storage: deps.storage, calendars: deps.calendars, changed: (connectionId, table) => invalidateWidgetData(app, connectionId, table) };
+    if (app.hasDecorator('jobs') && !app.jobs.registry.has(LET_GO_JOB)) registerLetGoJob(app.jobs.registry, letGoDeps);
     if (app.hasDecorator('jobs')) registerSignInLinkJob(app.jobs.registry, { ...linkDeps, waiting: sendWaiting, logger: app.log, hostFor: hostForOf(app), ownAddress: deps.deskLinks?.ownAddress });
     if (deps.stats !== undefined) {
       const stats = deps.stats;
