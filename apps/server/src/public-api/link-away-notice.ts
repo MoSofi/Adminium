@@ -28,13 +28,17 @@ export type LinkLacks = 'mail' | 'address';
 const DAY_MS = 86_400_000;
 const claimSchema = z.object({ at: z.number() }).strict();
 
-const WORDS: Readonly<Record<LinkLacks, { title: string; body: string }>> = {
+const WORDS: Readonly<Record<LinkLacks, { titleKey: string; title: string; bodyKey: string; body: string }>> = {
   mail: {
+    titleKey: 'email:linkAway.mail.title',
     title: 'Nobody can sign in to {app}',
+    bodyKey: 'email:linkAway.mail.body',
     body: 'Somebody asked for a sign-in link, and Adminium has no mail service to send it with. Set one up in Settings, under Email.',
   },
   address: {
+    titleKey: 'email:linkAway.address.title',
     title: 'Nobody can sign in to {app}',
+    bodyKey: 'email:linkAway.address.body',
     body: 'Somebody asked for a sign-in link, and {app} has no public address it could open. Set the public address in Settings, or give the app a domain of its own.',
   },
 };
@@ -55,8 +59,8 @@ export async function tellLinkAway(deps: { meta: MetaDb; hub?: NotificationPubli
           {
             userId,
             kind: LINK_AWAY_NOTICE_KIND,
-            title: i18n.t(`email:linkAway.${lacks}.title`, { defaultValue: WORDS[lacks].title, app }),
-            body: i18n.t(`email:linkAway.${lacks}.body`, { defaultValue: WORDS[lacks].body, app }),
+            title: i18n.t(WORDS[lacks].titleKey, { defaultValue: WORDS[lacks].title, app }),
+            body: i18n.t(WORDS[lacks].bodyKey, { defaultValue: WORDS[lacks].body, app }),
             actionUrl: '/studio/settings',
           },
           { at, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
