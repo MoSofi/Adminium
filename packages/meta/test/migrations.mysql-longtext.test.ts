@@ -143,8 +143,8 @@ for (const dialect of TEST_DIALECTS) {
         // sign-in's sealed verifier and the sealed tokens mail goes out with (0178), and the Resend account's sealed key,
         // webhook secret and Gmail code (0181), a quiz's key, an attempt's copy, its answers and its grades (0200), and
         // a membership's cancel request's sealed reason, its sealed address and a refusal's words (0235), and a
-        // video service's sealed signing key (0239), and the note on a checked point (0245), made `longtext` from the start.
-        expect(columns).toHaveLength(95);
+        // video service's sealed signing key (0239), the note on a checked point (0245), and who asked to be deleted under a hold (0284), made `longtext` from the start.
+        expect(columns).toHaveLength(96);
         expect(columns.filter((c) => c.type !== 'longtext')).toEqual([]);
       }
     });
