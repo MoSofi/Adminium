@@ -8,7 +8,7 @@
  * (2027's carried lot, its entries, its summary) is exactly what it was, and
  * the audit log says what went. Run again, it removes nothing more.
  */
-import { heldSubjectKey, NO_HELD_KEYS, type HeldKeys } from '@adminium/meta';
+import { heldRowKey, heldSubjectKey, holdsRepo, NO_HELD_KEYS, settingsRepo, type HeldKeys } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { addOnCredentialCryptoFromSecret } from '../src/add-ons/credential-crypto.js';
@@ -18,6 +18,7 @@ import { appKeyOfTable } from '../src/leave/runtime.js';
 import { sweepRecordClasses } from '../src/retention/record-classes.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { TEST_SECRET } from './helpers.js';
+import { forgetStarts, weekIsOver } from './record-classes.helpers.js';
 import { inPersonTransaction, LEAVE_NOW, leaveMailManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { LEGS, type Dialect } from './whole-server.helpers.js';
@@ -31,13 +32,16 @@ const TIME_OFF = {
   then: 'bundle',
 };
 
+/** What was paid for a request, which the law keeps. */
+const SICK_PAY = { ref: 'sick_pay', keep: { law: 'tax' }, columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'request_id', type: 'fk', references: 'leave_requests', nullable: true }] };
+
 /** The company with its mail, whose notices and messages name the request they are about, as an app links them. */
 function linked(): Record<string, unknown> {
   const doc = { ...leaveMailManifest(), recordClasses: [TIME_OFF] } as Record<string, unknown>;
   const request = { ref: 'request_id', type: 'fk', references: 'leave_requests', nullable: true };
   const required = doc['requiredSchema'] as { tables: { ref: string; columns: { ref: string }[] }[] };
   const naming = (table: (typeof required.tables)[number]) => ({ ...table, columns: [...table.columns.filter((column) => column.ref !== 'request_id'), request] });
-  doc['requiredSchema'] = { ...required, tables: required.tables.map((table) => (table.ref === 'notices' || table.ref === 'outbox_messages' ? naming(table) : table)) };
+  doc['requiredSchema'] = { ...required, tables: [...required.tables.map((table) => (table.ref === 'notices' || table.ref === 'outbox_messages' ? naming(table) : table)), SICK_PAY] };
   const outbox = doc['outbox'] as { links: Record<string, string> };
   doc['outbox'] = { ...outbox, links: { ...outbox.links, request: 'request_id' } };
   return doc;
@@ -56,7 +60,7 @@ for (const { name, dialect, available, meta } of CASES) {
     let now = LEAVE_NOW;
     const runs = (rest = '') => `/api/v1/leave/${w.connectionId}/runs${rest}`;
     const left = dialect === 'mysql' ? '`left`' : '"left"';
-    const sweep = (at: number, held: HeldKeys = NO_HELD_KEYS) =>
+    const once = (at: number, held: HeldKeys = NO_HELD_KEYS) =>
       sweepRecordClasses(
         {
           meta: w.meta,
@@ -67,6 +71,14 @@ for (const { name, dialect, available, meta } of CASES) {
         at,
         held,
       );
+    /** A night a class's rows go: where more are due than on other days, the week they are counted for is over. */
+    const sweep = async (at: number, held?: HeldKeys) => {
+      await forgetStarts(w.meta);
+      const first = await once(at, held);
+      if (Object.values(first).some((one) => one.count > 0 || one.failed)) return first;
+      await weekIsOver(w.meta);
+      return once(at, held);
+    };
     const counted = async (at: number, held?: HeldKeys): Promise<number> => Object.values(await sweep(at, held)).reduce((sum, one) => sum + (one.action === 'bundle' ? one.count : 0), 0);
     /** Every row of Ann's still kept, other than the 2026 year's. */
     const rest = async () => {
@@ -126,6 +138,25 @@ for (const { name, dialect, available, meta } of CASES) {
       await w.rows(`INSERT INTO ${w.real('leave_requests')} (id, employee_id, leave_type_id, first_day, last_day, status) VALUES (900, ${String(PERSON.ann)}, ${String(TYPE.annual)}, '2026-12-10', '2026-12-10', 'declined')`);
       await w.rows(`INSERT INTO ${w.real('notices')} (id, employee_id, kind, request_id) VALUES (900, '${String(PERSON.ann)}', 'declined', 900)`);
       await w.rows(`INSERT INTO ${w.real('outbox_messages')} (id, kind, status, employee_id, request_id) VALUES (900, 'leave-asked', 'sent', ${String(PERSON.ann)}, 900), (901, 'leave-asked', 'queued', ${String(PERSON.ann)}, 900)`);
+
+      // Bob, who was told of it, is on hold: his notice and his waiting mail stay as they are, so the year stays too.
+      await w.rows(`INSERT INTO ${w.real('notices')} (id, employee_id, kind, request_id) VALUES (950, '${String(PERSON.bob)}', 'asked', 900)`);
+      await w.rows(`INSERT INTO ${w.real('outbox_messages')} (id, kind, status, employee_id, request_id) VALUES (951, 'leave-asked', 'queued', ${String(PERSON.bob)}, 900)`);
+      const bobs = async () => [...(await w.rows(`SELECT request_id FROM ${w.real('notices')} WHERE id = 950`)), ...(await w.rows(`SELECT request_id, status FROM ${w.real('outbox_messages')} WHERE id = 951`))].map((row) => [Number(row['request_id']), row['status']]);
+      const plain = (ref: string): string => w.real(ref).replaceAll('"', '').replaceAll('`', '');
+      expect(await counted(late, { users: new Set(), rows: new Set([heldRowKey(w.connectionId, plain('notices'), '950')]), subjects: new Set() })).toBe(0);
+      const hold = await holdsRepo(w.meta).place({ connectionId: w.connectionId, appKey: 'leave-co', personTable: plain('employees'), personKey: String(PERSON.bob), reason: 'A claim', placedBy: 'usr_owner' });
+      expect(await counted(late)).toBe(0);
+      expect(await bobs()).toEqual([[900, undefined], [900, 'queued']]);
+      const stays = async () => Object.values(await settingsRepo(w.meta).get('retention.recordClassStays'));
+      expect(await stays()).toEqual([]);
+      await holdsRepo(w.meta).lift(hold.id, 'usr_owner');
+      // What was paid for it is kept by law, and says for what: the year stays, and that is said.
+      await w.rows(`INSERT INTO ${w.real('sick_pay')} (id, request_id) VALUES (1, 900)`);
+      expect(await counted(late)).toBe(0);
+      expect((await w.rows(`SELECT request_id FROM ${w.real('sick_pay')}`)).map((row) => Number(row['request_id']))).toEqual([900]);
+      expect(await stays()).toEqual([expect.objectContaining({ rows: 1, by: [expect.stringContaining('sick_pay')] })]);
+      await w.rows(`DELETE FROM ${w.real('sick_pay')}`);
 
       const gone = await counted(late);
       expect(gone).toBeGreaterThan(0);

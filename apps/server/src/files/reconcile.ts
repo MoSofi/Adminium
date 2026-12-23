@@ -122,6 +122,13 @@ export interface FileReconciler {
     /** As on {@link ReconcileInput.ruled}. */
     ruled?: ReadonlyMap<string, ColumnFile> | undefined;
   }): Promise<string[]>;
+  /**
+   * The files that go with these rows, by the rules of `trashForRecord`, which
+   * bins them. Nothing is changed, and a question that fails throws: the
+   * nightly deletion writes them down before it deletes a row. With `only`,
+   * the files those columns name, and no other of the row's.
+   */
+  goingWith(input: { connectionId: string; table: string; rows: readonly { entity: RecordRef; row: Row }[]; ruled?: ReadonlyMap<string, ColumnFile> | undefined; only?: ReadonlySet<string> | undefined }): Promise<{ id: string; column: string | null }[]>;
   /** Restore a delete's trashed files — the 60 s undo. */
   restoreAll(fileIds: readonly string[]): Promise<void>;
 }
@@ -217,8 +224,27 @@ export function createFileReconciler(deps: FileReconcilerDeps): FileReconciler {
     return sidecar;
   }
 
+  async function goingWith(input: Parameters<FileReconciler['goingWith']>[0]): Promise<{ id: string; column: string | null }[]> {
+    const out = new Map<string, string | null>();
+    // Column-bound files, found by the values that are about to disappear. One that is not ours is skipped, as always.
+    const byColumn = await columnsOf(input.connectionId, input.table, input.ruled);
+    for (const { entity, row } of input.rows) {
+      for (const column of byColumn.keys()) {
+        if (input.only?.has(column) === false || row[column] === null || row[column] === undefined) continue;
+        for (const file of await filesFor(row[column])) {
+          // Only what was this record's goes with it: never a file another row holds and still shows, nor one of the Files library.
+          if (file.deletedAt === null && isThisRecords(file, entity)) out.set(file.id, column);
+        }
+      }
+    }
+    // The row's attachments, found by its denormalized keys.
+    if (input.only === undefined) for (const mine of (await files.listByRecords(input.connectionId, input.table, input.rows.map((one) => one.entity.label))).values()) for (const file of mine) out.set(file.id, null);
+    return [...out].map(([id, column]) => ({ id, column }));
+  }
+
   return {
     filesForRecord,
+    goingWith,
 
     async validateWrite(input) {
       // A failure to READ the configuration must not block the customer's
@@ -268,21 +294,9 @@ export function createFileReconciler(deps: FileReconcilerDeps): FileReconciler {
     async trashForRecord(input) {
       const trashed: string[] = [];
       try {
-        const ids = new Set<string>();
-        // Sidecar attachments — found by the denormalized keys.
-        for (const file of await filesForRecord(input)) ids.add(file.id);
-        // Column-bound files — found by reading the values that are about to
-        // disappear. A value that is not ours is skipped, as always.
-        const byColumn = await columnsOf(input.connectionId, input.table, input.ruled);
-        for (const column of byColumn.keys()) {
-          for (const file of await filesFor(input.row[column])) {
-            // Only what was this record's goes with it: never a file another row
-            // holds and still shows, nor one of the Files library.
-            if (file.deletedAt === null && isThisRecords(file, input.entity)) ids.add(file.id);
-          }
-        }
+        const going = await goingWith({ connectionId: input.connectionId, table: input.table, rows: [{ entity: input.entity, row: input.row }], ruled: input.ruled });
         const at = now();
-        for (const id of ids) {
+        for (const { id } of going) {
           if (await files.markDeleted(id, at)) trashed.push(id);
         }
       } catch (error) {

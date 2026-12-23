@@ -10,6 +10,9 @@
  *    gone, and only a person can say what becomes of the record that needs it.
  *    Whoever may change the period is told once: again only when none stayed
  *    for a while, or the class or its period was changed.
+ *
+ * Beside them, for a person to look at: files of rows an earlier version
+ * deleted without them (`leaving-files.ts`). They are counted, nothing more.
  */
 import { isDeepStrictEqual } from 'node:util';
 
@@ -36,6 +39,8 @@ export interface StayingRows {
   /** Rows that go once a record of another class has gone in its own time, and the tables of those. */
   waits: number;
   waitsFor: readonly string[];
+  /** Files of rows that are not there any more. */
+  files: number;
   /** A table's name in a language, as the app says it. */
   tableName: (tableId: string, language: string) => string;
 }
@@ -50,7 +55,7 @@ export async function sayStays(deps: { meta: MetaDb; hub?: NotifyOptions['hub'];
   const settings = settingsRepo(deps.meta);
   const all = await settings.get(SETTING);
   const said = all[one.name];
-  if (one.rows === 0 && one.waits === 0) {
+  if (one.rows === 0 && one.waits === 0 && one.files === 0) {
     if (said === undefined) return;
     const { [one.name]: _gone, ...rest } = all;
     await settings.set(SETTING, rest, { updatedBy: null, at });
@@ -58,7 +63,7 @@ export async function sayStays(deps: { meta: MetaDb; hub?: NotifyOptions['hub'];
   }
   // Told before of rows that would stay for ever, and some have stayed since.
   const told = one.rows > 0 && said?.print === one.print ? said.since : null;
-  const next: RecordClassStays = { print: one.print, since: one.rows > 0 ? (told ?? at) : null, rows: one.rows, by: [...one.by], waits: one.waits, waitsFor: [...one.waitsFor] };
+  const next: RecordClassStays = { print: one.print, since: one.rows > 0 ? (told ?? at) : null, rows: one.rows, by: [...one.by], waits: one.waits, waitsFor: [...one.waitsFor], files: one.files };
   if (isDeepStrictEqual(said, next)) return;
   await settings.set(SETTING, { ...all, [one.name]: next }, { updatedBy: null, at });
   if (one.rows > 0 && told === null) await tell(deps, one, at);

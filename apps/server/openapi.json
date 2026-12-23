@@ -174373,12 +174373,32 @@
                                                 "import",
                                                 "many"
                                               ]
+                                            },
+                                            "of": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "label": {
+                                                    "type": "string"
+                                                  },
+                                                  "rows": {
+                                                    "type": "number"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "label",
+                                                  "rows"
+                                                ],
+                                                "additionalProperties": false
+                                              }
                                             }
                                           },
                                           "required": [
                                             "from",
                                             "rows",
-                                            "why"
+                                            "why",
+                                            "of"
                                           ],
                                           "additionalProperties": false
                                         },
@@ -174438,6 +174458,12 @@
                                           "type": "null"
                                         }
                                       ]
+                                    },
+                                    "filesLeft": {
+                                      "type": "number"
+                                    },
+                                    "lawKept": {
+                                      "type": "boolean"
                                     }
                                   },
                                   "required": [
@@ -174455,7 +174481,9 @@
                                     "logged",
                                     "waits",
                                     "stays",
-                                    "together"
+                                    "together",
+                                    "filesLeft",
+                                    "lawKept"
                                   ],
                                   "additionalProperties": false
                                 }

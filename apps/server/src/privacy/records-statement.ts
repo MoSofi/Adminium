@@ -45,6 +45,7 @@ import { readLimitOf } from '../rbac/read-limits.js';
 import { SUPER_ADMIN_SLUG, permissionSetAllows, resolveForRoles, type PermissionSet } from '../rbac/resolver.js';
 import { rowReachesOf } from '../rbac/row-limits.js';
 import { effectiveDays } from '../retention/floors.js';
+import { periodInForce } from '../retention/period.js';
 
 /** How long the activity log keeps a screens-only person's sign-ins. */
 export const SIGN_IN_KEEP_DAYS = 30;
@@ -335,7 +336,7 @@ export async function recordsStatement(deps: StatementDeps, install: InstalledMa
   const classes: StatementClass[] = [];
   for (const entry of document.recordClasses ?? []) {
     const changed = await periods.find({ connectionId, appKey, classKey: entry.key });
-    const keep: Period = changed === null ? { n: entry.keep.n, unit: entry.keep.unit } : { n: changed.n, unit: changed.unit };
+    const keep: Period = periodInForce(entry, changed);
     for (const ref of entry.tables) if (!classOf.has(ref)) classOf.set(ref, entry.key);
     const first = entry.tables[0] ?? '';
     const column = fromColumnLabel(first, entry.keep.from);

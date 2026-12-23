@@ -174,6 +174,10 @@ describe.each(LEGS)('notes kept while something holds their person — %s', (dia
     await holdsRepo(s.meta).replaceKeys(hold.id, [{ connectionId: s.connectionId, tableRef: s.t('notes'), rowKey: String(key) }]);
     await sweep(0, (await holdsRepo(s.meta).heldKeys()) as never);
     expect(await notes()).toContain(key);
+    // Held is held, though the night's own list of rows does not have it.
+    await sweep();
+    expect(await notes()).toContain(key);
+    await holdsRepo(s.meta).lift(hold.id, 'usr_owner');
     await recordPeriodsRepo(s.meta).set({ connectionId: s.connectionId, appKey: 'studio', classKey: 'notes', n: 1, unit: 'years', reason: 'Longer', changedBy: 'usr_owner', changedAt: Date.now() });
     await sweep();
     expect(await notes()).toContain(key);

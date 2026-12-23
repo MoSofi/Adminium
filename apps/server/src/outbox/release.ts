@@ -179,10 +179,12 @@ export async function releaseLinks(db: Db, links: readonly ReleasedLink[], id: u
 /**
  * The same for many rows at once, none of which comes back: the nightly
  * deletion of what is past its time. Inside the caller's transaction, whose
- * end undoes it when the rows stay after all.
+ * end undoes it when the rows stay after all. Answers how many messages lost
+ * their link, by outbox table.
  */
-export async function releaseMany(db: Db, links: readonly ReleasedLink[], ids: readonly unknown[]): Promise<void> {
-  if (ids.length === 0) return;
+export async function releaseMany(db: Db, links: readonly ReleasedLink[], ids: readonly unknown[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (ids.length === 0) return out;
   for (const link of links) {
     const status = link.status;
     if (status !== undefined) {
@@ -196,8 +198,10 @@ export async function releaseMany(db: Db, links: readonly ReleasedLink[], ids: r
           .execute();
       }
     }
-    await db.updateTable(link.outbox as never).set({ [link.link]: null } as never).where(link.link as never, 'in', ids as never).execute();
+    const result = await db.updateTable(link.outbox as never).set({ [link.link]: null } as never).where(link.link as never, 'in', ids as never).executeTakeFirst();
+    out.set(link.outbox, (out.get(link.outbox) ?? 0) + Number(result.numUpdatedRows));
   }
+  return out;
 }
 
 /** Put back what a release changed: the row did not go after all. */

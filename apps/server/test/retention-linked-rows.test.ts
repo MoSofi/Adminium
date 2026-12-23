@@ -3,10 +3,10 @@
  * A class that deletes, when other rows name the ones that are due, through a
  * real install on every engine. App tables' links have no delete action, so
  * the database refuses a row while anything points at it:
- *  - a link that may be empty lets go of the row (a mail in the app's own
+ *  - a link nobody promised to keep lets go of the row (a mail in the app's own
  *    message table, another record), and nobody is mailed or told because of it;
  *  - rows of the same class go before the row they hang on, whatever order the
- *    app lists them in;
+ *    app lists them in, and one that is not due yet keeps it;
  *  - a row another record really needs stays, alone: every other one goes, and
  *    the one that stays is counted. Nobody is told while the other goes in its
  *    own class's time, and once when it never would.
@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RETENTION_GC_SCHEDULE_NAME } from '../src/compose.js';
 import { STAYS_NOTICE } from '../src/retention/stays.js';
+import { forgetStarts, weekIsOver } from './record-classes.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -120,7 +121,9 @@ for (const [dialect, reachable] of LEGS) {
     const mail = async (status: string, waiting: number): Promise<void> => {
       await s.rows(`INSERT INTO ${quoted('outbox')} (kind, status, to_address, waiting_id, person_id) VALUES ('free', '${status}', 'ada@link.test', ${String(waiting)}, ${String(ada)})`);
     };
-    const night = async () => {
+    /** One night. Each is a class's first, so a few old rows go at once (`retention-late-rows` has what waits). */
+    const night = async (first = true) => {
+      if (first) await forgetStarts(s.meta);
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       return (await sweepRunsRepo(s.meta).latest())!;
     };
@@ -189,9 +192,15 @@ for (const [dialect, reachable] of LEGS) {
       const late = await add('posts', { person_id: ada, parent_id: asked, on_day: NEW });
       await add('reports', { person_id: ada, post_id: answer, on_day: OLD });
       const run = await night();
-      expect(run.classes[name('talk')]).toEqual({ action: 'delete', count: 3, failed: false });
-      expect((await all('posts')).map((row) => [Number(row['id']), row['parent_id']])).toEqual([[late, null]]);
+      expect(run.classes[name('talk')]).toEqual({ action: 'delete', count: 2, failed: false });
       expect(await ids('reports')).toEqual([]);
+      // The question waits for its younger answer, which stays an answer.
+      expect((await all('posts')).map((row) => [Number(row['id']), row['parent_id'] === null ? null : Number(row['parent_id'])])).toEqual([[asked, null], [late, asked]]);
+      expect([await shown('talk'), await together('talk'), await told('Talk')]).toEqual([null, { rows: 1, by: ['posts'] }, []]);
+      await s.rows(`UPDATE ${quoted('posts')} SET on_day = '${OLD}' WHERE id = ${String(late)}`);
+      expect((await night()).classes[name('talk')]?.count).toBe(2);
+      expect(await ids('posts')).toEqual([]);
+      expect(await together('talk')).toBeNull();
     });
 
     it('takes rows of one table that hang on one another in one night, the last first', async () => {
@@ -233,12 +242,12 @@ for (const [dialect, reachable] of LEGS) {
       expect(await shown('orders')).toBeNull();
     });
 
-    it('waits for a row of its own class that is not due yet, and says nothing of it', async () => {
+    it('waits for a row of its own class that is not due yet, and tells nobody of it', async () => {
       const post = await add('posts', { person_id: ada, on_day: OLD });
       const report = await add('reports', { person_id: ada, post_id: post, on_day: NEW });
       expect((await night()).classes[name('talk')]).toEqual({ action: 'delete', count: 0, failed: false });
       expect(await ids('posts')).toContain(post);
-      expect(await shown('talk')).toBeNull();
+      expect([await shown('talk'), await together('talk')]).toEqual([null, { rows: 1, by: ['reports'] }]);
       // One with no day at all never goes, so the row it hangs on would stay for ever unseen.
       await s.rows(`UPDATE ${quoted('reports')} SET on_day = NULL WHERE id = ${String(report)}`);
       await night();
@@ -285,7 +294,7 @@ for (const [dialect, reachable] of LEGS) {
       await night();
       expect(await ids('objections')).toEqual([objection]);
       expect([await shown('decisions'), await together('decisions')]).toEqual([null, { rows: 1, by: ['Objections'] }]);
-      expect([await shown('objections'), await together('objections')]).toEqual([null, null]);
+      expect([await shown('objections'), await together('objections')]).toEqual([null, { rows: 1, by: ['objection_marks'] }]);
       await s.rows(`UPDATE ${quoted('objection_marks')} SET on_day = '${OLD}' WHERE id = ${String(mark)}`);
       await night();
       await night();
@@ -385,7 +394,11 @@ for (const [dialect, reachable] of LEGS) {
       const every = await ids('orders');
       const stay = [every[0]!, every[600]!, every[1_249]!];
       for (const one of stay) await s.rows(`INSERT INTO ${quoted('order_lines')} (order_id, title) VALUES (${String(one)}, 'Mat')`);
-      expect((await night()).classes[name('orders')]).toEqual({ action: 'delete', count: 1_247, failed: false });
+      // Years of rows at once: counted, and gone a week later.
+      expect((await night()).classes[name('orders')]).toEqual({ action: 'delete', count: 0, failed: false });
+      expect(await ids('orders')).toHaveLength(1_250);
+      await weekIsOver(s.meta);
+      expect((await night(false)).classes[name('orders')]).toEqual({ action: 'delete', count: 1_247, failed: false });
       expect(await ids('orders')).toEqual(stay);
       expect(await shown('orders')).toEqual({ rows: 3, by: ['Order lines'] });
     });

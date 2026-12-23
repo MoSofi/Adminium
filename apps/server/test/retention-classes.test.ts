@@ -11,8 +11,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RETENTION_GC_SCHEDULE_NAME } from '../src/compose.js';
 import { addOnCredentialCryptoFromSecret } from '../src/add-ons/credential-crypto.js';
-import { cutoffDay, sweepRecordClasses } from '../src/retention/record-classes.js';
+import { cutoffDay } from '../src/retention/period.js';
+import { sweepRecordClasses } from '../src/retention/record-classes.js';
 import { TEST_SECRET } from './helpers.js';
+import { weekIsOver } from './record-classes.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -119,6 +121,10 @@ for (const [dialect, reachable] of LEGS) {
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       expect(await ids('notes')).toContain(Number(young));
       await recordPeriodsRepo(s.meta).set({ connectionId: s.connectionId, appKey: 'staffapp', classKey: 'notes', n: 30, unit: 'days', reason: 'Shorter', changedBy: 'usr_owner', changedAt: Date.now() });
+      // A shorter period is counted for a week first.
+      await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+      expect(await ids('notes')).toContain(Number(young));
+      await weekIsOver(s.meta);
       await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
       expect(await ids('notes')).not.toContain(Number(young));
       await recordPeriodsRepo(s.meta).clear({ connectionId: s.connectionId, appKey: 'staffapp', classKey: 'notes' });
