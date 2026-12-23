@@ -12,16 +12,39 @@ import type { Readable } from 'node:stream';
 import { newId } from '@adminium/meta';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { buildServer } from '../src/app.js';
 import { createDemoBackground, type DemoQueue } from '../src/demo/background.js';
 import { currentVisitor, runAs, type Visitor } from '../src/demo/context.js';
 import { demoFileBytes, demoFileDriver, dropDemoFiles, dropOtherDemoFiles } from '../src/demo/files.js';
 import { createDemoOutbox, KEPT_MESSAGES } from '../src/demo/outbox.js';
 import type { FileDriver } from '../src/files/drivers/driver.js';
 import { createLocalDriver } from '../src/files/drivers/local.js';
+import { registerJobsAndRealtime } from '../src/jobs/register.js';
+import { rbacPlugin } from '../src/plugins/rbac.js';
 import type { SmsService } from '../src/sms/service.js';
+import { makeEnv } from './helpers.js';
+import { makeJobsContext } from './jobs-helpers.js';
 
 const visitor = (n: number): Visitor => ({ id: n.toString(16).padStart(16, '0'), database: `demo_${String(n)}` });
 const [ada, ben] = [visitor(1), visitor(2)];
+
+describe('a request that waits for what it queued', () => {
+  it('has that visitor’s own queue looked at, and nobody else’s', async () => {
+    const { meta } = await makeJobsContext();
+    const app = await buildServer({ env: makeEnv(), logger: false, metaDb: meta });
+    await app.register(rbacPlugin, { meta });
+    const background = createDemoBackground({ about: () => [ada, ben], onError: () => undefined });
+    const jobs = await registerJobsAndRealtime(app, { meta, demo: background, resolveUser: () => null, can: () => Promise.resolve(false), startWorker: false, startScheduler: false });
+    try {
+      jobs.nudge();
+      expect([background.known(ada), background.known(ben)]).toEqual([false, false]);
+      runAs(ada, () => jobs.nudge());
+      expect([background.known(ada), background.known(ben)]).toEqual([true, false]);
+    } finally {
+      await app.close();
+    }
+  });
+});
 
 describe('a demo’s background work', () => {
   let clock: number;
