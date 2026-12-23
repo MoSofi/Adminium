@@ -126,11 +126,13 @@ describe.each(LEGS)('an add-on answers the row that posted — %s', (dialect, av
 
     it.skipIf(!available)('a form shows what it hears and asks for none of it', async () => {
       const facts = await columnFactsFor(w.h.meta, w.h.connectionId, w.t('fixit_parts'));
-      expect(facts!.columns.filter((column) => !column.writable).map((column) => column.spec['name'])).toEqual(['part_state', 'part_got', 'part_due']);
+      expect(facts!.columns.filter((column) => !column.writable).map((column) => column.spec['name'])).toEqual(['part_state', 'part_got', 'part_due', 'part_receipt']);
+      const holds = await columnFactsFor(w.h.meta, w.h.connectionId, w.t('ledger_kit_holds'));
+      expect(holds!.columns.find((column) => column.spec['name'] === 'receipt_id')!.writable).toBe(false);
     });
 
     it.skipIf(!available)('nobody else writes what it hears: not at a create, not at a change, whoever asks', async () => {
-      const typed = { part_state: 'taken', part_got: '77', part_due: '2030-01-01' };
+      const typed = { part_state: 'taken', part_got: '77', part_due: '2030-01-01', part_receipt: 1 };
       for (const who of ['boss', 'dana']) {
         const id = await w.made(w.make(who, 'fixit_parts', { account, qty: '1', ...typed }));
         expect(await part(id)).toEqual([null, null, null, 0]);

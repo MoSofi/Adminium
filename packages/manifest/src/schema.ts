@@ -3623,8 +3623,8 @@ export function appReferenceIssues(
 
   m.requiredSchema.tables.forEach((table, t) => {
     (table.postings ?? []).forEach((posting, p) => {
-      for (const column of Object.keys(posting.hears ?? {})) {
-        const where = ['requiredSchema', 'tables', t, 'postings', p, 'hears', column];
+      for (const column of heardColumns([posting])) {
+        const where = ['requiredSchema', 'tables', t, 'postings', p, ...(column === posting.receipt ? ['receipt'] : ['hears', column])];
         if (heardTwice.has(`${table.ref}\u0000${column}`)) out.push({ path: where, message: `"${table.ref}.${column}" is decided by another rule: what an add-on answers needs a column nothing else writes` });
         const issue = ((m as { issues?: readonly Issue[] }).issues ?? []).findIndex((one) => one.make === table.ref && one.values[column] !== undefined);
         if (issue !== -1) out.push({ path: ['issues', issue, 'values', column], message: `"${table.ref}.${column}" is written by Adminium from what an add-on answers: leave it out` });

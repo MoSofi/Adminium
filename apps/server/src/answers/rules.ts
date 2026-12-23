@@ -5,7 +5,7 @@
  * that does not fit is left out and said in the log; a rule an owner draws is
  * refused with the sentence.
  */
-import { hearingIssues, type AddOnManifest, type AnswerSide, type LedgerAction } from '@adminium/manifest';
+import { formulaColumns, heardColumns, hearingIssues, type AddOnManifest, type AnswerSide, type LedgerAction } from '@adminium/manifest';
 
 import type { EffectiveModel, EffectiveTable } from '../connections/effective-schema.js';
 
@@ -23,8 +23,8 @@ export function listedValues(table: Pick<EffectiveTable, 'columns'>, enums: read
 }
 
 function toldSide(manifest: AddOnManifest, table: string, name: string): AnswerSide | undefined {
-  const column = (manifest.requiredSchema?.tables ?? []).find((one) => one.ref === table)?.columns.find((one) => one.ref === name) as { type: string; enum?: readonly string[] } | undefined;
-  return column === undefined ? undefined : { type: column.type, ...(column.enum === undefined ? {} : { values: column.enum }) };
+  const column = (manifest.requiredSchema?.tables ?? []).find((one) => one.ref === table)?.columns.find((one) => one.ref === name) as { type: string; enum?: readonly string[]; maxLength?: number } | undefined;
+  return column === undefined ? undefined : { type: column.type, maxLength: column.maxLength, ...(column.enum === undefined ? {} : { values: column.enum }) };
 }
 
 /** Each column that hears and does not fit, with its sentence. `lists: false`: by kind alone, not by the values a list takes. */
@@ -38,16 +38,28 @@ export function hearsMisfits(posting: Posting, table: EffectiveTable, manifest: 
       hearing: (name) => {
         const column = table.columns.find((one) => one.name === name);
         const values = lists ? listedValues(table, enums, name) : undefined;
-        return column === undefined ? undefined : { type: TYPES[column.logicalType] ?? column.logicalType, ...(values === undefined ? {} : { values }) };
+        return column === undefined ? undefined : { type: TYPES[column.logicalType] ?? column.logicalType, ...(lists && typeof column.maxLength === 'number' ? { maxLength: column.maxLength } : {}), ...(values === undefined ? {} : { values }) };
       },
     },
   );
 }
 
+/** The columns a formula column is worked out from; none for any other. */
+function formulaReads(table: EffectiveTable, name: string): string[] {
+  const formula = table.columns.find((one) => one.name === name)?.formula;
+  return formula === undefined ? [] : formulaColumns(formula);
+}
+
 /** Why an owner's rule may not hear what it names, or null. `decided`: the columns the table's other rules write. */
 export function ownerHearsIssue(input: { posting: Posting; table: EffectiveTable; model: Pick<EffectiveModel, 'tables' | 'relations'> & { enums?: Parameters<typeof listedValues>[1] }; manifest: AddOnManifest; action: LedgerAction; decided: ReadonlySet<string>; read: ReadonlySet<string> }): string | null {
   const { posting, table, manifest, action, decided, read } = input;
-  for (const name of Object.keys(posting.hears ?? {})) {
+  if (posting.hears !== undefined && posting.receipt === undefined) return `${table.name} needs a column for the receipt of this rule, so an answer finds its own row: a whole number that may be empty.`;
+  if (posting.hears === undefined && posting.receipt !== undefined) return 'A receipt is kept for the answers a rule hears, and this one hears none.';
+  // Each formula the rule reads is worked out from columns too: an answer among those would be handed back all the same.
+  const reads = new Set(read);
+  for (const name of reads) for (const from of formulaReads(table, name)) reads.add(from);
+  const named = heardColumns([posting]);
+  for (const name of named) {
     const at = `${table.name}.${name}`;
     const column = table.columns.find((one) => one.name === name);
     if (column === undefined) return `${table.name} has no column "${name}" to hear an answer in.`;
@@ -55,7 +67,10 @@ export function ownerHearsIssue(input: { posting: Posting; table: EffectiveTable
     if (table.states?.column === name) return `${at} keeps the row's state, which its own moves decide.`;
     if (!column.nullable) return `${at} is empty until the add-on answers, and it may not be empty.`;
     if (decided.has(name)) return `${at} is decided by another rule, so no answer is written there.`;
-    if (read.has(name)) return `${at} is read by this rule: what an add-on answers is not handed back to one.`;
+    if (named.indexOf(name) !== named.lastIndexOf(name)) return `${at} is named twice by this rule: the receipt has a column of its own.`;
+    if (name === posting.receipt && column.logicalType !== 'integer' && column.logicalType !== 'bigint') return `${at} keeps the rule's receipt, which is a whole number.`;
+    if (column.default !== null && column.default !== undefined) return `${at} is empty until the add-on answers, so it has no default.`;
+    if (reads.has(name)) return `${at} is read by this rule: what an add-on answers is not handed back to one.`;
   }
   const misfit = hearsMisfits(posting, table, manifest, action, input.model.enums)[0];
   return misfit === undefined ? null : `${misfit.message[0]!.toUpperCase()}${misfit.message.slice(1)}.`;

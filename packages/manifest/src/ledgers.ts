@@ -255,6 +255,12 @@ export const postingSchema = z
      * writes these columns, after the add-on's own save and whoever made it.
      */
     hears: hearsSchema.optional(),
+    /**
+     * The column of this table that keeps the receipt this posting's round
+     * began with, written by Adminium in the same save. An answer reaches the
+     * row that holds it and no other. Required beside `hears`.
+     */
+    receipt: refSchema.optional(),
   })
   .strict();
 export type Posting = z.infer<typeof postingSchema>;
@@ -471,7 +477,7 @@ export function postingIssues(
         if (action !== undefined && posting.hears !== undefined) {
           const side = (of: LedgerTableShape | undefined) => (ref: string) => {
             const column = of?.columns.find((one) => one.ref === ref);
-            return column === undefined ? undefined : { type: column.type, values: column.enum };
+            return column === undefined ? undefined : { type: column.type, values: column.enum, maxLength: (column as { maxLength?: number }).maxLength };
           };
           for (const issue of hearingIssues(posting.hears, { name: posting.into.action, tells: action.tells }, { told: side(action.tells === undefined ? undefined : ctx.tables.get(action.tells.table)), hearing: side(table) })) {
             // A column that is not there is said below, once.
@@ -481,8 +487,8 @@ export function postingIssues(
       }
     }
   });
-  if ((table.postings ?? []).some((posting) => posting.hears !== undefined)) {
-    const postings = (table.postings ?? []).map((posting) => ({ id: posting.id, hears: posting.hears, reads: postingReads(posting) }));
+  if ((table.postings ?? []).some((posting) => posting.hears !== undefined || posting.receipt !== undefined)) {
+    const postings = (table.postings ?? []).map((posting) => ({ id: posting.id, hears: posting.hears, receipt: posting.receipt, reads: postingReads(posting) }));
     for (const issue of hearsIssues({ ref: table.ref, columns: table.columns as Parameters<typeof hearsIssues>[0]['columns'], states: table.states, postings })) out.push({ path: at('postings', issue.posting, ...issue.path), message: issue.message });
   }
   return out;

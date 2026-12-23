@@ -229,6 +229,10 @@ export const pkOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(
 /**
  * The values one row gets: each column as the rule says (`erase-values.ts`),
  * bound for the database; a column already empty is not written.
+ *
+ * A column that hears what an add-on answers (a posting's `hears`) would be
+ * filled again by the next answer. So the row lets go of the receipt answers
+ * find it by, also when nothing was answered yet: it is told nothing more.
  */
 export function blankRow(table: ResolvedTable, row: Row, columns: ReadonlyMap<string, ErasedRole>, dialect: Dialect, erasedName: string, left: Map<string, number>): { values: Row; columns: string[] } {
   const values: Row = {};
@@ -243,6 +247,10 @@ export function blankRow(table: ResolvedTable, row: Row, columns: ReadonlyMap<st
       continue;
     }
     values[column] = blank.value === null ? null : bindWriteValue(table.columns.get(column)!, blank.value, dialect);
+  }
+  for (const posting of table.table?.postings ?? []) {
+    if (posting.receipt === undefined || (row[posting.receipt] ?? null) === null) continue;
+    if (Object.keys(posting.hears ?? {}).some((column) => columns.has(column))) values[posting.receipt] = null;
   }
   return { values, columns: written };
 }

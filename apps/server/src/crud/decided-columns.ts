@@ -37,7 +37,7 @@
  */
 import { randomInt } from 'node:crypto';
 
-import { LEAVE_DECIDED, timetableDecidedColumns } from '@adminium/manifest';
+import { heardColumns, LEAVE_DECIDED, timetableDecidedColumns } from '@adminium/manifest';
 import { sql, type Kysely } from 'kysely';
 
 import type { EffectiveModel, EffectiveTable } from '../connections/effective-schema.js';
@@ -112,7 +112,7 @@ export function ruleDecidedColumns(
   for (const posting of table.postings ?? []) {
     if (typeof posting.heldUntil === 'string') out.add(posting.heldUntil);
     // What an add-on's row answered: written back by Adminium (`answers/`).
-    for (const column of Object.keys(posting.hears ?? {})) out.add(column);
+    for (const column of heardColumns([posting])) out.add(column);
     const decided = decidedOf(posting);
     for (const [input, mapping] of Object.entries(posting.map)) {
       if (decided.has(input) && typeof mapping === 'string') out.add(mapping);

@@ -23,6 +23,10 @@ type StoredPosting = NonNullable<EffectiveTable['postings']>[number];
 export interface Hearing {
   table: ResolvedTable;
   posting: StoredPosting;
+  /** The view its table was read from. */
+  view: SnapshotView;
+  /** The column of the hearing row that keeps the receipt its round began with. */
+  receipt: string;
   ledger: ResolvedLedger;
   tells: Tells;
   told: ResolvedTable;
@@ -45,7 +49,7 @@ function rulesOf(view: SnapshotView): { table: string; posting: StoredPosting }[
 
 /** One rule as it can be heard now, or null: its add-on is not here for it, or tells nothing of its rows. */
 export function hearingOf(ledgers: LedgerRuntime, view: SnapshotView, table: ResolvedTable, posting: StoredPosting): Hearing | null {
-  if (posting.hears === undefined) return null;
+  if (posting.hears === undefined || posting.receipt === undefined || !table.columns.has(posting.receipt)) return null;
   const state = ledgers.resolve(view, table, posting);
   // Switched off, or unable to answer for the moment, it still tells what its rows say; an add-on that is not here has none.
   if (!('ledger' in state) || state.ledger === undefined || !('action' in state) || state.action === undefined) return null;
@@ -59,8 +63,13 @@ export function hearingOf(ledgers: LedgerRuntime, view: SnapshotView, table: Res
   const all = Object.entries(posting.hears);
   // By kind alone: a value the column's own list does not take is refused by the save, and the owner is told.
   const misfits = new Set(hearsMisfits(posting, table.table, manifest, state.action, undefined, false).map((one) => one.column));
-  const pairs = all.filter(([column, from]) => !misfits.has(column) && told.columns.has(from) && table.columns.has(column));
-  return { table, posting, ledger, tells, told, pairs, missing: all.filter((pair) => !pairs.includes(pair)).map(([column]) => column) };
+  // A secret or personal data of the add-on, whoever marked it so since the manifest was read, is told to nobody.
+  const open = (name: string): boolean => {
+    const column = told.columns.get(name);
+    return column !== undefined && !column.secret && !column.masked;
+  };
+  const pairs = all.filter(([column, from]) => !misfits.has(column) && open(from) && table.columns.has(column));
+  return { view, table, posting, receipt: posting.receipt, ledger, tells, told, pairs, missing: all.filter((pair) => !pairs.includes(pair)).map(([column]) => column) };
 }
 
 /** Every rule of a database that hears an add-on now. */

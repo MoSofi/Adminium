@@ -317,6 +317,7 @@ export function renamedInRule(op: string, value: unknown, from: string, to: stri
             ...(only !== undefined && same(only['column']) ? { only: { ...only, column: to } } : {}),
             // The columns that hear are this table's; what they hear is named as the add-on tells it.
             ...(posting['hears'] === undefined ? {} : { hears: Object.fromEntries(Object.entries(posting['hears'] as Record<string, unknown>).map(([column, from]) => [same(column) ? to : column, from])) }),
+            ...(same(posting['receipt']) ? { receipt: to } : {}),
             ...(Array.isArray(posting['refuses'])
               ? { refuses: (posting['refuses'] as Record<string, unknown>[]).map((refusal) => (refusal['table'] === undefined && same(refusal['column']) ? { ...refusal, column: to } : refusal)) }
               : {}),

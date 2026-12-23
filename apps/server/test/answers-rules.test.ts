@@ -22,13 +22,17 @@ const table = {
     column('words', 'text'),
     column('whole', 'integer'),
     column('must', 'text', { nullable: false }),
+    column('kept', 'integer'),
+    column('starts', 'text', { default: 'none' }),
+    column('worked', 'decimal', { formula: { mul: ['part_got', 2] } }),
+    column('part_got', 'decimal'),
   ],
 } as never;
 const manifest = { requiredSchema: { tables: [{ ref: 'holds', columns: [{ ref: 'state', type: 'enum', enum: ['held', 'taken'] }, { ref: 'amount', type: 'decimal' }] }] } } as never;
 const action = { tells: { table: 'holds', columns: ['state', 'amount'] } } as never;
-const posting = (hears: Record<string, string>) => ({ id: 'part', into: { addOn: 'kit', ledger: 'units', action: 'use' }, map: { quantity: 'qty' }, hears }) as never;
-const say = (hears: Record<string, string>, values = ['held', 'taken']) =>
-  ownerHearsIssue({ posting: posting(hears), table, model: { tables: [], relations: [], enums: [{ id: 'e1', values }] } as never, manifest, action, decided: new Set(['words']), read: new Set(['qty']) });
+const posting = (hears: Record<string, string>, receipt: string | undefined = 'kept') => ({ id: 'part', into: { addOn: 'kit', ledger: 'units', action: 'use' }, map: { quantity: 'qty' }, hears, ...(receipt === undefined ? {} : { receipt }) }) as never;
+const say = (hears: Record<string, string>, values = ['held', 'taken'], receipt = 'kept') =>
+  ownerHearsIssue({ posting: posting(hears, receipt), table, model: { tables: [], relations: [], enums: [{ id: 'e1', values }] } as never, manifest, action, decided: new Set(['words']), read: new Set(['qty', 'worked']) });
 
 describe('what an owner’s rule may hear', () => {
   it('a column that fits', () => {
@@ -44,6 +48,12 @@ describe('what an owner’s rule may hear', () => {
     expect(say({ whole: 'amount' })).toBe('"amount" is told as decimal, and "whole" holds int.');
     expect(say({ heard: 'state' }, ['held'])).toBe('"state" may be "taken", which "heard" does not take.');
     expect(say({ picked: 'state' })).toBe('"state" may be "taken", which "picked" does not take.');
+    expect(say({ starts: 'state' })).toContain('has no default');
+    expect(say({ part_got: 'amount' })).toContain('read by this rule');
+    expect(say({ heard: 'state' }, undefined, 'words')).toContain('decided by another rule');
+    expect(say({ heard: 'state' }, undefined, 'part_got')).toContain('which is a whole number');
+    expect(say({ whole: 'state' }, undefined, 'whole')).toContain('named twice by this rule');
+    expect(say({ heard: 'state' }, undefined, 'gone')).toContain('has no column "gone"');
     expect(say({ heard: 'colour' })).toContain('does not tell "colour"');
   });
   it('at a run a list too short leaves the column in: the save says which value it refuses', () => {
@@ -68,6 +78,7 @@ describe('an answer the row holds already', () => {
 });
 
 it('a renamed column still hears', () => {
-  const rule = { postings: [{ id: 'part', map: {}, hears: { heard: 'state', words: 'heard' } }] };
-  expect(renamedInRule('table.postings', rule, 'heard', 'part_state')).toMatchObject({ postings: [{ hears: { part_state: 'state', words: 'heard' } }] });
+  const rule = { postings: [{ id: 'part', map: {}, hears: { heard: 'state', words: 'heard' }, receipt: 'kept' }] };
+  expect(renamedInRule('table.postings', rule, 'heard', 'part_state')).toMatchObject({ postings: [{ hears: { part_state: 'state', words: 'heard' }, receipt: 'kept' }] });
+  expect(renamedInRule('table.postings', rule, 'kept', 'part_receipt')).toMatchObject({ postings: [{ receipt: 'part_receipt' }] });
 });

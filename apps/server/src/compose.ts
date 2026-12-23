@@ -3286,6 +3286,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     ledgers,
     app,
     writes: recordWrites,
+    settings: writeStores(meta).settings,
     viewFor: (connectionId: string) => factsViewFor(meta, connectionId),
     enqueue: (input: EnqueueJobInput) => jobs.enqueue(input),
     hub: jobs.hub,

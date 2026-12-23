@@ -50,7 +50,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { Dialect, EnumDef, LogicalType, Relation } from '@adminium/engine';
-import { formulaColumns, heardColumns, isTextFormula, weekdaysOf, type FormulaExpr, type Moment, type StateCondition } from '@adminium/manifest';
+import { formulaColumns, heardColumns, isTextFormula, RECEIPT_COLUMNS, weekdaysOf, type FormulaExpr, type Moment, type StateCondition } from '@adminium/manifest';
 
 import type {
   ColumnCodeRule,
@@ -593,6 +593,13 @@ export interface TableRules {
   secondFactors?: { column: string; user: string }[];
   /** The columns the table's postings hear an add-on's answer in (`posting.hears`): written by the answer alone, dropped from every other writer's values. */
   heard?: string[];
+  /**
+   * The link of a ledger's row to the receipt of the call that made it: by it
+   * an answer finds the app's row, so the ledger's own write alone gives it.
+   * No person, rule or file does: whoever could point a row at another
+   * receipt would write into a row that is not theirs to see.
+   */
+  receiptLink?: string;
   /** `column.addOnLink`: columns that link the row to a row of an add-on's table, with no foreign key behind them. */
   addOnLinks?: SoftLink[];
   /**
@@ -797,6 +804,14 @@ function changeGuardRuleOf(name: string, guards: readonly EffectiveChangeGuard[]
   };
 }
 
+/** A table's link to a receipt, when its rows are written by a ledger: known by the table it points at, which has a receipt table's columns. */
+function receiptLinkOf(target: { view: SnapshotView; table: ResolvedTable }): string | undefined {
+  if (!target.table.columns.has('receipt_id')) return undefined;
+  const link = target.view?.model?.relations.find((relation) => relation.through === null && relation.from.tableId === target.table.id && relation.from.columns.length === 1 && relation.from.columns[0] === 'receipt_id');
+  const receipts = link === undefined ? undefined : target.view.model.tables.find((table) => table.id === link.to.tableId);
+  return receipts !== undefined && Object.keys(RECEIPT_COLUMNS).every((name) => receipts.columns.some((column) => column.name === name)) ? 'receipt_id' : undefined;
+}
+
 /**
  * The fills and checks in force for one table, or `null` when there is nothing
  * to do — which is the common case and the reason a table with no rules pays
@@ -813,6 +828,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
   const ownPostings: TablePosting[] = target.table.table?.postings ?? [];
   const postings = ownPostings.filter((posting) => posting.via === undefined);
   const heard = heardColumns(ownPostings);
+  const receiptLink = receiptLinkOf(target);
   const asLine = ownPostings.filter((posting) => posting.via !== undefined);
   const linePostings: LinePosting[] = [];
   for (const other of target.view?.model?.tables ?? []) {
@@ -1149,13 +1165,15 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
     checkParents.length === 0 &&
     customerKeys.length === 0 &&
     lastFours.length === 0 &&
-    addOnLinks.length === 0
+    addOnLinks.length === 0 &&
+    receiptLink === undefined
       ? null
       : {
           fills,
           checks,
           ...(postings.length === 0 ? {} : { postings }),
           ...(heard.length === 0 ? {} : { heard }),
+          ...(receiptLink === undefined ? {} : { receiptLink }),
           ...(asLine.length === 0 ? {} : { asLine }),
           ...(linePostings.length === 0 ? {} : { linePostings }),
           ...(switchedOff === undefined ? {} : { switchedOff }),
@@ -1492,6 +1510,7 @@ export function withoutReadOnly(rules: TableRules | null, values: Row, origin?: 
     ...(rules?.leave === undefined || history || origin === 'leave' ? [] : LEAVE_DECIDED),
     // What an add-on answered is its to say, through the answer; history keeps what it brings.
     ...(history || origin === 'answer' ? [] : (rules?.heard ?? [])),
+    ...(rules?.receiptLink === undefined || history || origin === 'ledger' ? [] : [rules.receiptLink]),
   ];
   if (!dropped.some((column) => Object.prototype.hasOwnProperty.call(values, column))) return values;
   const out = { ...values };

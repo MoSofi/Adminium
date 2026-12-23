@@ -21763,6 +21763,11 @@
                               "maxLength": 128
                             }
                           },
+                          "receipt": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
                           "action": {
                             "type": "string"
                           },
@@ -22929,6 +22934,11 @@
                       "minLength": 1,
                       "maxLength": 128
                     }
+                  },
+                  "receipt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
                   }
                 },
                 "required": [
@@ -23920,6 +23930,11 @@
                         "minLength": 1,
                         "maxLength": 128
                       }
+                    },
+                    "receipt": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
                     }
                   },
                   "required": [

@@ -84,6 +84,7 @@ import { isWriteConflict, readDbRefusal, writeConflict } from '../../crud/db-err
 import { optOutContext } from './opt-out.js';
 import { labelColumnFor } from '../../crud/labels.js';
 import { numbersWithoutGaps, tableRulesFor } from '../../crud/column-rules.js';
+import { touchedFormulas } from '../../crud/formulas.js';
 import { copiesAgain } from '../../crud/copies-again.js';
 import { sealRows, sealsOf } from '../../crud/seal.js';
 import { batchNeedsGuard } from '../../crud/capacity/door.js';
@@ -959,10 +960,25 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
      * checklist, an answer's lines the rows they are owed, a payment entered
      * with its invoice the receipt. A dashboard write's, so their rules wait
      * out the undo window with it and an undo drops them. A changed or removed
-     * line is the parent's change.
+     * line is the parent's change: only a row it answers for hears of it.
      */
     async function tellChildRows(request: FastifyRequest, ctx: DataContext, events: readonly ChildEvent[]): Promise<void> {
-      for (const event of events) if (event.action === 'create' && event.row !== null) await tellRowBelow(app, { connectionId: ctx.connectionId, table: event.table, row: event.row, origin: 'dashboard', request });
+      for (const event of events) {
+        if (event.row === null) continue;
+        if (event.action === 'create') await tellRowBelow(app, { connectionId: ctx.connectionId, table: event.table, row: event.row, origin: 'dashboard', request });
+        else await tellAnswers({ connectionId: ctx.connectionId, table: event.table, action: event.action, pk: event.pk, before: event.action === 'delete' ? event.row : null, after: event.action === 'delete' ? null : event.row });
+      }
+    }
+
+    /**
+     * A row that moved with no event of its own, told to nothing but the row
+     * it answers for (`answers/`): no rule fires and no message is written.
+     * A line changed or removed under its record, and all an undo puts back.
+     */
+    async function tellAnswers(moved: { connectionId: string; table: ResolvedTable; action: 'create' | 'update' | 'delete'; pk: Row; before: Row | null; after: Row | null }): Promise<void> {
+      if (!app.hasDecorator('answers') || !moved.table.columns.has('receipt_id')) return;
+      const { connectionId, table, action, pk, before, after } = moved;
+      await app.answers.onRecordEvent({ connectionId, table, action, entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before, after, origin: 'dashboard' });
     }
 
     /**
@@ -2191,6 +2207,19 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             await app.outbox.onRecordEvent({ connectionId: entry.connectionId, table, action: 'update', entity: { connectionId: entry.connectionId, table: table.id, pk: row.pk, label: pkLabel(table, row.pk) }, before: row.before, after, origin: 'dashboard', cause: 'undo' });
           }
         }
+        // What an add-on's row says again is told to the row it answers for.
+        if (table.columns.has('receipt_id')) {
+          for (const row of changed) {
+            const after = entry.action === 'create' ? null : (row.record ?? (await fetchByPk(db, table, row.pk)) ?? null);
+            await tellAnswers({ connectionId: entry.connectionId, table, action: UNDO_WRITE[entry.action], pk: row.pk, before: entry.action === 'create' ? row.record : row.before, after });
+          }
+        }
+        for (const { target: below, action, rows } of undoneChildren) {
+          for (const { record, before } of rows) {
+            const pk = Object.fromEntries(below.table.primaryKey.map((c) => [c, record[c]]));
+            await tellAnswers({ connectionId: entry.connectionId, table: below.table, action, pk, before: action === 'delete' ? record : before, after: action === 'delete' ? null : record });
+          }
+        }
         // The record is back; so are its files. Before the audit row,
         // so a partial restore is visible in the same entry that claims it.
         if (entry.fileIds.length > 0 && deps.files !== undefined) {
@@ -2394,7 +2423,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const still = async (key: Row, image: Row | undefined): Promise<void> => {
           if (image === undefined) return;
           const now = await fetchByPk(db, child, key);
-          if (now === undefined || !rowsEqual(now, image, Object.keys(image))) conflict();
+          if (now === undefined || !rowsEqual(now, image, saidByPeople(childTarget, image))) conflict();
         };
         const judge = async (action: WriteAction, planned: PlannedRow): Promise<CheckedRow> => {
           const [prepared] = await writes.beforeEach(action, childTarget, context, [planned], { rules: false });
@@ -2430,6 +2459,18 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         }
         moved.push({ target: childTarget, action: 'delete', rows: gone }, { target: childTarget, action: 'create', rows: back }, { target: childTarget, action: 'update', rows: changedBack });
       }
+    }
+
+    /**
+     * The columns an undo compares: all but what an add-on answered meanwhile,
+     * and what is worked out from it. Nobody changed the row by that. The
+     * receipt is compared: with another one, the row was handed over since.
+     */
+    function saidByPeople(target: WriteTarget, image: Row): string[] {
+      const heard = (target.table.table.postings ?? []).flatMap((posting) => Object.keys(posting.hears ?? {}));
+      if (heard.length === 0) return Object.keys(image);
+      const answered = new Set([...heard, ...touchedFormulas(tableRulesFor(target)?.formulas ?? [], heard).map((formula) => formula.column)]);
+      return Object.keys(image).filter((column) => !answered.has(column));
     }
 
     /**
@@ -2522,7 +2563,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           const pk = pkOf(after);
           const current = await fetchByPk(tdb, table, pk);
           if (current === undefined) continue; // already gone
-          if (!rowsEqual(current, after, Object.keys(after))) conflict();
+          if (!rowsEqual(current, after, saidByPeople(target, after))) conflict();
           // The row they made, still theirs to change: one given to somebody else since is that person's to keep.
           await theirs(pk, 'update');
           /*

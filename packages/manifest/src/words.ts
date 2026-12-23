@@ -176,7 +176,7 @@ export const TIMETABLE_FLOOR = '0.4.9';
 export const FAMILY_FLOOR = '0.4.9';
 
 /** The first Adminium that writes back onto a row what an add-on's ledger answered (`answers.ts`). */
-export const ANSWERS_FLOOR = '0.4.12';
+export const ANSWERS_FLOOR = '0.4.13';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {

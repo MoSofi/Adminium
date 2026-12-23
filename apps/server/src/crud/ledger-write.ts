@@ -1237,6 +1237,12 @@ export function createLedgerWriter(kit: LedgerKit) {
         }
         const key = (await writeReceipt(receiptsTarget, ledger, receiptFor(entry, state, rows)))[receiptKey(ledger)];
         outcome.receipts = [...(outcome.receipts ?? []), { table: ledger.receipts, pk: { [receiptKey(ledger)]: key } }];
+        // A round of a rule that hears begins: the row keeps this receipt, and is told of nothing made under an earlier one (`answers/`).
+        if (posting.receipt !== undefined && phase !== 'reverse' && entry.round.reserved === null && entry.round.posted === null && entry.line.table.columns.has(posting.receipt)) {
+          await kit.updateRaw({ ...within, table: entry.line.table }, { [posting.receipt]: key }, Object.fromEntries(entry.line.table.primaryKey.map((column) => [column, entry.line.row[column]])));
+          entry.line.row = { ...entry.line.row, [posting.receipt]: key };
+          env.decided?.(entry.line, entry.line.row);
+        }
         return key;
       };
       /**

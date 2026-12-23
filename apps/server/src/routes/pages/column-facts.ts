@@ -261,8 +261,8 @@ function blockFor(
     columns.push({
       spec: named as unknown as Record<string, unknown>,
       ordinal: column.ordinal,
-      // What an add-on answers is shown and never typed.
-      writable: !column.isGenerated && rules?.heard?.includes(column.name) !== true,
+      // What an add-on answers is shown and never typed; nor is the receipt a ledger's row was made under.
+      writable: !column.isGenerated && rules?.heard?.includes(column.name) !== true && rules?.receiptLink !== column.name,
       filledBy,
       ...(fill.fill === undefined ? {} : { fill: fill.fill }),
       /*

@@ -43,7 +43,7 @@ import type { JobRegistry } from '../jobs/registry.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { hearingOf, hearingsIn, isTold, type Hearing } from './heard.js';
 import { tellAnswerRefused } from './notice.js';
-import { ANSWER_ACTOR, keyIn, owesAnswer, unsaid, writeAnswer, type AnswerDeps, type AnswerOutcome } from './write.js';
+import { answeredBy, keyIn, owesAnswer, unsaid, writeAnswer, type AnswerDeps, type AnswerOutcome } from './write.js';
 
 export const ANSWER_JOB = 'answers.write';
 export const ANSWERS_CHECK_JOB = 'answers.check';
@@ -168,7 +168,7 @@ async function tellRefused(deps: AnswersDeps, view: SnapshotView, hearing: Heari
   const row = receipt.lineTable === '' ? receipt.sourceRow : receipt.sourceLine;
   const code = error instanceof AppError ? error.code : String((error as { code?: unknown }).code ?? 'failed');
   deps.warn({ connectionId: view.connectionId, table: table.id, row, posting: posting.id, code }, 'answers: a row refused what an add-on answered');
-  await deps.ledgers.refused?.({ connectionId: view.connectionId, table: table.id, reason: 'answer-refused', cause: code, detail: `row ${row}`, ledger: ledger.id, posting: posting.id, ledgerTable: told.id, actor: ANSWER_ACTOR }).catch((failed: unknown) => deps.warn({ err: failed }, 'answers: a refusal could not be recorded'));
+  await deps.ledgers.refused?.({ connectionId: view.connectionId, table: table.id, reason: 'answer-refused', cause: code, detail: `row ${row}`, ledger: ledger.id, posting: posting.id, ledgerTable: told.id, actor: answeredBy(deps.ledgers, view.connectionId, ledger.addOn) }).catch((failed: unknown) => deps.warn({ err: failed }, 'answers: a refusal could not be recorded'));
   // A refusal of Adminium's own is a sentence for a person; a database's is not.
   await tellAnswerRefused(deps, { connectionId: view.connectionId, view, table, posting: posting.id, addOn: ledger.addOn, addOnName: deps.ledgers.manifestOf(view.connectionId, ledger.addOn)?.name ?? ledger.addOn, row, pk: keyIn(table, row), reason: error instanceof AppError ? error.message : null }, (deps.now ?? Date.now)());
 }
@@ -187,6 +187,7 @@ export async function checkAnswers(deps: AnswersDeps, connectionId: string, sign
   for (const one of hearings) if (one.missing.length > 0) deps.warn({ connectionId, table: one.table.id, posting: one.posting.id, addOn: one.ledger.addOn, version: one.ledger.version, columns: one.missing }, 'answers: the installed add-on does not tell these columns as they are heard, so they stay as they are');
   if (hearings.length === 0) return count;
   const { db } = await deps.manager.data(connectionId);
+  const currency = (await deps.settings?.currency(connectionId)) ?? null;
   for (const hearing of hearings) {
     const { table, told, posting, ledger } = hearing;
     const ref = deps.ledgers.refOf(connectionId, table.id);
@@ -206,9 +207,11 @@ export async function checkAnswers(deps: AnswersDeps, connectionId: string, sign
       const asking = new Map((await rowsIn(db, table, own, theirs.map((one) => keyIn(table, one.key)[own]))).map((row) => [table.primaryKey.map((name) => String(row[name])).join('/'), row]));
       for (const { telling, receipt, key } of theirs) {
         const before = asking.get(key);
+        // One that keeps no receipt waits for no answer.
+        if (before === undefined || before[hearing.receipt] === null) continue;
         // Most rows agree, and that is all that is read of them; one of an earlier round is asked about before it is queued.
-        if (before === undefined || Object.keys(unsaid(hearing, telling, before)).length === 0) continue;
-        if (!(await owesAnswer(deps, { connectionId, view, hearing, receipt, hops: 0 }, before))) continue;
+        if (Object.keys(unsaid(hearing, telling, before, currency)).length === 0) continue;
+        if (!(await owesAnswer(deps, { connectionId, view, hearing, receipt, hops: 0 }, before, currency))) continue;
         await ask(deps, { connectionId, receipts: ledger.receipts.id, receipt: String(receipt.id), hops: 1 });
         count.asked += 1;
       }

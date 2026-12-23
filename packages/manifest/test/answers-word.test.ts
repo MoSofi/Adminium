@@ -30,8 +30,8 @@ function host(hears: unknown = HEARS, change?: (doc: Any) => void): Any {
   const doc = structuredClone(LEDGER_HOST) as unknown as Any;
   doc['compatibility'] = { minAdminiumVersion: ANSWERS_FLOOR };
   const lines = at(doc, 'order_lines');
-  lines.columns.push({ ref: 'unit_state', type: 'enum', enum: ['held', 'taken', 'released'], nullable: true }, { ref: 'unit_amount', type: 'decimal', scale: 3, nullable: true });
-  lines.postings![0]!['hears'] = hears;
+  lines.columns.push({ ref: 'unit_state', type: 'enum', enum: ['held', 'taken', 'released'], nullable: true }, { ref: 'unit_amount', type: 'decimal', scale: 3, nullable: true }, { ref: 'unit_receipt', type: 'int', nullable: true });
+  Object.assign(lines.postings![0]!, { hears, receipt: 'unit_receipt' });
   change?.(doc);
   return doc;
 }
@@ -71,6 +71,14 @@ describe('what an action tells of its row', () => {
     expect(kitSays(totalled({ formula: { add: ['sum', 0] }, announce: true }))).toBe('ok');
   });
 
+  it('refuses a secret and personal data, marked so or known by its name', () => {
+    const with_ = (ref: string, rules?: Doc) => kitSays(kit({ table: 'holds', columns: [ref] }, (doc) => at(doc, 'holds').columns.push({ ref, type: 'text', maxLength: 60, nullable: true, ...(rules === undefined ? {} : { rules }) })));
+    expect(with_('door_code', { secret: true })).toContain('"holds.door_code" is a secret, so it is told to nobody');
+    expect(with_('taker', { personal: true })).toContain('"holds.taker" is personal data, so it stays on its own table');
+    expect(with_('email')).toContain('"holds.email" is personal data');
+    expect(with_('shelf')).toBe('ok');
+  });
+
   it('refuses the code a shared link opens its row with', () => {
     const coded = kit({ table: 'holds', columns: ['code'] }, (doc) => at(doc, 'holds').columns.push({ ref: 'code', type: 'text', maxLength: 40, unique: true, nullable: true, rules: { code: { length: 26, hiddenFromStaff: true } } }));
     expect(kitSays(coded)).toContain('"holds.code" is the code a shared link opens its row with, so it is told to nobody');
@@ -81,7 +89,7 @@ describe('what a posting hears', () => {
   it('reads, asks for the release that runs it, and makes its columns Adminium\'s', () => {
     expect(hostSays(host())).toBe('ok');
     expect(installFloorWords(host()).map((word) => word.word)).toContain('posting.hears');
-    expect([...decidedColumnsOf(appManifestSchema.parse(host()) as unknown as Manifest).get('order_lines')!]).toEqual(expect.arrayContaining(['unit_state', 'unit_amount']));
+    expect([...decidedColumnsOf(appManifestSchema.parse(host()) as unknown as Manifest).get('order_lines')!]).toEqual(expect.arrayContaining(['unit_state', 'unit_amount', 'unit_receipt']));
   });
 
   const column = (extra: Doc) => (doc: Any) => void at(doc, 'order_lines').columns.push({ ref: 'more', type: 'text', maxLength: 40, nullable: true, ...extra });
@@ -99,13 +107,43 @@ describe('what a posting hears', () => {
     expect(hostSays(host(hears, change))).toContain(message);
   });
 
+  it('refuses a column that starts with a value, and one a figure the posting hands over is worked out from', () => {
+    expect(hostSays(host({ more: 'state' }, column({ default: 'none' })))).toContain('"order_lines.more" is empty until the add-on answers, so it has no default');
+    const worked = host(HEARS, (doc) => {
+      const lines = at(doc, 'order_lines');
+      lines.columns.push({ ref: 'half', type: 'decimal', scale: 3, nullable: true, rules: { formula: { mul: ['unit_amount', 1] } } }, { ref: 'need', type: 'decimal', scale: 3, nullable: true, rules: { formula: { mul: ['half', 2] } } });
+      const map = lines.postings![0]!['map'] as Doc;
+      map[Object.keys(map).find((name) => name === 'quantity') ?? 'quantity'] = 'need';
+    });
+    expect(hostSays(worked)).toContain('"order_lines.unit_amount" is read by the posting "line"');
+  });
+
+  const receipt = (value: unknown, extra?: Doc) =>
+    hostSays(
+      host(HEARS, (doc) => {
+        const lines = at(doc, 'order_lines');
+        if (extra !== undefined) lines.columns.push({ ref: 'kept', type: 'int', nullable: true, ...extra });
+        if (value === undefined) delete lines.postings![0]!['receipt'];
+        else lines.postings![0]!['receipt'] = value;
+      }),
+    );
+  it('asks for a column that keeps the receipt: one of its own, a whole number that may be empty', () => {
+    expect(receipt(undefined)).toContain('names a column of its own for its receipt');
+    expect(receipt('kept')).toContain('"order_lines" has no column "kept"');
+    expect(receipt('kept', { type: 'text', maxLength: 20 })).toContain('"order_lines.kept" keeps the posting\'s receipt, a whole number, and is a column of type text');
+    expect(receipt('kept', { nullable: false })).toContain('make it nullable');
+    expect(receipt('kept', {})).toBe('ok');
+    expect(receipt('unit_state')).not.toBe('ok');
+    expect(hostSays(host(HEARS, (doc) => delete at(doc, 'order_lines').postings![0]!['hears']))).toContain('name what it hears');
+  });
+
   it('refuses the column a row\'s state is kept in, and one two postings hear', () => {
     const visits = (doc: Any, hears: Doc) => {
       const table = at(doc, 'visits');
-      table.columns.push({ ref: 'heard', type: 'text', maxLength: 20, nullable: true }, { ref: 'stage', type: 'enum', enum: ['new', 'old'], default: 'new' });
+      table.columns.push({ ref: 'heard', type: 'text', maxLength: 20, nullable: true }, { ref: 'kept', type: 'int', nullable: true }, { ref: 'kept_again', type: 'int', nullable: true }, { ref: 'stage', type: 'enum', enum: ['new', 'old'], default: 'new' });
       table['states'] = { column: 'stage', initial: 'new', moves: { new: ['old'] } };
-      table.postings![0]!['hears'] = hears;
-      table.postings!.push({ ...table.postings![0]!, id: 'again', hears: { heard: 'state' } });
+      Object.assign(table.postings![0]!, { hears, receipt: 'kept' });
+      table.postings!.push({ ...table.postings![0]!, id: 'again', hears: { heard: 'state' }, receipt: 'kept_again' });
     };
     expect(hostSays(host(HEARS, (doc) => visits(doc, { stage: 'state' })))).toContain('"visits.stage" keeps the row\'s state');
     expect(hostSays(host(HEARS, (doc) => visits(doc, { heard: 'state' })))).toContain('"visits.heard" hears the posting "visit" already');
@@ -152,14 +190,20 @@ describe('whether the two fit', () => {
     expect(say({ type: 'text' }, enumOf('b'))).toEqual(['"mine" takes only some values, and "theirs" may hold any text']);
   });
 
+  it('a text that may be longer than the column that hears it is said', () => {
+    expect(say({ type: 'text', maxLength: 60 }, { type: 'text', maxLength: 40 })).toEqual(['"theirs" may be 60 characters long, and "mine" holds 40']);
+    expect(say({ type: 'text', maxLength: 40 }, { type: 'text', maxLength: 40 })).toEqual([]);
+    expect(say(enumOf('a', 'longer'), { type: 'text', maxLength: 3 })).toEqual(['"theirs" may be 6 characters long, and "mine" holds 3']);
+  });
+
   it('an add-on that posts into its own ledger is held to it in its own manifest', () => {
     const own = (hears: Doc, tells?: unknown) =>
       kitSays(
         kit(tells, (doc) => {
           if (tells === undefined) delete doc.addOn.ledgers[0]!.actions['use']!['tells'];
           const requests = at(doc, 'requests');
-          requests.columns.push({ ref: 'heard', type: 'enum', enum: ['held', 'taken'], nullable: true });
-          requests.postings![0]!['hears'] = hears;
+          requests.columns.push({ ref: 'heard', type: 'enum', enum: ['held', 'taken'], nullable: true }, { ref: 'kept', type: 'int', nullable: true });
+          Object.assign(requests.postings![0]!, { hears, receipt: 'kept' });
         }),
       );
     expect(own({ heard: 'state' }, TELLS)).toContain('"state" may be "released", which "heard" does not take');

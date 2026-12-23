@@ -8,8 +8,12 @@
  * its table, the columns, and which of several rows counts), and the posting
  * says into which columns of its own row they go (`hears`).
  *
- * The posting is the link between the two rows, so the app holds none. The
- * columns that hear are Adminium's to write and nobody else's. They are
+ * The posting is the link between the two rows, and the app's row holds it: a
+ * column of its own (`receipt`) where the posting writes the receipt its round
+ * began with. An answer is given only to the row that holds it, so nothing is
+ * ever told to a new row that came to an old one's key: after a delete, a
+ * restore, an app removed and installed again. The columns that hear, and that
+ * one, are Adminium's to write and nobody else's. They are
  * written after the add-on's save, as a save of their own, whoever moved the
  * add-on's row: its ledger, a person on its page, a timed move.
  *
@@ -21,6 +25,8 @@
  */
 import { z } from 'zod';
 
+import { formulaColumns, type FormulaExpr } from './formula.js';
+import { personalColumn } from './public-access.js';
 import { refSchema, type ReferenceIssue } from './refs.js';
 import { settledUntold, settledUntoldMessage } from './settled.js';
 
@@ -51,6 +57,7 @@ interface AnswerColumn {
   role?: string | undefined;
   nullable?: boolean | undefined;
   enum?: readonly string[] | undefined;
+  default?: unknown;
   rules?: Readonly<Record<string, unknown>> | undefined;
 }
 
@@ -76,6 +83,9 @@ export function untellable(table: { ref: string; columns: readonly AnswerColumn[
   if (column.role === 'pk' || KINDS[column.type] === undefined) return `"${table.ref}.${ref}" is ${column.role === 'pk' ? "the row's key" : `a column of type ${column.type}`}, which means nothing on another table: tell a text, a number, a yes or no, a date or a time`;
   // The code a shared link opens its row with stays on its own table.
   if ((column.rules?.['code'] as { hiddenFromStaff?: unknown } | undefined)?.hiddenFromStaff === true) return `"${table.ref}.${ref}" is the code a shared link opens its row with, so it is told to nobody`;
+  // The row it is written to is read by people who may not read this one.
+  if (column.rules?.['secret'] === true) return `"${table.ref}.${ref}" is a secret, so it is told to nobody`;
+  if (personalColumn(table as Parameters<typeof personalColumn>[0], ref) !== null) return `"${table.ref}.${ref}" is personal data, so it stays on its own table: the app links the person itself`;
   if (settledUntold(table.columns, ref)) return settledUntoldMessage(table.ref, ref);
   return null;
 }
@@ -99,9 +109,22 @@ export function tellsIssues(tells: Tells, ctx: { action: string; tables: Readonl
   return out;
 }
 
-/** The columns every posting of a table hears, in order; one heard twice is listed twice. */
-export function heardColumns(postings: readonly { hears?: Hears | undefined }[] | undefined): string[] {
-  return (postings ?? []).flatMap((posting) => Object.keys(posting.hears ?? {}));
+/** The columns Adminium alone writes for the postings of a table that hear: what each hears, and its receipt. One named twice is listed twice. */
+export function heardColumns(postings: readonly { hears?: Hears | undefined; receipt?: string | undefined }[] | undefined): string[] {
+  return (postings ?? []).flatMap((posting) => [...Object.keys(posting.hears ?? {}), ...(posting.receipt === undefined ? [] : [posting.receipt])]);
+}
+
+/** The columns a posting reads, with the ones each formula among them is worked out from. */
+function readThrough(columns: readonly AnswerColumn[], reads: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  const waiting = [...reads];
+  for (let ref = waiting.pop(); ref !== undefined; ref = waiting.pop()) {
+    if (out.has(ref)) continue;
+    out.add(ref);
+    const formula = columns.find((one) => one.ref === ref)?.rules?.['formula'];
+    if (formula !== undefined) waiting.push(...formulaColumns(formula as FormulaExpr));
+  }
+  return out;
 }
 
 /**
@@ -110,14 +133,16 @@ export function heardColumns(postings: readonly { hears?: Hears | undefined }[] 
  * those rules are gathered.
  */
 export function hearsIssues(
-  table: { ref: string; columns: readonly AnswerColumn[]; states?: { column: string } | undefined; postings?: readonly { id: string; hears?: Hears | undefined; reads: readonly string[] }[] | undefined },
+  table: { ref: string; columns: readonly AnswerColumn[]; states?: { column: string } | undefined; postings?: readonly { id: string; hears?: Hears | undefined; receipt?: string | undefined; reads: readonly string[] }[] | undefined },
 ): { posting: number; path: (string | number)[]; message: string }[] {
   const out: { posting: number; path: (string | number)[]; message: string }[] = [];
-  const read = new Map((table.postings ?? []).flatMap((posting) => posting.reads.map((column) => [column, posting.id] as const)));
+  const read = new Map((table.postings ?? []).flatMap((posting) => [...readThrough(table.columns, posting.reads)].map((column) => [column, posting.id] as const)));
   const heard = new Map<string, string>();
   (table.postings ?? []).forEach((posting, p) => {
-    for (const ref of Object.keys(posting.hears ?? {})) {
-      const say = (message: string) => out.push({ posting: p, path: ['hears', ref], message });
+    if (posting.hears !== undefined && posting.receipt === undefined) out.push({ posting: p, path: ['hears'], message: 'a posting that hears names a column of its own for its receipt ("receipt"): a whole number that may be empty, by which an answer finds this very row' });
+    if (posting.hears === undefined && posting.receipt !== undefined) out.push({ posting: p, path: ['receipt'], message: 'a receipt is kept for the answers a posting hears: name what it hears ("hears"), or leave it out' });
+    for (const [ref, receipt] of [...Object.keys(posting.hears ?? {}).map((one) => [one, false] as const), ...(posting.receipt === undefined ? [] : [[posting.receipt, true] as const])]) {
+      const say = (message: string) => out.push({ posting: p, path: receipt ? ['receipt'] : ['hears', ref], message });
       const column = table.columns.find((one) => one.ref === ref);
       const before = heard.get(ref);
       heard.set(ref, posting.id);
@@ -125,8 +150,10 @@ export function hearsIssues(
       else if (before !== undefined) say(`"${table.ref}.${ref}" hears the posting "${before}" already: each answer has a column of its own`);
       else if (column.role === 'pk') say(`"${table.ref}.${ref}" is the row's key: an answer is never written there`);
       else if (table.states?.column === ref) say(`"${table.ref}.${ref}" keeps the row's state, which its own moves decide: hear the answer in a column beside it`);
+      else if (receipt && column.type !== 'int' && column.type !== 'bigint') say(`"${table.ref}.${ref}" keeps the posting's receipt, a whole number, and is a column of type ${column.type}`);
       else if (KINDS[column.type] === undefined) say(`"${table.ref}.${ref}" is a column of type ${column.type}, and an answer is a text, a number, a yes or no, a date or a time`);
       else if (column.nullable !== true) say(`"${table.ref}.${ref}" is empty until the add-on answers: make it nullable`);
+      else if (column.default !== undefined) say(`"${table.ref}.${ref}" is empty until the add-on answers, so it has no default`);
       else if (read.has(ref)) say(`"${table.ref}.${ref}" is read by the posting "${read.get(ref)!}": what an add-on answers is not handed back to one`);
     }
   });
@@ -137,6 +164,8 @@ export function hearsIssues(
 export interface AnswerSide {
   type: string;
   values?: readonly string[] | undefined;
+  /** The most characters it holds; absent when it says none. */
+  maxLength?: number | undefined;
 }
 
 /**
@@ -168,6 +197,11 @@ export function hearingIssues(hears: Hears, action: { name: string; tells?: Tell
     if (kinds[0] === undefined || (kinds[0] !== kinds[1] && !(kinds[0] === 'number' && kinds[1] === 'decimal'))) {
       say(`"${from}" is told as ${told.type}, and "${column}" holds ${hearing.type}`);
       continue;
+    }
+    // By what the two columns say of themselves: a text that is cut short would say something else.
+    if (kinds[0] === 'text' && hearing.values === undefined && hearing.maxLength !== undefined) {
+      const longest = told.values === undefined ? told.maxLength : Math.max(...told.values.map((value) => [...value].length));
+      if (longest !== undefined && longest > hearing.maxLength) say(`"${from}" may be ${String(longest)} characters long, and "${column}" holds ${String(hearing.maxLength)}`);
     }
     if (hearing.values === undefined) continue;
     const missing = told.values === undefined ? null : told.values.filter((value) => !hearing.values!.includes(value));
