@@ -29,7 +29,7 @@ const record = (over: Partial<AppTableRecord>): AppTableRecord => ({
   shapeColumns: [],
   createdAt: n,
   updatedAt: n,
-  releasedAt: null,
+  releasedAt: null, receiptsLookedAt: null,
   ...over,
 });
 const TABLES = [
