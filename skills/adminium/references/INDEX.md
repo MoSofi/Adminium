@@ -50,7 +50,7 @@ file. Every file is 8 KB or less.
 | `references/guides/take-payments--what-the-customer-sees.md` | What the customer sees | 5180 |
 | `references/guides/take-payments--when-a-payment-arrives.md` | When a payment arrives | 1937 |
 | `references/guides/take-payments--refunds.md` | Refunds | 1351 |
-| `references/guides/take-payments--disputes.md` | Disputes | 1354 |
+| `references/guides/take-payments--disputes.md` | Disputes | 1944 |
 | `references/guides/take-payments--activity.md` | Activity | 414 |
 | `references/guides/take-payments--card-testing.md` | Card testing | 1517 |
 | `references/guides/take-payments--stopping.md` | Stopping | 404 |

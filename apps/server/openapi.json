@@ -164475,6 +164475,9 @@
                             "null"
                           ]
                         },
+                        "amount": {
+                          "type": "string"
+                        },
                         "owed": {
                           "type": "object",
                           "properties": {
@@ -164493,6 +164496,12 @@
                             "reason"
                           ],
                           "additionalProperties": false
+                        },
+                        "disputed": {
+                          "type": "string"
+                        },
+                        "withdrew": {
+                          "type": "boolean"
                         },
                         "offered": {
                           "type": "boolean"
@@ -165218,6 +165227,9 @@
                             "null"
                           ]
                         },
+                        "amount": {
+                          "type": "string"
+                        },
                         "owed": {
                           "type": "object",
                           "properties": {
@@ -165236,6 +165248,12 @@
                             "reason"
                           ],
                           "additionalProperties": false
+                        },
+                        "disputed": {
+                          "type": "string"
+                        },
+                        "withdrew": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -165314,6 +165332,9 @@
                             "null"
                           ]
                         },
+                        "amount": {
+                          "type": "string"
+                        },
                         "owed": {
                           "type": "object",
                           "properties": {
@@ -165332,6 +165353,12 @@
                             "reason"
                           ],
                           "additionalProperties": false
+                        },
+                        "disputed": {
+                          "type": "string"
+                        },
+                        "withdrew": {
+                          "type": "boolean"
                         },
                         "offered": {
                           "type": "boolean"
@@ -165813,6 +165840,12 @@
                                       },
                                       "said": {
                                         "type": "string"
+                                      },
+                                      "due": {
+                                        "type": "number"
+                                      },
+                                      "waits": {
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [

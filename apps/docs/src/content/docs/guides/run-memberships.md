@@ -306,6 +306,20 @@ be given back only some days after it was taken. The money is then owed to the m
   Refund it there again later, which clears the mark, or pay it another way and mark it as checked.
 - The mail about the end tells the member that the refund is owed, not that it is on its way.
 
+### A refund while the bank holds a dispute
+
+While a dispute on the payment is open, no refund can be sent (from Adminium 0.4.12). A membership that
+ends meanwhile, by a withdrawal, a notice or **Cancel now**, owes its refund all the same:
+
+- Everyone who manages payments is told once: the sum, the day it is due by law where there is one, and
+  that the payment is disputed. They are told again shortly before that day if the dispute is still open.
+- **Do not pay it another way.** The bank may give the same money back, and the member would have it twice.
+- There are two ways out. Answer the dispute: if it is won, Adminium sends the refund by itself. Or accept
+  it at the payment service: the bank gives the money back, and what it gave is no longer owed.
+- **Activity** shows the refund owed beside the dispute. Marking the dispute as checked leaves the refund
+  owed.
+- The member's mail says that the refund waits for the bank's decision, and names no day.
+
 When the payment service refuses something else you do to a member, such as a change of plan, whoever
 manages payments reads its reason on screen. The front desk reads only that it could not be done.
 The server's log has the reason too, without names, addresses, account numbers and keys.

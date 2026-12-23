@@ -239,8 +239,8 @@ a plan that holds nothing, it ends as it always did.
 - **What is paid for after it goes back by itself** on that day, to the day and rounded down: a year of €190 paid from
   1 March and cancelled on 10 May ends on 10 June, and €137.42 goes back. An upgrade's difference is counted the same.
   Where the payment service gives nothing back, the payment is marked "Refund owed" and the payment managers are told;
-  they are told too of a period paid by hand, and give it back by hand. A charge the bank holds in a dispute waits, and is
-  given back once the dispute is won.
+  they are told too of a period paid by hand, and give it back by hand. A charge the bank holds in a dispute waits, marked
+  "Refund owed", and is given back by itself once the dispute is won.
 - **What your team refunded before for another reason doesn't count against it.** €50 given back in April for a broken
   sauna leaves the €137.42 as it is. Never more goes back than the payment still holds, and the member is told that sum.
   Refund more between the cancel and the last day, and the member and the payment managers are told the new sum.
@@ -690,8 +690,10 @@ is confirmed. When the payment service gives nothing back, the payment is marked
 Payments › Activity and the payment managers are told how much, by when. Adminium never asks the
 service for it again by itself; the mark goes once staff refund it. What staff refunded before the
 withdrawal for another reason is not counted against it, but a charge gives back no more than it
-still holds. While the bank has a dispute open on the charge, nothing is asked or marked: won, the
-refund is asked; lost, what the bank gave back counts, and only the rest is asked. Staff see the refund as "Withdrawal by the
+still holds. While the bank has a dispute open on the charge, the refund is marked as owed and
+waits: won, it is asked by itself; lost, what the bank gave back counts, and only the rest is asked.
+A withdrawal counts also when staff ended the membership in the hour before it: the member gets what
+the withdrawal gives, less what staff gave back as they ended it. Staff see the refund as "Withdrawal by the
 member". Your app shows the withdrawal information and records the
 member's early-start request at sign-up (`legal.earlyStart`).
 
