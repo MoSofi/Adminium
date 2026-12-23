@@ -57,6 +57,8 @@ const ALLOWED: Record<string, string> = {
     "a ticket's clocks as Adminium keeps them (a round made, paused or stopped, and the ticket's due, risk and miss times worked from its rounds), as the system: tables and columns every other door refuses (`desk/gate.ts`), written by the desk's own record events and its re-plan job, so a save would only run the desk's watch again on its own write; a stopped round is never written again",
   'leave/periods/bundle.ts':
     "the nightly sweep's step for a record class the app marks `bundle`: one person's closed year past its period (a request's events, sick record and notes, and the request) deleted whole, as the system, under the person's lock and never for a held person; no person's save is involved, and nothing still kept depends on what goes",
+  'demo/copies.ts':
+    "a public demo's list of visitors' copies, in a control database of the operator's own that is no source and holds no person's record: a line when a copy is made, gone with the copy",
   'crud/rows-naming.ts':
     "a leaver's rows handed to somebody else, as the person is suspended or removed: only the columns that decide whose a row is, a database's rows in one transaction, with one audit entry a table and the count (`rbac/hand-over.ts`) — no hook, rule or live frame a row, for a person who is no longer here",
   'crud/guardian-address.ts':

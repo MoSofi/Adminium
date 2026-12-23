@@ -2371,28 +2371,6 @@ export default {
       "size": "Ihre Kopie dieser Demo ist voll, deshalb lässt sich darin nichts mehr speichern.",
       "setup": "Das ist eine Demo, deshalb lässt sich die Einrichtung nicht ändern. Datensätze schon.",
       "off": "Das ist in der Demo ausgeschaltet."
-    },
-    "mark": {
-      "tab": "Demo",
-      "body": "Nichts, was Sie tun, verlässt diese Demo. Ihre Änderungen liegen in Ihrer eigenen Kopie, die innerhalb eines Tages gelöscht wird.",
-      "about": "Über diese App",
-      "newEmail": "Neue E-Mail in Ihrem Postausgang",
-      "newText": "Neue SMS in Ihrem Postausgang",
-      "open": "Lesen",
-      "close": "Schließen",
-      "customer": "Um sich als Kunde anzumelden, verwenden Sie {address}. Der Code kommt im Postausgang an."
-    },
-    "outbox": {
-      "title": "Postausgang",
-      "lead": "Jede E-Mail und SMS, die Ihre Demo senden würde, liegt hier zum Lesen. Keine davon wird verschickt.",
-      "empty": "Noch nichts da. Geben Sie eine Bestellung auf, buchen Sie einen Termin oder melden Sie sich als Kunde an und schauen Sie dann wieder hierher.",
-      "email": "E-Mail",
-      "text": "SMS",
-      "toWhom": "An {address}",
-      "fromWhom": "Von {address}",
-      "files": "Mit {files}",
-      "back": "Alle Nachrichten",
-      "gone": "Diese Nachricht ist nicht mehr da."
     }
   },
   "trial": {
