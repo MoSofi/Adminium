@@ -7,7 +7,9 @@
  * record's lines exactly those: a line left out is removed. So a read of the
  * lines that failed (a dropped connection, a 500) must not stand in as "no
  * lines" — the field is left out of the form and out of the save, and the
- * record keeps its lines. Both pages that edit a row are pinned here.
+ * record keeps its lines. Nor does a save speak of a table the form does not
+ * show (a product's order lines), or of a column nobody changed in a line it
+ * does. Both pages that edit a row are pinned here.
  */
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -55,6 +57,8 @@ const line = (relation: string, table: string): ChildFacts => ({
 const CHILD_FACTS: Record<string, ChildFacts> = {
   rel_lines: line('Lines', 'public.lines'),
   rel_notes: line('Notes', 'public.notes'),
+  // Rows that point at this record and that its form does not show.
+  rel_orders: line('Orders', 'public.orders'),
 };
 
 const FORM = parseCrudForm({
@@ -85,7 +89,7 @@ function makeApi() {
     undo: vi.fn(async () => ({ restoredIds: [1] })),
     listRelated: vi.fn(async ({ table }: { table: string }) => {
       if (table === 'public.notes') throw new Error('Failed to fetch');
-      return [{ id: 41, invoice_id: 1, item: 'Anvil' }];
+      return [{ id: 41, invoice_id: 1, item: 'Anvil', base_price: '189.0000' }];
     }),
   };
 }
@@ -95,19 +99,27 @@ function savedChildren(api: ReturnType<typeof makeApi>): Record<string, unknown[
   return (api.update.mock.calls[0] as unknown[] | undefined)?.[3] as Record<string, unknown[]> | undefined;
 }
 
-async function saveAndCheck(user: ReturnType<typeof userEvent.setup>, api: ReturnType<typeof makeApi>) {
+async function saveAndCheck(user: ReturnType<typeof userEvent.setup>, api: ReturnType<typeof makeApi>, change?: string) {
   const dialog = await screen.findByRole('dialog', { name: /edit/i });
   await waitFor(() => expect(within(dialog).getAllByTestId('child-row')).toHaveLength(1));
+  if (change !== undefined) {
+    const item = within(dialog).getByRole('textbox', { name: 'Item 1' });
+    await user.clear(item);
+    await user.type(item, change);
+  }
   await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
   const children = savedChildren(api);
-  expect(children?.['rel_lines']).toEqual([{ key: { id: 41 }, values: expect.objectContaining({ item: 'Anvil' }) }]);
+  expect(children?.['rel_lines']).toEqual([{ key: { id: 41 }, values: change === undefined ? {} : { item: change } }]);
   // The notes could not be read: the save says nothing of them, so the record keeps them.
   expect(children).not.toHaveProperty('rel_notes');
+  // The orders are not on the form: neither read for it nor saved by it.
+  expect(children).not.toHaveProperty('rel_orders');
+  expect(api.listRelated).not.toHaveBeenCalledWith(expect.objectContaining({ table: 'public.orders' }));
 }
 
-describe('an edit keeps the record’s lines when one read of them fails', () => {
-  it('on the list', async () => {
+describe('an edit keeps the record’s lines', () => {
+  it.each([undefined, 'Hammer'])('on the list, a line changed to %s', async (change) => {
     const user = userEvent.setup();
     const api = makeApi();
     render(
@@ -122,10 +134,10 @@ describe('an edit keeps the record’s lines when one read of them fails', () =>
     );
     await user.click((await screen.findAllByRole('button', { name: 'Peek' }))[0]!);
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
-    await saveAndCheck(user, api);
+    await saveAndCheck(user, api, change);
   });
 
-  it('on the record page', async () => {
+  it.each([undefined, 'Hammer'])('on the record page, a line changed to %s', async (change) => {
     const user = userEvent.setup();
     const api = makeApi();
     render(
@@ -141,6 +153,6 @@ describe('an edit keeps the record’s lines when one read of them fails', () =>
       />,
     );
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
-    await saveAndCheck(user, api);
+    await saveAndCheck(user, api, change);
   });
 });
