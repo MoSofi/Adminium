@@ -362,6 +362,17 @@ describe('a film by its signed link', () => {
     expect(got).toEqual({ kind: 'file', url: 'https://studio.example.com/api/v1/public/media/abc.def', expiresAt: 9, mime: 'video/mp4', sizeBytes: 3, durationMs: 1000 });
   });
 
+  it('asks for the addresses of pictures only signed-in people see, whole and small, and asks nothing for no rows', async () => {
+    const { c, calls } = client(() => json(200, { data: [{ id: '7', n: 0, url: '/api/v1/public/member-pictures/abc', small: '/api/v1/public/member-pictures/abc?size=small', expiresAt: 9 }] }));
+    expect(await c.pictureLinks('posts', 'photos', [])).toEqual([]);
+    expect(calls).toHaveLength(0);
+    const got = await c.pictureLinks('posts', 'photos', [7, '8'], new AbortController().signal);
+    expect(calls[0]!.url).toBe('https://studio.example.com/api/v1/public/picture-links/posts');
+    expect(calls[0]!.init?.method).toBe('POST');
+    expect(JSON.parse(calls[0]!.init!.body as string)).toEqual({ column: 'photos', ids: [7, '8'] });
+    expect(got).toEqual([{ id: '7', n: 0, url: 'https://studio.example.com/api/v1/public/member-pictures/abc', small: 'https://studio.example.com/api/v1/public/member-pictures/abc?size=small', expiresAt: 9 }]);
+  });
+
   it('gives a film on a video service its HLS address, or its state', async () => {
     const ready = { kind: 'provider', state: 'ready', provider: 'adminium-video', hlsUrl: 'https://media.example/hls/pb/t/master.m3u8', thumbnailUrl: 'https://media.example/thumb/pb/t/thumbnail.jpg', storyboardUrl: 'https://media.example/thumb/pb/t/storyboard.vtt', expiresAt: 9, durationMs: 1000 };
     const { c } = client(() => json(200, { data: ready }));
