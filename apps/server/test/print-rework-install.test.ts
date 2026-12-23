@@ -18,7 +18,7 @@
  * - a job's ready-by comes from Adminium, in working days from Wednesday
  *   10:20 before the two o'clock cut-off: Mon 10 August standard, Thu 6
  *   express, Wed 12 with a printed proof by post; a change asked on its proof
- *   moves it to Tue 11, and the proof's approval counts it again from then;
+ *   moves it to Tue 11, and the proof's approval counts it again, never to an earlier day;
  *   the works' own next order is MP-4127;
  * - a guest's order of a business card made in the Customiser, paying for the
  *   back it prints, is taken by the design check, and the order snapshots the
@@ -259,7 +259,7 @@ describe.each(LEGS)('Print Shop, reworked, installed with the built Customiser â
     expect(await one(`SELECT number, number_code FROM printing_orders WHERE number_seq IS NOT NULL ORDER BY id DESC`)).toMatchObject({ number: 'MP-4127', number_code: 'MP4127' });
   });
 
-  it.skipIf(!runs)('moves a job a working day for a change asked, to Tue 11, and counts it again from its approval', async () => {
+  it.skipIf(!runs)('moves a job a working day for a change asked, to Tue 11, and never earlier at its approval', async () => {
     const job = await one(`SELECT j.id, j.order_id, j.ready_by FROM printing_jobs j JOIN printing_orders o ON o.id = j.order_id WHERE o.number = 'MP-4127'`);
     expect(dateOf(job['ready_by'])).toBe('2026-08-10');
     const first = await staffCreate('printing_proofs', { order_id: Number(job['order_id']), job_id: Number(job['id']), kind: 'email', note: 'Proof by email.', file: await proofPdf() });
@@ -268,13 +268,13 @@ describe.each(LEGS)('Print Shop, reworked, installed with the built Customiser â
     expect([Number(changed['changes']), Number(changed['turnaround_days']), dateOf(changed['ready_by'])]).toEqual([1, 4, '2026-08-11']);
     // The order's ready-by is its newest job's: it moves with it.
     expect(dateOf((await one(`SELECT ready_by FROM printing_orders WHERE id = ${String(job['order_id'])}`))['ready_by'])).toBe('2026-08-11');
-    // The second proof approved: the job's own three days, counted from now.
+    // The second proof approved: the job's own three days, counted from now, and no earlier than the day the customer was told.
     await staffUpdate('printing_proofs', Number(first['id']), { state: 'superseded' });
     const second = await staffCreate('printing_proofs', { order_id: Number(job['order_id']), job_id: Number(job['id']), kind: 'email', note: 'Second proof.', file: await proofPdf() });
     await staffUpdate('printing_proofs', Number(second['id']), { state: 'approved' });
     const approved = await one(`SELECT proof_state, proof_ok, turnaround_days, ready_by FROM printing_jobs WHERE id = ${String(job['id'])}`);
-    expect([approved['proof_state'], Number(approved['proof_ok']), Number(approved['turnaround_days']), dateOf(approved['ready_by'])]).toEqual(['approved', 1, 3, '2026-08-10']);
-    expect(dateOf((await one(`SELECT ready_by FROM printing_orders WHERE id = ${String(job['order_id'])}`))['ready_by'])).toBe('2026-08-10');
+    expect([approved['proof_state'], Number(approved['proof_ok']), Number(approved['turnaround_days']), dateOf(approved['ready_by'])]).toEqual(['approved', 1, 3, '2026-08-11']);
+    expect(dateOf((await one(`SELECT ready_by FROM printing_orders WHERE id = ${String(job['order_id'])}`))['ready_by'])).toBe('2026-08-11');
   });
 
   it.skipIf(!runs)("refuses a card made in the Customiser whose back is not paid for", async () => {
