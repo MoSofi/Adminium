@@ -30403,6 +30403,10 @@
     "status": "mt",
     "srcHash": "7ad202bea5a3"
   },
+  "payments.notice.autoRefund.titleTest": {
+    "status": "mt",
+    "srcHash": "0e9a694c4ef8"
+  },
   "payments.notice.cardTesting.body": {
     "status": "mt",
     "srcHash": "541048a85792"

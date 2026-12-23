@@ -196,6 +196,7 @@ export default {
     },
     "autoRefund": {
       "title": "Remboursé automatiquement",
+      "titleTest": "Paiement de test remboursé automatiquement",
       "body": "{amount} pour {label}, après son annulation gratuite dans {app}"
     },
     "memberships": {

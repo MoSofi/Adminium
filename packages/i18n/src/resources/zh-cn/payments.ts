@@ -196,6 +196,7 @@ export default {
     },
     "autoRefund": {
       "title": "已自动退款",
+      "titleTest": "测试付款已自动退款",
       "body": "{label} 的 {amount}，在 {app} 中免费取消之后"
     },
     "memberships": {

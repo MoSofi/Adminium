@@ -196,6 +196,7 @@ export default {
     },
     "autoRefund": {
       "title": "Automatisch erstattet",
+      "titleTest": "Testzahlung automatisch erstattet",
       "body": "{amount} für {label}, nach der kostenlosen Stornierung in {app}"
     },
     "memberships": {

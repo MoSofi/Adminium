@@ -196,6 +196,7 @@ export default {
     },
     "autoRefund": {
       "title": "تم الاسترداد تلقائيًا",
+      "titleTest": "تم استرداد دفعة تجريبية تلقائيًا",
       "body": "{amount} مقابل {label}، بعد إلغائه المجاني في {app}"
     },
     "memberships": {

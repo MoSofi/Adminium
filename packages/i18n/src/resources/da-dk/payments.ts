@@ -196,6 +196,7 @@ export default {
     },
     "autoRefund": {
       "title": "Refunderet automatisk",
+      "titleTest": "Testbetaling refunderet automatisk",
       "body": "{amount} for {label} efter den gratis annullering i {app}"
     },
     "memberships": {

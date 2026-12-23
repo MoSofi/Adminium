@@ -186,6 +186,7 @@
     },
     "autoRefund": {
       "title": "已自動退款",
+      "titleTest": "測試付款已自動退款",
       "body": "{label} 的 {amount}，在 {app} 中免費取消之後"
     },
     "memberships": {

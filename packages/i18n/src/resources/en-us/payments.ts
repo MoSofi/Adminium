@@ -196,6 +196,7 @@ export default {
     },
     "autoRefund": {
       "title": "Refunded automatically",
+      "titleTest": "Test payment refunded automatically",
       "body": "{amount} for {label}, after its free cancellation in {app}"
     },
     "memberships": {

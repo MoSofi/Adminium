@@ -196,6 +196,7 @@ export default {
     },
     "autoRefund": {
       "title": "Automaticky vráceno",
+      "titleTest": "Testovací platba automaticky vrácena",
       "body": "{amount} za {label} po bezplatném zrušení v aplikaci {app}"
     },
     "memberships": {
