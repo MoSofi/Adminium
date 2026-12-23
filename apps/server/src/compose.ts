@@ -268,6 +268,7 @@ import { carryOverTrust, trustCarryOverCandidates } from './add-ons/trust-carry-
 import { createPackageCopies } from './add-ons/package-copies.js';
 import { createAppFiles } from './apps/app-files.js';
 import { createInstalledApps } from './apps/installed.js';
+import { createPackedFiles } from './apps/packed-files.js';
 import { createForkBuilds, installedRefOf } from './apps/forks.js';
 import { createAppSchemaTarget } from './apps/schema-target.js';
 import { createAppCatalogClient, isCurrentAppCatalogFormat } from './apps/catalog.js';
@@ -1202,9 +1203,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   let designer: Designer | null = null;
   // The door a real phone comes through, while an app is designed on this computer: closed with the server.
   let phoneDoor: PhoneDoor | null = null;
+  const packedFiles = createPackedFiles({ dataDir: env.ADMINIUM_DATA_DIR, warn: (fields, message) => app.log.warn(fields, message) });
   const installedApps = createInstalledApps({
     store: appStore,
     files: appFiles,
+    served: (surfaces) => void packedFiles.prepare([...(opts.surfaces ?? []), ...surfaces].map((one) => one.root)),
     // Every install, update, switch and uninstall refreshes this list, so the
     // app emails' producers look again at which apps are live.
     list: async () => {
@@ -1219,6 +1222,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     metaDb: meta,
     ...(opts.setupTokenRequired === undefined ? {} : { setupTokenRequired: opts.setupTokenRequired }),
     installedApps,
+    packedFiles,
     // Under `adminium dev` an open screen of a folder app asks whether it was rebuilt.
     ...(opts.project?.mode === 'dev' && projectRoot !== null ? { appDevBuild: (key: string) => projectApps?.buildOf(key) ?? null } : {}),
     ...(opts.staticRoot === undefined ? {} : { staticRoot: opts.staticRoot }),
@@ -3871,6 +3875,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The classrooms browser keys name (`public-api/classrooms.ts`): read by the public routes, reloaded by the key admin.
   const publicClassrooms = createClassroomIndex({ list: () => publicKeysRepo(meta).listWithClassrooms() });
   app.addHook('onClose', async () => publicClassrooms.close());
+  app.addHook('onClose', async () => packedFiles.close());
   // On the root, so the core backstop (`plugins/core.ts`) and every public route read the same rooms.
   app.decorate('classroomSeatsAt', (ip: string) => publicClassrooms.seatsAt(ip));
   // Saving endpoints and making keys: one service for the API keys page and

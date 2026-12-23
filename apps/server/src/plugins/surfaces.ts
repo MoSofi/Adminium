@@ -82,6 +82,7 @@ import { embedOfDocument, type Manifest } from '@adminium/manifest';
 import { kitOf } from '../apps/kit.js';
 import { sharedTablesOf } from '../apps/shared-tables.js';
 import type { InstalledApps } from '../apps/installed.js';
+import type { PackedFiles } from '../apps/packed-files.js';
 import { settingValuesWithDefaults } from '../apps/settings-values.js';
 import { auditAuth } from '../auth/audit.js';
 import { clearSessionCookie } from '../auth/sessions.js';
@@ -253,6 +254,8 @@ export interface SurfacesPluginOptions {
    * composition serves only what boot discovered.
    */
   installed?: InstalledApps | undefined;
+  /** The sides' scripts, styles and words, packed (`apps/packed-files.ts`). Absent ⇒ every file is sent as it is. */
+  packed?: PackedFiles | undefined;
   /**
    * `adminium dev` only: a stamp that changes whenever an app from the
    * project folder was applied or its screens were rebuilt, by app key. An
@@ -530,13 +533,13 @@ async function sendUnavailablePage(
   const i18n = await createServerI18n({ locale, overrides: await loadOverrideMap(meta, locale) });
   const workspace = await settingsRepo(meta).get('branding.appName');
   const ownLabel = surface.manifest === null ? '' : resolveLabel(surface.manifest.appLabels, locale, await labelEdits(meta, packageScope('app', surface.appKey), surface.appKey, locale, surface.side === 'customer' ? 'public' : 'staff'));
-  const html = renderUnavailablePage({
-    side: surface.side,
-    reason,
   // Without the core plugin (a bare harness) there is no token to mint, and a form that would be refused is worse than none.
   const signOut = signedIn && request.server.hasDecorator('csrfTokenFor') ? { action: SURFACE_SIGN_OUT_PATH, field: CSRF_FORM_FIELD, token: request.server.csrfTokenFor(session.id) } : null;
   // Under `no-referrer`, every page's default, a browser posts a plain form with `Origin: null`, which counts as foreign.
   if (signOut !== null) void reply.header('referrer-policy', 'same-origin');
+  const html = renderUnavailablePage({
+    side: surface.side,
+    reason,
     appName: appNameOf(settings, surface.appKey, ownLabel === '' ? null : ownLabel),
     venueName: workspace === DEFAULT_WORKSPACE_NAME ? null : workspace,
     user: signedIn ? { name: user.name, email: user.email } : null,
@@ -741,6 +744,9 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
     const allSurfaces = (): readonly HostedSurface[] =>
       installed === null ? surfaces : [...surfaces, ...installed.current()];
     app.decorate('surfaces', { getter: allSurfaces });
+    /** A file of a side's build: packed for whoever takes it so, else as it is. */
+    const sendOwnFile = (request: FastifyRequest, reply: FastifyReply, root: string, file: string): FastifyReply =>
+      opts.packed?.send(request, reply, root, file) === true ? reply : reply.sendFile(file, root);
     app.decorate(
       'surfaceSettings',
       opts.metaDb === undefined ? null : createSurfaceSettings({ meta: opts.metaDb }),
@@ -2095,7 +2101,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         }
       }
       const file = surfaceFileFor(surface.root, path);
-      if (file !== null) return reply.sendFile(file, surface.root);
+      if (file !== null) return sendOwnFile(request, reply, surface.root, file);
       return app.sendSurfaceIndex(request, reply, surface);
     });
 
@@ -2145,7 +2151,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         return;
       }
       const file = surfaceFileFor(surface.root, `/${parsed.rest}`);
-      if (file !== null) return reply.sendFile(file, surface.root);
+      if (file !== null) return sendOwnFile(request, reply, surface.root, file);
       return app.sendSurfaceIndex(request, reply, surface);
     });
 
@@ -2231,7 +2237,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         }
 
         const file = surfaceFileFor(surface.root, `/${parsed.rest}`);
-        if (file !== null) return reply.sendFile(file, surface.root);
+        if (file !== null) return sendOwnFile(request, reply, surface.root, file);
         return app.sendSurfaceIndex(request, reply, surface);
       });
     }
@@ -2243,6 +2249,11 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         scope.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
           void reply.header('referrer-policy', 'no-referrer');
           if (await app.surfaceGate(surface, request, reply)) return reply;
+          if (opts.packed === undefined || (request.method !== 'GET' && request.method !== 'HEAD')) return;
+          // Ahead of the static mount, for a file it would send: never what a route of its own answers.
+          const file = surfaceFileFor(surface.root, pathOf(request.url).slice(surface.prefix.length));
+          if (file === null || file === 'surface-config.json' || file.startsWith(`${WORDS_FOLDER}/`)) return;
+          if (opts.packed.send(request, reply, surface.root, file)) return reply;
         });
 
         /*
