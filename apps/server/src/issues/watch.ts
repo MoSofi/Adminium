@@ -29,7 +29,7 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { z } from 'zod';
 
-import { afterRecordWrite, type RecordWriteEvent } from '../crud/after-record-write.js';
+import { afterRecordWrite, publishChildWrite, tellRowBelow, type RecordWriteEvent } from '../crud/after-record-write.js';
 import type { Row } from '../crud/mask.js';
 import { pkLabel } from '../crud/records.js';
 import { venueClock } from '../crud/venue-time.js';
@@ -39,6 +39,7 @@ import { normalizeWriteValue } from '../crud/write-values.js';
 import { createWriteService, type RecordWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import type { JobRegistry } from '../jobs/registry.js';
+import { tellPostings } from '../ledgers/announce.js';
 import { rowKeyOf, type PayableSources } from '../payments/payables.js';
 
 export const ISSUES_MAKE_JOB = 'issues.make';
@@ -243,8 +244,15 @@ export async function makeIssued(deps: IssueDeps, input: { installId: string; ke
       target: made.target,
       values,
       context: { origin: 'automation', hops: 0, actor, request: null },
+      // The rows a template gave it, told as new rows too.
+      announceChild: async (of, row) => {
+        if (deps.app === undefined) return;
+        const { connectionId } = input;
+        publishChildWrite(deps.app, { connectionId, table: of, action: 'create', pk: Object.fromEntries(of.primaryKey.map((column) => [column, row[column]])), row });
+        await tellRowBelow(deps.app, { connectionId, table: of, row, origin: 'automation' });
+      },
       // Told as any new row is: the audit row, the app's mail on it ("certificate earned"), live screens, rules.
-      announce: async (created) => {
+      announce: async (created, _values, postings) => {
         if (deps.app === undefined) return;
         const pk = Object.fromEntries(made.table.primaryKey.map((column) => [column, created[column]]));
         await afterRecordWrite(deps.app, {
@@ -259,6 +267,8 @@ export async function makeIssued(deps: IssueDeps, input: { installId: string; ke
           after: created,
           origin: 'automation',
         });
+        // What the made row handed to a ledger, told as at any door: an add-on's own rules hear its rows move.
+        await tellPostings(deps.app, { connectionId: input.connectionId, view: made.target.view, postings, origin: 'automation', actor });
       },
     });
   } catch (error) {

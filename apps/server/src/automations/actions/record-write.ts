@@ -45,7 +45,7 @@ import type { Kysely } from 'kysely';
 import { connectionTenantConfig, usersRepo, type AutomationAction, type AutomationWriteValue, type RecordRef } from '@adminium/meta';
 
 import type { SourceDatabase } from '../../connections/manager.js';
-import { afterRecordWrite, lettingGoFiles } from '../../crud/after-record-write.js';
+import { afterRecordWrite, lettingGoFiles, publishChildWrite, tellRowBelow } from '../../crud/after-record-write.js';
 import { slotInstant } from '../../crud/capacity-guard.js';
 import type { ResolvedColumn, ResolvedTable } from '../../crud/identifiers.js';
 import { venueClock, venueDay, wallTimeToInstant } from '../../crud/venue-time.js';
@@ -333,7 +333,15 @@ async function createRowWhole(ctx: ActionContext, table: ResolvedTable, values: 
       values,
       context: writeContext(ctx),
       mapError: failStep,
-      announce: async (row, written) => {
+      // The rows a template gave it, told as rows of the same rule.
+      announceChild: async (of, row) => {
+        await listWhenSample(ctx, of, row);
+        if (ctx.app === undefined || ctx.source === null) return;
+        const { connectionId } = ctx.source;
+        publishChildWrite(ctx.app, { connectionId, table: of, action: 'create', pk: Object.fromEntries(of.primaryKey.map((c) => [c, row[c]])), row });
+        await tellRowBelow(ctx.app, { connectionId, table: of, row, origin: 'automation', ruleId: ctx.rule.id, hops: ctx.hops + 1 });
+      },
+      announce: async (row, written, postings) => {
         // Made from a sample row: a sample row too, before another rule can run from it.
         await listWhenSample(ctx, table, row);
         await announce(ctx, { table, action: 'create', entity: entityOf(row), before: null, after: row });
@@ -350,6 +358,8 @@ async function createRowWhole(ctx: ActionContext, table: ResolvedTable, values: 
             ruleId: ctx.rule.id,
             hops: ctx.hops + 1,
           });
+          // What the new row handed to a ledger, told as the rule's doing too.
+          await tellPostings(ctx.app, { connectionId: ctx.source.connectionId, view: target.view, postings, origin: 'automation', actor: { id: ctx.rule.id, label: ctx.rule.name }, ruleId: ctx.rule.id, hops: ctx.hops + 1 });
         }
       },
     }),
