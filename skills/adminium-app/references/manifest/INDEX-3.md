@@ -4,6 +4,12 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/sample-data--sample-people.md` | Sample data — Sample people | 5060 |
+| `references/manifest/sample-data--sample-people-2.md` | Sample data — Sample people (part 2) | 7569 |
+| `references/manifest/sample-data--sample-people-3.md` | Sample data — Sample people (part 3) | 1094 |
+| `references/manifest/seeds-and-widgets.md` | seeds and widgets | 2826 |
+| `references/manifest/a-self-made-app.md` | A self-made app | 669 |
+| `references/manifest/a-self-made-app--new-in-0-3-49.md` | A self-made app — New in 0.3.49 | 2847 |
 | `references/manifest/a-self-made-app--provenance.md` | A self-made app — `provenance` | 1338 |
 | `references/manifest/a-self-made-app--icon.md` | A self-made app — `icon` | 406 |
 | `references/manifest/a-self-made-app--remix.md` | A self-made app — `remix` | 1088 |

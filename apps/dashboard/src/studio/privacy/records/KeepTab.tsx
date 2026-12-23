@@ -107,6 +107,16 @@ function ClassRow({ app, entry, nextAt, manages, onChange }: { app: RecordApp; e
             </span>
           </p>
         ) : null}
+        {entry.stays != null ? (
+          <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-warn [text-wrap:pretty]" data-testid="record-class-stays">
+            <Info aria-hidden className="mt-px size-[13px] shrink-0" />
+            <span>
+              {entry.stays.by.length === 0
+                ? t('studio:privacy.records.staysBehind', '{count, plural, one {# row is} other {# rows are}} past their time but can’t be deleted: other records still need them.', { count: entry.stays.rows })
+                : t('studio:privacy.records.staysBehindBy', '{count, plural, one {# row is} other {# rows are}} past their time but can’t be deleted: other records still need them ({tables}).', { count: entry.stays.rows, tables: entry.stays.by.join(', ') })}
+            </span>
+          </p>
+        ) : null}
         {entry.then === 'bundle' ? (
           <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-subtle [text-wrap:pretty]">
             <Info aria-hidden className="mt-px size-[13px] shrink-0" />
@@ -237,7 +247,7 @@ function SweepPanel({ sweep, classes, manages }: { sweep: SweepReport; classes: 
   const [retrying, setRetrying] = useState(false);
   const queryClient = useQueryClient();
   const toasts = useAppToasts();
-  const lines = Object.entries(sweep.classes).filter(([, one]) => one.action !== 'bundle' && (one.count > 0 || one.failed));
+  const lines = Object.entries(sweep.classes).filter(([, one]) => one.failed || (one.action !== 'bundle' && one.count > 0));
   const failed = lines.filter(([, one]) => one.failed);
   const ran = sweep.state === 'ran' || sweep.state === 'partial';
   const chip =
@@ -318,7 +328,7 @@ function SweepPanel({ sweep, classes, manages }: { sweep: SweepReport; classes: 
                       <div className="mt-px text-[11.5px] text-fg-subtle">{words.app}</div>
                     </div>
                     <span className={`min-w-[80px] text-[11.5px] font-bold ${one.failed ? 'text-danger' : 'text-fg-muted'}`}>
-                      {one.failed ? t('studio:privacy.records.notDeleted', 'Not deleted') : one.action === 'empty' ? t('studio:privacy.records.emptied', 'Emptied') : t('studio:privacy.records.deleted', 'Deleted')}
+                      {one.failed && one.count === 0 ? t('studio:privacy.records.notDeleted', 'Not deleted') : one.action === 'empty' ? t('studio:privacy.records.emptied', 'Emptied') : t('studio:privacy.records.deleted', 'Deleted')}
                     </span>
                     <span className={`min-w-[72px] text-end font-mono text-[13px] font-semibold ${one.failed ? 'text-danger' : 'text-fg'}`}>{numberWords(one.count)}</span>
                   </li>

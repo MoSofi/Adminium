@@ -6289,7 +6289,9 @@ export default {
       "whatCount": "{count, plural, one {# række talt til en udløbsbesked} other {# rækker talt til en udløbsbesked}}",
       "whoOpened": "Hvem åbnede",
       "years": "{count, plural, one {# år} other {# år}}",
-      "countedOnly": "Der tælles kun indtil {day}: {count, plural, =0 {ingen rækker} one {# række} other {# rækker}} ville blive slettet. Intet slettes før. Gem dem længere, hvis det er forkert."
+      "countedOnly": "Der tælles kun indtil {day}: {count, plural, =0 {ingen rækker} one {# række} other {# rækker}} ville blive slettet. Intet slettes før. Gem dem længere, hvis det er forkert.",
+      "staysBehind": "{count, plural, one {# række har} other {# rækker har}} overskredet tiden, men kan ikke slettes: Andre poster har stadig brug for dem.",
+      "staysBehindBy": "{count, plural, one {# række har} other {# rækker har}} overskredet tiden, men kan ikke slettes: Andre poster har stadig brug for dem ({tables})."
     },
     "phone": {
       "q": "Telefonnummer",

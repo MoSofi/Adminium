@@ -137,6 +137,15 @@ export function withLinks(links: readonly ReleasedLink[], more: readonly Release
   return out;
 }
 
+/** How many keys one statement names. */
+const KEYS_AT_ONCE = 200;
+
+/** What a message that had not gone becomes when its row does. */
+const skippedAs = (link: ReleasedLink, status: string): Row => ({
+  [status]: 'skipped',
+  ...(link.skipReason !== undefined ? { [link.skipReason]: REMOVED_SKIP } : link.error !== undefined ? { [link.error]: skipSentence(REMOVED_SKIP) } : {}),
+});
+
 /**
  * Empty every released link to the row `id`, and skip its messages that had
  * not gone. Inside the caller's transaction. Answers what it changed.
@@ -157,7 +166,7 @@ export async function releaseLinks(db: Db, links: readonly ReleasedLink[], id: u
     if (status !== undefined && waiting.length > 0) {
       await db
         .updateTable(link.outbox as never)
-        .set({ [status]: 'skipped', ...(link.skipReason !== undefined ? { [link.skipReason]: REMOVED_SKIP } : link.error !== undefined ? { [link.error]: skipSentence(REMOVED_SKIP) } : {}) } as never)
+        .set(skippedAs(link, status) as never)
         .where(link.key as never, 'in', waiting as never)
         .execute();
     }
@@ -165,6 +174,30 @@ export async function releaseLinks(db: Db, links: readonly ReleasedLink[], id: u
     out.push({ link, id, rows: rows.map((row) => ({ key: row[link.key], status: status === undefined ? null : row[status], reason: where === undefined ? null : row[where] })) });
   }
   return out;
+}
+
+/**
+ * The same for many rows at once, none of which comes back: the nightly
+ * deletion of what is past its time. Inside the caller's transaction, whose
+ * end undoes it when the rows stay after all.
+ */
+export async function releaseMany(db: Db, links: readonly ReleasedLink[], ids: readonly unknown[]): Promise<void> {
+  if (ids.length === 0) return;
+  for (const link of links) {
+    const status = link.status;
+    if (status !== undefined) {
+      const rows = (await db.selectFrom(link.outbox as never).select([link.key, status] as never).where(link.link as never, 'in', ids as never).execute()) as Row[];
+      const waiting = rows.filter((row) => row[status] === 'queued' || row[status] === 'held').map((row) => row[link.key]);
+      for (let at = 0; at < waiting.length; at += KEYS_AT_ONCE) {
+        await db
+          .updateTable(link.outbox as never)
+          .set(skippedAs(link, status) as never)
+          .where(link.key as never, 'in', waiting.slice(at, at + KEYS_AT_ONCE) as never)
+          .execute();
+      }
+    }
+    await db.updateTable(link.outbox as never).set({ [link.link]: null } as never).where(link.link as never, 'in', ids as never).execute();
+  }
 }
 
 /** Put back what a release changed: the row did not go after all. */

@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: MIT
+/**
+ * A class that deletes, when other rows name the ones that are due, through a
+ * real install on every engine. App tables' links have no delete action, so
+ * the database refuses a row while anything points at it:
+ *  - a link that may be empty lets go of the row (a mail in the app's own
+ *    message table, another record), and nobody is mailed or told because of it;
+ *  - rows of the same class go before the row they hang on, whatever order the
+ *    app lists them in;
+ *  - a row another record really needs stays, alone: every other one goes, and
+ *    the one that stays is counted and said.
+ */
+import { WORD_FLOORS } from '@adminium/manifest';
+import { holdsRepo, sweepRunsRepo } from '@adminium/meta';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { RETENTION_GC_SCHEDULE_NAME } from '../src/compose.js';
+import { STAYS_NOTICE } from '../src/retention/stays.js';
+import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
+
+const id = { ref: 'id', type: 'int', role: 'pk' };
+const text = (ref: string, nullable = true) => ({ ref, type: 'text', maxLength: 120, nullable });
+const date = (ref: string) => ({ ref, type: 'date', nullable: true });
+const at = (ref: string) => ({ ref, type: 'timestamptz', nullable: true });
+const fk = (ref: string, references: string, nullable = false) => ({ ref, type: 'fk', references, nullable });
+
+const cls = (key: string, tables: string[], from: string[] = ['on_day']) => ({
+  key,
+  label: { 'en-US': key[0]!.toUpperCase() + key.slice(1) },
+  tables,
+  person: Object.fromEntries(tables.map((table) => [table, 'person_id'])),
+  keep: { n: 1, unit: 'years', from },
+  then: 'delete',
+});
+
+const app = (): Record<string, unknown> => ({
+  kind: 'app',
+  manifestVersion: 1,
+  key: 'linkapp',
+  name: 'Studio',
+  version: '1.0.0',
+  publisher: { id: 'local', name: 'Made here' },
+  license: 'MIT',
+  description: { key: 'd', fallback: 'Studio.' },
+  categories: ['operations'],
+  compatibility: { minAdminiumVersion: WORD_FLOORS['app.recordClasses'] },
+  requiredSchema: {
+    prefixed: true,
+    tables: [
+      { ref: 'people', keyField: 'name', columns: [id, text('name', false), text('email')] },
+      // Named by a mail and by a note, whose links may be empty.
+      { ref: 'waiting', columns: [id, fk('person_id', 'people'), date('on_day')] },
+      { ref: 'remarks', columns: [id, fk('waiting_id', 'waiting', true), text('body')] },
+      // Listed before the rows that hang on it; a post may answer a post.
+      { ref: 'posts', columns: [id, fk('person_id', 'people'), fk('parent_id', 'posts', true), date('on_day')] },
+      { ref: 'reports', columns: [id, fk('person_id', 'people'), fk('post_id', 'posts'), date('on_day')] },
+      // Held by its lines, which no class names.
+      { ref: 'orders', columns: [id, fk('person_id', 'people'), date('on_day')] },
+      { ref: 'order_lines', label: { 'en-US': 'Order line' }, labelPlural: { 'en-US': 'Order lines' }, columns: [id, fk('order_id', 'orders'), text('title')] },
+      // Counted from its visit's day: without the link it would never be due.
+      { ref: 'visits', columns: [id, fk('person_id', 'people'), date('on_day')] },
+      { ref: 'visit_notes', columns: [id, fk('person_id', 'people'), fk('visit_id', 'visits', true), text('body')] },
+      {
+        ref: 'outbox',
+        columns: [id, { ref: 'kind', type: 'enum', enum: ['free'] }, { ref: 'status', type: 'enum', enum: ['queued', 'held', 'sent', 'failed', 'skipped'], default: 'queued' }, text('to_address'), at('due_at'), at('sent_at'), text('error'), text('skip_reason'), fk('waiting_id', 'waiting', true), fk('person_id', 'people', true)],
+      },
+    ],
+  },
+  outbox: {
+    table: 'outbox',
+    columns: { kind: 'kind', status: 'status', to: 'to_address', due: 'due_at', sentAt: 'sent_at', error: 'error', skipReason: 'skip_reason' },
+    links: { waiting: 'waiting_id' },
+    recipient: { via: 'person_id', table: 'people', email: 'email', name: 'name' },
+    kinds: { free: 'linkapp-free' },
+    classes: { free: 'service' },
+  },
+  emailTemplates: [{ key: 'linkapp-free', name: 'A free place', locales: { 'en-US': { subject: 'A free place', blocks: [{ block: 'email.text', data: { text: 'Hello.' } }] } } }],
+  recordClasses: [cls('waiting', ['waiting']), cls('talk', ['posts', 'reports']), cls('orders', ['orders']), cls('visits', ['visits']), cls('visit-notes', ['visit_notes'], ['visit_id', 'on_day'])],
+  roles: [{ key: 'clerk', name: 'Clerk', permissions: ['table:@people:read', 'page:@link-people:view'] }],
+  pages: [{ ref: 'link-people', template: 'page-crud', title: { key: 't', fallback: 'People' }, nav: { group: 'records', icon: 'list', order: 1 }, bindings: { rows: 'people' } }],
+  frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
+});
+
+const OLD = '2020-01-01';
+const NEW = '2999-01-01';
+
+for (const [dialect, reachable] of LEGS) {
+  describe.skipIf(!reachable)(`rows of a record class other rows name [${dialect}]`, () => {
+    let s: WholeServer;
+    let ada: number;
+    const quoted = (ref: string) => {
+      const [schema, bare] = [s.t(ref).split('.')[0]!, s.t(ref).split('.').pop()!];
+      return dialect === 'postgres' ? `"${schema}"."${bare}"` : bare;
+    };
+    const all = (ref: string) => s.rows(`SELECT * FROM ${quoted(ref)} ORDER BY id`);
+    const ids = async (ref: string) => (await all(ref)).map((row) => Number(row['id']));
+    const add = async (ref: string, values: Record<string, unknown>): Promise<number> => {
+      const res = await s.make('owner', ref, values);
+      expect(said(res), res.body).toBe('ok');
+      return Number((res.json() as { data: { id: unknown } }).data.id);
+    };
+    const mail = async (status: string, waiting: number): Promise<void> => {
+      await s.rows(`INSERT INTO ${quoted('outbox')} (kind, status, to_address, waiting_id, person_id) VALUES ('free', '${status}', 'ada@link.test', ${String(waiting)}, ${String(ada)})`);
+    };
+    const night = async () => {
+      await s.scheduler.trigger(RETENTION_GC_SCHEDULE_NAME);
+      return (await sweepRunsRepo(s.meta).latest())!;
+    };
+    const name = (key: string) => `${s.connectionId}/linkapp/${key}`;
+    /** What Record keeping says of a class's rows that had to stay. */
+    const shown = async (key: string): Promise<unknown> => {
+      const res = await s.get('owner', '/api/v1/privacy/records/classes');
+      expect(said(res), res.body).toBe('ok');
+      const { apps } = (res.json() as { data: { apps: { app: string; classes: { key: string; stays: unknown }[] }[] } }).data;
+      return apps.find((one) => one.app === 'linkapp')!.classes.find((one) => one.key === key)!.stays;
+    };
+    const told = async (): Promise<unknown[]> =>
+      (await s.meta.db.selectFrom('adminium_notifications').select(['title', 'body']).where('kind', '=', STAYS_NOTICE).orderBy('id').execute()).filter((row) => row.title.startsWith('Orders')).map((row) => [row.title, row.body]);
+
+    beforeAll(async () => {
+      s = await wholeServer(dialect, app(), {});
+      ada = await add('people', { name: 'Ada', email: 'ada@link.test' });
+    }, 180_000);
+    afterAll(async () => {
+      await s?.close();
+    });
+
+    it('deletes a row a mail or another record names by a link that may be empty', async () => {
+      const mailed = await add('waiting', { person_id: ada, on_day: OLD });
+      const plain = await add('waiting', { person_id: ada, on_day: OLD });
+      const young = await add('waiting', { person_id: ada, on_day: NEW });
+      await mail('sent', mailed);
+      await mail('queued', mailed);
+      await mail('sent', young);
+      await add('remarks', { waiting_id: mailed, body: 'Asked twice' });
+      const run = await night();
+      expect(run.classes[name('waiting')]).toEqual({ action: 'delete', count: 2, failed: false });
+      expect(await ids('waiting')).toEqual([young]);
+      expect([mailed, plain]).not.toContain(young);
+      const mails = await all('outbox');
+      expect(mails.map((row) => [row['status'], row['waiting_id'] === null ? null : Number(row['waiting_id'])])).toEqual([
+        ['sent', null],
+        // Nobody is written to about a row that is gone.
+        ['skipped', null],
+        ['sent', young],
+      ]);
+      // Nor is the emptied link anybody's change: the record that lost it has only the line of its making.
+      const history = await s.meta.db.selectFrom('adminium_audit_log').select('action').where('entityTable', 'like', '%remarks').execute();
+      expect(history.map((row) => row.action)).toEqual(['record.create']);
+      expect((await all('remarks')).map((row) => [row['waiting_id'], row['body']])).toEqual([[null, 'Asked twice']]);
+    });
+
+    it('deletes the rows that hang on a row of the same class first, whatever the app lists first', async () => {
+      const asked = await add('posts', { person_id: ada, on_day: OLD });
+      const answer = await add('posts', { person_id: ada, parent_id: asked, on_day: OLD });
+      const late = await add('posts', { person_id: ada, parent_id: asked, on_day: NEW });
+      await add('reports', { person_id: ada, post_id: answer, on_day: OLD });
+      const run = await night();
+      expect(run.classes[name('talk')]).toEqual({ action: 'delete', count: 3, failed: false });
+      expect((await all('posts')).map((row) => [Number(row['id']), row['parent_id']])).toEqual([[late, null]]);
+      expect(await ids('reports')).toEqual([]);
+    });
+
+    it('leaves only the row another record needs, says so on Record keeping, and tells it once', async () => {
+      const first = await add('orders', { person_id: ada, on_day: OLD });
+      const line = await add('order_lines', { order_id: first, title: 'Mat' });
+      for (let n = 0; n < 5; n += 1) await add('orders', { person_id: ada, on_day: OLD });
+      const run = await night();
+      expect(await ids('orders')).toEqual([first]);
+      expect(await ids('order_lines')).toEqual([line]);
+      // Nothing failed: what could go went, and is counted.
+      expect(run.state).toBe('ran');
+      expect(run.classes[name('orders')]).toEqual({ action: 'delete', count: 5, failed: false });
+      expect(await shown('orders')).toEqual({ rows: 1, by: ['Order lines'] });
+      expect(await shown('waiting')).toBeNull();
+      expect(await told()).toEqual([['Orders: 1 row could not be deleted', expect.stringContaining('other records still need them (Order lines)')]]);
+      const audited = await s.meta.db.selectFrom('adminium_audit_log').select('changes').where('action', '=', 'privacy.records.swept').execute();
+      expect(audited.map((row) => JSON.stringify(row.changes)).filter((line) => line.includes('orders'))).toHaveLength(1);
+
+      // The next night says nothing more.
+      await night();
+      expect(await told()).toHaveLength(1);
+      // The record that needed it is gone: so is the row, and what was said.
+      await s.rows(`DELETE FROM ${quoted('order_lines')}`);
+      expect((await night()).classes[name('orders')]?.count).toBe(1);
+      expect(await ids('orders')).toEqual([]);
+      expect(await shown('orders')).toBeNull();
+    });
+
+    it('waits for a row of its own class that is not due yet, and says nothing of it', async () => {
+      const post = await add('posts', { person_id: ada, on_day: OLD });
+      const report = await add('reports', { person_id: ada, post_id: post, on_day: NEW });
+      expect((await night()).classes[name('talk')]).toEqual({ action: 'delete', count: 0, failed: false });
+      expect(await ids('posts')).toContain(post);
+      expect(await shown('talk')).toBeNull();
+      // One with no day at all never goes, so the row it hangs on would stay for ever unseen.
+      await s.rows(`UPDATE ${quoted('reports')} SET on_day = NULL WHERE id = ${String(report)}`);
+      await night();
+      expect(await shown('talk')).toEqual({ rows: 1, by: ['reports'] });
+      await s.rows(`UPDATE ${quoted('reports')} SET on_day = '${OLD}' WHERE id = ${String(report)}`);
+      expect((await night()).classes[name('talk')]?.count).toBe(2);
+      expect(await shown('talk')).toBeNull();
+    });
+
+    it('never empties a link a class counts its period along', async () => {
+      const visit = await add('visits', { person_id: ada, on_day: OLD });
+      const note = await add('visit_notes', { person_id: ada, visit_id: visit, body: 'Knee' });
+      // The visit's class comes first; its note is due through it, and both go: the note first, in its own class, then the visit.
+      const run = await night();
+      expect(run.classes[name('visits')]?.count).toBe(0);
+      expect(run.classes[name('visit-notes')]?.count).toBe(1);
+      expect(await ids('visit_notes')).not.toContain(note);
+      expect((await night()).classes[name('visits')]?.count).toBe(1);
+      expect(await ids('visits')).toEqual([]);
+    });
+
+    it('keeps a row a held person\'s row names, without a word, until the hold is lifted', async () => {
+      const bo = await add('people', { name: 'Bo', email: 'bo@link.test' });
+      const asked = await add('posts', { person_id: ada, on_day: OLD });
+      const answer = await add('posts', { person_id: bo, parent_id: asked, on_day: OLD });
+      const hold = await holdsRepo(s.meta).place({ connectionId: s.connectionId, appKey: 'linkapp', personTable: s.t('people'), personKey: String(bo), reason: 'A claim', placedBy: 'usr_owner' });
+      expect((await night()).classes[name('talk')]).toEqual({ action: 'delete', count: 0, failed: false });
+      expect((await all('posts')).filter((row) => Number(row['id']) === answer).map((row) => Number(row['parent_id']))).toEqual([asked]);
+      expect(await shown('talk')).toBeNull();
+      await holdsRepo(s.meta).lift(hold.id, 'usr_owner');
+      expect((await night()).classes[name('talk')]?.count).toBe(2);
+    });
+
+    it.skipIf(dialect !== 'sqlite')('goes on past a row that fails, and still says what went', async () => {
+      const kept = await add('orders', { person_id: ada, on_day: OLD });
+      for (let n = 0; n < 3; n += 1) await add('orders', { person_id: ada, on_day: OLD });
+      await s.rows(`CREATE TRIGGER stuck BEFORE DELETE ON ${quoted('orders')} WHEN old.id = ${String(kept)} BEGIN SELECT RAISE(ABORT, 'not this one'); END`);
+      const lines = () => s.meta.db.selectFrom('adminium_audit_log').select('changes').where('action', '=', 'privacy.records.swept').execute();
+      const before = (await lines()).length;
+      const run = await night();
+      expect(run.state).toBe('partial');
+      expect(run.classes[name('orders')]).toEqual({ action: 'delete', count: 3, failed: true });
+      expect(await ids('orders')).toEqual([kept]);
+      expect(await lines()).toHaveLength(before + 1);
+      await s.rows('DROP TRIGGER stuck');
+      expect((await night()).classes[name('orders')]).toEqual({ action: 'delete', count: 1, failed: false });
+    });
+
+    it('takes years of rows in one night, more than a page of them, past the ones that stay', async () => {
+      const bare = quoted('orders');
+      const rows = Array.from({ length: 1_250 }, () => `(${String(ada)}, '${OLD}')`).join(', ');
+      await s.rows(`INSERT INTO ${bare} (person_id, on_day) VALUES ${rows}`);
+      const every = await ids('orders');
+      const stay = [every[0]!, every[600]!, every[1_249]!];
+      for (const one of stay) await s.rows(`INSERT INTO ${quoted('order_lines')} (order_id, title) VALUES (${String(one)}, 'Mat')`);
+      expect((await night()).classes[name('orders')]).toEqual({ action: 'delete', count: 1_247, failed: false });
+      expect(await ids('orders')).toEqual(stay);
+      expect(await shown('orders')).toEqual({ rows: 3, by: ['Order lines'] });
+    });
+  });
+}

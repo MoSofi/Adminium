@@ -66,6 +66,7 @@ import { printOf, waitingUntil } from '../../retention/counted-first.js';
 import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
 import { refreshHoldKeys } from '../../retention/holds.js';
 import { classFigures, sweepRecordClasses, type ClassSweepDeps } from '../../retention/record-classes.js';
+import { stayingRows } from '../../retention/stays.js';
 import { onSpecialRows } from '../../special/rows.js';
 import { resolveTableRef, tableRefIndex } from '../../apps/table-ref.js';
 import { registerRecordsStatement } from './records-statement.js';
@@ -78,6 +79,8 @@ export interface RecordKeepingDeps {
   sweepCron: string;
   /** The leave engine's step for a `bundle` class, as the nightly sweep runs it. */
   bundle?: ClassSweepDeps['bundle'];
+  /** The message links that let go of a row as it goes, as the nightly sweep reads them. */
+  releases?: ClassSweepDeps['releases'];
 }
 
 const CONFIDENTIAL = 'A confidential document';
@@ -136,6 +139,8 @@ const classesReply = z.object({
             logged: z.boolean(),
             /** It only counts for now: the first day it deletes, how many rows would go, and why it waits. */
             waits: z.object({ from: z.string(), rows: z.number(), why: z.enum(['new', 'import', 'many']) }).nullable(),
+            /** Rows past their time the last sweep had to leave: other records need them, and which. */
+            stays: z.object({ rows: z.number(), by: z.array(z.string()) }).nullable(),
           }),
         ),
       }),
@@ -277,16 +282,20 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       const settings = settingsRepo(meta);
       const periods = new Map((await recordPeriodsRepo(meta).list()).map((one) => [`${one.connectionId}/${one.appKey}/${one.classKey}`, one]));
       const apps = [];
+      const staying = await stayingRows(meta);
       const locale = await recipientLocale(meta, request.apiKeyPrincipal != null ? null : ((request as unknown as { user?: { id?: string } }).user?.id ?? null));
       for (const one of await classApps()) {
         const edits = await labelEdits(meta, packageScope('app', one.app), one.install, locale);
         const classes = [];
+        const refOf = new Map(Object.entries(await appTablesRepo(meta).realNames(one.connectionId, one.app)).map(([ref, real]) => [bareName(real), ref]));
+        const nameOf = (table: string): string => countLabel(one.tables.find((words) => words.ref === refOf.get(bareName(table))), null, locale, edits) ?? refOf.get(bareName(table)) ?? bareName(table);
         for (const entry of one.classes) {
           const changed = periods.get(`${one.connectionId}/${one.app}/${entry.key}`);
           const keep = changed === undefined ? { n: entry.keep.n, unit: entry.keep.unit } : { n: changed.n, unit: changed.unit };
           // A database that cannot be read leaves its figures out, and the periods still show.
           const figures = await classFigures({ meta, crypto, manager, log: request.log }, one.connectionId, one.app, entry, keep).catch(() => ({ tables: [], firstDue: null, logged: false }));
           const waits = entry.keep.while === undefined ? null : await waitingUntil(meta, `${one.connectionId}/${one.app}/${entry.key}`, printOf(one.id, entry, keep), at);
+          const stays = staying[`${one.connectionId}/${one.app}/${entry.key}`];
           classes.push({
             key: entry.key,
             label: entry.label,
@@ -301,6 +310,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
             counts: figures.tables.map((count) => ({ ...count, label: countLabel(one.tables.find((table) => table.ref === count.ref), count.rows, locale, edits) ?? count.label })),
             firstDue: waits?.from ?? figures.firstDue,
             waits,
+            stays: stays === undefined ? null : { rows: stays.rows, by: stays.by.map(nameOf) },
             logged: figures.logged,
           });
         }
@@ -726,7 +736,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       } catch {
         throw new AppError(503, 'HOLDS_UNREADABLE', 'The people on hold could not be read, so nothing was deleted. Try again in a moment.');
       }
-      const again = await sweepRecordClasses({ meta, crypto, manager, log: request.log, bundle: deps.bundle }, at, held, failed);
+      const again = await sweepRecordClasses({ meta, crypto, manager, log: request.log, bundle: deps.bundle, releases: deps.releases }, at, held, failed);
       const classes = { ...last.classes, ...again };
       const state = Object.values(classes).some((one) => one.failed) ? ('partial' as const) : ('ran' as const);
       await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: app.rbac.now(), state, classes });

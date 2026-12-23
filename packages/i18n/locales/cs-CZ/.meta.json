@@ -26467,6 +26467,14 @@
     "status": "mt",
     "srcHash": "ce5ff5ca329f"
   },
+  "email.recordClass.staysBody": {
+    "status": "mt",
+    "srcHash": "3f1c8a4406a4"
+  },
+  "email.recordClass.staysTitle": {
+    "status": "mt",
+    "srcHash": "88a8902798b0"
+  },
   "email.rows.codes": {
     "status": "mt",
     "srcHash": "199993be9fef"
@@ -51886,6 +51894,14 @@
   "studio.privacy.records.signInsWhat": {
     "status": "mt",
     "srcHash": "c12bd5c5fddd"
+  },
+  "studio.privacy.records.staysBehind": {
+    "status": "mt",
+    "srcHash": "73712809aefb"
+  },
+  "studio.privacy.records.staysBehindBy": {
+    "status": "mt",
+    "srcHash": "37bc2e73c2a5"
   },
   "studio.privacy.records.subtitle": {
     "status": "mt",

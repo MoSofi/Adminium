@@ -6279,7 +6279,9 @@
       "whatCount": "{count, plural, one {# Zeile für einen Ablaufhinweis gezählt} other {# Zeilen für einen Ablaufhinweis gezählt}}",
       "whoOpened": "Wer geöffnet hat",
       "years": "{count, plural, one {# Jahr} other {# Jahre}}",
-      "countedOnly": "Bis {day} wird nur gezählt: {count, plural, =0 {Keine Zeile würde} one {# Zeile würde} other {# Zeilen würden}} gelöscht. Vorher wird nichts gelöscht. Wenn das nicht stimmt, längere Frist einstellen."
+      "countedOnly": "Bis {day} wird nur gezählt: {count, plural, =0 {Keine Zeile würde} one {# Zeile würde} other {# Zeilen würden}} gelöscht. Vorher wird nichts gelöscht. Wenn das nicht stimmt, längere Frist einstellen.",
+      "staysBehind": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Frist abgelaufen, löschen geht aber nicht: Andere Datensätze brauchen sie noch.",
+      "staysBehindBy": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Frist abgelaufen, löschen geht aber nicht: Andere Datensätze brauchen sie noch ({tables})."
     },
     "phone": {
       "q": "Telefonnummer",

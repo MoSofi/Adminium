@@ -1623,6 +1623,8 @@
   },
   "recordClass": {
     "countedTitle": "{name}: rækker slettes fra {day}",
-    "countedBody": "{count, plural, one {# række handler} other {# rækker handler}} om personer, der ifølge dine data ikke har noget tilbage. Fra {day} slettes de for altid, uden kopi. Hvis det er forkert, så tilføj det, der mangler, eller gem dem længere under ”Registrering” inden da."
+    "countedBody": "{count, plural, one {# række handler} other {# rækker handler}} om personer, der ifølge dine data ikke har noget tilbage. Fra {day} slettes de for altid, uden kopi. Hvis det er forkert, så tilføj det, der mangler, eller gem dem længere under ”Registrering” inden da.",
+    "staysTitle": "{name}: {count, plural, one {# række} other {# rækker}} kunne ikke slettes",
+    "staysBody": "{count, plural, one {# række har} other {# rækker har}} overskredet den tid, du gemmer dem, men andre poster har stadig brug for dem{named, select, yes { ({tables})} other {}}. De bliver, indtil de poster er væk. Alt andet, der skulle slettes, er slettet. Antallet står under ”Registrering”."
   }
 }

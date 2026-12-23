@@ -202,6 +202,30 @@ describe('the sweep', () => {
     expect(lines[0]!.textContent).toMatch(/Only counted until .*2032: 12 rows would go/);
   });
 
+  it('says how many rows had to stay, and which records need them', async () => {
+    actions = ['privacy.records'];
+    classes = base();
+    classes.apps[0]!.classes = [{ ...letters, stays: { rows: 3, by: ['Order lines', 'Refunds'] } }, { ...letters, key: 'other', stays: null }];
+    await renderPage();
+    const lines = await screen.findAllByTestId('record-class-stays');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toBe('3 rows are past their time but can’t be deleted: other records still need them (Order lines, Refunds).');
+  });
+
+  it('names a failed class of closed years too, and says what a class deleted before it failed', async () => {
+    actions = ['privacy.records'];
+    classes = base();
+    classes.apps[0]!.classes = [letters, { ...letters, key: 'time-off', label: { 'en-US': 'Time off records' }, then: 'bundle' }];
+    sweep = { state: 'partial', at: NEXT - 86_400_000, reason: null, classes: { 'conn_1/people/letters': { action: 'delete', count: 4, failed: true }, 'conn_1/people/time-off': { action: 'bundle', count: 0, failed: true } } };
+    await renderPage();
+    expect(await screen.findByText('2 failed')).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'See what was deleted' }));
+    expect(screen.getByRole('alert').textContent).toContain('Confidential documents, Time off records');
+    const [first, second] = within(screen.getByRole('list', { name: 'What the sweep did, by record class' })).getAllByRole('listitem');
+    expect(first!.textContent).toMatch(/Deleted4$/);
+    expect(second!.textContent).toMatch(/Not deleted0$/);
+  });
+
   it('never reads a night it did not run as nothing failed', async () => {
     actions = ['privacy.records'];
     sweep = { state: 'did-not-run', at: NEXT - 86_400_000, reason: 'hold-keys', classes: {} };

@@ -1633,6 +1633,8 @@ export default {
   },
   "recordClass": {
     "countedTitle": "{name}：自{day}起将删除记录",
-    "countedBody": "根据您的数据，有 {count, plural, other {# 行}}涉及已没有任何有效项目的人员。自{day}起将永久删除，不留副本。如果不对，请在此之前补全缺少的数据，或在“记录保管”中延长保留期限。"
+    "countedBody": "根据您的数据，有 {count, plural, other {# 行}}涉及已没有任何有效项目的人员。自{day}起将永久删除，不留副本。如果不对，请在此之前补全缺少的数据，或在“记录保管”中延长保留期限。",
+    "staysTitle": "{name}：有 {count, plural, other {# 行}}无法删除",
+    "staysBody": "有 {count, plural, other {# 行}}已超过保留期限，但其他记录仍需要它们{named, select, yes {（{tables}）} other {}}。在那些记录消失之前，它们会保留。其他到期的内容都已删除。数量可在“记录保管”中查看。"
   }
 } as const;

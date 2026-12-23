@@ -97,6 +97,23 @@ const recordClassStartSchema = z.object({
 export type RecordClassStart = z.infer<typeof recordClassStartSchema>;
 
 /**
+ * `retention.recordClassStays`: for each record class, the rows past their
+ * time that the last nightly pass had to leave because another record needs
+ * them, said once to whoever looks after privacy (`retention/stays.ts` in the
+ * server). A class with none has no entry.
+ */
+const recordClassStaysSchema = z.object({
+  /** The install, the class and the period this was said for. */
+  print: z.string(),
+  /** When it was said. */
+  since: z.number(),
+  rows: z.number().int(),
+  /** The tables of the records that need them, as the database names them. */
+  by: z.array(z.string()),
+});
+export type RecordClassStays = z.infer<typeof recordClassStaysSchema>;
+
+/**
  * `llm.yoursAssist`. `undo` is the apply's before-image (`ApplyUndo` in the
  * server): ids and the rows an apply replaced, kept as JSON.
  */
@@ -686,6 +703,7 @@ export const SETTINGS_REGISTRY = {
   'retention.readLogDays': def(z.number().int().min(365).max(3650), 730, 'Read log retention in days'),
   // Written only by the nightly pass. Never portable: another server has counted nothing yet.
   'retention.recordClassStarts': def<Record<string, RecordClassStart>>(z.record(z.string(), recordClassStartSchema), {}, 'What the nightly pass said each record class will delete, and from when'),
+  'retention.recordClassStays': def<Record<string, RecordClassStays>>(z.record(z.string(), recordClassStaysSchema), {}, 'The rows past their time the nightly pass had to leave, by record class, and since when that was said.'),
   'retention.exportsDays': def(z.number().int().min(1).max(365), 30, 'Export artifact retention in days', P),
   'retention.webhookDeliveriesDays': def(z.number().int().min(1), 30, 'Webhook delivery log retention in days', P),
   'retention.automationRunsDays': def(z.number().int().min(1), 90, 'Automation run retention in days', P),

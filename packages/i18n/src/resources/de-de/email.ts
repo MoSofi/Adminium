@@ -1633,6 +1633,8 @@ export default {
   },
   "recordClass": {
     "countedTitle": "{name}: Ab {day} werden Zeilen gelöscht",
-    "countedBody": "{count, plural, one {# Zeile betrifft} other {# Zeilen betreffen}} Personen, für die laut Ihren Daten nichts mehr läuft. Ab {day} werden sie endgültig gelöscht, ohne Kopie. Wenn das nicht stimmt, tragen Sie vorher nach, was fehlt, oder stellen Sie unter „Aufbewahrung“ eine längere Frist ein."
+    "countedBody": "{count, plural, one {# Zeile betrifft} other {# Zeilen betreffen}} Personen, für die laut Ihren Daten nichts mehr läuft. Ab {day} werden sie endgültig gelöscht, ohne Kopie. Wenn das nicht stimmt, tragen Sie vorher nach, was fehlt, oder stellen Sie unter „Aufbewahrung“ eine längere Frist ein.",
+    "staysTitle": "{name}: {count, plural, one {# Zeile konnte} other {# Zeilen konnten}} nicht gelöscht werden",
+    "staysBody": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Aufbewahrungsfrist abgelaufen, aber andere Datensätze brauchen sie noch{named, select, yes { ({tables})} other {}}. Sie bleiben, bis es diese Datensätze nicht mehr gibt. Alles andere, was fällig war, wurde gelöscht. Die Anzahl steht unter „Aufbewahrung“."
   }
 } as const;
