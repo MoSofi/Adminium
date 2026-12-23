@@ -169,6 +169,9 @@ async function runImport(
   const heard = deps.outbox !== undefined && (await deps.outbox.hearsCreates(row.connectionId, table.id));
   /** SQLite hands out the number of a deleted row again: a new line of a table that posts is read back too, so an old receipt under its key is set aside. */
   const reused = dialect === 'sqlite' && postingScope(tableRulesFor(writeTarget)) !== null;
+  /** The rows whose number is known: read back, or brought by the file itself. Any other was given one nobody had. */
+  const startsNew = (target: typeof writeTarget, rows: readonly Row[], before?: number): Promise<void> =>
+    writes.startsNew(target, rows.filter((row) => table.primaryKey.every((column) => row[column] !== null && row[column] !== undefined)), before);
   const told = async (stored: Row | undefined): Promise<void> => {
     if (!heard || stored === undefined || deps.outbox === undefined) return;
     const pk = Object.fromEntries(table.primaryKey.map((column) => [column, stored[column]]));
@@ -246,6 +249,7 @@ async function runImport(
             table,
             good.map((entry) => entry.values),
           );
+          await startsNew({ ...writeTarget, db: tdb }, good.map((entry) => entry.values));
         });
         written = true;
       } catch {
@@ -333,7 +337,7 @@ async function runImport(
       const began = Date.now();
       const stored = heard || reused ? await insertRow(db, dialect, table, current) : (await insertRows(db, dialect, table, [current]), undefined);
       inserted += 1;
-      if (stored !== undefined) await writes.startsNew(writeTarget, [stored], began);
+      await startsNew(writeTarget, [stored ?? current], began);
       await writes.settle('create', writeTarget, [{ record: stored ?? current, before: null }]);
       await told(stored);
     } catch (error) {

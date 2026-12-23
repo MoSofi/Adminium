@@ -104,15 +104,13 @@ export async function setAsideForDropped(db: Db, dialect: Dialect, view: Snapsho
  */
 export async function setAsideForNew(db: Db, dialect: Dialect, view: SnapshotView, made: { ref: string; keys: readonly string[]; lines: boolean }, before?: number): Promise<number> {
   let count = 0;
-  // By the line there is no index to go by, and only SQLite gives a line's number again by itself.
-  const lines = made.lines && dialect === 'sqlite';
   for (const receipts of receiptTablesOf(view)) {
     const bound = before === undefined ? undefined : bindWriteValue(receipts.columns.get('at')!, new Date(before).toISOString(), dialect);
     for (let i = 0; i < made.keys.length; i += STEP) {
       const keys = made.keys.slice(i, i + STEP);
       const where: Where = (eb) =>
         eb.and([
-          eb.or([eb.and([eb(sql.ref('source_table'), '=', made.ref), eb(sql.ref('source_row'), 'in', keys)]), ...(lines ? [eb.and([eb(sql.ref('line_table'), '=', made.ref), eb(sql.ref('source_line'), 'in', keys)])] : [])]),
+          eb.or([eb.and([eb(sql.ref('source_table'), '=', made.ref), eb(sql.ref('source_row'), 'in', keys)]), ...(made.lines ? [eb.and([eb(sql.ref('line_table'), '=', made.ref), eb(sql.ref('source_line'), 'in', keys)])] : [])]),
           ...(bound === undefined ? [] : [eb(sql.ref('at'), '<', bound)]),
         ]);
       if (await anyOf(db, receipts, where)) count += await setAside(db, dialect, receipts, where);
@@ -144,6 +142,10 @@ export const OLD_RECEIPTS_ACTION = 'ledger.receipts-set-aside';
 const UNINSTALLED = 'app.uninstalled';
 const INSTALLED = 'app.installed';
 
+/** What an audit entry says the thing was afterwards. */
+const afterOf = (changes: unknown): Record<string, unknown> | undefined => (typeof changes === 'string' ? (JSON.parse(changes) as { after?: Record<string, unknown> } | null) : (changes as { after?: Record<string, unknown> } | null))?.after;
+const namesOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
 /**
  * What was dropped before receipts were set aside with it. Only what is known
  * for sure: the audit log says which tables an uninstall dropped, and when; a
@@ -170,10 +172,10 @@ export async function lookForOldReceipts(deps: OldReceiptsDeps, connectionId: st
   const stayed = new Set<string>();
   const entries = await deps.meta.db.selectFrom('adminium_audit_log').select(['action', 'createdAt', 'changes']).where('action', 'in', [UNINSTALLED, INSTALLED]).orderBy('createdAt').orderBy('id').execute();
   for (const entry of entries) {
-    const after = (typeof entry.changes === 'string' ? (JSON.parse(entry.changes) as { after?: Record<string, unknown> }) : (entry.changes as { after?: Record<string, unknown> } | null))?.after;
+    const after = afterOf(entry.changes);
     const key = after?.['key'];
     if (typeof key !== 'string' || elsewhere.has(key)) continue;
-    const names = (value: unknown): Set<unknown> => new Set(Array.isArray(value) ? value : []);
+    const names = (value: unknown): Set<unknown> => new Set(namesOf(value));
     const [gone, kept, found] = [names(after?.['dropped']), names((after?.['kept'] as { tables?: unknown } | undefined)?.tables), entry.action === INSTALLED ? names(after?.['reused']) : new Set<unknown>()];
     for (const record of mine) {
       if (record.appKey !== key) continue;
@@ -203,8 +205,8 @@ export async function lookForOldReceipts(deps: OldReceiptsDeps, connectionId: st
     }
   }
   const told = await deps.meta.db.selectFrom('adminium_audit_log').select('changes').where('action', '=', OLD_RECEIPTS_ACTION).where('connectionId', '=', connectionId).execute();
-  const said = JSON.stringify(told.map((entry) => entry.changes));
-  const fresh = unsure.filter((ref) => !said.includes(ref));
+  const said = new Set(told.flatMap((entry) => namesOf(afterOf(entry.changes)?.['unsure'])));
+  const fresh = unsure.filter((ref) => !said.has(ref));
   if (fresh.length > 0) deps.warn({ connectionId, tables: fresh }, 'these tables have receipts older than their app, and nothing says whether the tables are older too: left as they are');
   if (aside > 0 || fresh.length > 0) {
     await auditRepo(deps.meta).append({ actorKind: 'system', actorLabel: 'System', category: 'data', action: OLD_RECEIPTS_ACTION, connectionId, changes: { after: { setAside: aside, tables: [...dropped.keys()], unsure: fresh } } });
