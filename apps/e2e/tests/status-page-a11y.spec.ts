@@ -4,7 +4,8 @@
  * a repair on its way, one that was cancelled, and a link that opens nothing;
  * light and dark, desktop and phone, English and Arabic. And what a page asks:
  * an estimate still to answer, half answered, refused because it changed, and
- * answered.
+ * answered. And two readers of one link: the first one's answer moves the page
+ * on, the second one's comes too late.
  *
  * No server: the page and its files are read from the build, and its calls
  * are answered here. What the server says is pinned in its own suite
@@ -161,7 +162,7 @@ async function serve(page: Page, asked: string[]): Promise<void> {
       const { proof, language } = route.request().postDataJSON() as { proof: string; language: string };
       const newer = proof === 'ref.open';
       const booked = { label: say(language === 'ar-EG', 'Booked in', 'تم التسجيل'), state: 'done', at: null };
-      return route.fulfill({ json: { ok: !newer, why: newer ? 'newer' : null, page: asking(language === 'ar-EG', language, booked, newer ? 'newer' : 'answered') } });
+      return route.fulfill({ json: { ok: !newer, why: newer ? 'newer' : null, settled: true, page: asking(language === 'ar-EG', language, booked, newer ? 'newer' : 'answered') } });
     }
     if (url.pathname === '/x/status') return route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(DIST, 'x', 'index.html'), 'utf8') });
     return route.fulfill({ status: 404, body: '' });
@@ -306,4 +307,59 @@ test('a row’s status page, its cancelled one and a dead link: light and dark, 
   }
   expect(states).toBe(2 * 2 * 2 * 4);
   expect(failures.join('\n\n')).toBe('');
+});
+
+test('two people with the same page open: the first one’s answer is on the page at once, the second one’s is refused with it', async ({ browser }) => {
+  // One estimate, as the server holds it: the first press is taken, every later one finds it answered.
+  let answered = false;
+  const pressed: { choices: boolean[]; why: string | null }[] = [];
+  const now = (): unknown => {
+    const label = answered ? 'In work' : 'Waiting for your answer';
+    const page = asking(false, 'en-US', { label: 'Booked in', state: 'done', at: null }, answered ? 'answered' : 'newer') as { status: { steps: unknown[]; show: unknown[] } };
+    page.status.steps.push({ label, state: 'now', at: null });
+    page.status.show.push({ label: 'Agreed so far', value: { kind: 'money', value: answered ? '125.20' : '30.00', currency: 'EUR' } });
+    return page;
+  };
+  const reader = async (): Promise<Page> => {
+    const context = await browser.newContext({ locale: 'en-US', timezoneId: 'Europe/Berlin' });
+    const page = await context.newPage();
+    await serve(page, []);
+    await page.route(`${ORIGIN}/x/status/api/open`, (route) => route.fulfill({ json: now() }));
+    await page.route(`${ORIGIN}/x/status/api/answer`, (route) => {
+      const { choices } = route.request().postDataJSON() as { choices: boolean[] };
+      const why = answered ? 'answered' : null;
+      pressed.push({ choices, why });
+      answered = true;
+      return route.fulfill({ json: { ok: why === null, why, settled: true, page: now() } });
+    });
+    await page.goto(`${ORIGIN}/x/status?lang=en-US#${ASKED}`);
+    await expect(page.locator('[aria-current="step"]')).toContainText('Waiting for your answer');
+    await expect(page.locator('.x-status-show')).toContainText('€30.00');
+    return page;
+  };
+  const [first, second] = [await reader(), await reader()];
+  const answer = async (page: Page, brakes: 2 | 3): Promise<void> => {
+    await page.getByRole('radio').first().check({ force: true });
+    await page.getByRole('radio').nth(brakes).check({ force: true });
+    await page.locator('.x-status-send').click();
+  };
+  const stands = async (page: Page, title: string): Promise<void> => {
+    await expect(page.locator('.x-status-said h2')).toHaveText(title);
+    await expect(page.locator('[aria-current="step"]')).toContainText('In work');
+    await expect(page.getByText('Waiting for your answer')).toHaveCount(0);
+    await expect(page.locator('.x-status-show')).toContainText('€125.20');
+    await expect(page.locator('.x-status-answers li')).toHaveCount(2);
+    await expect(page.getByRole('radio')).toHaveCount(0);
+  };
+
+  await answer(first, 3);
+  await stands(first, 'Thank you');
+  // The other page is still as it was opened, and its reader says yes to everything.
+  await expect(second.getByRole('radio')).toHaveCount(4);
+  await answer(second, 2);
+  await stands(second, 'This was already answered');
+  await expect(second.locator('.x-status-said')).toContainText('The answer below is the one that counts.');
+  await expect(second.locator('.x-status-answers li').nth(1)).toContainText('You said no');
+  expect(pressed).toEqual([{ choices: [true, false], why: null }, { choices: [true, true], why: 'answered' }]);
+  for (const page of [first, second]) await page.context().close();
 });

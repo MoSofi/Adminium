@@ -61,6 +61,7 @@ import { createJobRegistry, registerNoopProgressHandler, type JobRegistry } from
 import { JobScheduler } from './scheduler.js';
 import { JobWorker } from './worker.js';
 import type { DemoBackground } from '../demo/background.js';
+import { currentVisitor } from '../demo/context.js';
 import { endedTrialHold } from '../trial/ended-jobs.js';
 
 export interface JobsAndRealtimeOptions {
@@ -197,6 +198,8 @@ export interface JobsAndRealtime {
   scheduler: JobScheduler;
   /** Programmatic enqueue for other plugins (`app.jobs.enqueue`). */
   enqueue(input: EnqueueJobInput): Promise<Job>;
+  /** Has the queue looked at now: a request waits a moment for what it queued. */
+  nudge(): void;
 }
 
 declare module 'fastify' {
@@ -366,6 +369,11 @@ export async function registerJobsAndRealtime(
     worker,
     scheduler,
     enqueue: async (input) => await jobs.enqueue(input),
+    nudge: () => {
+      const who = demo === undefined ? null : currentVisitor();
+      if (who == null) worker.nudge();
+      else demo?.wake(who);
+    },
   };
 
   if (!app.hasDecorator('jobs')) app.decorate('jobs', facade);

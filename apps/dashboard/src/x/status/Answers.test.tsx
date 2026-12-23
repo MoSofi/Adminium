@@ -116,7 +116,7 @@ describe('answering', () => {
     screen.getByText('€0.30');
     screen.getByText('includes €0.03 VAT');
     await pick(user, 'Chain', 'No');
-    replies['answer'] = [{ status: 200, body: { ok: true, why: null, page: page([DONE]) } }];
+    replies['answer'] = [{ status: 200, body: { ok: true, why: null, settled: true, page: page([DONE]) } }];
     await user.click(button);
     const thanks = await screen.findByRole('heading', { name: 'Thank you' });
     await waitFor(() => expect(document.activeElement).toBe(thanks));
@@ -185,17 +185,48 @@ describe('answering', () => {
     ['gone', 'There is nothing to answer any more', []],
   ] as const)('says that it is %s, and shows how it stands', async (why, title, cards) => {
     const user = await draw(page([CARD]));
-    replies['answer'] = [{ status: 200, body: { ok: false, why, page: page([...cards] as ClosedCard[]) } }];
+    replies['answer'] = [{ status: 200, body: { ok: false, why, settled: true, page: page([...cards] as ClosedCard[]) } }];
     await user.click(screen.getByRole('button', { name: 'Decline everything' }));
     await user.click(screen.getByRole('button', { name: 'Decline' }));
     await screen.findByRole('heading', { name: title });
     expect(screen.queryAllByRole('radio')).toEqual([]);
   });
 
+  it('says thank you together with the page as it stands after the answer', async () => {
+    const step = (state: string) => ({ title: 'Your visit', steps: [{ label: state, state: 'now', at: null }], show: [], lines: null });
+    const user = await draw(page([CARD], { status: step('Waiting for your answer') }));
+    replies['answer'] = [{ status: 200, body: { ok: true, why: null, settled: true, page: page([DONE], { status: step('In work') }) } }];
+    const torn: string[] = [];
+    const watch = new MutationObserver(() => {
+      if (screen.queryByRole('heading', { name: 'Thank you' }) !== null && screen.queryByText('Waiting for your answer') !== null) torn.push(document.body.textContent ?? '');
+    });
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    await user.click(screen.getByRole('button', { name: 'Decline everything' }));
+    await user.click(screen.getByRole('button', { name: 'Decline' }));
+    await screen.findByRole('heading', { name: 'Thank you' });
+    watch.disconnect();
+    screen.getByText('In work');
+    expect(torn).toEqual([]);
+    expect(of('open')).toHaveLength(1);
+  });
+
+  it('reads again by itself where the business is still at work on the answer, and keeps saying thank you', async () => {
+    const step = (state: string) => ({ title: 'Your visit', steps: [{ label: state, state: 'now', at: null }], show: [], lines: null });
+    const user = await draw(page([CARD], { status: step('Waiting for your answer') }));
+    replies['answer'] = [{ status: 200, body: { ok: true, why: null, settled: false, page: page([DONE], { status: step('Waiting for your answer') }) } }];
+    replies['open'] = [{ status: 200, body: page([DONE], { status: step('In work') }) }];
+    await user.click(screen.getByRole('button', { name: 'Decline everything' }));
+    await user.click(screen.getByRole('button', { name: 'Decline' }));
+    await screen.findByRole('heading', { name: 'Thank you' });
+    await screen.findByText('In work', {}, { timeout: 6_000 });
+    screen.getByRole('heading', { name: 'Thank you' });
+    expect(of('answer')).toHaveLength(1);
+  }, 15_000);
+
   it('shows a newer one with what changed, and carries no choice over to it', async () => {
     const user = await draw(page([CARD]));
     const next = { ...CARD, proof: 'ref2.two', same: 's2', version: text('3'), lines: [line('Front brake', '0.15'), line('Lamp', '4')] };
-    replies['answer'] = [{ status: 200, body: { ok: false, why: 'newer', page: page([next]) } }];
+    replies['answer'] = [{ status: 200, body: { ok: false, why: 'newer', settled: true, page: page([next]) } }];
     await user.click(screen.getByRole('button', { name: 'Decline everything' }));
     await user.click(screen.getByRole('button', { name: 'Decline' }));
     await screen.findByRole('heading', { name: 'There is a newer one' });

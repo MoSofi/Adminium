@@ -43,6 +43,31 @@ describe('JobWorker — happy path', () => {
     expect(ctx.worker.getProgress(job.id)).toEqual({ pct: 100 });
   });
 
+  it('looks at the queue at once when it is nudged, and starts nothing while it does not run', async () => {
+    const ctx = await makeJobsContext({ pollIntervalMs: 60_000 });
+    const queued = async () => ctx.jobs.enqueue({ kind: NOOP_PROGRESS_KIND, payload: { steps: 1, userId: 'user_owner' } }, ctx.clock.now());
+    const done = async (id: string) => (await ctx.jobs.findById(id))?.status === 'succeeded';
+    const first = await queued();
+    ctx.worker.nudge();
+    await sleep(20);
+    expect(await done(first.id)).toBe(false);
+
+    ctx.worker.start();
+    await untilAsync(() => done(first.id));
+    // Its next poll is a minute away. Asked twice at once, there is still one loop.
+    await sleep(20);
+    const second = await queued();
+    ctx.worker.nudge();
+    ctx.worker.nudge();
+    await untilAsync(() => done(second.id));
+    expect((await ctx.jobs.findById(second.id))?.attempts).toBe(1);
+    await ctx.worker.stop();
+    const third = await queued();
+    ctx.worker.nudge();
+    await sleep(20);
+    expect(await done(third.id)).toBe(false);
+  });
+
   it('never executes more than `concurrency` jobs at once', async () => {
     const registry = createJobRegistry();
     let release: () => void = () => {};

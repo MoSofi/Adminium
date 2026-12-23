@@ -29,6 +29,9 @@ export { addStatusWords };
 /** An open page reads again when it is looked at after this long. */
 const STALE_MS = 60_000;
 
+/** After an answer whose follow-up was still under way, the page reads again by itself this much later. */
+const AGAIN_MS = [3_000, 12_000];
+
 /** A value in the reader's language, its digits like those of every other number on these pages: the times on the business's clock, wherever the reader is. */
 export function said(value: StatusValue, language: string, zone: string, words: { yes: string; no: string }): string {
   switch (value.kind) {
@@ -68,12 +71,14 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
 
   /** Draws what the server answered, unless something later was asked meanwhile. */
   const take = useCallback(
-    async (answer: StatusOpened, mine: number) => {
+    async (answer: StatusOpened, mine: number, told?: Notice) => {
       // The page's words before it is drawn, so nothing is drawn in one language and redrawn in another.
       await addStatusWords(i18n, answer.language);
       applyDirection(await takeWords(i18n, answer.language, answer.i18n));
       if (ACCENTS.has(answer.accent)) document.documentElement.dataset['accent'] = answer.accent;
       document.title = answer.business.name === '' ? answer.status.title : `${answer.status.title} · ${answer.business.name}`;
+      // What it says of the last press and the rows it is about are drawn together: no "Thank you" above a card still open.
+      if (told !== undefined) setNotice(told);
       if (mine === turn.current) setView({ kind: 'open', read: answer });
     },
     [i18n],
@@ -93,6 +98,11 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
       if (mine === turn.current) setView((now) => (now.kind === 'open' ? now : { kind: caught instanceof StatusBusy ? 'busy' : 'offline' }));
     }
   }, [asked, take]);
+
+  const again = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => again.current.forEach(clearTimeout), []);
+  const latest = useRef(read);
+  latest.current = read;
 
   useEffect(() => {
     void read();
@@ -162,9 +172,11 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
           say={say}
           notice={notice}
           onNotice={setNotice}
-          onRead={(next) => {
+          onRead={(next, told, settled) => {
             last.current = Date.now();
-            void take(next, (turn.current += 1));
+            again.current.forEach(clearTimeout);
+            again.current = settled ? [] : AGAIN_MS.map((ms) => setTimeout(() => void latest.current(), ms));
+            return take(next, (turn.current += 1), told);
           }}
           onDead={() => setView({ kind: 'dead' })}
         />

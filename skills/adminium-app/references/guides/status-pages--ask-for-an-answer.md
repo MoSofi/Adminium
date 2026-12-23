@@ -58,7 +58,10 @@ owner.
 
 **What follows.** Hang it from the record: an [`issues`](https://docs.adminium.dev/reference/manifest/#a-row-issued-when-another-moves) entry that
 orders a part for each line with a yes, a mail to thank the customer, a rule for the next step.
-Adminium does this after the answer is saved, in its own name.
+Adminium does this after the answer is saved, in its own name. The page waits a moment for it, up to
+three seconds, so the reader sees the next step and the new sums with the "Thank you"; where it takes
+longer, the page reads again by itself. Whoever answers from a page that was open since before is told
+what was answered already.
 
 **When there is no answer yet.** With `say`, the reader asks to be called or asks a question of up to
 500 characters. Each is a record of its own `kind`, and what was sent goes on waiting. Five a day are taken from one link. `upTo` names a setting with the most a link may agree to under one row, all

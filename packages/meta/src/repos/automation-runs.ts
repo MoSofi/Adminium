@@ -354,6 +354,25 @@ export function automationRunsRepo(meta: MetaDb) {
       return rows.map(decode);
     },
 
+    /**
+     * Whether a run begun since then, for a row of one of these tables, still
+     * has its work before it. One inside its undo window and one in a wait
+     * step hold a time to wake at: neither is waited for.
+     */
+    async underWay(input: { connectionId: string; tables: readonly string[]; since: number }): Promise<boolean> {
+      const rows = await db
+        .selectFrom('adminium_automation_runs')
+        .select('triggerEvent')
+        .where('status', 'in', ['pending', 'running'])
+        .where('startedAt', '>=', input.since)
+        .where('wakeAt', 'is', null)
+        .execute();
+      return rows.some((row) => {
+        const { record } = automationTriggerEventSchema.parse(readJson(row.triggerEvent));
+        return record !== null && record.connectionId === input.connectionId && input.tables.includes(record.table);
+      });
+    },
+
     /** pending → skipped, guarded: a run that already started keeps running. */
     async skipPending(
       id: string,
