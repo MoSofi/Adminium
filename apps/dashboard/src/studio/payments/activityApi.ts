@@ -40,8 +40,8 @@ export interface ActivityRow {
   refs: { attempt: string | null; checkout: string | null; payment: string | null; refund: string | null };
   /** `dispute`: a lost dispute gave the money back (absent from an older server). */
   refundSource: 'staff' | 'provider' | 'dispute' | 'app' | 'auto' | 'member' | null;
-  /** `owed`: how much of a refund owed; `said`: why the payment service did not make it, in its own words. */
-  flag: { code: ActivityFlag; reason: string | null; message: string | null; owed?: string; said?: string } | null;
+  /** `owed`: how much of a refund owed; `said`: why the payment service did not make it, in its own words; `due`: when it is due by law; `waits`: it waits for the bank to decide a dispute. */
+  flag: { code: ActivityFlag; reason: string | null; message: string | null; owed?: string; said?: string; due?: number; waits?: boolean } | null;
   check: { at: number; by: string | null; byName: string | null; note: string | null } | null;
   /** An attempt that took money: what may still be refunded, and why nothing may now. Null on a refund row. */
   refund: { refundable: string; refusal: { code: string; message: string } | null } | null;

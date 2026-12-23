@@ -184,7 +184,13 @@ export interface MemberActionAnswer {
   done: true;
   refunded: boolean | null;
   /** A refund the payment service did not make: owed to the member, with the service's reason for who manages payments. */
+  /** The sum on its way. */
+  amount?: string;
   owed?: { amount: string; reason: string | null };
+  /** The payment is disputed: this sum waits for the bank to decide. */
+  disputed?: string;
+  /** The member withdrew at the same moment, which decided what goes back. */
+  withdrew?: boolean;
   offered?: boolean;
   endsAt?: string | null;
   request?: boolean;

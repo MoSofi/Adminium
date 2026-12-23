@@ -173,11 +173,14 @@ export function requestsQuery(settingsId: string, decided: boolean) {
 
 export type RequestDecision = { id: string; decision: 'accept'; end: 'now' | 'asked'; refund: string | null } | { id: string; decision: 'refuse'; note: string };
 
-/** What a decision did: the refund given (`owed`: the payment service did not make it, and why). */
+/** What a decision did: the refund given and its `amount` (`owed`: the payment service did not make it, and why; `disputed`: the sum waits for the bank). */
 export interface DecisionAnswer {
   request: CancelRequestView;
   refunded: boolean | null;
+  amount?: string;
   owed?: { amount: string; reason: string | null };
+  disputed?: string;
+  withdrew?: boolean;
 }
 
 /** An owner's decision on one request; the member is mailed it. */

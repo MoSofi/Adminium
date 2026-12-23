@@ -913,6 +913,8 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
 
   const endedOwing = (sum: string): string => t('payments:member.cancelNow.doneOwed', 'The membership has ended. A refund of {amount} is owed to the member: the payment service did not pay it out.', { amount: money(sum) });
 
+  const endedDisputed = (sum: string): string => t('payments:member.cancelNow.doneDisputed', 'The membership has ended. A refund of {amount} is owed, and the payment is disputed. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.', { amount: money(sum) });
+
   function doneWord(input: MemberActionInput, answer: MemberActionAnswer): string {
     const refunded = answer.refunded;
     switch (input.action) {
@@ -932,13 +934,21 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
         return t('payments:member.desk.done', 'Recorded {amount} · Desk · {way}', { amount: due === null ? '' : money(due.amount), way: deskWayWord(input.way) });
       case 'cancel-now':
         if (answer.owed !== undefined) return endedOwing(answer.owed.amount);
+        if (answer.disputed !== undefined) return endedDisputed(answer.disputed);
+        // The member was first: what their withdrawal gives back, and nothing on top.
+        if (answer.withdrew === true) {
+          return answer.amount === undefined
+            ? t('payments:member.cancelNow.doneWithdrew', 'The member withdrew at the same moment. Their withdrawal decides what goes back.')
+            : t('payments:member.cancelNow.doneWithdrewRefund', 'The member withdrew at the same moment. Their withdrawal gives {amount} back, and nothing is added.', { amount: money(answer.amount) });
+        }
         if (input.refund !== null && refunded === false) return t('payments:member.cancelNow.doneNothingLeft', 'The membership has ended. Nothing more was refunded: what was paid was given back already.');
-        return input.refund === null ? t('payments:member.cancelNow.done', 'The membership has ended.') : t('payments:member.cancelNow.doneRefund', 'The membership has ended. {amount} is on its way back.', { amount: money(input.refund) });
+        return input.refund === null ? t('payments:member.cancelNow.done', 'The membership has ended.') : t('payments:member.cancelNow.doneRefund', 'The membership has ended. {amount} is on its way back.', { amount: money(answer.amount ?? input.refund) });
       case 'move-price':
         return answer.offered === true ? t('payments:member.movePrice.offered', 'The new price is offered. It applies only once the member agrees.') : t('payments:member.movePrice.done', "The member moves to the plan's new price.");
       case 'record-cancel':
         // Its end had passed while the letter waited: ended now, and the days since paid for given back.
         if (answer.owed !== undefined) return endedOwing(answer.owed.amount);
+        if (answer.disputed !== undefined) return endedDisputed(answer.disputed);
         if (answer.request === true) return t('payments:member.letter.doneSerious', 'Recorded. The ordinary end is set, and an owner decides the serious reason.');
         return answer.endsAt == null ? t('payments:member.letter.donePlain', 'The cancellation is recorded.') : t('payments:member.letter.done', 'The cancellation is recorded: the membership ends {date}.', { date: dayOf(answer.endsAt, locale) });
       case 'end-trial':
