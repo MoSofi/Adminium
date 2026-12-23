@@ -181,6 +181,8 @@ describe.each(LEGS)('files left behind — %s', (dialect, reachable) => {
     const held = await row('items', { name: 'Held' });
     await keep('a hold on its row', { table: items, row: held });
     await holdsRepo(s.meta).place({ connectionId: s.connectionId, appKey: 'shelf', personTable: items, personKey: String(held), userId: s.ids['hanna']!, reason: 'A dispute', placedBy: s.ids['owner']! });
+    // Its row is gone, taken out by hand: the hold alone keeps the file.
+    await s.rows(`delete from ${table('items')} where id = ${String(held)}`);
     await keep('a hold on who uploaded it', { table: items, by: s.ids['hanna']! });
 
     await keep('left: another whose row is gone', { table: s.t('plain'), row: 999_999 });
