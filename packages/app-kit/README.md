@@ -48,6 +48,10 @@ npm exec --no -- adminium-app words [--check]           # write or check the tra
 npm exec --no -- adminium-app serve-demo --base <path> --port <n>
 ```
 
+`publish` also reads the app's [points to check](https://adminium.dev/docs/guides/points-to-check/), when its manifest
+has any: each `words:` place must name a word of `translations/`, and a point that changed since the newest release (read
+back from the public address) must have a higher `rev`. Both are checked in `--dry-run` too.
+
 Run it through the app's npm scripts or `npm exec --no -- adminium-app`, never a bare `npx`: where the kit is not
 installed, `npx` would fetch whatever someone else publishes under that name. The environment variables are the ones
 the apps' scripts read before.

@@ -141,6 +141,7 @@ export default {
       "mode": "Bei {provider} im anderen Modus bezahlt, nicht anerkannt: {label}",
       "twice": "Zweimal bei {provider} bezahlt: {label}",
       "missing": "Die verbuchte Zahlung ist nicht mehr da: {label}",
+      "refundOwed": "{amount} für {label} sind zurückzuzahlen, und nichts geht von selbst. Erstatten Sie den Betrag oder zahlen Sie ihn auf anderem Weg zurück.",
       "refundedThere": "Im Dashboard von {provider} erstattet: {amount} für {label}. Erfasst."
     },
     "key": {
@@ -208,6 +209,7 @@ export default {
       "selfDeleted": "Mitgliedschaften von {app}, für die weiter abgebucht wird, obwohl die zahlende Person ihre Daten selbst gelöscht hat: {n}. Sie kann sich nicht mehr anmelden, um zu kündigen. Es wurde nichts gekündigt oder erstattet. Sehen Sie unter Zahlungen → Mitgliedschaften nach, kündigen Sie jede davon und zahlen Sie zurück, was seitdem abgebucht wurde.",
       "refundOwedTitle": "Eine Rückzahlung steht aus",
       "refundOwed": "Ein Mitglied von {app} hat widerrufen, und der Zahlungsdienst hat {amount} nicht zurückgezahlt. Zahlen Sie den Betrag bis {date} auf anderem Weg zurück, etwa per Überweisung.",
+      "refundOwedEnded": "Eine Mitgliedschaft von {app} wurde mit einer Rückzahlung beendet, und der Zahlungsdienst hat {amount} nicht zurückgezahlt. Erstatten Sie den Betrag später erneut unter Zahlungen oder zahlen Sie ihn auf anderem Weg zurück.",
       "noticeOwed": "Eine Mitgliedschaft von {app} endete durch Kündigung mit Frist, und der Zahlungsdienst hat {amount} für die Zeit danach nicht zurückgezahlt. Zahlen Sie den Betrag bis {date} auf anderem Weg zurück, etwa per Überweisung.",
       "noticeByHand": "Eine Mitgliedschaft von {app} endete durch Kündigung mit Frist. Für die Zeit danach wurden {amount} von Hand kassiert: Geben Sie den Betrag bis {date} auf demselben Weg zurück.",
       "refusedOwed": "Jemand, den {app} nicht mehr zulässt, hat eine Mitgliedschaft bezahlt, und der Zahlungsdienst hat {amount} nicht zurückgezahlt. Zahlen Sie den Betrag bis {date} auf anderem Weg zurück, etwa per Überweisung.",
@@ -225,7 +227,8 @@ export default {
       "cancelFormSerious": "{name} ({address}) hat die Mitgliedschaft bei {app} aus wichtigem Grund gekündigt: „{reason}“. Sie endet am {ends}, wenn Sie den Grund nicht anerkennen und sie früher beenden. Klären Sie es mit dem Mitglied über die hinterlegte Adresse und entscheiden Sie dann unter Zahlungen → Mitgliedschaften: Das Mitglied erhält Ihre Entscheidung per E-Mail.",
       "cancelFormSeriousWaiting": "Eine Kündigung bei {app} aus wichtigem Grund wartet auf die Entscheidung der Inhaberin oder des Inhabers.",
       "cancelLetterSerious": "Eine Kündigung von {app} aus wichtigem Grund, die per Brief oder E-Mail einging, wartet unter Zahlungen → Mitgliedschaften auf Ihre Entscheidung."
-    }
+    },
+    "serviceSaid": "Der Zahlungsdienst meldete: „{said}“"
   },
   "refund": {
     "step1": "Schritt 1 von 2",
@@ -257,8 +260,11 @@ export default {
     "failed": "Die Erstattung wurde nicht angefordert: {message}",
     "lost": "Es kam keine Antwort. Drücken Sie erneut auf Erstatten: Es wird dieselbe Erstattung angefragt, nie eine zweite.",
     "refusal": {
-      "inApp": "Erstatten Sie diese Zahlung in ihrer App, wo ihre Erstattungen geführt werden."
-    }
+      "inApp": "Erstatten Sie diese Zahlung in ihrer App, wo ihre Erstattungen geführt werden.",
+      "owedGiven": "Diese Erstattung wurde schon gegeben oder ist unterwegs. Es ist nichts mehr offen.",
+      "changed": "Inzwischen wurde schon etwas von dieser Zahlung erstattet. Prüfen Sie, was übrig ist, bevor Sie mehr erstatten."
+    },
+    "given": "Bereits erstattet: {amount} am {day}"
   },
   "member": {
     "action": {
@@ -289,7 +295,8 @@ export default {
       "amount": "Betrag",
       "amountErr": "Geben Sie einen Betrag über null und höchstens {amount} ein.",
       "done": "Die Mitgliedschaft ist beendet.",
-      "doneNoRefund": "Die Mitgliedschaft ist beendet. Die Erstattung ist nicht durchgegangen: Erstatten Sie den Zeitraum von Hand.",
+      "doneOwed": "Die Mitgliedschaft ist beendet. Dem Mitglied steht eine Rückzahlung von {amount} zu: Der Zahlungsdienst hat sie nicht ausgeführt.",
+      "doneNothingLeft": "Die Mitgliedschaft ist beendet. Es wurde nichts weiter erstattet: Das Gezahlte wurde bereits zurückgegeben.",
       "doneRefund": "Die Mitgliedschaft ist beendet. {amount} ist auf dem Weg zurück.",
       "keep": "Mitgliedschaft behalten",
       "nothingOnline": "Für den laufenden Zeitraum wurde nichts online bezahlt, daher wird hier nichts erstattet.",
@@ -352,10 +359,12 @@ export default {
       "notNow": "Das ist bei dieser Mitgliedschaft gerade nicht möglich. Sehen Sie noch einmal nach.",
       "notSupported": "Dieser Zahlungsdienst kann das nicht.",
       "notUpgrade": "Dieser Tarif ist kein Upgrade.",
+      "needsMember": "Das Mitglied muss dem beim Zahlungsdienst zustimmen. Bitten Sie es, den Tarif auf seiner Mitgliedsseite zu ändern.",
       "plan": "Diesen Tarif gibt es nicht.",
       "samePlan": "Das Mitglied hat diesen Tarif bereits.",
       "samePrice": "Das Mitglied zahlt diesen Preis bereits.",
-      "serviceAway": "Der Zahlungsdienst hat nicht geantwortet. Nichts wurde geändert. Versuchen Sie es später erneut."
+      "serviceAway": "Der Zahlungsdienst hat nicht geantwortet. Nichts wurde geändert. Versuchen Sie es später erneut.",
+      "serviceRefused": "Der Zahlungsdienst hat das abgelehnt, und nichts wurde geändert. Er meldete: „{reason}“"
     },
     "kind": {
       "difference": "Upgrade-Differenz",
@@ -545,6 +554,7 @@ export default {
     "offer": {
       "waiting": "Neuer Preis {amount} ab {date} angeboten: Das Mitglied hat noch nicht zugestimmt und zahlt bis dahin {previous}.",
       "accepted": "Das Mitglied hat dem neuen Preis {amount} am {date} zugestimmt."
-    }
+    },
+    "serviceSaid": "Der Zahlungsdienst meldete: „{reason}“"
   }
 } as const;

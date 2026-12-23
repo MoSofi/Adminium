@@ -1619,7 +1619,7 @@ export default {
     "apiOffBody": "Butikkens sider læser produkter, priser og kurv gennem det offentlige API. Slå „Servér det offentlige API“ til på siden Offentligt API i Administration, og genindlæs så forhåndsvisningen.",
     "apiOffOpen": "Åbn siden Offentligt API",
     "apiUnservedTitle": "Butikken kan ikke læse sine produkter her: denne server servérer ikke dens offentlige API.",
-    "apiUnservedBody": "Sæt ADMINIUM_PUBLIC_API_ORIGINS (for eksempel til self), genstart serveren, og genindlæs så forhåndsvisningen.",
+    "apiUnservedBody": "Studio › API-nøgler viser, hvad serveren mangler. Sæt det, genstart serveren, og genindlæs så forhåndsvisningen.",
     "copyReading": "Læser {name} fra butikken: dets farver og skrifttyper…",
     "copyNotWorn": "Butikken sagde aldrig, at den bærer {name}: denne udgave tager måske endnu ikke et look fra sine indstillinger. Intet blev skrevet.",
     "copyUnread": "Looket kunne ikke læses: {message}",

@@ -31,6 +31,7 @@ import type { PublicChallengesRepo } from '@adminium/meta';
 import { z } from 'zod';
 
 import { DAY_MS } from './claim-code.js';
+import { withoutTail } from '../security/linear-text.js';
 import { linkFreeText, NAME_RULE, plainText, stricterRule, type PlainTextRule } from './plain-text.js';
 import { rateAddress } from './limiter.js';
 
@@ -120,21 +121,25 @@ export function capKey(secret: string): Buffer {
 /** Gmail's own domains: its mailboxes read the same with or without dots in the name. */
 const GMAIL: ReadonlySet<string> = new Set(['gmail.com', 'googlemail.com']);
 
+/** The longest address read as a mailbox: 64 characters of name, the `@` and 255 of domain. */
+const MAILBOX_MAX = 320;
+
 /**
  * One mailbox, for counting only: its compatibility form (NFKC: a full-width
  * letter is the letter), its domain as the DNS spells it (`bücher.de` is
  * `xn--bcher-kva.de`), the name's `+tag` dropped (any domain), and for Gmail
  * its dots too. Never used to find or link a person — folding a custom domain
  * there could hand one person's rows to another — but counting too many as one
- * mailbox harms nobody.
+ * mailbox harms nobody. A longer text is no mailbox and counts as typed.
  */
 export function mailboxOf(typed: string): string {
+  if (typed.length > MAILBOX_MAX) return typed;
   const address = typed.normalize('NFKC');
   const at = address.lastIndexOf('@');
   if (at <= 0) return address;
   let name = address.slice(0, at);
   // `gmail.com.` is `gmail.com`: a name ending in a dot is the same name.
-  const spelled = address.slice(at + 1).replace(/\.+$/, '');
+  const spelled = withoutTail(address.slice(at + 1), '.');
   let domain = domainToASCII(spelled) || spelled;
   const plus = name.indexOf('+');
   if (plus > 0) name = name.slice(0, plus);

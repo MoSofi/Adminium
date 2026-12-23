@@ -46,6 +46,19 @@ export function venueClock(instant: Date, timezone: string): { day: string; minu
   };
 }
 
+/**
+ * The calendar day a moment falls on at the venue, as `YYYY-MM-DD`. A stored
+ * zone no calendar knows (typed by hand long ago) stops nobody: UTC's day
+ * stands.
+ */
+export function venueDay(instant: Date, timezone: string): string {
+  try {
+    return venueClock(instant, timezone).day;
+  } catch {
+    return instant.toISOString().slice(0, 10);
+  }
+}
+
 /** How far the venue's clock is ahead of UTC at `instant`, in minutes. */
 function offsetAt(instant: number, timezone: string): number {
   const clock = venueClock(new Date(instant), timezone);

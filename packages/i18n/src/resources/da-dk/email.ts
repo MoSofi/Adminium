@@ -1489,6 +1489,7 @@ export default {
     "heading": "Dit medlemskab slutter {endsOn}",
     "ends": "Dit medlemskab er opsagt. Det slutter {endsOn}, og der opkræves intet derefter.",
     "refund": "Vi refunderer {refund} til dig på den måde, du betalte.",
+    "refundOwed": "Vi skylder dig en refusion på {refund}. Den kunne ikke udbetales endnu: vi sørger for, at du får den.",
     "refundChanged": "Den refusion, vi skrev om, er ændret, fordi en del af din betaling er refunderet i mellemtiden. Den dag refunderer vi {refund} til dig på den måde, du betalte.",
     "refundNone": "Den refusion, vi skrev om, er ændret: din betaling er refunderet i mellemtiden, så der refunderes ikke mere den dag.",
     "notice": "Gem denne e-mail til dine optegnelser.",

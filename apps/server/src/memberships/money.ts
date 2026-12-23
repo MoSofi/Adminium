@@ -14,7 +14,8 @@
  *   - paid: otherwise, again (a won dispute, a refund that failed).
  *
  * Whenever the payment half moves such an attempt's money it queues the
- * membership's settle, which reads this and writes the period down.
+ * membership's settle, which reads this and writes the period down. A charge
+ * paid by link is not settled: only an ended membership's is looked at again.
  */
 import { compareAmounts } from '@adminium/add-on-contracts';
 import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type MembershipPeriodState, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
@@ -52,7 +53,10 @@ export async function periodMoneyMoved(deps: { meta: MetaDb } & Parameters<typeo
   const repo = membershipsRepo(deps.meta);
   const period = await repo.periodByAttempt(attempt.id);
   if (period === null) return;
-  if (attempt.subscription) return await enqueueMembershipSettle(deps, period.membershipId);
-  const membership = await repo.get(period.membershipId);
-  if (membership !== null && membership.status === 'ended' && membership.withdrawal !== null) await deps.enqueue(periodPaidJob(attempt));
+  // Paid by link, nothing settles it: what an ended membership was to be given back is looked at as when the charge was recorded.
+  if (!attempt.subscription) {
+    if ((await repo.get(period.membershipId))?.status === 'ended') await deps.enqueue?.(periodPaidJob(attempt));
+    return;
+  }
+  await enqueueMembershipSettle(deps, period.membershipId);
 }

@@ -216,7 +216,7 @@ for (const engine of META_ENGINES) {
         providerFor: async () => ({ ok: false, code: 'NOT_INSTALLED', message: 'the one-off half is not asked' }) as never,
         subscriptionFor,
         enqueue: async (input) => void queued.push(input),
-        onMoneyMoved: (attempt) => periodMoneyMoved({ meta, enqueue: async (input) => void queued.push(input) }, attempt),
+        onMoneyMoved: async (attempt, failing) => failing === undefined && periodMoneyMoved({ meta, enqueue: async (input) => void queued.push(input) }, attempt),
         now: () => clock,
       };
       // Asked here, it goes back through the recurring half; asked again once the service says it is done.

@@ -2308,7 +2308,7 @@
       "title": "Keys"
     },
     "notRegistered": {
-      "body": "Set ADMINIUM_PUBLIC_API_ORIGINS to the exact origins allowed to call it, then restart. Until then these routes are not served at all.",
+      "body": "Its routes are not served at all until the server is started with what they need. ADMINIUM_PUBLIC_API_ORIGINS lists who may call it: self for the pages of this server, and the exact address of any other site.",
       "title": "Not enabled on this server"
     },
     "origins": {
@@ -2345,6 +2345,12 @@
     "toggle": {
       "hint": "Turning this off stops every public request immediately. Nothing is deleted — keys, scopes and data all survive.",
       "label": "Serve the public API"
+    },
+    "needs": {
+      "where": "Set this in the server’s environment (in a project, the .env file in its folder), then restart Adminium:",
+      "copy": "Copy",
+      "self": "Add self to the list in ADMINIUM_PUBLIC_API_ORIGINS, after a comma. It lets the pages this server serves itself call the API, and no other site.",
+      "proxy": "This server also accepts connections from other computers. If it is behind a reverse proxy, set the first of these; if only this computer uses it, set the second:"
     }
   },
   "remap": {
@@ -2828,7 +2834,7 @@
       "failed": "The switch did not change. Try again.",
       "heading": "Public API",
       "notRegistered": {
-        "body": "Set ADMINIUM_PUBLIC_API_ORIGINS and restart. Until then these switches change nothing.",
+        "body": "These switches change nothing until the server is started with what the public API needs.",
         "title": "Not enabled on this server"
       }
     },
@@ -3611,7 +3617,8 @@
       "roomOf": "{used} of {budget} KB",
       "templates": "E-mails and texts",
       "templatesHelp": "{name} came with {emails, plural, one {# e-mail} other {# e-mails}} and {texts, plural, one {# text} other {# texts}} in its languages; {edited, plural, =0 {none changed here} one {# changed here} other {# changed here}}. They are edited where every e-mail and text is.",
-      "texts": "Texts"
+      "texts": "Texts",
+      "ownEnglish": "your wording wins"
     },
     "refused": {
       "back": "Back to the start",
@@ -4209,7 +4216,7 @@
       }
     },
     "note": {
-      "notRegistered": "The public API is not enabled on this server. Set ADMINIUM_PUBLIC_API_ORIGINS and restart — keys made here will work from then on.",
+      "notRegistered": "This server was started without what the public API needs, so no key works yet. Keys made here will work once it is set.",
       "off": "The public API is switched off, so no key works right now.",
       "offLink": "Open Server settings"
     },
@@ -4456,6 +4463,7 @@
     "crumb": "Apps",
     "sampleLedger": "Adminium’s list of sample records",
     "customerApiOff": "These pages open, but they cannot read or save anything: the public API is switched off. Switch it on under Admin › API keys.",
+    "customerNotServed": "These pages open, but they cannot read or save anything: the public API is switched on, and this server was started without what it needs to serve it.",
     "customerNoAccess": "These pages open, but they cannot read or save anything: the app was installed without its public access. Update the app and allow it.",
     "phone": "Phone app",
     "phoneLine": "This app has a phone app for customers. Adminium serves it to nobody: it runs on a phone, and reaches what guests may reach with a key of its own. Switching the customer screens off stops it too.",
@@ -4465,12 +4473,12 @@
     "customerConfigDecides": "These pages open, but they cannot read or save anything: this server’s adminium.config.ts does not allow the app’s public access. Set apps.{key}.publicAccess to true there, and restart.",
     "customerTrouble": {
       "title": "Customers cannot use this app yet",
+      "alsoNeeds": "The switch alone is not enough: this server was started without what the public API needs.",
       "at": "Customers who open {addresses} see an error.",
       "switchOn": "Switch on the public API",
       "switching": "Switching on…",
       "openApiKeys": "Open API keys",
       "askAdmin": "Ask someone who manages API keys on this server to switch it on.",
-      "notRegistered": "The switch is on, but this server was started without a public API, so nothing is served yet. Open API keys to see what it needs.",
       "switchedOn": "The public API is on. Customers can use this app now."
     }
   },
@@ -4534,6 +4542,10 @@
     "changedList": "{count, plural, one {# sample record you edited: {names}.} other {# sample records you edited: {names}.}}",
     "removeFailed": "The sample data was not removed",
     "removeConfirm": "Remove",
+    "laterTitle": "The rest goes by itself",
+    "laterBody": "Adminium is still writing records of this sample data. It removes what is left as soon as it has finished, usually within a few minutes.",
+    "movingTitle": "Adminium is still at work on it",
+    "movingBody": "It is still writing records of this sample data, so what stays cannot be listed yet. Sample records you changed, and those your own records use, stay in any case.",
     "banner": "Sample data is loaded",
     "bannerRemove": "Remove it",
     "addOnAddBody": "A few example records in the add-on’s own tables. Nothing else is touched.",
@@ -5351,7 +5363,9 @@
         "recordChanged": "A recorded payment changed: {record} · {amount} is no longer written down as it was.",
         "disputed": "Disputed: {record} · {amount}. Answer it in the {service} dashboard.",
         "disputeLost": "Dispute lost: {amount} went back to the customer on {record}. Recorded as a refund.",
-        "refundOwed": "Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked."
+        "refundOwed": "Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked.",
+        "refundOwedPart": "Refund owed: {owed} of {amount} for {record}. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked.",
+        "serviceSaid": "The payment service said: “{reason}”"
       },
       "why": {
         "alreadyPaid": "The invoice was already paid in full.",
@@ -5528,7 +5542,7 @@
     },
     "rehearsal": {
       "title": "TEST · Rehearsal on until {time}",
-      "body": "Orders you make in your apps are sample data, and you pay for them with test payments. Their e-mails come to you. Remove sample data takes them all away.",
+      "body": "Orders you make in your apps are sample data, and you pay for them with test payments. Their e-mails come to you. Remove sample data takes them away, but keeps those you typed on a staff screen and did not pay for, unless you choose otherwise there.",
       "stop": "Stop rehearsing"
     },
     "readers": {
@@ -5734,7 +5748,8 @@
       "requests": {
         "failed": "That did not work. Try again.",
         "refusedDone": "Refused. The member is mailed why, and the ordinary end stands.",
-        "acceptedNoRefund": "Accepted. The refund did not go through: refund the period by hand.",
+        "acceptedOwed": "Accepted. A refund of {amount} is owed to the member: the payment service did not pay it out.",
+        "acceptedNothingLeft": "Accepted. Nothing more was refunded: what was paid was given back already.",
         "acceptedDone": "Accepted. The member is mailed the decision.",
         "refuseTitle": "Refuse the serious reason",
         "nowTitle": "Accept and end it now",
@@ -9476,6 +9491,85 @@
       "unclear": "The last test was unclear, so senders are not confirmed.",
       "microsoft": "Done by Microsoft 365, for mail from outside your organisation",
       "google": "Done by Gmail"
+    }
+  },
+  "points": {
+    "title": "Points to check",
+    "subtitle": "What a lawyer or a tax adviser looks at for your business",
+    "loadFailed": "The points to check could not be loaded. Try again.",
+    "none": {
+      "title": "Nothing to check here",
+      "body": "No app or add-on you look after names a point to have checked. An app adds them with an update."
+    },
+    "note": {
+      "title": "These are our choices, not legal advice.",
+      "body": "We made them with care, but no lawyer and no tax adviser has read them. The law differs from country to country. Have the points below checked by somebody who knows yours. Everything works meanwhile; nothing waits for a check.",
+      "label": "Note"
+    },
+    "unknownApp": "That app has no points to check, or they are not yours to mark.",
+    "showAll": "Show every app’s points",
+    "allChecked": "All checked",
+    "openCount": "{count, plural, one {# to check} other {# to check}}",
+    "line": "{count, plural, one {# point to check} other {# points to check}}",
+    "hub": {
+      "body": "What your apps decided, and a lawyer or a tax adviser should look at for your country.",
+      "cta": "Open points to check"
+    },
+    "group": {
+      "some": "For some countries only",
+      "country": "For a business in {country}",
+      "every": "For every country",
+      "checked": "Checked",
+      "elsewhere": "About other countries ({count})"
+    },
+    "country": {
+      "app": "Your business is in {country}, as this app’s own settings say.",
+      "server": "Your business is in {country}, as this server’s payment settings say.",
+      "none": "No country is set for this business, so every point counts.",
+      "setIn": "Set it here:",
+      "payments": "Studio › Payments"
+    },
+    "ask": {
+      "lawyer": "Ask a lawyer",
+      "tax": "Ask a tax adviser"
+    },
+    "countries": {
+      "every": "Every country",
+      "eu": "European Union"
+    },
+    "does": "What it does",
+    "why": "Why it may be different for you",
+    "choice": "Our choice",
+    "where": "Where to change it",
+    "earlier": "Open again: the text changed after {name} checked it on {date}.",
+    "checkedBy": "Checked by {name} on {date}",
+    "checkedByEntered": "Checked by {name} on {date}, entered by {person}",
+    "mark": "Mark as checked",
+    "reopen": "Open again",
+    "suggest": "Suggest it for everybody",
+    "close": "Close",
+    "cancel": "Cancel",
+    "changed": "An update changed this point while the page was open. Read it again, then mark it.",
+    "failed": "That was not saved. Try again.",
+    "place": {
+      "legal": "Legal texts › {name}",
+      "words": "Translations › {part} › {key}",
+      "email": "E-mail › {name}"
+    },
+    "dialog": {
+      "name": "Checked by",
+      "nameHelp": "The lawyer or tax adviser, or whoever looked into it.",
+      "nameMissing": "Say who checked it.",
+      "day": "On",
+      "dayBad": "Choose a day up to today.",
+      "note": "Note (optional)",
+      "noteHelp": "What they said, or where their answer is.",
+      "public": "This opens a public issue on GitHub, which anybody can read. You need a GitHub account, and you send it there yourself. Leave out your business and your customers.",
+      "wording": "Your wording",
+      "tooLong": "This is too long for a link. Shorten it, or finish it on GitHub.",
+      "language": "Its language",
+      "preview": "What the issue will say",
+      "open": "Open on GitHub"
     }
   }
 }

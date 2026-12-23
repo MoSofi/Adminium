@@ -131,6 +131,7 @@
       "mode": "Betalt hos {provider} i den anden tilstand, ikke godtaget: {label}",
       "twice": "Betalt to gange hos {provider}: {label}",
       "missing": "Den registrerede betaling er der ikke længere: {label}",
+      "refundOwed": "{amount} skal betales tilbage for {label}, og intet sender det af sig selv. Refundér beløbet, eller betal det på en anden måde.",
       "refundedThere": "Refunderet i {provider}-dashboardet: {amount} på {label}. Registreret."
     },
     "key": {
@@ -198,6 +199,7 @@
       "selfDeleted": "Medlemskaber i {app}, der stadig opkræves, selv om den, der betaler, selv har slettet sine oplysninger: {n}. Personen kan ikke længere logge ind og opsige. Intet er opsagt eller refunderet. Se Betalinger → Medlemskaber, opsig hvert af dem, og betal det tilbage, der er opkrævet siden.",
       "refundOwedTitle": "Der skyldes en refundering",
       "refundOwed": "Et medlem af {app} har fortrudt, og betalingstjenesten gav ikke {amount} tilbage. Betal beløbet på en anden måde, f.eks. ved bankoverførsel, senest {date}.",
+      "refundOwedEnded": "Et medlemskab af {app} blev afsluttet med en refusion, og betalingstjenesten gav ikke {amount} tilbage. Refundér igen senere under Betalinger, eller betal beløbet på en anden måde.",
       "noticeOwed": "Et medlemskab af {app} sluttede efter opsigelse med varsel, og betalingstjenesten gav ikke {amount} tilbage for tiden derefter. Betal beløbet på en anden måde, f.eks. ved bankoverførsel, senest {date}.",
       "noticeByHand": "Et medlemskab af {app} sluttede efter opsigelse med varsel. {amount} blev taget manuelt for tiden derefter: giv beløbet tilbage på samme måde, senest {date}.",
       "refusedOwed": "En person, som {app} ikke længere lukker ind, betalte for et medlemskab, og betalingstjenesten gav ikke {amount} tilbage. Betal beløbet på en anden måde, f.eks. ved bankoverførsel, senest {date}.",
@@ -215,7 +217,8 @@
       "cancelFormSerious": "{name} ({address}) har opsagt sit medlemskab af {app} af væsentlig grund: “{reason}”. Det ophører den {ends}, medmindre du accepterer grunden og afslutter det før. Tjek med medlemmet på den registrerede adresse, og afgør det så under Betalinger → Medlemskaber: medlemmet får din afgørelse pr. e-mail.",
       "cancelFormSeriousWaiting": "En opsigelse af {app} af en væsentlig grund venter på ejerens afgørelse.",
       "cancelLetterSerious": "En opsigelse af {app} af væsentlig grund, modtaget pr. brev eller e-mail, venter på din afgørelse under Betalinger → Medlemskaber."
-    }
+    },
+    "serviceSaid": "Betalingstjenesten svarede: “{said}”"
   },
   "refund": {
     "step1": "Trin 1 af 2",
@@ -247,8 +250,11 @@
     "failed": "Der blev ikke anmodet om refunderingen: {message}",
     "lost": "Der kom intet svar. Tryk på Refundér igen: Det beder om den samme refusion, aldrig en ny.",
     "refusal": {
-      "inApp": "Refundér denne betaling i dens app, hvor dens refunderinger føres."
-    }
+      "inApp": "Refundér denne betaling i dens app, hvor dens refunderinger føres.",
+      "owedGiven": "Denne refundering er allerede givet eller er på vej. Der skyldes ikke mere.",
+      "changed": "Der er i mellemtiden lavet en anden refundering af denne betaling. Se, hvad der er tilbage, før du refunderer mere."
+    },
+    "given": "Allerede refunderet: {amount} den {day}"
   },
   "member": {
     "action": {
@@ -279,7 +285,8 @@
       "amount": "Beløb",
       "amountErr": "Angiv et beløb over nul og højst {amount}.",
       "done": "Medlemskabet er afsluttet.",
-      "doneNoRefund": "Medlemskabet er afsluttet. Refusionen gik ikke igennem: refundér perioden manuelt.",
+      "doneOwed": "Medlemskabet er afsluttet. Medlemmet har en refusion på {amount} til gode: betalingstjenesten udbetalte den ikke.",
+      "doneNothingLeft": "Medlemskabet er afsluttet. Intet mere blev refunderet: det betalte er allerede givet tilbage.",
       "doneRefund": "Medlemskabet er afsluttet. {amount} er på vej tilbage.",
       "keep": "Behold medlemskabet",
       "nothingOnline": "Der er ikke betalt noget online for den igangværende periode, så intet refunderes her.",
@@ -342,10 +349,12 @@
       "notNow": "Det kan ikke gøres ved dette medlemskab lige nu. Se efter igen.",
       "notSupported": "Denne betalingstjeneste kan ikke gøre det.",
       "notUpgrade": "Den plan er ikke en opgradering.",
+      "needsMember": "Medlemmet skal godkende dette hos betalingstjenesten. Bed medlemmet om at skifte plan på sin medlemsside.",
       "plan": "Den plan findes ikke.",
       "samePlan": "Medlemmet har allerede denne plan.",
       "samePrice": "Medlemmet betaler allerede denne pris.",
-      "serviceAway": "Betalingstjenesten svarede ikke. Intet er ændret. Prøv igen senere."
+      "serviceAway": "Betalingstjenesten svarede ikke. Intet er ændret. Prøv igen senere.",
+      "serviceRefused": "Betalingstjenesten afviste det, og intet er ændret. Den svarede: “{reason}”"
     },
     "kind": {
       "difference": "Opgraderingsdifference",
@@ -535,6 +544,7 @@
     "offer": {
       "waiting": "Ny pris {amount} tilbudt fra {date}: medlemmet har ikke accepteret endnu og beholder {previous} indtil da.",
       "accepted": "Medlemmet accepterede den nye pris {amount} den {date}."
-    }
+    },
+    "serviceSaid": "Betalingstjenesten svarede: “{reason}”"
   }
 }

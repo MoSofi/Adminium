@@ -904,11 +904,14 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
     onSuccess: async (answer, input) => {
       setSheet(null);
       setProblem(null);
-      toasts.push({ variant: answer.refunded === false ? 'warning' : 'success', title: doneWord(input, answer) });
+      const reason = answer.owed?.reason ?? null;
+      toasts.push({ variant: answer.refunded === false ? 'warning' : 'success', title: doneWord(input, answer), ...(reason === null ? {} : { description: t('payments:member.serviceSaid', 'The payment service said: “{reason}”', { reason }) }) });
       await refresh();
     },
     onError: (error, input) => setProblem(actionErrorText(error, input.action)),
   });
+
+  const endedOwing = (sum: string): string => t('payments:member.cancelNow.doneOwed', 'The membership has ended. A refund of {amount} is owed to the member: the payment service did not pay it out.', { amount: money(sum) });
 
   function doneWord(input: MemberActionInput, answer: MemberActionAnswer): string {
     const refunded = answer.refunded;
@@ -928,11 +931,14 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
       case 'desk-payment':
         return t('payments:member.desk.done', 'Recorded {amount} · Desk · {way}', { amount: due === null ? '' : money(due.amount), way: deskWayWord(input.way) });
       case 'cancel-now':
-        if (input.refund !== null && refunded === false) return t('payments:member.cancelNow.doneNoRefund', 'The membership has ended. The refund did not go through: refund the period by hand.');
+        if (answer.owed !== undefined) return endedOwing(answer.owed.amount);
+        if (input.refund !== null && refunded === false) return t('payments:member.cancelNow.doneNothingLeft', 'The membership has ended. Nothing more was refunded: what was paid was given back already.');
         return input.refund === null ? t('payments:member.cancelNow.done', 'The membership has ended.') : t('payments:member.cancelNow.doneRefund', 'The membership has ended. {amount} is on its way back.', { amount: money(input.refund) });
       case 'move-price':
         return answer.offered === true ? t('payments:member.movePrice.offered', 'The new price is offered. It applies only once the member agrees.') : t('payments:member.movePrice.done', "The member moves to the plan's new price.");
       case 'record-cancel':
+        // Its end had passed while the letter waited: ended now, and the days since paid for given back.
+        if (answer.owed !== undefined) return endedOwing(answer.owed.amount);
         if (answer.request === true) return t('payments:member.letter.doneSerious', 'Recorded. The ordinary end is set, and an owner decides the serious reason.');
         return answer.endsAt == null ? t('payments:member.letter.donePlain', 'The cancellation is recorded.') : t('payments:member.letter.done', 'The cancellation is recorded: the membership ends {date}.', { date: dayOf(answer.endsAt, locale) });
       case 'end-trial':

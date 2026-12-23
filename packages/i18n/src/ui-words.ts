@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
  * The words en-US does not ship in its eager bundles (`DEFERRED_GROUPS`,
- * ./resources/namespaces.ts): the widget and page-template words of `ui`, and
- * four screens' words of `common`. Each namespace's part is its own chunk,
+ * ./resources/namespaces.ts): the widget and page-template words of `ui`,
+ * later screens' words of `common`, and the reasons of `errors` a save is
+ * refused with. Each namespace's part is its own chunk,
  * merged into an instance's en-US copy the first time something needs it.
  * Every other locale loads these namespaces whole at init, so this is the
  * English — the active text for an en-US reader, the fallback behind
@@ -23,6 +24,7 @@ import { bumpI18nRevision } from './revision.js';
 const CHUNKS: Record<SplitNamespace, () => Promise<{ default: unknown }>> = {
   ui: () => import('./resources/en-us/ui-deferred.js'),
   common: () => import('./resources/en-us/common-deferred.js'),
+  errors: () => import('./resources/en-us/errors-deferred.js'),
 };
 
 const loaded: Partial<Record<SplitNamespace, ResourceBundle>> = {};

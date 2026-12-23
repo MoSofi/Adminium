@@ -19,6 +19,7 @@
 
 import { createHash } from 'node:crypto';
 
+import type { PublicApiMissing } from '../public-api/serving.js';
 import { storedPageKey as pageKey, storedPhoneKey as phoneKey, storedVisitorKey as visitorKey } from '../public-api/keys.js';
 import {
   compareSemver,
@@ -192,6 +193,8 @@ import { EndpointInUse, type EndpointService } from '../public-api/endpoint-serv
 import { parseDefinition, printDefinition, type PublicMethod } from '../public-api/endpoint.js';
 import type { SnapshotView } from '../crud/identifiers.js';
 import { refusePlannedOnly, refuseUnbuiltManifest } from '../crud/unbuilt-rules.js';
+import { refuseMissingPointPlaces } from '../points/places.js';
+import { packageReader } from '../translations/packages.js';
 import { tableIdIn, tableIdOrNull } from '../installs/table-id.js';
 import type { DsnCrypto } from '@adminium/meta';
 import type { FileStore } from '../files/store.js';
@@ -291,6 +294,8 @@ export interface AppRoutesDeps {
         invalidateKey?: (keyId: string) => void;
       }
     | undefined;
+  /** What this server's environment lacks for its own pages to call the public API. Absent: nothing. */
+  publicApiMissing?: readonly PublicApiMissing[] | undefined;
   /**
    * The project folder's apps: who says one may have the public access it
    * declares, and the queue its own applies run in. Absent on a server that
@@ -1015,6 +1020,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         { reason: 'KEY_MISMATCH' },
       );
     }
+    await refuseMissingPointPlaces(`"${key}@${version}"`, manifest.points, packageReader((k, v, path) => files.readFile(k, v, path), key, version));
     return manifest;
   }
 

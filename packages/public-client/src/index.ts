@@ -976,8 +976,10 @@ export interface PublicHealthState {
  * from a box nobody ticked for them. `withdraw` has deleted the answers when
  * it answers. A refusal is `PUBLIC_HEALTH_REFUSED` with `params.reason`; an
  * answer a question does not take is `PUBLIC_WRITE_REJECTED` with
- * `params.questions`, a code by question id. An app that asks nothing answers
- * `PUBLIC_REF_NOT_FOUND`.
+ * `params.questions`, a code by question id. An app that asks nothing now
+ * answers `mine` with `form` and `kept` null and `may.why` `not-asked` (before
+ * Adminium 0.4.11 with `PUBLIC_REF_NOT_FOUND`, as an app with no health
+ * questions at all still does).
  */
 export interface PublicHealth {
   mine(options?: { for?: string; signal?: AbortSignal }): Promise<PublicHealthState>;

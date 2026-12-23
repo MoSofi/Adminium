@@ -24,6 +24,7 @@
 | `references/manifest/health-questions.md` | Health questions | 4247 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
+| `references/manifest/points-to-check.md` | Points to check | 3065 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
 | `references/manifest/public-access-2.md` | Public access (part 2) | 7331 |
@@ -73,7 +74,7 @@
 | `references/manifest/automations--a-summary-for-each-person-2.md` | Automations — A summary for each person (part 2) | 1837 |
 | `references/manifest/automations--a-row-a-step-makes.md` | Automations — A row a step makes | 3179 |
 | `references/manifest/sample-data.md` | Sample data | 975 |
-| `references/manifest/sample-data--sample-members.md` | Sample data — Sample members | 1430 |
+| `references/manifest/sample-data--sample-members.md` | Sample data — Sample members | 1773 |
 | `references/manifest/sample-data--sample-people.md` | Sample data — Sample people | 5060 |
 | `references/manifest/sample-data--sample-people-2.md` | Sample data — Sample people (part 2) | 7569 |
 | `references/manifest/sample-data--sample-people-3.md` | Sample data — Sample people (part 3) | 1094 |
@@ -81,6 +82,5 @@
 | `references/manifest/a-self-made-app.md` | A self-made app | 669 |
 | `references/manifest/a-self-made-app--new-in-0-3-49.md` | A self-made app — New in 0.3.49 | 2847 |
 | `references/manifest/a-self-made-app--provenance.md` | A self-made app — `provenance` | 1338 |
-| `references/manifest/a-self-made-app--icon.md` | A self-made app — `icon` | 406 |
 
 More: `references/manifest/INDEX-3.md`

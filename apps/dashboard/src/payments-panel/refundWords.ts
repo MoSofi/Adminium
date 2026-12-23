@@ -13,6 +13,10 @@ export function refusalWords(code: string, provider: string | null, fallback: st
       return t('payments:panel.why.offline', 'This way to pay cannot be refunded online. Refund the customer by hand.');
     case 'IN_APP':
       return t('payments:refund.refusal.inApp', 'Refund this payment in its app, where its refunds are kept.');
+    case 'OWED_GIVEN':
+      return t('payments:refund.refusal.owedGiven', 'This refund was given already, or is on its way. Nothing more is owed.');
+    case 'CHANGED':
+      return t('payments:refund.refusal.changed', 'Another refund of this payment was made meanwhile. Look at what is left before you give more.');
     case 'PROCESSING':
       return t('payments:panel.why.pending', 'This payment is still waiting for the bank.');
     case 'FULLY_REFUNDED':

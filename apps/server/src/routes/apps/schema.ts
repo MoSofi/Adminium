@@ -10,6 +10,7 @@
 import { z } from 'zod';
 
 import { packageReviewDto } from '../add-ons/schema.js';
+import { publicApiMissing } from '../public-admin/schema.js';
 import { planReply } from '../schema-ddl/schema.js';
 
 /**
@@ -1504,6 +1505,12 @@ export const appSettingsReply = z.object({
       apiOn: z.boolean(),
       granted: z.boolean(),
       /**
+       * What this server's environment lacks for its own pages to call the
+       * public API, each a setting and a restart: with any, the switch alone
+       * serves nothing. As `GET /public-api` answers it.
+       */
+      missing: z.array(publicApiMissing),
+      /**
        * For an app of the project folder: who allows its public access on
        * this server. `person`: someone who may manage API keys, on this page
        * (`/project/apps/{key}/public-access`). `config`: `adminium.config.ts`,
@@ -1605,6 +1612,8 @@ export const sampleRemovePlanReply = z.object({
     z.object({ ref: z.string(), label: z.string().nullable(), title: z.string().nullable(), columns: z.array(z.string()) }),
   ),
   total: z.number(),
+  /** Adminium is still writing rows of this sample: what would be kept, and what was changed, cannot be told yet, so none is listed. */
+  moving: z.boolean(),
 });
 
 export const sampleRemoveBody = z.object({ keepChanged: z.boolean().default(true) }).strict();
@@ -1613,6 +1622,8 @@ export const sampleRemoveReply = z.object({
   removed: z.number(),
   kept: z.number(),
   byTable: z.record(z.string(), z.number()),
+  /** Adminium was still writing rows of this sample: what is left goes by itself, once it has finished. */
+  later: z.boolean(),
 });
 
 /** An update's receipt (48 G8-D6). */

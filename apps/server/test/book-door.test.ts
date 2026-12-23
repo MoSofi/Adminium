@@ -147,7 +147,7 @@ describe.each(LEGS)('a place in a class — %s', (dialect, available) => {
 
   it.skipIf(!available)('gives a spot to one of two, and none that is out of order', async () => {
     const bikes = await w.create('rooms', { name: 'Bikes', pick_spot: true });
-    const spots = [await w.create('spots', { room_id: bikes['id'], number: 1 }), await w.create('spots', { room_id: bikes['id'], number: 2 })].map((row) => String(row['id']));
+    const spots = [await w.create('spots', { room_id: bikes['id'], number: 1 }), await w.create('spots', { room_id: bikes['id'], number: 2 }), await w.create('spots', { room_id: bikes['id'], number: 3 })].map((row) => String(row['id']));
     const session = await klass({ free: true, room_id: bikes['id'] });
     const two = [await person(), await person()];
     expect(tally(await Promise.all(two.map((who) => said(book(session, who, { spot: spots[0]! })))))).toEqual({ ok: 1, 'spot-taken': 1 });

@@ -62,6 +62,7 @@ import { tagFromLocaleId } from '@adminium/i18n';
 import { blocksShownFor, fillPlaceholders, ROW_PICTURE_MAX_BYTES, rowPictureName } from '@adminium/manifest';
 import type { EmailBlockStyle, EmailBrand } from '@adminium/meta';
 
+import { withoutBlanksAtLineEnds } from '../security/linear-text.js';
 import { plainLink } from './plain-link.js';
 
 /**
@@ -1301,9 +1302,7 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     '',
   ].join('\n');
 
-  const text = [...texts, footerText === '' ? '' : `${TEXT_RULE}\n${footerText}\n`, locked === null ? '' : `\n${TEXT_RULE}\n${locked.text}\n`]
-    .join('')
-    .replaceAll(/[ \t]+\n/g, '\n')
+  const text = withoutBlanksAtLineEnds([...texts, footerText === '' ? '' : `${TEXT_RULE}\n${footerText}\n`, locked === null ? '' : `\n${TEXT_RULE}\n${locked.text}\n`].join(''))
     .replaceAll(/\n{3,}/g, '\n\n')
     .trim();
 

@@ -22,7 +22,7 @@
 | `references/guides/building-a-side--the-venue-s-clock-and-money.md` | The venue's clock and money | 769 |
 | `references/guides/building-a-side--looking-at-a-side-without-adminium.md` | Looking at a side without Adminium | 1224 |
 | `references/guides/building-a-side--what-a-served-screen-may-not-load.md` | What a served screen may not load | 783 |
-| `references/guides/building-a-side--text-in-other-languages.md` | Text in other languages | 2777 |
+| `references/guides/building-a-side--text-in-other-languages.md` | Text in other languages | 2879 |
 | `references/guides/from-an-html-site--overview.md` | An HTML site as a working app | 1482 |
 | `references/guides/from-an-html-site--before-anything-the-licence-and-the-inventory.md` | Before anything: the licence and the inventory | 1664 |
 | `references/guides/from-an-html-site--the-feature-report-before-the-build.md` | The feature report, before the build | 6158 |
@@ -52,7 +52,7 @@
 | `references/guides/public-access--what-an-add-on-adds.md` | What an add-on adds | 2365 |
 | `references/guides/public-access--what-the-app-s-keys-can-never-do.md` | What the app's keys can never do | 1221 |
 | `references/guides/public-access--when-it-stops-answering.md` | When it stops answering | 710 |
-| `references/guides/public-access--origins.md` | Origins | 853 |
+| `references/guides/public-access--origins.md` | Origins | 1219 |
 | `references/guides/public-access--the-customer-domain.md` | The customer domain | 464 |
 | `references/guides/public-access--rate-limits.md` | Rate limits | 1205 |
 | `references/guides/identity-and-own-links--overview.md` | Guests, their details and their own links | 1192 |

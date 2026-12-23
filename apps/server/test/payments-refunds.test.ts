@@ -984,7 +984,7 @@ describe.each(LEGS)('refunds — %s', (dialect, available) => {
       expect(await refundsRepo(h.meta).forAttempt(attemptId)).toEqual([]);
       const seen = await preview(refunder);
       expect(seen.statusCode).toBe(200);
-      expect(seen.json().data).toEqual({ label: 'INV-R', provider: PROVIDER, test: false, taken: '42.00', currency: 'EUR', refundable: '42.00', paidWith: 'Visa ••4242', refusal: null, inApp: null });
+      expect(seen.json().data).toEqual({ label: 'INV-R', provider: PROVIDER, test: false, taken: '42.00', currency: 'EUR', refundable: '42.00', paidWith: 'Visa ••4242', refusal: null, inApp: null, seen: '42.00', owed: null, given: null });
 
       const once = key();
       const made = await refund(refunder, { key: once });
@@ -998,7 +998,7 @@ describe.each(LEGS)('refunds — %s', (dialect, available) => {
       const tooMuch = await refund(refunder, { amount: '30.01' });
       expect(tooMuch.statusCode).toBe(422);
       expect(tooMuch.json().error.details).toMatchObject({ reason: 'MORE_THAN_REFUNDABLE', field: 'amount' });
-      expect((await preview(refunder)).json().data).toMatchObject({ refundable: '30.00', refusal: null });
+      expect((await preview(refunder)).json().data).toMatchObject({ refundable: '30.00', refusal: null, seen: '30.00', given: { amount: '12.00', state: 'succeeded' } });
 
       // The record's Payment panel shows the refund on its payment, and the action only to who may refund.
       const panel = (user: User) => app.inject({ method: 'POST', url: '/api/v1/payments/panel', headers: as(user), payload: { connectionId: h.connectionId, table: invoicesId, recordId: String(invoice['id']) } });
@@ -1007,6 +1007,22 @@ describe.each(LEGS)('refunds — %s', (dialect, available) => {
       expect(shown.payments).toHaveLength(1);
       expect(shown.payments[0]).toMatchObject({ attemptId, amount: '42.00', refunded: '12.00', refundable: '30.00', refundRefusal: null, dispute: null, refunds: [{ amount: '12.00', state: 'succeeded', source: 'staff' }] });
       expect((await panel(manager)).json().data).toMatchObject({ mayRefund: false, payments: [{ attemptId, refundable: '30.00' }] });
+      // Owed, and two who may refund open it: one gives it, the other is told so, on the page and when they press.
+      await paymentAttemptsRepo(h.meta).flagRecorded(attemptId, { code: 'REFUND_OWED', message: 'Owed.', amount: '10.00' });
+      const owedPage = async () => (await app.inject({ method: 'GET', url: `/api/v1/payments/attempts/${attemptId}/refund?owed=1`, headers: as(refunder) })).json().data as { seen: string; owed: string | null; refusal: { code: string } | null };
+      const page = await owedPage();
+      expect(page).toMatchObject({ seen: '30.00', owed: '10.00', refusal: null });
+      const pressed = await Promise.all([refund(refunder, { amount: page.owed, seen: page.seen, owed: true }), refund(refunder, { amount: page.owed, seen: page.seen, owed: true })]);
+      expect(pressed.map((one) => one.statusCode).sort()).toEqual([200, 409]);
+      expect(pressed.find((one) => one.statusCode === 409)!.json().error.details).toMatchObject({ reason: 'OWED_GIVEN' });
+      const later = await refund(refunder, { amount: page.owed, seen: page.seen, owed: true });
+      expect([later.statusCode, later.json().error.details.reason]).toEqual([409, 'OWED_GIVEN']);
+      const changed = await refund(refunder, { amount: '10.00', seen: page.seen });
+      expect([changed.statusCode, changed.json().error.details.reason]).toEqual([409, 'CHANGED']);
+      expect(await owedPage()).toMatchObject({ seen: '20.00', owed: null, refusal: { code: 'OWED_GIVEN' } });
+      // Opened as any refund, it may still be given for another reason.
+      expect((await preview(refunder)).json().data).toMatchObject({ seen: '20.00', refusal: null, given: { amount: '10.00' } });
+      expect((await refund(refunder, { amount: '1.00', seen: '20.00' })).statusCode).toBe(200);
       // Nobody signed in: refused before anything is read.
       expect((await app.inject({ method: 'GET', url: `/api/v1/payments/attempts/${attemptId}/refund` })).statusCode).toBe(401);
     } finally {

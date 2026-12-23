@@ -173,7 +173,14 @@ export function requestsQuery(settingsId: string, decided: boolean) {
 
 export type RequestDecision = { id: string; decision: 'accept'; end: 'now' | 'asked'; refund: string | null } | { id: string; decision: 'refuse'; note: string };
 
+/** What a decision did: the refund given (`owed`: the payment service did not make it, and why). */
+export interface DecisionAnswer {
+  request: CancelRequestView;
+  refunded: boolean | null;
+  owed?: { amount: string; reason: string | null };
+}
+
 /** An owner's decision on one request; the member is mailed it. */
-export async function decideRequest(input: RequestDecision): Promise<{ request: CancelRequestView; refunded: boolean | null }> {
-  return (await api.post<{ data: { request: CancelRequestView; refunded: boolean | null } }>('/api/v1/payments/memberships/request', input)).data;
+export async function decideRequest(input: RequestDecision): Promise<DecisionAnswer> {
+  return (await api.post<{ data: DecisionAnswer }>('/api/v1/payments/memberships/request', input)).data;
 }

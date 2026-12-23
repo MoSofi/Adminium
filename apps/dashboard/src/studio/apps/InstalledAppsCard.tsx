@@ -59,6 +59,8 @@ import { docsUrl } from '../../kb/docsLinks.js';
 import { useCurrentWorkspace } from '../../workspaces/current.js';
 import { AppIcon, OnDatabase, WorkspaceChips, workspacesOf } from './appPageParts.js';
 import { LegalNeedsCard } from '../legal/LegalNeeds.js';
+import { PointsLine } from '../points/PointsLine.js';
+import { openPointsQuery } from '../points/pointsApi.js';
 import { legalNeedsQuery } from '../legal/legalApi.js';
 import { DownloadAppDialog } from '../../apps/DownloadAppDialog.js';
 import { InstallScope, addressOf } from './installScope.js';
@@ -136,6 +138,8 @@ export function InstalledAppsCard({ onInstall, onUpdate, onUpdateEvery, onFinish
   const workspaces = workspacesOf(bootstrap);
   // What each install still needs of its legal texts: a line per empty needed kind on its row (never a pause).
   const legalNeeds = useQuery({ ...legalNeedsQuery(), enabled: bootstrap !== undefined && holdsSystemAction(bootstrap, 'privacy.manage') });
+  // What a lawyer or a tax adviser has not looked at yet: a plain line, for whoever may mark it.
+  const openPoints = useQuery({ ...openPointsQuery(), enabled: bootstrap !== undefined }).data;
   const serverName = (useQuery(brandingQuery()).data ?? DEFAULT_BRANDING).appName;
   const everyApp = groupCopies(data.apps);
   // One at a time: the tab's workspace's apps, and those of no database. An update still moves every copy.
@@ -399,6 +403,7 @@ export function InstalledAppsCard({ onInstall, onUpdate, onUpdateEvery, onFinish
                     </div>
                   ) : null}
                   <LegalNeedsCard needs={app.installId === undefined ? null : legalNeeds.data?.find((one) => one.scope === app.installId)} />
+                  <PointsLine points={openPoints?.find((one) => one.installId === app.installId)} />
                   {app.screensFirstOnly === true ? (
                     <div role="note" className="mt-2 flex items-start gap-[11px] rounded-[10px] border border-info/25 bg-info-soft px-[15px] py-[13px] text-[12.5px] leading-[1.5] text-fg">
                       <Info aria-hidden className="mt-px size-[17px] shrink-0 text-info" />

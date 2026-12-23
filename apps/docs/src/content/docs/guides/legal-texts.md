@@ -16,6 +16,9 @@ You write these texts, and you are responsible for them. Adminium keeps them, nu
 them. It doesn't check what they say, and nothing on this page is legal advice.
 :::
 
+What an app itself decided, and a lawyer or a tax adviser should look at for your country, is listed in
+[Points to check](/guides/points-to-check/).
+
 ## Where to find it
 
 Open **Admin → Legal texts** (`/studio/legal`). It is listed in **Server settings**, beside

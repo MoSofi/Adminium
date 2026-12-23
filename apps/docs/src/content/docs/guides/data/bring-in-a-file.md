@@ -78,7 +78,8 @@ it works out for a line of a file:
   "may be e-mailed" (a yes/no that defaults to no) is no, not refused as
   required. On a line that updates a row, an empty cell under such a column
   leaves the row's value as it is;
-- the totals a parent row keeps of its children, once the rows are in.
+- the totals a parent row keeps of its children, in the same save as the rows. A line whose total
+  cannot be saved is left out.
 
 So a file does not have to carry a column the table fills. A list of enquiries
 with a name and an email is enough for a table that stamps `received_at`, and

@@ -54,6 +54,7 @@ export {
   NAMESPACES,
   COMMON_DEFERRED_GROUPS,
   DEFERRED_GROUPS,
+  ERRORS_DEFERRED_GROUPS,
   UI_DEFERRED_GROUPS,
 } from './resources/namespaces.js';
 // The widget and template words: loaded on demand (a dynamic import — only the loader is in the entry).

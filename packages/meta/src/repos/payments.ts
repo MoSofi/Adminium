@@ -262,6 +262,8 @@ export interface AttemptProblem {
   message: string;
   /** How much is owed back, where that is less than was taken (`REFUND_OWED`). */
   amount?: string;
+  /** Why the payment service refused, in its own words (`REFUND_OWED`): for the people who manage payments. */
+  reason?: string;
 }
 
 export interface CreateAttemptInput {
@@ -601,7 +603,9 @@ export function paymentAttemptsRepo(meta: MetaDb) {
     /**
      * Flags a recorded payment for a person (a refund it is owed), or clears
      * that flag (null): only while it stays recorded, and only the flag of
-     * that code is cleared. `flaggedAt`: a flag corrected keeps the moment it was first set.
+     * that code is cleared. `flaggedAt`: a flag corrected keeps the moment it was first set. One set anew is
+     * nobody's checked one, whatever was checked on the payment before. One cleared needs no look any more: it counts
+     * as checked, by nobody, at a moment before any dispute that is still to be looked at.
      */
     async flagRecorded(id: string, problem: AttemptProblem | null, at: number = Date.now(), clearing?: string, flaggedAt: number = at): Promise<boolean> {
       let query = db.updateTable('adminium_payment_attempts').where('id', '=', id).where('state', '=', 'recorded');
@@ -609,7 +613,17 @@ export function paymentAttemptsRepo(meta: MetaDb) {
         if (clearing === undefined) throw new RangeError('Clearing a flag names its code.');
         query = query.where('problemCode', '=', clearing);
       }
-      const values = problem === null ? { problem: null, problemCode: null, updatedAt: at } : { problem: packJson(problem), problemCode: problem.code.slice(0, 40), flaggedAt, updatedAt: at };
+      if (problem === null) {
+        const cleared = query.set((eb) => ({
+          problem: null,
+          problemCode: null,
+          checkCode: null,
+          checkedAt: eb.fn.coalesce('checkedAt', eb.case().when('disputedAt', '<=', eb.ref('flaggedAt')).then(eb('disputedAt', '-', 1)).else(eb.ref('flaggedAt')).end()),
+          updatedAt: at,
+        }));
+        return affected((await cleared.executeTakeFirst()).numUpdatedRows) === 1;
+      }
+      const values = { problem: packJson(problem), problemCode: problem.code.slice(0, 40), flaggedAt, updatedAt: at, ...(flaggedAt === at ? { checkedAt: null, checkedBy: null, checkNote: null, checkCode: null } : {}) };
       return affected((await query.set(values).executeTakeFirst()).numUpdatedRows) === 1;
     },
 

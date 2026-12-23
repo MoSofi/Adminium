@@ -86,7 +86,7 @@ export function refuseBookedChange(table: ResolvedTable, stored: Row, after: Row
   if (gave(stored) && !gave(after)) refuse('What this booking took was given back. Book them again.', table.id, { columns: [rule.returned.column], reason: 'given-back' });
 }
 
-/** The columns of other tables that Adminium keeps for a booking rule (until when somebody is stopped, how much of a pack is used), by table id. */
+/** The columns of other tables that Adminium keeps for a booking rule (until when somebody is stopped, how much of a pack is used, how many spots a class has), by table id. */
 const KEPT = new WeakMap<object, Map<string, Set<string>>>();
 function keptIn(view: SnapshotView, table: string): ReadonlySet<string> | undefined {
   const model = view.model;
@@ -101,8 +101,9 @@ function keptIn(view: SnapshotView, table: string): ReadonlySet<string> | undefi
     for (const one of model.tables ?? []) {
       const rule = one.book;
       if (rule === undefined) continue;
-      const people = model.relations.find((r) => r.through === null && r.from.tableId === one.id && r.from.columns.length === 1 && r.from.columns[0] === rule.person.column)?.to.tableId;
-      add(people, rule.marks?.until);
+      const named = (column: string) => model.relations.find((r) => r.through === null && r.from.tableId === one.id && r.from.columns.length === 1 && r.from.columns[0] === column)?.to.tableId;
+      add(named(rule.person.column), rule.marks?.until);
+      add(named(rule.session.column), rule.spot?.usable);
       add(rule.pack?.sold?.order.table, rule.pack?.sold?.order.used);
     }
     KEPT.set(model, found);

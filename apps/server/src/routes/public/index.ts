@@ -121,7 +121,7 @@ import {
 import { publicConfigOf, type CompiledResource, type CompiledScope, type PublicAction, type ScopeChild } from '../../public-api/scope.js';
 import { appDoor, type ViewCounter } from '../../views/counter.js';
 import { foreignKeyOf, judgeAgrees, judgeCounts, judgeReadable, judgeSumMax, TreeCheckRefused } from '../../public-api/tree-checks.js';
-import { isWriteConflict, readDbRefusal, writeConflict } from '../../crud/db-errors.js';
+import { isStatementCutOff, isWriteConflict, ranOutOfTime, readDbRefusal, writeConflict, writeOutOfTime } from '../../crud/db-errors.js';
 import type { TreeNode, TreeOutcome, TreePath, TreeReplay, TreeWritten } from '../../crud/write-tree.js';
 import { priceAnswer, type AppliedReply, type PriceAnswer } from '../../crud/adjust/replies.js';
 import { DesignRefused } from '../../crud/check/step.js';
@@ -220,11 +220,11 @@ import { generatePublicDeviceToken, generatePublicSessionToken, hashPublishableK
 import type { RequestStats } from '../../public-api/stats.js';
 import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
 import { keyFits } from '../../crud/row-reached.js';
-import { tableRulesFor, unstorableText } from '../../crud/column-rules.js';
+import { sendsMisfit, tableRulesFor, unstorableText } from '../../crud/column-rules.js';
 import { quoteNights } from '../../crud/per-night.js';
 import { loadAppParts, partsOfOwner, withOpenDoors } from '../../rbac/app-parts.js';
 import { heldRoles } from '../../rbac/held-roles.js';
-import { appOutboxesRepo, connectionTenantConfig, legalTextsRepo, payableProfilesRepo, paymentAttemptsRepo, type PayableRef } from '@adminium/meta';
+import { appOutboxesRepo, connectionTenantConfig, legalTextsRepo, payableProfilesRepo } from '@adminium/meta';
 import { needsStored } from '../../crud/decide.js';
 import { keptRow, type Row } from '../../crud/mask.js';
 import { reasonEntry } from '../../crud/removals.js';
@@ -273,7 +273,7 @@ import { dsnCryptoFromSecret } from '../../connections/crypto.js';
 import { checkProof, issueChallenge, proofKey, type ProofPurpose } from '../../public-api/proof.js';
 import type { PublicPay } from '../../payments/public-pay.js';
 import { startAddressOf, type CardTesting } from '../../payments/card-testing.js';
-import { isSampleRow, rehearsingPerson, stampRehearsalRow } from '../../payments/rehearsal.js';
+import { isSampleRow, rehearsingPerson, stampRehearsalRow, type RehearsalTarget } from '../../payments/rehearsal.js';
 import { detailsDeletedLines, emailChangedLines, translatorForLocale } from '../../email/builtins.js';
 import { DETAILS_DELETED_TEMPLATE_KEY, EMAIL_CHANGED_TEMPLATE_KEY, SIGN_IN_CODE_TEMPLATE_KEY, enqueueEmail, isEmailConfigured } from '../../email/send.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
@@ -290,7 +290,8 @@ import { PersonRaced, PersonRefused, PersonTableUnusable, checkPerson, personLoc
 import { sameValue } from '../../crud/write-values.js';
 import { privilegesOf } from '../../connections/privileges.js';
 import { emitRecordEvent, invalidateWidgetData } from '../../crud/after-record-write.js';
-import { PAYMENTS_WITHDRAW_REFUND_JOB } from '../../payments/refund-moves.js';
+import { expectWithdrawal, newerFigures, purchaseRef, startWithdrawalRefund } from '../../payments/withdrawals.js';
+import { WITHDRAW_MADE, WITHDRAW_MOVED, withdrawalBegunHere } from '../../payments/withdrawal-begun.js';
 import {
   GuardedBatchError,
   HookRejectedError,
@@ -586,6 +587,8 @@ const SEAT_REFUSALS: Record<SeatRefusal, string> = {
 
 /** How often a withdrawal that met somebody else's save is made again before the person is asked to. */
 const WITHDRAW_ROUNDS = 4;
+/** …and how long after it began a withdrawal is begun again: a wait for a lock that ran out has used it up. */
+const WITHDRAW_ROUNDS_MS = 5_000;
 
 /** A seats entry's purchase and holders, as the scope and the snapshot have them; null when either is gone. */
 function seatPlaceOf(scope: CompiledScope, view: SnapshotView, resource: CompiledResource): SeatPlace | null {
@@ -1008,8 +1011,8 @@ function namedIn(fields: unknown, told: Told): { column: string; reason: string;
 }
 
 const refuseWrite = (error?: unknown, told?: Told): never => {
-  // The engine giving a writer up in a lock race (a deadlock, a lock wait run out): a moment's wait, never a refusal.
-  if (isWriteConflict(error)) throw new PublicSlotRefused('PUBLIC_SLOT_BUSY');
+  // The engine giving a writer up in a lock race (a deadlock, a lock wait run out) or out of time: a moment's wait, never a refusal.
+  if (isWriteConflict(error) || isStatementCutOff(error)) throw Object.assign(new PublicSlotRefused('PUBLIC_SLOT_BUSY'), { cause: error });
   // A code's uses all taken: told on the column the guest typed it into.
   const usedUp = error instanceof AppError && error.code === 'CAPACITY_FULL' && told !== undefined ? namedIn((error.details as { fields?: unknown } | undefined)?.fields, told) : null;
   asCard(usedUp, told?.cards);
@@ -1056,7 +1059,7 @@ const refuseWrite = (error?: unknown, told?: Told): never => {
 /** A value left out, or sent empty: a quote may come before it is typed. */
 const blankValue = (value: unknown): boolean => value === null || value === undefined || (typeof value === 'string' && value.trim() === '');
 
-const lostRace = (error: unknown): boolean => isWriteConflict(error) || (error instanceof AppError && error.code === 'WRITE_CONFLICT');
+const lostRace = (error: unknown): boolean => isWriteConflict(error) || isStatementCutOff(error) || (error instanceof AppError && error.code === 'WRITE_CONFLICT');
 
 /** A named lock another writer held past the wait (the outbox's, a new link's own). */
 const heldBusy = (error: unknown): boolean => error instanceof AppError && error.code === 'CAPACITY_BUSY';
@@ -1099,32 +1102,7 @@ export function isPublicNamespacePath(url: string): boolean {
   return url.startsWith(PUBLIC_NAMESPACE_PREFIX);
 }
 
-export function isLoopbackHost(host: string): boolean {
-  const h = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
-  return h === '127.0.0.1' || h === '::1' || h === 'localhost';
-}
-
-/**
- * Why registration is refused, or `null` when it may proceed.
- *
- * Returns a SENTENCE rather than a boolean because this is the one failure an
- * operator meets before anything works, and "the public API did not start" with
- * no reason is the shape of bug that gets filed as "it is broken".
- */
-export function publicApiRegistrationBlocked(env: Env): string | null {
-  if (env.ADMINIUM_PUBLIC_API_ORIGINS === undefined) {
-    return 'ADMINIUM_PUBLIC_API_ORIGINS is unset';
-  }
-  if (!env.ADMINIUM_TRUST_PROXY && !isLoopbackHost(env.HOST)) {
-    return (
-      `the public API needs ADMINIUM_TRUST_PROXY=1 when HOST is ${env.HOST}. ` +
-      'Without it every anonymous caller behind a reverse proxy shares one rate-limit bucket, ' +
-      'so one scraper starves every customer while the limiter appears to work. ' +
-      'Set ADMINIUM_TRUST_PROXY=1 (you are behind a proxy), or bind to 127.0.0.1 for local use.'
-    );
-  }
-  return null;
-}
+export { isLoopbackHost, publicApiRegistrationBlocked } from '../../public-api/serving.js';
 
 /** `days` after a `YYYY-MM-DD` day. */
 function addCalendarDays(day: string, days: number): string {
@@ -1394,10 +1372,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     // A session that proved the person (a mailed link, or a mailed code that raised it to verified): their own boxes for texts may replace their own earlier no.
     const proved = ok.session !== null && ok.session.kind !== 'token' && (ok.session.level === 'verified' || ok.session.kind === 'link');
     const textConsentTicks = view === null ? undefined : (await consentTicks.textTicksFor({ request, key: ok.key, view }))?.map((tick) => ({ ...tick, verified: proved && claimed !== null }));
+    const rehearsedBy = ok.key.managedBy === null ? null : await rehearsingPerson(request, meta, { sameOrigin: isSameOriginRequest, csrfOk: (one) => csrfHeaderMatches(one, csrfKey) });
     return {
     origin: 'public',
     hops: 0,
     actor: { kind: 'public', id: null, label: `public:${ok.key.keyId}` },
+    ...(rehearsedBy === null ? {} : { rehearsedBy }),
     // Through a key: the stranger's own write, never Adminium's (a table only Adminium writes refuses it).
     publicKey: ok.key.keyId,
     request,
@@ -3689,6 +3669,18 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
     const framedStart = (request: FastifyRequest): boolean => request.headers['x-adminium-framed'] === '1';
 
     /**
+     * A row a rehearsal made through a public door, entered as sample data from the start: "Remove sample data" takes it
+     * with the rest, and being a sample row it is entered before anything hears of it. Whether it could be.
+     */
+    const enterRehearsed = async (request: FastifyRequest, ok: { key: ResolvedKey }, target: RehearsalTarget, pk: Row, rehearsedBy: string | null): Promise<boolean> => {
+      if (rehearsedBy === null || deps.rehearsal === undefined || ok.key.managedBy === null) return false;
+      return stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, target, pk, ok.key.managedBy, Date.now(), rehearsedBy).catch((error: unknown) => {
+        request.log.warn({ err: error }, 'rehearsal: a row could not be entered as sample data');
+        return false;
+      });
+    };
+
+    /**
      * The new row's pay link, on an entry that says `pay`, when its app takes
      * payments online now (`payments/public-pay.ts`); null otherwise, and the
      * app shows its other ways. Never fails the create: the row is made.
@@ -4050,6 +4042,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           throw new PublicWriteRefused();
         }
         if (isWriteConflict(error)) error = writeConflict();
+        else if (isStatementCutOff(error)) error = writeOutOfTime();
         const where = placeOf(at);
         if (error instanceof TreeCheckRefused) {
           const r = error.refused;
@@ -4087,12 +4080,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const of = row.node.target.table;
         const pk = Object.fromEntries(of.primaryKey.map((c) => [c, row.record[c]]));
         const entity: RecordRef = { connectionId: ok.key.connectionId, table: of.id, pk, label: pkLabel(of, pk) };
-        if (rehearsedBy !== null && deps.rehearsal !== undefined && ok.key.managedBy !== null) {
+        if (rehearsedBy !== null) {
           // On the connection itself: the write's own transaction is over (rows are announced after the commit).
-          const stamped = await stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, { connectionId: row.node.target.connectionId, db: found.db, dialect: found.dialect, table: of }, pk, ok.key.managedBy, Date.now(), rehearsedBy).catch((error: unknown) => {
-            request.log.warn({ err: error }, 'rehearsal: a row could not be entered as sample data');
-            return false;
-          });
+          const stamped = await enterRehearsed(request, ok, { connectionId: row.node.target.connectionId, db: found.db, dialect: found.dialect, table: of }, pk, rehearsedBy);
           if (row.node.at.length === 0) rootRehearsed = stamped;
         }
         if (row.node.at.length === 0) {
@@ -4535,6 +4525,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             charge: found.resource.anonymous !== null && (ok.session === null || found.resource.claim === null) ? { keyId: ok.key.keyId, ref: request.params.ref, ip: request.ip } : null,
             mapError: refuseWriteThrough(found.resource, 'create', found.table),
             recorded: async (_row, createdRef) => {
+              await enterRehearsed(request, ok, target, createdRef.pk, context.rehearsedBy ?? null);
               await auditWrite(request, ok, 'public.record.create', { ref: request.params.ref, table: found.resource.table }, createdRef);
               await touchKey(ok.key.keyId);
             },
@@ -5547,9 +5538,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
            * scope too: read without it, a refusal would tell a stranger what a
            * row they cannot see holds.
            */
-          const judged = hooked || needsStored(tableRulesFor({ view: found.view, table }));
+          const rules = tableRulesFor({ view: found.view, table });
+          const judged = hooked || needsStored(rules);
           for (const u of updates) {
-            const record = judged ? await loadInScope(u.pk) : undefined;
+            const record = judged || sendsMisfit(rules, u.values, found.dialect) ? await loadInScope(u.pk) : undefined;
             if (record === null) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.');
             planned.push({ match: u.pk, values: u.values, record });
           }
@@ -5579,10 +5571,13 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const counted = mine.length === 0 ? null : await chargePeople(challenges, mine, Date.now());
         if (counted !== null && !counted.ok) return personLimit(reply, counted.per);
 
-        let written: { created: Row[]; updated: { pk: Row; before: Row | null; after: Row | null }[] };
+        interface Written {
+          created: Row[];
+          updated: { pk: Row; before: Row | null; after: Row | null }[];
+        }
+        let written: Written;
         try {
-          // The write service's own transaction, holding every series without gaps the new rows number in first.
-          written = await writes.transaction(target, preparedInserts.map((row) => row.values), async (tdb) => {
+          const writeRows = async (tdb: Kysely<SourceDatabase>): Promise<Written> => {
             const created: Row[] = [];
             for (const [i, row] of preparedInserts.entries()) {
               // A child's rows: every reference each one makes, checked here, on this transaction.
@@ -5616,9 +5611,21 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
               // A window read from moments is judged by the statement, holding the row, as for one change.
               const count = await updateRows(tdb, found.dialect, table, withPublicWindows(row.values, resource.writableWhen, found.view, table, ok.key.scope.timezone), pk, inScope);
               if (count !== 1) throw new PublicWriteRefused();
-              updated.push({ pk, before, after: null });
+              updated.push({ pk, before, after: (await fetchByPk(tdb, table, pk)) ?? null });
             }
             return { created, updated };
+          };
+          // The write service's own transaction, holding every series without gaps the new rows number in first; the
+          // totals the rows feed (what an order costs) and the rows that follow them are brought into step in it.
+          written = await writes.inBatch(target, {
+            rows: [...preparedInserts.map((row) => ({ values: row.values })), ...preparedUpdates.map((row, i) => ({ pk: (updates[i] as { pk: Row }).pk, values: row.values }))],
+            context,
+            series: true,
+            run: writeRows,
+            written: ({ created, updated }) => [
+              { action: 'create', rows: created.map((record) => ({ record, before: null })) },
+              { action: 'update', rows: updated.flatMap((u) => (u.after === null ? [] : [{ record: u.after, before: u.before }])) },
+            ],
           });
         } catch (error) {
           await counted?.release();
@@ -5641,8 +5648,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         await touchKey(ok.key.keyId);
         invalidateWidgetData(app, ok.key.connectionId, table.id);
         const hub = app.hasDecorator('realtime') ? app.realtime : null;
+        const rehearsedBy = written.created.length === 0 ? null : await rehearsing(request);
         for (const row of written.created) {
           const pk = pkOf(row);
+          await enterRehearsed(request, ok, { connectionId: ok.key.connectionId, db: found.db, dialect: found.dialect, table }, pk, rehearsedBy);
           publishPublicWrite(hub, { connectionId: ok.key.connectionId, table, action: 'create', pk, row });
           await emitRecordEvent(app, {
             connectionId: ok.key.connectionId,
@@ -5669,12 +5678,13 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // The rows the batch's moves moved too (a stay's room), as changes of their own.
         // …and the parents its new rows moved (`moveOnCreate`).
         await announceEffects(app, { connectionId: ok.key.connectionId, view: found.view, effects: [...preparedInserts.flatMap((row) => effectsOf(row.values)), ...preparedUpdates.flatMap((row) => effectsOf(row.values))], origin: 'public', actor: { id: null, label: 'Public', kind: 'system' } });
-        await writes.afterEach('create', target, context, written.created.map((record) => ({ record, before: null })));
+        await writes.afterEach('create', target, context, written.created.map((record) => ({ record, before: null })), { settled: true });
         await writes.afterEach(
           'update',
           target,
           context,
           written.updated.filter((u) => u.after !== null).map((u) => ({ record: u.after as Row, before: u.before })),
+          { settled: true },
         );
         return reply.send({
           data: { count: rows.length, created: written.created.length, updated: written.updated.length },
@@ -8461,6 +8471,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const rehearsedBy = deps.rehearsal === undefined ? null : await rehearsing(request);
         const sampleAt = (table: ResolvedTable) => ({ connectionId: ok.key.connectionId, db: found.db, dialect: found.dialect, table });
         const keyOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
+        const rehearsed = async (table: ResolvedTable, row: Row): Promise<void> => {
+          await enterRehearsed(request, ok, sampleAt(table), keyOf(table, row), rehearsedBy);
+        };
         return {
           found,
           person: String(acting.session.grant.value),
@@ -8492,11 +8505,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           entered: async (rows) => {
             await stampRowSurface(request, ok.key.connectionId, found.table, rows[0]!.row);
             await touchKey(ok.key.keyId);
-            if (rehearsedBy === null || deps.rehearsal === undefined) return;
-            for (const { table, row } of rows) {
-              await stampRehearsalRow({ meta, ledgerFor: deps.rehearsal.ledgerFor }, sampleAt(table), keyOf(table, row), appKey, Date.now(), rehearsedBy).catch((error: unknown) => request.log.warn({ err: error }, 'rehearsal: a booking could not be entered as sample data'));
-            }
+            for (const { table, row } of rows) await rehearsed(table, row);
           },
+          rehearsed,
           shown: (row) => {
             const projected: Record<string, unknown> = {};
             for (const column of found.resource.expose) projected[column] = row[column];
@@ -9460,21 +9471,25 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         const key = row[found.table.primaryKey[0]!];
         const store = { db: found.db as never, view: found.view, dialect: found.dialect };
         /** The purchase as it is now, with the withdrawal it has already; answers why it cannot be withdrawn from. */
-        const judged = async (held: boolean): Promise<{ row: Row; earlier: Row | null } | string> => {
+        const judged = async (held: boolean): Promise<{ row: Row; earlier: Row | null; since: number } | string> => {
           const [now] = await rowsOf(store, found.table, [{ column: found.table.primaryKey[0]!, op: 'eq', value: key as never }], 1);
           const [earlier] = await rowsOf(store, withdrawals, [{ column: w.link, op: 'eq', value: key }], 1);
           if (now === undefined) return 'not-paid';
           const paid = String(now[status.column] ?? '') === status.paid;
-          // Withdrawn once: a second ask is told so, whatever the purchase says since — but for one whose own move was lost, which goes on.
-          if (earlier !== undefined) return held && paid ? { row: now, earlier } : 'already';
+          // Withdrawn once: a second ask is told so, whatever the purchase says since — but for one the buyer began here and whose move was lost, which goes on.
+          if (earlier !== undefined) {
+            const since = held && paid ? await withdrawalBegunHere(meta, { connectionId: ok.key.connectionId, withdrawals, withdrawal: earlier, purchases: found.table, purchase: now }) : null;
+            return since === null ? 'already' : { row: now, earlier, since };
+          }
           if (!paid) return 'not-paid';
           const given = w.noRight === undefined ? undefined : now[w.noRight.column];
           if (given !== undefined && given !== null && given !== '' && given !== false && given !== 0 && given !== '0') return 'no-right';
           const since = now[w.within.from];
           const at = since instanceof Date ? since.getTime() : typeof since === 'string' ? Date.parse(since.includes('T') || since.length <= 10 ? since : `${since.replace(' ', 'T')}Z`) : NaN;
           if (!Number.isFinite(at) || Date.now() > at + w.within.days * 86_400_000) return 'window';
-          return { row: now, earlier: null };
+          return { row: now, earlier: null, since: Date.now() };
         };
+        let expected = false;
         const withdraw = async (sale: HeldSale | null) => {
           let look = await judged(sale !== null);
           // How much of it is used is worked out now, whatever the last minute's look wrote; refused for a reason, no booking is touched.
@@ -9485,7 +9500,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             look = await judged(true);
           }
           if (typeof look === 'string') return refuse(look);
-          const { row, earlier } = look;
+          const { row, earlier, since } = look;
           const context = await publicWriteContext(request, ok);
           const targetOf = (one: ResolvedTable) => ({ connectionId: ok.key.connectionId, view: found.view, table: one, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone });
           // The withdrawal row: the purchase, what is given back and kept as the app works them out, and the declaration's words.
@@ -9501,10 +9516,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             ...(has('language') && words.language !== undefined ? { language: words.language } : {}),
             ...(has('order_ref') ? { order_ref: String(key) } : {}),
           };
+          // Whatever becomes of this request, a withdrawal on record is finished: a look later is queued before it is written.
+          if (!expected && app.hasDecorator('jobs')) {
+            await expectWithdrawal((input) => app.jobs.enqueue(input), { connectionId: ok.key.connectionId, table: found.table, row, refund: row[w.refund], since });
+            expected = true;
+          }
           let made: Row;
           if (earlier !== null) {
             // Made by an ask whose next step was lost: the figures are those of now.
-            const figures = Object.fromEntries([w.refund, w.kept].flatMap((column) => (column === undefined || !has(column) || Number(earlier[column]) === Number(row[column]) ? [] : [[column, row[column]]])));
+            const figures = newerFigures(w, withdrawals, earlier, row);
             made = Object.keys(figures).length === 0 ? earlier : ((await writes.update({ target: targetOf(withdrawals), pk: Object.fromEntries(withdrawals.primaryKey.map((column) => [column, earlier[column]])), values: figures, before: earlier, context, mapError: refuseWrite, announce: async () => undefined })).after ?? earlier);
           } else try {
             const created = await createPublicRow({
@@ -9521,7 +9541,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                 throw error;
               },
               recorded: async (_row, createdRef) => {
-                await auditWrite(request, ok, 'public.withdraw.made', { ref: request.params.ref, table: withdrawals.id }, createdRef);
+                await auditWrite(request, ok, WITHDRAW_MADE, { ref: request.params.ref, table: withdrawals.id }, createdRef);
               },
             });
             if (!created.ok) throw new Error('the withdraw door wrote nothing');
@@ -9541,7 +9561,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             context,
             mapError: refuseWrite,
             announce: async (outcome) => {
-              await auditWrite(request, ok, 'public.withdraw.moved', { ref: request.params.ref, to: w.state.to }, entity);
+              await auditWrite(request, ok, WITHDRAW_MOVED, { ref: request.params.ref, to: w.state.to }, entity);
               invalidateWidgetData(app, ok.key.connectionId, found.table.id);
               await emitRecordEvent(app, { connectionId: ok.key.connectionId, table: found.table, action: 'update', entity, before: row, after: (outcome.after as Row | null | undefined) ?? { ...row, [w.state.column]: w.state.to }, origin: 'public' });
             },
@@ -9550,12 +9570,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           const amount = row[w.refund];
           const refund = amount === null || amount === undefined ? null : String(amount);
           if (refund !== null && Number(refund) > 0 && app.hasDecorator('jobs')) {
-            const ref: PayableRef = { kind: profile!.shape != null ? 'shape' : 'profile', connectionId: ok.key.connectionId, tableName: found.table.id, rowKey: rowKeyOf(found.table, row) };
-            const paid = (await paymentAttemptsRepo(meta).forPayable(ref, 50)).filter((attempt) => attempt.state === 'recorded' && attempt.paymentRef !== null);
-            const first = paid[0];
-            if (first !== undefined) {
-              await app.jobs.enqueue({ kind: PAYMENTS_WITHDRAW_REFUND_JOB, payload: { attemptId: first.id, amount: refund, key: `withdraw:${first.id}` }, dedupeKey: `${PAYMENTS_WITHDRAW_REFUND_JOB}:${first.id}`, maxAttempts: 20 });
-            }
+            await startWithdrawalRefund({ meta, enqueue: (input) => app.jobs.enqueue(input) }, profile!, purchaseRef(profile!, ok.key.connectionId, found.table.id, rowKeyOf(found.table, row)), { refund, since });
           }
           const shown: Record<string, unknown> = {};
           for (const column of ['id', w.link, w.refund, ...(w.kept === undefined ? [] : [w.kept]), 'number', 'received_at']) if (has(column)) shown[column] = made[column];
@@ -9563,15 +9578,17 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           return reply.status(201).send({ data: { withdrawal: wallTimesAsInstants(shown, withdrawals.columns, found.dialect), refund } });
         };
         if (!app.hasDecorator('bookKeep')) return withdraw(null);
-        /** Somebody else wrote the same rows at that moment: nothing is wrong with the withdrawal itself. */
-        const passing = (error: unknown): boolean => isWriteConflict(error) || (error instanceof AppError && (error.code === 'CAPACITY_BUSY' || error.code === 'WRITE_CONFLICT')) || (error instanceof PublicSlotRefused && error.code === 'PUBLIC_SLOT_BUSY');
+        /** Somebody else wrote the same rows at that moment: nothing is wrong with the withdrawal itself. Never one the database cut off for its time: it would run as long again. */
+        const passing = (error: unknown): boolean => !ranOutOfTime(error) && (isWriteConflict(error) || (error instanceof AppError && (error.code === 'CAPACITY_BUSY' || error.code === 'WRITE_CONFLICT')) || (error instanceof PublicSlotRefused && error.code === 'PUBLIC_SLOT_BUSY'));
+        const started = Date.now();
         const held = async (sale: HeldSale | null) => {
           // Made again from the look at it, as often as it may take: what was done already is found done.
           for (let round = 1; sale !== null && round < WITHDRAW_ROUNDS; round += 1) {
             try {
               return await withdraw(sale);
             } catch (error) {
-              if (!passing(error)) throw error;
+              // Whoever waits for this buyer's purchases waits all the while: no round begins late.
+              if (!passing(error) || Date.now() - started > WITHDRAW_ROUNDS_MS) throw error;
               await new Promise((resolve) => setTimeout(resolve, 50 * round));
             }
           }
@@ -9580,7 +9597,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         try {
           return await app.bookKeep.holdSale({ connectionId: ok.key.connectionId, view: found.view, db: found.db, dialect: found.dialect, zone: ok.key.scope.timezone, table: found.table, key: String(key) }, held);
         } catch (error) {
-          if (!passing(error)) throw error;
+          if (!passing(error) && !ranOutOfTime(error)) throw error;
           return fail(reply, 409, 'PUBLIC_SLOT_BUSY', 'This purchase is being used at this moment. Try again.');
         }
       },

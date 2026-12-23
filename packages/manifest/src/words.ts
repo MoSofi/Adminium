@@ -14,6 +14,7 @@
  * import it without the two files importing each other.
  */
 import { LEGAL_EDIT_GRANT, LEGAL_FLOOR } from './legal.js';
+import { POINTS_FLOOR } from './points.js';
 import { LEAVE_MIN, LEAVE_TEAM_MIN } from './leave-shape.js';
 import { DESK_MIN } from './desk-shape.js';
 import { MEMBERSHIPS_MIN, MEMBERSHIP_PEOPLE_FLOOR } from './memberships.js';
@@ -123,6 +124,9 @@ export const LEARNING_044_FLOOR = '0.4.4';
  * door to it (`publicAccess.book`). The release round sets the real version here, in this one edit.
  */
 export const BOOK_FLOOR = '0.4.9';
+
+/** The first Adminium that writes on a class how many of its room's spots can be used (`book.spot.usable`). */
+export const BOOK_USABLE_FLOOR = '0.4.11';
 
 /** Whether a formula compares two of its row's columns (`same`). */
 function comparesColumns(formula: unknown): boolean {
@@ -404,10 +408,12 @@ export const QUIZ_FLOOR = '0.4.0-rc.16';
 
 /**
  * The first Adminium that reads plan 92's media words: captions and M4A in a file column, a guest's Office document, zip
- * or recording, media served by a signed link, and video columns past 100 MiB. The release round sets the real version
- * here, in this one edit.
+ * or recording, and media served by a signed link. The release round sets the real version here, in this one edit.
  */
 export const GATED_MEDIA_FLOOR = '0.4.0-rc.16';
+
+/** The first Adminium that installs a film or sound column past 100 MiB: the ones before took the manifest and stopped the install halfway. */
+export const MEDIA_LARGE_FLOOR = '0.4.11';
 
 /** The top-level blocks an add-on shares with an app since the install floor. */
 export const ADD_ON_INSTALL_BLOCKS = [
@@ -473,6 +479,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.occupies',
   // A place in a class booked by what a person holds (`table.book`), and the person's own door to it.
   'table.book',
+  'table.book.usable',
   'publicAccess.book',
   // A row that takes two resources for the same time, each judged on its own (a class: its teacher and its room).
   'table.occupies.two',
@@ -942,6 +949,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // The legal texts an app shows, kept by Adminium per install, and where an earlier version of the app kept them.
   'legal',
   'legal.import',
+  // The points a business has somebody check in its own country.
+  'points',
   // An app role that writes and publishes its own install's legal texts and business.
   'roles.legalEdit',
   // The legal texts an order was placed under, kept as a version's id (`rules.legalVersion`).
@@ -1122,6 +1131,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   // A row takes a resource for a time: no two overlap, within the resource's hours.
   'table.occupies': '0.3.28',
   'table.book': BOOK_FLOOR,
+  'table.book.usable': BOOK_USABLE_FLOOR,
   'publicAccess.book': BOOK_FLOOR,
   // Two resources in one rule, each under its own lock; the refusal names the one that is taken.
   'table.occupies.two': TIMETABLE_FLOOR,
@@ -1532,7 +1542,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   // Captions and M4A in a file column, and a guest's Office document, zip or recording: a release before refuses the kind.
   'file.mediaKinds': GATED_MEDIA_FLOOR,
   'file.guestKinds': GATED_MEDIA_FLOOR,
-  'file.mediaLarge': GATED_MEDIA_FLOOR,
+  'file.mediaLarge': MEDIA_LARGE_FLOOR,
   'publicAccess.media': GATED_MEDIA_FLOOR,
   'legal.accessibility': GATED_MEDIA_FLOOR,
   'memberships.periodPlan': '0.4.0-rc.14',
@@ -1540,6 +1550,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.texts': SMS_WORDS_FLOOR,
   // The legal texts an app shows, kept by Adminium per install; where an earlier version kept them; an app role that writes its own.
   legal: LEGAL_FLOOR,
+  points: POINTS_FLOOR,
   'legal.import': LEGAL_FLOOR,
   'roles.legalEdit': LEGAL_FLOOR,
   // The order's legal texts, a producer's daily cap and a mail's must-carry blocks: the same release as the legal texts.
@@ -1938,6 +1949,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (actions.includes('read_pii') || actions.includes('delete') || (byLedger && (actions.includes('create') || actions.includes('update')))) out.push({ word: 'appGrants.more', path: `${at}.appGrants.actions` });
     }
     if (table['book'] !== undefined) out.push({ word: 'table.book', path: `${at}.book` });
+    if (isDoc(table['book']) && isDoc(table['book']['spot']) && table['book']['spot']['usable'] !== undefined) out.push({ word: 'table.book.usable', path: `${at}.book.spot.usable` });
     if (table['occupies'] !== undefined) out.push({ word: 'table.occupies', path: `${at}.occupies` });
     if (isDoc(table['occupies']) && Array.isArray(table['occupies']['resource'])) out.push({ word: 'table.occupies.two', path: `${at}.occupies.resource` });
     if (table['timetable'] !== undefined) out.push({ word: 'table.timetable', path: `${at}.timetable` });
@@ -2034,6 +2046,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     });
   });
 
+  if (document['points'] !== undefined) out.push({ word: 'points', path: 'points' });
   if (document['legal'] !== undefined) out.push({ word: 'legal', path: 'legal' });
   if (isDoc(document['legal']) && document['legal']['import'] !== undefined) out.push({ word: 'legal.import', path: 'legal.import' });
   if (isDoc(document['legal'])) {

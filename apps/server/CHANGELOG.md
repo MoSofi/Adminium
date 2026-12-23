@@ -1,5 +1,57 @@
 # @adminium/server
 
+## 0.4.11
+
+### Patch Changes
+
+- ef2aa00: What a withdrawal owes of a charge under dispute is looked at every hour once the bank has decided, for 60 days, beside the look the decision itself starts. So the member gets their money, or the payment is marked "Refund owed", also when the server was stopped or busy at that moment. Each charge is asked for once; one that was refunded or marked stays as it is, and nobody is told again.
+- eb5d17f: An app with a film or sound column of more than 100 MB can be installed. Its manifest was accepted, but the install stopped halfway and left the app's tables behind. An app with such a column now asks for Adminium 0.4.11. The server's own `files.maxBytes` (200 MiB unless you raise it) still holds every film.
+- 8374e34: A value sent in a form could keep the server busy for a long time, and nobody else was answered meanwhile. Such a value is now judged at once. Update soon if your app is open to visitors.
+  
+  A column that takes a web address takes one of at most 2,048 characters.
+- 86d0399: A row a visitor adds may name only rows they may see, and that now counts what they hold. Where a list is open only to people who hold something (a membership, an enrolment), a new row that points at one of its rows is refused unless the person holds that row, with the same answer as for a row that does not exist. Until now the filters, the owner and the parent of that list were asked, and not what it is open for, so trying numbers told which rows there are. This is asked where references were asked already: a create seen with a parent, a create with rows below it or a retry key, and a batch. The manifest check now warns where a create should have such a row checked, with the two ways to do it.
+  
+  A key you made by hand can now be refused where it named a row its person does not hold.
+- def9c72: Switching on the public API no longer says that customers can use an app when this server was started without what it needs. The app's page, the API keys page and Server settings name the exact lines to set (the allowed origins, and a reverse proxy or a server only this computer uses), before the switch is pressed and until the server has them. No default changed.
+- 3e2e69a: The security page no longer asks for a Figma connection where the Designer is off or the person may not use it. A signed-in customer of an app that asks no health questions right now gets an empty answer instead of an error. When the SQLite file of a project or of `ADMINIUM_SOURCE_URL` is missing, the start names the file.
+- adff7ac: A test membership on a class's waiting list does what the page says. Somebody who joins the list while they rehearse the checkout is booked with their test membership when a place frees, also after the rehearsal is over, and the desk sees what they hold. Their turn and their booking are sample rows, as a booking made in a rehearsal is. Outside a rehearsal a test membership books nobody, and the page no longer names it.
+- 5379d34: Sample memberships are recorded in the currency the app sells in, so they work on a database that has none set yet; where an app sells in the database's own currency they wait, and are recorded once it is set. Removing sample data takes everything a rehearsal of the checkout made: what was signed, a booking cancelled again, and the messages about it. What you type on an app's staff screens while you rehearse is yours and stays: a location, a price, a customer, the app's settings; an order you typed and never paid for with a test payment is named, and kept unless you say otherwise. Sample data can be added again after a removal that kept records you changed: yours stand for the sample's.
+- 0e77324: Setting up a second factor shows a QR code to scan, beside the setup key and the link. It is drawn by this server: nothing is sent anywhere, and it is not kept or logged.
+- 5d94e89: A spot out of order is no longer counted as a free place. Where a class's room has its spots picked, the class has no more places than spots to stand on that day: it is full when those are taken, at the door, at the desk and for the waiting list, which opens, and books or offers nobody a place that isn't there. When the spot is back in order the list moves on at once. Somebody booked on a spot that breaks keeps their place, and with it one of the spots that work. A booking rule may name a column of the class where Adminium writes how many spots can be used (`spot.usable`), for a page that counts free places itself.
+- 5261b55: A column that holds a member of staff is filled by picking the person by name, and lists show the name instead of an id. When somebody cannot be listed on records because they have not set up the second factor their role asks for, a person who manages people is told so; anybody else is told what is needed in general.
+- 11d082e: On SQLite, the tables an app or an add-on made now refuse a text where a number goes, a word that is no yes or no, and broken JSON, as they already do on PostgreSQL and MySQL. Until now SQLite kept such a value, and every total counted it as nothing. It holds for a new row, a change, a save with rows below it, a bulk edit, an import and a customer's write. So does a table two apps share. `0x10` is no number there either. On every database, a number copied with a hidden character (a no-break space from a sheet, for one) is refused with a sentence that says so. An empty field is still taken, a row that holds such a value from before can still be changed in its other fields, and your own tables stay as they were.
+- 9a65906: A time worked out from a followed date moves with it. When a show moved to another day, its orders and tickets took the new door time but kept the old "evening before", so the reminder could go out on the wrong day.
+- 3753841: After paying, the buyer is taken back to the app they came from: the page a payment service returns to never named the way back, for any app that takes payments. The address is the app's own customer address, or, for a test payment, the host the signed-in person is on. The same page now says a receipt is on its way when one is, the app's own included, and says nothing until that is known. Sample memberships are made on the day their row says the person joined, so a member of many months no longer reads as free to withdraw; sample data added before this update keeps its dates until it is removed and added again.
+- 1e64272: A withdrawal from a membership gives back the right sum when a part of the same charge was refunded before for another reason. Until now a refund staff had made as a goodwill counted as the withdrawal's own: the member got less than the law gives them, or nothing, and nobody was told. The withdrawal's money is now asked beside it, up to what the charge still holds, and the ending mail names that sum.
+  
+  **Please look at your withdrawals from before this version.** Where a member withdrew and a part of the same charge had been refunded earlier, they may have got too little, and Adminium does not find these by itself. Open the member's payment, compare what was given back with the days they did not use, and refund the rest.
+  
+  - A payment marked "Refund owed" is never refunded by Adminium itself any more, checked or not: you may have paid it another way already. The mark stays with the right sum, and goes once you refund it or the charge holds nothing more. If you see such a mark from before, its sum may become smaller, because the earlier refund is taken into account now.
+  - What you refund by hand after a withdrawal counts as its money where the charge could not be refunded at that time (a bank debit still on its way, an open dispute).
+  - While a dispute on a subscription's charge is open, nothing is asked or marked. Won, the refund is asked of the payment service; lost, what the bank gave back counts. A dispute nobody tells the end of is marked "Refund owed" after 120 days. A disputed payment by pay link is marked at the withdrawal, as before: wait for the bank's decision, then refund what is still missing.
+  - When an earlier refund that was still on its way fails later, what the member is missing is marked "Refund owed".
+  - Two looks at one withdrawal at the same moment no longer leave a false "Refund owed" on a payment that was refunded.
+- Updated dependencies [ef2aa00]
+- Updated dependencies [86d0399]
+- Updated dependencies [def9c72]
+- Updated dependencies [0e77324]
+- Updated dependencies [5d94e89]
+- Updated dependencies [5261b55]
+- Updated dependencies [1e64272]
+  - @adminium/meta@0.4.11
+  - @adminium/manifest@0.4.11
+  - @adminium/i18n@0.4.11
+  - @adminium/legal-kit@0.4.11
+  - @adminium/engine@0.4.11
+  - @adminium/llm@0.4.11
+  - @adminium/adapter-mysql@0.4.11
+  - @adminium/adapter-postgres@0.4.11
+  - @adminium/adapter-sqlite@0.4.11
+  - @adminium/schema-import@0.4.11
+  - @adminium/add-on-contracts@0.4.11
+  - @adminium/site@0.4.11
+  - @adminium/skin-kit@0.4.11
+
 ## 0.4.10
 
 ### Patch Changes

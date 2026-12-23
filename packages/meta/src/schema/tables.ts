@@ -2027,6 +2027,21 @@ export interface AdminiumTimetableRunsTable {
   changedAt: Ts;
 }
 
+/** A point to check of an install (its manifest's `points`), marked as checked at a rev (wave 0245). */
+export interface AdminiumPointMarksTable {
+  /** The install (`adminium_manifests.id`). */
+  manifestId: Id;
+  point: string;
+  rev: number;
+  /** Who looked at it, as typed. */
+  checkedBy: string;
+  /** The day they did, `YYYY-MM-DD`. */
+  checkedOn: string;
+  note: string | null;
+  markedAt: Ts;
+  markedBy: Id | null;
+}
+
 export interface AdminiumPictureUseTable {
   day: string;
   made: ColumnType<number, number | undefined, number>;
@@ -4122,6 +4137,7 @@ export interface MetaDB {
   adminium_video_assets: AdminiumVideoAssetsTable;
   adminium_video_providers: AdminiumVideoProvidersTable;
   adminium_timetable_runs: AdminiumTimetableRunsTable;
+  adminium_point_marks: AdminiumPointMarksTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
@@ -4425,4 +4441,5 @@ export const META_TABLE_NAMES = [
   'adminium_video_assets',
   'adminium_video_providers',
   'adminium_timetable_runs',
+  'adminium_point_marks',
 ] as const satisfies readonly (keyof MetaDB)[];

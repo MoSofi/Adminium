@@ -218,6 +218,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Who may invite and stop the app's staff: a grant of its own, judged by the people door.
   'roles.peopleManage',
   'roles.leaveReport',
+  // What a business has checked in its own country, and its marks (`points/`).
+  'points',
   // The legal texts an app shows, kept per install (`legal/`), and an app role that writes its own.
   'legal',
   'roles.legalEdit',
@@ -259,6 +261,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.occupies',
   // A place booked by what a person holds: the judge and the one save (book/), and every other writer kept out (book/gate.ts).
   'table.book',
+  // …with the class's own figure of the spots that can be used (book/keep.ts writeUsable).
+  'table.book.usable',
   // …or two resources at once, each under its own lock (crud/booking-guard.ts plainNeed).
   'table.occupies.two',
   // Dated rows made from weekly slots by a job (timetable/run.ts), their moments worked out in every save (timetable/fill.ts).

@@ -7,3 +7,4 @@ A withdrawal during a dispute waits for the bank, whichever way the member paid.
 - A dispute the bank decided for the member is written down before anybody looks at what is still owed, so nobody is told to pay the same money again.
 - A "Refund owed" somebody has checked, or that is over a month old, is told again only when its sum changes.
 - Where an earlier refund of a payment by pay link fails after the withdrawal, what the member is missing is marked "Refund owed".
+- A refund staff give as they end a membership, while the bank holds a dispute on that charge, is marked "Refund owed" at once, also for a subscription.

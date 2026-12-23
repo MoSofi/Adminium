@@ -579,6 +579,21 @@ describe('MembershipsTab', () => {
     await waitFor(() => expect(sent(calls, 'POST', '/api/v1/payments/memberships/request')).toEqual([{ id: 'mcq_1', decision: 'accept', end: 'now', refund: '20.00' }]));
   });
 
+  it('says a refund is owed, and why, when the payment service did not make it', async () => {
+    const { user } = renderTab(
+      { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2, requests: 1 })] },
+      {
+        'GET /api/v1/payments/memberships/requests': { status: 200, body: { data: { requests: [REQUEST], mayDecide: true } } },
+        'POST /api/v1/payments/memberships/request': { status: 200, body: { data: { request: { ...REQUEST, state: 'accepted' }, refunded: false, owed: { amount: '20.00', reason: 'Try again from 2026-12-31.' } } } },
+      },
+    );
+    await user.click(await screen.findByTestId('memberships-requests-mset_1'));
+    await user.click(within(await screen.findByTestId('memberships-request-mcq_1')).getByTestId('memberships-request-now-mcq_1'));
+    await user.click(screen.getByTestId('memberships-decide-submit'));
+    expect(await screen.findByText('Accepted. A refund of €20.00 is owed to the member: the payment service did not pay it out.')).toBeTruthy();
+    expect(screen.getByText('The payment service said: “Try again from 2026-12-31.”')).toBeTruthy();
+  });
+
   it('shows anyone but an owner that a serious reason waits, never the reason or the decision', async () => {
     const { user } = renderTab(
       { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2, requests: 1 })] },

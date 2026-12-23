@@ -2,6 +2,12 @@
 
 # Manifest spec: requiredSchema — A place booked by what a person holds
 
+**By itself**, within a minute, Adminium closes every booking of a class called off, also those
+cancelled late or missed; cancels what is booked past the end or into the pause of a membership, or
+with a pack given back (past its free moment too, everything comes back); writes `refilled`, the person's `until`, the sale's `used` and the class's `usable`.
+
+**The waiting list** (`list`) is a table of its own, one row a class and person:
+
 ```json
 "list": {
   "table": "waiting_list", "session": "session_id", "person": "person_id", "by": "added_by_id",
@@ -24,7 +30,9 @@
   for at the last moment has five minutes more. `lapse.most` offers let go by in `lapse.days` days put
   somebody last on every list for `lapse.back` days.
 - Somebody who cannot be booked is **passed over**: `passed` says when and why, once. They go on
-  waiting and are asked again when a place next frees.
+  waiting and are asked again when a place next frees, a spot back in order included.
+- A **test** membership books here as at the door: for whoever joined the list while they rehearsed
+  the checkout, however long ago, with the row and the booking entered as sample rows. For nobody else.
 - The list closes at `cutoff` (a moment of the class; absent: its start) and with a class called off.
   `on` is a yes/no of the class. `most` is how many classes ahead one person waits for.
 - Somebody booked from the list gives the place back for nothing until `promoted.minutes` before the

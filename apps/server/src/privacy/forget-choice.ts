@@ -199,10 +199,12 @@ async function writeSteps(db: Db, input: ForgetChoiceInput, steps: readonly Step
   const out: ForgottenRow[] = [];
   const settle: ClimbStart[] = [...above];
   const bound = (set: Row): Row => Object.fromEntries(Object.entries(set).map(([column, value]) => [column, bindValue(dialect, value)]));
-  const write = async (table: ResolvedTable, pk: Row, set: Row): Promise<void> => {
-    let update = db.updateTable(table.id as never).set(bound(set) as never);
-    for (const [column, value] of Object.entries(pk)) update = update.where(sql<boolean>`${sql.ref(column)} = ${value as never}`);
-    await update.execute();
+  const write = async (table: ResolvedTable, pks: Row[], set: Row): Promise<void> => {
+    for (const pk of pks) {
+      let update = db.updateTable(table.id as never).set(bound(set) as never);
+      for (const [column, value] of Object.entries(pk)) update = update.where(sql<boolean>`${sql.ref(column)} = ${value as never}`);
+      await update.execute();
+    }
   };
   for (const { step, ids } of plan) {
     const rows = await rowsOf(db, dialect, step, personKey, limit === null ? null : ids, true);
@@ -211,7 +213,7 @@ async function writeSteps(db: Db, input: ForgetChoiceInput, steps: readonly Step
       if (Object.keys(values).length === 0) continue;
       const formulas = touchedFormulas(step.rules?.formulas ?? [], Object.keys(values));
       if (formulas.length > 0) Object.assign(values, evaluateAll(formulas, { ...row, ...values }, step.rules?.currencyColumn, formulas.some((formula) => formula.scale === 'currency') ? await currency() : null));
-      await write(step.resolved, pkOf(step.resolved, row), values);
+      await write(step.resolved, [pkOf(step.resolved, row)], values);
       const after = { ...row, ...values };
       settle.push(...chainStarts(step.rules, [{ record: after, before: row }]));
       const followed = await followChanged({ db, dialect, view, rules: step.rules, before: row, after, currency, max: Number.POSITIVE_INFINITY, write });

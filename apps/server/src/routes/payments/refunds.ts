@@ -27,7 +27,7 @@ import { rowLimitContextOf } from '../../crud/row-limit-context.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { mayRefundPayment, refundsKeptInApp } from '../../payments/app-refund-queue.js';
 import { pkOfRowKey } from '../../payments/payables.js';
-import { refundableOf, refundRefusalOf, requestRefund, type RefundDeps } from '../../payments/refunds.js';
+import { OWED_GIVEN, owedLeft, refundableOf, refundRefusalOf, requestRefund, type RefundDeps } from '../../payments/refunds.js';
 import { createPublicViews } from '../../public-api/runtime.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { tagRoutes } from '../../security/route-audience.js';
@@ -42,6 +42,10 @@ const refundBody = z
     note: z.string().trim().max(500).nullable(),
     /** Minted by the dialog at its confirm step. */
     key: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+    /** What was left as the dialog said it (`seen` of its answer): where another refund was made since, this one is refused. */
+    seen: z.string().regex(/^\d{1,15}(\.\d{1,6})?$/).optional(),
+    /** Asked for because it is owed: refused where it is not any more. */
+    owed: z.boolean().optional(),
   })
   .strict();
 
@@ -97,6 +101,12 @@ const previewReply = z.object({
     refusal: z.object({ code: z.string(), message: z.string() }).nullable(),
     /** Refunded in its app, where its refund rows are kept: the app, and the staff screen a refund is made on. */
     inApp: z.object({ app: z.string().nullable(), openIn: z.string().nullable() }).nullable(),
+    /** What is left, to send back with the refund. */
+    seen: z.string(),
+    /** How much is owed back of it; null for nothing, or nothing any more. */
+    owed: z.string().nullable(),
+    /** The latest refund that was given, or is on its way: who asks for another reads it first. */
+    given: refundView.nullable(),
   }),
 });
 const refundReply = z.object({ data: z.object({ refund: refundView, fresh: z.boolean() }) });
@@ -174,11 +184,13 @@ export function paymentRefundRoutes(deps: RefundDeps): FastifyPluginAsyncZod {
     tagRoutes(app, 'staff');
     app.get(
       '/payments/attempts/:id/refund',
-      { config: { audit: auditExempt('reading what a refund would do changes nothing') }, schema: { params: idParams, response: { 200: previewReply } } },
+      { config: { audit: auditExempt('reading what a refund would do changes nothing') }, schema: { params: idParams, querystring: z.object({ owed: z.literal('1').optional() }), response: { 200: previewReply } } },
       async (request) => {
         personOf(request);
         const attempt = await reachable(request, request.params.id);
         await mayRefundOrRefuse(request, attempt);
+        const owed = await owedLeft(deps.meta, attempt);
+        const given = (await refundsRepo(deps.meta).forAttempt(attempt.id)).filter((one) => one.state !== 'failed' && one.state !== 'cancelled').at(-1);
         return {
           data: {
             label: attempt.payableLabel,
@@ -191,8 +203,11 @@ export function paymentRefundRoutes(deps: RefundDeps): FastifyPluginAsyncZod {
             ...(await (async () => {
               const inApp = await refundsKeptInApp(deps.meta, attempt.payable);
               // Its refunds are the app's own rows: made in the app, never here.
-              return { refusal: refundRefusalOf(attempt) ?? (inApp === null ? null : { code: 'IN_APP', message: 'Refund this payment in its app, where its refunds are kept.' }), inApp };
+              return { refusal: refundRefusalOf(attempt) ?? (inApp === null ? (request.query.owed === '1' && owed === null ? OWED_GIVEN : null) : { code: 'IN_APP', message: 'Refund this payment in its app, where its refunds are kept.' }), inApp };
             })()),
+            seen: refundableOf(attempt),
+            owed,
+            given: given === undefined ? null : await toldRefundViewOf(given, refundNamesOf(deps.meta)),
           },
         };
       },
@@ -205,9 +220,9 @@ export function paymentRefundRoutes(deps: RefundDeps): FastifyPluginAsyncZod {
         const by = personOf(request);
         const body = request.body;
         await mayRefundOrRefuse(request, await reachable(request, body.attemptId));
-        const answer = await requestRefund(deps, { attemptId: body.attemptId, amount: body.amount, reason: body.reason, note: body.note === '' ? null : body.note, key: body.key, requestedBy: by });
+        const answer = await requestRefund(deps, { attemptId: body.attemptId, amount: body.amount, reason: body.reason, note: body.note === '' ? null : body.note, key: body.key, requestedBy: by, seen: { left: body.seen, owed: body.owed } });
         if (!answer.ok) {
-          if (answer.refusal.code === 'KEY_REUSED' || answer.refusal.code === 'BUSY') throw new ConflictError(answer.refusal.message, 'CONFLICT', { reason: answer.refusal.code });
+          if (['KEY_REUSED', 'BUSY', 'CHANGED', 'OWED_GIVEN'].includes(answer.refusal.code)) throw new ConflictError(answer.refusal.message, 'CONFLICT', { reason: answer.refusal.code });
           throw new ValidationFailedError(answer.refusal.message, { reason: answer.refusal.code, ...(answer.refusal.code === 'MORE_THAN_REFUNDABLE' || answer.refusal.code === 'AMOUNT' ? { field: 'amount' } : {}) });
         }
         if (answer.fresh) {

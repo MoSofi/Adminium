@@ -267,6 +267,8 @@ export interface OutboxSenderDeps {
   viewFor: (connectionId: string) => Promise<SnapshotView | null>;
   writes: RecordWriteService;
   live: () => Promise<LiveOutbox[]>;
+  /** Waited for before a box's messages are read: the times they go by are put right first. */
+  timesRight?: ((box: LiveOutbox, now: number) => Promise<void>) | undefined;
   logger?: OutboxLogger | undefined;
   /** The host an app's guest side is served on, when the operator mapped one. */
   hostFor?: ((appKey: string) => Promise<string | undefined>) | undefined;
@@ -2120,6 +2122,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
    * than sending it twice: the row reads sent.
    */
   async function sendBox(box: LiveOutbox, now: number): Promise<number> {
+    await deps.timesRight?.(box, now);
     const view = await deps.viewFor(box.connectionId);
     if (view === null) return 0;
     const handle = await deps.manager.data(box.connectionId);

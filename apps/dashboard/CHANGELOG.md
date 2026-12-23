@@ -1,5 +1,27 @@
 # @adminium/dashboard
 
+## 0.4.11
+
+### Patch Changes
+
+- def9c72: Switching on the public API no longer says that customers can use an app when this server was started without what it needs. The app's page, the API keys page and Server settings name the exact lines to set (the allowed origins, and a reverse proxy or a server only this computer uses), before the switch is pressed and until the server has them. No default changed.
+- 3e2e69a: The security page no longer asks for a Figma connection where the Designer is off or the person may not use it. A signed-in customer of an app that asks no health questions right now gets an empty answer instead of an error. When the SQLite file of a project or of `ADMINIUM_SOURCE_URL` is missing, the start names the file.
+- 0e77324: Setting up a second factor shows a QR code to scan, beside the setup key and the link. It is drawn by this server: nothing is sent anywhere, and it is not kept or logged.
+- 5261b55: A column that holds a member of staff is filled by picking the person by name, and lists show the name instead of an id. When somebody cannot be listed on records because they have not set up the second factor their role asks for, a person who manages people is told so; anybody else is told what is needed in general.
+- 3753841: After paying, the buyer is taken back to the app they came from: the page a payment service returns to never named the way back, for any app that takes payments. The address is the app's own customer address, or, for a test payment, the host the signed-in person is on. The same page now says a receipt is on its way when one is, the app's own included, and says nothing until that is known. Sample memberships are made on the day their row says the person joined, so a member of many months no longer reads as free to withdraw; sample data added before this update keeps its dates until it is removed and added again.
+- Updated dependencies [def9c72]
+- Updated dependencies [0e77324]
+- Updated dependencies [5261b55]
+  - @adminium/i18n@0.4.11
+  - @adminium/widgets@0.4.11
+  - @adminium/legal-kit@0.4.11
+  - @adminium/charts@0.4.11
+  - @adminium/engine@0.4.11
+  - @adminium/add-on-contracts@0.4.11
+  - @adminium/site@0.4.11
+  - @adminium/tokens@0.4.11
+  - @adminium/ui@0.4.11
+
 ## 0.4.10
 
 ### Patch Changes

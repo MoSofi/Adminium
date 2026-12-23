@@ -141,6 +141,7 @@ export default {
       "mode": "Zaplaceno přes {provider} v jiném režimu, neuznáno: {label}",
       "twice": "Zaplaceno dvakrát přes {provider}: {label}",
       "missing": "Zaznamenaná platba už tam není: {label}",
+      "refundOwed": "Za {label} je třeba vrátit {amount} a nic se neodešle samo. Vraťte peníze, nebo je zaplaťte jinak.",
       "refundedThere": "Vráceno v ovládacím panelu {provider}: {amount} u {label}. Zaznamenáno."
     },
     "key": {
@@ -208,6 +209,7 @@ export default {
       "selfDeleted": "Členství aplikace {app}, za která se dál strhávají platby, i když si platící osoba sama smazala své údaje: {n}. Už se nemůže přihlásit a členství zrušit. Nic nebylo zrušeno ani vráceno. Podívejte se do Platby → Členství, každé z nich zrušte a vraťte, co bylo od té doby strženo.",
       "refundOwedTitle": "Dluží se vrácení peněz",
       "refundOwed": "Člen aplikace {app} odstoupil od smlouvy a platební služba nevrátila {amount}. Vraťte částku jinak, například převodem, do {date}.",
+      "refundOwedEnded": "Členství v {app} bylo ukončeno s vrácením peněz a platební služba {amount} nevrátila. Zkuste to později znovu v Platbách, nebo peníze vraťte jinak.",
       "noticeOwed": "Členství v aplikaci {app} skončilo výpovědí a platební služba nevrátila {amount} za dobu po jejím uplynutí. Vraťte částku jinak, například převodem, do {date}.",
       "noticeByHand": "Členství v aplikaci {app} skončilo výpovědí. Za dobu po jejím uplynutí bylo ručně přijato {amount}: vraťte částku stejným způsobem do {date}.",
       "refusedOwed": "Někdo, koho {app} už nepouští dovnitř, zaplatil členství a platební služba nevrátila {amount}. Vraťte částku jinak, například převodem, do {date}.",
@@ -225,7 +227,8 @@ export default {
       "cancelFormSerious": "{name} ({address}) vypověděl(a) členství v {app} ze závažného důvodu: „{reason}“. Skončí {ends}, pokud důvod nepřijmete a neukončíte ho dříve. Ověřte to u člena na uložené adrese a pak rozhodněte v Platby → Členství: člen obdrží vaše rozhodnutí e-mailem.",
       "cancelFormSeriousWaiting": "Výpověď v {app} ze závažného důvodu čeká na rozhodnutí majitele.",
       "cancelLetterSerious": "Výpověď {app} ze závažného důvodu, doručená dopisem nebo e-mailem, čeká na vaše rozhodnutí v Platby → Členství."
-    }
+    },
+    "serviceSaid": "Platební služba uvedla: „{said}“"
   },
   "refund": {
     "step1": "Krok 1 ze 2",
@@ -257,8 +260,11 @@ export default {
     "failed": "Vrácení nebylo vyžádáno: {message}",
     "lost": "Nepřišla žádná odpověď. Stiskněte znovu Vrátit: požádá o stejné vrácení, nikdy o druhé.",
     "refusal": {
-      "inApp": "Tuto platbu vraťte v její aplikaci, kde se vedou její refundace."
-    }
+      "inApp": "Tuto platbu vraťte v její aplikaci, kde se vedou její refundace.",
+      "owedGiven": "Tato částka už byla vrácena, nebo je na cestě. Nic dalšího se nedluží.",
+      "changed": "Mezitím byla z této platby vrácena jiná částka. Než vrátíte víc, podívejte se, kolik zbývá."
+    },
+    "given": "Již vráceno: {amount}, {day}"
   },
   "member": {
     "action": {
@@ -289,7 +295,8 @@ export default {
       "amount": "Částka",
       "amountErr": "Zadejte částku větší než nula a nejvýš {amount}.",
       "done": "Členství skončilo.",
-      "doneNoRefund": "Členství skončilo. Vrácení peněz neprošlo: vraťte peníze za období ručně.",
+      "doneOwed": "Členství skončilo. Členovi dlužíte vrácení {amount}: platební služba peníze nevyplatila.",
+      "doneNothingLeft": "Členství skončilo. Nic dalšího se nevrátilo: zaplacená částka už byla vrácena.",
       "doneRefund": "Členství skončilo. {amount} je na cestě zpět.",
       "keep": "Ponechat členství",
       "nothingOnline": "Za běžící období se nic neplatilo online, takže se tady nic nevrací.",
@@ -352,10 +359,12 @@ export default {
       "notNow": "S tímto členstvím to teď nejde. Podívejte se znovu.",
       "notSupported": "Tato platební služba to neumí.",
       "notUpgrade": "Tento tarif není vyšší.",
+      "needsMember": "Člen to musí schválit u platební služby. Požádejte ho, aby si tarif změnil na své stránce členství.",
       "plan": "Takový tarif neexistuje.",
       "samePlan": "Člen už tento tarif má.",
       "samePrice": "Člen už tuto cenu platí.",
-      "serviceAway": "Platební služba neodpověděla. Nic se nezměnilo. Zkuste to později."
+      "serviceAway": "Platební služba neodpověděla. Nic se nezměnilo. Zkuste to později.",
+      "serviceRefused": "Platební služba to odmítla a nic se nezměnilo. Uvedla: „{reason}“"
     },
     "kind": {
       "difference": "Rozdíl za vyšší tarif",
@@ -545,6 +554,7 @@ export default {
     "offer": {
       "waiting": "Nová cena {amount} nabídnuta od {date}: člen zatím nesouhlasil a do té doby platí {previous}.",
       "accepted": "Člen souhlasil s novou cenou {amount} dne {date}."
-    }
+    },
+    "serviceSaid": "Platební služba uvedla: „{reason}“"
   }
 } as const;

@@ -37,7 +37,8 @@
  *     a fresh read of the service in this run, never a move down without one.
  *     With the service unreachable, or network features off, nothing moves.
  *
- * Before all of these, once: cancels a payment service was never told of are
+ * Before all of these, once: a sample's members that waited for a currency are
+ * recorded (`sample.ts`), cancels a payment service was never told of are
  * made good (`lost-cancels.ts`), and people who deleted their own details and
  * are still charged are marked for a person to look at (`deleted-payers.ts`).
  *
@@ -60,7 +61,7 @@ import { billStart, renewLink, RENEW_DAYS_DEFAULT, startLink } from './link.js';
 import { healLostCancels } from './lost-cancels.js';
 import { tellNoticeSum } from './notice-told.js';
 import { beforeStart, termStart } from './terms.js';
-import { PRICE_SWAP_LEAD_MS, swapPrice } from './staff.js';
+import { swapDueMs, swapPrice } from './staff.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { entryOf, lastPeriodPaid, ServiceAway, settleMembership, type SettleDeps } from './settle.js';
 import { DAY_MS, isEnding, noticeIsOver, PROVIDER_RULE_CAP_MS, ruleOnPastDue } from './states.js';
@@ -89,6 +90,8 @@ export type MembershipsDailyDeps = SettleDeps &
     giveBack?: RefundFn | undefined;
     /** An app's name as staff know it, where they are told of money owed back. */
     appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined;
+    /** Records the sample members that had no currency to be recorded in (`sample.ts`). */
+    waitingSample?: ((connectionId: string) => Promise<unknown>) | undefined;
   };
 
 export interface MembershipsDailyTally {
@@ -120,8 +123,8 @@ export interface MembershipsDailyTally {
 
 type Due = 'notice' | 'start' | 'end' | 'past-due' | 'settle' | 'renew' | 'pause' | 'price' | 'ends-on' | null;
 
-/** What time asks of one membership now. */
-export function dueOf(membership: Membership, now: number, renewDaysBefore: number | null = null): Due {
+/** What time asks of one membership now. `swapLead`: how long before its day a moved price is due at the member's service, null with none to hand over (`swapDueMs`). */
+export function dueOf(membership: Membership, now: number, renewDaysBefore: number | null = null, swapLead: number | null = null): Due {
   const { status, way } = membership;
   const stale = membership.signupExpiresAt === null ? membership.createdAt + STALE_PENDING_MS <= now : membership.signupExpiresAt <= now;
   const paidOut = membership.paidThrough !== null && membership.paidThrough <= now;
@@ -140,9 +143,8 @@ export function dueOf(membership: Membership, now: number, renewDaysBefore: numb
     if (status === 'active' && membership.endsOn !== null && membership.paidThrough !== null && membership.paidThrough >= membership.endsOn) return 'ends-on';
     // A pause booked from paid-through begins there, read from the service then.
     if (status === 'active' && membership.pauseFrom !== null && membership.pauseFrom <= now) return 'settle';
-    // A price moved by staff: swapped at the service a few days before the renewal it starts at.
-    const renewal = membership.renewsOn ?? membership.paidThrough;
-    if (status === 'active' && membership.priceMoveFrom !== null && renewal !== null && renewal >= membership.priceMoveFrom - DAY_MS && renewal - PRICE_SWAP_LEAD_MS <= now) return 'price';
+    // A price moved by staff: swapped at the service some days before the renewal it starts at.
+    if (status === 'active' && membership.priceMoveFrom !== null && swapLead !== null && membership.priceMoveFrom - swapLead <= now) return 'price';
     return null;
   }
   if (way === 'trial') {
@@ -194,6 +196,8 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
   if (tables.length === 0) return tally;
   const entries = new Map<string, { settings: MembershipSettings; entry: MembershipEntry | null }>();
   for (const settings of tables) entries.set(`${settings.appKey}\u0000${settings.membersTable}`, { settings, entry: await entryOf(settings) });
+  // A sample's members that had no currency to be recorded in: now, where there is one.
+  await deps.waitingSample?.(connectionId).catch(() => undefined);
   // Cancels a payment service was never told of, looked for once.
   try {
     tally.healed += (await healLostCancels(deps, connectionId))?.healed ?? 0;
@@ -275,7 +279,7 @@ export async function stepOne(deps: MembershipsDailyDeps, settings: MembershipSe
   const repo = membershipsRepo(deps.meta);
   // A refund made since a member was told what their notice gives back: they are told the new sum, before the day too.
   await tellNoticeSum(deps, entry, membership, at);
-  let due = dueOf(membership, at, settings.renewDaysBefore);
+  let due = dueOf(membership, at, settings.renewDaysBefore, membership.priceMoveFrom === null ? null : await swapDueMs(deps, entry, membership));
   // The day before a first charge nobody here makes: asked whether its member is still let in, and settled at once where not (`turned-away.ts`).
   if (due === null && membership.way === 'provider' && membership.subscriptionRef !== null && (membership.status === 'scheduled' || membership.status === 'trialing') && (await turnsAway(deps, entry, membership, at))) due = 'settle';
   // A start cut short between its move and its bill: billed now.

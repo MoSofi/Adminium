@@ -41,7 +41,7 @@ import { writeStores } from '../crud/write-stores.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { conditionHolds, exactAmount, fromMinorUnits, pkOfRowKey, rowKeyOf } from './payables.js';
 import { PAYMENTS_APP_REFUND_JOB, enqueueAppRefund } from './app-refund-queue.js';
-import { requestRefund, type RefundDeps } from './refunds.js';
+import { requestRefund, type RefundDeps, type StillToGive } from './refunds.js';
 import { onlineAttemptOf } from './taken-online.js';
 
 export { PAYMENTS_APP_REFUND_JOB, enqueueAppRefund } from './app-refund-queue.js';
@@ -129,7 +129,7 @@ export type AppRefundOutcome = 'asked' | 'not-sent' | 'stamped' | 'skipped';
  * Its refund is kept under the row's own key, or under `key` when the engine
  * wrote the row for a refund it was asked under a key of its own.
  */
-export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requestedBy: string | null = null, source: 'app' | 'auto' = 'app', key: string = appRefundKeyOf(row)): Promise<AppRefundOutcome> {
+export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requestedBy: string | null = null, source: 'app' | 'auto' = 'app', key: string = appRefundKeyOf(row), still?: StillToGive): Promise<AppRefundOutcome> {
   const mapping = await refundTableOf(deps.meta, row.connectionId, row.table);
   if (mapping === null) return 'skipped';
   const { rows, payments } = mapping;
@@ -168,7 +168,7 @@ export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requeste
   const amount = payments.amountUnit === 'minor' && (typeof raw === 'number' || typeof raw === 'string') ? fromMinorUnits(Number(raw), scale) : exactAmount(raw, scale);
   if (amount === null) return refuse('The refund row holds no amount that can be sent.');
 
-  const answer = await requestRefund(deps, { attemptId: attempt.id, amount, reason: 'requested_by_customer', note: null, key, requestedBy, source, appRow: row });
+  const answer = await requestRefund(deps, { attemptId: attempt.id, amount, reason: 'requested_by_customer', note: null, key, requestedBy, source, appRow: row, still });
   if (!answer.ok) return refuse(answer.refusal.message);
   await stamp(deps, rows, row, answer.refund.providerRefundId, stampOf(answer.refund));
   return 'asked';

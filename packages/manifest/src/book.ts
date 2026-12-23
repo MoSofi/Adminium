@@ -197,6 +197,8 @@ export const bookSchema = z
         session: refSchema,
         asked: z.object({ table: refSchema, column: refSchema }).strict(),
         out: z.object({ table: refSchema, spot: refSchema, from: refSchema, until: refSchema }).strict().optional(),
+        /** The class's own figure of how many spots of its room can be used that day; empty: no spot is picked there. Adminium keeps it. */
+        usable: refSchema.optional(),
       })
       .strict()
       .optional(),
@@ -489,6 +491,7 @@ export function bookIssues(
     column(spot.table, spot.number, ['spot', 'number'], whole, 'a whole number');
     column(spot.asked.table, spot.asked.column, ['spot', 'asked', 'column'], yes, 'a yes or no');
     where(spot.table, spot.where, ['spot', 'where']);
+    if (spot.usable !== undefined) column(sessions, spot.usable, ['spot', 'usable'], (c) => whole(c) && c.nullable === true, 'a whole number that may be empty');
     if (spot.out !== undefined) {
       link(spot.out.table, spot.out.spot, spot.table, ['spot', 'out', 'spot']);
       column(spot.out.table, spot.out.from, ['spot', 'out', 'from'], (c) => c.type === 'date', 'a date');

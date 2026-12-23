@@ -271,6 +271,17 @@ describe.each(LEGS)('refunds that start by themselves after a move — %s', (dia
     expect(await refundsRepo(h.meta).forAttempt(attempt.id)).toHaveLength(1);
   });
 
+  it.skipIf(!available)("a refund whose sum changed before it was held sends nothing: the app's row says so, and the right sum gets a row of its own", async () => {
+    const { orderId, attempt } = await paidOrder();
+    const ask = (amount: string, still: boolean) => membershipRefund(deps, { attemptId: attempt.id, amount, key: `withdraw:${attempt.id}`, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true, still: async () => still });
+    expect(await ask('4.50', false)).toBe(false);
+    expect((await paymentAttemptsRepo(h.meta).byId(attempt.id))!.refundCommitted ?? '0').toBe('0');
+    expect(await ask('3.00', true)).toBe(true);
+    const rows = await h.rows(`select amount, refund_state from ${h.real('order_refunds')} where payment_id = ${String(orderId)} order by id`);
+    expect(rows.map((row) => [Number(row['amount']), row['refund_state']])).toEqual([[4.5, 'not-sent'], [3, 'done']]);
+    expect(Number((await paymentAttemptsRepo(h.meta).byId(attempt.id))!.refundCommitted)).toBe(3);
+  });
+
   it.skipIf(!available)('a timed move refunds by itself too; a move the app does not name never does', async () => {
     const watch = createRefundMoveWatch({ ...deps, setting: (connectionId, table, column) => deps.sources.setting!(connectionId, table, column) });
     queued.length = 0;

@@ -151,6 +151,7 @@ export interface BookFacts {
     bookable: boolean;
     opensAt: number | null;
     membersOpenAt: number | null;
+    /** How many there are: no more than spots to stand on, where one is picked (`spots.ts`). */
     places: number;
     online: number | null;
     cancelUntil: number | null;

@@ -236,10 +236,16 @@ rehearsing** on the TEST band.
 
 While it is on, for you alone:
 
-- The app shows **Pay now**, and its pay page takes test payments only.
-- Every row you make, on the app's customer screens or its staff screens, is sample data.
-  **Remove sample data** takes it all away. A test payment is written into the app's tables like
-  a real one, but only on such a row; a test payment never reaches a real order.
+- The app shows **Pay now**, and its pay page takes test payments only. Once paid, it takes you back
+  to the app on this server's address (Adminium 0.4.11).
+- Every row you make on the app's customer screens is sample data, and **Remove sample data** takes
+  it away. A test payment is written into the app's tables like a real one, but only on such a row;
+  a test payment never reaches a real order.
+- On the app's staff screens, an order, a booking or an invoice you add is sample data too, so you
+  can pay for it with a test payment. Everything else you type is yours and stays: a location, a
+  price, a customer, the app's settings. An order you typed and never paid for with a test payment
+  may be a real one: **Remove sample data** names it and keeps it, unless you untick **Keep the ones
+  I changed** (from 0.4.11).
 - The app's emails about those rows come to you, marked `[TEST]` in the subject, never to the
   address on the order. They carry what a customer's would (Adminium 0.3.63): the order's own link,
   and a test pay link that opens for you on this server's address. The test link is the one your
@@ -262,7 +268,10 @@ The payment is written once, whichever of these finds it first. It is written wi
 service named as it spells itself. When the record is paid in full, its status is set as you
 mapped it; an app may also have its record say how it was paid (a ticket order marked "paid
 online"), written with the status by a payment made on the pay page, never by one recorded by hand.
-For a live payment, a receipt email goes to the customer when the record has a customer email.
+For a live payment, a receipt email goes to the customer when the record has a customer email. An
+app may send its own receipt instead (its order confirmation, for example): the customer then gets
+that one. If the app's email is switched off or cannot be sent, Adminium's receipt goes out, usually
+within a few minutes.
 
 If the payment cannot be written (the amount differs from what is due, the invoice was voided, the
 row is gone), nothing is refunded by itself. **Activity** shows it, the people who set up payments

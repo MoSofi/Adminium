@@ -16,6 +16,7 @@ import { queryOptions } from '@tanstack/react-query';
 
 import type { DesiredColumn, SchemaPlan } from '../remap/design/types.js';
 import { ApiError, api, csrfHeaders, installOptions } from '../../app/api.js';
+import type { PublicApiMissing } from '../public-api/publicSurfaceApi.js';
 import type { SurfaceSide } from './hostedAppsApi.js';
 import { sampleDataUrl, type SampleCount, type SampleOwnerKind } from './sampleDataStatus.js';
 
@@ -359,6 +360,8 @@ export interface AppSettingsView {
   publicAccess?: {
     apiOn: boolean;
     granted: boolean;
+    /** What the server's environment lacks for its own pages to call the API: with any, the switch alone serves nothing. Absent from an older server. */
+    missing?: PublicApiMissing[];
     /**
      * For an app of the project folder: who allows its public access on this
      * server. `person`: someone who may manage API keys, on this page.
@@ -681,6 +684,8 @@ export interface SampleRemovePlan {
   /** Sample records you changed since they were added. */
   changed: { ref: string; label: string | null; title: string | null; columns: string[] }[];
   total: number;
+  /** Adminium is still writing rows of this sample: what would be kept cannot be told yet. */
+  moving?: boolean;
 }
 
 /**
@@ -708,7 +713,7 @@ export function removeSampleData(
   keepChanged: boolean,
   kind: SampleOwnerKind = 'app',
   install: string | null = null,
-): Promise<{ removed: number; kept: number; byTable: Record<string, number> }> {
+): Promise<{ removed: number; kept: number; byTable: Record<string, number>; later: boolean }> {
   return api.post(`${sampleDataUrl(key, kind)}/remove`, { keepChanged }, installOptions(install));
 }
 

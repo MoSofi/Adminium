@@ -166,8 +166,10 @@ export async function wholeServer(
     smtp?: boolean;
     /** More files of the app's package, by path: its sample data, say. */
     files?: Record<string, string>;
+    /** More of the environment it is started in (a public API's origins, say). */
+    env?: Record<string, string>;
     /** Test seams handed to the server as it is composed (marketing mail's DNS and postal address, say; a logger whose lines a test reads). */
-    compose?: Pick<ComposeServerOptions, 'marketingSeams' | 'logger' | 'leaveClock' | 'mailboxSeams' | 'resendSeams'>;
+    compose?: Pick<ComposeServerOptions, 'marketingSeams' | 'logger' | 'leaveClock' | 'mailboxSeams' | 'resendSeams' | 'sampleRemovalWaits'>;
     /** A meta store of the caller's, already migrated (`meta-dialects.ts`): the caller drops it. Absent, an in-memory SQLite one. */
     meta?: MetaDb;
   } = {},
@@ -193,7 +195,7 @@ export async function wholeServer(
   await runIntrospection({ manager, meta, connectionId: connection.id });
   const runService = createRunService({ meta });
   const composed = await composeServer({
-    env: makeEnv({ HOST: '127.0.0.1', ADMINIUM_DATA_DIR: dataDir }),
+    env: makeEnv({ HOST: '127.0.0.1', ADMINIUM_DATA_DIR: dataDir, ...opts.env }),
     metaStore: { meta, url: opts.meta === undefined ? 'sqlite::memory:' : `${meta.dialect}://test`, engine: meta.dialect, source: opts.meta === undefined ? 'embedded' : 'env', close: async () => Promise.resolve() },
     manager,
     runService,
@@ -229,7 +231,6 @@ export async function wholeServer(
 
   const prefix = `${key.replace(/-/g, '_')}_`;
   const model = parseDatabaseModel((await snapshotsRepo(meta).latest(connection.id))!.schema);
-  const handle = await manager.data(connection.id);
   const t = (ref: string): string => model.tables.find((table) => table.name === `${prefix}${ref}`)!.id;
   const seen = new Set<string>();
   /*
@@ -256,7 +257,7 @@ export async function wholeServer(
     manager,
     connectionId: connection.id,
     t,
-    rows: async (statement) => (await sql.raw<Record<string, unknown>>(statement).execute(handle.db)).rows,
+    rows: async (statement) => (await sql.raw<Record<string, unknown>>(statement).execute((await manager.data(connection.id)).db)).rows,
     cookie,
     ids,
     get,

@@ -149,7 +149,7 @@ forms above.
 | `startsAt` | timestamptz, nullable, optional | The day a membership starts, when that is after the day it was joined. Naming it turns the [later start](#starting-after-the-withdrawal-period) on. Adminium 0.4.9. |
 | `endsAt` | timestamptz, nullable, optional | The moment a cancelled membership ends, so your pages, filters and mail can say it. Emptied when the cancel is taken back. Adminium 0.4.12 (the word `memberships.endsAt`). |
 | `pausesAt` | timestamptz, optional | When a pause booked by staff starts, so your mail can say it. |
-| `priceMovesAt` | timestamptz, optional | When the plan's new price is first charged, so your mail can say it. |
+| `priceMovesAt` | timestamptz, optional | When the plan's new price is first charged, so your mail can say it. Kept until a period at that price is paid. It moves on to the next renewal when the payment service had already made this one's charge at the old price (Adminium 0.4.12). |
 | `way` | enum or text | How the member pays: `provider`, `link` or `trial`. An enum must hold those three values. |
 | `legal` | optional | `{ "version", "acceptedAt", "earlyStart" }`: the legal texts' version the member accepted (text), when (timestamptz), and whether they asked to start before the withdrawal period ends (yes/no). |
 
@@ -445,8 +445,11 @@ Bookings' period payable:
 A memberships entry whose period payable is refused at install is not set up. When someone who
 manages payments switches memberships on, this payable is switched on with it.
 
-Set `receipt` to `engine` (or `app`, and send your own): one receipt per period, never two. An app
-that keeps refunds as rows (`refunds.model: "rows"`) gets a row for each refund of a period,
+Set `receipt` to `engine`, or to `app` when your own email about a paid period is its receipt. With
+`engine`, send no receipt of your own, or the member gets two. With `app`, Adminium sends its receipt
+only for a period your app sent no email about (from Adminium 0.4.12; before it, both went).
+
+An app that keeps refunds as rows (`refunds.model: "rows"`) gets a row for each refund of a period,
 including a member's withdrawal and a staff "cancel now" (Adminium 0.4.0-rc.14; before it, such a
 refund was refused).
 

@@ -44,6 +44,7 @@ import { MEMBERSHIPS_SETTLE_JOB } from './settle-job.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { moneyStateOfAttempt } from './money.js';
 import { declinedResume } from './pause-rows.js';
+import { followMove, readMove } from './price-move.js';
 import { servedOut, type Served } from './served.js';
 import { isEnding, moveFor, readProviderState, takesLook, type LookReason } from './states.js';
 import { amountPlus, entryOf, quantityTimes } from './plans.js';
@@ -264,6 +265,11 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   const next = booked !== null && booked.connectionId === membership.connectionId && booked.appKey === membership.appKey && booked.planKey === membership.nextPlanKey ? booked : null;
   if (next !== null) look = null;
   let nextPaid = false;
+  // A moved price handed over ahead of its day: the old one is in force, and charged, until a period at the new one is paid (`price-move.ts`).
+  const reading = next === null && (look === null || look === 'price') ? await readMove(deps.meta, membership, state) : null;
+  if (reading !== null) look = null;
+  const moving = reading?.price ?? null;
+  const move = moving === null ? null : followMove(membership, moving);
 
   // 3. Its periods, oldest first.
   let cursor: string | null = null;
@@ -281,7 +287,9 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
       const asNext = next !== null && period.kind === 'period' && sameAmount(period.amount, quantityTimes(next.amount, membership.quantity));
       // A difference is the booked plan's, paid for the rest of a period of it; a period at the booked plan's amount is the change taking.
       const forPlan = asNext || (next !== null && period.kind === 'difference') ? next!.planKey : membership.planKey;
-      const written = await writePeriod(deps, entry, asNext ? { ...membership, priceAmount: next.amount } : membership, period, now(), forPlan);
+      const unit = asNext ? next.amount : moving !== null && move?.isNew(period) === true ? moving.amount : membership.priceAmount;
+      const written = await writePeriod(deps, entry, { ...membership, priceAmount: unit }, period, now(), forPlan);
+      move?.read(period, written.paidNow === true);
       if (asNext && written.paidNow === true) nextPaid = true;
       // An upgrade at once: its difference paid, the new plan is in force now.
       if (next !== null && period.kind === 'difference' && written.paidNow === true) nextPaid = true;
@@ -298,8 +306,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   for (const kept of await repo.periodsOf(membership.id)) {
     if (kept.attemptId === null || (kept.state !== 'paid' && kept.state !== 'refunded' && kept.state !== 'disputed')) continue;
     const money = await moneyStateOfAttempt(deps.meta, kept.attemptId);
-    // Withdrawn from: a charge confirmed since, or one whose refund failed, is looked at again.
-    if (membership.withdrawal !== null && money === 'paid') await deps.withdrawnCharge?.(kept.attemptId);
+    // Withdrawn from, or ended by staff with a refund: a charge confirmed since, or one whose refund failed, is looked at again.
+    if ((membership.withdrawal !== null || membership.status === 'ended') && money === 'paid') await deps.withdrawnCharge?.(kept.attemptId);
     if (money === null || money === kept.state) continue;
     // When the bank opened the dispute, as the payment half keeps it, for the panel.
     const opened = money === 'disputed' && kept.disputedAt === null ? ((await paymentAttemptsRepo(deps.meta).byId(kept.attemptId))?.dispute?.at ?? now()) : null;
@@ -340,7 +348,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
         ...(current.noticeEnd !== null && isEnding(current) && current.endsOn === null && !isEnding({ status: reading.status, cancelAtPeriodEnd: reading.cancelAtPeriodEnd }) && reading.status !== 'ended' ? { noticeEnd: null } : {}),
         // The service charged the first period on another day than the one kept (a first charge moved in its dashboard, a rehearsal's): it starts when it was paid for.
         ...(current.startsAt !== null && firstPaid !== null && firstPaid < current.startsAt ? { startsAt: firstPaid } : {}),
-        ...(nextPaid && next !== null && current.nextPlanKey === next.planKey ? { planKey: next.planKey, priceId: next.id, priceRef: next.priceRef, priceAmount: next.amount, nextPlanKey: null } : {}),
+        ...(nextPaid && next !== null && current.nextPlanKey === next.planKey ? { planKey: next.planKey, priceId: next.id, priceRef: next.priceRef, priceAmount: next.amount, nextPlanKey: null, priceMoveFrom: null } : {}),
+        ...(move?.change(current) ?? {}),
         ...(look !== null && takesLook(current, look) ? { needsLook: true, needsLookReason: look } : {}),
       };
     },

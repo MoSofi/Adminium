@@ -19,6 +19,7 @@
 import { SERVER_SCOPE, shippingBookingsRepo, shippingTrackingRepo, type ManifestsRepo, type MetaDb, type OpenParcel } from '@adminium/meta';
 import { z } from 'zod';
 
+import { venueDayOf } from '../crud/row-limit-context.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { shippingCarrierFor, type ShippingCarrierDeps } from './carriers.js';
 import { checkedAccount } from './keys.js';
@@ -74,7 +75,7 @@ export async function pollInstall(deps: PollDeps, carrierInstallId: string): Pro
   if (install.row.scopeKey === SERVER_SCOPE) return { ran: false, reason: 'server-wide' };
 
   const now = deps.now();
-  const resolved = await shippingCarrierFor(deps.carrierDeps, key, install.row.scopeKey, new Date(now).toISOString().slice(0, 10));
+  const resolved = await shippingCarrierFor(deps.carrierDeps, key, install.row.scopeKey, await venueDayOf(deps.meta, install.row.scopeKey, new Date(now)));
   const account = await checkedAccount(deps.meta, deps.secret, resolved);
   const since = Math.max(state.pollOnAt, now - POLL_LIMITS.windowMs);
   const due = (await repo.openParcels({ carrierInstallId }, since, POLL_LIMITS.batch * 4)).filter((one) => pollDue(one, now, state.pollOnAt!)).slice(0, POLL_LIMITS.batch);

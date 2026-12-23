@@ -39,6 +39,7 @@ import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
+import { hasAddressForm } from '../../security/linear-text.js';
 
 import { auditExempt, audited } from '../../audit/coverage.js';
 import type { SourceDatabase } from '../../connections/manager.js';
@@ -76,7 +77,7 @@ const identityBody = z
   .object({
     name: line(200),
     address: line(500).optional(),
-    email: z.union([z.literal(''), z.string().trim().max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'an e-mail address')]).optional(),
+    email: z.union([z.literal(''), z.string().trim().max(254).refine(hasAddressForm, 'an e-mail address')]).optional(),
     phone: line(60).optional(),
     representative: line(200).optional(),
     vatId: line(40).optional(),

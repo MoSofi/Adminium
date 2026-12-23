@@ -1489,6 +1489,7 @@ export default {
     "heading": "Your membership ends on {endsOn}",
     "ends": "Your membership has been cancelled. It ends on {endsOn}, and nothing more is charged after that.",
     "refund": "We refund {refund} to you, to the way you paid.",
+    "refundOwed": "We owe you a refund of {refund}. It could not be paid out yet: we make sure that you get it.",
     "refundChanged": "The refund we told you about has changed, because part of your payment was refunded in the meantime. On that day we refund {refund} to you, to the way you paid.",
     "refundNone": "The refund we told you about has changed: your payment was refunded in the meantime, so nothing more is refunded on that day.",
     "notice": "Keep this email for your records.",

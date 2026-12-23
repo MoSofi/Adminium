@@ -52,6 +52,7 @@ import { readPlan } from './link.js';
 import { dayText } from './moments.js';
 import type { MirrorDeps } from './mirror.js';
 import { isYearly, quantityTimes, renewalNoticeDays, type MembershipPlan } from './plans.js';
+import { handedPrice } from './price-move.js';
 import { servedOut } from './served.js';
 import { DAY_MS, endingOf, noticeEndOf, RENEW_DAYS_DEFAULT } from './states.js';
 import { noticeSum } from './give-back.js';
@@ -84,13 +85,18 @@ export function moneyText(amount: string, currency: string, locale: string): str
   }
 }
 
+/** The member's own page in their app, where a service or a mail sends them back; empty while the app has no address. */
+export async function memberPageOf(deps: Pick<UkNoticeDeps, 'meta'>, entry: Pick<MembershipEntry, 'returnTo'>, membership: Pick<Membership, 'appKey' | 'connectionId'>): Promise<string> {
+  const base = await guestBaseOn({ meta: deps.meta }, membership.appKey, membership.connectionId).catch(() => null);
+  return base === null ? '' : `${base.replace(/\/+$/, '')}${entry.returnTo}`;
+}
+
 /** What the mail needs of the app: its name, its clock and the member's page. */
 export async function appOf(deps: UkNoticeDeps, entry: MembershipEntry, membership: Membership): Promise<{ appName: string; zone: string; page: string; replyTo: string | null; phone: string | null }> {
   const contact = deps.contact === undefined ? null : await deps.contact(membership.connectionId, membership.appKey).catch(() => null);
   const appName = contact?.name ?? membership.appKey;
   const zone = await appZone(deps.meta, membership.connectionId);
-  const base = await guestBaseOn({ meta: deps.meta }, membership.appKey, membership.connectionId).catch(() => null);
-  return { appName, zone, page: base === null ? '' : `${base.replace(/\/+$/, '')}${entry.returnTo}`, replyTo: contact?.replyTo ?? null, phone: contact?.phone ?? null };
+  return { appName, zone, page: await memberPageOf(deps, entry, membership), replyTo: contact?.replyTo ?? null, phone: contact?.phone ?? null };
 }
 
 /** Sends a notice once; the notice given back when no mail could be queued, so the next run tries again. */
@@ -119,14 +125,15 @@ export async function sendOnce(
 
 /**
  * The end-of-contract notice (s.261): the day the membership ends and any
- * refund. `endsAt` is that day; `refunded` what was given back, if anything.
+ * refund. `endsAt` is that day; `refunded` what was given back, if anything;
+ * `owed` what the payment service did not give back.
  */
 export async function sendEndingNotice(
   deps: UkNoticeDeps,
   entry: MembershipEntry,
   settings: Pick<MembershipSettings, 'ukRules'> | null | undefined,
   membership: Membership,
-  input: { endsAt: number; refunded?: string | null },
+  input: { endsAt: number; refunded?: string | null; owed?: string | null },
 ): Promise<'sent' | 'skip'> {
   if (!ukCovers(membership)) return 'skip';
   const own = settings === undefined ? await membershipsRepo(deps.meta).settingsFor(membership).catch(() => null) : settings;
@@ -136,8 +143,8 @@ export async function sendEndingNotice(
   const app = await appOf(deps, entry, membership);
   return await sendOnce(deps, membership, 'ending', input.endsAt, async (locale) => {
     const { t } = await translatorForLocale(deps.meta, locale);
-    const refund = input.refunded == null || /^0+(\.0+)?$/.test(input.refunded) ? null : moneyText(input.refunded, membership.currency, locale);
-    return { templateKey: MEMBERSHIP_ENDING_TEMPLATE_KEY, vars: { appName: app.appName, ...ukEndingLines(t, { endsOn: dayText(input.endsAt, locale, app.zone), refund }) } };
+    const said = (sum: string | null | undefined) => (sum == null || /^0+(\.0+)?$/.test(sum) ? null : moneyText(sum, membership.currency, locale));
+    return { templateKey: MEMBERSHIP_ENDING_TEMPLATE_KEY, vars: { appName: app.appName, ...ukEndingLines(t, { endsOn: dayText(input.endsAt, locale, app.zone), refund: said(input.refunded), owed: said(input.owed) }) } };
   }, to, app.replyTo);
 }
 
@@ -290,7 +297,8 @@ export async function sendRenewalReminder(
   // What the renewal charges: a plan booked for the renewal, the moved price once it applies, else the price paid now.
   const booked = membership.nextPlanKey === null ? null : await readPlan(deps, entry, membership, membership.nextPlanKey).catch(() => null);
   const moving = membership.priceMoveFrom !== null && renewal >= membership.priceMoveFrom - DAY_MS;
-  const price = booked?.amount ?? (moving ? plan.amount : membership.priceAmount);
+  // One handed to the service already is charged as it was handed over, whatever the plan costs by now.
+  const price = booked?.amount ?? (moving ? ((await handedPrice(deps.meta, membership))?.amount ?? plan.amount) : membership.priceAmount);
   const terms = booked ?? plan;
   const amount = quantityTimes(price, membership.quantity);
   const previous = quantityTimes(membership.priceAmount, membership.quantity);

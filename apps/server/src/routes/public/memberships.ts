@@ -47,11 +47,11 @@ import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
-import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
+import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
 import { mayPayPeriod } from '../../memberships/admitted.js';
 import { noticeSum } from '../../memberships/give-back.js';
 import { cancelEnds } from '../../memberships/notice-end.js';
-import { planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
+import { planCurrency, planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
 import { COOLING_OFF_DAYS, coolingOffPeriod, minimumTotal, UK_RULES_FROM, ukRulesOn } from '../../memberships/uk.js';
 import { acceptPrice, openOffer } from '../../memberships/price-consent.js';
 import { declinedResume } from '../../memberships/pause-rows.js';
@@ -69,6 +69,7 @@ import { maskAddress, plausibleAddress } from '../../public-api/claim-code.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
 import type { BuyerRefusal } from '../../public-api/minors.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
+import type { StillToGive } from '../../payments/refunds.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 
 type Ok = { key: ResolvedKey; session: PublicSessionContext | null };
@@ -122,7 +123,7 @@ export interface MembershipsPublicDeps {
   /** The language a person's mail goes in: the one asked for, else the request's, else the workspace's. */
   mailLocale?(request: FastifyRequest, asked: string | undefined): Promise<string>;
   /** A period's charge given back, through the refund flow. */
-  refund(attemptId: string, amount: string, key: string): Promise<boolean>;
+  refund(attemptId: string, amount: string, key: string, still?: StillToGive): Promise<boolean>;
   /** The fee of a pause taken back before it began, given back; `refund` where none is said. */
   refundPause?(attemptId: string, amount: string, key: string): Promise<boolean>;
   /** How the staff are told of a fee nobody could give back. */
@@ -346,11 +347,9 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
   async function plansOf(request: FastifyRequest, ok: Ok, entry: MembershipEntry): Promise<MembershipPlan[] | null> {
     const rows = await deps.readTable(request, ok, entry.plans.table);
     if (rows === null) return null;
-    const named = entry.plans.currency;
     // A column of the plan's row is read by the plan itself; the business's own currency from its settings row.
-    const held = 'setting' in named ? await deps.settingOf?.(ok.key.connectionId, named.setting.table, named.setting.column) : null;
-    const currency = 'fixed' in named ? named.fixed : 'connection' in named ? await deps.currencyOf(ok.key.connectionId) : 'setting' in named ? (typeof held === 'string' && held.trim() !== '' ? held.trim().toUpperCase() : null) : null;
-    if ('setting' in named && currency === null) return [];
+    const currency = await planCurrency(entry, ok.key.connectionId, { connectionCurrency: deps.currencyOf, setting: async (...at) => deps.settingOf?.(...at) });
+    if ('setting' in entry.plans.currency && currency === null) return [];
     const plans: MembershipPlan[] = [];
     for (const { key, row } of rows) {
       const plan = planOf(entry, key, row, currency);
@@ -782,10 +781,6 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     if (base === null) return { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be done online now. Try again later.' };
     return manageCard(deps.signup, membership, { returnUrl: `${base.replace(/\/+$/, '')}${entry.returnTo}`, locale: body.locale ?? null });
   });
-  /** The service's price for a plan, as the membership's service keeps it: made once, then the kept one. */
-  const priceRefFor = (membership: Membership, entry: MembershipEntry, next: MembershipPlan) =>
-    servicePriceRef({ meta: deps.meta, subscriptionFor: deps.service.subscriptionFor, now }, membership, entry, next);
-
   action('/public/memberships/change', membershipChangeBody, async ({ request, ok, membership, settings, entry, body }) => {
     const plan = await planFor(request, ok, entry, body.plan);
     if (plan === null || !plan.active) return { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' };
@@ -796,14 +791,12 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       settings,
       when: body.when,
       returnUrl: base === null ? '' : `${base.replace(/\/+$/, '')}${entry.returnTo}`,
-      priceRefOf: async (next) => await priceRefFor(membership, entry, next),
     });
   });
 
   /*
    * What an upgrade at once would charge now: the figure the member reads
-   * before confirming. Writes nothing of the member's; a new plan's price is
-   * made at the service once and kept, as the change itself would make it.
+   * before confirming. Writes nothing, here or at the service.
    */
   app.options('/public/memberships/preview', { schema: { hide: true } }, deps.preflight);
   app.post<{ Body: z.infer<typeof membershipPreviewBody> }>(
@@ -820,7 +813,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       if (!(await mayAct('change', entry, membership))) return refuse(reply, NOT_ADMITTED);
       const plan = await planFor(request, ok, entry, request.body.plan);
       if (plan === null || !plan.active) return refuse(reply, { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' });
-      const told = await previewUpgrade(deps.signup, membership, { plan, current: await planFor(request, ok, entry, membership.planKey), settings, priceRefOf: async (next) => await priceRefFor(membership, entry, next) });
+      const told = await previewUpgrade(deps.signup, entry, membership, { plan, current: await planFor(request, ok, entry, membership.planKey), settings });
       if (!told.ok) return refuse(reply, told);
       return reply.send({ data: { amount: told.amount, currency: told.currency, until: iso(told.until), then: told.then } });
     },

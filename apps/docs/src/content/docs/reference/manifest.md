@@ -411,7 +411,7 @@ change or delete is theirs from then on.
 | `enumLabels` | `{ "labels": { "<value>": label }, "tones"?: { "<value>": "<tone>" } }` | Display labels (and badge tones) for an enum's values. Each label is a [label](#conventions): a keyed one follows the reader's language on pages (the list, the record and the form), and on dashboard cards, falling back to `en-US`. A page that sets its own labels or tones for the column keeps them. |
 | `required` | `true` | The server requires a value on every write. |
 | `requiredWhen` | `{ "column", "in" }` | The server requires a value only while another column of the same row holds one of the values in `in` (1–32): an away event names who is away, an event in the office names nobody. See [Required for some values](#required-for-some-values). |
-| `validation` | `{ "format"?, "min"?, "max"?, "minLength"?, "maxLength"? }` | `format` is `email`, `url` or `phone`. |
+| `validation` | `{ "format"?, "min"?, "max"?, "minLength"?, "maxLength"? }` | `format` is `email`, `url` (at most 2,048 characters) or `phone`. |
 | `copy` | `{ "via", "from", "mode"?, "follow"? }` | Copies a value from a linked row. `via` is a foreign-key column of this table, `from` a column of the table it points at. With `mode: "default"` (the default) the copy fills only a value the write leaves out; with `"always"` it always wins when it copies (a create, and a change of the link). It is no lock: a change of the copied column alone, by a role that may update the table, is kept until the link next moves; keep such a column from writers by not granting them the update. With `"follow": true` it keeps in step when that row changes later; see [Copies that follow](#copies-that-follow). `via` may itself be a copied column (a ticket's show, copied from its type): that copy runs first, in the same write. A column kept from readers is copied only into one kept the same way: a `secret` into a `secret`, a `personal` column into a `personal` one (or a `secret`), and a shared link's code never. The same holds for a stamp that copies a column of its row, and for a formula's inputs. |
 | `default` | `{ "from" }` | A value filled on a create that leaves the column empty, read when the row is made. See [Values from elsewhere](#values-from-elsewhere). |
 | `sequence` | `{ "start"?, "gapless"?, "startSetting"?, "scope"? }` | The next number in a running series. Without `gapless`, the column's own counter; `start` is at least 1. With `"gapless": true`, a number with no gaps and none repeated. See [Numbers without gaps](#numbers-without-gaps). |
@@ -488,7 +488,12 @@ changed alone is judged against the stale the row holds). `required` and
 `VALIDATION_FAILED`, the field's code `required`. On every table, with a rule or without one, text
 holding the character U+0000 (anywhere in a JSON value too) is refused the same way, the field's
 code `invalid-character`: Postgres cannot store it, and MySQL and SQLite would keep what Postgres
-refuses.
+refuses. A number, `bool` or `json` column refuses what is none (`not money`, `12,50`, `maybe`, broken
+JSON) with the field's code `invalid`. A number copied with a character nobody sees (a no-break or
+thin space, a byte-order mark: what a cell of a sheet often brings along) is refused as
+`invalid-character`. SQLite itself would keep such a text; Adminium refuses it there in the columns
+your file declares, on the tables an install made, and not in a table of the owner's that your app
+only uses. A number is spelled in plain decimals there (`12`, `-0.5`, `1e3`): `0x10` is none (PostgreSQL reads it as 16).
 
 The public API answers a refused value with its one `400` `PUBLIC_WRITE_REFUSED`. When the value
 was refused for itself, in a column the entry lets the caller write, `params` names the column and
@@ -600,7 +605,8 @@ visit names only a contact who works for the company of the visit's deal.
 `same` is 1–4 pairs. `column` is a column of the row the link names (here a contact's
 `company_id`); `as` is a column of the row being written, or one link further, `<link
 column>.<column>`: the column of the row a foreign key of it names (here the visit's deal's
-`company_id`). Each pair must hold: both sides hold the same value. An empty side holds nothing,
+`company_id`). Each pair must hold: both sides hold the same value. Two number columns are compared
+as numbers, so `120.00` and `120.0000` are one amount; text stays text. An empty side holds nothing,
 so a deal with no company yet matches no contact; an empty link is still taken. `where` and
 `same` may be given together, and a rule gives at least one of them. Needs Adminium 0.3.28
 (`linkable.same`).
@@ -702,7 +708,8 @@ before.
 From Adminium 0.4.0-rc.16 `accept` also takes `m4a`, a phone's recording (`file.mediaKinds`), and
 `vtt`, a film's captions (WebVTT, known by its first word), and an MP4 is known by every brand a
 web encoder writes. A column whose `accept` names only `mp4`, `webm`, `mp3`, `m4a`, `wav` and
-`ogg` may say a `maxBytes` up to 2 GiB (2147483648, `file.mediaLarge`); every other column stays at
+`ogg` may say a `maxBytes` up to 2 GiB (2147483648) from Adminium 0.4.11 (`file.mediaLarge`: the
+releases before took such a manifest and could not finish its install); every other column stays at
 100 MiB. The install's `files.allowedTypes` takes `m4a` and `vtt` by default, and an owner's saved
 list takes them where it took `mp3` and `text`. See [Media](#media). The install's own `files.maxBytes` still holds every upload, and the owner may set it
 lower. A column may also say what a guest may upload into it (`upload`, below).
@@ -1135,6 +1142,11 @@ row it follows (the stay's total, tax and balance), before the change commits; i
 refused, nothing is kept. A paid stay whose balance would fall below zero is refused
 `409` `BALANCE_EXCEEDED`.
 
+A stamp says when something was done, so a follow fires none, with two exceptions. An `addDays`
+stamp that says `"follows"` is worked out again from the followed date. And since Adminium 0.4.11 so
+is a `moment` stamp counted from the row's own columns that fires when a followed one changes
+(`"on": { "columns": ["doors_at"] }`): the evening before a show moves with the show.
+
 The rules that keep a follow sound:
 
 - it always wins (`mode: "always"`), and follows one level: the column it copies does not itself
@@ -1146,11 +1158,27 @@ The rules that keep a follow sound:
   link it groups by: a follow that moved rows between another table's totals would leave those
   totals behind.
 
-More than 500 rows following one changed row refuse the whole write, `409` `FOLLOW_TOO_MANY`
-(`details.table`, `details.count`), rather than leave some behind. A bulk edit, an import or a
-public batch that would move a paid balance below zero through its followers, or could not write
-them under the caller's role, or would move more than 500, is refused before anything is written:
-`409` `BALANCE_ONE_AT_A_TIME`. Make such changes one row at a time.
+Up to 50,000 rows follow one changed row, all in its own save: nobody reads some of them moved and
+others not. When each of them works out a value of its own from what it takes (an amount from its own
+quantity), the most is 10,000, since each is then written by itself. More refuse the whole write,
+`409` `FOLLOW_TOO_MANY` (`details.table`, `details.count`), rather than leave some behind; somebody who may
+not read the followers is told only that they are too many. Before Adminium 0.4.12 the most was 500.
+
+While they are written, anyone who saves one of those rows waits; reading, and saving any other row,
+does not. On a database next to the server, 50,000 rows that take the same value need one to two
+seconds, and 10,000 with a value each about two. A slower or distant one needs more. On SQLite, which
+runs inside the server, everybody waits while they are written: for so many rows, some seconds.
+
+Since Adminium 0.4.12 the rows of a bulk edit or a public batch and what follows them are one save
+too, so both numbers hold for all of its rows together. Past them it is refused, `409`
+`FOLLOW_TOO_MANY`, with how many rows follow, and changes nothing: change fewer rows at once. Each
+line of an import is a save of its own. An undo is one save too: where what follows cannot be brought
+along, nothing is taken back, and it can be tried again.
+
+A bulk edit, an import or a public batch that would move a paid balance below zero through its
+followers, or could not write them under the caller's role, or would move more than 50,000 rows for
+one row it changes, is refused before anything is written: `409` `BALANCE_ONE_AT_A_TIME`. Make such
+changes one row at a time.
 
 A row put back by an undo of its removal takes each copy that always wins (`"mode": "always"`)
 again from the row it copies, as that row is now, with the formulas that read it: a deal's member
@@ -2599,7 +2627,7 @@ what pays for it, or not at all. Needs Adminium 0.4.9 (the words `table.book` an
 | `pack` | Packs of the add-on the table's [`adjust`](#a-price-an-add-on-lowers) names, typed as a code and spent by its `uses` posting; `adjust.order.customer.link` is `payer`. `sold` reads for whom alone a pack was bought. `gone`: what was booked ahead with it is cancelled. `used`: Adminium writes how many classes it was used for: those that have begun, and those the person was let in to before. While somebody withdraws from the sale, its packs are out of use: what is booked ahead with them is cancelled, then what is used is counted, and only then is the refund read. |
 | `single` | `where`, `price` (the class's), `total` (the booking's), `toGiveBack?`. Online, the place is held until it is paid; at the desk it is booked with something to pay. Never chosen for a person: they press it. |
 | `free` | `where`: the class is said to be free. An empty price never is. |
-| `spot` | `{ "column", "table", "room", "number", "where"?, "session", "asked": { "table", "column" }, "out"?: { "table", "spot", "from", "until" } }`: a spot of the class's room, where the room asks for one. |
+| `spot` | `{ "column", "table", "room", "number", "where"?, "session", "asked": { "table", "column" }, "out"?: { "table", "spot", "from", "until" }, "usable"? }`: a spot of the class's room, where the room asks for one. A spot out of order on the class's day (`out`) is no free place: a class has no more places than spots to stand on. `usable` (from 0.4.11): a whole-number column of the class where Adminium writes how many there are that day, empty where no spot is picked. A page that counts free places from the class's own row takes the smaller of the two. |
 | `signed`, `owes` | A text everybody signs once, and what somebody owes: online booking waits for both. |
 | `marks` | `{ "table", "person", "booking", "at", "where", "most", "days", "block", "until" }`: so many marks in so many days stop booking for so many days. Adminium keeps `until`, a column of the person. |
 | `desk` | `{ "reason", "may" }`: what staff may set aside (`block`, `owes`, `age`, `free`), and the column the reason is kept in. |
@@ -2618,7 +2646,7 @@ somebody else takes that place for good (paid, and past their own free moment), 
 
 **By itself**, within a minute, Adminium closes every booking of a class called off, also those
 cancelled late or missed; cancels what is booked past the end or into the pause of a membership, or
-with a pack given back (past its free moment too, everything comes back); writes `refilled`, the person's `until` and the sale's `used`.
+with a pack given back (past its free moment too, everything comes back); writes `refilled`, the person's `until`, the sale's `used` and the class's `usable`.
 
 **The waiting list** (`list`) is a table of its own, one row a class and person:
 
@@ -2644,7 +2672,9 @@ with a pack given back (past its free moment too, everything comes back); writes
   for at the last moment has five minutes more. `lapse.most` offers let go by in `lapse.days` days put
   somebody last on every list for `lapse.back` days.
 - Somebody who cannot be booked is **passed over**: `passed` says when and why, once. They go on
-  waiting and are asked again when a place next frees.
+  waiting and are asked again when a place next frees, a spot back in order included.
+- A **test** membership books here as at the door: for whoever joined the list while they rehearsed
+  the checkout, however long ago, with the row and the booking entered as sample rows. For nobody else.
 - The list closes at `cutoff` (a moment of the class; absent: its start) and with a class called off.
   `on` is a yes/no of the class. `most` is how many classes ahead one person waits for.
 - Somebody booked from the list gives the place back for nothing until `promoted.minutes` before the
@@ -4217,7 +4247,8 @@ money) grants nothing but its app's staff screens (`app:@:staff`) to a person wh
 a second factor: every read and write it would allow answers `403` until they have, and it holds
 no kiosk key and no add-on's settings. They can still sign in and set one up
 (`POST /api/v1/auth/2fa/enroll` with their `password`, then `/activate`), and the next call is
-granted. The sign-in reply and `GET /api/v1/auth/session` say `twoFactorSetupRequired: true`,
+granted. The enrol reply holds the `secret`, the `otpauthUrl`, and `qrSvg`: that address drawn as an
+SVG by this server, for a phone to scan (null when the address is too long to draw). The sign-in reply and `GET /api/v1/auth/session` say `twoFactorSetupRequired: true`,
 and the staff screens' config says `secondFactorNeeded: true`, so the app's screens can send them
 there first. Once set up, they may not turn it off while they hold such a role. The flag follows
 the manifest on every update; the owner (Super Admin) and roles without it are never asked.
@@ -4824,7 +4855,7 @@ A producer may also say:
 |---|---|
 | `hold` | `true`: its rows are written `held` and sent only once a person approves one. See [Held messages](#held-messages). |
 | `dailyCap` | 1–10,000: the most messages of this kind one install lets go in a day, on the venue's clock, from Adminium 0.3.86 (a receipt anyone may ask for by typing an address). Past it the message is still written, `held`, its `error` saying "Not sent: the daily limit for this message is reached", and goes once a person releases it (held → queued). What the visitor is answered does not change. The outbox's status column offers `held`. |
-| `due` | `{ "date", "days", "at"? }`: when the message comes due, `days` after `date` (a `date` or `timestamptz` of the row it is about), at `at` (`"HH:MM"`, 09:00 by default) on the venue's clock. Not on a `before` producer, which is due by its lead. |
+| `due` | `{ "date", "days", "at"? }`: when the message comes due, `days` after `date` (a `date` or `timestamptz` of the row it is about), at `at` (`"HH:MM"`, 09:00 by default) on the venue's clock. Not on a `before` producer, which is due by its lead. Since Adminium 0.4.12, when `date` is a time [counted before another](#moments) (`minus`: the evening before a show) and that day has come, a waiting message is held back instead of going late, unless a person queued it or it asks for a payment (a `dropWhen` with the reason `paid`). Is the date moved ahead again (it was typed wrong), the message is timed by it; otherwise it is skipped as `no-longer-needed` once the day after it was due is over. |
 | `supersede` | A group name (kebab-case, up to 40 characters). When a message of the group comes due for a row, the earlier ones not yet sent are skipped as overtaken, so an invoice never has two reminders ready at once. Needs `due`. |
 | `dropWhen` | 1–4 conditions on the row the message is about: `{ "column", <one test>, "reason" }`, the test being `eq`, `in`, `isNull`, `lte` or `gte`. While one holds, its waiting messages are skipped with the `reason`: `paid`, `void` or `no-longer-needed`. Only a message that waits (`hold`, or `due`) can be dropped. |
 | `recipient` | `{ "setting" }`: send to the address a setting holds (a studio's own `reply_to`), never to the person the row links. The setting is `{ "table", "column" }` of the settings row, or `{ "addOn", "setting" }` of a required add-on, or of one the producer's part needs (see [An add-on a part needs](#an-add-on-a-part-needs-in-the-outbox)). Or `{ "column", "name"?, "language"? }`: send to the address a `text` column of the producing row holds (the friend a ticket is offered to), with that row's `name` column as the name and its `language` column as the message's language. |
@@ -5835,6 +5866,47 @@ table of versions that arrives with the same update is read with its rows. A cop
 nothing (the table empty, the settings texts blank) runs again on the next update while the
 install has no version in Adminium. From Adminium 0.3.87: before, the copy ran before the starting
 rows and a copy that found nothing was never tried again.
+
+## Points to check
+
+`points` lists what an app or an add-on decided for everybody and a business should have checked in its own country: a
+wording, a period, a tax left out. The owner reads them in **Admin → Points to check** and marks each one as checked.
+Nothing waits for a mark. In an app folder it is its own part, `points.json`. Needs Adminium 0.4.12 (the word
+`points`). See [Points to check](/guides/points-to-check/) for what the owner sees and how to write one.
+
+```json
+"points": {
+  "repository": "https://github.com/your-name/studio",
+  "country": { "table": "settings", "column": "country" },
+  "list": [
+    { "key": "early-start", "rev": 1, "ask": "lawyer", "countries": ["DE"],
+      "where": ["words:customer:early.ask", "email:studio-welcome", "legal:terms", "setting:settings.fee_on"],
+      "title":  { "en-US": "Starting before the 14 days are over" },
+      "does":   { "en-US": "…" },
+      "why":    { "en-US": "…" },
+      "choice": { "en-US": "…" } }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `repository` | Optional. `https://github.com/<owner>/<repository>` and nothing after it: where a better wording is suggested, as a public issue the person opens in their own browser. Without it that button is not shown. |
+| `country` | Optional. The app's own setting that says where the business is: a `text` or `enum` column holding a two-letter country. While it is empty, the first install of the app takes the country in **Studio → Payments**. |
+| `list` | One to 100 points, each `key` once. |
+
+A point:
+
+| Field | Rule |
+|---|---|
+| `key` | Its own name, kebab-case, up to 64 characters. A mark is kept under it, so it is never given to another matter. |
+| `rev` | A whole number from 1. Raise it when the text or the choice changes: a mark counts for the `rev` it was made on, so another one opens the point again. |
+| `ask` | `lawyer` or `tax`. |
+| `countries` | Optional. Two-letter codes, or `EU` for its 27 member states. Left out, the point is for every country. |
+| `where` | Optional, up to six places: `legal:<kind>` (one of the kinds of [`legal`](#legal-texts)), `words:<part>:<key>` (`staff`, `customer`, `shared` or `manifest`, and a key of that part's English file in [`translations/`](/guides/package-words/)), `email:<template key>` (one of `emailTemplates`), `setting:<table>.<column>`. A place that is not there is refused; a word's key is looked up at install and by `adminium app check`, build and pack. |
+| `title`, `does`, `why`, `choice` | Maps by language, `en-US` always among them, all four in the same languages: the point's name (up to 120 characters), what the app does or says, why it may be different for a business, and what was chosen and why (up to 1,000 each). |
+
+An add-on may have points too, for whoever holds the privacy permission. It has no legal texts, so no `legal:` place.
 
 ## Shipping
 
@@ -7673,6 +7745,11 @@ its `@ref`).
 "sampleData": { "file": "seeds/school.sample.json", "memberships": true }
 ```
 
+Each is made on the day its row says the person joined (Adminium 0.4.11): the moment the terms were
+accepted (`legal.acceptedAt`), else its start, else the first day of its first period. The 14 days
+to withdraw and a minimum term count from there. A sign-up still `pending`, or a row that names no
+such day, is made when the sample is added.
+
 A test membership is never renewed, charged or mailed by the daily run, and opens a members-only
 entry only to a person rehearsing. A row that does not read (no plan, a status the map does not
 name, a customer who holds one there already) is left as a row and said in the server's log.
@@ -8121,7 +8198,7 @@ What Adminium guards in the payments table, whoever writes (staff, an API key, t
 | Field | Rule |
 |---|---|
 | `handWays` | The ways this business records money by hand, each once: `bank-transfer`, `cash`, `card` (its own terminal), `cheque`, `other`, `till-receipt` (paid at its own till; the receipt's number is needed). Everything on the install that records money by hand then takes these and no other. Where the payments table's method column is a choice, `payments.method.values` names the word for each. See [Ways staff may record by hand](/guides/take-payments/#ways-staff-may-record-by-hand). Needs Adminium 0.4.9. |
-| `payables` | Up to 16 payable tables, each once: `table`; `amount: { "column", "unit"? }` (`units` or `minor`); `currency` as `{ "column" }`, `{ "fixed": "EUR" }` or `{ "connection": true }`; `due: { "column" }`; `payments` as `{ "kind": "kept" }` (Adminium keeps them) or the table's own payments table, column by column (then `due` is required); and optionally `label`, `status: { "column", "paid", "refunded"?, "from"?, "refundedFrom"?, "set"? }`, `customerEmail`, `customerCountry` and up to 50 `pageFields`. Every column is one of that table's. `currency` may also be `{ "setting": { "table", "column" } }`, a text column of the app's one-row settings table. The payments table may leave out `date` when it names `paidAt` (the moment), and names `provider`, `approvalCode`, `last4` and `currency` columns, which Adminium fills on a payment taken online (a payment recorded by hand fills them as its person writes them: what is guarded is listed above). `status.from` lists the states a payment moves a row to `paid` from (`["paying"]`); a row in any other state keeps its state. `status.set` (Adminium 0.3.62 and later) names up to 4 more columns of the record, with fixed values, that a payment made on the pay page writes in the same write as its move to `paid` — a ticket order's `{ "paid_method": "online" }`; a payment recorded by hand, or taken on a card reader, writes none of them. Only plain columns of the payable's own table: never the state column, the amount, the balance, the currency, a money column, a key or a link. Also: `payableWhen` (1–8 conditions on the row, the `requires` grammar: outside them there is no link and no checkout), `returnTo` (a path on the app's customer side, no query and no fragment), `receipt` (`app` or `engine`: who mails the receipt, never both), `onlyOnline` (the pay page offers no way to pay by hand) and `instantOnly` (`true`, or `{ "where": [...] }`: only ways that settle at once). And `withdraw` (Adminium 0.4.4, the word `payments.withdraw`): a buyer withdraws from their own purchase online, `{ "table", "link", "within": { "days", "from" }, "refund", "kept"?, "noRight"?: { "column", "filled": true }, "state": { "column", "to" } }` — see [A buyer's withdrawal](#a-buyers-withdrawal). An invoice built on the Invoices shape at version 2 or later is `{ "table", "shape": true }` with only `returnTo`, `receipt` and `onlyOnline`. |
+| `payables` | Up to 16 payable tables, each once: `table`; `amount: { "column", "unit"? }` (`units` or `minor`); `currency` as `{ "column" }`, `{ "fixed": "EUR" }` or `{ "connection": true }`; `due: { "column" }`; `payments` as `{ "kind": "kept" }` (Adminium keeps them) or the table's own payments table, column by column (then `due` is required); and optionally `label`, `status: { "column", "paid", "refunded"?, "from"?, "refundedFrom"?, "set"? }`, `customerEmail`, `customerCountry` and up to 50 `pageFields`. Every column is one of that table's. `currency` may also be `{ "setting": { "table", "column" } }`, a text column of the app's one-row settings table. The payments table may leave out `date` when it names `paidAt` (the moment), and names `provider`, `approvalCode`, `last4` and `currency` columns, which Adminium fills on a payment taken online (a payment recorded by hand fills them as its person writes them: what is guarded is listed above). `status.from` lists the states a payment moves a row to `paid` from (`["paying"]`); a row in any other state keeps its state. `status.set` (Adminium 0.3.62 and later) names up to 4 more columns of the record, with fixed values, that a payment made on the pay page writes in the same write as its move to `paid` — a ticket order's `{ "paid_method": "online" }`; a payment recorded by hand, or taken on a card reader, writes none of them. Only plain columns of the payable's own table: never the state column, the amount, the balance, the currency, a money column, a key or a link. Also: `payableWhen` (1–8 conditions on the row, the `requires` grammar: outside them there is no link and no checkout), `returnTo` (a path on the app's customer side, no query and no fragment), `receipt` (`app` or `engine`, the default: who mails the receipt of a live payment. Say `app` where your own email about the payment is the receipt: then the buyer gets one, not two. Adminium leaves its own out only for a payment your outbox has a message about: an `onChange` producer on the move to `status.paid`, or an `onCreate` one on the payments table. Adminium's goes when there is none, or when yours is switched off, has no address, or is skipped or fails; until Adminium 0.4.12, it went as well as yours), `onlyOnline` (the pay page offers no way to pay by hand) and `instantOnly` (`true`, or `{ "where": [...] }`: only ways that settle at once). And `withdraw` (Adminium 0.4.4, the word `payments.withdraw`): a buyer withdraws from their own purchase online, `{ "table", "link", "within": { "days", "from" }, "refund", "kept"?, "noRight"?: { "column", "filled": true }, "state": { "column", "to" } }` — see [A buyer's withdrawal](#a-buyers-withdrawal). An invoice built on the Invoices shape at version 2 or later is `{ "table", "shape": true }` with only `returnTo`, `receipt` and `onlyOnline`. |
 | `payments.country`, `payments.fee` | Adminium 0.4.0-rc.17 and later (plan 92 LA16). Columns of the payments table Adminium fills on a payment taken online with what the payment service says: `country`, the two-letter country it knows the payer by (a card's issuing country, a PayPal account's), a third party's word on where the buyer is for EU VAT, never typed by the buyer; `fee`, what the service kept, in the amount's unit, written when it is in the payment's currency. Either may stay empty: a service that does not say. |
 | `payments.receipt` | A column of the payments table for the number of the till receipt a payment recorded by hand names (`till-receipt`). Without it, the number goes in `reference`. Needs Adminium 0.4.9. |
 | `payments.events` | Adminium 0.4.0-rc.17 and later (plan 92 LA21). `{ "table", "payment", "ref", "kind", "amount", "at", "currency"?, "source"? }`: a table of the app's own where Adminium writes one row for each refund done (`refund`) or undone (`refund_undone`) and each dispute opened (`dispute_opened`), won (`dispute_won`) or lost (`dispute_lost`) on a payment taken online and recorded in the payments table. `payment` links to the payments table; `ref` is a unique text column (Adminium's key: each event is written once, however often a payment's record follows); `kind` holds the five kinds (an enum lists them all); `amount` is in the amount's unit; `at` is a `timestamptz`, when the money moved (a refund as the payment service dates it, else when its event was made, else when it succeeded; a dispute when it opened and when it closed); `source` says who sent a refund (`staff`, `member`, `app`, `auto`, `provider` for one made in the service's dashboard). A lost dispute's money is its own event, never a refund too. The rows are written as a payment's and told to the app's outbox, rules and postings as every write is, so an add-on's ledger posts dated lines from them. No public entry writes the table. A test payment writes none. |
@@ -8163,10 +8240,20 @@ address): one that names an amount, or anything else, is refused (`422`).
 
 Adminium writes the withdrawal row (a row the legal kit's `withdrawalsTable({ ref })` makes, with its declaration and
 receipt, works the same), moves the purchase with who and when in the audit log, and starts a refund of `refund` on
-its online payment, as a member's own withdrawal is (in the app's own refund rows where it keeps them). A purchase paid
-by hand starts no refund: finance gives it as before. A refusal is `409 PUBLIC_WITHDRAW_REFUSED` with `params.reason`
+its online payments, as a member's own withdrawal is (in the app's own refund rows where it keeps them). A purchase paid
+by hand starts no refund: finance gives it as before. A withdrawal that staff entered, or have changed since, is
+theirs to settle: the buyer is told `already`. A refusal is `409 PUBLIC_WITHDRAW_REFUSED` with `params.reason`
 `window` (past the days), `no-right`, `not-paid` or `already`; somebody else's purchase is not there (`404`). Needs
 Adminium 0.4.4.
+
+Once the withdrawal row is there, the rest follows (Adminium 0.4.12). Is the server stopped or the write cut off
+halfway, the buyer's next ask finishes it, or Adminium does by itself within a few minutes: the purchase moves, and the
+refund is asked for once. A purchase paid in parts online is given back payment by payment. Where it cannot be finished
+(the app's rules refuse the move, the purchase was moved elsewhere meanwhile, the refund is refused), the payment is
+marked "Refund owed" in Payments › Activity for someone who may refund, the payment managers are told how much, and from
+then on nothing is asked back by itself, also once the mark is gone. What staff gave back on the purchase since the
+withdrawal counts towards it. A refund that the payment service took and that fails days later is marked the same way,
+Adminium's own or one that staff made.
 
 #### Paying from the app's own customer screens
 
@@ -8181,8 +8268,10 @@ a person made payable:
 | `GET /api/v1/public/payments/state?ref=…&id=…` (`client.payments.state(ref, id)`) | `{ "state", "test"? }`: how the record's newest online payment stands, for the customer who comes back from the pay page. Read through the entry `ref` as a start is, with the same `404`. `none` (no payment was started online), `open` (a checkout is open at the service, which has not said yet: show "Checking your payment…" and ask again), `confirming` (the bank is confirming it, which some ways take days for: say so, and not to pay again), `paid` (the money arrived; read the record again for what it now says), `failed` (it did not finish; nothing was taken) or `expired` (the time to pay on the service's page ran out; nothing was taken). `test: true` for a rehearsal's test payment. One word and nothing else: no amount, no service, no id, nothing of the customer. Never kept by a browser or a cache. Adminium 0.3.61 and later. |
 
 All three are limited as every public call is (`429 PUBLIC_RATE_LIMITED`). A payable's `returnTo`
-is where the pay page's **Back to …** sends the customer; it carries no token, so the screen there
-finds the record by the customer's own session or claim, then asks `state`.
+is where the pay page's **Back to …** sends the customer, whether the payment went through or not; it
+carries no token, so the screen there finds the record by the customer's own session or claim, then
+asks `state`. It is a path on the app's own customer address. A test payment goes back on the host
+the signed-in person is on, so a rehearsal keeps going.
 
 ## Add-on manifests
 
