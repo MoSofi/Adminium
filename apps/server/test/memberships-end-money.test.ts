@@ -11,7 +11,7 @@
  */
 import { subtractAmounts } from '@adminium/add-on-contracts';
 import { notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, sumAmounts, usersRepo, type PaymentAttempt } from '@adminium/meta';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
 import { configureEmailRuntime, resetEmailRuntime } from '../src/email/send.js';
@@ -837,6 +837,42 @@ for (const engine of META_ENGINES) {
       expect([sent, await mark(id)]).toEqual([[], null]);
     });
 
+    it.each(['the member withdraws', 'staff end it with a sum'] as const)('%s, and another server hears of the end before the refund is asked for: still sent, by the call that decided it', async (who) => {
+      await open(true);
+      const { member, id } = await joined();
+      await real(id);
+      later(2 * DAY_MS);
+      says = false;
+      // The same code with queues of its own.
+      vi.resetModules();
+      const other = await import('../src/memberships/give-back.js');
+      const between: string[] = [];
+      const deps = { ...money(), heard: async () => {
+        between.push(String(await other.withdrawnChargePaid(money(), id)));
+        return 'unknown' as const;
+      } };
+      if (who === 'the member withdraws') expect(await withdraw(deps, w.mapping, await w.get(member))).toMatchObject({ ok: true });
+      else expect(await cancelNow(deps, w.mapping, await w.get(member), '12.00')).toMatchObject({ ok: true, refunded: true, amount: '12.00' });
+      const owed = who === 'the member withdraws' ? '28.06' : '12.00';
+      expect([between, sent, await mark(id)]).toEqual([['waiting'], [owed], null]);
+      await week(member, id);
+      expect([sent, await mark(id), await owedNotes()]).toEqual([[owed], null, []]);
+    });
+
+    it('withdrawn, stopped, and pressed again within minutes: the second press sends nothing the service cannot vouch for', async () => {
+      await open(true);
+      const { member, id } = await joined();
+      await real(id);
+      later(2 * DAY_MS);
+      says = false;
+      await w.repo().move(member, (await w.get(member)).version, { status: 'ended', withdrawal: 'contract', withdrawnAt: w.clock.now }, w.clock.now);
+      later(5 * 60_000);
+      await withdraw(money(), w.mapping, await w.get(member));
+      expect([sent, await mark(id)]).toEqual([[], null]);
+      await week(member, id);
+      expect([sent, await mark(id), (await owedNotes()).length]).toEqual([[], '28.06', 1]);
+    });
+
     describe.each(['the member withdrew', 'staff gave a sum'] as const)('%s, and the server stopped right after the end', (who) => {
       const owed = who === 'staff gave a sum' ? '12.00' : '28.06';
       /** Ended, and nothing asked or marked. `kept`: with the moment of the withdrawal, as it is written now. */
@@ -852,6 +888,48 @@ for (const engine of META_ENGINES) {
         later(HOUR);
         return { member, id };
       };
+
+      describe('and is back a few minutes later', () => {
+        /** Back after 7 minutes: the service's message of the end is handled, and the member's page read. */
+        const back = async (member: string, id: string) => {
+          await w.meta.db.updateTable('adminium_payment_attempts').set({ recordedAt: T0 }).where('id', '=', id).execute();
+          w.clock.now -= HOUR;
+          later(7 * 60_000);
+          await settle(member);
+          await withdrawnChargePaid(money(), id);
+        };
+
+        it('refunded in the service’s own dashboard meanwhile, and the service cannot say: not given again', async () => {
+          const { member, id } = await stopped();
+          says = false;
+          const ref = `re_dash_${w.connectionId}`;
+          abroad.set(ref, { amount: owed, paymentRef: (await charge(id)).paymentRef! });
+          states.set(ref, 'succeeded');
+          await back(member, id);
+          expect([sent, await mark(id)]).toEqual([[], null]);
+          later(60_000);
+          await refundEvent(refunds(), { provider: 'stripe', mode: 'live', refundRef: ref });
+          await looks();
+          await week(member, id);
+          expect([sent, await mark(id), await given(id), await owedNotes()]).toEqual([[], null, Number(owed), []]);
+        });
+
+        it('nobody gave it back: sent where the service says so, else a person is told by the hourly run, once', async () => {
+          for (const can of [true, false]) {
+            const { member, id } = await stopped();
+            says = can;
+            await back(member, id);
+            expect([sent, await mark(id)]).toEqual([can ? [owed] : [], null]);
+            await hourly({ heard: money().heard });
+            expect([sent, await mark(id)]).toEqual([can ? [owed] : [], null]);
+            later(HOUR);
+            await week(member, id);
+            expect([sent, await mark(id), (await owedNotes()).length]).toEqual(can ? [[owed], null, 0] : [[], owed, 1]);
+            await w.close();
+          }
+          await open(true);
+        });
+      });
 
       it('the hourly run gives it back, once, where the service says nothing was given yet', async () => {
         const { member, id } = await stopped();

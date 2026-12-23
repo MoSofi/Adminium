@@ -363,7 +363,8 @@ for (const engine of META_ENGINES) {
         if (stopped && name !== 'refund' && name !== 'the server runs') {
           if (unheard === undefined && roll() < 0.3) unheard = await abroad();
           says = roll() < 0.7;
-          later(HOUR);
+          // In one order of four the server is back within minutes.
+          later(seed % 4 === 0 ? 7 * MINUTE : HOUR);
           steps.push(says ? 'up again' : 'up again, the service is away');
           await events['the server runs']!();
           says = true;

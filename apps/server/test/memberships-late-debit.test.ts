@@ -152,7 +152,7 @@ for (const engine of META_ENGINES) {
       expect(await withdraw(money(), w.mapping, await w.get(started.membershipId))).toMatchObject({ ok: true });
       expect((await w.repo().periodsOf(started.membershipId)).map((period) => period.state)).toEqual(['void']);
       const attempt = await w.attempt('membership_periods', due!.periodKey!, '30.00');
-      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', takenAmount: '30.00', takenCurrency: 'EUR' }).where('id', '=', attempt).execute();
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', recordedAt: w.clock.now, takenAmount: '30.00', takenCurrency: 'EUR' }).where('id', '=', attempt).execute();
       expect(await withdrawnChargePaid(money(), attempt)).toBe('asked');
       expect(asked).toEqual(['30.00']);
       expect((await w.repo().periodsOf(started.membershipId))[0]).toMatchObject({ state: 'paid', attemptId: attempt });
