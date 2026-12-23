@@ -242,7 +242,8 @@ export default {
       "cancelFormSeriousWaiting": "En opsigelse af {app} af en væsentlig grund venter på ejerens afgørelse.",
       "cancelLetterSerious": "En opsigelse af {app} af væsentlig grund, modtaget pr. brev eller e-mail, venter på din afgørelse under Betalinger → Medlemskaber.",
       "turnedAwayTest": "Et testmedlemskab i {app} blev stoppet, fordi medlemmet ikke længere lukkes ind. Der er ikke betalt penge.",
-      "noticeSumTest": "Et medlem med et testmedlemskab i {app} sagde op og fik at vide, at {before} går tilbage den {date}. Efter en testrefusion siden da er det {amount}. Der går ingen rigtige penge tilbage."
+      "noticeSumTest": "Et medlem med et testmedlemskab i {app} sagde op og fik at vide, at {before} går tilbage den {date}. Efter en testrefusion siden da er det {amount}. Der går ingen rigtige penge tilbage.",
+      "withdrewByHand": "Et medlem af {app} har fortrudt. {amount} af det, der blev betalt manuelt, går tilbage: giv beløbet tilbage på samme måde senest {date}, minus det, du allerede har givet tilbage."
     },
     "serviceSaid": "Betalingstjenesten svarede: “{said}”"
   },

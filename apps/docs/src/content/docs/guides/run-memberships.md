@@ -292,6 +292,13 @@ A period's payment is a payment like any other: refund it from the member's pane
   withdrawal period ended. Their joining fee and an upgrade's difference are refunded too. It shows
   as "Withdrawal by the member". In an app that keeps its refunds as rows of its own, Adminium writes
   the app's refund row for it, so the app's books say so.
+  The 14 days run on after **Cancel now**, and after a cancel of the member's own (from Adminium 0.4.12):
+  the member may still withdraw on their page, and gets what the withdrawal gives by the day the
+  membership ended, less what you refunded since. What they paid at the desk you give back by hand:
+  whoever manages payments is told how much, by when.
+- **A withdrawal by letter, or through the app's form that works without signing in**, is yours to carry
+  out: end the membership with **Cancel now** if it still runs, and refund the payment in **Payments ›
+  Activity**. It counts within the 14 days, also when the membership has ended already.
 - **Cancel now** offers the unused part of the period running now, as above.
 
 ### A refund the service refuses

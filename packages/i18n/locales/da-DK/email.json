@@ -1484,7 +1484,9 @@
     "refundNone": "Den refusion, vi skrev om, er ændret: din betaling er refunderet i mellemtiden, så der refunderes ikke mere den dag.",
     "notice": "Gem denne e-mail til dine optegnelser.",
     "footer": "{appName}",
-    "refundBank": "Der er gjort indsigelse mod din betaling i din bank. Din refusion på {refund} venter på bankens afgørelse: giver banken dig ikke pengene tilbage, gør vi det."
+    "refundBank": "Der er gjort indsigelse mod din betaling i din bank. Din refusion på {refund} venter på bankens afgørelse: giver banken dig ikke pengene tilbage, gør vi det.",
+    "withdrew": "Vi har modtaget din fortrydelse. Dit medlemskab var allerede sluttet {endsOn}.",
+    "refundNothing": "Der refunderes ikke mere til dig."
   },
   "membershipTrialReminder": {
     "name": "Påmindelse: prøveperioden slutter",

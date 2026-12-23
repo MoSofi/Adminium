@@ -151,7 +151,15 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.addEndRefund(period.id, '1.00', 3_100)).toBe(false);
       expect((await repo.endedCharges(name.connectionId, 3_000)).map((one) => [one.endedAt, one.period.id, one.period.endRefund])).toEqual([[3_000, period.id, '20.00']]);
       expect(await repo.endedCharges(name.connectionId, 3_001)).toEqual([]);
-      expect(await repo.withdrawEnded(id, 'contract', 3_200)).toMatchObject({ status: 'ended', withdrawal: 'contract', endedAt: 3_000 });
+      // What was due at its service was closed by the end: a debit on its way then is asked about once the member withdrew.
+      const closed = await repo.addPeriod({ membershipId: id, kind: 'period', attemptId: null, providerRef: 'in_closed', periodKey: null, amount: '30.00', currency: 'EUR', startsAt: 1_000, endsAt: 9_000, state: 'void' }, 3_000);
+      expect(await repo.withdrawnSince(name.connectionId, 0)).toEqual([]);
+      expect(await repo.withdrawEnded(id, 'contract', 3_200)).toMatchObject({ status: 'ended', withdrawal: 'contract', endedAt: 3_000, withdrawnAt: 3_200 });
+      expect((await repo.withdrawnSince(name.connectionId, 0)).map((one) => one.id)).toEqual([id]);
+      await meta().db.updateTable('adminium_memberships').set({ withdrawnAt: 3_000 }).where('id', '=', id).execute();
+      expect(await repo.withdrawnSince(name.connectionId, 0), 'one that ended with the withdrawal asks for what is due alone').toEqual([]);
+      await meta().db.updateTable('adminium_memberships').set({ withdrawnAt: 3_200 }).where('id', '=', id).execute();
+      expect(closed.state).toBe('void');
       expect(await repo.withdrawEnded(id, 'renewal', 3_300)).toBeNull();
     });
 

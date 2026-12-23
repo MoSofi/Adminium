@@ -242,7 +242,8 @@ export default {
       "cancelFormSeriousWaiting": "Výpověď v {app} ze závažného důvodu čeká na rozhodnutí majitele.",
       "cancelLetterSerious": "Výpověď {app} ze závažného důvodu, doručená dopisem nebo e-mailem, čeká na vaše rozhodnutí v Platby → Členství.",
       "turnedAwayTest": "Testovací členství v {app} bylo zastaveno, protože jeho člen už není vpuštěn. Žádné peníze se nezaplatily.",
-      "noticeSumTest": "Člen s testovacím členstvím v {app} dal výpověď a bylo mu sděleno, že {date} se vrátí {before}. Po testovacím vrácení peněz provedeném mezitím je to {amount}. Skutečné peníze se nevracejí."
+      "noticeSumTest": "Člen s testovacím členstvím v {app} dal výpověď a bylo mu sděleno, že {date} se vrátí {before}. Po testovacím vrácení peněz provedeném mezitím je to {amount}. Skutečné peníze se nevracejí.",
+      "withdrewByHand": "Člen aplikace {app} odstoupil od smlouvy. Z částky, kterou zaplatil ručně, se vrací {amount}: vraťte je stejným způsobem do {date}, po odečtení toho, co jste už vrátili."
     },
     "serviceSaid": "Platební služba uvedla: „{said}“"
   },

@@ -825,7 +825,13 @@ export interface PublicMemberships {
   change(id: string, plan: string, when: 'renewal' | 'now'): Promise<{ url: string | null }>;
   preview(id: string, plan: string): Promise<PublicMembershipPreview>;
   join(id: string, options?: { locale?: string }): Promise<{ url: string | null }>;
-  withdraw(id: string): Promise<{ url: string | null }>;
+  /**
+   * Withdraws inside the withdrawal period; from Adminium 0.4.12 also from a membership that ended in it, by the
+   * business or by a cancel of the member's own. `refund` (0.4.12): what still comes back, as decimal text in the
+   * membership's currency, beyond what was given back before. Null: nothing more does, so say that. `pending`: a payment
+   * is still on its way at the member's bank, and goes back once it arrives. Both are absent before 0.4.12.
+   */
+  withdraw(id: string): Promise<{ url: string | null; refund?: string | null; pending?: boolean }>;
   /** What a pause of so many periods would be (the shortest when left out). Changes nothing. */
   previewPause(id: string, periods?: number): Promise<PublicMembershipPauseTerms>;
   /** The pause as `previewPause` told it. With a fee, `url` is its pay page, and the pause is booked once it is paid. Refused `not-now` when its dates have changed: preview it again. */
@@ -3654,7 +3660,10 @@ export function createPublicClient(
           return (await request<{ data: PublicMembershipPreview }>(`${base}/preview`, post({ id, plan }))).data;
         },
         join: (id, options) => act('join', { id, ...(options?.locale === undefined ? {} : { locale: options.locale }) }),
-        withdraw: (id) => act('withdraw', { id }),
+        async withdraw(id) {
+          const { url, refund, pending } = (await request<{ data: { url: string | null; refund?: string | null; pending?: boolean } }>(`${base}/withdraw`, post({ id }))).data;
+          return { url, ...(refund === undefined ? {} : { refund }), ...(pending === undefined ? {} : { pending }) };
+        },
         acceptPrice: (id) => act('accept-price', { id }),
         async previewPause(id, periods) {
           return (await request<{ data: PublicMembershipPauseTerms }>(`${base}/pause-preview`, post({ id, ...(periods === undefined ? {} : { periods }) }))).data;

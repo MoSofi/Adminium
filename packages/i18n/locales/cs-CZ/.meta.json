@@ -25823,6 +25823,10 @@
     "status": "mt",
     "srcHash": "d6f4dbb4fa10"
   },
+  "email.membershipEnding.refundNothing": {
+    "status": "mt",
+    "srcHash": "e2b53fc803ba"
+  },
   "email.membershipEnding.refundOwed": {
     "status": "mt",
     "srcHash": "e567b5fc64d1"
@@ -25830,6 +25834,10 @@
   "email.membershipEnding.subject": {
     "status": "mt",
     "srcHash": "7985c97bea1b"
+  },
+  "email.membershipEnding.withdrew": {
+    "status": "mt",
+    "srcHash": "2df17e1a6a6c"
   },
   "email.membershipFormEnding.ends": {
     "status": "mt",
@@ -30958,6 +30966,10 @@
   "payments.notice.memberships.turnedAwayTitle": {
     "status": "mt",
     "srcHash": "e844bb184ff4"
+  },
+  "payments.notice.memberships.withdrewByHand": {
+    "status": "mt",
+    "srcHash": "3377bfcc508a"
   },
   "payments.notice.reads.body": {
     "status": "mt",

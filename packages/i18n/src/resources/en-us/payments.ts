@@ -242,7 +242,8 @@ export default {
       "cancelFormSeriousWaiting": "A cancellation of {app} for a serious reason is waiting for the owner’s decision.",
       "cancelLetterSerious": "A cancellation of {app} for a serious reason, received by letter or e-mail, waits for your decision under Payments → Memberships.",
       "turnedAwayTest": "A test membership of {app} was stopped, because its member is no longer let in. No money was paid.",
-      "noticeSumTest": "A member with a test membership of {app} gave notice and was told {before} goes back on {date}. After a test refund made since, it is {amount}. No real money goes back."
+      "noticeSumTest": "A member with a test membership of {app} gave notice and was told {before} goes back on {date}. After a test refund made since, it is {amount}. No real money goes back.",
+      "withdrewByHand": "A member of {app} withdrew. {amount} of what they paid by hand goes back: give it back the same way, by {date}, less what you gave back already."
     },
     "serviceSaid": "The payment service said: “{said}”"
   },

@@ -395,14 +395,14 @@ for (const engine of META_ENGINES) {
         return true;
       };
       clock += 3 * DAY_MS;
-      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!)).toEqual({ ok: true });
+      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!)).toMatchObject({ ok: true });
       const [period] = await repo().periodsOf(member.id);
       expect(asked).toEqual([[period!.attemptId!, '30.00']]);
       // An upgrade's difference paid within the period is given back with it.
       const again = await paid();
       const difference = await repo().addPeriod({ membershipId: again.id, kind: 'difference', attemptId: (await repo().periodsOf(again.id))[0]!.attemptId, providerRef: null, periodKey: null, amount: '7.50', currency: 'EUR', startsAt: clock, endsAt: clock + 10 * DAY_MS, state: 'paid' }, clock);
       asked.length = 0;
-      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(again.id))!)).toEqual({ ok: true });
+      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(again.id))!)).toMatchObject({ ok: true });
       expect(asked).toContainEqual([difference.attemptId!, '7.50']);
       expect(asked).toHaveLength(2);
       expect(await repo().get(member.id)).toMatchObject({ status: 'ended', live: false });
@@ -436,7 +436,7 @@ for (const engine of META_ENGINES) {
       const unopened = await early();
       clock += 3 * DAY_MS;
       expect(withdrawalEnded(unopened, { recorded: true })).toBe(false);
-      expect(await withdraw({ ...deps(), refund }, sells, (await repo().get(unopened.id))!)).toEqual({ ok: true });
+      expect(await withdraw({ ...deps(), refund }, sells, (await repo().get(unopened.id))!)).toMatchObject({ ok: true });
       expect(asked.map(([, amount]) => amount)).toEqual(['30.00']);
 
       // Opened once: stamped once, never moved again; the right has ended.
@@ -452,7 +452,7 @@ for (const engine of META_ENGINES) {
 
       // The same membership on a plan that sells live teaching keeps D29: the unused part, by the day.
       kinds.set('7', 'live');
-      expect(await withdraw({ ...deps(), refund }, sells, (await repo().get(opened.id))!)).toEqual({ ok: true });
+      expect(await withdraw({ ...deps(), refund }, sells, (await repo().get(opened.id))!)).toMatchObject({ ok: true });
       expect(asked).toHaveLength(1);
       expect(Number(asked[0]![1])).toBeGreaterThan(25);
       expect(Number(asked[0]![1])).toBeLessThan(30);

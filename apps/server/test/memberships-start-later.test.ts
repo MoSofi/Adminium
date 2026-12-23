@@ -294,7 +294,7 @@ for (const engine of META_ENGINES) {
       let one = await w.joined();
       expect(await pauseMembership(w.deps(), w.mapping, one)).toMatchObject({ ok: false, code: 'NOT_NOW' });
       at(STARTS - 3_600_000);
-      expect(await withdraw({ ...w.deps(), refund }, w.mapping, one)).toEqual({ ok: true });
+      expect(await withdraw({ ...w.deps(), refund }, w.mapping, one)).toMatchObject({ ok: true });
       expect(await w.get(one.id)).toMatchObject({ status: 'ended' });
       at(T0);
       one = await w.joined();

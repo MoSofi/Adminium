@@ -1484,7 +1484,9 @@
     "refundNone": "先前告知您的退款金額有變：您的付款已在此期間退還，因此屆時不再退款。",
     "notice": "請保留此郵件以供查閱。",
     "footer": "{appName}",
-    "refundBank": "您的付款在銀行處有爭議。{refund} 的退款需等待銀行裁定：如果銀行不退還給您，我們會退還。"
+    "refundBank": "您的付款在銀行處有爭議。{refund} 的退款需等待銀行裁定：如果銀行不退還給您，我們會退還。",
+    "withdrew": "我們已收到您的撤回聲明。您的會員資格先前已於 {endsOn} 結束。",
+    "refundNothing": "不再向您退還其他款項。"
   },
   "membershipTrialReminder": {
     "name": "試用即將結束提醒",

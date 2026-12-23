@@ -106,7 +106,7 @@ for (const engine of META_ENGINES) {
       if (!made.ok) throw new Error(made.refusal.code);
       return made.refund;
     };
-    const leave = async (member: string) => expect(await withdraw(money(), w.mapping, await w.get(member))).toEqual({ ok: true });
+    const leave = async (member: string) => expect(await withdraw(money(), w.mapping, await w.get(member))).toMatchObject({ ok: true });
     const fails = async (refundId: string) => {
       const row = (await refundsRepo(w.meta).byId(refundId))!;
       states.set(row.providerRefundId!, 'failed');
@@ -191,7 +191,7 @@ for (const engine of META_ENGINES) {
             return money().refund(attemptId, amount, key, still);
           },
         };
-        expect(await withdraw(between, w.mapping, await w.get(member))).toEqual({ ok: true });
+        expect(await withdraw(between, w.mapping, await w.get(member))).toMatchObject({ ok: true });
         expect(sent).toEqual(back === null ? [] : [back]);
         expect(await mark(id)).toBeNull();
         await w.close();

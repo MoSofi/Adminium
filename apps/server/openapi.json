@@ -301057,6 +301057,17 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "refund": {
+                          "description": "Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pending": {
+                          "description": "Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -301408,6 +301419,17 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "refund": {
+                          "description": "Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pending": {
+                          "description": "Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -301759,6 +301781,17 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "refund": {
+                          "description": "Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pending": {
+                          "description": "Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -302110,6 +302143,17 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "refund": {
+                          "description": "Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pending": {
+                          "description": "Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -302462,6 +302506,17 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "refund": {
+                          "description": "Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pending": {
+                          "description": "Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -303162,6 +303217,17 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "refund": {
+                          "description": "Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pending": {
+                          "description": "Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -303895,6 +303961,17 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "refund": {
+                          "description": "Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pending": {
+                          "description": "Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -304246,6 +304323,17 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "refund": {
+                          "description": "Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pending": {
+                          "description": "Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -304597,6 +304685,17 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "refund": {
+                          "description": "Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pending": {
+                          "description": "Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -304948,6 +305047,17 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "refund": {
+                          "description": "Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pending": {
+                          "description": "Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.",
+                          "type": "boolean"
                         }
                       },
                       "required": [

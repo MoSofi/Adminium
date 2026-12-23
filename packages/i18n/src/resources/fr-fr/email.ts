@@ -1494,7 +1494,9 @@ export default {
     "refundNone": "Le remboursement annoncé a changé : votre paiement a été remboursé entre-temps, donc plus rien n’est remboursé ce jour-là.",
     "notice": "Conservez cet e-mail pour vos archives.",
     "footer": "{appName}",
-    "refundBank": "Votre paiement fait l’objet d’un litige auprès de votre banque. Votre remboursement de {refund} attend la décision de la banque : si la banque ne vous rend pas l’argent, nous le faisons."
+    "refundBank": "Votre paiement fait l’objet d’un litige auprès de votre banque. Votre remboursement de {refund} attend la décision de la banque : si la banque ne vous rend pas l’argent, nous le faisons.",
+    "withdrew": "Nous avons bien reçu votre rétractation. Votre abonnement avait déjà pris fin le {endsOn}.",
+    "refundNothing": "Rien de plus ne vous est remboursé."
   },
   "membershipTrialReminder": {
     "name": "Rappel : fin de l’essai",

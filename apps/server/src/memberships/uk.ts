@@ -56,7 +56,7 @@ import { handedPrice } from './price-move.js';
 import { servedOut } from './served.js';
 import { DAY_MS, endingOf, noticeEndOf, RENEW_DAYS_DEFAULT } from './states.js';
 import { noticeSum } from './give-back.js';
-import { appZone, minimumTermEndsOn, termStart } from './terms.js';
+import { appZone, endLeavesWithdrawal, minimumTermEndsOn, termStart } from './terms.js';
 
 export { remindsBefore, UK_RULES_FROM, ukCovers, ukHoldsAppMail, ukRulesOn } from './uk-hold.js';
 
@@ -127,14 +127,15 @@ export async function sendOnce(
  * The end-of-contract notice (s.261): the day the membership ends and any
  * refund. `endsAt` is that day; `refunded` what was given back, if anything;
  * `owed` what the payment service did not give back; `bank` what waits for the
- * bank to decide a dispute.
+ * bank to decide a dispute. `nothing`: a withdrawal that nothing comes of, said
+ * so. `withdrewAt`: the member withdrew then, after it had ended on `endsAt`.
  */
 export async function sendEndingNotice(
   deps: UkNoticeDeps,
   entry: MembershipEntry,
   settings: Pick<MembershipSettings, 'ukRules'> | null | undefined,
   membership: Membership,
-  input: { endsAt: number; refunded?: string | null; owed?: string | null; bank?: string | null },
+  input: { endsAt: number; refunded?: string | null; owed?: string | null; bank?: string | null; nothing?: boolean; withdrewAt?: number | null },
 ): Promise<'sent' | 'skip'> {
   if (!ukCovers(membership)) return 'skip';
   const own = settings === undefined ? await membershipsRepo(deps.meta).settingsFor(membership).catch(() => null) : settings;
@@ -142,10 +143,11 @@ export async function sendEndingNotice(
   const to = await memberAddress(deps, entry, membership);
   if (to === null) return 'skip';
   const app = await appOf(deps, entry, membership);
-  return await sendOnce(deps, membership, 'ending', input.endsAt, async (locale) => {
+  // A withdrawal after the end is news of its own, whatever was said of the end.
+  return await sendOnce(deps, membership, 'ending', input.withdrewAt ?? input.endsAt, async (locale) => {
     const { t } = await translatorForLocale(deps.meta, locale);
     const said = (sum: string | null | undefined) => (sum == null || /^0+(\.0+)?$/.test(sum) ? null : moneyText(sum, membership.currency, locale));
-    return { templateKey: MEMBERSHIP_ENDING_TEMPLATE_KEY, vars: { appName: app.appName, ...ukEndingLines(t, { endsOn: dayText(input.endsAt, locale, app.zone), refund: said(input.refunded), owed: said(input.owed), bank: said(input.bank) }) } };
+    return { templateKey: MEMBERSHIP_ENDING_TEMPLATE_KEY, vars: { appName: app.appName, ...ukEndingLines(t, { endsOn: dayText(input.endsAt, locale, app.zone), refund: said(input.refunded), owed: said(input.owed), bank: said(input.bank), nothing: input.nothing === true, withdrew: input.withdrewAt != null }) } };
   }, to, app.replyTo);
 }
 
@@ -345,7 +347,8 @@ export async function coolingOffPeriod(
   membership: Membership,
   now: number,
 ): Promise<{ period: MembershipPeriod; afterTrial: boolean } | null> {
-  if (membership.status === 'ended' || membership.way === 'trial' || !ukCovers(membership)) return null;
+  // Ended meanwhile by its business or by itself: the 14 days run on. Asked again once withdrawn from, it answers the same.
+  if ((!endLeavesWithdrawal(membership) && membership.withdrawal !== 'renewal') || membership.way === 'trial' || !ukCovers(membership)) return null;
   const repo = membershipsRepo(deps.meta);
   const periods = (await repo.periodsOf(membership.id)).filter((one) => one.kind === 'period' && one.state === 'paid' && one.startsAt <= now && now < one.startsAt + COOLING_OFF_DAYS * DAY_MS);
   if (periods.length === 0) return null;

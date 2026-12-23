@@ -69,6 +69,13 @@ export function withdrawUntil(membership: Pick<Membership, 'createdAt'> & Partia
 }
 
 /**
+ * Whether its end leaves the right to withdraw: running, or ended by its business, by itself or by the member's own
+ * cancel. Not one withdrawn from; nor one whose member was turned away, or ended by a notice (a month at least), which
+ * gave back what was left.
+ */
+export const endLeavesWithdrawal = (membership: Pick<Membership, 'status' | 'withdrawal'>): boolean => membership.status !== 'ended' || membership.withdrawal === null;
+
+/**
  * The start of a membership made at `at` by someone who did not ask to start
  * at once: the fifteenth day after the day it was made, on the business's
  * calendar. One in the morning there, and never before midnight UTC of the

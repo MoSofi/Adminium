@@ -1484,7 +1484,9 @@
     "refundNone": "Die Ihnen genannte Erstattung hat sich geändert: Ihre Zahlung wurde inzwischen erstattet, deshalb wird an diesem Tag nichts mehr erstattet.",
     "notice": "Bewahren Sie diese E-Mail für Ihre Unterlagen auf.",
     "footer": "{appName}",
-    "refundBank": "Ihre Zahlung ist bei Ihrer Bank strittig. Ihre Rückzahlung von {refund} wartet auf die Entscheidung der Bank: Gibt die Bank Ihnen das Geld nicht zurück, tun wir es."
+    "refundBank": "Ihre Zahlung ist bei Ihrer Bank strittig. Ihre Rückzahlung von {refund} wartet auf die Entscheidung der Bank: Gibt die Bank Ihnen das Geld nicht zurück, tun wir es.",
+    "withdrew": "Wir haben Ihren Widerruf erhalten. Ihre Mitgliedschaft hatte bereits am {endsOn} geendet.",
+    "refundNothing": "Es wird Ihnen nichts weiter erstattet."
   },
   "membershipTrialReminder": {
     "name": "Erinnerung: Probezeit endet",

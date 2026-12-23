@@ -1494,7 +1494,9 @@ export default {
     "refundNone": "Oznámená vratka se změnila: vaše platba byla mezitím vrácena, takže v ten den se už nic nevrací.",
     "notice": "Tento e-mail si uschovejte.",
     "footer": "{appName}",
-    "refundBank": "Vaše platba je u vaší banky předmětem sporu. Vrácení {refund} čeká na rozhodnutí banky: pokud vám peníze nevrátí banka, vrátíme je my."
+    "refundBank": "Vaše platba je u vaší banky předmětem sporu. Vrácení {refund} čeká na rozhodnutí banky: pokud vám peníze nevrátí banka, vrátíme je my.",
+    "withdrew": "Vaše odstoupení od smlouvy jsme přijali. Vaše členství už skončilo {endsOn}.",
+    "refundNothing": "Nic dalšího se vám nevrací."
   },
   "membershipTrialReminder": {
     "name": "Připomínka: konec zkušební doby",
