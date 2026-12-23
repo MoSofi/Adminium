@@ -441,6 +441,17 @@ for (const [dialect, reachable] of LEGS) {
       expect(await wentOn([14], 'sales')).toEqual({ 14: 690 });
     }, 120_000);
 
+    it('takes a row that fell due while the class was gone over in parts, behind the place they had reached', async () => {
+      const [first] = await add('sales', 1, dueOn(2));
+      await add('sales', 15, OLD);
+      await night(0, {}, 'sales');
+      // Two short nights go over the fifteen that wait; the one before them falls due on the second.
+      expect(await wentOn([1, 2], 'sales', { forMs: 0 })).toEqual({});
+      expect([(await start('sales'))?.swept, (await ids('sales'))[0]]).toEqual([undefined, first]);
+      expect(await wentOn([3], 'sales')).toEqual({ 3: 1 });
+      expect(await wentOn([7], 'sales')).toEqual({ 7: 15 });
+    });
+
     it('says what is late in the night in which not all that fell due could go', async () => {
       await night(0, {}, 'sales');
       await add('sales', 30, dueOn(1));
