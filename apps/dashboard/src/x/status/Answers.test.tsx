@@ -91,6 +91,11 @@ afterEach(() => {
 });
 
 describe('answering', () => {
+  it('says whose clock it is when the only time on the page is when it was answered', async () => {
+    await draw(page([DONE], { zone: 'Asia/Tokyo' }));
+    expect(document.body.textContent).toContain('Times are local to the business (Asia/Tokyo).');
+  });
+
   it('chooses nothing beforehand, says what is open, adds up exactly, and sends what was read', async () => {
     const user = await draw(page([CARD]));
     expect(screen.getAllByRole('radio').every((one) => !(one as HTMLInputElement).checked)).toBe(true);

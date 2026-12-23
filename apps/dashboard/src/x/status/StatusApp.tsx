@@ -29,22 +29,22 @@ export { addStatusWords };
 /** An open page reads again when it is looked at after this long. */
 const STALE_MS = 60_000;
 
-/** A value in the reader's language: the times on the business's clock, wherever the reader is. */
+/** A value in the reader's language, its digits like those of every other number on these pages: the times on the business's clock, wherever the reader is. */
 export function said(value: StatusValue, language: string, zone: string, words: { yes: string; no: string }): string {
   switch (value.kind) {
     case 'text':
       return value.value;
     case 'number':
-      return new Intl.NumberFormat(language, { maximumFractionDigits: 6 }).format(Number(value.value));
+      return new Intl.NumberFormat(`${language}-u-nu-latn`, { maximumFractionDigits: 6 }).format(Number(value.value));
     case 'money':
-      return new Intl.NumberFormat(language, { style: 'currency', currency: value.currency }).format(Number(value.value));
+      return new Intl.NumberFormat(`${language}-u-nu-latn`, { style: 'currency', currency: value.currency }).format(Number(value.value));
     case 'yesNo':
       return value.value ? words.yes : words.no;
     default: {
       // A day and a clock time belong to no zone: read and written in UTC, they stay what they are.
       const read = (text: string): Date => new Date(value.kind === 'day' ? `${text}T00:00:00Z` : value.kind === 'time' ? `1970-01-01T${text.length === 5 ? `${text}:00` : text}Z` : text);
       const format = new Intl.DateTimeFormat(
-        language,
+        `${language}-u-nu-latn`,
         value.kind === 'day' ? { dateStyle: 'full', timeZone: 'UTC' } : value.kind === 'time' ? { timeStyle: 'short', timeZone: 'UTC' } : { dateStyle: 'medium', timeStyle: 'short', timeZone: zone },
       );
       const from = read(value.value);
@@ -140,7 +140,8 @@ export function StatusApp({ lang }: { lang: string | null }): ReactNode {
   // One thing only, and the row says nothing of its own: how far it is is what the page is about.
   const only = status.steps.length === 0 && status.lines?.rows.length === 1 ? (status.lines.steps?.[0] ?? []) : [];
   const steps = status.steps.length > 0 ? status.steps : only;
-  const elsewhere = Intl.DateTimeFormat().resolvedOptions().timeZone !== zone && [...[...status.steps, ...(status.lines?.steps?.flat() ?? [])].map((step) => step.at), ...status.show.map((entry) => entry.value), ...(status.lines?.rows.flat() ?? [])].some((value) => value?.kind === 'moment');
+  const toldWhen = view.read.asks?.cards.some((card) => card.state === 'answered' && card.said !== null && card.said.at !== '') === true;
+  const elsewhere = Intl.DateTimeFormat().resolvedOptions().timeZone !== zone && (toldWhen || [...[...status.steps, ...(status.lines?.steps?.flat() ?? [])].map((step) => step.at), ...status.show.map((entry) => entry.value), ...(status.lines?.rows.flat() ?? [])].some((value) => value?.kind === 'moment'));
   return (
     <div className="x-page x-status">
       <XHeader business={business}>

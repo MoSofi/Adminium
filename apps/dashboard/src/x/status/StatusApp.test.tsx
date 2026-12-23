@@ -182,5 +182,7 @@ describe('a value', () => {
     expect(said({ kind: 'time', value: '17:00', to: '09:00' }, 'en-GB', 'UTC', words)).toBe('17:00');
     expect(said({ kind: 'yesNo', value: false }, 'en-US', 'UTC', words)).toBe('No');
     expect(said({ kind: 'number', value: '1234.5' }, 'de-DE', 'UTC', words)).toBe('1.234,5');
+    // The digits of the page's own sentences, in Arabic too.
+    for (const value of [{ kind: 'money', value: '89.20', currency: 'EUR' }, { kind: 'moment', value: '2026-11-04T15:30:00.000Z' }] as const) expect(said(value, 'ar-EG', 'UTC', words)).not.toMatch(/[\u0660-\u0669]/u);
   });
 });

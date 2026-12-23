@@ -52,7 +52,7 @@ function useAmount(currency: string | null): (value: string | bigint) => string 
   const { language } = useI18n();
   return (value) => {
     const amount = Number(typeof value === 'bigint' ? decimal(value) : value);
-    return new Intl.NumberFormat(language, currency === null ? { minimumFractionDigits: 2 } : { style: 'currency', currency }).format(amount);
+    return new Intl.NumberFormat(`${language}-u-nu-latn`, currency === null ? { minimumFractionDigits: 2 } : { style: 'currency', currency }).format(amount);
   };
 }
 
@@ -418,7 +418,7 @@ function Closed({ card, say, zone }: { card: ClosedCard; say: Say; zone: string 
     );
   }
   const yes = said.lines.filter((line) => line.chosen).length;
-  const at = said.at === '' ? '' : new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(said.at));
+  const at = said.at === '' ? '' : new Intl.DateTimeFormat(`${language}-u-nu-latn`, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(said.at));
   const how = {
     link: t('xStatus:ask.how.link', 'Answered here on {at}.', { at }),
     phone: t('xStatus:ask.how.phone', 'Noted on the phone on {at}.', { at }),
