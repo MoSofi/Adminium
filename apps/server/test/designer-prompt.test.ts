@@ -328,12 +328,15 @@ describe('an app that is new', () => {
   it('names the references a build opens most, as read_reference takes them', () => {
     const skills = createSkills();
     const guides = taskGuides(skills);
-    const names = [...guides.matchAll(/^- (\S+): /gm)].map((found) => found[1] as string);
+    const names = [...guides.matchAll(/^- (\S+?\.md)(?=: |$)/gm)].map((found) => found[1] as string);
     expect(names).toContain('adminium-app/references/guides/manifest-by-task--add-a-dashboard-page.md');
     // Stock is an add-on's job: the task is one line of every prompt, whatever words the person used.
-    expect(guides).toContain('- adminium-app/references/guides/manifest-by-task--stock-from-the-inventory-add-on.md: Stock from the Inventory add-on');
-    expect(guides).toContain('- adminium-app/references/guides/manifest-by-task--discounts-codes-and-gift-cards-from-the-offers-add-on.md: Discounts, codes and gift cards from the Offers add-on');
+    expect(guides).toContain('- adminium-app/references/guides/manifest-by-task--stock-from-the-inventory-add-on.md');
+    expect(guides).toContain('- adminium-app/references/guides/manifest-by-task--discounts-codes-and-gift-cards-from-the-offers-add-on.md');
     expect(names.length).toBeGreaterThan(8);
+    // A title is said only where the file's name does not say it already.
+    expect(guides).toContain('--overview.md: A manifest, task by task');
+    expect(guides).not.toContain('--link-two-tables.md:');
     for (const name of names) expect(skills.read(name), name).not.toBeNull();
   });
 });
