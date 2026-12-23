@@ -455,6 +455,12 @@ for (const engine of META_ENGINES) {
       }
       expect(await problem()).toMatchObject({ code: 'REFUND_OWED', amount: '5.00', message: expect.not.stringContaining('did not give') });
       expect([refunds, await told()]).toEqual([[], 1]);
+      // Paid by hand and ticked off: nothing more is said of it.
+      w.clock.now += 3_600_000;
+      expect(await paymentAttemptsRepo(w.meta).check(paid, mara.id, 'paid by transfer', w.clock.now)).toBe(true);
+      w.clock.now += 3_600_000;
+      await runMembershipsDaily(withRefund(), w.connectionId);
+      expect([refunds, await told()]).toEqual([[], 1]);
     });
 
     it('ended by staff, or cancelled before it begins, is closed, and its fee given back', async () => {
