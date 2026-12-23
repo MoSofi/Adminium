@@ -31,6 +31,7 @@ import {
   type Role,
   type User,
   holdsRepo,
+  statusLinksRepo,
 } from '@adminium/meta';
 import { recordKept } from '../../retention/holds.js';
 
@@ -485,6 +486,12 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
         }
       }
 
+      /** After the account is closed, never before: a link copied in between would live on. */
+      const endLinks = async (): Promise<void> => {
+        if (request.query.endLinks !== true) return;
+        const links = await statusLinksRepo(meta).endCopiedBy(user.id);
+        await app.rbac.audit(request, { category: 'settings', action: 'status-link.end-copied', changes: { after: { user: user.id, links } } });
+      };
       const now = app.rbac.now();
       const before = {
         userId: user.id,
@@ -499,6 +506,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
         // and reset tokens with it, and `adminium_settings.updated_by` goes
         // NULL — audited under its own verb precisely because it is lossy.
         await stopAccount(request, user, 'delete', now);
+        await endLinks();
         await endConnections?.().catch((error: unknown) => request.log.warn({ err: error }, 'a removed person\'s calendar connections could not be queued to end'));
         await app.rbac.audit(request, {
           category: 'rbac',
@@ -509,6 +517,7 @@ export const usersRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       await stopAccount(request, user, 'suspend', now);
+      await endLinks();
       await endConnections?.().catch((error: unknown) => request.log.warn({ err: error }, 'a stopped person\'s calendar connections could not be queued to end'));
       const suspended = await mustFindUser(user.id);
       await app.rbac.audit(request, {

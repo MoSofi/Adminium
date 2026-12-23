@@ -73,10 +73,9 @@ import { isHostedPlanSurface } from './capabilities.js';
 import { followLanguage } from './followLanguage.js';
 import { requestIdForError, stateIdForError } from './query.js';
 
-/** The people who sign in here whose name holds what was typed: who a mention may name. */
-const peopleByName: PeopleSource = async (query) =>
-  (await api.get<{ people: { id: string; name: string }[] }>(`/api/v1/people?limit=8&q=${encodeURIComponent(query)}`)).people;
-
+/** The people who sign in here whose name holds what was typed (who a mention may name), or who the given ids are. */
+const peopleByName: PeopleSource = async (query, ids) =>
+  (await api.get<{ people: { id: string; name: string }[] }>(`/api/v1/people?${ids === undefined ? `limit=8&q=${encodeURIComponent(query)}` : `ids=${ids.map(encodeURIComponent).join()}`}`)).people;
 
 // --- lazy route components --------------------------------------------------
 /**
@@ -86,7 +85,7 @@ const peopleByName: PeopleSource = async (query) =>
  * for every user, including the ones who never open that screen.
  *
  * What is NOT lazy is deliberate: the sign-in form, `AppShell`, `HomePage`,
- * `PageRenderer`, `StatePage` and `NotFoundPage` are the first paint. Putting a
+ * `PageRenderer` and `StatePage` are the first paint. Putting a
  * chunk fetch in front of those trades bytes for a blank frame, which is the
  * wrong trade at exactly the moment the app is being judged on speed.
  */
@@ -301,13 +300,15 @@ const loginRoute = createRoute({
    * `/\host` and absolute URLs are dropped, never followed — and `next` is
    * followed only into an app's own screens (auth/nextTarget.ts).
    */
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string; next?: string; passwordSet?: '1'; why?: 'idle' } => ({
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string; next?: string; passwordSet?: '1'; why?: 'idle' | 'kept' } => ({
     ...(isLocalPath(search.returnTo) ? { returnTo: search.returnTo } : {}),
     ...(isLocalPath(search.next) ? { next: search.next } : {}),
     // Set by the reset/invite page once a password is saved: the screen says so, not "Welcome back".
     ...(search.passwordSet === '1' || search.passwordSet === 1 ? { passwordSet: '1' as const } : {}),
     // Set by an app's screens that signed a person out for being idle: the screen says why they are here.
     ...(search.why === 'idle' ? { why: 'idle' as const } : {}),
+    // Set at a sign-out that could not delete what a page kept on this device.
+    ...(search.why === 'kept' ? { why: 'kept' as const } : {}),
   }),
   beforeLoad: async ({ context, location }) => {
     redirectIfAuthed(context.queryClient);

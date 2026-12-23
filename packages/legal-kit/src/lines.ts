@@ -34,15 +34,23 @@ import type { InEvery, Locale } from './locales.js';
  *   - `buy`: buy a gift card or a pack;
  *   - `acceptQuote`: accept a quote online (Sales CRM, Print Shop's delivery quote);
  *   - `acceptQuoteAndSign`: accept a proposal and sign it (Client Portal);
+ *   - `orderWork`: order work to be done, from the lines somebody chose (a
+ *     repair, a treatment, an alteration), on a status page;
+ *   - `approve`: agree to something that costs nothing: no duty to pay arises
+ *     at this press;
  *   - `bookPrepaid`: book a visit already paid for (from a pack): no duty to pay
  *     arises at this press, so plain "Book".
  */
-export const BUTTON_KINDS = ['order', 'book', 'buy', 'acceptQuote', 'acceptQuoteAndSign', 'bookPrepaid'] as const;
+export const BUTTON_KINDS = ['order', 'book', 'buy', 'acceptQuote', 'acceptQuoteAndSign', 'orderWork', 'bookPrepaid', 'approve'] as const;
 export type ButtonKind = (typeof BUTTON_KINDS)[number];
 
 /** The kinds whose press makes a paid contract: the ones § 312j(3) and Art. 246c speak to. */
-export type ContractKind = Exclude<ButtonKind, 'bookPrepaid'>;
-export const CONTRACT_KINDS: readonly ContractKind[] = ['order', 'book', 'buy', 'acceptQuote', 'acceptQuoteAndSign'];
+export type ContractKind = Exclude<ButtonKind, 'bookPrepaid' | 'approve'>;
+export const CONTRACT_KINDS: readonly ContractKind[] = ['order', 'book', 'buy', 'acceptQuote', 'acceptQuoteAndSign', 'orderWork'];
+
+/** The kinds with words of their own beside the button: accepting and signing, and ordering work from its lines, are told as accepting a quote is. */
+export type StepKind = Exclude<ContractKind, 'acceptQuoteAndSign' | 'orderWork'>;
+export const stepKindOf = (kind: ContractKind): StepKind => (kind === 'acceptQuoteAndSign' || kind === 'orderWork' ? 'acceptQuote' : kind);
 
 /** The contract button's words. Never with the amount in them: the amount stands beside the button. */
 export const BUTTON_WORDS: InEvery<Record<ButtonKind, string>> = {
@@ -52,7 +60,9 @@ export const BUTTON_WORDS: InEvery<Record<ButtonKind, string>> = {
     buy: 'Buy and pay',
     acceptQuote: 'Accept and pay',
     acceptQuoteAndSign: 'Accept and sign',
+    orderWork: 'Place the order: I agree to pay',
     bookPrepaid: 'Book',
+    approve: 'Approve',
   },
   'de-DE': {
     order: 'Zahlungspflichtig bestellen',
@@ -60,7 +70,9 @@ export const BUTTON_WORDS: InEvery<Record<ButtonKind, string>> = {
     buy: 'Zahlungspflichtig bestellen',
     acceptQuote: 'Angebot zahlungspflichtig annehmen',
     acceptQuoteAndSign: 'Angebot zahlungspflichtig annehmen und unterschreiben',
+    orderWork: 'Auftrag zahlungspflichtig erteilen',
     bookPrepaid: 'Buchen',
+    approve: 'Zustimmen',
   },
   'fr-FR': {
     order: 'Commande avec obligation de paiement',
@@ -68,7 +80,9 @@ export const BUTTON_WORDS: InEvery<Record<ButtonKind, string>> = {
     buy: 'Commande avec obligation de paiement',
     acceptQuote: 'Accepter le devis avec obligation de paiement',
     acceptQuoteAndSign: 'Accepter le devis avec obligation de paiement et signer',
+    orderWork: 'Passer la commande avec obligation de paiement',
     bookPrepaid: 'Réserver',
+    approve: 'Approuver',
   },
   'da-DK': {
     order: 'Ordre med betalingsforpligtelse',
@@ -76,7 +90,9 @@ export const BUTTON_WORDS: InEvery<Record<ButtonKind, string>> = {
     buy: 'Ordre med betalingsforpligtelse',
     acceptQuote: 'Accepter tilbuddet med betalingsforpligtelse',
     acceptQuoteAndSign: 'Accepter tilbuddet med betalingsforpligtelse og underskriv',
+    orderWork: 'Bestil arbejdet med betalingsforpligtelse',
     bookPrepaid: 'Book',
+    approve: 'Godkend',
   },
   'cs-CZ': {
     order: 'Objednávka zavazující k platbě',
@@ -84,7 +100,9 @@ export const BUTTON_WORDS: InEvery<Record<ButtonKind, string>> = {
     buy: 'Objednávka zavazující k platbě',
     acceptQuote: 'Přijetí nabídky zavazující k platbě',
     acceptQuoteAndSign: 'Přijetí nabídky zavazující k platbě a podpis',
+    orderWork: 'Objednávka zavazující k platbě',
     bookPrepaid: 'Rezervovat',
+    approve: 'Schválit',
   },
   'ar-EG': {
     order: 'اطلب مع الالتزام بالدفع',
@@ -92,7 +110,9 @@ export const BUTTON_WORDS: InEvery<Record<ButtonKind, string>> = {
     buy: 'اشترِ مع الالتزام بالدفع',
     acceptQuote: 'اقبل العرض مع الالتزام بالدفع',
     acceptQuoteAndSign: 'اقبل العرض مع الالتزام بالدفع ووقّع',
+    orderWork: 'أكّد الطلب مع الالتزام بالدفع',
     bookPrepaid: 'احجز',
+    approve: 'موافقة',
   },
   'zh-CN': {
     order: '下单并付款',
@@ -100,7 +120,9 @@ export const BUTTON_WORDS: InEvery<Record<ButtonKind, string>> = {
     buy: '购买并付款',
     acceptQuote: '接受报价并付款',
     acceptQuoteAndSign: '接受报价、付款并签署',
+    orderWork: '确认订单并承担付款义务',
     bookPrepaid: '预订',
+    approve: '同意',
   },
   'zh-TW': {
     order: '下單並付款',
@@ -108,7 +130,9 @@ export const BUTTON_WORDS: InEvery<Record<ButtonKind, string>> = {
     buy: '購買並付款',
     acceptQuote: '接受報價並付款',
     acceptQuoteAndSign: '接受報價、付款並簽署',
+    orderWork: '確認訂單並承擔付款義務',
     bookPrepaid: '預訂',
+    approve: '同意',
   },
 };
 
@@ -385,7 +409,7 @@ export const EARLY_ACCESS_DIGITAL: InEvery<string> = {
 export interface StepsWords {
   title: string;
   /** The technical steps to the contract, per kind (`acceptQuoteAndSign` uses `acceptQuote`'s). */
-  steps: Record<Exclude<ContractKind, 'acceptQuoteAndSign'>, string>;
+  steps: Record<StepKind, string>;
   /** Whether the contract text is kept, and how the customer reaches it. */
   stored: string;
   /** How to find and correct an input error before the order. */
@@ -509,7 +533,7 @@ export interface EcommerceInfo {
  */
 export function ecommerceSteps(kind: ContractKind, locale: Locale, languages: string): EcommerceInfo {
   const words = ECOMMERCE_STEPS[locale];
-  const steps = words.steps[kind === 'acceptQuoteAndSign' ? 'acceptQuote' : kind];
+  const steps = words.steps[stepKindOf(kind)];
   return {
     title: words.title,
     paras: [
@@ -537,7 +561,7 @@ export interface CheckoutWords {
   pays: string;
   ways: Record<PaymentWay, string>;
   /** The summary's heading, per kind. */
-  points: Record<Exclude<ContractKind, 'acceptQuoteAndSign'>, string>;
+  points: Record<StepKind, string>;
   total: string;
 }
 
@@ -658,4 +682,4 @@ export const CHECKOUT_WORDS: InEvery<CheckoutWords> = {
 
 /** The summary heading above the button for a kind. */
 export const summaryHeading = (kind: ContractKind, locale: Locale): string =>
-  CHECKOUT_WORDS[locale].points[kind === 'acceptQuoteAndSign' ? 'acceptQuote' : kind];
+  CHECKOUT_WORDS[locale].points[stepKindOf(kind)];

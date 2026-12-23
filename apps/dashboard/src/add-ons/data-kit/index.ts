@@ -40,11 +40,13 @@ import { Field, NumberInput, ToggleChip } from './fields.js';
 import { useAccess, useDocument, useExport, useFormSummary, useFormTables, useLiveTable, useLookUp, useRead, useRecord, useRecords, useStateMove, useTreeWrite, useUpload, useWords, useWrite } from './hooks.js';
 import { Grid, Sheet, StickyBar } from './layout.js';
 import { Menu, MenuItem } from './menu.js';
+import { MapView, PhotoInput, SignaturePad } from './phone.js';
+import { useQueueSession } from './queue.js';
 import { ai } from './ai.js';
 import { studio } from './studio.js';
 import { DataTable } from './table.js';
 
-const hooks = { useRecords, useRecord, useRead, useWrite, useTreeWrite, useStateMove, useAccess, useLookUp, useWords, useDocument, useExport, useFormSummary, useFormTables, useUpload, useLiveTable, openAssistant: openAssistantPanel, studio, ai } satisfies AddOnDataHooks;
+const hooks = { useRecords, useRecord, useRead, useWrite, useTreeWrite, useStateMove, useAccess, useLookUp, useWords, useDocument, useExport, useFormSummary, useFormTables, useUpload, useLiveTable, useQueueSession, openAssistant: openAssistantPanel, studio, ai } satisfies AddOnDataHooks;
 
 export const dataKit = Object.freeze({
   version: DATA_KIT_VERSION,
@@ -84,6 +86,10 @@ export const dataKit = Object.freeze({
   Menu,
   MenuItem,
   ConfirmModal,
+  // On a phone: each fetches its own code when it is drawn
+  MapView,
+  SignaturePad,
+  PhotoInput,
   // Navigate
   Link,
   ...hooks,

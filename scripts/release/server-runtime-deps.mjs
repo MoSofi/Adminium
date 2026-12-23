@@ -135,6 +135,24 @@ const LOADED_BY_NAME = [
     why: 'the mail parser runs this same file in a worker thread; its imports are traced from the static import',
   },
   {
+    site: 'apps/server/dist/public-api/small-picture.js',
+    arg: 'new URL(import.meta.url)',
+    loads: [],
+    why: 'a picture is made small by this same file in a worker thread',
+  },
+  {
+    site: 'apps/server/dist/public-api/small-picture.js',
+    arg: 'from.code',
+    loads: ['@jsquash/jpeg', '@jsquash/png', '@jsquash/webp'],
+    why: 'DECODERS and ENCODER: the codec of each kind of picture, imported in that thread alone',
+  },
+  {
+    site: 'apps/server/dist/public-api/small-picture.js',
+    arg: 'from.wasm',
+    loads: [],
+    why: "the same codec's compiled half, a file of the same package",
+  },
+  {
     site: 'apps/server/dist/project/sample.js',
     arg: 'pathToFileURL(script).href',
     loads: [],

@@ -19,24 +19,26 @@
 | `references/guides/building-on-an-add-on--an-add-on-that-keeps-its-own-tables.md` | An add-on that keeps its own tables | 2415 |
 | `references/guides/building-on-an-add-on--take-stock-when-a-row-is-saved.md` | Take stock when a row is saved | 3284 |
 | `references/guides/building-on-an-add-on--discounts-codes-and-gift-cards-on-an-order.md` | Discounts, codes and gift cards on an order | 4441 |
-| `references/guides/building-on-an-add-on--an-add-on-with-tables-of-its-own.md` | An add-on with tables of its own | 4279 |
+| `references/guides/building-on-an-add-on--an-add-on-with-tables-of-its-own.md` | An add-on with tables of its own | 4557 |
 | `references/guides/add-ons-with-tables--overview.md` | Add-ons that keep tables of their own | 622 |
 | `references/guides/add-ons-with-tables--what-it-may-declare.md` | What it may declare | 1068 |
 | `references/guides/add-ons-with-tables--one-database.md` | One database | 515 |
 | `references/guides/add-ons-with-tables--the-check-before-anything-is-made.md` | The check, before anything is made | 718 |
 | `references/guides/add-ons-with-tables--its-pages-are-a-screen-not-a-wall.md` | Its pages are a screen, not a wall | 1283 |
-| `references/guides/add-ons-with-tables--the-data-kit.md` | The data kit | 7811 |
-| `references/guides/add-ons-with-tables--the-data-kit-2.md` | The data kit (part 2) | 672 |
+| `references/guides/add-ons-with-tables--the-data-kit.md` | The data kit | 7558 |
+| `references/guides/add-ons-with-tables--the-data-kit-2.md` | The data kit (part 2) | 1268 |
 | `references/guides/add-ons-with-tables--the-data-kit--printing-from-a-page.md` | The data kit — Printing from a page | 886 |
 | `references/guides/add-ons-with-tables--the-data-kit--files-in-its-own-columns.md` | The data kit — Files in its own columns | 1902 |
+| `references/guides/add-ons-with-tables--the-data-kit--on-a-phone.md` | The data kit — On a phone | 1971 |
+| `references/guides/add-ons-with-tables--the-data-kit--saves-made-with-no-signal.md` | The data kit — Saves made with no signal | 1526 |
 | `references/guides/add-ons-with-tables--the-data-kit--reading-an-app-s-prices.md` | The data kit — Reading an app's prices | 1845 |
 | `references/guides/add-ons-with-tables--starting-rows.md` | Starting rows | 525 |
 | `references/guides/add-ons-with-tables--updating.md` | Updating | 1144 |
 | `references/guides/add-ons-with-tables--removing.md` | Removing | 691 |
-| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 3020 |
+| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 2282 |
 | `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2313 |
 | `references/guides/add-ons-with-tables--a-panel-on-another-table-s-record.md` | A panel on another table's record | 775 |
-| `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 2141 |
+| `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 4242 |
 | `references/guides/add-ons-with-tables--rules-tabs-and-stock-words.md` | Rules, tabs and stock words | 1200 |
 | `references/guides/add-ons-with-tables--what-it-opens-to-the-public.md` | What it opens to the public | 1195 |
 | `references/guides/emails--overview.md` | An app's emails | 914 |
@@ -53,13 +55,20 @@
 | `references/guides/emails--emails-that-list-rows.md` | Emails that list rows | 7245 |
 | `references/guides/emails--links.md` | Links | 849 |
 | `references/guides/emails--upgrading.md` | Upgrading | 1762 |
+| `references/guides/status-pages--overview.md` | A status page by private link | 674 |
+| `references/guides/status-pages--what-the-page-shows.md` | What the page shows | 3166 |
+| `references/guides/status-pages--ask-for-an-answer.md` | Ask for an answer | 5131 |
+| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1229 |
+| `references/guides/status-pages--send-the-link.md` | Send the link | 1533 |
+| `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 1738 |
+| `references/guides/status-pages--what-staff-do.md` | What staff do | 1019 |
+| `references/guides/status-pages--what-keeps-the-link-private.md` | What keeps the link private | 723 |
 | `references/guides/postings--overview.md` | Rows that post into an add-on's ledger | 874 |
 | `references/guides/postings--a-posting.md` | A posting | 1971 |
 | `references/guides/postings--the-moment-a-phase-fires.md` | The moment a phase fires | 1040 |
 | `references/guides/postings--the-lines-of-an-order.md` | The lines of an order | 1707 |
 | `references/guides/postings--put-it-back-first.md` | Put it back first | 3442 |
 | `references/guides/postings--a-hold-has-an-end.md` | A hold has an end | 1103 |
-| `references/guides/postings--hearing-back.md` | Hearing back | 3743 |
 | `references/guides/postings--what-a-rule-cannot-stand-on.md` | What a rule cannot stand on | 749 |
 | `references/guides/postings--every-way-of-writing-a-row.md` | Every way of writing a row | 1718 |
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
@@ -77,14 +86,5 @@
 | `references/guides/inventory--the-stock-tab.md` | The Stock tab | 431 |
 | `references/guides/inventory--roles.md` | Roles | 700 |
 | `references/guides/inventory--when-inventory-cannot-answer.md` | When Inventory cannot answer | 581 |
-| `references/guides/inventory--sample-data.md` | Sample data | 567 |
-| `references/guides/inventory--for-app-builders.md` | For app builders | 1597 |
-| `references/guides/discounts-and-codes--overview.md` | Discounts, codes and refunds worked out by Adminium | 879 |
-| `references/guides/discounts-and-codes--a-price-rule.md` | A price rule | 1737 |
-| `references/guides/discounts-and-codes--when-the-price-is-asked.md` | When the price is asked | 1060 |
-| `references/guides/discounts-and-codes--who-is-buying.md` | Who is buying | 728 |
-| `references/guides/discounts-and-codes--a-code-typed-on-an-order.md` | A code typed on an order | 1259 |
-| `references/guides/discounts-and-codes--what-a-save-says.md` | What a save says | 1126 |
-| `references/guides/discounts-and-codes--uses-are-recorded-once.md` | Uses are recorded once | 1003 |
 
 More: `references/guides/INDEX-2.md`

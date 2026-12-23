@@ -168,7 +168,7 @@ export function guest(served: Served, h: InvoicingHarness, first = 1) {
     return `${c.id}.${solveProof(c.salt, c.difficulty)}`;
   };
   const request = async (
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     url: string,
     opts: { payload?: Record<string, unknown>; session?: string; proof?: 'write' | 'claim' | 'pay-start'; address?: string } = {},
   ) =>

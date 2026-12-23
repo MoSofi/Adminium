@@ -123,6 +123,8 @@ export const SECRET_FIELD_NAMES_CANONICAL: readonly string[] = [
   'connectionString',
   'smtpUrl',
   'otpauthUrl',
+  // The same address drawn as a code: whoever can scan it holds the seed.
+  'qrSvg',
   'recoveryCodes',
   'lastError',
   'authorization',

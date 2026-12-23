@@ -21,11 +21,11 @@
  * Mutations tab and in anything that serialises the QueryClient. See
  * `api-keys/ApiKeysPage.tsx` for the same reasoning at length.
  *
- * NO QR CODE. The comp-era design showed one; this build has no QR encoder and
- * adding an image dependency to render a secret is not a trade worth making
- * here. The `otpauth://` URL is offered as a copyable link — every
- * authenticator accepts it, and the base32 secret is there for manual entry.
- * A fake QR (a placeholder square) would be worse than none.
+ * THE QR CODE IS DRAWN BY THIS SERVER, with the encoder that draws its pages'
+ * codes, and comes in the same one-time reply: it holds the secret, so no
+ * other service is ever asked to draw it. An address too long for a code has
+ * none, and the link and the key below it are the way in, as they are for an
+ * authenticator on this same device.
  *
  * SIGNING YOURSELF OUT is deliberately not offered: the current session has no
  * revoke control, because a list of near-identical user agents is exactly where
@@ -231,11 +231,25 @@ function TwoFactorCard({ enabled }: { enabled: boolean }): ReactNode {
               activate.mutate(code.trim());
             }}
           >
+            {enrollment.qrSvg === undefined || enrollment.qrSvg === null ? null : (
+              <div className="flex flex-wrap items-center gap-4">
+                <img
+                  data-testid="security-2fa-qr"
+                  alt={t('security.twoFactor.qr', 'QR code to scan with your authenticator app')}
+                  src={`data:image/svg+xml;utf8,${encodeURIComponent(enrollment.qrSvg)}`}
+                  className="size-[184px] shrink-0 rounded-lg border border-border bg-white"
+                />
+                <p className="min-w-[200px] flex-1 text-body-sm text-fg-muted">
+                  {t('security.twoFactor.scan', 'Scan this code with an authenticator app on your phone, then type the code it shows. It is shown only now.')}
+                </p>
+              </div>
+            )}
+
             <FormField
               label={t('security.twoFactor.secret', 'Setup key')}
               helper={t(
                 'security.twoFactor.secretHelper',
-                'Paste the setup link into your authenticator, or type the key in by hand.',
+                'Cannot scan? Paste the setup link into your authenticator, or type the key in by hand.',
               )}
             >
               <SecretInput

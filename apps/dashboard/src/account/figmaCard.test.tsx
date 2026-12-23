@@ -13,19 +13,25 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createQueryClient } from '../app/query.js';
 import type { FigmaStatus } from '../designer/api.js';
 import { installTestI18n } from '../i18n/testing.js';
-import { jsonResponse } from '../test/fixtures.js';
+import { jsonResponse, makeBootstrap } from '../test/fixtures.js';
 import { FigmaCard } from './FigmaCard.js';
 
+let designer: 'local' | 'live' | 'off';
+let systemActions: string[];
 let figma: FigmaStatus | null;
 let calls: { method: string; body?: unknown }[];
 beforeEach(() => {
   calls = [];
+  designer = 'local';
+  systemActions = ['designer.use'];
   figma = { connected: true, source: 'mine', handle: 'ava.reyes', network: true, lasting: true };
   vi.stubGlobal(
     'fetch',
     vi.fn((input: unknown, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
       const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
+      if (String(input).startsWith('/api/v1/system/info')) return Promise.resolve(jsonResponse(200, { designer: { mode: designer, link: false } }));
+      if (String(input).startsWith('/api/v1/bootstrap')) return Promise.resolve(jsonResponse(200, { data: makeBootstrap({ systemActions } as never) }));
       if (String(input) !== '/api/v1/designer/figma') return Promise.resolve(jsonResponse(404, { error: { code: 'NOT_FOUND', message: 'nope', requestId: 'r' } }));
       calls.push({ method, ...(body === undefined ? {} : { body }) });
       if (figma === null) return Promise.resolve(jsonResponse(403, { error: { code: 'FORBIDDEN', message: 'no', requestId: 'r' } }));
@@ -51,8 +57,8 @@ afterAll(() => {
   restoreI18n();
 });
 
-function mount(): void {
-  render(
+function mount(): ReturnType<typeof render> {
+  return render(
     <QueryClientProvider client={createQueryClient()}>
       <FigmaCard />
     </QueryClientProvider>,
@@ -114,5 +120,19 @@ describe('the Figma card', () => {
     mount();
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(screen.queryByTestId('security-figma')).toBeNull();
+  });
+
+  it('asks nothing of a server without the Designer, nor for a person who may not use it', async () => {
+    for (const [mode, held] of [['off', ['designer.use']], ['local', []]] as const) {
+      designer = mode;
+      systemActions = [...held];
+      const { unmount } = mount();
+      await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).startsWith('/api/v1/system/info'))).toBe(true));
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(calls, mode).toEqual([]);
+      expect(screen.queryByTestId('security-figma')).toBeNull();
+      unmount();
+      vi.mocked(fetch).mockClear();
+    }
   });
 });

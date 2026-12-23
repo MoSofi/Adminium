@@ -184,6 +184,21 @@ export const CONTRACT_REGISTRY = [
       'One calendar service: name the account and its calendars, keep one calendar of events Adminium writes, read when the person is busy (times only, never what an event is called), and watch for changes. Answers are data; a refusal is never thrown.',
     implementations: 2,
   },
+  {
+    /**
+     * One bookkeeping service, for the install's one account. The engine runs
+     * the sign-in, the clock and the records of what was sent, and looks
+     * before every create; a provider is handed a client that signs its calls
+     * and only talks. The built-in demo books implement it today; the first
+     * add-ons to do so are for Xero and QuickBooks Online, loaded only from a
+     * package Adminium can vouch for.
+     */
+    id: 'accounting-provider',
+    version: 1,
+    summary:
+      'One bookkeeping service: name the companies a sign-in reaches, their accounts, tax codes and closed months; find every document under a number; create one, and never change one; read back what was sent. Answers are data; a refusal is never thrown.',
+    implementations: 1,
+  },
 ] as const satisfies readonly ContractDefinition[];
 
 export type ContractId = (typeof CONTRACT_REGISTRY)[number]['id'];

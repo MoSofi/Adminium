@@ -14,7 +14,7 @@
  */
 import { addInterval, createDemoSubscriptionBackend, createDemoSubscriptionProvider, type DemoSubscriptionBackend, type PaymentMode } from '@adminium/add-on-contracts';
 import { membershipEntrySchema } from '@adminium/manifest';
-import { connectionsRepo, membershipsRepo, type MembershipSettings, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, membershipsRepo, writeBool, type MembershipSettings, type MetaDb } from '@adminium/meta';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
@@ -23,8 +23,10 @@ import type { Row } from '../src/crud/mask.js';
 import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
 import { configureEmailRuntime, resetEmailRuntime } from '../src/email/send.js';
 import { cancelAtEnd, withdraw } from '../src/memberships/actions.js';
+import { cancelNow } from '../src/memberships/staff.js';
 import { endOfDay, laterEnd } from '../src/memberships/cancel-form.js';
 import { dueOf, runMembershipsDaily } from '../src/memberships/daily.js';
+import { noticeSum } from '../src/memberships/give-back.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
 import { settleMembership } from '../src/memberships/settle.js';
 import { startMembership, type SignupDeps, type StartRequest } from '../src/memberships/signup.js';
@@ -214,12 +216,45 @@ for (const engine of META_ENGINES) {
       expect((await mails('membership-ending')).map((one) => one.to)).toEqual(['mia@example.com', 'noor@example.com']);
     });
 
+    it('says what goes back to one who leaves by a notice', async () => {
+      const member = await paidLink();
+      const [paid] = (await repo().periodsOf(member.id)).filter((one) => one.state === 'paid');
+      const end = paid!.startsAt + 10 * DAY_MS;
+      await repo().move(member.id, member.version, { status: 'cancelling', cancelAtPeriodEnd: true, noticeEnd: end }, clock);
+      const back = await noticeSum(meta, await repo().periodsOf(member.id), end, 'UTC');
+      expect(Number(back)).toBeGreaterThan(15);
+      expect(await run()).toMatchObject({ notices: 1, failed: 0 });
+      const [notice] = await mails('membership-ending');
+      expect(notice!.text).toContain(`£${back!}`);
+    });
+
     it('tells a member who withdrew at once that it ended', async () => {
       const member = await paidLink();
-      expect(await withdraw({ ...deps(), refund: async () => true }, mapping, member)).toEqual({ ok: true });
+      expect(await withdraw({ ...deps(), refund: async () => true }, mapping, member)).toMatchObject({ ok: true });
       const [notice] = await mails('membership-ending');
       expect(notice).toMatchObject({ to: 'mia@example.com' });
       expect(notice!.subject).toMatch(/January 5, 2027/);
+    });
+
+    it('tells a member who withdraws after staff ended it, and says so when nothing more comes of it', async () => {
+      const member = await paidLink();
+      clock += 2 * DAY_MS;
+      expect(await cancelNow({ ...deps(), refund: async () => true }, mapping, member, null)).toEqual({ ok: true });
+      clock += 3 * DAY_MS;
+      const ended = (await repo().get(member.id))!;
+      // Its whole period used up, by a member who asked to start at once: nothing goes back.
+      const [period] = await repo().periodsOf(member.id);
+      await meta.db.updateTable('adminium_membership_periods').set({ endsAt: ended.endedAt! }).where('id', '=', period!.id).execute();
+      await meta.db.updateTable('adminium_memberships').set({ earlyStart: writeBool(meta, true) }).where('id', '=', member.id).execute();
+      const again = async () => withdraw({ ...deps(), refund: async () => true }, mapping, (await repo().get(member.id))!);
+      expect(await again()).toEqual({ ok: true, refund: null, pending: false });
+      expect(await again()).toEqual({ ok: true, refund: null, pending: false });
+      const sent = await mails('membership-ending');
+      expect(sent).toHaveLength(2);
+      const said = sent.find((one) => one.text.includes('withdrawal'))!;
+      expect(said.text).toContain('We have received your withdrawal. Your membership had already ended, on January 7, 2027.');
+      expect(said.text).toContain('Nothing more is refunded to you.');
+      expect(sent.find((one) => one !== said)!.text).not.toContain('Nothing more is refunded');
     });
 
     it('reminds a trial with a card before its first charge, inside the window, once', async () => {

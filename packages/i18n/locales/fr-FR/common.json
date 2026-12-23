@@ -39,7 +39,8 @@
       "invalidIdentifier": "Ce nom de connexion ou cet e-mail ne correspond pas au mot de passe.",
       "passwordSetSubtitleName": "Connectez-vous avec votre e-mail ou votre nom de connexion et le mot de passe que vous venez de choisir.",
       "haveCode": "Vous avez un code ?",
-      "idle": "Vous avez été déconnecté après un moment d’inactivité. Rien n’est resté à l’écran."
+      "idle": "Vous avez été déconnecté après un moment d’inactivité. Rien n’est resté à l’écran.",
+      "kept": "Vous êtes déconnecté, mais des saisies jamais envoyées sont encore sur cet appareil. Fermez tous les autres onglets de ce site pour les supprimer."
     },
     "forgot": {
       "title": "Réinitialiser votre mot de passe",
@@ -1846,7 +1847,9 @@
         "title": "Enregistrez vos codes de récupération"
       },
       "reveal": "Afficher la clé de configuration",
-      "secretHelper": "Collez le lien de configuration dans votre application d’authentification, ou saisissez la clé à la main.",
+      "secretHelper": "Impossible de scanner ? Collez le lien de configuration dans votre application d’authentification, ou saisissez la clé à la main.",
+      "qr": "Code QR à scanner avec votre application d’authentification",
+      "scan": "Scannez ce code avec une application d’authentification sur votre téléphone, puis saisissez le code qu’elle affiche. Il n’est montré que maintenant.",
       "secret": "Clé de configuration",
       "title": "Authentification à deux facteurs"
     },
@@ -2043,6 +2046,12 @@
     "apiKeys": {
       "revokedOnSuspend": "Toutes les clés API créées par {name} sont révoquées maintenant. Réactiver {name} ne les rétablit pas.",
       "revokedOnRemove": "Toutes les clés API créées par {name} sont révoquées."
+    },
+    "statusLinks": {
+      "end": "Mettre fin {count, plural, one {au # lien de page de suivi copié} other {aux # liens de page de suivi copiés}} par {name}",
+      "why": "{name} pourrait encore les ouvrir. Ils cessent aussi de fonctionner dans les messages déjà envoyés ; le prochain message crée un nouveau lien.",
+      "confirm": "Mettre fin aux liens",
+      "endAny": "Mettre fin aux liens de page de suivi copiés par {name}"
     }
   },
   "invoices": {
@@ -2341,6 +2350,26 @@
     "reasonOperatorAiScope": "L’IA fournie avec cette installation ne crée que des tableaux de bord.",
     "reasonNotAllowed": "L’opérateur n’autorise pas cela sur cette installation."
   },
+  "demo": {
+    "accounts": {
+      "title": "Ceci est une démo",
+      "lead": "Choisissez un compte pour explorer. Vous avez votre propre copie : modifiez ce que vous voulez, personne d’autre ne le voit, et elle est supprimée en moins d’un jour.",
+      "signInAs": "Se connecter en tant que {label}"
+    },
+    "locked": {
+      "title": "La configuration est verrouillée dans cette démo",
+      "body": "Toutes les personnes qui essaient cette démo partent de la même configuration, elle ne peut donc pas être modifiée ici. Les enregistrements, si : ajoutez, modifiez et supprimez ce que vous voulez. Dans votre propre Adminium, tout cela est ouvert.",
+      "primary": "Retour à l’application"
+    },
+    "refused": {
+      "full": "Cette démo est complète pour le moment. Réessayez dans quelques minutes.",
+      "limit": "Trop de démos ont été lancées depuis ce réseau. Réessayez dans une heure.",
+      "notReady": "Cette démo est en cours de mise à jour. Réessayez dans quelques minutes.",
+      "size": "Votre copie de cette démo est pleine : rien de plus ne peut y être enregistré.",
+      "setup": "Ceci est une démo, sa configuration ne peut donc pas être modifiée. Les enregistrements, si.",
+      "off": "Ceci est désactivé dans la démo."
+    }
+  },
   "trial": {
     "noBackups": "Les essais ne sont pas sauvegardés. Exportez tout ce que vous voulez garder.",
     "daysLeft": "{count, plural, one {# jour restant} other {# jours restants}}",
@@ -2608,5 +2637,34 @@
       "delete": "Supprimer",
       "deleteFailed": "L’alerte n’a pas pu être supprimée. Réessayez."
     }
+  },
+  "statusLink": {
+    "title": "Page de suivi",
+    "intro": "Toute personne ayant le lien privé voit où cela en est, sans compte.",
+    "copy": "Copier le lien",
+    "renew": "Nouveau lien…",
+    "end": "Mettre fin au lien…",
+    "copied": "Copié. Le lien fonctionne au plus tard jusqu’au {date}.",
+    "byHand": "Copiez ce lien. Il fonctionne au plus tard jusqu’au {date}.",
+    "link": "Lien privé",
+    "ended": "Le lien a pris fin. Le copier à nouveau, ou envoyer le prochain message, en crée un nouveau.",
+    "copiedBy": "Copié par {people}",
+    "somebodyGone": "un compte supprimé",
+    "failed": "Cela n’a pas fonctionné",
+    "renewTitle": "Créer un nouveau lien ?",
+    "renewBody": "L’ancien lien cesse de fonctionner maintenant, y compris dans les messages déjà envoyés. Le nouveau est copié pour vous.",
+    "renewConfirm": "Créer un nouveau lien",
+    "endTitle": "Mettre fin à ce lien ?",
+    "endBody": "Il cesse de fonctionner maintenant, y compris dans les messages déjà envoyés.",
+    "endConfirm": "Mettre fin au lien",
+    "copiedOnly": "Copié.",
+    "byHandOnly": "Copiez ce lien.",
+    "moved": "Le lien transmis auparavant ne fonctionne plus, car cette fiche appartient maintenant à quelqu’un d’autre. Copier le lien en crée un nouveau."
+  },
+  "signOutKept": {
+    "title": "Se déconnecter et perdre ce qui n’a pas été envoyé ?",
+    "body": "{count, plural, one {# enregistrement a été fait} other {# enregistrements ont été faits}} sans réseau et jamais envoyé, ou refusé. La déconnexion les supprime de cet appareil, avec leurs photos. Pour les garder, restez connecté et ouvrez la page où ils ont été faits.",
+    "stay": "Rester connecté",
+    "confirm": "Se déconnecter et les supprimer"
   }
 }

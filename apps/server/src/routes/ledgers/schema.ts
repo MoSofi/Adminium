@@ -30,10 +30,10 @@ export const postingsReply = z.object({
       owner: z.string().nullable(),
       enabled: z.boolean(),
       state: z.enum(['live', 'off', 'idle', 'unavailable']),
-      /** Rows that hold something under the rule now. */
-      holding: z.number().int(),
-      /** Saves let through while the add-on could not be asked. */
-      unplanned: z.number().int(),
+      /** Rows that hold something under the rule now; null for somebody held to some of the table's rows. */
+      holding: z.number().int().nullable(),
+      /** Saves let through while the add-on could not be asked; null as `holding` is. */
+      unplanned: z.number().int().nullable(),
     }),
   ),
   canChange: z.boolean(),

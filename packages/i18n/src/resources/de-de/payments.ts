@@ -141,7 +141,21 @@ export default {
       "mode": "Bei {provider} im anderen Modus bezahlt, nicht anerkannt: {label}",
       "twice": "Zweimal bei {provider} bezahlt: {label}",
       "missing": "Die verbuchte Zahlung ist nicht mehr da: {label}",
-      "refundedThere": "Im Dashboard von {provider} erstattet: {amount} für {label}. Erfasst."
+      "refundOwed": "{amount} für {label} sind zurückzuzahlen, und nichts geht von selbst. Erstatten Sie den Betrag oder zahlen Sie ihn auf anderem Weg zurück.",
+      "refundOwedTest": "Die Erstattung von {amount} für {label} wurde nicht ausgeführt. Es ist eine Testzahlung: Es ist kein Geld zurückzuzahlen.",
+      "refundedThere": "Im Dashboard von {provider} erstattet: {amount} für {label}. Erfasst.",
+      "refundOwedBy": "{amount} für {label} sind bis {date} zurückzuzahlen, und nichts geht von selbst. Erstatten Sie den Betrag oder zahlen Sie ihn auf anderem Weg zurück.",
+      "owedDisputed": "{amount} für {label} sind zurückzuzahlen. Die Zahlung ist strittig: Zahlen Sie den Betrag nicht auf anderem Weg zurück. Beantworten Sie die Rückbuchung: Wird sie gewonnen, sendet Adminium das Geld von selbst. Oder nehmen Sie sie bei {provider} an: Dann gibt die Bank das Geld zurück, und es ist nichts mehr offen.",
+      "owedDisputedBy": "{amount} für {label} sind bis {date} zurückzuzahlen. Die Zahlung ist strittig: Zahlen Sie den Betrag nicht auf anderem Weg zurück. Beantworten Sie die Rückbuchung: Wird sie gewonnen, sendet Adminium das Geld von selbst. Oder nehmen Sie sie bei {provider} an: Dann gibt die Bank das Geld zurück, und es ist nichts mehr offen.",
+      "owedDisputedTest": "Die Erstattung von {amount} für {label} wartet auf die Entscheidung einer Rückbuchung. Es ist eine Testzahlung: Es ist kein Geld zurückzuzahlen.",
+      "owedThenDisputed": "{amount} für {label} sind zurückzuzahlen, und die Zahlung ist strittig. Zahlen Sie den Betrag nicht auf anderem Weg zurück, solange die Rückbuchung offen ist. Wird sie gewonnen, werden Sie erneut benachrichtigt. Wird sie verloren, gibt die Bank das Geld zurück, und es ist nichts mehr offen.",
+      "owedDueTitle": "Eine Rückzahlung wird bald fällig",
+      "owedDue": "{amount} für {label} sind bis {date} zurückzuzahlen, und die Zahlung ist noch strittig. Zahlen Sie den Betrag nicht auf anderem Weg zurück: Beantworten Sie die Rückbuchung, oder nehmen Sie sie bei {provider} an, dann gibt die Bank das Geld zurück.",
+      "owedLongTitle": "Eine Rückbuchung ist noch offen",
+      "owedLong": "{amount} für {label} sind noch zurückzuzahlen, und die Rückbuchung ist seit {days} Tagen offen. Sehen Sie bei {provider} nach, wie sie steht. Wurde sie gewonnen, erstatten Sie den Betrag dort. Wurde sie verloren, hat die Bank das Geld zurückgegeben, und es ist nichts mehr offen.",
+      "paidTwiceTitle": "Eine Rückzahlung ging vielleicht doppelt hinaus",
+      "paidTwice": "Die Rückzahlung von {amount} für {label} wurde als geprüft markiert, danach ging die Rückbuchung verloren: Die Bank hat der Kundschaft zusätzlich {back} zurückgegeben. Falls Sie auf anderem Weg zurückgezahlt haben, wurde beides gezahlt. Bitten Sie die Kundschaft, einen der Beträge zurückzugeben.",
+      "paidTwiceTest": "Die Rückzahlung von {amount} für {label} wurde als geprüft markiert, danach ging die Rückbuchung verloren. Es ist eine Testzahlung: Es ist kein Geld geflossen."
     },
     "key": {
       "title": "{provider} hat den Schlüssel abgelehnt",
@@ -196,6 +210,7 @@ export default {
     },
     "autoRefund": {
       "title": "Automatisch erstattet",
+      "titleTest": "Testzahlung automatisch erstattet",
       "body": "{amount} für {label}, nach der kostenlosen Stornierung in {app}"
     },
     "memberships": {
@@ -208,6 +223,15 @@ export default {
       "selfDeleted": "Mitgliedschaften von {app}, für die weiter abgebucht wird, obwohl die zahlende Person ihre Daten selbst gelöscht hat: {n}. Sie kann sich nicht mehr anmelden, um zu kündigen. Es wurde nichts gekündigt oder erstattet. Sehen Sie unter Zahlungen → Mitgliedschaften nach, kündigen Sie jede davon und zahlen Sie zurück, was seitdem abgebucht wurde.",
       "refundOwedTitle": "Eine Rückzahlung steht aus",
       "refundOwed": "Ein Mitglied von {app} hat widerrufen, und der Zahlungsdienst hat {amount} nicht zurückgezahlt. Zahlen Sie den Betrag bis {date} auf anderem Weg zurück, etwa per Überweisung.",
+      "refundOwedEnded": "Eine Mitgliedschaft von {app} wurde mit einer Rückzahlung beendet, und der Zahlungsdienst hat {amount} nicht zurückgezahlt. Erstatten Sie den Betrag später erneut unter Zahlungen oder zahlen Sie ihn auf anderem Weg zurück.",
+      "noticeOwed": "Eine Mitgliedschaft von {app} endete durch Kündigung mit Frist, und der Zahlungsdienst hat {amount} für die Zeit danach nicht zurückgezahlt. Zahlen Sie den Betrag bis {date} auf anderem Weg zurück, etwa per Überweisung.",
+      "noticeByHand": "Eine Mitgliedschaft von {app} endete durch Kündigung mit Frist. Für die Zeit danach wurden {amount} von Hand kassiert: Geben Sie den Betrag bis {date} auf demselben Weg zurück.",
+      "refusedOwed": "Jemand, den {app} nicht mehr zulässt, hat eine Mitgliedschaft bezahlt, und der Zahlungsdienst hat {amount} nicht zurückgezahlt. Zahlen Sie den Betrag bis {date} auf anderem Weg zurück, etwa per Überweisung.",
+      "turnedAwayTitle": "Eine Mitgliedschaft wurde abgewiesen",
+      "turnedAway": "Jemand, den {app} nicht mehr zulässt, hat eine Mitgliedschaft bezahlt. Sie wurde nicht eröffnet, und das Geld geht von selbst zurück.",
+      "turnedAwayBefore": "Eine Mitgliedschaft von {app} wurde vor der ersten Zahlung beendet, weil ihr Mitglied nicht mehr zugelassen ist. Es wurde nichts berechnet.",
+      "noticeSumTitle": "Eine zugesagte Erstattung hat sich geändert",
+      "noticeSum": "Ein Mitglied von {app} hat gekündigt, und ihm wurde gesagt, dass am {date} {before} zurückgehen. Nach einer Erstattung seitdem sind es {amount}. Das Mitglied wurde informiert.",
       "pauseFeeOwed": "Eine Pause bei {app} wurde vor ihrem Beginn zurückgenommen, und der Zahlungsdienst hat die Gebühr von {amount} nicht zurückgezahlt. Zahlen Sie sie auf anderem Weg zurück, etwa per Überweisung.",
       "pauseFeeByHand": "Eine Pause bei {app} wurde vor ihrem Beginn zurückgenommen. Die Gebühr von {amount} wurde von Hand kassiert: Geben Sie sie auf demselben Weg zurück.",
       "endedTalking": "Eine Mitgliedschaft wurde hier beendet, doch ihr Abonnement bei {provider} meldet sich weiter. Prüfen Sie, ob {provider} keine Zahlungen mehr einzieht.",
@@ -216,8 +240,14 @@ export default {
       "cancelForm": "Eine Kündigung über das Kündigungsformular von {app} passte von selbst zu keiner Mitgliedschaft. Suchen Sie {name} ({address}) und fragen Sie unter der hinterlegten Adresse beim Mitglied nach, bevor Sie handeln.",
       "cancelFormSerious": "{name} ({address}) hat die Mitgliedschaft bei {app} aus wichtigem Grund gekündigt: „{reason}“. Sie endet am {ends}, wenn Sie den Grund nicht anerkennen und sie früher beenden. Klären Sie es mit dem Mitglied über die hinterlegte Adresse und entscheiden Sie dann unter Zahlungen → Mitgliedschaften: Das Mitglied erhält Ihre Entscheidung per E-Mail.",
       "cancelFormSeriousWaiting": "Eine Kündigung bei {app} aus wichtigem Grund wartet auf die Entscheidung der Inhaberin oder des Inhabers.",
-      "cancelLetterSerious": "Eine Kündigung von {app} aus wichtigem Grund, die per Brief oder E-Mail einging, wartet unter Zahlungen → Mitgliedschaften auf Ihre Entscheidung."
-    }
+      "cancelLetterSerious": "Eine Kündigung von {app} aus wichtigem Grund, die per Brief oder E-Mail einging, wartet unter Zahlungen → Mitgliedschaften auf Ihre Entscheidung.",
+      "turnedAwayTest": "Eine Testmitgliedschaft bei {app} wurde gestoppt, weil das Mitglied nicht mehr zugelassen ist. Es ist kein Geld geflossen.",
+      "noticeSumTest": "Ein Mitglied mit einer Testmitgliedschaft bei {app} hat gekündigt und erfahren, dass am {date} {before} zurückgehen. Nach einer Testerstattung seitdem sind es {amount}. Es geht kein echtes Geld zurück.",
+      "withdrewByHand": "Ein Mitglied von {app} hat widerrufen. Von dem von Hand Gezahlten gehen {amount} zurück: Geben Sie den Betrag bis {date} auf demselben Weg zurück, abzüglich dessen, was Sie bereits zurückgegeben haben.",
+      "owedUnsentBy": "Einem Mitglied von {app} stehen bis {date} noch {amount} zu. Adminium hat den Betrag nicht von selbst gesendet, denn ein Teil davon könnte schon zurückgegeben worden sein. Sehen Sie zuerst beim Zahlungsdienst nach, und erstatten Sie dann, was fehlt, oder zahlen Sie es auf anderem Weg.",
+      "owedUnsent": "Einem Mitglied von {app} stehen noch {amount} zu. Adminium hat den Betrag nicht von selbst gesendet, denn ein Teil davon könnte schon zurückgegeben worden sein. Sehen Sie zuerst beim Zahlungsdienst nach, und erstatten Sie dann, was fehlt, oder zahlen Sie es auf anderem Weg."
+    },
+    "serviceSaid": "Der Zahlungsdienst meldete: „{said}“"
   },
   "refund": {
     "step1": "Schritt 1 von 2",
@@ -249,8 +279,11 @@ export default {
     "failed": "Die Erstattung wurde nicht angefordert: {message}",
     "lost": "Es kam keine Antwort. Drücken Sie erneut auf Erstatten: Es wird dieselbe Erstattung angefragt, nie eine zweite.",
     "refusal": {
-      "inApp": "Erstatten Sie diese Zahlung in ihrer App, wo ihre Erstattungen geführt werden."
-    }
+      "inApp": "Erstatten Sie diese Zahlung in ihrer App, wo ihre Erstattungen geführt werden.",
+      "owedGiven": "Diese Erstattung wurde schon gegeben oder ist unterwegs. Es ist nichts mehr offen.",
+      "changed": "Inzwischen wurde schon etwas von dieser Zahlung erstattet. Prüfen Sie, was übrig ist, bevor Sie mehr erstatten."
+    },
+    "given": "Bereits erstattet: {amount} am {day}"
   },
   "member": {
     "action": {
@@ -281,7 +314,8 @@ export default {
       "amount": "Betrag",
       "amountErr": "Geben Sie einen Betrag über null und höchstens {amount} ein.",
       "done": "Die Mitgliedschaft ist beendet.",
-      "doneNoRefund": "Die Mitgliedschaft ist beendet. Die Erstattung ist nicht durchgegangen: Erstatten Sie den Zeitraum von Hand.",
+      "doneOwed": "Die Mitgliedschaft ist beendet. Dem Mitglied steht eine Rückzahlung von {amount} zu: Der Zahlungsdienst hat sie nicht ausgeführt.",
+      "doneNothingLeft": "Die Mitgliedschaft ist beendet. Es wurde nichts weiter erstattet: Das Gezahlte wurde bereits zurückgegeben.",
       "doneRefund": "Die Mitgliedschaft ist beendet. {amount} ist auf dem Weg zurück.",
       "keep": "Mitgliedschaft behalten",
       "nothingOnline": "Für den laufenden Zeitraum wurde nichts online bezahlt, daher wird hier nichts erstattet.",
@@ -289,7 +323,10 @@ export default {
       "question": "Diese Mitgliedschaft jetzt beenden? Es wird nichts erstattet.",
       "questionRefund": "Diese Mitgliedschaft jetzt beenden und {amount} erstatten?",
       "refund": "Den ungenutzten Teil erstatten",
-      "title": "Diese Mitgliedschaft jetzt kündigen"
+      "title": "Diese Mitgliedschaft jetzt kündigen",
+      "doneDisputed": "Die Mitgliedschaft ist beendet. Eine Rückzahlung von {amount} steht aus, und die Zahlung ist strittig. Zahlen Sie sie nicht auf anderem Weg: Wird die Rückbuchung gewonnen, sendet Adminium das Geld von selbst.",
+      "doneWithdrew": "Das Mitglied hat im selben Moment widerrufen. Der Widerruf entscheidet, was zurückgeht.",
+      "doneWithdrewRefund": "Das Mitglied hat im selben Moment widerrufen. Der Widerruf gibt {amount} zurück, und es kommt nichts hinzu."
     },
     "cantUndo": "Das lässt sich nicht rückgängig machen.",
     "change": {
@@ -344,10 +381,12 @@ export default {
       "notNow": "Das ist bei dieser Mitgliedschaft gerade nicht möglich. Sehen Sie noch einmal nach.",
       "notSupported": "Dieser Zahlungsdienst kann das nicht.",
       "notUpgrade": "Dieser Tarif ist kein Upgrade.",
+      "needsMember": "Das Mitglied muss dem beim Zahlungsdienst zustimmen. Bitten Sie es, den Tarif auf seiner Mitgliedsseite zu ändern.",
       "plan": "Diesen Tarif gibt es nicht.",
       "samePlan": "Das Mitglied hat diesen Tarif bereits.",
       "samePrice": "Das Mitglied zahlt diesen Preis bereits.",
-      "serviceAway": "Der Zahlungsdienst hat nicht geantwortet. Nichts wurde geändert. Versuchen Sie es später erneut."
+      "serviceAway": "Der Zahlungsdienst hat nicht geantwortet. Nichts wurde geändert. Versuchen Sie es später erneut.",
+      "serviceRefused": "Der Zahlungsdienst hat das abgelehnt, und nichts wurde geändert. Er meldete: „{reason}“"
     },
     "kind": {
       "difference": "Upgrade-Differenz",
@@ -537,6 +576,7 @@ export default {
     "offer": {
       "waiting": "Neuer Preis {amount} ab {date} angeboten: Das Mitglied hat noch nicht zugestimmt und zahlt bis dahin {previous}.",
       "accepted": "Das Mitglied hat dem neuen Preis {amount} am {date} zugestimmt."
-    }
+    },
+    "serviceSaid": "Der Zahlungsdienst meldete: „{reason}“"
   }
 } as const;

@@ -2027,6 +2027,147 @@ export interface AdminiumTimetableRunsTable {
   changedAt: Ts;
 }
 
+/** A point to check of an install (its manifest's `points`), marked as checked at a rev (wave 0245). */
+export interface AdminiumPointMarksTable {
+  /** The install (`adminium_manifests.id`). */
+  manifestId: Id;
+  point: string;
+  rev: number;
+  /** Who looked at it, as typed. */
+  checkedBy: string;
+  /** The day they did, `YYYY-MM-DD`. */
+  checkedOn: string;
+  note: string | null;
+  markedAt: Ts;
+  markedBy: Id | null;
+}
+
+/** One line from this install to one place outside (wave 0280). */
+export interface AdminiumOutsideChannelsTable {
+  id: Id;
+  kind: string;
+  remoteKey: string;
+  remoteName: string;
+  manifestId: string | null;
+  accountId: string | null;
+  mark: string;
+  instanceId: string;
+  origin: string | null;
+  startDay: string;
+  state: string;
+  hold: string | null;
+  holdSince: Ts | null;
+  holdToldAt: Ts | null;
+  holdAbout: string | null;
+  trouble: string | null;
+  troubleSince: Ts | null;
+  troubleToldAt: Ts | null;
+  notBefore: Ts;
+  lease: string | null;
+  leaseUntil: Ts | null;
+  tickedAt: Ts | null;
+  awaySince: Ts | null;
+  sentAt: Ts | null;
+  lookedAt: Ts | null;
+  lookToldAt: Ts | null;
+  createdBy: string | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** One thing sent outside exactly once (wave 0280). Figures and a digest, never a name. */
+export interface AdminiumOutsideSendsTable {
+  id: Id;
+  channelId: Id;
+  kind: string;
+  source: string;
+  number: string;
+  day: string;
+  /** Another day than its own, chosen by a person. */
+  asDay: string | null;
+  currency: string;
+  total: number;
+  tax: number | null;
+  mark: string;
+  bodyHash: string;
+  state: string;
+  approvedBy: string | null;
+  approvedAt: Ts | null;
+  needsId: string | null;
+  correctsId: string | null;
+  nextAt: Ts;
+  tries: number;
+  claim: string | null;
+  claimUntil: Ts | null;
+  /** A create was asked for and its end is not known. */
+  putAt: Ts | null;
+  puts: number;
+  code: string | null;
+  part: string | null;
+  ref: string | null;
+  remoteId: string | null;
+  remoteVersion: string | null;
+  how: string | null;
+  sentAt: Ts | null;
+  drift: string | null;
+  driftAt: Ts | null;
+  lookedAt: Ts | null;
+  toldAt: Ts | null;
+  reason: string | null;
+  settledBy: string | null;
+  createdAt: Ts;
+  updatedAt: Ts;
+}
+
+/** An app's row inside a send (wave 0280): in one send of a channel for each aspect. */
+export interface AdminiumOutsidePartsTable {
+  id: Id;
+  channelId: Id;
+  sendId: Id;
+  connectionId: string;
+  tableName: string;
+  rowKey: string;
+  aspect: string;
+  /** What of the row was booked: whole minor units by line. */
+  figures: JsonColumn | null;
+}
+
+/** Where a line goes in one company's books (wave 0281). */
+export interface AdminiumBooksMatchesTable {
+  id: Id;
+  channelId: Id;
+  line: string;
+  account: string;
+  taxCode: string | null;
+  setBy: string | null;
+  setAt: Ts;
+}
+
+/** A switch of the books (wave 0281). None: off. */
+export interface AdminiumBooksRulesTable {
+  id: Id;
+  channelId: Id;
+  rule: string;
+  gear: string;
+  sinceDay: string;
+  setBy: string | null;
+  setAt: Ts;
+}
+
+/** What only the owner knows, with their name and the moment (wave 0281). */
+export interface AdminiumBooksAnswersTable {
+  id: Id;
+  channelId: Id;
+  question: string;
+  answer: string | null;
+  about: string | null;
+  setBy: string | null;
+  setName: string | null;
+  setAt: Ts | null;
+  toldAbout: string | null;
+  toldAt: Ts | null;
+}
+
 export interface AdminiumPictureUseTable {
   day: string;
   made: ColumnType<number, number | undefined, number>;
@@ -2180,6 +2321,16 @@ export interface AdminiumPaymentAttemptsTable {
   disputeClosedAt: ColumnType<number | null, number | null | undefined, number | null>;
   /** How a closed dispute ended, when the provider said: `won` or `lost` (0063). */
   disputeOutcome: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Who looked at the dispute, when, and what they wrote (0271): apart from the check of `problem`. */
+  disputeCheckedAt: ColumnType<number | null, number | null | undefined, number | null>;
+  disputeCheckedBy: ColumnType<string | null, string | null | undefined, string | null>;
+  disputeCheckNote: ColumnType<string | null, string | null | undefined, string | null>;
+  /** What is asked again once the bank has decided (0271): `AttemptWait[]`. */
+  owedWaits: ColumnType<unknown, string | null | undefined, string | null>;
+  /** What the bank took with the lost dispute (0271): `DisputeTook`. */
+  disputeTook: ColumnType<unknown, string | null | undefined, string | null>;
+  /** What was given back otherwise than by a refund here (0273): `GivenOtherwise[]`. */
+  owedGiven: ColumnType<unknown, string | null | undefined, string | null>;
   /** A keyed hash of the address a public checkout started from (0090), cleared after the breakers' window; NULL otherwise. */
   startAddress: ColumnType<string | null, string | null | undefined, string | null>;
   /** Wave 0092 — a payment taken on a card reader: `reader` (NULL is a pay page's); its reader; the reader's id while its charge is on its way. */
@@ -2659,8 +2810,12 @@ export interface AdminiumMembershipsTable {
   cancelReceivedAt: ColumnType<number | null, number | null | undefined, number | null>;
   /** When it starts (wave 0241), where that is not when it was made; null otherwise. */
   startsAt: ColumnType<number | null, number | null | undefined, number | null>;
-  /** Ended by a withdrawal (wave 0244): `contract`, `renewal`, or null. */
+  /** The day a notice ends it (wave 0270), before what is paid for does; null for every other cancel. */
+  noticeEnd: ColumnType<number | null, number | null | undefined, number | null>;
+  /** Ended by a withdrawal (wave 0244), or by a notice (wave 0270): `contract`, `renewal`, `notice`, or null. */
   withdrawal: ColumnType<string | null, string | null | undefined, string | null>;
+  /** When the member withdrew (wave 0272): after its end, where that came first. */
+  withdrawnAt: ColumnType<number | null, number | null | undefined, number | null>;
   /** The day a member's own pause ends (wave 0242); null for one staff made. */
   pauseUntil: ColumnType<number | null, number | null | undefined, number | null>;
   /** What its pauses added to the minimum term, in milliseconds (wave 0242). */
@@ -2696,6 +2851,8 @@ export interface AdminiumMembershipPeriodsTable {
   /** Wave 0187 — the service's words for the last failed charge, and when a dispute was opened. */
   failureMessage: string | null;
   disputedAt: Ts | null;
+  /** What staff give back of its charge as they end the membership (0271), written before the end. */
+  endRefund: ColumnType<string | null, string | null | undefined, string | null>;
   createdAt: Ts;
   updatedAt: Ts;
 }
@@ -3008,6 +3165,27 @@ export interface AdminiumCalendarFeedsTable {
   nonce: string;
   changedAt: Ts;
   changedBy: string | null;
+}
+
+/** The live link of a row's status page (0260): the hash it is found by, and the link sealed to this server's key. */
+export interface AdminiumStatusLinksTable {
+  installId: Id;
+  page: string;
+  rowKey: string;
+  connectionId: Id;
+  tableName: string;
+  personKey: string | null;
+  tokenHash: string;
+  sealed: string;
+  createdAt: Ts;
+  createdBy: string | null;
+}
+
+/** Which member of staff was last handed which status link, and when (0260). */
+export interface AdminiumStatusLinkCopiesTable {
+  tokenHash: string;
+  userId: string;
+  copiedAt: Ts;
 }
 
 // waves 0125–0128 — SMS: the account, text consent, inbound events, deliveries
@@ -4120,6 +4298,13 @@ export interface MetaDB {
   adminium_video_assets: AdminiumVideoAssetsTable;
   adminium_video_providers: AdminiumVideoProvidersTable;
   adminium_timetable_runs: AdminiumTimetableRunsTable;
+  adminium_point_marks: AdminiumPointMarksTable;
+  adminium_outside_channels: AdminiumOutsideChannelsTable;
+  adminium_outside_sends: AdminiumOutsideSendsTable;
+  adminium_outside_parts: AdminiumOutsidePartsTable;
+  adminium_books_matches: AdminiumBooksMatchesTable;
+  adminium_books_rules: AdminiumBooksRulesTable;
+  adminium_books_answers: AdminiumBooksAnswersTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
@@ -4208,6 +4393,8 @@ export interface MetaDB {
   adminium_shipping_parcels: AdminiumShippingParcelsTable;
   adminium_shipping_track_events: AdminiumShippingTrackEventsTable;
   adminium_calendar_feeds: AdminiumCalendarFeedsTable;
+  adminium_status_links: AdminiumStatusLinksTable;
+  adminium_status_link_copies: AdminiumStatusLinkCopiesTable;
   adminium_sms_accounts: AdminiumSmsAccountsTable;
   adminium_text_stop_list: AdminiumTextStopListTable;
   adminium_text_consent_log: AdminiumTextConsentLogTable;
@@ -4376,6 +4563,8 @@ export const META_TABLE_NAMES = [
   'adminium_shipping_parcels',
   'adminium_shipping_track_events',
   'adminium_calendar_feeds',
+  'adminium_status_links',
+  'adminium_status_link_copies',
   'adminium_sms_accounts',
   'adminium_text_stop_list',
   'adminium_text_consent_log',
@@ -4423,4 +4612,11 @@ export const META_TABLE_NAMES = [
   'adminium_video_assets',
   'adminium_video_providers',
   'adminium_timetable_runs',
+  'adminium_point_marks',
+  'adminium_outside_channels',
+  'adminium_outside_sends',
+  'adminium_outside_parts',
+  'adminium_books_matches',
+  'adminium_books_rules',
+  'adminium_books_answers',
 ] as const satisfies readonly (keyof MetaDB)[];

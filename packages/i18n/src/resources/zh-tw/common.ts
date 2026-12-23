@@ -49,7 +49,8 @@ export default {
       "invalidIdentifier": "登入名稱或電子郵件與密碼不相符。",
       "passwordSetSubtitleName": "請使用您的電子郵件或登入名稱以及剛設定的密碼登入。",
       "haveCode": "有代碼嗎？",
-      "idle": "由於一段時間未使用，您已被登出。螢幕上沒有留下任何內容。"
+      "idle": "由於一段時間未使用，您已被登出。螢幕上沒有留下任何內容。",
+      "kept": "您已登出，但此裝置上仍有從未傳送的儲存內容。關閉此網站的所有其他分頁即可將其刪除。"
     },
     "forgot": {
       "title": "重設密碼",
@@ -1856,7 +1857,9 @@ export default {
         "title": "儲存你的備用碼"
       },
       "reveal": "顯示設定金鑰",
-      "secretHelper": "把設定連結貼到你的驗證器中，或手動輸入這組金鑰。",
+      "secretHelper": "無法掃描？把設定連結貼到你的驗證器中，或手動輸入這組金鑰。",
+      "qr": "用驗證器應用程式掃描的 QR 碼",
+      "scan": "用手機上的驗證器應用程式掃描此碼，然後輸入它顯示的代碼。此碼僅在此時顯示。",
       "secret": "設定金鑰",
       "title": "兩步驟驗證"
     },
@@ -2053,6 +2056,12 @@ export default {
     "apiKeys": {
       "revokedOnSuspend": "{name} 建立的所有 API 金鑰現在都會被撤銷。重新啟用 {name} 不會恢復這些金鑰。",
       "revokedOnRemove": "{name} 建立的所有 API 金鑰都會被撤銷。"
+    },
+    "statusLinks": {
+      "end": "終止 {name} 複製的 {count, plural, other {# 個狀態頁面連結}}",
+      "why": "{name} 仍可能開啟這些連結。已傳送訊息中的連結也會失效；下一則訊息會產生新連結。",
+      "confirm": "終止連結",
+      "endAny": "終止 {name} 複製的所有狀態頁面連結"
     }
   },
   "invoices": {
@@ -2351,6 +2360,26 @@ export default {
     "reasonOperatorAiScope": "此安裝隨附的 AI 只建立儀表板。",
     "reasonNotAllowed": "營運方不允許在此安裝上這麼做。"
   },
+  "demo": {
+    "accounts": {
+      "title": "這是示範",
+      "lead": "選擇一個帳戶隨意看看。您會得到自己的副本：可以任意修改，其他人看不到，並會在一天內刪除。",
+      "signInAs": "以{label}身分登入"
+    },
+    "locked": {
+      "title": "此示範的設定已鎖定",
+      "body": "每位試用此示範的人都從相同的設定開始，因此無法在這裡變更設定。記錄可以變更：任意新增、編輯和刪除。在您自己的 Adminium 中，這些全部開放。",
+      "primary": "返回應用程式"
+    },
+    "refused": {
+      "full": "此示範目前已滿。請幾分鐘後再試。",
+      "limit": "從此網路啟動的示範過多。請一小時後再試。",
+      "notReady": "此示範正在更新。請幾分鐘後再試。",
+      "size": "您的示範副本已滿，無法再儲存任何內容。",
+      "setup": "這是示範，因此無法變更其設定。記錄可以變更。",
+      "off": "此功能在示範中已關閉。"
+    }
+  },
   "trial": {
     "noBackups": "試用沒有備份。請匯出你想保留的任何內容。",
     "daysLeft": "{count, plural, other {還剩 # 天}}",
@@ -2618,5 +2647,34 @@ export default {
       "delete": "刪除",
       "deleteFailed": "無法刪除提醒。請再試一次。"
     }
+  },
+  "statusLink": {
+    "title": "狀態頁面",
+    "intro": "任何擁有私人連結的人無需帳戶即可查看進度。",
+    "copy": "複製連結",
+    "renew": "新連結…",
+    "end": "終止連結…",
+    "copied": "已複製。連結最遲在 {date} 前有效。",
+    "byHand": "請複製此連結。它最遲在 {date} 前有效。",
+    "link": "私人連結",
+    "ended": "連結已終止。再次複製或傳送下一則訊息時會產生新連結。",
+    "copiedBy": "複製者：{people}",
+    "somebodyGone": "已移除的帳戶",
+    "failed": "操作未成功",
+    "renewTitle": "產生新連結？",
+    "renewBody": "舊連結立即失效，已傳送訊息中的連結也一樣。新連結會為您複製。",
+    "renewConfirm": "產生新連結",
+    "endTitle": "終止此連結？",
+    "endBody": "它立即失效，已傳送訊息中的連結也一樣。",
+    "endConfirm": "終止連結",
+    "copiedOnly": "已複製。",
+    "byHandOnly": "請複製此連結。",
+    "moved": "先前提供的連結已失效，因為此記錄現在屬於其他人。複製連結時會產生新連結。"
+  },
+  "signOutKept": {
+    "title": "登出並遺失未傳送的內容？",
+    "body": "有 {count, plural, other {# 筆儲存}}是在沒有訊號時產生的，從未傳送或已遭拒絕。登出會將其連同相片從此裝置上刪除。如需保留，請保持登入並開啟產生它們的頁面。",
+    "stay": "保持登入",
+    "confirm": "登出並刪除"
   }
 } as const;

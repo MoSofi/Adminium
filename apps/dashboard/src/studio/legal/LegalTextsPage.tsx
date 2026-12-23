@@ -22,7 +22,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { AppWindow, ChevronRight, Download, FilePenLine, IdCard, Pencil, Scale, Server, TriangleAlert } from 'lucide-react';
+import { AppWindow, ChevronRight, Download, FilePenLine, IdCard, ListChecks, Pencil, Scale, Server, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Alert, Badge, Button, EmptyState, IconTile, Skeleton } from '@adminium/ui';
 
@@ -34,6 +34,7 @@ import { LegalIdentityView } from './LegalIdentity.js';
 import { LEGAL_KINDS, SERVER_SCOPE, isLegalKind, isServerKind, legalMatrixQuery, type LegalKind, type LegalMatrix, type MatrixInstall, type ScopeRef } from './legalApi.js';
 import { dayOf, emptyWords, kindName, ownWords, serverWords } from './legalWords.js';
 import { legalSearch, useWide, type LegalSearch } from './legalNav.js';
+import { openPointsQuery } from '../points/pointsApi.js';
 
 const locale = (): string => getI18nInstance()?.language ?? 'en-US';
 
@@ -241,6 +242,7 @@ function MatrixView({ matrix, unknownScope }: { matrix: LegalMatrix; unknownScop
   const wide = useWide();
   const rows = rowsOf(matrix);
   const fresh = matrix.installs.filter((install) => install.reads && install.number === null && install.kinds.every((one) => one.state === 'empty' && !one.changed));
+  const points = useQuery(openPointsQuery()).data ?? [];
   const only = matrix.installs.length === 1 ? matrix.installs[0]! : null;
   const caption = t('studio:legal.matrix.caption', 'Which text each app shows, per kind. One row per app install.');
   const title = t('studio:legal.title', 'Legal texts');
@@ -252,6 +254,14 @@ function MatrixView({ matrix, unknownScope }: { matrix: LegalMatrix; unknownScop
         subtitle={t('studio:legal.subtitle', '{count, plural, =0 {No app installs to write for} one {# app install on this server} other {# app installs on this server}}', { count: matrix.installs.length })}
         backTo="/studio/settings"
       >
+        {points.length === 0 ? null : (
+          <Button asChild variant="secondary" size="sm" className="max-sm:min-h-11">
+            <Link to="/studio/points">
+              <ListChecks aria-hidden />
+              {t('studio:points.title', 'Points to check')}
+            </Link>
+          </Button>
+        )}
         {only === null ? null : (
           <Button asChild variant="secondary" size="sm" className="max-sm:min-h-11">
             <Link to="/studio/legal" search={legalSearch(only.address, { view: 'identity' }) as never}>

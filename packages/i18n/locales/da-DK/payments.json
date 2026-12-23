@@ -131,7 +131,21 @@
       "mode": "Betalt hos {provider} i den anden tilstand, ikke godtaget: {label}",
       "twice": "Betalt to gange hos {provider}: {label}",
       "missing": "Den registrerede betaling er der ikke længere: {label}",
-      "refundedThere": "Refunderet i {provider}-dashboardet: {amount} på {label}. Registreret."
+      "refundOwed": "{amount} skal betales tilbage for {label}, og intet sender det af sig selv. Refundér beløbet, eller betal det på en anden måde.",
+      "refundOwedTest": "Refusionen af {amount} for {label} blev ikke gennemført. Det er en testbetaling: Der skal ikke betales penge tilbage.",
+      "refundedThere": "Refunderet i {provider}-dashboardet: {amount} på {label}. Registreret.",
+      "refundOwedBy": "{amount} skal betales tilbage for {label} senest {date}, og intet sender det af sig selv. Refundér beløbet, eller betal det på en anden måde.",
+      "owedDisputed": "{amount} skal betales tilbage for {label}. Der er gjort indsigelse mod betalingen: betal ikke beløbet på en anden måde. Besvar indsigelsen: vindes den, sender Adminium selv pengene. Eller acceptér den hos {provider}: så giver banken pengene tilbage, og der skyldes ikke mere.",
+      "owedDisputedBy": "{amount} skal betales tilbage for {label} senest {date}. Der er gjort indsigelse mod betalingen: betal ikke beløbet på en anden måde. Besvar indsigelsen: vindes den, sender Adminium selv pengene. Eller acceptér den hos {provider}: så giver banken pengene tilbage, og der skyldes ikke mere.",
+      "owedDisputedTest": "Refusionen af {amount} for {label} venter på, at en indsigelse afgøres. Det er en testbetaling: Der skal ikke betales penge tilbage.",
+      "owedThenDisputed": "{amount} skal betales tilbage for {label}, og der er gjort indsigelse mod betalingen. Betal ikke beløbet på en anden måde, mens indsigelsen er åben. Vindes den, får du besked igen. Tabes den, giver banken pengene tilbage, og der skyldes ikke mere.",
+      "owedDueTitle": "En refundering skal snart betales",
+      "owedDue": "{amount} for {label} skal betales tilbage senest {date}, og indsigelsen mod betalingen er stadig åben. Betal ikke beløbet på en anden måde: besvar indsigelsen, eller acceptér den hos {provider}, så giver banken pengene tilbage.",
+      "owedLongTitle": "En indsigelse er stadig åben",
+      "owedLong": "{amount} skal stadig betales tilbage for {label}, og indsigelsen har været åben i {days} dage. Se hos {provider}, hvordan den står. Er den vundet, så refundér beløbet dér. Er den tabt, har banken givet pengene tilbage, og der skyldes ikke mere.",
+      "paidTwiceTitle": "En refundering er måske betalt to gange",
+      "paidTwice": "Refusionen af {amount} for {label} blev markeret som tjekket, og derefter blev indsigelsen tabt: banken gav også kunden {back}. Har du betalt refusionen på en anden måde, er begge betalt. Bed kunden om at sende det ene beløb tilbage.",
+      "paidTwiceTest": "Refusionen af {amount} for {label} blev markeret som tjekket, og derefter blev indsigelsen tabt. Det er en testbetaling: Der er ikke betalt penge."
     },
     "key": {
       "title": "{provider} afviste nøglen",
@@ -186,6 +200,7 @@
     },
     "autoRefund": {
       "title": "Refunderet automatisk",
+      "titleTest": "Testbetaling refunderet automatisk",
       "body": "{amount} for {label} efter den gratis annullering i {app}"
     },
     "memberships": {
@@ -198,6 +213,15 @@
       "selfDeleted": "Medlemskaber i {app}, der stadig opkræves, selv om den, der betaler, selv har slettet sine oplysninger: {n}. Personen kan ikke længere logge ind og opsige. Intet er opsagt eller refunderet. Se Betalinger → Medlemskaber, opsig hvert af dem, og betal det tilbage, der er opkrævet siden.",
       "refundOwedTitle": "Der skyldes en refundering",
       "refundOwed": "Et medlem af {app} har fortrudt, og betalingstjenesten gav ikke {amount} tilbage. Betal beløbet på en anden måde, f.eks. ved bankoverførsel, senest {date}.",
+      "refundOwedEnded": "Et medlemskab af {app} blev afsluttet med en refusion, og betalingstjenesten gav ikke {amount} tilbage. Refundér igen senere under Betalinger, eller betal beløbet på en anden måde.",
+      "noticeOwed": "Et medlemskab af {app} sluttede efter opsigelse med varsel, og betalingstjenesten gav ikke {amount} tilbage for tiden derefter. Betal beløbet på en anden måde, f.eks. ved bankoverførsel, senest {date}.",
+      "noticeByHand": "Et medlemskab af {app} sluttede efter opsigelse med varsel. {amount} blev taget manuelt for tiden derefter: giv beløbet tilbage på samme måde, senest {date}.",
+      "refusedOwed": "En person, som {app} ikke længere lukker ind, betalte for et medlemskab, og betalingstjenesten gav ikke {amount} tilbage. Betal beløbet på en anden måde, f.eks. ved bankoverførsel, senest {date}.",
+      "turnedAwayTitle": "Et medlemskab blev afvist",
+      "turnedAway": "En person, som {app} ikke længere lukker ind, betalte for et medlemskab. Det blev ikke åbnet, og beløbet går tilbage af sig selv.",
+      "turnedAwayBefore": "Et medlemskab af {app} blev stoppet før den første betaling, fordi medlemmet ikke længere lukkes ind. Der blev intet opkrævet.",
+      "noticeSumTitle": "En lovet refusion er ændret",
+      "noticeSum": "Et medlem af {app} har opsagt med varsel og fik at vide, at {before} går tilbage den {date}. Efter en refusion siden da er det {amount}. Medlemmet har fået besked.",
       "pauseFeeOwed": "En pause hos {app} blev taget tilbage, før den begyndte, og betalingstjenesten gav ikke gebyret på {amount} tilbage. Betal det på en anden måde, f.eks. ved bankoverførsel.",
       "pauseFeeByHand": "En pause hos {app} blev taget tilbage, før den begyndte. Gebyret på {amount} blev taget manuelt: giv det tilbage på samme måde.",
       "endedTalking": "Et medlemskab er afsluttet her, men dets abonnement hos {provider} sender stadig nyt. Tjek, at {provider} er holdt op med at trække betaling.",
@@ -206,8 +230,14 @@
       "cancelForm": "En opsigelse via opsigelsesformularen i {app} passede ikke af sig selv til noget medlemskab. Slå {name} ({address}) op, og tjek med medlemmet på den registrerede adresse, før du handler.",
       "cancelFormSerious": "{name} ({address}) har opsagt sit medlemskab af {app} af væsentlig grund: “{reason}”. Det ophører den {ends}, medmindre du accepterer grunden og afslutter det før. Tjek med medlemmet på den registrerede adresse, og afgør det så under Betalinger → Medlemskaber: medlemmet får din afgørelse pr. e-mail.",
       "cancelFormSeriousWaiting": "En opsigelse af {app} af en væsentlig grund venter på ejerens afgørelse.",
-      "cancelLetterSerious": "En opsigelse af {app} af væsentlig grund, modtaget pr. brev eller e-mail, venter på din afgørelse under Betalinger → Medlemskaber."
-    }
+      "cancelLetterSerious": "En opsigelse af {app} af væsentlig grund, modtaget pr. brev eller e-mail, venter på din afgørelse under Betalinger → Medlemskaber.",
+      "turnedAwayTest": "Et testmedlemskab i {app} blev stoppet, fordi medlemmet ikke længere lukkes ind. Der er ikke betalt penge.",
+      "noticeSumTest": "Et medlem med et testmedlemskab i {app} sagde op og fik at vide, at {before} går tilbage den {date}. Efter en testrefusion siden da er det {amount}. Der går ingen rigtige penge tilbage.",
+      "withdrewByHand": "Et medlem af {app} har fortrudt. {amount} af det, der blev betalt manuelt, går tilbage: giv beløbet tilbage på samme måde senest {date}, minus det, du allerede har givet tilbage.",
+      "owedUnsentBy": "Et medlem af {app} har {amount} til gode senest {date}. Adminium har ikke sendt beløbet af sig selv, for noget af det kan allerede være givet tilbage. Se først i betalingstjenesten, og refunder så det, der mangler, eller betal det på en anden måde.",
+      "owedUnsent": "Et medlem af {app} har {amount} til gode. Adminium har ikke sendt beløbet af sig selv, for noget af det kan allerede være givet tilbage. Se først i betalingstjenesten, og refunder så det, der mangler, eller betal det på en anden måde."
+    },
+    "serviceSaid": "Betalingstjenesten svarede: “{said}”"
   },
   "refund": {
     "step1": "Trin 1 af 2",
@@ -239,8 +269,11 @@
     "failed": "Der blev ikke anmodet om refunderingen: {message}",
     "lost": "Der kom intet svar. Tryk på Refundér igen: Det beder om den samme refusion, aldrig en ny.",
     "refusal": {
-      "inApp": "Refundér denne betaling i dens app, hvor dens refunderinger føres."
-    }
+      "inApp": "Refundér denne betaling i dens app, hvor dens refunderinger føres.",
+      "owedGiven": "Denne refundering er allerede givet eller er på vej. Der skyldes ikke mere.",
+      "changed": "Der er i mellemtiden lavet en anden refundering af denne betaling. Se, hvad der er tilbage, før du refunderer mere."
+    },
+    "given": "Allerede refunderet: {amount} den {day}"
   },
   "member": {
     "action": {
@@ -271,7 +304,8 @@
       "amount": "Beløb",
       "amountErr": "Angiv et beløb over nul og højst {amount}.",
       "done": "Medlemskabet er afsluttet.",
-      "doneNoRefund": "Medlemskabet er afsluttet. Refusionen gik ikke igennem: refundér perioden manuelt.",
+      "doneOwed": "Medlemskabet er afsluttet. Medlemmet har en refusion på {amount} til gode: betalingstjenesten udbetalte den ikke.",
+      "doneNothingLeft": "Medlemskabet er afsluttet. Intet mere blev refunderet: det betalte er allerede givet tilbage.",
       "doneRefund": "Medlemskabet er afsluttet. {amount} er på vej tilbage.",
       "keep": "Behold medlemskabet",
       "nothingOnline": "Der er ikke betalt noget online for den igangværende periode, så intet refunderes her.",
@@ -279,7 +313,10 @@
       "question": "Afslut dette medlemskab nu? Intet refunderes.",
       "questionRefund": "Afslut dette medlemskab nu og refundér {amount}?",
       "refund": "Refundér den ubrugte del",
-      "title": "Opsig dette medlemskab nu"
+      "title": "Opsig dette medlemskab nu",
+      "doneDisputed": "Medlemskabet er afsluttet. Der skyldes en refusion på {amount}, og der er gjort indsigelse mod betalingen. Betal den ikke på en anden måde: vindes indsigelsen, sender Adminium selv pengene.",
+      "doneWithdrew": "Medlemmet fortrød i samme øjeblik. Fortrydelsen afgør, hvad der går tilbage.",
+      "doneWithdrewRefund": "Medlemmet fortrød i samme øjeblik. Fortrydelsen giver {amount} tilbage, og der lægges ikke noget til."
     },
     "cantUndo": "Det kan ikke fortrydes.",
     "change": {
@@ -334,10 +371,12 @@
       "notNow": "Det kan ikke gøres ved dette medlemskab lige nu. Se efter igen.",
       "notSupported": "Denne betalingstjeneste kan ikke gøre det.",
       "notUpgrade": "Den plan er ikke en opgradering.",
+      "needsMember": "Medlemmet skal godkende dette hos betalingstjenesten. Bed medlemmet om at skifte plan på sin medlemsside.",
       "plan": "Den plan findes ikke.",
       "samePlan": "Medlemmet har allerede denne plan.",
       "samePrice": "Medlemmet betaler allerede denne pris.",
-      "serviceAway": "Betalingstjenesten svarede ikke. Intet er ændret. Prøv igen senere."
+      "serviceAway": "Betalingstjenesten svarede ikke. Intet er ændret. Prøv igen senere.",
+      "serviceRefused": "Betalingstjenesten afviste det, og intet er ændret. Den svarede: “{reason}”"
     },
     "kind": {
       "difference": "Opgraderingsdifference",
@@ -527,6 +566,7 @@
     "offer": {
       "waiting": "Ny pris {amount} tilbudt fra {date}: medlemmet har ikke accepteret endnu og beholder {previous} indtil da.",
       "accepted": "Medlemmet accepterede den nye pris {amount} den {date}."
-    }
+    },
+    "serviceSaid": "Betalingstjenesten svarede: “{reason}”"
   }
 }

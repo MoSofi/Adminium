@@ -12,6 +12,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ForbiddenError } from '../src/errors.js';
+import { FOLLOW_MAX } from '../src/crud/follow.js';
 import { fetchByPk } from '../src/crud/records.js';
 import { createWriteService, updateRows, type WriteContext } from '../src/crud/write-service.js';
 import { writeStores } from '../src/crud/write-stores.js';
@@ -38,6 +39,16 @@ describe.each(LEGS)('copies that follow their row — %s', (dialect, available) 
     const breakfast = await w.create('stay_extras', { stay_id: made['id'], extra_id: seed.breakfast['id'] });
     const park = parking ? await w.create('stay_extras', { stay_id: made['id'], extra_id: seed.parking['id'] }) : null;
     return { stay: made, breakfast, park };
+  };
+  /** So many more extras of a stay, straight into its table. */
+  const fillExtras = async (stay: unknown, count: number) => {
+    const q = (name: string) => (dialect === 'mysql' ? `\`${name}\`` : `"${name}"`);
+    const row = `(${String(stay)}, ${String(seed.late['id'])}, 3, 2, 35, 'stay', 'Late leaving', ${dialect === 'postgres' ? 'false' : '0'})`;
+    for (let at = 0; at < count; at += 2000) {
+      await h!.rows(
+        `INSERT INTO ${h!.real('stay_extras')} (${['stay_id', 'extra_id', 'nights', 'guests', 'each', 'per', 'label', 'removed'].map(q).join(', ')}) VALUES ${Array.from({ length: Math.min(2000, count - at) }, () => row).join(', ')}`,
+      );
+    }
   };
   const stayRow = async (id: unknown) => (await h!.rows(`SELECT * FROM ${h!.real('stays')} WHERE id = ${String(id)}`))[0]!;
   const extraRow = async (id: unknown) => (await h!.rows(`SELECT * FROM ${h!.real('stay_extras')} WHERE id = ${String(id)}`))[0]!;
@@ -163,19 +174,17 @@ describe.each(LEGS)('copies that follow their row — %s', (dialect, available) 
     expect(Number((await extraRow(breakfast['id']))['guests'])).toBe(2);
   });
 
-  it.runIf(available)('refuses a bulk change more than 500 rows follow before anything is written', async () => {
+  it.runIf(available)('refuses a bulk change more rows follow than one change moves, before anything is written', async () => {
     const { stay } = await breakfastStay();
     const table = h!.real('stay_extras');
-    const values = Array.from({ length: 500 }, () => `(${String(stay['id'])}, ${String(seed.late['id'])}, 3, 2, 35, 'stay', 'Late leaving', ${dialect === 'postgres' ? 'false' : '0'})`).join(', ');
-    const q = (name: string) => (dialect === 'mysql' ? `\`${name}\`` : `"${name}"`);
-    await h!.rows(`INSERT INTO ${table} (${['stay_id', 'extra_id', 'nights', 'guests', 'each', 'per', 'label', 'removed'].map(q).join(', ')}) VALUES ${values}`);
+    await fillExtras(stay['id'], FOLLOW_MAX);
     const target = w.targetOf('stays');
     const before = (await fetchByPk(target.db, target.table, { id: stay['id'] }))!;
-    // An import (history, judged by no balance) still moves at most 500 rows in one change.
+    // An import (history, judged by no balance) still moves at most so many rows in one change.
     const refused = await w.writes
       .beforeEach('update', target, { ...w.desk, origin: 'import' }, [{ match: { id: stay['id'] }, values: { guests: 3 }, record: before }], { capacity: 'unchecked' })
       .catch((error: unknown) => error);
-    expect(refused).toMatchObject({ statusCode: 409, code: 'FOLLOW_TOO_MANY', details: { table: w.targetOf('stay_extras').table.id, count: 501 } });
+    expect(refused).toMatchObject({ statusCode: 409, code: 'FOLLOW_TOO_MANY', details: { table: w.targetOf('stay_extras').table.id, count: FOLLOW_MAX + 1 } });
     expect(Number((await stayRow(stay['id']))['guests'])).toBe(2);
     await h!.rows(`DELETE FROM ${table} WHERE stay_id = ${String(stay['id'])}`);
   });
@@ -197,14 +206,12 @@ describe.each(LEGS)('copies that follow their row — %s', (dialect, available) 
     expect(Number((await stayRow(stay['id']))['guests'])).toBe(2);
   });
 
-  it.runIf(available)('refuses a change more than 500 rows follow, and writes none of them', async () => {
+  it.runIf(available)('refuses a change more rows follow than one change moves, and writes none of them', async () => {
     const { stay } = await breakfastStay();
     const table = h!.real('stay_extras');
-    const values = Array.from({ length: 500 }, () => `(${String(stay['id'])}, ${String(seed.late['id'])}, 3, 2, 35, 'stay', 'Late leaving', ${dialect === 'postgres' ? 'false' : '0'})`).join(', ');
-    const q = (name: string) => (dialect === 'mysql' ? `\`${name}\`` : `"${name}"`);
-    await h!.rows(`INSERT INTO ${table} (${['stay_id', 'extra_id', 'nights', 'guests', 'each', 'per', 'label', 'removed'].map(q).join(', ')}) VALUES ${values}`);
+    await fillExtras(stay['id'], FOLLOW_MAX);
     const refused = await w.update('stays', stay['id'], { depart: '2026-08-02' }).catch((error: unknown) => error);
-    expect(refused).toMatchObject({ statusCode: 409, code: 'FOLLOW_TOO_MANY', details: { table: w.targetOf('stay_extras').table.id, count: 501 } });
+    expect(refused).toMatchObject({ statusCode: 409, code: 'FOLLOW_TOO_MANY', details: { table: w.targetOf('stay_extras').table.id, count: FOLLOW_MAX + 1 } });
     expect(Number((await stayRow(stay['id']))['nights'])).toBe(3);
     await h!.rows(`DELETE FROM ${table} WHERE stay_id = ${String(stay['id'])}`);
   });

@@ -124,5 +124,30 @@ export default {
   "connect": {
     "noScript": "La connexion d’un compte nécessite JavaScript.",
     "unavailable": "Ce lien ne fonctionne plus. Demandez-en un nouveau."
+  },
+  "demo": {
+    "mark": {
+      "title": "Ceci est une démo",
+      "tab": "Démo",
+      "body": "Rien de ce que vous faites ne sort de cette démo. Vos modifications sont dans votre propre copie, supprimée dans la journée.",
+      "about": "À propos de cette application",
+      "newEmail": "Nouvel e-mail dans votre boîte d’envoi",
+      "newText": "Nouveau SMS dans votre boîte d’envoi",
+      "open": "Lire",
+      "close": "Fermer",
+      "customer": "Pour vous connecter comme client, utilisez {address}. Le code arrive dans la boîte d’envoi."
+    },
+    "outbox": {
+      "title": "Boîte d’envoi",
+      "lead": "Chaque e-mail et chaque SMS que votre démo enverrait est conservé ici pour que vous puissiez le lire. Aucun n’est envoyé.",
+      "empty": "Rien pour l’instant. Passez une commande, réservez un créneau ou connectez-vous comme client, puis revenez ici.",
+      "email": "E-mail",
+      "text": "SMS",
+      "toWhom": "À {address}",
+      "fromWhom": "De {address}",
+      "files": "Avec {files}",
+      "back": "Tous les messages",
+      "gone": "Ce message n’est plus ici."
+    }
   }
 } as const;

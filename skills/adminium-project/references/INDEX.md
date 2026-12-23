@@ -17,10 +17,10 @@ file. Every file is 8 KB or less.
 | `references/projects/index--from-an-instance-you-already-run.md` | From an instance you already run | 1536 |
 | `references/projects/index--try-it-without-a-project.md` | Try it without a project | 786 |
 | `references/projects/index--next.md` | Next | 916 |
-| `references/projects/folder--overview.md` | The project folder | 1500 |
+| `references/projects/folder--overview.md` | The project folder | 1514 |
 | `references/projects/folder--adminium-config-ts.md` | `adminium.config.ts` | 2111 |
 | `references/projects/folder--several-databases.md` | Several databases | 1473 |
-| `references/projects/folder--env.md` | `.env` | 741 |
+| `references/projects/folder--env.md` | `.env` | 1159 |
 | `references/projects/folder--data.md` | `data/` | 421 |
 | `references/projects/folder--adminium.md` | `.adminium/` | 463 |
 | `references/projects/folder--package-json.md` | `package.json` | 1225 |
@@ -63,8 +63,8 @@ file. Every file is 8 KB or less.
 | `references/projects/apps--start-one.md` | Start one | 647 |
 | `references/projects/apps--run-it-from-the-folder.md` | Run it from the folder | 2683 |
 | `references/projects/apps--run-it-from-the-folder--taking-things-out.md` | Run it from the folder — Taking things out | 2172 |
-| `references/projects/apps--run-it-from-the-folder--on-a-server.md` | Run it from the folder — On a server | 5270 |
-| `references/projects/apps--the-manifest-as-parts.md` | The manifest, as parts | 2255 |
+| `references/projects/apps--run-it-from-the-folder--on-a-server.md` | Run it from the folder — On a server | 5492 |
+| `references/projects/apps--the-manifest-as-parts.md` | The manifest, as parts | 2353 |
 | `references/projects/apps--an-app-you-made-yourself.md` | An app you made yourself | 920 |
 | `references/projects/apps--check-it.md` | Check it | 999 |
 | `references/projects/apps--try-it-then-pack-it.md` | Try it, then pack it | 2028 |
@@ -79,7 +79,7 @@ file. Every file is 8 KB or less.
 | `references/cli/environment.md` | Environment | 969 |
 | `references/cli/exit-codes.md` | Exit codes | 1102 |
 | `references/cli/project-files.md` | Project files | 1898 |
-| `references/cli/new.md` | `new` | 3295 |
+| `references/cli/new.md` | `new` | 3366 |
 | `references/cli/dev.md` | `dev` | 3007 |
 | `references/cli/design.md` | `design` | 1569 |
 | `references/cli/app-approve-build.md` | `app approve-build` | 1277 |

@@ -70,6 +70,7 @@ import { canReadPii, codeColumnsOf, maskRow, piiCheckFor, renewingCodeColumnsOf,
 import { staffInstants } from '../../crud/instants.js';
 import { renewedBy, renewForUndo, withRenewRetry } from '../../crud/code-renew.js';
 import { assertMovedFrom, assertWithinCreateLimit, assertWithinLimit, changesRow, createLimitOf, movedFromSeen, updateLimitOf, type UpdateLimit } from '../../rbac/update-limits.js';
+import { PERMISSIONS } from '../../rbac/permissions.js';
 import { permissionSetAllows } from '../../rbac/resolver.js';
 import { readableImage, readsHidden, readViewOf, refuseHiddenIn } from '../../crud/read-view.js';
 import { actorOfRequest, forgetRemoved, keepRemoved, keepsRemoved, linksNaming, personReason, reachesRemoved, reasonEntry, shownRemoved, withoutEarlierValues } from '../../crud/removals.js';
@@ -80,7 +81,7 @@ import {
   referenceCounts,
   type ReferenceCount,
 } from '../../crud/records.js';
-import { isWriteConflict, readDbRefusal, writeConflict } from '../../crud/db-errors.js';
+import { isStatementCutOff, isWriteConflict, ranOutOfTime, readDbRefusal, writeConflict, writeOutOfTime } from '../../crud/db-errors.js';
 import { optOutContext } from './opt-out.js';
 import { labelColumnFor } from '../../crud/labels.js';
 import { numbersWithoutGaps, tableRulesFor } from '../../crud/column-rules.js';
@@ -131,10 +132,10 @@ import { TreeCheckRefused } from '../../public-api/tree-checks.js';
 import { staffTreeRules } from './tree.js';
 import { declaredColumns, expectColumnOf, priceCheck, staffRetryKey } from './staff-quote.js';
 import { RuleNotBuiltError } from '../../crud/unbuilt-rules.js';
+import { rowKeyOf } from '../../payments/payables.js';
 import { timetableTables, timetableTarget } from '../../timetable/plan.js';
 import { previewTimetable, previewed, type TimetablePreview } from '../../timetable/preview.js';
-import { scrubRefusal, scrubUnreadRefusal } from './refusal-scrub.js';
-import { refusalTableOf } from '../../crud/refusal-table.js';
+import { tellRefusal } from './refusal-scrub.js';
 import { clientKeySecret } from '../public/tree.js';
 
 /**
@@ -186,6 +187,7 @@ import type { NotificationPublisher } from '../../notifications/notify.js';
 import { linkOrigin } from '../../security/public-origin.js';
 import { paymentOf, type PaidRow, type PaymentAnswer } from '../../ledgers/payment.js';
 import { answersFor, hideLedgerFigures } from '../../ledgers/tell.js';
+import { wholeTableReader } from '../../crud/row-reach-request.js';
 import { writeStores } from '../../crud/write-stores.js';
 import {
   dataRecordParams,
@@ -313,6 +315,8 @@ interface DataContext {
   readTable: ResolvedTable;
   /** The caller as a link is judged by: which tables they read at all, and who they are (`crud/row-writes.ts`). */
   writer: LinkWriter;
+  /** Whether the caller manages people, and may be told what a colleague's account lacks (`StaffWriteOptions.tellsWhy`). */
+  managesPeople?: (() => Promise<boolean>) | undefined;
   /** Columns this caller may not read but may write: their update's `writable` or their create's `creatable` names them (a code typed once, never read back). */
   hiddenWritable: ReadonlySet<string>;
   /** The same for a row of another table written below this one (a child row a form adds). */
@@ -361,8 +365,12 @@ export function uniqueColumnsOf(dbError: { constraint?: string; message?: string
   return null;
 }
 
+/** The refusals of a write that met another at that moment: nothing of it was saved. */
+const GIVEN_UP: ReadonlySet<string> = new Set(['WRITE_CONFLICT', 'CAPACITY_BUSY', 'NUMBER_BUSY', 'BOOKING_BUSY']);
+
 export function mapDbError(error: unknown, table?: ResolvedTable): never {
   if (isWriteConflict(error)) throw writeConflict();
+  if (isStatementCutOff(error)) throw writeOutOfTime();
   const dbError = error as { code?: string; detail?: string; constraint?: string; message?: string };
   const message = typeof dbError.message === 'string' ? dbError.message : '';
   if (
@@ -489,8 +497,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     return resolved;
   }
 
-  /** The caller's context of a request whose reads are limited: its refusals leave out what they may not read. */
-  const readersOf = new WeakMap<FastifyRequest, DataContext>();
+  /** How the caller of a request reads: its refusals leave out what they may not read. */
+  const readersOf = new WeakMap<FastifyRequest, Pick<DataContext, 'readView' | 'readTable' | 'writer' | 'rows' | 'db'>>();
+  /** A refusal as that caller may be told it (`refusal-scrub.ts`). */
+  const toldTo = (ctx: Pick<DataContext, 'readView' | 'readTable' | 'writer' | 'rows' | 'db'>, error: AppError, table: ResolvedTable = ctx.readTable): Promise<AppError> =>
+    tellRefusal(error, { view: ctx.readView, reads: ctx.writer.reads, rows: ctx.rows, db: ctx.db }, table);
   return async (app) => {
     // For the instance's own people, not the public: kept while the public pages are hidden (`security/route-audience.ts`).
     tagRoutes(app, 'staff');
@@ -519,10 +530,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       app.hasDecorator('outbox') ? ((await app.outbox.releasing?.(connectionId, tableId)) ?? []) : [];
     /*
      * A write judges the row whole, and its refusal repeats some of what it
-     * judged (a strict row's stamps, a pool's key, a balance). A caller whose
-     * role reads the table only in part is told it without the values of the
-     * columns they may not read — the refusal of a child row as they read the
-     * child's table.
+     * judged (a strict row's stamps, a pool's key, a balance). The caller is
+     * told it without the values they may not read: a column of the table
+     * written, or anything of another row — an effect's, a parent's, a total's
+     * — whose table, column or row is not theirs to read. The refusal of a
+     * child row is told as they read the child's table.
      */
     app.addHook('onError', async (request, _reply, error) => {
       const ctx = readersOf.get(request);
@@ -533,26 +545,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const resolution = resolveChild(ctx.readView, ctx.readTable, relation);
         if (resolution.ok) table = resolution.child.child;
       }
-      const scrubbed = scrubRefusal(error, ctx.readView, table);
+      const scrubbed = await toldTo(ctx, error, table);
       if (scrubbed !== error) {
-        Object.defineProperty(error, 'details', { value: (scrubbed as AppError).details, configurable: true });
-        Object.defineProperty(error, 'message', { value: (scrubbed as AppError).message, configurable: true, writable: true });
+        Object.defineProperty(error, 'details', { value: scrubbed.details, configurable: true });
+        Object.defineProperty(error, 'message', { value: scrubbed.message, configurable: true, writable: true });
       }
-    });
-    /*
-     * A refusal about another row than the one written (an effect's row, the
-     * parent a new child moves) told to somebody who may not read that row's
-     * table: it names nothing of the row — its state, what its move waits for.
-     */
-    app.addHook('onError', async (request, _reply, error) => {
-      if (!(error instanceof AppError)) return;
-      const about = refusalTableOf(error);
-      const connectionId = (request.params as { connectionId?: unknown } | undefined)?.connectionId;
-      if (about === undefined || typeof connectionId !== 'string') return;
-      if (await request.can(`table:${connectionId}:${about}:read`)) return;
-      const scrubbed = scrubUnreadRefusal(error) as AppError;
-      Object.defineProperty(error, 'details', { value: scrubbed.details, configurable: true });
-      Object.defineProperty(error, 'message', { value: scrubbed.message, configurable: true, writable: true });
     });
     /*
      * A REQUEST OF SOMEBODY WHO REACHES ONLY SOME ROWS (`crud/row-limit.ts`).
@@ -640,7 +637,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       await assertLinksReached(ctx.rows, db, tableId, values, before);
       // …and a link into a table they do not read at all names a row that is theirs, or none.
       await assertLinksToUnreadTables(ctx.view.model, ctx.connectionId, ctx.writer, db, tableId, values, before);
-      await assertStaffColumns(ctx.rows, meta, db, ctx.view.model, tableId, values, before, { ...opts, connectionId: ctx.connectionId });
+      await assertStaffColumns(ctx.rows, meta, db, ctx.view.model, tableId, values, before, { ...opts, connectionId: ctx.connectionId, tellsWhy: ctx.managesPeople });
       // …and each person its text mentions is somebody who signs in here.
       await assertMentions(meta, ctx.view.model.tables.find((candidate) => candidate.id === tableId), values, before);
     };
@@ -743,11 +740,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           userId: request.apiKeyPrincipal === null || request.apiKeyPrincipal === undefined ? ((request as unknown as { user?: { id?: string } }).user?.id ?? null) : null,
           today: () => venueDayOf(meta, connectionId),
         },
+        managesPeople: async () => permissionSetAllows(permissions, PERMISSIONS.usersManage),
         hiddenWritable: new Set(hidden.filter((column) => writable?.writable.includes(column) === true || creatable?.writable.includes(column) === true)),
         hiddenCreatable: (tableId, column) => createLimitOf(permissions, connectionId, tableId)?.writable.includes(column) === true,
       };
       // A refusal of this request is told as the caller reads the table (see the error hook below).
-      if (readView.readLimited) readersOf.set(request, ctx);
+      readersOf.set(request, ctx);
       if (ctx.rows !== null) limitedOf.set(request, ctx);
       return ctx;
     }
@@ -925,7 +923,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     async function keepChildRemovals(request: FastifyRequest, ctx: DataContext, events: readonly ChildEvent[]): Promise<void> {
       const by = actorOfRequest(request);
       for (const event of events) {
-        if (event.action !== 'delete' || !keepsRemoved(event.table)) continue;
+        // Its status links end, and those a row of the same key left behind.
+        if (event.action !== 'update' && app.hasDecorator('statusLinks')) await app.statusLinks.endForKey(ctx.connectionId, event.table.id, rowKeyOf(event.table, event.pk as Row));
+        if (event.action !== 'delete') continue;
+        if (!keepsRemoved(event.table)) continue;
         await keepRemoved(meta, { connectionId: ctx.connectionId, table: event.table, rows: [{ pk: event.pk, before: event.row }], reason: null, actor: by, view: ctx.view }, (error) => request.log.warn({ err: error }, 'removals: a removed child row could not be kept'));
       }
     }
@@ -2129,6 +2130,19 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const spend = (): void => {
           if (!undoStore.take(token, entry)) throw new NotFoundError('Unknown or already-used undo token.', {});
         };
+        /** The undo's own writes: given up by the database, nothing is written, and the token is there for another try. */
+        const tried = async <T>(write: () => Promise<T>): Promise<T> => {
+          try {
+            return await write();
+          } catch (error) {
+            const cutOff = ranOutOfTime(error);
+            if (cutOff || isWriteConflict(error) || (error instanceof AppError && GIVEN_UP.has(error.code))) undoStore.giveBack(token, entry);
+            if (cutOff) throw writeOutOfTime();
+            if (isWriteConflict(error)) throw writeConflict();
+            // About a row they may not read: the hook above tells it, by the reader noted below.
+            throw error;
+          }
+        };
         const view = await viewFor(entry.connectionId);
         const table = view.table(entry.tableId);
         const { db, dialect } = await manager.data(entry.connectionId);
@@ -2149,6 +2163,16 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           writer: { reads: () => true, userId: null, today: () => venueDayOf(meta, entry.connectionId) },
           hiddenWritable: new Set(),
         };
+        // …but told as the person asking reads it, when it is refused.
+        const permissions = await app.rbac.resolve(request);
+        const readView = readViewOf(view, permissions);
+        readersOf.set(request, {
+          readView,
+          readTable: readView.table(table.id),
+          rows: undone.rows,
+          db,
+          writer: { ...undone.writer, reads: (tableId) => permissionSetAllows(permissions, `table:${entry.connectionId}:${tableId}:read`) },
+        });
         if (takesNumberBack(undone, entry.action, entry.children)) {
           throw new ConflictError(
             'This record has a number from an unbroken series, so creating it cannot be undone. Void it instead.',
@@ -2159,7 +2183,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // A status move the app lists an undo for is taken back by that move: judged, stamped and told like any.
         if (entry.moveBack !== undefined) {
           spend();
-          return undoByMove(request, undone, entry, entry.moveBack);
+          const back = entry.moveBack;
+          return tried(() => undoByMove(request, undone, entry, back));
         }
         // A token issued before the table kept states: the rule decides now.
         if (takesStateBack(undone, entry.children, entry.links)) {
@@ -2175,10 +2200,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
          * the row was written must not stop it coming back, or a validation
          * becomes a data loss. The named escape is `uncheckedForUndo`.
          */
-        const prepared = await writes.beforeEach(hookAction, target, context, undoRows(entry), {
-          rules: false,
+        const { restored: restoredIds, written, changed, children: undoneChildren } = await tried(async () => {
+          const prepared = await writes.beforeEach(hookAction, target, context, undoRows(entry), { rules: false });
+          return executeUndo(target, entry, prepared, context, undone.rows);
         });
-        const { restored: restoredIds, written, changed, children: undoneChildren } = await executeUndo(target, entry, prepared, context, undone.rows);
         invalidateWidgetData(app, entry.connectionId, entry.tableId);
         /*
          * The removed rows of a table that keeps them (`crud/removals.ts`): a
@@ -2190,6 +2215,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const warnKept = (error: unknown) => request.log.warn({ err: error }, 'removals: an undone row could not be kept');
         if (entry.action === 'delete') await forgetRemoved(meta, entry.connectionId, table, entry.before.map((row) => Object.fromEntries(entry.pkColumns.map((c) => [c, row[c]]))));
         if (entry.action === 'create') await keepRemoved(meta, { connectionId: entry.connectionId, table, rows: changed.filter((row) => row.record !== null).map((row) => ({ pk: row.pk, before: row.record })), reason: null, actor: by, view: undone.view }, warnKept);
+        // The key of a row that is gone may be given to another: its status links end.
+        const gone = [...(entry.action === 'create' ? changed.flatMap((row) => (row.record === null ? [] : [{ of: table, row: row.record }])) : []), ...undoneChildren.flatMap((moved) => (moved.action === 'delete' ? moved.rows.map((row) => ({ of: moved.target.table, row: row.record })) : []))];
+        if (app.hasDecorator('statusLinks')) for (const one of gone) await app.statusLinks.endForKey(entry.connectionId, one.of.id, rowKeyOf(one.of, one.row));
         for (const moved of undoneChildren) {
           const pks = moved.rows.map((row) => Object.fromEntries(moved.target.table.primaryKey.map((c) => [c, row.record[c]])));
           if (moved.action === 'create') await forgetRemoved(meta, entry.connectionId, moved.target.table, pks);
@@ -2279,7 +2307,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             ...madeBelow.map(({ table: of, row }) => ({ connectionId: entry.connectionId, table: of.id, pk: Object.fromEntries(of.primaryKey.map((c) => [c, row[c]])), label: '' })),
           ]);
         }
-        await writes.afterEach(hookAction, target, context, written);
+        await writes.afterEach(hookAction, target, context, written, { settled: true });
         return { restoredIds };
       },
     );
@@ -2491,7 +2519,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
      * row restored after its deal changed hands names the deal's owner now.
      */
     async function takenAgain(db: Kysely<SourceDatabase>, target: WriteTarget, values: CheckedRow): Promise<CheckedRow> {
-      const again = await copiesAgain({ db, dialect: target.dialect, rules: tableRulesFor(target), values, currency: async () => (await connectionTenantConfig(meta, target.connectionId))?.currency ?? null });
+      const again = await copiesAgain({ db, dialect: target.dialect, rules: tableRulesFor(target), table: target.table, values, zone: async () => target.timezone ?? (await connectionTenantConfig(meta, target.connectionId))?.timezone ?? 'UTC', currency: async () => (await connectionTenantConfig(meta, target.connectionId))?.currency ?? null });
       return again === values ? values : uncheckedForUndo([again])[0]!;
     }
 
@@ -2516,8 +2544,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           code: 'UNDO_CONFLICT',
         });
       };
-      const outcome = await target.db.transaction().execute(async (trx) => {
-        const tdb = trx as unknown as Kysely<SourceDatabase>;
+      const rules = tableRulesFor(target);
+      // Totals it feeds, or rows that follow it (an undone change of a stay's dates brings its extras back into step).
+      const settles = (rules?.rollupsInto?.length ?? 0) + (rules?.ownRollups?.length ?? 0) + (rules?.follows?.length ?? 0) > 0;
+      /** The rows as they stand once the undo has written them, for the totals they feed and for after hooks — read only when either needs them. */
+      const standing: WrittenRow[] = [];
+      const undo = async (tdb: Kysely<SourceDatabase>) => {
         const restored: unknown[] = [];
         const written: { pk: Row; before: Row | null; record: Row | null }[] = [];
         const moved: UndoneRows[] = [];
@@ -2584,21 +2616,29 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         }
         await settleUndone(moved);
         return { restored, written, moved };
+      };
+      /*
+       * One transaction with the totals the rows feed and the rows that follow
+       * them, as a bulk edit's: an undo that cannot bring them along takes
+       * nothing back, and can be tried again.
+       */
+      const outcome = await writes.inBatch(target, {
+        rows: undoRows(entry).map((row) => (row.match === undefined ? { values: row.values } : { pk: row.match, values: row.values })),
+        context,
+        run: async (tdb) => {
+          const done = await undo(tdb);
+          // …and a consent column the log hears of (an undone tick is a tick taken back).
+          if (done.written.length > 0 && (settles || (await writes.wants('after', UNDO_WRITE[entry.action], target, context)) || (await writes.mirrors(target)))) {
+            for (const row of done.written) {
+              const record = row.record ?? (await fetchByPk(tdb, table, row.pk));
+              if (record !== undefined) standing.push({ record, before: row.before });
+            }
+          }
+          return done;
+        },
+        written: () => [{ action: UNDO_WRITE[entry.action], rows: standing }],
       });
-      // The rows as they stand now, for the totals they feed and for after
-      // hooks — read only when either needs them.
-      const rules = tableRulesFor(target);
-      // Totals it feeds, or rows that follow it (an undone change of a stay's dates brings its extras back into step).
-      const settles = (rules?.rollupsInto?.length ?? 0) + (rules?.ownRollups?.length ?? 0) + (rules?.follows?.length ?? 0) > 0;
-      const written: WrittenRow[] = [];
-      // …and a consent column the log hears of (an undone tick is a tick taken back).
-      if (outcome.written.length > 0 && (settles || (await writes.wants('after', UNDO_WRITE[entry.action], target, context)) || (await writes.mirrors(target)))) {
-        for (const row of outcome.written) {
-          const record = row.record ?? (await fetchByPk(target.db, table, row.pk));
-          if (record !== undefined) written.push({ record, before: row.before });
-        }
-      }
-      return { restored: outcome.restored, written, changed: outcome.written, children: outcome.moved };
+      return { restored: outcome.restored, written: standing, changed: outcome.written, children: outcome.moved };
     }
 
     // --- one by one (static segment) --------------------------------------------
@@ -2628,8 +2668,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           if (!(caught instanceof AppError)) throw caught;
           // A row's refusal leaves in the reply, not through the error hooks: what is left of a ledger's rows is for its readers here too,
           // and what a caller's role may not read of the table is left out as it is from a single save's refusal.
-          await hideLedgerFigures(caught, (permission) => request.can(permission));
-          const error = scrubRefusal(caught, ctx.readView, ctx.readTable) as AppError;
+          await hideLedgerFigures(caught, wholeTableReader(meta, request));
+          const error = await toldTo(ctx, caught);
           const reason = (error.details as { reason?: unknown } | undefined)?.reason;
           // A foreign key the database refused, to somebody who reaches only some rows: without the database's own sentence, as the error hook tells it.
           const details = ctx.rows !== null && error.code === 'FK_VIOLATION' ? { constraint: null, detail: null } : error.details;
@@ -2826,8 +2866,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // What each changed record agrees to be, judged on the row as changed.
         const agrees = action === 'update' ? await recordAgrees(ctx) : null;
 
-        await ctx.db.transaction().execute(async (trx) => {
-          const tdb = trx as unknown as Kysely<SourceDatabase>;
+        // Written with the totals and the followers they move (`inBatch`).
+        const written = (): Parameters<typeof writes.afterEach>[3] =>
+          events.map((event) => (action === 'delete' ? { record: event.before, before: null } : { record: event.after ?? event.before, before: event.before }));
+        const planned = live.map(({ pk, i }) => ({ pk, values: action === 'delete' ? undefined : prepared[i]?.values }));
+        const changeRows = async (tdb: Kysely<SourceDatabase>): Promise<void> => {
           for (const [i, id] of request.body.ids.entries()) {
             const pk = pks[i] as Row;
             const before = out.has(i) ? undefined : await startRow(ctx, pk, action, tdb);
@@ -2867,7 +2910,13 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               mapDbError(error, ctx.table);
             }
           }
-        });
+        };
+        try {
+          await writes.inBatch(ctx.target, { rows: planned, context, run: changeRows, written: () => [{ action, rows: written() }] });
+        } catch (error) {
+          if (error instanceof AppError) throw error;
+          mapDbError(error, ctx.table);
+        }
 
         const okCount = results.filter((r) => r.ok).length;
         /*
@@ -2936,16 +2985,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             ...(action === 'delete' ? { reason, by: actorOfRequest(request) } : {}),
           });
         }
-        await writes.afterEach(
-          action,
-          ctx.target,
-          context,
-          events.map((event) =>
-            action === 'delete'
-              ? { record: event.before, before: null }
-              : { record: event.after ?? event.before, before: event.before },
-          ),
-        );
+        await writes.afterEach(action, ctx.target, context, written(), { settled: true });
         return { results, undoToken };
       },
     );
@@ -4149,7 +4189,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         }
         // The desk's booking summary: the nights a price by the night is made of.
         const nights = await quoteNights(ctx.db, tableRulesFor({ view: ctx.view, table: ctx.table }), tree.outcome.root, async () => (await connectionTenantConfig(meta, ctx.connectionId))?.currency ?? null, (column) => ctx.readTable.columns.get(column)?.secret === false && (ctx.readTable.columns.get(column)?.masked !== true || ctx.unmasked) && !readsHidden(ctx.readView, tableRulesFor({ view: ctx.view, table: ctx.table })?.perNight));
-        const told = await answersFor((permission) => request.can(permission), tree.outcome.postings);
+        const told = await answersFor(wholeTableReader(meta, request), tree.outcome.postings);
         return { data: staffRow(ctx.dialect, tree.outcome.root, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings, true)), ...(await timetableOf(request, ctx, tree.outcome.root, true)) };
       },
     );
@@ -4264,7 +4304,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const readable = (column: string) =>
           ctx.readTable.columns.get(column)?.secret === false && (ctx.readTable.columns.get(column)?.masked !== true || ctx.unmasked) && !readsHidden(ctx.readView, tableRulesFor({ view: ctx.view, table: ctx.table })?.perNight);
         const nights = await quoteNights(ctx.db, tableRulesFor({ view: ctx.view, table: ctx.table }), outcome.after, async () => (await connectionTenantConfig(meta, ctx.connectionId))?.currency ?? null, readable);
-        const told = await answersFor((permission) => request.can(permission), outcome.postings);
+        const told = await answersFor(wholeTableReader(meta, request), outcome.postings);
         return { data: staffRow(ctx.dialect, after, ctx.readTable, ctx.unmasked), children: shown, ...(nights === undefined ? {} : { nights }), ...(told === undefined ? {} : { postings: told }), ...(await pricedAs(request, ctx, outcome.adjusted)), ...(outcome.after === null || outcome.after === undefined ? {} : await paidAs(request, ctx, [{ table: ctx.table, row: outcome.after }], outcome.postings, true)), ...(await timetableOf(request, ctx, outcome.after, false)) };
       },
     );

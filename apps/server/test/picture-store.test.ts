@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createLocalDriver } from '../src/files/drivers/local.js';
 import { cleanPicture, PICTURE_PIPELINE } from '../src/public-api/picture.js';
-import { cleanedPictureId, createPictureStore, removeCleanedPicture } from '../src/public-api/picture-store.js';
+import { cleanedPictureId, createPictureStore, removeCleanedPicture, SMALL_PIPELINE } from '../src/public-api/picture-store.js';
 import { png } from './picture-images.js';
 
 describe('a cleaned picture, kept beside its file', () => {
@@ -63,6 +63,17 @@ describe('a cleaned picture, kept beside its file', () => {
     expect(await store.head(file)).toBeNull();
     // Gone already: no error.
     await removeCleanedPicture(storage(), file);
+  });
+
+  it('is not kept of a file that went while it was being made', async () => {
+    const picture = cleanPicture(png().bytes, 'image/png');
+    for (const copy of ['served', 'small'] as const) {
+      const asked: string[] = [];
+      const store = createPictureStore(storage(), copy, async (id) => { asked.push(id); return false; });
+      await store.save(file, { ...picture, mime: 'image/webp' });
+      expect(asked).toEqual([file.id]);
+      await expect(readFile(join(root, cleanedPictureId(file.id, copy === 'small' ? SMALL_PIPELINE : undefined)))).rejects.toThrow('ENOENT');
+    }
   });
 
   it('is none when it does not read back: cut short, or not a copy this version wrote', async () => {

@@ -6,6 +6,12 @@ When a customer disputes a payment with their bank, the payment is marked **Disp
 people who set up payments are told. Answer the dispute in the Stripe or PayPal dashboard. While it
 is open, the payment cannot be refunded.
 
+A refund that becomes owed meanwhile (a cancelled booking, a purchase withdrawn from) waits for the
+bank, and Activity shows it beside the dispute (from Adminium 0.4.13). Do not pay it another way: if the
+dispute is won, Adminium sends it by itself; if it is lost, the bank has given the money back. If somebody
+marked it as paid another way and the bank gives the money back as well, the people who set up payments
+are told that both were paid.
+
 When the dispute ends, Adminium records how:
 
 - **Won:** the payment says the dispute was won, and nothing else changes.
@@ -17,6 +23,8 @@ When the dispute ends, Adminium records how:
 
 A dispute you settle by refunding the customer (in the PayPal dashboard, for example) is the same
 money as the lost dispute that follows it: it is counted once, whichever Adminium hears of first.
+If such a refund fails after the dispute was lost, the bank took that part too, and it gets a line of its
+own, dated the day the bank decided.
 If a dispute recorded as lost is later reported won, the line comes back off: the money is counted
 as yours again and the balance follows.
 

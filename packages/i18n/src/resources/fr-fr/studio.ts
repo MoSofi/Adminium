@@ -2318,7 +2318,7 @@ export default {
       "title": "Clés"
     },
     "notRegistered": {
-      "body": "Définissez ADMINIUM_PUBLIC_API_ORIGINS avec les origines exactes autorisées à l’appeler, puis redémarrez. D’ici là, ces routes ne sont pas servies du tout.",
+      "body": "Ses routes ne sont pas servies du tout tant que le serveur n’est pas démarré avec ce qu’il leur faut. ADMINIUM_PUBLIC_API_ORIGINS indique qui peut l’appeler : self pour les pages de ce serveur, et l’adresse exacte de tout autre site.",
       "title": "Non activée sur ce serveur"
     },
     "origins": {
@@ -2355,6 +2355,12 @@ export default {
     "toggle": {
       "hint": "La désactiver arrête immédiatement toutes les requêtes publiques. Rien n’est supprimé — les clés, les portées et les données sont conservées.",
       "label": "Servir l’API publique"
+    },
+    "needs": {
+      "where": "Définissez ceci dans l’environnement du serveur (dans un projet, le fichier .env de son dossier), puis redémarrez Adminium :",
+      "copy": "Copier",
+      "self": "Ajoutez self à la liste de ADMINIUM_PUBLIC_API_ORIGINS, après une virgule. Les pages que ce serveur sert lui-même pourront appeler l’API, et aucun autre site.",
+      "proxy": "Ce serveur accepte aussi les connexions d’autres ordinateurs. S’il est derrière un proxy inverse, définissez la première ligne ; si seul cet ordinateur l’utilise, la seconde :"
     }
   },
   "remap": {
@@ -2838,7 +2844,7 @@ export default {
       "failed": "L’interrupteur n’a pas changé. Réessayez.",
       "heading": "API publique",
       "notRegistered": {
-        "body": "Définissez ADMINIUM_PUBLIC_API_ORIGINS et redémarrez. D’ici là, ces interrupteurs ne changent rien.",
+        "body": "Ces interrupteurs ne changent rien tant que le serveur n’est pas démarré avec ce dont l’API publique a besoin.",
         "title": "Non activée sur ce serveur"
       }
     },
@@ -3621,7 +3627,8 @@ export default {
       "roomOf": "{used} sur {budget} Ko",
       "templates": "E-mails et textes",
       "templatesHelp": "{name} est venu avec {emails, plural, one {# e-mail} other {# e-mails}} et {texts, plural, one {# texte} other {# textes}} dans ses langues ; {edited, plural, =0 {aucun modifié ici} one {# modifié ici} other {# modifiés ici}}. Ils se modifient là où se modifient tous les e-mails et textes.",
-      "texts": "Textes"
+      "texts": "Textes",
+      "ownEnglish": "votre formulation l’emporte"
     },
     "refused": {
       "back": "Retour au début",
@@ -4219,7 +4226,7 @@ export default {
       }
     },
     "note": {
-      "notRegistered": "L’API publique n’est pas activée sur ce serveur. Définissez ADMINIUM_PUBLIC_API_ORIGINS et redémarrez — les clés créées ici fonctionneront dès lors.",
+      "notRegistered": "Ce serveur a démarré sans ce dont l’API publique a besoin : aucune clé ne fonctionne encore. Les clés créées ici fonctionneront une fois que ce sera défini.",
       "off": "L’API publique est désactivée, donc aucune clé ne fonctionne pour le moment.",
       "offLink": "Ouvrir les paramètres du serveur"
     },
@@ -4466,6 +4473,7 @@ export default {
     "crumb": "Apps",
     "sampleLedger": "La liste des enregistrements d’exemple d’Adminium",
     "customerApiOff": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : l’API publique est désactivée. Activez-la dans Administration › Clés API.",
+    "customerNotServed": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : l’API publique est activée, mais ce serveur a démarré sans ce qu’il lui faut pour la servir.",
     "customerNoAccess": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : l’application a été installée sans son accès public. Mettez-la à jour et autorisez-le.",
     "phone": "Application mobile",
     "phoneLine": "Cette application a une application mobile pour les clients. Adminium ne la sert à personne : elle s’exécute sur un téléphone et atteint, avec une clé à elle, ce que les invités peuvent atteindre. Désactiver les écrans clients l’arrête aussi.",
@@ -4475,12 +4483,12 @@ export default {
     "customerConfigDecides": "Ces pages s’ouvrent, mais elles ne peuvent rien lire ni enregistrer : le fichier adminium.config.ts de ce serveur n’autorise pas l’accès public de l’application. Mettez-y apps.{key}.publicAccess à true, puis redémarrez.",
     "customerTrouble": {
       "title": "Les clients ne peuvent pas encore utiliser cette app",
+      "alsoNeeds": "L’interrupteur seul ne suffit pas : ce serveur a démarré sans ce dont l’API publique a besoin.",
       "at": "Les clients qui ouvrent {addresses} voient une erreur.",
       "switchOn": "Activer l’API publique",
       "switching": "Activation…",
       "openApiKeys": "Ouvrir les clés d’API",
       "askAdmin": "Demandez à une personne qui gère les clés d’API sur ce serveur de l’activer.",
-      "notRegistered": "L’interrupteur est activé, mais ce serveur a démarré sans API publique : rien n’est encore servi. Ouvrez les clés d’API pour voir ce qu’il lui faut.",
       "switchedOn": "L’API publique est activée. Les clients peuvent maintenant utiliser cette app."
     }
   },
@@ -4544,6 +4552,10 @@ export default {
     "changedList": "{count, plural, one {# enregistrement d’exemple que vous avez modifié : {names}.} other {# enregistrements d’exemple que vous avez modifiés : {names}.}}",
     "removeFailed": "Les données d’exemple n’ont pas été retirées",
     "removeConfirm": "Retirer",
+    "laterTitle": "Le reste part tout seul",
+    "laterBody": "Adminium écrit encore des enregistrements de ces données d’exemple. Il retire ce qui reste dès qu’il a terminé, en général en quelques minutes.",
+    "movingTitle": "Adminium y travaille encore",
+    "movingBody": "Il écrit encore des enregistrements de ces données d’exemple : ce qui reste ne peut pas encore être listé. Les enregistrements d’exemple que vous avez modifiés, et ceux que vos propres enregistrements utilisent, restent dans tous les cas.",
     "banner": "Les données d’exemple sont chargées",
     "bannerRemove": "Les retirer",
     "addOnAddBody": "Quelques exemples d’enregistrements dans les tables du module. Rien d’autre n’est modifié.",
@@ -4705,6 +4717,7 @@ export default {
       "keptBack": "Non accordé : {addOn} garde cette table pour lui.",
       "unknown": "Non accordé : {addOn} n’a pas cette table ou cette colonne.",
       "allowsLess": "Non accordé : {addOn} en permet moins.",
+      "noPeople": "Non accordé : {addOn} n’indique pas à qui appartiennent les lignes de cette table.",
       "notGiven": "Demandé, non accordé : {what}",
       "wider": "Nouveau dans cette version : {what}",
       "updateTitle": "Des rôles obtiennent plus des tables des modules",
@@ -5361,7 +5374,13 @@ export default {
         "recordChanged": "Un paiement enregistré a changé : {record} · {amount} n'est plus enregistré comme avant.",
         "disputed": "Litige : {record} · {amount}. Répondez-y dans le tableau de bord {service}.",
         "disputeLost": "Litige perdu : {amount} est revenu au client sur {record}. Enregistré comme remboursement.",
-        "refundOwed": "Remboursement dû : {record} · {amount} a été annulé, et son remboursement n’a pas démarré tout seul. Remboursez-le, ou marquez-le comme vérifié."
+        "refundOwed": "Remboursement dû : {record} · {amount} a été annulé, et son remboursement n’a pas démarré tout seul. Remboursez-le, ou marquez-le comme vérifié.",
+        "refundOwedPart": "Remboursement dû : {owed} sur {amount} pour {record}. Le service de paiement ne l’a pas versé. Remboursez de nouveau plus tard, ou rendez la somme autrement et marquez-la comme vérifiée.",
+        "serviceSaid": "Le service de paiement a répondu : « {reason} »",
+        "refundOwedNext": "Remboursement dû : {owed} pour {record}. Le litige est tranché, et Adminium le demande tout seul au service de paiement.",
+        "disputedOwed": "Remboursement dû : {owed}. Ne le versez pas autrement tant que le litige est ouvert.",
+        "disputedWaits": "Remboursement dû : {owed}. Ne le versez pas autrement : si le litige est gagné, Adminium envoie l’argent tout seul.",
+        "disputedWaitsBy": "Remboursement dû : {owed} avant le {date}. Ne le versez pas autrement : si le litige est gagné, Adminium envoie l’argent tout seul."
       },
       "why": {
         "alreadyPaid": "La facture était déjà entièrement payée.",
@@ -5396,7 +5415,7 @@ export default {
         "disputeWon": "Le litige a été gagné.",
         "disputeLost": "Le litige a été perdu : l’argent est revenu au client.",
         "refundDisputeWon": "Litige gagné — {amount} sont revenus",
-        "refundAuto": "Remboursé automatiquement après une annulation gratuite : {amount}",
+        "refundAuto": "Remboursement de {amount} lancé automatiquement après une annulation",
         "refundInApp": "Remboursement de {amount} lancé depuis le remboursement de l’application",
         "refundMember": "Rétractation du membre : remboursement de {amount} commencé"
       },
@@ -5538,7 +5557,7 @@ export default {
     },
     "rehearsal": {
       "title": "TEST · Répétition jusqu’à {time}",
-      "body": "Les commandes que vous passez dans vos applications sont des données d’exemple, et vous les payez par des paiements de test. Leurs e-mails vous sont envoyés. Retirer les données d’exemple les enlève toutes.",
+      "body": "Les commandes que vous passez dans vos applications sont des données d’exemple, et vous les payez par des paiements de test. Leurs e-mails vous sont envoyés. « Retirer les données d’exemple » les enlève, mais garde celles que vous avez saisies sur un écran du personnel sans les payer, sauf si vous en décidez autrement à ce moment-là.",
       "stop": "Arrêter la répétition"
     },
     "readers": {
@@ -5744,7 +5763,8 @@ export default {
       "requests": {
         "failed": "Cela n’a pas fonctionné. Réessayez.",
         "refusedDone": "Refusé. Le membre reçoit le motif par e-mail, et la fin ordinaire est maintenue.",
-        "acceptedNoRefund": "Accepté. Le remboursement n’a pas abouti : remboursez la période à la main.",
+        "acceptedOwed": "Accepté. Un remboursement de {amount} est dû au membre : le service de paiement ne l’a pas versé.",
+        "acceptedNothingLeft": "Accepté. Rien de plus n’a été remboursé : la somme payée a déjà été rendue.",
         "acceptedDone": "Accepté. Le membre reçoit la décision par e-mail.",
         "refuseTitle": "Refuser le motif grave",
         "nowTitle": "Accepter et y mettre fin maintenant",
@@ -5777,7 +5797,9 @@ export default {
         "showDecided": "Afficher celles décidées",
         "noneDecided": "Aucune décidée pour l’instant.",
         "none": "Rien n’attend de décision.",
-        "count": "Résiliations pour motif grave : {count}"
+        "count": "Résiliations pour motif grave : {count}",
+        "acceptedDisputed": "Accepté. Un remboursement de {amount} est dû, et le paiement est en litige. Ne le versez pas autrement : si le litige est gagné, Adminium envoie l’argent tout seul.",
+        "acceptedRefund": "Accepté. {amount} est en cours de remboursement, et le membre reçoit la décision par e-mail."
       },
       "close": "Fermer",
       "priceConsent": "Un prix plus élevé exige l’accord du membre",
@@ -5896,7 +5918,8 @@ export default {
         "reviews": "{count, plural, one {# avis} other {# avis}} dans {label}, conservés sans leur nom",
         "shippingLabels": "{count, plural, one {# fichier d’étiquette d’expédition} other {# fichiers d’étiquette d’expédition}}",
         "surfaceInvites": "{count, plural, one {# invitation à un espace client} other {# invitations à des espaces clients}}",
-        "special": "{count, plural, one {# enregistrement conservé à part, avec son fichier} other {# enregistrements conservés à part, avec leurs fichiers}} : réponses de santé, justificatifs"
+        "special": "{count, plural, one {# enregistrement conservé à part, avec son fichier} other {# enregistrements conservés à part, avec leurs fichiers}} : réponses de santé, justificatifs",
+        "statusLinks": "{count, plural, one {# lien privé vers une page de suivi} other {# liens privés vers des pages de suivi}}"
       },
       "stays": {
         "forGood": "Conservé pour toujours.",
@@ -9486,6 +9509,90 @@ export default {
       "unclear": "Le dernier test n’était pas concluant : les expéditeurs ne sont donc pas confirmés.",
       "microsoft": "Effectuée par Microsoft 365, pour les e-mails venant de l’extérieur de votre organisation",
       "google": "Effectuée par Gmail"
+    }
+  },
+  "statusPages": {
+    "title": "Une page de suivi affiche des données personnelles",
+    "body": "Toute personne ayant le lien privé d’un enregistrement voit ceci, sans compte :",
+    "line": "{page} : {fields}"
+  },
+  "points": {
+    "title": "Points à vérifier",
+    "subtitle": "Ce qu’un avocat ou un conseiller fiscal regarde pour votre entreprise",
+    "loadFailed": "Les points à vérifier n’ont pas pu être chargés. Réessayez.",
+    "none": {
+      "title": "Rien à vérifier ici",
+      "body": "Aucune application ni aucun module dont vous vous occupez n’indique de point à faire vérifier. Une application les apporte avec une mise à jour."
+    },
+    "note": {
+      "title": "Ce sont nos choix, pas un conseil juridique.",
+      "body": "Nous les avons faits avec soin, mais aucun avocat ni conseiller fiscal ne les a lus. La loi change d’un pays à l’autre. Faites vérifier les points ci-dessous par quelqu’un qui connaît le vôtre. En attendant, tout fonctionne ; rien n’attend une vérification.",
+      "label": "Note"
+    },
+    "unknownApp": "Cette application n’a aucun point à vérifier, ou vous ne pouvez pas les marquer.",
+    "showAll": "Afficher les points de toutes les applications",
+    "allChecked": "Tout est vérifié",
+    "openCount": "{count, plural, one {# à vérifier} other {# à vérifier}}",
+    "line": "{count, plural, one {# point à vérifier} other {# points à vérifier}}",
+    "hub": {
+      "body": "Ce que vos applications ont choisi, et qu’un avocat ou un conseiller fiscal devrait regarder pour votre pays.",
+      "cta": "Ouvrir les points à vérifier"
+    },
+    "group": {
+      "some": "Pour certains pays seulement",
+      "country": "Pour une entreprise dans ce pays : {country}",
+      "every": "Pour tous les pays",
+      "checked": "Vérifiés",
+      "elsewhere": "À propos d’autres pays ({count})"
+    },
+    "country": {
+      "app": "Pays de votre entreprise : {country}, d’après les réglages de cette application.",
+      "server": "Pays de votre entreprise : {country}, d’après les réglages de paiement de ce serveur.",
+      "none": "Aucun pays n’est indiqué pour cette entreprise, donc chaque point compte.",
+      "setIn": "Indiquez-le ici :",
+      "payments": "Studio › Paiements"
+    },
+    "ask": {
+      "lawyer": "Demander à un avocat",
+      "tax": "Demander à un conseiller fiscal"
+    },
+    "countries": {
+      "every": "Tous les pays",
+      "eu": "Union européenne"
+    },
+    "does": "Ce que fait l’application",
+    "why": "Pourquoi cela peut être différent pour vous",
+    "choice": "Notre choix",
+    "where": "Où le modifier",
+    "earlier": "À nouveau ouvert : le texte a changé après la vérification par {name} le {date}.",
+    "checkedBy": "Vérifié par {name} le {date}",
+    "checkedByEntered": "Vérifié par {name} le {date}, saisi par {person}",
+    "mark": "Marquer comme vérifié",
+    "reopen": "Rouvrir",
+    "suggest": "Le proposer à tous",
+    "close": "Fermer",
+    "cancel": "Annuler",
+    "changed": "Une mise à jour a changé ce point pendant que la page était ouverte. Relisez-le, puis marquez-le.",
+    "failed": "Cela n’a pas été enregistré. Réessayez.",
+    "place": {
+      "legal": "Textes juridiques › {name}",
+      "words": "Traductions › {part} › {key}",
+      "email": "E-mail › {name}"
+    },
+    "dialog": {
+      "name": "Vérifié par",
+      "nameHelp": "L’avocat ou le conseiller fiscal, ou la personne qui a examiné ce point.",
+      "nameMissing": "Indiquez qui l’a vérifié.",
+      "day": "Le",
+      "dayBad": "Choisissez un jour jusqu’à aujourd’hui.",
+      "note": "Note (facultatif)",
+      "noteHelp": "Ce qui a été dit, ou l’endroit où se trouve la réponse.",
+      "public": "Ceci ouvre un ticket public sur GitHub, que tout le monde peut lire. Il vous faut un compte GitHub, et c’est vous qui l’envoyez là-bas. N’y nommez ni votre entreprise ni vos clients.",
+      "wording": "Votre formulation",
+      "tooLong": "C’est trop long pour un lien. Raccourcissez, ou terminez sur GitHub.",
+      "language": "Sa langue",
+      "preview": "Ce que dira le ticket",
+      "open": "Ouvrir sur GitHub"
     }
   }
 } as const;

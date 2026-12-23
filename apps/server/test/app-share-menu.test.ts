@@ -25,6 +25,7 @@ import { parseDatabaseModel } from '@adminium/engine';
 import { appTablesRepo, overridesRepo, pagesRepo, publicKeysRepo, rolesRepo, snapshotsRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { addOnTablesFor } from '../src/apps/add-on-tables.js';
 import { findSampleApp } from '../src/apps/sample-data.js';
 import { sharedTablesOf } from '../src/apps/shared-tables.js';
 import { resolveForRoles } from '../src/rbac/resolver.js';
@@ -98,6 +99,13 @@ async function publicOf(h: Harness, appKey: string): Promise<Served> {
   expect(key, `${appKey} has a public key`).toBeDefined();
   served = await servePublic({ meta: h.meta, manager: h.manager } as unknown as InvoicingHarness, key!.id);
   return served;
+}
+
+/** What the shared items' columns are held to on SQLite, whose own types hold nothing. */
+async function heldTo(h: Harness): Promise<unknown[]> {
+  const model = await modelOf(h);
+  const held = (await addOnTablesFor(h.meta, h.connectionId, model)).installed?.get(model.tables.find((t) => t.name === 'pos_menu_items')!.id);
+  return ['price', 'stock_today', 'hue'].map((column) => held?.get(column));
 }
 
 const names = (reply: { body: string }) => ((bodyOf(reply)['data'] as Doc[]) ?? []).map((row) => row['name']);
@@ -185,6 +193,8 @@ for (const [dialect, available] of ENGINES) {
         expect(await sharedTablesOf(h.meta, h.connectionId, 'pos', await appTablesRepo(h.meta).realNames(h.connectionId, 'pos'))).toEqual(Object.fromEntries(MENU.map((ref) => [ref, ['ordering']])));
         expect(await columnsOf(h, 'pos_menu_items')).toEqual(expect.arrayContaining(['stock_today', 'hue']));
         expect((await columnsOf(h, 'ordering_menu_items')).length).toBe(0);
+        // The till's columns, and the one the shop brought.
+        if (dialect === 'sqlite') expect(await heldTo(h)).toEqual(['number', 'number', undefined]);
         expect(await linkTarget(h, 'ordering_order_items', 'menu_item_id')).toBe('pos_menu_items');
 
         // A dish the till adds and renames reads renamed through the shop's key.
@@ -267,6 +277,8 @@ for (const [dialect, available] of ENGINES) {
         expect(names).toEqual(expect.arrayContaining(MENU.map((ref) => `pos_${ref}`)));
         expect(names).not.toContain('pos_tickets');
         for (const ref of MENU) expect((await recordsOf(h, 'pos'))[ref]?.state).toBe('released');
+        // The shop goes on using the menu: its columns are held as before.
+        if (dialect === 'sqlite') expect(await heldTo(h)).toEqual(['number', 'number', undefined]);
 
         // The till's labels stay on the four tables, now the shop's to keep.
         const active = new Set((await overridesRepo(h.meta).listForConnection(h.connectionId, { status: 'active' })).map((o) => o.id));

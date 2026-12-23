@@ -35,6 +35,7 @@ import { readPlan } from './link.js';
 import { mirrorMember } from './mirror.js';
 import { dayText } from './moments.js';
 import { quantityTimes, type MembershipPlan } from './plans.js';
+import { handedPrice, statedLeadMs } from './price-move.js';
 import { DAY_MS } from './states.js';
 import { appOf, memberAddress, moneyText, sendOnce, type UkNoticeDeps } from './uk.js';
 
@@ -56,11 +57,11 @@ export async function usNoticesOn(meta: MetaDb, settings: Pick<MembershipSetting
   return (await businessCountry(meta).catch(() => null)) === 'US';
 }
 
-/** The first renewal on or after `from` and after `at`: when an accepted price is first charged. */
-export function acceptedFrom(membership: Pick<Membership, 'paidThrough' | 'renewsOn'>, plan: Pick<MembershipPlan, 'interval' | 'intervalCount'>, from: number, at: number): number | null {
+/** The first renewal on or after `from` and after `at`: when an accepted price is first charged. `lead`: how long before it the service must know. */
+export function acceptedFrom(membership: Pick<Membership, 'paidThrough' | 'renewsOn'>, plan: Pick<MembershipPlan, 'interval' | 'intervalCount'>, from: number, at: number, lead = 0): number | null {
   let renewal = membership.renewsOn ?? membership.paidThrough;
   if (renewal === null) return null;
-  for (let steps = 0; (renewal < from || renewal <= at) && steps < 400; steps++) renewal = addInterval(renewal, plan.interval, plan.intervalCount);
+  for (let steps = 0; (renewal < from || renewal <= at + lead) && steps < 400; steps++) renewal = addInterval(renewal, plan.interval, plan.intervalCount);
   return renewal;
 }
 
@@ -112,7 +113,7 @@ export async function acceptPrice(deps: ActionDeps, entry: MembershipEntry, memb
   if (offer === null || !['active', 'past_due', 'paused', 'trialing'].includes(membership.status)) return { ok: false, code: 'NOT_NOW', message: 'There is no new price to accept.' };
   const plan = await readPlan(deps, entry, membership, membership.planKey);
   if (plan === null || plan.amount !== offer.amount || plan.currency !== offer.currency) return { ok: false, code: 'NOT_NOW', message: 'This price has changed meanwhile. The business will write to you again.' };
-  const from = acceptedFrom(membership, plan, offer.movesFrom, at);
+  const from = acceptedFrom(membership, plan, offer.movesFrom, at, await statedLeadMs(deps, membership));
   if (from === null) return { ok: false, code: 'NOT_NOW', message: 'There is no new price to accept.' };
   if (!(await repo.acceptOffer(offer.id, at))) return { ok: false, code: 'NOT_NOW', message: 'There is no new price to accept.' };
   const moved = await repo.move(membership.id, membership.version, { priceMoveFrom: from }, at);
@@ -133,7 +134,8 @@ export async function sendUsPriceNotice(deps: UkNoticeDeps, entry: MembershipEnt
   const repo = membershipsRepo(deps.meta);
   if (await repo.noticeSent(membership.id, 'us-price', from)) return 'skip';
   const plan = await readPlan(deps, entry, membership, membership.planKey).catch(() => null);
-  if (plan === null || Number(plan.amount) <= Number(membership.priceAmount)) return 'skip';
+  const amount = (await handedPrice(deps.meta, membership))?.amount ?? plan?.amount;
+  if (amount === undefined || Number(amount) <= Number(membership.priceAmount)) return 'skip';
   const to = await memberAddress(deps, entry, membership);
   if (to === null) return 'skip';
   const app = await appOf(deps, entry, membership);
@@ -142,7 +144,7 @@ export async function sendUsPriceNotice(deps: UkNoticeDeps, entry: MembershipEnt
     const money = (sum: string) => moneyText(quantityTimes(sum, membership.quantity), membership.currency, locale);
     return {
       templateKey: MEMBERSHIP_PRICE_NOTICE_TEMPLATE_KEY,
-      vars: { appName: app.appName, ...priceNoticeLines(t, { amount: money(plan.amount), previous: money(membership.priceAmount), from: dayText(from, locale, app.zone), cancelBy: dayText(from - 1, locale, app.zone), page: app.page, reply: app.replyTo !== null, phone: app.phone }) },
+      vars: { appName: app.appName, ...priceNoticeLines(t, { amount: money(amount), previous: money(membership.priceAmount), from: dayText(from, locale, app.zone), cancelBy: dayText(from - 1, locale, app.zone), page: app.page, reply: app.replyTo !== null, phone: app.phone }) },
     };
   }, to, app.replyTo);
 }

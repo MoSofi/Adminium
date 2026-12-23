@@ -17,6 +17,7 @@ import {
   MEMBERSHIP_TABLE_WIDTH,
   membershipSlot,
   membershipsRepo,
+  paymentAttemptsRepo,
   usersRepo,
   type DsnCrypto,
   type MembershipStart,
@@ -124,6 +125,42 @@ for (const dialect of TEST_DIALECTS) {
       expect(await repo.movePeriod(kept.id, [], { state: 'void' })).toBe(false);
       expect(await repo.period(kept.id)).toMatchObject({ state: 'paid', recordedKey: 'p1' });
       expect(await repo.period(linked.id)).toMatchObject({ periodKey: '12', state: 'due', providerRef: null });
+    });
+
+    it('writes down what staff give back before the end, lists what is left of it, and takes a withdrawal a moment after', async () => {
+      const name = await table();
+      const repo = membershipsRepo(meta());
+      const made = await repo.start(start(name), 1_000);
+      if (!made.ok) throw new Error('refused');
+      const { id } = made.membership;
+      const paid = (await paymentAttemptsRepo(meta()).create({ provider: 'demo', mode: 'test', accountId: 'acct', payable: { kind: 'profile', connectionId: null, tableName: 'studio', rowKey: id }, payableLabel: 'P', amount: '30.00', currency: 'EUR', linkId: null, nonce: `end-${dialect.name}`, createdBy: null }, 1_000))!;
+      const period = await repo.addPeriod({ membershipId: id, kind: 'period', attemptId: paid.id, providerRef: 'in_end', periodKey: null, amount: '30.00', currency: 'EUR', startsAt: 1_000, endsAt: 9_000, state: 'paid' }, 1_000);
+      const plain = await repo.addPeriod({ membershipId: id, kind: 'period', attemptId: null, providerRef: 'in_desk', periodKey: null, amount: '30.00', currency: 'EUR', startsAt: 1_000, endsAt: 9_000, state: 'paid' }, 1_000);
+      expect(period.endRefund).toBeNull();
+      expect(await repo.setEndRefund(period.id, '20.00', 2_000)).toBe(true);
+      await repo.setEndRefund(plain.id, '5.00', 2_000);
+      // Written, and the end never came.
+      expect((await repo.endRefundsLeft(name.connectionId, 2_000)).length).toBe(0);
+      expect((await repo.endRefundsLeft(name.connectionId, 2_001)).map((one) => [one.membership.id, one.period.endRefund]).sort()).toEqual([[id, '20.00'], [id, '5.00']]);
+      expect(await repo.withdrawEnded(id, 'contract', 2_500)).toBeNull();
+      const now = (await repo.get(id))!;
+      expect(await repo.move(id, now.version, { status: 'ended' }, 3_000)).not.toBeNull();
+      expect(await repo.endRefundsLeft(name.connectionId, 9_999)).toEqual([]);
+      // What was written stands; only a charge taken online is followed.
+      expect(await repo.setEndRefund(period.id, null, 3_100)).toBe(false);
+      expect(await repo.addEndRefund(period.id, '1.00', 3_100)).toBe(false);
+      expect((await repo.endedCharges(name.connectionId, 3_000)).map((one) => [one.endedAt, one.period.id, one.period.endRefund])).toEqual([[3_000, period.id, '20.00']]);
+      expect(await repo.endedCharges(name.connectionId, 3_001)).toEqual([]);
+      // What was due at its service was closed by the end: a debit on its way then is asked about once the member withdrew.
+      const closed = await repo.addPeriod({ membershipId: id, kind: 'period', attemptId: null, providerRef: 'in_closed', periodKey: null, amount: '30.00', currency: 'EUR', startsAt: 1_000, endsAt: 9_000, state: 'void' }, 3_000);
+      expect(await repo.withdrawnSince(name.connectionId, 0)).toEqual([]);
+      expect(await repo.withdrawEnded(id, 'contract', 3_200)).toMatchObject({ status: 'ended', withdrawal: 'contract', endedAt: 3_000, withdrawnAt: 3_200 });
+      expect((await repo.withdrawnSince(name.connectionId, 0)).map((one) => one.id)).toEqual([id]);
+      await meta().db.updateTable('adminium_memberships').set({ withdrawnAt: 3_000 }).where('id', '=', id).execute();
+      expect(await repo.withdrawnSince(name.connectionId, 0), 'one that ended with the withdrawal asks for what is due alone').toEqual([]);
+      await meta().db.updateTable('adminium_memberships').set({ withdrawnAt: 3_200 }).where('id', '=', id).execute();
+      expect(closed.state).toBe('void');
+      expect(await repo.withdrawEnded(id, 'renewal', 3_300)).toBeNull();
     });
 
     it('makes a price once for its terms, and keeps the first of two', async () => {

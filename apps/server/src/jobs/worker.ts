@@ -25,6 +25,7 @@ import { hostname } from 'node:os';
 
 import { jobsRepo, JOB_BACKOFF_BASE_MS, JOB_LOCK_REFRESH_MS, type Job, type JobsRepo, type MetaDb } from '@adminium/meta';
 
+import { VisitorMap } from '../demo/per-visitor.js';
 import type { RealtimeHub } from '../realtime/hub.js';
 import type { JobHandlerContext, JobProgress, JobRegistry } from './registry.js';
 
@@ -101,8 +102,9 @@ export class JobWorker {
   private readonly held: (kind: string) => string | null;
   readonly workerId: string;
 
-  private readonly running = new Map<string, RunningJob>();
-  private readonly progressByJob = new Map<string, JobProgress>();
+  // A visitor's own in a public demo, whose copies may hold jobs of one id.
+  private readonly running = new VisitorMap<string, RunningJob>();
+  private readonly progressByJob = new VisitorMap<string, JobProgress>();
   private stopped = true;
   private pollTimer: NodeJS.Timeout | null = null;
 
@@ -189,6 +191,12 @@ export class JobWorker {
     }
     await Promise.all(batch);
     return batch.length;
+  }
+
+  /** When the next waiting job of this queue may run; null when none waits. */
+  async nextDue(): Promise<number | null> {
+    const row = await this.meta.db.selectFrom('adminium_jobs').select('runAt').where('status', '=', 'pending').orderBy('runAt').limit(1).executeTakeFirst();
+    return row === undefined ? null : Number(row.runAt);
   }
 
   // --- internals -----------------------------------------------------------------

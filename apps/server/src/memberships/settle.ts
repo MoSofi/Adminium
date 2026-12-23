@@ -17,7 +17,8 @@
  *      record job writes the app's payment row and moves the period row to
  *      paid, as for any payment. One that took another figure than the kept
  *      price is recorded as taken and flagged. One marked paid with no money
- *      is paid time, recorded nowhere, and flagged.
+ *      is paid time, recorded nowhere, and flagged. A member the app no
+ *      longer lets in is ended here before the first counts (`turned-away.ts`).
  *   4. MONEY. A charged period refunded in full (or its dispute lost) paid
  *      for nothing; one with an open dispute is flagged and still counts
  *      (`money.ts`). A plan of a fixed number of periods is told to end after
@@ -43,9 +44,11 @@ import { MEMBERSHIPS_SETTLE_JOB } from './settle-job.js';
 import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
 import { moneyStateOfAttempt } from './money.js';
 import { declinedResume } from './pause-rows.js';
+import { followMove, readMove } from './price-move.js';
 import { servedOut, type Served } from './served.js';
-import { moveFor, readProviderState, takesLook, type LookReason } from './states.js';
+import { isEnding, moveFor, readProviderState, takesLook, type LookReason } from './states.js';
 import { amountPlus, entryOf, quantityTimes } from './plans.js';
+import { endTurnedAway, tellTurnedAway, turnsAway } from './turned-away.js';
 
 export interface SettleDeps extends MirrorDeps {
   subscriptionFor: (key: string, mode: PaymentMode) => Promise<SubscriptionLookup>;
@@ -53,6 +56,8 @@ export interface SettleDeps extends MirrorDeps {
   now?: () => number;
   /** A paid charge of a membership withdrawn from: given back, or owed (`give-back.ts`). */
   withdrawnCharge?: (attemptId: string) => Promise<unknown>;
+  /** An app's name as staff know it. */
+  appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined;
 }
 
 export type SettleOutcome = { state: 'gone' | 'not-provider' | 'pending' | 'held' } | { state: 'settled'; status: Membership['status']; periods: number };
@@ -206,7 +211,8 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
   if (!lookup.ok) throw new ServiceAway(lookup.message);
   const service = lookup.provider;
 
-  // 1. Bind, by the sign-up's ref only.
+  // 1. Bind, by the sign-up's ref only. Asked again whether its member may join: the service's page stayed open whatever the team decided since.
+  let binding = membership.status === 'pending';
   if (membership.subscriptionRef === null) {
     if (membership.signupRef === null) return await done({ state: 'pending' as const });
     const signup = refOrThrow(await service.signupStatus(membership.signupRef));
@@ -235,6 +241,7 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     const bound = await moveWith(deps, membership, () => ({ subscriptionRef: signup.subscriptionRef, customerRef: signup.customerRef ?? membership!.customerRef }), now());
     if (bound === null) throw new Error('The membership moved while it was being bound.');
     membership = bound;
+    binding = true;
   }
 
   // 2. Check what the subscription still is.
@@ -244,11 +251,25 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     await flag(deps, membership, look, now());
     return await done({ state: 'held' as const });
   }
+  // Never paid for, and its member is no longer let in: stopped at the service, and ended here with nothing opened. What it took is written down below, and goes back.
+  if (await turnsAway(deps, entry, membership, now(), binding)) {
+    if (state.status !== 'ended') {
+      const cancelled = await service.cancel(membership.subscriptionRef!, { at: 'now' });
+      if (isProviderError(cancelled) && cancelled.code !== 'SUBSCRIPTION_ENDED') throw new ServiceAway(cancelled.providerMessage);
+      state = refOrThrow(await service.status(membership.subscriptionRef!));
+    }
+    membership = await endTurnedAway(deps, entry, membership, now());
+  }
   // A plan change booked for the renewal: the service holds the next plan's price already, and the old plan is in force until a period of the new one is paid.
   const booked = look === 'price' && membership.nextPlanKey !== null ? await repo.priceByRef(membership.provider!, membership.mode, state.priceRef) : null;
   const next = booked !== null && booked.connectionId === membership.connectionId && booked.appKey === membership.appKey && booked.planKey === membership.nextPlanKey ? booked : null;
   if (next !== null) look = null;
   let nextPaid = false;
+  // A moved price handed over ahead of its day: the old one is in force, and charged, until a period at the new one is paid (`price-move.ts`).
+  const reading = next === null && (look === null || look === 'price') ? await readMove(deps.meta, membership, state) : null;
+  if (reading !== null) look = null;
+  const moving = reading?.price ?? null;
+  const move = moving === null ? null : followMove(membership, moving);
 
   // 3. Its periods, oldest first.
   let cursor: string | null = null;
@@ -266,7 +287,9 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
       const asNext = next !== null && period.kind === 'period' && sameAmount(period.amount, quantityTimes(next.amount, membership.quantity));
       // A difference is the booked plan's, paid for the rest of a period of it; a period at the booked plan's amount is the change taking.
       const forPlan = asNext || (next !== null && period.kind === 'difference') ? next!.planKey : membership.planKey;
-      const written = await writePeriod(deps, entry, asNext ? { ...membership, priceAmount: next.amount } : membership, period, now(), forPlan);
+      const unit = asNext ? next.amount : moving !== null && move?.isNew(period) === true ? moving.amount : membership.priceAmount;
+      const written = await writePeriod(deps, entry, { ...membership, priceAmount: unit }, period, now(), forPlan);
+      move?.read(period, written.paidNow === true);
       if (asNext && written.paidNow === true) nextPaid = true;
       // An upgrade at once: its difference paid, the new plan is in force now.
       if (next !== null && period.kind === 'difference' && written.paidNow === true) nextPaid = true;
@@ -277,12 +300,14 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
     cursor = answer.cursor;
   }
 
+  if (membership.withdrawal === 'refused') await tellTurnedAway(deps, membership, processing || (await repo.periodsOf(membership.id)).some((one) => one.attemptId !== null));
+
   // 4. What each charged period's money became since: given back in full, disputed, or paid again.
   for (const kept of await repo.periodsOf(membership.id)) {
     if (kept.attemptId === null || (kept.state !== 'paid' && kept.state !== 'refunded' && kept.state !== 'disputed')) continue;
     const money = await moneyStateOfAttempt(deps.meta, kept.attemptId);
-    // Withdrawn from: a charge confirmed since, or one whose refund failed, is looked at again.
-    if (membership.withdrawal !== null && money === 'paid') await deps.withdrawnCharge?.(kept.attemptId);
+    // Withdrawn from, or ended by staff with a refund: a charge confirmed since, one whose refund failed, or one disputed is looked at again.
+    if ((membership.withdrawal !== null || membership.status === 'ended') && (money === 'paid' || money === 'disputed')) await deps.withdrawnCharge?.(kept.attemptId);
     if (money === null || money === kept.state) continue;
     // When the bank opened the dispute, as the payment half keeps it, for the panel.
     const opened = money === 'disputed' && kept.disputedAt === null ? ((await paymentAttemptsRepo(deps.meta).byId(kept.attemptId))?.dispute?.at ?? now()) : null;
@@ -319,9 +344,12 @@ export async function settleMembership(deps: SettleDeps, membershipId: string): 
       if (reading.status === 'paused' && current.pauseFrom !== null && current.pauseFrom > now()) reading = { ...reading, status: current.status };
       return {
         ...moveFor(current, reading, paidThrough, settings, now()),
+        // A cancel taken back at the service itself: the day of its notice goes with it, or a later cancel would end on it.
+        ...(current.noticeEnd !== null && isEnding(current) && current.endsOn === null && !isEnding({ status: reading.status, cancelAtPeriodEnd: reading.cancelAtPeriodEnd }) && reading.status !== 'ended' ? { noticeEnd: null } : {}),
         // The service charged the first period on another day than the one kept (a first charge moved in its dashboard, a rehearsal's): it starts when it was paid for.
         ...(current.startsAt !== null && firstPaid !== null && firstPaid < current.startsAt ? { startsAt: firstPaid } : {}),
-        ...(nextPaid && next !== null && current.nextPlanKey === next.planKey ? { planKey: next.planKey, priceId: next.id, priceRef: next.priceRef, priceAmount: next.amount, nextPlanKey: null } : {}),
+        ...(nextPaid && next !== null && current.nextPlanKey === next.planKey ? { planKey: next.planKey, priceId: next.id, priceRef: next.priceRef, priceAmount: next.amount, nextPlanKey: null, priceMoveFrom: null } : {}),
+        ...(move?.change(current) ?? {}),
         ...(look !== null && takesLook(current, look) ? { needsLook: true, needsLookReason: look } : {}),
       };
     },

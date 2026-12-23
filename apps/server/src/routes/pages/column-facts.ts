@@ -255,6 +255,8 @@ function blockFor(
       ...(label === undefined ? {} : { label }),
       ...(spec.fk === undefined || targetName === undefined ? {} : { fk: { ...spec.fk, label: targetName } }),
       ...(spec.fk === undefined ? addOnLinkFk(view, column.addOnLink) : {}),
+      // Holds one of the people who sign in here, by their id (an app's `staff`): picked and shown by name.
+      ...(column.staff === true && spec.fk === undefined ? { person: true } : {}),
       // The app's rule over the generator's guess from the column's name: the upload route stores what the rule says.
       ...(column.file === undefined ? {} : { file: fileBlockOf(column.file) }),
     };

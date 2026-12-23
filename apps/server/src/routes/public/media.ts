@@ -18,8 +18,11 @@
  * the row, the column and the file (`public-api/media-token.ts`); every
  * request for it checks them again: the key still live and the entry still
  * playing that column, the session still open (signing out, "end every
- * session" and its own end stop the film at its next piece), the file still
- * the one that row holds. An anonymous link (an open course, read by anyone)
+ * session" and its own end stop the film at its next piece), the row still
+ * one this session may read through the entry (a membership that ended, a ban,
+ * a lesson hidden or moved stop it too), the file still the one that row
+ * holds. The answer about the row is shared for two seconds
+ * (`brief-memory.ts`), and a store's own address lasts its few minutes. An anonymous link (an open course, read by anyone)
  * is never handed out, nor served, for an entry a person must sign in to.
  *
  * ── HOW THE BYTES GO ───────────────────────────────────────────────────────
@@ -121,7 +124,12 @@ export interface MediaRouteDeps {
    * The session still open on that key and still its person's, as the gate asks it of every request (its surface's
    * audience too, for the entry the film is in); kept alive by a film that plays (a link's and an account's slide).
    */
-  sessionAlive: (request: FastifyRequest, sessionId: string, key: ResolvedKey, resource: CompiledResource) => Promise<boolean>;
+  sessionAlive: (request: FastifyRequest, sessionId: string, key: ResolvedKey, resource: CompiledResource) => Promise<PublicSessionContext | null>;
+  /**
+   * The files a column of a row names now, read through the entry as this session (or, with none, as anyone) reads
+   * it: empty for a row it may not read any more. Asked of every piece a link plays.
+   */
+  namedNow: (request: FastifyRequest, ok: { key: ResolvedKey; session: PublicSessionContext | null }, at: { ref: string; rowId: string; column: string }) => Promise<readonly string[]>;
   /** How a mail's file is served: `preview`, `download`, or null while no row has it. */
   mailFileServed?: ((fileId: string) => Promise<'preview' | 'download' | null>) | undefined;
   /** The most seats a live key names as a classroom at this address. */
@@ -315,12 +323,16 @@ export function registerMedia(app: FastifyInstance, deps: MediaRouteDeps): void 
       // The entry as the key reads it now: still there, still playing that column.
       const resource = key.scope.byRef.get(claim.ref);
       if (resource === undefined || !(resource.media ?? []).includes(claim.column)) return none(reply);
+      let session: PublicSessionContext | null = null;
       if (claim.sessionId === null) {
         // An anonymous link, of an entry anyone could read when it was made: refused once a person must sign in to it.
         if (gatedEntry(resource)) return none(reply);
-      } else if (!(await deps.sessionAlive(request, claim.sessionId, key, resource))) {
-        return deps.fail(reply, 401, 'PUBLIC_MEDIA_SESSION_ENDED', 'This session has ended. Sign in again.');
+      } else {
+        session = await deps.sessionAlive(request, claim.sessionId, key, resource);
+        if (session === null) return deps.fail(reply, 401, 'PUBLIC_MEDIA_SESSION_ENDED', 'This session has ended. Sign in again.');
       }
+      // The row, asked again as the entry reads it for them now: a link never reaches further than its holder does.
+      if (!(await deps.namedNow(request, { key, session }, claim)).includes(claim.fileId)) return none(reply);
       const file = await files.findById(claim.fileId);
       if (
         file === null ||

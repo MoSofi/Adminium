@@ -275,7 +275,7 @@ export const payableCurrencySchema = z.union([
   z.object({ setting: settingRefSchema }).strict(),
 ]);
 
-/** Who sends the receipt of a payment: the app's own email, or Adminium's. Never both. */
+/** Who sends the receipt of a payment: the app's own email, or Adminium's, which also goes where the app's does not. Never both. */
 const receiptSchema = z.enum(['app', 'engine']);
 
 /** An invoice table built on the Invoices shape: the shape maps it; the app says only how its customers come back, and who sends the receipt. */

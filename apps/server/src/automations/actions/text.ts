@@ -65,7 +65,7 @@ import { maskPhone } from '../../sms/consent/redact.js';
 import { appTextName, textBusinessName } from '../../sms/text-name.js';
 import type { BusinessContact, TextPrepared, TextPrepareSkipReason, TextSendPath } from '../../sms/send/index.js';
 import { parseRelated } from '../related.js';
-import { sampleListsOfRun } from '../sample-rows.js';
+import { isSampleRun } from '../sample-rows.js';
 import { flattenNodes } from '../validate.js';
 import { personOf, recipientsFor, varsFor } from './email.js';
 import { ActionFailure, type ActionContext, type ActionResult, type ActionSource } from './types.js';
@@ -184,7 +184,7 @@ async function prepareStep(action: TextAction, ctx: ActionContext): Promise<{ re
   const source = ctx.source;
   if (source === null) throw new ActionFailure('This rule has no record to read a number from.');
   const template = await templateFor(action, ctx);
-  if ((await sampleListsOfRun(ctx)).length > 0) return { result: { log: ctx.text.textNotSent('this is a sample row'), skipped: true } };
+  if (await isSampleRun(ctx)) return { result: { log: ctx.text.textNotSent('this is a sample row'), skipped: true } };
   const texts = ctx.texts?.();
   if (texts === undefined) return { result: skipped(ctx, 'not-connected') };
   const [phone] = recipientsFor(action, ctx);

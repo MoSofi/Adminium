@@ -22,14 +22,14 @@
  * - a design whose words run past their part's limit is refused by the
  *   design check, on the code the guest typed;
  * - an order of a design snapshots it in the Customiser and locks its draft,
- *   and the order takes the next number, BR-2291;
+ *   and the order takes the studio's first number, BR-1001;
  * - "Something's wrong" finds its order only among the orders sent to the
  *   address it gives, and "Ask us for something" is taken.
  *
  * Without either checkout the suite is skipped, by name.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -48,11 +48,14 @@ const CUSTOMISER = 'customiser';
 const built = builtAddOn(CUSTOMISER);
 
 /** The Maker Shop checkout: its manifest and the sample files it ships. */
-function makerApp(): { manifest: Doc; files: Record<string, string> } | null {
+function makerApp(): { manifest: Doc; files: Record<string, string | Uint8Array> } | null {
   const root = process.env['ADMINIUM_MAKER_REPO'];
   if (root === undefined || root === '' || !existsSync(join(root, 'manifest.json'))) return null;
-  const files: Record<string, string> = {};
-  if (existsSync(join(root, 'seeds'))) for (const name of readdirSync(join(root, 'seeds'))) if (name.endsWith('.json')) files[`seeds/${name}`] = readFileSync(join(root, 'seeds', name), 'utf8');
+  const files: Record<string, string | Uint8Array> = {};
+  // The sample's pictures too: a row naming one the package does not hold is refused.
+  if (existsSync(join(root, 'seeds')))
+    for (const entry of readdirSync(join(root, 'seeds'), { recursive: true, withFileTypes: true }))
+      if (entry.isFile()) files[relative(root, join(entry.parentPath, entry.name)).split(sep).join('/')] = readFileSync(join(entry.parentPath, entry.name));
   return { manifest: JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8')) as Doc, files };
 }
 const maker = makerApp();
@@ -236,14 +239,15 @@ describe.each(LEGS)('Maker Shop, reworked, installed with the built Customiser â
     expect(error.params).toMatchObject({ child: 'order_lines', index: 0, column: 'design_code', reason: 'too-long', part: 'words' });
   });
 
-  it.skipIf(!runs)('an order of a design snapshots it and locks its draft, under the next number, BR-2291', async () => {
+  it.skipIf(!runs)('an order of a design snapshots it and locks its draft, under the studio\'s first number, BR-1001', async () => {
     const design = await saveDesign('Harbour Lights', false);
     const placed = await create(CREATE, await order([await line('coast-wal', 1, { design_code: design.code })], { client_key: 'maker-install-test-order-0001' }));
     expect(placed.statusCode, placed.body).toBe(201);
     const row = await one(`SELECT number, number_code, total FROM maker_orders WHERE number_seq IS NOT NULL ORDER BY id DESC`);
-    expect(row['number']).toBe('BR-2291');
+    // The first number the install wrote: the sample fills only what the settings hold nothing in.
+    expect(row['number']).toBe('BR-1001');
     // The number as a person types it, worked out on the number the order took.
-    expect(row['number_code']).toBe('BR2291');
+    expect(row['number_code']).toBe('BR1001');
     expect(Number(row['total'])).toBe(37.95);
     const versions = await h.rows(`SELECT version, receipt_id FROM customiser_design_versions WHERE design_id = ${String(design.id)}`);
     expect(versions.map((v) => Number(v['version']))).toEqual([1]);
@@ -259,9 +263,9 @@ describe.each(LEGS)('Maker Shop, reworked, installed with the built Customiser â
     expect(await one(`SELECT ref, order_id FROM maker_problem_reports ORDER BY id DESC`)).toMatchObject({ ref: 'FIX-0001' });
     expect(Number((await one(`SELECT order_id FROM maker_problem_reports ORDER BY id DESC`))['order_id'])).toBe(await id(`SELECT id FROM maker_orders WHERE number = 'BR-2287'`));
     // An order placed here a moment ago is found by the number it took, typed as the guest types it.
-    const ours = await report(EMAIL, 'br-2291', 'maker-install-test-problem-0003');
+    const ours = await report(EMAIL, 'br-1001', 'maker-install-test-problem-0003');
     expect(ours.statusCode, ours.body).toBe(201);
-    expect(Number((await one(`SELECT order_id FROM maker_problem_reports ORDER BY id DESC`))['order_id'])).toBe(await id(`SELECT id FROM maker_orders WHERE number = 'BR-2291'`));
+    expect(Number((await one(`SELECT order_id FROM maker_problem_reports ORDER BY id DESC`))['order_id'])).toBe(await id(`SELECT id FROM maker_orders WHERE number = 'BR-1001'`));
     const someoneElses = await report('stranger@example.com', 'BR-2287', 'maker-install-test-problem-0002');
     expect(someoneElses.statusCode, someoneElses.body).toBeGreaterThanOrEqual(400);
     expect((someoneElses.json() as { error: { params: Doc } }).error.params).toMatchObject({ column: 'order_ref', reason: 'unknown' });

@@ -1,6 +1,6 @@
 {
   "name": "@adminium/server",
-  "version": "0.4.10",
+  "version": "0.4.12",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -104,6 +104,9 @@
     "@fastify/static": "^11.0.0",
     "@fastify/swagger": "^9.9.5",
     "@fastify/websocket": "^11.3.8",
+    "@jsquash/jpeg": "1.6.0",
+    "@jsquash/png": "3.1.1",
+    "@jsquash/webp": "1.5.0",
     "argon2": "^0.45.2",
     "better-sqlite3": "^13.2.0",
     "croner": "^11.0.1",

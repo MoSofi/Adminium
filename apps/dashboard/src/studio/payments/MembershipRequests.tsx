@@ -57,9 +57,16 @@ function DecideDialog({ deciding, onClose }: { deciding: Deciding; onClose: () =
         title:
           mode === 'refuse'
             ? t('studio:payments.memberships.requests.refusedDone', 'Refused. The member is mailed why, and the ordinary end stands.')
-            : answer.refunded === false
-              ? t('studio:payments.memberships.requests.acceptedNoRefund', 'Accepted. The refund did not go through: refund the period by hand.')
-              : t('studio:payments.memberships.requests.acceptedDone', 'Accepted. The member is mailed the decision.'),
+            : answer.owed !== undefined
+              ? t('studio:payments.memberships.requests.acceptedOwed', 'Accepted. A refund of {amount} is owed to the member: the payment service did not pay it out.', { amount: money(answer.owed.amount) })
+              : answer.disputed !== undefined
+                ? t('studio:payments.memberships.requests.acceptedDisputed', 'Accepted. A refund of {amount} is owed, and the payment is disputed. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.', { amount: money(answer.disputed) })
+              : answer.refunded === false
+                ? t('studio:payments.memberships.requests.acceptedNothingLeft', 'Accepted. Nothing more was refunded: what was paid was given back already.')
+                : answer.amount !== undefined
+                  ? t('studio:payments.memberships.requests.acceptedRefund', 'Accepted. {amount} is on its way back, and the member is mailed the decision.', { amount: money(answer.amount) })
+                  : t('studio:payments.memberships.requests.acceptedDone', 'Accepted. The member is mailed the decision.'),
+        ...(answer.owed?.reason == null ? {} : { description: t('studio:payments.activity.flag.serviceSaid', 'The payment service said: “{reason}”', { reason: answer.owed.reason }) }),
       });
       await client.invalidateQueries({ queryKey: MEMBERSHIPS_QUERY_KEY });
       onClose();

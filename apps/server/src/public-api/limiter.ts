@@ -96,6 +96,10 @@
  * resource with no `rate` — every scope that predates this feature — keeps the
  * class limits above exactly as they were.
  *
+ * An app's own entry is read 60 times a minute where its author names no rate.
+ * A person signed in at `verified` reads it at {@link SIGNED_IN_READS_A_MINUTE}
+ * instead; a number the author names, 60 too, is kept for everybody.
+ *
  * The flood guard still runs first and still caps one address at 450 a
  * minute, and the core `public` bucket caps it at 600 (`plugins/core.ts`):
  * an endpoint's "5,000 a minute" is reachable by a server key's fleet, never
@@ -119,6 +123,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { hasVisitorReach, type PublicKeyKind } from './keys.js';
 import { isIPv4, isIPv6 } from 'node:net';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** Fixed-window counters. */
 export const PUBLIC_LIMITS = {
@@ -167,6 +172,21 @@ export const PUBLIC_LIMITS = {
 } as const;
 
 export type PublicLimit = keyof typeof PUBLIC_LIMITS;
+
+/**
+ * What a signed-in person reads of one list of an app a minute. Somebody
+ * reading a community or a course opens one list again and again (each page,
+ * each filter, each return to it), where a stranger looks once. It costs no
+ * more than before: the person is still held to their share of the key over
+ * all lists together ({@link PUBLIC_KEY_SHARES}).
+ */
+export const SIGNED_IN_READS_A_MINUTE = 120;
+
+/** An entry's own limit for this request: a signed-in person's reads of an app's list whose author named no rate are given the higher one. */
+export function readRateFor(rate: { max: number; windowMs: number; usual?: true | undefined } | null, on: { limit: PublicLimit; app: boolean; verified: boolean }): { max: number; windowMs: number } | null {
+  if (rate === null || rate.usual !== true || on.limit !== 'public-read' || !on.app || !on.verified) return rate;
+  return { max: Math.max(rate.max, SIGNED_IN_READS_A_MINUTE), windowMs: rate.windowMs };
+}
 
 /**
  * The count before the key is resolved: every request, any class, per address.
@@ -544,8 +564,8 @@ export function createPublicRateLimiter(now: () => number = Date.now, scale = 1)
    * can be far more numerous (key × ref × visitor) and live up to an hour. A
    * sweep of one never scans the other.
    */
-  const windows = new Map<string, Window>();
-  const endpointWindows = new Map<string, Window>();
+  const windows = new VisitorMap<string, Window>();
+  const endpointWindows = new VisitorMap<string, Window>();
   const lastSweep = new WeakMap<Map<string, Window>, number>();
 
   const sweep = (map: Map<string, Window>, at: number): void => {
@@ -620,7 +640,7 @@ export function createPublicRateLimiter(now: () => number = Date.now, scale = 1)
     [`${PUBLIC_GUESS_RUNGS[rung]}|pubkey:${keyId}`, PUBLIC_CODE_GUESSES.key],
   ];
   /** Codes that worked, by key, visitor and the code as typed: a window of an hour each, kept apart from every count. */
-  const known = new Map<string, Window>();
+  const known = new VisitorMap<string, Window>();
   const knownSecret = randomBytes(32);
   const knownKey = (keyId: string, ip: string, code: string): string => knownCodeKey(knownSecret, keyId, ip, code);
   const isKnown = (keyId: string, ip: string, code: string): boolean => {

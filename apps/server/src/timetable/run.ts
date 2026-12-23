@@ -40,7 +40,7 @@ import { connectionTenantConfig, timetableRunsRepo } from '@adminium/meta';
 import { sql } from 'kysely';
 import { z } from 'zod';
 
-import { listRuleMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
+import { listMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
 import type { ConnectionManager } from '../connections/manager.js';
 import { afterRecordWrite, lettingGoFiles, type RecordWriteEvent } from '../crud/after-record-write.js';
 import { isUniqueViolation } from '../crud/decided-columns.js';
@@ -58,6 +58,7 @@ import { announceEffects } from '../states/effects.js';
 import { overlapping, resourcesOf } from './clash.js';
 import { isClosed, isOpenRow, keyColumn, planTimetable, readFacts, refreshedCopies, refreshOf, timetableTables, timetableTarget, type TimetableFacts, type TimetableStep, type TimetableTarget } from './plan.js';
 import { emptyValue, holdsSame, isHeld, isYes } from './rule.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 export const TIMETABLE_JOB_KIND = 'app.timetable';
 export const TIMETABLE_SCHEDULE_NAME = 'app-timetable';
@@ -252,10 +253,26 @@ async function makeRow(deps: TimetableDeps, target: TimetableTarget, step: Extra
   const slotKey = slots.primaryKey[0]!;
   // A column that is never empty is left to its default where the slot says nothing.
   const values = Object.fromEntries(Object.entries({ ...step.values, [rule.slots.link]: step.slot[slotKey] }).filter(([column, value]) => value !== null || table.columns.get(column)?.nullable !== false));
-  const row = await deps.writes.create({ target: writeTarget(target), values, context: contextOf(), announce: async (made) => announce(deps, target, table, 'create', null, made) });
-  // A row of a sample slot is the sample's: it goes when the sample goes, and never keeps its slot from going.
-  const lists = await sampleListsNaming(deps.meta, target.db, target.connectionId, slots, { [slotKey]: step.slot[slotKey] });
-  if (lists.length > 0) await listRuleMadeRow(deps.meta, target, { [keyColumn(table)]: row[keyColumn(table)] }, lists, Date.now());
+  await deps.writes.create({
+    target: writeTarget(target),
+    values,
+    context: contextOf(),
+    announce: async (made) => {
+      await listOfSlot(deps, target, table, made, slots, step.slot);
+      await announce(deps, target, table, 'create', null, made);
+    },
+  });
+}
+
+/** A row of a sample slot is the sample's: it goes when the sample goes, and never keeps its slot from going. Entered before anybody hears of it. */
+async function listOfSlot(deps: TimetableDeps, target: TimetableTarget, table: ResolvedTable, made: Row, slots: ResolvedTable, slot: Row): Promise<void> {
+  const from = { table: slots, pk: { [slots.primaryKey[0]!]: slot[slots.primaryKey[0]!] } };
+  try {
+    const lists = await sampleListsNaming(deps.meta, target.db, target.connectionId, slots, from.pk);
+    if (lists.length > 0) await listMadeRow(deps.meta, { ...target, table }, { [keyColumn(table)]: made[keyColumn(table)] }, lists, Date.now(), [from]);
+  } catch (error) {
+    deps.log?.warn({ connectionId: target.connectionId, table: table.id, err: error }, 'timetable: a row of a sample slot could not be entered as sample data');
+  }
 }
 
 /** Whether the row was still there to change, as it was planned. */
@@ -419,9 +436,15 @@ async function writeRefusals(deps: TimetableDeps, target: TimetableTarget, facts
   for (const one of wanted.values()) {
     const values: Row = { [spec.link]: one.slot[slotKey], [spec.day]: one.day, [spec.reason]: one.reason, ...(spec.detail === undefined ? {} : { [spec.detail]: cut(one.detail) }) };
     await attempt(async () => {
-      const made = await deps.writes.create({ target: writeTarget(target, table), values, context: contextOf(), announce: async (row) => announce(deps, target, table, 'create', null, row) });
-      const lists = await sampleListsNaming(deps.meta, db, target.connectionId, target.view.table(rule.slots.table), { [slotKey]: one.slot[slotKey] });
-      if (lists.length > 0) await listRuleMadeRow(deps.meta, { ...target, table }, { [table.primaryKey[0]!]: made[table.primaryKey[0]!] }, lists, Date.now());
+      await deps.writes.create({
+        target: writeTarget(target, table),
+        values,
+        context: contextOf(),
+        announce: async (row) => {
+          await listOfSlot(deps, target, table, row, target.view.table(rule.slots.table), one.slot);
+          await announce(deps, target, table, 'create', null, row);
+        },
+      });
     });
   }
 }
@@ -563,7 +586,7 @@ export interface TimetableWatch {
  */
 export function createTimetableWatch(deps: Pick<TimetableDeps, 'meta' | 'manager' | 'viewFor'> & { enqueue: Enqueue; warn?: ((fields: Record<string, unknown>, message: string) => void) | undefined }): TimetableWatch {
   /** One ask in flight a connection, and at most one more behind it: a bulk change of two hundred rows is two marks, not two hundred. */
-  const asking = new Map<string, { now: Promise<void>; next: Promise<void> | null }>();
+  const asking = new VisitorMap<string, { now: Promise<void>; next: Promise<void> | null }>();
   const askOnce = async (connectionId: string): Promise<void> => {
     await timetableRunsRepo(deps.meta).ask(connectionId);
     await deps.enqueue(jobOf(connectionId));

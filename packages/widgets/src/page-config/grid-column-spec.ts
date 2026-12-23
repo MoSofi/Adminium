@@ -374,6 +374,12 @@ export const gridColumnSpecSchema = z.object({
    */
   list: z.boolean().optional(),
   /**
+   * The column holds a person who signs in here, by their id: a form offers
+   * people by name, a list shows the name. Put there by the server's live
+   * facts; no database link stands behind it.
+   */
+  person: z.boolean().optional(),
+  /**
    * A widget from the project folder draws this column's cells:
    * `project.<file name>` for a `widgets/<file name>.tsx` of kind
    * `cell`. Absent on every generated page.

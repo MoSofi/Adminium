@@ -102,7 +102,9 @@ export default {
     "translationsManage": "Edit, import and export translations",
     "translationsAi": "Fill translations with AI",
     "reviewsDelete": "Delete reviews for good",
-    "aiMake": "Make content with AI"
+    "aiMake": "Make content with AI",
+    "booksRead": "See what goes to the books",
+    "booksManage": "Match, send and leave out what goes to the books"
   },
   "rename": {
     "failed": "Could not rename the role",

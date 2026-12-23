@@ -177,6 +177,8 @@ export const publicConfigReply = z.object({
          * unused; a school may hold its devices to less.
          */
         remember: z.object({ days: z.number().int(), idleDays: z.number().int() }).optional(),
+        /** What a person may answer as they delete their details: `DELETE /public/account` takes one of these names, and is refused without. */
+        forgetChoices: z.array(z.string()).optional(),
       })
       .nullable(),
     /**
@@ -247,6 +249,8 @@ export const publicConfigReply = z.object({
         unlock: z.literal(true).optional(),
         /** Image columns any visitor may see, at `/public/pictures`. */
         pictures: z.array(z.string()).optional(),
+        /** Picture columns only signed-in people see: ask `POST /public/picture-links/:ref` for their addresses. */
+        memberPictures: z.array(z.string()).optional(),
         /** File columns of product assets any visitor's browser may load, at `/public/assets`. */
         assets: z.array(z.string()).optional(),
         /** Answers on every customer surface, a closed one too (the app's legal pages, "Cancel a contract"). */
@@ -352,6 +356,12 @@ export const publicErrorReply = z.object({
 });
 
 export type PublicErrorReply = z.infer<typeof publicErrorReply>;
+
+/**
+ * `DELETE /public/account`: what becomes of what the person made, by one of the names the config lists
+ * (`claim.forgetChoices`). No body where the app asks nothing.
+ */
+export const publicForgetBody = z.object({ choice: z.string().min(1).max(32).optional() }).strict().nullish();
 
 /** `POST /public/records/:ref` and `PATCH …/:id` — writes. */
 export const publicWriteBody = z.object({
@@ -632,6 +642,11 @@ export const PUBLIC_ERROR_CODES = [
    * would otherwise take.
    */
   'PUBLIC_CLAIM_LEVEL',
+  /**
+   * Deleting one's details asks what becomes of what one made (400): `params.choices` names the answers, and nothing
+   * was changed.
+   */
+  'PUBLIC_FORGET_CHOICE',
   /** A signed-in person already holds as many open rows here as the endpoint allows (409). */
   'PUBLIC_LIMIT_REACHED',
   /** The app has switched this off in its settings (online booking, new patients online) (403). */
@@ -647,7 +662,8 @@ export const PUBLIC_ERROR_CODES = [
    * `service-away`): `params.reason` is `way-off`, `quantity`, `trial-used`,
    * `already-a-member`, `service-away`, `not-now`, `not-supported`,
    * `same-plan`, `not-an-upgrade`, `pauses-used` (no pause left this year, from
-   * 0.4.9) or `right-ended` (a recorded plan's right of
+   * 0.4.9), `not-admitted` (the app has not let this person join: never
+   * why, from 0.4.13) or `right-ended` (a recorded plan's right of
    * withdrawal ended at first access, from 0.4.0-rc.17), or, with 403,
    * `not-payer` (somebody else pays for it, a guardian: only they change it,
    * from 0.4.9). Never more.

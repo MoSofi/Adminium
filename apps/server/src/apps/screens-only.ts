@@ -217,6 +217,21 @@ const CALENDAR_ROUTES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * A row's status link, from the app's own screens. Each route asks the
+ * person's rights on that row and on all its page shows (`routes/status-links`);
+ * noting an answer for somebody asks for its own right (`routes/status-answers`).
+ */
+const STATUS_LINK_ROUTES: ReadonlySet<string> = new Set([
+  'GET /status-links/pages',
+  'POST /status-links',
+  'POST /status-links/renew',
+  'POST /status-links/end',
+  'GET /status-links/copies',
+  'GET /status-answers',
+  'POST /status-answers',
+]);
+
+/**
  * The leave door, from the app's own screens. Each route answers only for the
  * person asking, or for the people `decidersOf` names them for (`routes/leave`).
  */
@@ -417,6 +432,7 @@ export function allowedForScreensOnly(
   if (PAYMENT_ROUTES.has(`${method} ${rest}`)) return true;
   if (ACCOUNT_ROUTES.has(`${method} ${rest}`)) return true;
   if (CALENDAR_ROUTES.has(`${method} ${rest}`)) return true;
+  if (STATUS_LINK_ROUTES.has(`${method} ${rest}`)) return true;
   if (LEAVE_ROUTES.has(`${method} ${rest}`)) return true;
   const connectionId = (params as { connectionId?: unknown } | null)?.connectionId;
   if (DESK_ROUTES.has(`${method} ${rest}`) && typeof connectionId === 'string' && connections.has(connectionId)) return true;

@@ -38,12 +38,13 @@ roles. Each column named must be one of the table's.
 An app's entry is cut to it when it is written, and again whenever the add-on is installed,
 updated, connected or switched back on. Whatever is cut is named: in the install check, and in the
 reply as `narrowed` with `skipped: "ceiling"`, or `skipped: "not-offered"` for a table given to no
-app. A grant on such a table always carries its column lists. The key is read with any read; a
+app. `skipped: "no-people"` is an entry held to the person's own rows of a table that does not say whose
+its rows are. A grant on such a table always carries its column lists. The key is read with any read; a
 link to another row only when `readable` lists it, as with every read limit.
 
 **A release that widens `appGrants` asks first.** When an add-on's new version would let an app's
-role hold more of its tables than the running version did (an action, a column, or every column
-where before it was some), the update's check lists each such grant (`roleTables`: the app, the
+role hold more of its tables than the running version did (an action, a column, every column
+where before it was some, or more rows, said as `(rows)`), the update's check lists each such grant (`roleTables`: the app, the
 role, the table and what is new), and the update is refused with 422 `ROLE_TABLES_WIDER` until it
 is sent with `"roleTables": true`. Both doors take it: `POST /add-ons/{key}/update` and the old
 `POST /add-ons/{key}/upgrade`. An app's install or update that brings such a release along asks the

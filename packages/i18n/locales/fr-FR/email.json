@@ -1479,8 +1479,14 @@
     "heading": "Votre abonnement prend fin le {endsOn}",
     "ends": "Votre abonnement est résilié. Il prend fin le {endsOn}, et plus rien n’est facturé ensuite.",
     "refund": "Nous vous remboursons {refund}, par le moyen de paiement utilisé.",
+    "refundOwed": "Nous vous devons un remboursement de {refund}. Il n’a pas encore pu être versé : nous veillons à ce que vous le receviez.",
+    "refundChanged": "Le remboursement annoncé a changé, car une partie de votre paiement a été remboursée entre-temps. Ce jour-là, nous vous remboursons {refund}, par le moyen de paiement utilisé.",
+    "refundNone": "Le remboursement annoncé a changé : votre paiement a été remboursé entre-temps, donc plus rien n’est remboursé ce jour-là.",
     "notice": "Conservez cet e-mail pour vos archives.",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundBank": "Votre paiement fait l’objet d’un litige auprès de votre banque. Votre remboursement de {refund} attend la décision de la banque : si la banque ne vous rend pas l’argent, nous le faisons.",
+    "withdrew": "Nous avons bien reçu votre rétractation. Votre abonnement avait déjà pris fin le {endsOn}.",
+    "refundNothing": "Rien de plus ne vous est remboursé."
   },
   "membershipTrialReminder": {
     "name": "Rappel : fin de l’essai",
@@ -1544,7 +1550,8 @@
     "refused": "Nous n’avons pas pu accepter le motif grave que vous avez indiqué lors de votre résiliation du {receivedAt}.",
     "ordinary": "Votre résiliation est maintenue comme résiliation ordinaire : votre abonnement prend fin le {endsOn}.",
     "note": "Motif : {note}",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundThen": "Ce jour-là, nous vous remboursons {refund}, par le moyen de paiement utilisé."
   },
   "membershipFormEnding": {
     "name": "Abonnement bientôt terminé",

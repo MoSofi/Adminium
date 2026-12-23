@@ -164,6 +164,8 @@ export function createHookRunner(deps: HookRunnerDeps): RecordHooks {
         !(timing === 'after' && context.origin === 'import' && hook.definition.onImport !== true),
     );
     if (candidates.length === 0) return { key: '', hooks: [] };
+    // An answer given on a status page is kept as it was given: no code changes it on the way.
+    if (timing === 'before' && context.answersDoor === true) return { key: '', hooks: [] };
     // A private table's rows are handed to no code: a hook is the owner's, not one of the two people a row belongs to.
     if (closedToOthers(target.table.table as { private?: true; readLog?: unknown } | undefined)) return { key: '', hooks: [] };
     const key = await deps.keyOf(target.connectionId);
@@ -176,7 +178,7 @@ export function createHookRunner(deps: HookRunnerDeps): RecordHooks {
 
   function childContext(context: WriteContext): WriteContext {
     // What a door proved, it proved for its own save: a write project code makes carries none of it.
-    const { adjust: _proved, ...rest } = context;
+    const { adjust: _proved, answersDoor: _door, ...rest } = context;
     return { ...rest, origin: 'hook', hops: context.hops + 1 };
   }
 

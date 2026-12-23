@@ -24,7 +24,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import type { Row } from '../src/crud/mask.js';
-import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, withdrawalEnded, withdrawalRefund } from '../src/memberships/actions.js';
+import { cancelAtEnd, cancelTakesAt, changePlan, manageCard, previewUpgrade, servicePrice, undoCancel, withdraw, withdrawalEnded, withdrawalRefund } from '../src/memberships/actions.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
 import { claimMembershipEvent, SIGNUP_DECLINES_TO_END } from '../src/memberships/events.js';
 import { settleMembership } from '../src/memberships/settle.js';
@@ -301,14 +301,7 @@ for (const engine of META_ENGINES) {
     it('books a change for the renewal, and takes it once a period of the new plan is paid', async () => {
       const member = await paid();
       const yearly = plan({ key: '8', name: 'Gold', amount: '45.00' });
-      const provider = createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' });
-      const priceRefOf = async (next: MembershipPlan) => {
-        const terms = { connectionId, appKey: 'studio', provider: 'demo', mode: 'test' as const, productKey: 'studio:memberships', planKey: next.key, amount: next.amount, currency: next.currency, period: next.interval, periodCount: next.intervalCount, maxCycles: null };
-        const made = await provider.ensurePrice({ productKey: terms.productKey, planKey: next.key, name: next.name, amount: next.amount, currency: next.currency, interval: next.interval, intervalCount: next.intervalCount, maxCycles: null, idempotencyKey: `p-${next.key}` });
-        if (!made.ok) return null;
-        return (await repo().keepPrice(terms, made, clock)).priceRef;
-      };
-      const change = (when: 'renewal' | 'now', at: typeof member) => changePlan(deps(), mapping, at, { plan: yearly, current: plan(), settings, when, returnUrl: 'https://studio.example.test/membership', priceRefOf });
+      const change = (when: 'renewal' | 'now', at: typeof member) => changePlan(deps(), mapping, at, { plan: yearly, current: plan(), settings, when, returnUrl: 'https://studio.example.test/membership' });
       // At once is an upgrade only while upgrades at once are on.
       expect(await change('now', member)).toMatchObject({ ok: false, code: 'NOT_AN_UPGRADE' });
       expect(await change('renewal', member)).toMatchObject({ ok: true });
@@ -329,26 +322,37 @@ for (const engine of META_ENGINES) {
     it("previews an upgrade at once with the service's own figure, and changes nothing", async () => {
       const member = await paid();
       const gold = plan({ key: '8', name: 'Gold', amount: '45.00' });
-      const provider = createDemoSubscriptionProvider({ http: backend.http, credentials, mode: 'test' });
-      const priceRefOf = async (next: MembershipPlan) => {
-        const made = await provider.ensurePrice({ productKey: 'studio:memberships', planKey: next.key, name: next.name, amount: next.amount, currency: next.currency, interval: next.interval, intervalCount: next.intervalCount, maxCycles: null, idempotencyKey: `p-${next.key}` });
-        return made.ok ? made.priceRef : null;
-      };
-      expect(await previewUpgrade(deps(), member, { plan: gold, current: plan(), settings, priceRefOf })).toMatchObject({ ok: false, code: 'NOT_AN_UPGRADE' });
-      const told = await previewUpgrade(deps(), member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true }, priceRefOf });
+      expect(await previewUpgrade(deps(), mapping, member, { plan: gold, current: plan(), settings })).toMatchObject({ ok: false, code: 'NOT_AN_UPGRADE' });
+      const told = await previewUpgrade(deps(), mapping, member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true } });
       expect(told).toMatchObject({ ok: true, currency: 'EUR', then: '45.00' });
       if (!told.ok) throw new Error('refused');
       expect(Number(told.amount)).toBeGreaterThan(0);
       expect(Number(told.amount)).toBeLessThanOrEqual(15);
       expect(told.until).toBeGreaterThan(clock);
+      // Nothing is made at the service to say it: with no price kept there the sum is the engine's, with one it is the service's own.
+      const calls: string[] = [];
+      const watched = () => ({
+        ...deps(),
+        subscriptionFor: async (key: string, mode: PaymentMode) => {
+          const found = await subscriptionFor(key, mode);
+          if (!found.ok) return found;
+          const { ensurePrice, previewChange } = found.provider;
+          return { ...found, provider: { ...found.provider, ensurePrice: async (input: Parameters<typeof ensurePrice>[0]) => (calls.push('ensurePrice'), await ensurePrice(input)), previewChange: async (ref: string, input: Parameters<typeof previewChange>[1]) => (calls.push('previewChange'), await previewChange(ref, input)) } };
+        },
+      });
+      expect(await previewUpgrade(watched(), mapping, member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true } })).toEqual(told);
+      expect(calls).toEqual([]);
+      expect(await servicePrice(deps(), member, mapping, gold)).toMatchObject({ amount: '45.00' });
+      expect(await previewUpgrade(watched(), mapping, member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true } })).toEqual(told);
+      expect(calls).toEqual(['previewChange']);
       // A service that cannot be asked: no figure, never a guess.
       away = true;
-      expect(await previewUpgrade(deps(), member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true }, priceRefOf })).toMatchObject({ ok: false, code: 'SERVICE_AWAY' });
+      expect(await previewUpgrade(deps(), mapping, member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true } })).toMatchObject({ ok: false, code: 'SERVICE_AWAY' });
       away = false;
       expect(await repo().get(member.id)).toMatchObject({ planKey: '7', nextPlanKey: null, version: member.version });
       // A service that changes the price from the next period only is never asked for an upgrade at once.
       nextOnly = true;
-      expect(await previewUpgrade(deps(), member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true }, priceRefOf })).toMatchObject({ ok: false, code: 'NOT_AN_UPGRADE' });
+      expect(await previewUpgrade(deps(), mapping, member, { plan: gold, current: plan(), settings: { upgradesAtOnce: true } })).toMatchObject({ ok: false, code: 'NOT_AN_UPGRADE' });
     });
 
     it('never sends a member to a page on a host the provider did not declare', async () => {
@@ -391,14 +395,14 @@ for (const engine of META_ENGINES) {
         return true;
       };
       clock += 3 * DAY_MS;
-      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!)).toEqual({ ok: true });
+      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(member.id))!)).toMatchObject({ ok: true });
       const [period] = await repo().periodsOf(member.id);
       expect(asked).toEqual([[period!.attemptId!, '30.00']]);
       // An upgrade's difference paid within the period is given back with it.
       const again = await paid();
       const difference = await repo().addPeriod({ membershipId: again.id, kind: 'difference', attemptId: (await repo().periodsOf(again.id))[0]!.attemptId, providerRef: null, periodKey: null, amount: '7.50', currency: 'EUR', startsAt: clock, endsAt: clock + 10 * DAY_MS, state: 'paid' }, clock);
       asked.length = 0;
-      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(again.id))!)).toEqual({ ok: true });
+      expect(await withdraw({ ...deps(), refund }, mapping, (await repo().get(again.id))!)).toMatchObject({ ok: true });
       expect(asked).toContainEqual([difference.attemptId!, '7.50']);
       expect(asked).toHaveLength(2);
       expect(await repo().get(member.id)).toMatchObject({ status: 'ended', live: false });
@@ -432,7 +436,7 @@ for (const engine of META_ENGINES) {
       const unopened = await early();
       clock += 3 * DAY_MS;
       expect(withdrawalEnded(unopened, { recorded: true })).toBe(false);
-      expect(await withdraw({ ...deps(), refund }, sells, (await repo().get(unopened.id))!)).toEqual({ ok: true });
+      expect(await withdraw({ ...deps(), refund }, sells, (await repo().get(unopened.id))!)).toMatchObject({ ok: true });
       expect(asked.map(([, amount]) => amount)).toEqual(['30.00']);
 
       // Opened once: stamped once, never moved again; the right has ended.
@@ -448,7 +452,7 @@ for (const engine of META_ENGINES) {
 
       // The same membership on a plan that sells live teaching keeps D29: the unused part, by the day.
       kinds.set('7', 'live');
-      expect(await withdraw({ ...deps(), refund }, sells, (await repo().get(opened.id))!)).toEqual({ ok: true });
+      expect(await withdraw({ ...deps(), refund }, sells, (await repo().get(opened.id))!)).toMatchObject({ ok: true });
       expect(asked).toHaveLength(1);
       expect(Number(asked[0]![1])).toBeGreaterThan(25);
       expect(Number(asked[0]![1])).toBeLessThan(30);

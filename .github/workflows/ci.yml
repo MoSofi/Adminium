@@ -129,6 +129,11 @@ jobs:
       - name: Check no provider mark is written in the possessive
         run: pnpm run check-mark-possessives
 
+      # A manifest word names the version that first reads it. A release cut
+      # under a lower number would refuse every manifest that uses the word.
+      - name: Check the release is not older than the words it reads
+        run: pnpm run check-version-floors
+
       # The work plan this repository was built from lives outside it, and the
       # house convention cited it bare: a document filename, a section, a
       # decision or a task id. To anyone outside the repo those are dead ends,

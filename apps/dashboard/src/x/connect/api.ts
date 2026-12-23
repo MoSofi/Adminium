@@ -17,6 +17,8 @@ export interface ConnectOpened {
   sentBy: string | null;
   /** What the calendar kept in their account is called. */
   calendar: string | null;
+  /** What the account is for. An older server does not say, and has calendars only. */
+  about?: 'calendar' | 'books';
   purpose: 'connect' | 'reconnect';
   providers: { key: string; name: string }[];
   /** The language of the reader's the server offers, which the page is drawn in. */

@@ -13,7 +13,9 @@
  *
  * GUARDED: every answer is parsed with the contract's schema; a throw is the
  * service being unavailable (retryable); an answer outside the contract is the
- * service being unavailable (not retryable), logged by call name only. And an
+ * service being unavailable (not retryable), logged by call name only. A
+ * refusal is logged with its code and the service's reason, without what says
+ * who (`said.ts`), so whoever only reads "not now" can be told why. And an
  * answer from the other mode — a test subscription read with a live key's
  * half, an event saying `livemode` the wrong way — is refused as
  * `MODE_MISMATCH` here, so no caller can bind one to a membership.
@@ -24,6 +26,8 @@
 import {
   DEMO_PAYMENT_KEY,
   DEMO_PAYMENT_ORIGIN,
+  PRICE_CHANGE_LEAD_DAYS,
+  PRICE_CHANGE_LEAD_DAYS_MAX,
   SUBSCRIPTION_ANSWER_SCHEMAS,
   SUBSCRIPTION_CALLS,
   SUBSCRIPTION_PROVIDER_CONTRACT,
@@ -33,6 +37,7 @@ import {
   isProviderError,
   providerError,
   providerErrorSchema,
+  refundedTotalSchema,
   type CreateSubscriptionProvider,
   type DemoSubscriptionBackend,
   type PaymentMode,
@@ -46,6 +51,7 @@ import { providerByKey } from '../add-ons/runtime.js';
 import { serverWideOrOnly } from '../installs/resolve.js';
 import { watchingClock } from './clock.js';
 import { modeCredentials } from './credentials.js';
+import { saidForLog } from './said.js';
 import { checkoutUrlAllowed, DEMO_CREDENTIALS, type PaymentSeamDeps, type ProviderLookupRefusal } from './providers.js';
 
 export interface SubscriptionSeamDeps extends Omit<PaymentSeamDeps, 'demo'> {
@@ -110,6 +116,12 @@ function modesOf(answer: Record<string, unknown>): boolean[] {
   return modes;
 }
 
+/** Whether a price-change lead is one the contract allows. */
+const leadDaysSaid = (days: unknown): days is number => typeof days === 'number' && Number.isInteger(days) && days >= PRICE_CHANGE_LEAD_DAYS && days <= PRICE_CHANGE_LEAD_DAYS_MAX;
+
+/** Answers that say how a service works, or how a subscription stands: callers go on from them. */
+const NO_REFUSAL: ReadonlySet<string> = new Set(['NOT_SUPPORTED', 'SUBSCRIPTION_ENDED']);
+
 /** A recurring half whose every answer is checked against the contract and the mode it was built for. */
 export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: PaymentSeamDeps['log']): SubscriptionProvider {
   const live = inner.mode === 'live';
@@ -118,7 +130,7 @@ export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: Pay
     return providerError('UNAVAILABLE', 'The payment service answered in a way Adminium does not understand.');
   };
 
-  async function checked(call: SubscriptionCall, run: () => Promise<unknown>): Promise<unknown> {
+  async function checked(call: SubscriptionCall | 'refundedOf', run: () => Promise<unknown>): Promise<unknown> {
     let answer: unknown;
     try {
       answer = await run();
@@ -128,9 +140,12 @@ export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: Pay
     }
     if (isProviderError(answer)) {
       const parsed = providerErrorSchema.safeParse(answer);
-      return parsed.success ? parsed.data : outside(call);
+      if (!parsed.success) return outside(call);
+      const { code, providerMessage, retryable } = parsed.data;
+      if (!NO_REFUSAL.has(code)) log?.('the payment service refused', { key: inner.key, mode: inner.mode, call, code, retryable, said: saidForLog(providerMessage) });
+      return parsed.data;
     }
-    const parsed = SUBSCRIPTION_ANSWER_SCHEMAS[call].safeParse(answer);
+    const parsed = (call === 'refundedOf' ? refundedTotalSchema : SUBSCRIPTION_ANSWER_SCHEMAS[call]).safeParse(answer);
     if (!parsed.success) return outside(call);
     if (modesOf(parsed.data as Record<string, unknown>).some((mode) => mode !== live)) {
       log?.('subscription provider answered for the other mode', { key: inner.key, call });
@@ -142,15 +157,18 @@ export function guardSubscriptionProvider(inner: SubscriptionProvider, log?: Pay
   const guarded: Record<string, unknown> = {
     key: inner.key,
     mode: inner.mode,
-    // What it says of itself, as it says it: anything but a plain yes or no is as if it said nothing.
+    // What it says of itself, as it says it: anything outside the contract is as if it said nothing.
     ...(typeof inner.changesAtOnce === 'boolean' ? { changesAtOnce: inner.changesAtOnce } : {}),
     ...(typeof inner.resumesAtOnce === 'boolean' ? { resumesAtOnce: inner.resumesAtOnce } : {}),
+    ...(leadDaysSaid(inner.priceChangeLeadDays) ? { priceChangeLeadDays: inner.priceChangeLeadDays } : {}),
   };
   // Every call the contract names, so none can reach a caller unchecked.
   for (const call of SUBSCRIPTION_CALLS) {
     const method = inner[call] as (...args: unknown[]) => Promise<unknown>;
     guarded[call] = (...args: unknown[]) => checked(call, () => method.apply(inner, args));
   }
+  // The one it may leave out.
+  if (typeof inner.refundedOf === 'function') guarded['refundedOf'] = (chargeRef: string) => checked('refundedOf', () => inner.refundedOf!(chargeRef));
   return guarded as unknown as SubscriptionProvider;
 }
 

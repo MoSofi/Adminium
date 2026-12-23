@@ -19,6 +19,7 @@
 import { appModulesOf, pageAppPart, type AppModules, type MetaDb, type Role } from '@adminium/meta';
 
 import { PartOffError } from '../errors.js';
+import { VisitorWeakMap } from '../demo/per-visitor.js';
 
 /** The parts of one installed app, as they stand now. */
 export interface AppParts {
@@ -243,7 +244,7 @@ export async function offeredRoles<R extends Pick<Role, 'appKey' | 'modules'> & 
  * add-on connected or switched off is seen within the moment.
  */
 const DOORS_TTL_MS = 3_000;
-const closedDoors = new WeakMap<MetaDb, Map<string, { at: number; closed: ReadonlySet<string> }>>();
+const closedDoors = new VisitorWeakMap<MetaDb, Map<string, { at: number; closed: ReadonlySet<string> }>>();
 
 /** The refs of the app's public entries that are closed now: those of a part of the install `owner` names that is off. */
 export async function closedDoorsOf(meta: MetaDb, appKey: string | null, owner: PartsOwner): Promise<ReadonlySet<string>> {

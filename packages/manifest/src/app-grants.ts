@@ -44,8 +44,8 @@
  */
 import { z } from 'zod';
 
-import { refSchema, type ReferenceIssue } from './refs.js';
-import { reachList, ROLE_ADD_ON_ACTIONS, ROLE_ADD_ON_COLUMN_ACTIONS, type RoleAddOnTable, type RoleLimit } from './roles.js';
+import { refSchema, tableIndex, type ReferenceIssue } from './refs.js';
+import { personPathIssue, reachList, ROLE_ADD_ON_ACTIONS, ROLE_ADD_ON_COLUMN_ACTIONS, type BelongsWay, type RoleAddOnTable, type RoleLimit, type RowReach } from './roles.js';
 
 export type RoleAddOnAction = (typeof ROLE_ADD_ON_ACTIONS)[number];
 /** An action a column list narrows. */
@@ -78,7 +78,9 @@ export type AppGrants = z.infer<typeof appGrantsSchema>;
 /** One of the add-on's tables, as the ceiling reads it. */
 export interface AppGrantTableShape {
   ref: string;
-  columns: readonly { ref: string; type: string; role?: string | undefined; rules?: { secret?: boolean | undefined } | undefined }[];
+  columns: readonly { ref: string; type: string; role?: string | undefined; references?: string | undefined; rules?: { secret?: boolean | undefined; staff?: boolean | undefined } | undefined }[];
+  /** Whose its rows are, when the add-on says it. */
+  belongs?: readonly BelongsWay[] | undefined;
   appGrants?: AppGrants | undefined;
 }
 
@@ -200,7 +202,7 @@ export function appGrantsIssues(tables: readonly AppGrantTableShape[], ledgers: 
 }
 
 /** Why an entry, or part of it, was left out. */
-export type RoleTableSkip = 'unknown-table' | 'unknown-column' | 'ledger-table' | 'not-offered' | 'ceiling';
+export type RoleTableSkip = 'unknown-table' | 'unknown-column' | 'no-people' | 'ledger-table' | 'not-offered' | 'ceiling';
 
 /** What an app asked of a table and does not get: whole actions, and columns of an action. */
 export interface RoleTableNarrowed {
@@ -250,6 +252,20 @@ const pickKeys = <T>(record: Readonly<Record<string, T>> | undefined, keys: read
   return Object.keys(out).length === 0 ? undefined : out;
 };
 
+/** Every reach of a limit, whatever its action. */
+const reachesOf = (limit: RoleLimit | undefined): RowReach[] => Object.values(limit?.rows ?? {}).flatMap((written) => reachList(written));
+
+/** The columns of the add-on's table a reach judges its rows by (of `<link>.<column>`, the link). A reach through the app's rows (`host`) judges people on those. */
+const judgedBy = (reach: RowReach): string[] => [
+  ...(reach.while === undefined ? [] : [reach.while.column]),
+  ...(reach.by === undefined ? [] : [reach.by]),
+  ...(reach.notBy === undefined ? [] : [reach.notBy.split('.')[0]!]),
+  ...(reach.host?.via === undefined ? [] : [reach.host.via]),
+];
+
+/** Whether a reach asks whose the add-on's own rows are. */
+const asksWhose = (reach: RowReach): boolean => reach.host === undefined && (reach.reach !== 'all' || reach.unowned === true);
+
 /**
  * What an app's grant on one of an add-on's tables comes to: the add-on's
  * shape (receipts, ledger tables), the columns it has, and its `appGrants`.
@@ -265,10 +281,22 @@ export function roleTableHold(entry: RoleAddOnTable, addOn: { tables: readonly A
   const limit = entry.limit;
   const all = shape.columns.map((column) => column.ref);
   const columns = new Set(all);
-  const named = [...(limit?.readable ?? []), ...(limit?.writable ?? []), ...(limit?.creatable ?? []), ...Object.keys(limit?.writableValues ?? {}), ...Object.keys(limit?.writableFrom ?? {}), ...Object.keys(limit?.creatableValues ?? {}), ...Object.values(limit?.rows ?? {}).flatMap((written) => reachList(written).flatMap((reach) => [...(reach.while === undefined ? [] : [reach.while.column]), ...(reach.host?.via === undefined ? [] : [reach.host.via])]))];
+  const named = [...(limit?.readable ?? []), ...(limit?.writable ?? []), ...(limit?.creatable ?? []), ...Object.keys(limit?.writableValues ?? {}), ...Object.keys(limit?.writableFrom ?? {}), ...Object.keys(limit?.creatableValues ?? {}), ...reachesOf(limit).flatMap(judgedBy)];
   // A grant is never written without its limit: a limit that names a column the table has not skips the whole entry.
   const unknown = named.filter((column) => !columns.has(column));
   if (unknown.length > 0) return none('unknown-column');
+  /*
+   * A reach of people stands on the add-on's own words: the table says whose its rows are (`belongs`), and each person
+   * it names is held by a staff column. Else the whole entry is left out: without its limit it would reach every row.
+   */
+  const index = tableIndex(addOn.tables);
+  const unread = reachesOf(limit).some(
+    (reach) =>
+      (asksWhose(reach) && shape.belongs === undefined) ||
+      (reach.by !== undefined && shape.columns.find((column) => column.ref === reach.by)?.rules?.staff !== true) ||
+      (reach.notBy !== undefined && personPathIssue(index, entry.table, reach.notBy) !== null),
+  );
+  if (unread) return none('no-people');
 
   const ceilinged = declaresAppGrants(addOn.tables);
   const grants = shape.appGrants;
@@ -315,7 +343,7 @@ export function roleTableHold(entry: RoleAddOnTable, addOn: { tables: readonly A
    */
   if (grants !== undefined) {
     const shown = grants.actions.includes('read') ? (ceilingOf('read') ?? new Set<string>()) : new Set<string>();
-    const judged = [...Object.keys(limit?.writableFrom ?? {}), ...Object.values(limit?.rows ?? {}).flatMap((written) => reachList(written).flatMap((reach) => [...(reach.while === undefined ? [] : [reach.while.column]), ...(reach.host?.via === undefined ? [] : [reach.host.via])]))];
+    const judged = [...Object.keys(limit?.writableFrom ?? {}), ...reachesOf(limit).flatMap(judgedBy)];
     if (judged.some((column) => !shown.has(column))) return none('ceiling');
   }
   const askedOf = (action: ColumnAction): readonly string[] | undefined => (action === 'read' ? limit?.readable : action === 'update' ? limit?.writable : limit?.creatable);
@@ -380,6 +408,37 @@ export function roleTableHold(entry: RoleAddOnTable, addOn: { tables: readonly A
     ...(narrowed === undefined ? {} : { narrowed }),
     ...(skipped === undefined ? {} : { skipped }),
   };
+}
+
+/** Every way a table's rows become a person's, with those of the tables it is reached through; each said whole, so a changed one is a new one. */
+function waysOf(tables: readonly AppGrantTableShape[], ref: string, seen: Set<string> = new Set()): Set<string> {
+  const out = new Set<string>();
+  const table = tables.find((one) => one.ref === ref);
+  if (table === undefined || seen.has(ref)) return out;
+  seen.add(ref);
+  const follow = (from: string, link: string): void => {
+    const next = tables.find((one) => one.ref === from)?.columns.find((column) => column.ref === link)?.references;
+    if (next !== undefined) for (const way of waysOf(tables, next, seen)) out.add(way);
+  };
+  for (const way of table.belongs ?? []) {
+    out.add(JSON.stringify([ref, way]));
+    if ('via' in way) follow(ref, way.via);
+    else if ('through' in way && way.through.via !== undefined) follow(way.through.table, way.through.via);
+  }
+  return out;
+}
+
+/**
+ * Whether an app's grant reaches more rows of an add-on's table under the
+ * add-on's new version, because it says more people a row is theirs: the
+ * grant is held to the person's (or their team's) rows, and a way is there
+ * that was not. A table that said nothing before gave nothing, and what it
+ * gives now is said by its actions.
+ */
+export function reachWider(entry: RoleAddOnTable, before: readonly AppGrantTableShape[], after: readonly AppGrantTableShape[]): boolean {
+  if (!reachesOf(entry.limit).some((reach) => reach.host === undefined && reach.reach !== 'all')) return false;
+  const had = waysOf(before, entry.table);
+  return had.size > 0 && [...waysOf(after, entry.table)].some((way) => !had.has(way));
 }
 
 /** Every column, in a list of what a grant reaches: the grant is whole there. */

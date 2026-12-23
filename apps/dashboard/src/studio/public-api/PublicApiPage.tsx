@@ -51,6 +51,7 @@ import {
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../shell/PageSurface.js';
 import { t } from '../../i18n/t.js';
+import { PublicApiNeeds } from './PublicApiNeeds.js';
 import { customerAppKeys, surfacesQuery } from '../apps/hostedAppsApi.js';
 import {
   PUBLIC_API_QUERY_KEY,
@@ -75,6 +76,7 @@ import {
   type PublicKeyDto,
   type PublicScopeDto,
   type ScopeIssue,
+  type PublicApiMissing,
 } from './publicSurfaceApi.js';
 
 /** A starting document, so the first scope is an edit rather than a blank page. */
@@ -191,6 +193,7 @@ export function PublicApiPage() {
       <SurfaceCard
         surface={surface}
         origins={state.origins}
+        missing={state.missing ?? ['origins']}
         busy={busy}
         onToggle={(enabled) => {
           void run(() => setPublicApiEnabled(enabled));
@@ -281,11 +284,13 @@ export function PublicApiPage() {
 function SurfaceCard({
   surface,
   origins,
+  missing,
   busy,
   onToggle,
 }: {
   surface: ReturnType<typeof surfaceStateOf>;
   origins: string[];
+  missing: readonly PublicApiMissing[];
   busy: boolean;
   onToggle: (enabled: boolean) => void;
 }) {
@@ -307,10 +312,13 @@ function SurfaceCard({
             tone="info"
             title={t('studio:publicApi.notRegistered.title', 'Not enabled on this server')}
           >
-            {t(
-              'studio:publicApi.notRegistered.body',
-              'Set ADMINIUM_PUBLIC_API_ORIGINS to the exact origins allowed to call it, then restart. Until then these routes are not served at all.',
-            )}
+            <p className="mb-2">
+              {t(
+                'studio:publicApi.notRegistered.body',
+                'Its routes are not served at all until the server is started with what they need. ADMINIUM_PUBLIC_API_ORIGINS lists who may call it: self for the pages of this server, and the exact address of any other site.',
+              )}
+            </p>
+            <PublicApiNeeds missing={missing} />
           </Alert>
         ) : (
           <div className="flex flex-col gap-4">

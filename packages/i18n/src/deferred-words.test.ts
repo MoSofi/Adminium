@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * The words en-US delivers later. Two namespaces ship in two parts: `ui`
- * without its widget and template groups, `common` without four screens'
- * groups. The part that comes later is merged in on demand, under whatever
+ * The words en-US delivers later. Three namespaces ship in two parts: `ui`
+ * without its widget and template groups, `common` without later screens'
+ * groups, `errors` without the reasons an add-on refuses with. The part that comes later is merged in on demand, under whatever
  * an owner reworded, and the whole catalogue (the keys list, the
  * Translations editor, parity) still holds every key.
  */
@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { DEFERRED_GROUP_COUNTS } from './resources/deferred-counts.js';
 import { EN_US_EAGER, EN_US_RESOURCES } from './resources/index.js';
-import { COMMON_DEFERRED_GROUPS, DEFERRED_GROUPS, UI_DEFERRED_GROUPS, type ResourceBundle } from './resources/namespaces.js';
+import { COMMON_DEFERRED_GROUPS, DEFERRED_GROUPS, ERRORS_DEFERRED_GROUPS, UI_DEFERRED_GROUPS, type ResourceBundle } from './resources/namespaces.js';
 
 const leaves = (node: unknown): number => (typeof node === 'string' ? 1 : Object.values(node as object).reduce((sum: number, child) => sum + leaves(child), 0));
 
@@ -23,11 +23,12 @@ describe('the groups en-US delivers later', () => {
     const listed = (name: string): string[] => JSON.parse((new RegExp(`const ${name} = (\\[[^\\]]*\\]);`).exec(script)?.[1] ?? '[]').replaceAll("'", '"')) as string[];
     expect(listed('UI_DEFERRED_GROUPS')).toEqual([...UI_DEFERRED_GROUPS]);
     expect(listed('COMMON_DEFERRED_GROUPS')).toEqual([...COMMON_DEFERRED_GROUPS]);
-    expect([...COMMON_DEFERRED_GROUPS]).toEqual(['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications', 'desktop', 'slipCode', 'confirmPerson', 'settings', 'projectAction', 'views', 'analytics']);
-    expect(Object.keys(DEFERRED_GROUPS).sort()).toEqual(['common', 'ui']);
+    expect([...COMMON_DEFERRED_GROUPS]).toEqual(['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'demo', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications', 'desktop', 'slipCode', 'confirmPerson', 'settings', 'projectAction', 'views', 'analytics', 'statusLink', 'signOutKept']);
+    expect(listed('ERRORS_DEFERRED_GROUPS')).toEqual([...ERRORS_DEFERRED_GROUPS]);
+    expect(Object.keys(DEFERRED_GROUPS).sort()).toEqual(['common', 'errors', 'ui']);
   });
 
-  it.each(['ui', 'common'] as const)('en-US `%s` ships without them, and the full catalogue has them', (ns) => {
+  it.each(['ui', 'common', 'errors'] as const)('en-US `%s` ships without them, and the full catalogue has them', (ns) => {
     const eager = EN_US_EAGER[ns] as ResourceBundle;
     const whole = EN_US_RESOURCES[ns];
     for (const group of DEFERRED_GROUPS[ns]) {

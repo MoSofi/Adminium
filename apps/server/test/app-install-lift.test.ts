@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { planAddOn } from '../src/add-ons/install.js';
+import { planAddOn, type AddOnInstallerDeps } from '../src/add-ons/install.js';
 import type { InstallCore } from '../src/add-ons/install-core.js';
 import { addOnNeedsOf } from '../src/apps/add-ons.js';
 import { DESK } from '../../../packages/manifest/test/desk-fixture.js';
@@ -64,6 +64,8 @@ describe('the add-on installer', () => {
 
   const kit = manifestOf(structuredClone(DESK));
   if (kit.kind !== 'add-on') throw new Error('fixture');
+  // Read only for an add-on that shows maps, which neither here does.
+  const meta = {} as AddOnInstallerDeps['meta'];
 
   it('plans an add-on that installs like an app through the port, on the connection it is given', async () => {
     const asked: [string, string][] = [];
@@ -73,17 +75,17 @@ describe('the add-on installer', () => {
         return { plan: { installable: true, problems: [], create: [{ ref: 'cards', table: 'desk_cards', columns: [] }], reuse: [], requiresSchemaChange: true }, dto: {}, existing: [] };
       },
     } as unknown as InstallCore;
-    const planned = await planAddOn({ core: () => core }, kit, { attachTo: [], connectionId: 'cnx_1' });
+    const planned = await planAddOn({ meta, core: () => core }, kit, { attachTo: [], connectionId: 'cnx_1' });
     expect(asked).toEqual([['desk', 'cnx_1']]);
     expect(planned.plan.installable).toBe(true);
     expect(planned.plan.create.map((table) => table.ref)).toEqual(['cards']);
   });
 
   it('refuses it by name where nothing that installs an app is wired in, or no database is named', async () => {
-    await expect(planAddOn({}, kit, { attachTo: [], connectionId: 'cnx_1' })).rejects.toMatchObject({ details: { code: 'ADD_ON_DDL_REQUIRED' } });
-    await expect(planAddOn({ core: () => null }, kit, { attachTo: [], connectionId: 'cnx_1' })).rejects.toMatchObject({ details: { code: 'ADD_ON_DDL_REQUIRED' } });
+    await expect(planAddOn({ meta }, kit, { attachTo: [], connectionId: 'cnx_1' })).rejects.toMatchObject({ details: { code: 'ADD_ON_DDL_REQUIRED' } });
+    await expect(planAddOn({ meta, core: () => null }, kit, { attachTo: [], connectionId: 'cnx_1' })).rejects.toMatchObject({ details: { code: 'ADD_ON_DDL_REQUIRED' } });
     const core = { planFor: async () => { throw new Error('never asked'); } } as unknown as InstallCore;
-    await expect(planAddOn({ core: () => core }, kit, { attachTo: [] })).rejects.toMatchObject({ details: { code: 'ADD_ON_SCHEMA_CONNECTION' } });
+    await expect(planAddOn({ meta, core: () => core }, kit, { attachTo: [] })).rejects.toMatchObject({ details: { code: 'ADD_ON_SCHEMA_CONNECTION' } });
   });
 
   it('plans every other add-on as it always did, never asking the port', async () => {
@@ -95,7 +97,7 @@ describe('the add-on installer', () => {
     });
     if (plain.kind !== 'add-on') throw new Error('fixture');
     const core = { planFor: async () => { throw new Error('the port was asked'); } } as unknown as InstallCore;
-    const planned = await planAddOn({ core: () => core }, plain, { attachTo: [] });
+    const planned = await planAddOn({ meta, core: () => core }, plain, { attachTo: [] });
     expect(planned.plan.create.map((table) => table.ref)).toEqual(['labels']);
   });
 });

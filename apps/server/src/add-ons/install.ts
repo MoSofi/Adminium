@@ -41,11 +41,14 @@ import {
   type InstallPlan,
   type Manifest,
 } from '@adminium/manifest';
-import { SERVER_SCOPE, appTablesRepo, auditRepo, inIdOrder, manifestsRepo, readJson, type AttachTarget, type InstalledManifest, type MetaDb } from '@adminium/meta';
+import { SERVER_SCOPE, appTablesRepo, auditRepo, inIdOrder, manifestsRepo, readJson, settingsRepo, type AttachTarget, type InstalledManifest, type MetaDb } from '@adminium/meta';
 
 import { addOnGrantsWider, widerWords, type AddOnGrantWider } from './grants-wider.js';
+import { personalStatusPages } from '../status/personal.js';
 import { refusePublicWider, type PublicWidening } from './public-wider.js';
 import { refuseUnbuiltManifest } from '../crud/unbuilt-rules.js';
+import { refuseMissingPointPlaces } from '../points/places.js';
+import { packageReader } from '../translations/packages.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { addOnIsServerWide, MAX_INSTALLS_PER_KEY, resolveInstall, slugForInstall } from '../installs/resolve.js';
 import { PERMISSIONS } from '../rbac/permissions.js';
@@ -93,6 +96,8 @@ export interface AddOnInstallerDeps {
   core?: (() => InstallCore | null) | undefined;
   /** A reviews add-on's totals, worked out again from its published reviews once it is installed or updated (`reviews/recount.ts`). */
   recountReviews?: ((connectionId: string, addOnKey: string) => Promise<void>) | undefined;
+  /** Told when an install answers whether maps are shown, so the answer counts at once. */
+  mapsAnswered?: (() => void) | undefined;
   /**
    * A landing pages add-on's stored pages, moved to the format the version
    * writes (`landing/move-pages.ts`): the `data` stage of an update and of an
@@ -306,7 +311,8 @@ export function hostsToAttach(manifest: AddOnManifest, attachTo: readonly string
 }
 
 /** The plan as the consent dialog reads it, the attach checks among its problems. */
-function toDto(plan: InstallPlan, extra: readonly HostProblem[], warnings: readonly string[]): InstallPlanDto {
+function toDto(manifest: AddOnManifest, plan: InstallPlan, extra: readonly HostProblem[], warnings: readonly string[], asksMaps: boolean): InstallPlanDto {
+  const personal = personalStatusPages(manifest);
   return {
     addOnKey: plan.addOnKey,
     version: plan.version,
@@ -330,6 +336,9 @@ function toDto(plan: InstallPlan, extra: readonly HostProblem[], warnings: reado
     requiresSchemaChange: plan.create.length > 0 || plan.reuse.some((t) => t.missingColumns.length > 0),
     ...(plan.names === undefined ? {} : { names: plan.names }),
     ...(warnings.length === 0 ? {} : { warnings: [...warnings] }),
+    // The status pages that show personal data to whoever holds a link: said before anyone agrees.
+    ...(personal.length === 0 ? {} : { personalStatusPages: personal }),
+    ...(asksMaps ? { maps: true as const } : {}),
   };
 }
 
@@ -360,16 +369,23 @@ export function hostProblems(manifest: AddOnManifest, hosts: readonly HostApp[])
   return problems;
 }
 
+/** Whether installing this package asks if maps are shown: it shows maps, and nobody has answered for this server yet. */
+export async function mapsUnanswered(meta: MetaDb, manifest: Manifest): Promise<boolean> {
+  return (manifest.kind === 'app' || manifest.kind === 'add-on') && manifest.maps === true && (await settingsRepo(meta).get('maps.enabled')) === null;
+}
+
 /**
  * What installing `manifest` on these hosts would do, with the attach checks
  * as plan problems — so the consent dialog and an app's install check both
  * show a refusal before anyone agrees to anything.
  */
 export async function planAddOn(
-  deps: Pick<AddOnInstallerDeps, 'schemaTarget' | 'core'>,
+  deps: Pick<AddOnInstallerDeps, 'meta' | 'schemaTarget' | 'core'>,
   manifest: AddOnManifest,
   input: { attachTo: readonly string[]; hosts?: readonly HostApp[]; connectionId?: string | undefined; warnings?: readonly string[]; updating?: string | undefined },
 ): Promise<AddOnPlanned> {
+  // Asked at an install, never at an update, as an app's maps are.
+  const asksMaps = input.updating === undefined && (await mapsUnanswered(deps.meta, manifest));
   // An add-on that installs like an app is planned the way an app is: on one connection, under its own prefix.
   if (installsLikeAnApp(manifest)) {
     const core = deps.core?.() ?? null;
@@ -384,7 +400,7 @@ export async function planAddOn(
     const planned = await core.planFor(manifest, input.connectionId, input.updating);
     const extra = hostProblems(manifest, input.hosts ?? []);
     const plan: InstallPlan = { ...planned.plan, installable: planned.plan.installable && extra.length === 0 };
-    return { plan, dto: toDto(plan, extra, input.warnings ?? []), connectionId: input.connectionId, checksum: planned.dto.checksum };
+    return { plan, dto: toDto(manifest, plan, extra, input.warnings ?? [], asksMaps), connectionId: input.connectionId, checksum: planned.dto.checksum };
   }
   // An add-on that declares no tables reads no database, and so is never asked which.
   const declares = (manifest.requiredSchema?.tables ?? []).length > 0;
@@ -392,7 +408,7 @@ export async function planAddOn(
   const pure = planInstall(manifest, { tables });
   const extra = hostProblems(manifest, input.hosts ?? []);
   const plan: InstallPlan = { ...pure, installable: pure.installable && extra.length === 0 };
-  return { plan, dto: toDto(plan, extra, input.warnings ?? []) };
+  return { plan, dto: toDto(manifest, plan, extra, input.warnings ?? [], asksMaps) };
 }
 
 /** Reads and re-verifies a staged package, then parses its manifest. */
@@ -428,6 +444,7 @@ export async function addOnManifestFromStore(
     throw new ValidationFailedError(`The manifest in "${key}@${version}" is not readable JSON.`);
   }
   const parsed = parseAddOnDocument(document, key, hosts, deps.unbuiltWords);
+  await refuseMissingPointPlaces(`"${key}@${version}"`, parsed.manifest.points, packageReader((k, v, path) => deps.store.readFile(k, v, path), key, version));
   // Pages behind a permission each (an add-on from before the floor has none to share).
   if (deps.meta !== undefined && deps.credentialCrypto !== undefined && pagesAreGated(parsed.manifest)) {
     const clash = pageRefClash(
@@ -511,6 +528,8 @@ export interface InstallAddOnInput {
   via?: string;
   /** Whether what it opens publicly is allowed: its own link key, and its entries on the key of each app it is attached to. Nothing is opened when absent. */
   publicAccess?: boolean | undefined;
+  /** The answer to the plan's `maps`: whether maps are shown on this server. Shown when absent; read only by the first package that asks. */
+  maps?: boolean | undefined;
   /** `caller`: an app's own install or update is doing this and settles its own key a moment later. */
   settle?: 'caller' | undefined;
 }
@@ -733,8 +752,22 @@ export async function installAddOn(
       },
     },
   });
+  await answerMaps(deps, manifest, input);
   await deps.rebuildRuntime?.();
   return { installed, plan, created, connectionId };
+}
+
+/**
+ * Maps, asked once for the whole server by the first package that shows them:
+ * shown unless the installer said no. An add-on an app brings along answers
+ * only when the person was asked: an app's update that adds one asks nothing,
+ * and leaves the question for the server's settings.
+ */
+async function answerMaps(deps: AddOnInstallerDeps, manifest: AddOnManifest, input: InstallAddOnInput): Promise<void> {
+  if (input.maps === undefined && input.settle === 'caller') return;
+  if (!(await mapsUnanswered(deps.meta, manifest))) return;
+  await settingsRepo(deps.meta).set('maps.enabled', input.maps ?? true, { updatedBy: input.actor.id });
+  deps.mapsAnswered?.();
 }
 
 /** Whether a package ships code that decides inside a save: its install goes through that code's gate. */
@@ -927,6 +960,7 @@ async function installLikeAnApp(
       after: { key, version, attachTo, connectionId, tables: reused, created, ...(resumed === null ? {} : { resumed: true }), ...(input.via === undefined ? {} : { via: input.via }) },
     },
   });
+  await answerMaps(deps, manifest, input);
   // Each app it is attached to: its key gains the add-on's entries only on the caller's say.
   if (input.settle !== 'caller') {
     const settled = await settleHosts(core, { addOnKey: key, apps: attachTo, connectionId, publicAccess: input.publicAccess, actor: input.actor, host: input.host });

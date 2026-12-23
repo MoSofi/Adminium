@@ -35,6 +35,11 @@ export interface StrangerBusiness {
   hasLogo: boolean;
 }
 
+/** The number a business gives its customers (the pay page's own); null when it gives none. */
+export async function strangerPhone(meta: MetaDb): Promise<string | null> {
+  return (await paymentSettingsRepo(meta).get(PAY_PAGE_DOC, payPageSchema).catch(() => null))?.contactPhone ?? null;
+}
+
 /** The business block and the install's accent: what every answer of the door carries. */
 export async function strangerBusiness(meta: MetaDb): Promise<{ business: StrangerBusiness; accent: string }> {
   const page = await paymentSettingsRepo(meta).get(PAY_PAGE_DOC, payPageSchema).catch(() => null);

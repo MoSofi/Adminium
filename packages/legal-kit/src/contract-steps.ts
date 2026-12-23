@@ -24,7 +24,7 @@
  * it draws a legal text. Product research, not legal advice: every line waits
  * for a person's legal review, and for a native speaker's.
  */
-import { buttonWords, CONTRACT_KINDS, type ContractKind } from './lines.js';
+import { buttonWords, CONTRACT_KINDS, stepKindOf, type ContractKind, type StepKind } from './lines.js';
 import { isLocale, LOCALES, localeOf, type InEvery, type Locale } from './locales.js';
 import { inline, linkable, type Block, type Inline } from './markdown.js';
 
@@ -37,7 +37,6 @@ export const CONTRACT_POINTS = ['steps', 'stored', 'access', 'correct', 'languag
 export type ContractPoint = (typeof CONTRACT_POINTS)[number];
 
 /** The kinds whose last step words differ: a quote signed is a quote accepted. */
-type StepKind = Exclude<ContractKind, 'acceptQuoteAndSign'>;
 
 /** The words of the block in one language. Each line holds at most one placeholder, named in its note. */
 export interface ContractStepWords {
@@ -83,6 +82,7 @@ export const CONTRACT_STEP_WORDS: InEvery<ContractStepWords> = {
       buy: ['Choose what you want to buy.', 'Give your details.', 'Check the summary of your purchase.'],
       acceptQuote: ['Read the quote and its terms.', 'Check your details.'],
       acceptQuoteAndSign: ['Read the quote and its terms.', 'Check your details.', 'Add your signature.'],
+      orderWork: ['Say yes or no to each line of what we sent you.', 'Check the total of what you chose.'],
     },
     press: {
       order: 'Press “{button}”. This places your binding order.',
@@ -117,6 +117,7 @@ export const CONTRACT_STEP_WORDS: InEvery<ContractStepWords> = {
       buy: ['Wählen Sie aus, was Sie kaufen möchten.', 'Geben Sie Ihre Daten an.', 'Prüfen Sie die Übersicht Ihres Kaufs.'],
       acceptQuote: ['Lesen Sie das Angebot und seine Bedingungen.', 'Prüfen Sie Ihre Daten.'],
       acceptQuoteAndSign: ['Lesen Sie das Angebot und seine Bedingungen.', 'Prüfen Sie Ihre Daten.', 'Unterschreiben Sie.'],
+      orderWork: ['Sagen Sie zu jeder Position Ja oder Nein.', 'Prüfen Sie die Summe Ihrer Auswahl.'],
     },
     press: {
       order: 'Klicken Sie auf „{button}“. Damit geben Sie eine verbindliche Bestellung ab.',
@@ -152,6 +153,7 @@ export const CONTRACT_STEP_WORDS: InEvery<ContractStepWords> = {
       buy: ['Choisissez ce que vous voulez acheter.', 'Indiquez vos coordonnées.', 'Vérifiez le récapitulatif de votre achat.'],
       acceptQuote: ['Lisez le devis et ses conditions.', 'Vérifiez vos coordonnées.'],
       acceptQuoteAndSign: ['Lisez le devis et ses conditions.', 'Vérifiez vos coordonnées.', 'Signez.'],
+      orderWork: ['Répondez par oui ou par non à chaque ligne.', 'Vérifiez le total de votre choix.'],
     },
     press: {
       order: 'Cliquez sur « {button} ». Vous passez ainsi une commande ferme.',
@@ -187,6 +189,7 @@ export const CONTRACT_STEP_WORDS: InEvery<ContractStepWords> = {
       buy: ['Vælg det, du vil købe.', 'Angiv dine oplysninger.', 'Tjek oversigten over dit køb.'],
       acceptQuote: ['Læs tilbuddet og dets betingelser.', 'Tjek dine oplysninger.'],
       acceptQuoteAndSign: ['Læs tilbuddet og dets betingelser.', 'Tjek dine oplysninger.', 'Skriv under.'],
+      orderWork: ['Svar ja eller nej til hver linje.', 'Tjek summen af det, du har valgt.'],
     },
     press: {
       order: 'Tryk på »{button}«. Dermed afgiver du en bindende ordre.',
@@ -221,6 +224,7 @@ export const CONTRACT_STEP_WORDS: InEvery<ContractStepWords> = {
       buy: ['Vyberte, co chcete koupit.', 'Vyplňte své údaje.', 'Zkontrolujte souhrn nákupu.'],
       acceptQuote: ['Přečtěte si nabídku a její podmínky.', 'Zkontrolujte své údaje.'],
       acceptQuoteAndSign: ['Přečtěte si nabídku a její podmínky.', 'Zkontrolujte své údaje.', 'Podepište se.'],
+      orderWork: ['U každé položky zvolte ano, nebo ne.', 'Zkontrolujte součet toho, co jste vybrali.'],
     },
     press: {
       order: 'Klikněte na „{button}“. Tím odešlete závaznou objednávku.',
@@ -255,6 +259,7 @@ export const CONTRACT_STEP_WORDS: InEvery<ContractStepWords> = {
       buy: ['اختر ما تريد شراءه.', 'أدخل بياناتك.', 'راجع ملخص مشترياتك.'],
       acceptQuote: ['اقرأ العرض وشروطه.', 'راجع بياناتك.'],
       acceptQuoteAndSign: ['اقرأ العرض وشروطه.', 'راجع بياناتك.', 'وقّع.'],
+      orderWork: ['أجب بنعم أو لا عن كل بند.', 'راجع مجموع ما اخترته.'],
     },
     press: {
       order: 'اضغط على «{button}». بذلك ترسل طلبًا ملزمًا.',
@@ -289,6 +294,7 @@ export const CONTRACT_STEP_WORDS: InEvery<ContractStepWords> = {
       buy: ['选择您想购买的商品。', '填写您的信息。', '核对购买摘要。'],
       acceptQuote: ['阅读报价及其条款。', '核对您的信息。'],
       acceptQuoteAndSign: ['阅读报价及其条款。', '核对您的信息。', '签名。'],
+      orderWork: ['对每一项选择“是”或“否”。', '核对您所选内容的总额。'],
     },
     press: {
       order: '点击“{button}”，即提交具有约束力的订单。',
@@ -323,6 +329,7 @@ export const CONTRACT_STEP_WORDS: InEvery<ContractStepWords> = {
       buy: ['選擇您想購買的商品。', '填寫您的資料。', '核對購買摘要。'],
       acceptQuote: ['閱讀報價及其條款。', '核對您的資料。'],
       acceptQuoteAndSign: ['閱讀報價及其條款。', '核對您的資料。', '簽名。'],
+      orderWork: ['對每一項選擇「是」或「否」。', '核對您所選內容的總額。'],
     },
     press: {
       order: '點擊「{button}」，即送出具有約束力的訂單。',
@@ -493,7 +500,7 @@ export function contractSteps(kind: ContractKind, locale: Locale, facts: Contrac
   const tag = localeOf(locale);
   const words = CONTRACT_STEP_WORDS[tag];
   const button = buttonWords(kind, tag);
-  const last: StepKind = kind === 'acceptQuoteAndSign' ? 'acceptQuote' : kind;
+  const last: StepKind = stepKindOf(kind);
 
   const stepLines = [...stepsOf(kind, words, facts), put(words.press[last], 'button', button)];
   if (facts.email === true) stepLines.push(words.confirm[last]);

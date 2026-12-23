@@ -72,6 +72,7 @@ import { assertOutboundHostAllowed } from '../connections/dsn.js';
 import { HostLookupFailedError, ValidationFailedError } from '../errors.js';
 import { checkHost, type HostLookup } from '../net/address-guard.js';
 import { operatorRelaySmtp, trialRelaySmtp } from './trial-relay.js';
+import { DEMO_MAIL_FROM } from '../demo/outbox.js';
 import type { EmailSendResult, EmailTransport, OutboundEmail, SmtpConfig } from './types.js';
 
 /** HKDF salt scoping the SMTP-password encryption key. */
@@ -139,6 +140,9 @@ export function assertSmtpHostAllowed(host: string): void {
 /** How the user's own mail server may be reached: `strict` refuses this machine and the server's own network. */
 export interface SmtpNetwork {
   strict: boolean;
+  /** No mail server at all, whatever is saved (`mailOut`, `trial/policy.ts`): a public demo keeps each mail instead (`demo/outbox.ts`). */
+  off?: boolean | undefined;
+  keep?: EmailTransport | undefined;
   /** Test seam: the lookup. Default the system resolver's. */
   lookup?: HostLookup | undefined;
 }
@@ -172,6 +176,7 @@ function signInGone(account: string): NonNullable<SmtpConfig['signIn']>['send'] 
  */
 export async function checkSmtpHost(host: string, network: SmtpNetwork = smtpNetwork): Promise<string | null> {
   assertSmtpHostAllowed(host);
+  if (network.off === true) throw new ValidationFailedError('This server hands no mail to a mail server.', { host });
   if (!network.strict) return null;
   const check = await checkHost(host, { blockLoopback: true, blockPrivate: true, failClosed: true, lookup: network.lookup });
   if (check.ok) return check.addresses[0] ?? null;
@@ -199,6 +204,8 @@ export async function checkSmtpHost(host: string, network: SmtpNetwork = smtpNet
  * what `smtpConfigured` on `/system/info` already reports.
  */
 export async function resolveSmtpConfig(meta: MetaDb, key: Uint8Array): Promise<SmtpConfig | null> {
+  // A template may have been built on a server with mail set up: a demo reads none of it.
+  if (smtpNetwork.off === true) return smtpNetwork.keep === undefined ? null : { host: 'demo.invalid', port: 465, user: '', pass: '', from: DEMO_MAIL_FROM, secure: true };
   // On a trial the operator's relay is the only transport, and the setting is not read (`trial-relay.ts`).
   const relay = trialRelaySmtp();
   if (relay !== undefined) return relay;
@@ -298,6 +305,7 @@ export function mailOptionsOf(msg: OutboundEmail, defaultFrom: string) {
  * subcommand, the desktop shell, the majority of test suites — never loads it.
  */
 export function createSmtpTransport(cfg: SmtpConfig): EmailTransport {
+  if (smtpNetwork.off === true && smtpNetwork.keep !== undefined) return smtpNetwork.keep;
   if (cfg.signIn !== undefined) return signInTransport(cfg, cfg.signIn);
   assertSmtpHostAllowed(cfg.host);
 

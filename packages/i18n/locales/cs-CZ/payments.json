@@ -131,7 +131,21 @@
       "mode": "Zaplaceno přes {provider} v jiném režimu, neuznáno: {label}",
       "twice": "Zaplaceno dvakrát přes {provider}: {label}",
       "missing": "Zaznamenaná platba už tam není: {label}",
-      "refundedThere": "Vráceno v ovládacím panelu {provider}: {amount} u {label}. Zaznamenáno."
+      "refundOwed": "Za {label} je třeba vrátit {amount} a nic se neodešle samo. Vraťte peníze, nebo je zaplaťte jinak.",
+      "refundOwedTest": "Vrácení {amount} za {label} se neprovedlo. Jde o testovací platbu: žádné peníze vracet není třeba.",
+      "refundedThere": "Vráceno v ovládacím panelu {provider}: {amount} u {label}. Zaznamenáno.",
+      "refundOwedBy": "Za {label} je třeba vrátit {amount} do {date} a nic se neodešle samo. Vraťte peníze, nebo je zaplaťte jinak.",
+      "owedDisputed": "Za {label} je třeba vrátit {amount}. Platba je předmětem sporu: neplaťte peníze jinak. Odpovězte na spor: pokud ho vyhrajete, Adminium peníze odešle samo. Nebo ho u služby {provider} přijměte: pak peníze vrátí banka a nic dalšího nedlužíte.",
+      "owedDisputedBy": "Za {label} je třeba vrátit {amount} do {date}. Platba je předmětem sporu: neplaťte peníze jinak. Odpovězte na spor: pokud ho vyhrajete, Adminium peníze odešle samo. Nebo ho u služby {provider} přijměte: pak peníze vrátí banka a nic dalšího nedlužíte.",
+      "owedDisputedTest": "Vrácení {amount} za {label} čeká na rozhodnutí sporu. Jde o testovací platbu: žádné peníze vracet není třeba.",
+      "owedThenDisputed": "Za {label} je třeba vrátit {amount} a platba je předmětem sporu. Dokud spor trvá, neplaťte peníze jinak. Pokud ho vyhrajete, dáme vám znovu vědět. Pokud ho prohrajete, peníze vrátí banka a nic dalšího nedlužíte.",
+      "owedDueTitle": "Blíží se termín vrácení peněz",
+      "owedDue": "{amount} za {label} je třeba vrátit do {date} a platba je stále předmětem sporu. Neplaťte peníze jinak: odpovězte na spor, nebo ho u služby {provider} přijměte a peníze vrátí banka.",
+      "owedLongTitle": "Spor je stále otevřený",
+      "owedLong": "Za {label} je stále třeba vrátit {amount} a spor trvá už {days} dní. Podívejte se u služby {provider}, jak je na tom. Pokud byl vyhrán, vraťte peníze tam. Pokud byl prohrán, peníze vrátila banka a nic dalšího nedlužíte.",
+      "paidTwiceTitle": "Peníze se možná vrátily dvakrát",
+      "paidTwice": "Vrácení {amount} za {label} bylo označeno jako zkontrolované a pak byl spor prohrán: banka vrátila zákazníkovi také {back}. Pokud jste peníze vrátili jinak, dostal je zákazník dvakrát. Požádejte ho, aby jednu částku poslal zpět.",
+      "paidTwiceTest": "Vrácení {amount} za {label} bylo označeno jako zkontrolované a pak byl spor prohrán. Jde o testovací platbu: žádné peníze se nevyplatily."
     },
     "key": {
       "title": "Služba {provider} odmítla klíč",
@@ -186,6 +200,7 @@
     },
     "autoRefund": {
       "title": "Automaticky vráceno",
+      "titleTest": "Testovací platba automaticky vrácena",
       "body": "{amount} za {label} po bezplatném zrušení v aplikaci {app}"
     },
     "memberships": {
@@ -198,6 +213,15 @@
       "selfDeleted": "Členství aplikace {app}, za která se dál strhávají platby, i když si platící osoba sama smazala své údaje: {n}. Už se nemůže přihlásit a členství zrušit. Nic nebylo zrušeno ani vráceno. Podívejte se do Platby → Členství, každé z nich zrušte a vraťte, co bylo od té doby strženo.",
       "refundOwedTitle": "Dluží se vrácení peněz",
       "refundOwed": "Člen aplikace {app} odstoupil od smlouvy a platební služba nevrátila {amount}. Vraťte částku jinak, například převodem, do {date}.",
+      "refundOwedEnded": "Členství v {app} bylo ukončeno s vrácením peněz a platební služba {amount} nevrátila. Zkuste to později znovu v Platbách, nebo peníze vraťte jinak.",
+      "noticeOwed": "Členství v aplikaci {app} skončilo výpovědí a platební služba nevrátila {amount} za dobu po jejím uplynutí. Vraťte částku jinak, například převodem, do {date}.",
+      "noticeByHand": "Členství v aplikaci {app} skončilo výpovědí. Za dobu po jejím uplynutí bylo ručně přijato {amount}: vraťte částku stejným způsobem do {date}.",
+      "refusedOwed": "Někdo, koho {app} už nepouští dovnitř, zaplatil členství a platební služba nevrátila {amount}. Vraťte částku jinak, například převodem, do {date}.",
+      "turnedAwayTitle": "Členství bylo odmítnuto",
+      "turnedAway": "Někdo, koho {app} už nepouští dovnitř, zaplatil členství. Nebylo otevřeno a zaplacená částka se vrací sama.",
+      "turnedAwayBefore": "Členství v aplikaci {app} bylo zastaveno před první platbou, protože člen už není vpuštěn. Nic se neúčtovalo.",
+      "noticeSumTitle": "Oznámená vratka se změnila",
+      "noticeSum": "Člen aplikace {app} podal výpověď a bylo mu řečeno, že se dne {date} vrátí {before}. Po vratce provedené od té doby je to {amount}. Člen o tom ví.",
       "pauseFeeOwed": "Pauza v aplikaci {app} byla zrušena před začátkem a platební služba nevrátila její poplatek {amount}. Vraťte ho jinak, například převodem.",
       "pauseFeeByHand": "Pauza v aplikaci {app} byla zrušena před začátkem. Její poplatek {amount} byl přijat ručně: vraťte ho stejným způsobem.",
       "endedTalking": "Členství zde skončilo, ale jeho předplatné u {provider} stále posílá zprávy. Ověřte, že {provider} přestal účtovat platby.",
@@ -206,8 +230,14 @@
       "cancelForm": "Výpověď přes formulář {app} sama nepasovala k žádnému členství. Vyhledejte {name} ({address}) a před dalším krokem si to ověřte u člena na uložené adrese.",
       "cancelFormSerious": "{name} ({address}) vypověděl(a) členství v {app} ze závažného důvodu: „{reason}“. Skončí {ends}, pokud důvod nepřijmete a neukončíte ho dříve. Ověřte to u člena na uložené adrese a pak rozhodněte v Platby → Členství: člen obdrží vaše rozhodnutí e-mailem.",
       "cancelFormSeriousWaiting": "Výpověď v {app} ze závažného důvodu čeká na rozhodnutí majitele.",
-      "cancelLetterSerious": "Výpověď {app} ze závažného důvodu, doručená dopisem nebo e-mailem, čeká na vaše rozhodnutí v Platby → Členství."
-    }
+      "cancelLetterSerious": "Výpověď {app} ze závažného důvodu, doručená dopisem nebo e-mailem, čeká na vaše rozhodnutí v Platby → Členství.",
+      "turnedAwayTest": "Testovací členství v {app} bylo zastaveno, protože jeho člen už není vpuštěn. Žádné peníze se nezaplatily.",
+      "noticeSumTest": "Člen s testovacím členstvím v {app} dal výpověď a bylo mu sděleno, že {date} se vrátí {before}. Po testovacím vrácení peněz provedeném mezitím je to {amount}. Skutečné peníze se nevracejí.",
+      "withdrewByHand": "Člen aplikace {app} odstoupil od smlouvy. Z částky, kterou zaplatil ručně, se vrací {amount}: vraťte je stejným způsobem do {date}, po odečtení toho, co jste už vrátili.",
+      "owedUnsentBy": "Členovi aplikace {app} je třeba vrátit {amount} do {date}. Adminium částku samo neodeslalo, protože její část už mohla být vrácena. Nejprve se podívejte do platební služby a pak vraťte, co chybí, nebo to zaplaťte jinak.",
+      "owedUnsent": "Členovi aplikace {app} je třeba vrátit {amount}. Adminium částku samo neodeslalo, protože její část už mohla být vrácena. Nejprve se podívejte do platební služby a pak vraťte, co chybí, nebo to zaplaťte jinak."
+    },
+    "serviceSaid": "Platební služba uvedla: „{said}“"
   },
   "refund": {
     "step1": "Krok 1 ze 2",
@@ -239,8 +269,11 @@
     "failed": "Vrácení nebylo vyžádáno: {message}",
     "lost": "Nepřišla žádná odpověď. Stiskněte znovu Vrátit: požádá o stejné vrácení, nikdy o druhé.",
     "refusal": {
-      "inApp": "Tuto platbu vraťte v její aplikaci, kde se vedou její refundace."
-    }
+      "inApp": "Tuto platbu vraťte v její aplikaci, kde se vedou její refundace.",
+      "owedGiven": "Tato částka už byla vrácena, nebo je na cestě. Nic dalšího se nedluží.",
+      "changed": "Mezitím byla z této platby vrácena jiná částka. Než vrátíte víc, podívejte se, kolik zbývá."
+    },
+    "given": "Již vráceno: {amount}, {day}"
   },
   "member": {
     "action": {
@@ -271,7 +304,8 @@
       "amount": "Částka",
       "amountErr": "Zadejte částku větší než nula a nejvýš {amount}.",
       "done": "Členství skončilo.",
-      "doneNoRefund": "Členství skončilo. Vrácení peněz neprošlo: vraťte peníze za období ručně.",
+      "doneOwed": "Členství skončilo. Členovi dlužíte vrácení {amount}: platební služba peníze nevyplatila.",
+      "doneNothingLeft": "Členství skončilo. Nic dalšího se nevrátilo: zaplacená částka už byla vrácena.",
       "doneRefund": "Členství skončilo. {amount} je na cestě zpět.",
       "keep": "Ponechat členství",
       "nothingOnline": "Za běžící období se nic neplatilo online, takže se tady nic nevrací.",
@@ -279,7 +313,10 @@
       "question": "Ukončit toto členství hned? Nic se nevrací.",
       "questionRefund": "Ukončit toto členství hned a vrátit {amount}?",
       "refund": "Vrátit nevyužitou část",
-      "title": "Zrušit toto členství hned"
+      "title": "Zrušit toto členství hned",
+      "doneDisputed": "Členství skončilo. Dlužíte vrácení {amount} a platba je předmětem sporu. Neplaťte peníze jinak: pokud spor vyhrajete, Adminium je odešle samo.",
+      "doneWithdrew": "Člen ve stejné chvíli odstoupil od smlouvy. O tom, co se vrací, rozhoduje toto odstoupení.",
+      "doneWithdrewRefund": "Člen ve stejné chvíli odstoupil od smlouvy. Tím se vrací {amount} a nic se nepřidává."
     },
     "cantUndo": "Tento krok nelze vrátit.",
     "change": {
@@ -334,10 +371,12 @@
       "notNow": "S tímto členstvím to teď nejde. Podívejte se znovu.",
       "notSupported": "Tato platební služba to neumí.",
       "notUpgrade": "Tento tarif není vyšší.",
+      "needsMember": "Člen to musí schválit u platební služby. Požádejte ho, aby si tarif změnil na své stránce členství.",
       "plan": "Takový tarif neexistuje.",
       "samePlan": "Člen už tento tarif má.",
       "samePrice": "Člen už tuto cenu platí.",
-      "serviceAway": "Platební služba neodpověděla. Nic se nezměnilo. Zkuste to později."
+      "serviceAway": "Platební služba neodpověděla. Nic se nezměnilo. Zkuste to později.",
+      "serviceRefused": "Platební služba to odmítla a nic se nezměnilo. Uvedla: „{reason}“"
     },
     "kind": {
       "difference": "Rozdíl za vyšší tarif",
@@ -527,6 +566,7 @@
     "offer": {
       "waiting": "Nová cena {amount} nabídnuta od {date}: člen zatím nesouhlasil a do té doby platí {previous}.",
       "accepted": "Člen souhlasil s novou cenou {amount} dne {date}."
-    }
+    },
+    "serviceSaid": "Platební služba uvedla: „{reason}“"
   }
 }

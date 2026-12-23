@@ -52,5 +52,20 @@ export default {
   "cannotBody": "Cette adresse n’est pas accessible depuis Internet, {provider} ne peut donc pas vous y renvoyer.",
   "deadTitle": "Ce lien ne fonctionne plus",
   "deadBody": "Il a peut-être déjà servi ou date de plus de 7 jours. Rien n’a été modifié. Demandez-en un nouveau à la personne qui l’a envoyé.",
-  "nothingBody": "Cette connexion n’a pas pu aboutir, votre agenda est inchangé. Réessayez depuis cette page."
+  "nothingBody": "Cette connexion n’a pas pu aboutir, votre agenda est inchangé. Réessayez depuis cette page.",
+  "books": {
+    "title": "Connecter la comptabilité de {business}",
+    "titleReconnect": "Se reconnecter pour la comptabilité de {business}",
+    "titleBy": "{sender} vous demande de connecter la comptabilité de {business}",
+    "titleReconnectBy": "{sender} vous demande de vous reconnecter pour la comptabilité de {business}",
+    "will1": "Les factures et les recettes du jour de {business} peuvent aller dans votre compte {account}. Rien n’est envoyé tant que personne chez {business} ne l’a activé.",
+    "will2": "Seules de nouvelles écritures sont ajoutées. Rien de ce qui est dans votre comptabilité n’est modifié ni supprimé.",
+    "will3": "Vos sociétés, vos comptes et vos taux de taxe sont lus, et les écritures sont recherchées par leur numéro.",
+    "doneTitle": "C’est fait : {business} est connecté à {provider}.",
+    "doneNext": "Retournez chez {business} et choisissez la société. Rien n’est envoyé avant.",
+    "denied": "Vous n’avez pas autorisé l’accès sur la page de {provider}. Rien n’a été connecté et votre comptabilité est inchangée.",
+    "partial": "{business} a besoin de toutes les cases sur la page de {provider}, sinon des écritures manqueraient sans que personne ne le voie. Rien n’a été connecté.",
+    "other": "Un autre compte est déjà connecté ici. Demandez à {who} de le déconnecter d’abord.",
+    "nothing": "Cette connexion n’a pas pu aboutir, rien n’a été connecté. Réessayez depuis cette page."
+  }
 } as const;

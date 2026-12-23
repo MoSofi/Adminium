@@ -39,6 +39,7 @@ const TEST_ENVS = new Set(['test', 'development']);
 function forbidden(env: RawEnv): string | null {
   if (TRUTHY.has((env['ADMINIUM_TRIAL_MODE'] ?? '').trim().toLowerCase())) return 'this is a trial';
   if (TRUTHY.has((env['ADMINIUM_HOSTED_MODE'] ?? '').trim().toLowerCase())) return 'this is a hosted server';
+  if (TRUTHY.has((env['ADMINIUM_DEMO_MODE'] ?? '').trim().toLowerCase())) return 'this is a public demo';
   const nodeEnv = (env['NODE_ENV'] ?? '').trim().toLowerCase();
   if (nodeEnv === 'production') return 'NODE_ENV is production';
   if (!TEST_ENVS.has(nodeEnv)) return nodeEnv === '' ? 'NODE_ENV is not set to test or development' : `NODE_ENV is ${nodeEnv}, not test or development`;

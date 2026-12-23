@@ -84,6 +84,10 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   'pages/PageMasterDetailBinding.tsx': [],
   // A people table's e-mail consent on the record page: the panel, its words and the dashboard's dialogs for it.
   'consent/RecordConsentPanel.tsx': ['consent/ConsentPanel.tsx', 'consent/consentDialogs.tsx', 'consent/consentWords.ts'],
+  // A record's status page (`statusLink`): the panel the record page fetches where a status page opens the table.
+  'status-links/StatusLinkPanel.tsx': [],
+  // A sign-out that would delete unsent saves (`signOutKept`): the shell fetches the question only then.
+  'shell/SignOutKept.tsx': [],
   // "Shown in" (`shownIn`): each piece waits for its words wherever a lazy screen draws it (email, reports, rules, a workspace's delete).
   // "Set by the operator" (`operatorLock`, plan 75): the chip and the first-run consent each wait for their words.
   'settings/SetByOperator.tsx': [],
@@ -114,6 +118,9 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   'shell/workspaces/listWorkspace.tsx': [],
   'studio/hub/ConnectionsHub.tsx': ['studio/hub/WorkspaceDialogs.tsx', 'studio/hub/WorkspacesCard.tsx'],
   'settings/GlobalDefaultsPage.tsx': ['account/prefControls.tsx'],
+  // A public demo (`demo`): its accounts on the sign-in page and its locked setup, each fetched on a demo only.
+  'demo/DemoAccounts.tsx': [],
+  'demo/DemoLocked.tsx': [],
   // An app's own file and its copies (`appFiles`, `appCopies`): the Download dialog, the two lists that open it, and a retired address.
   'apps/DownloadAppDialog.tsx': [],
   'apps/RetiredAddress.tsx': [],
@@ -192,8 +199,8 @@ function catalogued(key: string): unknown {
  */
 const KIT = 'kit-host/';
 
-/** A reader that draws nothing, so it cannot suspend: it waits with `commonWordsReady()` before it reads. */
-const WAITS_WITHOUT_DRAWING = ['desktop/menuLabels.ts'] as const;
+/** Readers that draw nothing, so they cannot suspend: each waits with `commonWordsReady()` before it reads. */
+const WAITS_WITHOUT_DRAWING = ['desktop/menuLabels.ts', 'app/refusalWords.ts'] as const;
 
 describe('the modules that read a deferred group of common', () => {
   const readers = sourceFiles(SRC)

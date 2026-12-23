@@ -227,7 +227,7 @@ describe.each(LEGS)('offers through a shop — %s', (dialect, available) => {
   });
 
   it.skipIf(!run)('a batch makes its vouchers in parts, each with a code of its own, and no more than it was asked for', async () => {
-    const batch = await w.create('offers_voucher_batches', { name: 'Leaflet drop', count: 120, worth: 'amount', value: '5', public_name: 'Leaflet drop', expires_on: '2026-11-30' });
+    const batch = await w.create('offers_voucher_batches', { name: 'Leaflet drop', count: 120, worth: 'amount', value: '5', public_name: 'Leaflet drop', expires_on: '2036-11-30' });
     await w.create('offers_batch_chunks', { batch_id: batch['id'], size: 100 });
     const over = await settle(w.create('offers_batch_chunks', { batch_id: batch['id'], size: 21 }));
     expect(over).not.toBe('ok');

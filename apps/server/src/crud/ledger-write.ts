@@ -49,7 +49,7 @@ import { instantOf, RecordLocked, StateMoveRefused } from './states.js';
 import { sameValue } from './write-values.js';
 import type { WriteClock } from './write-clock.js';
 import type { WriteContext, WriteTarget } from './write-context.js';
-import { venueClock } from './venue-time.js';
+import { venueDay } from './venue-time.js';
 
 type Db = Kysely<SourceDatabase>;
 
@@ -457,12 +457,7 @@ export interface Peek {
  */
 export function plannerClock(at: Date, timezone: string | undefined): { now: string; today: string; zone: string } {
   const zone = timezone ?? 'UTC';
-  try {
-    return { now: at.toISOString(), today: venueClock(at, zone).day, zone };
-  } catch {
-    // A stored zone no calendar knows (typed by hand long ago): the save is not stopped for it; UTC's day stands.
-    return { now: at.toISOString(), today: at.toISOString().slice(0, 10), zone };
-  }
+  return { now: at.toISOString(), today: venueDay(at, zone), zone };
 }
 
 export interface LedgerKit {
@@ -1023,7 +1018,7 @@ export function createLedgerWriter(kit: LedgerKit) {
       const at = outboundKey(target.view, table, column);
       return at === null ? null : kit.ledgers!.refOf(target.view.connectionId, at.tableId);
     };
-    const mapped = mapInputs({ posting: { ...call.posting, map: postingMapAt(call.posting, call.phase) }, action: call.action, table: line.table, tableRef: kit.ledgers!.refOf(target.view.connectionId, line.table.id), row: line.row, parent: line.parent, settings, linkRef });
+    const mapped = mapInputs({ posting: { ...call.posting, map: postingMapAt(call.posting, call.phase) }, action: call.action, table: line.table, tableRef: kit.ledgers!.refOf(target.view.connectionId, line.table.id), row: line.row, parent: line.parent, settings, settingsTable: call.ledger.settings, linkRef, timezone: target.timezone });
     // An amount Adminium is asked to decide is empty until it is decided.
     const decided = new Set((call.action.decides ?? []).map((entry) => entry.input));
     const missing = mapped.missing.filter((entry) => !decided.has(entry.input));

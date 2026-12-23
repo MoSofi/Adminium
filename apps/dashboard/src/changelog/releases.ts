@@ -67,6 +67,34 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.12',
+    date: '2026-12-23',
+    title: 'Show an app to anybody, as a live demo',
+    summary:
+      'A server can be run as a public demo of an app with its sample data. Each visitor works in a copy of their own, which is deleted within a day. The setup is locked and nothing is sent. It is off unless you switch it on, and needs PostgreSQL. Nothing changes for your own server.',
+    changes: [
+      { tag: 'New', text: 'Demo mode (ADMINIUM_DEMO_MODE=on): a visitor’s first change gives them their own copy of the sample database, and nobody sees what somebody else does.' },
+      { tag: 'New', text: 'In a demo, emails and text messages are shown in an Outbox instead of being sent, and the sign-in page offers the demo accounts.' },
+    ],
+  },
+  {
+    version: '0.4.11',
+    date: '2026-12-22',
+    title: 'Update soon if your apps are open to visitors',
+    summary:
+      'A value sent in a form could keep the server busy, with nobody else answered meanwhile. Such a value is now judged at once. If you sell memberships, look once at withdrawals from before this version: where part of the same payment had been refunded earlier, the member may have got too little. Adminium does not find these by itself.',
+    changes: [
+      { tag: 'Security', text: 'What a form sends no longer keeps the server busy, and a new record can only name records its writer may see.' },
+      { tag: 'Fixed', text: 'A withdrawal gives back the right sum when part of the payment was refunded before, and is not forgotten while the bank decides a dispute.' },
+      { tag: 'Fixed', text: 'After paying, buyers get a link back to the app, and the page no longer says that no receipt was sent when one was.' },
+      { tag: 'Fixed', text: 'Removing sample data keeps everything an owner typed while trying out payments. Before, a location, a price or a real member could go with it.' },
+      { tag: 'Fixed', text: 'A spot that is out of order is no free place: the class reads full, and its waiting list opens.' },
+      { tag: 'Fixed', text: 'On SQLite, an app’s number fields refuse text. It was kept and counted as nothing.' },
+      { tag: 'Fixed', text: 'An app with film columns over 100 MB installs, and a reminder for the evening before a show moves with the show.' },
+      { tag: 'Improved', text: 'The public API switch names the settings the server still needs, people are picked by name, and setting up a second factor shows a QR code.' },
+    ],
+  },
+  {
     version: '0.4.10',
     date: '2026-12-22',
     title: 'Nobody deletes their account and goes on paying',

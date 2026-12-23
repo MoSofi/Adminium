@@ -1,5 +1,19 @@
 # @adminium/i18n
 
+## 0.4.12
+
+### Patch Changes
+
+- a2da0a5: A server can be run as a public demo (`ADMINIUM_DEMO_MODE=on`): whoever signs in gets a copy of the prepared database of their own, which is deleted within a day. The setup is locked and records can be changed; no email, text or webhook leaves the server, and what it would have sent is shown in an Outbox. Needs PostgreSQL.
+
+## 0.4.11
+
+### Patch Changes
+
+- def9c72: Switching on the public API no longer says that customers can use an app when this server was started without what it needs. The app's page, the API keys page and Server settings name the exact lines to set (the allowed origins, and a reverse proxy or a server only this computer uses), before the switch is pressed and until the server has them. No default changed.
+- 0e77324: Setting up a second factor shows a QR code to scan, beside the setup key and the link. It is drawn by this server: nothing is sent anywhere, and it is not kept or logged.
+- 5261b55: A column that holds a member of staff is filled by picking the person by name, and lists show the name instead of an id. When somebody cannot be listed on records because they have not set up the second factor their role asks for, a person who manages people is told so; anybody else is told what is needed in general.
+
 ## 0.4.10
 
 ### Patch Changes

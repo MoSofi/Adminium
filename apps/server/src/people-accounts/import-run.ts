@@ -315,7 +315,7 @@ async function writePeople(deps: PeopleImportRunDeps, row: DataImport, userId: s
       verdict.row = rowKeyOf(rootTable, outcome.root);
       done += 1;
     } catch (error) {
-      stopLine(verdict, { stopped: 'WRITE_REFUSED', column: '', message: rootJudge.told(error) });
+      stopLine(verdict, { stopped: 'WRITE_REFUSED', column: '', message: await rootJudge.told(error) });
     }
     ctx.progress(Math.min(95, 5 + Math.floor((done / Math.max(1, lines.length)) * 90)), { step: 'importing', message: `${String(done)} people written` });
   }
@@ -357,7 +357,7 @@ async function writePeople(deps: PeopleImportRunDeps, row: DataImport, userId: s
       });
       changed += 1;
     } catch (error) {
-      stopLine(verdict, { stopped: 'WRITE_REFUSED', column: `${block.root}.${selfColumn}`, message: rootJudge.told(error) });
+      stopLine(verdict, { stopped: 'WRITE_REFUSED', column: `${block.root}.${selfColumn}`, message: await rootJudge.told(error) });
       delete verdict.changesManager;
     }
   }
@@ -489,6 +489,6 @@ async function makeRow(
       madeKeys.set(planned.id, pkOfRowKey(table, again.row)?.[table.primaryKey[0]!]);
       return;
     }
-    madeFailed.set(planned.id, judge === null ? (error instanceof Error ? error.message : String(error)) : judge.told(error));
+    madeFailed.set(planned.id, judge === null ? (error instanceof Error ? error.message : String(error)) : await judge.told(error));
   }
 }

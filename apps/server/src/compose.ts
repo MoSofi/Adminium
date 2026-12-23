@@ -85,6 +85,7 @@ import {
   studioRunsRepo,
   translationsRepo,
   type HeldKeys,
+  statusLinksRepo,
   shippingBookingsRepo,
   shippingRepo,
   packageReviewsRepo,
@@ -200,6 +201,8 @@ import { createCounting, registerCountingSchedules } from './views/wiring.js';
 import { addOnFrameRoutes } from './routes/add-on-frame/index.js';
 import { chatDoorRoutes } from './routes/chat-door/index.js';
 import { capKey } from './public-api/anonymous-caps.js';
+import { createPictureCache } from './public-api/picture.js';
+import { createPictureStore } from './public-api/picture-store.js';
 import { chatAiFrom, type ChatAi } from './chat/ai.js';
 import { chatAiOffHere, createChatAnswerer } from './chat/answerer.js';
 import { answererAnswers, readAnswers, type ChatAnswerer } from './chat/answering.js';
@@ -302,6 +305,7 @@ import { createPictureSearch, type PictureSearch } from './designer/picture-sear
 import { designerCallsOut, policyOf } from './trial/refuse.js';
 import { createPictureShelf, downloadPicture, openverse, pexels, pixabay, unsplash, type PictureSource } from './designer/pictures.js';
 import { readDotEnv } from './project/dotenv.js';
+import { exportedCopyOf } from './project/exported.js';
 import { createDesigner, type Designer } from './designer/service.js';
 import { createStarter } from './designer/start-with-app.js';
 import { createLive } from './designer/live.js';
@@ -348,7 +352,7 @@ import { createFileStore } from './files/store.js';
 import { FOLDER_SOURCE, createAppInstallService, type AppRoutesDeps } from './apps/install-service.js';
 import type { InstallCore } from './add-ons/install-core.js';
 import type { AddOnInstallerDeps } from './add-ons/install.js';
-import { createSampleDataService, findSampleApp, registerSampleDataHandler, type SampleDataDeps } from './apps/sample-data.js';
+import { createSampleDataService, findSampleApp, registerSampleDataHandler, registerSampleRemoveHandler, type SampleDataDeps } from './apps/sample-data.js';
 import { ledgersListing, sampleKeyOf, sampleKeysOf } from './apps/sample-ledger.js';
 import { enqueueLeaveDaily, LEAVE_DAILY_CRON, LEAVE_DAILY_SCHEDULE, registerLeaveDailyJob, type LeaveDailyDeps } from './leave/daily.js';
 import { enqueueLeaveWeekly, LEAVE_WEEKLY_CRON, LEAVE_WEEKLY_SCHEDULE, registerLeaveWeeklyJob } from './leave/weekly.js';
@@ -379,9 +383,9 @@ import { automationsRoutes } from './routes/automations/index.js';
 import { automationRunsRoutes } from './routes/automations/runs.js';
 import { sealStoredWebhookSecrets } from './automations/webhook-secrets.js';
 import { createAutomations, decorateAutomations } from './automations/register.js';
-import { OUTBOX_SCAN_SCHEDULE_NAME, createOutboxProducers } from './outbox/producers.js';
+import { OUTBOX_AGAIN_JOB_KIND, OUTBOX_SCAN_SCHEDULE_NAME, createOutboxProducers, registerOutboxAgainHandler } from './outbox/producers.js';
 import { TIMED_MOVES_JITTER_MS, TIMED_MOVES_SCHEDULE_NAME, enqueueTimedMoves, registerTimedMovesHandler } from './states/timed-moves.js';
-import { createPayableSources } from './payments/payables.js';
+import { createPayableSources, resolvePayable } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createIssueWatch, registerIssueHandler } from './issues/watch.js';
 import { giveBackHeld } from './ledgers/give-back.js';
@@ -398,7 +402,7 @@ import { OUTBOX_SEND_JOB_KIND, OUTBOX_SWEEP_SCHEDULE_NAME, appContact, createOut
 import { createMarketingMail, type MarketingSeams } from './email/marketing.js';
 import { tableAudienceSeams } from './email/audience-table.js';
 import { announceEffects } from './states/effects.js';
-import { afterRecordWrite, emitRecordEvent, invalidateWidgetData, publishChildWrite, tellRulesOfCreated } from './crud/after-record-write.js';
+import { afterRecordWrite, emitRecordEvent, invalidateWidgetData, publishChildWrite, publishTablesMoved, tellRulesOfCreated } from './crud/after-record-write.js';
 import { createSignInLinkMinter } from './public-api/sign-in-link-minter.js';
 import { addressKey } from './public-api/claim-code.js';
 import { customerHostIn } from './public-api/guest-base.js';
@@ -430,6 +434,10 @@ import { sweepAssistantSessions } from './assistant/retention.js';
 import { INTERRUPTED_ERROR } from './jobs/assistant-turn.js';
 import type { AssistantAddOn } from './assistant/types.js';
 import { AI_ENV_NAMES, createAiEnv } from './llm/ai-env.js';
+import { DEMO_UPLOAD_MAX_BYTES } from './demo/copies.js';
+import { demoFileDriver } from './demo/files.js';
+import type { Demo } from './demo/index.js';
+import { visitorOwn } from './demo/per-visitor.js';
 import { trialPolicy } from './trial/policy.js';
 import { projectDotEnvValue } from './trial/project-env.js';
 import { createSizeCap, useStorageHold } from './trial/size-cap.js';
@@ -561,7 +569,8 @@ import { createLinkRights, paymentLinksRoutes } from './routes/payments/links.js
 import { paymentLinkEmailRoutes } from './routes/payments/link-email.js';
 import { paymentPanelRoutes } from './routes/payments/panel.js';
 import { consentRoutes, emailColumnOf } from './routes/consent/index.js';
-import { queuePaymentReceipt, receiptSentFor } from './payments/emails.js';
+import { queuePaymentReceipt } from './payments/emails.js';
+import { createReceiptMail, createReceiptSender, registerReceiptLookJob } from './payments/receipt-mail.js';
 import { mailDoorRoutes } from './routes/mail-door/index.js';
 import { calendarFeedDoor, calendarFeedRoutes } from './routes/calendar-feed/index.js';
 import { leaveRoutes } from './routes/leave/index.js';
@@ -575,6 +584,7 @@ import { peopleImportRoutes } from './routes/people-accounts/import.js';
 import { registerPeopleImportRunJob } from './people-accounts/import-run.js';
 import { privacyRoutes } from './routes/privacy/index.js';
 import { legalRoutes } from './routes/legal/index.js';
+import { pointRoutes } from './routes/points/index.js';
 import { recordKeepingRoutes } from './routes/privacy/records.js';
 import { reviewRoutes } from './routes/reviews/index.js';
 import { formsStaffRoutes } from './routes/forms/index.js';
@@ -606,6 +616,8 @@ import { paymentProviderFor } from './payments/providers.js';
 import { createPayLinkFor, createPayLinkWithExpiryFor, type PayLinkWithExpiry } from './payments/pay-link-for.js';
 import { createAppRefundWatch, pickUpAppRefunds, registerAppRefundHandler } from './payments/app-refunds.js';
 import { createRefundMoveWatch, membershipRefund, refundHeld, registerAutoRefundHandler } from './payments/refund-moves.js';
+import { disputeMoved } from './payments/owed.js';
+import { heardRefundFailed, registerWithdrawalHandlers } from './payments/withdrawals.js';
 import type { HeldSale } from './book/held-sale.js';
 import { BOOK_KEEP_JITTER_MS, BOOK_KEEP_SCHEDULE_NAME, createBookKeepWatch, enqueueBookKeep, holdSale, registerBookKeepHandler } from './book/keep.js';
 import type { FastifyRequest } from 'fastify';
@@ -618,13 +630,14 @@ import { createPublicPay, type PublicPay } from './payments/public-pay.js';
 import { createRehearsalWatch, ledgerMaker } from './payments/rehearsal.js';
 import { PAYMENTS_INTEGRITY_CRON, PAYMENTS_INTEGRITY_NAME, PAYMENTS_WATCH_CRON, PAYMENTS_WATCH_NAME, runPaymentIntegrity, runPaymentWatch } from './payments/watch.js';
 import { gcNoticeClaims } from './payments/notices.js';
+import type { RefundFailing } from './payments/record-deps.js';
 import { endPaymentsForRows } from './payments/going-live.js';
-import { pickUpRefunds, registerPaymentsRefundHandler } from './payments/refunds.js';
+import { pickUpRefunds, refundsSaid, registerPaymentsRefundHandler, type StillToGive } from './payments/refunds.js';
 import { paymentRefundRoutes } from './routes/payments/refunds.js';
 import { anyLiveOn, paymentAddOnKeys, readerOnlyAddOnKeys, readyInMode } from './payments/ready.js';
 import { CARD_TERMINAL_CONTRACT, CARD_TERMINAL_VERSION, DEMO_PAYMENT_ORIGIN, PAYMENT_MODES, SUBSCRIPTION_PROVIDER_CONTRACT, SUBSCRIPTION_PROVIDER_VERSION, createDemoPaymentBackend, createDemoSubscriptionBackend, createDemoTerminalBackend, type PaymentMode } from '@adminium/add-on-contracts';
 import { createMembershipChanges } from './memberships/changes.js';
-import { endRemovedTestMembers, recordSampleMembers } from './memberships/sample.js';
+import { endRemovedTestMembers, recordSampleMembers, recordWaitingSampleMembers } from './memberships/sample.js';
 import { claimMembershipEvent } from './memberships/events.js';
 import { periodMoneyMoved } from './memberships/money.js';
 import { membershipSweepReads, planMembershipSweeps, registerMembershipsSweepHandler } from './memberships/sweep.js';
@@ -632,11 +645,13 @@ import { MEMBERSHIPS_INTEGRITY_CRON, MEMBERSHIPS_INTEGRITY_NAME, MEMBERSHIPS_WAT
 import { registerMembershipsSettleHandler } from './memberships/settle.js';
 import { registerMembershipsStrayHandler } from './memberships/stray.js';
 import { enqueueMembershipsDaily, MEMBERSHIPS_DAILY_CRON, MEMBERSHIPS_DAILY_SCHEDULE, registerMembershipsDailyJob } from './memberships/daily.js';
-import { periodPaidJob, registerPeriodPaidJob } from './memberships/link.js';
-import { withdrawnChargePaid } from './memberships/give-back.js';
+import { movedByPeriodPaid, registerPeriodPaidJob } from './memberships/link.js';
+import { periodPaidJob } from './memberships/settle-job.js';
+import { giveBackNote, registerPauseFeeJob, withdrawnChargePaid } from './memberships/give-back.js';
 import { pauseFeePaid } from './memberships/pauses.js';
 import { membershipStaffRoutes } from './routes/payments/memberships.js';
 import { plansInDatabase } from './memberships/staff.js';
+import { mayPayRecord } from './memberships/admitted.js';
 import { registerEndEveryJob } from './memberships/end-every.js';
 import { endPaidByOthers, exportMemberships, forgetMemberships, liveMemberRowsOf, liveMembershipsOf, stillPaying, sweepForgottenMemberships } from './memberships/privacy.js';
 import { subscriptionProviderFor } from './payments/subscription-providers.js';
@@ -646,9 +661,22 @@ import { createRowLeftWatch, endLeftPages, registerRowLeftHandler } from './paym
 import { paymentWebhookRoutes } from './routes/payments/webhook.js';
 import { CONNECTED_ACCOUNTS_TICK_CRON, CONNECTED_ACCOUNTS_TICK_NAME, CONNECTED_ACCOUNT_END_JOB, registerConnectedAccountJobs, runConnectedAccountsTick } from './connected-accounts/jobs.js';
 import { createConnectedAccounts } from './connected-accounts/service.js';
+import { statusDoorRoutes } from './routes/status-door/index.js';
+import { statusAnswerStaffRoutes } from './routes/status-answers/index.js';
+import { statusLinkRoutes } from './routes/status-links/index.js';
+import { registerAnswerToldHandler, type AnswerDeps } from './status/answer.js';
+import { answerKey } from './status/cards.js';
+import { createStatusErasure } from './status/erased.js';
+import type { StatusReadDeps } from './status/live.js';
+import type { LiveStatusPage } from './status/pages.js';
+import { STATUS_LINKS_TIDY_CRON, STATUS_LINKS_TIDY_NAME, tidyStatusLinks } from './status/tidy.js';
 import { connectCallbackRoutes, connectDoorRoutes } from './routes/connect-door/index.js';
 import { connectedAccountRoutes } from './routes/connected-accounts/index.js';
 import { calendarDeskRoutes, calendarHookRoutes } from './routes/calendar-sync/index.js';
+import { booksRoutes } from './routes/books/index.js';
+import type { BooksSources } from './books/sources.js';
+import { createBooks, type Books } from './books/wiring.js';
+import { OUTSIDE_SENDS_LOOK_CRON, OUTSIDE_SENDS_LOOK_NAME, OUTSIDE_SENDS_TICK_CRON, OUTSIDE_SENDS_TICK_NAME, registerOutsideSendsJobs } from './outside-sends/jobs.js';
 import { demoCalendarFor } from './calendar-sync/provider.js';
 import { createCalendarSync, type CalendarSync } from './calendar-sync/service.js';
 import { CALENDAR_DAILY_CRON, CALENDAR_DAILY_NAME, CALENDAR_PLAN_CRON, CALENDAR_PLAN_NAME, CALENDAR_SWEEP_CRON, CALENDAR_SWEEP_NAME, registerCalendarSyncJobs } from './calendar-sync/jobs.js';
@@ -677,7 +705,8 @@ import { createExportEverything } from './export/everything.js';
 import { archiveSigningKey } from './archive/mac.js';
 import { appForkRoutes } from './routes/apps/forks.js';
 import { ownSurfaceRoutes } from './routes/apps/own-surfaces.js';
-import { publicApiRegistrationBlocked, publicRoutes } from './routes/public/index.js';
+import { publicRoutes } from './routes/public/index.js';
+import { publicApiMissing, publicApiRegistrationBlocked } from './public-api/serving.js';
 import type { PublicRateLimiter } from './public-api/limiter.js';
 import { publicAdminRoutes } from './routes/public-admin/index.js';
 import { appRoutes } from './routes/apps/index.js';
@@ -864,6 +893,8 @@ export const PUBLIC_STATS_FLUSH_NAME = 'public-request-stats-flush';
 export const RETENTION_GC_CRON = '0 3 * * *';
 
 export interface ComposeServerOptions {
+  /** What the apps have for the books, for a test that brings its own. */
+  booksSources?: BooksSources | undefined;
   /**
    * Ask adminium.dev for the lists when the server starts, where a list is on
    * and nothing was fetched in the last day. Set by the commands that start a
@@ -890,6 +921,8 @@ export interface ComposeServerOptions {
   allowed: AllowedVocabularies | null;
   /** Statistics collector for the prompt builder. */
   collectStats?: CollectRunStats | undefined;
+  /** A public demo's visitors: the store and the manager above were opened with its routing (`cli/runtime.ts`). */
+  demo?: Demo | undefined;
   /** Dashboard build directory; omitted ⇒ API only. */
   staticRoot?: string | undefined;
   /** Hosted app surfaces (`plugins/surfaces.ts`); omitted ⇒ none mounted. */
@@ -940,6 +973,8 @@ export interface ComposeServerOptions {
   designerSeam?: ((step: 'held' | 'write', detail?: string) => void | Promise<void>) | undefined;
   /** For tests: how long such a piece of work may hold the project folder before it is told to stop. */
   designerHoldCapMs?: number | undefined;
+  /** For tests: how long a removal of sample data waits for Adminium's own writes to hold still. */
+  sampleRemovalWaits?: SampleDataDeps['removalWaits'];
   /**
    * Where a remix reads a site template the catalog lists (`templates/remix.ts`): the templates catalog, asked at that
    * moment, by key and version; null when it no longer lists it. Absent, the server's own templates list
@@ -1008,6 +1043,8 @@ export interface ComposeServerOptions {
 export interface ComposedServer {
   /** The calendar sync (`calendar-sync/`): its demo calendar and its passes, for a contract or a sample. */
   calendarSync: CalendarSync;
+  /** What goes to the bookkeeping service (`books/`): its sender, its desk and its demo company. */
+  books: Books;
   app: AdminiumServer;
   /**
    * The live chat's engine: what finds a chat, the one writer of its
@@ -1195,6 +1232,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     ...(opts.openapi === undefined ? {} : { openapi: opts.openapi }),
     ...(opts.designer === undefined ? {} : { design: { port: opts.designer.port } }),
     ...(opts.shared === undefined ? {} : { sharedHosts: { port: opts.shared.port } }),
+    ...(opts.demo === undefined ? {} : { demo: opts.demo }),
   });
   // A trial's size caps: each operator database's live data and the data folder, measured and held (`trial/size-cap.ts`).
   const caps = app.trialPolicy.limits;
@@ -1291,10 +1329,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // product does not fail to boot over it.
   configureEmailRuntime({ secret: env.ADMINIUM_SECRET, userMail: () => app.trialPolicy.allows('userMail').allowed });
   // The user's own mail server under ADMINIUM_NETWORK_POLICY=strict: not this machine, nor the server's own network.
-  configureSmtpNetwork({ strict: env.ADMINIUM_NETWORK_POLICY === 'strict', lookup: manager.outboundPolicy.lookup });
+  configureSmtpNetwork({ off: !app.trialPolicy.allows('mailOut').allowed, keep: opts.demo?.outbox.transport, strict: env.ADMINIUM_NETWORK_POLICY === 'strict', lookup: manager.outboundPolicy.lookup });
   // A trial's mail: only through the operator's relay, shaped and capped (`email/trial-relay.ts`). Any other server:
   // the operator's mail server (`ADMINIUM_OPERATOR_SMTP_URL`) while it has none of its own, else nothing.
-  configureTrialMail(trialMailSetupOf(env, app.trialPolicy) ?? operatorMailSetupOf(env));
+  // A public demo has none of these rules: its mail goes nowhere, and all of it is shown to its visitor.
+  configureTrialMail(opts.demo !== undefined ? null : (trialMailSetupOf(env, app.trialPolicy) ?? operatorMailSetupOf(env)));
   // The demo source seam answers lead sources with made-up companies: said once, loudly, so it is never a surprise.
   const demoSources = leadSourceDemoKeys();
   if (demoSources.length > 0) app.log.warn({ addOns: demoSources }, `${LEAD_SOURCE_DEMO_ENV} is on: these add-ons' sources answer with made-up companies and people, for tests only`);
@@ -1438,6 +1477,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const destinationResolver = createDestinationResolver({
     repo: destinationsRepo(meta, storageCrypto),
     localRoot: resolve(env.ADMINIUM_DATA_DIR, FILES_DIR),
+    ...(opts.demo === undefined ? {} : { wrapLocal: (local) => demoFileDriver(local, env.ADMINIUM_DATA_DIR) }),
     // As the connections do: the desktop app's storage may be on this machine.
     blockLoopback: manager.blockLoopback,
     // An S3 or WebDAV endpoint on the server's own network is refused under ADMINIUM_NETWORK_POLICY=strict.
@@ -1507,6 +1547,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   let recordSampleMembersOnRows: NonNullable<SampleDataDeps['onRowsAdded']> | null = null;
   const sampleDataDeps: SampleDataDeps = {
     meta,
+    removalWaits: opts.sampleRemovalWaits,
     manager,
     // Off the request: a removal answers at once, and a failure here is logged, never undoing it.
     onRowsRemoved: async (connectionId, rows) => {
@@ -1551,6 +1592,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     files: filesRepo(meta),
     // A trial's caps: no file past the data folder's limit, no upload larger than the trial's per-file limit.
     ...(sizeCap === null || caps === null ? {} : { guard: { reserve: (bytes: number) => sizeCap.reserve(bytes), uploadMaxBytes: caps.uploadMaxBytes } }),
+    // A demo's: small pictures, which is all a stranger puts on a public server.
+    ...(app.trialPolicy.profile === 'demo' ? { guard: { reserve: () => null, uploadMaxBytes: DEMO_UPLOAD_MAX_BYTES, picturesOnly: true } } : {}),
   });
   // Which columns hold files, and the hook that keeps `adminium_files` in step
   // with what those columns say. One reader, shared by the upload
@@ -1767,6 +1810,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   };
   app.decorate('proofRows', proofRows);
   const sweepSpecial = async (): Promise<void> => {
+    // A public demo's own rows are everybody's starting point, and no request asks for this: nothing here is written.
+    if (opts.demo !== undefined) return;
     // Nearly every server keeps no special table: one small question, and nothing more is read.
     if (!(await anySpecial(meta))) return;
     const answers = await sweepHealth({ ...specialRows, contact: (connectionId, appKey) => appContact(meta, manager, appKey, connectionId) });
@@ -1786,6 +1831,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // A guest's file for an app's file column: held for the public write that names it, then that row's own.
   const columnUploads = createColumnUploads({ meta, data: (connectionId) => manager.data(connectionId), viewFor: (connectionId) => publicViews.viewFor(connectionId), log: app.log });
   app.decorate('formsFiles', formsFiles);
+  // The status page a private link opens (`status/`): its page, the staff's link, and the links of a deleted row.
+  // Read when a page is opened, once payments are composed further down.
+  const statusMoney: { owed?: StatusReadDeps['owed'] } = {};
+  const statusReads: StatusReadDeps = { meta, viewFor: (connectionId, locale) => factsViewFor(meta, connectionId, locale), data: (connectionId) => manager.data(connectionId), owed: async (live, rowKey) => (await statusMoney.owed?.(live, rowKey)) ?? null };
+  // …and those about somebody who is erased.
+  const statusErasure = createStatusErasure(statusReads);
+  app.decorate('statusLinks', {
+    endForKey: async (connectionId: string, tableName: string, rowKey: string) => {
+      try {
+        await statusLinksRepo(meta).endForRow(connectionId, tableName, rowKey);
+      } catch (error) {
+        app.log.warn({ err: error, connectionId, tableName }, 'a row that was deleted or made anew kept a status link');
+      }
+    },
+  });
   app.decorate('shippingRows', {
     onRowDeleted: async (connectionId: string, tableName: string, rowKey: string) => {
       try {
@@ -1890,6 +1950,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       ),
     // A figure an app announces, moved by a save of rows under it (a course's completion as its lessons are done):
     // a change of that row, said to be nobody's, once the save has committed — as a posting's moved figures are (`ledgers/announce.ts`).
+    // The rows that follow a changed row (a show's tickets): lists and figures of them are read anew, said once a table.
+    followersMoved: ({ connectionId, view, tables }) => publishTablesMoved(app, { connectionId, tables: view === undefined ? [] : tables.map((table) => view.table(table)) }),
     settled: ({ connectionId, moves, context }) => tellSettledMoves(app, { manager, connectionId, moves, context }),
     // A row a course's gate is held by: made, and its read columns moved, by a person only with the enrol right (`crud/holds-source-door.ts`).
     // Who a course is held for (the enrol right), and a guardian link's proofs (Adminium's doors and the office alone).
@@ -1969,6 +2031,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         app.log.warn({ err: error, appKey }, 'the app email send job could not be queued; the sweep will send it');
       });
     },
+    // The outbox was held for longer than a save waits: its message is queued by itself, half a minute on.
+    askAgain: (payload) => jobs.enqueue({ kind: OUTBOX_AGAIN_JOB_KIND, payload, runAt: Date.now() + 30_000, maxAttempts: 20 }),
   });
   outboxesChanged = () => {
     outboxProducers.reset();
@@ -2000,16 +2064,28 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     reach: { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY },
     ...(opts.marketingSeams ?? {}),
   });
+  /**
+   * The facts the mail door's rule reads (`email/door-reach.ts`): its pages
+   * open on them, and every confirmation mail whose button leads to one goes
+   * on them too (`forms/mail.ts` `confirmMailBlocked`). So do a status page
+   * and whoever gives its link away.
+   */
+  const mailDoorFacts: MailDoorReachFacts = { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY };
   let textSendPath: TextSendPath | null = null;
   const outboxSender = createOutboxSender({
+    keepsMail: opts.demo !== undefined,
     meta,
     manager,
+    reach: mailDoorFacts,
     userMail: () => app.trialPolicy.allows('userMail').allowed,
     marketing: marketingMail,
     viewFor: (connectionId) => publicViews.viewFor(connectionId),
     writes: recordWrites,
     live: () => outboxProducers.live(),
+    timesRight: (box, now) => outboxProducers.timesRight(box, now),
     logger: app.log,
+    // A mail that holds only what its reader may read is read through the app's own customer key.
+    customerKeyOf: (appKey, connectionId) => customerKeyOf(appKey, connectionId),
     // The app's guest side on its own host, when the operator mapped one.
     hostFor: async (appKey) => {
       const settings = app.surfaceSettings === null ? NO_SURFACE_SETTINGS : await app.surfaceSettings.read();
@@ -2307,6 +2383,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // runs nothing that is due (it would run again on the original).
     startScheduler: env.ADMINIUM_SCHEDULER,
     startWorker: env.ADMINIUM_SCHEDULER,
+    ...(opts.demo === undefined ? {} : { demo: opts.demo.background }),
     resolveUser: (req) => req.user ?? null,
     // Registers the export-run / import-run / report-run handlers on the shared
     // registry — the same instances the exports/imports routes receive below.
@@ -2458,6 +2535,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     { jitterMs: AUTOMATION_WATCH_JITTER_MS },
   );
   registerOutboxSendHandler(jobs.registry, outboxSender);
+  registerOutboxAgainHandler(jobs.registry, outboxProducers);
   jobs.scheduler.registerSchedule(
     OUTBOX_SWEEP_SCHEDULE_NAME,
     AUTOMATION_POLL_CRON,
@@ -2518,6 +2596,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // Payments: the job that records a payment exactly once, and the
   // pickup that queues it again for any attempt a dead job left behind.
   const paymentSources = createPayableSources({ meta, manager });
+  // Answers given on a status page: written like every record, told once saved.
+  const statusAnswers: AnswerDeps = { meta, sources: paymentSources, writes: () => recordWrites, app };
+  const statusDoorKey = answerKey(env.ADMINIUM_SECRET);
+  const statusCaps = createFormCaps(meta, capKey(env.ADMINIUM_SECRET));
   // How an install's own settings are read live for its business name: the pay page and the payment mails read it alike.
   const installIdentity = { dataFor: async (connectionId: string) => (await manager.data(connectionId)).db };
   // A coming-soon page names the business as its install's own settings do (`surfaces/coming-soon.ts`).
@@ -2539,6 +2621,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     desktop: env.ADMINIUM_RUNTIME === 'desktop',
     trustProxy: env.ADMINIUM_TRUST_PROXY,
     operator: () => app.trialPolicy.allows('smsProviders'),
+    ...(opts.demo === undefined ? {} : { keep: opts.demo.outbox.texts }),
     log: app.log,
     // A text yes counts for the app it was given to: the app a row's table belongs to.
     appOfRow: appOfRow(meta),
@@ -2546,12 +2629,6 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     conversations: textConversationDeps({ meta, manager, hub: jobs.hub }),
   });
   // Marketing texts: their consent and double opt-in, the audience, runs through the one send path (`sms/marketing/`).
-  /**
-   * The facts the mail door's rule reads (`email/door-reach.ts`): its pages
-   * open on them, and every confirmation mail whose button leads to one goes
-   * on them too (`forms/mail.ts` `confirmMailBlocked`).
-   */
-  const mailDoorFacts: MailDoorReachFacts = { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY };
   // Mail that comes in: a channel of the inbound core, silent until a mailbox or a service joins it as a source.
   const mailIn = createMailInboundChannel({ reach: () => mailDoorReach(meta, mailDoorFacts) });
   inboundEvents.addChannel(mailIn);
@@ -2920,7 +2997,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       }
     },
     repliesReachUs: async () => (await sms.channel.replyReach()).canReceiveStop,
-    operatorAllows: () => app.trialPolicy.allows('smsProviders').allowed,
+    operatorAllows: () => opts.demo !== undefined || app.trialPolicy.allows('smsProviders').allowed,
     enqueue: (job) => jobs.enqueue(job),
     callbackUrl: async () => (await sms.channel.replyReach()).address,
     inboundWaiting: (e164) => sms.inbound.waitingFrom(textSubject(e164), SMS_STOP_EVENT_KINDS),
@@ -2953,7 +3030,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     secret: env.ADMINIUM_SECRET,
     erase: (address, scope) =>
       erasePerson(
-        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
+        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, statusLinks: statusErasure, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
         address,
         scope,
       ),
@@ -2999,6 +3076,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     const swept = await sweepLabelFiles({ meta, storage, now: Date.now, log: (message, fields) => app.log.warn(fields, message) });
     if (swept.deleted > 0 || swept.failed > 0 || swept.orphans > 0) app.log.info(swept, 'shipping: label files swept');
   }, { jitterMs: 60_000 });
+  // Status links that ran out, and those of rows that went without a word.
+  jobs.scheduler.registerSchedule(STATUS_LINKS_TIDY_NAME, STATUS_LINKS_TIDY_CRON, async () => {
+    const gone = await tidyStatusLinks(statusReads, (error, connectionId) => app.log.warn({ err: error, connectionId }, 'status links: a database did not answer'));
+    if (gone > 0) app.log.info({ gone }, 'status links tidied');
+  }, { jitterMs: 60_000 });
   // A forms add-on's answers past the time its settings keep them: deleted by the engine, the add-on runs no timer.
   jobs.scheduler.registerSchedule(FORM_ANSWERS_SWEEP_NAME, FORM_ANSWERS_SWEEP_CRON, async () => {
     const swept = await sweepFormAnswers({ meta, manager, answerFiles: formsFiles.removeAnswerFiles, log: app.log });
@@ -3017,8 +3099,25 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (forgotten > 0) app.log.info({ forgotten }, 'forgotten memberships sweep');
   });
   // A refund or a dispute on a membership period's charge: its membership settles again (`memberships/money.ts`).
-  const periodMoneyHeard = (attempt: PaymentAttempt) => periodMoneyMoved({ meta, enqueue: (job) => jobs.enqueue(job) }, attempt);
+  const periodMoneyHeard = async (attempt: PaymentAttempt, failing?: RefundFailing): Promise<unknown> => {
+    // A refund that fails after all, of a purchase withdrawn from or an ended membership: what is missing again is looked at.
+    if (failing !== undefined) return heardRefundFailed(attempt, failing);
+    const enqueue = (job: EnqueueJobInput) => jobs.enqueue(job);
+    await periodMoneyMoved({ meta, enqueue }, attempt);
+    // Money owed back on it: what waited for a dispute is asked for once that is decided, and staff hear where it stands now.
+    await disputeMoved({ meta, enqueue, notices: paymentNotices }, attempt.id).catch((err: unknown) => app.log.warn({ err, attemptId: attempt.id }, 'the payment watch looks at money owed on a disputed payment'));
+    return undefined;
+  };
   // A recorded live payment emails its receipt once, to the record's customer.
+  // One receipt per payment: Adminium's, or the app's own where it really mails one (`payments/receipt-mail.ts`).
+  const receiptMail = { meta, sources: paymentSources, outboxes: () => outboxProducers.live(), secret: env.ADMINIUM_SECRET, movedLater: (attempt: PaymentAttempt) => movedByPeriodPaid(meta, attempt) };
+  const receiptSender = createReceiptSender({
+    ...receiptMail,
+    enqueue: (input) => jobs.enqueue(input),
+    log: app.log,
+    receipt: (attempt) => queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }, attempt),
+  });
+  registerReceiptLookJob(jobs.registry, receiptSender.look);
   registerPaymentsRecordHandler(jobs.registry, {
     meta,
     sources: paymentSources,
@@ -3030,20 +3129,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // A membership's period, paid: by link, the member moves; by its service, the app's row reads paid (`memberships/link.ts`). Then the receipt.
     onRecorded: async (attempt) => {
       if (attempt.payable.kind === 'profile') await jobs.enqueue(periodPaidJob(attempt)).catch(() => undefined);
-      return queuePaymentReceipt({ meta, sources: paymentSources, secret: env.ADMINIUM_SECRET, logger: app.log, untold: (address) => untoldAddress({ meta, manager, viewFor: (connectionId) => publicViews.viewFor(connectionId) }, address), identity: installIdentity }, attempt);
+      await receiptSender.recorded(attempt);
     },
   });
   // ── The demo payment service ─────────────────────────────────────────────
   // Pretend money in test mode, with no account: the staff preview and a test
   // payment work on every install. Its hosted page is this server's own
   // (`/pay/demo/<attempt>`), on the host the customer comes back to.
-  const paymentDemo = createDemoPaymentBackend({
+  // It remembers by ids of the rows, which are the same in every copy of a public demo: each visitor has one of their own.
+  const apart: <T extends object>(make: () => T) => T = opts.demo === undefined ? (make) => make() : visitorOwn;
+  const paymentDemo = apart(() => createDemoPaymentBackend({
     pageUrl: (checkout) => `${checkout.successUrl === null ? DEMO_PAYMENT_ORIGIN : new URL(checkout.successUrl).origin}/pay/demo/${encodeURIComponent(checkout.attemptId)}`,
-  });
+  }));
   // Its recurring half, for memberships: a sign-up page on this server too.
-  const subscriptionDemo = createDemoSubscriptionBackend({
+  const subscriptionDemo = apart(() => createDemoSubscriptionBackend({
     pageUrl: (signup) => `${new URL(signup.successUrl).origin}/pay/demo/membership/${encodeURIComponent(signup.id)}`,
-  });
+  }));
   const subscriptionLookup = async (key: string, mode: PaymentMode) =>
     subscriptionProviderFor(
       { runtime: () => addOnRuntime, manifests: appManifests, httpFor: (manifest) => addOnHttpClientFor(meta, manifest, { policy: app.trialPolicy }), demoSubscriptions: subscriptionDemo, log: (message, fields) => app.log.warn(fields, message) },
@@ -3058,7 +3159,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     );
   };
   // Card readers at the counter: the demo reader where the demo payment service is, and add-ons providing `card-terminal@1`.
-  const terminalDemo = createDemoTerminalBackend();
+  const terminalDemo = apart(() => createDemoTerminalBackend());
   const terminalLookup = (key: string, mode: PaymentMode) =>
     cardTerminalFor(
       { runtime: () => addOnRuntime, manifests: appManifests, httpFor: (manifest) => addOnHttpClientFor(meta, manifest, { policy: app.trialPolicy }), demoTerminal: terminalDemo, log: (message, fields) => app.log.warn(fields, message) },
@@ -3081,6 +3182,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // Paying from an app's own screens: only while the operator allows payments (never in a trial), the app is switched on, and public starts are not paused.
   const publicPay: PublicPay = createPublicPay({ ...payLinkDeps, cardTesting, paymentsAllowed: () => app.trialPolicy.allows('paymentProviders').allowed && app.trialPolicy.allows('payPages').allowed });
   publicPayOf = publicPay;
+  // What a status page offers to pay: a row of the app's own payable table, while nothing refuses it.
+  const statusPayRef = (live: LiveStatusPage, rowKey: string) => ({ connectionId: live.connectionId, table: live.pay!.id, pk: { [live.pay!.primaryKey[0]!]: rowKey } });
+  statusMoney.owed = async (live, rowKey) => {
+    if (live.pay === null) return null;
+    const profile = await payableProfilesRepo(meta).byTable(live.connectionId, live.pay.id);
+    if (profile === null || profile.ownerApp !== live.owner || !profile.enabled) return null;
+    const payable = await resolvePayable(paymentSources, { kind: profile.shape !== null ? 'shape' : 'profile', connectionId: live.connectionId, tableName: live.pay.id, rowKey });
+    if (payable === null || payable.refusal !== null) return null;
+    return { label: payable.label, due: payable.due, currency: payable.currency, online: await publicPay.takesPaymentsFor(live.connectionId, live.owner, live.pay.id) };
+  };
+  const statusStartPay = async (live: LiveStatusPage, rowKey: string): Promise<string | null> => {
+    if (live.pay === null) return null;
+    const started = await publicPay.start(statusPayRef(live, rowKey) as never, live.owner);
+    return started.ok ? started.payUrl : null;
+  };
   /*
    * An app's staff screens read whether it takes payments, and what the person may do (E5, the staff config):
    * `on` — someone switched the app on; `online` — customers can pay it online right now; `test` — this person is
@@ -3108,14 +3224,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     await endRemovedTestMembers(membershipDeps, connectionId, rows);
   };
   recordSampleMembersOnRows = async (connectionId, manifest, rows) => {
-    await recordSampleMembers({ ...membershipDeps, currencyOf: (id) => paymentSources.connectionCurrency(id), warn: (fields, message) => app.log.warn(fields, message) }, connectionId, manifest, rows);
+    await recordSampleMembers({ ...membershipDeps, warn: (fields, message) => app.log.warn(fields, message) }, connectionId, manifest, rows);
   };
+  // Those that had no currency to be recorded in: when one is set, and once an hour (a currency the app itself keeps).
+  const recordWaitingMembers = async (connectionId: string): Promise<number> =>
+    await recordWaitingSampleMembers({ ...membershipDeps, manifestOf: async (key, on) => (await findSampleApp(meta, key, { connectionId: on }))?.manifest ?? null }, connectionId);
   // Telling payment managers what needs them (every 5 minutes), and the daily check that recorded payments are still there.
   const paymentWatchDeps = {
     meta,
     sources: paymentSources,
     serviceKeys: () => paymentAddOnKeys({ manifests: appManifests }),
     hub: { publish: (channel: string, event: string, payload: unknown) => app.realtime.publish(channel, event, payload as never) },
+    enqueue: (input: EnqueueJobInput) => jobs.enqueue(input),
   };
   const paymentNotices = { meta, hub: paymentWatchDeps.hub };
   // Starting and settling checkouts: the pay page, the webhook and the sweep share this one.
@@ -3134,11 +3254,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const membershipChanges = createMembershipChanges({ meta, enqueue: (input) => jobs.enqueue(input), registry: jobs.registry });
   // The member's own refund, whenever its charge arrives (`memberships/give-back.ts`).
   const withdrawalMoney = {
-    refund: async (attemptId: string, amount: string, key: string) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
+    refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: giveBackNote(key), requestedBy: null, byMember: true, still }),
+    // Asked before money is sent back by itself: what the service gave back of that payment already.
+    heard: async (attemptId: string) => await refundsSaid(paymentRefundDeps, attemptId),
     appName: async (connectionId: string, appKey: string) => (await appContact(meta, manager, appKey, connectionId).catch(() => null))?.name ?? appKey,
   };
   const membershipDeps = {
     changes: membershipChanges,
+    appName: withdrawalMoney.appName,
+    heard: withdrawalMoney.heard,
     withdrawnCharge: async (attemptId: string): Promise<unknown> => await withdrawnChargePaid({ meta, sources: paymentSources, writes: recordWrites, app, ...withdrawalMoney }, attemptId),
     meta,
     sources: paymentSources,
@@ -3157,17 +3281,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     forget: (address, apps, rows) => forgetMemberships(membershipPrivacy, address, apps, rows),
   };
   // The fee of a pause that never began.
-  const refundPauseFee = async (attemptId: string, amount: string, key: string) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'The fee of a pause that did not begin.', requestedBy: null, byMember: false });
+  const refundPauseFee = async (attemptId: string, amount: string, key: string, still?: StillToGive) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, still, note: 'The fee of a pause that did not begin.', requestedBy: null, byMember: false });
   registerMembershipsSettleHandler(jobs.registry, membershipDeps);
   registerMembershipsStrayHandler(jobs.registry, membershipDeps);
   // The moves time makes: trials and cancellings ending, pay links falling due, stale sign-ups (`memberships/daily.ts`).
   registerMembershipsDailyJob(jobs.registry, {
     ...membershipDeps,
+    waitingSample: recordWaitingMembers,
     appName: withdrawalMoney.appName,
+    // The days paid for after a member's notice, given back when it has run out.
+    giveBack: withdrawalMoney.refund,
     // An owner's refund, pre-filled when they accepted a serious reason for a later day, given when that day comes.
-    refund: async (attemptId: string, amount: string, key: string) =>
-      await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'A serious reason accepted: the unused part of a membership ended on the day asked.', requestedBy: null, byMember: false }),
+    refund: async (attemptId: string, amount: string, key: string, still?: StillToGive) =>
+      await membershipRefund(paymentRefundDeps, { attemptId, amount, key, still, note: 'A serious reason accepted: the unused part of a membership ended on the day asked.', requestedBy: null, byMember: false }),
   });
+  registerPauseFeeJob(jobs.registry, { ...membershipDeps, refund: refundPauseFee });
   registerPeriodPaidJob(jobs.registry, membershipDeps, async (attemptId, outcome) => {
     if (outcome === 'not-ours') return pauseFeePaid({ ...membershipDeps, appName: withdrawalMoney.appName, refund: refundPauseFee }, attemptId);
     const back = await withdrawnChargePaid({ ...membershipDeps, ...withdrawalMoney }, attemptId);
@@ -3270,6 +3398,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     enqueue: (input: EnqueueJobInput) => jobs.enqueue(input),
   };
   registerBookKeepHandler(jobs.registry, bookKeep);
+  // A buyer's withdrawal: its refund, and the look that finishes one whose later steps were lost (`payments/withdrawals.ts`).
+  registerWithdrawalHandlers(jobs.registry, { ...paymentRefundDeps, manager, viewFor: bookKeep.viewFor, zoneOf: bookKeep.zoneOf, withdrawnCharge: (attemptId) => withdrawnChargePaid({ ...membershipDeps, ...withdrawalMoney }, attemptId) });
   jobs.scheduler.registerSchedule(BOOK_KEEP_SCHEDULE_NAME, AUTOMATION_POLL_CRON, async () => void (await enqueueBookKeep(bookKeep)), { jitterMs: BOOK_KEEP_JITTER_MS });
   const bookWatch = createBookKeepWatch(bookKeep);
   app.decorate('bookKeep', { ...bookWatch, holdSale: <T>(input: Parameters<typeof holdSale>[1], run: (sale: HeldSale | null) => Promise<T>) => holdSale(bookKeep, input, run) });
@@ -3306,6 +3436,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   jobs.scheduler.registerSchedule('answers-check', AUTOMATION_POLL_CRON, async () => {
     await checkAnswers();
   });
+  // An answer given on a status page, told again by a job should the server stop before it was (`status/answer.ts`).
+  registerAnswerToldHandler(jobs.registry, () => statusAnswers);
   /*
    * CONNECTED ACCOUNTS: one person's outside account per row of an app (or per
    * install). The engine runs every sign-in and refresh; an add-on's code is
@@ -3377,7 +3509,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       return { view, db, dialect, timezone: (await connectionTenantConfig(meta, connectionId))?.timezone ?? 'UTC' };
     },
     runtime: () => addOnRuntime,
-    demo: demoCalendarFor(process.env['NODE_ENV']),
+    // Like the practice books below: one for the whole server, so none in a public demo.
+    demo: demoCalendarFor(opts.demo === undefined ? process.env['NODE_ENV'] : undefined),
     enqueue: (input) => jobs.enqueue(input),
     publicOrigin: () => storedPublicOrigin(meta),
     reach: async () =>
@@ -3393,6 +3526,22 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     log: (message, fields) => app.log.warn(fields, message),
   });
   connectedAccounts.addOnConnected((account) => calendarSync.onConnected(account));
+  // THE BOOKS: what an app sold and was paid, sent to the business's bookkeeping service exactly once (`books/`, `outside-sends/`).
+  const books = createBooks({
+    meta,
+    accounts: connectedAccounts,
+    runtime: () => addOnRuntime,
+    sources: opts.booksSources,
+    tables: paymentSources,
+    // The practice books are one for the whole server, and a public demo is not a developer's: its visitors have none.
+    nodeEnv: opts.demo === undefined ? process.env['NODE_ENV'] : undefined,
+    enqueue: (input) => jobs.enqueue(input),
+    publicOrigin: () => storedPublicOrigin(meta),
+    exportedCopy: projectRoot === null ? null : exportedCopyOf(projectRoot),
+    hub: paymentWatchDeps.hub,
+    log: (message, fields) => app.log.warn(fields, message),
+  });
+  connectedAccounts.addOnConnected((account) => books.onConnected(account));
   // Asked before a person's rows are handed on: what comes back ends the connections those rows held.
   app.decorate('connectionsLeavingWith', async (person: { id: string; email: string }) => {
     const ids = await connectedAccounts.accountsOfPerson(person);
@@ -3498,6 +3647,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   registerDeskClocksJob(jobs.registry, deskClockDeps);
   app.decorate('deskClocks', createDeskClockWatch({ ...deskClockDeps, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
   registerCalendarSyncJobs(jobs.registry, calendarSync);
+  registerOutsideSendsJobs(jobs.registry, books.sends);
+  jobs.scheduler.registerSchedule(OUTSIDE_SENDS_TICK_NAME, OUTSIDE_SENDS_TICK_CRON, () => books.sends.tick(), { jitterMs: 30_000 });
+  jobs.scheduler.registerSchedule(OUTSIDE_SENDS_LOOK_NAME, OUTSIDE_SENDS_LOOK_CRON, () => books.sends.lookTick(), { jitterMs: 60_000 });
   jobs.scheduler.registerSchedule(CALENDAR_PLAN_NAME, CALENDAR_PLAN_CRON, async () => {
     await calendarSync.plan();
   }, { jitterMs: 5_000 });
@@ -3741,6 +3893,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     tenantConfigOf: async (connectionId) => (await connectionTenantConfig(meta, connectionId)) ?? undefined,
   });
   const publicResolver = createPublicResolver(meta, publicViews);
+  /** The key an app's customers read with on a database, resolved as the public API does; null when there is none. */
+  const customerKeyOf = async (appKey: string, connectionId: string) => {
+    const stored = await publicKeysRepo(meta).newestLiveByAppAndConnection(appKey, 'customer', connectionId);
+    return stored === null || stored.managedBy !== appKey ? null : ((await publicResolver.resolveId?.(stored.id)) ?? null);
+  };
   // The classrooms browser keys name (`public-api/classrooms.ts`): read by the public routes, reloaded by the key admin.
   const publicClassrooms = createClassroomIndex({ list: () => publicKeysRepo(meta).listWithClassrooms() });
   app.addHook('onClose', async () => publicClassrooms.close());
@@ -3782,6 +3939,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    */
   const publicStatsRepo = publicRequestStatsRepo(meta);
   const publicStats = createRequestStats({
+    nothing: opts.demo !== undefined,
     add: (count) => publicStatsRepo.add(count),
     onError: (error) => {
       app.log.warn({ err: error }, 'public API request counts could not be written; this minute is dropped');
@@ -3792,7 +3950,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * visitor" the pages one visitor saw. Counted in memory by the doors,
    * flushed every minute and on shutdown (`views/counter.ts`).
    */
-  const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log, trustProxy: env.ADMINIUM_TRUST_PROXY });
+  const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log, trustProxy: env.ADMINIUM_TRUST_PROXY, nothing: opts.demo !== undefined });
   // The country table, read and checked whole once: a missing or damaged one is said here, once.
   startCountryTable(app.log);
   // Every public page's HTML notes where its visitor came from (`views/arrival.ts`), for its first counted read.
@@ -3816,6 +3974,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(peopleAccountsRoutes(personLinkDeps));
       await api.register(peopleImportRoutes({ ...personLinkDeps, storage, enqueue: (input) => jobs.enqueue(input) }));
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
+      await api.register(statusLinkRoutes({ ...statusReads, secret: env.ADMINIUM_SECRET, reach: mailDoorFacts, caps: statusCaps }));
+      await api.register(statusAnswerStaffRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), deskExport }));
       await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc, confirmAsk: deskConfirmAsk }));
@@ -3897,9 +4057,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           manager,
           meta,
           // Every key's compiled scope carries the connection's zone and currency.
-          onTenantChanged: () => {
+          onTenantChanged: (connectionId) => {
             publicResolver.invalidate();
             apiCatalogue.invalidate();
+            void recordWaitingMembers(connectionId).catch((error: unknown) => app.log.warn({ err: error, connectionId }, 'memberships: the waiting sample members could not be recorded'));
           },
         }),
       );
@@ -4184,6 +4345,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(connectCallbackRoutes());
       // Where Microsoft and Google send a mailbox sign-in back: no session is read there.
       await api.register(mailboxes.callbackRoutes());
+      await api.register(booksRoutes(books));
       // The calendar sync: where a calendar service calls, and what the desk asks.
       await api.register(calendarHookRoutes({ sync: calendarSync }));
       await api.register(
@@ -4293,9 +4455,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         membershipStaffRoutes({
           meta,
           sources: paymentSources,
-          actions: membershipDeps,
-          refund: async (request, attemptId, amount, key) =>
-            await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'The unused part of a membership ended now.', requestedBy: (request as unknown as { user?: { id?: string } }).user?.id ?? null, byMember: false }),
+          actions: { ...membershipDeps, appName: withdrawalMoney.appName, hub: paymentWatchDeps.hub },
+          refund: async (request, attemptId, amount, key, still) =>
+            await membershipRefund(paymentRefundDeps, { attemptId, amount, key, still, note: 'The unused part of a membership ended now.', requestedBy: (request as unknown as { user?: { id?: string } }).user?.id ?? null, byMember: false }),
           // A serious reason and the address it came from are sealed with the cancel page's key.
           crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET),
           policy: policyOf(app),
@@ -4384,6 +4546,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         calendars: calendarSync,
           // …and ends their tickets' links for good.
           deskLinks: deskEraseLinks,
+          statusLinks: statusErasure,
           // …and their tickets' words, their addresses and the mail held from them.
           desk: deskErasure,
           // A download may hold back notes on their tickets, once a person has read them.
@@ -4542,7 +4705,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           catalogue: apiCatalogue,
           docsEnabled: () => docsGate.isEnabled(),
           apiEnabled: () => publicGate.isEnabled(),
-          registered: env.ADMINIUM_PUBLIC_API_ORIGINS !== undefined,
+          registered: publicApiRegistrationBlocked(env) === null,
           surfaceForHost: (request) => app.surfaceForHost(request),
         }),
       );
@@ -4574,6 +4737,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET),
         }),
         rebuildRuntime: () => rebuildAddOnRuntime(),
+        mapsAnswered: () => {
+          if (app.hasDecorator('maps')) app.maps.drop();
+        },
         core: () => installCore,
         // Uploaded bytes the server's operator has not passed are not installed (`add-ons/package-review.ts`).
         packageReviews: app.packageReviews,
@@ -4643,6 +4809,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
             publicResolver.invalidate(keyId);
           },
         },
+        // What the environment lacks for this server's own pages to call the public API: the app's page says it.
+        publicApiMissing: publicApiMissing(env),
         // Who allows a folder app's public access here, and the queue the folder's own applies run in.
         ...(opts.project === undefined
           ? {}
@@ -4798,7 +4966,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           },
           refreshServed: () => installedApps.refresh(),
           publicApi: {
-            registered: env.ADMINIUM_PUBLIC_API_ORIGINS !== undefined,
+            registered: publicApiRegistrationBlocked(env) === null,
+            blocked: publicApiRegistrationBlocked(env),
             isEnabled: async () => (await settingsRepo(meta).get('publicApi.enabled')) === true,
             enable: async (key) => {
               await settingsRepo(meta).set('publicApi.enabled', true, { updatedBy: null });
@@ -5148,7 +5317,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           skinContractOf,
           skinSources,
           // A skin's preview is the shop's own pages: with the public API off they read nothing, and the Designer says why.
-          publicApiState: async () => (env.ADMINIUM_PUBLIC_API_ORIGINS === undefined ? 'unserved' : (await publicGate.isEnabled()) ? 'on' : 'off'),
+          publicApiState: async () => (publicApiMissing(env).length > 0 ? 'unserved' : (await publicGate.isEnabled()) ? 'on' : 'off'),
           installedApps: async () => {
             const seen = new Map<string, string>();
             for (const one of await appManifests.list('app')) {
@@ -5493,6 +5662,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           credentialCrypto: addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET),
           schemaTarget: addOnInstaller.schemaTarget,
           movePages: addOnInstaller.movePages,
+          mapsAnswered: addOnInstaller.mapsAnswered,
           catalog: addOnCatalog,
           // The host's own add-ons: an admin may switch their pages off, never uninstall them.
           operatorAddOns: () => operatorAddOnKeys(operatorAddOnsFolder),
@@ -5637,9 +5807,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
     desktop: env.ADMINIUM_RUNTIME === 'desktop',
     trustProxy: env.ADMINIUM_TRUST_PROXY,
-    receiptSent: (attempt) => receiptSentFor(meta, attempt),
+    receiptSent: createReceiptMail(receiptMail),
     providerFor: paymentProviderLookup,
     cardTesting,
+    mayPay: (payable) => mayPayRecord({ meta, sources: paymentSources }, payable),
     // An install's own settings name its business while Studio's Legal texts have none.
     identity: installIdentity,
   };
@@ -5709,10 +5880,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       viewFor: (connectionId) => factsViewFor(meta, connectionId),
       leave: leaveFeed,
       // A person's own feed shows what the app's customer lists would show them now.
-      customerKeyOf: async (appKey, connectionId) => {
-        const stored = await publicKeysRepo(meta).newestLiveByAppAndConnection(appKey, 'customer', connectionId);
-        return stored === null || stored.managedBy !== appKey ? null : ((await publicResolver.resolveId?.(stored.id)) ?? null);
-      },
+      customerKeyOf,
     }),
   );
   await app.register(
@@ -5737,6 +5905,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         reviewInstalls: () => addOnInstalls.fresh(),
         calendars: calendarSync,
         deskLinks: deskEraseLinks,
+        statusLinks: statusErasure,
         desk: deskErasure,
         texts: sms.erasure,
         mailIn: mailInErasure,
@@ -5823,6 +5992,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   );
   // Where a person connects their own outside account (`/x/connect`), signed in or not.
   await app.register(connectDoorRoutes({ meta, accounts: connectedAccounts }));
+  // How far one row has come, for whoever holds its private link (`/x/status`).
+  const statusPictures = { storage, kept: createPictureStore(storage), cache: createPictureCache() };
+  await app.register(statusDoorRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers, caps: statusCaps, pictures: statusPictures, startPay: statusStartPay, reach: mailDoorFacts }));
   // The visitor banner's "Yes" and "Cookie choice" (`/x/consent/visit`).
   await app.register(
     xConsentRoutes({
@@ -5928,6 +6100,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(sitesStudioRoutes({ surfaces: () => installedApps.current(), scopes: siteScopes }));
       // The legal texts the apps' customers read: per install, beside the server's own set (`routes/legal`).
       await api.register(legalRoutes({ meta, dataFor: async (connectionId) => (await manager.data(connectionId)).db }));
+      // What each app and add-on asks a business to have checked in its own country, and its marks (`routes/points`).
+      await api.register(pointRoutes({ meta, dataFor: async (connectionId) => (await manager.data(connectionId)).db }));
     },
     { prefix: API_PREFIX },
   );
@@ -6201,6 +6375,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     await app.register(
       async (api) => {
         await api.register(publicRoutes({
+      ...(opts.demo === undefined ? {} : { demo: true }),
         env,
         meta,
         video,
@@ -6228,14 +6403,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         quizzes: { installs: () => addOnInstalls.fresh() },
         special: { installs: () => addOnInstalls.fresh(), vouched: doorVouched, noticeReady: (installId) => privacyNoticeReady(meta, installId), forget: async (rows) => { const gone = await specialErasure.erase(rows); if ((await specialErasure.count(rows)) > 0) throw new Error('some of what is kept apart is still there'); return gone; }, storage, uploads: publicUploads, columns: columnUploads, log: app.log },
         calendars: calendarSync,
+        statusLinks: statusErasure,
         pay: publicPay,
         cardTesting,
         // Memberships from an app's page: joining, what a member holds, and what they do themselves.
         memberships: {
-          signup: { meta, sources: paymentSources, writes: recordWrites, app, changes: membershipChanges, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET },
+          signup: { meta, sources: paymentSources, writes: recordWrites, app, changes: membershipChanges, subscriptionFor: subscriptionLookup, enqueue: (input) => jobs.enqueue(input), secret: env.ADMINIUM_SECRET, heard: withdrawalMoney.heard },
           service: { meta, manifests: appManifests, runtime: () => addOnRuntime, subscriptionFor: subscriptionLookup, demo: true, policy: policyOf(app) },
           // The member's own refund, never a person on the staff's.
-          refund: async (attemptId, amount, key) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true }),
+          refund: async (attemptId, amount, key, still) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, note: 'Withdrawn within the legal period.', requestedBy: null, byMember: true, still }),
           refundPause: refundPauseFee,
           stillPaying: (row) => stillPaying(membershipPrivacy, row),
           endPaidByOthers: (rows) => endPaidByOthers(membershipPrivacy, rows),
@@ -6319,7 +6495,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * should cost a start and nothing more. Its daily tick and the Add-ons page
    * still ask.
    */
-  if (opts.catalogBootRefresh === true && app.trialPolicy.profile !== 'trial') {
+  if (opts.catalogBootRefresh === true && app.trialPolicy.profile !== 'trial' && app.trialPolicy.profile !== 'demo') {
     app.addHook('onReady', async () => {
       try {
         const stale = async (store: { readCatalogCache(): Promise<{ fetchedAt: number } | null> }): Promise<boolean> => {
@@ -6338,6 +6514,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   }
   // An app's sample data is added by a job (its rows and images in one go).
   registerSampleDataHandler(jobs.registry, sampleDataDeps);
+  // …and what is left of a removal pressed while Adminium was still writing.
+  registerSampleRemoveHandler(jobs.registry, sampleDataDeps);
   jobs.scheduler.registerSchedule(
     APP_CATALOG_REFRESH_SCHEDULE_NAME,
     APP_CATALOG_REFRESH_CRON,
@@ -6589,6 +6767,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   let addOnsLoading = true;
   void addOnsLoaded.finally(() => {
     addOnsLoading = false;
+    // The start is over: from here only a visitor's request writes, and only to their own copy.
+    opts.demo?.routing.seal();
   });
   if (!app.hasDecorator('addOnsLoading')) app.decorate('addOnsLoading', () => addOnsLoading);
 
@@ -6758,6 +6938,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           await removeCleanedPicture(storage, file);
           await storage.remove(file);
           await repo.purge(file.id);
+          // Again, for a copy that was being kept while the bytes went.
+          await removeCleanedPicture(storage, file).catch(() => undefined);
           purged += 1;
         } catch (error) {
           failed += 1;
@@ -7321,5 +7503,6 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     chat: { catalog: chatCatalog, store: chatStore, caps: chatCaps, door: chatDoor, staff: chatStaff, waiting: chatWaiting, tickets: chatTickets, presence: chatPresence },
     leads: { deps: leadsPeopleDeps, keep: (input) => keepFoundPeople(leadsPeopleDeps, input), sweep: sweepLeads, step: companyFillDeps },
     calendarSync,
+    books,
   };
 }

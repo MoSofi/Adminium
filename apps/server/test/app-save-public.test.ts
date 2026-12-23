@@ -139,6 +139,51 @@ for (const [dialect, available] of ENGINES) {
       expectValid(doc);
     });
 
+    it("a member's lists travel whole, with whose rows they are and the level they are read at", async () => {
+      const h = await handMadeShop(dialect);
+      open.push(h);
+      await h.meta.db.updateTable('adminium_connections').set({ timezone: 'Europe/London' }).where('id', '=', h.connectionId).execute();
+      const model = (await sourceOf(h)).model;
+      const id = (name: string) => model.tables.find((table) => table.name === name)!.id;
+      const svc = service(h);
+      const client = { ...definitions(id)['my_client'], identity: { strategy: 'lookup', match: ['email'], column: 'id', verify: 'email-code', email: 'email' } };
+      // As a manifest's claimed list makes it: a verified client filters, sorts and counts their own orders.
+      const mine = { ...common('/my_orders', id('orders'), 'number.desc'), methods: ['GET'], select: ['number', 'total'], auth: { role: 'authenticated' }, claim: { column: 'client_id', ref: 'my_client' }, level: 'verified', filterable: ['total'], orderable: ['number'], shopper: { ops: { total: ['gte', 'lte'] }, count: true } };
+      await svc.saveEndpoint({ connectionId: h.connectionId, ref: 'my_client', definition: client as never, origin: 'custom', actorId: h.owner.id });
+      await svc.saveEndpoint({ connectionId: h.connectionId, ref: 'my_orders', definition: mine as never, origin: 'custom', actorId: h.owner.id });
+      const browser = generatePublishableKey('browser');
+      await svc.createKey({ connectionId: h.connectionId, name: 'Shop site', access: [{ ref: 'my_client', methods: ['GET'] }, { ref: 'my_orders', methods: ['GET'] }], secret: { prefix: browser.prefix, tokenHash: browser.tokenHash, tokenEncrypted: sealPublishableKey(crypto, browser.token) }, actorId: h.owner.id });
+
+      const result = await convertToApp(await sourceOf(h), choices());
+      const doc = withOtherParts(result);
+      expect((doc['publicAccess'] as Doc[])[1]).toMatchObject({ table: 'orders', methods: ['GET'], level: 'verified', claimedBy: { table: 'clients', column: 'client_id' }, filterable: [{ column: 'total', ops: ['gte', 'lte'] }], orderable: ['number'], count: true });
+      expect(result.check.map((item) => item.code)).not.toContain('PUBLIC_ENDPOINT_NARROWED');
+      expectValid(doc);
+    });
+
+    it('an entry whose caller names only rows they may see says so by the floor of the file', async () => {
+      const h = await handMadeShop(dialect);
+      open.push(h);
+      await h.meta.db.updateTable('adminium_connections').set({ timezone: 'Europe/London' }).where('id', '=', h.connectionId).execute();
+      const model = (await sourceOf(h)).model;
+      const id = (name: string) => model.tables.find((table) => table.name === name)!.id;
+      const svc = service(h);
+      const defs = definitions(id);
+      const save = (ref: string, definition: Doc) => svc.saveEndpoint({ connectionId: h.connectionId, ref, definition: definition as never, origin: 'custom', actorId: h.owner.id });
+      await save('my_client', defs['my_client'] as Doc);
+      await save('my_orders', { ...(defs['my_orders'] as Doc), names_shown: true });
+      const keyFor = async (methods: ('GET' | 'PATCH')[]) => {
+        const browser = generatePublishableKey('browser');
+        return svc.createKey({ connectionId: h.connectionId, name: 'Shop site', access: [{ ref: 'my_client', methods: ['GET'] }, { ref: 'my_orders', methods }], secret: { prefix: browser.prefix, tokenHash: browser.tokenHash, tokenEncrypted: sealPublishableKey(crypto, browser.token) }, actorId: h.owner.id });
+      };
+      await keyFor(['GET', 'PATCH']);
+
+      const result = await convertToApp(await sourceOf(h), choices());
+      expect((result.manifest as unknown as { publicAccess: Doc[] }).publicAccess.map((entry) => entry['path'])).toEqual(['/my_client', '/my_orders']);
+      expect(result.manifest.compatibility.minAdminiumVersion).toBe('0.4.13');
+      expect(result.check.map((item) => item.code)).not.toContain('PUBLIC_ENDPOINT_LEFT_OUT');
+    });
+
     it('a number the server measures travels with the moment it counts from', async () => {
       const h = await handMadeShop(dialect);
       open.push(h);

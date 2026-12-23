@@ -10,7 +10,8 @@
  *    ledger on a connection — whose it is, whether it runs, how many rows
  *    hold something under it, how many saves wait to be worked out — and the
  *    tables and columns a new rule may be drawn from. A session and the
- *    connection are enough: they show rules and row counts, never rows.
+ *    connection are enough: they show rules and row counts, never rows, and a
+ *    count only to somebody who reads every row of its table.
  *  - Three WRITES of an owner's rule on a table — store or change, remove,
  *    switch — each needing the grant that changes what a table's columns
  *    mean (`system:schema:remap`). An app's rule is never changed here: the
@@ -38,6 +39,7 @@ import { columnPolicyFor, type EffectiveTable, type TablePosting, type TableSwit
 import type { ConnectionManager } from '../../connections/manager.js';
 import { ruleDecidedColumns } from '../../crud/decided-columns.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
+import { wholeTableReader } from '../../crud/row-reach-request.js';
 import { receiptOf } from '../../crud/ledger-receipts.js';
 import type { Row } from '../../crud/mask.js';
 import { requestWriteContext, type RecordWriteService, type WriteTarget } from '../../crud/write-service.js';
@@ -170,10 +172,13 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
         const { resolved } = ledgerOf(view, addOn, ledgerId);
         const db = resolved === null ? null : (await manager.data(connectionId)).db;
         const postings: z.infer<typeof postingsReply>['postings'] = [];
+        const readsWhole = wholeTableReader(meta, request);
         for (const table of view.model.tables) {
           // Only the rules of a table the person reads: a rule's counts are counts of that table's rows.
           if (!(table.postings ?? []).some((posting) => posting.into.addOn === addOn && posting.into.ledger === ledgerId)) continue;
           if (!(await request.can(`table:${connectionId}:${table.id}:read`))) continue;
+          // …and their number is told to somebody who reads every one of them.
+          const whole = await readsWhole(connectionId, table.id);
           for (const posting of table.postings ?? []) {
             if (posting.into.addOn !== addOn || posting.into.ledger !== ledgerId) continue;
             const at = tableOf(view, table.id);
@@ -187,8 +192,8 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
               owner: ledgers.ownerOf?.(view, at, posting) ?? null,
               enabled: table.switchedOff?.postings.includes(posting.id) !== true,
               state: ledgers.resolve(view, at, posting).state,
-              holding: resolved === null || db === null ? 0 : await holdingCount(db, resolved, where),
-              unplanned: resolved === null || db === null ? 0 : await unplannedCount(db, resolved, where),
+              holding: !whole ? null : resolved === null || db === null ? 0 : await holdingCount(db, resolved, where),
+              unplanned: !whole ? null : resolved === null || db === null ? 0 : await unplannedCount(db, resolved, where),
             });
           }
         }

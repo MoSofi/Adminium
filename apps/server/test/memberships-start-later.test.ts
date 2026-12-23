@@ -294,7 +294,7 @@ for (const engine of META_ENGINES) {
       let one = await w.joined();
       expect(await pauseMembership(w.deps(), w.mapping, one)).toMatchObject({ ok: false, code: 'NOT_NOW' });
       at(STARTS - 3_600_000);
-      expect(await withdraw({ ...w.deps(), refund }, w.mapping, one)).toEqual({ ok: true });
+      expect(await withdraw({ ...w.deps(), refund }, w.mapping, one)).toMatchObject({ ok: true });
       expect(await w.get(one.id)).toMatchObject({ status: 'ended' });
       at(T0);
       one = await w.joined();
@@ -435,6 +435,10 @@ for (const engine of META_ENGINES) {
       at(addInterval(STARTS, 'year', 1) + 60_000);
       await settleMembership(w.deps(), one.id);
       expect(await coolingOffPeriod(w.deps(), w.mapping, w.settings(), await w.get(one.id), w.clock.now)).toMatchObject({ afterTrial: false });
+      // Its bank has a dispute on it: it was paid all the same, and may be withdrawn from.
+      const period = (await w.repo().periodsOf(one.id)).filter((it) => it.kind === 'period').sort((a, b) => b.startsAt - a.startsAt)[0]!;
+      await w.meta.db.updateTable('adminium_membership_periods').set({ state: 'disputed' }).where('id', '=', period.id).execute();
+      expect(await coolingOffPeriod(w.deps(), w.mapping, w.settings(), await w.get(one.id), w.clock.now)).toMatchObject({ period: { id: period.id } });
     });
   });
 }

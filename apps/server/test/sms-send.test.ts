@@ -958,6 +958,20 @@ describe.each(META_ENGINES)('text send path — $name', (engine) => {
       expect(JSON.stringify(stored)).not.toContain('app:table');
     });
 
+    it.runIf(engine.available)('no record holds the private link a text carries, and the phone gets it', async () => {
+      await agree(DE);
+      const built = await rig({ script: ['hang'] });
+      const token = 'Ab3_'.repeat(8);
+      const { id, payload } = await queued(built, { template: 'Your repair is ready: {{status_link}}', values: {}, statusLink: `https://bikes.example/x/status#${token}` });
+      expect(openText(payload.envelope, SECRET)!.body).toContain(`/x/status#${token}`);
+      await built.path.handOver(payload, attempt());
+      const stored = await (handle.meta.db as unknown as Kysely<Record<string, Record<string, unknown>>>).selectFrom('adminium_text_deliveries').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
+      for (const text of [JSON.stringify(stored), JSON.stringify(payload)]) {
+        expect(text).not.toContain(token);
+        expect(text).not.toContain('/x/status');
+      }
+    });
+
     it.runIf(engine.available)('a sealed text of the wrong shape does not open', async () => {
       await agree(DE);
       const built = await rig();

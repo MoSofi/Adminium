@@ -4,6 +4,9 @@
 
 | Field | Required | Rule |
 |---|---|---|
+| `pictures` | no | 1–6 image columns any visitor may see (1–4 before Adminium 0.3.91), or, on an entry read at level `verified`, signed-in people alone (from 0.4.13). See [Pictures](https://docs.adminium.dev/reference/manifest/#pictures). |
+| `assets` | no | 1–8 file columns of product assets (models, fonts, SVG pieces) any visitor's browser may load. See [Assets](https://docs.adminium.dev/reference/manifest/#assets). Needs Adminium 0.3.43. |
+| `media` | no | 1–8 file columns of films, recordings and captions a page plays by a signed link: a signed-in person's on an entry with a claim, anyone's on one that only reads. See [Media](https://docs.adminium.dev/reference/manifest/#media). Needs Adminium 0.4.0-rc.16. |
 | `everySurface` | no | `true`: the entry answers on every [customer surface](https://docs.adminium.dev/guides/apps/building-a-side/#which-customer-surface-it-is) of the install, whatever its audience and on one switched off. For what a shop must keep reachable for everyone: its legal pages and the form to cancel a contract. |
 | `rule`, `showLeft`, `under` | no | On an `availability` entry: which limit it answers, whether it says what is left, and the column a page asks by. See [Availability](https://docs.adminium.dev/reference/manifest/#availability). |
 | `path` | no | A self-made app's only: the endpoint's own address (`/open_orders`) in place of the one Adminium names: `/`, a lower-case letter, then letters, digits and `_`. Needs Adminium 0.3.49. |

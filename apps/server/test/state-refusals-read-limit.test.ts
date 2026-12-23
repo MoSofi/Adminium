@@ -10,7 +10,11 @@
  *    change) is judged as the caller reads the ROOMS: a role that reads the
  *    stay's state but not the room's is not told the room's;
  *  - an import's report of a refused row tells the refusal the same way;
- *  - whoever reads the states is told everything, as before.
+ *  - whoever reads the states is told everything, as before;
+ *  - a figure of ANOTHER row — a balance, a parent's state, the places left,
+ *    the moment a move opens — is told only to somebody who may read that
+ *    row: its table, its column and the row itself, whoever holds no limit
+ *    on the table they write included.
  */
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -55,7 +59,7 @@ const MANIFEST = {
   license: 'MIT',
   description: { key: 'd', fallback: 'A guest house.' },
   categories: ['operations'],
-  compatibility: { minAdminiumVersion: '0.1.0' },
+  compatibility: { minAdminiumVersion: '0.3.28' },
   requiredSchema: {
     prefixed: true,
     tables: [
@@ -86,10 +90,63 @@ const MANIFEST = {
         },
       },
       { ref: 'extras', columns: [id, { ref: 'stay_id', type: 'fk', references: 'stays' }, { ref: 'label', type: 'text', maxLength: 40 }] },
+      // A company's credit is used up by its bills' charges, two links away; a bill is paid up to what was agreed.
+      {
+        ref: 'companies',
+        belongs: [{ column: 'owner_id' }],
+        columns: [
+          id,
+          { ref: 'owner_id', type: 'text', maxLength: 36, nullable: true, rules: { staff: true } },
+          { ref: 'credit', type: 'decimal', scale: 2, default: 0 },
+          { ref: 'used', type: 'decimal', scale: 2, default: 0, rules: { rollup: { from: 'bills', via: 'company_id', sum: 'charged', balance: { column: 'credit_left', of: 'credit' }, cap: true } } },
+          { ref: 'credit_left', type: 'decimal', scale: 2, nullable: true },
+        ],
+      },
+      {
+        ref: 'bills',
+        columns: [
+          id,
+          { ref: 'company_id', type: 'fk', references: 'companies', nullable: true },
+          { ref: 'label', type: 'text', maxLength: 40 },
+          { ref: 'agreed', type: 'decimal', scale: 2, default: 0 },
+          { ref: 'charged', type: 'decimal', scale: 2, default: 0, rules: { rollup: { from: 'charges', via: 'bill_id', sum: 'amount' } } },
+          { ref: 'paid', type: 'decimal', scale: 2, default: 0, rules: { rollup: { from: 'payments', via: 'bill_id', sum: 'amount', balance: { column: 'open_sum', of: 'agreed' }, cap: true } } },
+          { ref: 'open_sum', type: 'decimal', scale: 2, nullable: true },
+        ],
+      },
+      { ref: 'charges', columns: [id, { ref: 'bill_id', type: 'fk', references: 'bills' }, { ref: 'amount', type: 'decimal', scale: 2 }] },
+      { ref: 'payments', columns: [id, { ref: 'bill_id', type: 'fk', references: 'bills' }, { ref: 'amount', type: 'decimal', scale: 2 }] },
+      { ref: 'dinners', columns: [id, { ref: 'doors_at', type: 'timestamptz' }, { ref: 'seats', type: 'int' }] },
+      {
+        ref: 'covers',
+        columns: [id, { ref: 'dinner_id', type: 'fk', references: 'dinners' }, { ref: 'people', type: 'int', default: 1 }, { ref: 'status', type: 'enum', enum: ['booked', 'seated', 'cancelled'], default: 'booked' }],
+        capacity: { kind: 'parent', via: 'dinner_id', size: { column: 'seats' }, amount: 'people', countWhere: { column: 'status', values: ['booked', 'seated'] } },
+        states: { column: 'status', initial: 'booked', moves: { booked: [{ to: 'seated', requires: { time: { after: { column: 'doors_at', via: 'dinner_id' } } } }, 'cancelled'], cancelled: [{ to: 'booked', undo: true }] } },
+      },
     ],
   },
   pages: [{ ref: 'lodge-stays', template: 'page-crud', title: { key: 't', fallback: 'Stays' }, nav: { group: 'library', icon: 'list', order: 1 }, bindings: { rows: 'stays' } }],
   roles: [
+    // Writes payments, extras and covers, and reads none of the rows above them. No read of theirs is limited to columns.
+    {
+      key: 'porter',
+      name: 'Porter',
+      permissions: ['payments', 'extras', 'covers', 'charges'].flatMap((t) => [`table:@${t}:read`, `table:@${t}:create`, `table:@${t}:update`]).concat('page:@lodge-stays:view'),
+    },
+    // Reads the bills, without what is open on them.
+    {
+      key: 'till',
+      name: 'Till',
+      permissions: ['table:@payments:read', 'table:@payments:create', 'table:@bills:read', 'page:@lodge-stays:view'],
+      limits: { bills: { readable: ['label'] } },
+    },
+    // Reads the bills whole, and of the companies only their own.
+    {
+      key: 'rep',
+      name: 'Rep',
+      permissions: ['table:@charges:read', 'table:@charges:create', 'table:@bills:read', 'table:@companies:read', 'page:@lodge-stays:view'],
+      limits: { companies: { rows: { read: { reach: 'own' } } } },
+    },
     // Reads neither the stays' state nor the rooms'.
     {
       key: 'desk',
@@ -176,7 +233,7 @@ interface Stack {
   rows: (statement: string) => Promise<Record<string, unknown>[]>;
   runJobs: () => Promise<void>;
   dialect: Dialect;
-  table: { rooms: string; stays: string; extras: string };
+  table: Record<'rooms' | 'stays' | 'extras' | 'companies' | 'bills' | 'charges' | 'payments' | 'dinners' | 'covers', string>;
   close: () => Promise<void>;
 }
 
@@ -228,7 +285,17 @@ async function stack(dialect: Dialect): Promise<Stack> {
       await sql.raw(statement).execute(handle.db);
     },
     rows: async (statement) => (await sql.raw<Record<string, unknown>>(statement).execute(handle.db)).rows,
-    table: { rooms: idOf('lodge_rooms'), stays: idOf('lodge_stays'), extras: idOf('lodge_extras') },
+    table: {
+      rooms: idOf('lodge_rooms'),
+      stays: idOf('lodge_stays'),
+      extras: idOf('lodge_extras'),
+      companies: idOf('lodge_companies'),
+      bills: idOf('lodge_bills'),
+      charges: idOf('lodge_charges'),
+      payments: idOf('lodge_payments'),
+      dinners: idOf('lodge_dinners'),
+      covers: idOf('lodge_covers'),
+    },
     runJobs: async () => {
       while ((await composed.jobs.worker.runOnce()) > 0);
     },
@@ -369,6 +436,114 @@ for (const [dialect, available] of legs) {
       expect(report.body).toContain('This row cannot be changed now.');
       expect(`${view.body}\n${report.body}\n${JSON.stringify(job)}`).not.toContain('departed');
       expect(Number((await s.rows(`select count(*) as n from lodge_extras`))[0]!['n'])).toBe(0);
+    });
+
+    describe('a figure of another row', () => {
+      let porter: { cookie: string; id: string };
+      let till: { cookie: string; id: string };
+      let rep: { cookie: string; id: string };
+      let porterKey: string;
+      const make = async (table: keyof Stack['table'], values: Record<string, unknown>) => {
+        const res = await s.app.inject({ method: 'POST', url: data(s.table[table]), headers: { cookie: owner }, payload: { values } });
+        expect(res.statusCode, res.body).toBe(201);
+        return (res.json() as { data: { id: number } }).data.id;
+      };
+      const post = async (headers: Record<string, string>, table: keyof Stack['table'], values: Record<string, unknown>) => told(await s.app.inject({ method: 'POST', url: data(s.table[table]), headers, payload: { values } }));
+      const without = (error: { message: string; details: Record<string, unknown> }, figure: string) => expect(JSON.stringify([error.message, error.details])).not.toContain(figure);
+      let bill = 0;
+      let theirs = 0;
+      let others = 0;
+      let dinner = 0;
+      beforeAll(async () => {
+        porter = await person(s, 'porter@lodge.dev', ['porter']);
+        till = await person(s, 'till@lodge.dev', ['till']);
+        rep = await person(s, 'rep@lodge.dev', ['rep']);
+        const role = (await rolesRepo(s.meta).findBySlug('lodge-porter'))!;
+        const key = await s.app.inject({ method: 'POST', url: '/api/v1/api-keys', headers: { cookie: owner }, payload: { name: 'porter key', roleId: role.id } });
+        expect(key.statusCode, key.body).toBe(201);
+        porterKey = String(key.json().key);
+        bill = await make('bills', { label: 'Table 4', agreed: '73.31' });
+        theirs = await make('bills', { label: 'Theirs', company_id: await make('companies', { owner_id: rep.id, credit: '41.17' }) });
+        others = await make('bills', { label: 'Others', company_id: await make('companies', { credit: '58.23' }) });
+        dinner = await make('dinners', { doors_at: '2999-03-04T18:47:00.000Z', seats: 37 });
+      }, 60_000);
+
+      it("a payment refused by its bill's balance says the sum to whoever reads it there, and to nobody else", async () => {
+        const values = { bill_id: bill, amount: '99.00' };
+        expect(await post({ cookie: owner }, 'payments', values)).toMatchObject({ code: 'BALANCE_EXCEEDED', message: 'That is more than the balance.', details: { column: 'open_sum', balance: 73.31 } });
+        for (const headers of [{ cookie: porter.cookie }, { cookie: till.cookie }, { authorization: `Bearer ${porterKey}` }]) {
+          const refused = await post(headers, 'payments', values);
+          expect(refused).toMatchObject({ code: 'BALANCE_EXCEEDED', message: 'That is more than the balance.', details: { column: 'open_sum' } });
+          expect(refused.details).not.toHaveProperty('balance');
+          without(refused, '73.31');
+        }
+        // Many rows sent one by one are each answered in the reply, not as an error: told the same.
+        const many = await s.app.inject({ method: 'POST', url: data(`${s.table.payments}/one-by-one`), headers: { cookie: porter.cookie }, payload: { creates: [values] } });
+        expect(many.statusCode, many.body).toBe(200);
+        expect(many.body).toContain('BALANCE_EXCEEDED');
+        expect(many.body).not.toContain('73.31');
+      });
+
+      it('a sum two links away is told by the row that keeps it: within reach, or not', async () => {
+        const within = (await post({ cookie: rep.cookie }, 'charges', { bill_id: theirs, amount: '99.00' })).details as Record<string, unknown>;
+        // SQLite holds no row two links up before the write, so it says there that the figure is not known.
+        expect(within).toEqual({ column: 'credit_left', balance: dialect === 'sqlite' ? null : expect.closeTo(41.17, 2) });
+        const refused = await post({ cookie: rep.cookie }, 'charges', { bill_id: others, amount: '99.00' });
+        expect(refused.code).toBe('BALANCE_EXCEEDED');
+        expect(refused.details).toEqual({ column: 'credit_left' });
+        expect((await post({ cookie: porter.cookie }, 'charges', { bill_id: theirs, amount: '99.00' })).details).toEqual({ column: 'credit_left' });
+      });
+
+      it("a parent's state is not told to a role that does not read the parent at all", async () => {
+        for (const headers of [{ cookie: porter.cookie }, { authorization: `Bearer ${porterKey}` }]) {
+          const refused = await post(headers, 'extras', { stay_id: 1, label: 'cot' });
+          expect(refused).toMatchObject({ code: 'RECORD_LOCKED', message: 'This row cannot be changed now.' });
+          expect(refused.details).not.toHaveProperty('state');
+          without(refused, 'departed');
+        }
+        expect((await post({ cookie: owner }, 'extras', { stay_id: 1, label: 'cot' })).details).toMatchObject({ state: 'departed' });
+      });
+
+      it('the places left, and the moment a move opens, are told to whoever reads the row they are read from', async () => {
+        const values = { dinner_id: dinner, people: 40 };
+        expect(await post({ cookie: owner }, 'covers', values)).toMatchObject({ code: 'CAPACITY_FULL', details: { left: 37 } });
+        const byKey = { authorization: `Bearer ${porterKey}` };
+        for (const headers of [{ cookie: porter.cookie }, byKey]) {
+          const full = await post(headers, 'covers', values);
+          expect(full.code).toBe('CAPACITY_FULL');
+          expect(full.details).not.toHaveProperty('left');
+        }
+        const cover = await make('covers', { dinner_id: dinner, people: 2 });
+        const seat = async (headers: Record<string, string>) => told(await s.app.inject({ method: 'PATCH', url: data(`${s.table.covers}/${String(cover)}`), headers, payload: { values: { status: 'seated' } } }));
+        expect(await seat({ cookie: owner })).toMatchObject({ code: 'STATE_MOVE_REFUSED', details: { at: '2999-03-04T18:47:00.000Z' } });
+        for (const headers of [{ cookie: porter.cookie }, byKey]) {
+          const early = await seat(headers);
+          expect(early).toMatchObject({ code: 'STATE_MOVE_REFUSED', message: 'This move cannot be made now.' });
+          without(early, '2999');
+        }
+      });
+
+      it('an undo that is refused is told as the person undoing it reads the rows', async () => {
+        const small = await make('dinners', { doors_at: '2999-05-06T18:00:00.000Z', seats: 37 });
+        /** A cover for six called off, its places but two taken meanwhile, and the undo asked for. */
+        const undone = async (cookie: string) => {
+          const cover = await make('covers', { dinner_id: small, people: 6 });
+          const off = await s.app.inject({ method: 'PATCH', url: data(`${s.table.covers}/${String(cover)}`), headers: { cookie }, payload: { values: { status: 'cancelled' } } });
+          expect(off.statusCode, off.body).toBe(200);
+          const { undoToken } = off.json() as { undoToken: string | null };
+          expect(typeof undoToken, off.body).toBe('string');
+          const others = await make('covers', { dinner_id: small, people: 35 });
+          const back = await s.app.inject({ method: 'POST', url: `/api/v1/data/undo/${undoToken!}`, headers: { cookie } });
+          expect(back.statusCode, back.body).toBe(409);
+          const gone = await s.app.inject({ method: 'DELETE', url: data(`${s.table.covers}/${String(others)}`), headers: { cookie: owner } });
+          expect(gone.statusCode, gone.body).toBe(200);
+          return told(back);
+        };
+        expect(await undone(owner)).toMatchObject({ code: 'CAPACITY_FULL', details: { left: 2 } });
+        const refused = await undone(porter.cookie);
+        expect(refused.code).toBe('CAPACITY_FULL');
+        expect(refused.details).not.toHaveProperty('left');
+      });
     });
 
     it('a room move into a ready room goes through (control)', async () => {

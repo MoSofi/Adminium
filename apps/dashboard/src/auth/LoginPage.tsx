@@ -4,12 +4,13 @@
  * into the app (honoring `?returnTo`), 202 → stash the challenge token and
  * hand off to `/otp` (TwoFactorForm), 401/429 → inline error banner.
  */
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Button, SignInForm } from '@adminium/ui';
 
 import { ApiError } from '../app/api.js';
+import { systemInfoQuery } from '../app/capabilities.js';
 import { t } from '../i18n/t.js';
 import { useBranding } from '../shell/BrandMark.js';
 import { addressSurface } from './addressSurface.js';
@@ -19,6 +20,8 @@ import { login, storeChallenge } from './authApi.js';
 import { dashboardReturn, nextTarget } from './nextTarget.js';
 import { screensOnlyLanding } from './screensLanding.js';
 import { StaffHandover } from './StaffHandover.js';
+
+const DemoAccounts = lazy(async () => ({ default: (await import('../demo/DemoAccounts.js')).DemoAccounts }));
 
 export function LoginPage() {
   const router = useRouter();
@@ -31,6 +34,7 @@ export function LoginPage() {
   const queries = useQueryClient();
   // Anybody here who signs in with a name: the first field takes one.
   const { names, codes } = useSignInOptions();
+  const demo = useQuery(systemInfoQuery()).data?.demo;
 
   const finish = async (to: string | undefined, userName: string) => {
     // Whether this is an app's staff address, as its branding says: waited for, when the sign-in beat it here.
@@ -65,6 +69,53 @@ export function LoginPage() {
     router.history.push(to ?? dashboardReturn(next, here !== undefined) ?? '/');
   };
 
+  const signIn = (email: string, password: string, remember: boolean) => {
+    setLoading(true);
+    setError(null);
+    login(email, password, remember)
+      .then((result) => {
+        if (result.kind === 'challenge') {
+          storeChallenge(result.challengeToken, returnTo, next);
+          // The code step is a chunk of its own (app/router.tsx). It is fetched here, under the
+          // form's own spinner, so the step is drawn at once; a fetch that fails is the route's to retry.
+          void import('./OtpPage.js')
+            .catch(() => undefined)
+            .then(() => router.navigate({ to: '/otp' }));
+          return;
+        }
+        return finish(returnTo, result.user.name);
+      })
+      .catch((cause: unknown) => {
+        setLoading(false);
+        const staff = surface !== undefined;
+        if (cause instanceof ApiError && cause.code.startsWith('DEMO_')) {
+          // A public demo with no copy to give says which: full, too many from here, or being updated.
+          setError(cause.message);
+        } else if (cause instanceof ApiError && cause.status === 401) {
+          setError(
+            names
+              ? t('auth.signIn.invalidIdentifier', 'That sign-in name or email and password don’t match.')
+              : staff
+                ? t('auth.staff.invalid', 'We couldn’t sign you in. Check your email and password, then try again.')
+                : t('auth.signIn.invalid', 'Invalid email or password.'),
+          );
+        } else if (cause instanceof ApiError && cause.status === 429) {
+          // The real window: five tries a minute.
+          setError(
+            staff
+              ? t('auth.staff.rateLimited', 'Too many tries. Try again in a minute.')
+              : t('auth.signIn.rateLimited', 'Too many attempts — try again in a minute.'),
+          );
+        } else {
+          setError(
+            staff
+              ? t('auth.staff.offline', 'Can’t reach {app}. Check the network.', { app: surface.appName })
+              : t('auth.signIn.failed', 'Sign-in failed. Check your connection and try again.'),
+          );
+        }
+      });
+  };
+
   if (opening !== null) {
     return (
       <AuthScreenLayout documentTitle={t('auth.signIn.submit', 'Sign in')}>
@@ -89,7 +140,9 @@ export function LoginPage() {
                 ? t('auth.signIn.title', 'Welcome back')
                 : t('auth.signIn.submit', 'Sign in'),
           // Signed out by an app's screens for being idle: the line says so, and is read out once.
-          ...(why === 'idle' && passwordSet !== '1'
+          ...(why === 'kept' && passwordSet !== '1'
+            ? { subtitle: <span role="status">{t('auth.signIn.kept', 'You are signed out, but saves that were never sent are still on this device. Close every other tab of this site to delete them.')}</span> }
+            : why === 'idle' && passwordSet !== '1'
             ? { subtitle: <span role="status">{t('auth.signIn.idle', 'You were signed out after a while without use. Nothing was left on screen.')}</span> }
             : passwordSet === '1'
             ? {
@@ -129,50 +182,13 @@ export function LoginPage() {
         loading={loading}
         error={error}
         onForgotPassword={() => void router.navigate({ to: '/forgot' })}
-        onSubmit={(values) => {
-          setLoading(true);
-          setError(null);
-          login(values.email, values.password, values.remember)
-            .then((result) => {
-              if (result.kind === 'challenge') {
-                storeChallenge(result.challengeToken, returnTo, next);
-                // The code step is a chunk of its own (app/router.tsx). It is fetched here, under the
-                // form's own spinner, so the step is drawn at once; a fetch that fails is the route's to retry.
-                void import('./OtpPage.js')
-                  .catch(() => undefined)
-                  .then(() => router.navigate({ to: '/otp' }));
-                return;
-              }
-              return finish(returnTo, result.user.name);
-            })
-            .catch((cause: unknown) => {
-              setLoading(false);
-              const staff = surface !== undefined;
-              if (cause instanceof ApiError && cause.status === 401) {
-                setError(
-                  names
-                    ? t('auth.signIn.invalidIdentifier', 'That sign-in name or email and password don’t match.')
-                    : staff
-                      ? t('auth.staff.invalid', 'We couldn’t sign you in. Check your email and password, then try again.')
-                      : t('auth.signIn.invalid', 'Invalid email or password.'),
-                );
-              } else if (cause instanceof ApiError && cause.status === 429) {
-                // The real window: five tries a minute.
-                setError(
-                  staff
-                    ? t('auth.staff.rateLimited', 'Too many tries. Try again in a minute.')
-                    : t('auth.signIn.rateLimited', 'Too many attempts — try again in a minute.'),
-                );
-              } else {
-                setError(
-                  staff
-                    ? t('auth.staff.offline', 'Can’t reach {app}. Check the network.', { app: surface.appName })
-                    : t('auth.signIn.failed', 'Sign-in failed. Check your connection and try again.'),
-                );
-              }
-            });
-        }}
+        onSubmit={(values) => signIn(values.email, values.password, values.remember)}
       />
+      {demo != null && demo.accounts.length > 0 ? (
+        <Suspense fallback={null}>
+          <DemoAccounts accounts={demo.accounts} disabled={loading} onPick={(account) => signIn(account.email, account.password, true)} />
+        </Suspense>
+      ) : null}
     </AuthScreenLayout>
   );
 }

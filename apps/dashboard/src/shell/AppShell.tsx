@@ -69,6 +69,8 @@ import { OTHER_GROUP } from './workspaces/groups.js';
 import { workspacesShown } from './workspaces/shown.js';
 /* Lazy: only a server whose menu groups by workspace follows links between them. */
 const WorkspaceFollower = lazy(async () => ({ default: (await import('./workspaces/WorkspaceFollower.js')).WorkspaceFollower }));
+/* Asked only when a sign-out would throw away saves that were never sent. */
+const SignOutKept = lazy(() => import('./SignOutKept.js'));
 
 /* Only where the operator switched presence on (`ADMINIUM_PRESENCE`): elsewhere its file is never asked for. */
 const Presence = lazy(() => import('../app/presence.js'));
@@ -143,13 +145,26 @@ export function AppShell() {
     }
   }, [pathname, bootstrap.nav, bootstrap.user.id]);
 
-  const signOut = () => {
+  /** How many saves an add-on's page still holds on this device, while a sign-out waits for an answer about them. */
+  const [kept, setKept] = useState<number | null>(null);
+  const leave = () => {
+    setKept(null);
     logout()
       .catch(() => undefined)
-      .finally(() => {
+      .then(async () => (await import('../add-ons/deviceSaves.js')).clearSaves(bootstrap.user.id))
+      .catch(() => 0)
+      .then((left) => {
         queryClient.clear();
-        void navigate({ to: '/login' });
+        // A store another tab does not let go of is still on this device: the sign-in page says how it goes.
+        void navigate({ to: '/login', ...(left > 0 ? { search: { why: 'kept' as const } } : {}) });
       });
+  };
+  const signOut = () => {
+    // What a page kept without a signal goes with the sign-out: asked first, while any of it was never sent.
+    import('../add-ons/deviceSaves.js')
+      .then(async (device) => device.unsentSaves(bootstrap.user.id))
+      .catch(() => 0)
+      .then((count) => (count > 0 ? setKept(count) : leave()));
   };
 
   // --- realtime: config-changed → invalidate; offline banner signal --------
@@ -422,6 +437,11 @@ export function AppShell() {
               else void navigate({ to: '/a/$appKey/$', params: { appKey: target.appKey, _splat: target.path } });
             }}
           />
+        </Suspense>
+      ) : null}
+      {kept !== null ? (
+        <Suspense fallback={null}>
+          <SignOutKept count={kept} onStay={() => setKept(null)} onSignOut={leave} />
         </Suspense>
       ) : null}
       {shortcutsOpen ? (

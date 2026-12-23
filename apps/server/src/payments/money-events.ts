@@ -18,7 +18,10 @@
  *   dispute_won     closed for the shop
  *   dispute_lost    closed for the customer: the money went back
  *
- * A lost dispute's money is its own event, never a refund too. Each event is
+ * A lost dispute's money is its own event, never a refund too: what was
+ * refunded since it opened is the same money, so the event holds only the rest,
+ * and there is none where nothing is left. A refund on its way then that fails
+ * later was no part of it: the bank took that much more, in an event of its own. Each event is
  * written ONCE, by an engine key in `ref` (a unique column), however often
  * the record follows: the rows are worked out from what meta holds each time,
  * so a retry, a sweep or two followers at once write nothing twice. The rows
@@ -27,10 +30,11 @@
  * one else may make, change or delete one (`crud/payment-rows.ts`). A test or
  * demo payment stays in Adminium, as its payment row does.
  */
-import { DEMO_PAYMENT_KEY, decimalToMinor } from '@adminium/add-on-contracts';
+import { DEMO_PAYMENT_KEY, compareAmounts, decimalToMinor, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale, type MoneyEventKind } from '@adminium/manifest';
-import { refundsRepo, type MoneyEventsMapping, type PaymentAttempt, type RefundRow } from '@adminium/meta';
+import { refundsRepo, sumAmounts, type MoneyEventsMapping, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 
+import { sampleListsNaming } from '../apps/sample-ledger.js';
 import { afterRecordWrite } from '../crud/after-record-write.js';
 import { pkLabel } from '../crud/records.js';
 import { createWriteService } from '../crud/write-service.js';
@@ -38,7 +42,9 @@ import { writeStores } from '../crud/write-stores.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
 import type { Row } from '../crud/mask.js';
 import { tellPostings } from '../ledgers/announce.js';
+import { isOfDispute } from './dispute-rows.js';
 import { pkOfRowKey, resolvePayable, rowKeyOf } from './payables.js';
+import { enterOf } from './sample-money.js';
 import type { RecordDeps } from './record-deps.js';
 import { takenOnline } from './taken-online.js';
 
@@ -79,11 +85,18 @@ export function moneyEventsOf(attempt: PaymentAttempt, refunds: readonly RefundR
     // What the customer's bank took back: the lost dispute's own row, else what the event said, else what was taken.
     const lostRow = refunds.find((refund) => refund.source === 'dispute' && refund.idempotencyKey === `dispute:${base}`.slice(0, 80));
     const said = disputed !== null && disputed.amount !== null && (disputed.currency === null || disputed.currency === currency) ? disputed.amount : null;
-    const amount = lostRow?.amount ?? said ?? taken;
+    const more = refunds.filter((refund) => refund.source === 'dispute' && refund.currency === currency && refund !== lostRow && isOfDispute(refund, { id: attempt.id, dispute }));
+    const tookAll = attempt.disputeTook?.dispute === dispute.at && attempt.disputeTook.currency === currency ? attempt.disputeTook.amount : null;
+    const amount = lostRow !== undefined || more.length > 0 ? sumAmounts([...(lostRow === undefined ? [] : [lostRow]), ...more].map((row) => row.amount)) : (said ?? tookAll ?? taken);
+    // Lost with no row of its own: a refund given since it opened is this same money, whole or in part.
+    const given = refunds.filter((refund) => refund.source !== 'dispute' && refund.currency === currency && refund.createdAt >= dispute.at && refund.state !== 'failed' && refund.state !== 'cancelled');
+    const took = lostRow !== undefined ? (lostRow.currency === currency ? lostRow.amount : null) : more.length > 0 ? null : given.reduce<string | null>((left, refund) => (left === null ? null : subtractAmounts(left, refund.amount, currencyScale(currency))), amount);
     out.push({ ref: `dispute-opened:${base}`, kind: 'dispute_opened', amount: said ?? amount, currency, at: dispute.at, source: null });
     if (dispute.state === 'closed' && dispute.outcome !== null) {
       const closedAt = dispute.closedAt ?? dispute.at;
-      out.push({ ref: `dispute-${dispute.outcome}:${base}`, kind: dispute.outcome === 'lost' ? 'dispute_lost' : 'dispute_won', amount, currency, at: closedAt, source: null });
+      if (dispute.outcome === 'won') out.push({ ref: `dispute-won:${base}`, kind: 'dispute_won', amount, currency, at: closedAt, source: null });
+      else if (took !== null && compareAmounts(took, '0') === 1) out.push({ ref: `dispute-lost:${base}`, kind: 'dispute_lost', amount: took, currency, at: closedAt, source: null });
+      if (dispute.outcome === 'lost') for (const row of more) out.push({ ref: `dispute-lost:${row.id}`, kind: 'dispute_lost', amount: row.amount, currency, at: row.occurredAt ?? closedAt, source: null });
     }
   }
   return out;
@@ -298,8 +311,11 @@ export async function recordOutsideRefund(
         values: prepared,
         context: { origin: 'payment', hops: 0, actor: input.actor, request: null },
         announce: async (created, _values, postings) => {
-          if (deps.app === undefined) return;
           const createdPk = Object.fromEntries(found.table.primaryKey.map((column) => [column, created[column]]));
+          // Of a rehearsal's payment, the rehearsal's: entered before anybody hears of it, or its mail goes to whoever the row names.
+          const lists = await sampleListsNaming(deps.meta, db, connectionId, paymentsTable.table, { [pkColumn]: pk }).catch(() => []);
+          if (lists.length > 0) await enterOf(deps, found, createdPk, lists, { kind: 'profile', connectionId, tableName: paymentsTable.table.id, rowKey: rowKeyOf(paymentsTable.table, row) });
+          if (deps.app === undefined) return;
           await afterRecordWrite(deps.app, {
             request: null,
             actor: input.actor,

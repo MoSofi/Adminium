@@ -79,7 +79,7 @@ import {
 import { t } from '../i18n/t.js';
 import { useAppToasts } from '../pages/toasts.js';
 import { DESK_ACTIONS, DESK_WAYS, type DeskWay, memberAction, memberPanelKey, previewUpgrade, type MemberActionAnswer, type MemberActionInput, type MemberPanelView, type MemberRecord, type MemberView, type PeriodView, type PlanLine, type StaffAction } from './memberPanelApi.js';
-import { CHIP_TONES, NOTICE_DAYS, chipOf, dayInput, dayOf, dayTimeOf, endOfDay, lastDayOf, oneDayOf, spanOf } from './memberText.js';
+import { CHIP_TONES, NOTICE_DAYS, chipOf, dayInput, dayOf, dayTimeOf, endOf, endOfDay, lastDayOf, oneDayOf, spanOf } from './memberText.js';
 import { actionErrorText, chipWord } from './memberWords.js';
 import MemberTestPanel from './MemberTestPanel.js';
 import { decimalsOf, formatMoney, moreThan, newPaymentKey, typedAmount } from './paymentText.js';
@@ -272,7 +272,8 @@ function headLines(view: MemberPanelView, locale: string): { icon: LucideIcon; t
   }
   if (chip === 'scheduled' && m.startsAt != null) put('starts', Hourglass, 'payments:member.startsOn', 'Starts {date} · first charge {amount} · nothing is charged or open before', { date: dayOf(m.startsAt, locale), amount: money(m.priceAmount) });
   if (chip === 'ending') {
-    if (m.paidThrough !== null) put('ends', CalendarX, 'payments:member.ends', 'Ends {date}: access until {last}.', { date: dayOf(m.paidThrough, locale), last: lastDayOf(m.paidThrough, locale) });
+    const end = endOf(m);
+    if (end !== null) put('ends', CalendarX, 'payments:member.ends', 'Ends {date}: access until {last}.', { date: dayOf(end, locale), last: lastDayOf(end, locale) });
     else put('ends', CalendarX, 'payments:member.endsPlain', 'Ends at the end of its period.', {});
   }
   if (chip === 'pastDue') {
@@ -903,11 +904,16 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
     onSuccess: async (answer, input) => {
       setSheet(null);
       setProblem(null);
-      toasts.push({ variant: answer.refunded === false ? 'warning' : 'success', title: doneWord(input, answer) });
+      const reason = answer.owed?.reason ?? null;
+      toasts.push({ variant: answer.refunded === false ? 'warning' : 'success', title: doneWord(input, answer), ...(reason === null ? {} : { description: t('payments:member.serviceSaid', 'The payment service said: “{reason}”', { reason }) }) });
       await refresh();
     },
     onError: (error, input) => setProblem(actionErrorText(error, input.action)),
   });
+
+  const endedOwing = (sum: string): string => t('payments:member.cancelNow.doneOwed', 'The membership has ended. A refund of {amount} is owed to the member: the payment service did not pay it out.', { amount: money(sum) });
+
+  const endedDisputed = (sum: string): string => t('payments:member.cancelNow.doneDisputed', 'The membership has ended. A refund of {amount} is owed, and the payment is disputed. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.', { amount: money(sum) });
 
   function doneWord(input: MemberActionInput, answer: MemberActionAnswer): string {
     const refunded = answer.refunded;
@@ -927,11 +933,22 @@ export default function MemberPanel({ record, view, onChanged }: MemberPanelProp
       case 'desk-payment':
         return t('payments:member.desk.done', 'Recorded {amount} · Desk · {way}', { amount: due === null ? '' : money(due.amount), way: deskWayWord(input.way) });
       case 'cancel-now':
-        if (input.refund !== null && refunded === false) return t('payments:member.cancelNow.doneNoRefund', 'The membership has ended. The refund did not go through: refund the period by hand.');
-        return input.refund === null ? t('payments:member.cancelNow.done', 'The membership has ended.') : t('payments:member.cancelNow.doneRefund', 'The membership has ended. {amount} is on its way back.', { amount: money(input.refund) });
+        if (answer.owed !== undefined) return endedOwing(answer.owed.amount);
+        if (answer.disputed !== undefined) return endedDisputed(answer.disputed);
+        // The member was first: what their withdrawal gives back, and nothing on top.
+        if (answer.withdrew === true) {
+          return answer.amount === undefined
+            ? t('payments:member.cancelNow.doneWithdrew', 'The member withdrew at the same moment. Their withdrawal decides what goes back.')
+            : t('payments:member.cancelNow.doneWithdrewRefund', 'The member withdrew at the same moment. Their withdrawal gives {amount} back, and nothing is added.', { amount: money(answer.amount) });
+        }
+        if (input.refund !== null && refunded === false) return t('payments:member.cancelNow.doneNothingLeft', 'The membership has ended. Nothing more was refunded: what was paid was given back already.');
+        return input.refund === null ? t('payments:member.cancelNow.done', 'The membership has ended.') : t('payments:member.cancelNow.doneRefund', 'The membership has ended. {amount} is on its way back.', { amount: money(answer.amount ?? input.refund) });
       case 'move-price':
         return answer.offered === true ? t('payments:member.movePrice.offered', 'The new price is offered. It applies only once the member agrees.') : t('payments:member.movePrice.done', "The member moves to the plan's new price.");
       case 'record-cancel':
+        // Its end had passed while the letter waited: ended now, and the days since paid for given back.
+        if (answer.owed !== undefined) return endedOwing(answer.owed.amount);
+        if (answer.disputed !== undefined) return endedDisputed(answer.disputed);
         if (answer.request === true) return t('payments:member.letter.doneSerious', 'Recorded. The ordinary end is set, and an owner decides the serious reason.');
         return answer.endsAt == null ? t('payments:member.letter.donePlain', 'The cancellation is recorded.') : t('payments:member.letter.done', 'The cancellation is recorded: the membership ends {date}.', { date: dayOf(answer.endsAt, locale) });
       case 'end-trial':

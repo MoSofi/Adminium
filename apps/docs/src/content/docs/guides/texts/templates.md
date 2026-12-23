@@ -46,13 +46,16 @@ because it would promise something that cannot happen. See
 A text is not private, and phone numbers are passed on to new owners. So the editor refuses, and the
 send path refuses again for every text:
 
-- a **sign-in link**, a survey link, a review link or any other link made for one person;
+- a **sign-in link**, a survey link, a review link or any other link that signs somebody in or acts
+  for them. The one link made for a person that a text may carry is a
+  [status page](/guides/apps/status-pages/)'s, which only shows how far their order or repair is;
 - a **code** of any kind, or a QR value;
 - a sentence that asks the person to **reply YES**. A provider reads a YES reply as an opt-in, and
   it can lift a stop. Ask people to agree on a form instead.
 
 A placeholder that has no value stops the text: it is never sent with `{{name}}` in it. Give the
-placeholder a backup, `{{name|there}}`, or take it out. A value that holds a link is refused too.
+placeholder a backup, `{{name|there}}`, or take it out. A value that holds a link is refused too:
+the status page's link comes from its own placeholder, `{{status_link}}`, and from no other.
 
 Adminium has no link shortener. Carriers filter public short links, so leave them out.
 

@@ -10,7 +10,9 @@
  * - **PostgreSQL:** a read-only transaction whose first statement is
  *   `SET LOCAL statement_timeout`. The setting ends with the transaction,
  *   whatever happens inside it, and it is the one form a transaction pooler
- *   (pgbouncer, Neon's `-pooler` host) accepts.
+ *   (pgbouncer, Neon's `-pooler` host) accepts. One that waited for a
+ *   lock as long as its session waits (a table being changed) took too long
+ *   as well: it is no write that met another.
  * - **MySQL / MariaDB:** one connection held for the figure, its session limit
  *   set (`max_execution_time` in ms on MySQL, `max_statement_time` in seconds
  *   on MariaDB, which knows only the second) and put back to `DEFAULT` before
@@ -94,7 +96,7 @@ export async function withFigureLimit<DB, T>(db: Kysely<DB>, limitMs: number, wo
     if (dialect === 'mysql') return await onHeldMysqlConnection(pool, ms, work);
     return await work(runnerOn(pool));
   } catch (error) {
-    if (dialect !== 'none' && isStatementTimeout(error)) throw new FigureTooSlowError(ms);
+    if (dialect !== 'none' && (isStatementTimeout(error) || (error as { code?: unknown } | null)?.code === '55P03')) throw new FigureTooSlowError(ms);
     throw error;
   }
 }

@@ -62,6 +62,7 @@ import {
   type KeyWithToken,
   type SourceDto,
 } from './apiKeysApi.js';
+import { PublicApiNeeds } from '../public-api/PublicApiNeeds.js';
 import { AUTH_TONE, type AuthRole } from './copy.js';
 import { CreateKeySheet, EMPTY_DRAFT, type KeyDraft } from './CreateKeySheet.js';
 import { EndpointBuilder } from './EndpointBuilder.js';
@@ -234,10 +235,10 @@ export function ApiKeysPage() {
       <div className="flex max-w-[1040px] animate-[nb-fade_.28s_cubic-bezier(.2,.7,.3,1)] flex-col gap-[18px] leading-[normal]">
         {!state.registered ? (
           <Note>
-            {t(
-              'studio:apiKeys.note.notRegistered',
-              'The public API is not enabled on this server. Set ADMINIUM_PUBLIC_API_ORIGINS and restart — keys made here will work from then on.',
-            )}
+            {t('studio:apiKeys.note.notRegistered', 'This server was started without what the public API needs, so no key works yet. Keys made here will work once it is set.')}
+            <div className="mt-2">
+              <PublicApiNeeds missing={state.missing ?? ['origins']} />
+            </div>
           </Note>
         ) : !state.enabled ? (
           <Note>
@@ -617,7 +618,7 @@ function Note({ children }: { children: ReactNode }) {
   return (
     <div role="note" className="flex items-start gap-[9px] rounded-[10px] bg-warn-soft px-[13px] py-[11px] text-[11.5px] leading-[1.55] text-warn">
       <Info aria-hidden="true" className="mt-px size-3.5 shrink-0" />
-      <span>{children}</span>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

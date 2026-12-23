@@ -14,6 +14,8 @@ import type { TextComposeRefusal } from './types.js';
 export interface ComposeInput {
   template: string;
   values: Readonly<Record<string, string>>;
+  /** The one link a text may carry, made by the engine for this message. */
+  statusLink?: string | undefined;
   /** Columns the app declares as codes. */
   codeNames?: readonly string[] | undefined;
   /** From the consent decision. */
@@ -33,7 +35,7 @@ export function composeText(input: ComposeInput): ComposeResult {
   if (!checked.ok) return { ok: false, reason: checked.reason };
 
   const words = input.optOut === 'through-business' ? withoutStopSentence(input.template) : input.template;
-  const filled = fillText(words, input.values);
+  const filled = fillText(words, input.values, input.statusLink);
   if (!filled.ok) return filled;
   if (filled.body === '') return { ok: false, reason: 'template-empty' };
   // The template's own sentence is gone. A value can still bring one in, and a name cannot take the reply it promises.

@@ -84,6 +84,7 @@ function nothingWords(entry: PlanRoleTable, addOnName: string): string {
   if (entry.skipped === 'not-offered') return t('studio:appAddOns.roleTables.notOffered', 'Not given: {addOn} shares this table with no app.', { addOn: addOnName });
   if (entry.skipped === 'ledger-table') return t('studio:appAddOns.roleTables.keptBack', 'Not given: {addOn} keeps this table to itself.', { addOn: addOnName });
   if (entry.skipped === 'unknown-table' || entry.skipped === 'unknown-column') return t('studio:appAddOns.roleTables.unknown', 'Not given: {addOn} has no such table or column.', { addOn: addOnName });
+  if (entry.skipped === 'no-people') return t('studio:appAddOns.roleTables.noPeople', 'Not given: {addOn} does not say whose the rows of this table are.', { addOn: addOnName });
   return t('studio:appAddOns.roleTables.allowsLess', 'Not given: {addOn} allows less than this.', { addOn: addOnName });
 }
 

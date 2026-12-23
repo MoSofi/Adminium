@@ -16,6 +16,7 @@ import {
   installFloorWords,
   LEGAL_TEXT_KINDS,
   MEDIA_FILE_KINDS,
+  MEDIA_LARGE_FLOOR,
   MEDIA_PLAY_KINDS,
   takesMediaOnly,
   validateManifest,
@@ -28,7 +29,7 @@ type Doc = Record<string, unknown>;
 const film = (extra: Doc = {}) => ({ file: { accept: ['mp4', 'webm'], maxBytes: 500 * 1024 * 1024, ...extra } });
 
 /** A school: students, their enrolments, lessons with a film and captions, and an open trailer. */
-function school(lessons: Doc = {}, trailers: Doc = {}, floor = GATED_MEDIA_FLOOR, more: Doc = {}): Doc {
+function school(lessons: Doc = {}, trailers: Doc = {}, floor = MEDIA_LARGE_FLOOR, more: Doc = {}): Doc {
   return {
     kind: 'app',
     manifestVersion: 1,
@@ -129,7 +130,7 @@ describe('the kinds and sizes of a film, a recording and captions', () => {
       'file.mediaLarge requiredSchema.tables.2.columns.2.rules.file.maxBytes',
     ]);
     expect(WORD_FLOORS['file.mediaKinds']).toBe(GATED_MEDIA_FLOOR);
-    expect(WORD_FLOORS['file.mediaLarge']).toBe(GATED_MEDIA_FLOOR);
+    expect(WORD_FLOORS['file.mediaLarge']).toBe(MEDIA_LARGE_FLOOR);
   });
 
   it('lets only a column of films and recordings be larger than any other file, up to 2 GiB', () => {
@@ -162,7 +163,7 @@ describe('the accessibility statement', () => {
   it('is a legal kind of its own release, named in kinds or imported', () => {
     expect(LEGAL_TEXT_KINDS).toContain('accessibility');
     expect(WORD_FLOORS['legal.accessibility']).toBe(GATED_MEDIA_FLOOR);
-    const named = school({}, {}, GATED_MEDIA_FLOOR, { legal: { kinds: ['legal_notice', 'privacy', 'accessibility'] } });
+    const named = school({}, {}, MEDIA_LARGE_FLOOR, { legal: { kinds: ['legal_notice', 'privacy', 'accessibility'] } });
     expect(issuesOf(named)).toEqual([]);
     expect(wordsOf(named, ['legal.accessibility'])).toEqual(['legal.accessibility legal.kinds']);
     expect(wordsOf(school({}, {}, GATED_MEDIA_FLOOR, { legal: { kinds: ['legal_notice'] } }), ['legal.accessibility'])).toEqual([]);

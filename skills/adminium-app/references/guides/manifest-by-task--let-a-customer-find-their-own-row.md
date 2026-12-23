@@ -48,7 +48,7 @@ const mine = (await client.list(`${orders}_claimed`, { limit: 1 })).data[0];
 
 - `claim.match` names one to three columns, and the person must give every one. A code compares
   the way codes are kept (upper case, spaces and dashes left out), so `ck y28fap` finds `CK-Y28FAP`.
-- A claimed entry cannot declare `filterable`, `searchable` or `orderable`, so asking for the row
+- The entry with the `claim` cannot declare `filterable`, `searchable` or `orderable`, so asking for the row
   by `where`, `q` or `order` is refused `400` `PUBLIC_QUERY_REFUSED`. The claim is how one row is
   asked for.
 - Before the claim, and after its session ends (30 minutes), the claimed endpoint answers `404`.

@@ -30,7 +30,7 @@ import { publicWords } from '../../i18n/public-words.js';
 import { subtractAmounts, type PaymentMode } from '@adminium/add-on-contracts';
 import { localeFromTag, type LocaleId } from '@adminium/i18n';
 import { createServerI18n, type I18nInstance } from '@adminium/i18n/server';
-import { guestBaseOn } from '../../public-api/guest-base.js';
+import { guestBaseHere, guestBaseOn } from '../../public-api/guest-base.js';
 import { installOnConnection, installsOf } from '../../installs/resolve.js';
 import type { IdentityDeps } from '../../legal/identity.js';
 import { installOfPayable } from '../../payments/install-of.js';
@@ -65,12 +65,14 @@ export interface PayRoutesDeps {
   networkFeatures: boolean;
   desktop: boolean;
   trustProxy: boolean;
-  /** Whether the receipt email went out for a payment; none sent when not given. */
-  receiptSent?: (attempt: PaymentAttempt) => Promise<boolean>;
+  /** Whether a receipt email goes to the customer for a payment, null while that is not known yet; none when not given. */
+  receiptSent?: (attempt: PaymentAttempt) => Promise<boolean | null>;
   /** The provider for a key and mode (`paymentProviderFor`): what a staff test payment offers by default. */
   providerFor?: (key: string, mode: PaymentMode) => Promise<ProviderLookup>;
   /** The card-testing breakers (`card-testing.ts`): what a public start's link may still start. */
   cardTesting?: Pick<CardTesting, 'pausedUntil' | 'addressBlocked'>;
+  /** Whether this record may be paid now: false for the first period of a membership whose member the app has not let in (`memberships/admitted.ts`). */
+  mayPay?: ((payable: PayableRef) => Promise<boolean>) | undefined;
   /** An install's own database, so its business name is read from its own settings while Studio has none. */
   identity?: Omit<IdentityDeps, 'meta'> | undefined;
   now?: () => number;
@@ -130,8 +132,8 @@ const pageReply = z.object({
   ways: z.array(z.object({ source: z.string(), method: z.string(), label: z.record(z.string(), z.string()).nullable(), details: z.unknown() })),
   /** For `processing`: how the payment was made and when it started. */
   processing: z.object({ method: z.string().nullable(), startedAt: z.number() }).nullable(),
-  /** On the way back: which service, what it took and when, and whether a receipt went out. */
-  attempt: z.object({ provider: z.string(), amount: z.string(), currency: z.string(), at: z.number(), receiptSent: z.boolean() }).nullable(),
+  /** On the way back: which service, what it took and when, and whether a receipt goes out by email (null: not known yet, ask again). */
+  attempt: z.object({ provider: z.string(), amount: z.string(), currency: z.string(), at: z.number(), receiptSent: z.boolean().nullable() }).nullable(),
   /**
    * Back to the app the record was paid in, when its app names where
    * (`returnTo`): its own customer address and that path, never anything the
@@ -272,18 +274,22 @@ export function createPayPageReader(deps: PayRoutesDeps) {
     return { label: payable.label, currency: payable.currency, due: payable.due, total: payable.total, alreadyPaid: paidSoFar(payable), dueDate: payable.dueDate, lines };
   }
 
-  /** Whether a receipt went to the customer for this payment (the receipt email's own record). */
-  async function receiptSentFor(attempt: PaymentAttempt): Promise<boolean> {
+  /** Whether a receipt goes to the customer for this payment (`payments/receipt-mail.ts`). */
+  async function receiptSentFor(attempt: PaymentAttempt): Promise<boolean | null> {
     return deps.receiptSent === undefined ? false : deps.receiptSent(attempt);
   }
 
-  /** The app's own customer address and the path its payable names, for the page's "Back to" link; null when there is none. */
-  async function backOf(ref: PayableRef): Promise<{ url: string; app: string } | null> {
+  /**
+   * The app's own customer address and the path its payable names, for the
+   * page's "Back to" link; null when there is none. A test payment is made by
+   * a signed-in person, who goes back on the host they are on.
+   */
+  async function backOf(request: FastifyRequest, ref: PayableRef, mode: PaymentMode): Promise<{ url: string; app: string } | null> {
     if (ref.connectionId === null || ref.tableName === null || (ref.kind !== 'profile' && ref.kind !== 'shape')) return null;
     const profile = await payableProfilesRepo(meta).byTable(ref.connectionId, ref.tableName).catch(() => null);
     const path = profile?.mapping?.returnTo ?? profile?.shape?.returnTo;
     if (profile === null || profile.ownerApp === null || path === undefined) return null;
-    const base = await guestBaseOn({ meta }, profile.ownerApp, ref.connectionId).catch(() => null);
+    const base = await (mode === 'test' ? guestBaseHere({ meta }, profile.ownerApp, ref.connectionId, request.host) : guestBaseOn({ meta }, profile.ownerApp, ref.connectionId)).catch(() => null);
     if (base === null) return null;
     const install = await installOnConnection(installsOf(meta), profile.ownerApp, ref.connectionId).catch(() => null);
     const name = (install?.document as { name?: unknown } | null | undefined)?.name;
@@ -325,7 +331,7 @@ export function createPayPageReader(deps: PayRoutesDeps) {
     if (payable === null) return base;
     const shown = await shownOf(payable);
     const beside = link.beside === true ? ({ beside: true } as const) : {};
-    const back = link.beside === true ? null : await backOf(link.payable);
+    const back = link.beside === true ? null : await backOf(request, link.payable, link.mode);
     // What holds the payable: the open attempt, else money taken and not yet written down — succeeded,
     // being recorded, or refused and not yet looked at (the shop decides; the customer never pays twice).
     const open =
@@ -339,6 +345,8 @@ export function createPayPageReader(deps: PayRoutesDeps) {
       const state: PayState = payable.refusal.code === 'VOIDED' ? 'voided' : payable.refusal.code === 'NOTHING_DUE' ? 'paid' : payable.refusal.code === 'NOT_SENT' ? 'nothing-due' : 'unavailable';
       return { ...base, state, test: link.mode === 'test', payable: shown, back, ...beside };
     }
+    // Asked each time the page opens and each time it starts a checkout: a link made earlier proves nothing about now.
+    if (deps.mayPay !== undefined && !(await deps.mayPay(link.payable))) return { ...base, state: 'unavailable', test: link.mode === 'test', payable: shown, back, ...beside };
     const ways = await waysOf(payable, country, link.mode);
     if (ways.length === 0) return { ...base, state: 'no-ways', test: link.mode === 'test', payable: shown, back, ...beside };
     const locked = (await counters.read(linkFailBucket(link.id), now())) >= LINK_FAILURES_TO_LOCK || (await publicStartsHeld(request, link));
@@ -418,7 +426,7 @@ export function createPayPageReader(deps: PayRoutesDeps) {
     return `<main class="pp-main" data-solo="" lang="${tag}" dir="${locale === 'ar_EG' ? 'rtl' : 'ltr'}"><div class="pp-col">${parts.join('')}</div></main>`;
   }
 
-  return { meta, now, counters, attempts, proofs, key, shop, reachable, mayOpen, waysOf, stateOfAttempt, shownOf, receiptSentFor, page, mayPreview, noscript };
+  return { meta, now, counters, attempts, proofs, key, shop, reachable, mayOpen, waysOf, stateOfAttempt, shownOf, backOf, receiptSentFor, page, mayPreview, noscript };
 }
 
 /** Text for HTML: the five characters that could open markup, escaped. */
@@ -429,7 +437,7 @@ function escapeHtml(text: string): string {
 export type PayPageReader = ReturnType<typeof createPayPageReader>;
 
 export function payRoutes(deps: PayRoutesDeps): FastifyPluginAsyncZod {
-  const { meta, now, counters, attempts, proofs, key, shop, reachable, mayOpen, stateOfAttempt, shownOf, receiptSentFor, page, mayPreview } = createPayPageReader(deps);
+  const { meta, now, counters, attempts, proofs, key, shop, reachable, mayOpen, stateOfAttempt, shownOf, backOf, receiptSentFor, page, mayPreview } = createPayPageReader(deps);
 
   return async (app) => {
     // Doors anybody may open: hidden with the other public pages (`security/route-audience.ts`).
@@ -579,6 +587,8 @@ export function payRoutes(deps: PayRoutesDeps): FastifyPluginAsyncZod {
           ...(link.beside === true ? { beside: true as const } : {}),
           test,
           payable: shown,
+          // Whatever became of the link since, the buyer goes back to where they came from; a tab beside a frame is closed instead.
+          back: link.beside === true ? null : await backOf(request, attempt.payable, attempt.mode),
           attempt: {
             provider: attempt.provider,
             amount: attempt.takenAmount ?? attempt.amount,

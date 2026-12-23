@@ -17,7 +17,8 @@
  *
  * ─── WHAT A CONNECT PROVES ──────────────────────────────────────────────────
  * The account's stable id comes from the sign-in itself. An account already on
- * the row can only be replaced by the same account. A short grant, an answer
+ * the row can only be replaced by the same account; the one that reaches the
+ * business's books may pass to another person, which is told. A short grant, an answer
  * with no refresh token, or one that does not say who signed in connects
  * nothing, and the link still works for another try.
  *
@@ -29,7 +30,7 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
-import { DEMO_CALENDAR_SUBJECT_PREFIX } from '@adminium/add-on-contracts';
+import { ACCOUNTING_PROVIDER_CONTRACT, DEMO_CALENDAR_SUBJECT_PREFIX } from '@adminium/add-on-contracts';
 import { connectedAccountsSchema, isAddOnManifest, validateManifest, type AddOnManifest, type ConnectedAccountsRule } from '@adminium/manifest';
 import {
   appTablesRepo,
@@ -176,6 +177,8 @@ export interface OpenedLink {
   sentBy: string | null;
   /** What the calendar kept in their account is called, where a sync serves this row. */
   calendar: string | null;
+  /** What the account is for, so the page speaks of that. */
+  about: 'calendar' | 'books';
   providers: { key: string; name: string }[];
 }
 
@@ -229,6 +232,9 @@ export function parseAddOn(document: unknown): AddOnManifest | null {
 }
 
 const providerName = (manifest: AddOnManifest): string => manifest.name;
+
+/** An account that reaches the business's books. It is the business's own, whoever signed in: another person may take it over. */
+const isForBooks = (manifest: AddOnManifest): boolean => (manifest.addOn.provides ?? []).some((entry) => entry.contract === ACCOUNTING_PROVIDER_CONTRACT);
 
 export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
   const { meta, crypto } = deps;
@@ -437,11 +443,11 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
   }
 
   /** What a link opens, while its row is still there and on. */
-  async function resolveLink(link: ConnectLink): Promise<{ person: string | null; address: string | null; appKey: string | null; rule: ConnectedAccountsRule | null; providers: { key: string; name: string; manifestId: string }[] } | null> {
+  async function resolveLink(link: ConnectLink): Promise<{ person: string | null; address: string | null; appKey: string | null; rule: ConnectedAccountsRule | null; books: boolean; providers: { key: string; name: string; manifestId: string }[] } | null> {
     if (link.tableName === INSTALL_ACCOUNT_TABLE) {
       const held = await installOf(link.rowKey);
       if (held === null || !link.providers.includes(held.spec.key)) return null;
-      return { person: null, address: null, appKey: null, rule: null, providers: [{ key: held.spec.key, name: providerName(held.manifest), manifestId: link.rowKey }] };
+      return { person: null, address: null, appKey: null, rule: null, books: isForBooks(held.manifest), providers: [{ key: held.spec.key, name: providerName(held.manifest), manifestId: link.rowKey }] };
     }
     const table = await tableOf(link.connectionId, link.tableName);
     if (table === null) return null;
@@ -455,7 +461,7 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
       const found = await providerOn(link, table, key);
       if (found !== null) providers.push({ key, name: providerName(found.manifest), manifestId: found.install.row.id });
     }
-    return { person: person.name, address: person.address, appKey: table.appKey, rule: table.rule, providers };
+    return { person: person.name, address: person.address, appKey: table.appKey, rule: table.rule, books: false, providers };
   }
 
   /**
@@ -481,15 +487,15 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
 
   /**
    * Whether the owner has switched this account's add-on off for its app, or
-   * the add-on as a whole. Its connections stay, and make no call until it is
+   * the add-on as a whole (all there is to switch for an install's account). Its connections stay, and make no call until it is
    * back on. Unknown reads as on: a passing failure is not an owner's choice.
    */
   async function switchedOff(account: ConnectedAccount): Promise<boolean> {
-    if (account.tableName === INSTALL_ACCOUNT_TABLE) return false;
     try {
       const install = await manifests.findById(account.manifestId);
       if (install === null) return false;
       if (install.row.status !== 'installed') return true;
+      if (account.tableName === INSTALL_ACCOUNT_TABLE) return false;
       const { table } = await lookUpTable(account.connectionId, account.tableName);
       return table !== null && install.attachments.some((attachment) => attachment.attachedTo === table.appKey && attachment.disabledAt !== null);
     } catch {
@@ -792,6 +798,7 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
         address: resolved.address,
         sentBy: sender?.name ?? null,
         calendar: resolved.rule === null || calendarNamer === null ? null : await calendarNamer(link).catch(() => null),
+        about: resolved.books ? 'books' : 'calendar',
         providers: resolved.providers.map(({ key, name }) => ({ key, name })),
       };
     },
@@ -909,11 +916,13 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
         await giveBack(held, flow.manifestId, identity.subject, refreshToken);
         return { outcome: 'other-provider' };
       }
-      if (here !== undefined && here.subject !== identity.subject) {
+      const tookOver = here !== undefined && here.subject !== identity.subject ? here : null;
+      if (tookOver !== null && !resolved.books) {
         await giveBack(held, flow.manifestId, identity.subject, refreshToken);
         return { outcome: 'different-account' };
       }
 
+      const before = tookOver === null ? null : await repo.tokensOf(tookOver.id).catch(() => null);
       const account = await repo.connect(
         {
           manifestId: flow.manifestId,
@@ -937,6 +946,8 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
       await repo.clearRefused(flow.manifestId);
       // A later piece's first steps for a new connection (T08: the first read). Never undoes the connect.
       for (const hook of onConnected) await hook(account).catch(() => undefined);
+      // The one before has no business here any more, so its grant goes too.
+      if (tookOver !== null && before !== null) await giveBack(held, flow.manifestId, tookOver.subject, before.refreshToken);
 
       // The door runs as nobody, so the record says what was connected, for which row, through which link.
       await auditRepo(meta)
@@ -946,7 +957,7 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
           actorLabel: 'connect link',
           category: 'add-on',
           action: 'connected-account.connected',
-          changes: { after: { addOn: held.spec.key, table: target.tableName, row: target.rowKey, account: identity.address, reconnect: here !== undefined } },
+          changes: { after: { addOn: held.spec.key, table: target.tableName, row: target.rowKey, account: identity.address, reconnect: here !== undefined, ...(tookOver === null ? {} : { before: tookOver.address }) } },
         })
         .catch(() => undefined);
 
@@ -954,7 +965,7 @@ export function createConnectedAccounts(deps: ConnectedAccountsDeps) {
       const onFile = resolved.address;
       // An account that proves no address is not known to match: the desk is told, as for one that differs.
       const addressDiffers = onFile !== null && (address === null || onFile.toLowerCase() !== address.toLowerCase());
-      if (here === undefined) {
+      if (here === undefined || tookOver !== null) {
         const { business } = await strangerBusiness(meta).catch(() => ({ business: { name: '' } }));
         const person = resolved.person ?? onFile ?? held.manifest.name;
         const shown = address ?? identity.subject;

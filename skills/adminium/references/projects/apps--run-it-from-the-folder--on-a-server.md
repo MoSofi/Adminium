@@ -51,6 +51,9 @@ export default defineConfig({
 
 On a server the public API also has to be there for a customer side to reach anything: set
 [`ADMINIUM_PUBLIC_API_ORIGINS`](https://docs.adminium.dev/self-hosting/env-vars/) and switch it on in **Settings → API**.
+`adminium new` writes `ADMINIUM_PUBLIC_API_ORIGINS=self` into a new project's `.env`; copy the line
+into your host's variables when you deploy. A project made before 0.4.13 has no such line, and
+nothing adds it by itself.
 [`adminium check`](https://docs.adminium.dev/reference/cli/#check) warns about an app that declares public access the config
 has not allowed. A database that `adminium dev` once ran against keeps the access dev gave: a server
 started on it warns the same way.

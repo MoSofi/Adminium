@@ -25,6 +25,12 @@
  * becomes of the link: they are who the contract is with. The child reads that
  * they hold it, and no action, no offer and no payment service.
  *
+ * WHO WAS LET IN. An app may ask that a row of its own names the person before
+ * they join (`startRequires`, `memberships/admitted.ts`). Every action that
+ * agrees to pay asks it of the member, before anything is made, counted or
+ * charged: `not-admitted`, and never why. Ending, withdrawing, the card page
+ * and a period already owed are not asked.
+ *
  * Every one but `available` needs a session that proved the person's mailbox
  * (sign-in by link or by emailed code): a session that only found them by
  * their details reads "confirm the code first", never whether they are a
@@ -41,8 +47,11 @@ import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { Row } from '../../crud/mask.js';
-import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, cancelTakesAt, changePlan, manageCard, previewUpgrade, servicePriceRef, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps } from '../../memberships/actions.js';
-import { planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
+import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps, type WithdrawAnswer } from '../../memberships/actions.js';
+import { mayPayPeriod } from '../../memberships/admitted.js';
+import { everPaid, noticeSum, type GiveBackDeps } from '../../memberships/give-back.js';
+import { cancelEnds } from '../../memberships/notice-end.js';
+import { planCurrency, planOf, renewalNoticeDays, type MembershipPlan } from '../../memberships/plans.js';
 import { COOLING_OFF_DAYS, coolingOffPeriod, minimumTotal, UK_RULES_FROM, ukRulesOn } from '../../memberships/uk.js';
 import { acceptPrice, openOffer } from '../../memberships/price-consent.js';
 import { declinedResume } from '../../memberships/pause-rows.js';
@@ -51,8 +60,8 @@ import { membershipServiceIn, type MembershipServiceDeps } from '../../membershi
 import { entryOf, settleMembership } from '../../memberships/settle.js';
 import { memberOf, payerOf } from '../../memberships/who.js';
 import { joinFromTrial, startMembership, type SignupDeps, type StartAnswer } from '../../memberships/signup.js';
-import { isCurrent, LIVE_STATUSES, RENEW_DAYS_DEFAULT } from '../../memberships/states.js';
-import { withdrawUntil } from '../../memberships/terms.js';
+import { endsAtOf, isCurrent, LIVE_STATUSES, noticeEndOf, noticeIsOver, RENEW_DAYS_DEFAULT } from '../../memberships/states.js';
+import { appZone, endLeavesWithdrawal, withdrawUntil } from '../../memberships/terms.js';
 import type { CancelFormInput } from '../../memberships/cancel-form.js';
 import type { NotificationPublisher } from '../../notifications/notify.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
@@ -60,6 +69,7 @@ import { maskAddress, plausibleAddress } from '../../public-api/claim-code.js';
 import type { PublicLimit } from '../../public-api/limiter.js';
 import type { BuyerRefusal } from '../../public-api/minors.js';
 import type { ResolvedKey } from '../../public-api/resolve.js';
+import type { StillToGive } from '../../payments/refunds.js';
 import { publicErrorReply, type PublicErrorCode } from './schema.js';
 
 type Ok = { key: ResolvedKey; session: PublicSessionContext | null };
@@ -84,6 +94,10 @@ export interface MembershipsPublicDeps {
   childOf(request: FastifyRequest, reply: FastifyReply, ok: Ok, child: string): Promise<string | null>;
   /** Why the signed-in person may not buy (a minor, or an age nobody knows), in an app that tells its minors by birth date; null: they may. */
   buyerRefused?(ok: Ok): Promise<BuyerRefusal | null>;
+  /** Whether the app let this person join (`memberships.startRequires`); true where it asks for nothing. */
+  admitted(entry: MembershipEntry, who: { connectionId: string; appKey: string; customerKey: string }): Promise<boolean>;
+  /** The signed-in person's own row key, read quietly: null with no session that proved a mailbox. */
+  quietPerson(request: FastifyRequest, ok: Ok): Promise<string | null>;
   /** The rows of a table the key reads (its plans), each by its key, at most a page; null when the key reads no entry of it. */
   readTable(request: FastifyRequest, ok: Ok, table: string): Promise<{ key: string; row: Row }[] | null>;
   /** The connection's currency, for a plans table that keeps none. */
@@ -109,12 +123,13 @@ export interface MembershipsPublicDeps {
   /** The language a person's mail goes in: the one asked for, else the request's, else the workspace's. */
   mailLocale?(request: FastifyRequest, asked: string | undefined): Promise<string>;
   /** A period's charge given back, through the refund flow. */
-  refund(attemptId: string, amount: string, key: string): Promise<boolean>;
+  refund(attemptId: string, amount: string, key: string, still?: StillToGive): Promise<boolean>;
   /** The fee of a pause taken back before it began, given back; `refund` where none is said. */
-  refundPause?(attemptId: string, amount: string, key: string): Promise<boolean>;
+  refundPause?(attemptId: string, amount: string, key: string, still?: StillToGive): Promise<boolean>;
   /** How the staff are told of a fee nobody could give back. */
   staff?: { hub?: NotificationPublisher | undefined; appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined } | undefined;
-  signup: SignupDeps & ActionDeps;
+  /** `heard`: what the payment service says it gave back of a payment, asked before money goes back by itself. */
+  signup: SignupDeps & ActionDeps & Pick<GiveBackDeps, 'heard'>;
   service: MembershipServiceDeps;
   now?: () => number;
 }
@@ -227,6 +242,8 @@ const planLine = z.object({
   trialDays: z.number(),
   joiningFee: z.string().nullable(),
   minimumPeriods: z.number().nullable(),
+  /** Months of notice a member gives once the first term is over; null when a cancel ends with what is paid. */
+  noticeMonths: z.number().nullable(),
   maxPeriods: z.number().nullable(),
   maxQuantity: z.number(),
   /** The least a member pays by doing nothing (one place): the price over the minimum term, one period at least, and the joining fee. */
@@ -242,6 +259,11 @@ export const membershipsAvailableReply = z.object({
     /** Which ways are open now: `false` for all of them while no live service is on. */
     /** `trialCredits`: whether a free trial without a card gives the plan's credits. */
     ways: z.object({ provider: z.boolean(), trial: z.boolean(), trialWithCard: z.boolean(), link: z.boolean(), trialCredits: z.boolean() }),
+    /**
+     * Whether the app let the signed-in person join; null while nobody is signed in. True where the app asks for
+     * nothing. False says "not now", never why. For a child, `start` answers.
+     */
+    admitted: z.boolean().nullable(),
   }),
 });
 export const membershipStartReply = z.object({
@@ -271,6 +293,8 @@ const mineLine = z.object({
   renewsAt: z.string().nullable(),
   trialEndsAt: z.string().nullable(),
   endsAt: z.string().nullable(),
+  /** What goes back to the person signed in on that day, of what is paid for after it (a notice after the first term); null for nothing. */
+  givesBack: z.object({ amount: z.string(), currency: z.string() }).nullable(),
   /** When it was joined. */
   startedAt: z.string(),
   /** The day it starts, where that is after the day it was joined; null for one that started at once. Until then it is `scheduled`. */
@@ -286,6 +310,8 @@ const mineLine = z.object({
   pause: z.object({ state: z.enum(['unpaid', 'booked', 'running', 'declined']), from: z.string(), until: z.string(), fee: z.string().nullable(), movesTerm: z.boolean() }).nullable(),
   /** When a cancel asked now would take effect, or null when it cannot be cancelled. */
   cancelTakesAt: z.string().nullable(),
+  /** What a cancel asked now would give back on that day; null for nothing. */
+  cancelGivesBack: z.object({ amount: z.string(), currency: z.string() }).nullable(),
   /** A dearer price offered that changes only with the member's yes (`accept-price`); null when none waits. Amounts are per period, before the quantity. */
   priceOffer: z.object({ amount: z.string(), previous: z.string(), currency: z.string(), from: z.string() }).nullable(),
   /** Until when withdraw stands for a UK renewal cooling-off; null outside one. */
@@ -294,7 +320,14 @@ const mineLine = z.object({
   actions: z.array(z.enum(ACTIONS)),
 });
 export const membershipsMineReply = z.object({ data: z.object({ member: z.boolean(), memberships: z.array(mineLine) }) });
-export const membershipActionReply = z.object({ data: z.object({ done: z.literal(true), url: z.string().nullable() }) });
+export const membershipActionReply = z.object({
+  data: z.object({
+    done: z.literal(true),
+    url: z.string().nullable(),
+    refund: z.string().nullable().optional().describe('Of a withdrawal: what still comes back to the member, in the membership’s currency, beyond what was given back before. Null when nothing more does.'),
+    pending: z.boolean().optional().describe('Of a withdrawal: a payment is still on its way at the member’s bank, and goes back once it arrives.'),
+  }),
+});
 
 const errors = { 400: publicErrorReply, 401: publicErrorReply, 403: publicErrorReply, 404: publicErrorReply, 409: publicErrorReply, 429: publicErrorReply, 503: publicErrorReply };
 
@@ -322,11 +355,9 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
   async function plansOf(request: FastifyRequest, ok: Ok, entry: MembershipEntry): Promise<MembershipPlan[] | null> {
     const rows = await deps.readTable(request, ok, entry.plans.table);
     if (rows === null) return null;
-    const named = entry.plans.currency;
     // A column of the plan's row is read by the plan itself; the business's own currency from its settings row.
-    const held = 'setting' in named ? await deps.settingOf?.(ok.key.connectionId, named.setting.table, named.setting.column) : null;
-    const currency = 'fixed' in named ? named.fixed : 'connection' in named ? await deps.currencyOf(ok.key.connectionId) : 'setting' in named ? (typeof held === 'string' && held.trim() !== '' ? held.trim().toUpperCase() : null) : null;
-    if ('setting' in named && currency === null) return [];
+    const currency = await planCurrency(entry, ok.key.connectionId, { connectionCurrency: deps.currencyOf, setting: async (...at) => deps.settingOf?.(...at) });
+    if ('setting' in entry.plans.currency && currency === null) return [];
     const plans: MembershipPlan[] = [];
     for (const { key, row } of rows) {
       const plan = planOf(entry, key, row, currency);
@@ -380,6 +411,25 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     return false;
   }
 
+  /** Whether the app let the person of this request join; null with nobody signed in. */
+  async function letIn(request: FastifyRequest, ok: Ok, entry: MembershipEntry): Promise<boolean | null> {
+    if (ok.session === null) return null;
+    const customerKey = await deps.quietPerson(request, ok);
+    if (customerKey === null) return null;
+    return deps.admitted(entry, { connectionId: ok.key.connectionId, appKey: ok.key.managedBy!, customerKey });
+  }
+
+  /** The refusal of a person the app has not let in: never why, nor whether it ever will. */
+  const NOT_ADMITTED: Extract<ActionAnswer, { ok: false }> = { ok: false, code: 'NOT_ADMITTED', message: 'You cannot join yet.' };
+  /** The actions that ask it, beside `start`: each leads to a charge the person is not under yet. `pay` asks while nothing was paid. */
+  const LETS_IN: ReadonlySet<string> = new Set(['join', 'change', 'resume', 'undo-cancel', 'accept-price']);
+  /** Whether an action on a membership may go on: its member is let in, or the action is not one that asks. */
+  async function mayAct(name: string, entry: MembershipEntry, membership: Membership): Promise<boolean> {
+    if (entry.startRequires === undefined) return true;
+    if (name === 'pay') return mayPayPeriod({ meta, admitted: deps.admitted }, entry, membership);
+    return !LETS_IN.has(name) || deps.admitted(entry, { connectionId: membership.connectionId, appKey: membership.appKey, customerKey: memberOf(membership) });
+  }
+
   /** The actions that agree to pay something: refused to whoever may not buy. Ending, withdrawing, and taking either back are not. */
   const SELLS: ReadonlySet<string> = new Set(['pay', 'join', 'change', 'pause', 'accept-price']);
 
@@ -388,7 +438,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     fail(reply, refusedStatus(answer.code), 'PUBLIC_MEMBERSHIP_REFUSED', answer.message, { reason: answer.code.toLowerCase().replaceAll('_', '-') });
 
   /** What a person may do with one membership, now. */
-  function actionsOf(membership: Membership, settings: MembershipSettings, service: boolean, at: number, due: boolean, atOnce = true, extra: { offer?: boolean; cooling?: boolean } = {}): (typeof ACTIONS)[number][] {
+  function actionsOf(membership: Membership, settings: MembershipSettings, service: boolean, at: number, due: boolean, atOnce = true, extra: { offer?: boolean; cooling?: boolean; bought?: boolean } = {}): (typeof ACTIONS)[number][] {
     const out: (typeof ACTIONS)[number][] = [];
     // A pay-link member's period due (the first, a renewal, a difference): its pay page.
     if (membership.way === 'link' && membership.status !== 'ended' && due) out.push('pay');
@@ -396,7 +446,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     if (running && !membership.cancelAtPeriodEnd && membership.endsOn === null) out.push('cancel');
     // A card membership ended at once at its service (a paused one) keeps only its paid days: nothing to take back there.
     // A later end asked for on the cancel page (`ends_on`) is a cancel too, and taken back the same way.
-    if (canTakeBack(membership)) out.push('undo-cancel');
+    if (canTakeBack(membership) && !noticeIsOver(membership, at)) out.push('undo-cancel');
     if (membership.way === 'provider' && membership.customerRef !== null && service) out.push('manage');
     if (['active', 'trialing'].includes(membership.status) && !membership.cancelAtPeriodEnd) {
       out.push('change');
@@ -404,7 +454,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       if (settings.upgradesAtOnce && atOnce) out.push('upgrade');
     }
     if (membership.way === 'trial' && membership.status === 'trialing' && service && settings.ways.includes('provider')) out.push('join');
-    if (membership.status !== 'ended' && (at <= withdrawUntil(membership) || extra.cooling === true)) out.push('withdraw');
+    // An end by staff, or by a cancel of their own, leaves the right to withdraw until its days are over; not where nothing was ever paid.
+    if ((membership.status !== 'ended' || (endLeavesWithdrawal(membership) && extra.bought === true)) && (at <= withdrawUntil(membership) || extra.cooling === true)) out.push('withdraw');
     if (extra.offer === true) out.push('accept-price');
     return out;
   }
@@ -438,6 +489,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
               trialDays: settings.trialsOn ? plan.trialDays : 0,
               joiningFee: plan.joiningFee,
               minimumPeriods: plan.minimumPeriods,
+              noticeMonths: plan.noticeMonths ?? null,
               maxPeriods: plan.maxPeriods,
               maxQuantity: plan.maxQuantity,
               minimumTotal: minimumTotal(plan, 1, plan.joiningFee),
@@ -452,6 +504,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
             link: open && settings.ways.includes('link'),
             trialCredits: settings.trialCredits && found.entry.periods.trials === true,
           },
+          admitted: await letIn(request, ok, found.entry),
         },
       });
     },
@@ -476,6 +529,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
         child = await deps.childOf(request, reply, ok, request.body.for);
         if (child === null) return reply;
       }
+      // Before anything is made, counted or sent to a service: nobody pays before the app let them in.
+      if (!(await deps.admitted(entry, { connectionId: ok.key.connectionId, appKey: ok.key.managedBy!, customerKey: child ?? person.customerKey }))) return refuse(reply, NOT_ADMITTED);
       // The plan read again, as the key reads it: never a price the browser sent.
       const plan = (await plansOf(request, ok, entry))?.find((one) => one.key === request.body.plan) ?? null;
       if (plan === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
@@ -593,12 +648,14 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
         const offer = await openOffer(meta, one);
         if (offer !== null) offers.set(one.id, offer);
         const period = await coolingOffPeriod(deps.signup, entry, settings, one, at).catch(() => null);
-        if (period !== null) cooling.set(one.id, period.period.startsAt + COOLING_OFF_DAYS * 86_400_000);
+        if (period !== null && endLeavesWithdrawal(one)) cooling.set(one.id, period.period.startsAt + COOLING_OFF_DAYS * 86_400_000);
       }
+      const bought = new Set<string>();
+      for (const one of shown) if (one.status === 'ended' && endLeavesWithdrawal(one) && (at <= withdrawUntil(one) || cooling.has(one.id)) && (await everPaid(meta, entry.periods.table, one))) bought.add(one.id);
       const pays = (one: Membership) => payerOf(one) === person.customerKey;
       // A minor agrees to pay nothing: such an action is not drawn. One whose age is not known is asked for it when they press.
       const minor = ((await deps.buyerRefused?.(ok)) ?? null)?.reason === 'minor';
-      const lines = shown.map((one) => ({ one, actions: !pays(one) ? [] : actionsOf(one, settings, service, at, dues.has(one.id), atOnce.has(one.id), { offer: offers.has(one.id), cooling: cooling.has(one.id) }) }));
+      const lines = shown.map((one) => ({ one, actions: !pays(one) ? [] : actionsOf(one, settings, service, at, dues.has(one.id), atOnce.has(one.id), { offer: offers.has(one.id), cooling: cooling.has(one.id), bought: bought.has(one.id) }) }));
       // The plans, read once, for when a cancel would take effect (a minimum term may hold it), and what a plan sells (LA27).
       // A pause of their own, and whether another may be asked for: only where the app has pauses.
       const pauses = new Map<string, z.infer<typeof mineLine>['pause']>();
@@ -616,13 +673,30 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
         }
       }
       if (minor) for (const line of lines) line.actions = line.actions.filter((one) => !SELLS.has(one) && one !== 'upgrade' && one !== 'pay-pause');
+      // What a person not let in may not do is not drawn: the member of each is asked once.
+      if (entry.startRequires !== undefined) {
+        for (const line of lines) {
+          const kept: typeof line.actions = [];
+          for (const one of line.actions) if (await mayAct(one === 'upgrade' ? 'change' : one, entry, line.one)) kept.push(one);
+          line.actions = kept;
+        }
+      }
       const sells = entry.plans.content != null && lines.some((line) => line.actions.includes('withdraw') && line.one.earlyStart && line.one.firstAccessAt !== null);
       const plans = sells || lines.some((line) => line.actions.includes('cancel')) ? await plansOf(request, ok, entry) : null;
       // A recorded plan's right of withdrawal ended at first access, with the member's consent: not offered.
       for (const line of lines) {
         if (line.actions.includes('withdraw') && withdrawalEnded(line.one, plans?.find((plan) => plan.key === line.one.planKey) ?? null)) line.actions = line.actions.filter((one) => one !== 'withdraw');
       }
-      const takesAt = (one: Membership) => cancelTakesAt(one, plans?.find((plan) => plan.key === one.planKey) ?? null);
+      // When a cancel would take effect, and what goes back then: the same day and sum the cancel itself comes to.
+      const zone = await appZone(meta, ok.key.connectionId);
+      const leaving = new Map<string, { takesAt: number | null; cancelBack: string | null; back: string | null }>();
+      for (const { one, actions } of lines) {
+        const ends = actions.includes('cancel') ? cancelEnds(one, plans?.find((plan) => plan.key === one.planKey) ?? null, { receivedAt: at, zone }) : null;
+        const early = pays(one) ? (ends?.noticeEnd ?? noticeEndOf(one)) : null;
+        const sum = early === null ? null : await noticeSum(meta, await repo.periodsOf(one.id), early, zone);
+        leaving.set(one.id, { takesAt: ends?.endsAt ?? null, cancelBack: ends === null ? null : sum, back: ends === null ? sum : null });
+      }
+      const money = (one: Membership, amount: string | null) => (amount === null ? null : { amount, currency: one.currency });
       return reply.send({
         data: {
           member: shown.some((one) => memberOf(one) === person.customerKey && isCurrent(one, at)),
@@ -640,14 +714,16 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
             renewsAt: iso(one.cancelAtPeriodEnd ? null : one.renewsOn),
             trialEndsAt: iso(one.trialEndsAt),
             // A trial with a card that was cancelled paid nothing: it ends with the trial.
-            endsAt: iso(one.status === 'ended' ? one.endedAt : one.endsOn !== null ? one.endsOn : one.cancelAtPeriodEnd || one.status === 'cancelling' ? (one.paidThrough ?? one.trialEndsAt ?? one.startsAt) : one.endedAt),
+            endsAt: iso(endsAtOf(one)),
+            givesBack: money(one, leaving.get(one.id)?.back ?? null),
             startedAt: new Date(one.createdAt).toISOString(),
             startsAt: iso(one.startsAt),
             service: one.way === 'provider' && pays(one) ? one.provider : null,
             graceEndsAt: one.status === 'past_due' ? iso(one.graceEndsAt) : null,
             pausesAt: one.status === 'ended' ? null : iso(one.pauseFrom),
             pause: pauses.get(one.id) ?? null,
-            cancelTakesAt: actions.includes('cancel') ? iso(takesAt(one)) : null,
+            cancelTakesAt: iso(leaving.get(one.id)?.takesAt ?? null),
+            cancelGivesBack: money(one, leaving.get(one.id)?.cancelBack ?? null),
             priceOffer: ((offer) => (offer === undefined ? null : { amount: offer.amount, previous: offer.previous, currency: offer.currency, from: new Date(offer.movesFrom).toISOString() }))(pays(one) ? offers.get(one.id) : undefined),
             coolingOffUntil: iso(pays(one) ? (cooling.get(one.id) ?? null) : null),
             actions,
@@ -658,7 +734,7 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
   );
 
   /** One action of a person on their own membership: the session, the row, the action, the audit. */
-  function action<B extends { id: string }>(path: string, body: z.ZodType<B>, run: (input: { request: FastifyRequest; ok: Ok; person: MembershipPerson; membership: Membership; settings: MembershipSettings; entry: MembershipEntry; body: B }) => Promise<ActionAnswer>) {
+  function action<B extends { id: string }>(path: string, body: z.ZodType<B>, run: (input: { request: FastifyRequest; ok: Ok; person: MembershipPerson; membership: Membership; settings: MembershipSettings; entry: MembershipEntry; body: B }) => Promise<ActionAnswer | WithdrawAnswer>) {
     app.options(path, { schema: { hide: true } }, deps.preflight);
     app.post(path, { config: { rateLimitBucket: 'public', audit: audited('rbac') }, schema: { body, response: { 200: membershipActionReply, ...errors } } }, async (request, reply) => {
       const ok = await deps.gate(request, reply, 'public-write');
@@ -669,14 +745,16 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const found = await theirs(reply, ok, person, parsed.id);
       if (found === null) return reply;
       if (SELLS.has(path.split('/').pop()!) && !(await mayBuy(reply, ok))) return reply;
+      if (!(await mayAct(path.split('/').pop()!, found.entry, found.membership))) return refuse(reply, NOT_ADMITTED);
       const answer = await run({ request, ok, person, ...found, body: parsed });
       if (!answer.ok) return refuse(reply, answer);
       // A period now due (an upgrade's difference): its pay page.
-      let url = answer.url ?? null;
-      if (answer.pay !== undefined) url = await payPage(request, ok, answer.pay.periodsTable, answer.pay.periodKey, found.membership.mode);
-      if (answer.pay !== undefined && url === null && (path.endsWith('/pay') || path.endsWith('/pause'))) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be paid online now. Try again later.' });
+      const pay = 'pay' in answer ? answer.pay : undefined;
+      let url = 'url' in answer ? (answer.url ?? null) : null;
+      if (pay !== undefined) url = await payPage(request, ok, pay.periodsTable, pay.periodKey, found.membership.mode);
+      if (pay !== undefined && url === null && (path.endsWith('/pay') || path.endsWith('/pause'))) return refuse(reply, { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be paid online now. Try again later.' });
       await deps.auditWrite(request, ok, `membership.${path.split('/').pop()!}`, { membership: found.membership.id });
-      return reply.send({ data: { done: true, url } });
+      return reply.send({ data: { done: true, url, ...('pending' in answer ? { refund: answer.refund, pending: answer.pending } : {}) } });
     });
   }
 
@@ -706,7 +784,8 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
   });
   action('/public/memberships/cancel', membershipActionBody, async ({ request, ok, membership, entry }) => {
     const plan = await planFor(request, ok, entry, membership.planKey);
-    return cancelAtEnd(deps.signup, entry, membership, cancelTakesAt(membership, plan));
+    const ends = cancelEnds(membership, plan, { receivedAt: now(), zone: await appZone(meta, ok.key.connectionId) });
+    return cancelAtEnd(deps.signup, entry, membership, ends.paid, ends.noticeEnd);
   });
   action('/public/memberships/undo-cancel', membershipActionBody, async ({ membership, entry }) => undoCancel(deps.signup, entry, membership));
   action('/public/memberships/manage', membershipActionBody, async ({ ok, membership, entry, body }) => {
@@ -714,10 +793,6 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
     if (base === null) return { ok: false, code: 'SERVICE_AWAY', message: 'This cannot be done online now. Try again later.' };
     return manageCard(deps.signup, membership, { returnUrl: `${base.replace(/\/+$/, '')}${entry.returnTo}`, locale: body.locale ?? null });
   });
-  /** The service's price for a plan, as the membership's service keeps it: made once, then the kept one. */
-  const priceRefFor = (membership: Membership, entry: MembershipEntry, next: MembershipPlan) =>
-    servicePriceRef({ meta: deps.meta, subscriptionFor: deps.service.subscriptionFor, now }, membership, entry, next);
-
   action('/public/memberships/change', membershipChangeBody, async ({ request, ok, membership, settings, entry, body }) => {
     const plan = await planFor(request, ok, entry, body.plan);
     if (plan === null || !plan.active) return { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' };
@@ -728,14 +803,12 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       settings,
       when: body.when,
       returnUrl: base === null ? '' : `${base.replace(/\/+$/, '')}${entry.returnTo}`,
-      priceRefOf: async (next) => await priceRefFor(membership, entry, next),
     });
   });
 
   /*
    * What an upgrade at once would charge now: the figure the member reads
-   * before confirming. Writes nothing of the member's; a new plan's price is
-   * made at the service once and kept, as the change itself would make it.
+   * before confirming. Writes nothing, here or at the service.
    */
   app.options('/public/memberships/preview', { schema: { hide: true } }, deps.preflight);
   app.post<{ Body: z.infer<typeof membershipPreviewBody> }>(
@@ -749,9 +822,10 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       const found = await theirs(reply, ok, person, request.body.id);
       if (found === null) return reply;
       const { membership, settings, entry } = found;
+      if (!(await mayAct('change', entry, membership))) return refuse(reply, NOT_ADMITTED);
       const plan = await planFor(request, ok, entry, request.body.plan);
       if (plan === null || !plan.active) return refuse(reply, { ok: false, code: 'NOT_NOW', message: 'The plan cannot be changed now.' });
-      const told = await previewUpgrade(deps.signup, membership, { plan, current: await planFor(request, ok, entry, membership.planKey), settings, priceRefOf: async (next) => await priceRefFor(membership, entry, next) });
+      const told = await previewUpgrade(deps.signup, entry, membership, { plan, current: await planFor(request, ok, entry, membership.planKey), settings });
       if (!told.ok) return refuse(reply, told);
       return reply.send({ data: { amount: told.amount, currency: told.currency, until: iso(told.until), then: told.then } });
     },

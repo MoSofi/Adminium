@@ -12,7 +12,7 @@ import { membershipsRepo, notificationsRepo, paymentAttemptsRepo, refundsRepo, r
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { withdraw } from '../src/memberships/actions.js';
-import { withdrawnChargePaid } from '../src/memberships/give-back.js';
+import { giveBackKey, stillOwed, withdrawnChargePaid } from '../src/memberships/give-back.js';
 import { settleMembership } from '../src/memberships/settle.js';
 import { startMembership } from '../src/memberships/signup.js';
 import { cancelNow } from '../src/memberships/staff.js';
@@ -60,16 +60,45 @@ for (const engine of META_ENGINES) {
       w.clock.now += 3 * DAY_MS;
       await settleMembership({ ...w.deps(), withdrawnCharge: (attemptId: string) => withdrawnChargePaid(money(), attemptId) }, id);
       const period = (await w.repo().periodsOf(id)).find((one) => one.attemptId !== null)!;
-      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded' }).where('id', '=', period.attemptId!).execute();
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', recordedAt: w.clock.now }).where('id', '=', period.attemptId!).execute();
       return period;
     };
+
+    /** A refund somebody on the staff made of a charge. */
+    const byStaff = async (attemptId: string, amount: string, committed = amount) => {
+      const made = await refundsRepo(w.meta).create({ attemptId, paymentId: null, provider: 'demo', mode: 'test', paymentRef: 'pi_1', amount, currency: 'EUR', reason: 'requested_by_customer', note: null, idempotencyKey: `staff-${attemptId}-${String(w.clock.now)}`, requestedBy: owner, source: 'staff' } as never, w.clock.now);
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ refundCommitted: committed, takenAmount: '30.00', takenCurrency: 'EUR' }).where('id', '=', attemptId).execute();
+      return made;
+    };
+
+    it('is not given twice once staff gave back what was marked owed', async () => {
+      await open();
+      refuse = true;
+      const one = await debited(true);
+      w.clock.now = T0 + 2 * DAY_MS;
+      await withdraw(money(), w.mapping, one);
+      const period = await confirm(one.id);
+      expect(await withdrawnChargePaid(money(), period.attemptId!)).toBe('owed');
+      refuse = false;
+      asked = [];
+      // A part of it, then the rest: what is left is asked, then nothing.
+      w.clock.now += DAY_MS;
+      await byStaff(period.attemptId!, '20.00');
+      const attempt = async () => (await paymentAttemptsRepo(w.meta).byId(period.attemptId!))!;
+      const since = (await w.get(one.id)).endedAt;
+      expect(await stillOwed(w.meta, await attempt(), giveBackKey({ withdrawal: 'contract' }, period), '28.06', since)).toEqual({ given: false, amount: '8.06', asks: false });
+      w.clock.now += DAY_MS;
+      await byStaff(period.attemptId!, '8.06', '28.06');
+      expect(await withdrawnChargePaid(money(), period.attemptId!)).toBe('covered');
+      expect(asked).toEqual([]);
+    });
 
     it('is given back: whole, or by the days left for who asked to start at once', async () => {
       for (const [early, back] of [[false, '30.00'], [true, '28.06']] as const) {
         await open();
         const one = await debited(early);
         w.clock.now = T0 + 2 * DAY_MS;
-        expect(await withdraw(money(), w.mapping, one)).toEqual({ ok: true });
+        expect(await withdraw(money(), w.mapping, one)).toMatchObject({ ok: true });
         expect(asked).toEqual([]);
         expect(await w.get(one.id)).toMatchObject({ status: 'ended', withdrawal: 'contract' });
         const period = await confirm(one.id);
@@ -105,13 +134,14 @@ for (const engine of META_ENGINES) {
       const one = await debited(false);
       await withdraw(money(), w.mapping, one);
       w.clock.now += 3 * DAY_MS;
-      const heard: string[] = [];
+      const heard = new Set<string>();
       const { runMembershipsDaily } = await import('../src/memberships/daily.js');
-      const run = () => runMembershipsDaily({ ...w.deps(), withdrawnCharge: async (id: string) => heard.push(id) }, w.connectionId);
+      const run = () => runMembershipsDaily({ ...w.deps(), withdrawnCharge: async (id: string) => heard.add(id) }, w.connectionId);
       await run();
       await run();
       expect((await w.repo().periodsOf(one.id)).map((period) => period.state)).toEqual(['paid']);
-      expect(heard).toHaveLength(1);
+      // That one charge, looked at until its refund is on record: one key asks for it once.
+      expect([...heard]).toEqual([(await w.repo().periodsOf(one.id))[0]!.attemptId]);
     });
 
     it('is given back for a pay link too, whose page closes with the withdrawal', async () => {
@@ -119,7 +149,7 @@ for (const engine of META_ENGINES) {
       const started = await startMembership(w.deps(), w.request({ way: 'link', legal: { version: '1', acceptedAt: T0, earlyStart: false } }));
       if (!started.ok) throw new Error('no start');
       const [due] = await w.repo().periodsOf(started.membershipId);
-      expect(await withdraw(money(), w.mapping, await w.get(started.membershipId))).toEqual({ ok: true });
+      expect(await withdraw(money(), w.mapping, await w.get(started.membershipId))).toMatchObject({ ok: true });
       expect((await w.repo().periodsOf(started.membershipId)).map((period) => period.state)).toEqual(['void']);
       const attempt = await w.attempt('membership_periods', due!.periodKey!, '30.00');
       await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', takenAmount: '30.00', takenCurrency: 'EUR' }).where('id', '=', attempt).execute();

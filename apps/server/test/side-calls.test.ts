@@ -139,6 +139,16 @@ describe('a side’s calls, read from its source', () => {
       expect(found[0]).toContain('sort or narrow the rows in the page');
     });
 
+    it('tells a verified person’s list how to declare it, from the release that reads it there', () => {
+      write('customer/src/App.tsx', "const rows = await client.list(`${loaded.value.tables['orders'] ?? 'orders'}_verified`, { order: 'placed_on.desc' });");
+      const mine = { table: 'orders', methods: ['GET'], select: ['id', 'placed_on'], level: 'verified', claimedBy: { table: 'customers', column: 'customer_id' } };
+      const found = messages({ ...SHOP, publicAccess: [...SHOP.publicAccess, mine] });
+      expect(found).toEqual([expect.stringContaining('publicAccess[2].orderable')]);
+      expect(found[0]).toContain('to "0.4.13"');
+      expect(messages({ ...SHOP, publicAccess: [...SHOP.publicAccess, { ...mine, orderable: ['placed_on'] }] })).toEqual([]);
+      expect(messages({ ...SHOP, publicAccess: [...SHOP.publicAccess, { ...mine, level: 'lookup' }] })).toEqual([expect.stringContaining('publicAccess[2] cannot declare "orderable"')]);
+    });
+
     it('says to raise the app’s floor only when it is below the release that reads these fields', () => {
       listing('pages', '{ q: term }');
       expect(messages(SHOP)[0]).not.toContain('compatibility.minAdminiumVersion');

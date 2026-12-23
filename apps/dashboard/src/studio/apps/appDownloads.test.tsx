@@ -99,6 +99,7 @@ let bootstrapWorkspaces: unknown;
 let bootstrapActions: string[] | undefined;
 /** What `GET /legal/needs` answers. */
 let legalNeeds: unknown[] = [];
+let openPoints: unknown[] = [];
 
 beforeEach(() => {
   forgetStaleAsk();
@@ -145,6 +146,7 @@ function stubFetch() {
         jsonResponse(200, { data: { ...makeBootstrap({ nav: { groups: [] }, roles: ['super-admin'], ...(bootstrapActions === undefined ? {} : { systemActions: bootstrapActions as never }) }), ...(bootstrapWorkspaces === undefined ? {} : { workspaces: bootstrapWorkspaces }) } }),
       );
     }
+    if (url === '/api/v1/points/open' && method === 'GET') return Promise.resolve(jsonResponse(200, { data: { installs: openPoints } }));
     if (url === '/api/v1/legal/needs' && method === 'GET') return Promise.resolve(jsonResponse(200, { data: { installs: legalNeeds } }));
     if (url === '/api/v1/surfaces' && method === 'GET') {
       return Promise.resolve(jsonResponse(200, { instances: {}, surfaces: [], domains: {} }));
@@ -294,6 +296,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   bootstrapActions = undefined;
   legalNeeds = [];
+  openPoints = [];
 });
 
 describe('the online app catalogue switch', () => {
@@ -1349,6 +1352,24 @@ describe('an app on two databases', () => {
     expect(within(card).getByRole('link', { name: 'Legal texts' }).getAttribute('href')).toBe('/studio/legal?scope=clinic%7Ekiln&kind=legal_notice');
     // The first copy needs nothing: no card.
     expect(within(rows[0]!).queryByTestId('legal-needs-card')).toBeNull();
+  });
+
+  it('says how many points a copy still has to check, and nothing once they are checked', async () => {
+    installed = {
+      apps: [
+        { ...INSTALLED, installId: 'mf_a', slug: '', address: 'clinic', connectionName: 'fernhill', name: 'Clinic Desk' },
+        { ...INSTALLED, connectionId: 'con_2', installId: 'mf_b', slug: 'kiln', address: 'clinic~kiln', connectionName: 'kiln', name: 'Clinic Desk' },
+      ],
+      staged: [],
+    };
+    openPoints = [
+      { installId: 'mf_a', kind: 'app', address: 'clinic', open: 0 },
+      { installId: 'mf_b', kind: 'app', address: 'clinic~kiln', open: 3 },
+    ];
+    await renderPage();
+    const rows = await screen.findAllByTestId('installed-app-row');
+    expect((await within(rows[1]!).findByRole('link', { name: '3 points to check' })).getAttribute('href')).toBe('/studio/points?app=clinic%7Ekiln');
+    expect(within(rows[0]!).queryByTestId('points-line')).toBeNull();
   });
 
   it('names the copy in an update’s title', async () => {

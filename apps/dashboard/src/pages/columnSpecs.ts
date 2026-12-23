@@ -78,6 +78,8 @@ export function withFactSpecs(columns: readonly GridColumnSpec[], formColumns: r
     let out = column;
     if (out.fk === undefined && fact.fk !== undefined) out = { ...out, fk: fact.fk };
     if (out.file === undefined && fact.file !== undefined) out = { ...out, file: fact.file };
+    // Whose id the column holds is the server's word, as the stored page has none.
+    if (fact.person === true) out = { ...out, person: true };
     return out;
   });
 }

@@ -59,5 +59,43 @@
       "body": "{table}, post {row}: databasen afviste det, som {addOn} meldte. Selve {addOn} er opdateret. Revisionsloggen viser alle de poster, det er sket for.",
       "bodyReason": "{table}, post {row}: {reason} Selve {addOn} er opdateret. Revisionsloggen viser alle de poster, det er sket for."
     }
+  },
+  "books": {
+    "notice": {
+      "holdTitle": "Der går ikke noget til {company} lige nu",
+      "holdSignIn": "Nogen skal logge ind i regnskabstjenesten igen. Det, der venter, bliver gemt og går af sig selv bagefter.",
+      "holdSetup": "Regnskabstjenesten afviste denne servers app. Tjek klient-id og hemmelighed i vejledningen.",
+      "holdPermission": "Login har ikke længere de rettigheder, det skal bruge i dit regnskab. Giv dem tilbage dér, eller log ind med en anden konto.",
+      "holdCompany": "Den konto, der er logget ind, kan ikke nå dette firma. Log ind med en, der kan. Intet sendes til et andet firma.",
+      "holdSwitchedOff": "Regnskabstilføjelsen er slået fra. Det, der venter, bliver gemt, til den er slået til igen.",
+      "holdCopied": "Det her ligner en kopi af den server, der blev forbundet. Kun en af de to må sende. Åbn regnskabet, og sig hvilken.",
+      "holdRestored": "En sikkerhedskopi er lagt tilbage. Se det igennem, der venter, før noget sendes igen.",
+      "holdAway": "Denne server stod stille i mere end et døgn, og det var ikke muligt at finde ud af, hvad der i mellemtiden blev sendt til dit regnskab. Se efter dér, og sig så, om denne server må fortsætte.",
+      "holdOther": "Denne server stod stille, og i mellemtiden blev noget sendt i dens navn: {number} står i dit regnskab, og denne server kender ikke til det. Måske er den en gammel kopi. Kun en af de to må sende. Åbn regnskabet, og sig hvilken.",
+      "holdStopped": "Regnskabet har andre beløb end dem, der blev sendt. Alt venter, til du har set på det.",
+      "holdPaused": "Afsendelsen er sat på pause i hånden. Den går videre, når nogen slår den til igen.",
+      "slowTitle": "{company} har ikke taget imod noget i seks timer",
+      "slowBody": "Regnskabstjenesten har travlt eller kan ikke nås. Det, der venter, bliver gemt og går af sig selv. Intet sendes to gange.",
+      "slowGapBody": "Denne server stod stille i mere end et døgn og kan ikke finde ud af, hvad der i mellemtiden blev sendt til dit regnskab. Intet sendes, før den kan. Lykkes det ikke i et døgn, bliver du spurgt.",
+      "slowAppTitle": "Nogle poster kunne ikke læses til regnskabet",
+      "slowAppBody": "I seks timer kunne ikke alt, der hører til {company}, samles. Der prøves igen hvert tiende minut. Tjek forbindelsen til din database.",
+      "needsTitle": "{count, plural, one {En post til regnskabet har brug for dig} other {# poster til regnskabet har brug for dig}}",
+      "needsBody": "Det er ikke gået til {company}. Åbn regnskabet for at se hvorfor, og hvad du kan gøre.",
+      "unsureTitle": "{count, plural, one {En post til regnskabet har ikke fået svar endnu} other {# poster til regnskabet har ikke fået svar endnu}}",
+      "unsureBody": "Der er ventet i timer. Vi bliver ved med at se efter i {company} og sender intet to gange. Du skal ikke gøre noget endnu.",
+      "changedTitle": "{count, plural, one {En post er ikke længere den samme i regnskabet} other {# poster er ikke længere de samme i regnskabet}}",
+      "changedBody": "Noget er ændret, annulleret, slettet eller dobbelt i {company}, eller ændret her efter afsendelsen. Vi ændrer intet dér.",
+      "asksTitle": "Regnskabet venter på et svar fra dig",
+      "asksBody": "En kontakt for {company} er slået til, men et spørgsmål om den er åbent. Intet af det sendes, før der er svaret.",
+      "personTitle": "En anden konto logger nu ind for {company}",
+      "personBody": "{account} blev forbundet i stedet for den tidligere. Kender du den ikke, så afbryd den under Tilføjelser.",
+      "lookTitle": "Det, der er sendt til {company}, er ikke blevet kontrolleret i flere dage",
+      "lookBody": "Hver nat ser vi efter, om det sendte stadig er det samme der. Det er mislykkedes i tre dage, så en ændring, en sletning eller en dobbelt post ville ikke blive opdaget.",
+      "clockTitle": "Intet går til {company}: denne servers ur går forkert",
+      "clockBody": "Urene på denne server og dens database afviger mere end to minutter. Afsendelsen venter, til de stemmer overens, så intet sendes to gange."
+    }
+  },
+  "dataKit": {
+    "partFailed": "Denne del af siden kunne ikke indlæses. Genindlæs siden for at prøve igen."
   }
 }

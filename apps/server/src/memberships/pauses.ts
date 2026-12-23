@@ -34,8 +34,8 @@ import { addInterval, isProviderError } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipPause, type MembershipSettings } from '@adminium/meta';
 
-import type { ActionAnswer, ActionDeps } from './actions.js';
-import { givePauseFeeBack, type PauseFeeDeps } from './give-back.js';
+import { serviceAway, serviceLookup, type ActionAnswer, type ActionDeps } from './actions.js';
+import { givePauseFeeBack, pauseFeeSeenTo, type PauseFeeDeps } from './give-back.js';
 import { readPlan } from './link.js';
 import { mirrorMember, mirrorNewPause, mirrorPause } from './mirror.js';
 import { closePause, pauseLeft, termMovedBy } from './pause-rows.js';
@@ -44,6 +44,8 @@ import { entryOf, settleMembership } from './settle.js';
 import { pauseMembership, resumeMembership, type RefundFn } from './staff.js';
 import { DAY_MS, ruleOnPastDue } from './states.js';
 import { minimumTermEndsOn } from './terms.js';
+
+const HOUR_MS = 3_600_000;
 
 /** Days after a declined resume it is tried again; after the last, the membership lapses. */
 export const RESUME_TRIES_DAYS = [1, 3, 7, 14] as const;
@@ -84,8 +86,8 @@ export async function mayPause(deps: ActionDeps, entry: MembershipEntry, members
   const paidSince = Math.max(0, ...periods.filter((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'disputed')).map((one) => one.startsAt));
   if (periods.some((one) => one.state === 'failed' && one.startsAt > paidSince)) return refused('NOT_NOW', 'A payment has failed. Pay it first.');
   if (membership.way === 'provider') {
-    const lookup = membership.provider === null ? null : await deps.subscriptionFor(membership.provider, membership.mode);
-    if (lookup === null || !lookup.ok) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+    const lookup = await serviceLookup(deps, membership);
+    if (lookup === null) return serviceAway();
     if (lookup.provider.resumesAtOnce !== true) return refused('NOT_SUPPORTED', 'This payment service cannot pause a membership online. Ask the business.');
   }
   return null;
@@ -168,7 +170,7 @@ async function bookNow(deps: ActionDeps, entry: MembershipEntry, membership: Mem
 }
 
 /** `appName`, `hub`: who is told of a fee the service does not give back, and how. */
-export type PauseDeps = ActionDeps & { refund?: RefundFn | undefined } & Pick<PauseFeeDeps, 'appName' | 'hub'>;
+export type PauseDeps = ActionDeps & { refund?: RefundFn | undefined } & Pick<PauseFeeDeps, 'appName' | 'hub' | 'heard'>;
 
 /**
  * The member ends their own pause: one not begun is taken back, nothing
@@ -197,10 +199,10 @@ export async function endPause(deps: PauseDeps, entry: MembershipEntry, settings
 async function comeBack(deps: ActionDeps, entry: MembershipEntry, settings: Pick<MembershipSettings, 'failedRule' | 'graceDays' | 'linkGraceDays'>, membership: Membership, pause: MembershipPause, plan: MembershipPlan | null, at: number): Promise<ActionAnswer> {
   const repo = membershipsRepo(deps.meta);
   if (membership.way !== 'provider') return resumeMembership(deps, entry, membership, plan, { startsAt: pause.untilAt });
-  const lookup = membership.provider === null || membership.subscriptionRef === null ? null : await deps.subscriptionFor(membership.provider, membership.mode);
-  if (lookup === null || !lookup.ok) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  const lookup = membership.subscriptionRef === null ? null : await serviceLookup(deps, membership);
+  if (lookup === null) return serviceAway();
   const answer = await lookup.provider.resume(membership.subscriptionRef!, { idempotencyKey: `mbk:${pause.id}:${String(pause.tries)}` });
-  if (isProviderError(answer)) return refused('SERVICE_AWAY', 'This cannot be done online now. Try again later.');
+  if (isProviderError(answer)) return serviceAway(answer);
   const paid = answer.status !== 'paused' && answer.status !== 'ended';
   // A failed charge from the first try on: the pause itself is over, whatever the card says.
   const wait = RESUME_TRIES_DAYS[pause.tries];
@@ -285,6 +287,16 @@ export async function stepPauses(deps: PauseDeps, connectionId: string, tally: {
       const entry = await entryOf(settings);
       if (settings === null || entry === null) continue;
       if (await stepPause(deps, entry, settings, pause, (deps.now ?? Date.now)())) tally.resumed += 1;
+    } catch {
+      tally.failed += 1;
+    }
+  }
+  // Dropped before it began, and nobody saw to its fee (a server stopped in between, or staff resumed the membership): a person is told, for two months.
+  const now = (deps.now ?? Date.now)();
+  for (const pause of await repo.pausesDropped(connectionId, now - 60 * DAY_MS, now - HOUR_MS)) {
+    try {
+      const membership = await repo.get(pause.membershipId);
+      if (membership !== null && !(await pauseFeeSeenTo(deps.meta, pause.attemptId!))) await givePauseFeeBack(deps, membership, pause, pause.attemptId, { since: pause.endedAt ?? now, person: true });
     } catch {
       tally.failed += 1;
     }

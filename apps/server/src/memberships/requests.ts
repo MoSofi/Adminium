@@ -30,21 +30,23 @@
  * nothing can.
  */
 import type { MembershipEntry } from '@adminium/manifest';
-import { connectionTenantConfig, membershipsRepo, type DsnCrypto, type Membership, type MembershipCancelRequest, type MembershipPeriod, type MetaDb } from '@adminium/meta';
+import { membershipsRepo, type DsnCrypto, type Membership, type MembershipCancelRequest, type MembershipPeriod } from '@adminium/meta';
 
 import { cancelDecisionLines, cancelReceivedLines, formEndingLines, translatorForLocale } from '../email/builtins.js';
 import { MEMBERSHIP_CANCEL_DECISION_TEMPLATE_KEY, MEMBERSHIP_CANCEL_RECEIVED_TEMPLATE_KEY, MEMBERSHIP_FORM_ENDING_TEMPLATE_KEY, enqueueEmail } from '../email/send.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { tellPaymentManagers } from '../payments/notices.js';
-import { canTakeBack, cancelTakesAt, type ActionAnswer, type ActionDeps } from './actions.js';
-import { cancelDeclared, endOfDay, recordSeriousRequest } from './cancel-form.js';
+import { canTakeBack, cancelTakesAt, endByNotice, type ActionAnswer, type ActionDeps } from './actions.js';
+import { cancelDeclared, endOfDay, noticeBack, recordSeriousRequest } from './cancel-form.js';
 import { readPlan } from './link.js';
 import { dayText, momentText } from './moments.js';
+import { cancelEnds } from './notice-end.js';
 import type { MembershipPlan } from './plans.js';
 import { tellRequest } from './request-rows.js';
 import { entryOf } from './settle.js';
-import { cancelNow, runningPeriod, unusedPart, type RefundFn } from './staff.js';
+import { cancelNow, refundAfterEnd, runningPeriod, unusedPart, type RefundFn, type EndRefund } from './staff.js';
 import { DAY_MS } from './states.js';
+import { appZone } from './terms.js';
 import { appOf, endingOf, memberAddress, moneyText, sendOnce, type UkNoticeDeps } from './uk.js';
 
 /** How long before its end a membership cancelled on the cancel page is told so once more. */
@@ -56,6 +58,10 @@ export type RequestDeps = ActionDeps & Pick<UkNoticeDeps, 'contact' | 'logger'> 
 
 const refused = (message: string): Extract<ActionAnswer, { ok: false }> => ({ ok: false, code: 'NOT_NOW', message });
 
+type Ran = Pick<MembershipPeriod, 'kind' | 'state' | 'startsAt' | 'endsAt'>;
+/** The paid period that ran at a moment. */
+const periodAt = (periods: readonly Ran[], at: number): Ran | undefined => periods.find((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'refunded') && one.startsAt <= at && one.endsAt > at);
+
 /**
  * The earliest end of a cancel as of the moment it arrived: the end of the
  * paid period that ran then (else what is paid now), or of the minimum term.
@@ -63,16 +69,10 @@ const refused = (message: string): Extract<ActionAnswer, { ok: false }> => ({ ok
 export function earliestFromReceipt(
   membership: Pick<Membership, 'paidThrough' | 'createdAt'> & Partial<Pick<Membership, 'startsAt' | 'termMovedBy' | 'pauseUntil'>>,
   plan: Pick<MembershipPlan, 'minimumPeriods' | 'interval' | 'intervalCount'> | null,
-  periods: readonly Pick<MembershipPeriod, 'kind' | 'state' | 'startsAt' | 'endsAt'>[],
+  periods: readonly Ran[],
   receivedAt: number,
 ): number | null {
-  const ran = periods.find((one) => one.kind === 'period' && (one.state === 'paid' || one.state === 'refunded') && one.startsAt <= receivedAt && one.endsAt > receivedAt);
-  return cancelTakesAt({ ...membership, paidThrough: ran?.endsAt ?? membership.paidThrough }, plan);
-}
-
-/** The app's clock. */
-async function zoneOf(meta: MetaDb, connectionId: string): Promise<string> {
-  return (await connectionTenantConfig(meta, connectionId).catch(() => null))?.timezone ?? 'UTC';
+  return cancelTakesAt({ ...membership, paidThrough: periodAt(periods, receivedAt)?.endsAt ?? membership.paidThrough }, plan);
 }
 
 /**
@@ -85,7 +85,7 @@ export async function recordLetter(
   entry: MembershipEntry,
   membership: Membership,
   input: { receivedAt: number; kind: 'ordinary' | 'extraordinary'; reason: string | null; endsOn: string | null; locale: string },
-): Promise<{ ok: true; endsAt: number | null; request: boolean } | Extract<ActionAnswer, { ok: false }>> {
+): Promise<({ ok: true; endsAt: number | null; request: boolean } & EndRefund) | Extract<ActionAnswer, { ok: false }>> {
   const now = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
   if (input.receivedAt > now + 60_000) return refused('The moment it arrived cannot be later than now.');
@@ -93,27 +93,43 @@ export async function recordLetter(
   if (membership.status === 'ended' || membership.status === 'pending') return refused('This membership has ended.');
   const reason = input.kind === 'extraordinary' ? (input.reason?.trim() ?? '') : '';
   if (input.kind === 'extraordinary' && reason === '') return refused('Say the serious reason.');
-  const zone = await zoneOf(deps.meta, membership.connectionId);
+  const zone = await appZone(deps.meta, membership.connectionId);
   const plan = await readPlan(deps, entry, membership, membership.planKey);
   const wished = input.endsOn === null ? null : endOfDay(input.endsOn, zone);
-  const earliest = earliestFromReceipt(membership, plan, await repo.periodsOf(membership.id), input.receivedAt);
+  const periods = await repo.periodsOf(membership.id);
+  const ends = cancelEnds(membership, plan, { receivedAt: input.receivedAt, zone, wished, ran: periodAt(periods, input.receivedAt)?.endsAt ?? null });
+  // Without a notice, the end of what was paid when it arrived; with one, the sooner day.
+  const earliest = ends.noticeEnd ?? earliestFromReceipt(membership, plan, periods, input.receivedAt);
   const ending = membership.cancelAtPeriodEnd || membership.status === 'cancelling' || membership.endsOn !== null;
   let endsAt: number | null;
   let final = false;
   let over = false;
+  let back: EndRefund = {};
+  /** What the receipt says goes back for the days after a notice, what of it is owed, and what waits for the bank. */
+  let after: { refund: string | null; owed: string | null; bank: string | null } = { refund: null, owed: null, bank: null };
   if (!ending && earliest !== null && earliest <= now && membership.way !== 'trial') {
     // Its end passed while it waited: ended now, what was paid for the days after that end given back.
-    const running = await runningPeriod(deps, membership, now);
-    const back = running === null || running.attemptId === null ? null : unusedPart(running, Math.max(earliest, running.startsAt));
-    const answer = await cancelNow(deps, entry, membership, back !== null && /^0+(\.0+)?$/.test(back) ? null : back);
-    if (!answer.ok) return answer as Extract<ActionAnswer, { ok: false }>;
+    if (ends.noticeEnd === null) {
+      const running = await runningPeriod(deps, membership, now);
+      const unused = running === null || running.attemptId === null ? null : unusedPart(running, Math.max(earliest, running.startsAt));
+      const answer = await cancelNow(deps, entry, membership, unused !== null && /^0+(\.0+)?$/.test(unused) ? null : unused);
+      if (!answer.ok) return answer as Extract<ActionAnswer, { ok: false }>;
+      back = refundOf(answer);
+    } else {
+      // By a notice, all that is paid for after it goes back, an upgrade's difference too.
+      const answer = await endByNotice(deps, entry, membership, ends.noticeEnd);
+      if (!answer.ok) return answer;
+      after = { refund: answer.refunded, owed: answer.owed?.amount ?? null, bank: answer.bank };
+      if (after.refund !== null || after.owed !== null || after.bank !== null) back = { refunded: after.refund !== null, ...(after.refund === null ? {} : { amount: after.refund }), ...(answer.owed === null ? {} : { owed: answer.owed }), ...(after.bank === null ? {} : { bank: after.bank }) };
+    }
     endsAt = now;
     over = true;
   } else {
-    const done = await cancelDeclared(deps, entry, membership, { plan, earliest, wished, by: 'letter', receivedAt: input.receivedAt });
+    const done = await cancelDeclared(deps, entry, membership, { plan, earliest: ends.noticeEnd === null ? earliest : ends.paid, wished, noticeEnd: ends.noticeEnd, by: 'letter', receivedAt: input.receivedAt });
     if (done.outcome === 'look') return refused('This membership cannot be cancelled now.');
     endsAt = done.endsAt;
     final = done.final;
+    after = { refund: (await noticeBack(deps.meta, membership.id, zone))?.amount ?? null, owed: null, bank: null };
   }
   // The receipt the cancel page sends, to the address on file, with the moment it arrived.
   const to = await memberAddress(deps, entry, membership);
@@ -124,6 +140,9 @@ export async function recordLetter(
       endsOn: endsAt === null ? null : dayText(endsAt, input.locale, zone),
       final,
       over,
+      refund: after.refund === null ? null : moneyText(after.refund, membership.currency, input.locale),
+      owed: after.owed === null ? null : moneyText(after.owed, membership.currency, input.locale),
+      bank: after.bank === null ? null : moneyText(after.bank, membership.currency, input.locale),
       kind: input.kind,
       reason: reason === '' ? null : reason,
       plan: plan?.name ?? null,
@@ -134,7 +153,7 @@ export async function recordLetter(
       { to, templateKey: MEMBERSHIP_CANCEL_RECEIVED_TEMPLATE_KEY, locale: input.locale, always: true, ...(app.replyTo === null ? {} : { replyTo: app.replyTo }), vars: { appName: app.appName, receivedAt: momentText(input.receivedAt, input.locale, zone), ...lines } },
     ).catch(() => null);
   }
-  if (input.kind !== 'extraordinary') return { ok: true, endsAt, request: false };
+  if (input.kind !== 'extraordinary') return { ok: true, endsAt, request: false, ...back };
   const fresh = (await repo.get(membership.id)) ?? membership;
   await recordSeriousRequest(deps, entry, fresh, { source: 'letter', reason: deps.crypto.encrypt(reason), address: null, locale: input.locale, receivedAt: input.receivedAt, wishedOn: wished, fallbackAt: fresh.status === 'ended' ? null : endsAt }, now);
   const app = await appOf(deps, entry, membership).catch(() => ({ appName: membership.appKey }));
@@ -151,8 +170,17 @@ export async function recordLetter(
       }),
     },
   ).catch(() => 0);
-  return { ok: true, endsAt, request: true };
+  return { ok: true, endsAt, request: true, ...back };
 }
+
+/** What became of the refund, of an answer that says it. */
+export const refundOf = ({ refunded, amount, owed, bank, withdrew }: EndRefund): EndRefund => ({
+  ...(refunded === undefined ? {} : { refunded }),
+  ...(amount === undefined ? {} : { amount }),
+  ...(owed === undefined ? {} : { owed }),
+  ...(bank === undefined ? {} : { bank }),
+  ...(withdrew === undefined ? {} : { withdrew }),
+});
 
 /** What the owner decided: accept (end it now, with a refund, or on the day the member asked), or refuse with why. */
 export type RequestDecision = { accept: true; end: 'now' | 'asked'; refund: string | null } | { accept: false; note: string };
@@ -171,15 +199,17 @@ async function decisionAddress(deps: RequestDeps, entry: MembershipEntry, member
 
 /**
  * The owner's decision on a request, once. Accepting at once ends the
- * membership now (`cancelNow`, the refund given as staff left it); on the
- * day asked, the hourly run ends it then. The decision mail goes either way.
+ * membership now (`cancelNow`, the refund given as staff left it), or gives the
+ * refund of one that has ended meanwhile (`refundAfterEnd`); on the day asked,
+ * the hourly run ends it then. The decision mail goes either way, and names
+ * the sum that goes back, not the one asked for.
  */
 export async function decideRequest(
   deps: RequestDeps & { refund: RefundFn },
   request: MembershipCancelRequest,
   decision: RequestDecision,
   by: string,
-): Promise<{ ok: true; request: MembershipCancelRequest; refunded: boolean | null } | Extract<ActionAnswer, { ok: false }>> {
+): Promise<({ ok: true; request: MembershipCancelRequest; refunded: boolean | null } & Omit<EndRefund, 'refunded'>) | Extract<ActionAnswer, { ok: false }>> {
   const now = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
   if (request.state !== 'open') return refused('This request was decided already.');
@@ -187,7 +217,7 @@ export async function decideRequest(
   const settings = membership === null ? null : await repo.settingsFor(membership);
   const entry = settings === null ? null : await entryOf(settings);
   if (membership === null || entry === null) return refused('This membership cannot be read now.');
-  let refunded: boolean | null = null;
+  let back: EndRefund = {};
   let decided: MembershipCancelRequest | null;
   let endsAt: number | null;
   if (decision.accept && decision.end === 'asked') {
@@ -197,11 +227,9 @@ export async function decideRequest(
     decided = await repo.decideRequest(request.id, request.version, { state: 'accepted', endsAt: request.wishedOn, refund: decision.refund, note: null, decidedBy: by }, now);
     endsAt = request.wishedOn;
   } else if (decision.accept) {
-    if (membership.status !== 'ended') {
-      const answer = await cancelNow(deps, entry, membership, decision.refund);
-      if (!answer.ok) return answer as Extract<ActionAnswer, { ok: false }>;
-      refunded = answer.refunded ?? null;
-    }
+    const answer = membership.status === 'ended' ? await refundAfterEnd(deps, membership, decision.refund) : await cancelNow(deps, entry, membership, decision.refund);
+    if (!answer.ok) return answer as Extract<ActionAnswer, { ok: false }>;
+    back = refundOf(answer);
     decided = await repo.decideRequest(request.id, request.version, { state: 'accepted', endsAt: now, refund: decision.refund, note: null, decidedBy: by, doneAt: now }, now);
     endsAt = now;
   } else {
@@ -213,31 +241,42 @@ export async function decideRequest(
   if (decided === null) return refused('This request changed meanwhile. Look again.');
   // The app hears that it was decided, not how: what it kept for it goes.
   await tellRequest(deps, entry, membership, decided).catch(() => false);
-  await sendDecision(deps, entry, membership, decided, { endsAt, endedNow: decision.accept && decision.end === 'now', refund: decision.accept && refunded !== false ? decision.refund : null });
-  return { ok: true, request: decided, refunded };
+  await sendDecision(deps, entry, membership, decided, {
+    endsAt,
+    endedNow: decision.accept && decision.end === 'now',
+    refund: back.amount ?? null,
+    owed: back.owed?.amount ?? null,
+    bank: back.bank ?? null,
+    // Given on the day it ends: what that comes to then is not known yet.
+    then: decision.accept && decision.end === 'asked' ? decision.refund : null,
+  });
+  return { ok: true, request: decided, ...back, refunded: back.refunded ?? null };
 }
 
 /** The decision mail, in the language the member wrote in. */
-async function sendDecision(deps: RequestDeps, entry: MembershipEntry, membership: Membership, request: MembershipCancelRequest, input: { endsAt: number | null; endedNow: boolean; refund: string | null }): Promise<void> {
+async function sendDecision(deps: RequestDeps, entry: MembershipEntry, membership: Membership, request: MembershipCancelRequest, input: { endsAt: number | null; endedNow: boolean; refund: string | null; owed: string | null; bank: string | null; then: string | null }): Promise<void> {
   const to = await decisionAddress(deps, entry, membership, request);
   if (to === null) return;
   const app = await appOf(deps, entry, membership);
   const locale = request.locale;
   const { t } = await translatorForLocale(deps.meta, locale);
-  const refund = input.refund === null || /^0+(\.0+)?$/.test(input.refund) ? null : moneyText(input.refund, membership.currency, locale);
+  const said = (sum: string | null) => (sum === null || /^0+(\.0+)?$/.test(sum) ? null : moneyText(sum, membership.currency, locale));
   const lines = cancelDecisionLines(t, {
     accepted: request.state === 'accepted',
     receivedAt: momentText(request.receivedAt, locale, app.zone),
     endsOn: input.endsAt === null ? null : dayText(input.endsAt, locale, app.zone),
     endedNow: input.endedNow,
-    refund,
+    refund: said(input.refund),
+    owed: said(input.owed),
+    bank: said(input.bank),
+    then: said(input.then),
     note: request.note,
   });
   const sent = await enqueueEmail({ meta: deps.meta }, { to, templateKey: MEMBERSHIP_CANCEL_DECISION_TEMPLATE_KEY, locale, always: true, ...(app.replyTo === null ? {} : { replyTo: app.replyTo }), vars: { appName: app.appName, ...lines } }).catch(() => null);
   if (sent === null) deps.logger?.warn({ membership: membership.id }, 'the decision on a serious-reason cancel could not be mailed');
 }
 
-/** The accepted ends whose day has come: each membership ended now, its refund given, once. */
+/** The accepted ends whose day has come: each membership ended now, its refund given, once. One that has ended meanwhile, or in a run cut short, is still given its refund. */
 export async function carryOutRequests(deps: ActionDeps & Pick<UkNoticeDeps, 'contact' | 'logger'> & { refund?: RefundFn | undefined }, connectionId: string, now: number): Promise<number> {
   const repo = membershipsRepo(deps.meta);
   let done = 0;
@@ -245,12 +284,12 @@ export async function carryOutRequests(deps: ActionDeps & Pick<UkNoticeDeps, 'co
     const membership = await repo.get(request.membershipId);
     const settings = membership === null ? null : await repo.settingsFor(membership);
     const entry = settings === null ? null : await entryOf(settings);
+    const giving = { ...deps, refund: deps.refund ?? (async () => false) };
     if (membership !== null && entry !== null && membership.status !== 'ended') {
-      const refund: RefundFn = deps.refund ?? (async () => false);
-      const answer = await cancelNow({ ...deps, refund }, entry, membership, request.refund);
+      const answer = await cancelNow(giving, entry, membership, request.refund);
       // A service away: the next run tries again.
       if (!answer.ok) continue;
-    }
+    } else if (membership !== null) await refundAfterEnd(giving, membership, request.refund, true);
     if (await repo.requestDone(request.id, now)) done += 1;
   }
   return done;

@@ -19,6 +19,7 @@
 
 import { createHash } from 'node:crypto';
 
+import type { PublicApiMissing } from '../public-api/serving.js';
 import { storedPageKey as pageKey, storedPhoneKey as phoneKey, storedVisitorKey as visitorKey } from '../public-api/keys.js';
 import {
   compareSemver,
@@ -78,7 +79,7 @@ import {
 import type { z } from 'zod';
 
 import { lenientMinimum, type CatalogClient } from '../add-ons/catalog.js';
-import { addOnManifestFromStore, type AddOnInstallerDeps } from '../add-ons/install.js';
+import { addOnManifestFromStore, mapsUnanswered, type AddOnInstallerDeps } from '../add-ons/install.js';
 import { addOnsHereFor, asInstalledHere, modulesFor, unknownPicks } from './app-modules.js';
 import { forgetClosedDoors } from '../rbac/app-parts.js';
 import { builtOnTables, shapeProblems, shapeRecordsFor, shapesForPlan } from './app-shapes.js';
@@ -174,6 +175,7 @@ import {
   takeBackPublicAccess,
   type PublicAccessCommit,
 } from './manifest-public.js';
+import { personalStatusPages, statusWidenings } from '../status/personal.js';
 import { refusePublicWider, type PublicWidening } from '../add-ons/public-wider.js';
 import { installOutbox, libraryFiles, mailCarries, plannedAfterInstallOfSenders, templateProblems, type OutboxResult } from './manifest-outbox.js';
 import { installAutomations, plannedAfterInstallOfRules, sampleTablesOf } from './manifest-automations.js';
@@ -192,6 +194,8 @@ import { EndpointInUse, type EndpointService } from '../public-api/endpoint-serv
 import { parseDefinition, printDefinition, type PublicMethod } from '../public-api/endpoint.js';
 import type { SnapshotView } from '../crud/identifiers.js';
 import { refusePlannedOnly, refuseUnbuiltManifest } from '../crud/unbuilt-rules.js';
+import { refuseMissingPointPlaces } from '../points/places.js';
+import { packageReader } from '../translations/packages.js';
 import { tableIdIn, tableIdOrNull } from '../installs/table-id.js';
 import type { DsnCrypto } from '@adminium/meta';
 import type { FileStore } from '../files/store.js';
@@ -295,6 +299,8 @@ export interface AppRoutesDeps {
         invalidateKey?: (keyId: string) => void;
       }
     | undefined;
+  /** What this server's environment lacks for its own pages to call the public API. Absent: nothing. */
+  publicApiMissing?: readonly PublicApiMissing[] | undefined;
   /**
    * The project folder's apps: who says one may have the public access it
    * declares, and the queue its own applies run in. Absent on a server that
@@ -1021,6 +1027,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         { reason: 'KEY_MISMATCH' },
       );
     }
+    await refuseMissingPointPlaces(`"${key}@${version}"`, manifest.points, packageReader((k, v, path) => files.readFile(k, v, path), key, version));
     return manifest;
   }
 
@@ -1522,7 +1529,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         ...(slugs.clashes.length === 0 ? {} : { pageClashes: slugs.clashes }),
         sampleData: manifest.kind === 'app' && manifest.sampleData !== undefined,
         // Whether this install asks if maps are shown: the app shows maps, and nobody has answered for this install yet.
-        ...(manifest.kind === 'app' && manifest.maps === true && (await settingsRepo(deps.meta).get('maps.enabled')) === null ? { maps: true } : {}),
+        ...((await mapsUnanswered(deps.meta, manifest)) ? { maps: true } : {}),
         ...(addOnGrantsOf(manifest).length === 0 ? {} : { addOnGrants: addOnGrantsOf(manifest).map((grant) => (isAdded(grant.role, grant.addOn) ? { ...grant, added: true as const } : grant)) }),
         // The roles that would find, download and erase anybody the workspace keeps: said before anyone agrees.
         ...(privacyGrantsOf(manifest).length === 0 ? {} : { privacyGrants: privacyGrantsOf(manifest).map((grant) => (isAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
@@ -1530,6 +1537,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         ...(refundGrantsOf(manifest).length === 0 ? {} : { refundGrants: refundGrantsOf(manifest).map((grant) => (refundAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
         // The roles that would invite and stop the app's staff: said before anyone agrees.
         ...(peopleGrantsOf(manifest).length === 0 ? {} : { peopleGrants: peopleGrantsOf(manifest).map((grant) => (peopleAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
+        // The status pages that show personal data to whoever holds a link: said before anyone agrees.
+        ...(personalStatusPages(manifest).length === 0 ? {} : { personalStatusPages: personalStatusPages(manifest) }),
         // The roles that would make the accountant's leave report: said before anyone agrees.
         ...(leaveReportGrantsOf(manifest).length === 0 ? {} : { leaveReportGrants: leaveReportGrantsOf(manifest).map((grant) => (leaveReportAdded(grant.role) ? { ...grant, added: true as const } : grant)) }),
         // The roles that would write and publish the install's legal texts: said before anyone agrees.
@@ -1819,12 +1828,19 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     bringing?: readonly AppAddOnRow[] | undefined;
   }): Promise<PublicWidening[]> {
     const { manifest, connectionId, names } = input;
+    // What a status page would newly show of people to whoever holds a link, against the version that runs here.
+    const status = async (next: Manifest): Promise<PublicWidening[]> => {
+      // Against each copy that runs here: which one is updated is not said, and an ask too many beats one left out.
+      const running = (await manifests.listByKey(next.key)).filter((one) => one.row.connectionId === connectionId);
+      return statusWidenings(running.map((one) => one.document), next);
+    };
+    const pages = await status(manifest);
     const access = deps.publicAccess;
-    if (access === undefined) return [];
+    if (access === undefined) return pages;
     const view = await access.viewFor(connectionId);
-    if (view === null) return [];
+    if (view === null) return pages;
     if (manifest.kind !== 'app') {
-      return (manifest.publicAccess ?? []).length === 0 ? [] : publicWideningsOf(access.service, deps.meta, connectionId, planPublicEndpoints(manifest, names, view, { tablesMadeLater: true }));
+      return (manifest.publicAccess ?? []).length === 0 ? pages : [...pages, ...(await publicWideningsOf(access.service, deps.meta, connectionId, planPublicEndpoints(manifest, names, view, { tablesMadeLater: true })))];
     }
     const bringing = input.bringing ?? [];
     const brought = await broughtAddOns(bringing, connectionId);
@@ -1836,7 +1852,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     // An add-on this update moves saves every entry of its own, its link key's too.
     const updated = brought.filter((addOn) => bringing.some((row) => row.key === addOn.key && row.action === 'update'));
     const theirs = updated.flatMap((addOn) => planPublicEndpoints(addOn.manifest, addOn.names, view, { tablesMadeLater: true }));
-    return publicWideningsOf(access.service, deps.meta, connectionId, [...planned, ...theirs]);
+    for (const addOn of updated) pages.push(...(await status(addOn.manifest)));
+    return [...pages, ...(await publicWideningsOf(access.service, deps.meta, connectionId, [...planned, ...theirs]))];
   }
 
   async function publicAccessOf(
@@ -3649,6 +3666,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           actor: { id: userId, label: userLabel, kind: actor.kind, superAdmin: actor.superAdmin, can: actor.can },
           manifestRowId: rowId,
           publicAccess: grantsPublicAccess,
+          maps: input.maps,
           roleTables: input.roleTables === true,
           publicWider: input.publicWider === true,
         });
@@ -3746,7 +3764,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       stage = 'finish';
       await placeFromManifest(manifest, userId);
       // Maps, asked once for the whole install by the first app that shows them: shown unless the installer said no.
-      if (manifest.kind === 'app' && manifest.maps === true && (await settingsRepo(deps.meta).get('maps.enabled')) === null) {
+      if (await mapsUnanswered(deps.meta, manifest)) {
         await settingsRepo(deps.meta).set('maps.enabled', input.maps ?? true, { updatedBy: userId });
         deps.mapsAnswered?.();
       }

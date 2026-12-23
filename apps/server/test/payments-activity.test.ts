@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createSqliteMetaDb, firstRun, paymentAttemptsRepo, permissionsRepo, refundsRepo, rolesRepo, usersRepo, type AttemptState, type MetaDb, type User } from '@adminium/meta';
 
 import { errorEnvelope } from '../src/errors.js';
+import { markOwed } from '../src/payments/owed.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
 import { paymentActivityRoutes } from '../src/routes/payments/activity.js';
 
@@ -139,6 +140,24 @@ describe('payments activity', () => {
     await repo.noteDispute(id, 'open', Date.now() + 2000);
     expect(await row()).toMatchObject({ group: 'disputed', flag: { code: 'disputed' }, check: null });
     expect((await app.inject({ method: 'GET', url: '/api/v1/payments/activity?open=1', headers: as(owner) })).json().data.rows.map((one: { id: string }) => one.id)).toEqual([id]);
+  });
+
+  it('keeps a refund that is owed in sight beside the dispute, and through a look at the dispute', async () => {
+    const id = await attempt(['open', 'succeeded', 'recording', 'recorded'], { takenAmount: '120.00', takenCurrency: 'EUR', paymentRef: 'pi_o' });
+    const repo = paymentAttemptsRepo(meta);
+    const row = async () => (await app.inject({ method: 'GET', url: '/api/v1/payments/activity', headers: as(owner) })).json().data.rows.find((one: { id: string }) => one.id === id);
+    const count = async () => (await app.inject({ method: 'GET', url: '/api/v1/payments/activity/count', headers: as(owner) })).json().data.open;
+    await repo.noteDispute(id, 'open', Date.now());
+    const due = Date.now() + 86_400_000;
+    await markOwed({ meta }, id, { marked: () => false, amount: async () => '30.00', message: () => 'Owed.', reason: async () => null, due, job: 'x.refund', after: { attemptId: id } });
+    expect(await row()).toMatchObject({ group: 'disputed', flag: { code: 'disputed', owed: '30.00', waits: true, due }, check: null });
+    expect((await app.inject({ method: 'POST', url: `/api/v1/payments/activity/attempts/${id}/check`, headers: as(owner), payload: { note: null } })).statusCode).toBe(204);
+    expect(await count()).toBe(0);
+    expect(await row()).toMatchObject({ flag: { code: 'disputed', owed: '30.00' }, check: { by: owner.id } });
+    // Decided: the refund is owed still, and the look at the dispute did not tick it off.
+    await repo.noteDispute(id, 'closed', Date.now() + 1000, false, 'won');
+    expect(await row()).toMatchObject({ flag: { code: 'refund-owed', owed: '30.00' }, check: null });
+    expect(await count()).toBe(1);
   });
 
   it('flags a lost dispute as a refund of its own, dated by itself, and shows how the dispute ended', async () => {

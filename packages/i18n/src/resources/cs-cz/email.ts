@@ -1489,8 +1489,14 @@ export default {
     "heading": "Vaše členství končí {endsOn}",
     "ends": "Vaše členství je vypovězeno. Končí {endsOn} a poté už se nic neúčtuje.",
     "refund": "Vracíme vám {refund}, stejnou cestou, jakou jste platili.",
+    "refundOwed": "Dlužíme vám vrácení {refund}. Zatím je nebylo možné vyplatit: postaráme se, abyste peníze dostali.",
+    "refundChanged": "Oznámená vratka se změnila, protože část vaší platby byla mezitím vrácena. V ten den vám vrátíme {refund}, stejnou cestou, jakou jste platili.",
+    "refundNone": "Oznámená vratka se změnila: vaše platba byla mezitím vrácena, takže v ten den se už nic nevrací.",
     "notice": "Tento e-mail si uschovejte.",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundBank": "Vaše platba je u vaší banky předmětem sporu. Vrácení {refund} čeká na rozhodnutí banky: pokud vám peníze nevrátí banka, vrátíme je my.",
+    "withdrew": "Vaše odstoupení od smlouvy jsme přijali. Vaše členství už skončilo {endsOn}.",
+    "refundNothing": "Nic dalšího se vám nevrací."
   },
   "membershipTrialReminder": {
     "name": "Připomínka: konec zkušební doby",
@@ -1554,7 +1560,8 @@ export default {
     "refused": "Závažný důvod, který jste uvedli ve výpovědi ze dne {receivedAt}, jsme nemohli přijmout.",
     "ordinary": "Vaše výpověď platí jako řádná: vaše členství končí {endsOn}.",
     "note": "Důvod: {note}",
-    "footer": "{appName}"
+    "footer": "{appName}",
+    "refundThen": "V ten den vám vrátíme {refund}, stejnou cestou, jakou jste platili."
   },
   "membershipFormEnding": {
     "name": "Členství brzy končí",

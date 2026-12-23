@@ -204,8 +204,8 @@ export function userStatusTone(status: UserStatus): Tone {
  * then cannot explain. The screen therefore spends the flag deliberately — see
  * the note on `TeamPage`'s remove flow.
  */
-export function userDeletePath(id: string, permanent: boolean, handTo?: string): string {
-  const query = [...(permanent ? ['permanent=true'] : []), ...(handTo === undefined || handTo === '' ? [] : [`handTo=${encodeURIComponent(handTo)}`])];
+export function userDeletePath(id: string, permanent: boolean, handTo?: string, endLinks = false): string {
+  const query = [...(permanent ? ['permanent=true'] : []), ...(handTo === undefined || handTo === '' ? [] : [`handTo=${encodeURIComponent(handTo)}`]), ...(endLinks ? ['endLinks=true'] : [])];
   return query.length === 0 ? `/api/v1/users/${id}` : `/api/v1/users/${id}?${query.join('&')}`;
 }
 
@@ -305,9 +305,10 @@ export function patchUser(id: string, patch: UserPatch): Promise<UserDto> {
  * `handTo`: whom the rows that are this person's go to. The server hands them over itself, once every guard on the
  * account has passed and before the account changes: a hand-over made first, by a call of its own, could not be
  * taken back when the removal was then refused.
+ * `endLinks`: the status page links they were handed end too, by the same call, once the account is closed.
  */
-export function deleteUser(id: string, permanent: boolean, handTo?: string): Promise<UserDeleteReply> {
-  return api.delete<UserDeleteReply>(userDeletePath(id, permanent, handTo));
+export function deleteUser(id: string, permanent: boolean, handTo?: string, endLinks = false): Promise<UserDeleteReply> {
+  return api.delete<UserDeleteReply>(userDeletePath(id, permanent, handTo, endLinks));
 }
 
 export function setUserRoles(id: string, roleIds: readonly string[]): Promise<UserDto> {

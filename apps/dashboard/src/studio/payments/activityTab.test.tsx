@@ -81,7 +81,7 @@ function stub(answers: { open?: ActivityRow[]; list?: ActivityRow[] | 'error'; c
       calls.push({ method, url, body: init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown) });
       if (url === '/api/v1/bootstrap' && answers.mayRefund === true) return Promise.resolve(jsonResponse(200, { data: { roles: [], systemActions: ['payments.view', 'payments.manage', 'payments.refund'] } }));
       const extra = Object.entries(answers.more ?? {}).find(([path]) => url === path);
-      if (extra !== undefined) return Promise.resolve(jsonResponse(200, extra[1]));
+      if (extra !== undefined) return Promise.resolve(extra[1] instanceof Response ? extra[1].clone() : jsonResponse(200, extra[1]));
       if (url === '/api/v1/payments/activity/count') return Promise.resolve(jsonResponse(200, { data: { open: answers.count ?? open.length } }));
       if (url === '/api/v1/payments/activity?open=1') return Promise.resolve(jsonResponse(200, { data: { rows: open, more: false, next: null } }));
       if (url.startsWith('/api/v1/payments/activity/attempts/') && method === 'POST') {
@@ -120,6 +120,18 @@ describe('ActivityTab', () => {
     vi.unstubAllGlobals();
   });
   afterAll(() => vi.unstubAllGlobals());
+
+  it('says how much of a refund is owed, and why the service did not make it', async () => {
+    const flag = { code: 'refund-owed' as const, reason: 'REFUND_OWED', message: 'x' };
+    stub({ open: [row({ id: 'pat_60', flag: { ...flag, owed: '15.00', said: 'Try again from 2026-12-31.' } }), row({ id: 'pat_61', flag: { ...flag, owed: '20.00' } }), row({ id: 'pat_62', flag })], list: [] });
+    show();
+    const card = await screen.findByTestId('activity-needs-look');
+    await waitFor(() => expect(textOf(screen.getByTestId('activity-needs-look-count'))).toBe('3'));
+    expect(textOf(card)).toContain('Refund owed: €15.00 of €120.00 for INV-0042. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked. The payment service said: “Try again from 2026-12-31.”');
+    expect(textOf(card)).toContain('Refund owed: €20.00 of €120.00 for INV-0042.');
+    expect(textOf(card).match(/The payment service said/g)).toHaveLength(1);
+    expect(textOf(card)).toContain('Refund owed: INV-0042 · €120.00 was cancelled, and its refund did not start by itself.');
+  });
 
   it('says each flag in its own words, with the count', async () => {
     stub({ open: [NOT_RECORDED, DIFFERS, { ...AT_STRIPE, payable: null }], list: [row()] });
@@ -202,6 +214,29 @@ describe('ActivityTab', () => {
     expect(calls.find((call) => call.url === '/api/v1/payments/refunds')?.body).toMatchObject({ attemptId: 'pat_51', amount: '80.00', reason: 'requested_by_customer' });
   });
 
+  it('starts a refund that is owed with the sum owed, and says when somebody gave it already', async () => {
+    const owes = row({ id: 'pat_52', lookAt: NOW, flag: { code: 'refund-owed', reason: null, message: 'Owed.', owed: '20.00' }, refund: { refundable: '120.00', refusal: null } });
+    const preview = { label: 'INV-0042', provider: 'payments-stripe', test: false, taken: '120.00', currency: 'EUR', refundable: '120.00', paidWith: 'Visa ••4242', refusal: null, seen: '120.00', owed: '20.00', given: null };
+    const given = { ...preview, refundable: '100.00', seen: '100.00', owed: null, refusal: { code: 'OWED_GIVEN', message: 'x' }, given: { id: 'rf_8', attemptId: 'pat_52', amount: '20.00', currency: 'EUR', state: 'succeeded', source: 'staff', failureMessage: null, createdAt: NOW, settledAt: NOW } };
+    const more: Record<string, unknown> = {
+      '/api/v1/payments/attempts/pat_52/refund?owed=1': { data: preview },
+      '/api/v1/payments/refunds': new Response(JSON.stringify({ error: { code: 'CONFLICT', message: 'x', requestId: 'req_1', details: { reason: 'OWED_GIVEN' } } }), { status: 409, headers: { 'content-type': 'application/json' } }),
+    };
+    const calls = stub({ open: [owes], list: [], mayRefund: true, more: more as never });
+    const user = show();
+    await user.click(await screen.findByRole('button', { name: /^Refund/ }));
+    const dialog = await screen.findByRole('dialog', { name: /Refund a payment/ });
+    await waitFor(() => expect((within(dialog).getByLabelText('Amount', { selector: 'input' }) as HTMLInputElement).value).toBe('20.00'));
+    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    // Somebody else gives it while the question is open.
+    more['/api/v1/payments/attempts/pat_52/refund?owed=1'] = { data: given };
+    await user.click(within(await screen.findByRole('dialog', { name: /Refund €20\.00/ })).getByRole('button', { name: 'Refund' }));
+    const told = await screen.findByRole('dialog', { name: /Refund a payment/ });
+    await waitFor(() => expect(textOf(told)).toContain('This refund was given already, or is on its way. Nothing more is owed.'));
+    expect(calls.find((call) => call.url === '/api/v1/payments/refunds')?.body).toMatchObject({ amount: '20.00', seen: '120.00', owed: true });
+    expect(within(told).queryByRole('button', { name: 'Continue' })?.getAttribute('aria-disabled') ?? 'true').toBe('true');
+  });
+
   it('says a disputed payment needs answering in the service, in the list, the flag and its story', async () => {
     const disputed = row({ id: 'pat_33', group: 'disputed', flag: { code: 'disputed', reason: null, message: null }, refund: { refundable: '120.00', refusal: { code: 'DISPUTED', message: 'x' } }, dispute: { state: 'open', at: NOW + 3_600_000, closedAt: null } });
     stub({ open: [disputed], list: [disputed], mayRefund: true });
@@ -216,6 +251,22 @@ describe('ActivityTab', () => {
     const drawer = await screen.findByTestId('activity-drawer');
     expect(textOf(drawer)).toContain('Dispute opened by the card holder');
     expect(textOf(drawer)).toContain('Answer it in the Stripe dashboard');
+  });
+
+  it('shows a refund owed beside its dispute: the sum, the day, and not to pay it another way', async () => {
+    const of = (id: string, more: Record<string, unknown>) => row({ id, group: 'disputed', flag: { code: 'disputed', reason: null, message: null, ...more } as never, refund: { refundable: '120.00', refusal: { code: 'DISPUTED', message: 'x' } }, dispute: { state: 'open', at: NOW, closedAt: null } });
+    const decided = row({ id: 'pat_43', flag: { code: 'refund-owed', reason: 'REFUND_OWED', message: 'x', owed: '15.00', waits: true } });
+    stub({ open: [of('pat_40', { owed: '15.00', waits: true, due: Date.UTC(2026, 11, 31, 12) }), of('pat_41', { owed: '16.00', waits: true }), of('pat_42', { owed: '17.00' }), decided], list: [], mayRefund: true });
+    show();
+    const card = await screen.findByTestId('activity-needs-look');
+    await waitFor(() => expect(textOf(screen.getByTestId('activity-needs-look-count'))).toBe('4'));
+    const text = textOf(card);
+    expect(text.match(/Disputed: INV-0042 · €120.00\. Answer it in the Stripe dashboard\./g)).toHaveLength(3);
+    expect(text).toMatch(/Refund owed: €15\.00 by [^.]*31[^.]*\. Do not pay it another way: if the dispute is won, Adminium sends the money by itself\./);
+    expect(text).toContain('Refund owed: €16.00. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.');
+    expect(text).toContain('Refund owed: €17.00. Do not pay it another way while the dispute is open.');
+    expect(text).toContain('The dispute is decided, and Adminium asks the payment service for it by itself.');
+    expect(text).not.toContain('or pay it another way');
   });
 
   it('dates a dispute by when it opened, and says a lost one went back to the customer', async () => {

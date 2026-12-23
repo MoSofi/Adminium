@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/timed-moves--the-venue-s-clock.md` | The venue's clock | 560 |
 | `references/guides/timed-moves--the-job-that-makes-the-moves.md` | The job that makes the moves | 2092 |
 | `references/guides/timed-moves--rows-the-job-sets-aside.md` | Rows the job sets aside | 1431 |
 | `references/guides/timed-moves--what-a-timed-move-never-does.md` | What a timed move never does | 1374 |
@@ -21,7 +22,6 @@
 | `references/guides/postings--the-lines-of-an-order.md` | The lines of an order | 1707 |
 | `references/guides/postings--put-it-back-first.md` | Put it back first | 3442 |
 | `references/guides/postings--a-hold-has-an-end.md` | A hold has an end | 1103 |
-| `references/guides/postings--hearing-back.md` | Hearing back | 3743 |
 | `references/guides/postings--what-a-rule-cannot-stand-on.md` | What a rule cannot stand on | 749 |
 | `references/guides/postings--every-way-of-writing-a-row.md` | Every way of writing a row | 1718 |
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
@@ -73,21 +73,22 @@
 | `references/guides/emails--emails-that-list-rows.md` | Emails that list rows | 7245 |
 | `references/guides/emails--links.md` | Links | 849 |
 | `references/guides/emails--upgrading.md` | Upgrading | 1762 |
+| `references/guides/status-pages--overview.md` | A status page by private link | 674 |
+| `references/guides/status-pages--what-the-page-shows.md` | What the page shows | 3166 |
+| `references/guides/status-pages--ask-for-an-answer.md` | Ask for an answer | 5131 |
+| `references/guides/status-pages--what-it-never-shows.md` | What it never shows | 1229 |
+| `references/guides/status-pages--send-the-link.md` | Send the link | 1533 |
+| `references/guides/status-pages--when-a-link-ends.md` | When a link ends | 1738 |
+| `references/guides/status-pages--what-staff-do.md` | What staff do | 1019 |
+| `references/guides/status-pages--what-keeps-the-link-private.md` | What keeps the link private | 723 |
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
 | `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |
-| `references/guides/public-access--what-the-install-makes.md` | What the install makes | 2035 |
+| `references/guides/public-access--what-the-install-makes.md` | What the install makes | 2070 |
 | `references/guides/public-access--orders-with-their-lines.md` | Orders with their lines | 592 |
 | `references/guides/public-access--guests-finding-their-own-booking.md` | Guests finding their own booking | 1498 |
 | `references/guides/public-access--a-person-s-own-rows.md` | A person's own rows | 3259 |
 | `references/guides/public-access--the-emailed-code.md` | The emailed code | 4418 |
 | `references/guides/public-access--signing-in-with-an-emailed-link.md` | Signing in with an emailed link | 1744 |
 | `references/guides/public-access--a-link-that-opens-one-row.md` | A link that opens one row | 1800 |
-| `references/guides/public-access--rows-reached-through-their-parent.md` | Rows reached through their parent | 846 |
-| `references/guides/public-access--files-and-documents.md` | Files and documents | 1904 |
-| `references/guides/public-access--the-human-check.md` | The human check | 1611 |
-| `references/guides/public-access--limits-on-a-stranger-s-create.md` | Limits on a stranger's create | 2319 |
-| `references/guides/public-access--a-kiosk.md` | A kiosk | 2376 |
-| `references/guides/public-access--switches-in-the-settings-row.md` | Switches in the settings row | 914 |
-| `references/guides/public-access--what-an-add-on-adds.md` | What an add-on adds | 2365 |
 
 More: `references/guides/INDEX-3.md`

@@ -2318,7 +2318,7 @@ export default {
       "title": "Schlüssel"
     },
     "notRegistered": {
-      "body": "Setzen Sie ADMINIUM_PUBLIC_API_ORIGINS auf genau die Origins, die diese API aufrufen dürfen, und starten Sie neu. Bis dahin werden diese Routen überhaupt nicht ausgeliefert.",
+      "body": "Ihre Routen werden überhaupt nicht ausgeliefert, bis der Server mit dem gestartet wird, was sie brauchen. ADMINIUM_PUBLIC_API_ORIGINS führt auf, wer sie aufrufen darf: self für die Seiten dieses Servers und die genaue Adresse jeder anderen Website.",
       "title": "Auf diesem Server nicht aktiviert"
     },
     "origins": {
@@ -2355,6 +2355,12 @@ export default {
     "toggle": {
       "hint": "Wenn Sie dies abschalten, endet jede öffentliche Anfrage sofort. Es wird nichts gelöscht — Schlüssel, Scopes und Daten bleiben alle erhalten.",
       "label": "Öffentliche API ausliefern"
+    },
+    "needs": {
+      "where": "Setzen Sie dies in der Umgebung des Servers (in einem Projekt: in der Datei .env in seinem Ordner) und starten Sie Adminium dann neu:",
+      "copy": "Kopieren",
+      "self": "Ergänzen Sie die Liste in ADMINIUM_PUBLIC_API_ORIGINS nach einem Komma um self. Damit dürfen die Seiten, die dieser Server selbst ausliefert, die API aufrufen, und keine andere Website.",
+      "proxy": "Dieser Server nimmt auch Verbindungen von anderen Computern an. Steht er hinter einem Reverse Proxy, setzen Sie den ersten Wert; nutzt ihn nur dieser Computer, den zweiten:"
     }
   },
   "remap": {
@@ -2838,7 +2844,7 @@ export default {
       "failed": "Der Schalter wurde nicht umgestellt. Versuchen Sie es erneut.",
       "heading": "Öffentliche API",
       "notRegistered": {
-        "body": "Setzen Sie ADMINIUM_PUBLIC_API_ORIGINS und starten Sie neu. Bis dahin bewirken diese Schalter nichts.",
+        "body": "Diese Schalter bewirken nichts, bis der Server mit dem gestartet wird, was die öffentliche API braucht.",
         "title": "Auf diesem Server nicht aktiviert"
       }
     },
@@ -3621,7 +3627,8 @@ export default {
       "roomOf": "{used} von {budget} KB",
       "templates": "E-Mails und Texte",
       "templatesHelp": "{name} kam mit {emails, plural, one {# E-Mail} other {# E-Mails}} und {texts, plural, one {# Text} other {# Texten}} in seinen Sprachen; {edited, plural, =0 {keine hier geändert} one {# hier geändert} other {# hier geändert}}. Sie werden dort bearbeitet, wo jede E-Mail und jeder Text bearbeitet wird.",
-      "texts": "Texte"
+      "texts": "Texte",
+      "ownEnglish": "Ihre Formulierung gilt"
     },
     "refused": {
       "back": "Zurück zum Anfang",
@@ -4219,7 +4226,7 @@ export default {
       }
     },
     "note": {
-      "notRegistered": "Die öffentliche API ist auf diesem Server nicht aktiviert. Setzen Sie ADMINIUM_PUBLIC_API_ORIGINS und starten Sie neu — hier erstellte Schlüssel funktionieren ab dann.",
+      "notRegistered": "Dieser Server wurde ohne das gestartet, was die öffentliche API braucht, daher funktioniert noch kein Schlüssel. Hier erstellte Schlüssel funktionieren, sobald es gesetzt ist.",
       "off": "Die öffentliche API ist ausgeschaltet, daher funktioniert derzeit kein Schlüssel.",
       "offLink": "Server-Einstellungen öffnen"
     },
@@ -4466,6 +4473,7 @@ export default {
     "crumb": "Apps",
     "sampleLedger": "Adminiums Liste der Beispieldatensätze",
     "customerApiOff": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die öffentliche API ist ausgeschaltet. Schalten Sie sie unter Verwaltung › API-Schlüssel ein.",
+    "customerNotServed": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die öffentliche API ist eingeschaltet, doch dieser Server wurde ohne das gestartet, was er dafür braucht.",
     "customerNoAccess": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die App wurde ohne ihren öffentlichen Zugriff installiert. Aktualisieren Sie die App und erlauben Sie ihn.",
     "phone": "Handy-App",
     "phoneLine": "Diese App hat eine Handy-App für Kunden. Adminium liefert sie an niemanden aus: Sie läuft auf einem Handy und erreicht mit einem eigenen Schlüssel, was Gäste erreichen dürfen. Wer die Kundenansichten abschaltet, hält auch sie an.",
@@ -4475,12 +4483,12 @@ export default {
     "customerConfigDecides": "Diese Seiten öffnen sich, können aber nichts lesen oder speichern: Die adminium.config.ts dieses Servers erlaubt den öffentlichen Zugriff der App nicht. Setzen Sie dort apps.{key}.publicAccess auf true und starten Sie neu.",
     "customerTrouble": {
       "title": "Kunden können diese App noch nicht nutzen",
+      "alsoNeeds": "Der Schalter allein reicht nicht: Dieser Server wurde ohne das gestartet, was die öffentliche API braucht.",
       "at": "Kunden, die {addresses} öffnen, sehen einen Fehler.",
       "switchOn": "Öffentliche API einschalten",
       "switching": "Wird eingeschaltet…",
       "openApiKeys": "API-Schlüssel öffnen",
       "askAdmin": "Bitten Sie jemanden, der auf diesem Server die API-Schlüssel verwaltet, sie einzuschalten.",
-      "notRegistered": "Der Schalter ist an, aber dieser Server wurde ohne öffentliche API gestartet, daher wird noch nichts bereitgestellt. Öffnen Sie die API-Schlüssel, um zu sehen, was er braucht.",
       "switchedOn": "Die öffentliche API ist an. Kunden können diese App jetzt nutzen."
     }
   },
@@ -4544,6 +4552,10 @@ export default {
     "changedList": "{count, plural, one {# Beispieldatensatz, den Sie bearbeitet haben: {names}.} other {# Beispieldatensätze, die Sie bearbeitet haben: {names}.}}",
     "removeFailed": "Die Beispieldaten wurden nicht entfernt",
     "removeConfirm": "Entfernen",
+    "laterTitle": "Der Rest verschwindet von selbst",
+    "laterBody": "Adminium schreibt noch Datensätze dieser Beispieldaten. Was übrig ist, wird entfernt, sobald das fertig ist, meist in wenigen Minuten.",
+    "movingTitle": "Adminium arbeitet noch daran",
+    "movingBody": "Es schreibt noch Datensätze dieser Beispieldaten, deshalb lässt sich noch nicht auflisten, was bleibt. Beispieldatensätze, die Sie geändert haben oder die Ihre eigenen Datensätze nutzen, bleiben auf jeden Fall.",
     "banner": "Beispieldaten sind geladen",
     "bannerRemove": "Entfernen",
     "addOnAddBody": "Einige Beispieldatensätze in den eigenen Tabellen des Add-ons. Sonst wird nichts verändert.",
@@ -4705,6 +4717,7 @@ export default {
       "keptBack": "Nicht erteilt: {addOn} behält diese Tabelle für sich.",
       "unknown": "Nicht erteilt: {addOn} hat keine solche Tabelle oder Spalte.",
       "allowsLess": "Nicht erteilt: {addOn} erlaubt weniger als das.",
+      "noPeople": "Nicht erteilt: {addOn} sagt nicht, wem die Zeilen dieser Tabelle gehören.",
       "notGiven": "Verlangt, aber nicht erteilt: {what}",
       "wider": "Neu in dieser Version: {what}",
       "updateTitle": "Rollen erhalten mehr von Add-on-Tabellen",
@@ -5361,7 +5374,13 @@ export default {
         "recordChanged": "Eine erfasste Zahlung hat sich geändert: {record} · {amount} ist nicht mehr so erfasst wie zuvor.",
         "disputed": "Rückbuchung: {record} · {amount}. Beantworten Sie sie im Dashboard von {service}.",
         "disputeLost": "Rückbuchung verloren: {amount} ging bei {record} an die Kundschaft zurück. Als Erstattung erfasst.",
-        "refundOwed": "Erstattung offen: {record} · {amount} wurde storniert, und die Erstattung startete nicht von selbst. Erstatten Sie den Betrag oder markieren Sie ihn als geprüft."
+        "refundOwed": "Erstattung offen: {record} · {amount} wurde storniert, und die Erstattung startete nicht von selbst. Erstatten Sie den Betrag oder markieren Sie ihn als geprüft.",
+        "refundOwedPart": "Erstattung offen: {owed} von {amount} für {record}. Der Zahlungsdienst hat sie nicht ausgeführt. Erstatten Sie später erneut, oder zahlen Sie auf anderem Weg zurück und markieren Sie es als geprüft.",
+        "serviceSaid": "Der Zahlungsdienst meldete: „{reason}“",
+        "refundOwedNext": "Erstattung offen: {owed} für {record}. Über die Rückbuchung ist entschieden, und Adminium beauftragt den Zahlungsdienst von selbst.",
+        "disputedOwed": "Erstattung offen: {owed}. Zahlen Sie sie nicht auf anderem Weg, solange die Rückbuchung offen ist.",
+        "disputedWaits": "Erstattung offen: {owed}. Zahlen Sie sie nicht auf anderem Weg: Wird die Rückbuchung gewonnen, sendet Adminium das Geld von selbst.",
+        "disputedWaitsBy": "Erstattung offen: {owed} bis {date}. Zahlen Sie sie nicht auf anderem Weg: Wird die Rückbuchung gewonnen, sendet Adminium das Geld von selbst."
       },
       "why": {
         "alreadyPaid": "Die Rechnung war bereits vollständig bezahlt.",
@@ -5396,7 +5415,7 @@ export default {
         "disputeWon": "Die Rückbuchung wurde gewonnen.",
         "disputeLost": "Die Rückbuchung wurde verloren: Das Geld ging an die Kundschaft zurück.",
         "refundDisputeWon": "Rückbuchung gewonnen — {amount} kamen zurück",
-        "refundAuto": "Nach einer kostenlosen Stornierung von selbst erstattet: {amount}",
+        "refundAuto": "Erstattung von {amount} nach einer Stornierung von selbst gestartet",
         "refundInApp": "Erstattung von {amount} aus der eigenen Erstattung der App gestartet",
         "refundMember": "Widerruf durch das Mitglied: Erstattung von {amount} begonnen"
       },
@@ -5538,7 +5557,7 @@ export default {
     },
     "rehearsal": {
       "title": "TEST · Probelauf bis {time}",
-      "body": "Bestellungen, die Sie in Ihren Apps anlegen, sind Beispieldaten, und Sie bezahlen sie mit Testzahlungen. Ihre E-Mails gehen an Sie. Beispieldaten entfernen nimmt alles wieder weg.",
+      "body": "Bestellungen, die Sie in Ihren Apps anlegen, sind Beispieldaten, und Sie bezahlen sie mit Testzahlungen. Ihre E-Mails gehen an Sie. „Beispieldaten entfernen“ nimmt sie wieder weg, behält aber die, die Sie auf einer Mitarbeiterseite eingegeben und nicht bezahlt haben, außer Sie wählen es dort anders.",
       "stop": "Probelauf beenden"
     },
     "readers": {
@@ -5744,7 +5763,8 @@ export default {
       "requests": {
         "failed": "Das hat nicht geklappt. Versuchen Sie es erneut.",
         "refusedDone": "Abgelehnt. Das Mitglied erhält die Begründung per E-Mail, und das ordentliche Ende bleibt.",
-        "acceptedNoRefund": "Anerkannt. Die Erstattung ist nicht durchgegangen: Erstatten Sie den Zeitraum von Hand.",
+        "acceptedOwed": "Anerkannt. Dem Mitglied steht eine Rückzahlung von {amount} zu: Der Zahlungsdienst hat sie nicht ausgeführt.",
+        "acceptedNothingLeft": "Anerkannt. Es wurde nichts weiter erstattet: Das Gezahlte wurde bereits zurückgegeben.",
         "acceptedDone": "Anerkannt. Das Mitglied erhält die Entscheidung per E-Mail.",
         "refuseTitle": "Wichtigen Grund ablehnen",
         "nowTitle": "Anerkennen und jetzt beenden",
@@ -5777,7 +5797,9 @@ export default {
         "showDecided": "Entschiedene zeigen",
         "noneDecided": "Noch keine entschieden.",
         "none": "Nichts wartet auf eine Entscheidung.",
-        "count": "Kündigungen aus wichtigem Grund: {count}"
+        "count": "Kündigungen aus wichtigem Grund: {count}",
+        "acceptedDisputed": "Anerkannt. Eine Rückzahlung von {amount} steht aus, und die Zahlung ist strittig. Zahlen Sie sie nicht auf anderem Weg: Wird die Rückbuchung gewonnen, sendet Adminium das Geld von selbst.",
+        "acceptedRefund": "Anerkannt. {amount} ist auf dem Weg zurück, und das Mitglied erhält die Entscheidung per E-Mail."
       },
       "close": "Schließen",
       "priceConsent": "Ein höherer Preis braucht die Zustimmung des Mitglieds",
@@ -5896,7 +5918,8 @@ export default {
         "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}} in {label}, behalten ohne ihren Namen",
         "shippingLabels": "{count, plural, one {# Versandetikett-Datei} other {# Versandetikett-Dateien}}",
         "surfaceInvites": "{count, plural, one {# Einladung zu einer Kundenseite} other {# Einladungen zu Kundenseiten}}",
-        "special": "{count, plural, one {# getrennt aufbewahrter Eintrag samt Datei} other {# getrennt aufbewahrte Einträge samt Dateien}}: Gesundheitsangaben, Nachweise"
+        "special": "{count, plural, one {# getrennt aufbewahrter Eintrag samt Datei} other {# getrennt aufbewahrte Einträge samt Dateien}}: Gesundheitsangaben, Nachweise",
+        "statusLinks": "{count, plural, one {# privater Link zu einer Statusseite} other {# private Links zu Statusseiten}}"
       },
       "stays": {
         "forGood": "Dauerhaft aufbewahrt.",
@@ -9486,6 +9509,90 @@ export default {
       "unclear": "Der letzte Test war nicht eindeutig, daher werden Absender nicht bestätigt.",
       "microsoft": "Durchgeführt von Microsoft 365, für E-Mails von außerhalb Ihrer Organisation",
       "google": "Durchgeführt von Gmail"
+    }
+  },
+  "statusPages": {
+    "title": "Eine Statusseite zeigt personenbezogene Daten",
+    "body": "Wer den privaten Link eines Datensatzes hat, sieht ohne Konto:",
+    "line": "{page}: {fields}"
+  },
+  "points": {
+    "title": "Zu prüfende Punkte",
+    "subtitle": "Was eine Anwältin, ein Anwalt oder eine Steuerberatung für Ihr Unternehmen ansieht",
+    "loadFailed": "Die zu prüfenden Punkte konnten nicht geladen werden. Versuchen Sie es erneut.",
+    "none": {
+      "title": "Hier gibt es nichts zu prüfen",
+      "body": "Keine App und kein Add-on, für das Sie zuständig sind, nennt einen Punkt, der geprüft werden sollte. Eine App bringt sie mit einem Update mit."
+    },
+    "note": {
+      "title": "Das sind unsere Entscheidungen, keine Rechtsberatung.",
+      "body": "Wir haben sie mit Sorgfalt getroffen, aber niemand aus der Rechts- oder Steuerberatung hat sie gelesen. Das Recht ist von Land zu Land verschieden. Lassen Sie die Punkte unten von jemandem prüfen, der sich in Ihrem Land auskennt. Bis dahin funktioniert alles; nichts wartet auf eine Prüfung.",
+      "label": "Notiz"
+    },
+    "unknownApp": "Diese App hat keine zu prüfenden Punkte, oder Sie dürfen sie nicht als geprüft markieren.",
+    "showAll": "Punkte aller Apps anzeigen",
+    "allChecked": "Alles geprüft",
+    "openCount": "{count, plural, one {# zu prüfen} other {# zu prüfen}}",
+    "line": "{count, plural, one {# Punkt zu prüfen} other {# Punkte zu prüfen}}",
+    "hub": {
+      "body": "Was Ihre Apps entschieden haben und was jemand aus der Rechts- oder Steuerberatung für Ihr Land ansehen sollte.",
+      "cta": "Zu prüfende Punkte öffnen"
+    },
+    "group": {
+      "some": "Nur für manche Länder",
+      "country": "Für ein Unternehmen in diesem Land: {country}",
+      "every": "Für jedes Land",
+      "checked": "Geprüft",
+      "elsewhere": "Zu anderen Ländern ({count})"
+    },
+    "country": {
+      "app": "Land Ihres Unternehmens: {country}, laut den eigenen Einstellungen dieser App.",
+      "server": "Land Ihres Unternehmens: {country}, laut den Zahlungseinstellungen dieses Servers.",
+      "none": "Für dieses Unternehmen ist kein Land eingestellt, daher zählt jeder Punkt.",
+      "setIn": "Hier stellen Sie es ein:",
+      "payments": "Studio › Zahlungen"
+    },
+    "ask": {
+      "lawyer": "Rechtsberatung fragen",
+      "tax": "Steuerberatung fragen"
+    },
+    "countries": {
+      "every": "Jedes Land",
+      "eu": "Europäische Union"
+    },
+    "does": "Was die App macht",
+    "why": "Warum es bei Ihnen anders sein kann",
+    "choice": "Unsere Entscheidung",
+    "where": "Wo Sie es ändern",
+    "earlier": "Wieder offen: Der Text hat sich geändert, nachdem {name} ihn am {date} geprüft hatte.",
+    "checkedBy": "Geprüft von {name} am {date}",
+    "checkedByEntered": "Geprüft von {name} am {date}, eingetragen von {person}",
+    "mark": "Als geprüft markieren",
+    "reopen": "Wieder öffnen",
+    "suggest": "Für alle vorschlagen",
+    "close": "Schließen",
+    "cancel": "Abbrechen",
+    "changed": "Ein Update hat diesen Punkt geändert, während die Seite offen war. Lesen Sie ihn noch einmal und markieren Sie ihn dann.",
+    "failed": "Das wurde nicht gespeichert. Versuchen Sie es erneut.",
+    "place": {
+      "legal": "Rechtstexte › {name}",
+      "words": "Übersetzungen › {part} › {key}",
+      "email": "E-Mail › {name}"
+    },
+    "dialog": {
+      "name": "Geprüft von",
+      "nameHelp": "Wer Sie rechtlich oder steuerlich berät, oder wer es sich angesehen hat.",
+      "nameMissing": "Geben Sie an, wer es geprüft hat.",
+      "day": "Am",
+      "dayBad": "Wählen Sie einen Tag bis heute.",
+      "note": "Notiz (optional)",
+      "noteHelp": "Was gesagt wurde, oder wo die Antwort liegt.",
+      "public": "Das öffnet ein öffentliches Issue auf GitHub, das jeder lesen kann. Sie brauchen ein GitHub-Konto und senden es dort selbst ab. Nennen Sie weder Ihr Unternehmen noch Ihre Kunden.",
+      "wording": "Ihre Formulierung",
+      "tooLong": "Das ist zu lang für einen Link. Kürzen Sie es oder schreiben Sie es auf GitHub zu Ende.",
+      "language": "Sprache der Formulierung",
+      "preview": "Was im Issue stehen wird",
+      "open": "Auf GitHub öffnen"
     }
   }
 } as const;

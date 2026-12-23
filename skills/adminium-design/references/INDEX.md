@@ -30,7 +30,7 @@ file. Every file is 8 KB or less.
 | `references/cli/environment.md` | Environment | 969 |
 | `references/cli/exit-codes.md` | Exit codes | 1102 |
 | `references/cli/project-files.md` | Project files | 1898 |
-| `references/cli/new.md` | `new` | 3295 |
+| `references/cli/new.md` | `new` | 3366 |
 | `references/cli/dev.md` | `dev` | 3007 |
 | `references/cli/design.md` | `design` | 1569 |
 | `references/cli/app-approve-build.md` | `app approve-build` | 1277 |

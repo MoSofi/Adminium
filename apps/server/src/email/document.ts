@@ -26,7 +26,7 @@
  * holds the canvas and the renderer together reads it there.
  */
 
-import { namesAPlaceholder, OTHERWISE_BLOCKS, otherwiseOf, rowPictureName, showWhenOf } from '@adminium/manifest';
+import { namesAPlaceholder, OTHERWISE_BLOCKS, otherwiseOf, rowPictureName, showWhenOf, storedReaderRowsSchema } from '@adminium/manifest';
 import { z } from 'zod';
 import {
   emailAttachmentsSchema,
@@ -239,7 +239,7 @@ export const EMAIL_BLOCK_DATA_SCHEMAS: Readonly<Record<EmailBlockKind, z.ZodType
     .object({
       // A summary's block: which of the step's sections it lists. Such a block reads no `from` of its own.
       section: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional(),
-      from: z
+      from: z.union([z
         .object({
           link: z.string().regex(/^[a-z][a-z_]*$/),
           table: z.string().min(1).max(256),
@@ -249,8 +249,10 @@ export const EMAIL_BLOCK_DATA_SCHEMAS: Readonly<Record<EmailBlockKind, z.ZodType
           unless: columnRef.optional(),
           limit: z.number().int().min(1).max(50).optional(),
         })
-        .strict()
-        .optional(),
+        .strict(),
+        // The rows the reader sees on a public entry's page.
+        storedReaderRowsSchema,
+      ]).optional(),
       joins: z
         .record(
           columnRef,

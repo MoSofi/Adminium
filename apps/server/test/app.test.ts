@@ -76,6 +76,8 @@ describe('GET /api/v1/system/info', () => {
       connect: [],
       // Trial mode: off unless the operator switches it on.
       trial: { on: false, endsAt: null, daysLeft: null, upgradeUrl: null },
+      // A public demo's accounts: none, this is no demo.
+      demo: null,
       // No user database: this server is not an operator project.
       ownDatabase: null,
       // Uploads are not held for an operator's check on an ordinary server.

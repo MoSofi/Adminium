@@ -33,6 +33,9 @@ import type { ResolvedTable } from '../../crud/identifiers.js';
 import { labelColumnFor } from '../../crud/labels.js';
 import type { Row } from '../../crud/mask.js';
 import { readViewFor } from '../../crud/read-view.js';
+import { rowTestOf } from '../../crud/row-limit-context.js';
+import { rowsForRequest } from '../../crud/row-reach-request.js';
+import { reachedKeys } from '../../crud/row-writes.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { AppError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { scrubUrlForLog } from '../../log-scrub.js';
@@ -120,7 +123,14 @@ export function addOnCodesRoutes(deps: CodesMakeDeps): FastifyPluginAsyncZod {
         if (reservedStart(canonical, reserved) !== null) throw new ValidationFailedError('A discount code cannot start as a voucher\'s or a card\'s code does.', { fields: { word: { code: 'reserved' } } });
         // Whether it is taken is asked on its own: a word with many look-alikes is no less taken for them.
         const taken = (await findByCode(db, codes.id, column, { kept: true }, canonical)) !== null || (await alike(canonical)).some((one) => kept(one) === canonical);
-        const others = (await lookAlikes(db, codes.id, column, canonical, LOOK_ALIKES + 1, canonical)).slice(0, LOOK_ALIKES);
+        const reach = await rowsForRequest(deps.meta, request, connectionId, view.model);
+        /** Of these rows of a table, the ones the caller reaches: a code or an offer out of their reach is not named. */
+        const reachedOf = async (table: ResolvedTable, key: string | undefined, values: readonly unknown[]): Promise<Set<string>> =>
+          key === undefined ? new Set(rowTestOf(reach, table.id, 'read') === null ? values.map(String) : []) : reachedKeys(reach, db, table.id, key, values);
+        const codeKey = codes.primaryKey.length === 1 ? codes.primaryKey[0] : undefined;
+        const alikes = await lookAlikes(db, codes.id, column, canonical, LOOK_ALIKES + 1, canonical);
+        const reachedCodes = await reachedOf(codes, codeKey, alikes.map((one) => (codeKey === undefined ? kept(one) : one[codeKey])));
+        const others = alikes.filter((one) => reachedCodes.has(String(codeKey === undefined ? kept(one) : one[codeKey]))).slice(0, LOOK_ALIKES);
 
         // What a look-alike belongs to (the offer it is a code of), named to somebody who reads that.
         const readView = await readViewFor(request, view);
@@ -138,7 +148,8 @@ export function addOnCodesRoutes(deps: CodesMakeDeps): FastifyPluginAsyncZod {
               .select([sql.ref(link.to.columns[0]!).as('key'), sql.ref(label).as('label')])
               .where(sql.ref(link.to.columns[0]!), 'in', keys as never)
               .execute()) as { key: unknown; label: unknown }[];
-            for (const one of owners) if (one.label !== null && one.label !== undefined) names.set(String(one.key), String(one.label));
+            const reachedOwners = await reachedOf(owner, link.to.columns[0]!, owners.map((one) => one.key));
+            for (const one of owners) if (reachedOwners.has(String(one.key)) && one.label !== null && one.label !== undefined) names.set(String(one.key), String(one.label));
           }
         }
         // Whether the word is free is the maker's to know. Which codes read like it is for somebody who reads the codes.

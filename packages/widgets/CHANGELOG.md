@@ -1,5 +1,28 @@
 # @adminium/widgets
 
+## 0.4.12
+
+### Patch Changes
+
+- Updated dependencies [a2da0a5]
+  - @adminium/i18n@0.4.12
+  - @adminium/charts@0.4.12
+  - @adminium/tokens@0.4.12
+  - @adminium/ui@0.4.12
+
+## 0.4.11
+
+### Patch Changes
+
+- 5261b55: A column that holds a member of staff is filled by picking the person by name, and lists show the name instead of an id. When somebody cannot be listed on records because they have not set up the second factor their role asks for, a person who manages people is told so; anybody else is told what is needed in general.
+- Updated dependencies [def9c72]
+- Updated dependencies [0e77324]
+- Updated dependencies [5261b55]
+  - @adminium/i18n@0.4.11
+  - @adminium/charts@0.4.11
+  - @adminium/tokens@0.4.11
+  - @adminium/ui@0.4.11
+
 ## 0.4.10
 
 ### Patch Changes

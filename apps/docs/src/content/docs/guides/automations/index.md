@@ -181,6 +181,10 @@ A mail to the person on the record, to the people listed on it, or to addresses 
 kind and is never stopped. A step saved before steps could say goes as service mail, and its
 settings say so until you choose.
 
+A sample row's address is never written to (Adminium 0.4.13): the step is skipped and says so, for
+the app's own sample data and for a row you made while trying your app out as a customer. A mail to
+your people or to addresses you typed still goes, marked `[TEST]`.
+
 ### Steps from add-ons
 
 An add-on may give steps of its own. They are listed in **Add a step** under **From add-ons**,

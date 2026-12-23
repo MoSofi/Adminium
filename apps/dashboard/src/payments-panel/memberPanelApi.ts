@@ -44,6 +44,8 @@ export interface MemberView {
   paidThrough: string | null;
   renewsOn: string | null;
   cancelAtPeriodEnd: boolean;
+  /** When one that is cancelled ends: sooner than what is paid for, where the member gave notice. */
+  endsAt?: string | null;
   trialEndsAt: string | null;
   /** The day it starts and is first charged, where that is after the day it was joined. */
   startsAt?: string | null;
@@ -181,6 +183,14 @@ export type MemberActionInput =
 export interface MemberActionAnswer {
   done: true;
   refunded: boolean | null;
+  /** A refund the payment service did not make: owed to the member, with the service's reason for who manages payments. */
+  /** The sum on its way. */
+  amount?: string;
+  owed?: { amount: string; reason: string | null };
+  /** The payment is disputed: this sum waits for the bank to decide. */
+  disputed?: string;
+  /** The member withdrew at the same moment, which decided what goes back. */
+  withdrew?: boolean;
   offered?: boolean;
   endsAt?: string | null;
   request?: boolean;
@@ -233,6 +243,13 @@ export async function previewUpgrade(id: string, plan: string): Promise<UpgradeP
 
 export async function rehearseStep(id: string, step: RehearseStep): Promise<{ done: true }> {
   return (await api.post<{ data: { done: true; refunded: null } }>('/api/v1/payments/memberships/rehearse', { id, step })).data;
+}
+
+/** What the payment service said of a refusal; only who manages payments is told. */
+export function serviceSaidOf(error: unknown): string | null {
+  if (!(error instanceof ApiError)) return null;
+  const said = (error.details as { said?: unknown } | null | undefined)?.said;
+  return typeof said === 'string' && said !== '' ? said : null;
 }
 
 /** The refusal's reason (`not-now`, `service-away`, `same-plan`, `live-members`, …), when the server gave one. */

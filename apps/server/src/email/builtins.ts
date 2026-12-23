@@ -1267,7 +1267,7 @@ function paymentReceiptTemplate(t: Translate): BuiltinEmailTemplate {
  */
 export function cancelReceivedLines(
   t: Translate,
-  input: { endsOn: string | null; final?: boolean; over?: boolean; kind?: 'ordinary' | 'extraordinary'; reason?: string | null; name?: string; plan?: string | null; wished?: string | null },
+  input: { endsOn: string | null; final?: boolean; over?: boolean; refund?: string | null; owed?: string | null; bank?: string | null; kind?: 'ordinary' | 'extraordinary'; reason?: string | null; name?: string; plan?: string | null; wished?: string | null },
 ): { endsLine: string; undoLine: string; kindLine: string; reasonLine: string; planLine: string; wishLine: string; nameLine: string; proofLine: string } {
   const serious = input.kind === 'extraordinary';
   const declared = {
@@ -1289,11 +1289,14 @@ export function cancelReceivedLines(
   if (input.endsOn === null) {
     return { ...declared, endsLine: t('email:membershipCancelReceived.look', { defaultValue: 'We could not match it to a membership at once. Someone will look at it and write to you.' }), undoLine: '' };
   }
+  // What is paid for after an end by notice goes back on that day: said with the end, in the notice's own words.
+  // (A serious reason may end it sooner: the owner's decision names the sum then.)
+  const back = refundLineOf(t, input.refund ?? null, input.owed ?? null, input.bank ?? null).replace(/^(?=.)/, ' ');
   return {
     ...declared,
     endsLine: serious
       ? t('email:membershipCancelReceived.endsLatest', { endsOn: input.endsOn, defaultValue: 'Your membership ends on {endsOn} at the latest. Until then it stays as it is.' })
-      : t('email:membershipCancelReceived.ends', { endsOn: input.endsOn, defaultValue: 'Your membership ends on {endsOn}. Until then it stays as it is.' }),
+      : `${t('email:membershipCancelReceived.ends', { endsOn: input.endsOn, defaultValue: 'Your membership ends on {endsOn}. Until then it stays as it is.' })}${back}`,
     undoLine: input.over === true
       ? ''
       : input.final === true
@@ -1302,12 +1305,37 @@ export function cancelReceivedLines(
   };
 }
 
+/** What an ended membership gives back: a refund on its way, one the payment service did not make, which is owed, and one that waits for the bank to decide a dispute, whose day nobody knows. */
+function refundLineOf(t: Translate, refund: string | null, owed: string | null, bank: string | null): string {
+  return [
+    refund === null ? '' : t('email:membershipEnding.refund', { refund, defaultValue: 'We refund {refund} to you, to the way you paid.' }),
+    owed === null ? '' : t('email:membershipEnding.refundOwed', { refund: owed, defaultValue: 'We owe you a refund of {refund}. It could not be paid out yet: we make sure that you get it.' }),
+    bank === null ? '' : t('email:membershipEnding.refundBank', { refund: bank, defaultValue: 'Your payment is disputed at your bank. Your refund of {refund} waits for the bank’s decision: if the bank does not give you the money back, we do.' }),
+  ]
+    .filter((line) => line !== '')
+    .join(' ');
+}
+
 /** The end-of-contract notice's sentences (s.261 DMCCA): the end, and a refund when there is one. */
-export function ukEndingLines(t: Translate, input: { endsOn: string; refund: string | null }): { endsOn: string; endsLine: string; refundLine: string } {
+export function ukEndingLines(t: Translate, input: { endsOn: string; refund: string | null; owed: string | null; bank?: string | null; nothing?: boolean; withdrew?: boolean }): { endsOn: string; endsLine: string; refundLine: string } {
   return {
     endsOn: input.endsOn,
-    endsLine: t('email:membershipEnding.ends', { endsOn: input.endsOn, defaultValue: 'Your membership has been cancelled. It ends on {endsOn}, and nothing more is charged after that.' }),
-    refundLine: input.refund === null ? '' : t('email:membershipEnding.refund', { refund: input.refund, defaultValue: 'We refund {refund} to you, to the way you paid.' }),
+    endsLine:
+      input.withdrew === true
+        ? t('email:membershipEnding.withdrew', { endsOn: input.endsOn, defaultValue: 'We have received your withdrawal. Your membership had already ended, on {endsOn}.' })
+        : t('email:membershipEnding.ends', { endsOn: input.endsOn, defaultValue: 'Your membership has been cancelled. It ends on {endsOn}, and nothing more is charged after that.' }),
+    refundLine: input.nothing === true ? t('email:membershipEnding.refundNothing', { defaultValue: 'Nothing more is refunded to you.' }) : refundLineOf(t, input.refund, input.owed, input.bank ?? null),
+  };
+}
+
+/** The ending mail sent again, for a sum that changed: what is given back now, or that nothing is left to give. */
+export function noticeSumLines(t: Translate, input: { endsOn: string; refund: string | null }): { endsOn: string; endsLine: string; refundLine: string } {
+  return {
+    ...ukEndingLines(t, { endsOn: input.endsOn, refund: null, owed: null }),
+    refundLine:
+      input.refund === null
+        ? t('email:membershipEnding.refundNone', { defaultValue: 'The refund we told you about has changed: your payment was refunded in the meantime, so nothing more is refunded on that day.' })
+        : t('email:membershipEnding.refundChanged', { refund: input.refund, defaultValue: 'The refund we told you about has changed, because part of your payment was refunded in the meantime. On that day we refund {refund} to you, to the way you paid.' }),
   };
 }
 
@@ -1435,7 +1463,7 @@ export function ukCoolingOffLines(
 /** The owner's decision on a cancellation for a serious reason: accepted with its end and any refund, or refused with why and the ordinary end. */
 export function cancelDecisionLines(
   t: Translate,
-  input: { accepted: boolean; receivedAt: string; endsOn: string | null; endedNow: boolean; refund: string | null; note: string | null },
+  input: { accepted: boolean; receivedAt: string; endsOn: string | null; endedNow: boolean; refund: string | null; owed: string | null; bank?: string | null; then?: string | null; note: string | null },
 ): Record<'receivedAt' | 'decisionLine' | 'endsLine' | 'refundLine' | 'noteLine', string> {
   if (input.accepted) {
     return {
@@ -1447,7 +1475,11 @@ export function cancelDecisionLines(
           : input.endedNow
             ? t('email:membershipCancelDecision.endedNow', { endsOn: input.endsOn, defaultValue: 'Your membership has ended today, {endsOn}. Nothing more is charged.' })
             : t('email:membershipCancelDecision.endsOn', { endsOn: input.endsOn, defaultValue: 'Your membership ends on {endsOn}. Nothing more is charged after that.' }),
-      refundLine: input.refund === null ? '' : t('email:membershipEnding.refund', { refund: input.refund, defaultValue: 'We refund {refund} to you, to the way you paid.' }),
+      // For a later day it is given on that day, and what it comes to then is not known yet.
+      refundLine:
+        input.then == null
+          ? refundLineOf(t, input.refund, input.owed, input.bank ?? null)
+          : t('email:membershipCancelDecision.refundThen', { refund: input.then, defaultValue: 'On that day we refund {refund} to you, to the way you paid.' }),
       noteLine: '',
     };
   }

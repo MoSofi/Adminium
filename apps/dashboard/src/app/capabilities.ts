@@ -48,6 +48,13 @@ import { loadRefusalWords } from './refusals.js';
 
 export type Runtime = 'self-host' | 'desktop';
 
+/** One account a public demo's sign-in page shows, password included: they are everybody's. */
+export interface DemoAccount {
+  label: string;
+  email: string;
+  password: string;
+}
+
 export interface SystemInfo {
   version: string;
   /**
@@ -136,6 +143,8 @@ export interface SystemInfo {
    * answers before sign-in; the host is in the bootstrap's `ownDatabase`). Null or absent: none.
    */
   ownDatabase?: OwnDatabaseInfo | null;
+  /** A public demo (`ADMINIUM_DEMO_MODE`): the setup is locked, and these accounts sign in. Null or absent: no demo. */
+  demo?: { accounts: DemoAccount[] } | null;
   /**
    * What the operator switched off for this installation (trial mode, the
    * hosted profile), each `{ allowed, reason }` under its policy question's

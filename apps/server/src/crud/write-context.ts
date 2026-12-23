@@ -110,6 +110,8 @@ export interface WriteContext {
    * writes nothing.
    */
   claimed?: Row | null | undefined;
+  /** On a public write: the person rehearsing the app's checkout who made it (`payments/rehearsal.ts`). Never set from anything a writer sent. */
+  rehearsedBy?: string | undefined;
   /**
    * A file a person brings in (`data-io/import-judge.ts`): each line is their
    * create or their change, so a stamp is written into a column the line
@@ -125,6 +127,8 @@ export interface WriteContext {
    * guardian and student proofs (`crud/guardian-links.ts`).
    */
   guardianDoor?: true | undefined;
+  /** The answer door of a status page (`status/answer.ts`): the one writer of an answer's record, and of the move it makes. */
+  answersDoor?: true | undefined;
   /**
    * The booking door (`book/`): the only writer that puts somebody in a place
    * of a table with a booking rule (`book/gate.ts`). `job`: Adminium's own

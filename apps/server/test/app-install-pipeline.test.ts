@@ -4656,7 +4656,7 @@ for (const [dialect, available] of legs) {
       // The app's page says so: its customer side is served, and can read nothing.
       const settings = await h.app.inject({ method: 'GET', url: '/apps/pos/settings' });
       expect(settings.statusCode, settings.body).toBe(200);
-      expect(settings.json().publicAccess).toEqual({ apiOn: false, granted: false });
+      expect(settings.json().publicAccess).toEqual({ apiOn: false, granted: false, missing: [] });
     }, 60_000);
 
     it('gives an app’s key what an update adds only when allowed, by someone who may manage keys, and takes back what it drops', async () => {
@@ -4959,7 +4959,7 @@ for (const [dialect, available] of legs) {
 
       const removed = await h.app.inject({ method: 'POST', url: '/apps/pos/sample-data/remove', payload: { keepChanged: true } });
       expect(removed.statusCode, removed.body).toBe(200);
-      expect(removed.json()).toEqual({ removed: 5, kept: 2, byTable: { lines: 2, payments: 1, shifts: 1, menu_items: 1 } });
+      expect(removed.json()).toEqual({ removed: 5, kept: 2, byTable: { lines: 2, payments: 1, shifts: 1, menu_items: 1 }, later: false });
       expect((await h.rows('SELECT name FROM pos_menu_items ORDER BY id')).map((r) => r.name)).toEqual(['Green tea', 'Cake']);
       expect(await h.rows('SELECT id FROM pos_shifts')).toEqual([]);
       // Your own line is untouched.

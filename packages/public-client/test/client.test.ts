@@ -477,6 +477,13 @@ describe('get, replace, remove and batch', () => {
     });
     expect(await client.list('menu')).toEqual({ data: [{ id: 1 }, { id: 2 }], cursor: { next: 'c3' } });
 
+    // The first page of a list that counts: its count beside the rows, never read as one row.
+    reply = { data: [{ id: 1 }], cursor: { next: null }, count: { rows: 1, atLeast: false } };
+    expect(await client.list('menu')).toEqual(reply);
+    // One row whose own columns are called `data` and `count` is still one row.
+    reply = { data: ['a'], count: 3 };
+    expect(await client.list('menu')).toEqual({ data: [{ data: ['a'], count: 3 }] });
+
     // `single`: one bare row — even one with a column called `data`.
     reply = { id: 9, data: 'x' };
     expect(await client.list('menu')).toEqual({ data: [{ id: 9, data: 'x' }] });

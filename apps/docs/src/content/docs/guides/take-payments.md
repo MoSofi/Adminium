@@ -236,14 +236,26 @@ rehearsing** on the TEST band.
 
 While it is on, for you alone:
 
-- The app shows **Pay now**, and its pay page takes test payments only.
-- Every row you make, on the app's customer screens or its staff screens, is sample data.
-  **Remove sample data** takes it all away. A test payment is written into the app's tables like
-  a real one, but only on such a row; a test payment never reaches a real order.
+- The app shows **Pay now**, and its pay page takes test payments only. Once paid, it takes you back
+  to the app on this server's address (Adminium 0.4.11).
+- Every row you make on the app's customer screens is sample data, and **Remove sample data** takes
+  it away. A test payment is written into the app's tables like a real one, but only on such a row;
+  a test payment never reaches a real order.
+- On the app's staff screens, an order, a booking or an invoice you add is sample data too, so you
+  can pay for it with a test payment. Everything else you type is yours and stays: a location, a
+  price, a customer, the app's settings. An order you typed and never paid for with a test payment
+  may be a real one: **Remove sample data** names it and keeps it, unless you untick **Keep the ones
+  I changed** (from 0.4.11).
 - The app's emails about those rows come to you, marked `[TEST]` in the subject, never to the
   address on the order. They carry what a customer's would (Adminium 0.3.63): the order's own link,
   and a test pay link that opens for you on this server's address. The test link is the one your
   checkout already opened while it works, else a new one for an hour.
+- What Adminium makes out of such a row is your rehearsal's too, days later as well (Adminium
+  0.4.13): the fee for a booking cancelled late, a payment and its refund, a row one of your
+  automations adds, a place offered from a waiting list, a test membership's next period. Its email
+  comes to you, marked `[TEST]`. **Remove sample data** takes it, or keeps it beside an order you
+  typed that it keeps.
+- An automation's own **Send email** step to the address on such a row is skipped, and its log says so.
 - An email about a real row stays an ordinary email while you rehearse (Adminium 0.3.63). A note
   you add to a real order, or a message you queue about one, goes to the real customer as it always
   would, unmarked, with payments as they really are. Only a row you made in your rehearsal, and
@@ -262,7 +274,10 @@ The payment is written once, whichever of these finds it first. It is written wi
 service named as it spells itself. When the record is paid in full, its status is set as you
 mapped it; an app may also have its record say how it was paid (a ticket order marked "paid
 online"), written with the status by a payment made on the pay page, never by one recorded by hand.
-For a live payment, a receipt email goes to the customer when the record has a customer email.
+For a live payment, a receipt email goes to the customer when the record has a customer email. An
+app may send its own receipt instead (its order confirmation, for example): the customer then gets
+that one. If the app's email is switched off or cannot be sent, Adminium's receipt goes out, usually
+within a few minutes.
 
 If the payment cannot be written (the amount differs from what is due, the invoice was voided, the
 row is gone), nothing is refunded by itself. **Activity** shows it, the people who set up payments
@@ -303,6 +318,12 @@ When a customer disputes a payment with their bank, the payment is marked **Disp
 people who set up payments are told. Answer the dispute in the Stripe or PayPal dashboard. While it
 is open, the payment cannot be refunded.
 
+A refund that becomes owed meanwhile (a cancelled booking, a purchase withdrawn from) waits for the
+bank, and Activity shows it beside the dispute (from Adminium 0.4.13). Do not pay it another way: if the
+dispute is won, Adminium sends it by itself; if it is lost, the bank has given the money back. If somebody
+marked it as paid another way and the bank gives the money back as well, the people who set up payments
+are told that both were paid.
+
 When the dispute ends, Adminium records how:
 
 - **Won:** the payment says the dispute was won, and nothing else changes.
@@ -314,6 +335,8 @@ When the dispute ends, Adminium records how:
 
 A dispute you settle by refunding the customer (in the PayPal dashboard, for example) is the same
 money as the lost dispute that follows it: it is counted once, whichever Adminium hears of first.
+If such a refund fails after the dispute was lost, the bank took that part too, and it gets a line of its
+own, dated the day the bank decided.
 If a dispute recorded as lost is later reported won, the line comes back off: the money is counted
 as yours again and the balance follows.
 

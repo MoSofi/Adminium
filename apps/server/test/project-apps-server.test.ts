@@ -60,13 +60,13 @@ export async function buildApps(dir: string): Promise<AppsBuild> {
   return apps;
 }
 
-async function boot(opts: { mode?: 'dev' | 'server'; apps?: ProjectConfig['apps']; pollMs?: number; /** An operator project: no config file. */ operator?: boolean } = {}) {
+async function boot(opts: { mode?: 'dev' | 'server'; apps?: ProjectConfig['apps']; pollMs?: number; /** An operator project: no config file. */ operator?: boolean; env?: Record<string, string> } = {}) {
   if (install === null) throw new Error('make the install first');
   const { meta } = install;
   const logs: string[] = [];
   const runService = createRunService({ meta });
   composed = await composeServer({
-    env: makeEnv({ ADMINIUM_DATA_DIR: join(install.dir, 'data') }),
+    env: makeEnv({ ADMINIUM_DATA_DIR: join(install.dir, 'data'), ...opts.env }),
     metaStore: memoryStore(meta),
     manager: install.manager,
     runService,
@@ -177,7 +177,7 @@ interface AccessView {
   publicAccess: { open: boolean; waiting: number; checksum: string; access: { canGrant: boolean; endpoints: { table: string; methods: string[]; onUpdate?: string }[] } } | null;
 }
 interface SettingsView {
-  publicAccess?: { apiOn: boolean; granted: boolean; decides?: string };
+  publicAccess?: { apiOn: boolean; granted: boolean; missing: string[]; decides?: string };
 }
 
 describe('a folder app’s public access on a server with no config file to say it (an operator project)', { timeout: 120_000 }, () => {
@@ -202,7 +202,9 @@ describe('a folder app’s public access on a server with no config file to say 
     if (canBuildSides) expect((await config()).status).toBe(404);
 
     // The settings page is told a person decides here; the list is the server's own reading of the manifest.
-    expect((await server.get('/api/v1/apps/repairs/settings')).json<SettingsView>().publicAccess).toMatchObject({ granted: false, decides: 'person' });
+    expect((await server.get('/api/v1/apps/repairs/settings')).json<SettingsView>().publicAccess).toMatchObject({ granted: false, decides: 'person', missing: ['origins', 'proxy'] });
+    // Started without what serves it: not "registered", however the switch stands.
+    expect((await server.get('/api/v1/public-api')).json()).toMatchObject({ registered: false, missing: ['origins', 'proxy'], origins: [] });
     const shown = (await server.get('/api/v1/project/apps/repairs/public-access')).json<AccessView>();
     expect(shown).toMatchObject({ decides: 'person', publicAccess: { open: false, waiting: 1, access: { canGrant: true, endpoints: [{ table: 'items', methods: ['GET'], onUpdate: 'granted' }] } } });
 

@@ -202,6 +202,7 @@ export default defineConfig({
                 { label: 'Visitors and Tracking', link: '/guides/privacy/visitor-counting/' },
                 { label: 'Legal notes on counting visits', link: '/guides/privacy/legal-notes/' },
                 { label: 'Legal texts', link: '/guides/legal-texts/' },
+                { label: 'Points to check', link: '/guides/points-to-check/' },
               ],
             },
             {
@@ -279,6 +280,7 @@ export default defineConfig({
                 { label: 'People of a school: guardians, seats, codes, feeds and mail', link: '/guides/apps/school-people/' },
                 { label: 'Families, ages, and who may buy', link: '/guides/apps/families/' },
                 { label: 'Passes at the door', link: '/guides/apps/passes/' },
+                { label: 'A status page by private link', link: '/guides/apps/status-pages/' },
                 { label: 'Timed moves', link: '/guides/apps/timed-moves/' },
                 { label: 'Rows that post into a ledger', link: '/guides/apps/postings/' },
                 { label: 'Discounts, codes and refunds', link: '/guides/apps/discounts-and-codes/' },

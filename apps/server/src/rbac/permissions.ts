@@ -142,6 +142,10 @@ export const PERMISSIONS = {
   // Making texts and pictures with Adminium Studio's presets (`/api/v1/ai/studio/*`): a record's named columns and the
   // person's pictures leave the server, and each run spends the account's AI credits.
   aiMake: 'system:ai:make',
+  // The books: seeing what went to them, customers' names on an invoice included; and apart from it, matching,
+  // switching on, sending and leaving out. Connecting the bookkeeping service itself stays `manifestsManage`.
+  booksRead: 'system:books:read',
+  booksManage: 'system:books:manage',
 } as const;
 
 /**
@@ -324,6 +328,17 @@ export function appHoldsEnrolPermission(grantKey: string): string {
 }
 const APP_HOLDS_ENROL_REF_PREFIX = 'holds-enrol/';
 
+/**
+ * `answers:<grantKey>:note`: noting an answer a customer gave in person, by
+ * phone or in a message, to something one install's status page asks
+ * (`status/answer.ts`): the same record a press on the page makes, in the name
+ * of whoever noted it. Stored like the right above. Concrete only.
+ */
+export function appAnswersNotePermission(grantKey: string): string {
+  return `answers:${grantKey}:note`;
+}
+const APP_ANSWERS_NOTE_REF_PREFIX = 'answers-note/';
+
 /** The installs (by grant key) whose legal texts a set of grants lets this person write. */
 export function legalAppGrants(grants: Iterable<string>): string[] {
   const apps = new Set<string>();
@@ -353,6 +368,7 @@ export type ParsedGrant =
   | { kind: 'legal'; appKey: string; action: 'edit' }
   | { kind: 'memberships'; appKey: string; action: 'manage' }
   | { kind: 'holds'; appKey: string; action: 'enrol' }
+  | { kind: 'answers'; appKey: string; action: 'note' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction }
   | { kind: 'desk'; appKey: string; action: DeskAction };
@@ -371,6 +387,7 @@ export type ParsedPermission =
   | { kind: 'legal'; appKey: string; action: 'edit' }
   | { kind: 'memberships'; appKey: string; action: 'manage' }
   | { kind: 'holds'; appKey: string; action: 'enrol' }
+  | { kind: 'answers'; appKey: string; action: 'note' }
   | { kind: 'shipping'; appKey: string; action: ShippingAction }
   | { kind: 'texts'; appKey: string; action: TextAction }
   | { kind: 'desk'; appKey: string; action: DeskAction };
@@ -496,6 +513,13 @@ export function parseGrant(input: string): ParsedGrant | null {
     return { kind: 'holds', appKey, action: 'enrol' };
   }
 
+  if (kind === 'answers' && segments.length === 3) {
+    const [, appKey, action] = segments as [string, string, string];
+    // Concrete only: one install's customers, never "every app's".
+    if (!validSegment(appKey) || appKey.includes('*') || action !== 'note') return null;
+    return { kind: 'answers', appKey, action: 'note' };
+  }
+
   return null;
 }
 
@@ -584,6 +608,10 @@ export function grantMatches(grant: string, required: string): boolean {
     case 'holds': {
       const gh = g as Extract<ParsedGrant, { kind: 'holds' }>;
       return gh.appKey === r.appKey && gh.action === r.action;
+    }
+    case 'answers': {
+      const ga = g as Extract<ParsedGrant, { kind: 'answers' }>;
+      return ga.appKey === r.appKey && ga.action === r.action;
     }
     case 'texts': {
       const gt = g as Extract<ParsedGrant, { kind: 'texts' }>;
@@ -683,6 +711,8 @@ export function grantsFromMatrixRows(rows: readonly RolePermission[]): string[] 
         grants.push(appMembershipsPermission(row.resourceRef.slice(APP_MEMBERSHIPS_REF_PREFIX.length)));
       } else if (row.resourceRef.startsWith(APP_HOLDS_ENROL_REF_PREFIX)) {
         grants.push(appHoldsEnrolPermission(row.resourceRef.slice(APP_HOLDS_ENROL_REF_PREFIX.length)));
+      } else if (row.resourceRef.startsWith(APP_ANSWERS_NOTE_REF_PREFIX)) {
+        grants.push(appAnswersNotePermission(row.resourceRef.slice(APP_ANSWERS_NOTE_REF_PREFIX.length)));
       } else if (texts !== null) {
         grants.push(appTextsPermission(texts[2]!, texts[1] as TextAction));
       } else if (desk !== null) {
@@ -782,6 +812,10 @@ export function matrixRowsFromGrants(grants: readonly string[]): MatrixConversio
     }
     if (parsed.kind === 'holds') {
       appRefs.add(`${APP_HOLDS_ENROL_REF_PREFIX}${parsed.appKey}`);
+      continue;
+    }
+    if (parsed.kind === 'answers') {
+      appRefs.add(`${APP_ANSWERS_NOTE_REF_PREFIX}${parsed.appKey}`);
       continue;
     }
     if (parsed.kind === 'texts') {

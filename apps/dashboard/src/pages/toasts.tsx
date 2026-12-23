@@ -19,6 +19,7 @@ import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useS
 import { useToastQueue, type UseToastQueueReturn } from '@adminium/ui';
 
 import { undoMutation } from '../api/crud.js';
+import { ApiError } from '../app/api.js';
 import { t } from '../i18n/t.js';
 
 const ToastQueueContext = createContext<UseToastQueueReturn | null>(null);
@@ -89,33 +90,28 @@ export function useUndoToast(): (options: UndoToastOptions) => void {
 
   return useCallback(
     ({ title, undoToken, onUndone }: UndoToastOptions) => {
-      queue.push({
-        variant: 'success',
-        title,
-        ...(undoToken === null
-          ? {}
-          : {
-              action: {
-                label: t('common.undo', 'Undo'),
-                onAction: () => {
-                  undoMutation(undoToken)
-                    .then(() => {
-                      void queryClient.invalidateQueries({ queryKey: ['data'] });
-                      void queryClient.invalidateQueries({ queryKey: ['widget-data'] });
-                      onUndone?.();
-                      queue.push({ variant: 'info', title: t('undo.done', 'Change undone') });
-                    })
-                    .catch((error: unknown) => {
-                      queue.push({
-                        variant: 'error',
-                        title: t('undo.failed', 'Could not undo this change'),
-                        description: error instanceof Error ? error.message : undefined,
-                      });
-                    });
-                },
-              },
-            }),
+      const undo = (token: string) => ({
+        label: t('common.undo', 'Undo'),
+        onAction: () => {
+          undoMutation(token)
+            .then(() => {
+              void queryClient.invalidateQueries({ queryKey: ['data'] });
+              void queryClient.invalidateQueries({ queryKey: ['widget-data'] });
+              onUndone?.();
+              queue.push({ variant: 'info', title: t('undo.done', 'Change undone') });
+            })
+            .catch((error: unknown) => {
+              queue.push({
+                variant: 'error',
+                title: t('undo.failed', 'Could not undo this change'),
+                description: error instanceof Error ? error.message : undefined,
+                // Given up by the database at that moment: nothing was undone, and it can still be.
+                ...(error instanceof ApiError && error.code === 'WRITE_CONFLICT' ? { action: undo(token) } : {}),
+              });
+            });
+        },
       });
+      queue.push({ variant: 'success', title, ...(undoToken === null ? {} : { action: undo(undoToken) }) });
     },
     [queue, queryClient],
   );

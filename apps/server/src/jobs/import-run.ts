@@ -166,21 +166,19 @@ async function runImport(
    * back with its key, and nothing is told of a line that was not written.
    */
   const heard = deps.outbox !== undefined && (await deps.outbox.hearsCreates(row.connectionId, table.id));
-  /** A line's row and what is set aside for it, in one transaction. */
-  const inOne = <T>(run: (tdb: Kysely<SourceDatabase>) => Promise<T>): Promise<T> => (db as Kysely<SourceDatabase>).transaction().execute((trx) => run(trx as unknown as Kysely<SourceDatabase>));
   const told = async (stored: Row | undefined): Promise<void> => {
     if (!heard || stored === undefined || deps.outbox === undefined) return;
     const pk = Object.fromEntries(table.primaryKey.map((column) => [column, stored[column]]));
     await deps.outbox.onRecordEvent({ connectionId: row.connectionId, table, action: 'create', entity: { connectionId: row.connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: null, after: stored, origin: 'bulk', occurredAt: now() });
   };
   /** The stored row a file's row matches, among the rows the requester's update reaches. */
-  const matched = async (column: string, value: unknown): Promise<Row | undefined> => {
-    let query = (db as Kysely<SourceDatabase>).selectFrom(table.id).selectAll().where((eb) => eb(db.dynamic.ref(column), '=', value));
-    if (updateTest !== null) query = query.where(updateTest(db as Kysely<SourceDatabase>, table.name));
+  const matched = async (tdb: Kysely<SourceDatabase>, column: string, value: unknown): Promise<Row | undefined> => {
+    let query = tdb.selectFrom(table.id).selectAll().where((eb) => eb(tdb.dynamic.ref(column), '=', value));
+    if (updateTest !== null) query = query.where(updateTest(tdb, table.name));
     return (await query.limit(1).executeTakeFirst()) as Row | undefined;
   };
   /** Whether a row that an UPDATE wrote nothing of left the requester's reach meanwhile (an engine also counts nothing for a row that already held the values). */
-  const handedOn = async (column: string, value: unknown): Promise<boolean> => updateTest !== null && (await matched(column, value)) === undefined;
+  const handedOn = async (tdb: Kysely<SourceDatabase>, column: string, value: unknown): Promise<boolean> => updateTest !== null && (await matched(tdb, column, value)) === undefined;
   /** …and the same test in the UPDATE itself: a row handed on between the match and the write is not written. */
   // (Left out on MySQL for a table reached through a parent in the same table, which MySQL will not read inside its own UPDATE: there the match stands alone.)
   const within = rowRefinement(reach, db as Kysely<SourceDatabase>, table, 'update') as never;
@@ -235,8 +233,8 @@ async function runImport(
       }
       let written = false;
       try {
-        await db.transaction().execute(async (trx) => {
-          const tdb = trx as unknown as Kysely<SourceDatabase>;
+        // The rows and the parent totals they feed go in together: a stop, or a total that cannot be settled, leaves neither.
+        const insertChunk = async (tdb: Kysely<SourceDatabase>): Promise<void> => {
           // A copy that follows its parent, read again from the parent inside the chunk's transaction.
           for (const entry of good) entry.values = await writes.followed({ ...writeTarget, db: tdb }, tdb, entry.values);
           const keys = await insertRowsForKeys(
@@ -246,23 +244,19 @@ async function runImport(
             good.map((entry) => entry.values),
           );
           await writes.startsNew({ ...writeTarget, db: tdb }, keys);
+        };
+        await writes.inBatch(writeTarget, {
+          rows: good.map((entry) => ({ values: entry.values })),
+          context,
+          run: insertChunk,
+          written: () => [{ action: 'create', rows: good.map((entry) => ({ record: entry.values, before: null })) }],
         });
         written = true;
       } catch {
         // Isolate the offending row(s): replay the chunk row-by-row.
         for (const entry of good) await writeOne(entry.item);
       }
-      if (written) {
-        inserted += good.length;
-        // The parent totals these rows feed; no hook step ran to settle them.
-        // Outside the try: the chunk is committed, and a settle that fails
-        // must not replay it as new rows.
-        await writes.settle(
-          'create',
-          writeTarget,
-          good.map((entry) => ({ record: entry.values, before: null })),
-        );
-      }
+      if (written) inserted += good.length;
     }
     reportProgress();
   }
@@ -304,11 +298,21 @@ async function runImport(
         const existing = verdict.before;
         const matchValue = item.values[matchResolved.name];
         const match = { [matchResolved.name]: matchValue };
-        if ((await updateRows(db, dialect, table, verdict.values, match, within)) === 0 && (await handedOn(matchResolved.name, matchValue))) throw new NotFoundError('Record not found.');
+        const values = verdict.values;
+        const pk = Object.fromEntries(table.primaryKey.map((column) => [column, existing[column]]));
+        const changeRow = async (tdb: Kysely<SourceDatabase>): Promise<Row | undefined> => {
+          if ((await updateRows(tdb, dialect, table, values, match, within)) === 0 && (await handedOn(tdb, matchResolved.name, matchValue))) throw new NotFoundError('Record not found.');
+          return hooked.update ? await readForAfter(tdb, match) : undefined;
+        };
+        const stored = await writes.inBatch(writeTarget, {
+          rows: [{ pk, values }],
+          context,
+          run: changeRow,
+          // The whole row: the parent it fed before, when this update moves it to another.
+          written: (record) => [{ action: 'update', rows: [{ record: record ?? { ...existing, ...values, ...match }, before: existing }] }],
+        });
         updated += 1;
-        if (hooked.update) await afterImportWrite('update', match, existing);
-        // The whole row: the parent it fed before, when this update moves it to another.
-        else await writes.settle('update', writeTarget, [{ record: { ...existing, ...verdict.values, ...match }, before: existing }]);
+        if (stored !== undefined) await writes.afterEach('update', writeTarget, context, [{ record: stored, before: existing }], { settled: true });
         return;
       }
       // A row made from a template, through the create path that gives it the template's rows in the same write (`crud/from-template.ts`).
@@ -320,29 +324,43 @@ async function runImport(
         return;
       }
       if (hooked.create) {
-        const stored = await inOne(async (tdb) => {
-          const made = await insertRow(tdb, dialect, table, await writes.followed({ ...writeTarget, db: tdb }, tdb, verdict.values));
-          await writes.startsNew({ ...writeTarget, db: tdb }, [made]);
-          return made;
+        const values = verdict.values;
+        const stored = await writes.inBatch(writeTarget, {
+          rows: [{ values }],
+          context,
+          run: async (tdb) => {
+            const target = { ...writeTarget, db: tdb };
+            const written = await writes.followed(target, tdb, values);
+            const made = await insertRow(tdb, dialect, table, written);
+            await writes.startsNew(target, [made]);
+            return made;
+          },
+          written: (record) => [{ action: 'create', rows: [{ record, before: null }] }],
         });
         inserted += 1;
-        await writes.afterEach('create', writeTarget, context, [{ record: stored, before: null }]);
+        await writes.afterEach('create', writeTarget, context, [{ record: stored, before: null }], { settled: true });
         await told(stored);
         return;
       }
-      const { current, stored } = await inOne(async (tdb) => {
+      const values = verdict.values;
+      const insertOne = async (tdb: Kysely<SourceDatabase>): Promise<{ current: Row; made: Row | undefined }> => {
         const target = { ...writeTarget, db: tdb };
-        const followed = await writes.followed(target, tdb, verdict.values);
+        const current = await writes.followed(target, tdb, values);
         // Read back whole where an outbox is told of it; only its key otherwise.
-        const whole = heard ? await insertRow(tdb, dialect, table, followed) : undefined;
-        await writes.startsNew(target, whole === undefined ? await insertRowsForKeys(tdb, dialect, table, [followed]) : [whole]);
-        return { current: followed, stored: whole };
+        const made = heard ? await insertRow(tdb, dialect, table, current) : undefined;
+        await writes.startsNew(target, made === undefined ? await insertRowsForKeys(tdb, dialect, table, [current]) : [made]);
+        return { current, made };
+      };
+      const { made } = await writes.inBatch(writeTarget, {
+        rows: [{ values }],
+        context,
+        run: insertOne,
+        written: ({ current, made }) => [{ action: 'create', rows: [{ record: made ?? current, before: null }] }],
       });
       inserted += 1;
-      await writes.settle('create', writeTarget, [{ record: stored ?? current, before: null }]);
-      await told(stored);
+      await told(made);
     } catch (error) {
-      const message = toldOf(error);
+      const message = await toldOf(error);
       if (!skipInvalid) fail(`row ${item.rowNumber}: ${message}`);
       skipped += 1;
       const code =
@@ -351,19 +369,18 @@ async function runImport(
     }
   }
 
-  /** The totals and after hooks for an upserted row, reading it again only when either needs it. */
-  async function afterImportWrite(action: 'update', match: Row, before: Row): Promise<void> {
+  /** An upserted row as stored, read only when a total, a follower or an after hook needs it. */
+  async function readForAfter(tdb: Kysely<SourceDatabase>, match: Row): Promise<Row | undefined> {
     const rules = tableRulesFor(writeTarget);
     // Totals it feeds, or rows that follow it (its extras, when a stay's dates change).
     const settles = (rules?.rollupsInto?.length ?? 0) + (rules?.ownRollups?.length ?? 0) + (rules?.follows?.length ?? 0) > 0;
-    if (!settles && !(await writes.wants('after', action, writeTarget, context)) && !(await writes.mirrors(writeTarget))) return;
-    const record = (await (db as Kysely<SourceDatabase>)
+    if (!settles && !(await writes.wants('after', 'update', writeTarget, context)) && !(await writes.mirrors(writeTarget))) return undefined;
+    return (await tdb
       .selectFrom(table.id)
       .selectAll()
-      .where((eb) => eb(db.dynamic.ref(Object.keys(match)[0] as string), '=', Object.values(match)[0]))
+      .where((eb) => eb(tdb.dynamic.ref(Object.keys(match)[0] as string), '=', Object.values(match)[0]))
       .limit(1)
       .executeTakeFirst()) as Row | undefined;
-    if (record !== undefined) await writes.afterEach(action, writeTarget, context, [{ record, before }]);
   }
 
   async function handleRecord(record: string[]): Promise<void> {

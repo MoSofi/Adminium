@@ -65,7 +65,11 @@ import { OFF_LOOK, OperatorOffTip, useOwnCodeOff } from '../../app/ownCode.js';
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { PageActions } from '../../shell/PageActionsProvider.js';
 import { featureWords } from '../apps/addOnWords.js';
+import { MapsInstallCard } from '../apps/AppPartsCard.js';
+import { StatusPagesCard } from '../apps/StatusPagesCard.js';
 import { SampleDataCard } from '../apps/SampleData.js';
+import { PointsLine } from '../points/PointsLine.js';
+import { openPointsQuery } from '../points/pointsApi.js';
 import { AppsRoleTablesWiderCard } from '../apps/RoleTablesList.js';
 import { PublicWiderCard, publicWiderHold } from '../apps/PublicWiderCard.js';
 import { AddOnNeededDialog, type AddOnNeeded } from './AddOnNeededDialog.js';
@@ -247,11 +251,14 @@ function ConsentDialog({
   busy: boolean;
   onChoose: (connectionId: string) => void;
   onCancel: () => void;
-  onConfirm: (attachTo: string[], publicAccess: boolean) => void;
+  onConfirm: (attachTo: string[], publicAccess: boolean, maps: boolean | null) => void;
 }) {
   const [attachTo, setAttachTo] = useState<string[]>(hosts);
   // Never ticked for the person: opening something to the public is said, not assumed.
   const [allowPublic, setAllowPublic] = useState(false);
+  // Ticked unless they say otherwise, as an app's install asks it.
+  const [showMaps, setShowMaps] = useState(true);
+  const mapServer = useQueryClient().getQueryData(bootstrapQuery().queryKey)?.maps?.server;
   const plan = check?.plan ?? null;
   const blocked =
     plan === null ||
@@ -325,6 +332,8 @@ function ConsentDialog({
                   )}
                 </p>
               )}
+              {plan.installable && <StatusPagesCard pages={plan.personalStatusPages ?? []} />}
+              {plan.installable && plan.maps === true && <MapsInstallCard checked={showMaps} onChange={setShowMaps} server={mapServer} />}
               {plan.installable && <PublicAccessChoice access={check?.publicAccess} allowed={allowPublic} onAllowed={setAllowPublic} busy={busy} />}
             </>
           )}
@@ -355,7 +364,7 @@ function ConsentDialog({
         <Button variant="ghost" onClick={onCancel}>
           {t('studio:addOns.consent.cancel', 'Cancel')}
         </Button>
-        <Button disabled={busy || blocked} onClick={() => onConfirm(attachTo, allowPublic)}>
+        <Button disabled={busy || blocked} onClick={() => onConfirm(attachTo, allowPublic, plan?.maps === true ? showMaps : null)}>
           {t('studio:addOns.consent.confirm', 'Install')}
         </Button>
       </ModalFooter>
@@ -828,6 +837,8 @@ export function AddOnsPage() {
   });
   // Payments opens for either payments key; the button is offered to who it opens for.
   const { data: bootstrap } = useQuery(bootstrapQuery());
+  // An add-on's points reach every app beside it: the privacy action's alone.
+  const openPoints = useQuery({ ...openPointsQuery(), enabled: bootstrap !== undefined && holdsSystemAction(bootstrap, 'privacy.manage') }).data;
   const mayOpenPayments = bootstrap !== undefined && (holdsSystemAction(bootstrap, 'payments.manage') || holdsSystemAction(bootstrap, 'payments.view'));
   // The operator keeps uploads off: the upload card stays, and says so.
   const uploadsOff = useOwnCodeOff('packageUploads');
@@ -1390,6 +1401,8 @@ export function AddOnsPage() {
                     */}
                   <SettingsForm addOn={addOn} busy={busy} />
 
+                  <PointsLine points={openPoints?.find((one) => one.installId === addOn.installId)} />
+
                   {/* Its own example rows, where it ships some: added and removed here, as an app's are on its settings page. */}
                   <SampleDataCard appKey={addOn.key} kind="add-on" connectionName={null} />
 
@@ -1437,7 +1450,7 @@ export function AddOnsPage() {
           busy={busy}
           onChoose={(connectionId) => check(consent.entry, consent.choices, connectionId)}
           onCancel={() => setConsent(null)}
-          onConfirm={(attachTo, publicAccess) => {
+          onConfirm={(attachTo, publicAccess, maps) => {
             const { entry, chosen, check: agreed } = consent;
             setConsent(null);
             void run(() =>
@@ -1449,6 +1462,7 @@ export function AddOnsPage() {
                 // The plan the person just read: a database that moved since is said, not built on.
                 ...(agreed?.checksum === undefined ? {} : { planChecksum: agreed.checksum }),
                 ...(publicAccess ? { publicAccess: true } : {}),
+                ...(maps === null ? {} : { maps }),
               }),
             );
           }}

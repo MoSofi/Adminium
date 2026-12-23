@@ -23,7 +23,8 @@ A player sends no header, so a page asks for a link first:
 file the column of that row names, read as `GET /public/files` reads it. The reply's `data.path` is set as
 the player's source on the API's origin; it lasts the film's length and half an hour (three hours
 when its length is unknown), and is refused once the session ends, the key is revoked, the entry
-stops playing the column or the file leaves the row. A link the player is refused for (`410
+stops playing the column, the person may no longer read the row (a membership that ended, a row
+hidden; from 0.4.13) or the file leaves the row. A link the player is refused for (`410
 PUBLIC_MEDIA_EXPIRED`, `401 PUBLIC_MEDIA_SESSION_ENDED`) is asked for again, and played from the
 second it reached. The page keeps a person's place with `PUT /public/media/positions` every half
 minute or so, and reads it back with `GET /public/media/positions`. See

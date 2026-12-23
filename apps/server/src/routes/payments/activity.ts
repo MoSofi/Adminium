@@ -149,7 +149,21 @@ const rowView = z.object({
   refs: z.object({ attempt: z.string().nullable(), checkout: z.string().nullable(), payment: z.string().nullable(), refund: z.string().nullable() }),
   /** A refund: made in Adminium (`staff`), in the service's own dashboard (`provider`), or by a lost dispute (`dispute`). */
   refundSource: z.enum(REFUND_SOURCES).nullable(),
-  flag: z.object({ code: z.enum(ACTIVITY_FLAGS), reason: z.string().nullable(), message: z.string().nullable() }).nullable(),
+  flag: z
+    .object({
+      code: z.enum(ACTIVITY_FLAGS),
+      reason: z.string().nullable(),
+      message: z.string().nullable(),
+      /** A refund owed: how much, where that is less than was taken. */
+      owed: z.string().optional(),
+      /** A refund owed: why the payment service refused it, in its own words. */
+      said: z.string().optional(),
+      /** A refund owed: the moment it is due by law. */
+      due: z.number().optional(),
+      /** A refund owed that waits for the bank to decide a dispute: Adminium asks for it by itself then. */
+      waits: z.boolean().optional(),
+    })
+    .nullable(),
   check: z.object({ at: z.number(), by: z.string().nullable(), byName: z.string().nullable(), note: z.string().nullable() }).nullable(),
   /** An attempt that took money: what may still be refunded, and why nothing may now. Null on a refund row. */
   refund: z.object({ refundable: z.string(), refusal: z.object({ code: z.string(), message: z.string() }).nullable() }).nullable(),
@@ -162,17 +176,30 @@ const countReply = z.object({ data: z.object({ open: z.number() }) });
 
 const PAGE = 50;
 
+/** Whether the mark a payment had was cleared by what was done since (`flagRecorded`), and no person checked it: nothing is left to say. */
+const markCleared = (attempt: PaymentAttempt): boolean => attempt.problem === null && attempt.flaggedAt !== null && attempt.check !== null && attempt.check.by === null && attempt.check.note === null;
+
+/** What a payment marked "Refund owed" says of it. */
+const owedView = (problem: NonNullable<PaymentAttempt['problem']>) => ({
+  ...(problem.amount === undefined ? {} : { owed: problem.amount }),
+  ...(problem.reason === undefined ? {} : { said: problem.reason }),
+  ...(problem.due === undefined ? {} : { due: problem.due }),
+  ...(problem.waits === undefined ? {} : { waits: problem.waits }),
+});
+
 /** The flag an attempt carries, if any; `now` decides how long a payment has waited for the bank. */
 export function attemptFlag(attempt: PaymentAttempt, now: number = Date.now()): RowView['flag'] {
   const problem = attempt.problem;
-  if (attempt.dispute?.state === 'open') return { code: 'disputed', reason: null, message: null };
+  // A refund owed is said beside the dispute that holds it back.
+  if (attempt.dispute?.state === 'open') return { code: 'disputed', reason: null, message: null, ...(problem?.code === 'REFUND_OWED' && attempt.check === null ? owedView(problem) : {}) };
   if (problem?.code === 'MODE_MISMATCH') return { code: 'mode-mismatch', reason: problem.code, message: problem.message };
   if (attempt.flaggedAt !== null && attempt.state !== 'record_refused') {
+    if (markCleared(attempt)) return null;
     if (problem?.code === 'TWO_AT_ONCE') return { code: 'paid-twice', reason: problem.code, message: problem.message };
     // Written down, but the record would not move to its paid state: a person moves it, or refunds.
     if (problem?.code === 'STATUS_REFUSED') return { code: 'status-refused', reason: problem.code, message: problem.message };
     // Its record was cancelled by someone who may not refund (or with the app's switch off): a person gives it back.
-    if (problem?.code === 'REFUND_OWED') return { code: 'refund-owed', reason: problem.code, message: problem.message };
+    if (problem?.code === 'REFUND_OWED') return { code: 'refund-owed', reason: problem.code, message: problem.message, ...owedView(problem) };
     return { code: 'record-changed', reason: problem?.code ?? null, message: problem?.message ?? null };
   }
   if (attempt.state === 'processing' && now - attempt.createdAt > WAITING_LONG_MS) return { code: 'waiting-long', reason: null, message: null };
@@ -195,8 +222,8 @@ const TOOK_MONEY: ReadonlySet<AttemptState> = new Set(['succeeded', 'recording',
 function attemptRow(attempt: PaymentAttempt, names: Names, now: number): RowView {
   const paidWith = attempt.paidWith as { label?: string; method?: string } | null;
   const flag = attemptFlag(attempt, now);
-  // A check from before the dispute opened is not a look at the dispute.
-  const check = flag?.code === 'disputed' && attempt.check !== null && attempt.check.at < (attempt.dispute?.at ?? 0) ? null : checkView(attempt.check, names);
+  // A dispute is looked at for itself: a look at anything else is none at it.
+  const check = flag?.code === 'disputed' ? checkView(attempt.disputeCheck, names) : flag === null && markCleared(attempt) ? null : checkView(attempt.check, names);
   return {
     id: attempt.id,
     kind: 'attempt',

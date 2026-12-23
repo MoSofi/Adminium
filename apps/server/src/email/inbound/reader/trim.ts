@@ -176,7 +176,7 @@ export function trimReply(text: string): Trimmed {
     // The separator line Outlook draws above its block goes with it.
     let stop = end;
     while (stop > 0 && (lines[stop - 1]!.trim() === '' || /^[_\-=]{8,}$/u.test(lines[stop - 1]!.trim()))) stop -= 1;
-    return { reply: lines.slice(0, stop).join('\n').replace(/\s+$/u, ''), cut };
+    return { reply: lines.slice(0, stop).join('\n').trimEnd(), cut };
   };
 
   const marker = markerCut(lines);

@@ -10,6 +10,7 @@
 import { z } from 'zod';
 
 import { packageReviewDto } from '../add-ons/schema.js';
+import { publicApiMissing } from '../public-admin/schema.js';
 import { planReply } from '../schema-ddl/schema.js';
 
 /**
@@ -206,6 +207,10 @@ const addOnPlanWire = z.object({
   problems: z.array(z.object({ code: z.string(), message: z.string(), table: z.string(), column: z.string().optional() })),
   requiresSchemaChange: z.boolean(),
   warnings: z.array(z.string()).optional(),
+  /** Its status pages that show personal data to whoever holds a link. */
+  personalStatusPages: z.array(z.object({ page: z.string(), title: z.record(z.string(), z.string()), shows: z.array(z.object({ label: z.record(z.string(), z.string()), column: z.string() })) })).optional(),
+  /** Its pages show maps, and nobody has said yet whether this server shows them. */
+  maps: z.literal(true).optional(),
 });
 
 /**
@@ -623,6 +628,8 @@ export const appInstallPlanDto = z.object({
       }),
     )
     .optional(),
+  /** The status pages that show personal data to whoever holds a private link: each page's name, and what it shows, by its labels in every language. Absent when none does. */
+  personalStatusPages: z.array(z.object({ page: z.string(), title: z.record(z.string(), z.string()), shows: z.array(z.object({ label: z.record(z.string(), z.string()), column: z.string() })) })).optional(),
   /** The roles that would make the accountant's leave report (`leave:@:report`). Absent when none. */
   leaveReportGrants: z
     .array(
@@ -700,7 +707,7 @@ export const appInstallPlanDto = z.object({
         creatable: z.array(z.string()).optional(),
         /** What the app asks for and the role will not get, by name. */
         narrowed: z.object({ actions: z.array(z.string()), readable: z.array(z.string()).optional(), writable: z.array(z.string()).optional(), creatable: z.array(z.string()).optional() }).optional(),
-        /** Why the entry, or part of it, is left out: `not-offered` (the add-on gives the table to no app), `ceiling` (cut to what it gives), `ledger-table`, `unknown-column`, `unknown-table`. */
+        /** Why the entry, or part of it, is left out: `not-offered` (the add-on gives the table to no app), `ceiling` (cut to what it gives), `ledger-table`, `no-people` (the add-on does not say whose the table's rows are, or a column named holds no staff member), `unknown-column`, `unknown-table`. */
         skipped: z.string().optional(),
         /** The add-on is not on this server: what the app asks, before the add-on's own words cut it. */
         unchecked: z.literal(true).optional(),
@@ -1134,7 +1141,7 @@ export const installedAppReply = z.object({
             creatable: z.array(z.string()).optional(),
             /** What the app asked for and the role does not get, by name. */
             narrowed: z.object({ actions: z.array(z.string()), readable: z.array(z.string()).optional(), writable: z.array(z.string()).optional(), creatable: z.array(z.string()).optional() }).optional(),
-            skipped: z.enum(['unknown-table', 'unknown-column', 'ledger-table', 'not-offered', 'ceiling']).optional(),
+            skipped: z.enum(['unknown-table', 'unknown-column', 'no-people', 'ledger-table', 'not-offered', 'ceiling']).optional(),
           }),
         )
         .optional(),
@@ -1504,6 +1511,12 @@ export const appSettingsReply = z.object({
       apiOn: z.boolean(),
       granted: z.boolean(),
       /**
+       * What this server's environment lacks for its own pages to call the
+       * public API, each a setting and a restart: with any, the switch alone
+       * serves nothing. As `GET /public-api` answers it.
+       */
+      missing: z.array(publicApiMissing),
+      /**
        * For an app of the project folder: who allows its public access on
        * this server. `person`: someone who may manage API keys, on this page
        * (`/project/apps/{key}/public-access`). `config`: `adminium.config.ts`,
@@ -1605,6 +1618,8 @@ export const sampleRemovePlanReply = z.object({
     z.object({ ref: z.string(), label: z.string().nullable(), title: z.string().nullable(), columns: z.array(z.string()) }),
   ),
   total: z.number(),
+  /** Adminium is still writing rows of this sample: what would be kept, and what was changed, cannot be told yet, so none is listed. */
+  moving: z.boolean(),
 });
 
 export const sampleRemoveBody = z.object({ keepChanged: z.boolean().default(true) }).strict();
@@ -1613,6 +1628,8 @@ export const sampleRemoveReply = z.object({
   removed: z.number(),
   kept: z.number(),
   byTable: z.record(z.string(), z.number()),
+  /** Adminium was still writing rows of this sample: what is left goes by itself, once it has finished. */
+  later: z.boolean(),
 });
 
 /** An update's receipt (48 G8-D6). */

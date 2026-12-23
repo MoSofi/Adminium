@@ -143,7 +143,7 @@ function RehearsalBand({ canManage }: { canManage: boolean }): ReactNode {
       role="status"
       data-testid="payments-rehearsal-band"
       title={t('studio:payments.rehearsal.title', 'TEST · Rehearsal on until {time}', { time: new Date(until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })}
-      body={t('studio:payments.rehearsal.body', 'Orders you make in your apps are sample data, and you pay for them with test payments. Their e-mails come to you. Remove sample data takes them all away.')}
+      body={t('studio:payments.rehearsal.body', 'Orders you make in your apps are sample data, and you pay for them with test payments. Their e-mails come to you. Remove sample data takes them away, but keeps those you typed on a staff screen and did not pay for, unless you choose otherwise there.')}
       action={
         <Button size="sm" variant="secondary" disabled={stop.isPending} onClick={() => stop.mutate()} data-testid="payments-rehearsal-stop">
           {t('studio:payments.rehearsal.stop', 'Stop rehearsing')}

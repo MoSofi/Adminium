@@ -13,6 +13,7 @@ import { paymentAttemptsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { cancelAtEnd, cancelTakesAt } from '../src/memberships/actions.js';
+import { givePauseFeeBack } from '../src/memberships/give-back.js';
 import { askPause, endPause, mayPause, pauseFeePaid, pauseTerms, payPause } from '../src/memberships/pauses.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
 import { planOf } from '../src/memberships/plans.js';
@@ -263,7 +264,11 @@ for (const engine of META_ENGINES) {
       await w.run();
       expect(await end(one.id)).toEqual({ ok: true });
       expect(await told()).toHaveLength(2);
+      // A try-out's fee: told as a test.
+      expect((await told()).join('\n')).toMatch(/test payment.*no money is owed/i);
+      expect(await givePauseFeeBack(refusing, { ...(await w.get(one.id)), mode: 'live' }, { id: 'mpa_by_hand', fee: '5.00', currency: 'EUR' }, null)).toBe('owed');
       expect((await told()).join('\n')).toMatch(/taken by hand/i);
+      await w.meta.db.deleteFrom('adminium_notifications').where('body', 'like', '%taken by hand%').execute();
       // One the service gives back is told to nobody.
       refunds.length = 0;
       await w.meta.db.updateTable('adminium_membership_pauses').set({ createdAt: 0 }).where('membershipId', '=', one.id).execute();
@@ -424,6 +429,38 @@ for (const engine of META_ENGINES) {
       const ending = await w.joined({ legal: AT_ONCE, plan: plan(), customerKey: '2', way: 'provider' });
       await cancelAtEnd(w.deps(), w.mapping, ending, ending.paidThrough);
       expect(await mayPause(w.deps(), w.mapping, await w.get(ending.id), plan())).toMatchObject({ code: 'NOT_NOW' });
+    });
+
+    it('dropped, and the server stopped before its fee was seen to: a person is told, once, and nothing is sent', async () => {
+      await open({ pause_fee: '5.00' });
+      const mara = await usersRepo(w.meta).create({ email: `drop-${w.connectionId.toLowerCase()}@adminium.test`, name: 'Mara', status: 'active' });
+      await rolesRepo(w.meta).assignToUser(mara.id, (await rolesRepo(w.meta).findBySlug('super-admin'))!.id);
+      const told = async () => (await w.meta.db.selectFrom('adminium_notifications').selectAll().where('userId', '=', mara.id).execute()).length;
+      refunds.length = 0;
+      const one = await joined();
+      await pause(one.id);
+      const paid = await w.attempt('pauses', String(w.rows.get('pauses')![0]!['id']), '5.00');
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', recordedAt: w.clock.now, takenAmount: '5.00', takenCurrency: 'EUR' }).where('id', '=', paid).execute();
+      expect(await pauseFeePaid(withRefund(), paid)).toBe('booked');
+      const [booked] = await w.repo().pausesOf(one.id);
+      expect(await w.repo().movePause(booked!.id, ['booked'], { state: 'dropped' }, w.clock.now)).toBe(true);
+      const { runMembershipsDaily } = await import('../src/memberships/daily.js');
+      const problem = async () => (await paymentAttemptsRepo(w.meta).byId(paid))!.problem;
+      // Another server may be at it right now.
+      await runMembershipsDaily(withRefund(), w.connectionId);
+      expect(await problem()).toBeNull();
+      for (let n = 0; n < 3; n += 1) {
+        w.clock.now += 2 * 3_600_000;
+        await runMembershipsDaily(withRefund(), w.connectionId);
+      }
+      expect(await problem()).toMatchObject({ code: 'REFUND_OWED', amount: '5.00', message: expect.not.stringContaining('did not give') });
+      expect([refunds, await told()]).toEqual([[], 1]);
+      // Paid by hand and ticked off: nothing more is said of it.
+      w.clock.now += 3_600_000;
+      expect(await paymentAttemptsRepo(w.meta).check(paid, mara.id, 'paid by transfer', w.clock.now)).toBe(true);
+      w.clock.now += 3_600_000;
+      await runMembershipsDaily(withRefund(), w.connectionId);
+      expect([refunds, await told()]).toEqual([[], 1]);
     });
 
     it('ended by staff, or cancelled before it begins, is closed, and its fee given back', async () => {

@@ -38,6 +38,7 @@ A manifest cannot know the real table names or page ids, so it grants through pl
 | `privacy:@:people` | Find, download and erase a person's data, on the dashboard's privacy page (`/studio/privacy?tab=person`). See below. Needs Adminium 0.3.47. |
 | `legal:@:edit` | Write and publish this install's own [legal texts](https://docs.adminium.dev/reference/manifest/#legal-texts) and its business identity, in Admin → Legal texts (`/studio/legal`); never another install's, and never the server's own set, which needs the privacy settings permission. Only an app's role, and only in an app with a `legal` block. The install check names each role that holds it, and an update that gives it to a role asks first. Needs Adminium 0.3.86. |
 | `holds:@:enrol` | Make the rows a public entry's [`holds`](https://docs.adminium.dev/guides/apps/course-gates/#enrolling-the-source-door) reads (an enrolment, a credit, an accepted application, a class place), and move the columns it reads, from the dashboard, a bulk edit, an undo or an import. Without it such a write answers `403`. Only an app's role, and only in an app with an entry that holds by `rows`. Needs Adminium 0.4.0-rc.16. |
+| `answers:@:note` | Note an answer a customer gave in person to something a [status page](https://docs.adminium.dev/reference/manifest/#answers) asks. The role also reads all of that page and may change its row. Only an app's role, and only in an app with a page that has `answers`. Needs Adminium 0.4.13. |
 
 `privacy:@:people` is given as the console key `system:privacy:people`: the role may search what
 the app keeps about one e-mail address, download it for the person, and erase them, past every
@@ -75,7 +76,3 @@ It is taken back when that stops, and given again when the add-on is back. An ow
 it away from the role keeps it away. The install's check refuses an id the add-on has neither as
 a page nor as a panel. A record panel also needs the role's grant on the panel's table (its
 `tables` entry) and on the record's own table.
-
-`read_pii` shows the table's personal columns in clear. Without it they read as `null`, listed in
-the row's `_masked`. A lookup into another table needs `read_pii` on that other table. See
-[Personal data](https://docs.adminium.dev/guides/apps/roles-and-staff-access/#personal-data).

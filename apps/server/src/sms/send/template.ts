@@ -16,8 +16,12 @@
  *    (a shop called `Wren.shop`);
  *  - a placeholder named for a number (`phone`, `reference`, `total`) may hold
  *    a long run of digits. A date or a time never counts as one.
+ *
+ * One link does travel: `{{status_link}}`, which opens one read-only page
+ * that shows no personal data. It is given apart from the values, by the
+ * sender that made it, so a column of that name never fills it.
  */
-import { asksForYes, checkTextTemplate, placeholdersIn, readsCredential, type TextTemplateVerdict } from '@adminium/manifest';
+import { asksForYes, checkTextTemplate, placeholdersIn, readsCredential, STATUS_LINK_VARIABLE, type TextTemplateVerdict } from '@adminium/manifest';
 
 import type { TextComposeRefusal } from './types.js';
 
@@ -45,6 +49,8 @@ const BUSINESS_NAMES: ReadonlySet<string> = new Set(['business', 'businessName',
 /** A placeholder named for a number: its last part, in snake or camel case. */
 const NUMBER_NAME = /(?:^|[_-])(?:phone|mobile|tel|telephone|number|no|nr|num|id|ref|reference|amount|total|price|sum|balance|cost)$|[a-z0-9](?:Phone|Mobile|Tel|Telephone|Number|No|Nr|Num|Id|Ref|Reference|Amount|Total|Price|Sum|Balance|Cost)$/;
 const BRACES = /\{\{|\}\}/;
+/** A status link as the engine makes one, over https. */
+const STATUS_LINK = /^https:\/\/[^\s/#?]+\/x\/status#[A-Za-z0-9_-]{32}$/;
 
 /** Whether a filled value could be tapped as a link, an address or a number to call. */
 export function valueReachesOut(name: string, value: string): boolean {
@@ -62,10 +68,16 @@ function cleanValue(raw: string): string {
 export type FillResult = { ok: true; body: string } | { ok: false; reason: TextComposeRefusal };
 
 /** The template with every placeholder written out once, or why it cannot be. */
-export function fillText(template: string, values: Readonly<Record<string, string>>): FillResult {
+export function fillText(template: string, values: Readonly<Record<string, string>>, statusLink?: string): FillResult {
   let body = '';
   let cursor = 0;
   for (const placeholder of placeholdersIn(template)) {
+    if (placeholder.name === STATUS_LINK_VARIABLE) {
+      if (statusLink === undefined || !STATUS_LINK.test(statusLink)) return { ok: false, reason: 'unfilled-placeholder' };
+      body += template.slice(cursor, placeholder.at) + statusLink;
+      cursor = placeholder.at + placeholder.whole.length;
+      continue;
+    }
     const held = Object.hasOwn(values, placeholder.name) ? values[placeholder.name] : undefined;
     const raw = typeof held === 'string' && held.trim() !== '' ? held : placeholder.backup;
     if (raw === undefined) return { ok: false, reason: 'unfilled-placeholder' };

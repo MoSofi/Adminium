@@ -1,6 +1,6 @@
 {
   "name": "@adminium/app-kit",
-  "version": "0.4.10",
+  "version": "0.4.12",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -10,7 +10,7 @@
   "homepage": "https://adminium.dev",
   "bugs": "https://github.com/MoSofi/Adminium/issues",
   "type": "module",
-  "description": "The plumbing every Adminium app shares: the staff session and connection, URL sync, the dashboard embed, the Vite plugin, the demo card contract, the words helpers, test helpers and the release commands",
+  "description": "The plumbing every Adminium app shares: the staff session and connection, URL sync, the dashboard embed, the offline queue, the Vite plugin, the demo card contract, the words helpers, test helpers and the release commands",
   "exports": {
     "./staff": {
       "types": "./dist/staff/index.d.ts",
@@ -23,6 +23,10 @@
     "./embed": {
       "types": "./dist/embed.d.ts",
       "default": "./dist/embed.js"
+    },
+    "./offline": {
+      "types": "./dist/offline.d.ts",
+      "default": "./dist/offline.js"
     },
     "./vite": {
       "types": "./dist/vite/index.d.ts",

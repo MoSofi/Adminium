@@ -10,7 +10,7 @@
  *  - The add-on is asked once, and the answer is never kept: a staff screen
  *    is told the figure as it is. When it cannot answer the screen is told so
  *    (409), never "in stock".
- *  - A caller who also reads the add-on's stock tables is given the figure
+ *  - A caller who also reads the add-on's stock tables whole is given the figure
  *    behind the word — the exact count, the batch, its expiry, the line that
  *    runs out first. Any other caller is given what a customer is.
  *  - Where the rows are also limited a day (a dish's portions), the smaller
@@ -19,7 +19,7 @@
 import { installReachOf } from '../../installs/reach.js';
 import { installsOf, resolveInstall, selectorOf } from '../../installs/resolve.js';
 import { rowTestOf } from '../../crud/row-limit-context.js';
-import { rowsForRequest } from '../../crud/row-reach-request.js';
+import { rowsForRequest, wholeTableReader } from '../../crud/row-reach-request.js';
 import { reachedKeys } from '../../crud/row-writes.js';
 import { ledgersOf, wordsOf, type Manifest } from '@adminium/manifest';
 import { connectionTenantConfig, type MetaDb } from '@adminium/meta';
@@ -177,11 +177,13 @@ export function wordsRoutes(deps: WordsRoutesDeps): FastifyPluginAsyncZod {
         }
         const joined = lines.map((line) => joinPortions(line, leftToday.get(line.id)));
 
-        // The figure behind the word is for a caller who reads the rows it is a column of.
+        // The figure behind the word is for a caller who reads the rows it is a column of, all of them: one held to
+        // some of the rows is told what a customer is.
+        const reads = wholeTableReader(meta, request);
         let full = action !== undefined && ledger !== null;
         for (const lock of action?.locks ?? []) {
           const stock = ledger?.table(lock.table) ?? null;
-          if (stock === null || !(await request.can(`table:${connectionId}:${stock.id}:read`))) full = false;
+          if (stock === null || !(await reads(connectionId, stock.id))) full = false;
         }
         const settings = ledger === null || words.showLeftBelow === undefined ? {} : await ledgerSettings(ledger, db);
         return {

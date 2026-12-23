@@ -17,7 +17,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n, useT } from '@adminium/i18n/react';
-import { CalendarPlus, CalendarX2, Check, CircleSlash, EyeOff, Link2Off, RotateCcw, ShieldAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { BookOpenCheck, CalendarPlus, CalendarX2, Check, CircleSlash, Eye, EyeOff, FilePlus2, Link2Off, RotateCcw, ShieldAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
 
 import type { XBusiness } from '../api.js';
 import { Icon, MailLink } from '../FormBody.js';
@@ -190,7 +190,8 @@ function Start({ opened, t, heading, leaving, onConnect }: { opened: ConnectOpen
   const reconnect = opened.purpose === 'reconnect';
   const names = opened.providers.map(providerWord);
   const account = names.length === 1 ? names[0]! : t('xConnect:yourAccount', 'calendar');
-  const title =
+  const books = opened.about === 'books';
+  const calendarTitle =
     sender === null
       ? reconnect
         ? t('xConnect:titleReconnect', 'Reconnect your calendar to {business}', { business: opened.business })
@@ -198,6 +199,7 @@ function Start({ opened, t, heading, leaving, onConnect }: { opened: ConnectOpen
       : reconnect
         ? t('xConnect:titleReconnectBy', '{sender} asked you to reconnect your calendar to {business}', { sender, business: opened.business })
         : t('xConnect:titleBy', '{sender} asked you to connect your calendar to {business}', { sender, business: opened.business });
+  const title = books ? booksTitle(t, opened.business, sender, reconnect) : calendarTitle;
   return (
     <>
       <div className="x-connect-head">
@@ -211,15 +213,21 @@ function Start({ opened, t, heading, leaving, onConnect }: { opened: ConnectOpen
           {t('xConnect:willHeading', 'What it will and won’t do')}
         </h2>
         <ul className="x-connect-lines">
-          <Line of={CalendarPlus} tone="pos">
-            {t('xConnect:will1', 'Your {business} bookings appear in a calendar called {calendar} in your {account} account, and move or disappear when a booking changes.', { business: opened.business, calendar: opened.calendar ?? opened.business, account })}
-          </Line>
-          <Line of={CalendarX2} tone="pos">
-            {t('xConnect:will2', 'When you’re busy in your own calendar, you can’t be booked then. The desk sees a grey Busy block, never what it is.')}
-          </Line>
-          <Line of={EyeOff} tone="muted">
-            {t('xConnect:will3', 'Only “busy” is read — never what an event is called.')}
-          </Line>
+          {books ? (
+            <BooksLines t={t} business={opened.business} account={names[0]!} />
+          ) : (
+            <>
+              <Line of={CalendarPlus} tone="pos">
+                {t('xConnect:will1', 'Your {business} bookings appear in a calendar called {calendar} in your {account} account, and move or disappear when a booking changes.', { business: opened.business, calendar: opened.calendar ?? opened.business, account })}
+              </Line>
+              <Line of={CalendarX2} tone="pos">
+                {t('xConnect:will2', 'When you’re busy in your own calendar, you can’t be booked then. The desk sees a grey Busy block, never what it is.')}
+              </Line>
+              <Line of={EyeOff} tone="muted">
+                {t('xConnect:will3', 'Only “busy” is read — never what an event is called.')}
+              </Line>
+            </>
+          )}
         </ul>
       </section>
       <div className="x-connect-buttons">
@@ -246,8 +254,32 @@ function Start({ opened, t, heading, leaving, onConnect }: { opened: ConnectOpen
   );
 }
 
+function booksTitle(t: T, business: string, sender: string | null, reconnect: boolean): string {
+  if (sender === null) return reconnect ? t('xConnect:books.titleReconnect', 'Sign in again for the books of {business}', { business }) : t('xConnect:books.title', 'Connect the books of {business}', { business });
+  return reconnect
+    ? t('xConnect:books.titleReconnectBy', '{sender} asked you to sign in again for the books of {business}', { sender, business })
+    : t('xConnect:books.titleBy', '{sender} asked you to connect the books of {business}', { sender, business });
+}
+
+function BooksLines({ t, business, account }: { t: T; business: string; account: string }): ReactNode {
+  return (
+    <>
+      <Line of={BookOpenCheck} tone="pos">
+        {t('xConnect:books.will1', 'Invoices and daily takings of {business} can go to your {account} account. Nothing is sent until someone at {business} turns it on.', { business, account })}
+      </Line>
+      <Line of={FilePlus2} tone="pos">
+        {t('xConnect:books.will2', 'New entries are only ever added. Nothing that is in your books is changed or deleted.')}
+      </Line>
+      <Line of={Eye} tone="muted">
+        {t('xConnect:books.will3', 'Your companies, accounts and tax rates are read, and entries are looked up by their number.')}
+      </Line>
+    </>
+  );
+}
+
 function Ending({ view, opened, provider, sender, t, heading, onAgain }: { view: Exclude<View, { kind: 'loading' | 'start' }>; opened: ConnectOpened | null; provider: string | null; sender: string | null; t: T; heading: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }): ReactNode {
   const business = opened?.business ?? '';
+  const books = opened?.about === 'books';
   const who = provider ?? t('xConnect:theProvider', 'the provider');
   const ask = sender ?? t('xConnect:whoSent', 'whoever sent it');
   const retry = (
@@ -266,8 +298,9 @@ function Ending({ view, opened, provider, sender, t, heading, onAgain }: { view:
     case 'done':
       tone = 'positive';
       icon = Check;
-      title = t('xConnect:doneTitle', 'Done — your {business} bookings will appear in a calendar called {calendar}.', { business, calendar: opened?.calendar ?? business });
+      title = books ? t('xConnect:books.doneTitle', 'Done — {business} is connected to {provider}.', { business, provider: who }) : t('xConnect:doneTitle', 'Done — your {business} bookings will appear in a calendar called {calendar}.', { business, calendar: opened?.calendar ?? business });
       paras = [
+        ...(books ? [t('xConnect:books.doneNext', 'Go back to {business} and choose the company. Nothing is sent before that.', { business })] : []),
         view.address === null ? t('xConnect:doneClose', 'You can close this page.') : t('xConnect:doneAs', 'Connected as {address}. You can close this page.', { address: '⁨' + view.address + '⁩' }),
         ...(view.addressDiffers ? [t('xConnect:doneDiffers', 'That isn’t the address {business} has for you, so they have been told. If it’s the wrong account, ask {who} for a new link.', { business, who: ask })] : []),
         t('xConnect:doneLater', 'To disconnect later, ask {who}, or remove {business}’s access in your {provider} account.', { who: ask, business, provider: who }),
@@ -276,7 +309,7 @@ function Ending({ view, opened, provider, sender, t, heading, onAgain }: { view:
     case 'denied':
       title = t('xConnect:nothingTitle', 'Nothing was connected');
       paras = [
-        t('xConnect:deniedBody', 'You didn’t allow access on {provider}’s page, so your calendar is unchanged and {business} can’t see it.', { provider: who, business }),
+        books ? t('xConnect:books.denied', 'You didn’t allow access on {provider}’s page, so nothing was connected and your books are unchanged.', { provider: who }) : t('xConnect:deniedBody', 'You didn’t allow access on {provider}’s page, so your calendar is unchanged and {business} can’t see it.', { provider: who, business }),
         // Microsoft's "Need admin approval" page may answer as a plain refusal.
         ...(provider === 'Microsoft' ? [t('xConnect:adminWhat', 'Ask your admin to open Microsoft Entra, go to App registrations → this app → API permissions, and press “Grant admin consent”. Then open this link again.')] : []),
       ];
@@ -286,7 +319,7 @@ function Ending({ view, opened, provider, sender, t, heading, onAgain }: { view:
       tone = 'warning';
       icon = TriangleAlert;
       title = t('xConnect:partialTitle', 'One box was left unticked');
-      paras = [t('xConnect:partialBody', '{business} needs every box on {provider}’s page, or your bookings or busy times would silently go missing. Nothing was connected.', { business, provider: who })];
+      paras = [books ? t('xConnect:books.partial', '{business} needs every box on {provider}’s page, or entries would silently go missing. Nothing was connected.', { business, provider: who }) : t('xConnect:partialBody', '{business} needs every box on {provider}’s page, or your bookings or busy times would silently go missing. Nothing was connected.', { business, provider: who })];
       action = retry;
       break;
     case 'different-account':
@@ -300,7 +333,7 @@ function Ending({ view, opened, provider, sender, t, heading, onAgain }: { view:
       tone = 'warning';
       icon = TriangleAlert;
       title = t('xConnect:otherTitle', 'You’re already connected another way');
-      paras = [t('xConnect:otherBody', 'One calendar is connected for you already. Ask {who} to disconnect it first.', { who: ask })];
+      paras = [books ? t('xConnect:books.other', 'Another account is connected here already. Ask {who} to disconnect it first.', { who: ask }) : t('xConnect:otherBody', 'One calendar is connected for you already. Ask {who} to disconnect it first.', { who: ask })];
       break;
     case 'needs-admin':
       tone = 'warning';
@@ -344,7 +377,7 @@ function Ending({ view, opened, provider, sender, t, heading, onAgain }: { view:
       );
       break;
     case 'nothing':
-      paras = [t('xConnect:nothingBody', 'That sign-in couldn’t be finished, so your calendar is unchanged. Try again from this page.')];
+      paras = [books ? t('xConnect:books.nothing', 'That sign-in couldn’t be finished, so nothing was connected. Try again from this page.') : t('xConnect:nothingBody', 'That sign-in couldn’t be finished, so your calendar is unchanged. Try again from this page.')];
       action = opened === null ? null : retry;
       break;
   }

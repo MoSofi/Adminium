@@ -66,7 +66,7 @@ import { writeStores } from '../crud/write-stores.js';
 import { AppError, ForbiddenError, ValidationFailedError } from '../errors.js';
 import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
 import { assertImportCreatable, assertMovedFrom, assertWithinLimit, changesRow, createLimitOf, updateLimitOf, type MergedLimit } from '../rbac/update-limits.js';
-import { scrubRefusal } from '../routes/data/refusal-scrub.js';
+import { tellRefusal } from '../routes/data/refusal-scrub.js';
 import { coerceCell } from './coerce.js';
 import { loadSnapshotView } from './snapshot-view.js';
 
@@ -181,7 +181,7 @@ export interface ImportJudge {
   /** Whether new lines are checked a chunk at a time and written in one INSERT. */
   fast: boolean;
   /** A refusal's words, as the requester may read them. */
-  told: (error: unknown) => string;
+  told: (error: unknown) => Promise<string>;
   /** The mapping, resolved against the file's header. */
   mapping: (header: readonly string[]) => MappedColumn[];
   /** One record of the file read as its mapped columns' types. */
@@ -415,6 +415,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
   const match = matchColumn === null ? null : view.column(table, matchColumn);
   // As the person who asked reads the table, again now: a role narrowed since the import was made is held to it.
   let readView: SnapshotView | null = null;
+  let reads: (tableId: string) => boolean = () => false;
   /*
    * WHOSE ROWS. The import writes as the person who asked for it, as their
    * roles stand now: somebody held to some rows of the table (`crud/row-
@@ -447,6 +448,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
     // …and an update taken away ends its changing of rows.
     assertUpsertUpdates(permissionSetAllows(permissions, `table:${row.connectionId}:${table.id}:update`), mode, row.connectionId, table.id);
     readView = readViewOf(view, permissions);
+    reads = (tableId) => permissionSetAllows(permissions, `table:${row.connectionId}:${tableId}:read`);
     const canReadPii = unmaskAllows(permissions, row.connectionId, table.id);
     assertImportReadable(readView, table.id, row.mapping.columns, matchColumn, updateLimitOf(permissions, row.connectionId, table.id)?.writable ?? null, canReadPii);
     assertImportCreatable(createLimitOf(permissions, row.connectionId, table.id), table.id, row.mapping.columns);
@@ -507,18 +509,18 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
   };
 
   /**
-   * A refused row's words, as the person who asked may read them: a role that
-   * reads the table only in part is told a refusal as the data routes tell it
-   * (no value of a column it may not read), and the database's own words
-   * (which may quote a stored value) not at all.
+   * A refused row's words, as the person who asked may read them: a refusal
+   * as the data routes tell it (no value of a column or another row they may
+   * not read), and to a role that reads the table only in part the database's
+   * own words (which may quote a stored value) not at all.
    */
-  const told = (error: unknown): string => {
+  const told = async (error: unknown): Promise<string> => {
+    if (readView !== null && error instanceof AppError) return (await tellRefusal(error, { view: readView, reads, rows: reach, db }, readView.table(table.id))).message;
     if (readView === null || !readView.readLimited) return error instanceof Error ? error.message : String(error);
-    if (!(error instanceof AppError)) return 'the database refused the row';
-    return (scrubRefusal(error, readView, readView.table(table.id)) as AppError).message;
+    return 'the database refused the row';
   };
   /** A line something threw for: a hook's no, a hook that broke, a column the line may not change (`column.changes`), or anything else as the database's. */
-  const thrown = (error: unknown): LineVerdict => {
+  const thrown = async (error: unknown): Promise<LineVerdict> => {
     // Said by the column and the guard, and naming no stored value: the line's own refusal, as a limit's is.
     if (error instanceof AppError && error.code === 'COLUMN_FORBIDDEN' && GUARD_REASONS.has(String((error.details as { reason?: unknown } | undefined)?.reason))) {
       return { status: 'refused', code: 'COLUMN_FORBIDDEN', column: String((error.details as { column?: unknown } | undefined)?.column ?? ''), message: error.message };
@@ -527,7 +529,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
       status: 'refused',
       code: error instanceof HookRejectedError ? 'REJECTED' : error instanceof HookFailedError ? 'HOOK_FAILED' : 'DB_ERROR',
       column: '',
-      message: told(error),
+      message: await told(error),
     };
   };
 
@@ -738,7 +740,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
       if (out[index] !== undefined) continue;
       if (madeEarlier(index)) continue; // an earlier line of this file made its row: judged below
       const at = found[index];
-      if (at?.kind === 'failed') out[index] = thrown(at.error);
+      if (at?.kind === 'failed') out[index] = await thrown(at.error);
       else if (at?.kind === 'unreached') out[index] = { status: 'refused', code: 'ALREADY_EXISTS', column: match?.name ?? '', message: ALREADY_EXISTS_MESSAGE };
       else if (at?.kind === 'reached') out[index] = await hereOf(item, at.row, undefined, opts);
       else if (clash.has(index)) out[index] = keyTaken();
@@ -750,7 +752,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
             out[index] = prepared === undefined || prepared.issues !== null ? refusedBy(prepared?.issues ?? null) : ((await judgedAgain(prepared.values, item.values, null)) ?? { status: 'new', values: prepared.values });
           } else unchecked.push(index);
         } catch (error) {
-          out[index] = thrown(error);
+          out[index] = await thrown(error);
         }
       }
     }
@@ -780,7 +782,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
         try {
           await check([index]);
         } catch (error) {
-          out[index] = thrown(error);
+          out[index] = await thrown(error);
         }
       }
     }
@@ -817,7 +819,7 @@ export async function openImportJudge(deps: ImportJudgeDeps, row: DataImport, ac
         if (match !== null && opts.earlier !== undefined && value !== undefined && value !== null) opts.earlier.set(matchKey(value), { line: item.rowNumber, values: (out[index] as { values: Row }).values });
       }
     }
-    return out.map((verdict, index) => verdict ?? thrown(new Error(`row ${items[index]!.rowNumber} was not judged`)));
+    return Promise.all(out.map((verdict, index) => verdict ?? thrown(new Error(`row ${items[index]!.rowNumber} was not judged`))));
   };
 
   // A line a column's guard may refuse (`column.changes`) is judged on its own: one refusal stops that line, not the file.

@@ -141,7 +141,21 @@ export default {
       "mode": "Paid at {provider} in the other mode, not believed: {label}",
       "twice": "Paid twice at {provider}: {label}",
       "missing": "Its recorded payment is no longer there: {label}",
-      "refundedThere": "Refunded in the {provider} dashboard: {amount} on {label}. Recorded."
+      "refundOwed": "{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.",
+      "refundOwedTest": "The refund of {amount} for {label} was not made. It is a test payment: no money is owed.",
+      "refundedThere": "Refunded in the {provider} dashboard: {amount} on {label}. Recorded.",
+      "refundOwedBy": "{amount} is owed back for {label} by {date}, and nothing sends it by itself. Refund it, or pay it another way.",
+      "owedDisputed": "{amount} is owed back for {label}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.",
+      "owedDisputedBy": "{amount} is owed back for {label} by {date}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.",
+      "owedDisputedTest": "The refund of {amount} for {label} waits for a dispute to be decided. It is a test payment: no money is owed.",
+      "owedThenDisputed": "{amount} is owed back for {label}, and the payment is disputed. Do not pay it another way while the dispute is open. If it is won, you are told again. If it is lost, the bank gives the money back, and nothing more is owed.",
+      "owedDueTitle": "A refund is due soon",
+      "owedDue": "{amount} for {label} is to be given back by {date}, and the payment is still disputed. Do not pay it another way: answer the dispute, or accept it at {provider}, and the bank gives the money back.",
+      "owedLongTitle": "A dispute is still open",
+      "owedLong": "{amount} is still owed back for {label}, and its dispute has been open for {days} days. Look at {provider} how it stands. If it was won, give the refund there. If it was lost, the bank gave the money back, and nothing more is owed.",
+      "paidTwiceTitle": "A refund may have been paid twice",
+      "paidTwice": "The refund of {amount} for {label} was marked as checked, and then the dispute was lost: the bank gave the customer {back} as well. If you paid the refund another way, both were paid. Ask the customer to return one of them.",
+      "paidTwiceTest": "The refund of {amount} for {label} was marked as checked, and then the dispute was lost. It is a test payment: no money was paid."
     },
     "key": {
       "title": "{provider} refused the key",
@@ -196,6 +210,7 @@ export default {
     },
     "autoRefund": {
       "title": "Refunded automatically",
+      "titleTest": "Test payment refunded automatically",
       "body": "{amount} for {label}, after its free cancellation in {app}"
     },
     "memberships": {
@@ -208,6 +223,15 @@ export default {
       "selfDeleted": "Memberships of {app} still being charged after the person who pays deleted their own details: {n}. They can no longer sign in to cancel. Nothing was cancelled or refunded. See Payments → Memberships, cancel each one, and give back what was charged since.",
       "refundOwedTitle": "A refund is owed",
       "refundOwed": "A member of {app} withdrew, and the payment service did not give {amount} back. Pay it another way, by bank transfer for one, by {date}.",
+      "refundOwedEnded": "A membership of {app} was ended with a refund, and the payment service did not give {amount} back. Refund it again later in Payments, or pay it another way.",
+      "noticeOwed": "A membership of {app} ended by notice, and the payment service did not give {amount} back for the time after it. Pay it another way, by bank transfer for one, by {date}.",
+      "noticeByHand": "A membership of {app} ended by notice. {amount} was paid by hand for the time after it: give it back the same way, by {date}.",
+      "refusedOwed": "Somebody {app} no longer lets in paid for a membership, and the payment service did not give {amount} back. Pay it another way, by bank transfer for one, by {date}.",
+      "turnedAwayTitle": "A membership was turned away",
+      "turnedAway": "Somebody {app} no longer lets in paid for a membership. It was not opened, and what they paid goes back by itself.",
+      "turnedAwayBefore": "A membership of {app} was stopped before its first payment, because its member is no longer let in. Nothing was charged.",
+      "noticeSumTitle": "A refund told to a member has changed",
+      "noticeSum": "A member of {app} gave notice and was told {before} goes back on {date}. After a refund made since, it is {amount}. They were told.",
       "pauseFeeOwed": "A pause at {app} was taken back before it began, and the payment service did not give its fee of {amount} back. Pay it another way, by bank transfer for one.",
       "pauseFeeByHand": "A pause at {app} was taken back before it began. Its fee of {amount} was taken by hand: give it back the same way.",
       "endedTalking": "A membership ended here, and its subscription at {provider} still sends news. Check that {provider} stopped charging it.",
@@ -216,8 +240,14 @@ export default {
       "cancelForm": "A cancellation through the cancel form of {app} matched no membership by itself. Look up {name} ({address}), and check with the member at the address on file before acting.",
       "cancelFormSerious": "{name} ({address}) cancelled their membership of {app} for a serious reason: “{reason}”. It ends on {ends} unless you accept the reason and end it sooner. Check with the member at the address on file, then decide it under Payments → Memberships: the member is mailed your decision.",
       "cancelFormSeriousWaiting": "A cancellation of {app} for a serious reason is waiting for the owner’s decision.",
-      "cancelLetterSerious": "A cancellation of {app} for a serious reason, received by letter or e-mail, waits for your decision under Payments → Memberships."
-    }
+      "cancelLetterSerious": "A cancellation of {app} for a serious reason, received by letter or e-mail, waits for your decision under Payments → Memberships.",
+      "turnedAwayTest": "A test membership of {app} was stopped, because its member is no longer let in. No money was paid.",
+      "noticeSumTest": "A member with a test membership of {app} gave notice and was told {before} goes back on {date}. After a test refund made since, it is {amount}. No real money goes back.",
+      "withdrewByHand": "A member of {app} withdrew. {amount} of what they paid by hand goes back: give it back the same way, by {date}, less what you gave back already.",
+      "owedUnsentBy": "{amount} is owed back to a member of {app} by {date}. Adminium did not send it by itself, for some of it may have been given back already. Look at the payment service first, then refund what is missing, or pay it another way.",
+      "owedUnsent": "{amount} is owed back to a member of {app}. Adminium did not send it by itself, for some of it may have been given back already. Look at the payment service first, then refund what is missing, or pay it another way."
+    },
+    "serviceSaid": "The payment service said: “{said}”"
   },
   "refund": {
     "step1": "Step 1 of 2",
@@ -249,8 +279,11 @@ export default {
     "failed": "The refund was not asked: {message}",
     "lost": "No answer came back. Press Refund again: it asks for the same refund, never a second one.",
     "refusal": {
-      "inApp": "Refund this payment in its app, where its refunds are kept."
-    }
+      "inApp": "Refund this payment in its app, where its refunds are kept.",
+      "owedGiven": "This refund was given already, or is on its way. Nothing more is owed.",
+      "changed": "Another refund of this payment was made meanwhile. Look at what is left before you give more."
+    },
+    "given": "Already refunded: {amount} on {day}"
   },
   "member": {
     "action": {
@@ -281,7 +314,8 @@ export default {
       "amount": "Amount",
       "amountErr": "Enter an amount above zero and no more than {amount}.",
       "done": "The membership has ended.",
-      "doneNoRefund": "The membership has ended. The refund did not go through: refund the period by hand.",
+      "doneOwed": "The membership has ended. A refund of {amount} is owed to the member: the payment service did not pay it out.",
+      "doneNothingLeft": "The membership has ended. Nothing more was refunded: what was paid was given back already.",
       "doneRefund": "The membership has ended. {amount} is on its way back.",
       "keep": "Keep the membership",
       "nothingOnline": "Nothing was paid online for the period running now, so nothing is refunded here.",
@@ -289,7 +323,10 @@ export default {
       "question": "End this membership now? Nothing is refunded.",
       "questionRefund": "End this membership now and refund {amount}?",
       "refund": "Refund the unused part",
-      "title": "Cancel this membership now"
+      "title": "Cancel this membership now",
+      "doneDisputed": "The membership has ended. A refund of {amount} is owed, and the payment is disputed. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.",
+      "doneWithdrew": "The member withdrew at the same moment. Their withdrawal decides what goes back.",
+      "doneWithdrewRefund": "The member withdrew at the same moment. Their withdrawal gives {amount} back, and nothing is added."
     },
     "cantUndo": "This can't be undone.",
     "change": {
@@ -344,10 +381,12 @@ export default {
       "notNow": "This cannot be done to this membership now. Look again.",
       "notSupported": "This payment service cannot do that.",
       "notUpgrade": "That plan is not an upgrade.",
+      "needsMember": "The member must approve this at the payment service. Ask them to change the plan on their membership page.",
       "plan": "No such plan.",
       "samePlan": "The member is on this plan already.",
       "samePrice": "The member pays this price already.",
-      "serviceAway": "The payment service did not answer. Nothing changed. Try again later."
+      "serviceAway": "The payment service did not answer. Nothing changed. Try again later.",
+      "serviceRefused": "The payment service refused this, and nothing changed. It said: “{reason}”"
     },
     "kind": {
       "difference": "Upgrade difference",
@@ -537,6 +576,7 @@ export default {
     "offer": {
       "waiting": "New price {amount} offered from {date}: the member has not agreed yet and keeps {previous} until they do.",
       "accepted": "The member agreed to the new price {amount} on {date}."
-    }
+    },
+    "serviceSaid": "The payment service said: “{reason}”"
   }
 } as const;

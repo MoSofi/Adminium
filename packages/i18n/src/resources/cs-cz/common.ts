@@ -49,7 +49,8 @@ export default {
       "invalidIdentifier": "Přihlašovací jméno nebo e-mail a heslo si neodpovídají.",
       "passwordSetSubtitleName": "Přihlaste se e-mailem nebo přihlašovacím jménem a heslem, které jste si právě zvolili.",
       "haveCode": "Máte kód?",
-      "idle": "Byli jste odhlášeni po chvíli nečinnosti. Na obrazovce nic nezůstalo."
+      "idle": "Byli jste odhlášeni po chvíli nečinnosti. Na obrazovce nic nezůstalo.",
+      "kept": "Jste odhlášeni, ale v tomto zařízení zůstaly záznamy, které se nikdy neodeslaly. Smažete je zavřením všech ostatních karet tohoto webu."
     },
     "forgot": {
       "title": "Obnovení hesla",
@@ -1856,7 +1857,9 @@ export default {
         "title": "Uložte si záložní kódy"
       },
       "reveal": "Zobrazit nastavovací klíč",
-      "secretHelper": "Vložte nastavovací odkaz do své ověřovací aplikace, nebo klíč zadejte ručně.",
+      "secretHelper": "Nejde naskenovat? Vložte nastavovací odkaz do své ověřovací aplikace, nebo klíč zadejte ručně.",
+      "qr": "QR kód k naskenování ověřovací aplikací",
+      "scan": "Naskenujte tento kód ověřovací aplikací v telefonu a pak zadejte kód, který ukáže. Zobrazuje se jen teď.",
       "secret": "Nastavovací klíč",
       "title": "Dvoufázové ověření"
     },
@@ -2053,6 +2056,12 @@ export default {
     "apiKeys": {
       "revokedOnSuspend": "Všechny klíče API, které vytvořil uživatel {name}, se nyní odvolají. Opětovná aktivace uživatele {name} je nevrátí.",
       "revokedOnRemove": "Všechny klíče API, které vytvořil uživatel {name}, se odvolají."
+    },
+    "statusLinks": {
+      "end": "Ukončit {count, plural, one {# odkaz} few {# odkazy} many {# odkazu} other {# odkazů}} na stránku stavu, které má zkopírované {name}",
+      "why": "{name} je jinak může dál otevírat. Přestanou fungovat i v už odeslaných zprávách; další zpráva vytvoří nový odkaz.",
+      "confirm": "Ukončit odkazy",
+      "endAny": "Ukončit odkazy na stránky stavu, které má zkopírované {name}"
     }
   },
   "invoices": {
@@ -2351,6 +2360,26 @@ export default {
     "reasonOperatorAiScope": "AI dodávaná s touto instalací vytváří jen přehledy.",
     "reasonNotAllowed": "Provozovatel to v této instalaci nepovoluje."
   },
+  "demo": {
+    "accounts": {
+      "title": "Toto je demo",
+      "lead": "Vyberte si účet a rozhlédněte se. Dostanete vlastní kopii: měňte, co chcete, nikdo jiný to neuvidí a do jednoho dne se smaže.",
+      "signInAs": "Přihlásit se jako {label}"
+    },
+    "locked": {
+      "title": "Nastavení je v tomto demu uzamčené",
+      "body": "Všichni, kdo toto demo zkoušejí, začínají se stejným nastavením, proto ho tu nelze měnit. Záznamy ano: přidávejte, upravujte a mažte, jak chcete. Ve vlastním Adminiu je tohle všechno otevřené.",
+      "primary": "Zpět do aplikace"
+    },
+    "refused": {
+      "full": "Toto demo je teď plné. Zkuste to znovu za pár minut.",
+      "limit": "Z této sítě bylo spuštěno příliš mnoho dem. Zkuste to znovu za hodinu.",
+      "notReady": "Toto demo se právě aktualizuje. Zkuste to znovu za pár minut.",
+      "size": "Vaše kopie tohoto dema je plná, proto do ní už nelze nic uložit.",
+      "setup": "Toto je demo, proto jeho nastavení nelze měnit. Záznamy ano.",
+      "off": "V demu je to vypnuté."
+    }
+  },
   "trial": {
     "noBackups": "Zkušební verze se nezálohují. Exportujte vše, co si chcete ponechat.",
     "daysLeft": "{count, plural, one {Zbývá # den} few {Zbývají # dny} many {Zbývá # dne} other {Zbývá # dní}}",
@@ -2618,5 +2647,34 @@ export default {
       "delete": "Smazat",
       "deleteFailed": "Upozornění se nepodařilo smazat. Zkuste to znovu."
     }
+  },
+  "statusLink": {
+    "title": "Stránka stavu",
+    "intro": "Kdo má soukromý odkaz, vidí bez účtu, jak daleko to je.",
+    "copy": "Kopírovat odkaz",
+    "renew": "Nový odkaz…",
+    "end": "Ukončit odkaz…",
+    "copied": "Zkopírováno. Odkaz funguje nejdéle do {date}.",
+    "byHand": "Zkopírujte tento odkaz. Funguje nejdéle do {date}.",
+    "link": "Soukromý odkaz",
+    "ended": "Odkaz byl ukončen. Dalším zkopírováním nebo další zprávou vznikne nový.",
+    "copiedBy": "Zkopírovali: {people}",
+    "somebodyGone": "odstraněný účet",
+    "failed": "Nepodařilo se to",
+    "renewTitle": "Vytvořit nový odkaz?",
+    "renewBody": "Starý odkaz teď přestane fungovat, i v už odeslaných zprávách. Nový se vám zkopíruje.",
+    "renewConfirm": "Vytvořit nový odkaz",
+    "endTitle": "Ukončit tento odkaz?",
+    "endBody": "Teď přestane fungovat, i v už odeslaných zprávách.",
+    "endConfirm": "Ukončit odkaz",
+    "copiedOnly": "Zkopírováno.",
+    "byHandOnly": "Zkopírujte tento odkaz.",
+    "moved": "Dříve předaný odkaz přestal fungovat, protože tento záznam teď patří někomu jinému. Zkopírováním vznikne nový odkaz."
+  },
+  "signOutKept": {
+    "title": "Odhlásit se a přijít o neodeslané?",
+    "body": "{count, plural, one {# záznam byl uložen} few {# záznamy byly uloženy} many {# záznamu bylo uloženo} other {# záznamů bylo uloženo}} bez signálu a nikdy neodesláno, nebo odmítnuto. Odhlášením se z tohoto zařízení smažou i s fotkami. Chcete-li je zachovat, zůstaňte přihlášeni a otevřete stránku, na které vznikly.",
+    "stay": "Zůstat přihlášen",
+    "confirm": "Odhlásit se a smazat je"
   }
 } as const;

@@ -9,7 +9,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { pagesRepo } from '@adminium/meta';
+import { createSqliteMetaDb, outsideSendsRepo, pagesRepo } from '@adminium/meta';
+import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { projectWidgetFindings } from '../src/cli/commands/check.js';
@@ -17,6 +18,7 @@ import { runCli } from '../src/cli/run.js';
 import { openRuntime } from '../src/cli/runtime.js';
 import { chooseProjectKeys, envVarFor, keyFromName } from '../src/project/adopt.js';
 import { readDotEnv } from '../src/project/dotenv.js';
+import { exportedCopyOf } from '../src/project/exported.js';
 import { diskFileStore } from '../src/project/file-store.js';
 import { stableStringify } from '../src/project/json.js';
 import { reconcileProject } from '../src/project/reconcile.js';
@@ -105,12 +107,24 @@ describe('adminium new over an existing instance', () => {
 
   it('copies an instance in with --import, then adopts it', async () => {
     await instanceIn(join(dir, 'elsewhere'));
+    // A line to the books in it: the two are not one server, and only one may send.
+    const from = new Database(join(dir, 'elsewhere', 'meta.db'));
+    const line = await outsideSendsRepo(createSqliteMetaDb({ database: from })).openChannel(
+      { kind: 'books', remoteKey: 'demo:acme', remoteName: 'Acme', manifestId: null, accountId: null, mark: 'ABCD', instanceId: 'one', origin: null, startDay: '2026-01-01', createdBy: null },
+      1,
+    );
+    from.close();
     const io = fakeIo({ interactive: false });
     const code = await runCli(['new', 'shop', '--yes', '--no-install', '--no-git', '--import', join(dir, 'elsewhere')], {
       io,
       deps: realDeps(dir),
     });
     expect(code).toBe(0);
+    for (const [folder, instanceId] of [['elsewhere', 'one'], ['shop/data', 'copied']] as const) {
+      const store = new Database(join(dir, folder, 'meta.db'), { readonly: true });
+      expect(store.prepare('select instance_id as at from adminium_outside_channels where id = ?').get(line.id)).toEqual({ at: instanceId });
+      store.close();
+    }
     expect(existsSync(join(dir, 'shop', 'data', 'meta.db'))).toBe(true);
     expect(existsSync(join(dir, 'shop', 'pages', 'customers.json'))).toBe(true);
 
@@ -131,6 +145,22 @@ describe('adminium new over an existing instance', () => {
     expect(readDotEnv(join(dir, 'shop'))).toMatchObject({ ADMINIUM_SECRET: INSTALL_SECRET });
     expect(io.stdout()).toContain("Took the instance's ADMINIUM_SECRET from");
     expect(existsSync(join(dir, 'shop', 'pages', 'customers.json'))).toBe(true);
+  });
+});
+
+describe('a folder that came out of an export', () => {
+  it('is another server than the one it was made from, and the same one at every start', () => {
+    const stamp = (kind: string, exportedAt: string) => writeFileSync(join(dir, '.adminium', 'export.json'), JSON.stringify({ kind, exportedAt }));
+    expect(exportedCopyOf(dir)).toBeNull();
+    mkdirSync(join(dir, '.adminium'), { recursive: true });
+    stamp('apps', '2026-03-01T10:00:00.000Z');
+    expect(exportedCopyOf(dir)).toBeNull();
+    stamp('everything', '2026-03-01T10:00:00.000Z');
+    const first = exportedCopyOf(dir);
+    expect(first).toMatch(/^[0-9a-f]{12}$/);
+    expect(exportedCopyOf(dir)).toBe(first);
+    stamp('everything', '2026-03-02T10:00:00.000Z');
+    expect(exportedCopyOf(dir)).not.toBe(first);
   });
 });
 

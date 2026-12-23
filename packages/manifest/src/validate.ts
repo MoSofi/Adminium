@@ -19,9 +19,11 @@ import {
   PHONE_SIDE,
   PUBLIC_PICTURE_MAX_BYTES,
 } from './schema.js';
-import { plainTextLengthWarnings, type ChildEntry, type PublicAccess } from './public-access.js';
+import { heldColumns, namedByHolds, plainTextLengthWarnings, type ChildEntry, type PublicAccess } from './public-access.js';
 import { ledgerIndexIssues } from './ledger-indexes.js';
+import { emptyMailWarnings } from './outbox-readers.js';
 import { tableShapeIssues } from './table-shapes.js';
+import { NAMES_SHOWN_FLOOR, namesOnlyShown } from './words.js';
 
 export interface ManifestIssue {
   /** Dotted path to the offending field, e.g. `publisher.id`. */
@@ -163,7 +165,7 @@ function createEntryWarnings(entries: readonly PublicAccess[], tables: readonly 
  * a draft saved half-filled is refused. Every app round has hit this once.
  */
 export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
-  if (manifest.kind !== 'app') return [];
+  if (manifest.kind !== 'app') return sharedRowWarnings(manifest.requiredSchema?.tables ?? []);
   const out: ManifestIssue[] = [];
   const declared = new Set((manifest.requiredSchema?.tables ?? []).map((table) => table.ref));
   (manifest.requiredSchema?.tables ?? []).forEach((table, t) => {
@@ -200,8 +202,37 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
   });
   // A guest's create that leaves out a column the table cannot store empty: refused, naming no column.
   out.push(...createEntryWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
+  // A count of strangers' creates where every caller is signed in: it is never reached.
+  (manifest.publicAccess ?? []).forEach((entry, e) => {
+    const { perValue, perKeyHour, perIpHour } = entry.anonymous ?? {};
+    const counts = perValue !== undefined || perKeyHour !== undefined || perIpHour !== undefined;
+    if (!counts || entry.claimedBy === undefined || entry.claimedBy.optional === true) return;
+    out.push({
+      path: `publicAccess.${String(e)}.anonymous`,
+      message: `anonymous counts only what nobody signed in for, and every create on "${entry.table}" here is signed in, so it counts nothing: limit what one person makes with perPerson`,
+    });
+  });
+  // A table one person makes so many rows of, which somebody not signed in makes as many of as they like: signing out goes round the number.
+  (manifest.publicAccess ?? []).forEach((entry, e) => {
+    const signedIn = entry.claimedBy === undefined ? entry.level !== undefined || entry.visibleWith !== undefined || entry.holds !== undefined || entry.claim !== undefined : entry.claimedBy.optional !== true;
+    if (signedIn || !entry.methods.includes('POST')) return;
+    const { perValue, perKeyHour, perIpHour } = entry.anonymous ?? {};
+    if (perValue !== undefined || perKeyHour !== undefined || perIpHour !== undefined) return;
+    const made = [entry.table, ...Object.keys(entry.children ?? {})];
+    const limited = made.find((table) => (manifest.publicAccess ?? []).some((other) => other.table === table && other.perPerson !== undefined && (other.key ?? 'customer') === (entry.key ?? 'customer')));
+    if (limited === undefined) return;
+    out.push({
+      path: `publicAccess.${String(e)}`,
+      message: `perPerson limits what a signed-in person makes of "${limited}", and this entry makes its rows for somebody who is not signed in, with no limit: say one with anonymous (perIpHour), or ask for a sign-in`,
+    });
+  });
   // A plain-text column longer than its plain text takes: the end of what a guest types is refused.
   out.push(...plainTextLengthWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
+  // What a caller names: a row only holders see that nobody asks about, or one no entry shows them.
+  const naming = namesOnlyShown(manifest) ? unreadReferenceWarnings : gatedReferenceWarnings;
+  out.push(...naming(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
+  // A mail by the clock that lists its reader's own rows, sent also when there are none.
+  for (const warning of emptyMailWarnings(manifest.outbox, manifest.emailTemplates ?? [])) out.push({ path: warning.path.map(String).join('.'), message: warning.message });
   // A picture visitors see, in a column that takes files larger than one served to them.
   out.push(...pictureSizeWarnings(manifest.publicAccess ?? [], manifest.requiredSchema?.tables ?? []));
   // A capped balance worked out from a formula whose columns stay open while the capped rows exist.
@@ -221,8 +252,132 @@ export function manifestWarnings(manifest: Manifest): ManifestIssue[] {
   return out;
 }
 
+/**
+ * Advice about a create or a change that lets its writer point at rows only holders see, in an app written for an
+ * older Adminium. A create seen with a parent, one held by the row it names, and one that goes the way of an order
+ * check that the person may see each row they name; any other create or change is told how to have it checked.
+ */
+export function gatedReferenceWarnings(publicAccess: readonly PublicAccess[], tables: readonly NamingTable[]): ManifestIssue[] {
+  const out: ManifestIssue[] = [];
+  publicAccess.forEach((entry, e) => {
+    // A row seen with a parent is checked as it is made, and a change never moves what it names.
+    if (entry.visibleWith !== undefined) return;
+    const makes = entry.methods.includes('POST') && !checksWhatItNames(entry);
+    const changes = entry.methods.includes('PATCH') || entry.methods.includes('PUT');
+    if (!makes && !changes) return;
+    const judged = entry.holds === undefined ? [] : heldColumns(entry.holds);
+    const named = entry.holds === undefined ? [] : namedByHolds(entry.holds);
+    for (const column of namingColumns(entry, tables)) {
+      const made = makes && !named.includes(column.ref);
+      const changed = changes && !(judged.includes(column.ref) && entry.holds?.changes === true);
+      const readers = readersOf(publicAccess, entry, column.references);
+      // Rows anyone may list tell nobody anything.
+      if ((!made && !changed) || !readers.some((one) => one.holds !== undefined) || readers.some(readByAll)) continue;
+      out.push({
+        path: `publicAccess.${String(e)}.writable`,
+        message:
+          `"${entry.table}.${column.ref}" names a row of "${column.references}", which is open only to people who hold something. ` +
+          `From minAdminiumVersion ${NAMES_SHOWN_FLOOR} on, every row an entry's caller names is checked` +
+          (made ? '; before that, give the entry "clientKey", which has every row its create names checked, or hold it through that row (holds.via)' : ''),
+      });
+    }
+  });
+  return out;
+}
+
+/**
+ * Advice about a create or a change whose every row named is refused: an app written for an Adminium that holds what
+ * its callers name to what they may see, with no list of those rows on the entry's key, or one of their own row only.
+ */
+export function unreadReferenceWarnings(publicAccess: readonly PublicAccess[], tables: readonly NamingTable[]): ManifestIssue[] {
+  const out: ManifestIssue[] = [];
+  publicAccess.forEach((entry, e) => {
+    const makes = entry.methods.includes('POST');
+    const changes = entry.methods.includes('PATCH') || entry.methods.includes('PUT');
+    if (entry.visibleWith !== undefined || (!makes && !changes)) return;
+    const judged = entry.holds === undefined ? [] : heldColumns(entry.holds);
+    const named = entry.holds === undefined ? [] : namedByHolds(entry.holds);
+    for (const column of namingColumns(entry, tables)) {
+      const readers = readersOf(publicAccess, entry, column.references);
+      // The table people sign in by, read through their own row alone: they can name nobody else.
+      const themselves = readers.length > 0 && readers.every((one) => one.claim !== undefined);
+      // The gate says it itself of a new row, and a row held through its own columns never changes them.
+      const asked = (makes && !named.includes(column.ref)) || (changes && !(judged.includes(column.ref) && entry.holds?.changes === true));
+      if (!asked || (readers.length > 0 && !themselves)) continue;
+      out.push({
+        path: `publicAccess.${String(e)}.writable`,
+        message:
+          `"${entry.table}.${column.ref}" names a row of "${column.references}", and ` +
+          (themselves
+            ? `the only entry of the same key that reads that table shows each person their own row: a caller names only rows they may see, so naming anybody else is refused. Name a table they read others in, or add an entry that shows the rows they may name`
+            : `no entry of the same key reads that table: a caller names only rows they may see, so every value here is refused. Add an entry that reads it, or take the column out of writable`),
+      });
+    }
+  });
+  return out;
+}
+
+interface NamingTable {
+  ref: string;
+  columns: readonly { ref: string; type?: string | undefined; references?: string | undefined }[];
+}
+
+/** The columns an entry's caller writes that name another row. */
+const namingColumns = (entry: PublicAccess, tables: readonly NamingTable[]): { ref: string; references: string }[] =>
+  (tables.find((table) => table.ref === entry.table)?.columns ?? []).flatMap((column) =>
+    column.references === undefined || entry.writable?.includes(column.ref) !== true ? [] : [{ ref: column.ref, references: column.references }],
+  );
+
+/** The entries of the same key whose rows a caller may name: a staff member's own screen is never one. */
+const readersOf = (publicAccess: readonly PublicAccess[], entry: PublicAccess, table: string): PublicAccess[] =>
+  publicAccess.filter((one) => one.table === table && one.methods.includes('GET') && one.ofStaff === undefined && (one.key ?? '') === (entry.key ?? ''));
+
+/** Whether a create goes the way of an order, whose every reference is checked against what the person may see. */
+const checksWhatItNames = (entry: PublicAccess): boolean =>
+  Object.keys(entry.children ?? {}).length > 0 ||
+  entry.dryRun === true ||
+  entry.expect !== undefined ||
+  entry.clientKey !== undefined ||
+  entry.identity !== undefined ||
+  entry.shareLink !== undefined ||
+  (entry.agrees?.length ?? 0) > 0 ||
+  entry.pay === true;
+
+/** Whether an entry lists all its rows to whoever asks. */
+const readByAll = (entry: PublicAccess): boolean =>
+  entry.holds === undefined &&
+  entry.claim === undefined &&
+  entry.claimedBy === undefined &&
+  entry.heldBy === undefined &&
+  entry.visibleWith === undefined &&
+  entry.unlockBy === undefined &&
+  entry.family === undefined &&
+  entry.ofStaff === undefined &&
+  // Some of its rows stay hidden: a row it leaves out is one a try by number would find.
+  (entry.filters?.length ?? 0) === 0;
+
 /** A size in MiB as people read it: `5 MiB`, `7.5 MiB`. */
 const mebibytes = (bytes: number): string => `${String(Math.round((bytes / (1024 * 1024)) * 10) / 10)} MiB`;
+
+/**
+ * Advice about an add-on's rows that are somebody's, on a table apps' roles
+ * read, with no column for the app a row is of. A role that also reads the
+ * rows nobody has yet then reads the other apps' too.
+ */
+export function sharedRowWarnings(tables: readonly { ref: string; belongs?: unknown; appGrants?: { actions: readonly string[]; appColumn?: string | undefined } | undefined }[]): ManifestIssue[] {
+  return tables.flatMap((table, t) =>
+    table.belongs === undefined || table.appGrants === undefined || !table.appGrants.actions.includes('read') || table.appGrants.appColumn !== undefined
+      ? []
+      : [
+          {
+            path: `requiredSchema.tables.${String(t)}.appGrants`,
+            message:
+              `"${table.ref}" says whose its rows are and names no "appColumn": when two apps use this add-on, a role that also reads the rows nobody has yet ("unowned") reads the other app's too, ` +
+              'so name the column that holds the app a row is of, or say in your guide that the rows are shared',
+          },
+        ],
+  );
+}
 
 /**
  * Advice about a picture every visitor sees (an entry's `pictures`) whose

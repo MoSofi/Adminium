@@ -117,6 +117,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/auth/*` | 13 | Login, logout, session listing, 2FA enrolment, password change and reset |
 | `/api/v1/automation-runs/*` | 3 | Every execution of a rule — the last seven days, the three status filters, one run’s full step-by-step trace, and today’s counters |
 | `/api/v1/automations/*` | 9 | Automation rules — the trigger, the steps and the branches between them; the tables, columns, templates and roles a rule can name; the 30-day counters the cards show; and a dry run that walks the flow without executing anything |
+| `/api/v1/books/*` | 20 | What goes to the business’s bookkeeping service: the one company it goes to, which account and tax code each line is matched to, the owner’s switches and answers, and every entry that waits, was sent or needs a person. It needs the books permissions, and an API key acts for nobody here |
 | `/api/v1/bootstrap` | 1 | Everything the dashboard needs on first paint, in one call |
 | `/api/v1/branding/*` | 4 | Instance name, colours and logo (read is public; writes are admin) |
 | `/api/v1/calendar-feed/*` | 2 | A person’s private calendar link on a booking table: whether you may renew it, the link itself for its own person only, and a new link that ends the old one. Each route asks your reach on that person’s row |
@@ -162,10 +163,11 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/payments/*` | 73 | Admin → Payments: connect a payment service with your own keys, choose the ways to pay and their rules, mark tables payable, set the pay page and make pay links. Setup changes need payments.manage and a signed-in person (never an API key); payments.view reads only. |
 | `/api/v1/people` | 1 | Names and ids of staff, for picking somebody (an owner, a hand-over) |
 | `/api/v1/permissions` | 1 | The permission catalog every role is built from |
+| `/api/v1/points/*` | 4 | What an app or an add-on decided and a lawyer or a tax adviser looks at for a business’s country: every install’s points you look after with their marks, how many are open, marking one as checked at the revision you read, and opening it again |
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 44 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Admin shows about the project |
-| `/api/v1/public/*` | 129 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 131 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
 | `/api/v1/public-keys/*` | 6 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
@@ -183,6 +185,8 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/setup/*` | 5 | First-boot super-admin creation, whether setup is still open, the one-time setup token, and — in that same window — checking a database for an Adminium store already in it and adopting that store |
 | `/api/v1/sites` | 1 | A site app as Admin shows it: whether it is published and at which revision, the tables and columns anyone may see on it, and the tables its forms write into |
 | `/api/v1/sms/*` | 35 | Text messages: the business’s own Twilio or Telnyx account, its sender, the daily limit and sending hours, Activity, the do-not-text list, text templates, and marketing texts (who a run reaches and why not, runs and their numbers, a person’s marketing yes with its double opt-in). Changes need a signed-in person, never an API key |
+| `/api/v1/status-answers/*` | 2 | What a record’s status page asks its customer and what was answered, and noting an answer given at the counter, on the phone or in a message |
+| `/api/v1/status-links/*` | 7 | A record’s status page by private link: which pages a table’s records have, a link to copy, a new one that ends the old, ending it, and the links one person copied, for whoever manages accounts |
 | `/api/v1/storage/*` | 13 | Where uploaded and generated files are stored — configure destinations (this server’s disk, an S3-compatible bucket, a WebDAV server), test one, choose the default, and move existing files between them; and the malware scanner (ClamAV) the files people send are handed to |
 | `/api/v1/surfaces/*` | 13 | Hosted app surfaces — placement in the dashboard, and attaching your own domains |
 | `/api/v1/system/*` | 2 | Version and instance information |
@@ -487,6 +491,31 @@ PATCH /api/v1/automations/{id}
 DELETE /api/v1/automations/{id}
 POST /api/v1/automations/{id}/duplicate
 POST /api/v1/automations/{id}/test
+```
+
+### `/books`
+
+```http
+GET /api/v1/books
+GET /api/v1/books/accounts/{id}/companies
+POST /api/v1/books/company
+POST /api/v1/books/company/{id}/close
+PUT /api/v1/books/company/{id}/start-day
+POST /api/v1/books/company/{id}/pause
+POST /api/v1/books/company/{id}/go-on
+GET /api/v1/books/company/{id}/lists
+GET /api/v1/books/company/{id}/lines
+PUT /api/v1/books/company/{id}/lines
+PUT /api/v1/books/company/{id}/switches/{rule}
+PUT /api/v1/books/company/{id}/answers/{question}
+GET /api/v1/books/company/{id}/entries
+GET /api/v1/books/entries/{id}
+POST /api/v1/books/entries/{id}/send
+POST /api/v1/books/entries/{id}/leave-out
+POST /api/v1/books/entries/{id}/without
+POST /api/v1/books/entries/{id}/put-back
+POST /api/v1/books/entries/{id}/same
+POST /api/v1/books/entries/{id}/look-again
 ```
 
 ### `/bootstrap`
@@ -1252,6 +1281,15 @@ GET /api/v1/people
 GET /api/v1/permissions/catalog
 ```
 
+### `/points`
+
+```http
+GET /api/v1/points
+GET /api/v1/points/open
+PUT /api/v1/points/installs/{install}/{point}
+DELETE /api/v1/points/installs/{install}/{point}
+```
+
 ### `/presence`
 
 ```http
@@ -1354,6 +1392,8 @@ POST /api/v1/public/claim/link/resend
 POST /api/v1/public/claim/link/peek
 POST /api/v1/public/claim/link/verify
 GET /api/v1/public/files/{ref}/{rowId}/{column}
+POST /api/v1/public/picture-links/{ref}
+GET /api/v1/public/member-pictures/{*}
 POST /api/v1/public/media/{ref}/{rowId}/{column}
 GET /api/v1/public/media/{*}
 GET /api/v1/public/media/positions
@@ -1652,6 +1692,25 @@ GET /api/v1/sms/marketing/consent
 POST /api/v1/sms/marketing/consent
 POST /api/v1/sms/marketing/consent/confirm-request
 POST /api/v1/sms/marketing/consent/confirm-in-person
+```
+
+### `/status-answers`
+
+```http
+GET /api/v1/status-answers
+POST /api/v1/status-answers
+```
+
+### `/status-links`
+
+```http
+GET /api/v1/status-links/pages
+POST /api/v1/status-links
+POST /api/v1/status-links/renew
+POST /api/v1/status-links/end
+GET /api/v1/status-links/copies
+GET /api/v1/status-links/copied-by/{user}
+POST /api/v1/status-links/copied-by/{user}/end
 ```
 
 ### `/storage`
@@ -2269,6 +2328,31 @@ is ignored. See [Availability](/reference/manifest/#availability).
 may see, with no key header, so an `<img>` can load it. The config's `pictures` gives the base. See
 [Pictures](/reference/manifest/#pictures).
 
+### Pictures only members see
+
+`POST /public/picture-links/{ref}` gives addresses for the pictures of up to 100 rows, read through
+an entry signed-in people read, with their session:
+
+```json
+{ "column": "photos", "ids": [41, 42, 43] }
+```
+
+```json
+{ "data": [{ "id": "41", "n": 0, "url": "/api/v1/public/member-pictures/eyJ…",
+  "small": "/api/v1/public/member-pictures/eyJ…?size=small", "expiresAt": 1765990200000 }] }
+```
+
+`n` counts the pictures of a row, from 0. A row the person may not read, one that does not exist and
+one with no picture are all simply missing. At most 200 pictures are answered. The addresses are
+counted apart from the list itself: 120 requests a minute for one person and entry.
+
+`GET /public/member-pictures/{token}` is the picture, for an `<img>`, with no key and no session
+header. It lasts ten to fifteen minutes, and everything is asked again each time it is used: the
+session, and whether that person may still read the row. Every refusal is `404`
+`PUBLIC_REF_NOT_FOUND`, one opened outside a page of the app included. See
+[Pictures only members see](/guides/apps/public-pictures/#pictures-only-members-see). Needs
+Adminium 0.4.13.
+
 ### A guest's file for a column
 
 `POST /public/uploads?ref={ref}&column={column}&name={file name}` takes one file a guest uploads
@@ -2332,7 +2416,11 @@ is bound to the key, the session, the row, the column and the file: a link chang
 is a `404`. It lasts the film's length (read from an MP4's own index) and half an hour, three hours
 when the length is unknown, twelve at most, and is checked again at every request: `410
 PUBLIC_MEDIA_EXPIRED` when it ran out or the key was revoked, `401 PUBLIC_MEDIA_SESSION_ENDED` when
-the session ended, and `404` when the entry stopped playing the column or the file left the row.
+the session ended, and `404` when the entry stopped playing the column, the file left the row, or
+(from 0.4.13) the person may no longer read the row: their membership ended, or the row was hidden.
+That answer is shared for two seconds. A player may go on with what it has loaded, and with an S3
+store's address for the five minutes it lasts; a film on a video service keeps the token it was
+started with, for the film's length and half an hour.
 Ask for a new link then, and set the player's `currentTime` back. A signed-in person's film is kept
 by no cache; an open entry's by the browser only. An address is held to 1,200 pieces a minute
 (a [classroom](/guides/public-api/endpoints-and-keys/#rate-limits) 120 a seat).

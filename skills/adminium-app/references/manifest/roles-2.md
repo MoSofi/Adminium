@@ -2,6 +2,10 @@
 
 # Manifest spec: Roles
 
+`read_pii` shows the table's personal columns in clear. Without it they read as `null`, listed in
+the row's `_masked`. A lookup into another table needs `read_pii` on that other table. See
+[Personal data](https://docs.adminium.dev/guides/apps/roles-and-staff-access/#personal-data).
+
 The plan refuses a `system:` grant, a wildcard, and a reference to a table or page the manifest
 does not declare. Grants are given once: an update adds what a new version asks for, and an
 operator's narrowing of an app role survives it.

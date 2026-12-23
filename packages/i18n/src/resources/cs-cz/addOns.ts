@@ -69,5 +69,43 @@ export default {
       "body": "{table}, záznam {row}: databáze odmítla to, co ohlásil doplněk {addOn}. Samotný doplněk {addOn} je aktuální. V protokolu auditu je každý záznam, kterého se to týká.",
       "bodyReason": "{table}, záznam {row}: {reason} Samotný doplněk {addOn} je aktuální. V protokolu auditu je každý záznam, kterého se to týká."
     }
+  },
+  "books": {
+    "notice": {
+      "holdTitle": "Do {company} teď nic neodchází",
+      "holdSignIn": "Někdo se musí znovu přihlásit k účetní službě. Co čeká, zůstane uložené a pak odejde samo.",
+      "holdSetup": "Účetní služba odmítla aplikaci tohoto serveru. Zkontrolujte ID klienta a tajný klíč v průvodci.",
+      "holdPermission": "Přihlášení už nemá ve vašem účetnictví potřebná práva. Vraťte mu je tam, nebo se přihlaste jiným účtem.",
+      "holdCompany": "Přihlášený účet nemá k této firmě přístup. Přihlaste se účtem, který ho má. Do jiné firmy se nic neposílá.",
+      "holdSwitchedOff": "Účetní doplněk je vypnutý. Co čeká, zůstane uložené, dokud nebude znovu zapnutý.",
+      "holdCopied": "Toto vypadá jako kopie připojeného serveru. Posílat smí jen jeden z nich. Otevřete účetnictví a určete který.",
+      "holdRestored": "Byla obnovena záloha. Než se zase něco odešle, projděte, co čeká.",
+      "holdAway": "Tento server stál déle než den a nepodařilo se zjistit, co se mezitím odeslalo do vašeho účetnictví. Podívejte se tam a pak řekněte, zda smí tento server pokračovat.",
+      "holdOther": "Tento server stál a mezitím se jeho jménem něco odeslalo: {number} je ve vašem účetnictví a tento server o tom nic neví. Možná jde o starou kopii. Posílat smí jen jeden z nich. Otevřete účetnictví a určete který.",
+      "holdStopped": "V účetnictví jsou jiné částky, než jaké byly odeslány. Vše čeká, dokud se na to nepodíváte.",
+      "holdPaused": "Odesílání bylo ručně pozastaveno. Bude pokračovat, až ho někdo znovu zapne.",
+      "slowTitle": "{company} už šest hodin nic nepřijala",
+      "slowBody": "Účetní služba je přetížená nebo nedostupná. Co čeká, zůstane uložené a odejde samo. Nic se neposílá dvakrát.",
+      "slowGapBody": "Tento server stál déle než den a nedaří se mu zjistit, co se mezitím odeslalo do vašeho účetnictví. Do té doby se nic neposílá. Pokud se to nepodaří celý den, zeptáme se vás.",
+      "slowAppTitle": "Některé záznamy pro účetnictví nešlo přečíst",
+      "slowAppBody": "Už šest hodin nešlo sebrat vše, co patří do {company}. Zkouší se to znovu každých deset minut. Zkontrolujte připojení k databázi.",
+      "needsTitle": "{count, plural, one {Jeden záznam pro účetnictví vás potřebuje} few {# záznamy pro účetnictví vás potřebují} many {# záznamu pro účetnictví vás potřebuje} other {# záznamů pro účetnictví vás potřebuje}}",
+      "needsBody": "Do {company} to neodešlo. Otevřete účetnictví a uvidíte proč a co dělat.",
+      "unsureTitle": "{count, plural, one {Jeden záznam pro účetnictví je zatím bez odpovědi} few {# záznamy pro účetnictví jsou zatím bez odpovědi} many {# záznamu pro účetnictví je zatím bez odpovědi} other {# záznamů pro účetnictví je zatím bez odpovědi}}",
+      "unsureBody": "Čeká se už hodiny. Dál se díváme do {company} a nic neposíláme dvakrát. Zatím nemusíte nic dělat.",
+      "changedTitle": "{count, plural, one {Jeden záznam už v účetnictví není stejný} few {# záznamy už v účetnictví nejsou stejné} many {# záznamu už v účetnictví není stejné} other {# záznamů už v účetnictví není stejných}}",
+      "changedBody": "Něco bylo v {company} změněno, stornováno, smazáno nebo zdvojeno, nebo změněno tady po odeslání. My tam nic neměníme.",
+      "asksTitle": "Účetnictví čeká na vaši odpověď",
+      "asksBody": "Přepínač pro {company} je zapnutý, ale otázka k němu je otevřená. Dokud nebude zodpovězená, nic z toho se neodešle.",
+      "personTitle": "Za {company} se teď přihlašuje jiný účet",
+      "personBody": "{account} byl připojen místo předchozího. Pokud ho neznáte, odpojte ho v doplňcích.",
+      "lookTitle": "Co bylo odesláno do {company}, se už několik dní nezkontrolovalo",
+      "lookBody": "Každou noc se díváme, zda je odeslané na místě stále stejné. Už tři dny se to nedaří, takže změny, smazání nebo zdvojení by si nikdo nevšiml.",
+      "clockTitle": "Do {company} nic neodchází: hodiny tohoto serveru jdou špatně",
+      "clockBody": "Hodiny tohoto serveru a jeho databáze se liší o více než dvě minuty. Odesílání čeká, dokud se neshodnou, aby se nic neposlalo dvakrát."
+    }
+  },
+  "dataKit": {
+    "partFailed": "Tuto část stránky se nepodařilo načíst. Zkuste stránku načíst znovu."
   }
 } as const;

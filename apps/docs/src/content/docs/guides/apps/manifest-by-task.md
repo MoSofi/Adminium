@@ -188,6 +188,28 @@ out of every role's `writable`.
 
 Reference: [Files in a column](/reference/manifest/#files-in-a-column).
 
+## A page a customer opens with a private link
+
+`statusPages` gives a row a page that says how far it is, and `outbox.statusLinks` puts its link in
+a mail or a text as `{{status_link}}`:
+
+```json
+"statusPages": [{
+  "id": "repair", "table": "jobs", "title": { "en-US": "Your repair" },
+  "steps": { "column": "state", "path": [
+    { "in": ["working"], "label": { "en-US": "On the stand" } },
+    { "in": ["ready"], "label": { "en-US": "Ready to collect" }, "at": "ready_at" }
+  ] },
+  "until": { "after": "collected_at" }
+}]
+```
+
+To have an estimate or a cost plan answered line by line on the same page, add `answers`: see
+[Ask for an answer](/guides/apps/status-pages/#ask-for-an-answer).
+
+Guide: [A status page by private link](/guides/apps/status-pages/). Reference:
+[Status pages](/reference/manifest/#status-pages).
+
 ## Add a dashboard page
 
 One file per page, in `manifest/pages/`. A page is a `template` over one of the app's tables.
@@ -513,7 +535,7 @@ const mine = (await client.list(`${orders}_claimed`, { limit: 1 })).data[0];
 
 - `claim.match` names one to three columns, and the person must give every one. A code compares
   the way codes are kept (upper case, spaces and dashes left out), so `ck y28fap` finds `CK-Y28FAP`.
-- A claimed entry cannot declare `filterable`, `searchable` or `orderable`, so asking for the row
+- The entry with the `claim` cannot declare `filterable`, `searchable` or `orderable`, so asking for the row
   by `where`, `q` or `order` is refused `400` `PUBLIC_QUERY_REFUSED`. The claim is how one row is
   asked for.
 - Before the claim, and after its session ends (30 minutes), the claimed endpoint answers `404`.
@@ -810,7 +832,8 @@ Some of these have a guide of their own:
 - [Guests' uploads](/guides/apps/guest-uploads/): a `file` column a customer uploads into from the
   app's public pages (from 0.3.43).
 - [Filters, search and sort on public lists](/guides/apps/shopper-lists/): what a shopper may
-  filter, search, sort and count on a list anyone reads, and filter through another list (from 0.3.68).
+  filter, search, sort and count on a list anyone reads, and filter through another list (from
+  0.3.68), and what a signed-in member may on theirs (from 0.4.13).
 - [Customer reviews](/guides/apps/reviews/): a `review` word on the table of the rows customers review,
   kept by an add-on, with totals Adminium keeps (from 0.3.68).
 - [Quizzes](/guides/apps/quizzes/): a `quiz` word on an attempts table, a key Adminium keeps, goes

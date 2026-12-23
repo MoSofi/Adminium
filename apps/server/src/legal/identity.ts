@@ -52,7 +52,7 @@ export async function installTableOf(meta: MetaDb, install: LegalInstall, ref: s
 }
 
 /** The install's settings row, only the columns asked; null when it cannot be read. */
-async function settingsOf(deps: IdentityDeps, install: LegalInstall, table: string, columns: readonly string[]): Promise<Record<string, unknown> | null> {
+export async function settingsOf(deps: IdentityDeps, install: LegalInstall, table: string, columns: readonly string[]): Promise<Record<string, unknown> | null> {
   if (deps.dataFor === undefined || install.connectionId === null) return null;
   try {
     const id = await installTableOf(deps.meta, install, table);

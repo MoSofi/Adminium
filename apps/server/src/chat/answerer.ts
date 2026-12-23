@@ -57,6 +57,7 @@ import type { AiConnection, AiConnections } from '../llm/connections.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { alertChatBudget, type ChatBudgetFacts, type OnceGate } from './budget-alert.js';
 import { maskVisitorText } from './mask.js';
+import { visitorCell } from '../demo/per-visitor.js';
 
 /** The most automatic answers one conversation gets. */
 export const CHAT_PER_CONVERSATION = 6;
@@ -246,7 +247,7 @@ export function createChatAnswerer(deps: ChatAnswererDeps): ChatAnswerer {
    * address: a second call that also sees no automatic answer yet (two
    * messages at once) does not count it twice. Only keys, never an address.
    */
-  const noted = new Set<string>();
+  const noted = visitorCell(() => new Set<string>());
 
   async function log(input: ChatAnswererInput, at: number, outcome: ChatOutcome, rest: Partial<Pick<ChatChoiceRow, 'answerRef' | 'model' | 'tokensIn' | 'tokensOut'>> = {}): Promise<void> {
     try {
@@ -299,14 +300,14 @@ export function createChatAnswerer(deps: ChatAnswererDeps): ChatAnswerer {
      */
     const chat = { installId: input.installId, addOn: input.addOn };
     const seen = `${input.installId}\u0000${input.addOn}\u0000${String(input.conversationId)}`;
-    const first = input.addressHash !== null && input.automaticCount === 0 && !noted.has(seen);
+    const first = input.addressHash !== null && input.automaticCount === 0 && !noted.value.has(seen);
     if (first) {
-      if (noted.size >= NOTED_MAX) noted.clear();
-      noted.add(seen);
+      if (noted.value.size >= NOTED_MAX) noted.value.clear();
+      noted.value.add(seen);
     }
     const note = input.addressHash === null ? null : await tally.markAddress(chat, input.addressHash, { first, tokens: held }, at);
     const takeBack = async (): Promise<void> => {
-      if (first) noted.delete(seen);
+      if (first) noted.value.delete(seen);
       if (note !== null) await tally.unmarkAddress(note);
     };
     if (input.addressHash !== null) {

@@ -41,7 +41,7 @@ import { createRunService, type RunService } from '../llm/run-service.js';
 import { createConnectionStatsCollector } from '../llm/stats-collector.js';
 import type { CollectRunStats } from '../llm/prompt-service.js';
 import type { OnMetaRelocated } from '../meta/relocate.js';
-import { MetaUrlError, openMetaStore, sqlitePathFromUrl, type MetaStoreHandle, type ResolvedMetaUrl } from '../meta/store.js';
+import { MetaUrlError, openControlPool, openMetaStore, sqlitePathFromUrl, type MetaStoreHandle, type ResolvedMetaUrl } from '../meta/store.js';
 import { guardTypedMetaDsn } from '../meta/typed-dsn.js';
 import { mayOpenBrowser } from '../project/programs.js';
 import type { ProjectServerOptions } from '../project/service.js';
@@ -49,6 +49,7 @@ import type { OpenLookPage } from '../project/skins/review-pages.js';
 import { cliTemplateCatalog, cliTemplateSeams, type FetchTemplates, type RemixTemplate } from './commands/template/seams.js';
 import { setupTokenRequired } from '../setup/token.js';
 import { loadAllowedVocabularies } from './allowlist.js';
+import { createDemo, type Demo } from '../demo/index.js';
 import { trialPolicy } from '../trial/policy.js';
 import { CliError } from './exit.js';
 import { defaultDataDir } from './data-dir.js';
@@ -163,6 +164,8 @@ export interface CliRuntime {
   promptServiceError: Error | null;
   /** Aggregates over the connection's data role — what `--sampling` needs. */
   collectStats: CollectRunStats;
+  /** A public demo's visitors (`ADMINIUM_DEMO_MODE`); absent on any other server. */
+  demo?: Demo | undefined;
   close(): Promise<void>;
 }
 
@@ -221,7 +224,10 @@ function strictBootMetaGuard(dataDir: string): (resolved: ResolvedMetaUrl) => Pr
  */
 export async function openRuntime(env: Env, opts: OpenRuntimeOptions = {}): Promise<CliRuntime> {
   const policy = trialPolicy(env);
+  // A demo's routing is under the store itself, so it is made first; its copies are opened once the server is composed.
+  const demo = policy.profile === 'demo' ? await createDemo(env, openControlPool) : undefined;
   const metaStore = await openMetaStore({
+    ...(demo === undefined ? {} : { demo }),
     metaUrl: env.ADMINIUM_META_URL,
     dataDir: env.ADMINIUM_DATA_DIR,
     secret: env.ADMINIUM_SECRET,
@@ -251,6 +257,7 @@ export async function openRuntime(env: Env, opts: OpenRuntimeOptions = {}): Prom
     userHost: env.ADMINIUM_YOUR_DATABASE === undefined ? null : (env.ADMINIUM_DATABASE_USER_HOST ?? null),
     denyAddresses: env.ADMINIUM_DATABASE_DENY_ADDRESSES,
     operatorProject: env.ADMINIUM_OPERATOR_PROJECT,
+    ...(demo === undefined ? {} : { demo: demo.routing }),
   });
 
   // The placement pre-flight, and it has to be HERE — before `start`/`init` call
@@ -309,9 +316,11 @@ export async function openRuntime(env: Env, opts: OpenRuntimeOptions = {}): Prom
     allowed,
     promptServiceError,
     collectStats,
+    ...(demo === undefined ? {} : { demo }),
     async close() {
       await manager.disposeAll().catch(() => undefined);
       await metaStore.close();
+      await demo?.copies.close();
     },
   };
 }
@@ -403,6 +412,7 @@ export const startServer: StartServer = async (runtime, opts = {}) => {
     applyService: runtime.applyService,
     allowed: runtime.allowed,
     collectStats: runtime.collectStats,
+    ...(runtime.demo === undefined ? {} : { demo: runtime.demo }),
     ...(staticRoot === undefined ? {} : { staticRoot }),
     ...(surfaces.length === 0 ? {} : { surfaces }),
     ...(opts.onMetaRelocated === undefined ? {} : { onMetaRelocated: opts.onMetaRelocated }),

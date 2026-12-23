@@ -18,7 +18,8 @@
  */
 import { z } from 'zod';
 
-import { refSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
+import { startRequiresSchema } from './public-access.js';
+import { refSchema, valueFits, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
 import { isShapePayable, payableCurrencySchema, returnToSchema, type SavedPayableEntry } from './saved-parts.js';
 
 /**
@@ -67,6 +68,13 @@ export const membershipPlansSchema = z
     joiningFee: refSchema.nullable().optional(),
     maxPeriods: refSchema.nullable().optional(),
     minimumPeriods: refSchema.nullable().optional(),
+    /**
+     * With how many months' notice a member may leave once the first term is over (`minimumPeriods`, else one period),
+     * 1 to 12 on the plan's row. A cancel then ends the membership that long after it arrived, or with what is paid if
+     * that is sooner, and the days paid for after it are given back. Empty on a row: it ends with what is paid.
+     * Word `memberships.noticeMonths`.
+     */
+    noticeMonths: refSchema.nullable().optional(),
     /**
      * What a plan sells (plan 92 LA27): the column, and its values that mean recorded content only. Such a plan gives
      * no share back on withdrawal, and its right of withdrawal ends at first access when the member asked to start at
@@ -120,6 +128,11 @@ export const membershipMemberSchema = z
      * it, and is first charged then. Without it every membership starts when it is made. Word `memberships.startsAt`.
      */
     startsAt: refSchema.optional(),
+    /**
+     * When a cancelled membership ends, written by the engine for the app's pages and mail; empty while it goes on, and
+     * again once a cancel is taken back. Word `memberships.endsAt`.
+     */
+    endsAt: refSchema.optional(),
     /** When a pause booked by staff starts (the paid-through date), for the app's mail to tell it. */
     pausesAt: refSchema.nullable().optional(),
     /** When the plan's new price is charged (at least 30 days after it was moved), for the app's mail to tell it. */
@@ -206,6 +219,11 @@ export const membershipEntrySchema = z
     pauses: membershipPausesSchema.optional(),
     /** Where the app is told that a serious-reason cancel opened, and that it was decided. Word `memberships.requests`. */
     requests: membershipRequestsSchema.optional(),
+    /**
+     * The row that must name a person before they may join and pay: an application let in. Asked on every action that
+     * agrees to pay, never on one that ends. Word `memberships.startRequires`.
+     */
+    startRequires: startRequiresSchema.optional(),
     /** Where a member comes back to on the app's customer side, after paying or managing a card. */
     returnTo: returnToSchema,
   })
@@ -232,6 +250,7 @@ export function membershipEngineColumns(entry: MembershipEntry): { members: read
     member.renewsAt,
     member.trialEndsAt,
     member.startsAt,
+    member.endsAt,
     member.pausesAt,
     member.priceMovesAt,
     member.way,
@@ -345,6 +364,8 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
     column(plans.table, plans.joiningFee, 'money', 'plans', 'joiningFee');
     column(plans.table, plans.maxPeriods, 'count', 'plans', 'maxPeriods');
     column(plans.table, plans.minimumPeriods, 'count', 'plans', 'minimumPeriods');
+    column(plans.table, plans.noticeMonths, 'count', 'plans', 'noticeMonths');
+    if (plans.noticeMonths != null && plans.noticeMonths === plans.minimumPeriods) out.push({ path: at('plans', 'noticeMonths'), message: 'the months of notice and the periods of the first term are two columns' });
     if (plans.content !== undefined) {
       column(plans.table, plans.content.column, 'choice', 'plans', 'content', 'column');
       values(plans.table, plans.content.column, plans.content.recorded.map((value, i) => [String(i), value]), 'plans', 'content', 'recorded');
@@ -400,6 +421,11 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
     if (member.startsAt !== undefined && member.legal === undefined) {
       out.push({ path: at('member', 'startsAt'), message: "a later start is for a member who did not ask to start at once: keep what they asked in \"member.legal\"" });
     }
+    const ends = column(members, member.endsAt, 'moment', 'member', 'endsAt');
+    if (ends !== undefined && ends.nullable !== true) out.push({ path: at('member', 'endsAt'), message: `"${members}.${member.endsAt!}" is empty for a membership that goes on: it must be nullable` });
+    for (const other of ['startsAt', 'trialEndsAt', 'renewsAt', 'pausesAt', 'priceMovesAt'] as const) {
+      if (member.endsAt !== undefined && member.endsAt === member[other]) out.push({ path: at('member', 'endsAt'), message: `the day a membership ends and "${other}" are two columns` });
+    }
     column(members, member.pausesAt, 'moment', 'member', 'pausesAt');
     column(members, member.priceMovesAt, 'moment', 'member', 'priceMovesAt');
     column(members, member.way, 'choice', 'member', 'way');
@@ -454,6 +480,28 @@ export function membershipsIssues(m: MembershipsManifest, index: TableIndex): Re
       values(requests.table, requests.state.column, [['open', requests.state.open], ['decided', requests.state.decided]], 'requests', 'state');
       if (requests.state.open === requests.state.decided) out.push({ path: at('requests', 'state'), message: 'an open request and a decided one are two states' });
       if (index.table(requests.table) !== undefined && tableOf(m, requests.table)?.states?.column === requests.state.column) out.push({ path: at('requests', 'state', 'column'), message: `"${requests.table}.${requests.state.column}" is moved by the engine: the table's states may not hold it` });
+    }
+
+    // Who may join: a row of the app's own, naming the person as the member row does.
+    const asks = entry.startRequires;
+    if (asks !== undefined) {
+      if (index.table(asks.table) === undefined) out.push({ path: at('startRequires', 'table'), message: `"${asks.table}" is not a table of this app` });
+      else {
+        const engine = [entry.members, plans.table, entry.periods.table, entry.pauses?.table, entry.requests?.table];
+        if (engine.includes(asks.table)) out.push({ path: at('startRequires', 'table'), message: `"${asks.table}" is written by memberships: a person is let in by a row the app keeps of its own` });
+        const customer = index.column(members, entry.member.customer)?.references;
+        const by = column(asks.table, asks.by, 'link', 'startRequires', 'by');
+        if (by !== undefined && by.type === 'fk' && customer !== undefined && by.references !== customer) out.push({ path: at('startRequires', 'by'), message: `"${asks.table}.${asks.by}" must link to "${customer}", whom a membership is for` });
+        asks.where.forEach((condition, w) => {
+          const found = index.column(asks.table, condition.column);
+          if (found === undefined) out.push({ path: at('startRequires', 'where', w, 'column'), message: `"${asks.table}" has no column "${condition.column}"` });
+          else if ('in' in condition) {
+            for (const value of condition.in) if (!valueFits(found, value)) out.push({ path: at('startRequires', 'where', w, 'in'), message: `${JSON.stringify(value)} is not a value of "${asks.table}.${condition.column}"` });
+          } else if ('empty' in condition) {
+            if (found.nullable !== true) out.push({ path: at('startRequires', 'where', w, 'empty'), message: `"${asks.table}.${condition.column}" is never empty, so this condition ${condition.empty ? 'lets nobody in' : 'asks nothing'}` });
+          } else if (!['date', 'timestamptz', 'timestamp'].includes(found.type)) out.push({ path: at('startRequires', 'where', w, 'column'), message: `"${asks.table}.${condition.column}" is not a date or a time` });
+        });
+      }
     }
 
     // No stranger writes what only the engine writes.

@@ -28,6 +28,7 @@ lines stay as hidden as the draft.
 | `table` | The parent's table. Exactly one other entry on the same key reads it with `GET`: that entry is the parent. |
 | `via` | This table's foreign key to the parent, or the parent's foreign key to this table. |
 | `entry` | The parent's `name`, when more than one entry on the key reads `table` (a catalogue anyone reads beside the courses a person holds). Needs Adminium 0.4.0-rc.19. |
+| `holds` | `true`: the parent's own `holds` is asked too. See [below](https://docs.adminium.dev/reference/manifest/#rows-seen-only-with-a-parent-open-to-holders). Needs Adminium 0.4.13. |
 
 A row is reached only where the parent entry reaches the row it belongs to, with the parent's
 filters and claim. An entry may be at most two steps from the entry its person claims (a
@@ -42,6 +43,33 @@ child's rows are read by. No entry on the key that creates or changes the parent
 it, choose its values or fill it by default (`writable`, `writableValues`, `defaults`): a browser
 that could would re-point its own row at another person's child and read it. An entry that only
 reads writes nothing, so it does not count.
+
+#### Rows seen only with a parent open to holders
+
+A parent's filters and claim always count for its children. Its `holds` counts only where the child
+says so, with `"holds": true` (from 0.4.13):
+
+```json
+{ "table": "posts", "name": "feed", "methods": ["GET"], "level": "verified",
+  "select": ["id", "space_id", "title"],
+  "filters": [{ "column": "hidden", "op": "eq", "value": false }],
+  "holds": { "membership": { "table": "memberships", "cover": {
+    "table": "plan_spaces", "plan": "plan_id", "column": "space_id", "row": "space_id" } } } },
+{ "table": "comments", "methods": ["GET"], "level": "verified",
+  "select": ["id", "post_id", "body"], "filterable": ["post_id"], "count": true,
+  "visibleWith": { "table": "posts", "via": "post_id", "entry": "feed", "holds": true } }
+```
+
+A comment is then seen only where this person could read its post now: in a list, a count, a filter,
+a search, one row by its key, and a change. Somebody who holds nothing gets `403 PUBLIC_NOT_HOLDING`.
+A create under a post they may not read is refused as one under a post that does not exist. The child
+may have a `holds` of its own as well: then both are asked.
+
+The parent must have `holds`, the child is read at level `verified`, and it is one step: the parent
+has no `visibleWith`, and no entry is seen with the child. Without the word, a child of a claimed
+parent stays readable after a membership ended (the decision about somebody's own post), and a parent
+that has only `holds` is refused. On a large table, index the child's link with its order:
+`"indexes": [["post_id", "created_at"]]`.
 
 #### Children of a list anyone reads
 

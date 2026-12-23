@@ -103,6 +103,40 @@ export function isTimeZoneRefusal(error: unknown): boolean {
   return false;
 }
 
+/** The longest a data session's statement waits for a lock another writer holds. */
+const DATA_LOCK_TIMEOUT_MS = 10_000;
+
+/**
+ * How long a statement on a data session waits for a lock, under a statement
+ * budget: always less than the budget, so a writer who waits for another is
+ * given up as one who waited (`55P03`), which can be tried again. With the
+ * budget alone the wait ends as a statement cut off (`57014`), which says
+ * nothing about why. A budget of 0 is none.
+ */
+export function dataLockTimeoutMs(statementTimeoutMs: number): number {
+  if (statementTimeoutMs <= 0) return DATA_LOCK_TIMEOUT_MS;
+  return Math.max(1, Math.min(DATA_LOCK_TIMEOUT_MS, Math.floor((statementTimeoutMs * 2) / 3)));
+}
+
+/** Whether the DSN's own `options` already say how long to wait for a lock: the operator's word stands. */
+export function optionsNameLockTimeout(options: string | null): boolean {
+  return options !== null && /(?:^|\s)(?:-c\s*|--)lock[_-]timeout\s*=/i.test(options);
+}
+
+/** Where a setting comes from when somebody set it for this role or database, or on the way in. */
+const SET_FOR_US: ReadonlySet<string> = new Set(['database', 'user', 'database user', 'client']);
+
+/**
+ * Whether a session's `lock_timeout` (its row of `pg_settings`, read on a
+ * session we set none on) is the owner's word: set for the role or the
+ * database, a 0 there included ("wait as long as it takes"), or any wait at
+ * all in the server's own configuration, where a 0 is only its default
+ * written out.
+ */
+export function isOwnersLockWait(row: { setting: string; source: string } | undefined): boolean {
+  return row !== undefined && (SET_FOR_US.has(row.source) || row.setting !== '0');
+}
+
 /**
  * The session settings, in both shapes: the startup-packet form (zero round
  * trips, preferred) and the `SET LOCAL` prelude used when a pooler refuses
@@ -113,10 +147,14 @@ export function buildSessionSettings(
   statementTimeoutMs: number,
   introspect: boolean,
   timeZone: string | null = null,
+  /** A data session's longest wait for a lock ({@link dataLockTimeoutMs}); null leaves the server's own. */
+  lockTimeoutMs: number | null = null,
 ): { startupOptions: string; prelude: string } {
   const pairs: [string, string][] = [['statement_timeout', String(statementTimeoutMs)]];
   if (introspect) {
     pairs.push(['lock_timeout', '2s'], ['idle_in_transaction_session_timeout', '10s']);
+  } else if (lockTimeoutMs !== null) {
+    pairs.push(['lock_timeout', String(lockTimeoutMs)]);
   }
   if (timeZone !== null) pairs.push(['TimeZone', timeZone]);
   return {

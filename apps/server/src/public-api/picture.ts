@@ -428,6 +428,16 @@ export function pictureHeaders(picture: Pick<CleanPicture, 'mime' | 'etag'>, col
   };
 }
 
+/**
+ * The headers of a picture only signed-in people see: kept by the reader's own
+ * browser and asked again each time it is shown, so one they may no longer see
+ * is gone at the next look; a picture still theirs answers 304.
+ */
+export function memberPictureHeaders(picture: Pick<CleanPicture, 'mime' | 'etag'>, column: string, length?: number): Record<string, string> {
+  const { 'access-control-allow-origin': _anyone, ...headers } = pictureHeaders(picture, column, length);
+  return { ...headers, 'cache-control': 'private, no-cache' };
+}
+
 /** Whether an `If-None-Match` names this tag (or any). */
 export function matchesTag(header: string | string[] | undefined, etag: string): boolean {
   const text = Array.isArray(header) ? header.join(',') : header;

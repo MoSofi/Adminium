@@ -18,6 +18,8 @@
  * who passes the table-read check still never receives a forbidden column.
  */
 
+import { VisitorMap } from '../demo/per-visitor.js';
+
 /** Minimal identity the realtime layer needs; the auth plugin supplies it. */
 export interface RealtimeUser {
   id: string;
@@ -200,11 +202,11 @@ export class RealtimeHub {
   /** The clock a connection's end is stamped by (a test's own). */
   constructor(private readonly clock: () => number = Date.now) {}
 
-  private readonly channels = new Map<string, Set<RealtimeSink>>();
+  private readonly channels = new VisitorMap<string, Set<RealtimeSink>>();
   /** Each person's open sockets and streams, by how to close them. */
-  private readonly connections = new Map<string, Set<() => void>>();
+  private readonly connections = new VisitorMap<string, Set<() => void>>();
   /** When each person's last open connection ended (a page closed or reloaded), while they hold none. */
-  private readonly released = new Map<string, number>();
+  private readonly released = new VisitorMap<string, number>();
 
   /** Registers one open connection of a person; returns what to call when it ends. */
   holdConnection(userId: string, close: () => void): () => void {

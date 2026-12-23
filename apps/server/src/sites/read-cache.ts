@@ -8,6 +8,8 @@
  * {@link SITE_READS_KEPT} of them, the oldest let go first.
  */
 
+import { VisitorMap } from '../demo/per-visitor.js';
+
 /** How long one answer is kept. */
 export const SITE_READ_MS = 30_000;
 /** The most answers kept at once, across every site. */
@@ -15,8 +17,8 @@ export const SITE_READS_KEPT = 500;
 
 export function createSiteReadCache(opts: { now?: () => number } = {}) {
   const now = opts.now ?? Date.now;
-  const kept = new Map<string, { at: number; table: string; generation: number; body: unknown }>();
-  const generations = new Map<string, number>();
+  const kept = new VisitorMap<string, { at: number; table: string; generation: number; body: unknown }>();
+  const generations = new VisitorMap<string, number>();
   const tableKey = (connectionId: string, tableId: string): string => `${connectionId}\u0000${tableId}`;
   return {
     /** What is kept for this question of this table, or undefined. */

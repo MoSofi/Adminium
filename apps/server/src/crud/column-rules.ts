@@ -77,6 +77,7 @@ import { formMakerColumn } from '../connections/effective-schema.js';
 import type { LinePosting } from './ledger-points.js';
 import { adjustParentsOf, compileAdjust, type AdjustParent, type CompiledAdjust } from './adjust/rule.js';
 import { checkParentsOf, compileCheck, type CheckParent, type CompiledCheck } from './check/rule.js';
+import { hasAddressForm } from '../security/linear-text.js';
 import { holdsNul } from '../security/nul-bytes.js';
 import { namesNoWhen } from './when-text.js';
 import { LEAVE_DECIDED, PLAIN_TEXT_MAX } from '@adminium/manifest';
@@ -171,6 +172,8 @@ export interface ColumnFill {
 export interface ColumnCheck {
   column: string;
   logicalType: LogicalType;
+  /** On SQLite, what the app or the add-on that made the column says it holds. */
+  installedAs?: 'number' | 'boolean' | 'json';
   /** Values the DATABASE fixes: a native enum, MySQL `enum()`, a parsed CHECK. */
   enumValues?: readonly string[];
   /**
@@ -344,6 +347,10 @@ export interface LinkableSame {
    * spelled it. Absent when the column has no literal default.
    */
   ownDefault?: unknown;
+  /** Both columns hold numbers: compared as numbers, however each database writes them, every digit kept (`exact`) or as the floating-point numbers they are. */
+  number?: 'exact' | 'float' | undefined;
+  /** How many places the row's own column keeps of an amount: it is compared as the row will hold it. */
+  places?: number | undefined;
 }
 
 /**
@@ -977,20 +984,28 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
       // The written row's side of each pair: a column of its own, or one of the row a link of it names; one it lost fails closed too.
       const same: LinkableSame[] = [];
       let sides = true;
+      const asNumbers = (theirs: string, ours: LogicalType | undefined): Pick<LinkableSame, 'number'> => {
+        const types = [linked?.columns.find((other) => other.name === theirs)?.logicalType, ours];
+        if (!types.every((type) => type !== undefined && boundKindOf(type) === 'number')) return {};
+        return { number: target.view?.model?.dialect === 'sqlite' || types.includes('float') ? 'float' : 'exact' };
+      };
+      // SQLite keeps an amount as it is sent; the others round it to the column's places.
+      const placesOf = (ours: EffectiveColumn): Pick<LinkableSame, 'places'> =>
+        ours.logicalType === 'decimal' && typeof ours.numericScale === 'number' && target.view?.model?.dialect !== 'sqlite' ? { places: ours.numericScale } : {};
       for (const pair of pairs) {
         const [own, farColumn] = pair.as.split('.') as [string, string | undefined];
         const ownColumn = columns.find((other) => other.name === own);
         const stored = literalDefault(ownColumn?.default, ownColumn?.logicalType);
         const given = stored === undefined ? {} : { ownDefault: stored };
         if (ownColumn === undefined) sides = false;
-        else if (farColumn === undefined) same.push({ column: pair.column, own, ...given });
+        else if (farColumn === undefined) same.push({ column: pair.column, own, ...given, ...asNumbers(pair.column, ownColumn.logicalType), ...placesOf(ownColumn) });
         else {
           const hop = linkOf(own);
           const far = hop === undefined ? undefined : target.view?.model?.tables.find((table) => table.id === hop.to.tableId);
           if (hop === undefined || far === undefined || !far.columns.some((other) => other.name === farColumn)) sides = false;
           else {
             const farKeyType = far.columns.find((other) => other.name === hop.to.columns[0])?.logicalType;
-            same.push({ column: pair.column, own, far: { table: far.id, key: hop.to.columns[0]!, ...(farKeyType === undefined ? {} : { keyType: farKeyType }), column: farColumn }, ...given });
+            same.push({ column: pair.column, own, far: { table: far.id, key: hop.to.columns[0]!, ...(farKeyType === undefined ? {} : { keyType: farKeyType }), column: farColumn }, ...given, ...asNumbers(pair.column, far.columns.find((other) => other.name === farColumn)?.logicalType) });
           }
         }
       }
@@ -1018,6 +1033,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
           ? column.options.values.map((item) => item.value)
           : target.view?.optionLists?.get(column.options.list);
     const check: ColumnCheck = { column: column.name, logicalType: column.logicalType };
+    if (column.installedAs !== undefined) check.installedAs = column.installedAs;
     if (values !== undefined) check.enumValues = values;
     if (options !== undefined) check.options = options;
     if (column.requiredByRule === true) check.requiredByRule = true;
@@ -1042,6 +1058,7 @@ export function tableRulesFor(target: { view: SnapshotView; table: ResolvedTable
       check.requiredByRule === true ||
       check.requiredWhen !== undefined ||
       check.validation !== undefined ||
+      check.installedAs !== undefined ||
       checkableType(column.logicalType)
     ) {
       checks.push(check);
@@ -1577,7 +1594,8 @@ export function fillRow(
 /**
  * What each engine refuses on its own. SQLite's dynamic typing accepts almost
  * anything, so checking a shape it tolerates would refuse a write that
- * succeeds there today.
+ * succeeds there today. The columns an app or an add-on made there are the
+ * exception: {@link installedIssue}.
  */
 function enforces(dialect: Dialect, what: 'number' | 'boolean' | 'json' | 'uuid'): boolean {
   if (dialect === 'sqlite') return false;
@@ -1596,6 +1614,8 @@ function numberIssue(value: unknown): FieldIssue | null {
   if (typeof value === 'number') return Number.isFinite(value) ? null : { code: 'invalid' };
   if (typeof value === 'bigint') return null;
   if (typeof value === 'string') {
+    // `trim()` and `Number()` read past a space no database does: every engine refuses it, or keeps the text.
+    if (HIDDEN_CHARACTER.test(value)) return { code: 'invalid-character' };
     const trimmed = value.trim();
     if (trimmed === '') return { code: 'invalid' };
     return Number.isFinite(Number(trimmed)) ? null : { code: 'invalid' };
@@ -1603,9 +1623,50 @@ function numberIssue(value: unknown): FieldIssue | null {
   return { code: 'invalid' };
 }
 
+/** A space that is no ordinary one, or a mark nobody sees: what a cell copied from a sheet or a web page brings along. */
+const HIDDEN_CHARACTER = /(?! )[\p{Z}\p{Cf}]/u;
+
+/** Text SQLite's number columns turn into a number. Any other it keeps as text, `0x10` included, which `Number()` reads as 16. */
+const SQLITE_NUMBER = /^[ \t\n\v\f\r]*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?[ \t\n\v\f\r]*$/i;
+
+/** Nothing typed: ordinary spaces at most. A no-break space alone is a text. */
+const EMPTY_BOX = /^[ \t\n\v\f\r]*$/;
+
 /** A yes or a no, in any spelling {@link booleanOf} reads — and the write path stores as the answer it names. */
 function booleanIssue(value: unknown): FieldIssue | null {
   return booleanOf(value) === null ? { code: 'invalid' } : null;
+}
+
+/**
+ * A value for a column an app or an add-on made on SQLite: held to the type
+ * its file gives it, as Postgres and MySQL hold it by themselves. A text in an
+ * amount would otherwise be kept, and count as nothing in every total.
+ *
+ * What SQLite keeps soundly, or a form sends for "no value", goes on passing:
+ * a blank text (the form's empty box on a column that takes no NULL), and
+ * `true`/`false` for a whole number, which is stored as 1 or 0.
+ */
+function installedIssue(kind: NonNullable<ColumnCheck['installedAs']>, logicalType: LogicalType, value: unknown): FieldIssue | null {
+  if (typeof value === 'string' && EMPTY_BOX.test(value)) return null;
+  if (kind === 'boolean') return booleanIssue(value);
+  if (kind === 'json') return jsonIssue(value);
+  if (typeof value === 'boolean' && (logicalType === 'integer' || logicalType === 'bigint' || logicalType === 'boolean')) return null;
+  // An int the app marks as a yes or a no takes the words of one too.
+  if (logicalType === 'boolean') return booleanIssue(value);
+  return numberIssue(value) ?? (typeof value === 'string' && !SQLITE_NUMBER.test(value) ? { code: 'invalid' } : null);
+}
+
+/**
+ * Whether a change sends an app's own column a value its type does not take:
+ * it is let through only as the row holds it already (`checkRow`), so the row
+ * has to be read for it.
+ */
+export function sendsMisfit(rules: Pick<TableRules, 'checks'> | null, values: Row, dialect: Dialect): boolean {
+  if (dialect !== 'sqlite') return false;
+  return (rules?.checks ?? []).some((check) => {
+    const value = values[check.column];
+    return check.installedAs !== undefined && value !== null && value !== undefined && installedIssue(check.installedAs, check.logicalType, value) !== null;
+  });
 }
 
 function jsonIssue(value: unknown): FieldIssue | null {
@@ -1618,13 +1679,15 @@ function jsonIssue(value: unknown): FieldIssue | null {
   }
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
  * Digits, spaces and the punctuation a written phone number uses — including
  * an area code in brackets at the START, "(415) 555-0132", the usual way to
  * write a North American number (it was refused there, and only there).
  */
 const PHONE = /^\+?\(?[0-9][0-9\s().-]{4,}$/;
+
+/** The longest web address a `url` column takes. */
+const URL_MAX = 2_048;
 
 /**
  * The rules an ADMIN typed. Never a classifier's guess: enforcing a
@@ -1643,10 +1706,10 @@ function validationIssue(rules: ColumnValidation, value: unknown): FieldIssue | 
     if (text !== '' && rules.format !== undefined) {
       const ok =
         rules.format === 'email'
-          ? EMAIL.test(text)
+          ? hasAddressForm(text)
           : rules.format === 'phone'
             ? PHONE.test(text)
-            : URL.canParse(text);
+            : text.length <= URL_MAX && URL.canParse(text);
       if (!ok) return { code: 'format' };
     }
   }
@@ -1660,7 +1723,7 @@ function validationIssue(rules: ColumnValidation, value: unknown): FieldIssue | 
   return null;
 }
 
-function issueFor(check: ColumnCheck, value: unknown, dialect: Dialect): FieldIssue | null {
+function issueFor(check: ColumnCheck, value: unknown, dialect: Dialect, unchanged = false): FieldIssue | null {
   if (value === null || value === undefined) return null;
   // A name or a note that may send nobody anywhere: no web or email address, no handle, only so many digits.
   if (check.plainText !== undefined && value !== '' && !linkFreeText(value, check.plainText)) return { code: 'plain-text' };
@@ -1679,6 +1742,7 @@ function issueFor(check: ColumnCheck, value: unknown, dialect: Dialect): FieldIs
   if (check.enumValues !== undefined) {
     return check.enumValues.includes(String(value)) ? null : { code: 'not-allowed' };
   }
+  if (dialect === 'sqlite' && check.installedAs !== undefined && !unchanged) return installedIssue(check.installedAs, check.logicalType, value);
   switch (check.logicalType) {
     case 'integer':
     case 'bigint':
@@ -1913,7 +1977,10 @@ export function checkRow(
       }
     }
     if (!supplied) continue;
-    const issue = issueFor(check, values[check.column], ctx.dialect);
+    // A row SQLite kept with such a value from before can still be changed in its other fields: sent back as it is, to the
+    // letter, it is not judged again. (`0x10` over a stored 16 is the same number and another value.)
+    const unchanged = action === 'update' && check.installedAs !== undefined && values[check.column] === ctx.stored?.[check.column];
+    const issue = issueFor(check, values[check.column], ctx.dialect, unchanged);
     if (issue !== null) add(check.column, issue);
   }
   /*

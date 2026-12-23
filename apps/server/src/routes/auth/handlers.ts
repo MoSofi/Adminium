@@ -66,6 +66,7 @@ import {
   verifyTotpCode,
 } from '../../auth/totp.js';
 import { PASSWORD_RESET_TEMPLATE_KEY, enqueueEmail } from '../../email/send.js';
+import { qrCarries, qrSvg } from '../../qr/index.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import type { AuthContext } from '../../plugins/auth.js';
 import { capturePublicOriginQuietly, linkOrigin } from '../../security/public-origin.js';
@@ -615,7 +616,9 @@ export async function enroll2faHandler(
     actorId: user.id,
     actorLabel: user.name,
   });
-  return { data: { secret: enrollment.secret, otpauthUrl: enrollment.otpauthUrl } };
+  // Drawn here, from the server's own encoder: the seed goes to no other service, and to the page once, beside its text.
+  const qr = qrCarries(enrollment.otpauthUrl, { page: true }) ? qrSvg(enrollment.otpauthUrl, { page: true }) : null;
+  return { data: { secret: enrollment.secret, otpauthUrl: enrollment.otpauthUrl, qrSvg: qr } };
 }
 
 export async function activate2faHandler(

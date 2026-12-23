@@ -2318,7 +2318,7 @@ export default {
       "title": "金鑰"
     },
     "notRegistered": {
-      "body": "請將 ADMINIUM_PUBLIC_API_ORIGINS 設為允許呼叫它的確切來源，然後重新啟動。在那之前，這些路由完全不會提供服務。",
+      "body": "在伺服器帶著所需設定啟動之前，它的路由完全不會提供服務。ADMINIUM_PUBLIC_API_ORIGINS 列出誰可以呼叫它：self 表示此伺服器的頁面，其他網站則填寫確切位址。",
       "title": "此伺服器未啟用"
     },
     "origins": {
@@ -2355,6 +2355,12 @@ export default {
     "toggle": {
       "hint": "關閉後會立即中止所有公開請求。不會刪除任何東西——金鑰、範圍與資料都會保留。",
       "label": "提供公開 API"
+    },
+    "needs": {
+      "where": "在伺服器的環境變數中設定以下內容（在專案中即其資料夾裡的 .env 檔案），然後重新啟動 Adminium：",
+      "copy": "複製",
+      "self": "在 ADMINIUM_PUBLIC_API_ORIGINS 的清單中以逗號隔開加入 self。這樣只有此伺服器自己提供的頁面可以呼叫 API，其他網站不行。",
+      "proxy": "此伺服器也接受其他電腦的連線。如果它位於反向代理之後，請設定第一項；如果只有這台電腦使用它，請設定第二項："
     }
   },
   "remap": {
@@ -2838,7 +2844,7 @@ export default {
       "failed": "開關未能切換，請再試一次。",
       "heading": "公開 API",
       "notRegistered": {
-        "body": "請設定 ADMINIUM_PUBLIC_API_ORIGINS 並重新啟動。在那之前，這些開關不會有任何作用。",
+        "body": "在伺服器帶著公開 API 所需的設定啟動之前，這些開關不會有任何作用。",
         "title": "此伺服器未啟用"
       }
     },
@@ -3621,7 +3627,8 @@ export default {
       "roomOf": "{used} / {budget} KB",
       "templates": "電子郵件和文字",
       "templatesHelp": "{name} 隨附了其語言的 {emails, plural, other {# 封電子郵件}}和 {texts, plural, other {# 段文字}}；{edited, plural, =0 {這裡未修改任何一項} other {這裡修改了 # 項}}。它們在編輯所有電子郵件和文字的地方編輯。",
-      "texts": "文字"
+      "texts": "文字",
+      "ownEnglish": "以您的措辭為準"
     },
     "refused": {
       "back": "返回首頁",
@@ -4219,7 +4226,7 @@ export default {
       }
     },
     "note": {
-      "notRegistered": "此伺服器未啟用公開 API。請設定 ADMINIUM_PUBLIC_API_ORIGINS 並重新啟動——之後在這裡建立的金鑰就能使用。",
+      "notRegistered": "此伺服器啟動時缺少公開 API 所需的設定，因此還沒有金鑰可用。設定之後，在這裡建立的金鑰就能使用。",
       "off": "公開 API 已關閉，因此目前所有金鑰都無法使用。",
       "offLink": "開啟伺服器設定"
     },
@@ -4466,6 +4473,7 @@ export default {
     "crumb": "應用程式",
     "sampleLedger": "Adminium 的範例記錄清單",
     "customerApiOff": "這些頁面可以開啟，但無法讀取或儲存任何內容：公開 API 已關閉。請在管理後台 › API 金鑰中開啟。",
+    "customerNotServed": "這些頁面可以開啟，但無法讀取或儲存任何內容：公開 API 已開啟，但此伺服器啟動時缺少提供它所需的設定。",
     "customerNoAccess": "這些頁面可以開啟，但無法讀取或儲存任何內容：安裝應用程式時未啟用其公開存取。請更新應用程式並允許它。",
     "phone": "手機應用程式",
     "phoneLine": "此應用程式附有給顧客用的手機應用程式。Adminium 不會提供給任何人：它在手機上執行，並用專屬金鑰存取訪客可以存取的內容。關閉顧客畫面也會讓它停止。",
@@ -4475,12 +4483,12 @@ export default {
     "customerConfigDecides": "這些頁面可以開啟，但無法讀取或儲存任何內容：此伺服器的 adminium.config.ts 不允許此應用程式的公開存取。請在其中將 apps.{key}.publicAccess 設為 true，然後重新啟動。",
     "customerTrouble": {
       "title": "顧客暫時還不能使用此應用程式",
+      "alsoNeeds": "只打開開關還不夠：此伺服器啟動時缺少公開 API 所需的設定。",
       "at": "開啟 {addresses} 的顧客會看到錯誤。",
       "switchOn": "開啟公開 API",
       "switching": "正在開啟…",
       "openApiKeys": "開啟 API 金鑰",
       "askAdmin": "請此伺服器上管理 API 金鑰的人開啟它。",
-      "notRegistered": "開關已開啟，但此伺服器啟動時沒有公開 API，因此尚未提供任何內容。開啟 API 金鑰查看它需要什麼。",
       "switchedOn": "公開 API 已開啟。顧客現在可以使用此應用程式了。"
     }
   },
@@ -4544,6 +4552,10 @@ export default {
     "changedList": "{count, plural, other {你編輯過的 # 筆範例記錄：{names}。}}",
     "removeFailed": "範例資料未移除",
     "removeConfirm": "移除",
+    "laterTitle": "其餘部分會自動移除",
+    "laterBody": "Adminium 仍在寫入這份範例資料的記錄。寫完後會自動移除剩餘部分，通常只需幾分鐘。",
+    "movingTitle": "Adminium 仍在處理這份資料",
+    "movingBody": "它仍在寫入這份範例資料的記錄，因此暫時無法列出會保留哪些。你修改過的範例記錄，以及你自己的記錄正在使用的範例記錄，都會保留。",
     "banner": "範例資料已載入",
     "bannerRemove": "移除",
     "addOnAddBody": "在此擴充功能自己的資料表中加入幾筆範例記錄。不會更動其他任何內容。",
@@ -4705,6 +4717,7 @@ export default {
       "keptBack": "未授予：{addOn} 將此資料表留給自己使用。",
       "unknown": "未授予：{addOn} 沒有這樣的資料表或欄位。",
       "allowsLess": "未授予：{addOn} 允許的更少。",
+      "noPeople": "未授予：{addOn} 未說明此資料表的列屬於誰。",
       "notGiven": "已要求但未授予：{what}",
       "wider": "此版本新增：{what}",
       "updateTitle": "角色可取得更多附加元件資料表的權限",
@@ -5361,7 +5374,13 @@ export default {
         "recordChanged": "一筆已記錄的付款有了變化：{record} · {amount} 的紀錄已與先前不同。",
         "disputed": "有爭議：{record} · {amount}。請在 {service} 主控台中回覆。",
         "disputeLost": "爭議敗訴：{record} 的 {amount} 已退回客戶。已記為退款。",
-        "refundOwed": "待退款：{record} · {amount} 已取消，但退款沒有自動開始。請退還，或標記為已檢查。"
+        "refundOwed": "待退款：{record} · {amount} 已取消，但退款沒有自動開始。請退還，或標記為已檢查。",
+        "refundOwedPart": "待退款：{record} 的 {amount} 中應退 {owed}。付款服務沒有付出這筆退款。請稍後再次退款，或以其他方式支付並標記為已檢查。",
+        "serviceSaid": "付款服務的答覆：「{reason}」",
+        "refundOwedNext": "待退款：{record} 應退 {owed}。爭議已裁定，Adminium 會自動向付款服務申請退款。",
+        "disputedOwed": "待退款：{owed}。爭議未結束前，請勿以其他方式支付。",
+        "disputedWaits": "待退款：{owed}。請勿以其他方式支付：如果勝訴，Adminium 會自動退款。",
+        "disputedWaitsBy": "待退款：{owed}，期限 {date}。請勿以其他方式支付：如果勝訴，Adminium 會自動退款。"
       },
       "why": {
         "alreadyPaid": "該發票已全額付清。",
@@ -5396,7 +5415,7 @@ export default {
         "disputeWon": "爭議已勝訴。",
         "disputeLost": "爭議敗訴：款項已退回客戶。",
         "refundDisputeWon": "爭議勝訴 — {amount} 已退回",
-        "refundAuto": "免費取消後已自動退款：{amount}",
+        "refundAuto": "取消後已自動發起退款：{amount}",
         "refundInApp": "已從應用程式自己的退款發起 {amount} 的退款",
         "refundMember": "會員撤回：已開始退款 {amount}"
       },
@@ -5538,7 +5557,7 @@ export default {
     },
     "rehearsal": {
       "title": "測試 · 演練開啟至 {time}",
-      "body": "你在應用程式中建立的訂單是範例資料，並以測試付款支付。它們的電子郵件會寄給你。「移除範例資料」會把它們全部刪除。",
+      "body": "你在應用程式中建立的訂單是範例資料，並以測試付款支付。它們的電子郵件會寄給你。「移除範例資料」會刪除它們，但會保留你在員工畫面輸入且未付款的訂單，除非你在那裡另作選擇。",
       "stop": "停止演練"
     },
     "readers": {
@@ -5744,7 +5763,8 @@ export default {
       "requests": {
         "failed": "操作失敗，請重試。",
         "refusedDone": "已拒絕。會員將透過郵件收到原因，一般終止日期保持不變。",
-        "acceptedNoRefund": "已接受。退款未成功：請手動退還該週期。",
+        "acceptedOwed": "已接受。應退還會員 {amount}：付款服務沒有付出這筆退款。",
+        "acceptedNothingLeft": "已接受。沒有再退款：已付的款項先前已退還。",
         "acceptedDone": "已接受。會員將透過郵件收到決定。",
         "refuseTitle": "拒絕重大理由",
         "nowTitle": "接受並立即終止",
@@ -5777,7 +5797,9 @@ export default {
         "showDecided": "顯示已決定的",
         "noneDecided": "尚無已決定的。",
         "none": "沒有等待決定的請求。",
-        "count": "重大理由取消：{count}"
+        "count": "重大理由取消：{count}",
+        "acceptedDisputed": "已接受。應退還 {amount}，而該付款有爭議。請勿以其他方式支付：如果勝訴，Adminium 會自動退款。",
+        "acceptedRefund": "已接受。{amount} 正在退回，會員將透過郵件收到決定。"
       },
       "close": "關閉",
       "priceConsent": "更高價格需要會員同意",
@@ -5896,7 +5918,8 @@ export default {
         "reviews": "{label} 中的 {count, plural, other {# 則評價}}，保留但不含姓名",
         "shippingLabels": "{count, plural, other {# 個託運標籤檔案}}",
         "surfaceInvites": "{count, plural, other {# 個客戶介面邀請}}",
-        "special": "{count, plural, other {# 筆單獨保存的記錄及其檔案}}：健康回答、證明"
+        "special": "{count, plural, other {# 筆單獨保存的記錄及其檔案}}：健康回答、證明",
+        "statusLinks": "{count, plural, other {# 個狀態頁面的私密連結}}"
       },
       "stays": {
         "forGood": "永久保留。",
@@ -9486,6 +9509,90 @@ export default {
       "unclear": "上次測試結果不明確，因此無法確認寄件者。",
       "microsoft": "由 Microsoft 365 執行，適用於來自組織外部的郵件",
       "google": "由 Gmail 執行"
+    }
+  },
+  "statusPages": {
+    "title": "狀態頁面會顯示個人資料",
+    "body": "任何擁有記錄私人連結的人無需帳戶即可看到：",
+    "line": "{page}：{fields}"
+  },
+  "points": {
+    "title": "待核對事項",
+    "subtitle": "律師或稅務顧問需要為您的企業查看的內容",
+    "loadFailed": "無法載入待核對事項。請再試一次。",
+    "none": {
+      "title": "這裡沒有需要核對的內容",
+      "body": "您負責的應用程式和附加元件都沒有列出需要核對的事項。應用程式會透過更新帶來這些事項。"
+    },
+    "note": {
+      "title": "這些是我們的選擇，不是法律意見。",
+      "body": "我們認真做出了這些選擇，但沒有律師或稅務顧問審閱過。各國法律不同。請讓了解您所在國家法律的人核對以下事項。在此期間一切照常運作，沒有任何功能需要等待核對。",
+      "label": "備註"
+    },
+    "unknownApp": "該應用程式沒有待核對事項，或者您無權標記。",
+    "showAll": "顯示所有應用程式的事項",
+    "allChecked": "全部已核對",
+    "openCount": "{count, plural, other {# 項待核對}}",
+    "line": "{count, plural, other {# 項待核對事項}}",
+    "hub": {
+      "body": "您的應用程式做出的選擇，建議由律師或稅務顧問依您所在國家的規定查看。",
+      "cta": "開啟待核對事項"
+    },
+    "group": {
+      "some": "僅針對部分國家",
+      "country": "針對位於{country}的企業",
+      "every": "針對所有國家",
+      "checked": "已核對",
+      "elsewhere": "關於其他國家（{count}）"
+    },
+    "country": {
+      "app": "依此應用程式自己的設定，您的企業位於{country}。",
+      "server": "依此伺服器的付款設定，您的企業位於{country}。",
+      "none": "尚未為該企業設定國家，因此每一項都計算在內。",
+      "setIn": "在此設定：",
+      "payments": "Studio › 付款"
+    },
+    "ask": {
+      "lawyer": "請諮詢律師",
+      "tax": "請諮詢稅務顧問"
+    },
+    "countries": {
+      "every": "所有國家",
+      "eu": "歐盟"
+    },
+    "does": "應用程式的做法",
+    "why": "為什麼您的情況可能不同",
+    "choice": "我們的選擇",
+    "where": "在哪裡修改",
+    "earlier": "已重新開啟：{name}於{date}核對之後，文字有變動。",
+    "checkedBy": "由{name}於{date}核對",
+    "checkedByEntered": "由{name}於{date}核對，{person}登錄",
+    "mark": "標記為已核對",
+    "reopen": "重新開啟",
+    "suggest": "向所有人建議",
+    "close": "關閉",
+    "cancel": "取消",
+    "changed": "頁面開啟期間，更新變動了此事項。請重新閱讀後再標記。",
+    "failed": "未能儲存。請再試一次。",
+    "place": {
+      "legal": "法律文字 › {name}",
+      "words": "翻譯 › {part} › {key}",
+      "email": "電子郵件 › {name}"
+    },
+    "dialog": {
+      "name": "核對人",
+      "nameHelp": "律師、稅務顧問，或查看過此事項的人。",
+      "nameMissing": "請填寫核對人。",
+      "day": "日期",
+      "dayBad": "請選擇今天或更早的日期。",
+      "note": "備註（選填）",
+      "noteHelp": "對方的答覆，或答覆存放在哪裡。",
+      "public": "這會在 GitHub 上開啟一個任何人都能閱讀的公開 issue。您需要 GitHub 帳號，並在那裡自行送出。請不要寫出您的企業或客戶。",
+      "wording": "您的措辭",
+      "tooLong": "內容太長，無法放入連結。請縮短，或在 GitHub 上寫完。",
+      "language": "措辭的語言",
+      "preview": "issue 將包含的內容",
+      "open": "在 GitHub 上開啟"
     }
   }
 } as const;

@@ -174,7 +174,7 @@ const claimSchema = z
  * this table points at the parent, or the parent points here.
  */
 const visibleWithSchema = z
-  .object({ ref: endpointRefSchema, localColumn: columnSchema, foreignColumn: columnSchema })
+  .object({ ref: endpointRefSchema, localColumn: columnSchema, foreignColumn: columnSchema, /** The parent is open only to holders, and that is asked too. */ holds: z.literal(true).optional() })
   .strict();
 
 /**
@@ -308,6 +308,8 @@ export const publicEndpointDefinitionSchema = z
       .object({
         requests: z.number().int().min(1),
         window: z.enum(Object.keys(RATE_WINDOWS) as [RateWindow, ...RateWindow[]]),
+        /** The app named no rate: this is the usual one, and somebody signed in may read more often (`limiter.ts`). */
+        usual: z.literal(true).optional(),
       })
       .strict(),
     response: responseSchema,
@@ -441,6 +443,10 @@ export const publicEndpointDefinitionSchema = z
       })
       .strict()
       .optional(),
+    /** A plain create and a change name only rows their caller may see: what an app written for 0.4.13 or later gets. */
+    names_shown: z.literal(true).optional(),
+    /** How many rows one signed-in person makes in an hour and in a day. */
+    per_person: z.object({ hour: z.number().int().min(1).max(1000).optional(), day: z.number().int().min(1).max(5000).optional() }).strict().optional(),
     /** The limits on a create nobody signed in for: per value a day, per key an hour, plain-text columns. */
     anonymous: z
       .object({
@@ -552,6 +558,27 @@ export const publicEndpointDefinitionSchema = z
         flags: z.array(columnSchema).min(1).max(16).optional(),
         /** Also blanked: the person's copies on the rows linked to them. */
         copies: z.literal(true).optional(),
+        /** What becomes of what they made, by the choice they send with the delete: each table by its real id. */
+        choices: z
+          .record(
+            z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/),
+            z
+              .array(
+                z
+                  .object({
+                    table: z.string().min(1).max(256),
+                    by: columnSchema.optional(),
+                    self: z.literal(true).optional(),
+                    empty: z.array(columnSchema).min(1).max(16).optional(),
+                    set: z.record(columnSchema, z.union([z.string().max(64), z.boolean()])).optional(),
+                    unlink: z.literal(true).optional(),
+                  })
+                  .strict(),
+              )
+              .min(1)
+              .max(12),
+          )
+          .optional(),
         /** Also stopped: the own links of the person's rows — each table, its code column, and the columns that point at the person. */
         links: z
           .array(z.object({ table: z.string().min(1).max(256), column: columnSchema, people: z.array(columnSchema).min(1).max(8) }).strict())
@@ -622,7 +649,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
       order: def.pagination.order,
     },
     auth: { role: def.auth.role },
-    rate_limit: { requests: def.rate_limit.requests, window: def.rate_limit.window },
+    rate_limit: { requests: def.rate_limit.requests, window: def.rate_limit.window, ...(def.rate_limit.usual === true ? { usual: true as const } : {}) },
     response:
       def.response.shape === 'object'
         ? { shape: 'object', envelope: 'data' }
@@ -653,6 +680,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
       ref: def.visible_with.ref,
       localColumn: def.visible_with.localColumn,
       foreignColumn: def.visible_with.foreignColumn,
+      ...(def.visible_with.holds === undefined ? {} : { holds: true }),
     };
   }
   if (def.identity !== undefined) {
@@ -697,6 +725,8 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
   if (def.max_open !== undefined) out['max_open'] = { ...def.max_open };
   if (def.rank !== undefined) out['rank'] = { ...def.rank };
   if (def.anonymous !== undefined) out['anonymous'] = { ...def.anonymous };
+  if (def.names_shown !== undefined) out['names_shown'] = true;
+  if (def.per_person !== undefined) out['per_person'] = { ...def.per_person };
   if (def.limits !== undefined) {
     out['limits'] = {
       ...(def.limits.per_value === undefined ? {} : { per_value: { columns: [...def.limits.per_value.columns], n: def.limits.per_value.n } }),
@@ -750,6 +780,7 @@ function ordered(def: PublicEndpointDefinition): Record<string, unknown> {
       ...(def.forget.stamp === undefined ? {} : { stamp: def.forget.stamp }),
       ...(def.forget.flags === undefined ? {} : { flags: [...def.forget.flags] }),
       ...(def.forget.copies === true ? { copies: true as const } : {}),
+      ...(def.forget.choices === undefined ? {} : { choices: structuredClone(def.forget.choices) }),
       ...(def.forget.links === undefined ? {} : { links: def.forget.links.map((link) => ({ table: link.table, column: link.column, people: [...link.people] })) }),
     };
   }
@@ -1103,7 +1134,7 @@ export function definitionToResource(
     limit: def.pagination.max_limit,
     defaultLimit: def.pagination.default_limit,
     ...(orderColumn.length > 0 ? { defaultOrder: def.pagination.order } : {}),
-    rate: { max: def.rate_limit.requests, windowMs: RATE_WINDOWS[def.rate_limit.window] },
+    rate: { max: def.rate_limit.requests, windowMs: RATE_WINDOWS[def.rate_limit.window], ...(def.rate_limit.usual === true ? { usual: true as const } : {}) },
     response: { shape: responseShapeOf(def) },
     count: 'none',
   };
@@ -1146,6 +1177,8 @@ export function definitionToResource(
   if (def.max_open !== undefined) resource.maxOpen = { ...def.max_open };
   if (def.rank !== undefined) resource.rank = { orderBy: def.rank.order_by, ...(def.rank.where === undefined ? {} : { where: { ...def.rank.where } }) };
   if (def.require_setting !== undefined) resource.requireSetting = def.require_setting.map((setting) => ({ ...setting }));
+  if (def.names_shown !== undefined) resource.namesShown = true;
+  if (def.per_person !== undefined) resource.perPerson = { ...def.per_person };
   if (def.anonymous !== undefined) {
     const caps = def.anonymous;
     resource.anonymous = {
@@ -1182,6 +1215,7 @@ export function definitionToResource(
       ...(def.forget.stamp === undefined ? {} : { stamp: def.forget.stamp }),
       ...(def.forget.flags === undefined ? {} : { flags: [...def.forget.flags] }),
       ...(def.forget.copies === true ? { copies: true as const } : {}),
+      ...(def.forget.choices === undefined ? {} : { choices: structuredClone(def.forget.choices) }),
       ...(def.forget.links === undefined ? {} : { links: def.forget.links.map((link) => ({ ...link, people: [...link.people] })) }),
     };
   }
@@ -1406,14 +1440,16 @@ function unlockIssues(def: PublicEndpointDefinition, table: ResolvedTable, view:
   return out;
 }
 
-/** Pictures anyone may see: shown columns of an open read, which no caller writes. */
+/** Pictures anyone may see, or signed-in people: shown columns of a read, which no caller writes. */
 function pictureIssues(def: PublicEndpointDefinition, table: ResolvedTable): ScopeIssue[] {
   const out: ScopeIssue[] = [];
   if (def.methods.some((m) => m !== 'GET') || def.kind === 'availability') {
     out.push({ code: 'ENDPOINT_PICTURES_READ_ONLY', message: 'pictures are shown through an endpoint that only reads rows' });
   }
-  if (def.auth.role !== 'anon' || def.claim !== undefined || def.identity !== undefined || def.visible_with !== undefined || def.session_only === true) {
-    out.push({ code: 'ENDPOINT_PICTURES_CLAIMED', message: "pictures are for every visitor; a signed-in person's own files are `files`" });
+  // Read at `verified`, they are signed-in people's: shown by a link bound to the reader (`member-pictures.ts`).
+  const members = def.level === 'verified' && def.claim === undefined;
+  if (!members && (def.auth.role !== 'anon' || def.claim !== undefined || def.identity !== undefined || def.visible_with !== undefined || def.session_only === true)) {
+    out.push({ code: 'ENDPOINT_PICTURES_CLAIMED', message: "pictures are for every visitor, or, read at level verified, for signed-in people; a person's own files are `files`" });
   }
   // A picture is fetched by an <img>, which carries no session: rows only a code opens are no rows it can show.
   if (def.unlock_by !== undefined) {
@@ -1424,7 +1460,7 @@ function pictureIssues(def: PublicEndpointDefinition, table: ResolvedTable): Sco
   for (const column of def.pictures ?? []) {
     if (!visible.has(column)) out.push({ code: 'ENDPOINT_PICTURES_UNKNOWN_COLUMN', message: `"${column}" is not a column of ${def.source}`, column });
     else if (!def.select.includes(column)) out.push({ code: 'ENDPOINT_PICTURES_NOT_SELECTED', message: `"${column}" is a picture, so it is one of the columns shown`, column });
-    if (written.has(column) || (def.files ?? []).includes(column)) out.push({ code: 'ENDPOINT_PICTURES_WRITABLE', message: `"${column}" is a picture anyone sees, so no caller writes it`, column });
+    if (written.has(column) || (def.files ?? []).includes(column)) out.push({ code: 'ENDPOINT_PICTURES_WRITABLE', message: `"${column}" is a picture others see, so no caller writes it here`, column });
   }
   return out;
 }
@@ -2050,6 +2086,18 @@ function treeAndPersonIssues(
     const stamp = def.forget.stamp;
     if (stamp !== undefined && !['timestamp', 'timestamptz'].includes(table.columns.get(stamp)?.logicalType ?? '')) {
       push('SCOPE_FORGET_COLUMN', `"${stamp}" is not a time to stamp when a person is forgotten`, stamp);
+    }
+    for (const step of Object.values(def.forget.choices ?? {}).flat()) {
+      let other: ResolvedTable | null = null;
+      try {
+        other = view.table(step.table);
+      } catch {
+        other = null;
+      }
+      const linked = step.self === true ? other?.id === table.id : step.by !== undefined && view.model.relations.some((relation) => relation.from.tableId === other?.id && relation.to.tableId === table.id && relation.from.columns.length === 1 && relation.from.columns[0] === step.by);
+      const missing = [...(step.empty ?? []), ...Object.keys(step.set ?? {})].find((column) => other !== null && (!other.columns.has(column) || other.primaryKey.includes(column)));
+      if (other === null || !linked) push('SCOPE_FORGET_COLUMN', `"${step.table}" holds no rows of the person's by "${step.by ?? 'their own key'}"`, step.by);
+      else if (missing !== undefined) push('SCOPE_FORGET_COLUMN', `"${step.table}.${missing}" is no column a choice can change`, missing);
     }
     for (const link of def.forget.links ?? []) {
       let other: ResolvedTable | null = null;

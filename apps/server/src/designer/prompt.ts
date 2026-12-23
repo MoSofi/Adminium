@@ -240,13 +240,20 @@ export function partExamples(appKey: string, version: string): string {
   ].join('\n\n');
 }
 
-/** The references a build opens most: the task-by-task guide's lines of the guides index. */
+/**
+ * The references a build opens most: the task-by-task guide's lines of the
+ * guides index. Every request carries them, so a title the file's name already
+ * says word for word is not said twice.
+ */
 export function taskGuides(skills: Skills): string {
   const index = skills.read('adminium-app/references/guides/INDEX.md');
   if (index === null) return '';
   const lines = index.split('\n').flatMap((line) => {
     const found = /^\| `(references\/guides\/manifest-by-task--[^`]+)` \| ([^|]+) \|/.exec(line);
-    return found === null ? [] : [`- adminium-app/${found[1] as string}: ${(found[2] as string).trim()}`];
+    if (found === null) return [];
+    const [, file, title] = found as unknown as [string, string, string];
+    const said = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return [`- adminium-app/${file}${file.endsWith(`--${said}.md`) ? '' : `: ${title.trim()}`}`];
   });
   return lines.length === 0 ? '' : `The references a build opens most (read_reference takes these names as they are):\n${lines.join('\n')}`;
 }
