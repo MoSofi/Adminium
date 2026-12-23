@@ -78,22 +78,25 @@ export const fileScannerSchema = z
   .nullable();
 
 /**
- * `retention.recordClassStarts`: for each record class, what the nightly pass
- * last said it would delete, and from which day it may, or when it last looked
- * (`retention/counted-first.ts` in the server).
+ * `retention.recordClassStarts`: for each record class, how far the nightly
+ * pass has looked, and what it last said it would delete and from which day
+ * (`retention/counted-first.ts` in the server). Which rows were said is in
+ * `adminium_records_said`.
  */
 const recordClassStartSchema = z.object({
-  /** The install, the class and the period this was said for. */
+  /** The install, the class and the period this is about. */
   print: z.string(),
-  /** When it was counted. */
+  /** When it was last looked at. */
   since: z.number(),
-  /** The first day anything goes (`YYYY-MM-DD`). */
+  /** From this day (`YYYY-MM-DD`) what falls due goes the same night; left out by versions before 0.4.12. */
+  free: z.string().optional(),
+  /** Rows dated before this day were due the last time the class was gone over whole; left out by versions before 0.4.12. */
+  seen: z.string().optional(),
+  /** The first day the rows said last go (`YYYY-MM-DD`); empty when none ever were. */
   from: z.string(),
   rows: z.number().int(),
   why: z.enum(['new', 'import', 'many']),
-  /** What went beyond that count, over seven days from a moment. */
-  week: z.object({ from: z.number(), taken: z.number().int() }),
-  /** The rows by table, as the database names it; left out where it was not said by table. */
+  /** Those rows by table, as the database names it; left out where it was not said by table. */
   of: z.array(z.object({ table: z.string(), rows: z.number().int() })).optional(),
 });
 export type RecordClassStart = z.infer<typeof recordClassStartSchema>;

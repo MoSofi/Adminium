@@ -2171,6 +2171,14 @@ export interface AdminiumBooksAnswersTable {
   toldAt: Ts | null;
 }
 
+/** A row of a record class somebody was told of before it goes, by a digest (wave 0282). */
+export interface AdminiumRecordsSaidTable {
+  id: string;
+  classId: string;
+  /** The first day it may go (`YYYY-MM-DD`). */
+  goesOn: string;
+}
+
 export interface AdminiumPictureUseTable {
   day: string;
   made: ColumnType<number, number | undefined, number>;
@@ -4306,6 +4314,7 @@ export interface MetaDB {
   adminium_books_matches: AdminiumBooksMatchesTable;
   adminium_books_rules: AdminiumBooksRulesTable;
   adminium_books_answers: AdminiumBooksAnswersTable;
+  adminium_records_said: AdminiumRecordsSaidTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
@@ -4620,4 +4629,5 @@ export const META_TABLE_NAMES = [
   'adminium_books_matches',
   'adminium_books_rules',
   'adminium_books_answers',
+  'adminium_records_said',
 ] as const satisfies readonly (keyof MetaDB)[];
