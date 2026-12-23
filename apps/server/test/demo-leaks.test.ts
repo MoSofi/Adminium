@@ -193,6 +193,7 @@ describe.skipIf(DEMO_TEST_URL === undefined)('what one visitor of a demo does', 
 
     // What only a schedule a demo has no use for would start, asked for all the same: the hourly run over the memberships, and the books.
     const { jobs, books } = server.composed;
+    expect(books.demo, 'the practice books, which are one for the whole server').toBeNull();
     await runAs(who, async () => {
       await enqueueMembershipsDaily({ meta }, (input) => jobs.enqueue(input), Date.now());
       await books.sends.tick();
