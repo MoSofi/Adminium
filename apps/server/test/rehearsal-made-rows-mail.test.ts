@@ -12,7 +12,8 @@
  * somebody rehearses, a fee of the app's sample data mails nobody, and a row
  * two people's rehearsals have a part in mails neither.
  */
-import { automationsRepo, jobsRepo, paymentAttemptsRepo, settingsRepo, type AutomationTriggerEvent } from '@adminium/meta';
+import { providerError } from '@adminium/add-on-contracts';
+import { automationsRepo, jobsRepo, paymentAttemptsRepo, refundsRepo, settingsRepo, type AutomationTriggerEvent } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { listRuleMadeRow, sampleListsNaming } from '../src/apps/sample-ledger.js';
@@ -20,7 +21,10 @@ import { walkRule } from '../src/automations/runner.js';
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import type { EmailTransport } from '../src/email/types.js';
 import { OUTBOX_SEND_JOB_KIND } from '../src/outbox/sender.js';
+import { createPayableSources } from '../src/payments/payables.js';
 import { PAYMENTS_AUTO_REFUND_JOB } from '../src/payments/refund-moves.js';
+import { settleRefund } from '../src/payments/refunds.js';
+import { heardRefundFailed } from '../src/payments/withdrawals.js';
 import { PAYMENTS_RECORD_JOB } from '../src/payments/record.js';
 import { noteRehearsalRow, rehearsalRowMaker } from '../src/payments/rehearsal-state.js';
 import { runTimedMoves } from '../src/states/timed-moves.js';
@@ -228,13 +232,19 @@ for (const [dialect, available] of LEGS) {
       expect(await sent()).toEqual([`${REHEARSER}: [TEST] booked`]);
       return booking;
     };
-    const paidInTest = async (booking: number, nonce: string): Promise<string> => {
+    const paidInTest = async (booking: number, nonce: string, provider = 'demo'): Promise<string> => {
       const attempts = paymentAttemptsRepo(s.meta);
-      const attempt = (await attempts.create({ provider: 'demo', mode: 'test', accountId: 'demo', payable: { kind: 'profile', connectionId: s.connectionId, tableName: s.t('bookings'), rowKey: String(booking) }, payableLabel: nonce, amount: '10.00', currency: 'EUR', linkId: null, nonce: `${nonce}-${dialect}`.padEnd(22, 'x'), createdBy: null }))!;
+      const attempt = (await attempts.create({ provider, mode: 'test', accountId: 'demo', payable: { kind: 'profile', connectionId: s.connectionId, tableName: s.t('bookings'), rowKey: String(booking) }, payableLabel: nonce, amount: '10.00', currency: 'EUR', linkId: null, nonce: `${nonce}-${dialect}`.padEnd(22, 'x'), createdBy: null }))!;
       await attempts.move(attempt.id, 'open', { providerRef: `demo_${nonce}` });
       await attempts.move(attempt.id, 'succeeded', { takenAmount: '10.00', takenCurrency: 'EUR', paymentRef: `demo_pi_${nonce}`, paidWith: { method: 'card', label: 'Demo', delayed: false } });
       await jobsRepo(s.meta).enqueue({ kind: PAYMENTS_RECORD_JOB, payload: { attemptId: attempt.id } });
       return attempt.id;
+    };
+
+    /** The payment service answers the automatic refund asked of it before. */
+    const answered = async (attempt: string, refund: (input: { paymentRef: string; amount: string; currency: string }) => unknown) => {
+      const deps = { meta: s.meta, sources: createPayableSources({ meta: s.meta, manager: s.manager }), providerFor: async () => ({ ok: true, provider: { refund: async ({ paymentRef, amount, currency }: { paymentRef: string; amount: string; currency: string }) => refund({ paymentRef, amount, currency }) } }), enqueue: async () => undefined, notices: { meta: s.meta }, onMoneyMoved: async (of: never, failing: never) => (failing === undefined ? undefined : heardRefundFailed(of, failing)) };
+      await settleRefund(deps as never, (await refundsRepo(s.meta).forAttempt(attempt))[0]!.id);
     };
 
     beforeAll(async () => {
@@ -292,10 +302,24 @@ for (const [dialect, available] of LEGS) {
       const payment = Number((await all('booking_payments', `booking_id = ${String(booking)}`))[0]!['id']);
       expect(await listed('booking_payments', payment)).toBe(true);
       await jobsRepo(s.meta).enqueue({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: attempt } });
-      expect(await sent()).toEqual([`${REHEARSER}: Test payment refunded automatically`, `${REHEARSER}: [TEST] refunded`]);
+      // Asked for: "refunded" is said once the service has taken it.
+      expect(await sent()).toEqual([`${REHEARSER}: [TEST] refunded`]);
+      await answered(attempt, (input) => ({ ok: true, ref: `re_${input.paymentRef}`, status: 'succeeded', failureMessage: null, ...input }));
+      expect(await sent()).toEqual([`${REHEARSER}: Test payment refunded automatically`]);
       const refund = (await all('refunds', `payment_id = ${String(payment)}`))[0]!;
       expect(refund['refund_state']).not.toBeNull();
       expect(await listed('refunds', refund['id'])).toBe(true);
+    }, 60_000);
+
+    it("tells of a test payment's refund the service refuses as a test, never as money owed", async () => {
+      const booking = await rehearsed('R-3b');
+      const attempt = await paidInTest(booking, 'refused', 'stripe');
+      expect(await sent()).toEqual([`${REHEARSER}: [TEST] paid`]);
+      await jobsRepo(s.meta).enqueue({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: attempt } });
+      expect(await sent()).toEqual([`${REHEARSER}: [TEST] refunded`]);
+      await answered(attempt, () => providerError('REFUND_REFUSED', 'Not before Monday.'));
+      expect(await sent()).toEqual([`${REHEARSER}: A test payment needs a look`]);
+      expect((await paymentAttemptsRepo(s.meta).byId(attempt))!.problem).toMatchObject({ code: 'REFUND_OWED', reason: 'Not before Monday.' });
     }, 60_000);
 
     it("keeps a real booking's fee real while somebody rehearses", async () => {

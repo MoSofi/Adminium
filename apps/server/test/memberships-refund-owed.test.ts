@@ -53,7 +53,7 @@ for (const engine of META_ENGINES) {
       notices: { meta: w.meta, now: () => w.clock.now },
       onMoneyMoved: async (attempt, failing) => failing !== undefined ? await heardRefundFailed(attempt, failing) : await periodMoneyMoved({ meta: w.meta, enqueue: async (job) => void queued.push(job.kind) }, attempt),
       subscriptionFor: async (key, mode) => {
-        const found = await w.deps().subscriptionFor(key === 'stripe' ? 'demo' : key, mode);
+        const found = await w.deps().subscriptionFor(key === 'stripe' ? 'demo' : key, key === 'stripe' ? 'test' : mode);
         return found.ok ? { ...found, provider: { ...found.provider, refund: async (input: RefundInput) => answers(input), refundStatus: async () => stands ?? providerError('NOT_FOUND', 'no') } } : found;
       },
       log: { warn: (fields: unknown, message?: string) => void logs.push({ fields, message }) } as never,
@@ -86,8 +86,8 @@ for (const engine of META_ENGINES) {
     });
     const attempt = async () => (await paymentAttemptsRepo(w.meta).byId(attemptId))!;
     const told = async () => (await notificationsRepo(w.meta).listForUser(owner, { limit: 50 })).filter((note) => note.kind === 'payments.needs-look' || note.kind === 'payments.refund-failed');
-    /** Charged by a real service: what fails at the demo one is told to nobody. */
-    const byStripe = async () => await w.meta.db.updateTable('adminium_payment_attempts').set({ provider: 'stripe' }).where('id', '=', attemptId).execute();
+    /** Charged by a real service, for real money. */
+    const byStripe = async () => await w.meta.db.updateTable('adminium_payment_attempts').set({ provider: 'stripe', mode: 'live' }).where('id', '=', attemptId).execute();
     /** The looks queued for refunds that failed, run as the worker runs them. */
     const looks = async () => {
       const handlers: Record<string, (payload: unknown, ctx: unknown) => Promise<unknown>> = {};
@@ -118,6 +118,18 @@ for (const engine of META_ENGINES) {
       expect(ending!.text).not.toContain('We refund');
       // The service's reason is for the business, not for the member.
       expect(ending!.text).not.toContain('Try again from');
+    });
+
+    it('of a test payment: told as a test, never as money owed', async () => {
+      await open();
+      await byStripe();
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ mode: 'test' }).where('id', '=', attemptId).execute();
+      expect(await cancelNow(money(), w.mapping, member, '15.00')).toMatchObject({ ok: true, refunded: false });
+      expect((await attempt()).problem).toMatchObject({ code: REFUND_OWED, amount: '15.00' });
+      const notes = await told();
+      expect(notes.map((note) => note.title)).toEqual(['A test payment needs a look']);
+      expect(notes[0]!.body).toContain('no money is owed');
+      expect(notes[0]!.body).toContain('Try again from 2027-01-12');
     });
 
     it('is told by whoever asked, never as a failed refund too, while the membership goes on', async () => {

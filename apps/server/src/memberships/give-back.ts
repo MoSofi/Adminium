@@ -203,12 +203,12 @@ async function giveBackNow(deps: GiveBackDeps, membership: Membership, period: P
   let refused: string | null = null;
   for (;;) {
     // Looked at and marked while nobody else writes a refund of it, here or in another process.
-    const look = await asAttemptWriter(deps.meta, attemptId, async (held, attempt): Promise<(GivenBack & { currency: string; corrected: boolean; markedAt: number }) | { ask: string }> => {
+    const look = await asAttemptWriter(deps.meta, attemptId, async (held, attempt): Promise<(GivenBack & { mode: Membership['mode']; currency: string; corrected: boolean; markedAt: number }) | { ask: string }> => {
       const currency = attempt.takenCurrency ?? attempt.currency;
       const own = await refundsRepo(held).byKey(key);
       const failed = own !== null && !stands(own);
       const reason = failed ? own.failureMessage : null;
-      const says = (outcome: GivenBack['outcome'], amount: string, corrected = false, markedAt = at) => ({ outcome, amount, currency, corrected, markedAt, refused: failed || refused !== null, reason });
+      const says = (outcome: GivenBack['outcome'], amount: string, corrected = false, markedAt = at) => ({ outcome, amount, mode: attempt.mode, currency, corrected, markedAt, refused: failed || refused !== null, reason });
       // The bank holds it while a dispute is open: given back neither by the service nor by hand until it is decided.
       // Only a subscription's charge is looked at again then: a pay link's waits for nobody, and is marked at once.
       if (attempt.subscription && attempt.dispute?.state === 'open' && at - attempt.dispute.at < DISPUTE_WAIT_MS) return says('waiting', '0');
@@ -254,7 +254,7 @@ async function giveBackNow(deps: GiveBackDeps, membership: Membership, period: P
 }
 
 /** The payment managers are told the sum, why, and the day it is due, once; again when the sum turns out to be another. */
-async function tellOwed(deps: GiveBackDeps, membership: Membership, period: Pick<MembershipPeriod, 'id'>, owes: { attemptId: string; amount: string; currency: string; corrected: boolean; markedAt: number; reason: string | null }, what: Pick<GiveBackFor, 'body' | 'due'>, at: number): Promise<void> {
+async function tellOwed(deps: GiveBackDeps, membership: Membership, period: Pick<MembershipPeriod, 'id'>, owes: { attemptId: string; amount: string; mode: Membership['mode']; currency: string; corrected: boolean; markedAt: number; reason: string | null }, what: Pick<GiveBackFor, 'body' | 'due'>, at: number): Promise<void> {
   const app = deps.appName === undefined ? membership.appKey : await deps.appName(membership.connectionId, membership.appKey).catch(() => membership.appKey);
   await tellPaymentManagers(
     { meta: deps.meta, now: () => at, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
@@ -262,9 +262,9 @@ async function tellOwed(deps: GiveBackDeps, membership: Membership, period: Pick
       kind: 'payments.needs-look',
       about: `memberships-refund-owed:${period.id}${owes.corrected ? `:${owes.amount}` : ''}`,
       mark: { attemptId: owes.attemptId, at: owes.markedAt },
-      urgent: membership.mode === 'live',
+      urgent: owes.mode === 'live',
       words: (locale) =>
-        membership.mode !== 'live'
+        owes.mode !== 'live'
           ? testOwedWords(app, noticeMoney(owes.amount, owes.currency, locale), owes.reason)
           : {
               title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
@@ -303,6 +303,7 @@ export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Memb
   }
   const at = (deps.now ?? Date.now)();
   const currency = attempt?.takenCurrency ?? attempt?.currency ?? pause.currency;
+  const mode = attempt?.mode ?? membership.mode;
   const amount = pause.fee;
   const message = `A pause was taken back before it began, and the payment service did not give its fee of ${amount} ${currency} back. Refund it another way.`;
   if (attempt !== null) await markOwed(deps, attempt, message, amount, at, reason);
@@ -314,9 +315,9 @@ export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Memb
       about: `memberships-pause-fee-owed:${attempt?.id ?? pause.id}`,
       // Marked by a run before this one: since then.
       mark: attempt === null ? undefined : { attemptId: attempt.id, at: attempt.problem?.message === message ? (attempt.flaggedAt ?? at) : at },
-      urgent: membership.mode === 'live',
+      urgent: mode === 'live',
       words: (locale) =>
-        membership.mode !== 'live'
+        mode !== 'live'
           ? testOwedWords(app, noticeMoney(amount, currency, locale), reason)
           : {
               title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
