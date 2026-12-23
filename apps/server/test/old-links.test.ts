@@ -328,8 +328,9 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
   it.skipIf(!available)('dropped by an older version while the add-on was away: its receipts are found at the start, and again once the add-on is back', async () => {
     await start();
     await part({ stage: 'asked' });
-    await w.rows(dialect === 'mysql' ? "update {ledger_kit_postings} set `at` = '2026-01-05 10:00:00'" : `update {ledger_kit_postings} set "at" = '2026-01-05T10:00:00.000Z'`);
     await leave();
+    // All of an earlier day, the hold given back by the uninstall too: MySQL keeps a time to the second, and one of the uninstall's own second is not told apart.
+    await w.rows(dialect === 'mysql' ? "update {ledger_kit_postings} set `at` = '2026-01-05 10:00:00'" : `update {ledger_kit_postings} set "at" = '2026-01-05T10:00:00.000Z'`);
     const real = await vi.importActual<typeof import('../src/ledgers/old-receipts.js')>('../src/ledgers/old-receipts.js');
     const looks = real.createOldReceiptLooks(deps());
     const aside = async () => (await receipts()).filter((row) => String(row[1]).includes('~')).length;
