@@ -174,6 +174,24 @@ function dueRows(pass: Pass, db: Db, table: ResolvedTable, columns: readonly str
   return due;
 }
 
+/** Where a page of a table's rows starts: past the last row of the one before, or, where a key has several columns, past so many rows. */
+interface From {
+  after?: unknown;
+  skip: number;
+}
+
+/** The next page, by key. Past a key and not past a count: that would read every earlier row again for each page. */
+async function pageOf(db: Db, table: ResolvedTable, due: Query, from: From, backwards = false): Promise<Row[]> {
+  let query = due;
+  for (const key of table.primaryKey) query = query.orderBy(db.dynamic.ref(key) as never, backwards ? 'desc' : 'asc') as Query;
+  const single = singleOf(table);
+  if (single === undefined) query = query.offset(from.skip) as Query;
+  else if (from.after !== undefined) query = query.where(db.dynamic.ref(single) as never, backwards ? '<' : '>', from.after as never) as Query;
+  const page = (await query.limit(PAGE).execute()) as Row[];
+  if (single !== undefined && page.length > 0) from.after = page.at(-1)![single];
+  return page;
+}
+
 const columnsOf = (pass: Pass, holds: HoldsNow, table: ResolvedTable): string[] => {
   const person = pass.whose?.person.get(table.id);
   return [...new Set([...holds.columns(table), ...(person === undefined ? [] : [person]), ...(pass.totals(table)?.columns ?? [])])];
@@ -464,16 +482,14 @@ async function goOver(pass: Pass, round: Round, table: ResolvedTable): Promise<v
     for (const one of left.waitsFor) tally.waitsFor.add(one);
     for (const key of left.tied) round.tied.push({ table, key });
   };
-  // What stays is first in the order, so the next page starts past it.
-  let kept = 0;
+  // Without a key of one column: what stays is first in the order, so the next page starts past it.
+  const from: From = { skip: 0 };
   let inARow = 0;
   for (;;) {
     const started = Date.now();
     const due = dueRows(pass, pass.db, table, columnsOf(pass, await pass.holds(), table), pass.cutoff);
     if (due === null) return;
-    let ordered = due;
-    for (const key of table.primaryKey) ordered = ordered.orderBy(pass.db.dynamic.ref(key) as never, last ? 'desc' : 'asc') as Query;
-    const page = (await ordered.limit(PAGE).offset(kept).execute()) as Row[];
+    const page = await pageOf(pass.db, table, due, from, last);
     await pace.rest(Date.now() - started);
     for (let at = 0; at < page.length; ) {
       if (pace.late()) {
@@ -495,7 +511,7 @@ async function goOver(pass: Pass, round: Round, table: ResolvedTable): Promise<v
       if (took !== null) {
         leave(took);
         await settle(pass, round, table.id, took);
-        kept += took.due - took.free.length;
+        from.skip += took.due - took.free.length;
         continue;
       }
       for (const row of rows) {
@@ -504,10 +520,10 @@ async function goOver(pass: Pass, round: Round, table: ResolvedTable): Promise<v
           const alone = await take(pass, round, letting, [row]);
           leave(alone);
           await settle(pass, round, table.id, alone);
-          kept += alone.due - alone.free.length;
+          from.skip += alone.due - alone.free.length;
           inARow = 0;
         } catch (error) {
-          kept += 1;
+          from.skip += 1;
           tally.left.add(lineOf(pass, table, row));
           if (isKeyRefusal(error) || readDbRefusal(error, table) !== null) {
             tally.stays += 1;
@@ -639,15 +655,13 @@ export async function countToSay(pass: Pass, cutoff: string): Promise<Counted & 
   for (const table of pass.order) {
     const letting = lettingOf(pass, table, pass.keptOn);
     const single = singleOf(table);
-    for (let from = 0; ; from += PAGE) {
+    for (const from: From = { skip: 0 }; ; from.skip += PAGE) {
       if (pass.pace.late()) break;
       const started = Date.now();
       const holds = await pass.holds();
       const due = dueRows(pass, pass.db, table, columnsOf(pass, holds, table), cutoff);
       if (due === null) break;
-      let ordered = due;
-      for (const key of table.primaryKey) ordered = ordered.orderBy(pass.db.dynamic.ref(key) as never) as Query;
-      const page = (await ordered.limit(PAGE).offset(from).execute()) as Row[];
+      const page = await pageOf(pass.db, table, due, from);
       const { mine } = await letBy(pass, pass.db, holds, table, page, cutoff);
       const toSay = await toSayAmong(pass, pass.db, table, mine);
       const kept = new Set<string>();

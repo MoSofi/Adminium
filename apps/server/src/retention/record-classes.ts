@@ -529,19 +529,19 @@ async function sweepOne(deps: ClassSweepDeps, one: OneClass, at: number, held: H
     const { going } = pass;
     const among = (ids: readonly string[]) => said.among(ids);
     if (await anySaid()) going.said = among;
-    // Said first, then gone: what is said tonight goes in a week.
-    if (look.mayTell && (!look.free || (await countDue(pass, look.seen)).rows > 0)) {
-      const { keys, ...ahead } = await countToSay(pass, sayUntil);
-      if (ahead.rows > 0) {
-        await sayAhead(deps, counted, look, ahead, keys, pace, at);
-        going.said = among;
-      }
-    }
+    const tellLate = async (one: Pass): Promise<void> => {
+      if (!look.mayTell || (look.free && (await countDue(one, look.seen)).rows === 0)) return;
+      const { keys, ...ahead } = await countToSay(one, sayUntil);
+      if (ahead.rows > 0) await sayAhead(deps, counted, look, ahead, keys, pace, at);
+    };
     if (!look.free) {
+      await tellLate(pass);
       await wasSeen(deps.meta, name, look, at);
       return { action: entry.then, count: 0, failed: false };
     }
     await sweepClass(pass);
+    // Then what is late is said, with the rows that went out of the way. A night that ran out goes on first, and says it after.
+    if (!done.late) await tellLate(pass);
     // A night that failed or ran out moves nothing: what it left is as due, and as much said, as it was.
     if (!done.late && done.error === undefined) {
       if (going.said !== null) await saidIsDone(deps.meta, name, look, done.left, pace);
