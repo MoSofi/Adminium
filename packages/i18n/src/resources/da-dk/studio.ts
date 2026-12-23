@@ -6292,7 +6292,12 @@ export default {
       "countedOnly": "Der tælles kun indtil {day}: {count, plural, =0 {ingen rækker} one {# række} other {# rækker}} ville blive slettet. Intet slettes før. Gem dem længere, hvis det er forkert.",
       "staysBehind": "{count, plural, one {# række har} other {# rækker har}} overskredet tiden, men kan ikke slettes: Andre poster har stadig brug for dem.",
       "staysBehindBy": "{count, plural, one {# række har} other {# rækker har}} overskredet tiden, men kan ikke slettes: Andre poster har stadig brug for dem ({tables}).",
-      "goesTogether": "{count, plural, one {# række har overskredet tiden og slettes} other {# rækker har overskredet tiden og slettes}} sammen med andre poster, når deres tid er gået: {tables}."
+      "goesTogether": "{count, plural, one {# række har overskredet tiden og slettes} other {# rækker har overskredet tiden og slettes}} sammen med andre poster, når deres tid er gået: {tables}.",
+      "countedOnlyOf": "Der tælles kun indtil {day}: {count, plural, one {# række} other {# rækker}} forfalder da ({tables}). Intet ændres før den dag. Gem dem længere, eller sæt en tilbageholdelse, hvis det er forkert.",
+      "filesLeft": "Filer fra rækker, der ikke længere findes: {count}. De bliver ikke slettet af sig selv.",
+      "belowLaw": "Loven kræver, at disse gemmes i {period}. De kan gemmes længere, ikke kortere.",
+      "shorterWarnClass": "Alt ældre end den nye periode tælles ved næste oprydning, {when}. Du får at vide, hvor mange rækker det er, og de slettes en uge senere. De kan ikke hentes tilbage.",
+      "lawKept": "Loven kræver, at nogle af disse poster gemmes, og {app} siger ikke, hvor længe. Undersøg det, før du gemmer dem i kortere tid."
     },
     "phone": {
       "q": "Telefonnummer",

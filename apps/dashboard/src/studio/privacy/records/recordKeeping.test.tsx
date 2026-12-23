@@ -202,6 +202,18 @@ describe('the sweep', () => {
     expect(lines[0]!.textContent).toMatch(/Only counted until .*2032: 12 rows would go/);
   });
 
+  it('says how many rows of what are due on the day a class goes on, and how many files lost their row', async () => {
+    actions = ['privacy.records'];
+    classes = base();
+    classes.apps[0]!.classes = [
+      { ...letters, firstDue: '2032-01-08', waits: { from: '2032-01-08', rows: 1234, why: 'new', of: [{ label: 'Letters', rows: 1200 }, { label: 'Pages', rows: 34 }] }, filesLeft: 7 },
+      { ...letters, key: 'other', filesLeft: 0 },
+    ];
+    await renderPage();
+    expect((await screen.findByTestId('record-class-waits')).textContent).toMatch(/Only counted until .*2032: 1,234 rows are due then \(Letters: 1,200, Pages: 34\)\. Nothing changes before that day\./);
+    expect(screen.getByTestId('record-class-files-left').textContent).toBe('Files of rows that are no longer there: 7. Nothing deletes them by itself.');
+  });
+
   it('says how many rows had to stay, and which records need them', async () => {
     actions = ['privacy.records'];
     classes = base();
@@ -279,6 +291,30 @@ describe('the change drawer', () => {
       expect(put?.url).toBe('/api/v1/privacy/records/classes/people/letters?connectionId=conn_1');
       expect(put?.body).toEqual({ keep: { n: 2, unit: 'years' }, reason: 'Our adviser said so' });
     });
+  });
+
+  it('takes no shorter period than the law’s, and warns where the app names none', async () => {
+    actions = ['privacy.manage'];
+    classes = base();
+    classes.apps[0]!.classes = [{ ...letters, law: 'tax' }];
+    await renderPage();
+    const user = userEvent.setup();
+    const shorten = async () => {
+      await user.click(await screen.findByRole('button', { name: 'Change how long we keep Confidential documents' }));
+      const number = await screen.findByLabelText('Keep for');
+      await user.clear(number);
+      await user.type(number, '2');
+    };
+    await shorten();
+    expect(screen.getByRole('alert').textContent).toBe('The law asks that these are kept for 6 years. They can be kept longer, not shorter.');
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    classes.apps[0]!.classes = [{ ...letters, law: null, lawKept: true }];
+    await renderPage();
+    await shorten();
+    expect(screen.getByRole('alert').textContent).toContain('and they go a week later');
+    expect(screen.getByRole('alert').textContent).toContain('People Ops doesn’t say for how long');
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('goes back to the app’s default by sending no period', async () => {

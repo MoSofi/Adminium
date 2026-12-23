@@ -103,7 +103,13 @@ function ClassRow({ app, entry, nextAt, manages, onChange }: { app: RecordApp; e
           <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-warn [text-wrap:pretty]" data-testid="record-class-waits">
             <Info aria-hidden className="mt-px size-[13px] shrink-0" />
             <span>
-              {t('studio:privacy.records.countedOnly', 'Only counted until {day}: {count, plural, =0 {no rows} one {# row} other {# rows}} would go. Nothing is deleted before then. Keep them longer if that is wrong.', { day: dayWords(entry.waits.from), count: entry.waits.rows })}
+              {entry.waits.of === undefined || entry.waits.of.length === 0
+                ? t('studio:privacy.records.countedOnly', 'Only counted until {day}: {count, plural, =0 {no rows} one {# row} other {# rows}} would go. Nothing is deleted before then. Keep them longer if that is wrong.', { day: dayWords(entry.waits.from), count: entry.waits.rows })
+                : t('studio:privacy.records.countedOnlyOf', 'Only counted until {day}: {count, plural, one {# row is} other {# rows are}} due then ({tables}). Nothing changes before that day. Keep them longer, or place a hold, if that is wrong.', {
+                    day: dayWords(entry.waits.from),
+                    count: entry.waits.rows,
+                    tables: entry.waits.of.map((one) => `${one.label}: ${numberWords(one.rows)}`).join(', '),
+                  })}
             </span>
           </p>
         ) : null}
@@ -122,6 +128,14 @@ function ClassRow({ app, entry, nextAt, manages, onChange }: { app: RecordApp; e
             <Info aria-hidden className="mt-px size-[13px] shrink-0" />
             <span>
               {t('studio:privacy.records.goesTogether', '{count, plural, one {# row is past its time and goes} other {# rows are past their time and go}} together with other records, once those are due: {tables}.', { count: entry.together.rows, tables: entry.together.by.join(', ') })}
+            </span>
+          </p>
+        ) : null}
+        {(entry.filesLeft ?? 0) > 0 ? (
+          <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-subtle [text-wrap:pretty]" data-testid="record-class-files-left">
+            <Info aria-hidden className="mt-px size-[13px] shrink-0" />
+            <span>
+              {t('studio:privacy.records.filesLeft', 'Files of rows that are no longer there: {count}. Nothing deletes them by itself.', { count: numberWords(entry.filesLeft ?? 0) })}
             </span>
           </p>
         ) : null}

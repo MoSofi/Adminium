@@ -40,6 +40,8 @@ export function PeriodDrawer({ target, onClose, onSaved }: { target: DrawerTarge
   const isDefault = declared !== null && n === declared.n && unit === declared.unit;
   const baseline = declared ?? current;
   const shorter = n > 0 && periodDays(next) < periodDays(baseline) - 0.5;
+  // The app's period is the law's where it says so: nothing shorter is taken.
+  const belowLaw = target.kind === 'class' && target.entry.law !== null && shorter;
   const belowFloor = target.kind === 'server' && target.floorDays !== null && n > 0 && n < target.floorDays;
   const appName = target.kind === 'class' ? target.appName : t('studio:privacy.records.thisServer', 'This server');
   const name = target.kind === 'class' ? labelFor(target.entry.label, target.entry.key) : target.name;
@@ -48,7 +50,7 @@ export function PeriodDrawer({ target, onClose, onSaved }: { target: DrawerTarge
   const when = target.nextAt === null ? '—' : momentWords(target.nextAt);
 
   async function save(): Promise<void> {
-    if (n < 1 || belowFloor) return;
+    if (n < 1 || belowFloor || belowLaw) return;
     if (!changed) {
       toasts.push({ variant: 'success', title: t('studio:privacy.records.nothingChanged', 'Nothing changed.') });
       onClose();
@@ -129,6 +131,11 @@ export function PeriodDrawer({ target, onClose, onSaved }: { target: DrawerTarge
             <TriangleAlert aria-hidden className="mt-px size-[17px] shrink-0 text-danger" />
             <p className="text-[13px] font-bold">{t('studio:privacy.records.belowFloor', 'This log can’t be kept for less than {period} here.', { period: periodWords({ n: target.floorDays ?? 0, unit: 'days' }) })}</p>
           </div>
+        ) : belowLaw ? (
+          <div role="alert" className="flex items-start gap-2.5 rounded-[12px] bg-danger-soft px-3.5 py-3">
+            <TriangleAlert aria-hidden className="mt-px size-[17px] shrink-0 text-danger" />
+            <p className="text-[13px] font-bold">{t('studio:privacy.records.belowLaw', 'The law asks that these are kept for {period}. They can be kept longer, not shorter.', { period: periodWords(baseline) })}</p>
+          </div>
         ) : shorter ? (
           <div role="alert" className="flex items-start gap-2.5 rounded-[12px] bg-warn-soft px-3.5 py-3">
             <TriangleAlert aria-hidden className="mt-px size-[17px] shrink-0 text-warn" />
@@ -138,7 +145,12 @@ export function PeriodDrawer({ target, onClose, onSaved }: { target: DrawerTarge
                   ? t('studio:privacy.records.shorterNow', 'Shorter than the {period} kept now.', { period: periodWords(baseline) })
                   : t('studio:privacy.records.shorterDefault', 'Shorter than {app}’s default of {period}.', { app: appName, period: periodWords(baseline) })}
               </p>
-              <p className="mt-[3px] text-[12px] leading-normal text-fg-muted">{t('studio:privacy.records.shorterWarn', 'Anything older than the new period goes in the next sweep, {when}, and can’t be brought back.', { when })}</p>
+              <p className="mt-[3px] text-[12px] leading-normal text-fg-muted">{target.kind === 'server'
+                  ? t('studio:privacy.records.shorterWarn', 'Anything older than the new period goes in the next sweep, {when}, and can’t be brought back.', { when })
+                  : t('studio:privacy.records.shorterWarnClass', 'Anything older than the new period is counted in the next sweep, {when}. You are told how many rows, and they go a week later. They can’t be brought back.', { when })}</p>
+              {target.kind === 'class' && target.entry.lawKept === true ? (
+                <p className="mt-[3px] text-[12px] leading-normal text-fg-muted">{t('studio:privacy.records.lawKept', 'The law asks that some of these records are kept, and {app} doesn’t say for how long. Check that before you keep them for less.', { app: appName })}</p>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -189,7 +201,7 @@ export function PeriodDrawer({ target, onClose, onSaved }: { target: DrawerTarge
           <Button variant="secondary" size="sm" className="max-sm:min-h-11" onClick={onClose}>
             {t('studio:privacy.records.cancel', 'Cancel')}
           </Button>
-          <Button size="sm" className="max-sm:min-h-11" disabled={busy || n < 1 || belowFloor} onClick={() => void save()}>
+          <Button size="sm" className="max-sm:min-h-11" disabled={busy || n < 1 || belowFloor || belowLaw} onClick={() => void save()}>
             {t('studio:privacy.records.save', 'Save')}
           </Button>
         </div>

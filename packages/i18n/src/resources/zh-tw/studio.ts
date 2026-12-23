@@ -6292,7 +6292,12 @@ export default {
       "countedOnly": "{day}之前只計數：{count, plural, =0 {沒有列會被刪除} other {將刪除 # 列}}。在此之前不會刪除任何內容。如果不對，請延長保留期限。",
       "staysBehind": "有 {count, plural, other {# 列}}已過期限但無法刪除：其他紀錄仍需要它們。",
       "staysBehindBy": "有 {count, plural, other {# 列}}已過期限但無法刪除：其他紀錄仍需要它們（{tables}）。",
-      "goesTogether": "有 {count, plural, other {# 列}}已過期限，將在其他紀錄到期時一併刪除：{tables}。"
+      "goesTogether": "有 {count, plural, other {# 列}}已過期限，將在其他紀錄到期時一併刪除：{tables}。",
+      "countedOnlyOf": "{day}之前只計數：屆時將有 {count, plural, other {# 列}}到期（{tables}）。在那一天之前不會有任何變化。如果不對，請延長保留期限或設定保留。",
+      "filesLeft": "所屬列已不存在的檔案：{count}。它們不會自動刪除。",
+      "belowLaw": "法律要求這些紀錄保留 {period}。可以保留更久，但不能更短。",
+      "shorterWarnClass": "超過新期限的內容會在下次清理（{when}）時計數。系統會告訴您有多少列，一週後才刪除，且無法復原。",
+      "lawKept": "法律要求保留其中一些紀錄，而 {app} 沒有說明要保留多久。縮短期限前請先確認。"
     },
     "phone": {
       "q": "電話號碼",

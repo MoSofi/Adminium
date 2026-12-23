@@ -35,11 +35,15 @@ export interface RecordClassRow {
   firstDue: string | null;
   logged: boolean;
   /** It only counts for now, and deletes from that day. */
-  waits?: { from: string; rows: number; why: 'new' | 'import' | 'many' } | null;
+  waits?: { from: string; rows: number; why: 'new' | 'import' | 'many'; of?: { label: string; rows: number }[] } | null;
   /** Rows past their time that could not go: other records need them, and which. */
   stays?: { rows: number; by: string[] } | null;
   /** Rows past their time that go once other records have gone in their own time, and which. */
   together?: { rows: number; by: string[] } | null;
+  /** Files of rows an earlier version deleted without them. */
+  filesLeft?: number;
+  /** Some of its tables are kept by law, and the app names no period the law asks for. */
+  lawKept?: boolean;
 }
 
 export interface RecordApp {

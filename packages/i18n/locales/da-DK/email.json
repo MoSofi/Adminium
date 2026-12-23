@@ -1624,6 +1624,8 @@
   "recordClass": {
     "countedTitle": "{name}: rækker slettes fra {day}",
     "countedBody": "{count, plural, one {# række handler} other {# rækker handler}} om personer, der ifølge dine data ikke har noget tilbage. Fra {day} slettes de for altid, uden kopi. Hvis det er forkert, så tilføj det, der mangler, eller gem dem længere under ”Registrering” inden da.",
+    "countedLateTitle": "{name}: flere rækker end normalt forfalder {day}",
+    "countedLateBody": "Den {day} har {count, plural, one {# række} other {# rækker}} overskredet den tid, du gemmer dem{named, select, yes { ({tables})} other {}}. Det er flere end på andre dage, så der sker intet før. Den dag bliver {then, select, empty {deres personlige felter tømt} other {de slettet}} for altid. Hvis det er forkert, så gem dem længere eller sæt en tilbageholdelse under ”Registrering” inden da.",
     "staysTitle": "{name}: {count, plural, one {# række} other {# rækker}} kunne ikke slettes",
     "staysBody": "{count, plural, one {# række har} other {# rækker har}} overskredet den tid, du gemmer dem, men andre poster har stadig brug for dem{named, select, yes { ({tables})} other {}}. De bliver, indtil de poster er væk. Alt andet, der skulle slettes, er slettet. Antallet står under ”Registrering”."
   }
