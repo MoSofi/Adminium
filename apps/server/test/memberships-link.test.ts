@@ -278,7 +278,7 @@ for (const engine of META_ENGINES) {
       expect(Number(unused)).toBeGreaterThan(16);
       expect(Number(unused)).toBeLessThan(17);
       expect(await cancelNow({ ...deps(), refund }, mapping, (await repo().get(one.id))!, '30.00')).toMatchObject({ ok: false });
-      expect(await cancelNow({ ...deps(), refund }, mapping, (await repo().get(one.id))!, unused)).toEqual({ ok: true, refunded: true });
+      expect(await cancelNow({ ...deps(), refund }, mapping, (await repo().get(one.id))!, unused)).toEqual({ ok: true, refunded: true, amount: unused });
       expect(asked).toEqual([[attempt.id, unused]]);
       expect(await repo().get(one.id)).toMatchObject({ status: 'ended', paidThrough: clock });
       expect((await repo().periodsOf(one.id)).filter((period) => period.kind === 'difference').map((period) => period.state)).toEqual(['void']);

@@ -497,7 +497,8 @@ export async function givePauseFeeBack(deps: PauseFeeDeps, membership: Pick<Memb
   const refunds = refundsRepo(deps.meta);
   const before = await refunds.byKey(key);
   const waiting = before === null && (await bankDecides(deps.meta, attempt, at));
-  if (before === null && refundableOf(attempt) === '0') return 'nothing';
+  // Given back in full already.
+  if (before === null && attempt.takenAmount !== null && refundableOf(attempt) === '0') return 'nothing';
   if (!waiting && deps.refund !== undefined) {
     const asked = await deps.refund(attempt.id, fee, key).catch(() => false);
     const made = await refunds.byKey(key);

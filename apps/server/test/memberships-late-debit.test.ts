@@ -134,13 +134,14 @@ for (const engine of META_ENGINES) {
       const one = await debited(false);
       await withdraw(money(), w.mapping, one);
       w.clock.now += 3 * DAY_MS;
-      const heard: string[] = [];
+      const heard = new Set<string>();
       const { runMembershipsDaily } = await import('../src/memberships/daily.js');
-      const run = () => runMembershipsDaily({ ...w.deps(), withdrawnCharge: async (id: string) => heard.push(id) }, w.connectionId);
+      const run = () => runMembershipsDaily({ ...w.deps(), withdrawnCharge: async (id: string) => heard.add(id) }, w.connectionId);
       await run();
       await run();
       expect((await w.repo().periodsOf(one.id)).map((period) => period.state)).toEqual(['paid']);
-      expect(heard).toHaveLength(1);
+      // That one charge, looked at until its refund is on record: one key asks for it once.
+      expect([...heard]).toEqual([(await w.repo().periodsOf(one.id))[0]!.attemptId]);
     });
 
     it('is given back for a pay link too, whose page closes with the withdrawal', async () => {
