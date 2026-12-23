@@ -142,6 +142,7 @@ export default {
       "twice": "Paid twice at {provider}: {label}",
       "missing": "Its recorded payment is no longer there: {label}",
       "refundOwed": "{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.",
+      "refundOwedTest": "The refund of {amount} for {label} was not made. It is a test payment: no money is owed.",
       "refundedThere": "Refunded in the {provider} dashboard: {amount} on {label}. Recorded."
     },
     "key": {
@@ -197,6 +198,7 @@ export default {
     },
     "autoRefund": {
       "title": "Refunded automatically",
+      "titleTest": "Test payment refunded automatically",
       "body": "{amount} for {label}, after its free cancellation in {app}"
     },
     "memberships": {

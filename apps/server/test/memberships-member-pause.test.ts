@@ -13,6 +13,7 @@ import { paymentAttemptsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { cancelAtEnd, cancelTakesAt } from '../src/memberships/actions.js';
+import { givePauseFeeBack } from '../src/memberships/give-back.js';
 import { askPause, endPause, mayPause, pauseFeePaid, pauseTerms, payPause } from '../src/memberships/pauses.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
 import { planOf } from '../src/memberships/plans.js';
@@ -263,7 +264,11 @@ for (const engine of META_ENGINES) {
       await w.run();
       expect(await end(one.id)).toEqual({ ok: true });
       expect(await told()).toHaveLength(2);
+      // A try-out's fee: told as a test.
+      expect((await told()).join('\n')).toMatch(/test payment.*no money is owed/i);
+      expect(await givePauseFeeBack(refusing, { ...(await w.get(one.id)), mode: 'live' }, { id: 'mpa_by_hand', fee: '5.00', currency: 'EUR' }, null)).toBe('owed');
       expect((await told()).join('\n')).toMatch(/taken by hand/i);
+      await w.meta.db.deleteFrom('adminium_notifications').where('body', 'like', '%taken by hand%').execute();
       // One the service gives back is told to nobody.
       refunds.length = 0;
       await w.meta.db.updateTable('adminium_membership_pauses').set({ createdAt: 0 }).where('membershipId', '=', one.id).execute();

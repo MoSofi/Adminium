@@ -142,6 +142,7 @@ export default {
       "twice": "Payé deux fois sur {provider} : {label}",
       "missing": "Le paiement enregistré n’y est plus : {label}",
       "refundOwed": "{amount} sont à rendre pour {label}, et rien ne part tout seul. Remboursez ce montant, ou rendez-le autrement.",
+      "refundOwedTest": "Le remboursement de {amount} pour {label} n’a pas été effectué. C’est un paiement de test : aucun argent n’est dû.",
       "refundedThere": "Remboursé dans le tableau de bord {provider} : {amount} sur {label}. Enregistré."
     },
     "key": {
@@ -197,6 +198,7 @@ export default {
     },
     "autoRefund": {
       "title": "Remboursé automatiquement",
+      "titleTest": "Paiement de test remboursé automatiquement",
       "body": "{amount} pour {label}, après son annulation gratuite dans {app}"
     },
     "memberships": {

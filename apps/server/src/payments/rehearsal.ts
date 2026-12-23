@@ -80,14 +80,14 @@ export async function stampRehearsalRow(
   if (ledger === null) return false;
   const lists = [{ ledger, owner: appKey }];
   const listed = (await listRuleMadeRow(deps.meta, target, pk, lists, at)) > 0;
-  // What the write handed to a ledger was written before the row was on the list.
-  if (listed) await listReceiptsOf(deps.meta, target, await loadSnapshotView(deps.meta, target.connectionId), pk, lists, at).catch(() => undefined);
   // Listed before too: a turn on a waiting list taken again in a new rehearsal is one of its own row. A row they typed
   // stays one they typed.
   if (userId !== undefined && (listed || (await isSampleRow(deps.meta, target, pk)))) {
-    const typed = !listed && (await rehearsalRowsAmong(deps.meta, target.connectionId, [{ table: target.table.id, pk }])).get(0) === 'staff';
+    const typed = !listed && (await rehearsalRowsAmong(deps.meta, target.connectionId, [{ table: target.table.id, pk }])).get(0)?.made === 'staff';
     await noteRehearsalRow(deps.meta, target.connectionId, target.table.id, pk, userId, at, typed ? 'staff' : made);
   }
+  // What the write handed to a ledger was written before the row was on the list, and is the same rehearsal's.
+  if (listed) await listReceiptsOf(deps.meta, target, await loadSnapshotView(deps.meta, target.connectionId), pk, lists, at).catch(() => undefined);
   return listed;
 }
 

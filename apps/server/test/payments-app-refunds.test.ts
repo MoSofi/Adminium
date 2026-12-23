@@ -14,7 +14,7 @@
  * service's reason, told once.
  */
 import { providerError, type ProviderError, type RefundState } from '@adminium/add-on-contracts';
-import { notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRepo, type PaymentAttempt } from '@adminium/meta';
+import { notificationSchedulesRepo, notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRepo, type PaymentAttempt } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -428,11 +428,11 @@ describe.each(MODELS)('an automatic refund the service does not give — %s, the
   });
 
   /** A cancelled order of 12.00, paid online. */
-  async function cancelled(): Promise<string> {
+  async function cancelled(mode: 'live' | 'test' = 'live'): Promise<string> {
     n += 1;
     const order = 500 + n;
     const attempts = paymentAttemptsRepo(h.meta);
-    const made = (await attempts.create({ provider: 'fakepay', mode: 'live', accountId: 'acct', payable: { kind: 'profile', connectionId: h.connectionId, tableName: w.targetOf('orders').table.id, rowKey: String(order) }, payableLabel: `D-${String(order)}`, amount: '12.00', currency: 'EUR', linkId: null, nonce: `owed-${model}-${dialect}-${String(n)}`.padEnd(22, 'x'), createdBy: null }))!;
+    const made = (await attempts.create({ provider: 'fakepay', mode, accountId: 'acct', payable: { kind: 'profile', connectionId: h.connectionId, tableName: w.targetOf('orders').table.id, rowKey: String(order) }, payableLabel: `D-${String(order)}`, amount: '12.00', currency: 'EUR', linkId: null, nonce: `owed-${model}-${dialect}-${String(n)}`.padEnd(22, 'x'), createdBy: null }))!;
     await attempts.move(made.id, 'open', { providerRef: `cs_owed_${String(n)}` });
     await attempts.move(made.id, 'succeeded', { takenAmount: '12.00', takenCurrency: 'EUR', paymentRef: `pi_owed_${String(n)}`, paidWith: { method: 'card', label: 'Visa', delayed: false } });
     await attempts.move(made.id, 'recording', {});
@@ -481,6 +481,39 @@ describe.each(MODELS)('an automatic refund the service does not give — %s, the
     expect(await titles(id)).toEqual(['A refund is owed']);
     expect(asks.filter((ref) => ref === `pi_owed_${String(n)}`)).toHaveLength(1);
     if (model === 'rows') expect(await stamp(id)).toEqual(['not-sent']);
+  });
+
+  it.skipIf(!available)('of a test payment: told as a test, refused or taken, and never as money owed', async () => {
+    const refused = await cancelled('test');
+    given = () => providerError('REFUND_REFUSED', 'Not before Monday.');
+    // Quiet hours all week, and a listener for how each notice goes out.
+    const day = { from: '00:00', to: '23:59' };
+    await notificationSchedulesRepo(h.meta).set(manager, { timezone: 'UTC', quiet: { 0: day, 1: day, 2: day, 3: day, 4: day, 5: day, 6: day }, digestDay: null, digestTime: null });
+    const loud: string[] = [];
+    const hub = { publish: (_channel: string, _event: string, data: unknown) => void ((data as { silent?: boolean }).silent === true ? undefined : loud.push((data as { notification: { title: string } }).notification.title)) };
+    const at = Date.UTC(2027, 0, 5, 12);
+    const quiet = { ...deps, now: () => at, notices: { meta: h.meta, hub: hub as never, now: () => at } };
+    expect(await giveAutoRefund(quiet, refused)).toBe('refused');
+    const real = await cancelled();
+    await giveAutoRefund(quiet, real);
+    await notificationSchedulesRepo(h.meta).set(manager, { timezone: null, quiet: null, digestDay: null, digestTime: null });
+    // Money owed is told at any hour; a try-out waits.
+    expect(loud).toEqual(['A refund is owed']);
+    // Marked as any other, on its row in Activity, which says Test.
+    expect(attemptFlag(await byId(refused))).toMatchObject({ code: 'refund-owed', owed: '12.00' });
+    const notes = await told(refused);
+    expect(notes.map((one) => one.title)).toEqual(['A test payment needs a look']);
+    expect(notes[0]!.body).toContain('no money is owed');
+    expect(notes[0]!.body).toContain('Not before Monday.');
+    expect(notes[0]!.body).not.toMatch(/is owed back|pay it another way/i);
+    await looks(refused);
+    await watched();
+    expect(await told(refused)).toHaveLength(1);
+
+    const taken = await cancelled('test');
+    given = state('succeeded');
+    expect(await giveAutoRefund(deps, taken)).toBe('refunded');
+    expect(await titles(taken)).toEqual(['Test payment refunded automatically']);
   });
 
   it.skipIf(!available)('not answered yet: nothing is said until the service takes it, then once', async () => {

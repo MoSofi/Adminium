@@ -39,7 +39,7 @@ import { fetchByPk } from '../crud/records.js';
 import type { EffectWritten } from '../crud/states.js';
 import type { WriteContext, WriteOrigin } from '../crud/write-context.js';
 import { defaultSchemaOf, recordIsTable } from '../installs/table-id.js';
-import { rehearsalRowOwner } from '../payments/rehearsal-state.js';
+import { noteRehearsalRow, rehearsalNoteOf, rehearsalRowOwner, renewRehearsalRow, type RehearsalNote } from '../payments/rehearsal-state.js';
 import { storedTableRef, tableRefIndex } from './table-ref.js';
 
 /** The ledger's `table_ref` width. */
@@ -371,6 +371,70 @@ async function enterRow(meta: MetaDb, target: Parameters<typeof listRuleMadeRow>
   return listed;
 }
 
+/** A row another was made out of. */
+export interface MadeFrom {
+  table: ResolvedTable;
+  pk: Row;
+}
+
+/**
+ * {@link listRuleMadeRow} for a row Adminium made: it is entered, and it is
+ * the rehearsal of whoever rehearsed the rows it comes of — those it links to,
+ * and `from`, which it may not name — however long ago that was: a class
+ * booked in a rehearsal is missed on the day it is held. Its mail then goes to
+ * them, marked TEST, and to nobody the row names. Entered and noted before
+ * anybody hears of the row, or its mail is sent as a real one.
+ *
+ * Only a sample row's note counts (a real row may have the key of one removed
+ * since), so a real row's fee is never taken for a rehearsal's. A row two
+ * people's rehearsals have a part in is neither's, and mails nobody.
+ */
+export async function listMadeRow(
+  meta: MetaDb,
+  target: { connectionId: string; db: Kysely<SourceDatabase>; dialect: string; view: SnapshotView; table: ResolvedTable },
+  pk: Row,
+  lists: readonly SampleList[],
+  at: number,
+  from: readonly MadeFrom[] = [],
+): Promise<number> {
+  const listed = await listRuleMadeRow(meta, target, pk, lists, at);
+  if (listed === 0) return 0;
+  const row = await fetchByPk(asDb(target.db), target.table, pk);
+  const parents = new Map<string, MadeFrom>();
+  const add = (parent: MadeFrom): void => void parents.set(`${parent.table.id}\u0000${canonicalJson(parent.pk)}`, parent);
+  for (const parent of from) add(parent);
+  for (const column of target.table.table.columns) {
+    const to = row === undefined || row[column.name] == null ? null : linkOf(column);
+    if (to === null) continue;
+    try {
+      const table = target.view.table(to.table);
+      if (table.primaryKey.length === 1 && table.primaryKey[0] === to.key) add({ table, pk: { [to.key]: row![column.name] } });
+    } catch {
+      // A table the snapshot does not hold: it has no sample rows to be one of.
+    }
+  }
+  const notes: { note: RehearsalNote; name: readonly [string, string] }[] = [];
+  for (const { table, pk: key } of parents.values()) {
+    if (table.id === target.table.id && canonicalJson(key) === canonicalJson(pk)) continue;
+    const note = await rehearsalNoteOf(meta, target.connectionId, table.id, key);
+    if (note === null || (await sampleListsNaming(meta, target.db, target.connectionId, table, key)).length === 0) continue;
+    notes.push({ note, name: [table.id, String(key[table.primaryKey[0]!])] });
+  }
+  const whose = new Set(notes.map(({ note }) => note.userId));
+  if (whose.size !== 1) return listed;
+  // Of rows somebody typed, which may be real ones: kept with them, and gone with them (`sample-by-hand.ts`).
+  const doors = notes.every(({ note }) => note.made === 'door');
+  await noteRehearsalRow(meta, target.connectionId, target.table.id, pk, notes[0]!.note.userId, Date.now(), doors ? 'door' : 'staff', doors ? [] : notes.map(({ name }) => name));
+  return listed;
+}
+
+/** The table and column a column's value names: a link, or one an add-on declared. */
+function linkOf(column: ResolvedTable['table']['columns'][number]): { table: string; key: string } | null {
+  if (column.references !== null) return { table: column.references.tableId, key: column.references.column };
+  const soft = (column as { addOnLink?: { tableId?: string | null; key?: string | null } }).addOnLink;
+  return typeof soft?.tableId === 'string' && typeof soft.key === 'string' ? { table: soft.tableId, key: soft.key } : null;
+}
+
 /**
  * A row that is real from now on (a turn on a waiting list, once taken in a
  * rehearsal, taken again for real): out of every list it was entered in. A
@@ -415,14 +479,15 @@ export async function listReceiptsOf(meta: MetaDb, target: { connectionId: strin
       .orderBy(receiptKey as never)
       .execute()) as Row[];
     if (found.length === 0) continue;
-    for (const receipt of found) await listRuleMadeRow(meta, { ...target, table }, { [receiptKey]: receipt[receiptKey] }, lists, at);
+    const from = [{ table: target.table, pk }];
+    for (const receipt of found) await listMadeRow(meta, { ...target, view, table }, { [receiptKey]: receipt[receiptKey] }, lists, at, from);
     const ids = found.map((receipt) => receipt[receiptKey]);
     for (const model of view.model.tables) {
       const link = model.system || model.excluded === true ? undefined : model.columns.find((column) => column.name === RECEIPT_LINK && column.references?.tableId === table.id);
       if (link === undefined) continue;
       const written = view.table(model.id);
       const rows = (await db.selectFrom(written.id as never).select(written.primaryKey as never).where(link.name as never, 'in', ids as never).execute()) as Row[];
-      for (const row of rows) await listRuleMadeRow(meta, { ...target, table: written }, keyOf(written, row), lists, at);
+      for (const row of rows) await listMadeRow(meta, { ...target, view, table: written }, keyOf(written, row), lists, at, from);
     }
   }
 }
@@ -448,19 +513,19 @@ export interface RowImages {
  *
  * With the write's `images`, only the columns it moved are recorded, and only
  * where the list still knew the value it moved: a column a person had changed
- * before stays changed by them.
+ * before stays changed by them. Whether the row is on a list.
  */
 export async function rehashSampleRow(
   meta: MetaDb,
   target: { connectionId: string; db: Kysely<SourceDatabase>; dialect: string; table: ResolvedTable },
   pk: Row,
   images?: RowImages,
-): Promise<void> {
+): Promise<boolean> {
   const db = asDb(target.db);
   const listed = await ledgersListing(meta, db, target.connectionId, target.table, pk);
-  if (listed.length === 0) return;
+  if (listed.length === 0) return false;
   const now = images?.after ?? (await fetchByPk(db, target.table, pk));
-  if (now === undefined) return;
+  if (now === undefined) return true;
   for (const entry of listed) {
     const recorded = JSON.parse(entry.colHashes) as Record<string, string>;
     const recordedAsDays = Object.prototype.hasOwnProperty.call(recorded, LEDGER_DATES_AS_DAYS);
@@ -484,6 +549,7 @@ export async function rehashSampleRow(
       .where('seq' as never, '=', entry.seq as never)
       .execute();
   }
+  return true;
 }
 
 /** What one write did, once it has committed: told by the write service (`WriteServiceOptions.samples`). */
@@ -532,19 +598,24 @@ export function sampleWritesOf(meta: MetaDb): { written(write: SampleWrite): Pro
     if (changed.length === 0 && theirs.length === 0 && created.length === 0 && posted.length === 0) return;
     const records = await appTablesRepo(meta).forConnection(write.connectionId);
     if (!records.some((record) => record.role === 'sample-ledger' && record.state === 'created')) return;
-    const at = (table: ResolvedTable) => ({ connectionId: write.connectionId, db: write.db, dialect: write.dialect, table });
-    for (const { table, pk, before, after, set } of changed) if (before !== null && after !== null) await rehashSampleRow(meta, at(table), pk, { before, after, set });
+    const at = (table: ResolvedTable) => ({ connectionId: write.connectionId, db: write.db, dialect: write.dialect, view: write.view, table });
+    for (const { table, pk, before, after, set } of changed) {
+      if (before === null || after === null || !(await rehashSampleRow(meta, at(table), pk, { before, after, set }))) continue;
+      // Moved on by Adminium, days later as it may be: what is said of it is still the rehearsal's.
+      await renewRehearsalRow(meta, write.connectionId, table.id, pk);
+    }
     for (const { table, pk, before, after, set } of theirs) if (after !== null) await rehashSampleRow(meta, at(table), pk, { before, after, set });
     for (const { table, row } of created) {
       const lists = await listsOfParents(meta, write, table, row);
-      if (lists.length > 0) await listRuleMadeRow(meta, at(table), keyOf(table, row), lists, Date.now());
+      if (lists.length > 0) await listMadeRow(meta, at(table), keyOf(table, row), lists, Date.now());
     }
     // What a sample row's own save handed to a ledger is the sample's: the receipt names that row and nothing else.
     for (const posting of posted) {
       const lists = await sampleListsNaming(meta, write.db, write.connectionId, posting.record!.table, posting.record!.pk);
       if (lists.length === 0) continue;
-      for (const { table, pk } of posting.receipts ?? []) await listRuleMadeRow(meta, at(table), pk, lists, Date.now());
-      for (const { table, row, before } of posting.written) if (before === null) await listRuleMadeRow(meta, at(table), keyOf(table, row), lists, Date.now());
+      const from = [{ table: posting.record!.table, pk: posting.record!.pk }];
+      for (const { table, pk } of posting.receipts ?? []) await listMadeRow(meta, at(table), pk, lists, Date.now(), from);
+      for (const { table, row, before } of posting.written) if (before === null) await listMadeRow(meta, at(table), keyOf(table, row), lists, Date.now(), from);
     }
   }
 }
@@ -584,13 +655,7 @@ export async function saysSample(meta: MetaDb, write: MadeAt, table: ResolvedTab
   for (const column of table.table.columns) {
     const value = row[column.name];
     if (value === null || value === undefined) continue;
-    const soft = (column as { addOnLink?: { tableId?: string | null; key?: string | null } }).addOnLink;
-    const to =
-      column.references !== null
-        ? { table: column.references.tableId, key: column.references.column }
-        : typeof soft?.tableId === 'string' && typeof soft.key === 'string'
-          ? { table: soft.tableId, key: soft.key }
-          : null;
+    const to = linkOf(column);
     if (to === null || (to.table === table.id && table.primaryKey.length === 1 && String(row[table.primaryKey[0]!]) === String(value))) continue;
     let parent: ResolvedTable;
     try {

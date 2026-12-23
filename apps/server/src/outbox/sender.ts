@@ -207,7 +207,7 @@ import { QR_MAX_BYTES, qrCarries } from '../qr/index.js';
 import type { EffectsAnnouncement } from '../states/effects.js';
 import { outboxContext, outboxEffectContext } from './context.js';
 import { usableLanguage } from './language.js';
-import { rehearsalRowOwner } from '../payments/rehearsal-state.js';
+import { rehearsalRowOwner, TEST_MARK } from '../payments/rehearsal-state.js';
 import { holds, isSampleRow, verdictsFor, type LiveOutbox, type OutboxLogger } from './producers.js';
 import { addressFor, numberOnFile, plausibleAddress, referenced, rowOf, type Addressed } from './recipient.js';
 import type { TextDelivery, TextPrepared, TextSendPath, TextSendReport } from '../sms/send/index.js';
@@ -713,8 +713,6 @@ interface RehearsalMail {
   rows: (table: ResolvedTable, record: Row) => Promise<boolean>;
 }
 
-/** The subject mark every rehearsal mail carries: never taken for a real customer's. */
-const TEST_MARK = '[TEST] ';
 
 /** What a template reads, and the codes held back from it. */
 interface WrittenValues {

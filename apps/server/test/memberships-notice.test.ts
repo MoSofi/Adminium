@@ -29,7 +29,7 @@ import { coversMoment } from '../src/memberships/who.js';
 import { REFUND_OWED } from '../src/payments/refund-moves.js';
 import { TEST_SECRET } from './helpers.js';
 import { META_ENGINES } from './meta-dialects.js';
-import { addInterval, makeWorld, mappingOf, type World } from './memberships-world.helpers.js';
+import { makeWorld, mappingOf, type World } from './memberships-world.helpers.js';
 import { mailOf, mailReady } from './person-fixture.js';
 
 const ZONE = 'Europe/Berlin';
@@ -250,7 +250,7 @@ for (const engine of META_ENGINES) {
       const one = await leave(await renewed(), MAY10);
       refuse = true;
       const period = (await w.repo().periodsOf(one.id)).find((each) => each.startsAt === RENEWED)!;
-      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded' }).where('id', '=', period.attemptId!).execute();
+      await w.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recorded', mode: 'live' }).where('id', '=', period.attemptId!).execute();
       w.clock.now = endOf(6, 10) + HOUR;
       await run();
       await run();
@@ -292,7 +292,7 @@ for (const engine of META_ENGINES) {
       expect(new Set(asked.map((ask) => ask.key)).size).toBe(1);
     });
 
-    it('gives an upgrade’s difference back too, and tells of what was paid by hand', async () => {
+    it.each(['live', 'test'] as const)('gives an upgrade’s difference back too, and tells of what was paid by hand: a %s membership', async (mode) => {
       const held = await renewed();
       const from = Date.UTC(2026, 3, 1, 10);
       const line = (amount: string, attemptId: string | null) => w.repo().addPeriod({ membershipId: held.id, kind: 'difference', state: 'paid', amount, currency: 'EUR', startsAt: from, endsAt: PAID, attemptId, periodKey: null, providerRef: null }, from);
@@ -300,11 +300,14 @@ for (const engine of META_ENGINES) {
       await line('33.40', null);
       await leave(held, MAY10);
       w.clock.now = endOf(6, 10) + HOUR;
-      await run();
+      await w.meta.db.updateTable('adminium_memberships').set({ mode }).where('id', '=', held.id).execute();
+      const service = w.deps().subscriptionFor;
+      await runMembershipsDaily({ ...w.deps(), subscriptionFor: (key) => service(key, 'test'), giveBack: refund }, w.connectionId);
       expect(asked.map((ask) => ask.amount).sort()).toEqual(['137.42', '79.04']);
       const notes = await told();
       expect(notes).toHaveLength(1);
-      expect(JSON.stringify(notes[0])).toContain('paid by hand');
+      // Nothing is owed of a test.
+      expect(JSON.stringify(notes[0])).toContain(mode === 'live' ? 'paid by hand' : 'no money is owed');
       expect(JSON.stringify(notes[0])).toContain('26.40');
     });
 

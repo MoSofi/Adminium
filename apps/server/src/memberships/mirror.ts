@@ -31,10 +31,9 @@ import type { WriteActor, WriteContext } from '../crud/write-context.js';
 import { createWriteService, type RecordWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
-import { listRuleMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
+import { listMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
 import { pkOfRowKey, rowKeyOf, type PayableSources } from '../payments/payables.js';
 import { localDate } from '../payments/record.js';
-import { noteRehearsalRow, rehearsalRowOwner } from '../payments/rehearsal-state.js';
 import type { MembershipChanges } from './changes.js';
 import { sameStored } from './gate.js';
 import { cappedByNotice, endsAtOf } from './states.js';
@@ -160,9 +159,7 @@ async function listTestPeriod(deps: MirrorDeps, members: Found, memberPk: Row, a
   const connectionId = at.target.connectionId;
   const lists = await sampleListsNaming(deps.meta, members.target.db, connectionId, members.table, memberPk);
   if (lists.length === 0) return;
-  await listRuleMadeRow(deps.meta, at.target, pk, lists, Date.now());
-  const owner = await rehearsalRowOwner(deps.meta, connectionId, members.table.id, memberPk);
-  if (owner !== null) await noteRehearsalRow(deps.meta, connectionId, at.table.id, pk, owner);
+  await listMadeRow(deps.meta, at.target, pk, lists, Date.now(), [{ table: members.table, pk: memberPk }]);
 }
 
 /** Brings the member row in step with the engine's record: `written` when it differed, `missing` when the row is gone. */

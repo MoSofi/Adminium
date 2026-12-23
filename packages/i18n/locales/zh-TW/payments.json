@@ -132,6 +132,7 @@
       "twice": "在 {provider} 付款了兩次：{label}",
       "missing": "已記錄的付款已不存在：{label}",
       "refundOwed": "{label} 有 {amount} 待退還，且不會自動退款。請退款，或以其他方式支付。",
+      "refundOwedTest": "{label} 的 {amount} 退款未能完成。這是一筆測試付款，無需退還任何款項。",
       "refundedThere": "已在 {provider} 主控台中退款：{label} 的 {amount}。已記錄。"
     },
     "key": {
@@ -187,6 +188,7 @@
     },
     "autoRefund": {
       "title": "已自動退款",
+      "titleTest": "測試付款已自動退款",
       "body": "{label} 的 {amount}，在 {app} 中免費取消之後"
     },
     "memberships": {

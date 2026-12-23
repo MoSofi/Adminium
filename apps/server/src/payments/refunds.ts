@@ -1109,7 +1109,8 @@ export async function tellGivenByItself(deps: Pick<RefundDeps, 'meta' | 'notices
     kind: 'payments.auto-refund',
     about: `auto-refund:${attempt.id}`,
     words: (locale) => ({
-      title: { key: 'autoRefund.title', fallback: 'Refunded automatically' },
+      // A try-out's refund is told as one, or it reads as a customer's.
+      title: attempt.mode !== 'live' ? { key: 'autoRefund.titleTest', fallback: 'Test payment refunded automatically' } : { key: 'autoRefund.title', fallback: 'Refunded automatically' },
       body: { key: 'autoRefund.body', fallback: '{amount} for {label}, after its free cancellation in {app}' },
       values: { amount: noticeMoney(refund.amount, refund.currency, locale), label: attempt.payableLabel, app: profile?.ownerApp ?? '' },
     }),

@@ -142,6 +142,7 @@ export default {
       "twice": "Zweimal bei {provider} bezahlt: {label}",
       "missing": "Die verbuchte Zahlung ist nicht mehr da: {label}",
       "refundOwed": "{amount} für {label} sind zurückzuzahlen, und nichts geht von selbst. Erstatten Sie den Betrag oder zahlen Sie ihn auf anderem Weg zurück.",
+      "refundOwedTest": "Die Erstattung von {amount} für {label} wurde nicht ausgeführt. Es ist eine Testzahlung: Es ist kein Geld zurückzuzahlen.",
       "refundedThere": "Im Dashboard von {provider} erstattet: {amount} für {label}. Erfasst."
     },
     "key": {
@@ -197,6 +198,7 @@ export default {
     },
     "autoRefund": {
       "title": "Automatisch erstattet",
+      "titleTest": "Testzahlung automatisch erstattet",
       "body": "{amount} für {label}, nach der kostenlosen Stornierung in {app}"
     },
     "memberships": {
