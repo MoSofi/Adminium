@@ -14,7 +14,7 @@ import { notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRe
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
 import { configureEmailRuntime, resetEmailRuntime } from '../src/email/send.js';
-import { withdraw } from '../src/memberships/actions.js';
+import { endByNotice, withdraw } from '../src/memberships/actions.js';
 import { withdrawnChargePaid } from '../src/memberships/give-back.js';
 import { decideRequest, recordLetter } from '../src/memberships/requests.js';
 import { settleMembership } from '../src/memberships/settle.js';
@@ -219,6 +219,34 @@ for (const engine of META_ENGINES) {
       const done = await recordLetter(money(), w.mapping, await w.get(member.id), { receivedAt: Date.UTC(2027, 1, 3, 9), kind: 'ordinary', reason: null, endsOn: null, locale: 'en_US' });
       expect(done).toMatchObject({ ok: true, endsAt: w.clock.now, refunded: false, owed: { amount: '30.00', reason: WHY } });
       expect((await attempt()).problem).toMatchObject({ code: REFUND_OWED, amount: '30.00', reason: WHY });
+    });
+
+    it('is owed where a membership ends by notice, refused at once or days later: one mark, one notice, one sentence to the member', async () => {
+      for (const later of [false, true]) {
+        await open();
+        await byStripe();
+        let back = '';
+        if (later) answers = (input) => ({ ok: true, ref: 'rf_1', status: 'pending', amount: (back = input.amount), currency: 'EUR', failureMessage: null, livemode: false }) as never;
+        const done = await endByNotice(money(), w.mapping, await w.get(member.id), w.clock.now);
+        const amount = later ? back : ((await attempt()).problem?.amount ?? '');
+        expect(Number(amount)).toBeGreaterThan(20);
+        expect(done).toEqual({ ok: true, refunded: later ? amount : null, owed: later ? null : { amount, reason: WHY } });
+        const [ending] = await mail('membership-ending');
+        expect(ending!.text.includes('We owe you a refund of €')).toBe(!later);
+        if (later) {
+          w.clock.now += 2 * DAY_MS;
+          stands = { ok: true, ref: 'rf_1', status: 'failed', amount, currency: 'EUR', failureMessage: WHY, livemode: false } as never;
+          await settleRefund(refunding(), (await refundsRepo(w.meta).forAttempt(attemptId))[0]!.id);
+        }
+        await looks();
+        await looks();
+        expect((await attempt()).problem).toMatchObject({ code: REFUND_OWED, amount, reason: WHY });
+        const notes = await told();
+        expect(notes.map((note) => note.title)).toEqual(['A refund is owed']);
+        expect(notes[0]!.body).toContain('ended by notice');
+        expect(notes[0]!.body).toContain('Try again from 2027-01-12');
+        if (!later) await w.close();
+      }
     });
 
     it('is owed in the notice of a member who withdrew, with the reason beside the mark', async () => {
