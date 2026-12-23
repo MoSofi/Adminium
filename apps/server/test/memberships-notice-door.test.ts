@@ -81,6 +81,8 @@ describe.each(LEGS)('a month’s notice, as its member reads it — %s', (dialec
     if (!available) return;
     start = Date.now() - 455 * DAY;
     f = await openFamily(dialect, withNotice);
+    // A new connection takes the machine's own zone.
+    await f.h.meta.db.updateTable('adminium_connections').set({ timezone: ZONE }).where('id', '=', f.h.connectionId).execute();
     const yes = dialect === 'postgres' ? 'true' : '1';
     await f.h.rows(`insert into membership_plans (id, name, price, period, period_count, trial_days, active, joining_fee, max_periods, minimum_periods, notice_months) values (8, 'Yearly', 190.00, 'year', 1, 0, ${yes}, null, null, null, 1)`);
     s.gus = await f.g.signIn('gus@example.com');
