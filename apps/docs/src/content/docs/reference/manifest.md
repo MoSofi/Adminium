@@ -5706,21 +5706,49 @@ tables. Needs Adminium 0.3.80.
 ### When something still points at a row
 
 A row that is due may still be named by another. From Adminium 0.4.12, a `delete` class deals with
-it like this, and one row that stays never stops the others:
+it like this, and one row that stays never stops the others. The rule is that a kept record is kept
+whole: a link is emptied only where nobody promised to keep the record that holds it, or where that
+record is kept for no longer than the row it names.
 
 | What points at the row | What happens |
 |---|---|
-| A link that may be empty (`nullable`): an e-mail in the app's outbox, a note | The link is emptied and the row goes. The record that held the link stays. An e-mail about the row that was still waiting is skipped. Nobody is e-mailed, no rule runs and no history line is written because of it. |
-| A row of the same class | It goes first, whatever order `tables` lists. If it is not due yet, or its person is on hold, the row waits for it. If it has no date at all, it never goes: so the row stays for ever, and is shown and told like the ones below. |
-| A link that can't be empty, from a table of another class that deletes | The row waits until that one has gone in its own time. **Privacy → Records** shows how many rows wait and for which records. Nobody is told. |
-| A link that can't be empty, from a table in no class, or in one that only empties | The row stays, for ever as things are. **Privacy → Records** shows how many stay and which records need them, and everybody who may change the period gets one notice. |
+| A link that may be empty (`nullable`): an e-mail in the app's outbox, a note, a table the owner made | The link is emptied and the row goes. The record that held the link stays. An e-mail about the row that was still waiting is skipped. Nobody is e-mailed, no rule runs and no history line is written because of it; the audit log says how many links of which tables were emptied. |
+| A row of the same class | Its link is never emptied, or an answer would stand there as a question. It goes first, whatever order `tables` lists. If it is not due yet, or its person is on hold, the row waits for it. Rows that name each other go together, once all of them are due. If it has no date at all, it never goes: so the row stays for ever, and is shown and told like the ones below. |
+| A row of a table with [`keep.law`](#kept-by-law), or of a class with `law` or `while` | Its link is never emptied: a payment says what it was for as long as the payment is there. The row stays with it, as in the two lines below. |
+| A row of another class that is kept longer than this one | Its link is not emptied either. The row waits until that one has gone in its own time. |
+| A link that can't be empty, or is not emptied, from a table of another class that deletes | The row waits until that one has gone in its own time. **Privacy → Records** shows how many rows wait and for which records. Nobody is told. |
+| A link that can't be empty, or is not emptied, from a table in no class, or in one that only empties | The row stays, for ever as things are. **Privacy → Records** shows how many stay and which records need them, and everybody who may change the period gets one notice. |
 | A link a record class follows in `from`, or names in `person` | It is never emptied, or its own row would never be due. The row waits until that one is gone. |
+| Any link of a row that is somebody's on hold | It is left as it is until the hold is lifted, also in a table no class names, and the row it points at stays as long. |
 
 So list a row's own lines in the same class: an order with its `order_lines`, a conversation with its
 messages. Left out, they keep the order for good. Before 0.4.12 the first row something pointed at
 stopped its whole class, every night.
 
-A row's files go to the bin with it, as those of any deleted row do.
+A row's files go to the bin with it, as those of any deleted row do, and a file goes when a class
+empties the column that names it. Files whose rows were deleted by an earlier version are counted on
+**Privacy → Records**; nothing deletes them by itself.
+
+### What waits a week
+
+Rows of a `delete`, `empty` or `bundle` class go in the night after their period ends. Rows that
+should have gone earlier are counted first: more than five of them the first time Adminium 0.4.12
+looks at a class, any at all after the owner made the period shorter, and later on more than a tenth
+of the class's rows within a week. Nothing goes then for seven days. **Privacy → Records** shows how
+many rows of which tables go on which day, whoever may change the period gets a notice, and until
+that day they can keep them longer or place a hold.
+
+A class with `law` is never kept for less than its own `keep`: the page takes no shorter period.
+
+### What the nightly deletion costs
+
+Rows go a few at a time, with a pause after each few, so the server goes on answering. A night deletes
+for an hour at most, and the next one goes on where it stopped. For each row the database looks up
+what points at it, so the first night makes an index on each link to a table of a class where there is
+none, on the tables Adminium made for the app. PostgreSQL makes it while others go on writing. SQLite
+answers nobody for about a tenth of a second for each hundred thousand rows, and on a table with more
+than 300,000 rows it makes none, and rows that table points at go more slowly. MySQL has these
+indexes already.
 
 ### Rows kept while something holds their person
 

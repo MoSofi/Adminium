@@ -22,7 +22,9 @@
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2533 |
-| `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 2018 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 3257 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--what-waits-a-week.md` | What an app keeps, and for how long — What waits a week | 893 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--what-the-nightly-deletion-costs.md` | What an app keeps, and for how long — What the nightly deletion costs | 909 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--rows-kept-while-something-holds-their-person.md` | What an app keeps, and for how long — Rows kept while something holds their person | 4442 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--rows-that-belong-to-no-person.md` | What an app keeps, and for how long — Rows that belong to no person | 872 |
 | `references/manifest/health-questions.md` | Health questions | 4247 |
@@ -75,9 +77,5 @@
 | `references/manifest/automations--once-per-spell.md` | Automations — Once per spell | 691 |
 | `references/manifest/automations--quiet-hours-and-urgent.md` | Automations — Quiet hours and urgent | 1412 |
 | `references/manifest/automations--a-summary-for-each-person.md` | Automations — A summary for each person | 7417 |
-| `references/manifest/automations--a-summary-for-each-person-2.md` | Automations — A summary for each person (part 2) | 1837 |
-| `references/manifest/automations--a-row-a-step-makes.md` | Automations — A row a step makes | 3179 |
-| `references/manifest/sample-data.md` | Sample data | 975 |
-| `references/manifest/sample-data--sample-members.md` | Sample data — Sample members | 1773 |
 
 More: `references/manifest/INDEX-3.md`
