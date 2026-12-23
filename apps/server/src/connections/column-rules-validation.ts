@@ -1582,6 +1582,13 @@ export function quizRuleIssue(raw: unknown, table: TableModel): string | null {
   return gone === undefined ? null : `${table.name} has no column ${JSON.stringify(gone)}, which its quiz door writes.`;
 }
 
+/** What a status page's reader answers holds the state the answer moves (`table.answers`). */
+export function answersRuleIssue(raw: unknown, table: TableModel): string | null {
+  const value = (raw ?? {}) as Value;
+  if (value['part'] !== 'asked') return null;
+  return table.columns.some((column) => column.name === value['state']) ? null : `${table.name} has no column ${JSON.stringify(value['state'])}, which an answer moves.`;
+}
+
 /** A forms add-on's forms table holds its `kind`; its answers table its link to the forms table, which is there (plan 92, LA18). */
 export function formsPartRuleIssue(raw: unknown, table: TableModel, model: DatabaseModel): string | null {
   const value = (raw ?? {}) as Value;
@@ -1654,7 +1661,7 @@ export function bookRuleIssue(raw: unknown, table: TableModel, model: DatabaseMo
   const sessions = linkTo(table, book.session.column);
   const people = linkTo(table, book.person.column);
   const { session: s, membership, pack, spot, signed, owes, marks } = book;
-  want(sessions, `the class "${s.column}" names`, [s.starts, s.ends, s.opens, s.membersOpen, s.online, s.cancelUntil, s.ages?.from, s.ages?.to, s.fee?.on, s.fee?.amount, s.closed?.column, ...on(s.where), ...on(s.public), ...on(book.single?.where), book.single?.price, ...on(book.free?.where), spot?.session, ...(membership?.covers ?? []).flatMap((cover) => [cover.session, ...on(cover.everything?.session)])]);
+  want(sessions, `the class "${s.column}" names`, [s.starts, s.ends, s.opens, s.membersOpen, s.online, s.cancelUntil, s.ages?.from, s.ages?.to, s.fee?.on, s.fee?.amount, s.closed?.column, ...on(s.where), ...on(s.public), ...on(book.single?.where), book.single?.price, ...on(book.free?.where), spot?.session, spot?.usable, ...(membership?.covers ?? []).flatMap((cover) => [cover.session, ...on(cover.everything?.session)])]);
   want(people, `the person "${book.person.column}" names`, [book.person.born, book.person.name, ...on(book.person.where), marks?.until]);
   want(table, table.name, [book.person.column, s.column, book.stands, book.returned.column, book.state.column, book.single?.total, book.single?.toGiveBack, book.excused?.column, spot?.column, ...bookDecidedColumns(book)]);
   if (membership !== undefined) {

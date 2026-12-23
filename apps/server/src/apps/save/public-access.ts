@@ -25,7 +25,7 @@
  * one stored here, field for field, and must have no issue. Anything else is
  * left out and said, so a save never widens what a stranger may do.
  */
-import { CUSTOMER_KEY, publicAccessSchema, publicKeySchema, SHOPPER_DEFAULT_OPS, type Manifest, type PublicAccess, type PublicKey, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
+import { CUSTOMER_KEY, NAMES_SHOWN_FLOOR, publicAccessSchema, publicKeySchema, SHOPPER_DEFAULT_OPS, type Manifest, type PublicAccess, type PublicKey, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
 import { publicEndpointsRepo, publicKeysRepo, publicScopesRepo, rolesRepo, keyEnabledBy, keyStaffBinding, type PublicEndpoint } from '@adminium/meta';
 
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
@@ -189,13 +189,13 @@ function entryOf(inv: Inverse, endpoint: PublicEndpoint, def: Def, keyName: stri
     if (identityTable === null) throw new LeftOut('the sign-in its rows are claimed through is not saved');
     claimedBy = { table: tab(inv, identityTable), column: claim.column!, ...(claim.optional === true ? { optional: true as const } : {}) };
   }
-  const visible = def['visible_with'] as { ref: string; localColumn: string; foreignColumn: string } | undefined;
+  const visible = def['visible_with'] as { ref: string; localColumn: string; foreignColumn: string; holds?: true } | undefined;
   let visibleWith: PublicAccess['visibleWith'];
   if (visible !== undefined) {
     const parent = inv.tableOfRef(visible.ref);
     if (parent === null) throw new LeftOut('the entry its rows are read with is not saved');
     // The parent's key on the far side: this table points at it. Otherwise the parent points here.
-    visibleWith = { table: tab(inv, parent), via: visible.foreignColumn === inv.keyOf(parent) ? visible.localColumn : visible.foreignColumn };
+    visibleWith = { table: tab(inv, parent), via: visible.foreignColumn === inv.keyOf(parent) ? visible.localColumn : visible.foreignColumn, ...opt('holds', visible.holds) };
   }
   const found = def['find_or_create'] as { identity_ref: string; email: string; link: string; fill?: Rec; on?: { to: string } } | undefined;
   let identity: PublicAccess['identity'];
@@ -203,7 +203,7 @@ function entryOf(inv: Inverse, endpoint: PublicEndpoint, def: Def, keyName: stri
     const person = inv.tableOfRef(found.identity_ref) ?? found.identity_ref;
     identity = { table: tab(inv, person), email: found.email, link: found.link, ...opt('fill', found.fill as Record<string, string> | undefined), ...opt('on', found.on === undefined ? undefined : { to: found.on.to }) };
   }
-  const forget = def['forget'] as { columns: string[]; stamp?: string; links?: unknown[] } | undefined;
+  const forget = def['forget'] as { columns: string[]; stamp?: string; links?: unknown[]; copies?: true; choices?: Record<string, { table: string }[]> } | undefined;
   const newLink = def['new_link'] as { column: string; kind: string; when?: Rec } | undefined;
   const withhold = def['withhold'] as { columns: string[]; unless_holder?: string; when?: Rec } | undefined;
   const unlock = def['unlock_by'] as { table: string; column: string; link: string; self?: true; length?: number; where?: Rec[] } | undefined;
@@ -226,7 +226,7 @@ function entryOf(inv: Inverse, endpoint: PublicEndpoint, def: Def, keyName: stri
     ...(def.filters.length === 0 ? {} : { filters: def.filters.map((filter) => ({ ...filter })) as PublicAccess['filters'] }),
     pagination: { defaultLimit: def.pagination.default_limit, maxLimit: def.pagination.max_limit, order: def.pagination.order },
     ...shopperEntryOf(inv, def),
-    rateLimit: { requests: def.rate_limit.requests, window: def.rate_limit.window },
+    ...(def.rate_limit.usual === true ? {} : { rateLimit: { requests: def.rate_limit.requests, window: def.rate_limit.window } }),
     response: def.response.shape === 'array' ? 'array' : def.response.shape === 'single' ? 'single' : 'wrapped',
     ...opt('writable', def.writable === undefined ? undefined : [...def.writable]),
     ...opt('writableValues', def.writable_values as PublicAccess['writableValues']),
@@ -248,6 +248,7 @@ function entryOf(inv: Inverse, endpoint: PublicEndpoint, def: Def, keyName: stri
     ...opt('sensitive', def.sensitive),
     ...opt('onClaim', def.on_claim === undefined ? undefined : { clear: [...def.on_claim.clear] }),
     ...opt('maxOpen', def.max_open as PublicAccess['maxOpen']),
+    ...opt('perPerson', def.per_person === undefined ? undefined : { ...def.per_person }),
     ...opt('measured', def.measured === undefined ? undefined : { ...def.measured }),
     ...opt('requireSetting', settings === undefined ? undefined : settings.map((s) => ({ table: tab(inv, s.table), column: s.column, ...opt('when', s.when), ...opt('in', s.in === undefined ? undefined : [...s.in]) }))),
     ...opt(
@@ -278,7 +279,7 @@ function entryOf(inv: Inverse, endpoint: PublicEndpoint, def: Def, keyName: stri
     ...opt('clientKey', def.client_key),
     ...opt('identity', identity),
     ...opt('shareLink', shareLink?.column),
-    ...opt('forget', forget === undefined ? undefined : { columns: [...forget.columns], ...opt('stamp', forget.stamp), ...(forget.links === undefined ? {} : { links: true as const }) }),
+    ...opt('forget', forget === undefined ? undefined : { columns: [...forget.columns], ...opt('stamp', forget.stamp), ...(forget.links === undefined ? {} : { links: true as const }), ...(forget.copies === true ? { copies: true as const } : {}), ...opt('choices', forget.choices === undefined ? undefined : (nestedTables(inv, structuredClone(forget.choices)) as NonNullable<PublicAccess['forget']>['choices'])) }),
     ...opt('newLink', newLink === undefined ? undefined : { column: newLink.column, kind: newLink.kind, ...opt('when', newLink.when === undefined ? undefined : structuredClone(newLink.when)) }),
     ...opt('withhold', withhold === undefined ? undefined : { columns: [...withhold.columns], ...opt('unlessHolder', withhold.unless_holder), ...opt('when', withhold.when === undefined ? undefined : structuredClone(withhold.when)) }),
   } as PublicAccess;
@@ -416,7 +417,12 @@ export const convertPublicAccess: ConvertPart = async (ctx) => {
     const view = await loadSnapshotView(meta, connectionId);
     const names = Object.fromEntries(ctx.refs.tables().map((saved) => [saved.ref, saved.model.name]));
     for (let round = 0; round < 8 && kept.length > 0; round += 1) {
-      const draft = { kind: 'app', key: ctx.choices.key, name: ctx.choices.name, publisher: { id: 'local', name: ctx.choices.label }, requiredSchema: { tables: draftTables(ctx) }, publicAccess: kept.map((c) => c.entry), publicKeys } as unknown as Manifest;
+      // An entry that holds what its callers name to what they may see says so by the file's floor, for every entry of it.
+      const writes = (def: Def) => def.methods.some((method) => method !== 'GET' && method !== 'DELETE');
+      const shown = kept.some((candidate) => candidate.def.names_shown === true && writes(candidate.def));
+      if (shown) ctx.floor = NAMES_SHOWN_FLOOR;
+      else delete ctx.floor;
+      const draft = { kind: 'app', key: ctx.choices.key, name: ctx.choices.name, publisher: { id: 'local', name: ctx.choices.label }, requiredSchema: { tables: draftTables(ctx) }, publicAccess: kept.map((c) => c.entry), publicKeys, ...(shown ? { compatibility: { minAdminiumVersion: NAMES_SHOWN_FLOOR } } : {}) } as unknown as Manifest;
       const planned = planPublicEndpoints(draft, names, view);
       const next = kept.filter((candidate, i) => {
         const plan = planned[i];
@@ -424,6 +430,8 @@ export const convertPublicAccess: ConvertPart = async (ctx) => {
         // A shopper's lists are said in a file (they round-trip whole); a designer-made endpoint's lists are not.
         const narrowing = NARROWING_ONLY.filter((field) => stored[field] !== undefined && (stored['shopper'] === undefined || field === 'allow_cascade'));
         for (const field of narrowing) delete stored[field];
+        // The floor's word for the whole file: it only ever asks more of an entry that did not have it.
+        stored['names_shown'] = shown && writes(candidate.def) ? true : undefined;
         const rebuilt = plan === undefined || plan.definition === null ? null : parseDefinition(plan.definition);
         const same = plan !== undefined && plan.issues.length === 0 && rebuilt !== null && rebuilt.ok && canonical(rebuilt.definition) === canonical(stored);
         if (!same) {

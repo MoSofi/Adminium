@@ -221,6 +221,7 @@ const REFUSED_PARTS: Readonly<Record<string, string>> = {
   'saved.json': 'its reports and payments reach beyond the site',
   'record-classes.json': 'it changes how records are kept',
   'documents.json': 'it draws documents',
+  'status-pages.json': 'it shows a record by a private link',
 };
 /** Names that are code, wherever they sit: a template is data only. */
 const CODE_NAMES: ReadonlySet<string> = new Set(['hooks', 'actions', 'build.json', 'customer', 'staff', 'mobile', 'source', 'src', 'server', 'client']);

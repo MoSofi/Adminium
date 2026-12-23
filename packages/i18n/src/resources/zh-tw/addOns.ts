@@ -97,5 +97,8 @@ export default {
       "clockTitle": "沒有內容傳送到 {company}：此伺服器的時鐘不準",
       "clockBody": "此伺服器與其資料庫的時鐘相差超過兩分鐘。傳送會等到兩者一致，以免任何內容被傳送兩次。"
     }
+  },
+  "dataKit": {
+    "partFailed": "頁面的這個部分無法載入。請重新載入頁面後再試。"
   }
 } as const;

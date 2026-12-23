@@ -256,6 +256,15 @@ function scrubMediaPath(segments: readonly string[]): string | null {
   return `${segments.slice(0, MEDIA_PATH.length).join('/')}/${REDACTED}`;
 }
 
+const MEMBER_PICTURES_PATH = ['', 'api', 'v1', 'public', 'member-pictures'] as const;
+
+/** A signed picture link's path with its token replaced: the token shows a member's picture while its reader may see it. */
+function scrubMemberPicturePath(segments: readonly string[]): string | null {
+  if (segments.length <= MEMBER_PICTURES_PATH.length) return null;
+  if (!MEMBER_PICTURES_PATH.every((name, index) => segmentName(segments[index] ?? '') === name)) return null;
+  return `${segments.slice(0, MEMBER_PICTURES_PATH.length).join('/')}/${REDACTED}`;
+}
+
 /** The channels of the inbound door, each with the sources that stay readable in a logged path. */
 const INBOUND_DOORS: Readonly<Record<string, readonly string[]>> = { sms: SMS_PROVIDERS, [MAIL_INBOUND_CHANNEL]: MAIL_DOOR_SOURCES };
 
@@ -263,7 +272,7 @@ const INBOUND_DOORS: Readonly<Record<string, readonly string[]>> = { sms: SMS_PR
  * The path with a door's token replaced by {@link REDACTED}: a mail link's, a
  * calendar feed's, a password or invitation link's, a pay link's (or a way
  * back's nonce), a notice address's, an inbound door's, a signed-in door's
- * one-use code, or a signed media link's.
+ * one-use code, or a signed media or picture link's.
  *
  * Compared segment by segment, decoded, because the router also accepts
  * `/p%61y/…` and `/m/%6F/…`. What is kept is kept as it was sent.
@@ -280,7 +289,8 @@ export function scrubPathForLog(path: string): string {
     scrubNoticePath(segments) ??
     scrubInboundPath(segments, INBOUND_DOORS) ??
     scrubSessionCodePath(segments) ??
-    scrubMediaPath(segments);
+    scrubMediaPath(segments) ??
+    scrubMemberPicturePath(segments);
   return scrubbed === null ? path : `${origin}${extra}${scrubbed}`;
 }
 

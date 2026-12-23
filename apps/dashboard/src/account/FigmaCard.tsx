@@ -5,7 +5,8 @@
  *
  * Connecting happens in the Designer (that is where a token is first needed); here a token is
  * changed in a field of the card or disconnected, which asks first, as the dialog does. A person who
- * cannot use the Designer has no Figma connection, and sees no card.
+ * cannot use the Designer has no Figma connection, and sees no card: nor is it asked for, as a server
+ * without the Designer has no such route.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, Frame, Lock } from 'lucide-react';
@@ -13,6 +14,8 @@ import { useId, useState, type ReactNode } from 'react';
 import { Button, Card, IconTile } from '@adminium/ui';
 
 import { ApiError } from '../app/api.js';
+import { bootstrapQuery, holdsSystemAction } from '../app/bootstrap.js';
+import { systemInfoQuery } from '../app/capabilities.js';
 import { designerApi, designerKeys, figmaQuery } from '../designer/api.js';
 import { DisconnectFigma } from '../designer/parts/DisconnectFigma.js';
 import { VALUE_MARK, withValue } from '../designer/parts/sentence.js';
@@ -21,7 +24,10 @@ import { t } from '../i18n/t.js';
 
 export function FigmaCard(): ReactNode {
   const queryClient = useQueryClient();
-  const status = useQuery(figmaQuery());
+  const info = useQuery(systemInfoQuery()).data;
+  const bootstrap = useQuery(bootstrapQuery()).data;
+  const designer = info?.designer?.mode !== undefined && info.designer.mode !== 'off' && bootstrap !== undefined && holdsSystemAction(bootstrap, 'designer.use');
+  const status = useQuery({ ...figmaQuery(), enabled: designer });
   const [editing, setEditing] = useState(false);
   const [token, setToken] = useState('');
   const [refused, setRefused] = useState<string | null>(null);

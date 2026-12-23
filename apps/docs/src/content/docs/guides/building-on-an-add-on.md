@@ -568,8 +568,11 @@ housekeeper writes a transfer without holding a second role:
 
 - The grant is made when the add-on is connected to the app and taken back when it is
   disconnected. The install check lists it.
-- It gives `read`, `create` and `update` only: no delete, no export, no import, and no limit to
-  some rows.
+- It gives no export and no import.
+- `limit.rows` holds the role to some of the rows: the person's own or their team's, where the
+  add-on says whose its rows are, or those your app's own rows link to
+  ([`host`](/reference/manifest/#a-role-on-an-add-ons-tables)). While the add-on does not say it,
+  the role gets nothing of that table. Needs Adminium 0.4.12.
 - `limit` narrows the columns for this role. A person who also holds a role with a plain read of
   the same table reads every column: grants add up.
 

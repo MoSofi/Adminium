@@ -20,6 +20,7 @@ is written:
 | `sample.json` | An object with `sampleData` and, when used, `seeds` |
 | `settings.json` | `settings`, as the array |
 | `option-lists.json` | `optionLists`, as the object |
+| `points.json` | `points`, as the object |
 | `documents.json` | `documents`, as the array |
 | `automations.json` | `automations`, as the array |
 | `people.json` | `people`, as the array |
@@ -27,6 +28,7 @@ is written:
 | `staff-accounts.json` | `staffAccounts`, as the object |
 | `person-import.json` | `personImport`, as the object |
 | `record-classes.json` | `recordClasses`, as the array |
+| `status-pages.json` | `statusPages`, as the array |
 | `issues.json` | `issues`, as the array |
 
 Only `app.json`, one table and one page are required. A part you do not need is simply not there.

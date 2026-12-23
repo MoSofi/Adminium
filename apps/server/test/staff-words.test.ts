@@ -124,6 +124,18 @@ describe.each(LEGS)('stock words for staff — %s', (dialect, available) => {
     }
   });
 
+  it.skipIf(!available)('somebody held to some of the stock table\'s rows is told what a customer is: the figure is over every row of it', async () => {
+    const user = await usersRepo(w.h.meta).create({ email: 'baker@words.dev', name: 'baker', passwordHash: await adminPasswordHash() });
+    const role = await rolesRepo(w.h.meta).create({ slug: 'baker-role', name: 'baker' } as never);
+    await permissionsRepo(w.h.meta).grant(role.id, 'table', `${w.h.connectionId}/${w.target('ledger_kit_accounts').table.id}`, { read: true, create: false, update: false, delete: false, export: false, import: false, rowLimit: { read: { reach: 'all', while: { column: 'name', in: ['Tart'] } } } } as never);
+    await rolesRepo(w.h.meta).assignToUser(user.id, role.id);
+    const login = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: '10.2.2.1', payload: { email: 'baker@words.dev', password: ADMIN_PASSWORD } });
+    cookies.set('baker', sessionCookie(login.headers['set-cookie']));
+    const res = await ask('baker', `?table=${encodeURIComponent(STORED)}&ids=3,5`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.body).not.toMatch(/exact|40\.000|4\.000|cause/);
+  });
+
   it.skipIf(!available)('a dish with 3 portions and stock for 8 answers 3, cause portions; stock for 2 and 5 portions answers 2, cause stock', async () => {
     await note({ words: { '1': { first: { item: 'Beef', unit: 'kg' } }, '2': { first: { item: 'Butter', unit: 'g' } } } });
     try {

@@ -96,7 +96,7 @@ import { panelOpen, panelsOn } from '../../add-ons/record-panels.js';
 import type { TabInstalls } from '../../add-ons/record-tabs.js';
 import { factsViewFor } from '../pages/column-facts.js';
 import { addOnUninstallPlan, uninstallAddOn } from '../../add-ons/uninstall.js';
-import { createSampleDataService, enqueueSampleAdd, findSampleOwner, sampleAddUnderway, type SampleDataDeps } from '../../apps/sample-data.js';
+import { createSampleDataService, enqueueSampleAdd, removeSampleOrLater, findSampleOwner, sampleAddUnderway, type SampleDataDeps } from '../../apps/sample-data.js';
 import { appJobReply, sampleRemoveBody, sampleRemovePlanReply, sampleRemoveReply, sampleStatusReply } from '../apps/schema.js';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
@@ -284,6 +284,8 @@ export interface AddOnRoutesDeps {
   unbuiltWords?: Readonly<Record<string, string>> | undefined;
   /** A landing pages add-on's stored pages, moved to the format its new version writes (`AddOnInstallerDeps.movePages`). */
   movePages?: AddOnInstallerDeps['movePages'];
+  /** Told when an install answers whether maps are shown (`AddOnInstallerDeps.mapsAnswered`). */
+  mapsAnswered?: AddOnInstallerDeps['mapsAnswered'];
   /**
    * The add-on runtime as it stands, read AFTER a rebuild: connecting an add-on
    * to an installed app makes the app's documents that add-on draws, and only
@@ -918,6 +920,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     core: deps.core,
     unbuiltWords: deps.unbuiltWords,
     movePages: deps.movePages,
+    mapsAnswered: deps.mapsAnswered,
   };
 
   /** The connect block of an oauth2 manifest, narrowed. */
@@ -2135,6 +2138,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           connectionId: request.body.connectionId,
           planChecksum: request.body.planChecksum,
           publicAccess: request.body.publicAccess,
+          maps: request.body.maps,
           actor: actorOf(request),
           host: {
             log: request.log,
@@ -2893,7 +2897,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const target = await sampleOwnerOf(request, request.params.key);
-        if (samples === null) return { tables: [], kept: [], changed: [], total: 0 };
+        if (samples === null) return { tables: [], kept: [], changed: [], total: 0, moving: false };
         return samples.removePreview(target);
       },
     );
@@ -2907,8 +2911,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const target = await sampleOwnerOf(request, request.params.key);
-        if (samples === null) return { removed: 0, kept: 0, byTable: {} };
-        return samples.remove(target, { keepChanged: request.body.keepChanged, userId: request.user?.id ?? null, userLabel: request.user?.email ?? 'unknown' });
+        if (deps.sampleData === undefined) return { removed: 0, kept: 0, byTable: {}, later: false };
+        return removeSampleOrLater(deps.sampleData, target, { keepChanged: request.body.keepChanged, userId: request.user?.id ?? null, userLabel: request.user?.email ?? 'unknown' });
       },
     );
 

@@ -125,7 +125,7 @@ import { normalizeHost } from '../../security/csrf.js';
 import { settingValueIssues, settingValuesWithDefaults } from '../../apps/settings-values.js';
 import {
   createSampleDataService,
-  enqueueSampleAdd,
+  enqueueSampleAdd, removeSampleOrLater,
   sampleAddUnderway,
   findSampleApp,
 } from '../../apps/sample-data.js';
@@ -1633,7 +1633,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const target = await sampleAppOf(request, request.params.key);
-        if (samples === null) return { tables: [], kept: [], changed: [], total: 0 };
+        if (samples === null) return { tables: [], kept: [], changed: [], total: 0, moving: false };
         return samples.removePreview(target);
       },
     );
@@ -1647,8 +1647,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const target = await sampleAppOf(request, request.params.key);
-        if (samples === null) return { removed: 0, kept: 0, byTable: {} };
-        return samples.remove(target, {
+        if (deps.sampleData === undefined) return { removed: 0, kept: 0, byTable: {}, later: false };
+        return removeSampleOrLater(deps.sampleData, target, {
           keepChanged: request.body.keepChanged,
           userId: request.user?.id ?? null,
           userLabel: request.user?.email ?? 'unknown',
@@ -1731,6 +1731,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             granted:
               row.row.connectionId !== null &&
               (await publicEndpointsRepo(deps.meta).listByConnection(row.row.connectionId)).some((endpoint) => endpoint.managedBy === key),
+            missing: [...(deps.publicApiMissing ?? [])],
             // An app of the folder: who allows its access here, so the page names a place that exists.
             ...(row.row.source === FOLDER_SOURCE && deps.folderAccess !== undefined ? { decides: deps.folderAccess.decides } : {}),
           };

@@ -5,7 +5,8 @@
  * (`/x/chat/<addOn>`), drawn for the website loader's frame with `?frame=1`;
  * a landing page (`/x/pages/<slug>`), never in a frame; the page a connect
  * link opens and the one a provider returns to (`/x/connect`, `/x/connect/back`),
- * never in a frame; a site's page (on its app's customer side, named by the
+ * never in a frame; a row's status page (`/x/status`, its private link behind
+ * `#`), never in a frame; a site's page (on its app's customer side, named by the
  * two metas the server writes in its head), never in a frame; anything else
  * is "not available".
  *
@@ -19,6 +20,7 @@ export type XRoute =
   | { kind: 'chat'; addOn: string; frame: boolean; lang: string | null; preview?: true }
   | { kind: 'page'; slug: string; frame: false; lang: string | null; query: URLSearchParams; preview?: { page: string | null } }
   | { kind: 'connect'; frame: false; lang: string | null }
+  | { kind: 'status'; frame: false; lang: string | null }
   | { kind: 'site'; path: string; frame: false; lang: string | null }
   | { kind: 'none'; frame: boolean; lang: string | null };
 
@@ -42,6 +44,7 @@ export function routeOf(path: string, search: string, site = false): XRoute {
   const preview = query.get('preview') === '1' ? { preview: true as const } : {};
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'x' && parts[1] === 'connect' && (parts.length === 2 || (parts.length === 3 && parts[2] === 'back'))) return { kind: 'connect', frame: false, lang };
+  if (parts[0] === 'x' && parts[1] === 'status' && parts.length === 2) return { kind: 'status', frame: false, lang };
   const addOn = nameIn(parts, 'chat');
   if (addOn !== undefined) return { kind: 'chat', addOn, frame, lang, ...preview };
   const page = nameIn(parts, 'pages');

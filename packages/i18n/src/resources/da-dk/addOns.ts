@@ -97,5 +97,8 @@ export default {
       "clockTitle": "Intet går til {company}: denne servers ur går forkert",
       "clockBody": "Urene på denne server og dens database afviger mere end to minutter. Afsendelsen venter, til de stemmer overens, så intet sendes to gange."
     }
+  },
+  "dataKit": {
+    "partFailed": "Denne del af siden kunne ikke indlæses. Genindlæs siden for at prøve igen."
   }
 } as const;

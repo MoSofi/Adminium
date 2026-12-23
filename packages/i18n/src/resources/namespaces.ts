@@ -39,11 +39,17 @@ export const NAMESPACES = [
   'xChat',
   // The connect page's words: its own chunk, so a form's page never carries them.
   'xConnect',
+  // A row's status page's words: its own chunk too.
+  'xStatus',
   // What is counted about visitors: Studio's Tracking and Analytics' read-only list.
   'tracking',
   'analytics',
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
+
+/** Spoken only by the pages outside the dashboard (and by the server for them). Deferred like the rest, with loaders of their own (./lazy-pages.ts). */
+export const PAGE_NAMESPACES = ['pay', 'mailDoor', 'x', 'xChat', 'xConnect', 'xStatus'] as const satisfies readonly Namespace[];
+export type PageNamespace = (typeof PAGE_NAMESPACES)[number];
 
 /**
  * Bundled into the caller's main chunk for en-US and loaded at init for every
@@ -226,6 +232,8 @@ export const DEFERRED_NAMESPACES = [
   'xChat',
   // The connect page's words: its own chunk, so a form's page never carries them.
   'xConnect',
+  // A row's status page's words: its own chunk too.
+  'xStatus',
   /*
    * What is counted about visitors and how they are asked: Studio › Privacy ›
    * Tracking, and the read-only list Analytics shows. Kept out of `studio`
@@ -317,12 +325,24 @@ export const UI_DEFERRED_GROUPS = ['widgets', 'templates', 'pages'] as const;
  * `projectAction` and `views`: a page's project actions and its saved views,
  * read only by the page screens, which load after the first paint. And
  * `analytics`: the Analytics place's words, read by that lazy screen alone
- * (the rail's row is `nav.analytics`, eager with the rest of the rail).
+ * (the rail's row is `nav.analytics`, eager with the rest of the rail). And
+ * `statusLink`: a record's status page's private link, a panel the record page
+ * fetches only for a table a status page opens.
+ * `signOutKept`: the question a sign-out asks while saves on this device were
+ * never sent, fetched only then.
  */
-export const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications', 'desktop', 'slipCode', 'confirmPerson', 'settings', 'projectAction', 'views', 'analytics'] as const;
+export const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications', 'desktop', 'slipCode', 'confirmPerson', 'settings', 'projectAction', 'views', 'analytics', 'statusLink', 'signOutKept'] as const;
+
+/**
+ * The groups of en-US `errors` that come later: why an add-on refused a save,
+ * a price or a design, about fifty sentences. They are read in one place,
+ * which is itself fetched when a save is refused (the dashboard's
+ * `api/ledgerRefusal.ts`), and most sessions never see one. The same contract.
+ */
+export const ERRORS_DEFERRED_GROUPS = ['POSTING_REASON', 'CHECK_REASON', 'ADJUST_REASON'] as const;
 
 /** The namespaces en-US delivers in two parts, and the groups of each that come later. */
-export const DEFERRED_GROUPS = { ui: UI_DEFERRED_GROUPS, common: COMMON_DEFERRED_GROUPS } as const;
+export const DEFERRED_GROUPS = { ui: UI_DEFERRED_GROUPS, common: COMMON_DEFERRED_GROUPS, errors: ERRORS_DEFERRED_GROUPS } as const;
 export type SplitNamespace = keyof typeof DEFERRED_GROUPS;
 
 /** A single namespace's message tree (nested string leaves). */

@@ -2318,7 +2318,7 @@ export default {
       "title": "Klíče"
     },
     "notRegistered": {
-      "body": "Nastavte ADMINIUM_PUBLIC_API_ORIGINS na přesné adresy původu, které smějí volat, a poté restartujte. Do té doby se tyto cesty vůbec neobsluhují.",
+      "body": "Jeho cesty se vůbec neobsluhují, dokud server nebude spuštěn s tím, co potřebují. ADMINIUM_PUBLIC_API_ORIGINS uvádí, kdo ho smí volat: self pro stránky tohoto serveru a přesnou adresu každého jiného webu.",
       "title": "Na tomto serveru není zapnuto"
     },
     "origins": {
@@ -2355,6 +2355,12 @@ export default {
     "toggle": {
       "hint": "Vypnutím se okamžitě zastaví každý veřejný požadavek. Nic se nemaže — klíče, rozsahy i data zůstávají zachovány.",
       "label": "Obsluhovat veřejné API"
+    },
+    "needs": {
+      "where": "Nastavte toto v prostředí serveru (v projektu v souboru .env v jeho složce) a pak Adminium restartujte:",
+      "copy": "Kopírovat",
+      "self": "Přidejte do seznamu v ADMINIUM_PUBLIC_API_ORIGINS za čárku hodnotu self. API pak smějí volat stránky, které poskytuje sám tento server, a žádný jiný web.",
+      "proxy": "Tento server přijímá i připojení z jiných počítačů. Je-li za reverzní proxy, nastavte první řádek; používá-li ho jen tento počítač, nastavte druhý:"
     }
   },
   "remap": {
@@ -2838,7 +2844,7 @@ export default {
       "failed": "Přepínač se nezměnil. Zkuste to znovu.",
       "heading": "Veřejné API",
       "notRegistered": {
-        "body": "Nastavte ADMINIUM_PUBLIC_API_ORIGINS a restartujte. Do té doby tyto přepínače nic nezmění.",
+        "body": "Tyto přepínače nic nezmění, dokud server nebude spuštěn s tím, co veřejné API potřebuje.",
         "title": "Na tomto serveru není zapnuto"
       }
     },
@@ -3621,7 +3627,8 @@ export default {
       "roomOf": "{used} z {budget} KB",
       "templates": "E-maily a texty",
       "templatesHelp": "{name} přišel s {emails, plural, one {# e-mailem} few {# e-maily} many {# e-mailu} other {# e-maily}} a {texts, plural, one {# textem} few {# texty} many {# textu} other {# texty}} ve svých jazycích; {edited, plural, =0 {zde nic nezměněno} one {# změněn zde} few {# změněny zde} many {# změněno zde} other {# změněno zde}}. Upravují se tam, kde každý e-mail a text.",
-      "texts": "Texty"
+      "texts": "Texty",
+      "ownEnglish": "platí vaše znění"
     },
     "refused": {
       "back": "Zpět na začátek",
@@ -4219,7 +4226,7 @@ export default {
       }
     },
     "note": {
-      "notRegistered": "Veřejné API není na tomto serveru zapnuto. Nastavte ADMINIUM_PUBLIC_API_ORIGINS a restartujte — klíče vytvořené zde budou od té chvíle fungovat.",
+      "notRegistered": "Tento server byl spuštěn bez toho, co veřejné API potřebuje, takže zatím žádný klíč nefunguje. Klíče vytvořené zde začnou fungovat, jakmile to nastavíte.",
       "off": "Veřejné API je vypnuté, takže teď nefunguje žádný klíč.",
       "offLink": "Otevřít nastavení serveru"
     },
@@ -4466,6 +4473,7 @@ export default {
     "crumb": "Aplikace",
     "sampleLedger": "Seznam ukázkových záznamů Adminia",
     "customerApiOff": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: veřejné API je vypnuté. Zapněte ho v Administraci › Klíče API.",
+    "customerNotServed": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: veřejné API je zapnuté, ale tento server byl spuštěn bez toho, co k jeho poskytování potřebuje.",
     "customerNoAccess": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: aplikace byla nainstalována bez veřejného přístupu. Aktualizujte ji a přístup povolte.",
     "phone": "Aplikace pro telefon",
     "phoneLine": "Tato aplikace má aplikaci pro telefon určenou zákazníkům. Adminium ji nikomu neposkytuje: běží v telefonu a s vlastním klíčem se dostane k tomu, k čemu smějí hosté. Vypnutím zákaznických obrazovek se zastaví i ona.",
@@ -4475,12 +4483,12 @@ export default {
     "customerConfigDecides": "Tyto stránky se otevřou, ale nemohou nic číst ani ukládat: soubor adminium.config.ts tohoto serveru veřejný přístup aplikace nepovoluje. Nastavte v něm apps.{key}.publicAccess na true a server restartujte.",
     "customerTrouble": {
       "title": "Zákazníci tuto aplikaci zatím nemohou používat",
+      "alsoNeeds": "Samotný přepínač nestačí: tento server byl spuštěn bez toho, co veřejné API potřebuje.",
       "at": "Zákazníci, kteří otevřou {addresses}, uvidí chybu.",
       "switchOn": "Zapnout veřejné API",
       "switching": "Zapínání…",
       "openApiKeys": "Otevřít klíče API",
       "askAdmin": "Požádejte někoho, kdo na tomto serveru spravuje klíče API, aby ho zapnul.",
-      "notRegistered": "Přepínač je zapnutý, ale tento server byl spuštěn bez veřejného API, takže se zatím nic neposkytuje. Otevřete klíče API a podívejte se, co potřebuje.",
       "switchedOn": "Veřejné API je zapnuté. Zákazníci teď mohou aplikaci používat."
     }
   },
@@ -4544,6 +4552,10 @@ export default {
     "changedList": "{count, plural, one {# ukázkový záznam, který jste upravili: {names}.} few {# ukázkové záznamy, které jste upravili: {names}.} many {# ukázkového záznamu, které jste upravili: {names}.} other {# ukázkových záznamů, které jste upravili: {names}.}}",
     "removeFailed": "Ukázková data nebyla odstraněna",
     "removeConfirm": "Odstranit",
+    "laterTitle": "Zbytek zmizí sám",
+    "laterBody": "Adminium ještě zapisuje záznamy těchto ukázkových dat. Jakmile skončí, odstraní i zbytek, obvykle během několika minut.",
+    "movingTitle": "Adminium na tom ještě pracuje",
+    "movingBody": "Ještě zapisuje záznamy těchto ukázkových dat, takže zatím nelze vypsat, co zůstane. Ukázkové záznamy, které jste změnili, a ty, které používají vaše vlastní záznamy, zůstanou v každém případě.",
     "banner": "Ukázková data jsou načtena",
     "bannerRemove": "Odstranit je",
     "addOnAddBody": "Několik ukázkových záznamů ve vlastních tabulkách doplňku. Ničeho jiného se to nedotkne.",
@@ -4705,6 +4717,7 @@ export default {
       "keptBack": "Neuděleno: {addOn} si tuto tabulku nechává pro sebe.",
       "unknown": "Neuděleno: {addOn} takovou tabulku ani sloupec nemá.",
       "allowsLess": "Neuděleno: {addOn} povoluje méně.",
+      "noPeople": "Neuděleno: {addOn} neuvádí, komu řádky této tabulky patří.",
       "notGiven": "Požadováno, neuděleno: {what}",
       "wider": "Nové v této verzi: {what}",
       "updateTitle": "Role získají víc z tabulek doplňků",
@@ -5361,7 +5374,9 @@ export default {
         "recordChanged": "Zaznamenaná platba se změnila: {record} · {amount} už není zaznamenána jako předtím.",
         "disputed": "Spor: {record} · {amount}. Odpovězte v ovládacím panelu {service}.",
         "disputeLost": "Spor prohrán: {amount} se vrátilo zákazníkovi u {record}. Zaznamenáno jako vrácení peněz.",
-        "refundOwed": "Dlužná refundace: {record} · {amount} bylo zrušeno a refundace se nespustila sama. Vraťte peníze, nebo to označte jako zkontrolované."
+        "refundOwed": "Dlužná refundace: {record} · {amount} bylo zrušeno a refundace se nespustila sama. Vraťte peníze, nebo to označte jako zkontrolované.",
+        "refundOwedPart": "Dlužná refundace: {owed} z {amount} za {record}. Platební služba ji nevyplatila. Zkuste to později znovu, nebo peníze vraťte jinak a označte to jako zkontrolované.",
+        "serviceSaid": "Platební služba uvedla: „{reason}“"
       },
       "why": {
         "alreadyPaid": "Faktura už byla zaplacena v plné výši.",
@@ -5396,7 +5411,7 @@ export default {
         "disputeWon": "Spor byl vyhrán.",
         "disputeLost": "Spor byl prohrán: peníze se vrátily zákazníkovi.",
         "refundDisputeWon": "Spor vyhrán — {amount} se vrátilo",
-        "refundAuto": "Vráceno automaticky po bezplatném zrušení: {amount}",
+        "refundAuto": "Vrácení {amount} zahájeno automaticky po zrušení",
         "refundInApp": "Refundace {amount} zahájena z vlastní refundace aplikace",
         "refundMember": "Odstoupení člena: vrácení {amount} zahájeno"
       },
@@ -5538,7 +5553,7 @@ export default {
     },
     "rehearsal": {
       "title": "TEST · Zkouška zapnutá do {time}",
-      "body": "Objednávky, které ve svých aplikacích vytvoříte, jsou ukázková data a platíte je testovacími platbami. Jejich e-maily chodí vám. Odstranění ukázkových dat je všechny odebere.",
+      "body": "Objednávky, které ve svých aplikacích vytvoříte, jsou ukázková data a platíte je testovacími platbami. Jejich e-maily chodí vám. Odstranění ukázkových dat je odebere, ale ponechá ty, které jste zadali na obrazovce pro personál a nezaplatili, pokud tam nezvolíte jinak.",
       "stop": "Ukončit zkoušku"
     },
     "readers": {
@@ -5744,7 +5759,8 @@ export default {
       "requests": {
         "failed": "Nepodařilo se. Zkuste to znovu.",
         "refusedDone": "Zamítnuto. Člen dostane důvod e-mailem a řádný konec zůstává.",
-        "acceptedNoRefund": "Přijato. Vrácení peněz neprošlo: vraťte období ručně.",
+        "acceptedOwed": "Přijato. Členovi dlužíte vrácení {amount}: platební služba peníze nevyplatila.",
+        "acceptedNothingLeft": "Přijato. Nic dalšího se nevrátilo: zaplacená částka už byla vrácena.",
         "acceptedDone": "Přijato. Člen dostane rozhodnutí e-mailem.",
         "refuseTitle": "Zamítnout závažný důvod",
         "nowTitle": "Přijmout a ukončit hned",
@@ -5896,7 +5912,8 @@ export default {
         "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}} v {label}, ponechané bez jména",
         "shippingLabels": "{count, plural, one {# soubor přepravního štítku} few {# soubory přepravních štítků} many {# souboru přepravních štítků} other {# souborů přepravních štítků}}",
         "surfaceInvites": "{count, plural, one {# pozvánka do zákaznického prostoru} few {# pozvánky do zákaznických prostorů} many {# pozvánky do zákaznických prostorů} other {# pozvánek do zákaznických prostorů}}",
-        "special": "{count, plural, one {# odděleně uložený záznam i se souborem} few {# odděleně uložené záznamy i se soubory} many {# odděleně uloženého záznamu i se soubory} other {# odděleně uložených záznamů i se soubory}}: údaje o zdraví, doklady"
+        "special": "{count, plural, one {# odděleně uložený záznam i se souborem} few {# odděleně uložené záznamy i se soubory} many {# odděleně uloženého záznamu i se soubory} other {# odděleně uložených záznamů i se soubory}}: údaje o zdraví, doklady",
+        "statusLinks": "{count, plural, one {# soukromý odkaz na stránku stavu} few {# soukromé odkazy na stránky stavu} many {# soukromého odkazu na stránky stavu} other {# soukromých odkazů na stránky stavu}}"
       },
       "stays": {
         "forGood": "Uchováno natrvalo.",
@@ -9486,6 +9503,90 @@ export default {
       "unclear": "Poslední test nebyl jednoznačný, takže odesílatelé nejsou potvrzeni.",
       "microsoft": "Provádí Microsoft 365 u pošty zvenčí vaší organizace",
       "google": "Provádí Gmail"
+    }
+  },
+  "statusPages": {
+    "title": "Stránka stavu zobrazuje osobní údaje",
+    "body": "Kdo má soukromý odkaz na záznam, vidí bez účtu:",
+    "line": "{page}: {fields}"
+  },
+  "points": {
+    "title": "Body ke kontrole",
+    "subtitle": "Co má pro vaši firmu posoudit právník nebo daňový poradce",
+    "loadFailed": "Body ke kontrole se nepodařilo načíst. Zkuste to znovu.",
+    "none": {
+      "title": "Tady není co kontrolovat",
+      "body": "Žádná aplikace ani doplněk, o které se staráte, neuvádí bod ke kontrole. Aplikace je přinese s aktualizací."
+    },
+    "note": {
+      "title": "Toto jsou naše rozhodnutí, ne právní poradenství.",
+      "body": "Udělali jsme je pečlivě, ale žádný právník ani daňový poradce je nečetl. Právo se v jednotlivých zemích liší. Nechte body níže zkontrolovat někým, kdo zná vaši zemi. Mezitím vše funguje; nic na kontrolu nečeká.",
+      "label": "Poznámka"
+    },
+    "unknownApp": "Tato aplikace nemá žádné body ke kontrole, nebo je nemůžete označovat.",
+    "showAll": "Zobrazit body všech aplikací",
+    "allChecked": "Vše zkontrolováno",
+    "openCount": "{count, plural, one {# ke kontrole} few {# ke kontrole} many {# ke kontrole} other {# ke kontrole}}",
+    "line": "{count, plural, one {# bod ke kontrole} few {# body ke kontrole} many {# bodu ke kontrole} other {# bodů ke kontrole}}",
+    "hub": {
+      "body": "Co vaše aplikace rozhodly a co by měl pro vaši zemi posoudit právník nebo daňový poradce.",
+      "cta": "Otevřít body ke kontrole"
+    },
+    "group": {
+      "some": "Jen pro některé země",
+      "country": "Pro firmu v této zemi: {country}",
+      "every": "Pro každou zemi",
+      "checked": "Zkontrolováno",
+      "elsewhere": "O jiných zemích ({count})"
+    },
+    "country": {
+      "app": "Země vaší firmy: {country}, podle nastavení této aplikace.",
+      "server": "Země vaší firmy: {country}, podle nastavení plateb tohoto serveru.",
+      "none": "Pro tuto firmu není nastavena žádná země, proto se počítá každý bod.",
+      "setIn": "Nastavíte ji zde:",
+      "payments": "Studio › Platby"
+    },
+    "ask": {
+      "lawyer": "Zeptejte se právníka",
+      "tax": "Zeptejte se daňového poradce"
+    },
+    "countries": {
+      "every": "Každá země",
+      "eu": "Evropská unie"
+    },
+    "does": "Co aplikace dělá",
+    "why": "Proč to u vás může být jinak",
+    "choice": "Naše rozhodnutí",
+    "where": "Kde to změnit",
+    "earlier": "Znovu otevřeno: text se změnil poté, co ho zkontroloval(a) {name} dne {date}.",
+    "checkedBy": "Zkontroloval(a) {name} dne {date}",
+    "checkedByEntered": "Zkontroloval(a) {name} dne {date}, zapsal(a) {person}",
+    "mark": "Označit jako zkontrolované",
+    "reopen": "Znovu otevřít",
+    "suggest": "Navrhnout pro všechny",
+    "close": "Zavřít",
+    "cancel": "Zrušit",
+    "changed": "Aktualizace tento bod změnila, zatímco byla stránka otevřená. Přečtěte si ho znovu a pak ho označte.",
+    "failed": "Neuložilo se to. Zkuste to znovu.",
+    "place": {
+      "legal": "Právní texty › {name}",
+      "words": "Překlady › {part} › {key}",
+      "email": "E-mail › {name}"
+    },
+    "dialog": {
+      "name": "Zkontroloval(a)",
+      "nameHelp": "Právník nebo daňový poradce, případně kdokoli, kdo to posoudil.",
+      "nameMissing": "Uveďte, kdo to zkontroloval.",
+      "day": "Dne",
+      "dayBad": "Zvolte den nejpozději dnes.",
+      "note": "Poznámka (nepovinné)",
+      "noteHelp": "Co řekli, nebo kde je jejich odpověď.",
+      "public": "Tím se otevře veřejný issue na GitHubu, který si může přečíst kdokoli. Potřebujete účet na GitHubu a odešlete ho tam sami. Neuvádějte svou firmu ani zákazníky.",
+      "wording": "Vaše znění",
+      "tooLong": "Na odkaz je to příliš dlouhé. Zkraťte to, nebo to dokončete na GitHubu.",
+      "language": "Jazyk znění",
+      "preview": "Co bude v issue stát",
+      "open": "Otevřít na GitHubu"
     }
   }
 } as const;

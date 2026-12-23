@@ -22,7 +22,7 @@ import type { Row } from '../crud/mask.js';
 import { readDay, readInstant } from '../crud/moments.js';
 import type { BookedPacks } from '../crud/write-service.js';
 import { booleanOf } from '../crud/write-values.js';
-import { isCurrent } from '../memberships/states.js';
+import { cappedByNotice, isCurrent } from '../memberships/states.js';
 import { coversMoment, heldNow, payerOf, scheduledFor } from '../memberships/who.js';
 import { termStart } from '../memberships/terms.js';
 import type { CustomerKeyOf } from '../public-api/customer-key.js';
@@ -33,6 +33,7 @@ import { lineOf, openOffers } from './line.js';
 import { addDays, blockOf, dayAt, dayStarts, monthFrom, weekOf, type Days, type Mark } from './calendar.js';
 import type { BookFacts, HeldMembership, HeldPack, Limit, OwnBooking } from './judge.js';
 import { linked, standsNow, takesPlace, type BookAt } from './at.js';
+import { placesOf, spotsOf, whole } from './spots.js';
 
 type Db = Kysely<SourceDatabase>;
 
@@ -78,7 +79,6 @@ export interface BookRead {
 const empty = (value: unknown): boolean => value === null || value === undefined || value === '';
 const text = (value: unknown): string | null => (empty(value) ? null : String(value));
 const ms = (value: unknown): number | null => readInstant(value)?.getTime() ?? null;
-const whole = (value: unknown): number | null => (empty(value) || !Number.isFinite(Number(value)) ? null : Math.trunc(Number(value)));
 const eq = (column: string, value: unknown): RecordFilter => ({ column, op: 'eq', value: value as never });
 const among = (column: string, list: readonly unknown[]): RecordFilter => ({ column, op: 'in', value: [...list] as never });
 
@@ -176,7 +176,7 @@ async function membershipsFor(at: BookAt, db: Db, knows: BookKnows, who: BookFor
       return of === null ? null : { of: Math.max(0, of), used: count(one, days), resets: days.to };
     };
     const ahead = rule.plan.aheadDays === undefined ? null : whole(plan[rule.plan.aheadDays]);
-    const known = one.endsOn ?? (one.status === 'cancelling' || one.cancelAtPeriodEnd || one.status === 'paused' ? (one.paidThrough ?? one.trialEndsAt) : null);
+    const known = cappedByNotice(one, one.endsOn ?? (one.status === 'cancelling' || one.cancelAtPeriodEnd || one.status === 'paused' ? (one.paidThrough ?? one.trialEndsAt) : null));
     out.push({
       id: one.memberKey!,
       name: text(plan[rule.plan.name]) ?? '',
@@ -376,30 +376,7 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
   const held = rule.single === undefined || rule.state.held === undefined ? 0 : (await rowsOf(store, at.table, [eq(rule.by, who.caller), eq(rule.state.column, rule.state.held), eq(rule.channel.column, rule.channel.online)], 10)).length;
   const lapsed = rule.state.lapsed !== undefined && here.some((row) => String(row[rule.by]) === who.caller && String(row[rule.state.column]) === rule.state.lapsed && String(row[rule.channel.column]) === rule.channel.online);
 
-  // ── the spots ──
-  let spots: BookFacts['spots'] = null;
-  if (rule.spot !== undefined) {
-    const { spot } = rule;
-    const room = session[spot.session];
-    const rooms = at.view.table(spot.asked.table);
-    const [asked] = empty(room) ? [] : await rowsOf(store, rooms, [eq(rooms.primaryKey[0] ?? 'id', room)], 1);
-    if (asked !== undefined && booleanOf(asked[spot.asked.column]) === true) {
-      const table = at.view.table(spot.table);
-      const key = table.primaryKey[0] ?? 'id';
-      const rows = await everyRow(store, table, [eq(spot.room, room)]);
-      const outs = spot.out === undefined || rows.length === 0 ? [] : await rowsAmong(store, at.view.table(spot.out.table), spot.out.spot, rows.map((row) => row[key]));
-      const outOn = (row: Row) =>
-        outs.find((one) => {
-          const [first, last] = [readDay(one[spot.out!.from]), readDay(one[spot.out!.until])];
-          return String(one[spot.out!.spot]) === String(row[key]) && (first === null || first <= day) && (last === null || last >= day);
-        });
-      spots = rows.flatMap((row) => {
-        const number = whole(row[spot.number]);
-        const out = outOn(row);
-        return number === null || !holdsAll(row, spot.where) ? [] : [{ key: String(row[key]), number, usable: out === undefined, outUntil: out === undefined ? null : readDay(out[spot.out!.until]) }];
-      });
-    }
-  }
+  const [spots = null] = await spotsOf(at, db, [session]);
 
   const facts: BookFacts = {
     now,
@@ -410,8 +387,7 @@ export async function readBook(at: BookAt, db: Db, knows: BookKnows, who: BookFo
       bookable: conditions(rule.session.where),
       opensAt: rule.session.opens === undefined ? null : ms(session[rule.session.opens]),
       membersOpenAt: rule.session.membersOpen === undefined ? null : ms(session[rule.session.membersOpen]),
-      // A class with no number of places has no limit kept here: the table's own limit says the same.
-      places: whole(session[at.limit.size]) ?? Number.MAX_SAFE_INTEGER,
+      places: placesOf(at, session, spots),
       online: rule.session.online === undefined ? null : whole(session[rule.session.online]),
       cancelUntil: rule.session.cancelUntil === undefined ? null : ms(session[rule.session.cancelUntil]),
       sold: rule.single !== undefined && conditions(rule.single.where),

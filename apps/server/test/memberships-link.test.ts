@@ -121,7 +121,7 @@ for (const engine of META_ENGINES) {
     let paid = 0;
     let last = '';
     /** An upgrade at once, its difference due. */
-    const upgradeLater = async (one: Membership) => changePlan(deps(), mapping, (await repo().get(one.id))!, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '', priceRefOf: async () => null });
+    const upgradeLater = async (one: Membership) => changePlan(deps(), mapping, (await repo().get(one.id))!, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '' });
     const pay = async (periodKey: string, tableName = 'membership_periods') => {
       const made = await paymentAttemptsRepo(meta).create({ provider: 'demo', mode: 'live', accountId: null, payable: { kind: 'profile', connectionId, tableName, rowKey: periodKey }, payableLabel: 'Period', amount: '25.00', currency: 'EUR', linkId: null, nonce: `n${String((paid += 1))}`.padEnd(22, 'x'), createdBy: null });
       last = made!.id;
@@ -187,12 +187,12 @@ for (const engine of META_ENGINES) {
       const one = await member();
       clock = T0 + 15 * DAY_MS;
       const span = addInterval(T0, 'month', 1) - T0;
-      const up = await changePlan(deps(), mapping, one, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '', priceRefOf: async () => null });
+      const up = await changePlan(deps(), mapping, one, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '' });
       expect(up).toMatchObject({ ok: true, pay: { periodsTable: 'membership_periods' } });
       const [difference] = (await repo().periodsOf(one.id)).filter((period) => period.kind === 'difference');
       expect(difference).toMatchObject({ state: 'due', amount: differenceOf({ oldAmount: '25.00', newAmount: '45.00', quantity: 1, left: span - 15 * DAY_MS, span }) });
       // A second upgrade replaces the first.
-      const again = await changePlan(deps(), mapping, (await repo().get(one.id))!, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '', priceRefOf: async () => null });
+      const again = await changePlan(deps(), mapping, (await repo().get(one.id))!, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '' });
       expect(again.ok).toBe(true);
       const differences = (await repo().periodsOf(one.id)).filter((period) => period.kind === 'difference');
       expect(differences.map((period) => period.state)).toEqual(['void', 'due']);
@@ -203,7 +203,7 @@ for (const engine of META_ENGINES) {
     it('puts the new plan in force when its difference is paid', async () => {
       const one = await member();
       clock = T0 + 10 * DAY_MS;
-      const up = await changePlan(deps(), mapping, one, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '', priceRefOf: async () => null });
+      const up = await changePlan(deps(), mapping, one, { plan: plan('8', '45.00'), current: plan('7', '30.00'), settings, when: 'now', returnUrl: '' });
       if (!up.ok || up.pay === undefined) throw new Error(JSON.stringify(up));
       expect(app.rows.get('membership_periods')!.find((row) => String(row['id']) === up.pay!.periodKey)).toMatchObject({ kind: 'difference', plan_id: '8' });
       expect(await pay(up.pay.periodKey)).toBe('moved');

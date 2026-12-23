@@ -2,6 +2,20 @@
 
 # Manifest spec: Whose a row is
 
+An action may name **several reaches**, as a list of one to four: any one of them is enough, and
+each is its own whole test (its `while`, `unowned` and `by` hold for it alone), as two roles'
+reaches are. An account manager reads every won deal, and an open one only while he is listed on
+it:
+
+```json
+"limits": { "deals": { "rows": { "read": [
+  { "reach": "all", "while": { "column": "state", "in": ["won"] } },
+  { "reach": "own" } ] } } }
+```
+
+No reach of the list is written twice, and the checks above hold for each. A private table's
+reach stays `{ "reach": "own" }` alone. A list needs Adminium 0.3.28.
+
 A row of a table reached through its parent (`via`) is hung, by a writer held to some rows of it,
 only under a parent their reach of THAT table reaches: a parent that is theirs (or somebody's
 they lead, with `team`), or nobody's when the reach takes `unowned` rows. Reading the parent is

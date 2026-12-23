@@ -67,15 +67,20 @@ import { rowKeyOf } from '../payments/payables.js';
 import { DAY_MS, hashAddress } from '../public-api/claim-code.js';
 import type { PublicViews } from '../public-api/runtime.js';
 import { declaredNameColumn, greetingColumn, linkSubject, personByAddress, scopeOfKey, type LinkIdentity } from '../public-api/sign-in-link.js';
-import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, cancelTakesAt, type ActionDeps } from './actions.js';
+import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, type ActionDeps } from './actions.js';
 import { mirrorMember, type MirrorDeps } from './mirror.js';
 import { tellRequest } from './request-rows.js';
 import { readPlan } from './link.js';
 import { membersInDatabase } from './privacy.js';
 import { dayText, momentText } from './moments.js';
 import type { MembershipPlan } from './plans.js';
+import { markNoticeTold, noticeSum } from './give-back.js';
+import { cancelEnds } from './notice-end.js';
 import { entryOf } from './settle.js';
+import { cappedByNotice, endingOf, noticeEndOf } from './states.js';
+import { moneyText } from './uk.js';
 import { payerOf } from './who.js';
+import { endOfDay } from './terms.js';
 
 export const CANCEL_FORM_JOB_KIND = 'public.membership-cancel-form';
 /** The challenge purpose a receipt is counted under: never a link, never a code. */
@@ -148,21 +153,7 @@ export function cancelFormPayload(crypto: DsnCrypto, input: CancelFormInput): Ca
   return { ...input, name: crypto.encrypt(input.name.trim()), address: crypto.encrypt(input.address.trim()), reason, member };
 }
 
-/** The last moment of a day on the app's clock: the end a member asks for when they name a day. */
-export function endOfDay(day: string, zone: string): number | null {
-  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-  const utc = Date.UTC(y, m - 1, d + 1);
-  if (Number.isNaN(utc)) return null;
-  // The zone's offset at that moment, read back from its own clock: midnight there, less a millisecond.
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(utc));
-    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? '0');
-    const seen = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
-    return utc - (seen - utc) - 1;
-  } catch {
-    return utc - 1;
-  }
-}
+export { endOfDay };
 
 /**
  * The end of a cancel asked for a later day: the first period's end on or
@@ -234,6 +225,16 @@ export async function recordSeriousRequest(
   return request;
 }
 
+/** What a membership ending by a notice gives back on its day, by its own currency; null for any other. */
+export async function noticeBack(meta: MetaDb, membershipId: string, zone: string): Promise<{ amount: string; currency: string } | null> {
+  const repo = membershipsRepo(meta);
+  const membership = await repo.get(membershipId);
+  const end = membership === null ? null : noticeEndOf(membership);
+  if (membership === null || end === null) return null;
+  const amount = await noticeSum(meta, await repo.periodsOf(membership.id), end, zone);
+  return amount === null ? null : { amount, currency: membership.currency };
+}
+
 /** What a declared cancel came to: cancelled at `endsAt`, ending already, or not done. `final`: it cannot be taken back any more. */
 export type DeclaredOutcome = { outcome: 'cancelled' | 'ending'; endsAt: number | null; final: boolean } | { outcome: 'look'; endsAt: null };
 
@@ -241,38 +242,41 @@ export type DeclaredOutcome = { outcome: 'cancelled' | 'ending'; endsAt: number 
  * One membership cancelled as declared, by the cancel page or a letter staff
  * recorded: at its earliest end (`earliest`, as of the moment it arrived),
  * or at the first period's end on or after the day asked; marked with how
- * and when it arrived. One ending already is left as it is.
+ * and when it arrived. `noticeEnd`: the day the plan's notice, or the day asked
+ * for, ends it before that (`notice-end.ts`). One ending already is left as it is.
  */
 export async function cancelDeclared(
   actions: ActionDeps,
   entry: MembershipEntry,
   membership: Membership,
-  input: { plan: MembershipPlan | null; earliest: number | null; wished: number | null; by: MembershipCancelledBy; receivedAt: number },
+  input: { plan: MembershipPlan | null; earliest: number | null; wished: number | null; noticeEnd?: number | null; by: MembershipCancelledBy; receivedAt: number },
 ): Promise<DeclaredOutcome> {
   const repo = membershipsRepo(actions.meta);
   const now = actions.now?.() ?? Date.now();
   if (membership.cancelAtPeriodEnd || membership.status === 'cancelling' || membership.endsOn !== null) {
-    return { outcome: 'ending', endsAt: membership.endsOn ?? membership.paidThrough ?? membership.trialEndsAt ?? membership.startsAt, final: !canTakeBack(membership) };
+    return { outcome: 'ending', endsAt: endingOf(membership), final: !canTakeBack(membership) };
   }
   if (!CANCELLABLE.includes(membership.status)) return { outcome: 'look', endsAt: null };
   const { plan, earliest, wished } = input;
+  const noticeEnd = input.noticeEnd ?? null;
   const later = wished === null || earliest === null || membership.way === 'trial' ? null : laterEnd(earliest, wished, plan, addInterval);
   const mark = { cancelledBy: input.by, cancelReceivedAt: input.receivedAt };
   if (later !== null && earliest !== null && later > earliest && membership.way === 'link') {
     // A pay link renews until the period that reaches the day asked is paid, then ends there (`daily.ts`).
-    const moved = await repo.move(membership.id, membership.version, { endsOn: later, ...mark }, now);
+    const moved = await repo.move(membership.id, membership.version, { endsOn: later, noticeEnd, ...mark }, now);
     if (moved === null) return { outcome: 'look', endsAt: null };
+    if (noticeEnd !== null) await markNoticeTold(actions.meta, membership.id, noticeEnd, now);
     await mirrorMember(actions, entry, moved);
-    return { outcome: 'cancelled', endsAt: later, final: false };
+    return { outcome: 'cancelled', endsAt: endingOf(moved), final: false };
   }
   const takesAt = later !== null && earliest !== null && later > earliest ? later : earliest;
-  const answer = await cancelAtEnd(actions, entry, membership, takesAt);
+  const answer = await cancelAtEnd(actions, entry, membership, takesAt, noticeEnd);
   if (!answer.ok) return { outcome: 'look', endsAt: null };
   const after = (await repo.get(membership.id)) ?? membership;
   // The later end the service was told, kept to show the member and to say in the receipt; and how the cancel came.
   const moved = await repo.move(after.id, after.version, { ...(takesAt !== null && takesAt !== earliest ? { endsOn: takesAt } : {}), ...mark }, now);
   if (moved !== null) await mirrorMember(actions, entry, moved);
-  return { outcome: 'cancelled', endsAt: endOf(after, takesAt), final: !canTakeBack(moved ?? after) };
+  return { outcome: 'cancelled', endsAt: cappedByNotice(moved ?? after, endOf(after, takesAt)), final: !canTakeBack(moved ?? after) };
 }
 
 /**
@@ -401,6 +405,7 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
   let final = false;
   let planName: string | null = null;
   let matched: Membership | null = null;
+  let back: { amount: string; currency: string } | null = null;
   // The day asked for, as the last moment of that day on the app's clock; a day already past is the earliest (Abs. 5).
   const wished = job.endsOn === null ? null : endOfDay(job.endsOn, zone);
   if (settings !== null && entry !== null && table !== null && identity !== null) {
@@ -426,11 +431,15 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
       const membership = asked[0]!;
       const plan = await readPlan(deps.actions, entry, membership, membership.planKey);
       planName = plan?.name ?? null;
-      const done = await cancelDeclared(deps.actions, entry, membership, { plan, earliest: cancelTakesAt(membership, plan), wished, by: 'form', receivedAt: job.receivedAt });
+      const ends = cancelEnds(membership, plan, { receivedAt: job.receivedAt, zone, wished });
+      const done = await cancelDeclared(deps.actions, entry, membership, { plan, earliest: ends.paid, wished, noticeEnd: ends.noticeEnd, by: 'form', receivedAt: job.receivedAt });
       outcome = done.outcome;
       endsAt = done.endsAt;
       final = done.outcome !== 'look' && done.final;
-      if (done.outcome !== 'look') matched = membership;
+      if (done.outcome !== 'look') {
+        matched = membership;
+        back = await noticeBack(deps.meta, membership.id, zone);
+      }
     }
   }
   if (outcome === 'cancelled' || outcome === 'ending') {
@@ -448,6 +457,7 @@ export async function runCancelForm(deps: CancelFormDeps, job: CancelFormJob): P
     const lines = cancelReceivedLines(t, {
       endsOn: outcome === 'look' || endsAt === null ? null : dayText(endsAt, locale, zone),
       final,
+      refund: back === null ? null : moneyText(back.amount, back.currency, locale),
       kind: job.kind,
       reason,
       name: typedName,

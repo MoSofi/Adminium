@@ -20,6 +20,7 @@
  * and is asked of the ledger registry on every write.
  */
 import type { EffectiveModel, EffectiveTable, TableAdjust } from '../../connections/effective-schema.js';
+import { withoutTail } from '../../security/linear-text.js';
 import type { Row } from '../mask.js';
 import { sameValue } from '../write-values.js';
 
@@ -246,7 +247,7 @@ function plain(value: unknown): string | null {
   if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint') return null;
   const text = String(value);
   if (!/^-?\d+(\.\d+)?$/.test(text)) return null;
-  return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
+  return text.includes('.') ? withoutTail(text, '0').replace(/\.$/, '') : text;
 }
 
 /** Which of a write's columns are among a list: what a change of a row touches of the price. */

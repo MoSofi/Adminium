@@ -26,7 +26,7 @@
  */
 import type { Remember } from '@adminium/manifest';
 import type { RememberDefinition } from '../public-api/remember.js';
-import { CHAT_KEY, chatKeyReserved, doorKeysOf, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, openChild, ownLinksOfPerson, parentEntryIndex, publicReadFits, publicReadParentIndex, viaEntryIndex, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type PublicRead, type PublicReadEntry, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
+import { CHAT_KEY, chatKeyReserved, doorKeysOf, namesOnlyShown, SITE_KEY, siteKeyReserved, unservedKeysOf, hasPhoneSide, LOCAL_PUBLISHER_ID, openChild, ownLinksOfPerson, parentEntryIndex, publicReadFits, publicReadParentIndex, viaEntryIndex, SHOPPER_PAGE_MOST, shopperFilterColumn, shopperFilterOps, shopperLists, type Manifest, type PublicRead, type PublicReadEntry, type ShopperFilter, type ShopperOp } from '@adminium/manifest';
 import {
   CUSTOMER_KEY_PURPOSE,
   connectionTenantConfig,
@@ -267,7 +267,7 @@ function definitionOf(
   /** The ref of the identity endpoint a `claimedBy` entry is opened through. */
   identityRef?: string,
   /** The parent endpoint a `visibleWith` entry's rows are visible with, and the columns that link them. */
-  parent?: { ref: string; localColumn: string; foreignColumn: string },
+  parent?: { ref: string; localColumn: string; foreignColumn: string; holds?: true },
   /** A create that finds its person by address: the ref of the endpoint they sign in through, and the key an own link opens by. */
   person?: { identityRef?: string | undefined; shareKey?: string | undefined },
   /** A shopper's filter through another entry's rows: that entry's endpoint ref. */
@@ -351,7 +351,7 @@ function definitionOf(
           ? 'authenticated'
           : 'anon',
     },
-    rate_limit: rate === undefined ? { requests: 60, window: '1m' } : { requests: rate.requests, window: rate.window },
+    rate_limit: rate === undefined ? { requests: 60, window: '1m', usual: true } : { requests: rate.requests, window: rate.window },
     response: entry.response === 'array' ? { shape: 'array' } : entry.response === 'single' ? { shape: 'single' } : { shape: 'object', envelope: 'data' },
     // A child writes only what it names: never the default of every column shown.
     ...(entry.writable === undefined ? (entry.visibleWith === undefined ? {} : { writable: [] }) : { writable: [...entry.writable] }),
@@ -436,6 +436,9 @@ function definitionOf(
     ...(entry.requireSetting === undefined
       ? {}
       : { require_setting: (nested.requireSetting ?? []).map((setting) => ({ ...setting })) }),
+    // From 0.4.12 on, what a plain create or a change names is a row its caller may see.
+    ...(entry.methods.some((method) => method !== 'GET' && method !== 'DELETE') && namesOnlyShown(manifest) ? { names_shown: true as const } : {}),
+    ...(entry.perPerson === undefined ? {} : { per_person: { ...entry.perPerson } }),
     ...(entry.anonymous === undefined
       ? {}
       : {
@@ -529,6 +532,8 @@ function definitionOf(
             columns: [...entry.forget.columns],
             ...(entry.forget.stamp === undefined ? {} : { stamp: entry.forget.stamp }),
             ...(entry.forget.copies === true ? { copies: true as const } : {}),
+            // What becomes of what they made, by the choice they send: each table by its real id.
+            ...(entry.forget.choices === undefined ? {} : { choices: Object.fromEntries(Object.entries(entry.forget.choices).map(([name, steps]) => [name, steps.map((step) => ({ ...structuredClone(step), table: idOf(step.table) }))])) }),
             // The app's yes/no columns: SQLite keeps them as numbers, and a forgetting sets them to no.
             ...(boolsOf(manifest, entry.table, entry.forget.columns).length === 0 ? {} : { flags: boolsOf(manifest, entry.table, entry.forget.columns) }),
             // The own links of the person's rows, stopped too: each table by its real id.
@@ -684,7 +689,7 @@ export function planPublicEndpoints(
    * this table's key to the parent (a line's `invoice_id`), or the parent's
    * key to this table (a proposal's `terms_version_id`).
    */
-  const parentOf = (entry: PublicAccessEntry): { ref: string; localColumn: string; foreignColumn: string } | undefined => {
+  const parentOf = (entry: PublicAccessEntry): { ref: string; localColumn: string; foreignColumn: string; holds?: true } | undefined => {
     const v = entry.visibleWith;
     if (v === undefined) return undefined;
     // The one it names, else the one entry of that table on the key that reads rows (`parentEntryIndex`).
@@ -692,8 +697,8 @@ export function planPublicEndpoints(
     if (at === -1) return undefined;
     const ref = refs[at] as string;
     return pointsAt(entry.table, v.via, v.table)
-      ? { ref, localColumn: v.via, foreignColumn: keyOf(v.table) }
-      : { ref, localColumn: keyOf(entry.table), foreignColumn: v.via };
+      ? { ref, localColumn: v.via, foreignColumn: keyOf(v.table), ...(v.holds === true ? { holds: true } : {}) }
+      : { ref, localColumn: keyOf(entry.table), foreignColumn: v.via, ...(v.holds === true ? { holds: true } : {}) };
   };
   /**
    * For an entry that finds its person by address: the identity endpoint

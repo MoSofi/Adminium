@@ -31,7 +31,9 @@ table may use several (any one is enough):
 | **Its parent** | "whoever reaches its deal" | a quote, its lines, the notes on a deal |
 
 An app declares this in its manifest ([`belongs`](/reference/manifest/#whose-a-row-is)). A table
-that says nothing is everybody's who holds the table.
+that says nothing is everybody's who holds the table. An add-on says it of its own tables in the
+same way (a delivery run's driver, a shift's employee), and both its roles and your app's can be
+held to it. Needs Adminium 0.4.12.
 
 A listing that counts **only while** a column of it holds a value (`while`) is judged when a row
 is read, on every door: the moment a member row's end is filled in, its person no longer reaches
@@ -137,6 +139,12 @@ an effect moves, a timed move, and the owner's code. Each is asked of the row as
 it, a person's own change and new row included: a stamp that copies a proposed person into the
 listing's person column when a seat is confirmed, or that puts the writer there, is refused the
 same way.
+
+A role that needs a [second factor](/reference/manifest/#a-role-that-needs-a-second-factor) opens
+nothing until its holder has set one up, so they cannot be listed before that. Where that is the
+only thing missing, a writer who may manage people is told: the field also carries
+`reason: "second-factor"`, and the form says that the person has to set theirs up first. Any other
+writer gets `cannot-open` alone, as whether a colleague has one is not theirs to know.
 
 **A hand-over can carry the old owner's rows along.** A record's hand-over button may name child
 tables whose rows go with it (`carries`): the old owner's booked visits and open follow-ups on the

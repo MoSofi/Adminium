@@ -20,7 +20,7 @@ import { MAIL_FILE_KIND, SHIPPING_LABEL_FILE_KIND } from '@adminium/meta';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 import type { FileStore } from '../files/store.js';
-import { isPictureMime, matchesTag, pictureHeaders, PICTURE_MAX_BYTES, readCapped, type PictureCache, type PictureMime } from './picture.js';
+import { isPictureMime, matchesTag, pictureHeaders as publicHeaders, PICTURE_MAX_BYTES, readCapped, type PictureCache, type PictureMime } from './picture.js';
 import type { PictureStore } from './picture-store.js';
 
 /**
@@ -53,6 +53,8 @@ export interface PictureAnswers {
   busy: () => FastifyReply | Promise<FastifyReply>;
   /** Counted once the browser is known not to have it; a reply refuses it. */
   beforeOpen?: () => FastifyReply | null;
+  /** How it is sent, where not to everybody (`memberPictureHeaders`). */
+  headers?: typeof publicHeaders;
 }
 
 /** Send a fitting file's cleaned picture, or the answer that says why not. */
@@ -63,6 +65,7 @@ export async function sendPictureFile(request: FastifyRequest, reply: FastifyRep
     return answers.none();
   }
   const { storage, kept, cache } = serve;
+  const pictureHeaders = answers.headers ?? publicHeaders;
   if (storage === undefined || kept === null) return answers.none();
 
   // Seen already by this browser: said so before the count, and before the picture is opened.

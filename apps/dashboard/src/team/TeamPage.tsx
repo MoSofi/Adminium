@@ -87,6 +87,7 @@ import {
   type UserStatus,
   type UserStatusPatch,
 } from './teamApi.js';
+import { copiedLinksQuery, endCopiedLinks } from '../status-links/statusLinksApi.js';
 
 /** Statuses offered in the filter, in the order the directory reads best. */
 const STATUS_FILTERS: readonly UserStatus[] = ['active', 'invited', 'suspended', 'sample'];
@@ -517,6 +518,30 @@ function HandOverRows(props: { person: UserDto; rows: NamedRows; mode: HandOverM
   );
 }
 
+/** How many status links somebody was handed; null when that could not be read, which is not none. */
+function useCopiedLinks(userId: string): number | null {
+  const query = useQuery(copiedLinksQuery(userId));
+  return query.isError ? null : (query.data ?? 0);
+}
+
+/** "End the status links they copied": asked where an account is suspended or removed, unless there are none. */
+function CopiedLinks(props: { person: UserDto; links: number | null; checked: boolean; onChange: (next: boolean) => void }): ReactNode {
+  if (props.links === 0) return null;
+  return (
+    <label className="mt-3 flex cursor-pointer items-start gap-2" data-testid="team-copied-links">
+      <Checkbox checked={props.checked} onCheckedChange={(next) => props.onChange(next === true)} />
+      <span>
+        <span className="block font-semibold text-fg">
+          {props.links === null
+            ? t('team.statusLinks.endAny', 'End any status page links {name} copied', { name: props.person.name })
+            : t('team.statusLinks.end', 'End the {count, plural, one {# status page link} other {# status page links}} {name} copied', { count: props.links, name: props.person.name })}
+        </span>
+        <span className="block">{t('team.statusLinks.why', '{name} could still open them. Messages already sent with them stop working too; the next message makes a new link.', { name: props.person.name })}</span>
+      </span>
+    </label>
+  );
+}
+
 /**
  * Suspend, asking first who takes the person's rows; or, for somebody already
  * suspended, hand their rows on. Suspending is one call that hands the rows
@@ -527,16 +552,20 @@ function SuspendDialog(props: { user: UserDto; mode: 'suspend' | 'later'; onClos
   const { user, mode } = props;
   const rows = useQuery(userRowsQuery(user.id));
   const [takerId, setTakerId] = useState('');
+  const links = useCopiedLinks(user.id);
+  const [endLinks, setEndLinks] = useState(true);
+  const endsLinks = links !== 0 && endLinks;
   const act = useMutation({
     mutationFn: async () => {
+      if (mode === 'later' && takerId === '' && !endsLinks) throw new Error(t('team.remove.rows.needed', 'Choose who takes the rows first.'));
       if (mode === 'later') {
-        if (takerId === '') throw new Error(t('team.remove.rows.needed', 'Choose who takes the rows first.'));
-        await handOverRows(user.id, takerId);
-      } else await deleteUser(user.id, false, takerId === '' ? undefined : takerId);
+        if (endsLinks) await endCopiedLinks(user.id);
+        if (takerId !== '') await handOverRows(user.id, takerId);
+      } else await deleteUser(user.id, false, takerId === '' ? undefined : takerId, endsLinks);
     },
     onSuccess: props.onDone,
   });
-  const nothing = mode === 'later' && rows.data !== undefined && rows.data.total === 0;
+  const nothing = mode === 'later' && rows.data !== undefined && rows.data.total === 0 && !endsLinks;
   return (
     <Modal open size="md" onOpenChange={(next) => { if (!next && !act.isPending) props.onClose(); }}>
       <ModalHeader
@@ -556,6 +585,7 @@ function SuspendDialog(props: { user: UserDto; mode: 'suspend' | 'later'; onClos
         ) : rows.data === undefined ? null : (
           <HandOverRows person={user} rows={rows.data} mode={mode} takerId={takerId} onTaker={setTakerId} testId="team-suspend-rows" />
         )}
+        <CopiedLinks person={user} links={links} checked={endLinks} onChange={setEndLinks} />
         {nothing ? <p className="mt-3" data-testid="team-suspend-nothing">{t('team.handOver.none', 'No row names {name}.', { name: user.name })}</p> : null}
         {act.error === null ? null : (
           <Alert
@@ -581,7 +611,9 @@ function SuspendDialog(props: { user: UserDto; mode: 'suspend' | 'later'; onClos
           data-testid="team-suspend-confirm"
         >
           {mode === 'later'
-            ? t('team.handOver.confirm', 'Hand them over')
+            ? takerId === '' && endsLinks
+              ? t('team.statusLinks.confirm', 'End the links')
+              : t('team.handOver.confirm', 'Hand them over')
             : takerId === ''
               ? t('team.action.suspend', 'Suspend')
               : t('team.suspend.confirmHand', 'Hand over and suspend')}
@@ -711,12 +743,14 @@ export function TeamPage(): ReactNode {
   // such row is left, so the dialog asks whom to hand them to and names them in the delete itself.
   const namedRows = useQuery({ ...userRowsQuery(removing?.id ?? ''), enabled: removing !== null });
   const [takerId, setTakerId] = useState('');
+  const removingLinks = useCopiedLinks(removing?.id ?? '');
+  const [endLinks, setEndLinks] = useState(true);
   const remove = useMutation({
     mutationFn: async (user: UserDto) => {
       const owes = (namedRows.data?.total ?? 0) > 0;
       if (owes && takerId === '') throw new Error(t('team.remove.rows.needed', 'Choose who takes the rows first.'));
-      // One call: the server hands the rows over only once it has agreed to the removal.
-      await deleteUser(user.id, true, owes ? takerId : undefined);
+      // One call: the server hands the rows over only once it has agreed to the removal, and ends their links after it.
+      await deleteUser(user.id, true, owes ? takerId : undefined, removingLinks !== 0 && endLinks);
     },
     onSuccess: async () => {
       setRemoving(null);
@@ -1005,6 +1039,7 @@ export function TeamPage(): ReactNode {
               {namedRows.data === undefined ? null : (
                 <HandOverRows person={removing} rows={namedRows.data} mode="remove" takerId={takerId} onTaker={setTakerId} testId="team-remove-rows" />
               )}
+              <CopiedLinks person={removing} links={removingLinks} checked={endLinks} onChange={setEndLinks} />
               {remove.error === null ? null : (
                 <Alert
                   role="alert"

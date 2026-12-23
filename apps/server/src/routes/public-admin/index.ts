@@ -66,6 +66,7 @@ import {
   PublicApiContended,
   type EndpointService,
 } from '../../public-api/endpoint-service.js';
+import { publicApiMissing, publicApiRegistrationBlocked } from '../../public-api/serving.js';
 import { createPublicViews, type PublicViews } from '../../public-api/runtime.js';
 import { normaliseClassrooms, readClassrooms } from '../../public-api/classrooms.js';
 import { registerEndpointRoutes } from './endpoints.js';
@@ -405,7 +406,8 @@ export function publicAdminRoutes(deps: PublicAdminRoutesDeps): FastifyPluginAsy
       enabled: (await settings.get('publicApi.enabled')) === true,
       // Level 1 is an env var and a restart. The page must SAY that rather
       // than render a toggle that silently does nothing.
-      registered: env.ADMINIUM_PUBLIC_API_ORIGINS !== undefined,
+      registered: publicApiRegistrationBlocked(env) === null,
+      missing: publicApiMissing(env),
       origins: [...(env.ADMINIUM_PUBLIC_API_ORIGINS ?? [])],
       docsEnabled: (await settings.get('publicApi.docsEnabled')) === true,
     });

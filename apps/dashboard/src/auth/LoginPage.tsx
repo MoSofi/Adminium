@@ -89,7 +89,9 @@ export function LoginPage() {
                 ? t('auth.signIn.title', 'Welcome back')
                 : t('auth.signIn.submit', 'Sign in'),
           // Signed out by an app's screens for being idle: the line says so, and is read out once.
-          ...(why === 'idle' && passwordSet !== '1'
+          ...(why === 'kept' && passwordSet !== '1'
+            ? { subtitle: <span role="status">{t('auth.signIn.kept', 'You are signed out, but saves that were never sent are still on this device. Close every other tab of this site to delete them.')}</span> }
+            : why === 'idle' && passwordSet !== '1'
             ? { subtitle: <span role="status">{t('auth.signIn.idle', 'You were signed out after a while without use. Nothing was left on screen.')}</span> }
             : passwordSet === '1'
             ? {

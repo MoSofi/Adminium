@@ -97,5 +97,8 @@ export default {
       "clockTitle": "Nothing goes to {company}: this server’s clock is wrong",
       "clockBody": "The clocks of this server and of its database differ by more than two minutes. Sending waits until they agree, so that nothing is sent twice."
     }
+  },
+  "dataKit": {
+    "partFailed": "This part of the page could not be loaded. Reload the page to try again."
   }
 } as const;

@@ -102,12 +102,12 @@ import { capacityLockNames, touchesCapacity } from './capacity/judge.js';
 import { batchNeedsGuard, judgeRows, withLimitLocks } from './capacity/door.js';
 import { isKeptBusyTable } from './booking-busy.js';
 import { bookingColumn, bookingCounts, lockDays, bookingLockName, bookingLocks, bookingNeed, bookingRefusal, checkBooking, sameDays, touchesBooking, withBookingLock } from './booking-guard.js';
-import { raisedRevision } from './booking-revision.js';
+import { mayRaiseRevision, raisedRevision } from './booking-revision.js';
 import { decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields, stampsAfterFormulas, stampsAfterSettle, type DecideContext } from './decide.js';
 import { judgeChangeGuards } from './change-guards.js';
 import { renewedColumns, withRenewRetry } from './code-renew.js';
 import { isLookupIssue, lookupIssue, reservedIssue, type LookupMiss } from './code-lookup.js';
-import { isWriteConflict } from './db-errors.js';
+import { isStatementCutOff, isWriteConflict } from './db-errors.js';
 import { renderNow } from './instants.js';
 import {
   attachRequiredGuards,
@@ -116,6 +116,7 @@ import {
   guardedBy,
   requiredGuards,
   requiredGuardsOf,
+  sendsMisfit,
   tableRulesFor,
   unstorableText,
   priceIssuesOf,
@@ -151,6 +152,7 @@ import { refuseMembershipWrite, sameStored } from '../memberships/gate.js';
 import { refuseBookKept, throughBookDoor } from '../book/gate.js';
 import { judgeSale, refuseSoldAlone, saleLocks } from '../book/newcomer.js';
 import { refuseQuizWrite } from '../quizzes/gate.js';
+import { refuseAnswersWrite } from '../status/gate.js';
 import { QUIZ_HELD_FORM_COLUMNS, type QuizFormsJudge } from '../quizzes/keys.js';
 import type { HoldsSourceDoor } from './holds-source-door.js';
 import type { LeaveRuntime, LeaveStep } from '../leave/types.js';
@@ -184,16 +186,16 @@ import { fetchByPk } from './records.js';
 import { venueLocalValue } from './venue-time.js';
 import { priceValues, repricedBy } from './per-night.js';
 import type { AddressProofs } from './guardian-address.js';
-import { followChanged, followColumns, followedRollups, followNow, followsFrom, movedFollows, refuseTooManyFollowers } from './follow.js';
+import { FOLLOW_BATCH_MAX, followChanged, followColumns, followedRollups, followNow, followsFrom, movedFollows, refuseTooManyFollowers, refuseTooManyTogether } from './follow.js';
 import { stampNow, writeClock, type WriteClock } from './write-clock.js';
 import type { ClimbStart, HeldBalances, HoldChain, SettleChain, SettleStamps } from './climb.js';
 import { TREE_MAX_ROWS, type CreateTree, type TreeNode, type TreeOutcome, type TreeWritten } from './write-tree.js';
 import { namesTemplate, withTemplateRows } from './from-template.js';
 import { hasLimits, judgeCapacity } from './capacity/judge.js';
 import { LockMoved, beginOn, heldNames, withNamedLocks, type NamedLock } from './capacity/locks.js';
-import { refusedOn } from './refusal-table.js';
+import { figureFrom, refusedOn } from './refusal-table.js';
 import type { JudgedRow, LockNameRow, PoolState } from './capacity/types.js';
-import { bindWriteValue, booleanOf, normalizeWriteValue, sameValue, zonedWriteValue } from './write-values.js';
+import { bindWriteValue, booleanOf, normalizeWriteValue, sameNumber, sameValue, zonedWriteValue } from './write-values.js';
 import type { WriteAction, WriteActor, WriteContext, WriteOrigin, WriteTarget } from './write-context.js';
 import { setsListing } from './row-writes.js';
 import { refuseHeldWrite } from '../connections/write-hold.js';
@@ -1181,10 +1183,14 @@ export async function capRefusal(
     const now = amountOf(after?.[balance.column]);
     const was = amountOf(before?.[balance.column]);
     if (now === null || now >= -1e-9 || (was !== null && now >= was - 1e-9)) continue;
-    return new ConflictError('That is more than the balance.', 'BALANCE_EXCEEDED', {
-      column: balance.column,
-      balance: was === null ? null : Math.max(was, 0),
-    });
+    // The balance is this row's: the row written, or a row its totals climb into (an invoice, its customer).
+    return figureFrom(
+      new ConflictError('That is more than the balance.', 'BALANCE_EXCEEDED', {
+        column: balance.column,
+        balance: was === null ? null : Math.max(was, 0),
+      }),
+      [{ table, row: { column: keyColumn, value: key } }],
+    );
   }
   return null;
 }
@@ -1195,7 +1201,7 @@ export async function capRefusal(
 const CLIMB_HOPS = 3;
 
 /** Where a write's rows start a chain: each total they feed, and the parents they feed it in — before and after a move. */
-function chainStarts(rules: TableRules | null, rows: readonly { record: Row | null; before: Row | null }[]): ClimbStart[] {
+export function chainStarts(rules: TableRules | null, rows: readonly { record: Row | null; before: Row | null }[]): ClimbStart[] {
   const out: ClimbStart[] = [];
   for (const rollup of rules?.rollupsInto ?? []) {
     const keys = new Map<string, unknown>();
@@ -1617,6 +1623,12 @@ export interface CreateRecordInput {
   announce: (row: Row, values: Row, posted?: readonly PostedOutcome[], adjusted?: readonly AdjustedOrder[]) => Promise<void>;
   /** A row a template made below this one (`table.fromTemplate`), announced after the commit as the row is. Left out, only the row is. */
   announceChild?: ((table: ResolvedTable, row: Row) => Promise<void>) | undefined;
+  /**
+   * For a row made inside somebody else's transaction: what follows it (its
+   * listeners, after hooks, counts) is handed to `add`, for the caller to run
+   * once that transaction has committed, on the database `db` and not on it.
+   */
+  afterCommit?: { db: WriteTarget['db']; add: (run: () => Promise<void>) => void } | undefined;
 }
 
 export interface UpdateRecordInput {
@@ -1832,6 +1844,18 @@ class UpdateQuoted extends Error {
 /** The balances of the rows a write holds, per parent table, per key, as they were before it. */
 type Held = Map<string, Map<string, Row>>;
 
+/** A multi-row write, for {@link RecordWriteService.inBatch}. */
+export interface BatchWrite<T> {
+  /** The rows as readied: a changed or deleted one by its key, a new one by its values. */
+  rows: readonly { pk?: Row | undefined; values?: Row | undefined }[];
+  context: WriteContext;
+  /** The new rows take numbers of a series without gaps, held until they are in. */
+  series?: true;
+  run: (db: Kysely<SourceDatabase>) => Promise<T>;
+  /** What `run` wrote, from what it returned. */
+  written: (result: T) => readonly { action: WriteAction; rows: WrittenRow[] }[];
+}
+
 export interface WrittenRow {
   record: Row;
   before: Row | null;
@@ -1953,7 +1977,20 @@ export interface RecordWriteService {
    * After hooks for rows that were written, in order, once every parent total
    * they feed is settled. Hooks never throw.
    */
-  afterEach(action: WriteAction, target: WriteTarget, context: WriteContext, rows: WrittenRow[]): Promise<void>;
+  afterEach(action: WriteAction, target: WriteTarget, context: WriteContext, rows: WrittenRow[], opts?: { settled?: boolean }): Promise<void>;
+  /**
+   * The one transaction of a multi-row write whose rows {@link beforeEach}
+   * readied: `run` writes them through the handle it is given, and the totals
+   * they feed and the rows that follow them are brought into step on it too,
+   * so a stop in between leaves none of it. The parents those totals are kept
+   * on are held first, as every write of a row holds them.
+   *
+   * A write more than `FOLLOW_BATCH_MAX` rows follow together is refused
+   * before anything is written (409 `FOLLOW_TOO_MANY`), and so is, part of
+   * the way, one too many of whose followers take a value of their own.
+   * {@link afterEach} is told `settled` after it.
+   */
+  inBatch<T>(target: WriteTarget, batch: BatchWrite<T>): Promise<T>;
   /**
    * Whether a write to this table is told to the consent log (its app
    * declares a consent column for it, `WriteServiceOptions.people`): a path
@@ -1966,9 +2003,10 @@ export interface RecordWriteService {
    * import's fast path, a parent form's child rows. `record` is the row as
    * written (or as it was, for a delete). `cap` refuses a capped balance
    * left below zero; only a caller still inside the rows' transaction can
-   * ask for it.
+   * ask for it. `judged`: inside the rows' transaction, for rows
+   * {@link beforeEach} has judged already: nothing is judged a second time.
    */
-  settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], opts?: { cap?: boolean }): Promise<void>;
+  settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], opts?: { cap?: boolean; judged?: boolean; context?: WriteContext; statements?: { made: number } }): Promise<void>;
   /**
    * A new row prepared before its write began, its copies that follow a
    * parent (`copy.follow`) read again from the parent — held for share on
@@ -2025,6 +2063,8 @@ export interface SettledMove {
 
 /** The figures each write's settles moved, until it commits and they are told (a write that fails tells nothing). */
 const SETTLED = new WeakMap<WriteContext, SettledMove[]>();
+/** The tables whose rows followed a write's, told once each when it has committed (`WriteServiceOptions.followersMoved`). */
+const FOLLOWED = new WeakMap<WriteContext, Set<string>>();
 const settledBy = (context: WriteContext): SettledMove[] => {
   let moves = SETTLED.get(context);
   if (moves === undefined) {
@@ -2050,6 +2090,8 @@ export interface WriteServiceOptions {
    * gone through row by row, as one the consent log hears is.
    */
   addressProofs?: AddressProofs | undefined;
+  /** Told once a write has committed whose followers moved (a show's tickets took its new time): each table once, never row by row. */
+  followersMoved?: ((input: { connectionId: string; view: SnapshotView | undefined; tables: readonly string[] }) => void) | undefined;
   settled?: ((input: { connectionId: string; view: SnapshotView | undefined; moves: readonly SettledMove[]; context: WriteContext }) => Promise<void>) | undefined;
   /**
    * Told of each write once it has committed (`apps/sample-ledger.ts`): what Adminium itself moved on a sample row, or
@@ -2829,8 +2871,17 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * days a formula works out), worked out on the row as the formulas leave
    * it (`decide.ts`). The same object for a table with none.
    */
+  /** The tables whose rows followed the write's, told now it has committed — once each, however many rows moved. */
+  const tellFollowed = (target: WriteTarget, context: WriteContext): void => {
+    const tables = FOLLOWED.get(context);
+    if (tables === undefined) return;
+    FOLLOWED.delete(context);
+    opts.followersMoved?.({ connectionId: target.connectionId, view: target.view, tables: [...tables] });
+  };
+
   /** What the write's settles moved of an announced figure, told now it has committed — once, then forgotten. */
   const tellSettled = async (target: WriteTarget, context: WriteContext): Promise<void> => {
+    tellFollowed(target, context);
     const moves = SETTLED.get(context);
     if (moves === undefined || moves.length === 0) return;
     SETTLED.delete(context);
@@ -3123,16 +3174,20 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * while its other columns change. An empty link names nothing, and a key
    * that names no row at all is the foreign key's to refuse, so a refusal here
    * tells nothing a row that is not there would not. Refused as the field's
-   * `not-allowed`, naming nothing of the linked row.
+   * `not-allowed`, naming nothing of the linked row. `refused` is what the
+   * columns' own checks said of the values.
    */
-  async function linkableIssues(rules: TableRules | null, action: WriteAction, target: WriteTarget, context: WriteContext, values: Row, stored: Row | null): Promise<FieldIssues | null> {
+  async function linkableIssues(rules: TableRules | null, action: WriteAction, target: WriteTarget, context: WriteContext, values: Row, stored: Row | null, refused: FieldIssues | null): Promise<FieldIssues | null> {
     if ((rules?.linkable?.length ?? 0) === 0 || action === 'delete' || context.origin === 'undo') return null;
     let issues: FieldIssues | null = null;
+    const samePair = (pair: LinkableSame, a: unknown, b: unknown): boolean => (pair.number === undefined ? sameValue(a, b) : sameNumber(a, b, pair.number === 'exact', pair.places));
     /** Whether this write sets a column to something other than what the row holds. */
     const moves = (column: string): boolean => Object.prototype.hasOwnProperty.call(values, column) && (stored === null || !sameValue(values[column], stored[column]));
     for (const rule of rules!.linkable!) {
+      // A value refused for itself is compared with nothing: the write is refused as it is, and the value may be anything.
+      if (refused !== null && [rule.column, ...rule.same.map((pair) => pair.own)].some((column) => refused[column] !== undefined)) continue;
       // Judged when the link moves; with `same`, also when what the row's side reads moves (a visit moved to another deal).
-      if (!moves(rule.column) && !rule.same.some((pair) => moves(pair.own))) continue;
+      if (!moves(rule.column) && !rule.same.some((pair) => moves(pair.own) && !(stored !== null && pair.far === undefined && samePair(pair, values[pair.own], stored[pair.own])))) continue;
       const value = Object.prototype.hasOwnProperty.call(values, rule.column) ? values[rule.column] : stored?.[rule.column];
       if (value === null || value === undefined || value === '') continue;
       if (rule.unresolved === true) {
@@ -3157,7 +3212,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const defaulted = action === 'create' && !Object.prototype.hasOwnProperty.call(values, pair.own) && pair.ownDefault !== undefined ? { [pair.own]: pair.ownDefault } : {};
         const ours = await sameSideOf(target, pair, { ...defaulted, ...(stored ?? {}), ...values });
         const theirs = found[pair.column];
-        meets = ours !== null && theirs !== null && theirs !== undefined && theirs !== '' && sameValue(ours, theirs);
+        meets = ours !== null && theirs !== null && theirs !== undefined && theirs !== '' && samePair(pair, ours, theirs);
       }
       if (!meets) (issues ??= {})[rule.column] = { code: 'not-allowed' };
     }
@@ -3257,11 +3312,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     if (geo !== null) values = geo.values;
     // A leave policy's days a year below its country's floor, said in plain words.
     const allowance = allowanceRefusal(target, action, values, stored);
+    const own = checkRow(judged, action, values, { dialect: target.dialect, stored, columns: target.table.columns });
     const issues = mergeIssues(
-      mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowance?.fields ?? null), checkRow(judged, action, values, { dialect: target.dialect, stored, columns: target.table.columns })), await boundIssues(rules, action, target, context, values, stored)),
+      mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowance?.fields ?? null), own), await boundIssues(rules, action, target, context, values, stored)),
       mergeIssues(
         mergeIssues(await linkIssues(rules, action, target, context, values, mapError, stored), action === 'delete' ? null : reservedIssue(rules, values)),
-        mergeIssues(await linkableIssues(rules, action, target, context, values, stored), await fileIssues(action, target, context, values, stored)),
+        mergeIssues(await linkableIssues(rules, action, target, context, values, stored, own), await fileIssues(action, target, context, values, stored)),
       ),
     );
     if (issues !== null) {
@@ -3528,7 +3584,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       }
       if ((theirs?.rollupsInto?.length ?? 0) === 0) continue;
       const prepared = await prepareEffect(db, target, context, clock, { via: parent.via, table: parent.table, key: parent.key }, key, parent.column, parent.moveOnCreate).catch((error: unknown) => {
-        throw refusedOn(error, parent.table);
+        throw refusedOn(error, parent.table, { column: parent.key, value: key });
       });
       if (prepared === null || sameValue(prepared.before[parent.column], parent.moveOnCreate)) continue;
       if (!movesTotal(prepared.rules, prepared.rules?.rollupsInto ?? [], prepared.checked)) continue;
@@ -3618,7 +3674,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (count === 0) return null;
       let after = (await fetchByPk(db, within.table, pk)) ?? null;
       if (following && after !== null) {
-        await followAndSettle(within, rules, before, after, currency, 'save');
+        await followAndSettle(within, rules, before, after, currency, 'save', true, undefined, context);
         after = (await fetchByPk(db, within.table, pk)) ?? null;
       }
       if (rolls || ownMoved.length > 0) {
@@ -3936,10 +3992,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * `dry`: a quote — the child rows read without a lock and never written;
    * the row's totals added up from them as the change would leave them, and
    * judged as the save judges them, so a quote refuses what the save refuses
-   * and holds nothing. `after-commit`: a multi-row write whose rows were
-   * counted and judged before they were written (`beforeEach`) and are
-   * committed already — every row follows, and nothing is refused that
-   * could no longer be taken back.
+   * and holds nothing. `judged`: a multi-row write (a bulk edit, an import)
+   * whose rows were counted and judged before they were written
+   * (`beforeEach`): every row follows, and nothing is judged twice.
    */
   async function followAndSettle(
     target: WriteTarget,
@@ -3948,9 +4003,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     after: Row,
     currency: CurrencyOf,
     /** `dry-written`: a quote whose own child rows are written next (a form's lists): the followed rows are written too, holding nothing more, so the lists read them as the save would leave them. */
-    mode: 'save' | 'dry' | 'dry-written' | 'after-commit',
+    mode: 'save' | 'dry' | 'dry-written' | 'judged',
     /** False where the row's price is asked next: its balances are judged once the price is in, not on totals a reduction has yet to follow. */
     judged = true,
+    /** What a multi-row write has made for its followers so far (`followChanged`). */
+    statements?: { made: number },
+    /** Whose write it is: the tables moved are told once it has committed ({@link tellFollowed}). */
+    context?: WriteContext,
   ): Promise<ReadonlySet<string>> {
     const written = mode === 'dry-written';
     const dry = mode === 'dry' || written;
@@ -3962,16 +4021,24 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       before: prior,
       after,
       currency,
+      zone: (childRules) => zoneFor(childRules, target),
       hold: !dry,
-      ...(mode === 'after-commit' ? { max: Number.POSITIVE_INFINITY } : {}),
+      ...(mode === 'judged' ? { max: Number.POSITIVE_INFINITY, statements } : {}),
       // Adminium's own columns (a copy, the formulas over it): written as a settle writes, judged by no state or seal.
-      write: async (table, pk, set) => {
+      write: async (table, pks, set) => {
         if (dry && !written) return;
         const bound = Object.fromEntries(Object.entries(set).map(([column, value]) => [column, bindValue(target.dialect, value)]));
-        // A booking whose length follows its service: a calendar must hear of that too.
-        let update = target.db.updateTable(table.id).set((await raisedRevision(target.db, table, set, pk, bound)) as never);
-        for (const [column, value] of Object.entries(pk)) update = update.where((eb) => eb(target.db.dynamic.ref(column), '=', value));
-        await update.execute();
+        const only = table.primaryKey.length === 1 ? table.primaryKey[0]! : null;
+        if (only !== null && !mayRaiseRevision(table, set)) {
+          await target.db.updateTable(table.id).set(bound as never).where((eb) => eb(target.db.dynamic.ref(only), 'in', pks.map((pk) => pk[only]) as never)).execute();
+          return;
+        }
+        for (const pk of pks) {
+          // A booking whose length follows its service: a calendar must hear of that too.
+          let update = target.db.updateTable(table.id).set((await raisedRevision(target.db, table, set, pk, bound)) as never);
+          for (const [column, value] of Object.entries(pk)) update = update.where((eb) => eb(target.db.dynamic.ref(column), '=', value));
+          await update.execute();
+        }
       },
     });
     const own = target.table.id;
@@ -3979,7 +4046,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const starts = chainStarts(moved.rules, moved.rows).filter((start) => start.rollup.parent === own);
       if (starts.length === 0) continue;
       const key = after[starts[0]!.rollup.parentKey];
-      const cap = mode === 'after-commit' || !judged ? undefined : new Map([[own, new Map([[String(key), prior]])]]);
+      const cap = mode === 'judged' || !judged ? undefined : new Map([[own, new Map([[String(key), prior]])]]);
       if (!dry) {
         await settleChain(target.db, target.dialect, starts, currency, cap === undefined ? {} : { cap });
         continue;
@@ -3997,7 +4064,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       }
     }
     // The tables whose rows moved with it.
-    return new Set(followed.filter((moved) => moved.rows.length > 0).map((moved) => moved.table.id));
+    const tables = new Set(followed.filter((moved) => moved.rows.length > 0).map((moved) => moved.table.id));
+    if (!dry && context !== undefined && tables.size > 0) FOLLOWED.set(context, new Set([...(FOLLOWED.get(context) ?? []), ...tables]));
+    return tables;
   }
 
   /**
@@ -4080,7 +4149,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * there. A total that keeps a balance is settled holding its parent row, in
    * a transaction of its own when there is none.
    */
-  async function settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], settleOpts?: { cap?: boolean; by?: { context: WriteContext; clock: WriteClock } }): Promise<void> {
+  async function settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], settleOpts?: { cap?: boolean; judged?: boolean; context?: WriteContext; statements?: { made: number } }): Promise<void> {
     const rules = rulesOf(target);
     // A change of rows other rows follow (a bulk edit of stays, an import's updates, an undo): the followers are brought into step too.
     const following = action === 'update' && rows.some((row) => row.before !== null && (rules?.follows ?? []).some((follow) => !sameValue(row.before![follow.from], row.record[follow.from])));
@@ -4088,8 +4157,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     await refuseUngrantedChain(target, [...(rules?.rollupsInto ?? []), ...(action === 'delete' ? [] : (rules?.ownRollups ?? []))]);
     if (following) await refuseUngrantedFollow(target, rules);
     // Inside the caller's transaction (an undo, a parent form) a follow's refusal takes the whole write back with it.
-    // After the rows' own commit (bulk, an import) they were counted and judged before they were written (`beforeEach`).
-    const followMode = settleOpts?.cap === true || target.db.isTransaction || inTransaction(target.db) ? 'save' : 'after-commit';
+    // Rows of a bulk edit or an import were counted and judged before they were written (`beforeEach`), and so were rows committed already.
+    const followMode = settleOpts?.judged !== true && (settleOpts?.cap === true || inTransaction(target.db)) ? 'save' : 'judged';
+    const by = settleOpts?.context === undefined ? undefined : { context: settleOpts.context, clock: writeClock(settleOpts.context) };
     const currency = currencyFor(target);
     const sides = rows.map((row) => (action === 'delete' ? { record: null, before: row.record } : { record: row.record, before: row.before }));
     const run = async (db: Db): Promise<void> => {
@@ -4100,10 +4170,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (row.before === null) continue;
           // The row as it now stands, held: its followers are taken after it, as a single change takes them.
           const after = (await fetchHeld(db, target, pkOf(target.table, row.record), true)) ?? null;
-          if (after !== null) await followAndSettle(within, rules, row.before, after, currency, followMode);
+          if (after !== null) await followAndSettle(within, rules, row.before, after, currency, followMode, true, settleOpts?.statements, settleOpts?.context);
         }
       }
-      await settleRows(rules, within, sides, currency, settleOpts?.cap === true ? 'strict' : undefined, settleOpts?.by);
+      await settleRows(rules, within, sides, currency, settleOpts?.cap === true ? 'strict' : undefined, by);
       if (action === 'delete' || (rules?.ownRollups?.length ?? 0) === 0) return;
       const keys = rows.map((row) => row.record[rules!.ownRollups![0]!.parentKey]).filter((key) => key !== null && key !== undefined);
       // Its own totals too, and what they feed: a restored or edited row may carry child rows written beside it.
@@ -4474,6 +4544,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const event: BeforeWriteEvent = { action, target, values: { ...values }, record, context };
     await hooks.before(event);
     const out = valuesAfterHooks(target, values, event.values);
+    // A hook makes no answer either: what it left is judged as what the writer sent was.
+    if (action !== 'delete') refuseAnswersWrite(target, context, action === 'create' ? { action, created: [out] } : { action, values: [out], stored: [record] });
     // What the hook judged on travels with the values to the UPDATE's own WHERE, beside what the writer saw (kept by valuesAfterHooks).
     // Where both name a column, the writer's value stands: a hook reading the row as it is now never excuses a writer who saw it otherwise.
     return action === 'update' && event.expect !== undefined && Object.keys(event.expect).length > 0 ? attachExpect(out, { ...event.expect, ...(expectOf(out) ?? {}) }) : out;
@@ -4493,15 +4565,16 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   /**
    * A whole write, locks and commit included. A lock conflict can surface
    * where no `statement` is watching — the `FOR UPDATE` on a parent's
-   * balance, a named lock, the COMMIT itself — so ONLY a lock conflict is
-   * handed to the caller's `mapError` here (`db-errors.ts` rule 5). Anything
-   * else has already been through it, or never should be.
+   * balance, a named lock, the COMMIT itself — so ONLY a lock conflict, and
+   * a statement cut off for its time, are handed to the caller's `mapError`
+   * here (`db-errors.ts` rule 5). Anything else has already been through it,
+   * or never should be.
    */
   async function conflicted<T>(run: () => Promise<T>, mapError: ((error: unknown) => never) | undefined): Promise<T> {
     try {
       return await run();
     } catch (error) {
-      if (mapError !== undefined && isWriteConflict(error)) mapError(error);
+      if (mapError !== undefined && (isWriteConflict(error) || isStatementCutOff(error))) mapError(error);
       throw error;
     }
   }
@@ -4592,7 +4665,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     },
     // Written as a settle writes: what follows is Adminium's own columns, judged by no state and refused by nothing.
     follow: async (target, rules, before, after) => {
-      await followAndSettle(target, rules, before, after, currencyFor(target), 'after-commit');
+      await followAndSettle(target, rules, before, after, currencyFor(target), 'judged');
     },
   });
 
@@ -4840,6 +4913,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseKeptWrite(target, context);
       refuseMembershipWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
       refuseQuizWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action });
+      refuseAnswersWrite(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : { action, ...(action === 'create' ? { created: given } : {}) });
       if (action === 'update') await refuseQuizFormChange(target, context, 'update', given.map((values, index) => ({ values, stored: checkOpts?.stored?.[index] })));
       await opts.holdsSourceDoor?.(target, context, action === 'update' ? { action, values: given, stored: checkOpts?.stored } : action === 'create' ? { action, values: given } : { action });
       if (action !== 'delete') refuseUnbuiltTable(target);
@@ -4918,12 +4992,13 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           out.push(null);
           continue;
         }
+        const own = checkRow(judgedBy(rules, target, context), action, values, { dialect: target.dialect, columns: target.table.columns });
         const issue = mergeIssues(
-          mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowanceRefusal(target, action, values, checkOpts?.stored?.[index] ?? null)?.fields ?? null), checkRow(judgedBy(rules, target, context), action, values, { dialect: target.dialect, columns: target.table.columns })), await boundIssues(rules, action, target, context, values, null)),
+          mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowanceRefusal(target, action, values, checkOpts?.stored?.[index] ?? null)?.fields ?? null), own), await boundIssues(rules, action, target, context, values, null)),
           mergeIssues(
             mergeIssues(await linkIssues(rules, action, target, context, values), action === 'delete' ? null : reservedIssue(rules, values)),
             // A change judged here (an import's preview of a hooked table) is judged against the row it matched.
-            mergeIssues(await linkableIssues(rules, action, target, context, values, checkOpts?.stored?.[index] ?? null), await fileIssues(action, target, context, values, checkOpts?.stored?.[index] ?? null)),
+            mergeIssues(await linkableIssues(rules, action, target, context, values, checkOpts?.stored?.[index] ?? null, own), await fileIssues(action, target, context, values, checkOpts?.stored?.[index] ?? null)),
           ),
         );
         // An intro offer added to an order that stands, or in a file of lines: sold with its order alone.
@@ -4975,6 +5050,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseMembershipWrite(target, context, { action: 'create' });
       await refuseBookKept(target, context, [{ values: input.values, stored: async () => null }]);
       refuseQuizWrite(target, context, { action: 'create' });
+      refuseAnswersWrite(target, context, { action: 'create', created: [input.values] });
       await opts.holdsSourceDoor?.(target, context, { action: 'create', values: [input.values] });
       const hooks = current();
       // One clock for the write: its start for what is prepared here, its locked instant for what is judged under the locks.
@@ -5053,7 +5129,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // And the order a line, a typed code or a refund is part of.
         const orders = pricing === null ? [] : await holdOrders(db, pricing, { target: within, rules, rows: [placed] });
         // A copy that follows its parent, read again from the parent as held: a change of it meanwhile would not have reached this row.
-        const followed = brand(await followNow({ db, dialect: target.dialect, rules, values: placed, currency, stamps: { table: target.table, stored: null } }));
+        const followed = brand(await followNow({ db, dialect: target.dialect, rules, values: placed, currency, stamps: { table: target.table, stored: null, zone: () => zoneFor(rules, target) } }));
         const counted = brand(afterCounted(rules, 'create', context.origin, followed, await claimSequences(rules, 'create', within, followed, opts.sequences)));
         const out = await insertWithCodes(within, counted, codes, input.mapError);
         // Its days, what they charge and who is told: in this transaction, so a refusal takes the row back too.
@@ -5166,14 +5242,19 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         return save(posting);
       });
       (leaveAfter as (() => void) | null)?.();
-      await tellSamples(target, context, { created: [{ table: target.table, row }], effects: guardOf(checked)?.effected, postings: posted });
-      await input.announce(row, written, posted, adjusted);
-      await tellSettled(target, context);
-      await toldPeople('create', target, context, row, null);
-      if (await hooks.wants('after', 'create', target, context)) {
-        await hooks.after({ action: 'create', target, record: row, before: null, context });
-      }
-      await recountAfter(target, context);
+      const { afterCommit } = input;
+      const follow = async (on: WriteTarget): Promise<void> => {
+        await tellSamples(on, context, { created: [{ table: on.table, row }], effects: guardOf(checked)?.effected, postings: posted });
+        await input.announce(row, written, posted, adjusted);
+        await tellSettled(on, context);
+        await toldPeople('create', on, context, row, null);
+        if (await hooks.wants('after', 'create', on, context)) {
+          await hooks.after({ action: 'create', target: on, record: row, before: null, context });
+        }
+        await recountAfter(on, context);
+      };
+      if (afterCommit === undefined) await follow(target);
+      else afterCommit.add(() => follow({ ...target, db: afterCommit.db }));
       return row;
     },
 
@@ -5232,6 +5313,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       for (const row of everyRow) refuseMembershipWrite(row.target, context, { action: 'create' });
       for (const row of everyRow) await refuseBookKept(row.target, context, [{ values: row.node.values, stored: async () => null }]);
       for (const row of everyRow) refuseQuizWrite(row.target, context, { action: 'create' });
+      for (const row of everyRow) refuseAnswersWrite(row.target, context, { action: 'create', created: [row.node.values] });
       for (const row of everyRow) await opts.holdsSourceDoor?.(row.target, context, { action: 'create', values: [row.node.values] });
       // A table only Adminium writes takes no row of a person's tree, at its root or below.
       for (const row of everyRow) await refuseHeldWrite(row.target.db, 'create');
@@ -5487,7 +5569,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 ? brand({ ...prepared.checked, ...(await leave!.decide(trx, leaveHere)) })
                 : prepared.checked;
           // The root was prepared before the write began: a copy that follows its parent is read again from the parent, held.
-          const current = !dry && row === rootRow ? brand(await followNow({ db: trx, dialect: within.dialect, rules: prepared.rules, values: placed, currency, stamps: { table: within.table, stored: null } })) : placed;
+          const current = !dry && row === rootRow ? brand(await followNow({ db: trx, dialect: within.dialect, rules: prepared.rules, values: placed, currency, stamps: { table: within.table, stored: null, zone: () => zoneFor(prepared.rules, within) } })) : placed;
           const counted = dry ? current : brand(afterCounted(prepared.rules, 'create', context.origin, current, await claimSequences(prepared.rules, 'create', within, current, opts.sequences)));
           let out: { row: Row; values: CheckedRow };
           try {
@@ -5737,6 +5819,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseMembershipWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       await refuseBookKept(target, context, [{ values: input.values, stored: async () => input.before ?? (await fetchByPk(target.db, target.table, pk)) ?? null }]);
       refuseQuizWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
+      refuseAnswersWrite(target, context, { action: 'update', values: [input.values], stored: [input.before] });
       await refuseQuizFormChange(target, context, 'update', [{ match: pk, values: input.values, stored: input.before }]);
       await opts.holdsSourceDoor?.(target, context, {
         action: 'update',
@@ -5784,7 +5867,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const told = input.before === undefined && !(wantsBefore || wantsAfter || stored || watched) && (await mirrored(target, context));
       // A change naming a file column is judged against what the row holds in it: the files a list keeps are not new.
       const namesFiles = input.before === undefined && fileColumnsOf(target.table).some((column) => Object.prototype.hasOwnProperty.call(values, column.name));
-      if ((wantsBefore || wantsAfter || stored || watched || told || namesFiles) && input.before === undefined) {
+      // A value the column's type does not take passes only as the row holds it already.
+      const misfit = sendsMisfit(rules, values, target.dialect);
+      if ((wantsBefore || wantsAfter || stored || watched || told || namesFiles || misfit) && input.before === undefined) {
         before = input.load !== undefined ? await input.load() : ((await fetchByPk(target.db, target.table, pk)) ?? null);
       }
       // DECIDE: what this change makes Adminium write (a late cancellation's
@@ -5946,11 +6031,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // A copy that follows its parent, when the change moves the row to another parent: read from that parent as held.
         if (!dry && (rules?.copies ?? []).some((copy) => copy.follow === true && Object.prototype.hasOwnProperty.call(written, copy.via))) {
           // The copies only: the formulas that read them are worked out again just below, from the row as held.
-          const fresh = await followNow({ db, dialect: target.dialect, rules, values: { ...(prior ?? {}), ...written }, written: Object.keys(written), currency, stamps: { table: target.table, stored: prior } });
+          const fresh = await followNow({ db, dialect: target.dialect, rules, values: { ...(prior ?? {}), ...written }, written: Object.keys(written), currency, stamps: { table: target.table, stored: prior, zone: () => zoneFor(rules, target) } });
           const copied: Row = { ...written };
           for (const copy of rules?.copies ?? []) if (copy.follow === true && Object.prototype.hasOwnProperty.call(written, copy.via)) copied[copy.column] = fresh[copy.column];
-          // And a date worked out again from a copy read again (`stamp.follows`): none without the word.
-          for (const stamp of rules?.stamps ?? []) if (stamp.follows !== undefined && !sameValue(fresh[stamp.column], { ...(prior ?? {}), ...written }[stamp.column])) copied[stamp.column] = fresh[stamp.column];
+          // And a date or a moment worked out again from a copy read again.
+          for (const stamp of rules?.stamps ?? []) if (!sameValue(fresh[stamp.column], { ...(prior ?? {}), ...written }[stamp.column])) copied[stamp.column] = fresh[stamp.column];
           written = brand(copied);
         }
         // The price by the night again, from the row as held: another writer may have moved the dates it reads meanwhile.
@@ -6007,7 +6092,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             if (rolls && following && prior !== null) {
               const now = (await fetchByPk(db, target.table, pk)) ?? null;
               if (now !== null) {
-                const moved = await guardedValue(() => followAndSettle(within, rules, prior, now, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', false), input.mapError);
+                const moved = await guardedValue(() => followAndSettle(within, rules, prior, now, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', false, undefined, context), input.mapError);
                 // The order's own lines alone: a mark or a fee that follows it is nothing its price rests on.
                 followed = ownPricing.adjust.parts.some((part) => !part.self && moved.has(part.table));
                 followedFirst = true;
@@ -6032,7 +6117,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           const after = (await fetchByPk(db, target.table, pk)) ?? null;
           await guarded(async () => {
             // The rows that follow this one (a stay's extras), brought into step, and their totals settled into it — before its own balances are judged.
-            if (following && !followedFirst && prior !== null && after !== null) await followAndSettle(within, rules, prior, after, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save');
+            if (following && !followedFirst && prior !== null && after !== null) await followAndSettle(within, rules, prior, after, currency, dry ? (input.children === undefined ? 'dry' : 'dry-written') : 'save', true, undefined, context);
             // A quote shows its own row: the totals it feeds elsewhere are not its to settle.
             if (!dry) await settleRows(rules, within, [{ record: after, before: prior }], currency, held, { context, clock });
             if (ownMoved.length > 0 || ranged) await settleOwn(rules, within, 'update', after, written, currency, ownBefore);
@@ -6290,6 +6375,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       refuseKeptWrite(target, context);
       refuseMembershipWrite(target, context, { action: 'delete' });
       refuseQuizWrite(target, context, { action: 'delete' });
+      refuseAnswersWrite(target, context, { action: 'delete' });
       await refuseQuizFormChange(target, context, 'delete', [{ match: pk }]);
       const hooks = current();
       await refuseSealedDelete(target, context);
@@ -6367,6 +6453,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         await refuseBookKept(target, context, givenRows.map((row) => ({ values: row.values, stored: async () => row.record ?? (action === 'create' || row.match === undefined ? null : ((await fetchByPk(target.db, target.table, row.match)) ?? null)) })));
       }
       refuseQuizWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action });
+      refuseAnswersWrite(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : { action, ...(action === 'create' ? { created: givenRows.map((row) => row.values) } : {}) });
       if (action !== 'create') await refuseQuizFormChange(target, context, action, givenRows.map((row) => ({ match: row.match, values: row.values, stored: row.record })));
       await opts.holdsSourceDoor?.(target, context, action === 'update' ? { action, values: givenRows.map((row) => row.values), stored: givenRows.map((row) => row.record) } : action === 'create' ? { action, values: givenRows.map((row) => row.values) } : { action });
       if (action !== 'delete') refuseUnbuiltTable(target);
@@ -6428,11 +6515,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           if (late != null) return { values: brand(worked), issues: late as FieldIssues };
         }
         const judged = judgedBy(rules, target, context);
+        const own = checkRow(judged, action, worked, { dialect: target.dialect, stored: record, columns: target.table.columns });
         const issues = mergeIssues(
-          mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowanceRefusal(target, action, worked, record)?.fields ?? null), checkRow(judged, action, worked, { dialect: target.dialect, stored: record, columns: target.table.columns })), await boundIssues(rules, action, target, context, worked, record)),
+          mergeIssues(mergeIssues(mergeIssues(geo?.issues ?? null, allowanceRefusal(target, action, worked, record)?.fields ?? null), own), await boundIssues(rules, action, target, context, worked, record)),
           mergeIssues(
             mergeIssues(await linkIssues(rules, action, target, context, worked, undefined, record), action === 'delete' ? null : reservedIssue(rules, worked)),
-            mergeIssues(await linkableIssues(rules, action, target, context, worked, record ?? null), await fileIssues(action, target, context, worked, record ?? null)),
+            mergeIssues(await linkableIssues(rules, action, target, context, worked, record ?? null, own), await fileIssues(action, target, context, worked, record ?? null)),
           ),
         );
         // A refused row is not written, so it is given no number.
@@ -6497,7 +6585,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             out.push({ ...done, record: undefined });
             continue;
           }
-          out.push({ ...(await prepare(filled, null)), record: undefined });
+          out.push({ ...(await prepare(filled, action === 'update' && withRules && sendsMisfit(rules, filled, target.dialect) ? await storedOf(row) : null)), record: undefined });
         }
         return out;
       }
@@ -6538,9 +6626,30 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       return prepared;
     },
 
-    async afterEach(action, target, context, rows) {
+    async inBatch(target, { rows, context, series, run, written }) {
+      const rules = rulesOf(target);
+      const moves = settles(rules) || (rules?.follows?.length ?? 0) > 0;
+      if (target.view !== undefined) await refuseTooManyTogether(target.db, target.view, rules, target.table, rows, FOLLOW_BATCH_MAX);
+      const statements = { made: 0 };
+      const names = series === true && target.dialect === 'mysql' ? rows.flatMap((row) => (row.pk === undefined && row.values !== undefined ? (numberLockName(target.table, row.values) ?? []) : [])) : [];
+      // MySQL: a total is added up from the rows as they are once their parent is held, not as they were when the batch began.
+      const own = moves && target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target;
+      return withNamedLocks(own, names.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })), async (db) => {
+        if (holdsParent(rules) && target.dialect !== 'sqlite') {
+          const sides: { record: Row | null; before: Row | null }[] = [];
+          for (const row of rows) sides.push({ record: row.values ?? null, before: row.pk === undefined ? null : ((await fetchByPk(db, target.table, row.pk)) ?? null) });
+          await holdChainWith(db, target.dialect, chainStarts(rules, sides), NO_CURRENCY, false);
+        }
+        const out = await run(db);
+        for (const part of written(out)) await settle(part.action, { ...target, db }, part.rows, { judged: true, context, statements });
+        return out;
+      });
+    },
+
+    async afterEach(action, target, context, rows, afterOpts) {
       if (rows.length === 0) return;
-      await settle(action, target, rows, { by: { context, clock: writeClock(context) } });
+      if (afterOpts?.settled !== true) await settle(action, target, rows, { context });
+      tellFollowed(target, context);
       if (action !== 'update') await recountAfter(target, context);
       if (action !== 'delete') for (const row of rows) await toldPeople(action, target, context, row.record, row.before);
       const hooks = current();
@@ -6555,7 +6664,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     async followed(target, db, values) {
       const rules = rulesOf(target);
       if (!(rules?.copies ?? []).some((copy) => copy.follow === true)) return values;
-      const fresh = await followNow({ db, dialect: target.dialect, rules, values, currency: currencyFor(target) });
+      const fresh = await followNow({ db, dialect: target.dialect, rules, values, currency: currencyFor(target), stamps: { table: target.table, stored: null, zone: () => zoneFor(rules, target) } });
       return (fresh === values ? values : brand(fresh)) as typeof values;
     },
 

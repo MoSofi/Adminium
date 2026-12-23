@@ -384,7 +384,8 @@ export function RemoveSampleDataDialog({
       await refreshSampleData(queryClient, appKey, kind);
       // The app's pages show these rows.
       await queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
-      onRemoved(result);
+      // Adminium was still writing rows of it: the dialog stays, and says that the rest goes by itself.
+      if (!result.later) onRemoved(result);
     },
   });
 
@@ -404,6 +405,7 @@ export function RemoveSampleDataDialog({
   };
 
   const data = plan.data;
+  const later = remove.data?.later === true;
   const fmt = formatters();
   const changedNames = (data?.changed ?? []).map((row) => row.title ?? row.label ?? tableLabel(row.ref).text);
   const loaded = status.data;
@@ -432,105 +434,124 @@ export function RemoveSampleDataDialog({
         closeLabel={t('studio:sampleData.close', 'Close')}
       />
       <ModalBody>
-        <div className="flex flex-col gap-3.5">
-          <p className="text-[13px] leading-[1.55] text-fg-muted">
+        {later ? (
+          <Alert role="status" tone="info" title={t('studio:sampleData.laterTitle', 'The rest goes by itself')}>
             {t(
-              'studio:sampleData.removeBody',
-              'Adminium kept a list of every record it added, so it takes out exactly those.',
+              'studio:sampleData.laterBody',
+              'Adminium is still writing records of this sample data. It removes what is left as soon as it has finished, usually within a few minutes.',
             )}
-          </p>
-          {plan.isPending ? (
-            <div className="flex justify-center py-4">
-              <Spinner />
-            </div>
-          ) : null}
-          {plan.error === null ? null : (
-            <Alert tone="danger" title={t('studio:sampleData.planFailed', 'What would be removed could not be read')}>
-              {plan.error.message}
-            </Alert>
-          )}
-          {data === undefined ? null : (
-            <>
-              <div className="overflow-hidden rounded-[12px] border border-border" data-testid="sample-remove-tables">
-                <div className="bg-surface-2 px-3.5 py-[9px] text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-fg-subtle">
-                  {t('studio:sampleData.removes', 'Removes')}
-                </div>
-                <ul>
-                  {data.tables.map((table) => {
-                    const label = tableLabel(table.ref);
-                    return (
-                      <li key={table.ref} className="flex items-center gap-3 border-t border-border px-3.5 py-[9px]">
-                        {label.mono ? (
-                          <MonoText className="min-w-0 flex-1 truncate text-[12.5px] text-fg-muted">{label.text}</MonoText>
-                        ) : (
-                          <span className="min-w-0 flex-1 text-[12.5px] text-fg-muted">{label.text}</span>
-                        )}
-                        <MonoText className="text-[12.5px] font-bold">{table.count}</MonoText>
-                      </li>
-                    );
-                  })}
-                </ul>
+          </Alert>
+        ) : (
+          <div className="flex flex-col gap-3.5">
+            <p className="text-[13px] leading-[1.55] text-fg-muted">
+              {t(
+                'studio:sampleData.removeBody',
+                'Adminium kept a list of every record it added, so it takes out exactly those.',
+              )}
+            </p>
+            {plan.isPending ? (
+              <div className="flex justify-center py-4">
+                <Spinner />
               </div>
-              {data.kept.length === 0 ? null : (
-                <div className="overflow-hidden rounded-[12px] border border-border" data-testid="sample-remove-kept">
-                  <div className="bg-pos-soft px-3.5 py-[9px] text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-pos">
-                    {t('studio:sampleData.kept', 'Kept')}
+            ) : null}
+            {plan.error === null ? null : (
+              <Alert tone="danger" title={t('studio:sampleData.planFailed', 'What would be removed could not be read')}>
+                {plan.error.message}
+              </Alert>
+            )}
+            {data === undefined ? null : (
+              <>
+                <div className="overflow-hidden rounded-[12px] border border-border" data-testid="sample-remove-tables">
+                  <div className="bg-surface-2 px-3.5 py-[9px] text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-fg-subtle">
+                    {t('studio:sampleData.removes', 'Removes')}
                   </div>
                   <ul>
-                    {data.kept.map((row) => (
-                      <li
-                        key={`${row.ref}:${row.label ?? ''}:${row.title ?? ''}`}
-                        className="flex items-start gap-2.5 border-t border-border px-3.5 py-2.5"
-                      >
-                        <ShieldCheck aria-hidden className="mt-px size-[15px] shrink-0 text-pos" />
-                        <span className="text-[12.5px] leading-[1.5] text-fg-muted">
-                          <span className="font-bold text-fg">{row.title ?? row.label ?? tableLabel(row.ref).text}</span>
-                          {' — '}
-                          {t(
-                            'studio:sampleData.usedBy',
-                            '{count, plural, one {used by # of your own records} other {used by # of your own records}}',
-                            { count: row.usedBy },
+                    {data.tables.map((table) => {
+                      const label = tableLabel(table.ref);
+                      return (
+                        <li key={table.ref} className="flex items-center gap-3 border-t border-border px-3.5 py-[9px]">
+                          {label.mono ? (
+                            <MonoText className="min-w-0 flex-1 truncate text-[12.5px] text-fg-muted">{label.text}</MonoText>
+                          ) : (
+                            <span className="min-w-0 flex-1 text-[12.5px] text-fg-muted">{label.text}</span>
                           )}
-                        </span>
-                      </li>
-                    ))}
+                          <MonoText className="text-[12.5px] font-bold">{table.count}</MonoText>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
-              )}
-              {data.changed.length === 0 ? null : (
-                <label className="flex cursor-pointer items-start gap-[11px] rounded-[12px] border border-border px-[15px] py-[13px]">
-                  <Checkbox checked={keepChanged} onCheckedChange={(next) => setKeepChanged(next === true)} />
-                  <span>
-                    <span className="block text-[12.5px] font-bold">
-                      {t('studio:sampleData.keepChanged', 'Keep the ones I changed')}
+                {data.moving === true ? (
+                  <Alert role="status" tone="info" title={t('studio:sampleData.movingTitle', 'Adminium is still at work on it')}>
+                    {t(
+                      'studio:sampleData.movingBody',
+                      'It is still writing records of this sample data, so what stays cannot be listed yet. Sample records you changed, and those your own records use, stay in any case.',
+                    )}
+                  </Alert>
+                ) : null}
+                {data.kept.length === 0 ? null : (
+                  <div className="overflow-hidden rounded-[12px] border border-border" data-testid="sample-remove-kept">
+                    <div className="bg-pos-soft px-3.5 py-[9px] text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-pos">
+                      {t('studio:sampleData.kept', 'Kept')}
+                    </div>
+                    <ul>
+                      {data.kept.map((row) => (
+                        <li
+                          key={`${row.ref}:${row.label ?? ''}:${row.title ?? ''}`}
+                          className="flex items-start gap-2.5 border-t border-border px-3.5 py-2.5"
+                        >
+                          <ShieldCheck aria-hidden className="mt-px size-[15px] shrink-0 text-pos" />
+                          <span className="text-[12.5px] leading-[1.5] text-fg-muted">
+                            <span className="font-bold text-fg">{row.title ?? row.label ?? tableLabel(row.ref).text}</span>
+                            {' — '}
+                            {t(
+                              'studio:sampleData.usedBy',
+                              '{count, plural, one {used by # of your own records} other {used by # of your own records}}',
+                              { count: row.usedBy },
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {data.changed.length === 0 ? null : (
+                  <label className="flex cursor-pointer items-start gap-[11px] rounded-[12px] border border-border px-[15px] py-[13px]">
+                    <Checkbox checked={keepChanged} onCheckedChange={(next) => setKeepChanged(next === true)} />
+                    <span>
+                      <span className="block text-[12.5px] font-bold">
+                        {t('studio:sampleData.keepChanged', 'Keep the ones I changed')}
+                      </span>
+                      <span className="mt-0.5 block text-[11.5px] leading-[1.45] text-fg-subtle">
+                        {t(
+                          'studio:sampleData.changedList',
+                          '{count, plural, one {# sample record you edited: {names}.} other {# sample records you edited: {names}.}}',
+                          { count: data.changed.length, names: fmt.list(changedNames.slice(0, 6)) },
+                        )}
+                      </span>
                     </span>
-                    <span className="mt-0.5 block text-[11.5px] leading-[1.45] text-fg-subtle">
-                      {t(
-                        'studio:sampleData.changedList',
-                        '{count, plural, one {# sample record you edited: {names}.} other {# sample records you edited: {names}.}}',
-                        { count: data.changed.length, names: fmt.list(changedNames.slice(0, 6)) },
-                      )}
-                    </span>
-                  </span>
-                </label>
-              )}
-            </>
-          )}
-          {remove.error === null ? null : (
-            <Alert role="alert" tone="danger" title={t('studio:sampleData.removeFailed', 'The sample data was not removed')}>
-              {remove.error.message}
-            </Alert>
-          )}
-        </div>
+                  </label>
+                )}
+              </>
+            )}
+            {remove.error === null ? null : (
+              <Alert role="alert" tone="danger" title={t('studio:sampleData.removeFailed', 'The sample data was not removed')}>
+                {remove.error.message}
+              </Alert>
+            )}
+          </div>
+        )}
       </ModalBody>
       <ModalFooter>
         <Button variant="ghost" disabled={remove.isPending} onClick={onClose}>
-          {t('studio:sampleData.cancel', 'Cancel')}
+          {later ? t('studio:sampleData.close', 'Close') : t('studio:sampleData.cancel', 'Cancel')}
         </Button>
-        <Button variant="destructive" disabled={data === undefined || remove.isPending} onClick={() => remove.mutate()}>
-          {remove.isPending ? <Spinner size="sm" /> : <Eraser aria-hidden className="size-[15px]" />}
-          {t('studio:sampleData.removeConfirm', 'Remove')}
-        </Button>
+        {later ? null : (
+          <Button variant="destructive" disabled={data === undefined || remove.isPending} onClick={() => remove.mutate()}>
+            {remove.isPending ? <Spinner size="sm" /> : <Eraser aria-hidden className="size-[15px]" />}
+            {t('studio:sampleData.removeConfirm', 'Remove')}
+          </Button>
+        )}
       </ModalFooter>
     </Modal>
   );

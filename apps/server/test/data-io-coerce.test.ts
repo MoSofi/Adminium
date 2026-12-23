@@ -50,7 +50,11 @@ describe('coerceCell', () => {
     expect(coerceCell('1e3', column('float'))).toEqual({ ok: true, value: 1000 });
     expect(coerceCell('-0.5', column('decimal'))).toEqual({ ok: true, value: -0.5 });
     expect(coerceCell('.25', column('float'))).toEqual({ ok: true, value: 0.25 });
+    expect(coerceCell('12.', column('decimal'))).toEqual({ ok: true, value: 12 });
     expect(coerceCell('not-a-number', column('decimal')).ok).toBe(false);
+    const from = performance.now();
+    expect(coerceCell(`${'1'.repeat(200_000)}x`, column('decimal')).ok).toBe(false);
+    expect(performance.now() - from).toBeLessThan(1_000);
   });
 
   it('rejects hex/binary/octal string literals that bare Number() would accept', () => {

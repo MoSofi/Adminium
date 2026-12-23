@@ -42,7 +42,8 @@ import type { SourceDatabase } from '../connections/manager.js';
 import { AppError, ConflictError } from '../errors.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
-import { momentOf, type MomentContext } from './moments.js';
+import { momentOf, momentVias, type MomentContext } from './moments.js';
+import { figureFrom, type RefusalSource } from './refusal-table.js';
 import { sameValue } from './write-values.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -248,6 +249,14 @@ function unshifted(moment: Moment): Moment {
   return { ...bare(moment), ...(moment.or === undefined ? {} : { or: moment.or.map(bare) }) };
 }
 
+/** The linked rows a moment is read from: whoever is told the moment has to read them. A link the table does not name is a row nobody can vouch for. */
+export function momentSources(moment: Moment, table: ResolvedTable, row: Row): RefusalSource[] {
+  return momentVias(moment).map((via) => {
+    const link = stateLinkOf(table, via);
+    return link === undefined ? { table: '' } : { table: link.table, row: { column: link.key, value: row[via] } };
+  });
+}
+
 /** The time a window that has not opened yet is counted from, as a refusal says it. */
 async function rowAtOf(moment: Moment, moments: MomentContext): Promise<{ rowAt: string } | Record<string, never>> {
   const at = await momentOf(unshifted(moment), moments);
@@ -300,6 +309,14 @@ export async function judgeWaits(
     if (!sameValue(setting.eq, value)) refuse(`only while the settings allow it (${setting.column})`, { requires: 'setting', column: setting.column });
   }
   const time = waits.time;
+  // A moment the refusal says is told to whoever reads the rows it was read from.
+  const early = (moment: Moment, message: string, details: Record<string, unknown>): never => {
+    try {
+      return refuse(message, details);
+    } catch (error) {
+      throw figureFrom(error, momentSources(moment, table, moments.row));
+    }
+  };
   for (const vias of [time?.after, time?.before].map((m) => (m === undefined ? [] : [m, ...(m.or ?? [])]))) {
     for (const via of vias.flatMap((m) => (m.via === undefined ? [] : [m.via]))) {
       if (unresolved.includes(via)) refuse(`only through ${via}, which the database no longer links`, { requires: 'time', via, unresolved: true });
@@ -308,12 +325,12 @@ export async function judgeWaits(
   if (time?.after !== undefined) {
     const at = await momentOf(time.after, moments);
     if (at === null) refuse('only once a time it reads is set', { requires: 'time', bound: 'after', reason: 'no-moment' });
-    if (now.getTime() < at!.getTime()) refuse(`only from ${at!.toISOString()}`, { requires: 'time', bound: 'after', at: at!.toISOString(), ...(await rowAtOf(time.after, moments)) });
+    if (now.getTime() < at!.getTime()) early(time.after, `only from ${at!.toISOString()}`, { requires: 'time', bound: 'after', at: at!.toISOString(), ...(await rowAtOf(time.after, moments)) });
   }
   if (time?.before !== undefined) {
     const at = await momentOf(time.before, moments);
     if (at === null) refuse('only once a time it reads is set', { requires: 'time', bound: 'before', reason: 'no-moment' });
-    if (now.getTime() >= at!.getTime()) refuse(`only before ${at!.toISOString()}`, { requires: 'time', bound: 'before', at: at!.toISOString() });
+    if (now.getTime() >= at!.getTime()) early(time.before, `only before ${at!.toISOString()}`, { requires: 'time', bound: 'before', at: at!.toISOString() });
   }
 }
 
@@ -325,9 +342,12 @@ export async function judgeWaits(
 export async function judgeWindow(window: StateWindow, input: { moments: MomentContext; now: Date }): Promise<void> {
   const { moments, now } = input;
   const close = (bound: 'after' | 'before', at: Date | null, reason?: string, rowAt?: { rowAt: string } | Record<string, never>): never => {
-    throw new WriteWindowClosed(
-      bound === 'after' ? 'This change is not open yet.' : 'It is too late to make this change.',
-      { bound, at: at === null ? null : at.toISOString(), ...rowAt, column: window.column, ...(reason === undefined ? {} : { reason }) },
+    throw figureFrom(
+      new WriteWindowClosed(
+        bound === 'after' ? 'This change is not open yet.' : 'It is too late to make this change.',
+        { bound, at: at === null ? null : at.toISOString(), ...rowAt, column: window.column, ...(reason === undefined ? {} : { reason }) },
+      ),
+      window.link === undefined ? [] : [{ table: window.link.table, row: { column: window.link.key, value: moments.row[window.link.via] } }],
     );
   };
   if (window.unresolved === true) close('before', null, 'linked');

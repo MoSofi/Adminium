@@ -423,6 +423,19 @@ export const newCommand: Command = {
         value: databaseUrl,
         comment: ['The database the admin is built from; adminium.config.ts reads it.'],
       },
+      // Only a project that starts here: a folder with an instance in it keeps the public API as it was.
+      ...(hasInstance
+        ? []
+        : [
+            {
+              key: 'ADMINIUM_PUBLIC_API_ORIGINS',
+              value: 'self',
+              comment: [
+                'Lets the customer sides of your apps, served by this server, reach their own public access.',
+                'Each app still asks before it opens anything. Behind a proxy it also needs ADMINIUM_TRUST_PROXY=1.',
+              ],
+            },
+          ]),
     ]);
     if (dotenvResult.kept.includes('DATABASE_URL') && database.kind !== 'later') {
       io.err('.env already sets DATABASE_URL, so it was kept. Change it there to use a different database.');

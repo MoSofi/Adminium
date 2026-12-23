@@ -37,7 +37,8 @@ import { loadEnv, type Env } from './config/env.js';
 import { holdOperatorSecrets } from './config/operator-secrets.js';
 import { AppError, errorEnvelope } from './errors.js';
 import { hideLedgerFigures } from './ledgers/tell.js';
-import { isWriteConflict, writeConflict } from './crud/db-errors.js';
+import { wholeTableReader } from './crud/row-reach-request.js';
+import { isWriteConflict, readHeldUp, writeConflict } from './crud/db-errors.js';
 import { isPrivilegeRefusal, privilegeRefusal, readRefusal } from './connections/privileges.js';
 import { scrubUrlForLog } from './log-scrub.js';
 import { refuseNulInRequest } from './security/nul-bytes.js';
@@ -527,7 +528,7 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   // What a ledger's refusal says is left, and of what, is for somebody who may read the ledger's own rows:
   // taken out for everybody else before any route's refusal is answered (`ledgers/tell.ts`).
   app.addHook('onError', async (request, _reply, error) => {
-    await hideLedgerFigures(error, typeof request.can === 'function' ? (permission) => request.can(permission) : undefined);
+    await hideLedgerFigures(error, wholeTableReader(opts.metaDb, request));
   });
 
   // Global error envelope.
@@ -545,8 +546,9 @@ export async function buildServer(opts: BuildServerOptions = {}) {
     // A lock conflict from a transaction no `mapDbError` watched (a parent
     // form's COMMIT, a multi-row settle): the person can try again, and a 500
     // would tell them something broke (`crud/db-errors.ts` rule 5).
+    // A read met a table being changed: it has words of its own.
     if (isWriteConflict(error)) {
-      const conflict = writeConflict();
+      const conflict = request.method === 'GET' || request.method === 'HEAD' ? readHeldUp() : writeConflict();
       void reply
         .status(conflict.statusCode)
         .send(errorEnvelope(conflict.code, conflict.message, requestId, conflict.details));

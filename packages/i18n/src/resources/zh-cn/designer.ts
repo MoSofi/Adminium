@@ -1619,7 +1619,7 @@ export default {
     "apiOffBody": "店铺的页面通过公开 API 读取商品、价格和购物车。请在管理后台的“公开 API”页面打开“提供公开 API”，然后重新加载预览。",
     "apiOffOpen": "打开“公开 API”页面",
     "apiUnservedTitle": "店铺无法在这里读取商品：此服务器不提供它的公开 API。",
-    "apiUnservedBody": "请设置 ADMINIUM_PUBLIC_API_ORIGINS（例如设为 self）并重启服务器，然后重新加载预览。",
+    "apiUnservedBody": "Studio › API 密钥会说明此服务器需要什么。设置后重启服务器，然后重新加载预览。",
     "copyReading": "正在从店铺读取 {name}：它的颜色和字体…",
     "copyNotWorn": "店铺始终没有表明它穿着 {name}：这个版本可能还不能从设置中取用外观。没有写入任何内容。",
     "copyUnread": "无法读取这个外观：{message}",

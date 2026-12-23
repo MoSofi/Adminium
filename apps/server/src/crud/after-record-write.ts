@@ -190,7 +190,7 @@ declare module 'fastify' {
     /** A person's manager changed: whoever decides their open leave now is told (`leave/watch.ts`); decorated by compose. Never throws. */
     leavePeople: { onRecordEvent(event: RecordWriteEvent): Promise<void> };
     /** A row a person rehearsing their app's checkout made on its staff screens is a sample row (`payments/rehearsal.ts`). Never throws. */
-    rehearsalRows: { onCreate(input: { connectionId: string; table: ResolvedTable; pk: Row; userId: string }): Promise<void> };
+    rehearsalRows: { onCreate(input: { connectionId: string; table: ResolvedTable; pk: Row; userId: string; made: 'door' | 'staff' }): Promise<void> };
   }
 }
 
@@ -299,6 +299,11 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
   if (event.action === 'delete' && event.before !== null && app.hasDecorator('shippingRows')) {
     await app.shippingRows.onRowDeleted(event.connectionId, event.table.id, rowKeyOf(event.table, event.before));
   }
+  // For the same reason its status links end: the next row of that key is somebody else's. Asked again as a row is
+  // made, for one that went where nobody heard of it (a parent deleted in the database took it along). Never throws.
+  if (event.action !== 'update' && app.hasDecorator('statusLinks')) {
+    await app.statusLinks.endForKey(event.connectionId, event.table.id, rowKeyOf(event.table, event.entity.pk as Row));
+  }
   // An app's emails are queued whether or not any rule exists; the producers never throw.
   if (app.hasDecorator('outbox')) await app.outbox.onRecordEvent(event);
   // A person's sign-in address changed by the desk: their sessions and links end. Never throws.
@@ -382,6 +387,18 @@ export function publishChildWrite(
 }
 
 /**
+ * Announce tables many of whose rows a write moved beside its own (the rows
+ * that follow a changed one): the cache drop and one frame a table that names
+ * no row, so an open list reads itself again. No audit row, no rule.
+ */
+export function publishTablesMoved(app: FastifyInstance, input: { connectionId: string; tables: readonly ResolvedTable[] }): void {
+  for (const table of input.tables) {
+    invalidateWidgetData(app, input.connectionId, table.id);
+    if (app.hasDecorator('realtime')) publishWidgetDataStream(app.realtime, { connectionId: input.connectionId, table, type: 'record.update', pk: null, row: null });
+  }
+}
+
+/**
  * The full downstream of a single-row write: widget-data cache drop, audit,
  * file reconcile, cache fan-out, live stream, rule engine — in that order,
  * and the order matters.
@@ -396,11 +413,11 @@ export async function afterRecordWrite(
 
   invalidateWidgetData(app, connectionId, table.id);
 
-  // A row a person rehearsing their app's checkout made on its staff screens: a sample row from the start (the
-  // public door enters its own rows, with the rows below them).
+  // A record a person rehearsing their app's checkout made on its staff screens, to be paid: a sample row from the
+  // start (the public door enters its own rows, with the rows below them). What else they type is theirs.
   const maker = input.request?.user?.id;
   if (action === 'create' && input.origin !== 'public' && typeof maker === 'string' && app.hasDecorator('rehearsalRows')) {
-    await app.rehearsalRows.onCreate({ connectionId, table, pk: entity.pk as Row, userId: maker });
+    await app.rehearsalRows.onCreate({ connectionId, table, pk: entity.pk as Row, userId: maker, made: 'staff' });
   }
 
   // Before/after images are PII-redacted in the audit trail, and carry no

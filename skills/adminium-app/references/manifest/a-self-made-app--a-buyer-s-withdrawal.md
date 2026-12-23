@@ -19,10 +19,20 @@ address): one that names an amount, or anything else, is refused (`422`).
 
 Adminium writes the withdrawal row (a row the legal kit's `withdrawalsTable({ ref })` makes, with its declaration and
 receipt, works the same), moves the purchase with who and when in the audit log, and starts a refund of `refund` on
-its online payment, as a member's own withdrawal is (in the app's own refund rows where it keeps them). A purchase paid
-by hand starts no refund: finance gives it as before. A refusal is `409 PUBLIC_WITHDRAW_REFUSED` with `params.reason`
+its online payments, as a member's own withdrawal is (in the app's own refund rows where it keeps them). A purchase paid
+by hand starts no refund: finance gives it as before. A withdrawal that staff entered, or have changed since, is
+theirs to settle: the buyer is told `already`. A refusal is `409 PUBLIC_WITHDRAW_REFUSED` with `params.reason`
 `window` (past the days), `no-right`, `not-paid` or `already`; somebody else's purchase is not there (`404`). Needs
 Adminium 0.4.4.
+
+Once the withdrawal row is there, the rest follows (Adminium 0.4.12). Is the server stopped or the write cut off
+halfway, the buyer's next ask finishes it, or Adminium does by itself within a few minutes: the purchase moves, and the
+refund is asked for once. A purchase paid in parts online is given back payment by payment. Where it cannot be finished
+(the app's rules refuse the move, the purchase was moved elsewhere meanwhile, the refund is refused), the payment is
+marked "Refund owed" in Payments › Activity for someone who may refund, the payment managers are told how much, and from
+then on nothing is asked back by itself, also once the mark is gone. What staff gave back on the purchase since the
+withdrawal counts towards it. A refund that the payment service took and that fails days later is marked the same way,
+Adminium's own or one that staff made.
 
 #### Paying from the app's own customer screens
 
@@ -37,5 +47,7 @@ a person made payable:
 | `GET /api/v1/public/payments/state?ref=…&id=…` (`client.payments.state(ref, id)`) | `{ "state", "test"? }`: how the record's newest online payment stands, for the customer who comes back from the pay page. Read through the entry `ref` as a start is, with the same `404`. `none` (no payment was started online), `open` (a checkout is open at the service, which has not said yet: show "Checking your payment…" and ask again), `confirming` (the bank is confirming it, which some ways take days for: say so, and not to pay again), `paid` (the money arrived; read the record again for what it now says), `failed` (it did not finish; nothing was taken) or `expired` (the time to pay on the service's page ran out; nothing was taken). `test: true` for a rehearsal's test payment. One word and nothing else: no amount, no service, no id, nothing of the customer. Never kept by a browser or a cache. Adminium 0.3.61 and later. |
 
 All three are limited as every public call is (`429 PUBLIC_RATE_LIMITED`). A payable's `returnTo`
-is where the pay page's **Back to …** sends the customer; it carries no token, so the screen there
-finds the record by the customer's own session or claim, then asks `state`.
+is where the pay page's **Back to …** sends the customer, whether the payment went through or not; it
+carries no token, so the screen there finds the record by the customer's own session or claim, then
+asks `state`. It is a path on the app's own customer address. A test payment goes back on the host
+the signed-in person is on, so a rehearsal keeps going.

@@ -10,7 +10,7 @@ import { auditRepo, type Membership } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
-import { changePlan, servicePriceRef } from '../src/memberships/actions.js';
+import { changePlan } from '../src/memberships/actions.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
 import { servedOut } from '../src/memberships/served.js';
 import { settleMembership } from '../src/memberships/settle.js';
@@ -57,7 +57,7 @@ for (const engine of META_ENGINES) {
     };
     const change = async (id: string, from: MembershipPlan, to: MembershipPlan, logged = true) => {
       const one = await w.get(id);
-      const answer = await changePlan(w.deps(), w.mapping, one, { plan: to, current: from, settings: w.settings(), when: 'renewal', returnUrl: '', priceRefOf: (next) => servicePriceRef(w.deps(), one, w.mapping, next) });
+      const answer = await changePlan(w.deps(), w.mapping, one, { plan: to, current: from, settings: w.settings(), when: 'renewal', returnUrl: '' });
       expect(answer).toMatchObject({ ok: true });
       if (logged) await act('membership.change', id, w.clock.now);
     };

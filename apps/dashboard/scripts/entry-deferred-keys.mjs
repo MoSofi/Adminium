@@ -10,7 +10,7 @@
  * but for that one name: `analytics.view`, which the rail and the bootstrap
  * read on the first paint.
  */
-import { COMMON_DEFERRED_GROUPS } from '@adminium/i18n/resources';
+import { COMMON_DEFERRED_GROUPS, ERRORS_DEFERRED_GROUPS } from '@adminium/i18n/resources';
 
 const PERMISSION_NAMES = new Set(['reports', 'audit', 'settings']);
 const PERMISSION_KEYS = ['analytics.view'];
@@ -18,3 +18,6 @@ const PERMISSION_KEYS = ['analytics.view'];
 export const DEFERRED_COMMON_KEY = new RegExp(
   `['"\`](?:common:)?(?!(?:${PERMISSION_KEYS.map((key) => key.replace('.', '\\.')).join('|')})['"\`])(${COMMON_DEFERRED_GROUPS.filter((group) => !PERMISSION_NAMES.has(group)).join('|')})\\.[A-Za-z]`,
 );
+
+/** The same for the deferred groups of `errors`, which are always read with their namespace. */
+export const DEFERRED_ERRORS_KEY = new RegExp(`['"\`]errors:(${ERRORS_DEFERRED_GROUPS.join('|')})\\.`);

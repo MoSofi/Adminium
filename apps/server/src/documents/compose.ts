@@ -833,6 +833,7 @@ export async function readProfileSource(input: {
           clientKey: row[parentKey],
           period: input.period ?? 'all',
           today: dayOn(input.at, facts.timezone),
+          timezone: facts.timezone,
           ...(input.narrow === undefined ? {} : { narrow: input.narrow }),
         });
 

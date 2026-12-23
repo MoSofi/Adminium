@@ -69,6 +69,9 @@ export const NEVER_ARCHIVED_TABLES: readonly string[] = [
   'adminium_connect_links',
   // Which calendar link is live: a file must never bring back a link someone renewed because it got out.
   'adminium_calendar_feeds',
+  // The same of a status page's link: ended ones stay ended, and it is sealed to this server's secret.
+  'adminium_status_links',
+  'adminium_status_link_copies',
   // Push channels: their secrets are this server's, and a copy must not answer for them.
   'adminium_calendar_channels',
   // The server operator's verdicts on uploaded packages: never a file's word. A restore holds each package again.
@@ -94,7 +97,7 @@ const EXPORT_SKIPPED_TABLES: readonly string[] = ['adminium_jobs'];
  */
 export const NEVER_ARCHIVED_JOB_KINDS: readonly string[] = ['operator.event', 'shipping.apply', 'shipping.track'];
 
-export const NEVER_ARCHIVED_SETTINGS: readonly string[] = ['addOns.deciderTrust', 'designer.live', 'designer.liveId', 'connections.allowLocalDatabases', 'email.builtinsSeededFor', 'addOns.keptCopyTrust', 'addOns.trustCarriedOver'];
+export const NEVER_ARCHIVED_SETTINGS: readonly string[] = ['addOns.deciderTrust', 'designer.live', 'designer.liveId', 'connections.allowLocalDatabases', 'email.builtinsSeededFor', 'addOns.keptCopyTrust', 'addOns.trustCarriedOver', 'apps.followedMomentsRight'];
 
 /**
  * This instance's own identity: an export does not clone it onto another server. Nor does it say who a

@@ -141,6 +141,8 @@ export default {
       "mode": "Payé sur {provider} dans l’autre mode, non retenu : {label}",
       "twice": "Payé deux fois sur {provider} : {label}",
       "missing": "Le paiement enregistré n’y est plus : {label}",
+      "refundOwed": "{amount} sont à rendre pour {label}, et rien ne part tout seul. Remboursez ce montant, ou rendez-le autrement.",
+      "refundOwedTest": "Le remboursement de {amount} pour {label} n’a pas été effectué. C’est un paiement de test : aucun argent n’est dû.",
       "refundedThere": "Remboursé dans le tableau de bord {provider} : {amount} sur {label}. Enregistré."
     },
     "key": {
@@ -196,6 +198,7 @@ export default {
     },
     "autoRefund": {
       "title": "Remboursé automatiquement",
+      "titleTest": "Paiement de test remboursé automatiquement",
       "body": "{amount} pour {label}, après son annulation gratuite dans {app}"
     },
     "memberships": {
@@ -208,6 +211,15 @@ export default {
       "selfDeleted": "Abonnements de {app} toujours prélevés alors que la personne qui paie a supprimé ses propres données : {n}. Elle ne peut plus se connecter pour résilier. Rien n’a été résilié ni remboursé. Voyez Paiements → Abonnements, résiliez chacun d’eux et remboursez ce qui a été prélevé depuis.",
       "refundOwedTitle": "Un remboursement est dû",
       "refundOwed": "Un membre de {app} s’est rétracté et le service de paiement n’a pas rendu {amount}. Remboursez ce montant autrement, par virement par exemple, d’ici le {date}.",
+      "refundOwedEnded": "Une adhésion de {app} a été terminée avec un remboursement, et le service de paiement n’a pas rendu {amount}. Remboursez de nouveau plus tard dans Paiements, ou rendez la somme autrement.",
+      "noticeOwed": "Une adhésion à {app} a pris fin après préavis, et le service de paiement n’a pas rendu {amount} pour la période qui suivait. Remboursez ce montant autrement, par virement par exemple, d’ici le {date}.",
+      "noticeByHand": "Une adhésion à {app} a pris fin après préavis. {amount} ont été encaissés à la main pour la période qui suivait : rendez-les de la même façon, d’ici le {date}.",
+      "refusedOwed": "Une personne que {app} n’admet plus a payé une adhésion, et le service de paiement n’a pas rendu {amount}. Remboursez ce montant autrement, par virement par exemple, d’ici le {date}.",
+      "turnedAwayTitle": "Une adhésion a été refusée",
+      "turnedAway": "Une personne que {app} n’admet plus a payé une adhésion. Elle n’a pas été ouverte, et la somme payée est rendue automatiquement.",
+      "turnedAwayBefore": "Une adhésion à {app} a été arrêtée avant son premier paiement, car la personne n’est plus admise. Rien n’a été débité.",
+      "noticeSumTitle": "Un remboursement annoncé a changé",
+      "noticeSum": "Un membre de {app} a donné son préavis, et on lui a annoncé {before} de remboursement le {date}. Après un remboursement fait depuis, c’est {amount}. Il en a été informé.",
       "pauseFeeOwed": "Une pause chez {app} a été annulée avant son début et le service de paiement n’a pas rendu ses frais de {amount}. Remboursez-les autrement, par virement par exemple.",
       "pauseFeeByHand": "Une pause chez {app} a été annulée avant son début. Ses frais de {amount} ont été encaissés à la main : rendez-les de la même façon.",
       "endedTalking": "Une adhésion a pris fin ici, mais son abonnement chez {provider} envoie encore des nouvelles. Vérifiez que {provider} ne le facture plus.",
@@ -217,7 +229,8 @@ export default {
       "cancelFormSerious": "{name} ({address}) a résilié son abonnement à {app} pour un motif grave : « {reason} ». Il prend fin le {ends}, sauf si vous acceptez le motif et y mettez fin plus tôt. Vérifiez auprès du membre à l’adresse enregistrée, puis décidez dans Paiements → Abonnements : le membre reçoit votre décision par e-mail.",
       "cancelFormSeriousWaiting": "Une résiliation de {app} pour motif grave attend la décision du propriétaire.",
       "cancelLetterSerious": "Une résiliation de {app} pour motif grave, reçue par courrier ou par e-mail, attend votre décision dans Paiements → Abonnements."
-    }
+    },
+    "serviceSaid": "Le service de paiement a répondu : « {said} »"
   },
   "refund": {
     "step1": "Étape 1 sur 2",
@@ -249,8 +262,11 @@ export default {
     "failed": "Le remboursement n’a pas été demandé : {message}",
     "lost": "Aucune réponse n’est revenue. Appuyez à nouveau sur Rembourser : c’est le même remboursement qui est demandé, jamais un second.",
     "refusal": {
-      "inApp": "Remboursez ce paiement dans son application, où ses remboursements sont tenus."
-    }
+      "inApp": "Remboursez ce paiement dans son application, où ses remboursements sont tenus.",
+      "owedGiven": "Ce remboursement a déjà été fait ou est en cours. Plus rien n’est dû.",
+      "changed": "Un autre remboursement de ce paiement a été fait entre-temps. Vérifiez ce qui reste avant de rembourser davantage."
+    },
+    "given": "Déjà remboursé : {amount} le {day}"
   },
   "member": {
     "action": {
@@ -281,7 +297,8 @@ export default {
       "amount": "Montant",
       "amountErr": "Saisissez un montant supérieur à zéro et d’au plus {amount}.",
       "done": "L’adhésion est terminée.",
-      "doneNoRefund": "L’adhésion est terminée. Le remboursement n’est pas passé : remboursez la période à la main.",
+      "doneOwed": "L’adhésion est terminée. Un remboursement de {amount} est dû au membre : le service de paiement ne l’a pas versé.",
+      "doneNothingLeft": "L’adhésion est terminée. Rien de plus n’a été remboursé : la somme payée a déjà été rendue.",
       "doneRefund": "L’adhésion est terminée. {amount} est en cours de remboursement.",
       "keep": "Garder l’adhésion",
       "nothingOnline": "Rien n’a été payé en ligne pour la période en cours, donc rien n’est remboursé ici.",
@@ -344,10 +361,12 @@ export default {
       "notNow": "Impossible de faire cela sur cette adhésion pour le moment. Regardez à nouveau.",
       "notSupported": "Ce service de paiement ne peut pas faire cela.",
       "notUpgrade": "Cette formule n’est pas une montée en gamme.",
+      "needsMember": "Le membre doit approuver ce changement auprès du service de paiement. Demandez-lui de changer de formule sur sa page d’adhésion.",
       "plan": "Cette formule n’existe pas.",
       "samePlan": "Le membre a déjà cette formule.",
       "samePrice": "Le membre paie déjà ce prix.",
-      "serviceAway": "Le service de paiement n’a pas répondu. Rien n’a changé. Réessayez plus tard."
+      "serviceAway": "Le service de paiement n’a pas répondu. Rien n’a changé. Réessayez plus tard.",
+      "serviceRefused": "Le service de paiement a refusé, et rien n’a changé. Il a répondu : « {reason} »"
     },
     "kind": {
       "difference": "Différence de montée en gamme",
@@ -537,6 +556,7 @@ export default {
     "offer": {
       "waiting": "Nouveau prix {amount} proposé à partir du {date} : le membre n’a pas encore accepté et garde {previous} d’ici là.",
       "accepted": "Le membre a accepté le nouveau prix {amount} le {date}."
-    }
+    },
+    "serviceSaid": "Le service de paiement a répondu : « {reason} »"
   }
 } as const;

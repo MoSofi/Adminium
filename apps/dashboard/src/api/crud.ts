@@ -13,6 +13,7 @@
  * TanStack Query binding lives here too (`crudListQuery`, cache discipline) —
  * the template itself stays fetch- and query-free.
  */
+import { wordsReady } from '@adminium/i18n';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import type {
   CrudApi,
@@ -31,6 +32,7 @@ import { PageSettingsChangedError } from '@adminium/widgets';
 
 import { ApiError, api } from '../app/api.js';
 import { namesMintedFile } from '../files/minted.js';
+import { getI18nInstance } from '../i18n/t.js';
 
 export type {
   CrudApi,
@@ -58,7 +60,7 @@ export type {
  * in the reader's language (`field-issues.ts`).
  */
 export interface FieldIssues {
-  [column: string]: { code: string; n?: number };
+  [column: string]: { code: string; n?: number; reason?: string };
 }
 
 /** How many rows one row-by-row call carries. */
@@ -95,9 +97,9 @@ function fieldIssuesIn(error: unknown): FieldIssues | null {
   const out: FieldIssues = {};
   for (const [column, issue] of Object.entries(fields as Record<string, unknown>)) {
     if (typeof issue !== 'object' || issue === null) continue;
-    const { code, n } = issue as { code?: unknown; n?: unknown };
+    const { code, n, reason } = issue as { code?: unknown; n?: unknown; reason?: unknown };
     if (typeof code !== 'string' || code === '') continue;
-    out[column] = { code, ...(typeof n === 'number' ? { n } : {}) };
+    out[column] = { code, ...(typeof n === 'number' ? { n } : {}), ...(typeof reason === 'string' ? { reason } : {}) };
   }
   return Object.keys(out).length === 0 ? null : out;
 }
@@ -107,7 +109,12 @@ function fieldIssuesIn(error: unknown): FieldIssues | null {
  * with the page: most sessions never see one. Where they cannot be fetched
  * (the connection just dropped) the refusal is told as the server said it.
  */
-const refusalWords = (): Promise<typeof import('./ledgerRefusal.js') | null> => import('./ledgerRefusal.js').catch(() => null);
+async function refusalWords(): Promise<typeof import('./ledgerRefusal.js') | null> {
+  const i18n = getI18nInstance();
+  // The reasons' words are a chunk of their own too: an owner's rewording is in either way.
+  const [module] = await Promise.all([import('./ledgerRefusal.js').catch(() => null), i18n === null ? undefined : wordsReady(i18n, 'errors')]);
+  return module;
+}
 
 /** A failed save as the reader is told it: a ledger's refusal in their own language, anything else as it is. */
 async function inReadersWords(error: unknown): Promise<unknown> {

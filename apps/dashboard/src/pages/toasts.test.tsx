@@ -9,7 +9,7 @@
  *   was ever drawn, and runs once it is.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -93,5 +93,40 @@ describe('the app’s toasts', () => {
     // Drawn, its 2.6 s run from now: it goes by itself.
     await waitFor(() => expect(screen.queryByText('Moved the card')).toBeNull(), { timeout: 5000 });
     expect(screen.getByTestId('queued').textContent).toBe('0');
+  });
+});
+
+describe('an undo', () => {
+  function Undoes() {
+    const push = toasts.useUndoToast();
+    useEffect(() => push({ title: 'Deleted the row', undoToken: 'undo_1' }), []);
+    return null;
+  }
+  const answers = (...replies: [number, unknown][]) => {
+    const fetched = vi.fn(async () => {
+      const [status, body] = replies.shift()!;
+      return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetched);
+    return fetched;
+  };
+  const refusal = (code: string): [number, unknown] => [409, { error: { code, message: 'Somebody else changed this at the same moment.', requestId: 'r1' } }];
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('that met another save can be tried again from the message that says so', async () => {
+    const fetched = answers(refusal('WRITE_CONFLICT'), [200, { restoredIds: [1] }]);
+    render(<Wrap><Undoes /></Wrap>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    const alert = await screen.findByRole('alert');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Change undone')).toBeTruthy();
+    expect(fetched).toHaveBeenCalledTimes(2);
+  });
+
+  it('that was refused for good is not offered again', async () => {
+    answers(refusal('CONFLICT'));
+    render(<Wrap><Undoes /></Wrap>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(within(await screen.findByRole('alert')).queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 });

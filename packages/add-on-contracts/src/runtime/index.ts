@@ -456,6 +456,10 @@ export const ADD_ON_DATA_EXPORTS = [
   'Menu',
   'MenuItem',
   'ConfirmModal',
+  // On a phone
+  'MapView',
+  'SignaturePad',
+  'PhotoInput',
   // Navigate
   'Link',
   // Hooks
@@ -474,6 +478,7 @@ export const ADD_ON_DATA_EXPORTS = [
   'useFormTables',
   'useUpload',
   'useLiveTable',
+  'useQueueSession',
   // Calls
   'openAssistant',
   'studio',

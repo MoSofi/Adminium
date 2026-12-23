@@ -184,6 +184,10 @@ A file column may take files up to 100 MB (a print shop's artwork), and staff
 uploads up to `files.maxBytes` (200 MiB by default). The proxy must let a body
 that large through, and give it time to arrive on a slow line.
 
+A column of films or recordings may take up to 2 GiB, from Adminium 0.4.11.
+`files.maxBytes` still holds a film too: raise it and the proxy's limit below
+together, or whichever is lower refuses the film.
+
 nginx refuses any body over 1 MB unless told otherwise. Add, inside the
 `location /` block above:
 

@@ -97,5 +97,8 @@ export default {
       "clockTitle": "没有内容发送到 {company}：此服务器的时钟不准",
       "clockBody": "此服务器与其数据库的时钟相差超过两分钟。发送会等到两者一致，以免任何内容被发送两次。"
     }
+  },
+  "dataKit": {
+    "partFailed": "页面的这一部分无法加载。请重新加载页面后再试。"
   }
 } as const;

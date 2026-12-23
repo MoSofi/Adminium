@@ -22,10 +22,17 @@ export const MEMBERSHIP_WAYS = ['provider', 'link', 'trial'] as const;
 /** The UK subscription rules set by hand; null on the settings is "as the business's country says". */
 export const MEMBERSHIP_UK_RULES = ['on', 'off'] as const;
 export type MembershipUkRules = (typeof MEMBERSHIP_UK_RULES)[number];
-/** The notices the law asks for, and the changes told to the rest of the server (`told-…`), each once per membership and moment (wave 0232). */
-export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off', 'early-reminder', 'form-ending', 'us-price', 'price-offer', 'told-ended', 'told-pause'] as const;
+/**
+ * The notices the law asks for, the changes told to the rest of the server (`told-…`), and that the unused days of one
+ * ended by a notice were seen to (`notice-refund`), each once per membership and moment (wave 0232). `notice-told` is
+ * when a member was last told what their notice gives back: its moment moves on when they are told another sum.
+ */
+export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off', 'early-reminder', 'form-ending', 'us-price', 'price-offer', 'told-ended', 'told-pause', 'notice-refund', 'notice-told'] as const;
 /** How a cancel that stands arrived (wave 0235): the public cancel page, or a letter or an e-mail staff recorded. */
 export const MEMBERSHIP_CANCELLED_BY = ['form', 'letter'] as const;
+/** The ends that owe money back: a withdrawal from the contract or from a renewal, or a notice after the first term. */
+export const MEMBERSHIP_WITHDRAWALS = ['contract', 'renewal', 'notice', 'refused'] as const;
+export type MembershipWithdrawal = (typeof MEMBERSHIP_WITHDRAWALS)[number];
 export type MembershipCancelledBy = (typeof MEMBERSHIP_CANCELLED_BY)[number];
 export const MEMBERSHIP_REQUEST_STATES = ['open', 'accepted', 'refused'] as const;
 export type MembershipRequestState = (typeof MEMBERSHIP_REQUEST_STATES)[number];
@@ -103,8 +110,13 @@ export interface Membership extends MemberTableName {
   startsAt: number | null;
   /** The joining fee agreed, for a pay-link membership that starts later (wave 0241); null otherwise. */
   joiningFee: string | null;
-  /** That it ended by a withdrawal (wave 0244): from the contract, or from a renewal in its cooling-off; null for any other end. */
-  withdrawal: 'contract' | 'renewal' | null;
+  /**
+   * The day a notice ends it (wave 0270), before what is paid for does; null for every other cancel. It counts only while
+   * the membership is ending, and stays on one it ended: what is owed back is counted from it.
+   */
+  noticeEnd: number | null;
+  /** That it ended by a withdrawal (wave 0244), from the contract or from a renewal in its cooling-off, or by a notice (wave 0270); null for any other end. */
+  withdrawal: MembershipWithdrawal | null;
   /** The day a member's own pause ends, when it resumes by itself (wave 0242); null for a pause staff made, or none. */
   pauseUntil: number | null;
   /** What its pauses added to the minimum term, in milliseconds (wave 0242). Read it through the server's `minimumTermEnd`. */
@@ -189,6 +201,7 @@ export type MembershipMove = Partial<
     | 'startsAt'
     | 'pauseUntil'
     | 'termMovedBy'
+    | 'noticeEnd'
     | 'withdrawal'
     | 'needsLook'
     | 'needsLookReason'
@@ -426,7 +439,8 @@ function membershipOf(row: Record<string, unknown>): Membership {
     cancelReceivedAt: numOrNull(row['cancelReceivedAt']),
     startsAt: numOrNull(row['startsAt']),
     joiningFee: (row['joiningFee'] as string | null) ?? null,
-    withdrawal: row['withdrawal'] === 'contract' || row['withdrawal'] === 'renewal' ? row['withdrawal'] : null,
+    noticeEnd: numOrNull(row['noticeEnd']),
+    withdrawal: MEMBERSHIP_WITHDRAWALS.find((one) => one === row['withdrawal']) ?? null,
     pauseUntil: numOrNull(row['pauseUntil']),
     termMovedBy: Number(row['termMovedBy'] ?? 0),
     payerKey: (row['payerKey'] as string | null) ?? null,
@@ -1282,6 +1296,18 @@ export function membershipsRepo(meta: MetaDb) {
       return row !== undefined;
     },
 
+    /** When the notice about this moment was taken, or null. */
+    async noticeAt(membershipId: string, kind: MembershipNoticeKind, about: number): Promise<number | null> {
+      const row = await db.selectFrom('adminium_membership_notices').select('sentAt').where('membershipId', '=', membershipId).where('kind', '=', kind).where('about', '=', about).executeTakeFirst();
+      return row === undefined ? null : Number(row.sentAt);
+    },
+
+    /** Says a notice again, at a later moment: false when another run said it first. */
+    async noticeAgain(membershipId: string, kind: MembershipNoticeKind, about: number, from: number, at: number): Promise<boolean> {
+      const res = await db.updateTable('adminium_membership_notices').set({ sentAt: at }).where('membershipId', '=', membershipId).where('kind', '=', kind).where('about', '=', about).where('sentAt', '=', from).executeTakeFirst();
+      return affected(res.numUpdatedRows) === 1;
+    },
+
     /** A notice taken to send: false when it was taken before (the unique key is the once). */
     async takeNotice(membershipId: string, kind: MembershipNoticeKind, about: number, at: number = Date.now()): Promise<boolean> {
       try {
@@ -1531,9 +1557,55 @@ export function membershipsRepo(meta: MetaDb) {
       return affected(result.numUpdatedRows) > 0;
     },
 
-    /** The memberships withdrawn from since `since` on a connection. */
-    async withdrawnSince(connectionId: string, since: number, limit = 200): Promise<Membership[]> {
-      const rows = await db.selectFrom('adminium_memberships').selectAll().where('connectionId', '=', connectionId).where('withdrawal', 'is not', null).where('endedAt', '>=', since).orderBy('endedAt', 'desc').limit(limit).execute();
+    /**
+     * The memberships withdrawn from, ended by a notice or turned away since `since` on a connection, with a charge at a
+     * service still on its way, or turned away with none on record: only those are asked about again, oldest first, so
+     * no number of others hides one.
+     */
+    async withdrawnSince(connectionId: string, since: number, limit = 1000): Promise<Membership[]> {
+      const rows = await db
+        .selectFrom('adminium_memberships')
+        .selectAll()
+        .where('connectionId', '=', connectionId)
+        .where('withdrawal', 'is not', null)
+        .where('endedAt', '>=', since)
+        .where((eb) => {
+          const periods = eb.selectFrom('adminium_membership_periods').select('adminium_membership_periods.id').whereRef('adminium_membership_periods.membershipId', '=', 'adminium_memberships.id');
+          return eb.or([
+            eb.exists(periods.where('adminium_membership_periods.state', '=', 'due').where('adminium_membership_periods.providerRef', 'is not', null)),
+            // Turned away before its charge was written down.
+            eb.and([eb('withdrawal', '=', 'refused'), eb('way', '=', 'provider'), eb.not(eb.exists(periods))]),
+          ]);
+        })
+        .orderBy('endedAt')
+        .limit(limit)
+        .execute();
+      return rows.map((row) => membershipOf(row as never));
+    },
+
+    /** The memberships ended by a notice whose unused days nobody has seen to yet, however long ago, oldest first and after `cursor` (an id's end and id). */
+    async noticeRefundsOpen(connectionId: string, cursor: { endedAt: number; id: string } | null = null, limit = 200): Promise<Membership[]> {
+      let query = db
+        .selectFrom('adminium_memberships')
+        .selectAll()
+        .where('connectionId', '=', connectionId)
+        .where('status', '=', 'ended')
+        .where('withdrawal', '=', 'notice')
+        .where('noticeEnd', 'is not', null)
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('adminium_membership_notices')
+                .select('adminium_membership_notices.id')
+                .whereRef('adminium_membership_notices.membershipId', '=', 'adminium_memberships.id')
+                .whereRef('adminium_membership_notices.about', '=', 'adminium_memberships.noticeEnd')
+                .where('adminium_membership_notices.kind', '=', 'notice-refund'),
+            ),
+          ),
+        );
+      if (cursor !== null) query = query.where((eb) => eb.or([eb('endedAt', '>', cursor.endedAt), eb.and([eb('endedAt', '=', cursor.endedAt), eb('id', '>', cursor.id)])]));
+      const rows = await query.orderBy('endedAt').orderBy('id').limit(limit).execute();
       return rows.map((row) => membershipOf(row as never));
     },
 

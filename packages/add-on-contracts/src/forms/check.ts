@@ -127,9 +127,15 @@ export function cleanText(text: string, keepLineBreaks = false): string {
 /** How many characters a text is, counted as a database counts them. */
 const lengthOf = (text: string): number => [...text].length;
 
+/** What of a text would be kept, before its letters are put together: to tell whether there is anything, and how much at most. */
+const bareText = (text: string): string => text.replace(LONE_SURROGATE, '').replace(/\p{Cc}/gu, '').trim();
+
+/** The most code units one kept character is written with (a Greek letter and its three marks). */
+const UNITS_PER_CHARACTER = 4;
+
 /** Whether a value is one no answer was given in: nothing, a text with nothing to keep in it, no picks. */
 const empty = (value: unknown): boolean =>
-  value === undefined || value === null || (typeof value === 'string' && cleanText(value) === '') || (Array.isArray(value) && value.length === 0);
+  value === undefined || value === null || (typeof value === 'string' && bareText(value) === '') || (Array.isArray(value) && value.length === 0);
 
 /** A number as an answer gives one: a finite number, or a short decimal written as text. */
 function numberOf(value: unknown): number | null {
@@ -175,6 +181,7 @@ function judge(question: FormQuestion, raw: unknown, today: string): Judged {
     case 'short':
     case 'long': {
       if (typeof raw !== 'string') return { code: 'text' };
+      if (bareText(raw).length > question.maxLength * UNITS_PER_CHARACTER) return { code: 'too-long' };
       const text = cleanText(raw, question.kind === 'long');
       if (text === '') return { code: 'text' };
       if (lengthOf(text) > question.maxLength) return { code: 'too-long' };

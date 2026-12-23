@@ -13,6 +13,7 @@ import { KIT_ENGLISH } from '@adminium/legal-kit';
 
 import { buildServer, type AdminiumServer } from '../src/app.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
+import { packageWords } from '../src/i18n/label-for.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
 import { RealtimeHub, type RealtimeEvent } from '../src/realtime/hub.js';
 import { i18nRoutes } from '../src/routes/i18n/index.js';
@@ -295,6 +296,15 @@ for (const engine of META_ENGINES) {
       expect((await words('locale=pl_PL')).counts.ai).toBe(0);
       const audit = await t.meta.db.selectFrom('adminium_audit_log').select(['action']).where('action', '=', 'i18n.approve').execute();
       expect(audit).toHaveLength(3);
+    });
+
+    it('takes a business\'s own English beside the shipped one, and serves it to people reading in English alone', async () => {
+      const put = await send('PUT', '/api/v1/i18n/packages/app%3Ashop/words', { install: '', locale: 'en_US', part: 'customer', key: 'cart.title', value: 'Your bag' });
+      expect(put.statusCode, put.body).toBe(200);
+      const own = await item('locale=en_US', 'cart.title');
+      expect(own).toMatchObject({ english: 'Your basket', state: 'edited', edit: { value: 'Your bag', sourceText: 'Your basket' } });
+      expect((await packageWords(t.meta, 'app:shop', 'shop', 'en-US', ['customer'], 'public'))['cart.title']).toBe('Your bag');
+      expect(await packageWords(t.meta, 'app:shop', 'shop', 'fr-FR', ['customer'], 'public')).not.toHaveProperty('cart.title');
     });
 
     it("clears English changed with Still right, keeping the edit", async () => {

@@ -38,10 +38,11 @@ import { afterRecordWrite, type RecordWriteEvent } from '../crud/after-record-wr
 import { pkLabel } from '../crud/records.js';
 import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
+import { rehashSampleRow } from '../apps/sample-ledger.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { conditionHolds, exactAmount, fromMinorUnits, pkOfRowKey, rowKeyOf } from './payables.js';
 import { PAYMENTS_APP_REFUND_JOB, enqueueAppRefund } from './app-refund-queue.js';
-import { requestRefund, type RefundDeps } from './refunds.js';
+import { requestRefund, type RefundDeps, type StillToGive } from './refunds.js';
 import { onlineAttemptOf } from './taken-online.js';
 
 export { PAYMENTS_APP_REFUND_JOB, enqueueAppRefund } from './app-refund-queue.js';
@@ -101,7 +102,10 @@ async function stamp(deps: RefundDeps, rows: RefundRowsMapping, row: AppRefundRo
     context: { origin: 'payment', hops: 0, actor, request: null },
     skipIfNone: true,
     announce: async (outcome) => {
-      if (deps.app === undefined || outcome.count === 0 || outcome.after === null || outcome.after === undefined) return;
+      if (outcome.count === 0 || outcome.after === null || outcome.after === undefined) return;
+      // A sample row Adminium stamped is still the sample's own to take away.
+      await rehashSampleRow(deps.meta, found.target, pk, { before: outcome.before ?? was, after: outcome.after, set: new Set([rows.providerRef, rows.state]) }).catch(() => undefined);
+      if (deps.app === undefined) return;
       const before = outcome.before ?? was;
       // Written again as it stood: nothing changed, nothing to say.
       if (before !== null && before[rows.state] === outcome.after[rows.state] && before[rows.providerRef] === outcome.after[rows.providerRef]) return;
@@ -129,7 +133,7 @@ export type AppRefundOutcome = 'asked' | 'not-sent' | 'stamped' | 'skipped';
  * Its refund is kept under the row's own key, or under `key` when the engine
  * wrote the row for a refund it was asked under a key of its own.
  */
-export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requestedBy: string | null = null, source: 'app' | 'auto' = 'app', key: string = appRefundKeyOf(row)): Promise<AppRefundOutcome> {
+export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requestedBy: string | null = null, source: 'app' | 'auto' = 'app', key: string = appRefundKeyOf(row), still?: StillToGive): Promise<AppRefundOutcome> {
   const mapping = await refundTableOf(deps.meta, row.connectionId, row.table);
   if (mapping === null) return 'skipped';
   const { rows, payments } = mapping;
@@ -168,7 +172,7 @@ export async function askAppRefund(deps: RefundDeps, row: AppRefundRow, requeste
   const amount = payments.amountUnit === 'minor' && (typeof raw === 'number' || typeof raw === 'string') ? fromMinorUnits(Number(raw), scale) : exactAmount(raw, scale);
   if (amount === null) return refuse('The refund row holds no amount that can be sent.');
 
-  const answer = await requestRefund(deps, { attemptId: attempt.id, amount, reason: 'requested_by_customer', note: null, key, requestedBy, source, appRow: row });
+  const answer = await requestRefund(deps, { attemptId: attempt.id, amount, reason: 'requested_by_customer', note: null, key, requestedBy, source, appRow: row, still });
   if (!answer.ok) return refuse(answer.refusal.message);
   await stamp(deps, rows, row, answer.refund.providerRefundId, stampOf(answer.refund));
   return 'asked';

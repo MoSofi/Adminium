@@ -388,6 +388,14 @@ export const RATE_BUCKETS = {
   'calendar-hook': { max: 600, timeWindowMs: 60_000, keyBy: 'ip' },
   // The connect door: whoever holds a connect link, by network address. A person presses it a few times at most.
   'connect-door': { max: 60, timeWindowMs: 60_000, keyBy: 'ip' },
+  // The status door (`/x/status`): the page by network address, where many customers share a phone network's; the
+  // read by the link when it is a genuine one (the route's `rateLimitSubject`), by network address when it is not.
+  'status-door': { max: 300, timeWindowMs: 60_000, keyBy: 'ip' },
+  'status-read': { max: 60, timeWindowMs: 60_000, keyBy: 'ip' },
+  // What the holder of a link does on its page: an answer or a question, a picture, going to pay. Counted as the read is.
+  'status-answer': { max: 10, timeWindowMs: 600_000, keyBy: 'ip' },
+  'status-file': { max: 120, timeWindowMs: 60_000, keyBy: 'ip' },
+  'status-pay': { max: 10, timeWindowMs: 3_600_000, keyBy: 'ip' },
   // "Check my setup": each press is a call to a provider's token endpoint with the install's secret.
   'connect-check': { max: 10, timeWindowMs: 60_000, keyBy: 'principal' },
   // The mail door (`/m/`): whoever holds a mail's link, by network address.

@@ -22,7 +22,8 @@ Every text comes in the eight languages the apps ship: `en-US`, `de-DE`, `fr-FR`
 - `BUTTON_WORDS[locale][kind]`: the contract button (§ 312j(3) BGB) per kind: `order` ("Zahlungspflichtig
   bestellen" / "Order and pay"), `book` ("Zahlungspflichtig buchen" / "Book and pay"), `buy` (gift cards and
   packs), `acceptQuote` ("Angebot zahlungspflichtig annehmen" / "Accept and pay"), `acceptQuoteAndSign`, and
-  `bookPrepaid` (plain "Book" for a visit already paid for). Never with the amount in it.
+  `bookPrepaid` (plain "Book" for a visit already paid for), `orderWork` (work ordered from the lines somebody chose) and `approve` (agreeing to
+  something free). Never with the amount in it.
 - `WITHDRAWAL_BUTTONS`: "Vertrag widerrufen" and "Widerruf bestätigen" (§ 356a BGB).
 - `NO_WITHDRAWAL[locale][reason]`: the line that says there is no right of withdrawal, one per exception of
   § 312g(2) BGB (made to the customer's design, perishable, food for a set time, a stay, an event or a leisure

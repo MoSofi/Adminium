@@ -38,6 +38,7 @@ import { tellPostings } from '../ledgers/announce.js';
 import { announceEffects, effectsOf } from '../states/effects.js';
 import { chargeAnonymous, notPlain, type AnonymousCaps } from './anonymous-caps.js';
 import { publishPublicWrite } from './publish.js';
+import { chargePeople, type PersonCharge } from './person-caps.js';
 import type { PublicChallengesRepo } from '@adminium/meta';
 
 /** Who made the row, as the ledger's announcements name a stranger. */
@@ -59,6 +60,8 @@ export interface PublicRowInput {
   caps: AnonymousCaps | null;
   /** Charge the caps: who is counted (the key, the entry, the visitor); null when they are not charged (a signed-in person's own row). */
   charge: { keyId: string; ref: string; ip: string } | null;
+  /** The limits on what one signed-in person makes of the table, and who they are; empty when it has none or nobody signed in. */
+  person?: readonly PersonCharge[] | undefined;
   /** The entry's refusal of a write: throws what the caller answers. */
   mapError: (error?: unknown) => never;
   /** The caller's own record of the row (the public API's audit row), before anything else is told. */
@@ -77,7 +80,9 @@ export type PublicRowOutcome =
   /** A plain-text column that holds more than plain text: nothing was counted or written. */
   | { ok: false; why: 'plain-text'; column: string }
   /** One of the caps is full: nothing was written. */
-  | { ok: false; why: 'limit' };
+  | { ok: false; why: 'limit' }
+  /** The person made as many as they may in an hour or a day: nothing was written. */
+  | { ok: false; why: 'person-limit'; per: 'hour' | 'day' };
 
 /** Makes one row as a stranger makes it (see the header). A refused write throws, its caps given back. */
 export async function createPublicRow(input: PublicRowInput): Promise<PublicRowOutcome> {
@@ -86,6 +91,9 @@ export async function createPublicRow(input: PublicRowInput): Promise<PublicRowO
   // A name that is only a name, signed in or not.
   const unplain = caps === null ? null : notPlain(caps, values);
   if (unplain !== null) return { ok: false, why: 'plain-text', column: unplain };
+
+  const mine = input.person === undefined || input.person.length === 0 ? null : await chargePeople(input.challenges, input.person, input.now ?? Date.now());
+  if (mine !== null && !mine.ok) return { ok: false, why: 'person-limit', per: mine.per };
 
   let release: (() => Promise<void>) | null = null;
   let releaseAllButVisitor: (() => Promise<void>) | null = null;
@@ -101,12 +109,18 @@ export async function createPublicRow(input: PublicRowInput): Promise<PublicRowO
       now: input.now ?? Date.now(),
       ip: input.charge.ip,
     });
-    if (!charged.ok) return { ok: false, why: 'limit' };
+    if (!charged.ok) {
+      await mine?.release();
+      return { ok: false, why: 'limit' };
+    }
     release = charged.release;
     releaseAllButVisitor = charged.releaseAllButVisitor ?? charged.release;
   }
 
+  /** The row is there: an error after this (the audit row, a rule's event) takes nothing back of what was counted for it. */
+  let stands = false;
   const announce = async (row: Row): Promise<void> => {
+    stands = true;
     const pk = Object.fromEntries(target.table.primaryKey.map((c) => [c, row[c]]));
     const ref: RecordRef = { connectionId: target.connectionId, table: target.table.id, pk, label: pkLabel(target.table, pk) };
     await input.recorded?.(row, ref);
@@ -164,6 +178,8 @@ export async function createPublicRow(input: PublicRowInput): Promise<PublicRowO
     row = input.run === undefined ? await create(target, announce) : await input.run({ create, announce, moved });
   } catch (error) {
     input.refused?.(error);
+    if (stands) throw error;
+    await mine?.release();
     // Nothing was made: what the caps counted for it goes back (but the visitor's own hour, when the caller says the write reached a limit).
     if (input.keepsVisitor?.(error) === true) await releaseAllButVisitor?.();
     else await release?.();

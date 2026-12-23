@@ -103,6 +103,7 @@ import { erasedNameOf, findPerson, rowSubject, searchAddress, type PersonFound, 
 import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipping/labels.js';
 import { countHeldByAddress, forgetHeldByAddress } from './held-values.js';
 import { whatStays, type StaysItem } from './what-stays.js';
+import type { StatusErasure } from '../status/erased.js';
 import type { DeskEraseFound, DeskErasePart, DeskErasure } from '../desk/erase.js';
 
 export interface EraseDeps {
@@ -128,6 +129,8 @@ export interface EraseDeps {
   /** A support desk's tickets of theirs, their addresses and held mail (`desk/erase.ts`): run after their rows are written. */
   desk?: DeskErasure | undefined;
   /** A support desk's ticket links: those of their tickets end for good (`desk/erase-links.ts`). */
+  /** The private links of status pages about them (`status/erased.ts`): they end with the person. */
+  statusLinks?: StatusErasure | undefined;
   deskLinks?: { onErased(rows: readonly { connectionId: string; table: string; key: string }[], at: number): Promise<number> } | undefined;
   /** What an erasure does to a phone number (`sms/erasure.ts`). */
   texts?: TextErasure | undefined;
@@ -275,7 +278,7 @@ function joinRows(found: PersonRows, staff: StaffTarget | undefined): PersonRows
 }
 
 /** What goes, as the erase dialog counts it. */
-export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail' | 'desk';
+export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail' | 'status-links' | 'desk';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -573,10 +576,14 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   // Their invitations to customer surfaces, by the address alone.
   const invites = byAddress ? (await surfaceMembersRepo(deps.meta).findByAddress(hashAddress(addressKey(deps.secret), address))).length : 0;
   if (invites > 0) goes.push({ kind: 'surface-invites', count: invites });
+  // Every row of theirs, a kept one too: an order the law keeps stays, and neither its private link nor its label is that record.
+  const everyRow = [...theirRows(rows), ...(address === '' ? [] : rowsInSources(await findPerson(deps, address, apps, { rowsOnly: true })))];
+  // The private links of status pages that show their rows.
+  const links = deps.statusLinks === undefined ? 0 : await deps.statusLinks.count(everyRow);
+  if (links > 0) goes.push({ kind: 'status-links', count: links });
   const sends = (await campaignSendIds(deps.meta, address, people, byAddress)).length;
   if (sends > 0) goes.push({ kind: 'campaign-mail', count: sends });
-  // Every row of theirs, a kept one too: an order the law keeps stays, and its label is not that record.
-  const labelFiles = new Set((await bookingsOfRows(deps.meta, [...theirRows(rows), ...(address === '' ? [] : rowsInSources(await findPerson(deps, address, apps, { rowsOnly: true })))])).flatMap((one) => [one.labelRef, one.customsRef].filter((id): id is string => id !== null)));
+  const labelFiles = new Set((await bookingsOfRows(deps.meta, everyRow)).flatMap((one) => [one.labelRef, one.customsRef].filter((id): id is string => id !== null)));
   if (labelFiles.size > 0) goes.push({ kind: 'shipping-labels', count: labelFiles.size });
   const files = new Set([...(await rowFileIds(deps.meta, people)), ...(await copyFileIds(deps.meta, copyRows(rows)))].filter((id) => !labelFiles.has(id))).size;
   if (files > 0) goes.push({ kind: 'files', count: files });
@@ -657,7 +664,7 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   const rows = await withSoleTraders(deps, narrowed, foundPeople, erasedName);
   const people = peopleRefs(rows);
   // Found while their rows still hold their address. A narrowed erasure takes only the rows it was given.
-  const labelRows = [...theirRows(rows), ...(only === undefined && address !== '' ? rowsInSources(await findPerson(deps, address, apps, { rowsOnly: true })) : [])];
+  const everyRow = [...theirRows(rows), ...(only === undefined && address !== '' ? rowsInSources(await findPerson(deps, address, apps, { rowsOnly: true })) : [])];
   const counts: Record<string, number> = {};
   if (forgotten !== null && forgotten.kept > 0) counts['membership-kept'] = forgotten.kept;
   if (forgotten !== null && forgotten.emptied > 0) counts['membership-emptied'] = forgotten.emptied;
@@ -706,6 +713,13 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     }
   }
 
+  // The private links about them end now, while their rows still say which they are, and before anything is emptied:
+  // when this fails, the erasure fails whole and can be asked for again.
+  if (deps.statusLinks !== undefined) {
+    const ended = await deps.statusLinks.end(everyRow);
+    if (ended > 0) counts['status-links'] = ended;
+  }
+
   // 3. Their consent rows, and first their ticks held for a click in a mail (counted on their own).
   let ticks = whole ? await consent.confirmations.deleteFor({ address }) : 0;
   for (const row of people) ticks += await consent.confirmations.deleteFor({ person: { connectionId: row.connectionId, table: row.table, key: row.key } });
@@ -748,7 +762,7 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     }
   }
   counts['downloads'] = downloads.deleted;
-  const labels = await eraseLabelsOfRows({ meta, storage: deps.storage }, labelRows, now());
+  const labels = await eraseLabelsOfRows({ meta, storage: deps.storage }, everyRow, now());
   if (labels.deleted > 0) counts['shipping-labels'] = labels.deleted;
   filesFailed += labels.failed;
   const files = await purgeRowFiles(meta, deps.storage, [...new Set([...(await rowFileIds(meta, people)), ...(await copyFileIds(meta, copyRows(rows)))])]);
@@ -842,6 +856,11 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     });
     const stopped = await deps.deskLinks.onErased(written, now()).catch(() => 0);
     if (stopped > 0) counts['desk-links'] = stopped;
+  }
+  // A link made while this ran: a message on its way, or somebody at the desk.
+  if (deps.statusLinks !== undefined) {
+    const late = await deps.statusLinks.end(everyRow).catch(() => 0);
+    if (late > 0) counts['status-links'] = (counts['status-links'] ?? 0) + late;
   }
   // An entry written about one of their rows while this ran.
   audit += await scrubAuditImages(meta, targets, started);

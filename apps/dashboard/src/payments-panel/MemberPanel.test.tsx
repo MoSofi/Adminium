@@ -183,6 +183,16 @@ describe('the member panel', () => {
     expect(await screen.findByText('The change to Ten classes is booked.')).toBeTruthy();
   });
 
+  it('says that a change waits for the member where their payment service asks them', async () => {
+    const user = userEvent.setup();
+    answers['POST /api/v1/payments/memberships/action'] = new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'NEEDS_MEMBER', details: { reason: 'needs-member' } } }), { status: 422, headers: { 'content-type': 'application/json' } });
+    await show(viewOf());
+    await user.click(screen.getByTestId('member-action-change'));
+    await user.selectOptions(screen.getByTestId('member-change-plan'), 'ten');
+    await user.click(screen.getByTestId('member-sheet-change-submit'));
+    expect(await screen.findByText('The member must approve this at the payment service. Ask them to change the plan on their membership page.')).toBeTruthy();
+  });
+
   it('upgrades now to a dearer plan of the same period, showing what is due now and then before it is made', async () => {
     const user = userEvent.setup();
     answers['POST /api/v1/payments/memberships/preview'] = { data: { amount: '9.33', currency: 'EUR', until: '2026-12-31T23:00:00.000Z', then: '69.00' } };
@@ -303,6 +313,32 @@ describe('the member panel', () => {
     await waitFor(() => expect(posts()).toEqual([{ id: 'ms_1', action: 'cancel-now', refund: null }]));
   });
 
+  it.each([
+    [{ refunded: false, owed: { amount: '24.50', reason: 'Try again from 2026-12-31.' } }, 'The membership has ended. A refund of €24.50 is owed to the member: the payment service did not pay it out.', 'The payment service said: “Try again from 2026-12-31.”'],
+    [{ refunded: false, owed: { amount: '24.50', reason: null } }, 'The membership has ended. A refund of €24.50 is owed to the member: the payment service did not pay it out.', null],
+    [{ refunded: false }, 'The membership has ended. Nothing more was refunded: what was paid was given back already.', null],
+  ])('says what became of the refund when it is not on its way: %j', async (data, title, why) => {
+    const user = userEvent.setup();
+    answers['POST /api/v1/payments/memberships/action'] = { data: { done: true, ...data } };
+    await show(viewOf());
+    await user.click(screen.getByTestId('member-more'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Cancel now' }));
+    await user.click(screen.getByTestId('member-sheet-cancel-now-next'));
+    await user.click(screen.getByTestId('member-sheet-cancel-now-submit'));
+    expect(await screen.findByText(title)).toBeTruthy();
+    if (why === null) expect(screen.queryByText(/The payment service said/)).toBeNull();
+    else expect(screen.getByText(why)).toBeTruthy();
+  });
+
+  it('quotes the payment service’s reason to who may read it', async () => {
+    const user = userEvent.setup();
+    answers['POST /api/v1/payments/memberships/action'] = new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'SERVICE_AWAY', details: { reason: 'service-away', said: 'This mandate is being replaced.' } } }), { status: 422, headers: { 'content-type': 'application/json' } });
+    await show(viewOf());
+    await user.click(screen.getByTestId('member-action-cancel'));
+    await user.click(screen.getByTestId('member-sheet-cancel-submit'));
+    expect(await screen.findByText('The payment service refused this, and nothing changed. It said: “This mandate is being replaced.”')).toBeTruthy();
+  });
+
   it('says a refusal in the reader’s words and keeps the sheet open', async () => {
     const user = userEvent.setup();
     answers['POST /api/v1/payments/memberships/action'] = new Response(JSON.stringify({ error: { code: 'VALIDATION_FAILED', message: 'SERVICE_AWAY', details: { reason: 'service-away' } } }), { status: 422, headers: { 'content-type': 'application/json' } });
@@ -382,6 +418,12 @@ describe('the member panel', () => {
     const body = posts()[0] as { action: string; kind: string; reason: string; endsOn: string | null; receivedAt: string };
     expect(body).toMatchObject({ action: 'record-cancel', kind: 'extraordinary', reason: 'Moved abroad.', endsOn: null });
     expect(new Date(body.receivedAt).getHours()).toBe(0);
+  });
+
+  it('says the day a member’s notice ends it, when that is before what is paid for', async () => {
+    await show(viewOf({}, { cancelAtPeriodEnd: true, status: 'cancelling', renewsOn: null, paidThrough: '2027-03-01T10:00:00.000Z', endsAt: new Date(new Date(2026, 5, 11).getTime() - 1).toISOString() }));
+    const head = screen.getByTestId('member-head').textContent ?? '';
+    expect(head).toMatch(/Ends .*(Jun 11|11 Jun).*: access until .*(Jun 10|10 Jun)/);
   });
 
   it('marks a cancel made on the cancel page, and a price waiting for the member’s yes', async () => {

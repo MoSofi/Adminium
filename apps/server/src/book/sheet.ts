@@ -20,7 +20,7 @@ import { booleanOf } from '../crud/write-values.js';
 import { membershipsRepo } from '@adminium/meta';
 import { rowsAmong, rowsOf } from '../public-api/enrol.js';
 import { cancelNow, type Loss } from './cancel.js';
-import { lineView, wouldPay, type LineView } from './list.js';
+import { lineView, paysOnList, type LineView } from './list.js';
 import { isNewcomer } from './newcomer.js';
 import { standsNow, takesPlace, type BookAt } from './at.js';
 import { wayOf, type BookKnows, type BookRead } from './facts.js';
@@ -196,7 +196,7 @@ export async function sheetOf(at: BookAt, db: Db, knows: BookKnows, read: BookRe
     views.push(view);
   }
   const line = await lineView(at, db, session, facts.person.key, facts.now);
-  const pays = wouldPay(read);
+  const pays = await paysOnList(at, db, knows, read);
   const fee = rule.session.fee;
   const membershipFirst = ways.find((one) => one.ok)?.way === 'membership';
   const charged = fee !== undefined && membershipFirst && (booleanOf(session[fee.on]) === true || Number(session[fee.on]) === 1) && Number(session[fee.amount]) > 0 ? String(session[fee.amount]) : null;

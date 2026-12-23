@@ -486,7 +486,13 @@ describe.each(LEGS)('an owner\'s rule on a table, through the routes — %s', (d
   it.skipIf(!available)('what is left, and of what, is told to somebody who may read the ledger\'s rows — and to nobody else, in a refusal or in a quote', async () => {
     expect((await api('PUT', rule('asks', 'ask'), ASK)).statusCode).toBe(200);
     const values = { account_id: 2, qty: '50', status: 'sent' };
-    for (const [who, tells] of [['desk', true], ['clerk', false]] as const) {
+    // Reads the ledger's tables, and of the accounts not every row: Sugar is not told to them.
+    const accounts = id('ledger_kit_accounts');
+    await person('shelf', [...['read', 'create', 'update'].map((action) => `table:${w.h.connectionId}:${id('asks')}:${action}`), ...['ledger_kit_accounts', 'ledger_kit_entries', 'ledger_kit_holds'].map((table) => `table:${w.h.connectionId}:${id(table)}:read`)]);
+    await person('whole', [...['read', 'create', 'update'].map((action) => `table:${w.h.connectionId}:${id('asks')}:${action}`), ...['ledger_kit_accounts', 'ledger_kit_entries', 'ledger_kit_holds'].map((table) => `table:${w.h.connectionId}:${id(table)}:read`)]);
+    const held = (await rolesRepo(w.h.meta).findBySlug('shelf-role'))!.id;
+    await permissionsRepo(w.h.meta).grant(held, 'table', `${w.h.connectionId}/${accounts}`, { read: true, create: false, update: false, delete: false, export: false, import: false, rowLimit: { read: { reach: 'all', while: { column: 'name', in: ['Flour'] } } } } as never);
+    for (const [who, tells] of [['desk', true], ['whole', true], ['shelf', false], ['clerk', false]] as const) {
       const refused = await api('POST', data('asks'), { values }, who);
       expect(refused.statusCode, refused.body).toBe(409);
       const error = errorOf(refused);
@@ -502,6 +508,13 @@ describe.each(LEGS)('an owner\'s rule on a table, through the routes — %s', (d
       expect(answer!['left'], who).toBe(tells ? '3.000' : undefined);
       expect(answer!['item'], who).toBe(tells ? 'Sugar' : undefined);
     }
+    // The rules' page: the rule is told, and how many rows hold under it only to somebody who reads every row of its table.
+    const asks = `${w.h.connectionId}/${id('asks')}`;
+    const seen = async (who: string) => (await listed(who)).postings.find((entry) => entry['id'] === 'ask' && entry['table'] === id('asks'));
+    expect(await seen('shelf')).toMatchObject({ holding: expect.any(Number), unplanned: expect.any(Number) });
+    await permissionsRepo(w.h.meta).grant(held, 'table', asks, { read: true, create: true, update: true, delete: false, export: false, import: false, rowLimit: { read: { reach: 'all', while: { column: 'status', in: ['draft'] } } } } as never);
+    expect(await seen('shelf')).toMatchObject({ id: 'ask', state: 'live', holding: null, unplanned: null });
+    expect(await seen('whole')).toMatchObject({ holding: expect.any(Number), unplanned: expect.any(Number) });
     expect((await api('DELETE', rule('asks', 'ask'))).statusCode).toBe(204);
   });
 });

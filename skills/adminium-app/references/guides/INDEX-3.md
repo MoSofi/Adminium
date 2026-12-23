@@ -4,10 +4,18 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/public-access--rows-reached-through-their-parent.md` | Rows reached through their parent | 846 |
+| `references/guides/public-access--files-and-documents.md` | Files and documents | 1904 |
+| `references/guides/public-access--the-human-check.md` | The human check | 1611 |
+| `references/guides/public-access--limits-on-a-stranger-s-create.md` | Limits on a stranger's create | 2319 |
+| `references/guides/public-access--a-kiosk.md` | A kiosk | 2376 |
+| `references/guides/public-access--switches-in-the-settings-row.md` | Switches in the settings row | 914 |
+| `references/guides/public-access--what-an-add-on-adds.md` | What an add-on adds | 2365 |
+| `references/guides/public-access--what-the-app-s-keys-can-never-do.md` | What the app's keys can never do | 1221 |
 | `references/guides/public-access--when-it-stops-answering.md` | When it stops answering | 710 |
-| `references/guides/public-access--origins.md` | Origins | 853 |
+| `references/guides/public-access--origins.md` | Origins | 1219 |
 | `references/guides/public-access--the-customer-domain.md` | The customer domain | 464 |
-| `references/guides/public-access--rate-limits.md` | Rate limits | 1102 |
+| `references/guides/public-access--rate-limits.md` | Rate limits | 1205 |
 | `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1664 |
 | `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2675 |
 | `references/guides/counting-visits--a-customer-side-s-own-screens-pageseen.md` | A customer side's own screens: pageSeen | 2160 |
@@ -18,7 +26,7 @@
 | `references/guides/maps--what-works-with-nothing-set-up.md` | What works with nothing set up | 842 |
 | `references/guides/maps--the-map-server.md` | The map server | 1337 |
 | `references/guides/maps--the-link-out-to-a-maps-app.md` | The link out to a maps app | 1185 |
-| `references/guides/maps--turning-maps-off.md` | Turning maps off | 697 |
+| `references/guides/maps--turning-maps-off.md` | Turning maps off | 710 |
 | `references/guides/maps--a-place-by-town-or-exact.md` | A place: by town or exact | 2698 |
 | `references/guides/maps--an-area.md` | An area | 496 |
 | `references/guides/maps--routes-are-estimates.md` | Routes are estimates | 1894 |

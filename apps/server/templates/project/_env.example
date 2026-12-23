@@ -7,3 +7,8 @@ ADMINIUM_SECRET=
 # The database the admin is built from, for example
 # postgres://user:password@localhost:5432/shop
 DATABASE_URL=
+
+# Lets the customer sides of your apps, served by this server, reach their own
+# public access. Each app still asks before it opens anything. Behind a proxy it
+# also needs ADMINIUM_TRUST_PROXY=1. Take the line out to keep the public API off.
+ADMINIUM_PUBLIC_API_ORIGINS=self

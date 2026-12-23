@@ -88,6 +88,7 @@ const listOnly = argv.has('--list');
 const STEPS = [
   { id: 'check-spdx', cmd: 'pnpm run check-spdx', why: 'every tracked source file declares MIT', tier: 'quick' },
   { id: 'check-mark-possessives', cmd: 'pnpm run check-mark-possessives', why: "no shipped string writes a payment provider's mark in the possessive", tier: 'quick' },
+  { id: 'check-version-floors', cmd: 'pnpm run check-version-floors', why: 'a release is not older than the manifest words it reads', tier: 'quick' },
   {
     // In `quick` because it is a text scan over tracked files: 1.5 s, no build.
     // It has to run from the root and uncached — it reads every package, so a

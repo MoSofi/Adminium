@@ -44,8 +44,8 @@ For each line, one public endpoint on the app's real table:
 - **A records endpoint**, named after the table, with the methods the app asked for. It exposes
   the columns the app lists, or else every column it declares for that table, and the writable
   columns and fixed filters the app names. It returns 50 rows by default and at most 200, or the
-  page size the app sets. A list anyone reads may also let a shopper filter, search, sort and count
-  it: see [Filters, search and sort on public lists](/guides/apps/shopper-lists/).
+  page size the app sets. A list anyone reads, or one a signed-in person reads, may also let its
+  reader filter, search, sort and count it: see [Filters, search and sort on public lists](/guides/apps/shopper-lists/).
 - **An availability endpoint**, named *table*`_availability`, when the app takes bookings against
   a limit per time slot or a [booking rule](/guides/apps/booking-rules/). It answers only whether
   each time is **free** or **full**, and never returns a row, a name or a count. See
@@ -468,8 +468,14 @@ there at all. A browser key is accepted only from the origins that variable allo
 ADMINIUM_PUBLIC_API_ORIGINS='self,https://shop.example.com'
 ```
 
+It also needs `ADMINIUM_TRUST_PROXY=on` behind a reverse proxy, or `HOST=127.0.0.1` on a server
+only this computer uses. Until then the public API switch alone changes nothing for customers: they
+get "This page could not start", and the app's page in the dashboard names what is missing, before
+the switch is pressed and after it. Set it (in a project, in the `.env` file of its folder), then
+restart Adminium.
+
 See [`ADMINIUM_PUBLIC_API_ORIGINS`](/self-hosting/env-vars/#adminium_public_api_origins) for the
-rules that come with it, including the reverse-proxy setting it needs.
+rules that come with it.
 
 ## The customer domain
 
@@ -482,6 +488,7 @@ of the admin panel. Because the pages and the API share that domain, `self` cove
 | What | Limit |
 |---|---|
 | Each endpoint the install makes | 60 requests a minute per visitor |
+| The same, read by a person signed in at `verified` | 120 a minute, and 250 over all lists together |
 | A search on a list that lets shoppers search | 30 a minute per visitor, counted apart from the list's other reads |
 | A claim | 5 tries a minute per visitor, and 60 a minute across the whole key |
 | Asking for a code and typing one | 10 a minute per session, never counted across the whole key |

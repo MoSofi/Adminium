@@ -121,6 +121,8 @@ export const userDeleteQuery = z.object({
    * rows are still theirs.
    */
   handTo: z.string().min(1).max(80).optional(),
+  /** Ends, once the account is closed, every status page link this person was handed: closed first, they can copy no other. */
+  endLinks: boolFlag(),
 });
 export type UserDeleteQuery = z.infer<typeof userDeleteQuery>;
 

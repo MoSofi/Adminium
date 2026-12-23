@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson, settings, projectAction, views, analytics groups: en-US's deferred part of `common`) — do not edit by hand.
+ * GENERATED MIRROR of ../../../locales/en-US/common.json (its builder, kb, about, team, quietHours, security, reports, changelog, onboarding, audit, capabilities, palette, account, templates, consent, shownIn, workspaces, appFiles, appCopies, operatorLock, operatorSwitches, board, calendar, scheduler, chat, planning, trial, setup, prefs, notifications, desktop, slipCode, confirmPerson, settings, projectAction, views, analytics, statusLink, signOutKept groups: en-US's deferred part of `common`) — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
  * this TS mirror exists so the runtime can bundle a namespace (en-US's eager
  * ones) or chunk-split it (every other locale, and en-US's deferred `studio`)
@@ -707,6 +707,12 @@ export default {
     "apiKeys": {
       "revokedOnSuspend": "Any API keys {name} made are revoked now. Reactivating {name} does not bring them back.",
       "revokedOnRemove": "Any API keys {name} made are revoked."
+    },
+    "statusLinks": {
+      "end": "End the {count, plural, one {# status page link} other {# status page links}} {name} copied",
+      "why": "{name} could still open them. Messages already sent with them stop working too; the next message makes a new link.",
+      "confirm": "End the links",
+      "endAny": "End any status page links {name} copied"
     }
   },
   "quietHours": {
@@ -790,7 +796,9 @@ export default {
         "title": "Save your recovery codes"
       },
       "reveal": "Show setup key",
-      "secretHelper": "Paste the setup link into your authenticator, or type the key in by hand.",
+      "secretHelper": "Cannot scan? Paste the setup link into your authenticator, or type the key in by hand.",
+      "qr": "QR code to scan with your authenticator app",
+      "scan": "Scan this code with an authenticator app on your phone, then type the code it shows. It is shown only now.",
       "secret": "Setup key",
       "title": "Two-factor authentication"
     },
@@ -2225,5 +2233,34 @@ export default {
       "delete": "Delete",
       "deleteFailed": "The alert could not be deleted. Try again."
     }
+  },
+  "statusLink": {
+    "title": "Status page",
+    "intro": "Anyone who has the private link sees how far this is, without an account.",
+    "copy": "Copy link",
+    "renew": "New link…",
+    "end": "End link…",
+    "copied": "Copied. The link works until {date} at the latest.",
+    "byHand": "Copy this link. It works until {date} at the latest.",
+    "link": "Private link",
+    "ended": "The link has ended. Copying it again, or the next message, makes a new one.",
+    "copiedBy": "Copied by {people}",
+    "somebodyGone": "a removed account",
+    "failed": "That did not work",
+    "renewTitle": "Make a new link?",
+    "renewBody": "The old link stops working now, also in messages already sent. The new one is copied for you.",
+    "renewConfirm": "Make a new link",
+    "endTitle": "End this link?",
+    "endBody": "It stops working now, also in messages already sent.",
+    "endConfirm": "End the link",
+    "copiedOnly": "Copied.",
+    "byHandOnly": "Copy this link.",
+    "moved": "The link handed out before has stopped, because this record now belongs to somebody else. Copying the link makes a new one."
+  },
+  "signOutKept": {
+    "title": "Sign out and lose what was not sent?",
+    "body": "{count, plural, one {# save was} other {# saves were}} made without a signal and never sent, or refused. Signing out deletes them from this device, with their photos. To keep them, stay signed in and open the page they were made on.",
+    "stay": "Stay signed in",
+    "confirm": "Sign out and delete them"
   }
 } as const;

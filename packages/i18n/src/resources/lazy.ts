@@ -5,18 +5,21 @@
  * split one chunk per bundle and a de_DE user downloads only German strings.
  * Pass {@link loadLocaleBundle} as `createI18n`'s `loadBundle`.
  *
- * Two things are lazy here, for two different reasons:
+ * Three things are lazy here, for three different reasons:
  *
  * - **the 7 non-English locales, every namespace.** en-US's eager namespaces
  *   (./eager.ts) ship in the main bundle because they are the fallback text
  *   and must never be async; nobody else's do.
+ * - **the public pages' own words** (`PAGE_NAMESPACES`), every language. The
+ *   dashboard never shows them, so it does not carry the list of them either:
+ *   their loaders sit in ./lazy-pages.ts, asked for with the first of them.
  * - **`studio`, en-US INCLUDED**. The deferred namespace is loaded on
  * demand by the surface that owns it, so the English console text is a
  * chunk the console's own visitors fetch rather than ~36 KiB every user
  * carries. See `DEFERRED_NAMESPACES` in./namespaces.ts for the contract
  * that makes this safe.
  */
-import type { Namespace, ResourceBundle } from './namespaces.js';
+import { PAGE_NAMESPACES, type Namespace, type PageNamespace, type ResourceBundle } from './namespaces.js';
 
 type BundleModule = { default: ResourceBundle };
 
@@ -35,12 +38,7 @@ const LOADERS: Readonly<Record<string, () => Promise<BundleModule>>> = {
   'en-US/roles': () => import('./en-us/roles.js'),
   'en-US/designer': () => import('./en-us/designer.js'),
   'en-US/desktop': () => import('./en-us/desktop.js'),
-  'en-US/pay': () => import('./en-us/pay.js'),
   'en-US/payments': () => import('./en-us/payments.js'),
-  'en-US/mailDoor': () => import('./en-us/mailDoor.js'),
-  'en-US/x': () => import('./en-us/x.js'),
-  'en-US/xChat': () => import('./en-us/xChat.js'),
-  'en-US/xConnect': () => import('./en-us/xConnect.js'),
   'en-US/tracking': () => import('./en-us/tracking.js'),
   'en-US/analytics': () => import('./en-us/analytics.js'),
   'en-US/assistant': () => import('./en-us/assistant.js'),
@@ -61,12 +59,7 @@ const LOADERS: Readonly<Record<string, () => Promise<BundleModule>>> = {
   'de-DE/roles': () => import('./de-de/roles.js'),
   'de-DE/designer': () => import('./de-de/designer.js'),
   'de-DE/desktop': () => import('./de-de/desktop.js'),
-  'de-DE/pay': () => import('./de-de/pay.js'),
   'de-DE/payments': () => import('./de-de/payments.js'),
-  'de-DE/mailDoor': () => import('./de-de/mailDoor.js'),
-  'de-DE/x': () => import('./de-de/x.js'),
-  'de-DE/xChat': () => import('./de-de/xChat.js'),
-  'de-DE/xConnect': () => import('./de-de/xConnect.js'),
   'de-DE/tracking': () => import('./de-de/tracking.js'),
   'de-DE/analytics': () => import('./de-de/analytics.js'),
   'de-DE/assistant': () => import('./de-de/assistant.js'),
@@ -87,12 +80,7 @@ const LOADERS: Readonly<Record<string, () => Promise<BundleModule>>> = {
   'fr-FR/roles': () => import('./fr-fr/roles.js'),
   'fr-FR/designer': () => import('./fr-fr/designer.js'),
   'fr-FR/desktop': () => import('./fr-fr/desktop.js'),
-  'fr-FR/pay': () => import('./fr-fr/pay.js'),
   'fr-FR/payments': () => import('./fr-fr/payments.js'),
-  'fr-FR/mailDoor': () => import('./fr-fr/mailDoor.js'),
-  'fr-FR/x': () => import('./fr-fr/x.js'),
-  'fr-FR/xChat': () => import('./fr-fr/xChat.js'),
-  'fr-FR/xConnect': () => import('./fr-fr/xConnect.js'),
   'fr-FR/tracking': () => import('./fr-fr/tracking.js'),
   'fr-FR/analytics': () => import('./fr-fr/analytics.js'),
   'fr-FR/assistant': () => import('./fr-fr/assistant.js'),
@@ -113,12 +101,7 @@ const LOADERS: Readonly<Record<string, () => Promise<BundleModule>>> = {
   'cs-CZ/roles': () => import('./cs-cz/roles.js'),
   'cs-CZ/designer': () => import('./cs-cz/designer.js'),
   'cs-CZ/desktop': () => import('./cs-cz/desktop.js'),
-  'cs-CZ/pay': () => import('./cs-cz/pay.js'),
   'cs-CZ/payments': () => import('./cs-cz/payments.js'),
-  'cs-CZ/mailDoor': () => import('./cs-cz/mailDoor.js'),
-  'cs-CZ/x': () => import('./cs-cz/x.js'),
-  'cs-CZ/xChat': () => import('./cs-cz/xChat.js'),
-  'cs-CZ/xConnect': () => import('./cs-cz/xConnect.js'),
   'cs-CZ/tracking': () => import('./cs-cz/tracking.js'),
   'cs-CZ/analytics': () => import('./cs-cz/analytics.js'),
   'cs-CZ/assistant': () => import('./cs-cz/assistant.js'),
@@ -139,12 +122,7 @@ const LOADERS: Readonly<Record<string, () => Promise<BundleModule>>> = {
   'da-DK/roles': () => import('./da-dk/roles.js'),
   'da-DK/designer': () => import('./da-dk/designer.js'),
   'da-DK/desktop': () => import('./da-dk/desktop.js'),
-  'da-DK/pay': () => import('./da-dk/pay.js'),
   'da-DK/payments': () => import('./da-dk/payments.js'),
-  'da-DK/mailDoor': () => import('./da-dk/mailDoor.js'),
-  'da-DK/x': () => import('./da-dk/x.js'),
-  'da-DK/xChat': () => import('./da-dk/xChat.js'),
-  'da-DK/xConnect': () => import('./da-dk/xConnect.js'),
   'da-DK/tracking': () => import('./da-dk/tracking.js'),
   'da-DK/analytics': () => import('./da-dk/analytics.js'),
   'da-DK/assistant': () => import('./da-dk/assistant.js'),
@@ -165,12 +143,7 @@ const LOADERS: Readonly<Record<string, () => Promise<BundleModule>>> = {
   'zh-CN/roles': () => import('./zh-cn/roles.js'),
   'zh-CN/designer': () => import('./zh-cn/designer.js'),
   'zh-CN/desktop': () => import('./zh-cn/desktop.js'),
-  'zh-CN/pay': () => import('./zh-cn/pay.js'),
   'zh-CN/payments': () => import('./zh-cn/payments.js'),
-  'zh-CN/mailDoor': () => import('./zh-cn/mailDoor.js'),
-  'zh-CN/x': () => import('./zh-cn/x.js'),
-  'zh-CN/xChat': () => import('./zh-cn/xChat.js'),
-  'zh-CN/xConnect': () => import('./zh-cn/xConnect.js'),
   'zh-CN/tracking': () => import('./zh-cn/tracking.js'),
   'zh-CN/analytics': () => import('./zh-cn/analytics.js'),
   'zh-CN/assistant': () => import('./zh-cn/assistant.js'),
@@ -191,12 +164,7 @@ const LOADERS: Readonly<Record<string, () => Promise<BundleModule>>> = {
   'zh-TW/roles': () => import('./zh-tw/roles.js'),
   'zh-TW/designer': () => import('./zh-tw/designer.js'),
   'zh-TW/desktop': () => import('./zh-tw/desktop.js'),
-  'zh-TW/pay': () => import('./zh-tw/pay.js'),
   'zh-TW/payments': () => import('./zh-tw/payments.js'),
-  'zh-TW/mailDoor': () => import('./zh-tw/mailDoor.js'),
-  'zh-TW/x': () => import('./zh-tw/x.js'),
-  'zh-TW/xChat': () => import('./zh-tw/xChat.js'),
-  'zh-TW/xConnect': () => import('./zh-tw/xConnect.js'),
   'zh-TW/tracking': () => import('./zh-tw/tracking.js'),
   'zh-TW/analytics': () => import('./zh-tw/analytics.js'),
   'zh-TW/assistant': () => import('./zh-tw/assistant.js'),
@@ -217,12 +185,7 @@ const LOADERS: Readonly<Record<string, () => Promise<BundleModule>>> = {
   'ar-EG/roles': () => import('./ar-eg/roles.js'),
   'ar-EG/designer': () => import('./ar-eg/designer.js'),
   'ar-EG/desktop': () => import('./ar-eg/desktop.js'),
-  'ar-EG/pay': () => import('./ar-eg/pay.js'),
   'ar-EG/payments': () => import('./ar-eg/payments.js'),
-  'ar-EG/mailDoor': () => import('./ar-eg/mailDoor.js'),
-  'ar-EG/x': () => import('./ar-eg/x.js'),
-  'ar-EG/xChat': () => import('./ar-eg/xChat.js'),
-  'ar-EG/xConnect': () => import('./ar-eg/xConnect.js'),
   'ar-EG/tracking': () => import('./ar-eg/tracking.js'),
   'ar-EG/analytics': () => import('./ar-eg/analytics.js'),
   'ar-EG/assistant': () => import('./ar-eg/assistant.js'),
@@ -234,6 +197,7 @@ const LOADERS: Readonly<Record<string, () => Promise<BundleModule>>> = {
  * unknown tags), so the en-US fallback chain applies instead of failing.
  */
 export async function loadLocaleBundle(tag: string, ns: Namespace): Promise<BundleModule | null> {
+  if ((PAGE_NAMESPACES as readonly string[]).includes(ns)) return (await import('./lazy-pages.js')).loadPageBundle(tag, ns as PageNamespace);
   const loader = LOADERS[`${tag}/${ns}`];
   if (loader === undefined) return null;
   return loader();

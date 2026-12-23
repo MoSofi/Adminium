@@ -63,12 +63,14 @@ function storedEntry(entry: MembershipEntry, realId: (ref: string) => string | n
   const periods = real(entry.periods.table);
   const pauses = entry.pauses === undefined ? null : real(entry.pauses.table);
   const requests = entry.requests === undefined ? null : real(entry.requests.table);
+  const asks = entry.startRequires === undefined ? null : real(entry.startRequires.table);
   for (const [ref, id] of [
     [entry.members, members],
     [entry.plans.table, plans],
     [entry.periods.table, periods],
     ...(entry.pauses === undefined ? [] : ([[entry.pauses.table, pauses]] as const)),
     ...(entry.requests === undefined ? [] : ([[entry.requests.table, requests]] as const)),
+    ...(entry.startRequires === undefined ? [] : ([[entry.startRequires.table, asks]] as const)),
   ] as const) {
     if (id === null) return { reason: `"${ref}" is not a table the install made` };
   }
@@ -86,6 +88,7 @@ function storedEntry(entry: MembershipEntry, realId: (ref: string) => string | n
       periods: { ...structuredClone(entry.periods), table: periods! },
       ...(entry.pauses === undefined ? {} : { pauses: { ...structuredClone(entry.pauses), table: pauses! } }),
       ...(entry.requests === undefined ? {} : { requests: { ...structuredClone(entry.requests), table: requests! } }),
+      ...(entry.startRequires === undefined ? {} : { startRequires: { ...structuredClone(entry.startRequires), table: asks! } }),
     },
   };
 }

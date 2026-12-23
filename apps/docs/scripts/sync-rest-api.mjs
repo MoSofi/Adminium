@@ -78,6 +78,10 @@ const DESCRIPTIONS = {
     'per install beside the server’s own set: every scope you may write with what each shows and whose it is, ' +
     'drafts, publishing as the next locked version, history, using the server’s text for the legal notice or ' +
     'the privacy notice, the business the customers deal with, and the needed texts still empty',
+  points:
+    'What an app or an add-on decided and a lawyer or a tax adviser looks at for a business’s country: every ' +
+    'install’s points you look after with their marks, how many are open, marking one as checked at the revision ' +
+    'you read, and opening it again',
   chat:
     'A website chat, for staff: whether its automatic answers can call an AI service and a question tried ' +
     'on them; the visitor on the page or gone; taking, replying (also mailed to a visitor who left an ' +
@@ -240,6 +244,12 @@ const DESCRIPTIONS = {
   roles: 'RBAC roles, their permission sets, and which rows each reaches',
   'scheduled-reports': 'Recurring exports delivered on a schedule',
   'schema-import': 'Parse a schema file (SQL, Prisma, Drizzle, the JSON IR, …) into the IR',
+  'status-answers':
+    'What a record’s status page asks its customer and what was answered, and noting an answer given at the counter, ' +
+    'on the phone or in a message',
+  'status-links':
+    'A record’s status page by private link: which pages a table’s records have, a link to copy, a new one that ends ' +
+    'the old, ending it, and the links one person copied, for whoever manages accounts',
   search: 'Cross-resource search for the command palette',
   surfaces: 'Hosted app surfaces — placement in the dashboard, and attaching your own domains',
   settings: 'Instance settings — defaults, branding, email, security, telemetry',

@@ -502,6 +502,8 @@ export async function purgeRowFiles(meta: MetaDb, storage: FileStore, ids: reado
       await storage.remove(file);
       await forgetFileNames(meta, file.id, at);
       await files.purge(file.id);
+      // Again, for a copy that was being kept while the bytes went.
+      await removeCleanedPicture(storage, file).catch(() => undefined);
       purged += 1;
     } catch {
       failed += 1;

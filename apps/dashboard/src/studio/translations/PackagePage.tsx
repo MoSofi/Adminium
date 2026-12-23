@@ -98,6 +98,9 @@ function LanguagesCard({ data, scope }: { data: PackagePageData; scope: string }
   const fills = gate.may && data.package.kind !== 'kit';
   const english = data.package.shippedLanguages[0] ?? SOURCE_TAG;
   const rows = data.languages.filter((one) => one.tag !== english && one.tag !== SOURCE_TAG);
+  // A package's English is its author's: a business that serves in English changes a word here like any other.
+  // It is read, never filled or exported. The core's own words, and the locked legal kit's, have no such row.
+  const source = core || data.package.kind === 'kit' ? undefined : data.languages.find((one) => one.tag === english);
   const exportOne = (language: PackageLanguage) =>
     void exportToFile(language, scope).catch((err: unknown) =>
       toasts.push({ variant: 'error', title: t('studio:translations.failed', 'That didn’t work. Try again.'), description: err instanceof Error ? err.message : String(err) }),
@@ -143,9 +146,9 @@ function LanguagesCard({ data, scope }: { data: PackagePageData; scope: string }
               <span className="sr-only">{t('studio:translations.open', 'Open')}</span>
             </span>
           </div>
-          {rows.map((one) => {
+          {[...(source === undefined ? [] : [source]), ...rows].map((one) => {
             const custom = !data.package.shippedLanguages.includes(one.tag);
-            const extra = one.dir === 'rtl' ? t('studio:translations.dir.rtlShort', 'right to left') : custom && data.package.kind === 'core' ? t('studio:translations.addedHere', 'added here') : null;
+            const extra = one === source ? t('studio:translations.pkg.ownEnglish', 'your wording wins') : one.dir === 'rtl' ? t('studio:translations.dir.rtlShort', 'right to left') : custom && data.package.kind === 'core' ? t('studio:translations.addedHere', 'added here') : null;
             const zero = (n: number) => (n === 0 ? 'text-fg-subtle' : 'text-fg');
             return (
               <div key={one.tag} role="row" className={cn(cols, 'border-b border-border py-2.5 last:border-b-0')} data-language={one.tag}>
@@ -175,6 +178,7 @@ function LanguagesCard({ data, scope }: { data: PackagePageData; scope: string }
                   <Link to={editorAddress(scope, one.tag) as never} className={buttonVariants({ variant: 'secondary', size: 'md' })}>
                     {t('studio:translations.open', 'Open')}
                   </Link>
+                  {one === source ? null : (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="secondary" size="md" className="w-[34px] px-0" aria-label={t('studio:translations.pkg.more', 'More for {language}', { language: one.name })}>
@@ -202,6 +206,7 @@ function LanguagesCard({ data, scope }: { data: PackagePageData; scope: string }
                       ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
+                  )}
                 </span>
               </div>
             );
@@ -233,7 +238,7 @@ function LanguagesCard({ data, scope }: { data: PackagePageData; scope: string }
 function InstallsCard({ data, scope }: { data: PackagePageData; scope: string }): ReactNode {
   const [copying, setCopying] = useState<{ install: string; name: string } | null>(null);
   const english = data.package.shippedLanguages[0] ?? SOURCE_TAG;
-  const first = data.languages.find((one) => one.tag !== english && one.tag !== SOURCE_TAG);
+  const first = data.languages.find((one) => one.tag !== english && one.tag !== SOURCE_TAG) ?? data.languages.find((one) => one.tag === english);
   const open = (install: string) =>
     first === undefined ? null : (
       <Link to={editorAddress(scope, first.tag) as never} search={(install === '' ? {} : { install }) as never} className={buttonVariants({ variant: 'secondary', size: 'md' })}>

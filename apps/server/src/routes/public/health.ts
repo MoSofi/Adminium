@@ -12,8 +12,11 @@
  * Only a session that signed in on the app's people and proved the mailbox;
  * never a row's own link, a shared screen's key or a session that only found
  * the person. A child is reached through a guardian link that is active NOW,
- * read on each request. Everything else, an app with no health questions
- * included, is the one 404 an unknown ref gets.
+ * read on each request. Such a person of an app that has health questions and
+ * asks none now (no form published, or the add-on that keeps them not added)
+ * is told that, with nothing in it: `form` and `kept` null, `not-asked`.
+ * Everything else, an app that says nothing of health included, is the one
+ * 404 an unknown ref gets.
  *
  * Nothing else asks whether somebody answered: no other door reads these
  * tables, so no booking, purchase or sign-up can come to depend on it.
@@ -141,8 +144,11 @@ export function registerHealthPublic(app: FastifyInstance, deps: HealthPublicDep
     form: Awaited<ReturnType<typeof healthFormOf>>;
   }
 
-  /** Whose health this request is about, and who asks; null once it has replied. The person first: nothing is read for a stranger. */
-  async function open(request: FastifyRequest, reply: FastifyReply, limit: PublicLimit, forChild: string | undefined): Promise<At | null> {
+  /**
+   * Whose health this request is about, and who asks; null once it has replied. The person first: nothing is read for a
+   * stranger. `tells`: a read, told that nothing is asked where the add-on that keeps the answers is not here at all.
+   */
+  async function open(request: FastifyRequest, reply: FastifyReply, limit: PublicLimit, forChild: string | undefined, tells = false): Promise<At | null> {
     reply.header('cache-control', 'no-store');
     const ok = await deps.gate(request, reply, limit);
     if (ok === null) return null;
@@ -155,6 +161,11 @@ export function registerHealthPublic(app: FastifyInstance, deps: HealthPublicDep
     if (me === null) return null;
     const view = await loadSnapshotView(deps.meta, ok.key.connectionId);
     const found = await healthOf(deps.meta, await deps.installs(), view, ok.key.managedBy, deps.vouched);
+    if (tells && found.state === 'broken' && found.alone !== undefined) {
+      if (forChild !== undefined && forChild !== String(me.row[me.table.primaryKey[0]!]) && (await deps.childOf(request, reply, ok, forChild)) === null) return null;
+      reply.send({ data: { form: null, kept: null, may: { answer: false, why: 'not-asked', both: false } } });
+      return null;
+    }
     if (found.state !== 'here' || found.setup.people.id !== me.table.id) {
       notFound(reply);
       return null;
@@ -199,12 +210,11 @@ export function registerHealthPublic(app: FastifyInstance, deps: HealthPublicDep
     '/public/health',
     { config: { rateLimitBucket: 'public', audit: auditExempt("A person reads their own answers; a guardian's look at a child's is written down by the handler.") }, schema: { querystring: forQuery, response: { 200: healthReply, ...errors } } },
     async (request, reply) => {
-      const at = await open(request, reply, 'public-read', request.query.for);
+      const at = await open(request, reply, 'public-read', request.query.for, true);
       if (at === null) return reply;
       const band = bandOf(at.setup, at.person, at.own, at.clock);
       if (!maySee(band, at.actor)) return refused(reply, new HealthRefused('self-only'));
       const row = await answerOf(at.db, at.setup, at.personKey);
-      if (row === null && at.form === null) return notFound(reply);
       const why = band === 'unknown' ? 'age-unknown' : band === 'guardian' && at.actor.is === 'self' ? 'guardian-only' : at.form === null ? 'not-asked' : null;
       if (row !== null && at.actor.is === 'guardian') await line(at, 'health.read')(request);
       const iso = (value: unknown) => readInstant(value)?.toISOString() ?? null;

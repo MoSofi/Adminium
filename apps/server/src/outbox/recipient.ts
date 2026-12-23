@@ -37,6 +37,8 @@ export interface Addressed {
   bySetting: boolean;
   /** Sent to an address the producing row holds (`recipient: {column}`): that row, and the name it greets. */
   byColumn?: ColumnAddressed | undefined;
+  /** A text's: every row its number was read for and from (the person, the order it was typed on). */
+  numberOf?: { table: string; id: unknown }[] | undefined;
 }
 
 // One plain `local@domain` and nothing else (`email/plain-address.ts`), as the do-not-email list and the mail server read it alike.
@@ -106,8 +108,10 @@ export async function addressFor(
     const language = (from: Row | null, column: unknown) => (typeof column === 'string' && from !== null ? text(from[column]) : null);
     // The number typed on the row the message is about (an order's mobile), when the outbox says texts go there and it holds one.
     const typed = recipient.textPhone === undefined ? null : await numberOnRow(ctx, row, recipient.textPhone, holder);
-    if (person !== null) return { ...none, person, address: typed ?? (recipient.phone === undefined ? null : numberOnFile(person[recipient.phone])), language: language(person, recipient.language) };
-    if (typed !== null) return { ...none, address: typed, language: null };
+    const typedOn = typed === null ? [] : [{ table: referenced(ctx.view, ctx.outboxId, recipient.textPhone!.via)!, id: row[recipient.textPhone!.via] }];
+    const personTable = referenced(ctx.view, ctx.outboxId, recipient.via) ?? recipient.table;
+    if (person !== null) return { ...none, person, numberOf: [{ table: personTable, id: row[recipient.via] }, ...typedOn], address: typed ?? (recipient.phone === undefined ? null : numberOnFile(person[recipient.phone])), language: language(person, recipient.language) };
+    if (typed !== null) return { ...none, numberOf: typedOn, address: typed, language: null };
     const back = recipient.fallback;
     if (back === undefined) return none;
     const backTable = referenced(ctx.view, ctx.outboxId, back.via);
@@ -117,7 +121,7 @@ export async function addressFor(
         : holder !== undefined && holder.tableId === backTable && row[back.via] !== undefined && holder.row[ctx.view.table(backTable).primaryKey[0] ?? ''] === row[back.via]
           ? holder.row
           : await rowOf(ctx.db, ctx.view, backTable, row[back.via]);
-    return { ...none, address: back.phone === undefined || backRow === null ? null : numberOnFile(backRow[back.phone]), language: language(backRow, back.language) };
+    return { ...none, numberOf: backTable === undefined || backRow === null ? [] : [{ table: backTable, id: row[back.via] }], address: back.phone === undefined || backRow === null ? null : numberOnFile(backRow[back.phone]), language: language(backRow, back.language) };
   }
   if (person !== null) {
     const address = person[recipient.email ?? ''];

@@ -49,7 +49,8 @@ export default {
       "invalidIdentifier": "Anmeldename oder E-Mail und Passwort passen nicht zusammen.",
       "passwordSetSubtitleName": "Melden Sie sich mit Ihrer E-Mail-Adresse oder Ihrem Anmeldenamen und dem soeben gewählten Passwort an.",
       "haveCode": "Haben Sie einen Code?",
-      "idle": "Sie wurden abgemeldet, weil eine Weile nichts getan wurde. Auf dem Bildschirm ist nichts geblieben."
+      "idle": "Sie wurden abgemeldet, weil eine Weile nichts getan wurde. Auf dem Bildschirm ist nichts geblieben.",
+      "kept": "Sie sind abgemeldet, aber auf diesem Gerät liegen noch Eingaben, die nie gesendet wurden. Schließen Sie alle anderen Tabs dieser Seite, um sie zu löschen."
     },
     "forgot": {
       "title": "Passwort zurücksetzen",
@@ -1856,7 +1857,9 @@ export default {
         "title": "Speichern Sie Ihre Wiederherstellungscodes"
       },
       "reveal": "Einrichtungsschlüssel anzeigen",
-      "secretHelper": "Fügen Sie den Einrichtungslink in Ihre Authenticator-App ein oder tippen Sie den Schlüssel von Hand ein.",
+      "secretHelper": "Scannen nicht möglich? Fügen Sie den Einrichtungslink in Ihre Authenticator-App ein oder tippen Sie den Schlüssel von Hand ein.",
+      "qr": "QR-Code zum Scannen mit Ihrer Authenticator-App",
+      "scan": "Scannen Sie diesen Code mit einer Authenticator-App auf Ihrem Telefon und geben Sie dann den angezeigten Code ein. Er wird nur jetzt angezeigt.",
       "secret": "Einrichtungsschlüssel",
       "title": "Zwei-Faktor-Authentifizierung"
     },
@@ -2053,6 +2056,12 @@ export default {
     "apiKeys": {
       "revokedOnSuspend": "Alle API-Schlüssel, die {name} erstellt hat, werden jetzt widerrufen. Eine Reaktivierung von {name} bringt sie nicht zurück.",
       "revokedOnRemove": "Alle API-Schlüssel, die {name} erstellt hat, werden widerrufen."
+    },
+    "statusLinks": {
+      "end": "{count, plural, one {# Link zu einer Statusseite} other {# Links zu Statusseiten}} beenden, die {name} kopiert hat",
+      "why": "{name} könnte sie weiter öffnen. Auch in schon gesendeten Nachrichten funktionieren sie dann nicht mehr; die nächste Nachricht erstellt einen neuen Link.",
+      "confirm": "Links beenden",
+      "endAny": "Links zu Statusseiten beenden, die {name} kopiert hat"
     }
   },
   "invoices": {
@@ -2618,5 +2627,34 @@ export default {
       "delete": "Löschen",
       "deleteFailed": "Die Benachrichtigung konnte nicht gelöscht werden. Versuchen Sie es erneut."
     }
+  },
+  "statusLink": {
+    "title": "Statusseite",
+    "intro": "Wer den privaten Link hat, sieht ohne Konto, wie weit das hier ist.",
+    "copy": "Link kopieren",
+    "renew": "Neuer Link…",
+    "end": "Link beenden…",
+    "copied": "Kopiert. Der Link funktioniert längstens bis {date}.",
+    "byHand": "Kopieren Sie diesen Link. Er funktioniert längstens bis {date}.",
+    "link": "Privater Link",
+    "ended": "Der Link ist beendet. Wird er noch einmal kopiert oder geht die nächste Nachricht hinaus, entsteht ein neuer.",
+    "copiedBy": "Kopiert von {people}",
+    "somebodyGone": "ein entferntes Konto",
+    "failed": "Das hat nicht geklappt",
+    "renewTitle": "Neuen Link erstellen?",
+    "renewBody": "Der alte Link funktioniert ab sofort nicht mehr, auch nicht in schon gesendeten Nachrichten. Der neue wird für Sie kopiert.",
+    "renewConfirm": "Neuen Link erstellen",
+    "endTitle": "Diesen Link beenden?",
+    "endBody": "Er funktioniert ab sofort nicht mehr, auch nicht in schon gesendeten Nachrichten.",
+    "endConfirm": "Link beenden",
+    "copiedOnly": "Kopiert.",
+    "byHandOnly": "Kopieren Sie diesen Link.",
+    "moved": "Der zuvor weitergegebene Link funktioniert nicht mehr, weil dieser Datensatz jetzt zu jemand anderem gehört. Beim Kopieren entsteht ein neuer Link."
+  },
+  "signOutKept": {
+    "title": "Abmelden und nicht Gesendetes verlieren?",
+    "body": "{count, plural, one {# Eintrag wurde} other {# Einträge wurden}} ohne Netz gespeichert und nie gesendet oder abgelehnt. Beim Abmelden werden sie mit ihren Fotos von diesem Gerät gelöscht. Um sie zu behalten, bleiben Sie angemeldet und öffnen Sie die Seite, auf der sie entstanden sind.",
+    "stay": "Angemeldet bleiben",
+    "confirm": "Abmelden und löschen"
   }
 } as const;

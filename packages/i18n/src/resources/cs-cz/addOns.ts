@@ -97,5 +97,8 @@ export default {
       "clockTitle": "Do {company} nic neodchází: hodiny tohoto serveru jdou špatně",
       "clockBody": "Hodiny tohoto serveru a jeho databáze se liší o více než dvě minuty. Odesílání čeká, dokud se neshodnou, aby se nic neposlalo dvakrát."
     }
+  },
+  "dataKit": {
+    "partFailed": "Tuto část stránky se nepodařilo načíst. Zkuste stránku načíst znovu."
   }
 } as const;

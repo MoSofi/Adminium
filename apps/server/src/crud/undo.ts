@@ -163,6 +163,16 @@ export class UndoStore {
     return true;
   }
 
+  /**
+   * Gives a spent token back: its undo wrote nothing (the database gave the
+   * write up), so the person may try again. For the rest of its window only,
+   * as what waits for that window goes ahead when it closes.
+   */
+  giveBack(token: string, entry: UndoEntry): void {
+    const key = hashToken(token);
+    if (!this.#entries.has(key)) this.#entries.set(key, entry);
+  }
+
   /** Single-use: `peek` and `take` at once, for a caller with nothing to judge in between. */
   consume(token: string): UndoConsumeResult {
     const result = this.peek(token);

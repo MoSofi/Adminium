@@ -179,6 +179,20 @@ describe('the people a writer may name', () => {
     expect(firsts.people.map((person) => person.name)).toEqual(['Ava', 'Dana', 'Iris']);
   });
 
+  it('are named by their ids, whoever they are now, and an id nobody has is left out', async () => {
+    ctx = await build();
+    const { liam, dana } = ctx.people;
+    const users = usersRepo(ctx.meta);
+    const gone = await users.create({ email: 'former@adminium.test', name: 'Gone Away', passwordHash: 'x', status: 'suspended' }, 1);
+    const asked = await call('GET', `/people?ids=${[gone.id, dana.id, dana.id, 'usr_nobody'].join(',')}`, liam);
+    expect(asked.statusCode, asked.body).toBe(200);
+    // A row that names somebody who has left still says who; still a name and an id, and no address.
+    expect((asked.json() as { people: { id: string; name: string }[] }).people.map((person) => [person.id, person.name])).toEqual([[dana.id, 'Dana'], [gone.id, 'Gone Away']]);
+    expect(asked.body).not.toContain('@');
+    expect((await call('GET', `/people?ids=${Array.from({ length: 101 }, (_, n) => `u${String(n)}`).join(',')}`, liam)).statusCode).toBe(422);
+    expect((await ctx.app.inject({ method: 'GET', url: `/api/v1/people?ids=${dana.id}` })).statusCode).toBe(401);
+  });
+
   it('are not told to a request with no person behind it', async () => {
     ctx = await build();
     expect((await ctx.app.inject({ method: 'GET', url: '/api/v1/people' })).statusCode).toBe(401);

@@ -49,7 +49,8 @@ export default {
       "invalidIdentifier": "Loginnavn eller e-mail og adgangskode passer ikke sammen.",
       "passwordSetSubtitleName": "Log ind med din e-mail eller dit loginnavn og den adgangskode, du lige har valgt.",
       "haveCode": "Har du en kode?",
-      "idle": "Du blev logget ud efter et stykke tid uden brug. Der blev ikke efterladt noget på skærmen."
+      "idle": "Du blev logget ud efter et stykke tid uden brug. Der blev ikke efterladt noget på skærmen.",
+      "kept": "Du er logget ud, men der ligger stadig indtastninger på enheden, som aldrig blev sendt. Luk alle andre faner med dette websted for at slette dem."
     },
     "forgot": {
       "title": "Nulstil din adgangskode",
@@ -1856,7 +1857,9 @@ export default {
         "title": "Gem dine gendannelseskoder"
       },
       "reveal": "Vis opsætningsnøgle",
-      "secretHelper": "Indsæt opsætningslinket i din godkendelsesapp, eller skriv nøglen ind i hånden.",
+      "secretHelper": "Kan du ikke scanne? Indsæt opsætningslinket i din godkendelsesapp, eller skriv nøglen ind i hånden.",
+      "qr": "QR-kode til at scanne med din godkendelsesapp",
+      "scan": "Scan koden med en godkendelsesapp på din telefon, og skriv så den kode, appen viser. Den vises kun nu.",
       "secret": "Opsætningsnøgle",
       "title": "Tofaktorgodkendelse"
     },
@@ -2053,6 +2056,12 @@ export default {
     "apiKeys": {
       "revokedOnSuspend": "Alle API-nøgler, som {name} har oprettet, tilbagekaldes nu. Genaktivering af {name} bringer dem ikke tilbage.",
       "revokedOnRemove": "Alle API-nøgler, som {name} har oprettet, tilbagekaldes."
+    },
+    "statusLinks": {
+      "end": "Afslut {count, plural, one {# link til en statusside} other {# links til statussider}}, som {name} har kopieret",
+      "why": "{name} kan ellers stadig åbne dem. De holder også op med at virke i beskeder, der allerede er sendt; den næste besked laver et nyt link.",
+      "confirm": "Afslut linkene",
+      "endAny": "Afslut links til statussider, som {name} har kopieret"
     }
   },
   "invoices": {
@@ -2618,5 +2627,34 @@ export default {
       "delete": "Slet",
       "deleteFailed": "Beskeden kunne ikke slettes. Prøv igen."
     }
+  },
+  "statusLink": {
+    "title": "Statusside",
+    "intro": "Alle, der har det private link, kan uden konto se, hvor langt det er.",
+    "copy": "Kopiér link",
+    "renew": "Nyt link…",
+    "end": "Afslut link…",
+    "copied": "Kopieret. Linket virker senest til {date}.",
+    "byHand": "Kopiér dette link. Det virker senest til {date}.",
+    "link": "Privat link",
+    "ended": "Linket er afsluttet. Kopieres det igen, eller sendes den næste besked, laves der et nyt.",
+    "copiedBy": "Kopieret af {people}",
+    "somebodyGone": "en fjernet konto",
+    "failed": "Det lykkedes ikke",
+    "renewTitle": "Lav et nyt link?",
+    "renewBody": "Det gamle link holder op med at virke nu, også i beskeder, der allerede er sendt. Det nye kopieres til dig.",
+    "renewConfirm": "Lav et nyt link",
+    "endTitle": "Afslut dette link?",
+    "endBody": "Det holder op med at virke nu, også i beskeder, der allerede er sendt.",
+    "endConfirm": "Afslut linket",
+    "copiedOnly": "Kopieret.",
+    "byHandOnly": "Kopiér dette link.",
+    "moved": "Det link, der blev givet videre før, virker ikke længere, fordi posten nu tilhører en anden. Når du kopierer linket, laves et nyt."
+  },
+  "signOutKept": {
+    "title": "Log ud og mist det, der ikke er sendt?",
+    "body": "{count, plural, one {# registrering blev} other {# registreringer blev}} gemt uden signal og aldrig sendt, eller afvist. Når du logger ud, slettes de fra denne enhed sammen med deres billeder. Bliv logget ind, og åbn den side, de blev lavet på, for at beholde dem.",
+    "stay": "Bliv logget ind",
+    "confirm": "Log ud, og slet dem"
   }
 } as const;

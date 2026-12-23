@@ -26,7 +26,7 @@ that a route exists and what it answers.
 | `POST` | `/api/v1/public-scopes` |  | 201 |
 | `PATCH` | `/api/v1/public-scopes/{id}` |  | 200 |
 | `DELETE` | `/api/v1/public-scopes/{id}` |  | 200 |
-| `DELETE` | `/api/v1/public/account` |  | 200, 401, 403, 404, 409, 429, 503 |
+| `DELETE` | `/api/v1/public/account` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/account/data` |  | 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/add-ons/{key}/settings` |  | 200, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/age` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
@@ -96,8 +96,8 @@ that a route exists and what it answers.
 | `GET` | `/api/v1/public/media/positions` |  | 200, 400, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/media/{*}` |  | 401, 403, 404, 410, 429, 503 |
 | `POST` | `/api/v1/public/media/{ref}/{rowId}/{column}` |  | 200, 401, 403, 404, 429, 503 |
+| `GET` | `/api/v1/public/member-pictures/{*}` |  | 404, 429, 503 |
 | `POST` | `/api/v1/public/memberships/accept-price` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/memberships/available` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/cancel` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/cancel-form` |  | 202, 400, 401, 403, 404, 409, 429, 503 |
-| `POST` | `/api/v1/public/memberships/change` |  | 200, 400, 401, 403, 404, 409, 429, 503 |

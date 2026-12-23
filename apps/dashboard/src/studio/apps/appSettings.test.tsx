@@ -38,6 +38,8 @@ let settings: Record<string, unknown>;
 let sample: Record<string, unknown>;
 let sectionStaff: AppSection['staff'] | undefined;
 let removePlan: Record<string, unknown>;
+/** Adminium is still writing when the removal is asked for. */
+let removesLater = false;
 /** The app runs from the project folder. */
 let fromFolder: boolean;
 /** The system actions the session holds; undefined guesses them from the role. */
@@ -48,6 +50,7 @@ let publicApiReply: Record<string, unknown>;
 beforeEach(async () => {
   await installTestI18n();
   calls = [];
+  removesLater = false;
   status = 'installed';
   fromFolder = false;
   systemActions = undefined;
@@ -198,7 +201,7 @@ function stubFetch() {
       if (url === '/api/v1/apps/pos/sample-data/remove-plan') return Promise.resolve(jsonResponse(200, removePlan));
       if (url === '/api/v1/apps/pos/sample-data/remove') {
         sample = { ...sample, total: 2 };
-        return Promise.resolve(jsonResponse(200, { removed: 29, kept: 2, byTable: { menu_items: 23, tickets: 6 } }));
+        return Promise.resolve(jsonResponse(200, { removed: 29, kept: 2, byTable: { menu_items: 23, tickets: 6 }, later: removesLater }));
       }
       if (url === '/api/v1/project/apps/pos/public-access') {
         return Promise.resolve(
@@ -223,7 +226,7 @@ function stubFetch() {
       if (url === '/api/v1/apps/pos/enable') return Promise.resolve(jsonResponse(200, { key: 'pos', status: 'installed' }));
       if (url === '/api/v1/apps/pos/domains') return Promise.resolve(jsonResponse(200, { domains: {} }));
       if (url === '/api/v1/public-api' && method === 'PUT') {
-        if (publicApiReply.enabled === true) settings = { ...settings, publicAccess: { apiOn: true, granted: true } };
+        if (publicApiReply.enabled === true) settings = { ...settings, publicAccess: { ...(settings.publicAccess as Record<string, unknown>), apiOn: true, granted: true } };
         return Promise.resolve(jsonResponse(200, publicApiReply));
       }
       if (url.startsWith('/api/v1/connections')) return Promise.resolve(jsonResponse(200, { connections: [] }));
@@ -294,12 +297,28 @@ describe('an app whose customer screens are on and cannot answer', () => {
     await waitFor(() => expect(screen.queryByTestId('app-customer-trouble')).toBeNull());
   });
 
-  it('says when the switch is on and the server has no public API at all', async () => {
-    settings = { ...settings, publicAccess: { apiOn: false, granted: true } };
-    publicApiReply = { enabled: false, registered: false, origins: [], docsEnabled: false };
+  it('says what the server lacks before the switch and after it, and stays until the server has it', async () => {
+    settings = { ...settings, publicAccess: { apiOn: false, granted: true, missing: ['origins', 'proxy'] } };
+    publicApiReply = { enabled: true, registered: false, missing: ['origins', 'proxy'], origins: [], docsEnabled: false };
     await renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Switch on the public API' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('started without a public API');
+    const notice = () => screen.getByTestId('app-customer-trouble');
+    expect(notice().textContent).toContain('The switch alone is not enough');
+    expect(within(notice()).getByText('ADMINIUM_PUBLIC_API_ORIGINS=self')).toBeTruthy();
+    await userEvent.click(within(notice()).getByRole('button', { name: 'Switch on the public API' }));
+    // On, and the customers' pages still cannot answer: nothing says they can.
+    await waitFor(() => expect(notice().textContent).toContain('the public API is switched on, and this server was started without what it needs'));
+    expect(within(notice()).queryByRole('button', { name: 'Switch on the public API' })).toBeNull();
+    for (const line of ['ADMINIUM_PUBLIC_API_ORIGINS=self', 'ADMINIUM_TRUST_PROXY=on', 'HOST=127.0.0.1']) expect(within(notice()).getByText(line)).toBeTruthy();
+    expect(notice().textContent).toContain('then restart Adminium');
+    expect(screen.queryByText('The public API is on. Customers can use this app now.')).toBeNull();
+  });
+
+  it('asks for self to be added where the server lists other sites only, and never for those to be dropped', async () => {
+    settings = { ...settings, publicAccess: { apiOn: true, granted: true, missing: ['self'] } };
+    await renderPage();
+    const notice = screen.getByTestId('app-customer-trouble');
+    expect(notice.textContent).toContain('Add self to the list in ADMINIUM_PUBLIC_API_ORIGINS');
+    expect(within(notice).queryByText('ADMINIUM_PUBLIC_API_ORIGINS=self')).toBeNull();
   });
 
   it('asks for someone who manages API keys, with no switch, for a reader who may not flip it', async () => {
@@ -435,6 +454,25 @@ describe('the app’s sample data', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(sent('POST', '/api/v1/apps/pos/sample-data/remove')[0]?.body).toEqual({ keepChanged: false }));
     expect(await within(card).findByText(/2 sample records stay/)).toBeTruthy();
+  });
+
+  it('says that the rest goes by itself when Adminium is still writing rows of it', async () => {
+    removesLater = true;
+    removePlan = { ...removePlan, kept: [], changed: [], moving: true };
+    sample = { ...sample, loaded: true, total: 31, addedAt: Date.UTC(2026, 8, 22), tables: [], available: null };
+    await renderPage();
+    const card = await screen.findByTestId('app-sample-data');
+    await userEvent.click(await within(card).findByRole('button', { name: 'Remove sample data' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByTestId('sample-remove-tables');
+    expect(within(dialog).getByRole('status').textContent).toContain('what stays cannot be listed yet');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(within(dialog).queryByTestId('sample-remove-tables')).toBeNull());
+    expect((await within(dialog).findByRole('status')).textContent).toContain('Adminium is still writing records of this sample data.');
+    expect(within(dialog).queryByRole('button', { name: 'Remove' })).toBeNull();
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(card).queryByText(/sample records stay/)).toBeNull();
   });
 
   it('is not drawn for an app that ships none', async () => {

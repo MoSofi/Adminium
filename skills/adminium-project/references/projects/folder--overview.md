@@ -17,7 +17,7 @@ my-admin/
 ├── actions/               buttons on records that run your code
 ├── widgets/               your own table cells and dashboard cards
 ├── .env                   the secret and your database URLs — never committed
-├── .env.example           the same keys, empty, for whoever clones this
+├── .env.example           the same keys, without your values, for whoever clones this
 ├── .adminium/             build output (gitignored)
 ├── data/                  Adminium's own database and uploads while you develop
 ├── Dockerfile             this project on the official Adminium image

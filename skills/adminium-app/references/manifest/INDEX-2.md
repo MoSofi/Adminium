@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |
 | `references/manifest/emails--marketing-or-service.md` | Emails — Marketing or service | 1710 |
 | `references/manifest/emails--a-kind-s-purpose.md` | Emails — A kind's purpose | 1036 |
 | `references/manifest/emails--a-survey-s-link.md` | Emails — A survey's link | 4389 |
@@ -15,6 +16,7 @@
 | `references/manifest/texts--text-kinds-in-the-outbox.md` | Texts — Text kinds in the outbox | 3005 |
 | `references/manifest/texts--textreplies.md` | Texts — textReplies | 819 |
 | `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
+| `references/manifest/status-pages.md` | Status pages | 6789 |
 | `references/manifest/people.md` | People | 979 |
 | `references/manifest/people-2.md` | People (part 2) | 7098 |
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
@@ -23,35 +25,38 @@
 | `references/manifest/health-questions.md` | Health questions | 4247 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
 | `references/manifest/legal-texts.md` | Legal texts | 7712 |
+| `references/manifest/points-to-check.md` | Points to check | 3065 |
 | `references/manifest/shipping.md` | Shipping | 5707 |
 | `references/manifest/public-access.md` | Public access | 2048 |
-| `references/manifest/public-access-2.md` | Public access (part 2) | 7704 |
-| `references/manifest/public-access-3.md` | Public access (part 3) | 7587 |
-| `references/manifest/public-access-4.md` | Public access (part 4) | 6395 |
+| `references/manifest/public-access-2.md` | Public access (part 2) | 7331 |
+| `references/manifest/public-access-3.md` | Public access (part 3) | 7590 |
+| `references/manifest/public-access-4.md` | Public access (part 4) | 7126 |
 | `references/manifest/public-access--filters.md` | Public access — Filters | 1201 |
 | `references/manifest/public-access--windows-on-a-moment.md` | Public access — Windows on a moment | 2049 |
 | `references/manifest/public-access--a-person-s-own-rows.md` | Public access — A person's own rows | 6622 |
 | `references/manifest/public-access--a-person-s-own-rows-2.md` | Public access — A person's own rows (part 2) | 1576 |
-| `references/manifest/public-access--rows-visible-with-their-parent.md` | Public access — Rows visible with their parent | 4201 |
+| `references/manifest/public-access--rows-visible-with-their-parent.md` | Public access — Rows visible with their parent | 5980 |
 | `references/manifest/public-access--a-create-with-its-child-rows.md` | Public access — A create with its child rows | 5159 |
 | `references/manifest/public-access--dry-runs-price-checks-and-retries.md` | Public access — Dry runs, price checks and retries | 1764 |
+| `references/manifest/public-access--a-caller-names-only-rows-they-may-see.md` | Public access — A caller names only rows they may see | 2113 |
 | `references/manifest/public-access--a-person-found-by-address.md` | Public access — A person found by address | 2502 |
 | `references/manifest/public-access--a-consent-tick.md` | Public access — A consent tick | 5235 |
 | `references/manifest/public-access--a-box-for-texts.md` | Public access — A box for texts | 4158 |
 | `references/manifest/public-access--a-row-s-own-link.md` | Public access — A row's own link | 3677 |
-| `references/manifest/public-access--delete-my-details.md` | Public access — Delete my details | 1801 |
+| `references/manifest/public-access--delete-my-details.md` | Public access — Delete my details | 2927 |
 | `references/manifest/public-access--download-my-data.md` | Public access — Download my data | 904 |
 | `references/manifest/public-access--the-enrol-door.md` | Public access — The enrol door | 4292 |
 | `references/manifest/public-access--reads-for-a-signed-in-guest.md` | Public access — Reads for a signed-in guest | 556 |
 | `references/manifest/public-access--withheld-columns.md` | Public access — Withheld columns | 2088 |
 | `references/manifest/public-access--limits-on-a-guest-s-change.md` | Public access — Limits on a guest's change | 1325 |
 | `references/manifest/public-access--codes-that-unlock-rows.md` | Public access — Codes that unlock rows | 1923 |
-| `references/manifest/public-access--pictures.md` | Public access — Pictures | 1198 |
+| `references/manifest/public-access--pictures.md` | Public access — Pictures | 1930 |
 | `references/manifest/public-access--guests-uploads.md` | Public access — Guests' uploads | 4599 |
 | `references/manifest/public-access--an-add-on-s-rows-read-through-a-person-s-own-row.md` | Public access — An add-on's rows, read through a person's own row | 2528 |
 | `references/manifest/public-access--assets.md` | Public access — Assets | 1606 |
-| `references/manifest/public-access--media.md` | Public access — Media | 4481 |
+| `references/manifest/public-access--media.md` | Public access — Media | 4573 |
 | `references/manifest/public-access--availability.md` | Public access — Availability | 1991 |
+| `references/manifest/public-access--limits-on-what-one-person-makes.md` | Public access — Limits on what one person makes | 1578 |
 | `references/manifest/public-access--limits-on-a-stranger-s-create.md` | Public access — Limits on a stranger's create | 4808 |
 | `references/manifest/public-access--publickeys.md` | Public access — publicKeys | 3463 |
 | `references/manifest/automations.md` | Automations | 7675 |
@@ -70,17 +75,12 @@
 | `references/manifest/automations--a-summary-for-each-person-2.md` | Automations — A summary for each person (part 2) | 1837 |
 | `references/manifest/automations--a-row-a-step-makes.md` | Automations — A row a step makes | 3179 |
 | `references/manifest/sample-data.md` | Sample data | 975 |
-| `references/manifest/sample-data--sample-members.md` | Sample data — Sample members | 1430 |
+| `references/manifest/sample-data--sample-members.md` | Sample data — Sample members | 1773 |
 | `references/manifest/sample-data--sample-people.md` | Sample data — Sample people | 5060 |
 | `references/manifest/sample-data--sample-people-2.md` | Sample data — Sample people (part 2) | 7569 |
 | `references/manifest/sample-data--sample-people-3.md` | Sample data — Sample people (part 3) | 1094 |
 | `references/manifest/seeds-and-widgets.md` | seeds and widgets | 2826 |
 | `references/manifest/a-self-made-app.md` | A self-made app | 669 |
 | `references/manifest/a-self-made-app--new-in-0-3-49.md` | A self-made app — New in 0.3.49 | 2847 |
-| `references/manifest/a-self-made-app--provenance.md` | A self-made app — `provenance` | 1338 |
-| `references/manifest/a-self-made-app--icon.md` | A self-made app — `icon` | 406 |
-| `references/manifest/a-self-made-app--remix.md` | A self-made app — `remix` | 1088 |
-| `references/manifest/a-self-made-app--a-page-s-envelope-and-its-views.md` | A self-made app — A page's envelope and its views | 1336 |
-| `references/manifest/a-self-made-app--a-table-s-real-name-and-schema.md` | A self-made app — A table's real name and schema | 1029 |
 
 More: `references/manifest/INDEX-3.md`

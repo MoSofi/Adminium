@@ -123,6 +123,8 @@ export interface ConvertContext {
   files: Map<string, Uint8Array>;
   /** The rows part says here what it carried, by table id. */
   carried: RowsCarried;
+  /** The oldest Adminium the file may ask for, where a part says something no word of the file does. */
+  floor?: string | undefined;
 }
 
 export type ConvertPart = (ctx: ConvertContext) => Promise<ManifestPart>;

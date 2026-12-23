@@ -3,10 +3,11 @@
  * WHICH ROWS A PERSON'S CALENDAR FEED MAY STILL SHOW: the ones they could read
  * in the app now. The feed finds its rows by the links the app names, and a
  * link stays when a membership ends or a fee is overdue. So once any list of
- * the feed's table on the app's customer key is open only to holders
- * (`holds`), a row is in the feed only while one of that table's lists would
- * show it to this person: their holds, the list's own filters, and the claim,
- * worked out by the code the public API answers with (`public-api/holds.ts`).
+ * the feed's table on the app's customer key is open only to holders (`holds`,
+ * its own or its parent's), a row is in the feed only while one of that
+ * table's lists would show it to this person: their holds, the list's own
+ * filters, and the claim, worked out by the code the public API answers with
+ * (`public-api/holds.ts`).
  *
  * A table no list of which asks `holds` is left as the app wrote it. A list
  * whose rows cannot be told from the person alone (read through a parent, by a
@@ -22,7 +23,8 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { claimPredicateFor, combinePredicates, type PublicSessionContext } from '../public-api/claim.js';
-import { holdingOf, type HoldsTarget } from '../public-api/holds.js';
+import { gatedReadOf } from '../public-api/gated-read.js';
+import { holdingOf } from '../public-api/holds.js';
 import { mandatoryAt } from '../public-api/relative-filters.js';
 import type { ResolvedKey } from '../public-api/resolve.js';
 import type { CompiledResource } from '../public-api/scope.js';
@@ -57,7 +59,7 @@ export async function feedGateOf(input: FeedGateInput): Promise<FeedGate> {
   // With no customer key left, nobody reads the app's rows: nor does a feed.
   if (key === null) return { kind: 'none' };
   // Asked of every list the key was made with: a part of the app switched off takes its lists away, never the gate.
-  if (![...key.scope.byRef.values()].some((one) => reads(one, rows.id) && one.holds !== undefined)) return { kind: 'open' };
+  if (![...key.scope.byRef.values()].some((one) => reads(one, rows.id) && (one.holds !== undefined || one.visibleWith?.holds === true))) return { kind: 'open' };
   const scope = (await withOpenDoors(input.meta, key)).scope;
   const identity = scope.claim === null || scope.claim === undefined ? undefined : scope.byRef.get(scope.claim.ref);
   if (identity?.claim?.column === undefined || identity.table !== input.people.id) return { kind: 'none' };
@@ -70,11 +72,6 @@ export async function feedGateOf(input: FeedGateInput): Promise<FeedGate> {
   const customerKey = rowKeyOf(input.people, input.person);
   const all = [...scope.byRef.values()];
   const at = (resource: CompiledResource, table: ResolvedTable) => mandatoryAt(resource.where, table, scope.timezone, new Date(now));
-  // A list held through another (`via`): the one it names, else the one held list of that table.
-  const target = (tableId: string, ref?: string): HoldsTarget | null => {
-    const found = ref === undefined ? all.filter((one) => reads(one, tableId) && one.holds !== undefined) : all.filter((one) => one.ref === ref && reads(one, tableId) && one.holds !== undefined);
-    return found.length === 1 ? { holds: found[0]!.holds!, where: at(found[0]!, view.table(tableId)) } : null;
-  };
   const shown: RecordFilter[] = [];
   for (const resource of all) {
     if (!reads(resource, rows.id) || unjudged(resource)) continue;
@@ -82,7 +79,7 @@ export async function feedGateOf(input: FeedGateInput): Promise<FeedGate> {
     if (!claim.reachable) continue;
     let held: RecordFilter | null = null;
     if (resource.holds !== undefined) {
-      const answer = await holdingOf(resource.holds, { meta: input.meta, db: input.db as never, view, dialect: input.dialect, connectionId: key.connectionId, appKey: key.managedBy, customerKey, rehearsing: false, now, timezone: scope.timezone, target });
+      const answer = await holdingOf(resource.holds, { meta: input.meta, db: input.db as never, view, dialect: input.dialect, connectionId: key.connectionId, appKey: key.managedBy, customerKey, rehearsing: false, now, timezone: scope.timezone, target: gatedReadOf(scope, view, now) });
       if (answer.kind === 'none') continue;
       held = answer.kind === 'only' ? answer.filter : null;
     }

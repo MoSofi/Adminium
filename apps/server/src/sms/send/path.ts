@@ -70,6 +70,8 @@ export interface TextPrepareInput {
   /** The template's language (`en_US` or `en-US`), so the opt-out line the text gets is in it too. US English when absent. */
   language?: string | null | undefined;
   values: Readonly<Record<string, string>>;
+  /** The status page's link of the row the text is about, for a kind the app names (`outbox/status-link.ts`). */
+  statusLink?: string | undefined;
   /** Columns the app declares as codes. */
   codeNames?: readonly string[] | undefined;
   /** The business's clock. */
@@ -180,7 +182,7 @@ export function createTextSendPath(deps: TextSendDeps): TextSendPath {
       return { action: 'skip', reason: refusal, ...(decision.phoneReason === undefined ? {} : { phoneReason: decision.phoneReason }) };
     }
 
-    const composed = composeText({ template: input.template, values: input.values, codeNames: input.codeNames, optOut: decision.optOut, country: decision.country, sender, business: input.business, language: input.language });
+    const composed = composeText({ template: input.template, values: input.values, statusLink: input.statusLink, codeNames: input.codeNames, optOut: decision.optOut, country: decision.country, sender, business: input.business, language: input.language });
     if (!composed.ok) return { action: 'skip', reason: composed.reason };
 
     const timing: TextTiming = input.textClass === 'marketing' ? 'marketing' : input.waiting === true ? 'waiting' : 'service';

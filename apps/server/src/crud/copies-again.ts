@@ -10,7 +10,8 @@
  * would follow the old owner. So each such copy is read again from the linked
  * row as it is now, held for share inside the undo's transaction (the order a
  * write to the row takes), and the formulas that read one are worked out
- * again. A copy that only fills a blank (`mode: 'default'`) holds what its
+ * again, and so is a date counted from one whose stamp follows it
+ * (`stamp.follows`). A copy that only fills a blank (`mode: 'default'`) holds what its
  * writer chose, and is put back as it was.
  */
 import type { Kysely } from 'kysely';
@@ -18,15 +19,18 @@ import type { Dialect } from '@adminium/engine';
 
 import type { SourceDatabase } from '../connections/manager.js';
 import type { TableRules } from './column-rules.js';
+import { followedMomentColumns, followedMoments, followedStamps } from './decide.js';
 import { evaluateAll, touchedFormulas } from './formulas.js';
+import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
+import { momentSettings } from './moments.js';
 import { sameValue } from './write-values.js';
 
 type Db = Kysely<SourceDatabase>;
 
 /** The values with every copy that always wins taken again from its linked row; the same object when nothing moved. */
-export async function copiesAgain(input: { db: Db; dialect: Dialect; rules: TableRules | null; values: Row; currency: () => Promise<string | null> }): Promise<Row> {
-  const { db, dialect, rules, values } = input;
+export async function copiesAgain(input: { db: Db; dialect: Dialect; rules: TableRules | null; table: ResolvedTable; values: Row; zone: () => Promise<string>; currency: () => Promise<string | null> }): Promise<Row> {
+  const { db, dialect, rules, table, values } = input;
   const copies = (rules?.copies ?? []).filter((copy) => copy.mode === 'always' && values[copy.via] !== null && values[copy.via] !== undefined);
   if (copies.length === 0) return values;
   const next: Row = {};
@@ -48,6 +52,8 @@ export async function copiesAgain(input: { db: Db; dialect: Dialect; rules: Tabl
     for (const copy of group) if (!sameValue(values[copy.column], parent[copy.from])) next[copy.column] = parent[copy.from] ?? null;
   }
   if (Object.keys(next).length === 0) return values;
+  Object.assign(next, followedStamps(rules, table, values, { ...values, ...next }, Object.keys(next)));
+  if (followedMomentColumns(rules, Object.keys(next)).length > 0) Object.assign(next, await followedMoments(rules, table, values, next, { db, zone: await input.zone(), settings: momentSettings(db) }));
   const formulas = touchedFormulas(rules?.formulas ?? [], Object.keys(next));
   if (formulas.length > 0) {
     const currency = formulas.some((formula) => formula.scale === 'currency') ? await input.currency() : null;

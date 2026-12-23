@@ -25,6 +25,7 @@ import { configureEmailRuntime, resetEmailRuntime } from '../src/email/send.js';
 import { cancelAtEnd, withdraw } from '../src/memberships/actions.js';
 import { endOfDay, laterEnd } from '../src/memberships/cancel-form.js';
 import { dueOf, runMembershipsDaily } from '../src/memberships/daily.js';
+import { noticeSum } from '../src/memberships/give-back.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
 import { settleMembership } from '../src/memberships/settle.js';
 import { startMembership, type SignupDeps, type StartRequest } from '../src/memberships/signup.js';
@@ -212,6 +213,18 @@ for (const engine of META_ENGINES) {
       // Back on, the member cancelled meanwhile is told now; the one made in 2026 never is.
       expect(await run()).toMatchObject({ notices: 1 });
       expect((await mails('membership-ending')).map((one) => one.to)).toEqual(['mia@example.com', 'noor@example.com']);
+    });
+
+    it('says what goes back to one who leaves by a notice', async () => {
+      const member = await paidLink();
+      const [paid] = (await repo().periodsOf(member.id)).filter((one) => one.state === 'paid');
+      const end = paid!.startsAt + 10 * DAY_MS;
+      await repo().move(member.id, member.version, { status: 'cancelling', cancelAtPeriodEnd: true, noticeEnd: end }, clock);
+      const back = await noticeSum(meta, await repo().periodsOf(member.id), end, 'UTC');
+      expect(Number(back)).toBeGreaterThan(15);
+      expect(await run()).toMatchObject({ notices: 1, failed: 0 });
+      const [notice] = await mails('membership-ending');
+      expect(notice!.text).toContain(`£${back!}`);
     });
 
     it('tells a member who withdrew at once that it ended', async () => {

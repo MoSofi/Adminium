@@ -103,6 +103,8 @@ export default {
       "duplicate": "Allerede tilføjet.",
       "form": "Nogle værdier blev afvist. Tjek de markerede felter.",
       "mentionUnknown": "En person, der nævnes her, logger ikke ind her. Skriv @, og vælg personen på listen.",
+      "cannotOpen": "Personen kan ikke åbne disse poster endnu. Det kræver en rolle, der åbner dem, og, hvis rollen kræver det, en ekstra faktor sat op på personens konto.",
+      "cannotOpenSecondFactor": "Personen har ikke sat sin ekstra faktor op, og rollen åbner intet uden den. Bed personen sætte den op under “Adgangskode og sessioner”, og gem så igen.",
       "tooManyMentions": "Der nævnes for mange personer her. Nævn færre.",
       "fileNotHere": "Filen kan ikke gemmes her. Upload den igen fra dette felt.",
       "fileType": "Denne filtype modtages ikke her.",
@@ -137,7 +139,11 @@ export default {
       "back": "Tilbage",
       "next": "Fortsæt"
     },
-    "unavailable": "Dette felt kan ikke vises: intet forbinder denne post med de rækker, det henviser til."
+    "unavailable": "Dette felt kan ikke vises: intet forbinder denne post med de rækker, det henviser til.",
+    "person": {
+      "people": "personer",
+      "none": "Ingen med det navn logger ind her. En inviteret person vises, når invitationen er accepteret."
+    }
   },
   "combobox": {
     "placeholder": "Vælg…",

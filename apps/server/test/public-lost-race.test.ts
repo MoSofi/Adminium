@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * A guest's write the engine gave up in a lock race (a deadlock, a lock wait
- * run out) is told as a moment's wait — 409 `PUBLIC_SLOT_BUSY` — on every
+ * run out), or cut off for its time, is told as a moment's wait — 409 `PUBLIC_SLOT_BUSY` — on every
  * door that writes one row or many: a create, a change, a batch. Never 400
  * `PUBLIC_WRITE_REFUSED`, which says the write itself was wrong. Nothing is
  * kept, and the same write a moment later goes through. On every engine.
@@ -66,7 +66,9 @@ async function setUp(s: ServedSource): Promise<string> {
 const insertNotes = /insert into (?:[`"]?\w+[`"]?\.)?[`"]?notes/i;
 
 for (const leg of SOURCE_LEGS) {
-  describe.skipIf(!leg.available)(`a guest write that lost a lock race [${leg.dialect}]`, () => {
+  // SQLite cuts no statement off for its time.
+  const ways = leg.dialect === 'sqlite' ? (['race'] as const) : (['race', 'time'] as const);
+  describe.skipIf(!leg.available).each(ways)(`a guest write that lost a lock race, or its time [${leg.dialect}, %s]`, (how) => {
     it('is a moment\'s wait on a create, a change and a batch — and goes through a moment later', async () => {
       served = await leg.serve(SPEC);
       const s = served;
@@ -80,7 +82,7 @@ for (const leg of SOURCE_LEGS) {
       ];
       for (const [door, statement, write] of doors) {
         const before = await s.query('SELECT id, body FROM notes ORDER BY id');
-        const restore = loseRaceAt(leg.dialect, statement);
+        const restore = loseRaceAt(leg.dialect, statement, how);
         const lost = await write();
         restore();
         expect(lost.statusCode, `${door}: ${lost.body}`).toBe(409);

@@ -97,5 +97,8 @@ export default {
       "clockTitle": "Nichts geht an {company}: Die Uhr dieses Servers geht falsch",
       "clockBody": "Die Uhren dieses Servers und seiner Datenbank gehen um mehr als zwei Minuten auseinander. Das Senden wartet, bis sie übereinstimmen, damit nichts doppelt gesendet wird."
     }
+  },
+  "dataKit": {
+    "partFailed": "Dieser Teil der Seite konnte nicht geladen werden. Laden Sie die Seite neu, um es erneut zu versuchen."
   }
 } as const;

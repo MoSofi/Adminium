@@ -60,7 +60,7 @@ import { outboundKey } from '../../documents/compose.js';
 import { peopleTablesOf } from '../../people/tables-of.js';
 import { NO_STEPS, inputLabel, linkTargetOf, personSource, personalInputs, stepName, stepRefusal, type InstalledStep } from '../add-on-steps.js';
 import { substitute, tokensFor, type TokenMap } from '../templating.js';
-import { assertWritable, createRow, nowValueFor, sourceOf } from './record-write.js';
+import { assertWritable, createRow, nowValueFor, sourceOf, zoneOf } from './record-write.js';
 import { ActionFailure, type ActionContext, type ActionResult } from './types.js';
 
 type StepAction = Extract<AutomationAction, { kind: 'add-on.step' }>;
@@ -258,7 +258,7 @@ async function resolveRecords(installed: InstalledStep, inputs: Record<string, s
 }
 
 /** The row the step writes, column by column, as the columns take their values. Nothing here is read for placeholders a second time. */
-function rowOf(installed: InstalledStep, table: ResolvedTable, inputs: Readonly<Record<string, string>>, people: Readonly<Record<string, PersonFields>>, ctx: ActionContext): Row {
+async function rowOf(installed: InstalledStep, table: ResolvedTable, inputs: Readonly<Record<string, string>>, people: Readonly<Record<string, PersonFields>>, ctx: ActionContext): Promise<Row> {
   const row: Row = {};
   for (const [name, value] of Object.entries(installed.step.writes.values)) {
     const column = table.columns.get(name);
@@ -274,7 +274,7 @@ function rowOf(installed: InstalledStep, table: ResolvedTable, inputs: Readonly<
       const field = people[value.person]?.[value.field];
       if (field !== null && field !== undefined) row[name] = normalizeWriteValue(column, field);
     } else if ('text' in value) row[name] = normalizeWriteValue(column, value.text);
-    else if (value.token === 'now') row[name] = nowValueFor(table, name, ctx.now);
+    else if (value.token === 'now') row[name] = nowValueFor(table, name, ctx.now, await zoneOf(ctx));
     else if (value.token === 'recordTable' || value.token === 'recordKey') {
       const source = sourceOf(ctx);
       row[name] = normalizeWriteValue(column, value.token === 'recordTable' ? installed.refOf(source.table.id) : pkLabel(source.table, source.record.pk as Row));
@@ -321,7 +321,7 @@ export async function runAddOnStepAction(action: StepAction, ctx: ActionContext)
   const inputs = filledInputs(action, step, table, ctx);
   await resolveRecords(step, inputs, ctx);
   const people = await peopleOf(action, step, ctx);
-  const row = rowOf(step, table, inputs, people, ctx);
+  const row = await rowOf(step, table, inputs, people, ctx);
   const secrets = secretsOf(personalOf(step, table), inputs, people);
   const created = await createRow(ctx, table, row).catch((error: unknown) => {
     if (error instanceof ActionFailure) throw new ActionFailure(withoutPersonal(error.message, new Set(Object.keys(secrets)), secrets));
@@ -340,7 +340,7 @@ export async function dryRunAddOnStepAction(action: StepAction, ctx: ActionConte
   const inputs = filledInputs(action, step, table, ctx);
   await resolveRecords(step, inputs, ctx);
   const people = await peopleOf(action, step, ctx);
-  rowOf(step, table, inputs, people, ctx);
+  await rowOf(step, table, inputs, people, ctx);
   const personal = personalOf(step, table);
   const pairs = step.step.inputs
     .filter((input) => inputs[input.key] !== undefined || people[input.key] !== undefined)

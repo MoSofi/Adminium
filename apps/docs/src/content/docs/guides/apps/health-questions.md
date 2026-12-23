@@ -71,6 +71,10 @@ await client.health.withdraw();
 
 A guardian names the child: `client.health.mine({ for: childKey })`.
 
+While the app asks nothing (no form is published, or Forms is not added), `form` and `kept` are both
+null and `may.why` is `not-asked`: draw nothing. Before Adminium 0.4.11 the same call was refused with
+`404` `PUBLIC_REF_NOT_FOUND`, which an app that supports older versions still reads as "nothing asked".
+
 A second yes, and "Still right", are said of the answers as they were read. Send back `kept.seen` with them. Answers given
 again in between refuse it with `409` `PUBLIC_HEALTH_REFUSED` and the reason `changed`: read them again, and ask again.
 

@@ -6,11 +6,11 @@
  * permission names the first paint carries (`reports.manage`, `audit.read`),
  * and one permission's own name in a group that stays guarded (`analytics.view`).
  */
-import { COMMON_DEFERRED_GROUPS } from '@adminium/i18n/resources';
+import { COMMON_DEFERRED_GROUPS, ERRORS_DEFERRED_GROUPS } from '@adminium/i18n/resources';
 import { describe, expect, it } from 'vitest';
 
 // @ts-expect-error -- a plain build script, no types of its own.
-import { DEFERRED_COMMON_KEY } from '../../scripts/entry-deferred-keys.mjs';
+import { DEFERRED_COMMON_KEY, DEFERRED_ERRORS_KEY } from '../../scripts/entry-deferred-keys.mjs';
 
 const pattern = DEFERRED_COMMON_KEY as RegExp;
 const PERMISSION_NAMES = new Set(['reports', 'audit', 'settings']);
@@ -32,5 +32,13 @@ describe('the entry gate’s deferred groups of common', () => {
     expect(pattern.test(`"common:analytics.view"`)).toBe(false);
     expect(pattern.test(`t('analytics.title', 'Analytics')`)).toBe(true);
     expect(pattern.test(`t('analytics.viewers')`)).toBe(true);
+  });
+});
+
+describe('the entry gate’s deferred groups of errors', () => {
+  it.each(ERRORS_DEFERRED_GROUPS)('catches a key of %s, and lets the namespace’s other words through', (group) => {
+    const errors = DEFERRED_ERRORS_KEY as RegExp;
+    expect(errors.test(`t('errors:${group}.expired', 'Words')`)).toBe(true);
+    expect(errors.test(`t('errors:CONFLICT', 'Words')`)).toBe(false);
   });
 });

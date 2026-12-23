@@ -24,7 +24,7 @@
  */
 import { addInterval, sameAmount } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, paymentAttemptsRepo, type EnqueueJobInput, type Membership, type MembershipPeriod, type PaymentAttempt } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipPeriod, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
@@ -32,13 +32,14 @@ import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } fro
 import { planOf, quantityTimes, type MembershipPlan } from './plans.js';
 import { entryOf, paidThroughOf } from './settle.js';
 import { servedOut } from './served.js';
+import { MEMBERSHIPS_PERIOD_PAID_JOB } from './settle-job.js';
 import { DAY_MS, RENEW_DAYS_DEFAULT } from './states.js';
+import { endTurnedAway, tellTurnedAway, turnsAway } from './turned-away.js';
 
-export const MEMBERSHIPS_PERIOD_PAID_JOB = 'memberships.period-paid';
 /** How long before the end a renewal is written, when the admin set nothing. */
 export { RENEW_DAYS_DEFAULT } from './states.js';
 
-export type LinkDeps = MirrorDeps & { now?: () => number };
+export type LinkDeps = MirrorDeps & { now?: () => number; /** An app's name as staff know it. */ appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined };
 
 /** A plan as the app's plans table holds it now, or null when its row does not read whole. */
 export async function readPlan(deps: LinkDeps, entry: MembershipEntry, membership: Pick<Membership, 'connectionId' | 'currency'>, key: string): Promise<MembershipPlan | null> {
@@ -197,6 +198,12 @@ export async function linkPeriodPaid(deps: LinkDeps, attemptId: string): Promise
   const found = await periodOfPayable(deps, attempt);
   if (found === null) return 'not-ours';
   if (attempt.subscription === true) return serviceChargeWritten(deps, found, attempt);
+  // A checkout opened while they were let in, paid after they were not: ended with its page closed, and what comes next finds the payment and gives it back (`turned-away.ts`, `give-back.ts`).
+  if (found.period.state === 'due' && (await turnsAway(deps, found.entry, found.membership, at, true))) {
+    await tellTurnedAway(deps, found.membership, true);
+    await endTurnedAway(deps, found.entry, found.membership, at);
+    return 'moved';
+  }
   return periodPaid(deps, found.entry, found.membership, found.period, attempt.id, at);
 }
 
@@ -263,12 +270,22 @@ async function periodOfPayable(deps: LinkDeps, attempt: PaymentAttempt): Promise
   return null;
 }
 
-const payloadSchema = z.object({ attemptId: z.string().min(1).max(64) }).strict();
-
-/** Queued when a payment is recorded; a payment that is not a membership period's finds nothing. */
-export function periodPaidJob(attempt: Pick<PaymentAttempt, 'id'>): EnqueueJobInput {
-  return { kind: MEMBERSHIPS_PERIOD_PAID_JOB, payload: { attemptId: attempt.id }, dedupeKey: `memberships-period-paid:${attempt.id}`, maxAttempts: 8 };
+/**
+ * Whether an attempt paid a row the job below moves to paid (a period, a
+ * pause), after the payment is recorded: such a row's balance may be a plain
+ * column no payment lowers.
+ */
+export async function movedByPeriodPaid(meta: MetaDb, attempt: Pick<PaymentAttempt, 'payable'>): Promise<boolean> {
+  const { kind, connectionId, tableName } = attempt.payable;
+  if (kind !== 'profile' || connectionId === null) return false;
+  for (const settings of await membershipsRepo(meta).settingsOfConnection(connectionId)) {
+    const entry = await entryOf(settings);
+    if (entry !== null && (entry.periods.table === tableName || entry.pauses?.table === tableName)) return true;
+  }
+  return false;
 }
+
+const payloadSchema = z.object({ attemptId: z.string().min(1).max(64) }).strict();
 
 /** `after`: what a payment is offered to next, with what came of it here: a pause's fee, a charge of a membership withdrawn from. */
 export function registerPeriodPaidJob(registry: JobRegistry, deps: LinkDeps, after: (attemptId: string, outcome: string) => Promise<string>): void {

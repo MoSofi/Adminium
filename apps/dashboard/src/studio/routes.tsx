@@ -10,6 +10,7 @@
  * - `/studio/settings` → workspace settings hub
  * - `/studio/privacy` → privacy notice, a person's data, how long things are kept
  * - `/studio/legal` → the legal texts each app's customers read, per install, and its business identity
+ * - `/studio/points` → what a lawyer or a tax adviser looks at, per app and add-on. LAZY like its siblings.
  * - `/studio/translations` → every package's words per language, a package's
  *   page (`/$scope`), its word editor (`/$scope/$tag`) and Export for Adminium
  *   (`/$scope/$tag/export`). LAZY, one chunk.
@@ -132,6 +133,11 @@ const TranslationsPlaceLazy = lazy(async () => {
 const LegalTextsPageLazy = lazy(async () => {
   const mod = await import('./legal/LegalTextsPage.js');
   return { default: mod.LegalTextsPage };
+});
+
+const PointsPageLazy = lazy(async () => {
+  const mod = await import('./points/PointsPage.js');
+  return { default: mod.PointsPage };
 });
 
 const StoragePageLazy = lazy(async () => {
@@ -362,6 +368,7 @@ function SettingsRouteComponent() {
           onOpenPrivacy={() => void navigate({ to: '/studio/privacy' })}
           onOpenRecords={() => void navigate({ to: '/studio/privacy/records' })}
           onOpenLegal={() => void navigate({ to: '/studio/legal' })}
+          onOpenPoints={() => void navigate({ to: '/studio/points' })}
         />
       </StudioBody>
     </StudioGuard>
@@ -570,6 +577,15 @@ function LegalTextsRouteComponent() {
   return (
     <StudioBody>
       <LegalTextsPageLazy />
+    </StudioBody>
+  );
+}
+
+/** Points to check: no `StudioGuard` either; its list holds only the installs this person may mark. */
+function PointsRouteComponent() {
+  return (
+    <StudioBody>
+      <PointsPageLazy />
     </StudioBody>
   );
 }
@@ -849,6 +865,12 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     component: LegalTextsRouteComponent,
   });
 
+  const pointsRoute = createRoute({
+    getParentRoute: () => parent,
+    path: '/studio/points',
+    component: PointsRouteComponent,
+  });
+
   const translationsRoute = createRoute({
     getParentRoute: () => parent,
     path: '/studio/translations',
@@ -910,6 +932,7 @@ export function studioRoutes(parent: AnyRoute): AnyRoute[] {
     privacyRoute,
     recordKeepingRoute,
     legalRoute,
+    pointsRoute,
     translationsRoute,
     translationsPackageRoute,
     translationsEditorRoute,

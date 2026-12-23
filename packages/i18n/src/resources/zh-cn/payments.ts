@@ -141,6 +141,8 @@ export default {
       "mode": "在 {provider} 以另一种模式付款，未被认可：{label}",
       "twice": "在 {provider} 付款了两次：{label}",
       "missing": "已记录的付款已不存在：{label}",
+      "refundOwed": "{label} 有 {amount} 待退还，且不会自动退款。请退款，或通过其他方式支付。",
+      "refundOwedTest": "{label} 的 {amount} 退款未能完成。这是一笔测试付款，无需退还任何款项。",
       "refundedThere": "已在 {provider} 控制台中退款：{label} 的 {amount}。已记录。"
     },
     "key": {
@@ -196,6 +198,7 @@ export default {
     },
     "autoRefund": {
       "title": "已自动退款",
+      "titleTest": "测试付款已自动退款",
       "body": "{label} 的 {amount}，在 {app} 中免费取消之后"
     },
     "memberships": {
@@ -208,6 +211,15 @@ export default {
       "selfDeleted": "付款人自行删除个人资料后仍在继续扣款的 {app} 会员资格：{n}。付款人已无法登录来取消。系统没有取消任何会员资格，也没有退款。请查看“付款 → 会员资格”，逐一取消，并退还此后扣取的款项。",
       "refundOwedTitle": "有一笔退款待支付",
       "refundOwed": "{app} 的一名会员已撤回合同，但支付服务未退还 {amount}。请在 {date} 前通过其他方式退还，例如银行转账。",
+      "refundOwedEnded": "{app} 的一个会员资格已结束并应退款，但支付服务没有退回 {amount}。请稍后在“付款”中再次退款，或以其他方式支付。",
+      "noticeOwed": "{app} 的一份会员资格已在通知期满后结束，但支付服务未退还其后时段的 {amount}。请在 {date} 前通过其他方式退还，例如银行转账。",
+      "noticeByHand": "{app} 的一份会员资格已在通知期满后结束。其后时段的 {amount} 是人工收取的：请在 {date} 前以同样方式退还。",
+      "refusedOwed": "{app} 不再接纳的一位用户支付了会员费，但支付服务未退还 {amount}。请在 {date} 前通过其他方式退还，例如银行转账。",
+      "turnedAwayTitle": "一份会员资格被拒绝",
+      "turnedAway": "{app} 不再接纳的一位用户支付了会员费。该会员资格未开通，所付款项会自动退还。",
+      "turnedAwayBefore": "{app} 的一份会员资格在首次付款前已停止，因为该会员不再被接纳。未收取任何费用。",
+      "noticeSumTitle": "已告知的退款金额有变",
+      "noticeSum": "{app} 的一位会员已提出取消，并被告知将于 {date} 退还 {before}。因其后有一笔退款，现为 {amount}。已通知该会员。",
       "pauseFeeOwed": "{app} 的一次暂停在开始前已取消，但支付服务未退还 {amount} 的费用。请通过其他方式退还，例如银行转账。",
       "pauseFeeByHand": "{app} 的一次暂停在开始前已取消。其 {amount} 的费用是人工收取的：请以同样方式退还。",
       "endedTalking": "一个会员资格已在此结束，但它在 {provider} 的订阅仍在发送消息。请确认 {provider} 已停止扣款。",
@@ -217,7 +229,8 @@ export default {
       "cancelFormSerious": "{name}（{address}）因重大理由取消了 {app} 的会员资格：“{reason}”。除非您接受该理由并提前终止，否则将于 {ends} 终止。请通过存档地址与会员核实，然后在“付款 → 会员资格”中作出决定：会员将通过邮件收到您的决定。",
       "cancelFormSeriousWaiting": "一项因重大理由终止 {app} 的请求正等待所有者决定。",
       "cancelLetterSerious": "一份因重大理由提交的 {app} 取消请求（通过信件或邮件收到）正在“付款 → 会员资格”中等待您的决定。"
-    }
+    },
+    "serviceSaid": "支付服务的答复：“{said}”"
   },
   "refund": {
     "step1": "第 1 步，共 2 步",
@@ -249,8 +262,11 @@ export default {
     "failed": "未能申请退款：{message}",
     "lost": "没有收到回复。请再次点击“退款”：这会请求同一笔退款，绝不会退第二次。",
     "refusal": {
-      "inApp": "请在此付款所属的应用中退款，它的退款记录保存在那里。"
-    }
+      "inApp": "请在此付款所属的应用中退款，它的退款记录保存在那里。",
+      "owedGiven": "这笔退款已经退过，或正在途中。没有更多欠款。",
+      "changed": "在此期间，这笔付款已有另一笔退款。继续退款前，请先查看剩余金额。"
+    },
+    "given": "已退款：{amount}，{day}"
   },
   "member": {
     "action": {
@@ -281,7 +297,8 @@ export default {
       "amount": "金额",
       "amountErr": "请输入大于零且不超过 {amount} 的金额。",
       "done": "会员资格已结束。",
-      "doneNoRefund": "会员资格已结束。退款未成功：请手动退还该周期的款项。",
+      "doneOwed": "会员资格已结束。应退还会员 {amount}：支付服务没有付出这笔退款。",
+      "doneNothingLeft": "会员资格已结束。没有再退款：已付的款项此前已退还。",
       "doneRefund": "会员资格已结束。{amount} 正在退回。",
       "keep": "保留会员资格",
       "nothingOnline": "当前周期没有在线付款，因此这里不会退款。",
@@ -344,10 +361,12 @@ export default {
       "notNow": "此会员资格目前无法执行此操作。请再看一下。",
       "notSupported": "此支付服务无法执行此操作。",
       "notUpgrade": "该方案不是升级。",
+      "needsMember": "该会员必须在支付服务处批准此更改。请让其在自己的会员页面上更改方案。",
       "plan": "该方案不存在。",
       "samePlan": "会员已在使用该方案。",
       "samePrice": "会员已在支付该价格。",
-      "serviceAway": "支付服务没有响应。没有任何更改。请稍后再试。"
+      "serviceAway": "支付服务没有响应。没有任何更改。请稍后再试。",
+      "serviceRefused": "支付服务拒绝了此操作，没有任何更改。其答复：“{reason}”"
     },
     "kind": {
       "difference": "升级差价",
@@ -537,6 +556,7 @@ export default {
     "offer": {
       "waiting": "已提供自 {date} 起的新价格 {amount}：会员尚未同意，在同意前保持 {previous}。",
       "accepted": "会员已于 {date} 同意新价格 {amount}。"
-    }
+    },
+    "serviceSaid": "支付服务的答复：“{reason}”"
   }
 } as const;

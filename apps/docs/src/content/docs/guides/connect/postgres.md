@@ -37,6 +37,27 @@ parameter out (the host and port go before the `?`), and save it again.
 In the wizard you can paste a full DSN or fill host / port / user / password /
 database and let Adminium compose it.
 
+### How long a save waits for another
+
+A save that needs a row somebody else is changing waits for it: ten seconds at most, less than the
+fifteen a statement may take. Then nothing is saved and the answer is `409`
+[`WRITE_CONFLICT`](/reference/errors/). A read of a table that is being changed waits as long, and
+answers `503` `READ_BUSY`.
+
+A wait you set yourself stays yours. Adminium asks the server once per source, and leaves alone what
+is set in the connection's address (`options=-c lock_timeout=…`), on the role, on the database or in
+the server's configuration:
+
+```sql
+ALTER ROLE adminium SET lock_timeout = '2s';
+```
+
+A `0` on the role or the database counts too: then a save waits until its fifteen seconds are over.
+A change is read when Adminium next opens the source, so restart it after one.
+
+Through a [pooled endpoint](#pooled-endpoints) none of this is sent, and the pooler's or the server's
+own settings count alone.
+
 ### Pooled endpoints
 
 Managed Postgres shows you a **pooled** connection string first — Neon's
@@ -44,8 +65,8 @@ Managed Postgres shows you a **pooled** connection string first — Neon's
 
 That is worth stating plainly because the mechanism underneath is not obvious.
 Adminium sets `statement_timeout` on every connection it opens to your
-database, plus `lock_timeout` and `idle_in_transaction_session_timeout` on the
-introspection connection, so neither a slow query nor a lock wait can sit on
+database, a `lock_timeout` beside it, and `idle_in_transaction_session_timeout` on
+the introspection connection, so neither a slow query nor a lock wait can sit on
 your database indefinitely. It sends them in the connection's startup packet, which costs no
 extra round trip — and a transaction-pooling endpoint refuses startup
 parameters outright:
@@ -73,7 +94,8 @@ above. **Reading rows does not.** That connection speaks Postgres' extended
 query protocol, one statement per message, so there is nowhere to carry a
 prelude — and every alternative would set the timeout on a backend the pooler
 then hands to somebody else. So on a pooled endpoint your row queries run
-without a server-side `statement_timeout`; on a direct one they get it.
+without a server-side `statement_timeout` or `lock_timeout`; on a direct one
+they get both.
 
 Direct also saves a proxy hop on every query and the one discarded connection at
 startup, and Adminium's own pooling already caps concurrent connections per

@@ -2,6 +2,24 @@
 
 # Manifest spec: Whose a row is
 
+`reach` is `own`, `team` or `all`; `unowned: true` adds the rows nobody belongs to (a row linked to a
+colleague who has no account yet is that colleague's, not nobody's); `while`
+(`{ "column", "in": [...] }`) holds the reach to rows whose column has one of those values now,
+and `all` is written only with a `while`. An action left out reaches every row. The table must
+declare `belongs`. A manifest is refused when a role holds a limit on a table of which another
+table keeps a stored total (a [`rollup`](https://docs.adminium.dev/reference/manifest/#column-rules)), unless that table is reached `via` the
+very link the total adds up by.
+
+`by` narrows a reach of `own` or `team` to the rows a staff column of the table names the person
+in (with `team`, somebody they lead). It is for a table reached through a parent, where everybody
+on the parent reads every row and each changes only their own:
+
+```json
+"limits": { "notes": { "rows": {
+  "read":   { "reach": "own" },
+  "update": { "reach": "own", "by": "author_id" } } } }
+```
+
 A rep reads every note of the deals they reach, and changes the ones `author_id` names them in.
 The column must be a staff column (`rules.staff`).
 
@@ -96,17 +114,3 @@ reach holds on: a row it leaves out is not there to the person for that action (
 row hung under a parent is judged by the parent with the listing narrowed too (`403`, reason
 `parent-not-theirs`). The role editor keeps it through a save and says it in words. Needs Adminium
 0.4.0-rc.16 (`rows.listedWhile`). See [Quizzes](https://docs.adminium.dev/guides/apps/quizzes/#grading-a-listing-that-says-who-grades).
-
-An action may name **several reaches**, as a list of one to four: any one of them is enough, and
-each is its own whole test (its `while`, `unowned` and `by` hold for it alone), as two roles'
-reaches are. An account manager reads every won deal, and an open one only while he is listed on
-it:
-
-```json
-"limits": { "deals": { "rows": { "read": [
-  { "reach": "all", "while": { "column": "state", "in": ["won"] } },
-  { "reach": "own" } ] } } }
-```
-
-No reach of the list is written twice, and the checks above hold for each. A private table's
-reach stays `{ "reach": "own" }` alone. A list needs Adminium 0.3.28.

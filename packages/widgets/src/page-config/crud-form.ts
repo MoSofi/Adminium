@@ -411,6 +411,8 @@ export interface FormColumnShape {
   derived?: unknown;
   /** A `json` column or a Postgres array: a list of strings. */
   list?: boolean | undefined;
+  /** The column holds the id of a person who signs in here. */
+  person?: boolean | undefined;
 }
 
 /** Enum arity at or below which a REQUIRED choice renders as a segmented tray. */
@@ -439,7 +441,7 @@ function hasChoices(column: FormColumnShape): boolean {
  */
 export function controlFor(column: FormColumnShape): FormControl {
   if (column.readOnly === true) return 'readonly';
-  if (column.fk !== undefined && column.fk !== null) return 'reference';
+  if ((column.fk !== undefined && column.fk !== null) || column.person === true) return 'reference';
   if (column.file !== undefined && column.file !== null) return isPictureBlock(column.file) ? 'picture' : 'attachments';
   if (column.list === true) return 'chips';
   if (hasChoices(column)) {
@@ -509,6 +511,8 @@ export function controlFor(column: FormColumnShape): FormControl {
 export function legalControls(column: FormColumnShape): FormControl[] {
   if (column.readOnly === true) return ['readonly'];
   if (column.fk !== undefined && column.fk !== null) return ['reference', 'choice-cards', 'select'];
+  // A person: picked by name, or typed as the id a page's own script knows.
+  if (column.person === true) return ['reference', 'text', 'mono'];
   if (column.file !== undefined && column.file !== null) return isPictureBlock(column.file) ? ['picture', 'attachments', 'image', 'avatar'] : ['attachments', 'image', 'avatar'];
   if (column.list === true) return ['chips', 'check-row'];
 

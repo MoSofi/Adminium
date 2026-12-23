@@ -81,6 +81,19 @@ export function reachOfRequest(meta: MetaDb, request: FastifyRequest, connection
 }
 
 /**
+ * Whether this request's caller reads a table, and every row of it: what a
+ * figure worked out over all of its rows (what is left of a stock item, how
+ * many codes there are) is told to. Somebody held to some of the rows may
+ * read the table, and never what the others add up to.
+ */
+export function wholeTableReader(meta: MetaDb | null | undefined, request: FastifyRequest): (connectionId: string, table: string) => Promise<boolean> {
+  return async (connectionId, table) => {
+    if (typeof request.can !== 'function' || !(await request.can(`table:${connectionId}:${table}:read`))) return false;
+    return meta === null || meta === undefined ? true : requestReadsWhole(meta, request, connectionId, table);
+  };
+}
+
+/**
  * Whether nothing limits which rows of a table this request's caller reaches
  * for `action`. `table` is the table's id, or the name a stored record kept
  * of it. Somebody nothing could limit is never asked about the table at all:

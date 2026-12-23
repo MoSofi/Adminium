@@ -23,6 +23,7 @@ import { installsOf, resolveInstall, selectorOf } from '../installs/resolve.js';
 import { fetchVisible, type RowLimitContext } from '../crud/row-limit.js';
 import { rowTestOf } from '../crud/row-limit-context.js';
 import { rowsForRequest } from '../crud/row-reach-request.js';
+import { hasAddressForm } from '../security/linear-text.js';
 import { addOnManifestSchema, lookUpOf, type LookUp, type LookUpKind, type Manifest } from '@adminium/manifest';
 import { appTablesRepo, realTableOf, type MetaDb } from '@adminium/meta';
 import { tableOfReal } from '../installs/table-id.js';
@@ -65,8 +66,6 @@ export type LookUpAnswer =
 
 const NOT_FOUND: LookUpAnswer = { found: false };
 const HISTORY_ROWS = 50;
-/** An address as one is kept: something, an at, a host with a dot. */
-const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface Reader {
   db: Kysely<SourceDatabase>;
@@ -171,7 +170,7 @@ async function byAddress(reader: Reader, lookUp: LookUp, typed: string): Promise
   const address = lookUp.address!;
   const wanted = typed.toLowerCase();
   const table = reader.tableOf(address.table);
-  if (!ADDRESS.test(wanted) || table === null || table.primaryKey.length !== 1 || !(await reader.mayRead(table))) return NOT_FOUND;
+  if (!hasAddressForm(wanted) || table === null || table.primaryKey.length !== 1 || !(await reader.mayRead(table))) return NOT_FOUND;
   // A column the caller's role does not read is not theirs to search by either, as a list's filter on it is refused.
   const searched = reader.readView.table(table.id).columns.get(address.column);
   if (searched === undefined || searched.unreadable === true) return NOT_FOUND;

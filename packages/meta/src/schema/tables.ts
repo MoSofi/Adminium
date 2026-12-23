@@ -2027,6 +2027,21 @@ export interface AdminiumTimetableRunsTable {
   changedAt: Ts;
 }
 
+/** A point to check of an install (its manifest's `points`), marked as checked at a rev (wave 0245). */
+export interface AdminiumPointMarksTable {
+  /** The install (`adminium_manifests.id`). */
+  manifestId: Id;
+  point: string;
+  rev: number;
+  /** Who looked at it, as typed. */
+  checkedBy: string;
+  /** The day they did, `YYYY-MM-DD`. */
+  checkedOn: string;
+  note: string | null;
+  markedAt: Ts;
+  markedBy: Id | null;
+}
+
 /** One line from this install to one place outside (wave 0280). */
 export interface AdminiumOutsideChannelsTable {
   id: Id;
@@ -2785,7 +2800,9 @@ export interface AdminiumMembershipsTable {
   cancelReceivedAt: ColumnType<number | null, number | null | undefined, number | null>;
   /** When it starts (wave 0241), where that is not when it was made; null otherwise. */
   startsAt: ColumnType<number | null, number | null | undefined, number | null>;
-  /** Ended by a withdrawal (wave 0244): `contract`, `renewal`, or null. */
+  /** The day a notice ends it (wave 0270), before what is paid for does; null for every other cancel. */
+  noticeEnd: ColumnType<number | null, number | null | undefined, number | null>;
+  /** Ended by a withdrawal (wave 0244), or by a notice (wave 0270): `contract`, `renewal`, `notice`, or null. */
   withdrawal: ColumnType<string | null, string | null | undefined, string | null>;
   /** The day a member's own pause ends (wave 0242); null for one staff made. */
   pauseUntil: ColumnType<number | null, number | null | undefined, number | null>;
@@ -3134,6 +3151,27 @@ export interface AdminiumCalendarFeedsTable {
   nonce: string;
   changedAt: Ts;
   changedBy: string | null;
+}
+
+/** The live link of a row's status page (0260): the hash it is found by, and the link sealed to this server's key. */
+export interface AdminiumStatusLinksTable {
+  installId: Id;
+  page: string;
+  rowKey: string;
+  connectionId: Id;
+  tableName: string;
+  personKey: string | null;
+  tokenHash: string;
+  sealed: string;
+  createdAt: Ts;
+  createdBy: string | null;
+}
+
+/** Which member of staff was last handed which status link, and when (0260). */
+export interface AdminiumStatusLinkCopiesTable {
+  tokenHash: string;
+  userId: string;
+  copiedAt: Ts;
 }
 
 // waves 0125–0128 — SMS: the account, text consent, inbound events, deliveries
@@ -4246,6 +4284,7 @@ export interface MetaDB {
   adminium_video_assets: AdminiumVideoAssetsTable;
   adminium_video_providers: AdminiumVideoProvidersTable;
   adminium_timetable_runs: AdminiumTimetableRunsTable;
+  adminium_point_marks: AdminiumPointMarksTable;
   adminium_outside_channels: AdminiumOutsideChannelsTable;
   adminium_outside_sends: AdminiumOutsideSendsTable;
   adminium_outside_parts: AdminiumOutsidePartsTable;
@@ -4340,6 +4379,8 @@ export interface MetaDB {
   adminium_shipping_parcels: AdminiumShippingParcelsTable;
   adminium_shipping_track_events: AdminiumShippingTrackEventsTable;
   adminium_calendar_feeds: AdminiumCalendarFeedsTable;
+  adminium_status_links: AdminiumStatusLinksTable;
+  adminium_status_link_copies: AdminiumStatusLinkCopiesTable;
   adminium_sms_accounts: AdminiumSmsAccountsTable;
   adminium_text_stop_list: AdminiumTextStopListTable;
   adminium_text_consent_log: AdminiumTextConsentLogTable;
@@ -4508,6 +4549,8 @@ export const META_TABLE_NAMES = [
   'adminium_shipping_parcels',
   'adminium_shipping_track_events',
   'adminium_calendar_feeds',
+  'adminium_status_links',
+  'adminium_status_link_copies',
   'adminium_sms_accounts',
   'adminium_text_stop_list',
   'adminium_text_consent_log',
@@ -4555,6 +4598,7 @@ export const META_TABLE_NAMES = [
   'adminium_video_assets',
   'adminium_video_providers',
   'adminium_timetable_runs',
+  'adminium_point_marks',
   'adminium_outside_channels',
   'adminium_outside_sends',
   'adminium_outside_parts',

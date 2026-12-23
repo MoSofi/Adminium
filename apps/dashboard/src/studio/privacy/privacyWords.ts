@@ -85,6 +85,8 @@ export function goesWords(item: GoesItem): string {
       return t('studio:privacy.erase.goes.special', '{count, plural, one {# record kept apart, with its file} other {# records kept apart, with their files}}: health answers, proofs', { count });
     case 'surface-invites':
       return t('studio:privacy.erase.goes.surfaceInvites', '{count, plural, one {# invitation to a customer surface} other {# invitations to customer surfaces}}', { count });
+    case 'status-links':
+      return t('studio:privacy.erase.goes.statusLinks', '{count, plural, one {# private link to a status page} other {# private links to status pages}}', { count });
     case 'text-records':
       return t('studio:privacy.erase.goes.textRecords', '{count, plural, one {# text message record} other {# text message records}}', { count });
     case 'received-mail':

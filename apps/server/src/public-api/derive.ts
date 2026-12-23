@@ -20,6 +20,7 @@ import type { PublicEndpoint } from '@adminium/meta';
 
 import type { SnapshotView } from '../crud/identifiers.js';
 import { plainTextLoosened } from './anonymous-caps.js';
+import { personLoosened } from './person-caps.js';
 import {
   canonicalMethods,
   parseDefinition,
@@ -355,6 +356,8 @@ function treeLoosened(before: PublicScopeResource, after: PublicScopeResource): 
   if (before.sessionOnly === true && after.sessionOnly !== true) return true;
   // Held to another column, or to none: other people's rows.
   if (before.heldBy !== undefined && before.heldBy !== after.heldBy) return true;
+  // Rows it may not see, named again.
+  if (before.namesShown === true && after.namesShown !== true) return true;
   // A row that waited for its day shown sooner.
   if (before.heldFrom !== undefined && before.heldFrom !== after.heldFrom) return true;
   return (after.forget?.columns ?? []).some((c) => !(before.forget?.columns ?? []).includes(c));
@@ -392,7 +395,7 @@ export function wideningOf(before: unknown, after: PublicScopeDocument): Widenin
     const wordsChanged = prior !== undefined && r.words !== undefined && JSON.stringify(prior.words) !== JSON.stringify(r.words);
     const rows =
       prior !== undefined &&
-      ([...oldWhere].some((w) => !newWhere.has(w)) || [...writeLimits(prior)].some((l) => !limits.has(l)) || capsLoosened(prior.anonymous, r.anonymous) || parentChanged || unlockChanged || uploadsGrew || wordsChanged || treeLoosened(prior, r));
+      ([...oldWhere].some((w) => !newWhere.has(w)) || [...writeLimits(prior)].some((l) => !limits.has(l)) || capsLoosened(prior.anonymous, r.anonymous) || personLoosened(prior.perPerson, r.perPerson) || parentChanged || unlockChanged || uploadsGrew || wordsChanged || treeLoosened(prior, r));
     if (methods.length > 0 || columns.length > 0 || rows) out.push({ ref: r.ref, methods, columns, rows });
   }
   return out;

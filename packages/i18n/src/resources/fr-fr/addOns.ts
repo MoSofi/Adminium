@@ -97,5 +97,8 @@ export default {
       "clockTitle": "Rien ne part vers {company} : l’horloge de ce serveur est fausse",
       "clockBody": "Les horloges de ce serveur et de sa base de données diffèrent de plus de deux minutes. L’envoi attend qu’elles concordent, pour que rien ne soit envoyé deux fois."
     }
+  },
+  "dataKit": {
+    "partFailed": "Cette partie de la page n’a pas pu être chargée. Rechargez la page pour réessayer."
   }
 } as const;

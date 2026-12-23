@@ -10,7 +10,7 @@ import { isSystemStateId, type SystemStateId } from '../app/query.js';
 import { t } from '../i18n/t.js';
 import { PageActions } from '../shell/PageActionsProvider.js';
 import { useDocumentPageTitle } from '../shell/documentTitle.js';
-import { NotFoundPage } from './NotFoundPage.js';
+import { NotFound } from './NotFound.js';
 import { StateHero } from './StateHero.js';
 import { SYSTEM_STATES } from './stateMap.js';
 
@@ -47,8 +47,8 @@ export function SystemStateScreen(props: StatePageProps) {
 export function StatePage({ stateId, requestId, fullPage = true, onRetry }: StatePageProps) {
   const navigate = useNavigate();
 
-  if (!isSystemStateId(stateId)) return <NotFoundPage />;
-  if (stateId === 'not-found') return <NotFoundPage requestId={requestId ?? null} />;
+  if (!isSystemStateId(stateId)) return <NotFound />;
+  if (stateId === 'not-found') return <NotFound requestId={requestId ?? null} />;
   const spec = SYSTEM_STATES[stateId];
 
   const retry = onRetry ?? (() => window.location.reload());
