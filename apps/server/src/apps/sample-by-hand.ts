@@ -76,10 +76,11 @@ export async function typedWhileRehearsing(meta: MetaDb, connectionId: string, m
     typed.set(one.seq, one);
   }
   for (const seq of accounts) rehearsed.delete(nameOf(typed.get(seq)!));
-  // A line on an order that goes, goes with it; and what names that line, in turn. So does the address a customer gave for it.
+  // A line on an order that goes, goes with it; and what names that line, in turn. So does the address a customer gave for it:
+  // named by the thing tried itself. A message queued about a real account's post, or an answer to it, names it and takes nothing along.
   for (let found = true; found; ) {
     found = false;
-    const named = new Set([...rehearsed.values()].flatMap((one) => linksOf(one).map(({ to }) => to)));
+    const named = new Set([...rehearsed.values()].filter(isTrial).flatMap((one) => linksOf(one).map(({ to }) => to)));
     for (const [seq, one] of typed) {
       const names = linksOf(one).some(({ person, to }) => !person && rehearsed.has(to));
       const part = names || (madeOf.get(seq) ?? []).some((parent) => rehearsed.has(parent)) || (accounts.has(seq) && named.has(nameOf(one)));

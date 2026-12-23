@@ -258,18 +258,21 @@ describe.each(LEGS)('what an owner types while they rehearse — %s', (dialect, 
     // Somebody with a real account wrote in the same browser: one thing by itself, one in the trial's own post, and one order.
     await atTheDoor('posts', { name: 'My first week', member_id: real });
     await atTheDoor('posts', { name: 'An answer', member_id: real, answers_id: hello });
+    // …which the person trying it out answered: that names the real account's post, and takes it nowhere.
+    const theirs = await atTheDoor('posts', { name: 'A question', member_id: real });
+    await atTheDoor('posts', { name: 'Trying to answer', member_id: me, answers_id: theirs });
     const depot = await atTheDoor('addresses', { name: 'Depot 9', member_id: real });
     await atTheDoor('orders', { number: 'T-2', member_id: real, address_id: depot, total: '9.00', balance: '9.00' });
     await s!.jobs();
     await rehearse(false);
 
     const listed = await plan();
-    expect(listed.changed.map((row) => row.title).sort()).toEqual(['Ada', 'My first week', 'Welcome']);
+    expect(listed.changed.map((row) => row.title).sort()).toEqual(['A question', 'Ada', 'My first week', 'Welcome']);
     // The team's entry keeps the person it names, so they are not said to go.
-    expect(listed.tried.map((row) => row.title).sort()).toEqual(['An answer', 'Depot 9', 'Mill lane 4', 'T-1', 'T-2', 'Trying to write']);
+    expect(listed.tried.map((row) => row.title).sort()).toEqual(['An answer', 'Depot 9', 'Mill lane 4', 'T-1', 'T-2', 'Trying to answer', 'Trying to write']);
     await remove();
     expect(await names('team')).toEqual(['Ada']);
-    expect((await names('posts')).sort()).toEqual(['My first week', 'Welcome']);
+    expect((await names('posts')).sort()).toEqual(['A question', 'My first week', 'Welcome']);
     expect((await names('members')).sort()).toEqual(['Ada, trying', 'Nina, a member']);
     expect(await names('orders', 'number')).toEqual([]);
     expect(await names('addresses')).toEqual([]);
