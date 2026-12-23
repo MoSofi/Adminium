@@ -53917,7 +53917,7 @@
   },
   "studio.sampleData.changedList": {
     "status": "mt",
-    "srcHash": "61e3dcd57c32"
+    "srcHash": "98bc9c491d14"
   },
   "studio.sampleData.close": {
     "status": "mt",
@@ -54034,6 +54034,10 @@
   "studio.saveApp.about.icon": {
     "status": "mt",
     "srcHash": "716f63b96e0c"
+  },
+  "studio.sampleData.tried": {
+    "status": "mt",
+    "srcHash": "44bd02499f14"
   },
   "studio.saveApp.about.key": {
     "status": "mt",

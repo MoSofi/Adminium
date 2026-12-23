@@ -67,6 +67,7 @@ beforeEach(async () => {
   removePlan = {
     tables: [{ ref: 'menu_items', count: 25 }, { ref: 'tickets', count: 6 }],
     kept: [{ ref: 'menu_items', label: 'item:latte', title: 'Latte', usedBy: 3 }],
+    tried: [{ ref: 'tickets', title: 'Table 4' }, { ref: 'tickets', title: 'Table 5' }],
     changed: [{ ref: 'menu_items', label: 'item:tea', title: 'Green tea', columns: ['name'] }],
     total: 31,
   };
@@ -447,7 +448,8 @@ describe('the app’s sample data', () => {
     expect(within(removes).getByText('pos_tickets')).toBeTruthy();
     const kept = within(dialog).getByTestId('sample-remove-kept');
     expect(kept.textContent).toContain('Latte — used by 3 of your own records');
-    expect(within(dialog).getByText(/1 sample record you edited: Green tea\./)).toBeTruthy();
+    expect(within(dialog).getByText(/1 record that was changed, or added while payments were tried out: Green tea\./)).toBeTruthy();
+    expect(within(dialog).getByTestId('sample-remove-tried').textContent).toBe('2 of them were made trying out payments: Table 4 and Table 5.');
     const keep = within(dialog).getByRole('checkbox');
     expect(keep.getAttribute('aria-checked')).toBe('true');
     await userEvent.click(keep);

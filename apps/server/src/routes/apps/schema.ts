@@ -1617,6 +1617,8 @@ export const sampleRemovePlanReply = z.object({
   changed: z.array(
     z.object({ ref: z.string(), label: z.string().nullable(), title: z.string().nullable(), columns: z.array(z.string()) }),
   ),
+  /** The records that go because they were made trying the app's payments out, by name (the first hundred). */
+  tried: z.array(z.object({ ref: z.string(), title: z.string() })),
   total: z.number(),
   /** Adminium is still writing rows of this sample: what would be kept, and what was changed, cannot be told yet, so none is listed. */
   moving: z.boolean(),
