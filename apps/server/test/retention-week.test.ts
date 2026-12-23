@@ -523,7 +523,10 @@ for (const [dialect, reachable] of LEGS) {
     it('goes on the next night with what was said when a night ends half way through it', async () => {
       await add('sales', 600, OLD);
       await night(0, {}, 'sales');
-      const [first, second] = [(await night(7, { forMs: 40 }, 'sales'))['sales']!.count, (await night(8, {}, 'sales'))['sales']!.count];
+      const first = (await night(7, { forMs: 0 }, 'sales'))['sales']!.count;
+      // What was said of a row goes with it, and not only once a night came to the end.
+      expect(await s.meta.db.selectFrom('adminium_records_said').select('id').execute()).toHaveLength(600 - first);
+      const second = (await night(8, {}, 'sales'))['sales']!.count;
       expect([first + second, await count('sales'), await notices()]).toEqual([600, 0, 1]);
       expect(await s.meta.db.selectFrom('adminium_records_said').select('id').execute()).toEqual([]);
     }, 120_000);
