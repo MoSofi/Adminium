@@ -2354,6 +2354,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * would be two chances to forget a step.
    */
   let rebuildAddOnRuntime: () => Promise<void> = () => Promise.resolve();
+  let oldReceipts: ReturnType<typeof createOldReceiptLooks> | undefined;
   // What installs an add-on "like an app": the app install service, once it exists.
   let installCore: InstallCore | null = null;
 
@@ -3428,10 +3429,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   answerWatch.current = createAnswerWatch(answerDeps);
   app.decorate('answers', answerWatch.current);
   // Receipts of rows gone since, from before they were set aside as the rows went: looked for once after each start.
-  const lookForOldOnes = createOldReceiptLooks(answerDeps);
-  jobs.scheduler.registerSchedule('old-receipts', AUTOMATION_POLL_CRON, async () => {
-    await lookForOldOnes();
-  });
+  oldReceipts = createOldReceiptLooks(answerDeps);
+  jobs.scheduler.registerSchedule('old-receipts', AUTOMATION_POLL_CRON, () => oldReceipts!.turn());
   const checkAnswers = createAnswerChecks(answerDeps);
   jobs.scheduler.registerSchedule('answers-check', AUTOMATION_POLL_CRON, async () => {
     await checkAnswers();
@@ -6566,6 +6565,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   rebuildAddOnRuntime = async () => {
     // An add-on was installed, updated, switched or removed here: what is installed is read again at the next write.
     addOnInstalls.changed();
+    // …and what still names tables dropped while it was away is looked for once more.
+    oldReceipts?.again();
     const repo = manifestsRepo(meta, addOnCredentialCryptoFromSecret(env.ADMINIUM_SECRET));
     // Only an add-on whose install finished is loaded: one still `installing`, or being changed, answers nothing.
     const installedAddOns = (await repo.list('add-on')).filter((entry) => isLoadable(entry.row.status));

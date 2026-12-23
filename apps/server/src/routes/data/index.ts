@@ -1381,7 +1381,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const written = await (async () => {
           try {
             const made = await insertRow(db, ctx.dialect, child.child, prepared.values);
-            await writes.startsNew({ ...target, db }, [made]);
+            await writes.startsNew({ ...target, db }, [prepared.values], [made]);
             return made;
           } catch (error) {
             return mapDbError(error, child.child);
@@ -1968,7 +1968,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const held = (await undoRoles?.(requestWriteContext(request, 'dashboard').actor ?? null)) ?? new Set<string>();
         if (held !== 'any' && !backRoles.some((role) => held.has(role))) return null;
       }
+      const named = action === 'delete' ? await writes.namedBy(ctx.target, before) : [];
       const { token } = undoStore.issue({
+        ...(named.length === 0 ? {} : { named }),
         ...(moveBack === null ? {} : { moveBack }),
         auditId: null,
         userId,
@@ -2567,6 +2569,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             restored.push(pkLabel(table, pkOf(before)));
             written.push({ pk: pkOf(before), before: null, record: null });
           }
+          await writes.namedAgain({ ...target, db: tdb }, entry.before, entry.named ?? []);
           return { restored, written, moved };
         }
         if (entry.action === 'update') {
@@ -3880,7 +3883,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               try {
                 // A copy that follows its parent, read again from the parent as held.
                 made = await insertRow(tdb, ctx.dialect, ctx.table, await writes.followed({ ...ctx.target, db: tdb }, tdb, row.values));
-                await writes.startsNew({ ...ctx.target, db: tdb }, [made]);
+                await writes.startsNew({ ...ctx.target, db: tdb }, [row.values], [made]);
               } catch (error) {
                 return mapDbError(error, ctx.table);
               }
@@ -4079,7 +4082,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           const row = await (async () => {
             try {
               const made = await insertRow(tdb, ctx.dialect, ctx.table, prepared.values);
-              await writes.startsNew({ ...ctx.target, db: tdb }, [made]);
+              await writes.startsNew({ ...ctx.target, db: tdb }, [prepared.values], [made]);
               return made;
             } catch (error) {
               return mapDbError(error, ctx.table);

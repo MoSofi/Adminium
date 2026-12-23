@@ -2696,7 +2696,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         // Everything that could refuse the drop is asked first; then the steps, in order (`apps/removal.ts`).
         const settingsManage = await canOf(request)(PERMISSIONS.settingsManage);
         await service.removals.checkDrop(plan, { dropTables, superAdmin, settingsManage });
-        const { rulesRemoved, emailsRemoved, dropped, kept, instanceRestored } = await service.removals.remove(plan, { dropTables, superAdmin, settingsManage, createdBy: userId });
+        const { rulesRemoved, emailsRemoved, dropped, setAside, kept, instanceRestored } = await service.removals.remove(plan, { dropTables, superAdmin, settingsManage, createdBy: userId });
         // Its own settings go with it (the row's cascade too); a reinstall starts from the manifest's defaults.
         await addOnSettingsRepo(deps.meta).clearForInstall(row.row.id);
         // Its carrier choice, Ship from address and quotes: no foreign key takes them (0107).
@@ -2782,6 +2782,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             removed,
             kept: keptSummary,
             dropped,
+            // What add-ons knew of the dropped rows was set aside with them: no later look has to (`ledgers/old-receipts.ts`).
+            ...(setAside ? { setAside } : {}),
             // The ids a cascade took, so the log can say exactly what went.
             ...(plan.roles.length === 0
               ? {}

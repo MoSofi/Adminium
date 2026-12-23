@@ -81,7 +81,8 @@ import type { SampleWrite } from '../apps/sample-ledger.js';
 import { createLedgerWriter, type PostedOutcome, type TreeRowIn, type UsesFor } from './ledger-write.js';
 import type { CustomerKeyOf } from '../public-api/customer-key.js';
 import { couldBeKey, inertLinkWritten, softLinkIssues } from './soft-links.js';
-import { setAsideForNew } from '../ledgers/old-receipts.js';
+import { linksBack, linksNaming, type Named } from '../ledgers/old-links.js';
+import { madeKeys, setAsideForNew } from '../ledgers/old-receipts.js';
 import type { LedgerRuntime } from '../ledgers/registry.js';
 import type { FastifyRequest } from 'fastify';
 import { sql, type DeleteQueryBuilder, type DeleteResult, type Kysely, type UpdateQueryBuilder, type UpdateResult } from 'kysely';
@@ -2048,10 +2049,20 @@ export interface RecordWriteService {
   /**
    * Rows a path has just inserted itself, in the same transaction and before
    * anything else is done with them: what named their keys before is set
-   * aside. Every path that makes new rows without {@link create} calls it;
-   * one that puts a row back does not.
+   * aside. `values` as they were written, `stored` as they (or their keys)
+   * were read back: a row that brought its own key keeps the add-ons' rows
+   * that name it. Every path that makes new rows without {@link create} calls
+   * it; one that puts a row back does not.
    */
-  startsNew(target: WriteTarget, rows: readonly Row[]): Promise<void>;
+  startsNew(target: WriteTarget, values: readonly Row[], stored: readonly Row[]): Promise<void>;
+  /**
+   * The add-ons' rows that name rows just deleted, for {@link namedAgain}:
+   * asked only where a number may be given again before an undo (SQLite, which
+   * counts on from the highest number there is).
+   */
+  namedBy(target: WriteTarget, rows: readonly Row[]): Promise<Named[]>;
+  /** Deleted rows are back, in the same transaction: what named them does again, though their number was used in between. */
+  namedAgain(target: WriteTarget, rows: readonly Row[], named: readonly Named[]): Promise<void>;
   /**
    * One transaction for rows prepared by {@link beforeEach} or {@link check},
    * holding the lock of every series without gaps they take a number in until
@@ -3836,7 +3847,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     for (let attempt = 0; ; attempt += 1) {
       try {
         const row = await underSavepoint(target, () => insertRow(target.db, target.dialect, target.table, current));
-        await startsNew(target, [row]);
+        await startsNew(target, [current], [row]);
         return { row, values: current };
       } catch (error) {
         if (codes.length > 0 && attempt < CODE_RETRIES && isUniqueViolation(error)) {
@@ -3852,14 +3863,14 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   /**
    * Nothing names a row just made: a receipt that does was written for a row
    * gone since, and would say its phases are done already; an add-on's own
-   * row that does would speak of this one (`ledgers/old-receipts.ts`).
+   * row that does would speak of this one — but for a row that brought its
+   * key, which is the one they name (`ledgers/old-receipts.ts`).
    */
-  async function startsNew(target: WriteTarget, rows: readonly Row[]): Promise<void> {
+  async function startsNew(target: WriteTarget, values: readonly Row[], stored: readonly Row[]): Promise<void> {
     const { ledgers } = opts;
     if (ledgers === undefined || target.view?.model === undefined || target.table.primaryKey.length === 0) return;
     const scope = postingScope(rulesOf(target));
-    const keys = rows.map((row) => target.table.primaryKey.map((column) => String(row[column])).join('/'));
-    await setAsideForNew(target.db, target.dialect, target.view, { ref: ledgers.refOf(target.view.connectionId, target.table.id), keys, receipts: scope !== null, lines: (scope?.asLine.length ?? 0) > 0 });
+    await setAsideForNew(target.db, target.dialect, target.view, { ref: ledgers.refOf(target.view.connectionId, target.table.id), keys: madeKeys(target.table, values, stored), receipts: scope !== null, lines: (scope?.asLine.length ?? 0) > 0 });
   }
 
   /** A guard's refusal travels the caller's own `mapError`, like a check's. */
@@ -4743,7 +4754,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     update: async (target, set, key) => {
       await updateRows(target.db, target.dialect, target.table, brand(set), key);
     },
-    insert: async (target, rows) => startsNew(target, await insertRowsForKeys(target.db, target.dialect, target.table, rows.map((row) => brand(row)))),
+    insert: async (target, rows) => startsNew(target, rows, await insertRowsForKeys(target.db, target.dialect, target.table, rows.map((row) => brand(row)))),
     remove: async (target, match) => {
       await deleteRows(target.db, target.table, match);
     },
@@ -6717,6 +6728,17 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     settle,
 
     startsNew,
+
+    async namedBy(target, rows) {
+      const { ledgers } = opts;
+      if (target.dialect !== 'sqlite' || ledgers === undefined || target.view?.model === undefined || target.table.primaryKey.length !== 1) return [];
+      return linksNaming(target.db, target.view, ledgers.refOf(target.view.connectionId, target.table.id), rows.map((row) => String(row[target.table.primaryKey[0]!])));
+    },
+
+    async namedAgain(target, rows, named) {
+      if (named.length === 0 || opts.ledgers === undefined || target.view === undefined) return;
+      await linksBack(target.db, target.dialect, opts.ledgers.refOf(target.view.connectionId, target.table.id), rows.map((row) => String(row[target.table.primaryKey[0]!])), named);
+    },
 
     async followed(target, db, values) {
       const rules = rulesOf(target);

@@ -13,6 +13,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import { VisitorMap } from '../demo/per-visitor.js';
+import type { Named } from '../ledgers/old-links.js';
 import type { Row } from './mask.js';
 
 export const UNDO_TTL_MS = 60_000;
@@ -80,6 +81,8 @@ export interface UndoEntry {
   links: UndoLinks[];
   /** Child rows this write added, changed or removed. Empty for every other. */
   children: UndoChildren[];
+  /** Delete undo: the add-ons' rows that named the rows as they went, should their number be used before they are back. */
+  named?: readonly Named[];
   /**
    * A status move taken back by the table's move marked `undo` the other way:
    * made as that move (judged, stamps emptied, announced), never restored as

@@ -101,7 +101,7 @@ export interface RemovalDeps {
   /** Tables about to be dropped, by their stored names: what their rows still hold of an add-on is given back, while they are there (`ledgers/give-back.ts`). */
   giveBackHeld?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;
   /** Tables just dropped, by their stored names: the receipts add-ons keep of their rows are set aside, for the same reason (`ledgers/old-receipts.ts`). */
-  setReceiptsAside?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;
+  setReceiptsAside?: ((connectionId: string, tableRefs: readonly string[]) => Promise<boolean>) | undefined;
 }
 
 /** Whether an uninstall also deletes the tables it may, and who asks. */
@@ -549,6 +549,7 @@ export function createRemovals(deps: RemovalDeps) {
      *    released, so a reinstall recognises it.
      */
     const dropped: string[] = [];
+    let setAside = false;
     if (doomed.length > 0 && deps.schemaTarget !== undefined && list.connectionId !== null) {
       // First: if this stops here, nothing was dropped, and running it again does the same.
       await deps.retireShippingTables?.(list.connectionId, doomed.map((entry) => realTableOf(entry.record)));
@@ -558,13 +559,13 @@ export function createRemovals(deps: RemovalDeps) {
         dropped.push(realTableOf(entry.record));
       }
       // After the drop: an app whose tables stood after all would hand over every row again.
-      await deps.setReceiptsAside?.(list.connectionId, doomed.map((entry) => `${entry.record.appKey}:${entry.record.ref}`));
+      setAside = (await deps.setReceiptsAside?.(list.connectionId, doomed.map((entry) => `${entry.record.appKey}:${entry.record.ref}`))) === true;
     }
     const kept = list.tables.filter((entry) => !dropped.includes(realTableOf(entry.record)));
     for (const entry of kept) await tables.setState(entry.record.id, 'released');
     // A table it was about to create when it stopped is no table of its own: the name holds no claim after it.
     if (list.connectionId !== null) await tables.removePending(list.connectionId, list.key);
-    return { rulesRemoved, emailsRemoved, dropped, kept, instanceRestored: instance.restored.length };
+    return { rulesRemoved, emailsRemoved, dropped, setAside, kept, instanceRestored: instance.restored.length };
   }
 
   return {

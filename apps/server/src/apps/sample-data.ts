@@ -129,7 +129,7 @@ import { slotDays } from '../crud/capacity/placement.js';
 import { slotKey as countKey } from '../crud/capacity/count.js';
 import { tallyFor } from '../crud/capacity/judge.js';
 import { rulesFor } from '../crud/capacity/rules.js';
-import { setAsideForNew } from '../ledgers/old-receipts.js';
+import { madeKeys, setAsideForNew } from '../ledgers/old-receipts.js';
 import { storedTableRef, tableRefIndex } from './table-ref.js';
 
 export interface SampleDataDeps {
@@ -2248,8 +2248,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
             // What names a row gone since, under the number this one got, is not the sample's: listed as its own, a receipt would go with it. (Once the file has rows of its own in a table, one there that names this row may be its.)
             filled.add(resolved.id);
             const posts = postingScope(tableRulesFor(target));
-            const keys = [resolved.primaryKey.map((column) => String(stored[column])).join('/')];
-            await setAsideForNew(db, handle.dialect, view, { ref: storedTableRef(refIndex, resolved.id), keys, receipts: posts !== null, lines: (posts?.asLine.length ?? 0) > 0, except: filled });
+            await setAsideForNew(db, handle.dialect, view, { ref: storedTableRef(refIndex, resolved.id), keys: madeKeys(resolved, [good], [stored]), receipts: posts !== null, lines: (posts?.asLine.length ?? 0) > 0, except: filled });
             if (label !== null) {
               labels.set(label, resolved.primaryKey.length === 1 ? stored[resolved.primaryKey[0]!] : key);
             }

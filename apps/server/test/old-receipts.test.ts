@@ -25,7 +25,7 @@ vi.mock('../src/ledgers/give-back.js', async (original) => {
   return { ...real, giveBackHeld: (...input: Parameters<typeof real.giveBackHeld>) => (older.on ? Promise.resolve({ given: 0, left: 0 }) : real.giveBackHeld(...input)) };
 });
 // The server's own look is left out: each test looks when it is ready for it.
-vi.mock('../src/ledgers/old-receipts.js', async (original) => ({ ...(await original<object>()), createOldReceiptLooks: () => async () => undefined }));
+vi.mock('../src/ledgers/old-receipts.js', async (original) => ({ ...(await original<object>()), createOldReceiptLooks: () => ({ turn: async () => undefined, again: () => undefined }) }));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- manifests and replies are read loosely here
 type Doc = Record<string, any>;
@@ -64,6 +64,14 @@ describe.each(LEGS)('a key given again — %s', (dialect, available) => {
   };
   const again = async (dropTables: boolean) => {
     await ok(w.send('boss', 'DELETE', '/api/v1/apps/fixit', dropTables ? { dropTables: true, confirmKey: 'fixit' } : { confirmKey: 'fixit' }));
+    // An older version did not write down that what named the dropped rows went with them.
+    if (older.on && dropTables) {
+      const entry = await w.h.meta.db.selectFrom('adminium_audit_log').select(['id', 'changes']).where('action', '=', 'app.uninstalled').orderBy('createdAt', 'desc').orderBy('id', 'desc').executeTakeFirstOrThrow();
+      const changes = (typeof entry.changes === 'string' ? JSON.parse(entry.changes) : entry.changes) as Doc;
+      expect(changes['after'].setAside).toBe(true);
+      delete changes['after'].setAside;
+      await w.h.meta.db.updateTable('adminium_audit_log').set({ changes: JSON.stringify(changes) } as never).where('id', '=', entry.id).execute();
+    }
     await w.h.stageApp(app());
     const installed = await w.h.install('fixit', '0.1.0', {});
     expect(installed.statusCode, installed.body).toBe(200);

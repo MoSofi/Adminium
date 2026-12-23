@@ -3,19 +3,21 @@
  * A NUMBER GIVEN AGAIN, and what an add-on's own rows say of it: which account
  * a part is booked to, what was written about it. Such a row is never deleted;
  * it is set aside, under the old table's name, once its row is gone and before
- * a new row could be taken for it. A row brought back keeps all that names it.
+ * a new row could be taken for it. A row brought back keeps all that names it,
+ * and so does one that brings its number: when in doubt, it stays.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { lookForOldReceipts } from '../src/ledgers/old-receipts.js';
+import { LINKS_ASIDE_ACTION, lookForOldReceipts, saySetAside } from '../src/ledgers/old-receipts.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { fixit, kit } from './fixtures/answers.js';
+import { ledgerKitFiles } from './fixtures/ledger-kit/index.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { ledgerApp, type LedgerApp } from './ledger-app.helpers.js';
 
 vi.mock('../src/version.js', async (original) => ({ ...(await original<object>()), APP_VERSION: (await import('@adminium/manifest')).ANSWERS_FLOOR }));
 // The server's own look is left out: each test looks when it is ready for it.
-vi.mock('../src/ledgers/old-receipts.js', async (original) => ({ ...(await original<object>()), createOldReceiptLooks: () => async () => undefined }));
+vi.mock('../src/ledgers/old-receipts.js', async (original) => ({ ...(await original<object>()), createOldReceiptLooks: () => ({ turn: async () => undefined, again: () => undefined }) }));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- manifests and replies are read loosely here
 type Doc = Record<string, any>;
@@ -27,6 +29,8 @@ const app = (jobs = 0): Doc => {
   doc['requiredSchema'].tables.push({ ref: 'shelves', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 40 }] });
   // Its key is made, not counted.
   doc['requiredSchema'].tables.push({ ref: 'boxes', columns: [{ ref: 'id', type: 'uuid', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 40 }] });
+  // Its key is what people type.
+  doc['requiredSchema'].tables.push({ ref: 'codes', columns: [{ ref: 'id', type: 'text', maxLength: 40, role: 'pk' }, { ref: 'name', type: 'text', maxLength: 40 }] });
   if (jobs > 0) doc['seeds'] = [{ table: 'jobs', rows: Array.from({ length: jobs }, () => ({})) }];
   return doc;
 };
@@ -42,6 +46,8 @@ const linking = (): Doc => {
   doc['requiredSchema'].tables.push(
     { ref: 'links', columns: [shape, ...names('source', 'source_row').map((column) => ({ ...column, nullable: false })), { ref: 'account_id', type: 'fk', references: 'accounts' }], unique: [['source_table', 'source_row', 'account_id']] },
     { ref: 'notes', columns: [shape, ...names('for', 'for_record'), ...names('sale', 'sale_key'), { ref: 'ref', type: 'text', maxLength: 60, nullable: true, unique: true }, { ref: 'receipt_id', type: 'fk', references: 'postings', nullable: true }] },
+    // Names its row in a column nothing marks, as an add-on's list of stars does.
+    { ref: 'stars', columns: [shape, { ref: 'about_table', type: 'text', maxLength: 40 }, { ref: 'about_key', type: 'text', maxLength: 64 }, { ref: 'stars', type: 'int' }], unique: [['about_table', 'about_key']] },
   );
   return doc;
 };
@@ -74,6 +80,24 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     expect(installed.statusCode, installed.body).toBe(200);
     expect((await w.h.inject({ method: 'POST', url: '/add-ons/ledger-kit/attachments', payload: { app: 'fixit' } })).statusCode).toBeLessThan(300);
     await w.restart();
+  };
+  const receipts = async () => (await w.rows('select id, source_table, source_row from {ledger_kit_postings} order by id')).map((row) => [Number(row['id']), row['source_table'], row['source_row']]);
+  const deps = () => ({ meta: w.h.meta, manager: w.h.manager, viewFor: (id: string) => factsViewFor(w.h.meta, id), warn: () => undefined });
+  const look = () => lookForOldReceipts(deps(), w.h.connectionId);
+  const auditOf = async (action: string) => (await w.h.meta.db.selectFrom('adminium_audit_log').select(['id', 'changes']).where('action', '=', action).orderBy('id').execute()).map((row) => ({ id: row.id, after: ((typeof row.changes === 'string' ? JSON.parse(row.changes) : row.changes) as Doc)['after'] as Doc }));
+  /** What was said of rows set aside: which table, how many, whose. */
+  const said = async () => {
+    await saySetAside(deps(), w.h.connectionId);
+    await saySetAside(deps(), w.h.connectionId);
+    return (await auditOf(LINKS_ASIDE_ACTION)).map(({ after }) => [after['table'], after['setAside'], after['named']]);
+  };
+  /** The uninstall as an older version wrote it down: it says nothing of what named the dropped rows. */
+  const asOlder = async () => {
+    for (const { id, after } of await auditOf('app.uninstalled')) {
+      expect(after['setAside']).toBe(true);
+      delete after['setAside'];
+      await w.h.meta.db.updateTable('adminium_audit_log').set({ changes: JSON.stringify({ after }) } as never).where('id', '=', id).execute();
+    }
   };
   /** As a version that knew nothing of this left them. */
   const asBefore = async () => {
@@ -128,7 +152,8 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     await come();
     await asBefore();
     // No start of the server says how old a row is that people made.
-    await lookForOldReceipts({ meta: w.h.meta, manager: w.h.manager, viewFor: (id: string) => factsViewFor(w.h.meta, id), warn: () => undefined }, w.h.connectionId);
+    await asOlder();
+    await look();
     expect((await links()).map((row) => row[1])).toEqual([PARTS, PARTS, PARTS]);
     expect(await part()).toBe(1);
     expect((await links()).map((row) => row[1])).toEqual([`${PARTS}~1`, PARTS, PARTS]);
@@ -154,7 +179,8 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     const own = await receipt();
     expect(own).toBeGreaterThan(old);
     await note(2, { receipt: own });
-    await lookForOldReceipts({ meta: w.h.meta, manager: w.h.manager, viewFor: (id: string) => factsViewFor(w.h.meta, id), warn: () => undefined }, w.h.connectionId);
+    await asOlder();
+    await look();
     expect((await notes()).map((row) => row[1])).toEqual([`${PARTS}~1`, PARTS]);
     expect((await notes()).map((row) => row[5])).toEqual([`${PARTS}:1:credit~1`, `${PARTS}:2:credit`]);
   }, 400_000);
@@ -180,7 +206,7 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     expect((await links())[0]![1]).toBe(dialect === 'sqlite' ? `${shelves}~1` : shelves);
   }, 400_000);
 
-  it.skipIf(!available)('a file that brings its own numbers, whole or a line at a time', async () => {
+  it.skipIf(!available)('a file that brings its own numbers, whole or a line at a time: they are the rows that were there, and keep what names them', async () => {
     await start();
     for (let n = 1; n <= 2; n += 1) await link(await part());
     await link(9);
@@ -188,18 +214,193 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     // A line refused by the database sends its chunk through one line at a time.
     await bring(`id,account,qty,stage\n1,${String(account)},1,wanted\n1,${String(account)},2,wanted\n9,${String(account)},1,wanted\n`);
     expect((await w.rows('select id from {fixit_parts} order by id')).map((row) => Number(row['id']))).toEqual([1, 9]);
-    expect((await links()).map((row) => row[1])).toEqual([`${PARTS}~1`, PARTS, `${PARTS}~3`]);
+    await bring(`id,account,qty,stage\n2,${String(account)},1,wanted\n`);
+    expect((await links()).map((row) => row[1])).toEqual([PARTS, PARTS, PARTS]);
+    expect(await said()).toEqual([]);
   }, 400_000);
 
-  it.skipIf(!available)('a row a file brings back under a key nobody counts is the same row: it keeps what names it', async () => {
+  it.skipIf(!available)('a file with a number on some of its lines: only a line the database counted begins without', async () => {
+    await start();
+    const next = dialect === 'sqlite' ? 6 : 1;
+    await link(5);
+    await link(next);
+    await bring(`id,account,qty,stage\n5,${String(account)},1,wanted\n,${String(account)},1,wanted\n`);
+    expect((await w.rows('select id from {fixit_parts} order by id')).map((row) => Number(row['id']))).toEqual([5, next].sort());
+    expect((await links()).map((row) => row[1])).toEqual([PARTS, `${PARTS}~2`]);
+  }, 400_000);
+
+  it.skipIf(!available)('a receipt is set aside for a row that brings its number too: it would say its phases are done', async () => {
+    await start();
+    await part({ stage: 'asked' });
+    await link(1);
+    await wipe('fixit_parts');
+    await bring(`id,account,qty,stage\n1,${String(account)},1,wanted\n`);
+    expect(await receipts()).toEqual([[1, `${PARTS}~1`, '1']]);
+    expect((await links())[0]![1]).toBe(PARTS);
+  }, 400_000);
+
+  it.skipIf(!available)('a row brought back under a key that is made or typed, by a file or by hand, is the same row', async () => {
     await start();
     const id = '0b6f3d0e-6c1f-4a55-9d9e-2f1f0c7b8a11';
     await link(id, 'fixit:boxes');
+    await link('MUG-01', 'fixit:codes');
+    await link('MUG-02', 'fixit:codes');
     await bring(`id,name\n${id},Screws\n`, 'fixit_boxes');
+    await bring('id,name\nMUG-01,Mug\n', 'fixit_codes');
+    const typed = await w.make('boss', 'fixit_codes', { id: 'MUG-02', name: 'Mug' });
+    expect(typed.statusCode, typed.body).toBe(201);
     expect(await w.rows('select id, name from {fixit_boxes}')).toEqual([{ id, name: 'Screws' }]);
-    expect((await links())[0]![1]).toBe('fixit:boxes');
+    expect((await links()).map((row) => row[1])).toEqual(['fixit:boxes', 'fixit:codes', 'fixit:codes']);
   }, 400_000);
 
+  it.skipIf(!available || dialect !== 'sqlite')('a delete taken back after its number was used and given up again: the row has its own links, and none of the other\'s', async () => {
+    await start();
+    const shelves = 'fixit:shelves';
+    const shelf = (name: string) => w.made(w.make('boss', 'fixit_shelves', { name }));
+    const gone = async (id: number) => ((await ok(w.remove('boss', 'fixit_shelves', id))).json() as Doc)['undoToken'] as string;
+    const first = await shelf('Left');
+    await link(first, shelves);
+    await link(77, shelves);
+    await w.rows(`update {ledger_kit_links} set source_table = '${shelves}~2', source_row = '${String(first)}' where id = 2`);
+    await w.rows(`insert into {ledger_kit_notes} (for_table, for_record, {ref}) values ('${shelves}', '${String(first)}', '${shelves}:1:credit')`);
+    const token = await gone(first);
+    const wrong = await shelf('By mistake');
+    expect(wrong).toBe(first);
+    expect((await links())[0]![1]).toBe(`${shelves}~1`);
+    await link(wrong, shelves);
+    await gone(wrong);
+    await ok(w.send('boss', 'POST', `/api/v1/data/undo/${token}`, {}));
+    expect(await w.rows('select id, name from {fixit_shelves}')).toEqual([{ id: first, name: 'Left' }]);
+    // Its own again; one set aside long before stays so; the other row's is the other row's.
+    expect((await links()).map((row) => row[1])).toEqual([shelves, `${shelves}~2`, `${shelves}~3`]);
+    expect((await notes())[0]!.slice(1)).toEqual([shelves, String(first), null, null, `${shelves}:1:credit`]);
+  }, 400_000);
+
+  it.skipIf(!available)('what new rows set aside is said once for each table, with the count, and a save that failed says nothing', async () => {
+    await start();
+    for (const n of [1, 2, 3]) await link(n);
+    await note(1);
+    await bring(`account,qty,stage\n${String(account)},1,wanted\n${String(account)},1,wanted\n${String(account)},1,wanted\n`);
+    expect((await links()).map((row) => row[1])).toEqual([`${PARTS}~1`, `${PARTS}~2`, `${PARTS}~3`]);
+    expect((await said()).sort()).toEqual([['ledger_kit_links', 3, [PARTS]], ['ledger_kit_notes', 1, [PARTS]]]);
+    for (const n of [4, 5]) await link(n);
+    expect((await w.make('boss', 'fixit_parts', { account: 999_999, qty: '1', stage: 'asked' })).statusCode).toBeGreaterThanOrEqual(400);
+    expect(await said()).toHaveLength(2);
+  }, 400_000);
+
+  it.skipIf(!available)('an add-on taken away while the app goes and comes: its tables that stayed are looked through all the same', async () => {
+    await start();
+    await part({ stage: 'asked' });
+    await link(1);
+    await link(1, 'other:parts');
+    await note(1);
+    await w.rows(`insert into {ledger_kit_stars} (about_table, about_key, stars) values ('${PARTS}', '1', 4)`);
+    await w.rows(`insert into {ledger_kit_stars} (about_table, about_key, stars) values ('', '', 4)`);
+    const away = await w.h.inject({ method: 'DELETE', url: '/add-ons/ledger-kit', payload: {} });
+    expect(away.statusCode, away.body).toBe(200);
+    await leave();
+    await w.h.stageApp(app());
+    const installed = await w.h.install('fixit', '0.1.0', {});
+    expect(installed.statusCode, installed.body).toBe(200);
+    await w.restart();
+    expect((await w.make('boss', 'fixit_shelves', { name: 'Left' })).statusCode).toBe(201);
+    const stands = async () => {
+      expect((await links()).map((row) => row[1])).toEqual([`${PARTS}~1`, 'other:parts']);
+      expect((await notes())[0]!.slice(1)).toEqual([`${PARTS}~1`, '1', null, null, `${PARTS}:1:credit~1`]);
+      expect((await w.rows('select about_table from {ledger_kit_stars} order by id')).map((row) => row['about_table'])).toEqual([`${PARTS}~1`, '']);
+      expect((await receipts()).every((row) => row[1] === `${PARTS}~${String(row[0])}`)).toBe(true);
+    };
+    await stands();
+    expect((await said()).map((row) => row.slice(0, 2)).sort()).toEqual([['ledger_kit_links', 1], ['ledger_kit_notes', 1], ['ledger_kit_stars', 1]]);
+    await w.h.stageAddOn(linking(), { bundled: true, files: ledgerKitFiles(linking()) });
+    const back = await w.h.inject({ method: 'POST', url: '/add-ons', payload: { key: 'ledger-kit', version: '1.0.0', attachTo: ['fixit'] } });
+    expect(back.statusCode, back.body).toBe(200);
+    await w.restart();
+    await stands();
+  }, 400_000);
+
+  it.skipIf(!available)('dropped by an older version while the add-on was away: its receipts are found at the start, and again once the add-on is back', async () => {
+    await start();
+    await part({ stage: 'asked' });
+    await w.rows(dialect === 'mysql' ? "update {ledger_kit_postings} set `at` = '2026-01-05 10:00:00'" : `update {ledger_kit_postings} set "at" = '2026-01-05T10:00:00.000Z'`);
+    await leave();
+    await come();
+    await asOlder();
+    await w.rows(`update {ledger_kit_postings} set source_table = '${PARTS}'`);
+    const real = await vi.importActual<typeof import('../src/ledgers/old-receipts.js')>('../src/ledgers/old-receipts.js');
+    const looks = real.createOldReceiptLooks(deps());
+    const aside = async () => (await receipts()).filter((row) => String(row[1]).includes('~')).length;
+    await looks.turn();
+    const all = await aside();
+    expect(all).toBeGreaterThan(0);
+    await w.rows(`update {ledger_kit_postings} set source_table = '${PARTS}'`);
+    await looks.turn();
+    expect(await aside()).toBe(0);
+    looks.again();
+    await looks.turn();
+    expect(await aside()).toBe(all);
+  }, 400_000);
+
+  for (const older of [false, true]) {
+    it.skipIf(!available)(`removed by mistake${older ? ' by an older version' : ''}, the database put back from a copy, the server started, the app installed over its tables: all is as it was`, async () => {
+      await start();
+      await part({ stage: 'asked' });
+      await part();
+      await w.rows(dialect === 'mysql' ? "update {ledger_kit_postings} set `at` = '2026-01-05 10:00:00'" : `update {ledger_kit_postings} set "at" = '2026-01-05T10:00:00.000Z'`);
+      await link(1);
+      await link(2);
+      await note(1, { receipt: 1 });
+      // The copy: every table of the two, whole, under another name.
+      const named = (doc: Doc, prefix: string): string[] => (doc['requiredSchema'].tables as Doc[]).map((table) => `${prefix}_${String(table['ref'])}`);
+      const mine = named(app(), 'fixit');
+      // Each after the tables it names.
+      const parts = linking()['requiredSchema'].tables as Doc[];
+      const theirs: string[] = [];
+      const add = (ref: string): void => {
+        if (theirs.includes(`ledger_kit_${ref}`)) return;
+        for (const column of parts.find((table) => table['ref'] === ref)!['columns'] as Doc[]) if (column['references'] !== undefined && column['references'] !== ref) add(String(column['references']));
+        theirs.push(`ledger_kit_${ref}`);
+      };
+      for (const table of parts) add(String(table['ref']));
+      const shape = new Map<string, string>();
+      for (const name of [...mine, ...theirs]) {
+        if (dialect === 'sqlite') shape.set(name, String((await w.rows(`select sql from sqlite_master where type = 'table' and name = '${name}'`))[0]!['sql']));
+        await w.rows(dialect === 'postgres' ? `create table {copy_${name}} (like {${name}} including all)` : dialect === 'mysql' ? `create table {copy_${name}} like {${name}}` : `create table {copy_${name}} as select * from {${name}}`);
+        if (dialect !== 'sqlite') await w.rows(`insert into {copy_${name}} ${dialect === 'postgres' ? 'overriding system value ' : ''}select * from {${name}}`);
+      }
+      const before = { links: await links(), notes: await notes(), receipts: await receipts() };
+      await leave();
+      expect((await links()).map((row) => row[1])).toEqual([`${PARTS}~1`, `${PARTS}~2`]);
+      if (older) await asOlder();
+
+      for (const name of mine) {
+        if (dialect === 'sqlite') {
+          await w.rows(shape.get(name)!);
+          await w.rows(`insert into {${name}} select * from {copy_${name}}`);
+        } else await w.rows(`alter table {copy_${name}} rename to {${name}}`);
+      }
+      for (const name of [...theirs].reverse()) await w.rows(`delete from {${name}}`);
+      for (const name of theirs) await w.rows(`insert into {${name}} ${dialect === 'postgres' ? 'overriding system value ' : ''}select * from {copy_${name}}`);
+      const same = async () => expect({ links: await links(), notes: await notes(), receipts: await receipts() }).toEqual(before);
+      await same();
+      // The server starts: the app is not installed, so nothing is said of its rows yet.
+      expect(await look()).toMatchObject({ aside: 0 });
+      await same();
+
+      await w.h.introspect();
+      await w.h.stageApp(app());
+      const installed = await w.h.install('fixit', '0.1.0', { choices: Object.fromEntries(app()['requiredSchema'].tables.map((table: Doc) => [table['ref'], { action: 'reuse' }])) });
+      expect(installed.statusCode, installed.body).toBe(200);
+      expect((await w.h.inject({ method: 'POST', url: '/add-ons/ledger-kit/attachments', payload: { app: 'fixit' } })).statusCode).toBeLessThan(300);
+      await w.restart();
+      await look();
+      await same();
+      // The part that was asked for is still held once, and its hold is given back.
+      await ok(w.change('boss', 'fixit_parts', 1, { stage: 'dropped' }));
+      expect((await w.rows('select state from {ledger_kit_holds} order by id')).map((row) => row['state'])).toEqual(['released']);
+      expect((await receipts()).slice(0, before.receipts.length)).toEqual(before.receipts);
+    }, 400_000);
+  }
   it.skipIf(!available)('the rows an app starts with', async () => {
     await start();
     await leave();

@@ -9,11 +9,12 @@ import { sql, type RawBuilder } from 'kysely';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 
 /** Stands between a table's name and the number of the row that named it; in no table's stored name. */
-const MARK = '~';
+export const MARK = '~';
 
 export type Where = (eb: { and: (parts: unknown[]) => unknown; or: (parts: unknown[]) => unknown; (left: unknown, op: string, right: unknown): unknown }) => unknown;
 
-const numberOf = (dialect: Dialect, table: ResolvedTable): RawBuilder<unknown> => sql`cast(${sql.ref(table.primaryKey[0]!)} as ${sql.raw(dialect === 'sqlite' ? 'text' : dialect === 'mysql' ? 'char' : 'varchar')})`;
+/** A row's own key, as text. */
+export const numberOf = (dialect: Dialect, table: ResolvedTable): RawBuilder<unknown> => sql`cast(${sql.ref(table.primaryKey[0]!)} as ${sql.raw(dialect === 'sqlite' ? 'text' : dialect === 'mysql' ? 'char' : 'varchar')})`;
 
 /** A column's text with the row's own number behind it (`shop:orders~812`), cut to what the column takes. */
 export function asideOf(dialect: Dialect, table: ResolvedTable, name: string): RawBuilder<unknown> {
@@ -38,14 +39,20 @@ export function isAside(dialect: Dialect, table: ResolvedTable, name: string): R
 }
 
 const TABLES = new WeakMap<object, ResolvedTable[]>();
-/** The receipt tables of a database, whether or not their add-on is here, on, or connected to the app. */
-export function receiptTablesOf(view: SnapshotView): ResolvedTable[] {
-  let found = TABLES.get(view.model);
+/**
+ * The receipt tables of a database, whether or not their add-on is on, or
+ * connected to the app. An add-on taken away leaves its tables without the
+ * marks that say what their columns are: those named in `kept` (ids) are
+ * known by their columns' names.
+ */
+export function receiptTablesOf(view: SnapshotView, kept?: ReadonlySet<string>): ResolvedTable[] {
+  let found = kept === undefined ? TABLES.get(view.model) : undefined;
   if (found === undefined) {
     found = view.model.tables
       .filter((table) => {
         const named = (name: string) => table.columns.find((column) => column.name === name);
-        return named('source_table')?.tableRef === true && named('line_table')?.tableRef === true && ['source_row', 'source_line', 'posting', 'phase', 'at'].every((name) => named(name) !== undefined);
+        const names = (name: string) => named(name) !== undefined && (named(name)!.tableRef === true || kept?.has(table.id) === true);
+        return names('source_table') && names('line_table') && ['source_row', 'source_line', 'posting', 'phase', 'at'].every((name) => named(name) !== undefined);
       })
       .flatMap((table) => {
         try {
@@ -55,7 +62,7 @@ export function receiptTablesOf(view: SnapshotView): ResolvedTable[] {
           return [];
         }
       });
-    TABLES.set(view.model, found);
+    if (kept === undefined) TABLES.set(view.model, found);
   }
   return found;
 }

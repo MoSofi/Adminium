@@ -5606,7 +5606,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
               }
               // A copy that follows its parent, read again from the parent as held.
               const inserted = await insertRow(tdb, found.dialect, table, await writes.followed({ ...target, db: tdb }, tdb, row.values));
-              await writes.startsNew({ ...target, db: tdb }, [inserted]);
+              await writes.startsNew({ ...target, db: tdb }, [row.values], [inserted]);
               // Inside the window its entry reads from the parent it names, as for one create.
               if (parentOf(resource) !== null) await judgeCreateWindows({ db: tdb, view: found.view, table, writableWhen: resource.writableWhen, row: inserted, zone: ok.key.scope.timezone });
               created.push(inserted);

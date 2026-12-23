@@ -35,7 +35,7 @@ import { postingScope } from '../crud/ledger-points.js';
 import { createWriteService, insertRow, type WriteContext, type WriteTarget } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import { ValidationFailedError } from '../errors.js';
-import { setAsideForNew } from '../ledgers/old-receipts.js';
+import { madeKeys, setAsideForNew } from '../ledgers/old-receipts.js';
 import { pickText } from './sample-data.js';
 import { storedTableRef, tableRefIndex } from './table-ref.js';
 
@@ -211,7 +211,7 @@ export async function writeManifestSeeds(input: SeedsInput): Promise<SeedsResult
       filled.add(table.id);
       // Of an app installed before, whose tables were dropped: what still names this number names a row of those.
       const posts = postingScope(tableRulesFor(target));
-      await setAsideForNew(db, source.dialect, view, { ref: storedTableRef(refIndex, table.id), keys: [table.primaryKey.map((column) => String(stored[column])).join('/')], receipts: posts !== null, lines: (posts?.asLine.length ?? 0) > 0, except: filled });
+      await setAsideForNew(db, source.dialect, view, { ref: storedTableRef(refIndex, table.id), keys: madeKeys(table, [good], [stored]), receipts: posts !== null, lines: (posts?.asLine.length ?? 0) > 0, except: filled });
       if (typeof label === 'string') {
         labels.set(label, table.primaryKey.length === 1 ? stored[table.primaryKey[0]!] : Object.fromEntries(table.primaryKey.map((column) => [column, stored[column]])));
       }

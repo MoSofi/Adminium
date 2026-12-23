@@ -243,7 +243,7 @@ async function runImport(
             table,
             good.map((entry) => entry.values),
           );
-          await writes.startsNew({ ...writeTarget, db: tdb }, keys);
+          await writes.startsNew({ ...writeTarget, db: tdb }, good.map((entry) => entry.values), keys);
         };
         await writes.inBatch(writeTarget, {
           rows: good.map((entry) => ({ values: entry.values })),
@@ -332,7 +332,7 @@ async function runImport(
             const target = { ...writeTarget, db: tdb };
             const written = await writes.followed(target, tdb, values);
             const made = await insertRow(tdb, dialect, table, written);
-            await writes.startsNew(target, [made]);
+            await writes.startsNew(target, [written], [made]);
             return made;
           },
           written: (record) => [{ action: 'create', rows: [{ record, before: null }] }],
@@ -348,7 +348,7 @@ async function runImport(
         const current = await writes.followed(target, tdb, values);
         // Read back whole where an outbox is told of it; only its key otherwise.
         const made = heard ? await insertRow(tdb, dialect, table, current) : undefined;
-        await writes.startsNew(target, made === undefined ? await insertRowsForKeys(tdb, dialect, table, [current]) : [made]);
+        await writes.startsNew(target, [current], made === undefined ? await insertRowsForKeys(tdb, dialect, table, [current]) : [made]);
         return { current, made };
       };
       const { made } = await writes.inBatch(writeTarget, {

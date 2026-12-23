@@ -269,7 +269,7 @@ export interface AppRoutesDeps {
   /** Tables about to be dropped, by their stored names: what their rows hold is given back (`ledgers/give-back.ts`). */
   giveBackHeld?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;
   /** Dropped tables, by their stored names: the receipts of their rows are set aside (`ledgers/old-receipts.ts`). */
-  setReceiptsAside?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;
+  setReceiptsAside?: ((connectionId: string, tableRefs: readonly string[]) => Promise<boolean>) | undefined;
   /**
    * The consent log and the do-not-email list, for what an update carries
    * over once (`people-carry.ts`). Absent, an update with a carry says so in
