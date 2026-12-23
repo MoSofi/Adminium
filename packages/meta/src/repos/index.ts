@@ -122,4 +122,5 @@ export * from './timetable-runs.js';
 export * from './point-marks.js';
 export * from './outside-sends.js';
 export * from './books.js';
+export * from './records-said.js';
 export { STUDIO_RUN_ID_WIDTH } from '../migrations/0238_studio_runs.js';

@@ -50,6 +50,7 @@ import { z } from 'zod';
 import { audited, auditExempt } from '../../audit/coverage.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
+import { withNamedLocks } from '../../crud/capacity/locks.js';
 import { labelColumnFor } from '../../crud/labels.js';
 import { unmaskAllows } from '../../crud/mask.js';
 import { PRIVACY_EXPORT_REF, logOpens } from '../../crud/read-log-door.js';
@@ -62,10 +63,13 @@ import { recipientLocale } from '../../i18n/server-i18n.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { SUPER_ADMIN_SLUG, permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
-import { printOf, waitingUntil } from '../../retention/counted-first.js';
+import { periodTouched, printOf, waitingUntil } from '../../retention/counted-first.js';
 import { effectiveDays, logFloorApplies, LOG_FLOOR_DAYS } from '../../retention/floors.js';
+import { holdsLock } from '../../retention/hold-now.js';
 import { refreshHoldKeys } from '../../retention/holds.js';
+import { lawPeriodOf, periodInForce, shorterThan } from '../../retention/period.js';
 import { classFigures, sweepRecordClasses, type ClassSweepDeps } from '../../retention/record-classes.js';
+import { stayingRows } from '../../retention/stays.js';
 import { onSpecialRows } from '../../special/rows.js';
 import { resolveTableRef, tableRefIndex } from '../../apps/table-ref.js';
 import { registerRecordsStatement } from './records-statement.js';
@@ -78,6 +82,10 @@ export interface RecordKeepingDeps {
   sweepCron: string;
   /** The leave engine's step for a `bundle` class, as the nightly sweep runs it. */
   bundle?: ClassSweepDeps['bundle'];
+  /** The message links that let go of a row as it goes, as the nightly sweep reads them. */
+  releases?: ClassSweepDeps['releases'];
+  /** The bin a deleted row's files go to. */
+  files?: ClassSweepDeps['files'];
 }
 
 const CONFIDENTIAL = 'A confidential document';
@@ -85,6 +93,8 @@ const SHORT_KEEP_DAYS = 30;
 const LOG_PAGE_MAX = 200;
 const LOG_FILE_MAX = 10_000;
 const PEOPLE_MAX = 30;
+/** How long somebody who presses Try again waits, at most; what is left goes the next night. */
+const RETRY_MS = 2 * 60_000;
 /** How far back the log's two filters look for names to offer. */
 const OPTIONS_FROM = 500;
 
@@ -135,7 +145,15 @@ const classesReply = z.object({
             firstDue: z.string().nullable(),
             logged: z.boolean(),
             /** It only counts for now: the first day it deletes, how many rows would go, and why it waits. */
-            waits: z.object({ from: z.string(), rows: z.number(), why: z.enum(['new', 'import', 'many']) }).nullable(),
+            waits: z.object({ from: z.string(), rows: z.number(), why: z.enum(['new', 'import', 'many']), of: z.array(z.object({ label: z.string(), rows: z.number() })) }).nullable(),
+            /** Rows past their time that stay for as long as other records do that no class deletes, and which. */
+            stays: z.object({ rows: z.number(), by: z.array(z.string()) }).nullable(),
+            /** Rows past their time that go once other records have gone in their own class's time, and which. */
+            together: z.object({ rows: z.number(), by: z.array(z.string()) }).nullable(),
+            /** Files of rows that are not there any more: an earlier version deleted the rows and left them. */
+            filesLeft: z.number(),
+            /** Some of its tables are kept by law, and the app names no period the law asks for. */
+            lawKept: z.boolean(),
           }),
         ),
       }),
@@ -213,6 +231,7 @@ interface TableWords {
   ref: string;
   label?: unknown;
   labelPlural?: unknown;
+  keep?: { law?: unknown };
 }
 
 /** The manifest's word for `rows` of a table, in `locale`: its one-row label for one, its plural otherwise. */
@@ -277,16 +296,20 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       const settings = settingsRepo(meta);
       const periods = new Map((await recordPeriodsRepo(meta).list()).map((one) => [`${one.connectionId}/${one.appKey}/${one.classKey}`, one]));
       const apps = [];
+      const staying = await stayingRows(meta);
       const locale = await recipientLocale(meta, request.apiKeyPrincipal != null ? null : ((request as unknown as { user?: { id?: string } }).user?.id ?? null));
       for (const one of await classApps()) {
         const edits = await labelEdits(meta, packageScope('app', one.app), one.install, locale);
         const classes = [];
+        const refOf = new Map(Object.entries(await appTablesRepo(meta).realNames(one.connectionId, one.app)).map(([ref, real]) => [bareName(real), ref]));
+        const nameOf = (table: string): string => countLabel(one.tables.find((words) => words.ref === refOf.get(bareName(table))), null, locale, edits) ?? refOf.get(bareName(table)) ?? bareName(table);
         for (const entry of one.classes) {
           const changed = periods.get(`${one.connectionId}/${one.app}/${entry.key}`);
-          const keep = changed === undefined ? { n: entry.keep.n, unit: entry.keep.unit } : { n: changed.n, unit: changed.unit };
+          const keep = periodInForce(entry, changed);
           // A database that cannot be read leaves its figures out, and the periods still show.
           const figures = await classFigures({ meta, crypto, manager, log: request.log }, one.connectionId, one.app, entry, keep).catch(() => ({ tables: [], firstDue: null, logged: false }));
-          const waits = entry.keep.while === undefined ? null : await waitingUntil(meta, `${one.connectionId}/${one.app}/${entry.key}`, printOf(one.id, entry, keep), at);
+          const waits = await waitingUntil(meta, `${one.connectionId}/${one.app}/${entry.key}`, printOf(one.id, entry, keep), at);
+          const stays = staying[`${one.connectionId}/${one.app}/${entry.key}`];
           classes.push({
             key: entry.key,
             label: entry.label,
@@ -300,7 +323,11 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
             // A count says its rows in the reader's language: "1 letter", "2 letters".
             counts: figures.tables.map((count) => ({ ...count, label: countLabel(one.tables.find((table) => table.ref === count.ref), count.rows, locale, edits) ?? count.label })),
             firstDue: waits?.from ?? figures.firstDue,
-            waits,
+            waits: waits === null ? null : { ...waits, of: waits.of.map((of) => ({ label: nameOf(of.table), rows: of.rows })) },
+            stays: stays === undefined || stays.rows === 0 ? null : { rows: stays.rows, by: stays.by.map(nameOf) },
+            together: stays === undefined || stays.waits === 0 ? null : { rows: stays.waits, by: stays.waitsFor.map(nameOf) },
+            filesLeft: stays?.files ?? 0,
+            lawKept: entry.law === undefined && entry.tables.some((ref) => one.tables.find((table) => table.ref === ref)?.keep?.law !== undefined),
             logged: figures.logged,
           });
         }
@@ -358,6 +385,14 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
         if (keep !== null && entry.keep.while !== undefined && keep.unit === 'days' && keep.n < RECORD_CLASS_WHILE_DAYS_MIN) {
           throw new ValidationFailedError(`Keep this at least ${String(RECORD_CLASS_WHILE_DAYS_MIN)} days.`, { days: 'out-of-range', floor: RECORD_CLASS_WHILE_DAYS_MIN });
         }
+        // What the law asks for, as the app names it, is the least there is.
+        const least = lawPeriodOf(entry);
+        if (keep !== null && least !== null && shorterThan(keep, least)) {
+          throw new ValidationFailedError(`The law asks that these are kept for ${String(least.n)} ${least.unit}: a shorter period is not taken.`, { keep: 'out-of-range', floor: least });
+        }
+        // The week before the period: stopped in between, the class waits for no reason, and nothing goes too early.
+        const [had, has] = [periodInForce(entry, before), periodInForce(entry, keep)];
+        if (had.n !== has.n || had.unit !== has.unit) await periodTouched(meta, `${install.connectionId}/${appKey}/${key}`, app.rbac.now());
         if (keep === null) await repo.clear(name);
         else await repo.set({ ...name, n: keep.n, unit: keep.unit, reason, changedBy: userId, changedAt: app.rbac.now() });
         await app.rbac.audit(request, {
@@ -494,17 +529,21 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
         } catch {
           throw new NotFoundError('No such person.', { key: person.key });
         }
-        const { db } = await manager.data(person.connectionId);
-        const row = await fetchByPk(db as unknown as Kysely<SourceDatabase>, table, pk);
+        const { db, dialect } = await manager.data(person.connectionId);
+        const source = db as unknown as Kysely<SourceDatabase>;
+        const row = await fetchByPk(source, table, pk);
         if (row === undefined) throw new NotFoundError('No such person.', { key: person.key });
         // Their account, where the table says which column holds it.
         const identity = (table.table.belongs ?? []).find((way) => 'column' in way && (way as { identity?: true }).identity === true) as { column: string } | undefined;
         const account = identity === undefined ? null : row[identity.column];
         let hold: Hold;
         try {
-          hold = await holdsRepo(meta).place(
-            { connectionId: person.connectionId, appKey: owner.appKey, personTable: table.id, personKey: person.key, userId: typeof account === 'string' ? account : null, reason, placedBy },
-            app.rbac.now(),
+          // Waits for the rows the nightly deletion is taking at this moment: whatever it takes after is asked about this hold.
+          hold = await withNamedLocks({ db: source, dialect }, [holdsLock(person.connectionId)], () =>
+            holdsRepo(meta).place(
+              { connectionId: person.connectionId, appKey: owner.appKey, personTable: table.id, personKey: person.key, userId: typeof account === 'string' ? account : null, reason, placedBy },
+              app.rbac.now(),
+            ),
           );
         } catch (error) {
           if (error instanceof HoldExistsError) throw new ConflictError(error.message, 'CONFLICT', { reason: 'HOLD_EXISTS', holdId: error.holdId });
@@ -726,7 +765,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       } catch {
         throw new AppError(503, 'HOLDS_UNREADABLE', 'The people on hold could not be read, so nothing was deleted. Try again in a moment.');
       }
-      const again = await sweepRecordClasses({ meta, crypto, manager, log: request.log, bundle: deps.bundle }, at, held, failed);
+      const again = await sweepRecordClasses({ meta, crypto, manager, log: request.log, bundle: deps.bundle, releases: deps.releases, files: deps.files, forMs: RETRY_MS }, at, held, failed);
       const classes = { ...last.classes, ...again };
       const state = Object.values(classes).some((one) => one.failed) ? ('partial' as const) : ('ran' as const);
       await sweepRunsRepo(meta).record({ startedAt: at, finishedAt: app.rbac.now(), state, classes });

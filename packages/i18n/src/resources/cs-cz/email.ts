@@ -1633,6 +1633,10 @@ export default {
   },
   "recordClass": {
     "countedTitle": "{name}: od {day} se budou mazat řádky",
-    "countedBody": "{count, plural, one {# řádek se týká} few {# řádky se týkají} many {# řádku se týká} other {# řádků se týká}} lidí, kteří podle vašich dat už nic nemají. Od {day} se smažou natrvalo, bez kopie. Pokud to není správně, doplňte do té doby, co chybí, nebo nastavte delší dobu v části „Vedení záznamů“."
+    "countedBody": "{count, plural, one {# řádek se týká} few {# řádky se týkají} many {# řádku se týká} other {# řádků se týká}} lidí, kteří podle vašich dat už nic nemají. Od {day} se smažou natrvalo, bez kopie. Pokud to není správně, doplňte do té doby, co chybí, nebo nastavte delší dobu v části „Vedení záznamů“.",
+    "countedLateTitle": "{name}: {day} uplyne doba více řádků než obvykle",
+    "countedLateBody": "K {day} uplyne doba uchování: {count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}}{named, select, yes { ({tables})} other {}}. To je více než v jiné dny, proto se s nimi do té doby nic nestane. V ten den se natrvalo {then, select, empty {vyprázdní jejich osobní pole} other {smažou}}. Pokud to není správně, nastavte do té doby delší dobu nebo nastavte blokaci v části „Vedení záznamů“.",
+    "staysTitle": "{name}: {count, plural, one {# řádek se nepodařilo} few {# řádky se nepodařilo} many {# řádku se nepodařilo} other {# řádků se nepodařilo}} smazat",
+    "staysBody": "{count, plural, one {# řádek má} few {# řádky mají} many {# řádku má} other {# řádků má}} po době uchování, ale jiné záznamy je ještě potřebují{named, select, yes { ({tables})} other {}}. Zůstanou, dokud tyto záznamy existují. Vše ostatní, co bylo na řadě, se smazalo. Počet najdete v části „Vedení záznamů“."
   }
 } as const;

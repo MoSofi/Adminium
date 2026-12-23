@@ -103,7 +103,39 @@ function ClassRow({ app, entry, nextAt, manages, onChange }: { app: RecordApp; e
           <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-warn [text-wrap:pretty]" data-testid="record-class-waits">
             <Info aria-hidden className="mt-px size-[13px] shrink-0" />
             <span>
-              {t('studio:privacy.records.countedOnly', 'Only counted until {day}: {count, plural, =0 {no rows} one {# row} other {# rows}} would go. Nothing is deleted before then. Keep them longer if that is wrong.', { day: dayWords(entry.waits.from), count: entry.waits.rows })}
+              {entry.waits.of === undefined || entry.waits.of.length === 0
+                ? t('studio:privacy.records.countedOnly', '{count, plural, =0 {No rows are} one {# row is} other {# rows are}} due on {day} and {count, plural, one {stays as it is} other {stay as they are}} until then. Keep them longer if that is wrong.', { day: dayWords(entry.waits.from), count: entry.waits.rows })
+                : t('studio:privacy.records.countedOnlyOf', '{count, plural, one {# row is} other {# rows are}} due on {day} ({tables}) and {count, plural, one {stays as it is} other {stay as they are}} until then. Keep them longer, or place a hold, if that is wrong.', {
+                    day: dayWords(entry.waits.from),
+                    count: entry.waits.rows,
+                    tables: entry.waits.of.map((one) => `${one.label}: ${numberWords(one.rows)}`).join(', '),
+                  })}
+            </span>
+          </p>
+        ) : null}
+        {entry.stays != null ? (
+          <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-warn [text-wrap:pretty]" data-testid="record-class-stays">
+            <Info aria-hidden className="mt-px size-[13px] shrink-0" />
+            <span>
+              {entry.stays.by.length === 0
+                ? t('studio:privacy.records.staysBehind', '{count, plural, one {# row is} other {# rows are}} past their time but can’t be deleted: other records still need them.', { count: entry.stays.rows })
+                : t('studio:privacy.records.staysBehindBy', '{count, plural, one {# row is} other {# rows are}} past their time but can’t be deleted: other records still need them ({tables}).', { count: entry.stays.rows, tables: entry.stays.by.join(', ') })}
+            </span>
+          </p>
+        ) : null}
+        {entry.together != null ? (
+          <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-subtle [text-wrap:pretty]" data-testid="record-class-together">
+            <Info aria-hidden className="mt-px size-[13px] shrink-0" />
+            <span>
+              {t('studio:privacy.records.goesTogether', '{count, plural, one {# row is past its time and goes} other {# rows are past their time and go}} together with other records, once those are due: {tables}.', { count: entry.together.rows, tables: entry.together.by.join(', ') })}
+            </span>
+          </p>
+        ) : null}
+        {(entry.filesLeft ?? 0) > 0 ? (
+          <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-subtle [text-wrap:pretty]" data-testid="record-class-files-left">
+            <Info aria-hidden className="mt-px size-[13px] shrink-0" />
+            <span>
+              {t('studio:privacy.records.filesLeft', 'Files of rows that are no longer there: {count}. Nothing deletes them by itself.', { count: numberWords(entry.filesLeft ?? 0) })}
             </span>
           </p>
         ) : null}
@@ -237,7 +269,7 @@ function SweepPanel({ sweep, classes, manages }: { sweep: SweepReport; classes: 
   const [retrying, setRetrying] = useState(false);
   const queryClient = useQueryClient();
   const toasts = useAppToasts();
-  const lines = Object.entries(sweep.classes).filter(([, one]) => one.action !== 'bundle' && (one.count > 0 || one.failed));
+  const lines = Object.entries(sweep.classes).filter(([, one]) => one.failed || (one.action !== 'bundle' && one.count > 0));
   const failed = lines.filter(([, one]) => one.failed);
   const ran = sweep.state === 'ran' || sweep.state === 'partial';
   const chip =
@@ -318,7 +350,7 @@ function SweepPanel({ sweep, classes, manages }: { sweep: SweepReport; classes: 
                       <div className="mt-px text-[11.5px] text-fg-subtle">{words.app}</div>
                     </div>
                     <span className={`min-w-[80px] text-[11.5px] font-bold ${one.failed ? 'text-danger' : 'text-fg-muted'}`}>
-                      {one.failed ? t('studio:privacy.records.notDeleted', 'Not deleted') : one.action === 'empty' ? t('studio:privacy.records.emptied', 'Emptied') : t('studio:privacy.records.deleted', 'Deleted')}
+                      {one.failed && one.count === 0 ? t('studio:privacy.records.notDeleted', 'Not deleted') : one.action === 'empty' ? t('studio:privacy.records.emptied', 'Emptied') : t('studio:privacy.records.deleted', 'Deleted')}
                     </span>
                     <span className={`min-w-[72px] text-end font-mono text-[13px] font-semibold ${one.failed ? 'text-danger' : 'text-fg'}`}>{numberWords(one.count)}</span>
                   </li>

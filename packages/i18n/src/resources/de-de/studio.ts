@@ -6198,8 +6198,8 @@ export default {
       "kindPrivacy": "Daten einer Person",
       "kindRecord": "Datensatz",
       "liftAria": "Sperre aufheben: {name}",
-      "liftBody": "Alles über die Person, dessen Frist abgelaufen ist, wird bei der nächsten Bereinigung am {when} entfernt. Das Aufheben steht im Aktivitätsprotokoll.",
-      "liftBodySoon": "Alles über die Person, dessen Frist abgelaufen ist, wird bei der nächsten Bereinigung entfernt. Das Aufheben steht im Aktivitätsprotokoll.",
+      "liftBody": "Ab der nächsten Bereinigung am {when} wird alles über die Person entfernt, dessen Frist abgelaufen ist: sofort oder nach der Woche, in der es gezählt ist. Das Aufheben steht im Aktivitätsprotokoll.",
+      "liftBodySoon": "Ab der nächsten Bereinigung wird alles über die Person entfernt, dessen Frist abgelaufen ist: sofort oder nach der Woche, in der es gezählt ist. Das Aufheben steht im Aktivitätsprotokoll.",
       "liftFailed": "Die Sperre wurde nicht aufgehoben. Nichts wurde geändert.",
       "liftHold": "Sperre aufheben",
       "liftTitle": "Sperre für {name} aufheben?",
@@ -6289,7 +6289,15 @@ export default {
       "whatCount": "{count, plural, one {# Zeile für einen Ablaufhinweis gezählt} other {# Zeilen für einen Ablaufhinweis gezählt}}",
       "whoOpened": "Wer geöffnet hat",
       "years": "{count, plural, one {# Jahr} other {# Jahre}}",
-      "countedOnly": "Bis {day} wird nur gezählt: {count, plural, =0 {Keine Zeile würde} one {# Zeile würde} other {# Zeilen würden}} gelöscht. Vorher wird nichts gelöscht. Wenn das nicht stimmt, längere Frist einstellen."
+      "countedOnly": "{count, plural, =0 {Keine Zeilen sind} one {# Zeile ist} other {# Zeilen sind}} am {day} fällig. Bis dahin bleibt alles davon, wie es ist. Wenn das nicht stimmt, längere Frist einstellen.",
+      "staysBehind": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Frist abgelaufen, löschen geht aber nicht: Andere Datensätze brauchen sie noch.",
+      "staysBehindBy": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Frist abgelaufen, löschen geht aber nicht: Andere Datensätze brauchen sie noch ({tables}).",
+      "goesTogether": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Frist abgelaufen. Gelöscht wird zusammen mit anderen Datensätzen, sobald deren Frist abläuft: {tables}.",
+      "countedOnlyOf": "{count, plural, one {# Zeile ist} other {# Zeilen sind}} am {day} fällig ({tables}). Bis dahin bleibt alles davon, wie es ist. Wenn das nicht stimmt, länger aufbewahren oder eine Sperre setzen.",
+      "filesLeft": "Dateien von Zeilen, die es nicht mehr gibt: {count}. Von selbst werden sie nicht gelöscht.",
+      "belowLaw": "Das Gesetz verlangt, dass diese Daten {period} aufbewahrt werden. Länger geht, kürzer nicht.",
+      "shorterWarnClass": "Alles, was älter als die neue Frist ist, wird bei der nächsten Bereinigung am {when} gezählt. Sie erfahren, wie viele Zeilen es sind, und eine Woche später werden sie gelöscht. Zurückholen lassen sie sich nicht.",
+      "lawKept": "Das Gesetz verlangt, dass einige dieser Daten aufbewahrt werden, und {app} sagt nicht, wie lange. Prüfen Sie das, bevor Sie die Frist verkürzen."
     },
     "phone": {
       "q": "Telefonnummer",

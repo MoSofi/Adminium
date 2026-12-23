@@ -78,23 +78,61 @@ export const fileScannerSchema = z
   .nullable();
 
 /**
- * `retention.recordClassStarts`: for each record class kept "while" something
- * holds its people, what the nightly pass last said it would delete, and from
- * which day it may (`retention/counted-first.ts` in the server).
+ * `retention.recordClassStarts`: for each record class, how far the nightly
+ * pass has looked, and what it last said it would delete and from which day
+ * (`retention/counted-first.ts` in the server). Which rows were said is in
+ * `adminium_records_said`.
  */
+const stoppedAtSchema = z.object({
+  /** The table, as the database names it, and the last key of it that was gone over; without one, how many of its rows were passed. */
+  table: z.string(),
+  after: z.union([z.string(), z.number()]).optional(),
+  skip: z.number().int(),
+});
 const recordClassStartSchema = z.object({
-  /** The install, the class and the period this was said for. */
+  /** The install, the class and the period this is about. */
   print: z.string(),
-  /** When it was counted. */
+  /** When it was last looked at. */
   since: z.number(),
-  /** The first day anything goes (`YYYY-MM-DD`). */
+  /** From this day (`YYYY-MM-DD`) what falls due goes the same night; left out by versions before 0.4.13. */
+  free: z.string().optional(),
+  /** Rows dated before this day were due the last time the class was gone over whole; left out by versions before 0.4.13. */
+  seen: z.string().optional(),
+  /** The first day the rows said last go (`YYYY-MM-DD`); empty when none ever were. */
   from: z.string(),
   rows: z.number().int(),
   why: z.enum(['new', 'import', 'many']),
-  /** What went beyond that count, over seven days from a moment. */
-  week: z.object({ from: z.number(), taken: z.number().int() }),
+  /** Those rows by table, as the database names it; left out where it was not said by table. */
+  of: z.array(z.object({ table: z.string(), rows: z.number().int() })).optional(),
+  /** Where the last night stopped, of a class one night was too short for: the next goes on there. With what it found so far, and the day (`seen`) the first of these nights went by. */
+  swept: stoppedAtSchema.extend({ seen: z.string(), stays: z.number().int(), by: z.array(z.string()), waits: z.number().int(), waitsFor: z.array(z.string()) }).optional(),
+  /** And where counting what is said ahead stopped. */
+  told: stoppedAtSchema.optional(),
 });
 export type RecordClassStart = z.infer<typeof recordClassStartSchema>;
+
+/**
+ * `retention.recordClassStays`: for each record class, the rows past their
+ * time that the last nightly pass had to leave because another record needs
+ * them (`retention/stays.ts` in the server). Those that would stay for ever are
+ * said once to whoever looks after privacy. A class with none has no entry.
+ */
+const recordClassStaysSchema = z.object({
+  /** The install, the class and the period this was said for. */
+  print: z.string(),
+  /** When it was said; null while none would stay for ever. */
+  since: z.number().nullable(),
+  /** The rows that would stay for ever. */
+  rows: z.number().int(),
+  /** The tables of the records that need them, as the database names them. */
+  by: z.array(z.string()),
+  /** The rows that go once a record of another class has gone in its own time, and the tables of those records. */
+  waits: z.number().int(),
+  waitsFor: z.array(z.string()),
+  /** Files of rows that are not there any more: an earlier version deleted the rows and left them. */
+  files: z.number().int(),
+});
+export type RecordClassStays = z.infer<typeof recordClassStaysSchema>;
 
 /**
  * `llm.yoursAssist`. `undo` is the apply's before-image (`ApplyUndo` in the
@@ -686,6 +724,7 @@ export const SETTINGS_REGISTRY = {
   'retention.readLogDays': def(z.number().int().min(365).max(3650), 730, 'Read log retention in days'),
   // Written only by the nightly pass. Never portable: another server has counted nothing yet.
   'retention.recordClassStarts': def<Record<string, RecordClassStart>>(z.record(z.string(), recordClassStartSchema), {}, 'What the nightly pass said each record class will delete, and from when'),
+  'retention.recordClassStays': def<Record<string, RecordClassStays>>(z.record(z.string(), recordClassStaysSchema), {}, 'The rows past their time the nightly pass had to leave, by record class, and since when that was said.'),
   'retention.exportsDays': def(z.number().int().min(1).max(365), 30, 'Export artifact retention in days', P),
   'retention.webhookDeliveriesDays': def(z.number().int().min(1), 30, 'Webhook delivery log retention in days', P),
   'retention.automationRunsDays': def(z.number().int().min(1), 90, 'Automation run retention in days', P),

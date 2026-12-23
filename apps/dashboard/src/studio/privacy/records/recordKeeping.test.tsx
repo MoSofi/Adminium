@@ -199,7 +199,54 @@ describe('the sweep', () => {
     await renderPage();
     const lines = await screen.findAllByTestId('record-class-waits');
     expect(lines).toHaveLength(1);
-    expect(lines[0]!.textContent).toMatch(/Only counted until .*2032: 12 rows would go/);
+    expect(lines[0]!.textContent).toMatch(/12 rows are due on .*2032 and stay as they are until then/);
+  });
+
+  it('says how many rows of what are due on the day a class goes on, and how many files lost their row', async () => {
+    actions = ['privacy.records'];
+    classes = base();
+    classes.apps[0]!.classes = [
+      { ...letters, firstDue: '2032-01-08', waits: { from: '2032-01-08', rows: 1234, why: 'new', of: [{ label: 'Letters', rows: 1200 }, { label: 'Pages', rows: 34 }] }, filesLeft: 7 },
+      { ...letters, key: 'other', filesLeft: 0 },
+    ];
+    await renderPage();
+    expect((await screen.findByTestId('record-class-waits')).textContent).toMatch(/1,234 rows are due on .*2032 \(Letters: 1,200, Pages: 34\) and stay as they are until then\./);
+    expect(screen.getByTestId('record-class-files-left').textContent).toBe('Files of rows that are no longer there: 7. Nothing deletes them by itself.');
+  });
+
+  it('says how many rows had to stay, and which records need them', async () => {
+    actions = ['privacy.records'];
+    classes = base();
+    classes.apps[0]!.classes = [{ ...letters, stays: { rows: 3, by: ['Order lines', 'Refunds'] } }, { ...letters, key: 'other', stays: null }];
+    await renderPage();
+    const lines = await screen.findAllByTestId('record-class-stays');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toBe('3 rows are past their time but can’t be deleted: other records still need them (Order lines, Refunds).');
+  });
+
+  it('says which rows only wait for other records to be due, apart from those that stay', async () => {
+    actions = ['privacy.records'];
+    classes = base();
+    classes.apps[0]!.classes = [{ ...letters, together: { rows: 1, by: ['Objections'] } }, { ...letters, key: 'other', stays: null, together: null }];
+    await renderPage();
+    const lines = await screen.findAllByTestId('record-class-together');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toBe('1 row is past its time and goes together with other records, once those are due: Objections.');
+    expect(screen.queryByTestId('record-class-stays')).toBeNull();
+  });
+
+  it('names a failed class of closed years too, and says what a class deleted before it failed', async () => {
+    actions = ['privacy.records'];
+    classes = base();
+    classes.apps[0]!.classes = [letters, { ...letters, key: 'time-off', label: { 'en-US': 'Time off records' }, then: 'bundle' }];
+    sweep = { state: 'partial', at: NEXT - 86_400_000, reason: null, classes: { 'conn_1/people/letters': { action: 'delete', count: 4, failed: true }, 'conn_1/people/time-off': { action: 'bundle', count: 0, failed: true } } };
+    await renderPage();
+    expect(await screen.findByText('2 failed')).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'See what was deleted' }));
+    expect(screen.getByRole('alert').textContent).toContain('Confidential documents, Time off records');
+    const [first, second] = within(screen.getByRole('list', { name: 'What the sweep did, by record class' })).getAllByRole('listitem');
+    expect(first!.textContent).toMatch(/Deleted4$/);
+    expect(second!.textContent).toMatch(/Not deleted0$/);
   });
 
   it('never reads a night it did not run as nothing failed', async () => {
@@ -244,6 +291,30 @@ describe('the change drawer', () => {
       expect(put?.url).toBe('/api/v1/privacy/records/classes/people/letters?connectionId=conn_1');
       expect(put?.body).toEqual({ keep: { n: 2, unit: 'years' }, reason: 'Our adviser said so' });
     });
+  });
+
+  it('takes no shorter period than the law’s, and warns where the app names none', async () => {
+    actions = ['privacy.manage'];
+    classes = base();
+    classes.apps[0]!.classes = [{ ...letters, law: 'tax' }];
+    await renderPage();
+    const user = userEvent.setup();
+    const shorten = async () => {
+      await user.click(await screen.findByRole('button', { name: 'Change how long we keep Confidential documents' }));
+      const number = await screen.findByLabelText('Keep for');
+      await user.clear(number);
+      await user.type(number, '2');
+    };
+    await shorten();
+    expect(screen.getByRole('alert').textContent).toBe('The law asks that these are kept for 6 years. They can be kept longer, not shorter.');
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    classes.apps[0]!.classes = [{ ...letters, law: null, lawKept: true }];
+    await renderPage();
+    await shorten();
+    expect(screen.getByRole('alert').textContent).toContain('and they go a week later');
+    expect(screen.getByRole('alert').textContent).toContain('People Ops doesn’t say for how long');
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('goes back to the app’s default by sending no period', async () => {

@@ -240,6 +240,18 @@ export function readDbRefusal(error: unknown, table: ResolvedTable): DbRefusal |
   );
 }
 
+/**
+ * Whether the database kept a row because another row still points at it (or a
+ * link to a row that is not there): Postgres `23503` and `23001`, MySQL `1451`
+ * and `1452`, SQLite's one sentence.
+ */
+export function isKeyRefusal(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const driver = error as DriverError;
+  const code = textOf(driver.code);
+  return code === '23503' || code === '23001' || driver.errno === 1451 || driver.errno === 1452 || code === 'SQLITE_CONSTRAINT_FOREIGNKEY' || textOf(driver.message).includes('FOREIGN KEY constraint failed');
+}
+
 // --- lock conflicts (rule 5) -----------------------------------------------------
 
 /**
