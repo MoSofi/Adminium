@@ -2120,9 +2120,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             if (cutOff || isWriteConflict(error) || (error instanceof AppError && GIVEN_UP.has(error.code))) undoStore.giveBack(token, entry);
             if (cutOff) throw writeOutOfTime();
             if (isWriteConflict(error)) throw writeConflict();
-            // About the rows that follow, to somebody who does not read them: as the hook above tells a save's (this address names no connection).
-            const about = refusalTableOf(error);
-            throw about === undefined || (await request.can(`table:${entry.connectionId}:${about}:read`)) ? error : scrubUnreadRefusal(error);
+            // About a row they may not read: the hook above tells it, by the reader noted below.
+            throw error;
           }
         };
         const view = await viewFor(entry.connectionId);

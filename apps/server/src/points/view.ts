@@ -21,8 +21,8 @@ import { pointConcerns, pointPlaceOf, type AppManifest, type Point, type Points 
 import { BARE_SLUG, emailTemplatesRepo, pagesRepo, pointMarksRepo, usersRepo, type InstalledManifest, type MetaDb, type PointMark } from '@adminium/meta';
 
 import { pageForTable } from '../designer/next-steps.js';
-import { bcp47, pickLabel } from '../i18n/bcp47.js';
-import { englishOf, labelEdits, labelFor, NO_EDITS, packageScope, type LabelEdits } from '../i18n/label-for.js';
+import { bcp47 } from '../i18n/bcp47.js';
+import { labelEdits, labelFor, labelIn, NO_EDITS, packageScope, type LabelEdits } from '../i18n/label-for.js';
 import { grantKeyOf, installTemplateKey } from '../installs/resolve.js';
 import { settingsOf, type IdentityDeps } from '../legal/identity.js';
 import { legalInstallOf } from '../legal/store.js';
@@ -170,7 +170,7 @@ export async function installPointsView(deps: IdentityDeps, one: PointInstall, r
         return settingPlace(place.table, place.column);
     }
   };
-  const text = (words: Readonly<Record<string, string>>): string => labelFor(NO_EDITS, words['en-US'], pickLabel(words, reader.locale)) ?? '';
+  const text = (words: Readonly<Record<string, string>>): string => labelIn(NO_EDITS, words, reader.locale) ?? '';
   const markView = (mark: PointMark | undefined): MarkView | null =>
     mark === undefined ? null : { rev: mark.rev, by: mark.checkedBy, on: mark.checkedOn, note: mark.note, markedAt: mark.markedAt, markedByName: mark.markedBy === null ? null : (names.get(mark.markedBy) ?? null) };
 
@@ -218,7 +218,7 @@ function inWords(label: string | Record<string, string> | undefined, ref: string
   const plain = ref.replace(/[_-]+/g, ' ');
   if (label === undefined) return plain;
   if (typeof label === 'string') return labelFor(edits, label, label) ?? plain;
-  return labelFor(edits, englishOf(label), pickLabel(label, locale)) ?? plain;
+  return labelIn(edits, label, locale) ?? plain;
 }
 
 async function namesOf(meta: MetaDb, marks: readonly PointMark[]): Promise<Map<string, string>> {
