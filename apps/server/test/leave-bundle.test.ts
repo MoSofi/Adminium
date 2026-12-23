@@ -18,7 +18,7 @@ import { appKeyOfTable } from '../src/leave/runtime.js';
 import { sweepRecordClasses } from '../src/retention/record-classes.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { TEST_SECRET } from './helpers.js';
-import { inPersonTransaction, LEAVE_NOW, leaveAppManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
+import { inPersonTransaction, LEAVE_NOW, leaveMailManifest, leaveWorld, PERSON, TYPE, type LeaveWorld } from './leave-world.helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { LEGS, type Dialect } from './whole-server.helpers.js';
 
@@ -30,6 +30,18 @@ const TIME_OFF = {
   keep: { n: 6, unit: 'years', from: ['expires_on'] },
   then: 'bundle',
 };
+
+/** The company with its mail, whose notices and messages name the request they are about, as an app links them. */
+function linked(): Record<string, unknown> {
+  const doc = { ...leaveMailManifest(), recordClasses: [TIME_OFF] } as Record<string, unknown>;
+  const request = { ref: 'request_id', type: 'fk', references: 'leave_requests', nullable: true };
+  const required = doc['requiredSchema'] as { tables: { ref: string; columns: { ref: string }[] }[] };
+  const naming = (table: (typeof required.tables)[number]) => ({ ...table, columns: [...table.columns.filter((column) => column.ref !== 'request_id'), request] });
+  doc['requiredSchema'] = { ...required, tables: required.tables.map((table) => (table.ref === 'notices' || table.ref === 'outbox_messages' ? naming(table) : table)) };
+  const outbox = doc['outbox'] as { links: Record<string, string> };
+  doc['outbox'] = { ...outbox, links: { ...outbox.links, request: 'request_id' } };
+  return doc;
+}
 
 /** The source engines with the meta store on SQLite, then SQLite as the source with each meta store: the sweep's audit line is written there. */
 const CASES: { name: string; dialect: Dialect; available: boolean; meta?: (typeof META_ENGINES)[number] }[] = [
@@ -50,7 +62,7 @@ for (const { name, dialect, available, meta } of CASES) {
           meta: w.meta,
           crypto: addOnCredentialCryptoFromSecret(TEST_SECRET),
           manager: w.manager,
-          bundle: (input) => sweepLeaveBundles({ meta: w.meta, viewFor: (id) => factsViewFor(w.meta, id), data: (id) => w.manager.data(id) as never, appKeyOf: (id, table) => appKeyOfTable(w.meta, id, table), isSample: async () => false }, input),
+          bundle: (input) => sweepLeaveBundles({ releases: async (id, table) => (await w.app.outbox.releasing?.(id, table)) ?? [], meta: w.meta, viewFor: (id) => factsViewFor(w.meta, id), data: (id) => w.manager.data(id) as never, appKeyOf: (id, table) => appKeyOfTable(w.meta, id, table), isSample: async () => false }, input),
         },
         at,
         held,
@@ -80,7 +92,7 @@ for (const { name, dialect, available, meta } of CASES) {
 
     beforeAll(async () => {
       handle = meta === undefined ? undefined : await meta.make();
-      w = await leaveWorld(dialect, { ...leaveAppManifest(), recordClasses: [TIME_OFF] }, undefined, handle?.meta, [], () => now);
+      w = await leaveWorld(dialect, linked(), undefined, handle?.meta, [], () => now);
     }, 180_000);
     afterAll(async () => {
       await w?.close();
@@ -110,15 +122,37 @@ for (const { name, dialect, available, meta } of CASES) {
       expect(await counted(Date.UTC(2030, 0, 10, 3, 0))).toBe(0);
       expect(await audited()).toEqual([]);
 
+      // A request of that year, with the notice and the mails somebody got about it.
+      await w.rows(`INSERT INTO ${w.real('leave_requests')} (id, employee_id, leave_type_id, first_day, last_day, status) VALUES (900, ${String(PERSON.ann)}, ${String(TYPE.annual)}, '2026-12-10', '2026-12-10', 'declined')`);
+      await w.rows(`INSERT INTO ${w.real('notices')} (id, employee_id, kind, request_id) VALUES (900, '${String(PERSON.ann)}', 'declined', 900)`);
+      await w.rows(`INSERT INTO ${w.real('outbox_messages')} (id, kind, status, employee_id, request_id) VALUES (900, 'leave-asked', 'sent', ${String(PERSON.ann)}, 900), (901, 'leave-asked', 'queued', ${String(PERSON.ann)}, 900)`);
+
       const gone = await counted(late);
       expect(gone).toBeGreaterThan(0);
       expect(await w.rows(`SELECT id FROM ${w.real('leave_balances')} WHERE employee_id = '${String(PERSON.ann)}' AND year = 2026`)).toEqual([]);
       expect((await w.rows(`SELECT state FROM ${w.real('leave_lots')} WHERE employee_id = '${String(PERSON.ann)}'`)).map((row) => row['state'])).toEqual(['open']);
+      // The request went with it. What only named it stays for its own time, and a mail that waited is not sent.
+      expect(await w.rows(`SELECT id FROM ${w.real('leave_requests')}`)).toEqual([]);
+      expect(await w.rows(`SELECT request_id FROM ${w.real('notices')} WHERE id = 900`)).toEqual([{ request_id: null }]);
+      expect(await w.rows(`SELECT status, request_id FROM ${w.real('outbox_messages')} WHERE id IN (900, 901) ORDER BY id`)).toEqual([
+        { status: 'sent', request_id: null },
+        { status: 'skipped', request_id: null },
+      ]);
       // Every figure still kept is what it was.
       expect(await rest()).toEqual(before);
       expect(await audited()).toEqual([expect.objectContaining({ after: expect.objectContaining({ employeeId: String(PERSON.ann), year: 2026, rows: gone }) })]);
       expect(await counted(late)).toBe(0);
       expect(await audited()).toHaveLength(1);
+    });
+
+    it.skipIf(dialect !== 'sqlite')('takes the later years of somebody one of whose years cannot go, and says that one failed', async () => {
+      const balances = w.real('leave_balances');
+      await w.rows(`INSERT INTO ${balances} (id, employee_id, leave_type_id, year) VALUES (910, '${String(PERSON.bob)}', '${String(TYPE.annual)}', 2021), (911, '${String(PERSON.bob)}', '${String(TYPE.annual)}', 2022)`);
+      await w.rows(`CREATE TRIGGER stuck BEFORE DELETE ON ${balances} WHEN old.year = 2021 BEGIN SELECT RAISE(ABORT, 'not this one'); END`);
+      const swept = Object.values(await sweep(Date.UTC(2034, 0, 10, 3, 0)));
+      expect(swept).toEqual([{ action: 'bundle', count: 1, failed: true }]);
+      expect((await w.rows(`SELECT year FROM ${balances} WHERE employee_id = '${String(PERSON.bob)}' ORDER BY year`)).map((row) => Number(row['year']))).toEqual([2021]);
+      await w.rows('DROP TRIGGER stuck');
     });
   });
 }

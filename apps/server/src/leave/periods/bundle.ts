@@ -21,6 +21,11 @@
  *    lot, and no other day took from one of its lots;
  *  - no run line about it can still be undone (a later run stands over each);
  *  - the person is under no hold, and is not one of the sample's.
+ *
+ * WHAT ONLY NAMES A REQUEST lets go of it: the notices and mails written about
+ * it keep their own time, lose the link as the request goes, and one that had
+ * not gone yet is skipped (`retention/let-go.ts`). Without that the database
+ * would keep every year in which somebody was told about a request.
  * A year that fails any of these is kept, and asked again the next night.
  */
 import { LEAVE_STATES, leaveCore as core } from '@adminium/manifest';
@@ -34,6 +39,8 @@ import { dayOf } from '../../crud/states.js';
 import type { WriteTarget } from '../../crud/write-context.js';
 import { readSetup, todayOf } from '../facts.js';
 import { personLock } from '../locks.js';
+import type { ReleasedLink } from '../../outbox/release.js';
+import { emptyLinks, inboundOf, type LettingGo } from '../../retention/let-go.js';
 import { keptRows, type KeptRows } from '../rows.js';
 import type { LeaveDb } from '../types.js';
 
@@ -45,6 +52,8 @@ export interface LeaveBundleDeps {
   data(connectionId: string): Promise<Pick<WriteTarget, 'db' | 'dialect'>>;
   /** The app a table is the app's own of. */
   appKeyOf(connectionId: string, tableId: string): Promise<string | null>;
+  /** The links of an app's message table that let go of a table's rows as they go. */
+  releases?: ((connectionId: string, tableId: string) => Promise<readonly ReleasedLink[]>) | undefined;
   isSample(target: WriteTarget, rule: TableLeaveRule, employeeId: string): Promise<boolean>;
   log?: { warn(fields: object, message: string): void } | undefined;
 }
@@ -138,7 +147,7 @@ async function bundleOf(db: LeaveDb, kept: KeptRows, requestTable: ResolvedTable
 }
 
 /** Deletes it, children first. Answers how many rows went. */
-async function deleteBundle(db: LeaveDb, kept: KeptRows, rule: TableLeaveRule, requestTable: string, bundle: Bundle): Promise<number> {
+async function deleteBundle(db: LeaveDb, kept: KeptRows, rule: TableLeaveRule, requests: Pick<LettingGo, 'table' | 'inbound' | 'walked' | 'released'>, bundle: Bundle): Promise<number> {
   await kept.remove('charges', bundle.charges);
   await kept.remove('entries', bundle.entries);
   await kept.remove('leaveDays', bundle.days);
@@ -149,7 +158,8 @@ async function deleteBundle(db: LeaveDb, kept: KeptRows, rule: TableLeaveRule, r
   await deleteIn(db, events, 'request_id', bundle.requests);
   await deleteIn(db, rule.tables.sick, 'request_id', bundle.requests);
   await deleteIn(db, rule.tables.notes, 'request_id', bundle.requests);
-  await deleteIn(db, requestTable, 'id', bundle.requests);
+  if (bundle.requests.length > 0) await emptyLinks(requests, db, bundle.requests);
+  await deleteIn(db, requests.table.id, 'id', bundle.requests);
   await kept.remove('runLines', bundle.lines);
   return bundle.charges.length + bundle.entries.length + bundle.days.length + bundle.lots.length + bundle.balances.length + eventRows.length + bundle.requests.length + bundle.lines.length;
 }
@@ -169,26 +179,34 @@ export async function sweepLeaveBundles(deps: LeaveBundleDeps, input: LeaveBundl
     const target = { connectionId: input.connectionId, view, table: view.table(table.id), db, dialect } as unknown as WriteTarget;
     const setup = await readSetup(db as LeaveDb, rule, input.at);
     const people = view.table(rule.tables.people);
+    const requests = { table: target.table, inbound: inboundOf(view, target.table), walked: new Set<string>(), released: (await deps.releases?.(input.connectionId, table.id)) ?? [] };
     const types = [...setup.types.values()].filter((one) => one.isBalance).map((one) => one.id);
     for (const personId of setup.people.keys()) {
       if (input.held.subjects.has(heldSubjectKey(input.connectionId, personId)) || isRowHeld(input.held, input.connectionId, people.id, personId)) continue;
+      const failed = (error: unknown, year?: number): void => {
+        out.failed += 1;
+        deps.log?.warn({ err: error, connectionId: input.connectionId, personId, year }, 'leave: a closed year was not removed; the next sweep tries again');
+      };
       try {
         if (await deps.isSample(target, rule, personId)) continue;
         const current = core.yearOf(todayOf(setup, personId));
         const years = [...new Set((await rowsIn(db as LeaveDb, view.table(rule.tables.balances).id, 'employee_id', [personId], ['year'])).map((row) => Number(row['year'])))].filter((year) => year < current).sort((a, b) => a - b);
         for (const year of years) {
-          const gone = await withNamedLocks(target, [personLock(input.connectionId, personId)], async (held: LeaveDb) => {
-            const kept = keptRows(held, view, rule, dialect);
-            const bundle = await bundleOf(held, kept, target.table, personId, year, input.cutoff, types);
-            return bundle === null ? 0 : deleteBundle(held, kept, rule, table.id, bundle);
-          });
-          if (gone === 0) continue;
-          out.count += gone;
-          await auditRepo(deps.meta).append({ category: 'data', action: 'leave.year.removed', changes: { after: { connectionId: input.connectionId, table: table.id, employeeId: personId, year, rows: gone } }, actorKind: 'system', actorId: null, actorLabel: 'Adminium', ip: null, userAgent: null, requestId: null }, input.at);
+          try {
+            const gone = await withNamedLocks(target, [personLock(input.connectionId, personId)], async (held: LeaveDb) => {
+              const kept = keptRows(held, view, rule, dialect);
+              const bundle = await bundleOf(held, kept, target.table, personId, year, input.cutoff, types);
+              return bundle === null ? 0 : deleteBundle(held, kept, rule, requests, bundle);
+            });
+            if (gone === 0) continue;
+            out.count += gone;
+            await auditRepo(deps.meta).append({ category: 'data', action: 'leave.year.removed', changes: { after: { connectionId: input.connectionId, table: table.id, employeeId: personId, year, rows: gone } }, actorKind: 'system', actorId: null, actorLabel: 'Adminium', ip: null, userAgent: null, requestId: null }, input.at);
+          } catch (error) {
+            failed(error, year);
+          }
         }
       } catch (error) {
-        out.failed += 1;
-        deps.log?.warn({ err: error, connectionId: input.connectionId, personId }, 'leave: a closed year was not removed; the next sweep tries again');
+        failed(error);
       }
     }
   }
