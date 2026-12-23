@@ -318,13 +318,16 @@ for (const engine of META_ENGINES) {
       // A second server: the same code with queues of its own.
       vi.resetModules();
       const other = { back: await import('../src/memberships/give-back.js'), moves: await import('../src/payments/refund-moves.js') };
-      const there = () => other.back.withdrawnChargePaid({ ...w.deps(), refund: async (attemptId, amount, key) => other.moves.membershipRefund(refunds(), { attemptId, amount, key, note: 'w', requestedBy: null, byMember: true }) }, id);
+      // The service can say that nothing went back yet: each look may ask for it.
+      const heard = async () => 'known' as const;
+      const here = () => withdrawnChargePaid({ ...money(), heard }, id);
+      const there = () => other.back.withdrawnChargePaid({ ...w.deps(), heard, refund: async (attemptId, amount, key) => other.moves.membershipRefund(refunds(), { attemptId, amount, key, note: 'w', requestedBy: null, byMember: true }) }, id);
       for (let round = 0; round < 24; round += 1) {
         await w.meta.db.deleteFrom('adminium_refunds').where('attemptId', '=', id).execute();
         await w.meta.db.updateTable('adminium_payment_attempts').set({ refundCommitted: '0', problem: null, problemCode: null, flaggedAt: null }).where('id', '=', id).execute();
         sent = [];
         const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-        const outcomes = await Promise.all([withdrawnChargePaid(money(), id), pause(round % 8).then(there), pause(round % 5).then(() => withdrawnChargePaid(money(), id))]);
+        const outcomes = await Promise.all([here(), pause(round % 8).then(there), pause(round % 5).then(here)]);
         expect(outcomes.every((one) => one === 'asked' || one === 'covered'), outcomes.join()).toBe(true);
         expect(await mark(id)).toBeNull();
         expect((await refundsRepo(w.meta).forAttempt(id)).map((one) => one.amount)).toEqual(['29.03']);

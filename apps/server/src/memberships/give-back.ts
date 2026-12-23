@@ -225,7 +225,7 @@ interface GiveBackFor {
   due: number | null;
   /** Given by staff as they ended it: nothing, once the member's withdrawal is on record. */
   staff: boolean;
-  /** When it became owed by what was decided last, for a sum decided on after the end. */
+  /** When it was decided, in the call that decided it. Not in a later look: a server may have been stopped in between. */
   decided?: number | undefined;
   /** Withdrawn from before the moment of a withdrawal was kept: nothing says what came of it, so it is a person's. */
   old?: boolean | undefined;
@@ -258,13 +258,14 @@ export const withdrewLater = (membership: Pick<Membership, 'endedAt' | 'withdraw
 /** The day the money is due by: counted from the withdrawal, where that came after the end. */
 const dueBy = (membership: Pick<Membership, 'endedAt' | 'withdrawnAt'>, at: number): number => (membership.withdrawnAt ?? membership.endedAt ?? at) + REFUND_DUE_DAYS * DAY_MS;
 
-const forWithdrawal = (membership: Withdrawn, period: Pick<MembershipPeriod, 'id'>, at: number): GiveBackFor => {
+const forWithdrawal = (membership: Withdrawn, period: Pick<MembershipPeriod, 'id'>, at: number, decided?: number): GiveBackFor => {
   const due = dueBy(membership, at);
   const { why, body } = OWED[membership.withdrawal];
   return {
     key: giveBackKey(membership, period),
     due,
     staff: false,
+    decided,
     old: (membership.withdrawal === 'contract' || membership.withdrawal === 'renewal') && membership.withdrawnAt === null,
     mark: (sum, marked) => {
       const owes = `${sum} is owed to them until ${new Date(due).toISOString().slice(0, 10)}`;
@@ -294,27 +295,39 @@ const turns = new VisitorMap<string, Promise<unknown>>();
 /**
  * Asks one charge back, or marks it owed. `amount`: the sum it came to. `waiting`: not on record yet, or disputed;
  * told here again once it is, or once the dispute is decided (`periodMoneyMoved`). One look at a charge at a time.
+ * `decided`: now, where this call wrote the member's withdrawal down.
  */
-export function giveBack(deps: GiveBackDeps, membership: Withdrawn, period: Pick<MembershipPeriod, 'id'>, attempt: Pick<PaymentAttempt, 'id'>, owed: string): Promise<GivenBack> {
-  return inTurn(turns, attempt.id, () => giveBackNow(deps, membership, period, attempt.id, owed, forWithdrawal(membership, period, (deps.now ?? Date.now)())));
+export function giveBack(deps: GiveBackDeps, membership: Withdrawn, period: Pick<MembershipPeriod, 'id'>, attempt: Pick<PaymentAttempt, 'id'>, owed: string, decided?: number): Promise<GivenBack> {
+  return inTurn(turns, attempt.id, () => giveBackNow(deps, membership, period, attempt.id, owed, forWithdrawal(membership, period, (deps.now ?? Date.now)(), decided)));
 }
 
-/** What staff give back of a charge as they end its membership, asked or marked owed as a withdrawal's money is. `decided`: when they did, where that was after the end. */
+/** What staff give back of a charge as they end its membership, asked or marked owed as a withdrawal's money is. `decided`: now, where this call decided it. */
 export function giveBackAtEnd(deps: GiveBackDeps, membership: Membership, period: Pick<MembershipPeriod, 'id'>, attempt: Pick<PaymentAttempt, 'id'>, amount: string, decided?: number): Promise<GivenBack> {
   return inTurn(turns, attempt.id, () => giveBackNow(deps, membership, period, attempt.id, amount, forEnd(period, decided)));
 }
 
+/** Whether what somebody decided is sent without asking the service only by the call that decided it: an end by staff, and a member's own withdrawal. */
+const byItsCall = (membership: Pick<Membership, 'withdrawal'>, what: GiveBackFor): boolean => what.staff || membership.withdrawal === 'contract' || membership.withdrawal === 'renewal';
+
 /**
- * Whether a sum was only just owed, or waited for the bank and somebody was told so: it is sent by what is known here.
- * Counted from the withdrawal, or the end by staff (`since`, when they decided it), or what came after it: the charge on record, a decision, a dispute decided,
- * another refund of it that failed.
+ * How what is owed stands with the payment service unable to say what it gave back. `now`: only just owed, or it waited
+ * for the bank and somebody was told so; it is sent by what is known here. Counted from the call that decided it, or
+ * from what came after: the charge on record, a dispute decided, another refund of it that failed. `soon`: decided a
+ * moment ago by another call. That one is sending it, or the server was stopped before it did and somebody may have
+ * given it back at the service since: left to the hourly run. `late`: a person looks.
  */
-async function justOwed(held: MetaDb, membership: Pick<Membership, 'endedAt' | 'withdrawnAt'>, attempt: PaymentAttempt, what: GiveBackFor, since: number | null, at: number): Promise<boolean> {
-  if (attempt.problem?.code === REFUND_OWED && attempt.problem.waits === true) return true;
+async function howOwed(held: MetaDb, membership: Pick<Membership, 'endedAt' | 'withdrawnAt' | 'withdrawal'>, attempt: PaymentAttempt, what: GiveBackFor, since: number | null, at: number): Promise<'now' | 'soon' | 'late'> {
+  if (attempt.problem?.code === REFUND_OWED && attempt.problem.waits === true) return 'now';
+  if (attempt.state !== 'recorded') return 'now';
+  const owed = (what.staff ? since : (membership.withdrawnAt ?? membership.endedAt)) ?? at;
   const { dispute } = attempt;
   const said = dispute?.state === 'closed' && dispute.outcome !== null ? (dispute.closedAt ?? 0) : 0;
   const failed = (await refundsRepo(held).forAttempt(attempt.id)).filter((one) => !stands(one) && one.failureMessage !== SUM_CHANGED).map((one) => one.updatedAt);
-  return at - Math.max(...failed, (what.staff ? since : (membership.withdrawnAt ?? membership.endedAt)) ?? at, attempt.state === 'recorded' ? (attempt.recordedAt ?? 0) : at, what.decided ?? 0, said) <= AT_ONCE_MS;
+  const byCall = byItsCall(membership, what);
+  // What came before it was decided says nothing of it.
+  const after = [...failed, attempt.recordedAt ?? 0, said].filter((one) => !byCall || one >= owed);
+  if (at - Math.max(what.decided ?? 0, ...after, byCall ? 0 : owed) <= AT_ONCE_MS) return 'now';
+  return at - owed <= AT_ONCE_MS ? 'soon' : 'late';
 }
 
 /** What one look at a charge says: where its money stands, the sum to ask the service for, or that the service has to say first what it gave back. `tell`: the mark is news, or its sum was put right. */
@@ -369,7 +382,10 @@ async function giveBackNow(deps: GiveBackDeps, membership: Membership, period: P
       if (asks && (refused === null || compareAmounts(amount, refused) !== 0)) {
         // Somebody may have given it back at the payment service: that says so first. Where it cannot, only what became owed just now is asked for.
         if (heard === null) return { hear: true };
-        if ((heard === 'known' && what.old !== true) || (await justOwed(held, membership, attempt, what, since, at))) return { ask: amount };
+        if (heard === 'known' && what.old !== true) return { ask: amount };
+        const how = await howOwed(held, membership, attempt, what, since, at);
+        if (how === 'now') return { ask: amount };
+        if (how === 'soon') return says('waiting', amount);
       }
       // Taken, and not on record yet: refused only for that, and asked again once it is.
       if (attempt.state !== 'recorded') return says('waiting', amount);

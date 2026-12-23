@@ -318,7 +318,8 @@ Before Adminium sends money back by itself, it asks the payment service what was
 already, in the service's own dashboard too. Nothing is sent, and everyone who manages payments is told the sum
 and looks at the payment service first:
 
-- where the service cannot say, and the money became owed a while ago (your server was stopped meanwhile);
+- where the service cannot say, and your server was stopped before it sent the refund, or the money became
+  owed a while ago;
 - where the service names a refund that Adminium has not heard of, for nothing says what it was for.
 
 Every refund you make after you ended the membership counts towards what it owes, also while Adminium's own is
