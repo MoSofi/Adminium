@@ -228,6 +228,10 @@ export interface PaymentAttempt {
   refundCommitted: string;
   /** A dispute the provider told of, or null. `outcome`: how a closed one ended, when the provider said. */
   dispute: { state: 'open' | 'closed'; at: number; closedAt: number | null; outcome: DisputeOutcome | null } | null;
+  /** Who looked at the dispute since it opened, or null. Never a check of `problem`, nor the other way round. */
+  disputeCheck: AttemptCheck | null;
+  /** What is asked again by itself once the bank has decided the dispute. */
+  owedWaits: AttemptWait[];
   /** A keyed hash of the address a public checkout started from, until the breakers' window is over; null otherwise. */
   startAddress: string | null;
   /** A payment on a card reader at the counter (0092), or null for a pay page's. */
@@ -264,6 +268,17 @@ export interface AttemptProblem {
   amount?: string;
   /** Why the payment service refused, in its own words (`REFUND_OWED`): for the people who manage payments. */
   reason?: string;
+  /** The moment it is due by law, where there is one (`REFUND_OWED`). */
+  due?: number;
+  /** The bank has the money while it decides a dispute (`REFUND_OWED`): what is owed after that is asked for by itself. */
+  waits?: true;
+}
+
+/** A job that waits for the bank to decide a dispute, and how much it gives back. */
+export interface AttemptWait {
+  kind: string;
+  payload: Record<string, unknown>;
+  amount: string;
 }
 
 export interface CreateAttemptInput {
@@ -360,6 +375,8 @@ function decodeAttempt(row: Selectable<AdminiumPaymentAttemptsTable>): PaymentAt
             outcome: row.disputeState === 'closed' && (DISPUTE_OUTCOMES as readonly string[]).includes(row.disputeOutcome ?? '') ? (row.disputeOutcome as DisputeOutcome) : null,
           }
         : null,
+    disputeCheck: disputeCheckHolds(row) ? { at: Number(row.disputeCheckedAt), by: row.disputeCheckedBy ?? null, note: row.disputeCheckNote ?? null } : null,
+    owedWaits: readJsonOrNull<AttemptWait[]>(row.owedWaits ?? null) ?? [],
     startAddress: row.startAddress ?? null,
     // `recur`: the column holds eight characters.
     subscription: row.channel === 'recur',
@@ -401,14 +418,22 @@ function uncheckedNow(eb: ExpressionBuilder<MetaDB, 'adminium_payment_attempts'>
   ]);
 }
 
+/** Whether somebody looked at the dispute since it opened. */
+const disputeCheckHolds = (row: { disputeCheckedAt?: unknown; disputedAt?: unknown }): boolean =>
+  row.disputeCheckedAt !== null && row.disputeCheckedAt !== undefined && Number(row.disputeCheckedAt) >= Number(row.disputedAt ?? 0);
+
 /** An open dispute nobody has checked since it opened. */
 function disputeUnchecked(eb: ExpressionBuilder<MetaDB, 'adminium_payment_attempts'>) {
-  return eb.and([eb('disputeState', '=', 'open'), eb.or([eb('checkedAt', 'is', null), eb('checkedAt', '<', eb.ref('disputedAt'))])]);
+  return eb.and([eb('disputeState', '=', 'open'), eb.or([eb('disputeCheckedAt', 'is', null), eb('disputeCheckedAt', '<', eb.ref('disputedAt'))])]);
 }
 
-/** What "needs a look" means in the database: a refused record or a flag not checked for its problem, or an open dispute not checked since it opened. */
+/**
+ * What "needs a look" means in the database: an open dispute not checked since it opened; with none open, a refused
+ * record or a flag not checked for its problem. What a dispute hides comes back once it is decided.
+ */
 function needsLook(eb: ExpressionBuilder<MetaDB, 'adminium_payment_attempts'>) {
-  return eb.or([eb.and([eb.or([eb('state', '=', 'record_refused'), eb('flaggedAt', 'is not', null)]), uncheckedNow(eb)]), disputeUnchecked(eb)]);
+  const noneOpen = eb.or([eb('disputeState', 'is', null), eb('disputeState', '<>', 'open')]);
+  return eb.or([eb.and([noneOpen, eb.or([eb('state', '=', 'record_refused'), eb('flaggedAt', 'is not', null)]), uncheckedNow(eb)]), disputeUnchecked(eb)]);
 }
 
 export function paymentAttemptsRepo(meta: MetaDb) {
@@ -605,7 +630,7 @@ export function paymentAttemptsRepo(meta: MetaDb) {
      * that flag (null): only while it stays recorded, and only the flag of
      * that code is cleared. `flaggedAt`: a flag corrected keeps the moment it was first set. One set anew is
      * nobody's checked one, whatever was checked on the payment before. One cleared needs no look any more: it counts
-     * as checked, by nobody, at a moment before any dispute that is still to be looked at.
+     * as checked, by nobody.
      */
     async flagRecorded(id: string, problem: AttemptProblem | null, at: number = Date.now(), clearing?: string, flaggedAt: number = at): Promise<boolean> {
       let query = db.updateTable('adminium_payment_attempts').where('id', '=', id).where('state', '=', 'recorded');
@@ -618,13 +643,41 @@ export function paymentAttemptsRepo(meta: MetaDb) {
           problem: null,
           problemCode: null,
           checkCode: null,
-          checkedAt: eb.fn.coalesce('checkedAt', eb.case().when('disputedAt', '<=', eb.ref('flaggedAt')).then(eb('disputedAt', '-', 1)).else(eb.ref('flaggedAt')).end()),
+          checkedAt: eb.fn.coalesce('checkedAt', 'flaggedAt'),
           updatedAt: at,
         }));
         return affected((await cleared.executeTakeFirst()).numUpdatedRows) === 1;
       }
       const values = { problem: packJson(problem), problemCode: problem.code.slice(0, 40), flaggedAt, updatedAt: at, ...(flaggedAt === at ? { checkedAt: null, checkedBy: null, checkNote: null, checkCode: null } : {}) };
       return affected((await query.set(values).executeTakeFirst()).numUpdatedRows) === 1;
+    },
+
+    /**
+     * Takes back a flag that only waited for the bank, without a trace: nobody was asked for anything, so it says
+     * nothing about what is owed later.
+     */
+    async unflagWaiting(id: string, code: string, at: number = Date.now()): Promise<boolean> {
+      const values = { problem: null, problemCode: null, flaggedAt: null, checkedAt: null, checkedBy: null, checkNote: null, checkCode: null, updatedAt: at };
+      return affected((await db.updateTable('adminium_payment_attempts').set(values).where('id', '=', id).where('state', '=', 'recorded').where('problemCode', '=', code).executeTakeFirst()).numUpdatedRows) === 1;
+    },
+
+    /** What is asked again once the bank has decided. Written as the payment's one writer (`holding`). */
+    async setOwedWaits(id: string, waits: readonly AttemptWait[]): Promise<void> {
+      await db.updateTable('adminium_payment_attempts').set({ owedWaits: waits.length === 0 ? null : packJson(waits) }).where('id', '=', id).execute();
+    },
+
+    /** Payments with something to ask again, whose dispute was closed at or after `since`. */
+    async owedWaiting(since: number, limit = 500): Promise<PaymentAttempt[]> {
+      const rows = await db
+        .selectFrom('adminium_payment_attempts')
+        .selectAll()
+        .where('disputeState', '=', 'closed')
+        .where('disputeClosedAt', '>=', since)
+        .where('owedWaits', 'is not', null)
+        .orderBy('disputeClosedAt', 'desc')
+        .limit(limit)
+        .execute();
+      return rows.map(decodeAttempt);
     },
 
     /** The provider was asked about it now (whatever it answered). */
@@ -836,13 +889,23 @@ export function paymentAttemptsRepo(meta: MetaDb) {
     },
 
     /** Marks a processing attempt past its method's horizon (Activity shows it; the sweep stops polling). */
-    /** "Mark as checked" in Activity: a person looked at this attempt's flag and said what they found. */
+    /**
+     * "Mark as checked" in Activity: a person looked at this attempt's flag and said what they found. While a dispute is
+     * open it is the dispute they looked at, and nothing else.
+     */
     async check(id: string, by: string | null, note: string | null, at: number = Date.now()): Promise<boolean> {
+      const disputed = await db
+        .updateTable('adminium_payment_attempts')
+        .set({ disputeCheckedAt: at, disputeCheckedBy: by, disputeCheckNote: note, updatedAt: at })
+        .where('id', '=', id)
+        .where((eb) => disputeUnchecked(eb))
+        .executeTakeFirst();
+      if (affected(disputed.numUpdatedRows) === 1) return true;
       const res = await db
         .updateTable('adminium_payment_attempts')
         .set((eb) => ({ checkedAt: at, checkedBy: by, checkNote: note, checkCode: eb.ref('problemCode'), updatedAt: at }))
         .where('id', '=', id)
-        .where((eb) => eb.or([uncheckedNow(eb), disputeUnchecked(eb)]))
+        .where((eb) => eb.and([eb.or([eb('disputeState', 'is', null), eb('disputeState', '<>', 'open')]), uncheckedNow(eb)]))
         .executeTakeFirst();
       return affected(res.numUpdatedRows) === 1;
     },

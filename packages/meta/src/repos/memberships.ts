@@ -225,6 +225,8 @@ export interface MembershipPeriod {
   failureMessage: string | null;
   /** When the member's bank opened a dispute on its charge. */
   disputedAt: number | null;
+  /** What staff give back of its charge as they end the membership, written before the end; it counts only once that has ended. */
+  endRefund: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -470,6 +472,7 @@ function periodOf(row: Record<string, unknown>): MembershipPeriod {
     recordedKey: (row['recordedKey'] as string | null) ?? null,
     failureMessage: (row['failureMessage'] as string | null) ?? null,
     disputedAt: numOrNull(row['disputedAt']),
+    endRefund: (row['endRefund'] as string | null) ?? null,
     createdAt: Number(row['createdAt']),
     updatedAt: Number(row['updatedAt']),
   };
@@ -987,7 +990,7 @@ export function membershipsRepo(meta: MetaDb) {
     // ─── Periods ─────────────────────────────────────────────────────────
 
     /** A period added to a membership. A service's invoice is kept once: the same ref answers the period already kept. */
-    async addPeriod(input: Omit<MembershipPeriod, 'id' | 'createdAt' | 'updatedAt' | 'recordedKey' | 'failureMessage' | 'disputedAt'>, at: number = Date.now()): Promise<MembershipPeriod> {
+    async addPeriod(input: Omit<MembershipPeriod, 'id' | 'createdAt' | 'updatedAt' | 'recordedKey' | 'failureMessage' | 'disputedAt' | 'endRefund'>, at: number = Date.now()): Promise<MembershipPeriod> {
       fits({ connectionId: '', appKey: '', membersTable: '' }, [input.periodKey], [input.providerRef]);
       const id = newId('mbp');
       try {
@@ -1581,6 +1584,81 @@ export function membershipsRepo(meta: MetaDb) {
         .limit(limit)
         .execute();
       return rows.map((row) => membershipOf(row as never));
+    },
+
+    /**
+     * What staff give back of a period's charge as they end its membership (null: nothing), while that still runs. False
+     * once it has ended: what was written then stands.
+     */
+    async setEndRefund(periodId: string, amount: string | null, at: number = Date.now()): Promise<boolean> {
+      const result = await db
+        .updateTable('adminium_membership_periods')
+        .set({ endRefund: amount, updatedAt: at })
+        .where('id', '=', periodId)
+        .where((eb) => eb.exists(eb.selectFrom('adminium_memberships').select('adminium_memberships.id').whereRef('adminium_memberships.id', '=', 'adminium_membership_periods.membershipId').where('adminium_memberships.endedAt', 'is', null)))
+        .executeTakeFirst();
+      return affected(result.numUpdatedRows) > 0;
+    },
+
+    /** The same for a membership that has ended with nothing given back, once: a refund decided on afterwards. */
+    async addEndRefund(periodId: string, amount: string, at: number = Date.now()): Promise<boolean> {
+      const result = await db.updateTable('adminium_membership_periods').set({ endRefund: amount, updatedAt: at }).where('id', '=', periodId).where('endRefund', 'is', null).executeTakeFirst();
+      return affected(result.numUpdatedRows) > 0;
+    },
+
+    /** The memberships still running with a refund written down for an end before `before` that never came. */
+    async endRefundsLeft(connectionId: string, before: number, limit = 200): Promise<{ membership: Membership; period: MembershipPeriod }[]> {
+      const rows = await db
+        .selectFrom('adminium_membership_periods')
+        .innerJoin('adminium_memberships', 'adminium_memberships.id', 'adminium_membership_periods.membershipId')
+        .selectAll('adminium_membership_periods')
+        .where('adminium_memberships.connectionId', '=', connectionId)
+        .where('adminium_memberships.endedAt', 'is', null)
+        .where('adminium_membership_periods.endRefund', 'is not', null)
+        .where('adminium_membership_periods.updatedAt', '<', before)
+        .orderBy('adminium_membership_periods.updatedAt')
+        .limit(limit)
+        .execute();
+      const out: { membership: Membership; period: MembershipPeriod }[] = [];
+      for (const row of rows) {
+        const period = periodOf(row as never);
+        const membership = await repo.get(period.membershipId);
+        if (membership !== null) out.push({ membership, period });
+      }
+      return out;
+    },
+
+    /**
+     * The paid charges of memberships that ended since `since` and owe money back: withdrawn from, turned away, or ended
+     * by staff with a refund. Oldest first and after `cursor`; whether each was seen to already is for the caller to say.
+     */
+    async endedCharges(connectionId: string, since: number, cursor: { endedAt: number; id: string } | null = null, limit = 500): Promise<{ endedAt: number; period: MembershipPeriod }[]> {
+      let query = db
+        .selectFrom('adminium_membership_periods')
+        .innerJoin('adminium_memberships', 'adminium_memberships.id', 'adminium_membership_periods.membershipId')
+        .selectAll('adminium_membership_periods')
+        .select('adminium_memberships.endedAt as membershipEndedAt')
+        .where('adminium_memberships.connectionId', '=', connectionId)
+        .where('adminium_memberships.status', '=', 'ended')
+        .where('adminium_memberships.endedAt', '>=', since)
+        .where('adminium_membership_periods.attemptId', 'is not', null)
+        .where('adminium_membership_periods.state', 'in', ['paid', 'disputed'])
+        .where((eb) => eb.or([eb('adminium_membership_periods.endRefund', 'is not', null), eb('adminium_memberships.withdrawal', 'in', ['contract', 'renewal', 'refused'])]));
+      if (cursor !== null) query = query.where((eb) => eb.or([eb('adminium_memberships.endedAt', '>', cursor.endedAt), eb.and([eb('adminium_memberships.endedAt', '=', cursor.endedAt), eb('adminium_membership_periods.id', '>', cursor.id)])]));
+      const rows = await query.orderBy('adminium_memberships.endedAt').orderBy('adminium_membership_periods.id').limit(limit).execute();
+      return rows.map((row) => ({ endedAt: Number(row.membershipEndedAt), period: periodOf(row as never) }));
+    },
+
+    /** A withdrawal from a membership that was ended a moment before, by somebody else: it counts all the same. Null where it ended by one already. */
+    async withdrawEnded(id: string, withdrawal: MembershipWithdrawal, at: number = Date.now()): Promise<Membership | null> {
+      const result = await db
+        .updateTable('adminium_memberships')
+        .set((eb) => ({ withdrawal, version: eb('version', '+', 1), updatedAt: at }) as never)
+        .where('id', '=', id)
+        .where('status', '=', 'ended')
+        .where('withdrawal', 'is', null)
+        .executeTakeFirst();
+      return affected(result.numUpdatedRows) > 0 ? repo.get(id) : null;
     },
 
     /** The memberships ended by a notice whose unused days nobody has seen to yet, however long ago, oldest first and after `cursor` (an id's end and id). */
