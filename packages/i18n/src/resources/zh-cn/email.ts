@@ -1635,7 +1635,7 @@ export default {
     "countedTitle": "{name}：自{day}起将删除记录",
     "countedBody": "根据您的数据，有 {count, plural, other {# 行}}涉及已没有任何有效项目的人员。自{day}起将永久删除，不留副本。如果不对，请在此之前补全缺少的数据，或在“记录保管”中延长保留期限。",
     "countedLateTitle": "{name}：{day}到期的行比平时多",
-    "countedLateBody": "到{day}，有 {count, plural, other {# 行}}超过保留期限{named, select, yes {（{tables}）} other {}}。这比其他日子多，因此在那之前不会执行任何操作。当天{then, select, empty {它们的个人信息字段将被永久清空} other {它们将被永久删除}}。如果不对，请在此之前在“记录保管”中延长保留期限或设置保留。",
+    "countedLateBody": "到{day}，有 {count, plural, other {# 行}}超过保留期限{named, select, yes {（{tables}）} other {}}。这比其他日子多，因此在那之前不会对它们执行任何操作。当天{then, select, empty {它们的个人信息字段将被永久清空} other {它们将被永久删除}}。如果不对，请在此之前在“记录保管”中延长保留期限或设置保留。",
     "staysTitle": "{name}：有 {count, plural, other {# 行}}无法删除",
     "staysBody": "有 {count, plural, other {# 行}}已超过保留期限，但其他记录仍需要它们{named, select, yes {（{tables}）} other {}}。在那些记录消失之前，它们会保留。其他到期的内容都已删除。数量可在“记录保管”中查看。"
   }

@@ -199,7 +199,7 @@ describe('the sweep', () => {
     await renderPage();
     const lines = await screen.findAllByTestId('record-class-waits');
     expect(lines).toHaveLength(1);
-    expect(lines[0]!.textContent).toMatch(/Only counted until .*2032: 12 rows would go/);
+    expect(lines[0]!.textContent).toMatch(/12 rows are due on .*2032 and stay as they are until then/);
   });
 
   it('says how many rows of what are due on the day a class goes on, and how many files lost their row', async () => {
@@ -210,7 +210,7 @@ describe('the sweep', () => {
       { ...letters, key: 'other', filesLeft: 0 },
     ];
     await renderPage();
-    expect((await screen.findByTestId('record-class-waits')).textContent).toMatch(/Only counted until .*2032: 1,234 rows are due then \(Letters: 1,200, Pages: 34\)\. Nothing changes before that day\./);
+    expect((await screen.findByTestId('record-class-waits')).textContent).toMatch(/1,234 rows are due on .*2032 \(Letters: 1,200, Pages: 34\) and stay as they are until then\./);
     expect(screen.getByTestId('record-class-files-left').textContent).toBe('Files of rows that are no longer there: 7. Nothing deletes them by itself.');
   });
 

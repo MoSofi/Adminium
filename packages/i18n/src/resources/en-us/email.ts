@@ -1635,7 +1635,7 @@ export default {
     "countedTitle": "{name}: rows will be deleted from {day}",
     "countedBody": "{count, plural, one {# row is} other {# rows are}} about people who have nothing left, as far as your data says. From {day} they are deleted for good, with no copy. If that is wrong, bring in what is missing or keep them longer under Record keeping before then.",
     "countedLateTitle": "{name}: more rows than usual are due on {day}",
-    "countedLateBody": "On {day}, {count, plural, one {# row is} other {# rows are}} past the time you keep them{named, select, yes { ({tables})} other {}}. That is more than on other days, so nothing goes before then. On that day {then, select, empty {their personal fields are emptied} other {they are deleted}} for good. If that is wrong, keep them longer or place a hold under Record keeping before then.",
+    "countedLateBody": "On {day}, {count, plural, one {# row is} other {# rows are}} past the time you keep them{named, select, yes { ({tables})} other {}}. That is more than on other days, so they do not go before then. On that day {then, select, empty {their personal fields are emptied} other {they are deleted}} for good. If that is wrong, keep them longer or place a hold under Record keeping before then.",
     "staysTitle": "{name}: {count, plural, one {# row} other {# rows}} could not be deleted",
     "staysBody": "{count, plural, one {# row is} other {# rows are}} past the time you keep them, but other records still need them{named, select, yes { ({tables})} other {}}. They stay until those records are gone. Everything else that was due was deleted. The number is under Record keeping."
   }

@@ -104,8 +104,8 @@ function ClassRow({ app, entry, nextAt, manages, onChange }: { app: RecordApp; e
             <Info aria-hidden className="mt-px size-[13px] shrink-0" />
             <span>
               {entry.waits.of === undefined || entry.waits.of.length === 0
-                ? t('studio:privacy.records.countedOnly', 'Only counted until {day}: {count, plural, =0 {no rows} one {# row} other {# rows}} would go. Nothing is deleted before then. Keep them longer if that is wrong.', { day: dayWords(entry.waits.from), count: entry.waits.rows })
-                : t('studio:privacy.records.countedOnlyOf', 'Only counted until {day}: {count, plural, one {# row is} other {# rows are}} due then ({tables}). Nothing changes before that day. Keep them longer, or place a hold, if that is wrong.', {
+                ? t('studio:privacy.records.countedOnly', '{count, plural, =0 {No rows are} one {# row is} other {# rows are}} due on {day} and {count, plural, one {stays as it is} other {stay as they are}} until then. Keep them longer if that is wrong.', { day: dayWords(entry.waits.from), count: entry.waits.rows })
+                : t('studio:privacy.records.countedOnlyOf', '{count, plural, one {# row is} other {# rows are}} due on {day} ({tables}) and {count, plural, one {stays as it is} other {stay as they are}} until then. Keep them longer, or place a hold, if that is wrong.', {
                     day: dayWords(entry.waits.from),
                     count: entry.waits.rows,
                     tables: entry.waits.of.map((one) => `${one.label}: ${numberWords(one.rows)}`).join(', '),
