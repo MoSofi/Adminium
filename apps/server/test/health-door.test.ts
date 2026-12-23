@@ -311,7 +311,8 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     expect(await answerOf(1)).toBeDefined();
     // It ended yesterday, a pack holds them ten days more: from its last day.
     await w.set('memberships', 1, { status: 'ended', ended_at: w.stamp(now - DAY) });
-    const until = new Date(now + 10 * DAY).toISOString().slice(0, 10);
+    // The studio's day, not UTC's: they differ for an hour or two at night.
+    const until = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(now + 10 * DAY);
     // Ten days from when it was paid; one that was never paid holds nothing, nor does a class that was cancelled.
     await w.set('bookings', 1, { state: 'cancelled' });
     await w.put('orders', [{ id: 1, paid_at: w.stamp(now) }, { id: 2 }]);
