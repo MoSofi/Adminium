@@ -67,6 +67,17 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.13',
+    date: '2026-12-23',
+    title: 'An edit saves only what you changed',
+    summary:
+      'Editing a record used to send back every row that points at it, also the ones its form does not show. A product that had been ordered could not be saved, and a new price did not reach the product’s variants. The form now saves only the lists it shows, and in them only what you changed.',
+    changes: [
+      { tag: 'Fixed', text: 'A product that has been ordered can be edited again. The save was refused with “These rows are saved one at a time.”' },
+      { tag: 'Fixed', text: 'A product’s new price reaches its variants when it is changed in the edit form. Variants left at an old price follow the next change of the product’s price.' },
+    ],
+  },
+  {
     version: '0.4.12',
     date: '2026-12-23',
     title: 'Show an app to anybody, as a live demo',
