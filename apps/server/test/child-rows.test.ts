@@ -87,6 +87,14 @@ describe('what a save does to the rows that are there', () => {
     expect(diff.added).toEqual([{ id: 12, item: 'Case' }]);
   });
 
+  it('leaves a line gone that the form did not change and somebody else removed', () => {
+    expect(diffChildRows(['id'], [{ id: 1, qty: 2 }], [{ key: { id: 1 }, values: {} }, { key: { id: 9 }, values: {} }])).toEqual({
+      added: [],
+      changed: [{ key: { id: 1 }, values: {} }],
+      removed: [],
+    });
+  });
+
   it('empties the list when the request holds nothing', () => {
     const diff = diffChildRows(KEY, [{ id: 7 }, { id: 8 }], []);
     expect(diff.removed).toEqual([{ id: 7 }, { id: 8 }]);
