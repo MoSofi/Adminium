@@ -1,5 +1,24 @@
 # @adminium/server
 
+## 0.4.13
+
+### Patch Changes
+
+- 0cee976: Editing a record saves only the lists its form shows, and in them only what was changed. It used to send back every row that points at the record: a product with orders could not be saved ("These rows are saved one at a time."), and a changed price did not reach the product's variants.
+- @adminium/engine@0.4.13
+  - @adminium/llm@0.4.13
+  - @adminium/adapter-mysql@0.4.13
+  - @adminium/adapter-postgres@0.4.13
+  - @adminium/adapter-sqlite@0.4.13
+  - @adminium/schema-import@0.4.13
+  - @adminium/add-on-contracts@0.4.13
+  - @adminium/i18n@0.4.13
+  - @adminium/legal-kit@0.4.13
+  - @adminium/manifest@0.4.13
+  - @adminium/meta@0.4.13
+  - @adminium/site@0.4.13
+  - @adminium/skin-kit@0.4.13
+
 ## 0.4.12
 
 ### Patch Changes
