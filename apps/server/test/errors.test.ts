@@ -124,13 +124,15 @@ describe('global error handler — unexpected errors', () => {
   it('answers a lock conflict no route mapped as a retryable 409, not a 500', async () => {
     const server = await build({ exposeInternalErrors: true });
     // A Postgres deadlock as `pg` throws it (captured; see crud-db-errors.test.ts).
-    server.get('/boom/deadlock', async () => {
+    const deadlock = async () => {
       throw Object.assign(new Error('deadlock detected'), {
         code: '40P01',
         detail: 'Process 5862 waits for ShareLock on transaction 1112711; blocked by process 5864.',
       });
-    });
-    const res = await server.inject({ method: 'GET', url: '/boom/deadlock' });
+    };
+    server.post('/boom/deadlock', deadlock);
+    server.get('/boom/deadlock', deadlock);
+    const res = await server.inject({ method: 'POST', url: '/boom/deadlock' });
     expect(res.statusCode).toBe(409);
     const body = res.json<Envelope>();
     expect(body.error).toMatchObject({
@@ -139,6 +141,11 @@ describe('global error handler — unexpected errors', () => {
       details: { retry: true },
     });
     expect(res.payload).not.toContain('ShareLock');
+    // A read changed nothing, so nobody "else" did either: it is asked again shortly.
+    const read = await server.inject({ method: 'GET', url: '/boom/deadlock' });
+    expect(read.statusCode).toBe(503);
+    expect(read.json<Envelope>().error).toMatchObject({ code: 'READ_BUSY', details: { retry: true } });
+    expect(read.payload).not.toContain('ShareLock');
   });
 
   it("answers the source database's refusal of a right no route mapped as the 403 a mapped one gives", async () => {
