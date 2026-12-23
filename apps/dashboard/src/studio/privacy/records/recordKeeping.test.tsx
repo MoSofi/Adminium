@@ -13,7 +13,7 @@ import { createQueryClient } from '../../../app/query.js';
 import { createAppRouter } from '../../../app/router.js';
 import { installTestI18n } from '../../../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../../../test/fixtures.js';
-import type { RecordClasses, RecordClassRow, SweepReport } from './recordsApi.js';
+import type { LeftFiles, RecordClasses, RecordClassRow, SweepReport } from './recordsApi.js';
 
 class FakeWebSocket {
   onopen: (() => void) | null = null;
@@ -53,6 +53,9 @@ const base = (): RecordClasses => ({
 let classes = base();
 let sweep: SweepReport = { state: 'ran', at: NEXT - 86_400_000, reason: null, classes: {} };
 let actions: string[] = [];
+let roles = ['record-keeper'];
+const noneLeft: LeftFiles = { look: null, state: 'never', at: null, files: 0, bytes: 0, oldest: null, unread: [], gone: null, list: [], next: null };
+let left: LeftFiles = noneLeft;
 let holds: Record<string, unknown>[] = [];
 let asked: Record<string, unknown>[] | undefined;
 let log: { data: Record<string, unknown>[]; next: null; total: number; all: number; options: { who: { id: string; label: string }[]; whose: { key: string; label: string }[] } } = { data: [], next: null, total: 0, all: 0, options: { who: [], whose: [] } };
@@ -73,7 +76,7 @@ function stub(): Call[] {
       const method = init?.method ?? 'GET';
       calls.push({ method, url, body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : null });
       const ok = (data: unknown) => Promise.resolve(jsonResponse(200, JSON.parse(JSON.stringify(data)) as unknown));
-      if (url.startsWith('/api/v1/bootstrap')) return ok({ data: makeBootstrap({ roles: ['record-keeper'], nav: { groups: [] }, systemActions: actions as never }) });
+      if (url.startsWith('/api/v1/bootstrap')) return ok({ data: makeBootstrap({ roles, nav: { groups: [] }, systemActions: actions as never }) });
       if (url === '/api/v1/privacy/records/classes') return ok({ data: classes });
       if (url === '/api/v1/privacy/records/sweep') return ok({ data: sweep });
       if (url === '/api/v1/privacy/records/holds' && method === 'GET') return ok({ data: holds, asked });
@@ -88,6 +91,15 @@ function stub(): Call[] {
       if (url.startsWith('/api/v1/privacy/records/people')) {
         return ok({ data: [{ connectionId: 'conn_1', app: 'people', appName: 'People Ops', table: 'public.hr_employees', key: '7', name: 'Callum Priestley', onHold: true }, { connectionId: 'conn_1', app: 'people', appName: 'People Ops', table: 'public.hr_employees', key: '9', name: 'Noa Lindqvist', onHold: false }] });
       }
+      if (url === '/api/v1/privacy/records/files-left/look') {
+        left = { ...left, state: 'looking' };
+        return ok({ data: { begun: true } });
+      }
+      if (url === '/api/v1/privacy/records/files-left/delete') {
+        left = { ...left, state: 'looked', files: 0, bytes: 0, list: [], gone: { at: NEXT, files: 2, bytes: 3_000, kept: 1 } };
+        return ok({ data: { begun: true } });
+      }
+      if (url.startsWith('/api/v1/privacy/records/files-left')) return ok({ data: left });
       if (url === '/api/v1/privacy/records/log/export') return Promise.resolve(new Response('at,who\n', { status: 200, headers: { 'content-type': 'text/csv' } }));
       if (url.startsWith('/api/v1/privacy/records/log')) return ok(log);
       if (url === '/api/v1/privacy/records/sweep/retry') {
@@ -127,6 +139,8 @@ afterEach(() => {
   classes = base();
   sweep = { state: 'ran', at: NEXT - 86_400_000, reason: null, classes: {} };
   actions = [];
+  roles = ['record-keeper'];
+  left = noneLeft;
   holds = [];
   log = { data: [], next: null, total: 0, all: 0, options: { who: [], whose: [] } };
 });
@@ -461,5 +475,76 @@ describe('who opened what', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Export' }));
     await waitFor(() => expect(calls.find((call) => call.url === '/api/v1/privacy/records/log/export')?.body).toEqual({ who: 'usr_1' }));
     vi.restoreAllMocks();
+  });
+});
+
+describe('files left behind', () => {
+  const PATH = '/studio/privacy/records?tab=files';
+  const listed: LeftFiles = {
+    look: 'lflk_1',
+    state: 'looked',
+    at: NEXT,
+    files: 3,
+    bytes: 4_000,
+    oldest: new Date('2026-08-02T10:00:00').getTime(),
+    unread: [
+      { kind: 'database', database: 'Shop', table: null },
+      { kind: 'table', database: 'Office', table: 'letters' },
+    ],
+    gone: null,
+    list: [
+      { id: 'file_1', name: 'passport.png', mime: 'image/png', bytes: 1_000, at: NEXT, picture: '/api/v1/files/file_1/content?inline=true' },
+      { id: 'file_2', name: 'offer.pdf', mime: 'application/pdf', bytes: 2_000, at: NEXT, picture: null },
+    ],
+    next: null,
+  };
+
+  it('are a Super Admin\u2019s alone: nobody else has the tab, or asks for the list', async () => {
+    actions = ['privacy.records', 'privacy.manage'];
+    const calls = await renderPage(PATH);
+    expect(await screen.findByText('Confidential documents')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Files left behind' })).toBeNull();
+    expect(calls.some((call) => call.url.includes('files-left'))).toBe(false);
+  });
+
+  it('opens without looking, and looks when asked', async () => {
+    actions = ['privacy.records'];
+    roles = ['super-admin'];
+    const calls = await renderPage(PATH);
+    expect(await screen.findByText('Adminium hasn\u2019t looked yet.')).toBeTruthy();
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Look now' }));
+    expect(await screen.findByText(/Looking through your databases/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Look now' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows how many, what they are, and why the list may be short', async () => {
+    actions = ['privacy.records'];
+    roles = ['super-admin'];
+    left = listed;
+    await renderPage(PATH);
+    const card = await screen.findByTestId('left-files');
+    expect(within(card).getByText('3')).toBeTruthy();
+    expect(screen.getByText('passport.png')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open passport.png' }).getAttribute('href')).toBe('/api/v1/files/file_1/content?inline=true');
+    expect(screen.queryByRole('link', { name: 'Open offer.pdf' })).toBeNull();
+    expect(screen.getByText('Shop: the database couldn\u2019t be read.')).toBeTruthy();
+    expect(screen.getByText('Office: the table letters couldn\u2019t be read.')).toBeTruthy();
+  });
+
+  it('deletes only once the person has read that it can\u2019t be undone', async () => {
+    actions = ['privacy.records'];
+    roles = ['super-admin'];
+    left = listed;
+    const calls = await renderPage(PATH);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete these files' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Delete 3 files?')).toBeTruthy();
+    expect(within(dialog).getByText(/This can\u2019t be undone/)).toBeTruthy();
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete these files' }));
+    expect(await screen.findByText('No files are left behind.')).toBeTruthy();
+    expect(screen.getByText(/2 files deleted/).textContent).toContain('1 file was kept');
+    expect(calls.find((call) => call.method === 'POST')).toMatchObject({ url: '/api/v1/privacy/records/files-left/delete', body: { look: 'lflk_1' } });
   });
 });

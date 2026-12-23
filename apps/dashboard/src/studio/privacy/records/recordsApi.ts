@@ -3,7 +3,7 @@
  * Record keeping's API client. Mirrors `apps/server/src/routes/privacy/records.ts`
  * (copied-mirror convention: change both together).
  */
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 import { ApiError, api, csrfHeaders } from '../../../app/api.js';
 
@@ -245,4 +245,56 @@ export async function exportLog(filters: LogFilters): Promise<void> {
   } finally {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+}
+
+// ── files left behind ───────────────────────────────────────────────────────
+
+export interface LeftUnread {
+  kind: 'database' | 'table' | 'set-aside' | 'apart' | 'folder';
+  database: string | null;
+  table: string | null;
+}
+
+export interface LeftFile {
+  id: string;
+  name: string;
+  mime: string;
+  bytes: number;
+  at: number;
+  /** Where a picture is read from; null for anything else. */
+  picture: string | null;
+}
+
+export interface LeftFiles {
+  look: string | null;
+  state: 'never' | 'looking' | 'looked' | 'failed' | 'deleting';
+  at: number | null;
+  files: number;
+  bytes: number;
+  oldest: number | null;
+  unread: LeftUnread[];
+  gone: { at: number; files: number; bytes: number; kept: number } | null;
+  list: LeftFile[];
+  next: string | null;
+}
+
+export const LEFT_FILES_KEY = ['privacy', 'records', 'files-left'] as const;
+
+export function leftFilesQuery() {
+  return infiniteQueryOptions({
+    queryKey: LEFT_FILES_KEY,
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }): Promise<LeftFiles> => (await api.get<{ data: LeftFiles }>(`/api/v1/privacy/records/files-left${pageParam === null ? '' : `?after=${encodeURIComponent(pageParam)}`}`)).data,
+    getNextPageParam: (last) => last.next,
+    // Read again while the server is at it, and left alone once it is done.
+    refetchInterval: (query) => (['looking', 'deleting'].includes(query.state.data?.pages[0]?.state ?? '') ? 3_000 : false),
+  });
+}
+
+export async function lookForLeftFiles(): Promise<void> {
+  await api.post('/api/v1/privacy/records/files-left/look', {});
+}
+
+export async function deleteLeftFiles(look: string): Promise<void> {
+  await api.post('/api/v1/privacy/records/files-left/delete', { look });
 }

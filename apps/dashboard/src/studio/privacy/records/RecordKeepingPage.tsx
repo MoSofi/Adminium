@@ -2,11 +2,12 @@
 /**
  * `/studio/privacy/records` — Record keeping (comp `Record Keeping.dc.html`):
  * what is kept and for how long, who is on hold, and who opened what. Each tab
- * has its own address (`?tab=keep|holds|log`).
+ * has its own address (`?tab=keep|holds|log|files`).
  *
  * It opens to `privacy.records` or `privacy.manage`. Changing a period and
  * retrying the sweep take `privacy.manage`: someone without it sees those
- * controls explained, not hidden.
+ * controls explained, not hidden. The files left behind are a Super Admin's
+ * alone, tab and all: a file's name may be a person's.
  */
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -20,13 +21,16 @@ import { PageActions } from '../../../shell/PageActionsProvider.js';
 import { PageSurface } from '../../../shell/PageSurface.js';
 import { HoldsTab } from './HoldsTab.js';
 import { KeepTab } from './KeepTab.js';
+import { LeftFilesTab } from './LeftFilesTab.js';
 import { LogTab } from './LogTab.js';
 import { recordHoldsQuery } from './recordsApi.js';
 
-const TABS = ['keep', 'holds', 'log'] as const;
+const TABS = ['keep', 'holds', 'log', 'files'] as const;
 type RecordsTab = (typeof TABS)[number];
 
 const tabOf = (value: unknown): RecordsTab => (TABS.includes(value as RecordsTab) ? (value as RecordsTab) : 'keep');
+
+const SUPER_ADMIN_ROLE = 'super-admin';
 
 /** The comp's tab: 13/700, 10×14, accent when on; 44 high on a phone. */
 const TAB = 'whitespace-nowrap px-3.5 pb-2.5 pt-2.5 font-bold data-[state=active]:text-accent max-sm:min-h-11 max-sm:px-3';
@@ -35,7 +39,9 @@ export function RecordKeepingPage(): ReactNode {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { tab?: unknown };
   const { data: bootstrap } = useSuspenseQuery(bootstrapQuery());
-  const tab = tabOf(search.tab);
+  const isSuperAdmin = bootstrap.roles.includes(SUPER_ADMIN_ROLE);
+  const asked = tabOf(search.tab);
+  const tab = asked === 'files' && !isSuperAdmin ? 'keep' : asked;
   const manages = holdsSystemAction(bootstrap, 'privacy.manage');
   const erases = manages || holdsSystemAction(bootstrap, 'privacy.people');
   const title = t('studio:privacy.records.title', 'Record keeping');
@@ -71,6 +77,11 @@ export function RecordKeepingPage(): ReactNode {
             <TabsTrigger value="log" className={TAB}>
               {t('studio:privacy.records.tabLog', 'Who opened what')}
             </TabsTrigger>
+            {isSuperAdmin ? (
+              <TabsTrigger value="files" className={TAB}>
+                {t('studio:privacy.records.tabFiles', 'Files left behind')}
+              </TabsTrigger>
+            ) : null}
           </TabsList>
           <TabsContent value="keep" className="flex flex-col gap-4 pt-4">
             <KeepTab manages={manages} />
@@ -81,6 +92,11 @@ export function RecordKeepingPage(): ReactNode {
           <TabsContent value="log" className="flex flex-col gap-4 pt-4">
             <LogTab />
           </TabsContent>
+          {isSuperAdmin ? (
+            <TabsContent value="files" className="flex flex-col gap-4 pt-4">
+              <LeftFilesTab />
+            </TabsContent>
+          ) : null}
         </Tabs>
       </PageSurface>
     </>

@@ -11,7 +11,7 @@
  *   pnpm --filter @adminium/i18n gen:a11y-keys
  */
 
-/** `namespace:key` — 4937 entries. */
+/** `namespace:key` — 4945 entries. */
 export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'addOns:failed.title',
   'addOns:noBundle.title',
@@ -3483,6 +3483,13 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:privacy.records.holdReasonPlaceholder',
   'studio:privacy.records.holdsLoadFailed',
   'studio:privacy.records.keepLoadFailed',
+  'studio:privacy.records.leftCount',
+  'studio:privacy.records.leftDeleteTitle',
+  'studio:privacy.records.leftLoadFailed',
+  'studio:privacy.records.leftLookFailed',
+  'studio:privacy.records.leftOldest',
+  'studio:privacy.records.leftOpen',
+  'studio:privacy.records.leftSize',
   'studio:privacy.records.liftAria',
   'studio:privacy.records.liftTitle',
   'studio:privacy.records.logLoadFailed',
@@ -3498,6 +3505,7 @@ export const A11Y_CRITICAL_KEYS: ReadonlySet<string> = new Set([
   'studio:privacy.records.saved',
   'studio:privacy.records.subtitle',
   'studio:privacy.records.sweepList',
+  'studio:privacy.records.tabFiles',
   'studio:privacy.records.tabLog',
   'studio:privacy.records.title',
   'studio:privacy.records.unit',

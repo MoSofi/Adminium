@@ -51795,6 +51795,118 @@
     "status": "mt",
     "srcHash": "9b5eff74f6a7"
   },
+  "studio.privacy.records.leftAt": {
+    "status": "mt",
+    "srcHash": "d5630819e5a7"
+  },
+  "studio.privacy.records.leftCount": {
+    "status": "mt",
+    "srcHash": "6ce6c512ea43"
+  },
+  "studio.privacy.records.leftDelete": {
+    "status": "mt",
+    "srcHash": "fb1ddd815572"
+  },
+  "studio.privacy.records.leftDeleteBody": {
+    "status": "mt",
+    "srcHash": "de0b024b7470"
+  },
+  "studio.privacy.records.leftDeleteFailed": {
+    "status": "mt",
+    "srcHash": "f6a6b26fc095"
+  },
+  "studio.privacy.records.leftDeleteTitle": {
+    "status": "mt",
+    "srcHash": "2f002c0baa7e"
+  },
+  "studio.privacy.records.leftDeleting": {
+    "status": "mt",
+    "srcHash": "2ee8c5f2c1aa"
+  },
+  "studio.privacy.records.leftFailed": {
+    "status": "mt",
+    "srcHash": "b859d34577ff"
+  },
+  "studio.privacy.records.leftGone": {
+    "status": "mt",
+    "srcHash": "28d97f724d31"
+  },
+  "studio.privacy.records.leftIntro": {
+    "status": "mt",
+    "srcHash": "aee6c17d17d3"
+  },
+  "studio.privacy.records.leftKept": {
+    "status": "mt",
+    "srcHash": "d073335bd147"
+  },
+  "studio.privacy.records.leftLoadFailed": {
+    "status": "mt",
+    "srcHash": "7a3465a3e309"
+  },
+  "studio.privacy.records.leftLook": {
+    "status": "mt",
+    "srcHash": "bea4f50f4cc0"
+  },
+  "studio.privacy.records.leftLookFailed": {
+    "status": "mt",
+    "srcHash": "6831aef7fd02"
+  },
+  "studio.privacy.records.leftLooking": {
+    "status": "mt",
+    "srcHash": "7bd8c6e2bde6"
+  },
+  "studio.privacy.records.leftMore": {
+    "status": "mt",
+    "srcHash": "25911d48e023"
+  },
+  "studio.privacy.records.leftNever": {
+    "status": "mt",
+    "srcHash": "2cc5f1e4912e"
+  },
+  "studio.privacy.records.leftNone": {
+    "status": "mt",
+    "srcHash": "10c72f6619f7"
+  },
+  "studio.privacy.records.leftOldest": {
+    "status": "mt",
+    "srcHash": "c47bb88fdba7"
+  },
+  "studio.privacy.records.leftOpen": {
+    "status": "mt",
+    "srcHash": "7bac7999cae0"
+  },
+  "studio.privacy.records.leftShort": {
+    "status": "mt",
+    "srcHash": "2c17cb3f55a1"
+  },
+  "studio.privacy.records.leftSize": {
+    "status": "mt",
+    "srcHash": "b7152342a267"
+  },
+  "studio.privacy.records.leftUnreadApart": {
+    "status": "mt",
+    "srcHash": "7cf32b3976c5"
+  },
+  "studio.privacy.records.leftUnreadAside": {
+    "status": "mt",
+    "srcHash": "4674de1c9d60"
+  },
+  "studio.privacy.records.leftUnreadDatabase": {
+    "status": "mt",
+    "srcHash": "8a07a575da55"
+  },
+  "studio.privacy.records.leftUnreadFolder": {
+    "status": "mt",
+    "srcHash": "3e7174c73bb3"
+  },
+  "studio.privacy.records.leftUnreadGone": {
+    "status": "mt",
+    "srcHash": "3c698aec7ad4"
+  },
+  "studio.privacy.records.leftUnreadTable": {
+    "status": "mt",
+    "srcHash": "fdda3d6b072e"
+  },
   "studio.privacy.records.liftAria": {
     "status": "mt",
     "srcHash": "e3f8f806cd6f"
@@ -52094,6 +52206,10 @@
   "studio.privacy.records.sweepTitle": {
     "status": "mt",
     "srcHash": "2526a2a90851"
+  },
+  "studio.privacy.records.tabFiles": {
+    "status": "mt",
+    "srcHash": "dd03a58a8888"
   },
   "studio.privacy.records.tabHolds": {
     "status": "mt",
