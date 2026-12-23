@@ -29,6 +29,11 @@ afterEach(async () => {
 function kit(withReceipt: boolean): { manifest: Record<string, unknown>; files: Record<string, string> } {
   const manifest = ledgerKitManifest();
   manifest['sampleData'] = { file: 'seeds/kit.sample.json' };
+  // A list people keep, of rows named by their number.
+  (manifest['requiredSchema'] as { tables: unknown[] }).tables.push({
+    ref: 'links',
+    columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'source_table', type: 'text', maxLength: 96, rules: { tableRef: true } }, { ref: 'source_row', type: 'text', maxLength: 64 }],
+  });
   const bundle = {
     format: 'adminium.sample/1',
     app: 'ledger-kit',
@@ -111,8 +116,10 @@ describe.each(LEGS)('sample rows and a ledger\'s receipts — %s', (dialect, ava
     await h!.rows(
       `INSERT INTO ledger_kit_postings (source_table, source_row, source_line, line_table, ledger, action, posting, phase, round, state, ${q('rows')}, add_on_version, origin, ${q('by')}, at) VALUES ('ledger-kit:requests', '${next}', '', '', 'units', 'use', 'request', 'post', 1, 'planned', 0, '1.0.0', 'staff', 'usr_1', '2026-02-02 10:00:00')`,
     );
+    await h!.rows(`INSERT INTO ledger_kit_links (source_table, source_row) VALUES ('ledger-kit:accounts', '${next}')`);
     await service.add(owner, { locale: 'en-US', userId: h!.owner.id, userLabel: 'owner@test' });
     expect((await h!.rows('SELECT id FROM ledger_kit_requests ORDER BY id'))[0]).toEqual({ id: Number(next) });
+    expect(await h!.rows('SELECT source_table, source_row FROM ledger_kit_links')).toEqual([{ source_table: 'ledger-kit:accounts~1', source_row: next }]);
     expect(await h!.rows('SELECT source_table, source_row FROM ledger_kit_postings')).toEqual([{ source_table: 'ledger-kit:requests~1', source_row: next }]);
     expect(await remove(service, owner)).toMatchObject({ removed: 4, kept: 0 });
     expect(await count('postings')).toBe(1);

@@ -25,6 +25,8 @@ const PARTS = 'fixit:parts';
 const app = (jobs = 0): Doc => {
   const doc = fixit();
   doc['requiredSchema'].tables.push({ ref: 'shelves', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 40 }] });
+  // Its key is made, not counted.
+  doc['requiredSchema'].tables.push({ ref: 'boxes', columns: [{ ref: 'id', type: 'uuid', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 40 }] });
   if (jobs > 0) doc['seeds'] = [{ table: 'jobs', rows: Array.from({ length: jobs }, () => ({})) }];
   return doc;
 };
@@ -84,10 +86,10 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     if (dialect === 'postgres') await w.rows(`alter table {${table}} alter column id restart with 1`);
     if (dialect === 'mysql') await w.rows(`alter table {${table}} auto_increment = 1`);
   };
-  const bring = async (csv: string) => {
+  const bring = async (csv: string, table = 'fixit_parts') => {
     const sent = await ok(w.send('boss', 'POST', '/api/v1/imports/upload?filename=parts.csv', csv, { 'content-type': 'text/csv' }));
     const columns = csv.split('\n')[0]!.split(',').map((name) => ({ from: name, to: name }));
-    const ready = await ok(w.send('boss', 'POST', '/api/v1/imports', { fileId: (sent.json() as Doc)['data'].fileId, connectionId: w.h.connectionId, table: w.t('fixit_parts'), mapping: { columns } }));
+    const ready = await ok(w.send('boss', 'POST', '/api/v1/imports', { fileId: (sent.json() as Doc)['data'].fileId, connectionId: w.h.connectionId, table: w.t(table), mapping: { columns } }));
     await ok(w.send('boss', 'POST', `/api/v1/imports/${String((ready.json() as Doc)['data'].import.id)}/run`, {}));
     await w.jobs();
   };
@@ -187,6 +189,15 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     await bring(`id,account,qty,stage\n1,${String(account)},1,wanted\n1,${String(account)},2,wanted\n9,${String(account)},1,wanted\n`);
     expect((await w.rows('select id from {fixit_parts} order by id')).map((row) => Number(row['id']))).toEqual([1, 9]);
     expect((await links()).map((row) => row[1])).toEqual([`${PARTS}~1`, PARTS, `${PARTS}~3`]);
+  }, 400_000);
+
+  it.skipIf(!available)('a row a file brings back under a key nobody counts is the same row: it keeps what names it', async () => {
+    await start();
+    const id = '0b6f3d0e-6c1f-4a55-9d9e-2f1f0c7b8a11';
+    await link(id, 'fixit:boxes');
+    await bring(`id,name\n${id},Screws\n`, 'fixit_boxes');
+    expect(await w.rows('select id, name from {fixit_boxes}')).toEqual([{ id, name: 'Screws' }]);
+    expect((await links())[0]![1]).toBe('fixit:boxes');
   }, 400_000);
 
   it.skipIf(!available)('the rows an app starts with', async () => {
