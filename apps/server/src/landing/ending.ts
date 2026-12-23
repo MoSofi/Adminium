@@ -35,6 +35,7 @@ import { FORM_CACHE_MS, jsonOf } from '../forms/catalog.js';
 import { pagePath } from './hosts.js';
 import { readStoredPage, storedHasMarks } from './format.js';
 import { landingAddOnOn } from './installed.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** Where a landing ending leads now: a live page's slug, or nowhere. */
 export type LandingEndingTarget = { state: 'live'; slug: string } | { state: 'broken' };
@@ -90,7 +91,7 @@ export interface LandingEndingsDeps {
 export function createLandingEndings(deps: LandingEndingsDeps) {
   const now = deps.now ?? Date.now;
   const vouched = deps.vouched ?? (() => true);
-  const cache = new Map<string, { at: number; target: Promise<LandingEndingTarget> }>();
+  const cache = new VisitorMap<string, { at: number; target: Promise<LandingEndingTarget> }>();
 
   /** The databases the add-on `key` is installed on: each of its installs, read through the repo's per-install list. */
   async function databasesOf(key: string): Promise<string[]> {

@@ -1,0 +1,19 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`what one visitor of a demo does > is shown to nobody else by any address of this server 1`] = `
+[
+  "/api/v1/audit",
+  "/api/v1/data/:connection/things",
+  "/api/v1/data/:connection/things/:id",
+  "/api/v1/data/:connection/things/:id/history",
+  "/api/v1/exports/:id/download",
+  "/api/v1/files",
+  "/api/v1/files/:id",
+  "/api/v1/files/:id/content",
+  "/api/v1/public/records/things",
+  "/api/v1/public/records/things/:id",
+  "/x/demo/latest",
+  "/x/demo/outbox",
+  "/x/demo/outbox/:id",
+]
+`;

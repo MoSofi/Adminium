@@ -37,6 +37,8 @@ export interface RequestStatsDeps {
   add: (count: PublicRequestCount) => Promise<void>;
   now?: () => number;
   onError?: (error: unknown) => void;
+  /** Count nothing (a public demo, whose counts nobody's request would write). */
+  nothing?: boolean;
 }
 
 export function createRequestStats(deps: RequestStatsDeps): RequestStats {
@@ -45,6 +47,7 @@ export function createRequestStats(deps: RequestStatsDeps): RequestStats {
 
   return {
     record(keyId, ref, error, at = now()) {
+      if (deps.nothing === true) return;
       const bucket = Math.floor(at / HOUR_MS) * HOUR_MS;
       const id = JSON.stringify([keyId, ref, bucket]);
       const existing = counts.get(id);

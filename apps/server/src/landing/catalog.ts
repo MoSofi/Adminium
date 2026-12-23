@@ -48,6 +48,7 @@ import { jsonOf } from '../forms/catalog.js';
 import { privacyNoticeReady } from '../privacy/business.js';
 import { sitesEnabled } from '../sites/document.js';
 import { factsOf, readStoredPage, siteOfStored, storedHasMarks, type ServedLanding } from './format.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** The longest a lookup is kept. */
 export const PAGE_CACHE_MS = 5_000;
@@ -148,8 +149,8 @@ export function pageLanguageOf(value: unknown): string | null {
 
 export function createLandingCatalog(deps: LandingCatalogDeps) {
   const now = deps.now ?? Date.now;
-  const cache = new Map<string, { at: number; lookup: Promise<PageLookup> }>();
-  const byKeyCache = new Map<string, { at: number; lookup: Promise<LivePage[]> }>();
+  const cache = new VisitorMap<string, { at: number; lookup: Promise<PageLookup> }>();
+  const byKeyCache = new VisitorMap<string, { at: number; lookup: Promise<LivePage[]> }>();
   let generation = 0;
 
   /** Every installed add-on that declares landing pages, with its pages table: oldest install first. `only` narrows to one key (and one install). */

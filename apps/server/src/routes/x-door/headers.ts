@@ -33,6 +33,7 @@
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
+import { markSource } from '../../demo/mark.js';
 import { X_PREFIX } from './prefix.js';
 
 /**
@@ -44,7 +45,7 @@ export function xContentPolicy(origin: string, framers: readonly string[] = [], 
   const assets = `${origin}${X_PREFIX}/assets/`;
   return [
     "default-src 'none'",
-    `script-src ${assets}`,
+    `script-src ${assets}${markSource(origin)}`,
     `style-src ${assets}`,
     // A site's page also loads the faces its published copy lists, from its door's one fonts path.
     opts.siteFonts === true ? `font-src ${assets} ${origin}${X_PREFIX}/sites/fonts/` : `font-src ${assets}`,

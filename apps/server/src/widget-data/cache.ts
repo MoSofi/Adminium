@@ -19,6 +19,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 export const WIDGET_CACHE_TTL_MS = 30_000;
 const MAX_ENTRIES = 500;
@@ -46,9 +47,9 @@ export function cacheKeyOf(input: {
 export class WidgetDataCache {
   readonly #ttlMs: number;
   readonly #now: () => number;
-  readonly #entries = new Map<string, CacheEntry>();
+  readonly #entries = new VisitorMap<string, CacheEntry>();
   /** When each table was last written through this process (`${connectionId}:${tableId}`), for the nightly Insights job. */
-  readonly #written = new Map<string, number>();
+  readonly #written = new VisitorMap<string, number>();
   /** Since when {@link writtenSince} knows: a write before this process started is not known. */
   readonly startedAt: number;
 

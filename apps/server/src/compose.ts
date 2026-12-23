@@ -431,6 +431,9 @@ import { sweepAssistantSessions } from './assistant/retention.js';
 import { INTERRUPTED_ERROR } from './jobs/assistant-turn.js';
 import type { AssistantAddOn } from './assistant/types.js';
 import { AI_ENV_NAMES, createAiEnv } from './llm/ai-env.js';
+import { DEMO_UPLOAD_MAX_BYTES } from './demo/copies.js';
+import { demoFileDriver } from './demo/files.js';
+import type { Demo } from './demo/index.js';
 import { trialPolicy } from './trial/policy.js';
 import { projectDotEnvValue } from './trial/project-env.js';
 import { createSizeCap, useStorageHold } from './trial/size-cap.js';
@@ -914,6 +917,8 @@ export interface ComposeServerOptions {
   allowed: AllowedVocabularies | null;
   /** Statistics collector for the prompt builder. */
   collectStats?: CollectRunStats | undefined;
+  /** A public demo's visitors: the store and the manager above were opened with its routing (`cli/runtime.ts`). */
+  demo?: Demo | undefined;
   /** Dashboard build directory; omitted ⇒ API only. */
   staticRoot?: string | undefined;
   /** Hosted app surfaces (`plugins/surfaces.ts`); omitted ⇒ none mounted. */
@@ -1223,6 +1228,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     ...(opts.openapi === undefined ? {} : { openapi: opts.openapi }),
     ...(opts.designer === undefined ? {} : { design: { port: opts.designer.port } }),
     ...(opts.shared === undefined ? {} : { sharedHosts: { port: opts.shared.port } }),
+    ...(opts.demo === undefined ? {} : { demo: opts.demo }),
   });
   // A trial's size caps: each operator database's live data and the data folder, measured and held (`trial/size-cap.ts`).
   const caps = app.trialPolicy.limits;
@@ -1319,10 +1325,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // product does not fail to boot over it.
   configureEmailRuntime({ secret: env.ADMINIUM_SECRET, userMail: () => app.trialPolicy.allows('userMail').allowed });
   // The user's own mail server under ADMINIUM_NETWORK_POLICY=strict: not this machine, nor the server's own network.
-  configureSmtpNetwork({ strict: env.ADMINIUM_NETWORK_POLICY === 'strict', lookup: manager.outboundPolicy.lookup });
+  configureSmtpNetwork({ off: !app.trialPolicy.allows('mailOut').allowed, keep: opts.demo?.outbox.transport, strict: env.ADMINIUM_NETWORK_POLICY === 'strict', lookup: manager.outboundPolicy.lookup });
   // A trial's mail: only through the operator's relay, shaped and capped (`email/trial-relay.ts`). Any other server:
   // the operator's mail server (`ADMINIUM_OPERATOR_SMTP_URL`) while it has none of its own, else nothing.
-  configureTrialMail(trialMailSetupOf(env, app.trialPolicy) ?? operatorMailSetupOf(env));
+  // A public demo has none of these rules: its mail goes nowhere, and all of it is shown to its visitor.
+  configureTrialMail(opts.demo !== undefined ? null : (trialMailSetupOf(env, app.trialPolicy) ?? operatorMailSetupOf(env)));
   // The demo source seam answers lead sources with made-up companies: said once, loudly, so it is never a surprise.
   const demoSources = leadSourceDemoKeys();
   if (demoSources.length > 0) app.log.warn({ addOns: demoSources }, `${LEAD_SOURCE_DEMO_ENV} is on: these add-ons' sources answer with made-up companies and people, for tests only`);
@@ -1466,6 +1473,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const destinationResolver = createDestinationResolver({
     repo: destinationsRepo(meta, storageCrypto),
     localRoot: resolve(env.ADMINIUM_DATA_DIR, FILES_DIR),
+    ...(opts.demo === undefined ? {} : { wrapLocal: (local) => demoFileDriver(local, env.ADMINIUM_DATA_DIR) }),
     // As the connections do: the desktop app's storage may be on this machine.
     blockLoopback: manager.blockLoopback,
     // An S3 or WebDAV endpoint on the server's own network is refused under ADMINIUM_NETWORK_POLICY=strict.
@@ -1580,6 +1588,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     files: filesRepo(meta),
     // A trial's caps: no file past the data folder's limit, no upload larger than the trial's per-file limit.
     ...(sizeCap === null || caps === null ? {} : { guard: { reserve: (bytes: number) => sizeCap.reserve(bytes), uploadMaxBytes: caps.uploadMaxBytes } }),
+    // A demo's: small pictures, which is all a stranger puts on a public server.
+    ...(app.trialPolicy.profile === 'demo' ? { guard: { reserve: () => null, uploadMaxBytes: DEMO_UPLOAD_MAX_BYTES, picturesOnly: true } } : {}),
   });
   // Which columns hold files, and the hook that keeps `adminium_files` in step
   // with what those columns say. One reader, shared by the upload
@@ -1796,6 +1806,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   };
   app.decorate('proofRows', proofRows);
   const sweepSpecial = async (): Promise<void> => {
+    // A public demo's own rows are everybody's starting point, and no request asks for this: nothing here is written.
+    if (opts.demo !== undefined) return;
     // Nearly every server keeps no special table: one small question, and nothing more is read.
     if (!(await anySpecial(meta))) return;
     const answers = await sweepHealth({ ...specialRows, contact: (connectionId, appKey) => appContact(meta, manager, appKey, connectionId) });
@@ -2055,6 +2067,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const mailDoorFacts: MailDoorReachFacts = { networkFeatures: env.ADMINIUM_NETWORK_FEATURES, desktop: env.ADMINIUM_RUNTIME === 'desktop', trustProxy: env.ADMINIUM_TRUST_PROXY };
   let textSendPath: TextSendPath | null = null;
   const outboxSender = createOutboxSender({
+    keepsMail: opts.demo !== undefined,
     meta,
     manager,
     reach: mailDoorFacts,
@@ -2364,6 +2377,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     // runs nothing that is due (it would run again on the original).
     startScheduler: env.ADMINIUM_SCHEDULER,
     startWorker: env.ADMINIUM_SCHEDULER,
+    ...(opts.demo === undefined ? {} : { demo: opts.demo.background }),
     resolveUser: (req) => req.user ?? null,
     // Registers the export-run / import-run / report-run handlers on the shared
     // registry — the same instances the exports/imports routes receive below.
@@ -2601,6 +2615,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     desktop: env.ADMINIUM_RUNTIME === 'desktop',
     trustProxy: env.ADMINIUM_TRUST_PROXY,
     operator: () => app.trialPolicy.allows('smsProviders'),
+    ...(opts.demo === undefined ? {} : { keep: opts.demo.outbox.texts }),
     log: app.log,
     // A text yes counts for the app it was given to: the app a row's table belongs to.
     appOfRow: appOfRow(meta),
@@ -2976,7 +2991,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       }
     },
     repliesReachUs: async () => (await sms.channel.replyReach()).canReceiveStop,
-    operatorAllows: () => app.trialPolicy.allows('smsProviders').allowed,
+    operatorAllows: () => opts.demo !== undefined || app.trialPolicy.allows('smsProviders').allowed,
     enqueue: (job) => jobs.enqueue(job),
     callbackUrl: async () => (await sms.channel.replyReach()).address,
     inboundWaiting: (e164) => sms.inbound.waitingFrom(textSubject(e164), SMS_STOP_EVENT_KINDS),
@@ -3889,6 +3904,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    */
   const publicStatsRepo = publicRequestStatsRepo(meta);
   const publicStats = createRequestStats({
+    nothing: opts.demo !== undefined,
     add: (count) => publicStatsRepo.add(count),
     onError: (error) => {
       app.log.warn({ err: error }, 'public API request counts could not be written; this minute is dropped');
@@ -3899,7 +3915,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * visitor" the pages one visitor saw. Counted in memory by the doors,
    * flushed every minute and on shutdown (`views/counter.ts`).
    */
-  const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log, trustProxy: env.ADMINIUM_TRUST_PROXY });
+  const counting = await createCounting({ meta, secret: env.ADMINIUM_SECRET, log: app.log, trustProxy: env.ADMINIUM_TRUST_PROXY, nothing: opts.demo !== undefined });
   // The country table, read and checked whole once: a missing or damaged one is said here, once.
   startCountryTable(app.log);
   // Every public page's HTML notes where its visitor came from (`views/arrival.ts`), for its first counted read.
@@ -6309,6 +6325,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     await app.register(
       async (api) => {
         await api.register(publicRoutes({
+      ...(opts.demo === undefined ? {} : { demo: true }),
         env,
         meta,
         video,
@@ -6428,7 +6445,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * should cost a start and nothing more. Its daily tick and the Add-ons page
    * still ask.
    */
-  if (opts.catalogBootRefresh === true && app.trialPolicy.profile !== 'trial') {
+  if (opts.catalogBootRefresh === true && app.trialPolicy.profile !== 'trial' && app.trialPolicy.profile !== 'demo') {
     app.addHook('onReady', async () => {
       try {
         const stale = async (store: { readCatalogCache(): Promise<{ fetchedAt: number } | null> }): Promise<boolean> => {
@@ -6700,6 +6717,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   let addOnsLoading = true;
   void addOnsLoaded.finally(() => {
     addOnsLoading = false;
+    // The start is over: from here only a visitor's request writes, and only to their own copy.
+    opts.demo?.routing.seal();
   });
   if (!app.hasDecorator('addOnsLoading')) app.decorate('addOnsLoading', () => addOnsLoading);
 

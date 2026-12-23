@@ -68,6 +68,7 @@ import { PAGE_CACHE_MS, type LandingAddOn, type LandingCatalog, type LivePage } 
 import { factsOf, isSitePage, servedSiteOf, type ServedLanding } from './format.js';
 import type { OldPageReaders } from './format-notes.js';
 import { pagePictureOf } from './pictures.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** The folder a customer mount reads its pages from. */
 export const SHOP_PAGES_FOLDER = '_pages';
@@ -182,7 +183,7 @@ interface Found {
 export function createShopPages(deps: ShopPagesDeps) {
   const { meta, catalog } = deps;
   const now = deps.now ?? Date.now;
-  const kept = new Map<string, { at: number; generation: number; value: Promise<unknown> }>();
+  const kept = new VisitorMap<string, { at: number; generation: number; value: Promise<unknown> }>();
 
   /** A lookup kept a few seconds per install and what is asked, and dropped on any write to the pages. */
   function keep<T>(id: string, read: () => Promise<T>): Promise<T> {

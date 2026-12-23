@@ -18,6 +18,7 @@
  * answers what the first one did, and adds nothing twice.
  */
 import type { CompanyFacts, FoundCompany, FoundPerson } from '@adminium/add-on-contracts';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** How long an answer is kept for the next click. */
 export const MEMORY_TTL_MS = 60 * 60 * 1000;
@@ -39,7 +40,7 @@ export interface AddedAnswer {
 }
 
 export class FoundMemory {
-  readonly #items = new Map<string, Map<string, Kept<unknown>>>();
+  readonly #items = new VisitorMap<string, Map<string, Kept<unknown>>>();
   readonly #now: () => number;
 
   constructor(now: () => number = Date.now) {

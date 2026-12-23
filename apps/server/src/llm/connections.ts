@@ -362,6 +362,7 @@ export function createAiConnections(deps: AiConnectionsDeps): AiConnections {
 
   function refusal(connection: AiConnection | null): ConnectionRefusal | null {
     if (connection === null) return 'no-provider';
+    if (!policy.allows('ai').allowed) return 'network-disabled';
     // Ollama is the local one: an instance with no outbound network can still use it.
     if (!deps.networkFeatures && connection.provider !== 'ollama') return 'network-disabled';
     return null;
@@ -372,6 +373,7 @@ export function createAiConnections(deps: AiConnectionsDeps): AiConnections {
    * name resolves to, then whether this instance may reach a cloud at all.
    */
   async function guard(provider: ProviderId, baseUrl: string | null, source: AiConnection['source'], typed: boolean = source === 'database'): Promise<void> {
+    if (!policy.allows('ai').allowed) throw new ProviderError({ provider, code: 'config', message: 'AI is switched off on this installation.' });
     if (!deps.networkFeatures && provider !== 'ollama') {
       throw new ProviderError({
         provider,

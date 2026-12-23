@@ -97,6 +97,7 @@ import { mayPreview } from '../x-door/preview-reader.js';
 import { strangerDoor } from '../x-door/stranger.js';
 import { directionOf, ogLocaleOf, type XHead } from '../x-door/head.js';
 import { xPages, type XPageWords } from '../x-door/page.js';
+import { VisitorMap } from '../../demo/per-visitor.js';
 
 export interface PagesDoorDeps {
   meta: MetaDb;
@@ -288,7 +289,7 @@ export function pagesDoorRoutes(deps: PagesDoorDeps): FastifyPluginAsyncZod {
    * forms table, `catalog.changes`). The counter and the banner's block stay
    * per request.
    */
-  const dataCache = new Map<string, { at: number; generation: number; data: Promise<PageData> }>();
+  const dataCache = new VisitorMap<string, { at: number; generation: number; data: Promise<PageData> }>();
   function liveData(live: LivePage): Promise<PageData> {
     const at = now();
     const generation = catalog.changes();

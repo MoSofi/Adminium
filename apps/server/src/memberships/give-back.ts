@@ -59,6 +59,7 @@ import { currencyScale, type MembershipEntry } from '@adminium/manifest';
 import { membershipsRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type Membership, type MembershipPause, type MembershipPeriod, type MembershipWithdrawal, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
+import { VisitorMap } from '../demo/per-visitor.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { noticeMoney, tellPaymentManagers, testOwedWords } from '../payments/notices.js';
@@ -284,7 +285,7 @@ const forEnd = (period: Pick<MembershipPeriod, 'id'>, decided?: number): GiveBac
   body: { key: 'memberships.refundOwedEnded', fallback: 'A membership of {app} was ended with a refund, and the payment service did not give {amount} back. Refund it again later in Payments, or pay it another way.' },
 });
 
-const turns = new Map<string, Promise<unknown>>();
+const turns = new VisitorMap<string, Promise<unknown>>();
 
 /**
  * Asks one charge back, or marks it owed. `amount`: the sum it came to. `waiting`: not on record yet, or disputed;

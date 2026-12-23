@@ -124,5 +124,30 @@ export default {
   "connect": {
     "noScript": "Det kræver JavaScript at forbinde en konto.",
     "unavailable": "Dette link virker ikke længere. Bed om et nyt."
+  },
+  "demo": {
+    "mark": {
+      "title": "Dette er en demo",
+      "tab": "Demo",
+      "body": "Intet af det, du gør, forlader denne demo. Dine ændringer ligger i din egen kopi, som slettes inden for et døgn.",
+      "about": "Om denne app",
+      "newEmail": "Ny e-mail i din udbakke",
+      "newText": "Ny sms i din udbakke",
+      "open": "Læs den",
+      "close": "Luk",
+      "customer": "Brug {address} for at logge ind som kunde. Koden kommer i udbakken."
+    },
+    "outbox": {
+      "title": "Udbakke",
+      "lead": "Alle e-mails og sms’er, som din demo ville sende, gemmes her, så du kan læse dem. Ingen af dem bliver sendt.",
+      "empty": "Intet endnu. Afgiv en ordre, book en tid eller log ind som kunde, og kig så her igen.",
+      "email": "E-mail",
+      "text": "Sms",
+      "toWhom": "Til {address}",
+      "fromWhom": "Fra {address}",
+      "files": "Med {files}",
+      "back": "Alle beskeder",
+      "gone": "Denne besked er her ikke længere."
+    }
   }
 } as const;

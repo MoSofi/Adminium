@@ -114,5 +114,30 @@
   "connect": {
     "noScript": "Připojení účtu vyžaduje JavaScript.",
     "unavailable": "Tento odkaz už nefunguje. Požádejte o nový."
+  },
+  "demo": {
+    "mark": {
+      "title": "Toto je demo",
+      "tab": "Ukázka",
+      "body": "Nic z toho, co uděláte, tuto ukázku neopustí. Vaše změny jsou ve vaší vlastní kopii, která se do jednoho dne smaže.",
+      "about": "O této aplikaci",
+      "newEmail": "Nový e-mail v poště k odeslání",
+      "newText": "Nová SMS v poště k odeslání",
+      "open": "Přečíst",
+      "close": "Zavřít",
+      "customer": "Chcete-li se přihlásit jako zákazník, použijte {address}. Kód přijde do pošty k odeslání."
+    },
+    "outbox": {
+      "title": "Pošta k odeslání",
+      "lead": "Každý e-mail a každá SMS, které by vaše ukázka odeslala, zůstávají tady, abyste si je mohli přečíst. Žádná zpráva se neodesílá.",
+      "empty": "Zatím tu nic není. Zadejte objednávku, zarezervujte si termín nebo se přihlaste jako zákazník a pak se sem vraťte.",
+      "email": "E-mail",
+      "text": "SMS",
+      "toWhom": "Komu: {address}",
+      "fromWhom": "Od: {address}",
+      "files": "Přílohy: {files}",
+      "back": "Všechny zprávy",
+      "gone": "Tato zpráva už tu není."
+    }
   }
 }

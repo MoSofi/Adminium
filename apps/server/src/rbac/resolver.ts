@@ -71,6 +71,8 @@ export interface PermissionSet {
    * nothing but opening its app's screens until they set one up, so they can be sent there.
    */
   secondFactorNeeded?: true | undefined;
+  /** What this server gives nobody, a Super Admin included: a public demo's locked setup (`demo/rights.ts`). */
+  withholds?: ((permission: string) => boolean) | undefined;
 }
 
 export function emptyPermissionSet(): PermissionSet {
@@ -223,6 +225,7 @@ export async function resolvePermissionSet(meta: MetaDb, principal: RbacPrincipa
 
 /** The single allow/deny decision: super-admin bypass, then the grant union. */
 export function permissionSetAllows(set: PermissionSet, permission: string): boolean {
+  if (set.withholds?.(permission) === true) return false;
   if (set.superAdmin) return true;
   return isGranted(set.grants, permission, set.named);
 }

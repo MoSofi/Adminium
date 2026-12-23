@@ -128,6 +128,7 @@ import { TEXT_NO_NUMBER } from './text-words.js';
 import { leftOut } from './except.js';
 import { cameDue, dropReason, dueFor, groupRanks, producerOf, settingReader, skipSentence, sourceOf, type SettingReader, type SkipReason } from './timing.js';
 import { asksForPayment } from '../payments/reminder-hold.js';
+import { visitorCell, VisitorMap } from '../demo/per-visitor.js';
 import { AppError } from '../errors.js';
 import type { JobRegistry } from '../jobs/registry.js';
 
@@ -482,12 +483,12 @@ export async function isSampleRow(meta: MetaDb, db: Kysely<SourceDatabase>, box:
 }
 
 export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
-  let cached: { at: number; list: (LiveOutbox & { installed: boolean })[] } | null = null;
+  const cached = visitorCell<{ at: number; list: (LiveOutbox & { installed: boolean })[] } | null>(() => null);
 
   /** Every stored outbox that parses, its tables real, and whether its app is installed and on. */
   async function stored(): Promise<(LiveOutbox & { installed: boolean })[]> {
     const now = Date.now();
-    if (cached !== null && now - cached.at < LIST_TTL_MS) return cached.list;
+    if (cached.value !== null && now - cached.value.at < LIST_TTL_MS) return cached.value.list;
     const rows = await appOutboxesRepo(deps.meta).list();
     const statuses = new Map(
       (await deps.meta.db.selectFrom('adminium_manifests').select(['id', 'status']).execute()).map((m) => [m.id, m.status] as const),
@@ -515,7 +516,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
       }
       list.push({ appKey: row.appKey, connectionId: row.connectionId, definition, row, installed: statuses.get(row.manifestId) === 'installed' });
     }
-    cached = { at: now, list };
+    cached.value = { at: now, list };
     return list;
   }
 
@@ -1073,9 +1074,9 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
   }
 
   /** The moment a producer by the clock last finished, by producer: its rows are not read again until the next. */
-  const everyDone = new Map<string, number>();
+  const everyDone = new VisitorMap<string, number>();
   /** Where one stopped with rows still to tell, for the moment it was telling: the next minute goes on from there. */
-  const everyUpTo = new Map<string, { moment: number; key: unknown }>();
+  const everyUpTo = new VisitorMap<string, { moment: number; key: unknown }>();
 
   /**
    * The messages by the clock now due (`every`): today's moment (or this week's, with a `day`), `at` on the venue's
@@ -1144,7 +1145,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
    * means. A row a `dropWhen` already covers needs none.
    */
   /** Where each held producer's repair stopped, so the next minute goes on from there. */
-  const repairedUpTo = new Map<string, unknown>();
+  const repairedUpTo = new VisitorMap<string, unknown>();
   async function repair(box: LiveOutbox, view: SnapshotView, db: Kysely<SourceDatabase>, now: number): Promise<number> {
     let made = 0;
     const outbox = view.table(box.definition.table);
@@ -1454,7 +1455,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     hearsCreates,
     releasing,
     reset: () => {
-      cached = null;
+      cached.value = null;
     },
     queueKind,
     addressKind,

@@ -47,7 +47,7 @@ const toneTile: Record<StateTone, string> = {
 };
 
 export interface StateHeroProps {
-  spec: SystemStateSpec;
+  spec: Omit<SystemStateSpec, 'id'> & { id: string };
   onPrimary?: (() => void) | undefined;
   onSecondary?: (() => void) | undefined;
   /** `req_…` support-handshake footer line, when the failure carried one. */
