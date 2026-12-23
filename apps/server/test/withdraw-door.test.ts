@@ -13,18 +13,19 @@ import { validateManifest } from '@adminium/manifest';
 import { auditRepo, notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, snapshotsRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { school } from '../../../packages/manifest/test/courses-fixture.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { createPayableSources } from '../src/payments/payables.js';
-import { disputeEvent, requestRefund, settleRefund } from '../src/payments/refunds.js';
+import { disputeEvent, owedLeft, requestRefund, settleRefund } from '../src/payments/refunds.js';
 import { runPaymentWatch } from '../src/payments/watch.js';
 import { registerAutoRefundHandler } from '../src/payments/refund-moves.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
+import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { attemptFlag } from '../src/routes/payments/activity.js';
 import { refusing } from './gigs.helpers.js';
 import { loseRaceAt } from './lose-race.helpers.js';
 import { guest, mailReady } from './person-fixture.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
+import { withdrawShop } from './withdraw-shop.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.4' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
@@ -52,71 +53,9 @@ vi.mock('../src/payments/refund-moves.js', async (original) => {
 
 const DAY = 86_400_000;
 type Doc = Record<string, unknown>;
-const pk = { ref: 'id', type: 'int', role: 'pk' };
 /** A moment as every engine reads it written: UTC, no zone. */
 const when = (offset: number): string => new Date(Date.now() + offset).toISOString().slice(0, 19).replace('T', ' ');
 
-function manifest(): Doc {
-  const held = { rows: [{ table: 'purchases', by: 'person_id', where: [{ column: 'status', in: ['paid'] }], match: { column: 'course_id', row: 'course_id' } }] };
-  const doc = school({ lessons: { holds: held } });
-  doc['compatibility'] = { minAdminiumVersion: '0.4.4' };
-  const tables = (doc['requiredSchema'] as { tables: Doc[] }).tables;
-  tables.push(
-    {
-      ref: 'purchases',
-      columns: [
-        pk,
-        { ref: 'person_id', type: 'fk', references: 'customers' },
-        { ref: 'course_id', type: 'fk', references: 'courses' },
-        { ref: 'kind', type: 'enum', enum: ['digital', 'service'], default: 'digital' },
-        { ref: 'total', type: 'decimal', scale: 2, default: 0 },
-        { ref: 'balance', type: 'decimal', scale: 2, default: 0 },
-        { ref: 'status', type: 'enum', enum: ['open', 'paid', 'withdrawn'], default: 'open' },
-        { ref: 'paid_at', type: 'timestamptz', nullable: true },
-        { ref: 'start_now_at', type: 'timestamptz', nullable: true },
-        { ref: 'sessions', type: 'int', default: 0 },
-        { ref: 'sessions_had', type: 'int', default: 0 },
-        // What a service keeps is the sessions had; a digital course not started keeps nothing.
-        { ref: 'kept', type: 'decimal', scale: 2, default: 0, rules: { formula: { if: [{ eq: ['kind', 'service'] }, { div: [{ mul: ['total', 'sessions_had'] }, 'sessions'] }, 0] } } },
-        { ref: 'refund', type: 'decimal', scale: 2, default: 0, rules: { formula: { sub: ['total', 'kept'] } } },
-      ],
-    },
-    {
-      ref: 'purchase_payments',
-      columns: [pk, { ref: 'purchase_id', type: 'fk', references: 'purchases' }, { ref: 'amount', type: 'decimal', scale: 2 }, { ref: 'method', type: 'text', maxLength: 20 }, { ref: 'paid_at', type: 'timestamptz', nullable: true }, { ref: 'payment_ref', type: 'text', maxLength: 64, nullable: true, unique: true }, { ref: 'provider', type: 'text', maxLength: 40, nullable: true }],
-    },
-    {
-      ref: 'withdrawals',
-      columns: [
-        pk,
-        { ref: 'purchase_id', type: 'fk', references: 'purchases' },
-        { ref: 'refund', type: 'decimal', scale: 2, nullable: true },
-        { ref: 'kept', type: 'decimal', scale: 2, nullable: true },
-        { ref: 'name', type: 'text', maxLength: 120 },
-        { ref: 'email', type: 'text', maxLength: 254 },
-        { ref: 'received_at', type: 'timestamptz', nullable: true, rules: { stamp: { set: 'now', on: 'create' } } },
-      ],
-    },
-  );
-  const payments = (doc['payments'] ?? {}) as Doc;
-  doc['payments'] = {
-    ...payments,
-    payables: [
-      ...((payments['payables'] ?? []) as Doc[]),
-      {
-        table: 'purchases',
-        amount: { column: 'total' },
-        currency: { fixed: 'EUR' },
-        due: { column: 'balance' },
-        payments: { kind: 'table', table: 'purchase_payments', link: 'purchase_id', amount: 'amount', paidAt: 'paid_at', method: { column: 'method', values: { '*': 'online' } }, reference: 'payment_ref', provider: 'provider' },
-        status: { column: 'status', paid: 'paid', from: ['open'] },
-        withdraw: { table: 'withdrawals', link: 'purchase_id', within: { days: 14, from: 'paid_at' }, refund: 'refund', kept: 'kept', noRight: { column: 'start_now_at', filled: true }, state: { column: 'status', to: 'withdrawn' } },
-      },
-    ],
-  };
-  (doc['publicAccess'] as Doc[]).push({ table: 'purchases', methods: ['GET'], select: ['id', 'status', 'refund', 'kept'], claimedBy: { table: 'customers', column: 'person_id' }, level: 'verified' });
-  return doc;
-}
 
 describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, available) => {
   let h: InvoicingHarness & { reply: Record<string, unknown> };
@@ -177,9 +116,9 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
 
   beforeAll(async () => {
     if (!available) return;
-    const parsed = validateManifest(manifest());
+    const parsed = validateManifest(withdrawShop());
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
-    h = await installInvoicing(dialect, manifest());
+    h = await installInvoicing(dialect, withdrawShop());
     const tables = (JSON.parse(JSON.stringify((await snapshotsRepo(h.meta).latest(h.connectionId))!.schema)) as { tables: { id: string; name: string }[] }).tables;
     purchasesId = tables.find((one) => one.name === 'purchases')!.id;
     await mailReady(h.meta);
@@ -389,6 +328,9 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
       const answer = await requestRefund(by(), { attemptId, amount, reason: 'requested_by_customer', note: null, key: `hand-${String((nth += 1))}-${attemptId}`.slice(0, 40).padEnd(20, 'x'), requestedBy: null } as never);
       expect(answer.ok).toBe(true);
     };
+    let noah: Awaited<ReturnType<typeof g.signIn>> | undefined;
+    /** Another buyer, signed in once: a person is sent only so many links. */
+    const asNoah = async () => (noah ??= await g.signIn('noah@example.com'));
     const half = async (id: number) => {
       await more(id);
       await h.rows(`update purchases set kind = 'service', sessions = 4, sessions_had = 2, kept = 20, refund = 20 where id = ${String(id)}`);
@@ -768,9 +710,33 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
       expect([await asked(paid), await problem(paid)]).toMatchObject([[], { code: 'REFUND_OWED', amount: '20.00' }]);
     }, 60_000);
 
+    it.skipIf(!available)('paid with two payments, both refused by the service: the marks together never say more than is owed, whichever payment the money goes back on', async () => {
+      const jobs = async () => (await h.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', 'payments.owed-again').orderBy('id').execute()).map((one) => (typeof one.payload === 'string' ? JSON.parse(one.payload) : one.payload) as { attemptId: string });
+      mia = await asNoah();
+      for (const [id, on, amount, left] of [[97, 0, '10.00', 10], [98, 0, '20.00', 0], [99, 1, '5.00', 15], [100, 1, '15.00', 5]] as const) {
+        await more(id);
+        await h.rows(`update purchases set person_id = 2, kind = 'service', sessions = 4, sessions_had = 2, kept = 20, refund = 20 where id = ${String(id)}`);
+        const both = [await paidOnline(id, '25.00'), await paidOnline(id, '15.00', 2)];
+        expect((await withdraw(id)).statusCode).toBe(201);
+        const refuses = service(() => ({ ok: false, code: 'REFUND_REFUSED', message: 'no', providerMessage: 'Not possible.', retryable: false }));
+        for (const one of both) await runRefunds(one, refuses);
+        const marked = async () => {
+          let sum = 0;
+          for (const one of both) sum += Number((await owedLeft(h.meta, (await paymentAttemptsRepo(h.meta).byId(one))!)) ?? 0);
+          return sum;
+        };
+        expect(await marked()).toBe(20);
+        // By hand, all of it on one of them.
+        const seen = (await jobs()).length;
+        await byHand(both[on]!, amount);
+        for (const one of (await jobs()).slice(seen)) await job('payments.owed-again', one);
+        expect(await marked()).toBe(left);
+      }
+    }, 60_000);
+
     it.skipIf(!available)('waits while the bank decides a dispute, and is left to a person where the purchase was moved meanwhile', async () => {
       // The other buyer's purchases: one session withdraws only so often a minute.
-      mia = await g.signIn('noah@example.com');
+      mia = await asNoah();
       const attempts = paymentAttemptsRepo(h.meta);
       const dispute = async (paid: string, status: 'open' | 'won') => disputeEvent(gives(), (await attempts.byId(paid))!, { type: status === 'open' ? 'charge.dispute.created' : 'charge.dispute.closed', occurredAt: Date.now() + (status === 'open' ? -1000 : 1000), dispute: { status, amount: '40.00', currency: 'EUR' } } as never);
       const handlers: Record<string, (payload: unknown, ctx: unknown) => Promise<unknown>> = {};
@@ -811,9 +777,10 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
       }
     }, 60_000);
 
-    it.skipIf(!available)('sent late, after a server was stopped: asks the service what it gave back first, and is a person’s where that cannot say', async () => {
+    it.skipIf(!available)('sent late, after a server was stopped: asks the service what it gave back first, and is a person’s where that cannot say, or names money nobody heard of', async () => {
       const later = Date.now() + 3 * 3_600_000;
-      for (const [id, says, sends] of [[90, null, null], [91, '0', '20.00'], [92, '15.00', '5.00'], [93, '20.00', null]] as const) {
+      mia = await asNoah();
+      for (const [id, says, sends] of [[90, null, null], [91, '0', '20.00'], [92, '15.00', null], [93, '30.00', null]] as const) {
         const paid = await half(id);
         await h.rows(`update purchases set person_id = 2 where id = ${String(id)}`);
         expect((await withdraw(id)).statusCode).toBe(201);
@@ -825,8 +792,30 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
         const { provider, ...rest } = await back.providerFor();
         const deps = { ...back, now: () => later, providerFor: async () => ({ ...rest, provider: { ...provider, ...(says === null ? {} : { refundedOf: async () => ({ ok: true, amount: says, currency: 'EUR' }) }) } }) };
         await runRefunds(paid, deps as never);
-        expect([sent, (await problem(paid))?.amount ?? null]).toEqual([sends === null ? [] : [sends], says === null ? '20.00' : null]);
-        if (says === null) expect((await problem(paid))!.message).toContain('may have been given back already');
+        expect([sent, (await problem(paid))?.amount ?? null]).toEqual([sends === null ? [] : [sends], sends !== null ? null : says === '30.00' ? '10.00' : '20.00']);
+        if (sends === null) expect((await problem(paid))!.message).toContain('may have been given back already');
+      }
+    }, 60_000);
+
+    it.skipIf(!available)('asked for before its withdrawal was kept with it: what went back since counts, and one put back is not sent', async () => {
+      mia = await asNoah();
+      for (const [id, byThen, then] of [[94, '5.00', '15.00'], [95, '20.00', null], [96, 'put back', null]] as const) {
+        const paid = await half(id);
+        await h.rows(`update purchases set person_id = 2 where id = ${String(id)}`);
+        expect((await withdraw(id)).statusCode).toBe(201);
+        if (byThen === 'put back') {
+          await h.rows(`update purchases set status = 'paid' where id = ${String(id)}`);
+          await changedByStaff(id, 'purchases');
+        } else await byHand(paid, byThen);
+        const sent: string[] = [];
+        const old = service((input) => {
+          sent.push(input.amount);
+          return { ok: true, ref: `re_${String((nth += 1))}${dialect}`, paymentRef: input.paymentRef, status: 'succeeded', amount: input.amount, currency: input.currency, failureMessage: null };
+        });
+        const handlers: Record<string, (payload: unknown, ctx: unknown) => Promise<unknown>> = {};
+        registerWithdrawalHandlers({ registerJobHandler: (kind: string, _schema: unknown, run: never) => void (handlers[kind] = run) } as never, { ...(old as object), manager: h.manager, viewFor: (on: string) => factsViewFor(h.meta, on) } as never);
+        const answer = await handlers['payments.withdraw-refund']!({ attemptId: paid, amount: '20.00', key: `withdraw:${paid}` }, { attempt: 1, maxAttempts: 20 });
+        expect([answer, sent, await problem(paid)]).toEqual([{ asked: then !== null }, then === null ? [] : [then], null]);
       }
     }, 60_000);
   });

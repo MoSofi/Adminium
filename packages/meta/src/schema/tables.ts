@@ -2853,6 +2853,8 @@ export interface AdminiumMembershipPeriodsTable {
   disputedAt: Ts | null;
   /** What staff give back of its charge as they end the membership (0271), written before the end. */
   endRefund: ColumnType<string | null, string | null | undefined, string | null>;
+  /** When that was written down first (0274): every refund from then on is a part of it. */
+  endRefundAt: ColumnType<Ts | null, Ts | null | undefined, Ts | null>;
   createdAt: Ts;
   updatedAt: Ts;
 }

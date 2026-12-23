@@ -355,7 +355,7 @@ for (const engine of META_ENGINES) {
       expect(await mark(id)).toBeNull();
     });
 
-    it('is owed whole when its own refund fails after a goodwill made meanwhile', async () => {
+    it('is owed less what staff gave back meanwhile when its own refund fails', async () => {
       await open();
       const { member, id } = await joined();
       later(DAY_MS);
@@ -365,10 +365,10 @@ for (const engine of META_ENGINES) {
       later(DAY_MS);
       await fails((await own(id)).id);
       await settle(member);
-      expect(await mark(id)).toBe('29.03');
+      expect(await mark(id)).toBe('28.06');
     });
 
-    it('counts a refund made beside Adminium’s own as far as something was open then, and what the bank took before it was due', async () => {
+    it('counts a refund made beside Adminium’s own, and what the bank took before it was due', async () => {
       await open();
       const { id } = await joined();
       later(DAY_MS);
@@ -381,10 +381,9 @@ for (const engine of META_ENGINES) {
       later(HOUR);
       await staff(id, '4.00');
       expect(await owedOf(w.meta, await charge(id), due)).toMatchObject({ amount: '0', left: '0' });
-      // 0.94 of the last was given on top: what fails is owed again without it.
       later(HOUR);
       await fails(second.id);
-      expect(await owedOf(w.meta, await charge(id), due)).toMatchObject({ left: '5.00' });
+      expect(await owedOf(w.meta, await charge(id), due)).toMatchObject({ left: '4.06' });
       await w.close();
 
       await open();

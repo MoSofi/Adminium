@@ -261,7 +261,7 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
     const left = await repo.get(membership.id);
     const entry = entries.get(`${membership.appKey}\u0000${membership.membersTable}`)?.entry ?? null;
     if (left !== null && entry !== null && left.status === 'cancelling' && left.way === 'provider' && !canTakeBack(left)) {
-      const ended = await cancelNow({ ...deps, refund: deps.refund ?? (async () => false) }, entry, left, period.endRefund).catch(() => null);
+      const ended = await cancelNow({ ...deps, refund: deps.refund ?? (async () => false) }, entry, left, period.endRefund, 'itself').catch(() => null);
       if (ended === null || (!ended.ok && ended.code === 'SERVICE_AWAY')) continue;
       if (ended.ok) tally.ended += 1;
     }

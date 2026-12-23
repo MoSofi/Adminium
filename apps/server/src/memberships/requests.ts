@@ -286,7 +286,7 @@ export async function carryOutRequests(deps: ActionDeps & Pick<UkNoticeDeps, 'co
     const entry = settings === null ? null : await entryOf(settings);
     const giving = { ...deps, refund: deps.refund ?? (async () => false) };
     if (membership !== null && entry !== null && membership.status !== 'ended') {
-      const answer = await cancelNow(giving, entry, membership, request.refund);
+      const answer = await cancelNow(giving, entry, membership, request.refund, 'itself');
       // A service away: the next run tries again.
       if (!answer.ok) continue;
     } else if (membership !== null) await refundAfterEnd(giving, membership, request.refund, true);

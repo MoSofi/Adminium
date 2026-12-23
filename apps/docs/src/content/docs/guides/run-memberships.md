@@ -315,9 +315,14 @@ be given back only some days after it was taken. The money is then owed to the m
 - What you mark as checked counts as paid. Should more become owed later, only the rest is asked for.
 
 Before Adminium sends money back by itself, it asks the payment service what was given back of that payment
-already, in the service's own dashboard too. Where the service cannot say, and the money became owed a while ago
-(your server was stopped meanwhile), nothing is sent: everyone who manages payments is told the sum, and
-looks at the payment service first.
+already, in the service's own dashboard too. Nothing is sent, and everyone who manages payments is told the sum
+and looks at the payment service first:
+
+- where the service cannot say, and the money became owed a while ago (your server was stopped meanwhile);
+- where the service names a refund that Adminium has not heard of, for nothing says what it was for.
+
+Every refund you make after you ended the membership counts towards what it owes, also while Adminium's own is
+still on its way. Should that one fail, only the rest is owed.
 
 ### A refund while the bank holds a dispute
 
