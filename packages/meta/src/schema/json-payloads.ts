@@ -1122,6 +1122,9 @@ const storedBelongsWay = z.union([
 ]);
 export type StoredBelongsWay = z.infer<typeof storedBelongsWay>;
 
+/** The kinds a file column may take past 100 MiB, none of them read whole: the manifest's MEDIA_PLAY_KINDS. */
+const FILMS_AND_RECORDINGS: ReadonlySet<string> = new Set(['mp4', 'webm', 'mp3', 'm4a', 'wav', 'ogg']);
+
 export const overridePatchSchema = z.discriminatedUnion('op', [
   // Labels are min(1): the engine's `TableModel.label` forbids '' and an empty
   // rename is meaningless (the remap UI drops the op instead of staging '').
@@ -2074,7 +2077,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
     value: z
       .object({
         accept: z.array(z.string().regex(/^(?=[a-z0-9]*[a-z])[a-z0-9]{2,10}$/)).min(1).max(32),
-        maxBytes: z.number().int().min(1024).max(104_857_600),
+        /* Up to 2 GiB for films and recordings (the manifest's FILE_COLUMN_MEDIA_MAX_BYTES), 100 MiB for any other: see below. */
+        maxBytes: z.number().int().min(1024).max(2_147_483_648),
         maxCount: z.number().int().min(1).max(20).optional(),
         /* What a guest may upload into the column through a public entry: kinds by the upload words (`jpg`, `tiff`…), no fewer than the manifest has. */
         upload: z
@@ -2086,7 +2090,12 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
           .strict()
           .optional(),
       })
-      .strict(),
+      .strict()
+      /* A picture or a document is read whole, so a column that takes one stays at 100 MiB. A project's file is judged by this alone. */
+      .refine((rule) => rule.maxBytes <= 104_857_600 || rule.accept.every((kind) => FILMS_AND_RECORDINGS.has(kind)), {
+        path: ['maxBytes'],
+        message: 'only a column of films and recordings takes files of more than 104857600 bytes',
+      }),
   }),
   /*
    * When, and by whom, a column may change: to some values only from others,

@@ -31,7 +31,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * row that is not there: bound as it is, Postgres would answer with a type
  * error, and the caller would see a server fault.
  */
-function keyFits(table: ResolvedTable, pk: Row): boolean {
+export function keyFits(table: ResolvedTable, pk: Row): boolean {
   return Object.entries(pk).every(([name, value]) => {
     const type = table.columns.get(name)?.logicalType;
     if (type === 'integer' || type === 'bigint') return typeof value === 'number' ? Number.isSafeInteger(value) : typeof value === 'bigint';

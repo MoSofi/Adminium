@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { FIELD_ISSUE_CODES, fieldIssueMessage, isFieldIssueCode } from './field-issues.js';
+import { FIELD_ISSUE_CODES, fieldIssueMessage, fieldMessagesOf, isFieldIssueCode } from './field-issues.js';
 
 const t = (_key: string, fallback: string, args?: Record<string, unknown>) => fallback.replace(/\{(\w+)\}/g, (_match, name: string) => String(args?.[name] ?? ''));
 
@@ -26,5 +26,13 @@ describe('a refused value, as a sentence', () => {
     expect(fieldIssueMessage(t, { code: 'not-found' })).toBe('This is no longer there. Choose another.');
     expect(fieldIssueMessage(t, { code: 'plain-text' })).not.toBe(general);
     expect(fieldIssueMessage(t, { code: 'not-found' })).not.toBe(general);
+  });
+
+  it('a person who cannot open what they would be listed on: what to do, and the missing second factor only when the server said so', () => {
+    const plain = fieldMessagesOf(t, { fieldIssues: { user_id: { code: 'cannot-open' } } })!['user_id'];
+    expect(plain).toBe('This person cannot open these records yet. They need a role that opens them and, if that role asks for one, a second factor set up on their account.');
+    const told = fieldMessagesOf(t, { fieldIssues: { user_id: { code: 'cannot-open', reason: 'second-factor' } } })!['user_id'];
+    expect(told).toContain('has not set up their second factor');
+    expect(fieldMessagesOf(t, { fieldIssues: { user_id: { code: 'cannot-open', reason: 'something-newer' } } })!['user_id']).toBe(plain);
   });
 });

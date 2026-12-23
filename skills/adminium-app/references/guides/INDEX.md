@@ -15,7 +15,7 @@
 | `references/guides/manifest-by-task--buttons-on-a-record-page.md` | Buttons on a record page | 1587 |
 | `references/guides/manifest-by-task--add-a-role.md` | Add a role | 2153 |
 | `references/guides/manifest-by-task--let-customers-read-or-add.md` | Let customers read or add | 3126 |
-| `references/guides/manifest-by-task--let-a-customer-find-their-own-row.md` | Let a customer find their own row | 3013 |
+| `references/guides/manifest-by-task--let-a-customer-find-their-own-row.md` | Let a customer find their own row | 3024 |
 | `references/guides/manifest-by-task--sample-data.md` | Sample data | 1678 |
 | `references/guides/manifest-by-task--settings-the-operator-fills-in.md` | Settings the operator fills in | 1069 |
 | `references/guides/manifest-by-task--emails.md` | Emails | 721 |
@@ -25,7 +25,7 @@
 | `references/guides/manifest-by-task--build-on-an-add-on.md` | Build on an add-on | 1236 |
 | `references/guides/manifest-by-task--stock-from-the-inventory-add-on.md` | Stock from the Inventory add-on | 2189 |
 | `references/guides/manifest-by-task--discounts-codes-and-gift-cards-from-the-offers-add-on.md` | Discounts, codes and gift cards from the Offers add-on | 2174 |
-| `references/guides/manifest-by-task--values-adminium-fills-in.md` | Values Adminium fills in | 4278 |
+| `references/guides/manifest-by-task--values-adminium-fills-in.md` | Values Adminium fills in | 4337 |
 | `references/guides/manifest-by-task--things-a-manifest-cannot-do.md` | Things a manifest cannot do | 1146 |
 | `references/guides/sample-data--overview.md` | Sample data | 414 |
 | `references/guides/sample-data--adding-it.md` | Adding it | 4035 |
@@ -33,7 +33,7 @@
 | `references/guides/sample-data--rows-for-an-add-on-the-app-names.md` | Rows for an add-on the app names | 6385 |
 | `references/guides/sample-data--sample-people.md` | Sample people | 1893 |
 | `references/guides/sample-data--while-it-is-loaded.md` | While it is loaded | 664 |
-| `references/guides/sample-data--removing-it.md` | Removing it | 2785 |
+| `references/guides/sample-data--removing-it.md` | Removing it | 4183 |
 | `references/guides/sample-data--on-uninstall.md` | On uninstall | 453 |
 | `references/guides/roles-and-staff-access--overview.md` | App roles and staff access | 346 |
 | `references/guides/roles-and-staff-access--who-may-open-an-app-s-staff-screens.md` | Who may open an app's staff screens | 848 |

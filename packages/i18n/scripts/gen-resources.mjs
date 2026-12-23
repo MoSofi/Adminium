@@ -43,7 +43,13 @@ const UI_DEFERRED_GROUPS = ['widgets', 'templates', 'pages'];
  * first paint. MUST equal `COMMON_DEFERRED_GROUPS` in src/resources/namespaces.ts.
  */
 const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications', 'desktop', 'slipCode', 'confirmPerson', 'settings', 'projectAction', 'views', 'analytics', 'statusLink', 'signOutKept'];
-const DEFERRED_GROUPS = { ui: UI_DEFERRED_GROUPS, common: COMMON_DEFERRED_GROUPS };
+/**
+ * The groups of en-US `errors` that leave its eager mirror for `en-us/errors-deferred.ts`:
+ * why an add-on refused a save, a price or a design, read only once one did. MUST
+ * equal `ERRORS_DEFERRED_GROUPS` in src/resources/namespaces.ts.
+ */
+const ERRORS_DEFERRED_GROUPS = ['POSTING_REASON', 'CHECK_REASON', 'ADJUST_REASON'];
+const DEFERRED_GROUPS = { ui: UI_DEFERRED_GROUPS, common: COMMON_DEFERRED_GROUPS, errors: ERRORS_DEFERRED_GROUPS };
 /** How many texts each deferred group holds: how the runtime tells a group that is in from one an override only started. */
 const deferredCounts = {};
 const leaves = (node) => (typeof node === 'string' ? 1 : Object.values(node).reduce((sum, child) => sum + leaves(child), 0));

@@ -2,42 +2,74 @@
 
 # Manifest spec: Emails — outbox
 
-| Field | Rule |
-|---|---|
-| `hold` | `true`: its rows are written `held` and sent only once a person approves one. See [Held messages](https://docs.adminium.dev/reference/manifest/#held-messages). |
-| `dailyCap` | 1–10,000: the most messages of this kind one install lets go in a day, on the venue's clock, from Adminium 0.3.86 (a receipt anyone may ask for by typing an address). Past it the message is still written, `held`, its `error` saying "Not sent: the daily limit for this message is reached", and goes once a person releases it (held → queued). What the visitor is answered does not change. The outbox's status column offers `held`. |
-| `due` | `{ "date", "days", "at"? }`: when the message comes due, `days` after `date` (a `date` or `timestamptz` of the row it is about), at `at` (`"HH:MM"`, 09:00 by default) on the venue's clock. Not on a `before` producer, which is due by its lead. |
-| `supersede` | A group name (kebab-case, up to 40 characters). When a message of the group comes due for a row, the earlier ones not yet sent are skipped as overtaken, so an invoice never has two reminders ready at once. Needs `due`. |
-| `dropWhen` | 1–4 conditions on the row the message is about: `{ "column", <one test>, "reason" }`, the test being `eq`, `in`, `isNull`, `lte` or `gte`. While one holds, its waiting messages are skipped with the `reason`: `paid`, `void` or `no-longer-needed`. Only a message that waits (`hold`, or `due`) can be dropped. |
-| `recipient` | `{ "setting" }`: send to the address a setting holds (a studio's own `reply_to`), never to the person the row links. The setting is `{ "table", "column" }` of the settings row, or `{ "addOn", "setting" }` of a required add-on, or of one the producer's part needs (see [An add-on a part needs](https://docs.adminium.dev/reference/manifest/#an-add-on-a-part-needs-in-the-outbox)). Or `{ "column", "name"?, "language"? }`: send to the address a `text` column of the producing row holds (the friend a ticket is offered to), with that row's `name` column as the name and its `language` column as the message's language. |
-| `replyTo` | `{ "staff": column }`: a reply to the message goes to the person a [staff column](https://docs.adminium.dev/reference/manifest/#whose-a-row-is) names, at the address they sign in with. The column is one of the row the message is about (`owner_id`), or of the row one of its links names (`deal_id.owner_id`: the owner of a quote's deal). See [A reply to the rep](https://docs.adminium.dev/reference/manifest/#a-reply-to-the-rep). Needs Adminium 0.3.28. |
-| `each` | `{ "from", "through" }`: one message to each person the links reach from the row's `from` column, through 1–3 link tables (`{ "table", "from", "to", "where"? }`), the last giving keys of the recipient's table: a class's members, and their active guardians. Each person their own message, once; past 2000 people nobody is told. On a producer of a create, a change, a reminder (`before`) or by the clock (`every`), never a removal and never with `recipient`. On a reminder or by the clock it needs Adminium 0.4.0-rc.19 (`outbox.eachByClock`). See [People of a school](https://docs.adminium.dev/guides/apps/school-people/#one-message-to-each-member). Needs Adminium 0.4.0-rc.17. |
-| `staff` | `{ "from"?, "through"?, "user": { "table", "column", "where"? } }`: to staff instead of the outbox's recipient. Each person who signs in here that the app's staff rows name (`user.column`, a [staff column](https://docs.adminium.dev/reference/manifest/#whose-a-row-is) of `user.table`) gets their own message at their own sign-in address, read when it is written; a person removed, suspended or only invited gets none. Reached from the row the message is about: its `from` column links a staff row, or, with `through` (1–3 link tables as in `each`), leads there (a course's teachers through `course_staff`). With no `from`: every staff row meeting `user.where` (`[{ "column": "kind", "in": ["office"] }]`). Past 200 people nobody is told. Not with `each`, `recipient`, `hold`, `due` or `optIn`, nor on a removal. Needs Adminium 0.4.0-rc.19 (`outbox.staff`). |
-| `holdSeconds` | 1–3600: the message waits this many seconds before it may go, so a move taken back at once (an order marked ready by mistake) drops it by `dropWhen` before anyone is told. A message dropped so does not stop the next one of its kind. Needs the outbox's `due` column; not on a `before` producer, nor with `hold`, `due` or `batchMinutes`. |
-| `repeatBy` | A column of the row the message is about: one message for each value it holds, not one for the row for ever (a ticket offered again, its link made afresh, is emailed again). A message for an earlier value not yet sent is skipped as overtaken. Needs the outbox's `repeatKey` column; not on a `before` producer, nor with `batchMinutes`. |
-| `repeat` | `true`: one message for each change it hears of, not one for the row for ever ("Resend tickets" twice is two messages). Only on an `onChange` producer, and not with `repeatBy` or `batchMinutes`. |
-| `was` | 1–8 columns of the changed row kept as they were before the change (a stay's old dates, its old total), read by the template as `{{was.<column>}}` in every form the column has. On an `onChange` producer, and on an `onDelete` producer, where they are the removed row's own values; needs the outbox's `was` column. Never a secret, personal, code, share-code, withheld or typed-code column. |
-| `batchMinutes` | 1–240: one message per linked row in each window of this many minutes. The first event opens a message due at the window's end; every event while it still waits is taken in by it (five versions posted in ten minutes make one email). The window's end is its due, so it takes no `due`; it may still be dropped (`dropWhen`) or overtaken (`supersede`) while it waits. Not on a `before` producer. |
-| `onSent` | `{ "table", "via"?, "set" }`: a change made once the message has gone. Without `via`, `table` is the row the message is about; with it, `via` is that row's foreign key to `table`. `set` maps columns to values (`null` empties a nullable column). |
-| `payments` | `on` or `off`: queued only while the app takes payments online for the row the message is about, or only while it does not. See [Mail that follows payments](https://docs.adminium.dev/reference/manifest/#mail-that-follows-payments). Needs Adminium 0.3.62. |
+```json
+{ "block": "email.rows",
+  "data": { "from": { "entry": "posts", "since": { "column": "posted_at", "days": 7 }, "orderBy": "score.desc", "limit": 10,
+                      "except": [{ "is": "author_id" }] },
+            "row": { "title": "{{row.title}}", "meta": "{{row.posted_at.date}}" } } }
+```
 
-#### Mail that follows payments
+The rows are the ones this reader would see on that entry's page now, with its filters, its claim, its parent and its
+`holds`. `since` keeps the last 1 to 60 days, `orderBy` is a column (`score.desc` for downwards), `limit` at most 50.
+`under: { "link", "via" }` keeps the rows whose `via` column names the row one of the outbox's links names (the answers
+to one post). `except` leaves rows out by the same lines, about the reader. A row prints the columns the entry shows and
+nothing else: no joins, no codes, no columns of a row it links to. A mail holds at most 2 such lists.
 
-A producer with `payments: "on"` is queued only while the app takes payments online for the row the
-message is about — what [`GET /public/payments/available`](https://docs.adminium.dev/reference/manifest/#paying-from-the-apps-own-customer-screens)
-answers its customer, for that row's table: the app's payable switched on, a payment service live,
-the pay address reachable, payments not paused or switched off by the operator. `payments: "off"`
-is queued only while it does not. It is judged when the message is queued, beside `gate`, `module`
-and `optIn`; a message already waiting (`holdSeconds`, `due`) is not judged again, and its pay
-blocks follow `{{pay_url}}` when it goes.
+- **Which entries.** One with `GET` and `level: "verified"`, on the customer key, that asks who reads it (`claimedBy`,
+  `visibleWith` or `holds`). An entry that needs more than a sign-in (`unlockBy`, `ofStaff`, `family`, `heldBy`) is refused.
+- **Who reads.** The person whose own row holds the address, in the table the key signs people in by an emailed link. A
+  message to staff, to an address of a setting or of the row, or to a guest with no row, is refused at install or not sent.
+- **When it is not sent.** The row reads `skipped`, "They may no longer read this", once a membership has ended, the
+  person was put out, or the row was hidden or removed; `failed` when the entry is not there any more. When the database
+  cannot be asked the message waits: it never goes unjudged.
+- A mail with `readsAs` carries no `attach`, keeps no `was`, and lists only the reader's own rows.
+- **Only the row it is about is judged, so only that row is printed.** A template that names another row, by another
+  link or through this one (`{{comment.post.title}}`), is refused at install, and one that staff edited later prints
+  nothing there. Take the rest from a list.
+- The message rows themselves are data of your app. An entry that shows a person their messages must be judged the same way.
 
-Two producers of one event, one `on` and one `off`, each with its own template, send one mail
-whichever way the shop is set, each with its own subject and preheader:
+The words are `outbox.readsAs`, `outbox.except`, `outbox.onlyWithRows` and `emailTemplates.rowsAsReader`.
+
+#### A row that is removed
+
+`onDelete` writes a message when a row of `table` is removed: from the dashboard, by a bulk
+removal (one message a row), from an app's own screen, or through a public entry that may delete.
+`where` is judged on the row as it was. The row is gone when the message is written, so:
+
+- the message's `link` (the outbox's link to that table) is **empty**, and nothing is read from the
+  row again. What the template says of it comes from `was`: `{{was.starts_at.date}}`. The outbox's
+  other links are filled from the removed row as on any message (the contact and the deal a visit
+  named), so `{{contact.name}}` and `{{deal.name}}` read as usual;
+- it goes to the outbox's recipient, found through those links, or to `recipient.column`, an
+  address the removed row held. That address is read once, as the row goes, and kept in the
+  message's own address column and nowhere else; the name beside it is not kept, so
+  `{{recipient.first_name}}` is empty for such a message;
+- it takes none of `hold`, `due`, `batchMinutes`, `holdSeconds`, `dropWhen`, `supersede`,
+  `repeatBy`, `onSent` and `replyTo`: each reads the row again after the message is written. A
+  reply goes to the outbox's own `settings.replyTo`, when it has one;
+- each removal is its own message. A sample row, a row taken back by an undo of its creation, and
+  a child row removed inside its parent's own save write none.
+
+**A row is never held by its messages** (from Adminium 0.4.0-rc.19 for every table an outbox links;
+before it only for a table an `onDelete` producer names, and others were refused with `409`). As a
+row goes, every message that named it through any link of the app's outbox loses that link and stays in the log with what it kept, and one that had not
+gone yet (queued, or held) is skipped with the reason `no-longer-needed`. A `skipReason` column
+that is an enum therefore offers `no-longer-needed`. This holds for every removal made through
+Adminium, also while the app is switched off; a row removed by SQL of your own is still refused by
+the database while a message names it. Nothing is altered in the database for it, so an install
+made before this word gets it with the update that adds the producer.
+
+A table whose rows [expire](https://docs.adminium.dev/reference/manifest/#rows-that-expire) (an add-on's) is never held by its messages either,
+with no producer to name it: every link of every outbox that points at it lets go the same way, on
+its daily expiry and on every other removal made through Adminium (a staff delete, a shopper
+deleting their own draft). A message already sent stays in the log as it was sent (its kind, its
+address, when it went), naming no row; one not sent yet is skipped, never sent about a row that is
+gone. Needs Adminium 0.3.43.
 
 ```json
-"producers": [
-  { "kind": "order-unpaid",   "link": "order_id", "onCreate": { "table": "orders" }, "payments": "on", "holdSeconds": 3600,
-    "dropWhen": [{ "column": "status", "eq": "paid", "reason": "paid" }] },
-  { "kind": "order-received", "link": "order_id", "onCreate": { "table": "orders" }, "payments": "off" }
-]
+{ "kind": "visit-cancelled", "link": "visit_id",
+  "onDelete": { "table": "visits" },
+  "was": ["starts_at", "place"] }
 ```
+
+A producer may also say:

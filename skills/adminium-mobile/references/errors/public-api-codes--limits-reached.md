@@ -4,9 +4,11 @@
 
 ### Limits reached
 
-`409` `PUBLIC_LIMIT_REACHED` carries no params. The page offers the phone instead. It is said
-when:
+`409` `PUBLIC_LIMIT_REACHED` carries no params, but for the first case below. The page offers the
+phone instead. It is said when:
 
+- a signed-in person made as many rows as the entry's `perPerson` allows: `params.per` is `hour` or
+  `day`, so the page can say when to try again;
 - a signed-in person already holds as many open rows as the entry's `maxOpen` allows (a hold
   the same write lets go does not count);
 - a create nobody signed in for is over one of the entry's `anonymous` caps: `perValue` (so many

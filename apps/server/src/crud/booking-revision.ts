@@ -51,6 +51,12 @@ export function movesCalendar(rule: TableBookingRule, before: Row, after: Row): 
   );
 }
 
+/** Whether a change that writes these columns can raise a row's revision: only then is the row read for it. */
+export function mayRaiseRevision(table: ResolvedTable, values: Row): boolean {
+  const rule = table.table?.booking;
+  return rule !== undefined && !('plain' in rule) && revisionColumn(rule) !== undefined && touchesBooking(rule, values);
+}
+
 /**
  * The statement's values with the revision raised, when this write changes
  * what a calendar must hear of. Asked at the one UPDATE every write path goes

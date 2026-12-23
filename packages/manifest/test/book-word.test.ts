@@ -23,6 +23,18 @@ describe('the booking rule', () => {
     expect(said({ ...doc, compatibility: { minAdminiumVersion: '0.4.5' } }).some((line) => line.includes('"table.book" is read by Adminium'))).toBe(true);
   });
 
+  it('writes the spots that can be used in a whole-number column of the class, from a release of its own', () => {
+    const doc = (more: Doc): Doc => {
+      const made = classStudio({ book: (book) => (book['spot']['usable'] = 'spots_usable') }) as Doc;
+      made['requiredSchema']['tables'].find((table: Doc) => table['ref'] === 'sessions')['columns'].push({ ref: 'spots_usable', type: 'int', nullable: true, ...more });
+      return made;
+    };
+    expect(said({ ...doc({}), compatibility: { minAdminiumVersion: '0.4.11' } })).toEqual([]);
+    expect(said({ ...doc({}), compatibility: { minAdminiumVersion: '0.4.10' } }).join()).toContain('"table.book.usable" is read by Adminium');
+    for (const more of [{ type: 'text' }, { nullable: false }]) expect(said(doc(more)).join()).toMatch(/spot\.usable: "sessions\.spots_usable" is not a whole number that may be empty/);
+    expect(withBook((book) => (book['spot']['usable'] = 'spots_usable')).join()).toMatch(/spot\.usable: "sessions" has no column "spots_usable"/);
+  });
+
   it('names the columns only the door writes', () => {
     expect(bookDecidedColumns(bookSchema.parse(studioBook()))).toEqual(expect.arrayContaining(['booked_by_id', 'payer_id', 'client_key', 'fills', 'refilled', 'way', 'channel', 'membership_id', 'free_until', 'asked_at', 'reason']));
   });

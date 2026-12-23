@@ -67,6 +67,25 @@ export type PublicSide = (typeof PUBLIC_SIDES)[number];
 export const PUBLIC_ACTIONS = ['read', 'create', 'update', 'replace', 'delete', 'batch'] as const;
 export type PublicAction = (typeof PUBLIC_ACTIONS)[number];
 
+/** How many rows one signed-in person makes in an hour and in a day (`person-caps.ts`). */
+export interface PersonCaps {
+  hour?: number | undefined;
+  day?: number | undefined;
+}
+
+/** What one answer to "what becomes of what you made" does to one table's rows of the person who leaves (`forget.choices`). */
+export interface ForgetStep {
+  /** The table's real id. */
+  table: string;
+  /** The link that says whose a row is; `self` in its place is the person's own row. */
+  by?: string | undefined;
+  self?: true | undefined;
+  empty?: readonly string[] | undefined;
+  set?: Readonly<Record<string, string | boolean>> | undefined;
+  /** The link goes too. */
+  unlink?: true | undefined;
+}
+
 /** The actions that send column values, and so need something `writable`. */
 const WRITING_ACTIONS: ReadonlySet<PublicAction> = new Set(['create', 'update', 'replace', 'batch']);
 
@@ -251,7 +270,7 @@ const claimScopeSchema = z
  * whole scope (its claim, its conditions, its own parent), two steps at most
  * (`visible-with.ts`).
  */
-const visibleWithSchema = z.object({ ref: refSchema, localColumn: columnSchema, foreignColumn: columnSchema }).strict();
+const visibleWithSchema = z.object({ ref: refSchema, localColumn: columnSchema, foreignColumn: columnSchema, holds: z.literal(true).optional() }).strict();
 
 /*
  * ── A create with its child rows, and a person found by address ─────────
@@ -397,6 +416,8 @@ const resourceSchema = z
       .object({
         max: z.number().int().min(1),
         windowMs: z.union([z.literal(1_000), z.literal(60_000), z.literal(3_600_000)]),
+        /** The usual rate, which nobody chose. */
+        usual: z.literal(true).optional(),
       })
       .strict()
       .optional(),
@@ -494,6 +515,10 @@ const resourceSchema = z
       .min(1)
       .max(4)
       .optional(),
+    /** A plain create and a change name only rows this session may see (`shown-names.ts`). */
+    namesShown: z.literal(true).optional(),
+    /** How many rows one signed-in person makes in an hour and in a day (`person-caps.ts`). */
+    perPerson: z.object({ hour: z.number().int().min(1).max(1000).optional(), day: z.number().int().min(1).max(5000).optional() }).strict().optional(),
     /** The limits on a create nobody signed in for. */
     anonymous: z
       .object({
@@ -552,6 +577,27 @@ const resourceSchema = z
         stamp: columnSchema.optional(),
         /** Of `columns`, the yes/no ones kept as a number: emptied to no. */
         flags: z.array(columnSchema).min(1).max(16).optional(),
+        /** What becomes of what they made, by the choice they send with the delete: each table by its real id. */
+        choices: z
+          .record(
+            z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/),
+            z
+              .array(
+                z
+                  .object({
+                    table: z.string().min(1).max(256),
+                    by: columnSchema.optional(),
+                    self: z.literal(true).optional(),
+                    empty: z.array(columnSchema).min(1).max(16).optional(),
+                    set: z.record(columnSchema, z.union([z.string().max(64), z.boolean()])).optional(),
+                    unlink: z.literal(true).optional(),
+                  })
+                  .strict(),
+              )
+              .min(1)
+              .max(12),
+          )
+          .optional(),
         /** Also stopped: the own links of the person's rows. */
         links: z
           .array(z.object({ table: z.string().min(1).max(256), column: columnSchema, people: z.array(columnSchema).min(1).max(8) }).strict())
@@ -818,6 +864,10 @@ export interface CompiledResource {
   book?: BookEntry | undefined;
   /** A create taken only with its session's open code (`session-code.ts`); absent: none. */
   sessionCode?: SessionCodeSpec | undefined;
+  /** A plain create and a change name only rows this session may see; absent: they are not asked. */
+  namesShown?: true | undefined;
+  /** The limit on one signed-in person's creates; absent: none. */
+  perPerson?: PersonCaps | undefined;
   /** The limits on a create nobody signed in for; null when there are none. */
   anonymous: AnonymousCaps | null;
   /** The limits on a change: per value a day, plain text (absent in a resource built by hand: none). */
@@ -837,7 +887,7 @@ export interface CompiledResource {
   defaultLimit: number;
   /** `column.dir`, or null to leave the order to the caller and the database. */
   defaultOrder: string | null;
-  rate: { max: number; windowMs: number } | null;
+  rate: { max: number; windowMs: number; usual?: true | undefined } | null;
   response: { shape: PublicResponseShape };
   /** `none` is the whole vocabulary (see `PUBLIC_COUNT_MODES`). */
   count: 'none';
@@ -870,7 +920,7 @@ export interface CompiledResource {
   heldFrom?: string | undefined;
   /** On the identity: the person downloads their own data (`GET /public/account/data`). */
   download?: true | undefined;
-  forget?: { columns: readonly string[]; stamp?: string | undefined; flags?: readonly string[] | undefined; copies?: true | undefined; links?: readonly { table: string; column: string; people: readonly string[] }[] | undefined } | null | undefined;
+  forget?: { columns: readonly string[]; stamp?: string | undefined; flags?: readonly string[] | undefined; copies?: true | undefined; choices?: Readonly<Record<string, readonly ForgetStep[]>> | undefined; links?: readonly { table: string; column: string; people: readonly string[] }[] | undefined } | null | undefined;
   /** "Make a new link" for a signed-in person's row: the own link's code column, and the outbox kind that emails it. */
   newLink?: { column: string; kind: string; when?: { where: readonly StateCondition[] } | undefined; stopped?: string | undefined } | null | undefined;
   /** Columns left out of rows read through a parent unless the row's holder is the session's own person. */
@@ -1624,6 +1674,15 @@ export function compileScope(
     if (r.humanCheck === true && r.claim?.ref !== undefined && doc.claim !== undefined && doc.claim.humanCheck !== true) {
       issues.push({ code: 'SCOPE_PROOF_CLAIM_MISSING', message: `ref "${r.ref}" asks a proof, and the claim that opens it does not`, ref: r.ref });
     }
+    if (r.perPerson !== undefined) {
+      // Counted on the single create alone: a door that makes rows another way would pass it by.
+      if (!r.actions.includes('create') || r.actions.includes('batch') || r.enrol !== undefined || r.book !== undefined) {
+        issues.push({ code: 'SCOPE_PER_PERSON_NO_CREATE', message: `ref "${r.ref}" limits what one person makes, so it takes creates one at a time: no batch, enrolment or booking`, ref: r.ref });
+      }
+      if (r.claim === undefined && r.visibleWith === undefined && r.holds === undefined && r.level === undefined) {
+        issues.push({ code: 'SCOPE_CLAIM_MISSING', message: `ref "${r.ref}" limits what one signed-in person makes, and nobody signs in to use it`, ref: r.ref });
+      }
+    }
     if ((r.onClaim !== undefined || r.maxOpen !== undefined) && r.claim === undefined) {
       issues.push({ code: 'SCOPE_CLAIM_MISSING', message: `ref "${r.ref}" limits a signed-in create, and is opened by no claim`, ref: r.ref });
     }
@@ -1696,6 +1755,8 @@ export function compileScope(
       ...(r.enrol === undefined ? {} : { enrol: structuredClone(r.enrol) }),
       ...(r.book === undefined ? {} : { book: structuredClone(r.book) }),
       ...(r.sessionCode === undefined ? {} : { sessionCode: structuredClone(r.sessionCode) }),
+      ...(r.namesShown === undefined ? {} : { namesShown: true as const }),
+      ...(r.perPerson === undefined ? {} : { perPerson: { ...r.perPerson } }),
       anonymous: r.anonymous === undefined ? null : { ...r.anonymous },
       limits: r.limits === undefined ? null : { ...r.limits },
       requireSetting: (r.requireSetting ?? []).map((setting) => ({ ...setting })),
@@ -1705,7 +1766,7 @@ export function compileScope(
       limit: r.limit,
       defaultLimit: r.defaultLimit ?? r.limit,
       defaultOrder: r.defaultOrder ?? null,
-      rate: r.rate === undefined ? null : { max: r.rate.max, windowMs: r.rate.windowMs },
+      rate: r.rate === undefined ? null : { max: r.rate.max, windowMs: r.rate.windowMs, ...(r.rate.usual === true ? { usual: true as const } : {}) },
       response: { shape: r.response?.shape ?? 'wrapped' },
       count: r.count,
       kind: r.kind ?? 'records',
@@ -1734,6 +1795,7 @@ export function compileScope(
               ...(r.forget.stamp === undefined ? {} : { stamp: r.forget.stamp }),
               ...(r.forget.flags === undefined ? {} : { flags: [...r.forget.flags] }),
               ...(r.forget.copies === true ? { copies: true as const } : {}),
+              ...(r.forget.choices === undefined ? {} : { choices: structuredClone(r.forget.choices) }),
               ...(r.forget.links === undefined ? {} : { links: r.forget.links.map((link) => ({ ...link, people: [...link.people] })) }),
             },
       newLink: r.newLink === undefined ? null : { column: r.newLink.column, kind: r.newLink.kind, ...(r.newLink.when === undefined ? {} : { when: structuredClone(r.newLink.when) as { where: StateCondition[] } }), ...(r.newLink.stopped === undefined ? {} : { stopped: r.newLink.stopped }) },
@@ -1795,8 +1857,10 @@ function sameTable(a: string, b: string): boolean {
 }
 
 /**
- * A shopper's list, checked against the scope it sits in: the operators
- * name filterable columns; a filter through another resource reads one that
+ * A shopper's list, checked against the scope it sits in: it is read by
+ * anyone, or it is a member's (a verified session's, narrowed by a claim, a
+ * parent or a holding, that only reads); the operators name filterable
+ * columns; a filter through another resource reads one that
  * anyone reads (records, no claim, no parent, no level, no code, nothing
  * withheld), on another table, whose `on` column points here, and asks only
  * of columns it shows.
@@ -1810,6 +1874,14 @@ function shopperIssues(doc: PublicScopeDocument, columnsOf: TableColumnLookup | 
     const push = (code: string, message: string, column?: string): void => {
       issues.push({ code, message, ref: r.ref, ...(column === undefined ? {} : { column }) });
     };
+    // What a list is asked is ANDed with what its reader may read: so either everybody reads it, or a person proved who they are.
+    const asksNobody = r.claim === undefined && r.visibleWith === undefined && r.level === undefined && r.holds === undefined && r.sessionOnly !== true;
+    const members = r.level === 'verified' && (r.claim?.column !== undefined || r.visibleWith !== undefined || r.holds !== undefined) && doc.claim?.ref !== r.ref && doc.claim?.strategy !== 'token';
+    const narrowed = r.ofStaff !== true && r.family !== true && r.heldBy === undefined && r.unlockBy === undefined;
+    if (!(asksNobody || members) || !narrowed || r.actions.some((action) => action !== 'read')) {
+      push('SCOPE_SHOPPER_NOT_A_LIST', `ref "${r.ref}" takes filters, a search or an order, so it only reads, and either anyone reads it or a verified person does (their claim, a parent's rows, or what they hold)`);
+    }
+    if (members && shopper.via !== undefined) push('SCOPE_SHOPPER_VIA_NOT_OPEN', `ref "${r.ref}" is a member's list, which filters through no other list`);
     for (const column of Object.keys(shopper.ops)) {
       if (!r.filterable.includes(column)) push('SCOPE_SHOPPER_NOT_FILTERABLE', `"${column}" has operators but is not filterable`, column);
     }
@@ -1897,6 +1969,13 @@ function visibleWithIssues(doc: PublicScopeDocument, columnsOf: TableColumnLooku
         );
       }
     }
+    // The parent's own gate asked too: a parent that has one, one level up, with nothing read under this child.
+    if (link.holds === true) {
+      if (parent.holds === undefined) push('SCOPE_VISIBLE_WITH_HOLDS', `ref "${r.ref}" asks what its reader holds for "${link.ref}", which is not open only to holders`);
+      if (parent.visibleWith !== undefined || doc.resources.some((other) => other.visibleWith?.ref === r.ref)) {
+        push('SCOPE_VISIBLE_WITH_HOLDS', `ref "${r.ref}" is seen with a parent open only to holders, which is one step: no parent above it, no child below`);
+      }
+    }
     // Walk up: every parent reads, the chain ends on a claimed resource, two steps at most.
     let steps = 0;
     let at: (typeof doc.resources)[number] | undefined = r;
@@ -1922,7 +2001,8 @@ function visibleWithIssues(doc: PublicScopeDocument, columnsOf: TableColumnLooku
     }
     // A child of a list anyone reads (LA24) only reads: its rows are anyone's where the list keeps the parent row.
     const openRoot = at !== undefined && at.claim === undefined && at.sessionOnly !== true && at.family !== true && at.ofStaff !== true && at.holds === undefined && at.unlockBy === undefined && r.actions.every((action) => action === 'read');
-    if (problem === null && !openRoot && (at?.claim === undefined || at.claim.optional === true)) problem = 'unclaimed';
+    const heldRoot = link.holds === true && at?.holds !== undefined && at.claim === undefined && at.heldBy === undefined && at.unlockBy === undefined;
+    if (problem === null && !openRoot && !heldRoot && (at?.claim === undefined || at.claim.optional === true)) problem = 'unclaimed';
     if (problem === 'deep') push('SCOPE_VISIBLE_WITH_TOO_DEEP', `ref "${r.ref}" is more than ${String(VISIBLE_WITH_MAX_STEPS)} steps from the resource its person claims`);
     if (problem === 'unreadable') push('SCOPE_VISIBLE_WITH_PARENT_UNREADABLE', `ref "${r.ref}" is visible with a parent this scope does not read rows of`);
     if (problem === 'unclaimed') push('SCOPE_VISIBLE_WITH_UNCLAIMED', `ref "${r.ref}" is visible with parents that lead to no claimed person`);
@@ -2063,7 +2143,7 @@ export function publicConfigOf(scope: CompiledScope): {
   timezone: string;
   currency: string | null;
   /** `verify` says a found session can be raised by an emailed code (the page offers the step). */
-  claim: { strategy: ClaimStrategy; ref: string; match: string[]; verify?: 'email-code' | 'email-link'; remember?: { days: number; idleDays: number } } | null;
+  claim: { strategy: ClaimStrategy; ref: string; match: string[]; verify?: 'email-code' | 'email-link'; remember?: { days: number; idleDays: number }; forgetChoices?: string[] } | null;
   /**
    * A capability, not a rule about rows — the page needs to know whether it
    * may offer "email me a copy" at all, and hiding that would make it
@@ -2073,6 +2153,7 @@ export function publicConfigOf(scope: CompiledScope): {
   refs: Record<string, ReturnType<typeof projectResource>>;
 } {
   const refs: Record<string, ReturnType<typeof projectResource>> = {};
+  const forgetChoices = scope.claim ? scope.byRef.get(scope.claim.ref)?.forget?.choices : undefined;
   // A read for a session's holder alone (bank details) is not advertised to every visitor.
   for (const [ref, r] of scope.byRef) if (r.sessionOnly !== true) refs[ref] = projectResource(r);
   return {
@@ -2088,6 +2169,8 @@ export function publicConfigOf(scope: CompiledScope): {
           ...(scope.claim.verify === undefined ? {} : { verify: scope.claim.verify }),
           // The page offers "keep me signed in" (LA13), unticked; the most it may last, before a school lowers it.
           ...(scope.claim.remember === undefined ? {} : { remember: { days: scope.claim.remember.days, idleDays: scope.claim.remember.idleDays } }),
+          // What a person may answer as they delete their details: the names, never what each does to which table.
+          ...(forgetChoices === undefined ? {} : { forgetChoices: Object.keys(forgetChoices) }),
         }
       : null,
     documents: { create: scope.documents.create },
@@ -2120,6 +2203,8 @@ function projectResource(r: CompiledResource): {
   unlock?: true;
   /** Image columns any visitor may see, at `/public/pictures`. */
   pictures?: string[];
+  /** Picture columns only signed-in people see, by the links of `/public/picture-links`. */
+  memberPictures?: string[];
   /** File columns of product assets any visitor's browser may load, at `/public/assets`. */
   assets?: string[];
   /** File columns played by a signed media link, at `/public/media`. */
@@ -2155,7 +2240,7 @@ function projectResource(r: CompiledResource): {
     ...(r.children === undefined || r.children.size === 0 ? {} : { children: projectChildren(Object.fromEntries(r.children)) }),
     ...(r.dryRun === true ? { dryRun: true as const } : {}),
     ...(r.unlockBy === undefined || r.unlockBy === null ? {} : { unlock: true as const }),
-    ...(r.pictures === undefined || r.pictures.length === 0 ? {} : { pictures: [...r.pictures] }),
+    ...(r.pictures === undefined || r.pictures.length === 0 ? {} : { [r.level === 'verified' ? 'memberPictures' : 'pictures']: [...r.pictures] }),
     ...(r.assets === undefined || r.assets.length === 0 ? {} : { assets: [...r.assets] }),
     ...(r.media === undefined || r.media.length === 0 ? {} : { media: [...r.media] }),
     ...(r.everySurface === true ? { everySurface: true as const } : {}),

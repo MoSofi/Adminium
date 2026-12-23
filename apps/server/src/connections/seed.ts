@@ -53,7 +53,7 @@ import { settingsRepo, type MetaDb } from '@adminium/meta';
 import { AppError } from '../errors.js';
 import { runGeneration } from '../generate/run.js';
 import { runIntrospection } from './introspect.js';
-import { maskDsn, parseDsn } from './dsn.js';
+import { maskDsn, missingSqliteFile, parseDsn } from './dsn.js';
 import { testOutcome, type ConnectionManager } from './manager.js';
 
 export interface SeedSourceConnectionOptions {
@@ -204,8 +204,9 @@ async function runSeed(opts: SeedSourceConnectionOptions): Promise<SeedSourceCon
     const message = summary.error?.hint
       ? `${summary.error.message} — ${summary.error.hint}`
       : (summary.error?.message ?? 'connection test failed');
+    const absent = summary.error?.code === 'REFUSED' ? null : missingSqliteFile(sourceUrl);
     warn(
-      `Could not connect to ADMINIUM_SOURCE_URL (${masked}): ${message}\n` +
+      (absent === null ? `Could not connect to ADMINIUM_SOURCE_URL (${masked}): ${message}\n` : `ADMINIUM_SOURCE_URL names a database file that is not there: ${absent}\n`) +
         'Adminium started anyway. Correct the variable and restart — the next boot retries.',
     );
     return { kind: 'failed', connectionId, message };

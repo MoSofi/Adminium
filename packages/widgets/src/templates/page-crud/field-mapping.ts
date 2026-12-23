@@ -224,6 +224,7 @@ export function controlForColumn(
     ...(column.fk === undefined ? {} : { fk: column.fk }),
     ...(column.file === undefined ? {} : { file: column.file }),
     ...(column.list === true ? { list: true } : {}),
+    ...(column.person === true ? { person: true } : {}),
   });
 }
 
@@ -300,6 +301,7 @@ function requiredNow(
 /** Mono type tag next to the label (`varchar`, `enum`, `→ team_members`). */
 export function fieldTypeTag(column: GridColumnSpec): string {
   if (column.fk !== undefined) return `→ ${column.fk.label ?? plainTableName(column.fk.table)}`;
+  if (column.person === true) return 'person';
   if (column.logicalType === 'enum' || (column.enumValues?.length ?? 0) > 0) return 'enum';
   return column.logicalType;
 }

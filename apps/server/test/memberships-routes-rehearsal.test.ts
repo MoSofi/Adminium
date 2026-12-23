@@ -48,7 +48,17 @@ function manifest(): Record<string, unknown> {
     { side: 'staff', kind: 'spa', entry: 'index.html' },
     { side: 'customer', kind: 'spa', entry: 'index.html' },
   ];
+  (doc['requiredSchema'] as { tables: Record<string, unknown>[] }).tables.push({
+    ref: 'signatures',
+    columns: [
+      { ref: 'id', type: 'int', role: 'pk' },
+      { ref: 'customer_id', type: 'fk', references: 'customers' },
+      { ref: 'typed_name', type: 'text', maxLength: 80, nullable: true },
+      { ref: 'state', type: 'enum', enum: ['signed', 'withdrawn'], default: 'signed' },
+    ],
+  });
   doc['publicAccess'] = [
+    { table: 'signatures', methods: ['GET', 'POST', 'PATCH'], select: ['id', 'typed_name', 'state'], writable: ['typed_name', 'state'], writableValues: { state: ['signed', 'withdrawn'] }, claimedBy: { table: 'customers', column: 'customer_id' }, level: 'verified' },
     { table: 'customers', methods: ['GET'], select: ['name', 'email'], claim: { verify: 'email-link', email: 'email' }, humanCheck: true },
     { table: 'membership_plans', methods: ['GET'], select: ['id', 'name', 'price', 'period', 'period_count', 'trial_days', 'active', 'joining_fee', 'max_periods', 'minimum_periods'] },
   ];
@@ -225,6 +235,31 @@ describe.each(LEGS)('a test membership and a desk payment — %s', (dialect, ava
     // The link it answered is a test one.
     const link = await paymentLinksRepo(h.meta).currentFor({ kind: 'profile', connectionId: h.connectionId, tableName: tableId('membership_periods'), rowKey: period!.periodKey! }, 'public');
     expect(link).toMatchObject({ mode: 'test', createdBy: ownerId });
+  });
+
+  it.skipIf(!available)("lists what a rehearsal writes through any public door as sample data, and what it does next to it is nobody's change", async () => {
+    await h.rows(`insert into customers (id, name, email) values (8, 'Ute', 'ute@example.com')`);
+    const g = guest(shop, h, 700);
+    const ute = await g.signIn('ute@example.com');
+    const service = createSampleDataService({ meta: h.meta, manager: h.manager, store: {} as never, files: {} as never });
+    const changed = async () => (await service.removePreview((await findSampleApp(h.meta, 'studio', { connectionId: h.connectionId }))!)).changed.filter((row) => row.ref === 'signatures');
+    const write = async (method: 'POST' | 'PATCH', at: string, values: Record<string, unknown>, as: Record<string, string>) => {
+      const reply = await shop.composed.app.inject({ method, url: `/api/v1/public/records/${at}`, remoteAddress: g.from(), headers: { ...shop.headers(ute), host: new URL(ORIGIN).host, ...as }, payload: { values } });
+      expect(reply.statusCode, reply.body).toBeLessThan(300);
+      return String((reply.json() as { data: { id: unknown } }).data.id);
+    };
+    const rehearsing = { cookie, 'x-adminium-csrf': csrf };
+    const test = await write('POST', 'signatures_verified', { typed_name: 'Ute' }, rehearsing);
+    // The same person's own page, and the rehearser's browser without the token their page is handed: real.
+    const own = await write('POST', 'signatures_verified', { typed_name: 'Ute' }, {});
+    const bare = await write('POST', 'signatures_verified', { typed_name: 'Ute' }, { cookie });
+    expect([await listed('signatures', test), await listed('signatures', own), await listed('signatures', bare)]).toEqual([true, false, false]);
+    await write('PATCH', `signatures_verified/${test}`, { state: 'withdrawn' }, rehearsing);
+    expect(await changed()).toEqual([]);
+    // Changed by anybody else, it is a change somebody made.
+    await write('PATCH', `signatures_verified/${test}`, { typed_name: 'Ute K.' }, {});
+    expect(await changed()).toMatchObject([{ columns: ['typed_name'] }]);
+    await h.rows('delete from signatures');
   });
 
   it.skipIf(!available)('says a cancelled card trial ends with the trial', async () => {

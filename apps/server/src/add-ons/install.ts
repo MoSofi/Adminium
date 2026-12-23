@@ -47,6 +47,8 @@ import { addOnGrantsWider, widerWords, type AddOnGrantWider } from './grants-wid
 import { personalStatusPages } from '../status/personal.js';
 import { refusePublicWider, type PublicWidening } from './public-wider.js';
 import { refuseUnbuiltManifest } from '../crud/unbuilt-rules.js';
+import { refuseMissingPointPlaces } from '../points/places.js';
+import { packageReader } from '../translations/packages.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../errors.js';
 import { addOnIsServerWide, MAX_INSTALLS_PER_KEY, resolveInstall, slugForInstall } from '../installs/resolve.js';
 import { PERMISSIONS } from '../rbac/permissions.js';
@@ -442,6 +444,7 @@ export async function addOnManifestFromStore(
     throw new ValidationFailedError(`The manifest in "${key}@${version}" is not readable JSON.`);
   }
   const parsed = parseAddOnDocument(document, key, hosts, deps.unbuiltWords);
+  await refuseMissingPointPlaces(`"${key}@${version}"`, parsed.manifest.points, packageReader((k, v, path) => deps.store.readFile(k, v, path), key, version));
   // Pages behind a permission each (an add-on from before the floor has none to share).
   if (deps.meta !== undefined && deps.credentialCrypto !== undefined && pagesAreGated(parsed.manifest)) {
     const clash = pageRefClash(

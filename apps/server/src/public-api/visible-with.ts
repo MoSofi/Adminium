@@ -17,12 +17,23 @@
  * the child's key to the parent or the parent's key to the child
  * (a proposal points at the terms version it was sent with).
  *
+ * ── A PARENT OPEN ONLY TO HOLDERS (`holds: true`) ──────────────────────────
+ * A parent's `holds` is not in its scope: it is worked out for one person at
+ * one moment. A child that says `holds: true` asks it too, so a comment is
+ * seen only where its post could be read now. The caller works out what the
+ * person holds for the parent and brings it (`held`); its filter joins the
+ * parent's inside the EXISTS. Without it the child is unreachable: a door that
+ * does not ask is shut, never open. One level only. A child that does not say
+ * so follows its parent's scope alone (somebody whose plan ended still reads
+ * the decision about what they wrote).
+ *
  * ── HOW IT REACHES THE LIST ────────────────────────────────────────────────
  * The list and the one-row read are `runList`, whose mandatory predicate is a
  * single-table filter. The EXISTS reaches it through the database handle
- * instead: a plugin that ANDs it into the WHERE of the one statement the list
- * runs — a SELECT from the child's own table — and refuses any other
- * statement outright. A read that became something else would fail closed,
+ * instead: a plugin that ANDs it into the WHERE of the statement the list
+ * runs — a SELECT from the child's own table, or the capped count of one
+ * (`select count(*) from (select … from child limit n)`, where it goes inside,
+ * before the limit) — and refuses any other statement outright. A read that became something else would fail closed,
  * never read unscoped.
  *
  * ── WHAT A CREATE PROVES ───────────────────────────────────────────────────
@@ -36,6 +47,7 @@
  * either seen withdrawn or stays as it was until the note is in.
  */
 import {
+  AliasNode,
   QueryNode,
   SelectQueryNode,
   sql,
@@ -57,9 +69,10 @@ import type { SourceDatabase } from '../connections/manager.js';
 import { compileFilter, type RecordFilter } from '../crud/filters.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { RowTest } from '../crud/row-limit.js';
+import type { HoldsAnswer } from './holds.js';
 import { claimPredicateFor, combinePredicates, type PublicSessionContext } from './claim.js';
 import { mandatoryAt } from './relative-filters.js';
-import { VISIBLE_WITH_MAX_STEPS, type CompiledResource, type CompiledScope, type VisibleWith } from './scope.js';
+import { VISIBLE_WITH_MAX_STEPS, type CompiledResource, type CompiledScope, type ScopeChild, type VisibleWith } from './scope.js';
 import { familyAsk, readersFor } from './readers.js';
 
 /** The parent a resource's rows are visible with, or null — absent reads as none. */
@@ -94,14 +107,20 @@ export function visibilityOf(input: {
   session: PublicSessionContext | null;
   view: SnapshotView;
   now?: Date;
+  /** What the person holds for the parent, where the resource asks (`visibleWith.holds`). Absent: it was not asked, so nothing is reached. */
+  held?: HoldsAnswer | undefined;
 }): Visibility {
   const { scope, session, view } = input;
+  const asks = parentOf(input.resource)?.holds === true;
+  if (asks && (session === null || input.held === undefined || input.held.kind === 'none')) return UNREACHABLE;
   if (parentOf(input.resource) === null) return { reachable: true, steps: [] };
   const steps: VisibilityStep[] = [];
   let at = input.resource;
   const seen = new Set<string>([at.ref]);
   for (let link = parentOf(at); link !== null; link = parentOf(at)) {
     if (steps.length >= VISIBLE_WITH_MAX_STEPS) return UNREACHABLE;
+    // One level: a parent gated for its child has no parent, and is nobody's grandparent.
+    if (steps.length > 0 && (asks || link.holds === true)) return UNREACHABLE;
     const parent = scope.byRef.get(link.ref);
     if (parent === undefined || seen.has(parent.ref) || !parent.actions.has('read') || parent.kind !== 'records') return UNREACHABLE;
     seen.add(parent.ref);
@@ -117,7 +136,10 @@ export function visibilityOf(input: {
     } catch {
       return UNREACHABLE;
     }
-    steps.push({ link, parent, table, predicate: combinePredicates(mandatoryAt(parent.where, table, scope.timezone, input.now), claim.predicate) });
+    // What a row asks beyond holding (an address on it, a code) is asked by a read of that table itself.
+    if (link.holds === true && (parent.holds === undefined || parent.heldBy !== undefined || (parent.unlockBy ?? null) !== null)) return UNREACHABLE;
+    const own = combinePredicates(mandatoryAt(parent.where, table, scope.timezone, input.now), claim.predicate);
+    steps.push({ link, parent, table, predicate: link.holds === true && input.held?.kind === 'only' ? combinePredicates(own, input.held.filter) : own });
     at = parent;
   }
   /*
@@ -125,8 +147,24 @@ export function visibilityOf(input: {
    * anyone, only where the list's own filters keep the parent row (a published course's outline), and never changed.
    */
   if (readByAnyone(at)) return [...input.resource.actions].every((action) => action === 'read') ? { reachable: true, steps } : UNREACHABLE;
+  // Its parent's rows are a person's by what they hold, not by a claim.
+  if (asks && at.claim === null) return { reachable: true, steps };
   if (session === null || at.claim === null || at.claim.optional === true) return UNREACHABLE;
   return { reachable: true, steps };
+}
+
+/** What the person of this request holds for a resource open only to holders, as its own read asks it. */
+export interface HoldsOf {
+  (resource: CompiledResource): Promise<HoldsAnswer>;
+  /** The rows of a resource read by the address this person proved (`heldBy`), as its own read asks them; `null` with no proved address. Absent: such a reader shows nothing. */
+  byAddress?: ((resource: CompiledResource) => Promise<RecordFilter | null>) | undefined;
+}
+
+/** {@link visibilityOf}, with what the person holds for a parent that is asked for it worked out first. */
+export async function visibilityHeld(input: Omit<Parameters<typeof visibilityOf>[0], 'held'>, holdsOf: HoldsOf | undefined): Promise<Visibility> {
+  const link = parentOf(input.resource);
+  const parent = link?.holds === true ? input.scope.byRef.get(link.ref) : undefined;
+  return visibilityOf({ ...input, held: parent?.holds === undefined || holdsOf === undefined ? undefined : await holdsOf(parent) });
 }
 
 /**
@@ -145,6 +183,43 @@ export function gatedOnTheWay(scope: CompiledScope, resource: CompiledResource):
     at = parent;
   }
   return true;
+}
+
+/**
+ * What a reader open only to holders, or read by a proved address, adds when a row of its table is named: the rows this
+ * person holds, `null` when it asks nothing or they hold them all, and `'none'` when it shows them nothing. With nobody
+ * to ask, it shows nothing.
+ */
+export async function heldForNaming(reader: CompiledResource, holdsOf: HoldsOf | undefined): Promise<RecordFilter | null | 'none'> {
+  const addressed = reader.heldBy === undefined ? null : ((await holdsOf?.byAddress?.(reader)) ?? 'none');
+  if (addressed === 'none') return 'none';
+  if (reader.holds === undefined) return addressed;
+  const answer = await holdsOf?.(reader);
+  if (answer === undefined || answer.kind === 'none') return 'none';
+  return combinePredicates(addressed, answer.kind === 'only' ? answer.filter : null);
+}
+
+/**
+ * The readers a new row's references are asked of that are open only to holders or read by a proved address, or seen with
+ * a parent that is open only to holders: those of the tables the row, and the rows made with it, point at. Asked before the write opens its transaction, since what a person holds is read outside
+ * it, and a database of one connection would wait for itself.
+ */
+export function gatesNamedBy(scope: CompiledScope, view: SnapshotView, resource: Pick<CompiledResource, 'table' | 'children'>): CompiledResource[] {
+  const makes = new Set<string>();
+  const add = (table: string): void => {
+    const id = tableIdOf(view, table);
+    if (id !== null) makes.add(id);
+  };
+  add(resource.table);
+  for (const child of (resource.children ?? new Map<string, ScopeChild>()).values()) {
+    add(child.table);
+    for (const grandchild of Object.values(child.children ?? {})) add(grandchild.table);
+  }
+  const named = new Set(view.model.relations.filter((relation) => relation.through === null && makes.has(relation.from.tableId)).map((relation) => relation.to.tableId));
+  const readers = [...scope.byRef.values()].filter((reader) => reader.kind === 'records' && reader.actions.has('read') && named.has(tableIdOf(view, reader.table) ?? ''));
+  // And the parent a reader is seen with, where that is open only to holders.
+  const gates = readers.flatMap((reader) => [reader, ...(parentOf(reader)?.holds === true ? [scope.byRef.get(parentOf(reader)!.ref)] : [])]);
+  return [...new Set(gates)].filter((one): one is CompiledResource => one?.holds !== undefined || one?.heldBy !== undefined);
 }
 
 /** Whether a child's chain of parents ends on a list anyone reads (LA24), so it is read with no session. */
@@ -197,9 +272,10 @@ export function visibleCondition(ctx: BuildContext, outer: string, steps: readon
 }
 
 /**
- * ANDs one condition into the single SELECT a scoped read runs on its table,
- * and refuses every other statement: a read through this handle that is not
- * that SELECT would be a read nobody scoped.
+ * ANDs one condition into the single SELECT a scoped read runs on its table
+ * (or into the SELECT a capped count wraps), and refuses every other
+ * statement: a read through this handle that is neither would be a read
+ * nobody scoped.
  */
 class VisibleRowsOnly implements KyselyPlugin {
   readonly #from: string;
@@ -212,11 +288,31 @@ class VisibleRowsOnly implements KyselyPlugin {
 
   transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
     const node = args.node;
+    if (this.#readsTheTable(node)) return QueryNode.cloneWithWhere(node, this.#condition);
+    const counted = this.#countedOnly(node);
+    if (counted !== null) return counted;
+    throw new Error('a read of rows visible with a parent runs one SELECT on its own table');
+  }
+
+  #readsTheTable(node: OperationNode): node is SelectQueryNode {
     const froms = SelectQueryNode.is(node) ? (node.from?.froms ?? []) : [];
-    if (!SelectQueryNode.is(node) || froms.length !== 1 || JSON.stringify(froms[0]) !== this.#from) {
-      throw new Error('a read of rows visible with a parent runs one SELECT on its own table');
-    }
-    return QueryNode.cloneWithWhere(node, this.#condition);
+    return froms.length === 1 && JSON.stringify(froms[0]) === this.#from;
+  }
+
+  /**
+   * The capped count, with the condition inside it: an outer SELECT that is
+   * nothing but a selection over ONE aliased SELECT on the table. Any other
+   * part on the outside (a join, a WITH, a union, a condition) could read
+   * rows of its own, so it is no count and null.
+   */
+  #countedOnly(node: RootOperationNode): SelectQueryNode | null {
+    if (!SelectQueryNode.is(node) || node.from?.froms.length !== 1) return null;
+    const said = Object.entries(node).filter(([, value]) => value !== undefined).map(([name]) => name);
+    if (said.some((name) => name !== 'kind' && name !== 'from' && name !== 'selections')) return null;
+    const [from] = node.from.froms;
+    if (from === undefined || !AliasNode.is(from) || !this.#readsTheTable(from.node)) return null;
+    const inner = { ...from, node: QueryNode.cloneWithWhere(from.node, this.#condition) };
+    return { ...node, from: { ...node.from, froms: [inner] } };
   }
 
   transformResult(args: PluginTransformResultArgs): Promise<QueryResult<UnknownRow>> {
@@ -254,7 +350,8 @@ const absent = (value: unknown): boolean => value === null || value === undefine
  *   (a denormalised `client_id`) is refused: that column is the desk's, and
  *   the parent's own copy rule fills it.
  * - Every foreign key present names a row that at least one of this key's
- *   read resources on that table shows this session, by its whole scope —
+ *   read resources on that table shows this session, by its whole scope and
+ *   by what the person holds where it is open only to holders —
  *   and a table the key does not read at all is refused.
  * - Where the referenced row is visible with a parent it points at, and the
  *   new row names that parent too, the two agree.
@@ -271,6 +368,8 @@ export async function referencesAllowed(input: {
   /** The columns the caller sent, before the server's own defaults. */
   supplied: ReadonlySet<string>;
   now?: Date;
+  /** What the person holds, for a reader open only to holders and for one whose parent is. Absent: such a reader shows nothing. */
+  holdsOf?: HoldsOf | undefined;
 }): Promise<boolean> {
   const { db, dialect, view, scope, session, resource, table, values } = input;
   const link = parentOf(resource);
@@ -291,13 +390,20 @@ export async function referencesAllowed(input: {
   if (!parentVisibility.reachable || (declared.level === 'verified' && session.level !== 'verified')) return false;
   const parentClaim = claimPredicateFor(declared, session);
   if (!parentClaim.reachable) return false;
+  // The parent's own gate, where the child asks it: the same rows its list would show this person now.
+  let gate: RecordFilter | null = null;
+  if (link.holds === true) {
+    const answer = declared.holds === undefined || input.holdsOf === undefined ? null : await input.holdsOf(declared);
+    if (answer === null || answer.kind === 'none') return false;
+    gate = answer.kind === 'only' ? answer.filter : null;
+  }
   {
     const alias = 'adm_parent';
     let query = db
       .selectFrom(`${parentTable.id} as ${alias}` as never)
       .select(sql.lit(1).as('one'))
       .where(sql.ref(`${alias}.${link.foreignColumn}`), '=', values[link.localColumn] as never);
-    const predicate = combinePredicates(mandatoryAt(declared.where, parentTable, scope.timezone, input.now), parentClaim.predicate);
+    const predicate = combinePredicates(combinePredicates(mandatoryAt(declared.where, parentTable, scope.timezone, input.now), parentClaim.predicate), gate);
     if (predicate !== null) {
       const filterCtx = { view, table: parentTable, canReadPii: true, dynamic: db.dynamic, dialect };
       query = query.where((eb) => compileFilter(eb as never, filterCtx, predicate));
@@ -368,12 +474,14 @@ export async function referencesAllowed(input: {
           agree.push({ column: up.localColumn, value: mine.value });
         }
       }
-      const visibility = visibilityOf({ scope, resource: reader, session, view, ...(input.now === undefined ? {} : { now: input.now }) });
+      const visibility = await visibilityHeld({ scope, resource: reader, session, view, ...(input.now === undefined ? {} : { now: input.now }) }, input.holdsOf);
       if (!visibility.reachable) continue;
       if (reader.level === 'verified' && session.level !== 'verified') continue;
       const claim = claimPredicateFor(reader, session);
       if (!claim.reachable) continue;
-      const predicate = combinePredicates(mandatoryAt(reader.where, target, scope.timezone, input.now), claim.predicate);
+      const mine = await heldForNaming(reader, input.holdsOf);
+      if (mine === 'none') continue;
+      const predicate = combinePredicates(combinePredicates(mandatoryAt(reader.where, target, scope.timezone, input.now), claim.predicate), mine);
       const alias = 'adm_ref';
       let query = db.selectFrom(`${target.id} as ${alias}` as never).select(sql.lit(1).as('one'));
       relation.to.columns.forEach((column, i) => {

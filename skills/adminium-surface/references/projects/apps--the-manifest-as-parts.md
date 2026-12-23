@@ -20,6 +20,7 @@ is written:
 | `sample.json` | An object with `sampleData` and, when used, `seeds` |
 | `settings.json` | `settings`, as the array |
 | `option-lists.json` | `optionLists`, as the object |
+| `points.json` | `points`, as the object |
 | `documents.json` | `documents`, as the array |
 | `automations.json` | `automations`, as the array |
 | `people.json` | `people`, as the array |

@@ -5,7 +5,7 @@
  */
 import { ApiError } from '../app/api.js';
 import { t } from '../i18n/t.js';
-import { refusalReasonOf, type StaffAction } from './memberPanelApi.js';
+import { refusalReasonOf, serviceSaidOf, type StaffAction } from './memberPanelApi.js';
 import type { MemberChip } from './memberText.js';
 
 export function chipWord(chip: MemberChip): string {
@@ -42,14 +42,19 @@ export function actionErrorText(error: unknown, action: StaffAction | 'rehearse'
   switch (refusalReasonOf(error)) {
     case 'not-now':
       return t('payments:member.error.notNow', 'This cannot be done to this membership now. Look again.');
-    case 'service-away':
+    case 'service-away': {
+      const reason = serviceSaidOf(error);
+      if (reason !== null) return t('payments:member.error.serviceRefused', 'The payment service refused this, and nothing changed. It said: “{reason}”', { reason });
       return t('payments:member.error.serviceAway', 'The payment service did not answer. Nothing changed. Try again later.');
+    }
     case 'same-plan':
       return action === 'move-price' ? t('payments:member.error.samePrice', 'The member pays this price already.') : t('payments:member.error.samePlan', 'The member is on this plan already.');
     case 'not-supported':
       return t('payments:member.error.notSupported', 'This payment service cannot do that.');
     case 'not-an-upgrade':
       return t('payments:member.error.notUpgrade', 'That plan is not an upgrade.');
+    case 'needs-member':
+      return t('payments:member.error.needsMember', 'The member must approve this at the payment service. Ask them to change the plan on their membership page.');
     case 'plan':
       return t('payments:member.error.plan', 'No such plan.');
     default:

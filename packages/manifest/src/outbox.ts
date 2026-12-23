@@ -34,6 +34,7 @@ import { MAIL_CLASSES, MAIL_PURPOSES } from './mail-classes.js';
 import { featureNeedsAddOn, shapeIsOptional } from './modules.js';
 import { personalColumn, unlistedColumn } from './public-access.js';
 import { reachedOnlyByUndo, type StateMove } from './states.js';
+import { readerMailIssues, readerProducerWords, readerRowsFromSchema } from './outbox-readers.js';
 import {
   bcp47TagSchema,
   quietSchema,
@@ -285,6 +286,8 @@ const producerBase = {
     })
     .strict()
     .optional(),
+  // Judged for its reader (`outbox-readers.ts`): who may read the row, who is left out, and nothing to tell.
+  ...readerProducerWords,
   /**
    * To staff instead of the outbox's recipient: each person who signs in here that the app's own staff rows name
    * (`user.column`, a staff column of `user.table`), reached from the row the message is about — its `from` column
@@ -401,8 +404,10 @@ export const outboxProducerSchema = z.union([
       every: z
         .object({
           table: refSchema,
-          day: z.enum(WEEK_DAYS).optional(),
-          at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time such as 08:00'),
+          /** A day, or the column of the settings row that holds one (an enum of the seven): empty, none is sent. */
+          day: z.union([z.enum(WEEK_DAYS), z.object({ setting: settingRefSchema }).strict()]).optional(),
+          /** A time, or the column of the settings row that holds one (`08:00`, as text): empty, none is sent. */
+          at: z.union([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time such as 08:00'), z.object({ setting: settingRefSchema }).strict()]),
           where: whereSchema.optional(),
         })
         .strict(),
@@ -410,7 +415,7 @@ export const outboxProducerSchema = z.union([
     .strict(),
 ]);
 
-/** The rows one producer by the clock reads each time: past it, the rest are not sent that time, and the log says so. */
+/** The rows one producer by the clock tells in one look: the next minute goes on with the rest. */
 export const EVERY_ROWS_MOST = 5000;
 export type OutboxProducer = z.infer<typeof outboxProducerSchema>;
 
@@ -1339,6 +1344,13 @@ export function outboxIssues(
     // A message by the clock is kept by its moment in the due column: one a row (and person) each time.
     if ('every' in producer) {
       if (box.columns.due === undefined) out.push({ path: here('every'), message: 'a message by the clock keeps its moment in the outbox\'s due column, and none is named' });
+      const { day, at: time } = producer.every;
+      if (typeof day === 'object') {
+        const found = col(day.setting.table, day.setting.column, ['enum'], here('every', 'day', 'setting'), 'an enum of the days (monday to sunday)');
+        const others = (found?.enum ?? []).filter((value) => !(WEEK_DAYS as readonly string[]).includes(value));
+        if (others.length > 0) out.push({ path: here('every', 'day', 'setting'), message: `"${day.setting.table}.${day.setting.column}" offers ${others.map((value) => `"${value}"`).join(', ')}: a day is one of ${WEEK_DAYS.join(', ')}` });
+      }
+      if (typeof time === 'object') col(time.setting.table, time.setting.column, ['text', 'enum'], here('every', 'at', 'setting'), 'a time kept as text (08:00)');
     }
     if (producer.batchMinutes !== undefined && 'before' in producer) {
       out.push({ path: here('batchMinutes'), message: 'a reminder before a moment is one per row already' });
@@ -1439,6 +1451,8 @@ export function outboxIssues(
   });
   const named = new Set([...(m.kind === 'add-on' ? [m.key] : []), ...(m.addOns?.requires ?? []), ...(m.addOns?.suggests ?? [])].map((need) => (typeof need === 'string' ? need : need.key)));
   out.push(...emailBlockIssues(m.emailTemplates ?? [], box, index, (table, column) => unlistedColumn(m, table, column), named));
+  const entries = (m as { publicAccess?: Parameters<typeof readerMailIssues>[0]['entries'] }).publicAccess ?? [];
+  out.push(...readerMailIssues({ entries, box, templates: m.emailTemplates ?? [], index, unlisted: (table, column) => unlistedColumn(m, table, column) }));
   return out;
 }
 
@@ -1487,6 +1501,8 @@ const outboxRowsDataSchema = z
           limit: z.number().int().min(1).max(50).optional(),
         })
         .strict(),
+      /** The rows the mail's reader sees on a public entry's page, now (`outbox-readers.ts`). */
+      readerRowsFromSchema,
     ]),
     joins: z
       .record(
@@ -1678,6 +1694,11 @@ function emailBlockIssues(
         }
         rows.push(JSON.stringify({ from: data.from, joins: data.joins ?? null }));
         const from = data.from;
+        // A page of the reader's own rows: judged with the entry it reads through (`readerMailIssues`).
+        if ('entry' in from) {
+          if (data.row.image !== undefined) out.push({ path: at('data', 'row', 'image'), message: 'a list of the reader\'s own rows draws no codes' });
+          return;
+        }
         const parent = linkTable(from.link);
         if (links[from.link] === undefined) out.push({ path: at('data', 'from', 'link'), message: `"${from.link}" is not one of the outbox's links` });
         if ('addOn' in from) {

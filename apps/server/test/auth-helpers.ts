@@ -111,10 +111,13 @@ export async function enable2fa(app: AdminiumServer, cookie: string, password: s
     payload: { password },
   });
   expect(enroll.statusCode).toBe(200);
-  const { secret, otpauthUrl } = (enroll.json() as { data: { secret: string; otpauthUrl: string } })
+  const { secret, otpauthUrl, qrSvg } = (enroll.json() as { data: { secret: string; otpauthUrl: string; qrSvg: string | null } })
     .data;
   expect(otpauthUrl).toMatch(/^otpauth:\/\/totp\//);
   expect(otpauthUrl).toContain('Adminium');
+  // The same address as a code to scan, drawn here: a whole SVG that fetches nothing.
+  expect(qrSvg).toMatch(/^<svg [^>]*viewBox=/);
+  expect(qrSvg).not.toMatch(/href|url\(/);
 
   const activate = await app.inject({
     method: 'POST',

@@ -81,7 +81,7 @@ headers are exposed to cross-origin pages, so `headers.get()` reads them, and
 | `PUBLIC_UPSTREAM_UNAVAILABLE` | 503 | The database cannot be reached, is paused, or a document could not be drawn. | none |
 | `PUBLIC_SWITCHED_OFF` | 403 | The app switched this off in its settings. See [below](#switched-off). | none |
 | `PUBLIC_PAY_REFUSED` | 409 | A payment could not be started for this record: `params.reason` is `off` (the app takes no payments online right now), `nothing-due`, `not-now` (not in a state it is paid in) or `not-payable`. Never more. | `reason` |
-| `PUBLIC_MEMBERSHIP_REFUSED` | 409 | A membership could not be started or changed: `params.reason` is `way-off` (the plan cannot be joined that way now), `quantity`, `trial-used`, `already-a-member`, `service-away` (503: no payment service can take it now), `not-now`, `not-supported`, `same-plan` or `not-an-upgrade` (the change waits for the renewal). Never more. | `reason` |
+| `PUBLIC_MEMBERSHIP_REFUSED` | 409 | A membership could not be started or changed: `params.reason` is `way-off` (the plan cannot be joined that way now), `quantity`, `trial-used`, `already-a-member`, `service-away` (503: no payment service can take it now), `not-now`, `not-supported`, `same-plan`, `not-an-upgrade` (the change waits for the renewal) or `not-admitted` (the app has not [let this person join](/guides/memberships/#only-people-your-app-let-in)). Never more. | `reason` |
 | `PUBLIC_MEMBERSHIP_REFUSED` | 403 | `params.reason` is `not-payer`: somebody else, a guardian, pays for this membership, and only they change it. |
 | `PUBLIC_MEMBERSHIP_RUNNING` | 409 | Someone deletes their details while they still pay for a membership, their own or a child's. `params.reason` is `running` (cancel it first), `ends-later` (cancelled, and paid until `params.until`) or `starting` (a payment left open may still go through, until `params.until`). Nothing was deleted. From 0.4.10. | `reason`, `until` |
 | `PUBLIC_QUIZ_REFUSED` | 409 | A go at a quiz could not be started, saved or handed in: `params.reason` is `not-open`, `closed`, `no-tries`, `unavailable` (no key, no quiz, or quizzes are off), `sign-in-again` (the session ends before the go would), `time-up` (a save past the end, or a hand-in past its grace) or `not-open-attempt` (the go is handed in). Never more. See [Quizzes](/guides/apps/quizzes/#the-quiz-door). | `reason` |
@@ -131,7 +131,8 @@ said for every race a guest's write can lose:
 - another booking of the same slot or day was being written (`CAPACITY_BUSY`, `BOOKING_BUSY`);
 - another row was taking the next number of the same series (`NUMBER_BUSY`);
 - two writers changed the same rows at once, a row moved while it was judged, or the database gave
-  this write up in a deadlock, a serialization failure or a lock wait (`WRITE_CONFLICT`);
+  this write up in a deadlock, a serialization failure, a lock wait or by running out of time
+  (`WRITE_CONFLICT`);
 - two creates made the same new person by address at once, twice running.
 
 The same request a moment later goes through or gets its real answer. With a retry key
@@ -229,7 +230,7 @@ The reasons:
 | `too-long` | Longer than the column allows. |
 | `too-short`, `too-small`, `too-large` | Outside the column's bounds. Named on a create that goes the tree's way only: child rows, a dry run, a price check, a retry key, a person found by address, a row's own link or an agreement. |
 | `format` | Not an address, phone number or web address the column asks for; a time of day that does not read as `HH:MM`; a retry key that is not 22 to 64 letters, digits, `-` or `_`. |
-| `invalid-character` | Holds the character U+0000. |
+| `invalid-character` | Holds the character U+0000; or a number holds a space or a mark nobody sees, as one copied from a sheet can. |
 | `unknown` | A typed code that finds no code. |
 | `used-up` | A typed code whose uses are all taken. |
 | `unchanged` | The row is already in the state the write names (a ticket already let in). |
@@ -269,9 +270,11 @@ person reaches their own row by a [claim](/guides/apps/manifest-by-task/#let-a-c
 
 ### Limits reached
 
-`409` `PUBLIC_LIMIT_REACHED` carries no params. The page offers the phone instead. It is said
-when:
+`409` `PUBLIC_LIMIT_REACHED` carries no params, but for the first case below. The page offers the
+phone instead. It is said when:
 
+- a signed-in person made as many rows as the entry's `perPerson` allows: `params.per` is `hour` or
+  `day`, so the page can say when to try again;
 - a signed-in person already holds as many open rows as the entry's `maxOpen` allows (a hold
   the same write lets go does not count);
 - a create nobody signed in for is over one of the entry's `anonymous` caps: `perValue` (so many
@@ -371,7 +374,8 @@ role-bound key answers with the staff envelope:
 | `BOOKING_TOO_LATE` | 409 | A guest's move or cancellation inside a booking rule's window. | `column` |
 | `BALANCE_EXCEEDED` | 409 | A payment or a change that takes a balance kept at zero or above below zero. | `column`, `balance` (what it was) |
 | `CONFLICT` | 409 | A write of many rows that must be made one at a time: `details.reason` is `CAPACITY_ONE_AT_A_TIME` (rows that take from a limit) or `BALANCE_ONE_AT_A_TIME` (rows that move a balance). | `reason` |
-| `WRITE_CONFLICT` | 409 | Two writers at once, a row that moved between being found and being held, or the database giving this write up (a deadlock, a serialization failure, a busy SQLite file). The same write a moment later goes through. | `retry: true`, and `column` or `table` when known |
+| `WRITE_CONFLICT` | 409 | Two writers at once, a row that moved between being found and being held, or the database giving this write up (a deadlock, a serialization failure, a lock another writer held longer than a writer waits, a busy SQLite file). Nothing was saved, and the same write a moment later goes through: `retry: true`. With `reason: "OUT_OF_TIME"` and no `retry`, the database cut the write off for running too long. Nothing was saved either, but do not send it again by itself: change fewer rows at once, or try later. An undo answered with this code can be sent again with the same token, while its minute lasts. | `retry: true` or `reason`, and `column` or `table` when known |
+| `READ_BUSY` | 503 | A read met a table that is being changed at that moment, and waited as long as a read waits. Read again shortly. | `retry: true` |
 | `STATE_MOVE_REFUSED` | 409 | A move the table's [states](/reference/manifest/#states) do not allow now. | See [below](#states) |
 | `STATE_UNCHANGED` | 409 | The write names the state a strict row already holds. | `column`, `state`, `at`, `by`, the `show` columns |
 | `STATE_TOO_LATE` | 409 | A [late move](/reference/manifest/#late-moves) in mode `refuse`, inside its window. | `column`, `at` |
@@ -380,7 +384,7 @@ role-bound key answers with the staff envelope:
 | `WRITE_WINDOW_CLOSED` | 409 | A change outside the [window](/reference/manifest/#windows-on-a-moment) its entry opens. | `column`, `bound`, `at`, `rowAt`, `reason` |
 | `RECORD_LOCKED` | 409 | A column that can no longer change, or a child row whose parent is not in a state that lets it change. | See [below](#states) |
 | `DELETE_REFUSED` | 409 | A row that is numbered, in a state that is never deleted, or locked. Void it instead. | `state`, `numbered` |
-| `FOLLOW_TOO_MANY` | 409 | More than 500 rows [follow](/reference/manifest/#copies-that-follow) the changed row. Change them in smaller steps. | `table`, `count` |
+| `FOLLOW_TOO_MANY` | 409 | More than 50,000 rows [follow](/reference/manifest/#copies-that-follow) the changed row, or all rows of a bulk edit together, or more than 10,000 that each take a value of their own. Nothing was changed. Change fewer rows at once. | `table`, `count` or `max` |
 | `PRICE_CHANGED` | 409 | The save came to another figure than the price the desk showed (`expect`). Nothing was kept. | `column`, `total` |
 | `ROW_CHANGED` | 409 | A column the form loaded (`seen`) holds another value now. Nothing was kept; read the row again. | `column`, `expected`, `retry` |
 | `DOCUMENT_NOT_FOR_ROW` | 409 | The app's document kind is only for some rows (its `where`), and this row is not one of them: money given back has no receipt. Nothing was drawn. | `kind` |
@@ -885,6 +889,17 @@ own answer these codes. `details` names the add-on and, where it helps, what to 
 A request that leaves `publicAccess` out, or sends it by someone who may not allow it on a route
 that does not refuse (connecting an add-on to an app, switching it on), succeeds and opens
 nothing: the reply's `publicAccess.skipped` lists each entry left off the app's key, with why.
+
+### Points to check
+
+What installing an app or an add-on answers when its [points](/reference/manifest/#points-to-check) lead nowhere, and
+what the routes under `/points` answer.
+
+| Status | Code | Meaning |
+|---|---|---|
+| `422` | `VALIDATION_FAILED` with `details.reason: "POINT_PLACE_MISSING"` | A point names a word (`words:<part>:<key>`) the package does not have. `details.issues` lists each. Nothing was installed or changed. |
+| `409` | `POINT_CHANGED` | The point has another revision than the one that was read, or is gone. `details.rev` is the one now (`null` when gone). Nothing was marked: read it again. |
+| `403` | `FORBIDDEN` | The install is not one this person looks after, or is not there: the two are not told apart. |
 
 ### Saving an endpoint in Admin
 

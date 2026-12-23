@@ -36,7 +36,7 @@ import { minorOf, wayOf, type BookKnows } from '../../book/facts.js';
 import { bookHome, isGuardian, knowsOf, type BookHome } from '../../book/home.js';
 import { bookPlace, BookRefused, lookAt, type DoorReason } from '../../book/place.js';
 import { bookingView, namesOf, newcomerOf, sheetOf } from '../../book/sheet.js';
-import { firstInLine, joinList, leaveList, lineView, LIST_CONTEXT, WaitRefused, wouldPay, type WaitReason } from '../../book/list.js';
+import { firstInLine, joinList, leaveList, lineView, LIST_CONTEXT, paysOnList, WaitRefused, type WaitReason } from '../../book/list.js';
 import { lineOf } from '../../book/line.js';
 import type { SourceDatabase } from '../../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
@@ -69,6 +69,8 @@ export interface BookPlaceOf {
   payUrl(row: Row): Promise<string | null>;
   /** The rows just booked, before anybody hears of them. */
   entered(rows: readonly { table: ResolvedTable; row: Row }[]): Promise<void>;
+  /** A turn on the waiting list just taken by somebody rehearsing: a sample row of theirs from the start. */
+  rehearsed(table: ResolvedTable, row: Row): Promise<void>;
   /** A booking as the entry reads it. */
   shown(row: Row): Record<string, unknown>;
 }
@@ -385,7 +387,7 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
     const looked = await lookAt(at, of.found.db, knows, who(here, session), 'list');
     if (looked === null) return null;
     const line = await lineView(at, of.found.db, looked.read.session, of.person, Date.now());
-    const pays = wouldPay(looked.read);
+    const pays = await paysOnList(at, of.found.db, knows, looked.read);
     return line === null ? null : { ...line, uses: pays.ok ? { way: pays.way!, name: pays.name } : null, startsAt: looked.read.facts.session.startsAt };
   };
 
@@ -444,6 +446,7 @@ export function registerBookPublic(app: FastifyInstance, deps: BookPublicDeps): 
         const done = await joinList({ writes, meta, app }, { at, db: of.found.db, knows, home, context: of.context }, who(here, session), {
           by: 'door',
           teller: { by: 'door', keyId: ok.key.keyId },
+          ...(of.rehearsing ? { entered: (row) => of.rehearsed(lineOf(at)!.table, row) } : {}),
           ...(of.caller === of.person ? {} : { mayWaitFor: (trx: Kysely<SourceDatabase>) => isGuardian(at, trx, home, of.caller, of.person) }),
         });
         return reply.status(done.joined ? 201 : 200).send(await waited(here, session, done.joined));

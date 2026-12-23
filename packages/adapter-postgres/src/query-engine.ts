@@ -18,7 +18,7 @@ import {
   quoteIdentifier,
 } from './serialization.js';
 import { endpointOf, pgEndpointConfig, type PgEndpointConfig } from './client-config.js';
-import { buildSessionSettings, DATES_AS_TEXT, isPoolerStartupRejection, isTimeZoneRefusal, optionsNameTimeZone, processTimeZone } from './session.js';
+import { buildSessionSettings, dataLockTimeoutMs, DATES_AS_TEXT, isOwnersLockWait, isPoolerStartupRejection, isTimeZoneRefusal, optionsNameLockTimeout, optionsNameTimeZone, processTimeZone } from './session.js';
 
 const DEFAULT_DATA_POOL_MAX = 10;
 const DEFAULT_STATEMENT_TIMEOUT_MS = 15_000;
@@ -65,11 +65,91 @@ export function createQueryEngine(config: DataConnectionConfig | string): QueryE
   const compose = (ours: string): string =>
     [dsnOptions, ours === '' ? null : ours].filter((part) => part !== null).join(' ');
 
+  // A wait for a lock ends before the statement's budget does, so it is told apart from a slow statement.
+  // The DSN's own word on it stands; so does one the owner set on the role, the database or the server, which is
+  // asked for once, before the first connection is handed out (`settleLockWait`).
+  const lockWait = optionsNameLockTimeout(dsnOptions) ? null : dataLockTimeoutMs(statementTimeoutMs);
+  let lockTimeoutMs: number | null = null;
   // The session keeps this process's clock (`processTimeZone`): what a column's own `now` default fills, and how a zone-less time is read.
   // A zone the DSN's own options name is the operator's word, and stands.
   let zone = optionsNameTimeZone(dsnOptions) ? null : processTimeZone();
-  let ourOptions = buildSessionSettings(statementTimeoutMs, false, zone).startupOptions;
+  const settings = (): string => buildSessionSettings(statementTimeoutMs, false, zone, lockTimeoutMs).startupOptions;
+  let ourOptions = settings();
   let pool = buildDataPool(base, compose(ourOptions));
+  let ended = false;
+
+  /** The pool built anew with other options of ours; the one before is ended once what it handed out is back. */
+  let swapped: Promise<void> | null = null;
+  const swap = async (options: string): Promise<void> => {
+    const stale = pool;
+    ourOptions = options;
+    pool = buildDataPool(base, compose(ourOptions));
+    swapped = stale.end().catch(() => undefined);
+    await swapped;
+  };
+
+  /**
+   * A connection, whatever of our options the other end takes. Each refusal
+   * takes one thing away, so this ends: the zone a server too old does not
+   * know; then, at a pooler, the wait for a lock (one set up to let
+   * `statement_timeout` through refuses it), then all of ours.
+   */
+  const checkOut = async (): Promise<pg.PoolClient> => {
+    // Which pool this attempt used, so a refusal can be attributed. Comparing
+    // against `pool` afterwards is what separates "the pool I used still
+    // carries our options, downgrade it" from "somebody already rebuilt while
+    // I was connecting, just use theirs" — the second case is a concurrent
+    // checkout, and treating it as unfixable failed those queries outright.
+    const used = pool;
+    try {
+      return await used.connect();
+    } catch (error) {
+      const zoneRefused = zone !== null && ourOptions !== '' && isTimeZoneRefusal(error);
+      if (!zoneRefused && !isPoolerStartupRejection(error)) throw error;
+      if (used !== pool) {
+        if (swapped !== null) await swapped;
+        return checkOut();
+      }
+      // Only ours can be dropped; an `options=` the operator put in the DSN
+      // stays, exactly as on the adapter's pool, so their setting is never
+      // discarded behind their back. Nothing of ours left means the refusal is
+      // not this layer's to fix.
+      if (ourOptions === '') throw error;
+      if (zoneRefused) {
+        // The same pool without the zone, and the session keeps the server's own.
+        zone = null;
+        await swap(settings());
+      } else if (lockTimeoutMs !== null) {
+        lockTimeoutMs = null;
+        await swap(settings());
+      } else {
+        await swap('');
+      }
+      return checkOut();
+    }
+  };
+
+  /**
+   * Whether a wait is ours to set. Ours goes with the start of a connection,
+   * which beats what `ALTER ROLE … SET lock_timeout` says: an owner who keeps
+   * Adminium from queueing behind their own work would wait longer, untold. So
+   * a first connection goes without it and says where the setting comes from.
+   */
+  const settleLockWait = async (wait: number): Promise<void> => {
+    const client = await checkOut();
+    let owners = false;
+    try {
+      const { rows } = await client.query<{ setting: string; source: string }>("SELECT setting, source FROM pg_catalog.pg_settings WHERE name = 'lock_timeout'");
+      owners = isOwnersLockWait(rows[0]);
+    } catch {
+      // Not answered: ours, as where nobody set one.
+    } finally {
+      client.release();
+    }
+    if (owners || ended || ourOptions === '') return;
+    lockTimeoutMs = wait;
+    await swap(settings());
+  };
 
   /**
    * What kysely actually holds: a facade that can swap the pool underneath it.
@@ -79,54 +159,24 @@ export function createQueryEngine(config: DataConnectionConfig | string): QueryE
    * Handing kysely the raw pool instead would make the refusal a hard failure
    * and stop Adminium reading rows from a Neon database at all.
    */
-  let downgrade: Promise<void> | null = null;
+  let settled: Promise<void> | null = null;
   const facade = {
     get Client(): unknown {
       return (pool as unknown as { Client?: unknown }).Client;
     },
     async connect(): Promise<unknown> {
-      // Which pool this attempt used, so a refusal can be attributed. Comparing
-      // against `pool` afterwards is what separates "the pool I used still
-      // carries our options, downgrade it" from "somebody already rebuilt while
-      // I was connecting, just use theirs" — the second case is a concurrent
-      // checkout, and treating it as unfixable failed those queries outright.
-      const used = pool;
-      try {
-        return await used.connect();
-      } catch (error) {
-        // A server too old for the zone's name: the same pool without the zone, and the session keeps the server's own.
-        if (isTimeZoneRefusal(error) && zone !== null && ourOptions !== '') {
-          if (used !== pool) {
-            if (downgrade !== null) await downgrade;
-            return await pool.connect();
-          }
-          const stale = pool;
-          zone = null;
-          ourOptions = buildSessionSettings(statementTimeoutMs, false, zone).startupOptions;
-          pool = buildDataPool(base, compose(ourOptions));
-          downgrade = stale.end().catch(() => undefined);
-          await downgrade;
-          return await pool.connect();
-        }
-        if (!isPoolerStartupRejection(error)) throw error;
-        if (used !== pool) {
-          if (downgrade !== null) await downgrade;
-          return await pool.connect();
-        }
-        // Only ours can be dropped; an `options=` the operator put in the DSN
-        // stays, exactly as on the adapter's pool, so their setting is never
-        // discarded behind their back. Nothing of ours left means the refusal is
-        // not this layer's to fix.
-        if (ourOptions === '') throw error;
-        const stale = pool;
-        ourOptions = '';
-        pool = buildDataPool(base, compose(ourOptions));
-        downgrade = stale.end().catch(() => undefined);
-        await downgrade;
-        return await pool.connect();
+      if (lockWait !== null) {
+        settled ??= settleLockWait(lockWait).catch((error: unknown) => {
+          // No connection was to be had: the next one asks again.
+          settled = null;
+          throw error;
+        });
+        await settled;
       }
+      return checkOut();
     },
     async end(): Promise<void> {
+      ended = true;
       await pool.end();
     },
   };

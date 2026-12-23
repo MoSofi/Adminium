@@ -483,7 +483,7 @@ export function withFooter(body: { html: string; text: string }, footer: { html:
   if (page !== undefined) {
     for (const node of [...parseFragment(footer.html).childNodes]) defaultTreeAdapter.appendChild(page, node);
   }
-  return { html: serialize(document), text: `${body.text.replace(/\s+$/, '')}\n${footer.text}` };
+  return { html: serialize(document), text: `${body.text.trimEnd()}\n${footer.text}` };
 }
 
 // --- the counts ----------------------------------------------------------------------

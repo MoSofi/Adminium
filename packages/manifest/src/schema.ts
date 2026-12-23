@@ -46,8 +46,8 @@ import { pageCalendarIssues } from './page-calendar.js';
 import { keptFromStaff, pageConfigIssues } from './page-config.js';
 import { statusPageIssues, statusPagesSchema } from './status-pages.js';
 import { emailTemplateSchema, mustCarryIssues, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
-import { CHAT_KEY, FORMS_KEY, PUBLIC_ENTRIES_MAX, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess } from './public-access.js';
-import { appGrantsIssues, appGrantsSchema, reachWider, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
+import { CHAT_KEY, FORMS_KEY, PUBLIC_ENTRIES_MAX, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess, type StartRequires } from './public-access.js';
+import { reachWider, appGrantsIssues, appGrantsSchema, roleTableHold, type AppGrantTableShape, type RoleTableHold } from './app-grants.js';
 import { personImportIssues, personImportSchema } from './person-import.js';
 import { PEOPLE_MANAGE_GRANT, followsFromSchema, invitedByAppSchema, staffAccountsIssues, staffAccountsSchema } from './staff-accounts.js';
 import { belongsIssues, belongsSchema, namedAccessIssues, privateTableIssues, roleAddOnTableIssues, roleAddOnTablesSchema, type RoleAddOnTable, roleLimitIssues, roleLimitsSchema, rowTablesOf, type RoleShape, privateShapeIssues, storedTotalIssues } from './roles.js';
@@ -87,12 +87,14 @@ import { tableNameIssue, tableSchemaIssue } from './table-names.js';
 import { mailClassFloorIssues } from './mail-class.js';
 import { keepSchema, peopleIssues, peopleSchema, publicConsentIssues, textConsentBoxes, type PublicTextConsent } from './people.js';
 import { shippingIssues, shippingSchema } from './shipping.js';
+import { pointsIssues, pointsSchema } from './points.js';
 import { LEGAL_EDIT_GRANT, LEGAL_VERSION_ID_LENGTH, LEGAL_VERSION_WRITTEN_ALONE, legalIssues, legalSchema, legalVersionColumns, legalVersionEntryIssues, legalVersionRuleSchema } from './legal.js';
 import { fromTemplateIssues, fromTemplateSchema, type FromTemplate } from './from-template.js';
 import { expiryNoticeIssues, expiryNoticeSchema, type ExpiryNotice } from './expiry-notice.js';
 import { recordClassIssues, recordClassesSchema, type RecordClassDocument } from './record-classes.js';
 import { issueIssues, issuesSchema } from './issues.js';
 import { expireIssues, expireSchema } from './expire.js';
+import { forgetChoicesIssues } from './forget-choices.js';
 import { retiredIssues, retiredSchema } from './retired.js';
 import { holdersIssues, holdersSchema } from './holders.js';
 import { automationIssues, manifestAutomationsSchema, type AutomationTableShape, type ManifestAutomation } from './automations.js';
@@ -2631,6 +2633,28 @@ function perNightIssues(
   return out;
 }
 
+/** The tables whose rows Adminium writes and counts by a block of the manifest's own, each by what it keeps. */
+function engineTables(m: unknown): Map<string, string> {
+  const doc = m as { memberships?: readonly { members: string; plans: { table: string }; periods?: { table?: string } | undefined; pauses?: { table?: string } | undefined }[]; payments?: { payables?: readonly { table?: string; payments?: { table?: string } | undefined }[] }; ledgers?: readonly { table?: string }[]; outbox?: { table?: string } };
+  const out = new Map<string, string>();
+  const add = (table: string | undefined, what: string) => {
+    if (typeof table === 'string') out.set(table, what);
+  };
+  for (const one of doc.ledgers ?? []) add(one.table, 'a ledger');
+  for (const one of doc.payments?.payables ?? []) {
+    add(one.table, 'what is paid');
+    add(one.payments?.table, 'payments');
+  }
+  for (const one of doc.memberships ?? []) {
+    add(one.members, 'memberships');
+    add(one.plans.table, 'plans');
+    add(one.periods?.table, 'what a membership was paid for');
+    add(one.pauses?.table, 'pauses of a membership');
+  }
+  add(doc.outbox?.table, 'the messages sent');
+  return out;
+}
+
 /** `forget.copies` blanks the copies reached by a link to the person: the people entry must declare at least one. */
 function forgetCopiesIssues(m: { publicAccess?: readonly PublicAccess[] | undefined; people?: readonly unknown[] | undefined }): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
@@ -3647,12 +3671,14 @@ export function appReferenceIssues(
   };
   out.push(
     ...forgetCopiesIssues(m),
+    ...forgetChoicesIssues(m as never, (table) => decided.get(table) ?? new Set<string>(), engineTables(m)),
     ...publicAccessIssues(m.publicAccess ?? [], {
       index,
       appKey: m.key,
       memberTables: new Set(((m as { memberships?: readonly { members: string }[] }).memberships ?? []).map((one) => one.members)),
       books: new Map(m.requiredSchema.tables.flatMap((one) => (one.book === undefined ? [] : [[one.ref, one.book] as const]))),
       memberPlans: new Map(((m as { memberships?: readonly { members: string; plans: { table: string } }[] }).memberships ?? []).map((one) => [one.members, one.plans.table])),
+      startRequires: ((m as { memberships?: readonly { startRequires?: StartRequires | undefined }[] }).memberships ?? []).map((one) => one.startRequires),
       uniqueSets: (table) => [...(tables.get(table)?.unique ?? []), ...(tables.get(table)?.columns ?? []).filter((column) => column.unique === true).map((column) => [column.ref])],
       decided: (table) => decided.get(table) ?? new Set(),
       filled: filledOf,
@@ -4481,6 +4507,8 @@ const installBlocksShape = {
   documents: z.array(appDocumentSchema).max(16).optional(),
   /** Rules the manifest ships: installed switched as it says, the owner's to switch or copy (see `automations.ts`). */
   automations: manifestAutomationsSchema.optional(),
+  /** What a business has a lawyer or a tax adviser look at in its own country (see `points.ts`). */
+  points: pointsSchema.optional(),
 };
 
 export const appManifestSchema = z
@@ -4586,6 +4614,7 @@ export const appManifestSchema = z
     for (const issue of publicConsentIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of shippingIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of legalIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of pointsIssues(m, tableIndex(m.requiredSchema.tables))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of legalVersionEntryIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     (m.emailTemplates ?? []).forEach((template, t) => {
       for (const issue of mustCarryIssues(template, ['emailTemplates', t])) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
@@ -4681,6 +4710,7 @@ export const addOnManifestSchema = z
     for (const issue of publicConsentIssues(m, tableIndex(m.requiredSchema?.tables ?? []))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of outboxTextIssues(m, tableIndex(m.requiredSchema?.tables ?? []))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of publicTextConsentIssues(m, tableIndex(m.requiredSchema?.tables ?? []))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
+    for (const issue of pointsIssues(m, tableIndex(m.requiredSchema?.tables ?? []))) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of addOnModuleIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     // An add-on is never self-made: a page envelope, views and the table marks are read the same way as an app's.
     for (const issue of savedAppIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });

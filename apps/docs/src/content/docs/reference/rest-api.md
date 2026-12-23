@@ -162,10 +162,11 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/payments/*` | 73 | Admin → Payments: connect a payment service with your own keys, choose the ways to pay and their rules, mark tables payable, set the pay page and make pay links. Setup changes need payments.manage and a signed-in person (never an API key); payments.view reads only. |
 | `/api/v1/people` | 1 | Names and ids of staff, for picking somebody (an owner, a hand-over) |
 | `/api/v1/permissions` | 1 | The permission catalog every role is built from |
+| `/api/v1/points/*` | 4 | What an app or an add-on decided and a lawyer or a tax adviser looks at for a business’s country: every install’s points you look after with their marks, how many are open, marking one as checked at the revision you read, and opening it again |
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 44 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Admin shows about the project |
-| `/api/v1/public/*` | 129 | The scoped public API for customer- and staff-facing pages (off by default) |
+| `/api/v1/public/*` | 131 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
 | `/api/v1/public-endpoints/*` | 5 | Build the endpoints a key can be granted — source, columns, filters, methods and limits |
 | `/api/v1/public-keys/*` | 6 | Issue, reveal, rotate and revoke the browser-safe keys your pages use |
@@ -1254,6 +1255,15 @@ GET /api/v1/people
 GET /api/v1/permissions/catalog
 ```
 
+### `/points`
+
+```http
+GET /api/v1/points
+GET /api/v1/points/open
+PUT /api/v1/points/installs/{install}/{point}
+DELETE /api/v1/points/installs/{install}/{point}
+```
+
 ### `/presence`
 
 ```http
@@ -1356,6 +1366,8 @@ POST /api/v1/public/claim/link/resend
 POST /api/v1/public/claim/link/peek
 POST /api/v1/public/claim/link/verify
 GET /api/v1/public/files/{ref}/{rowId}/{column}
+POST /api/v1/public/picture-links/{ref}
+GET /api/v1/public/member-pictures/{*}
 POST /api/v1/public/media/{ref}/{rowId}/{column}
 GET /api/v1/public/media/{*}
 GET /api/v1/public/media/positions
@@ -2290,6 +2302,31 @@ is ignored. See [Availability](/reference/manifest/#availability).
 may see, with no key header, so an `<img>` can load it. The config's `pictures` gives the base. See
 [Pictures](/reference/manifest/#pictures).
 
+### Pictures only members see
+
+`POST /public/picture-links/{ref}` gives addresses for the pictures of up to 100 rows, read through
+an entry signed-in people read, with their session:
+
+```json
+{ "column": "photos", "ids": [41, 42, 43] }
+```
+
+```json
+{ "data": [{ "id": "41", "n": 0, "url": "/api/v1/public/member-pictures/eyJ…",
+  "small": "/api/v1/public/member-pictures/eyJ…?size=small", "expiresAt": 1765990200000 }] }
+```
+
+`n` counts the pictures of a row, from 0. A row the person may not read, one that does not exist and
+one with no picture are all simply missing. At most 200 pictures are answered. The addresses are
+counted apart from the list itself: 120 requests a minute for one person and entry.
+
+`GET /public/member-pictures/{token}` is the picture, for an `<img>`, with no key and no session
+header. It lasts ten to fifteen minutes, and everything is asked again each time it is used: the
+session, and whether that person may still read the row. Every refusal is `404`
+`PUBLIC_REF_NOT_FOUND`, one opened outside a page of the app included. See
+[Pictures only members see](/guides/apps/public-pictures/#pictures-only-members-see). Needs
+Adminium 0.4.12.
+
 ### A guest's file for a column
 
 `POST /public/uploads?ref={ref}&column={column}&name={file name}` takes one file a guest uploads
@@ -2353,7 +2390,11 @@ is bound to the key, the session, the row, the column and the file: a link chang
 is a `404`. It lasts the film's length (read from an MP4's own index) and half an hour, three hours
 when the length is unknown, twelve at most, and is checked again at every request: `410
 PUBLIC_MEDIA_EXPIRED` when it ran out or the key was revoked, `401 PUBLIC_MEDIA_SESSION_ENDED` when
-the session ended, and `404` when the entry stopped playing the column or the file left the row.
+the session ended, and `404` when the entry stopped playing the column, the file left the row, or
+(from 0.4.12) the person may no longer read the row: their membership ended, or the row was hidden.
+That answer is shared for two seconds. A player may go on with what it has loaded, and with an S3
+store's address for the five minutes it lasts; a film on a video service keeps the token it was
+started with, for the film's length and half an hour.
 Ask for a new link then, and set the player's `currentTime` back. A signed-in person's film is kept
 by no cache; an open entry's by the browser only. An address is held to 1,200 pieces a minute
 (a [classroom](/guides/public-api/endpoints-and-keys/#rate-limits) 120 a seat).

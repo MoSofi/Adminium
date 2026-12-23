@@ -50,6 +50,7 @@ import { MEMBERSHIPS_SWEEP_JOB, membershipsSweepKey } from '../memberships/sweep
 import type { CheckoutService } from './checkout.js';
 import { eventBodyOf, followEvent, followUnattached, keptUnattached, PAYMENTS_SETTLE_JOB } from './events.js';
 import type { NoticeDeps } from './notices.js';
+import type { RecordDeps } from './record-deps.js';
 import type { ProviderLookup } from './providers.js';
 import { mutateServiceState } from './services.js';
 import { PAYMENTS_SWEEP_JOB, paymentsSweepKey, sweepSoon } from './sweep.js';
@@ -65,7 +66,7 @@ export interface WebhookDeps {
   enqueue: (input: { kind: string; payload: Record<string, unknown>; dedupeKey: string; maxAttempts: number }) => Promise<unknown>;
   /** The memberships' claim on an event no attempt holds (`memberships/events.ts`); absent, none is theirs. */
   /** Told when a dispute moves a taken payment's money (`RecordDeps.onMoneyMoved`). */
-  onMoneyMoved?: (attempt: PaymentAttempt) => Promise<unknown>;
+  onMoneyMoved?: NonNullable<RecordDeps['onMoneyMoved']>;
   claimMembership?: (input: { provider: string; mode: PaymentMode; delivery: { rawBody: string; headers: Readonly<Record<string, string | undefined>> } }) => Promise<MembershipClaim>;
   now?: () => number;
 }

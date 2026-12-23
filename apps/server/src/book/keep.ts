@@ -13,8 +13,11 @@
  *     back: once the other one is paid, and can no longer be cancelled free;
  *  5. until when a person's marks stop them booking is written on the person;
  *  6. how many classes of a sale's packs have been used is written on it;
- *  7. the waiting lists move on (`list.ts`): each class's at once when a place
- *     frees, and every one that has something to do once a minute.
+ *  7. how many spots a class's room has to stand on that day is written on the
+ *     class, where its rule names a column for it;
+ *  8. the waiting lists move on (`list.ts`): each class's at once when a place
+ *     frees, a spot back in order too, and every one that has something to do
+ *     once a minute.
  *
  * Every step is looked up from the rows as they stand, so one lost on the way
  * (a crash, an event never heard) is found by the next look, and one done
@@ -40,16 +43,18 @@ import { PaymentInFlight } from '../crud/states.js';
 import type { RecordWriteService, WriteContext, WriteTarget } from '../crud/write-service.js';
 import { AppError, isConnectionWideError } from '../errors.js';
 import type { JobRegistry } from '../jobs/registry.js';
-import { everyRow, rowsAmong, rowsOf } from '../public-api/enrol.js';
+import { everyRow, holdsAll, rowsAmong, rowsOf } from '../public-api/enrol.js';
 import { blockOf, DAY_MS } from './calendar.js';
+import { cappedByNotice } from '../memberships/states.js';
 import { cancelNow } from './cancel.js';
 import { bookAt, standsNow, type BookAt } from './at.js';
 import { marksOf, wayOf, type BookKnows } from './facts.js';
 import { bookHome, knowsOf, type BookHome } from './home.js';
 import type { HeldSale } from './held-sale.js';
-import { lineOf } from './line.js';
+import { lineOf, type Line } from './line.js';
 import { anybodyWaits, LIST_CONTEXT, moveOn, turnIn, type Pass } from './list.js';
 import { doorContext, personLock, saleLock, targetOf } from './place.js';
+import { roomsIn, spotsOf, usableOf, whole } from './spots.js';
 import { tellBooked } from './tell.js';
 
 export const BOOK_KEEP_JOB = 'app.bookings';
@@ -92,6 +97,7 @@ export interface KeepTick {
   refilled: number;
   blocks: number;
   used: number;
+  usable: number;
   listed: number;
   refused: number;
 }
@@ -132,9 +138,23 @@ async function valuesOf(db: Db, lot: (after: RawBuilder<unknown>) => RawBuilder<
   }
 }
 
+/** The classes ahead that somebody waits for or was offered a place in; `rooms`: those in one of them alone. */
+async function waitedClasses(at: BookAt, line: Line, db: Db, now: number, rooms?: readonly unknown[]): Promise<unknown[]> {
+  const { rule } = line;
+  const column = sql.ref(`l.${rule.session}`);
+  const inRooms = rooms === undefined ? sql`` : sql` and s.${sql.ref(at.rule.spot!.session)} in (${sql.join([...rooms])})`;
+  return valuesOf(
+    db,
+    (after) => sql`select distinct ${column} as value from ${sql.table(line.table.id)} as l
+      inner join ${sql.table(at.sessions.table.id)} as s on ${column} = s.${sql.ref(at.sessions.key)}
+      where l.${sql.ref(rule.state.column)} in (${rule.state.waiting}, ${rule.state.offered}) and s.${sql.ref(at.rule.session.starts)} >= ${day(now - DAY_MS)}${inRooms}${after} order by ${column} limit ${sql.lit(PAGE)}`,
+    column,
+  );
+}
+
 /** One minute's look at every booking table of a connection. */
 export async function keepBookings(deps: KeepDeps, connectionId: string, now: number = Date.now()): Promise<KeepTick> {
-  const tick: KeepTick = { closed: 0, ended: 0, refilled: 0, blocks: 0, used: 0, listed: 0, refused: 0 };
+  const tick: KeepTick = { closed: 0, ended: 0, refilled: 0, blocks: 0, used: 0, usable: 0, listed: 0, refused: 0 };
   const view = await deps.viewFor(connectionId);
   if (view === null) return tick;
   const tables = view.model.tables.filter((table) => table.book !== undefined);
@@ -152,6 +172,7 @@ export async function keepBookings(deps: KeepDeps, connectionId: string, now: nu
     await look.giveFilledBack();
     await look.writeBlocks();
     await look.writeUsed();
+    await look.writeUsable();
     await look.moveLists();
   }
   return tick;
@@ -373,20 +394,32 @@ class Look {
     for await (const rows of filled) for (const row of rows) await this.deps.refund!({ connectionId: this.at.connectionId, table: this.at.table, row });
   }
 
-  /** 7. Every class ahead that somebody waits for: offers that ended, lists that close, places that freed unheard. */
+  /** 7. Every class ahead, against the spots of its room as they are now. */
+  async writeUsable(): Promise<void> {
+    const { rule, sessions } = this.at;
+    const column = rule.spot?.usable;
+    if (column === undefined) return;
+    const [key, starts] = [sql.ref(sessions.key), sql.ref(rule.session.starts)];
+    let last: unknown = null;
+    for (;;) {
+      const { rows } = await sql<Row>`select * from ${sql.table(sessions.table.id)} where ${starts} >= ${day(this.now)}${last === null ? sql`` : sql` and ${key} > ${last}`} order by ${key} limit ${sql.lit(PAGE)}`.execute(this.db);
+      const ahead = rows.filter((row) => (ms(row[rule.session.starts]) ?? 0) > this.now && holdsAll(row, rule.session.where));
+      const spots = await spotsOf(this.at, this.db, ahead);
+      for (const [i, row] of ahead.entries()) {
+        const found = spots[i] ?? null;
+        const wanted = found === null ? null : usableOf(found);
+        if (whole(row[column]) !== wanted && (await this.write('usable', sessions.table, row, { [column]: wanted }))) this.tick.usable += 1;
+      }
+      if (rows.length < PAGE) return;
+      last = rows.at(-1)![sessions.key];
+    }
+  }
+
+  /** 8. Every class ahead that somebody waits for: offers that ended, lists that close, places that freed unheard. */
   async moveLists(): Promise<void> {
     const line = lineOf(this.at);
     if (line === null) return;
-    const { rule } = line;
-    const { session } = this.at.rule;
-    const column = sql.ref(`l.${rule.session}`);
-    const ahead = await valuesOf(
-      this.db,
-      (after) => sql`select distinct ${column} as value from ${sql.table(line.table.id)} as l
-        inner join ${sql.table(this.at.sessions.table.id)} as s on ${column} = s.${sql.ref(this.at.sessions.key)}
-        where l.${sql.ref(rule.state.column)} in (${rule.state.waiting}, ${rule.state.offered}) and s.${sql.ref(session.starts)} >= ${day(this.now - DAY_MS)}${after} order by ${column} limit ${sql.lit(PAGE)}`,
-      column,
-    );
+    const ahead = await waitedClasses(this.at, line, this.db, this.now);
     // Somebody passed over is asked again when a place frees; a place that stays free, every ten minutes.
     const fresh = new Date(this.now).getUTCMinutes() % 10 !== 0;
     for (const one of ahead.map(String)) {
@@ -540,7 +573,8 @@ const CLEAR_ROUNDS = 6;
  * cancelled. When `run` fails the pack is whole again; what was cancelled stays so.
  *
  * One withdrawal at a time for a business: each keeps a connection while it
- * waits for others. A sale no booking rule knows is held by nobody.
+ * waits for others. A sale without packs is held alike, with nothing to settle
+ * or clear: a second ask tells a withdrawal under way from one left halfway.
  */
 export async function holdSale<T>(deps: KeepDeps, input: { connectionId: string; view: SnapshotView; db: Db; dialect: BookAt['dialect']; zone: string; table: ResolvedTable; key: string }, run: (sale: HeldSale | null) => Promise<T>): Promise<T> {
   const ats = input.view.model.tables.flatMap((table) => {
@@ -548,8 +582,7 @@ export async function holdSale<T>(deps: KeepDeps, input: { connectionId: string;
     const at = bookAt({ connectionId: input.connectionId, view: input.view, dialect: input.dialect, zone: input.zone, table: input.view.table(table.id) });
     return at === null ? [] : [at];
   });
-  if (ats.length === 0) return run(null);
-  const tick: KeepTick = { closed: 0, ended: 0, refilled: 0, blocks: 0, used: 0, listed: 0, refused: 0 };
+  const tick: KeepTick = { closed: 0, ended: 0, refilled: 0, blocks: 0, used: 0, usable: 0, listed: 0, refused: 0 };
   const looks = () => ats.map((at) => new Look(deps, at, input.db, Date.now(), tick));
   const sale: HeldSale = {
     async settle() {
@@ -584,7 +617,7 @@ export function goneBy(membership: Membership, moment: number): boolean {
   if (membership.pauseFrom !== null && moment >= membership.pauseFrom && (membership.pauseUntil === null || moment < membership.pauseUntil)) return true;
   const runsOut = membership.status === 'cancelling' || membership.cancelAtPeriodEnd || (membership.status === 'trialing' && membership.way === 'trial');
   // (A later end asked for: it renews until then.)
-  const end = membership.endsOn ?? (runsOut ? (membership.paidThrough ?? membership.trialEndsAt) : null);
+  const end = cappedByNotice(membership, membership.endsOn ?? (runsOut ? (membership.paidThrough ?? membership.trialEndsAt) : null));
   return end !== null && moment >= end;
 }
 
@@ -655,8 +688,8 @@ export async function enqueueBookKeep(deps: Pick<KeepDeps, 'manager' | 'viewFor'
 
 /**
  * The class a write may have freed a place in: a booking that takes none any
- * more or whose payment came, a class with another size, time or state, an
- * offer given up. A booking made, somebody marked as there, or a figure of the
+ * more or whose payment came, a class with another size, time, room or state,
+ * an offer given up. A booking made, somebody marked as there, or a figure of the
  * class that followed its bookings frees nothing.
  */
 export function freedIn(event: Pick<RecordWriteEvent, 'table' | 'action' | 'before' | 'after' | 'cause'>, bookings: EffectiveTable, classes: string | undefined, rule: Book): string | null {
@@ -668,7 +701,7 @@ export function freedIn(event: Pick<RecordWriteEvent, 'table' | 'action' | 'befo
   if (event.table.id === classes) {
     if (event.cause === 'settled') return null;
     const size = bookLimit(bookings.capacityRules as unknown, session.column)?.size;
-    const read = [size, session.starts, session.ends, session.online, session.cancelUntil, ...session.where.map((one) => one.column), list.on, list.cutoff];
+    const read = [size, session.starts, session.ends, session.online, session.cancelUntil, ...session.where.map((one) => one.column), list.on, list.cutoff, rule.spot?.session];
     return read.some((column) => column !== undefined && of(before, column) !== of(after, column)) ? of(after, event.table.primaryKey[0] ?? 'id') : null;
   }
   if (event.table.id === bookings.id) {
@@ -681,7 +714,7 @@ export function freedIn(event: Pick<RecordWriteEvent, 'table' | 'action' | 'befo
   return null;
 }
 
-/** Hears a class, a booking, a mark or a sale change, and looks at once instead of within the minute. Never throws. */
+/** Hears a class, a booking, a spot, a mark or a sale change, and looks at once instead of within the minute. Never throws. */
 export function createBookKeepWatch(deps: Pick<KeepDeps, 'viewFor' | 'manager'> & { enqueue: (input: EnqueueJobInput) => Promise<unknown> }) {
   return {
     /** A membership ended, or a pause was booked (`memberships/changes.ts`): what was booked with it past then is looked at. Heard twice, it finds nothing the second time. */
@@ -693,20 +726,34 @@ export function createBookKeepWatch(deps: Pick<KeepDeps, 'viewFor' | 'manager'> 
       try {
         const lists: { table: string; session: string }[] = [];
         const view = await deps.viewFor(event.connectionId);
+        const atOf = async (table: string) => {
+          const { db, dialect } = await deps.manager.data(event.connectionId);
+          // (No day is read here, so no clock.)
+          return { db, at: bookAt({ connectionId: event.connectionId, view: view!, dialect, zone: 'UTC', table: view!.table(table) }) };
+        };
+        const spots: string[] = [];
         const heard = view?.model.tables.some((table) => {
           const rule = table.book;
           if (rule === undefined) return false;
           const classes = view.model.relations.find((one) => one.through === null && one.from.tableId === table.id && one.from.columns.length === 1 && one.from.columns[0] === rule.session.column)?.to.tableId;
           const session = rule.list === undefined ? null : freedIn(event, table, classes, rule);
           if (session !== null) lists.push({ table: table.id, session });
-          return [table.id, classes, rule.marks?.table, rule.pack?.sold?.order.table].includes(event.table.id);
+          const ofSpots = rule.spot !== undefined && [rule.spot.table, rule.spot.out?.table, rule.spot.asked.table].includes(event.table.id);
+          if (ofSpots && rule.list !== undefined) spots.push(table.id);
+          return (ofSpots && rule.spot?.usable !== undefined) || [table.id, classes, rule.marks?.table, rule.pack?.sold?.order.table].includes(event.table.id);
         });
         if (heard === true) await deps.enqueue(ask(event.connectionId));
         for (const { table, session } of lists) {
-          const { db, dialect } = await deps.manager.data(event.connectionId);
-          const at = bookAt({ connectionId: event.connectionId, view: view!, dialect, zone: 'UTC', table: view!.table(table) });
+          const { db, at } = await atOf(table);
           // Nobody waits: nothing to look at.
           if (at !== null && (await anybodyWaits(at, db, session))) await deps.enqueue(askList(event.connectionId, table, session));
+        }
+        // A spot is back: each class of its room that somebody waits for.
+        for (const table of spots) {
+          const { db, at } = await atOf(table);
+          const line = at === null ? null : lineOf(at);
+          const rooms = at === null || line === null ? [] : await roomsIn(at, db, event);
+          if (rooms.length > 0) for (const session of await waitedClasses(at!, line!, db, Date.now(), rooms)) await deps.enqueue(askList(event.connectionId, table, String(session)));
         }
       } catch {
         // The minute's own look finds it.

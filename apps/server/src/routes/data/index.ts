@@ -70,6 +70,7 @@ import { canReadPii, codeColumnsOf, maskRow, piiCheckFor, renewingCodeColumnsOf,
 import { staffInstants } from '../../crud/instants.js';
 import { renewedBy, renewForUndo, withRenewRetry } from '../../crud/code-renew.js';
 import { assertMovedFrom, assertWithinCreateLimit, assertWithinLimit, changesRow, createLimitOf, movedFromSeen, updateLimitOf, type UpdateLimit } from '../../rbac/update-limits.js';
+import { PERMISSIONS } from '../../rbac/permissions.js';
 import { permissionSetAllows } from '../../rbac/resolver.js';
 import { readableImage, readsHidden, readViewOf, refuseHiddenIn } from '../../crud/read-view.js';
 import { actorOfRequest, forgetRemoved, keepRemoved, keepsRemoved, linksNaming, personReason, reachesRemoved, reasonEntry, shownRemoved, withoutEarlierValues } from '../../crud/removals.js';
@@ -80,7 +81,7 @@ import {
   referenceCounts,
   type ReferenceCount,
 } from '../../crud/records.js';
-import { isWriteConflict, readDbRefusal, writeConflict } from '../../crud/db-errors.js';
+import { isStatementCutOff, isWriteConflict, ranOutOfTime, readDbRefusal, writeConflict, writeOutOfTime } from '../../crud/db-errors.js';
 import { optOutContext } from './opt-out.js';
 import { labelColumnFor } from '../../crud/labels.js';
 import { numbersWithoutGaps, tableRulesFor } from '../../crud/column-rules.js';
@@ -313,6 +314,8 @@ interface DataContext {
   readTable: ResolvedTable;
   /** The caller as a link is judged by: which tables they read at all, and who they are (`crud/row-writes.ts`). */
   writer: LinkWriter;
+  /** Whether the caller manages people, and may be told what a colleague's account lacks (`StaffWriteOptions.tellsWhy`). */
+  managesPeople?: (() => Promise<boolean>) | undefined;
   /** Columns this caller may not read but may write: their update's `writable` or their create's `creatable` names them (a code typed once, never read back). */
   hiddenWritable: ReadonlySet<string>;
   /** The same for a row of another table written below this one (a child row a form adds). */
@@ -361,8 +364,12 @@ export function uniqueColumnsOf(dbError: { constraint?: string; message?: string
   return null;
 }
 
+/** The refusals of a write that met another at that moment: nothing of it was saved. */
+const GIVEN_UP: ReadonlySet<string> = new Set(['WRITE_CONFLICT', 'CAPACITY_BUSY', 'NUMBER_BUSY', 'BOOKING_BUSY']);
+
 export function mapDbError(error: unknown, table?: ResolvedTable): never {
   if (isWriteConflict(error)) throw writeConflict();
+  if (isStatementCutOff(error)) throw writeOutOfTime();
   const dbError = error as { code?: string; detail?: string; constraint?: string; message?: string };
   const message = typeof dbError.message === 'string' ? dbError.message : '';
   if (
@@ -629,7 +636,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       await assertLinksReached(ctx.rows, db, tableId, values, before);
       // …and a link into a table they do not read at all names a row that is theirs, or none.
       await assertLinksToUnreadTables(ctx.view.model, ctx.connectionId, ctx.writer, db, tableId, values, before);
-      await assertStaffColumns(ctx.rows, meta, db, ctx.view.model, tableId, values, before, { ...opts, connectionId: ctx.connectionId });
+      await assertStaffColumns(ctx.rows, meta, db, ctx.view.model, tableId, values, before, { ...opts, connectionId: ctx.connectionId, tellsWhy: ctx.managesPeople });
       // …and each person its text mentions is somebody who signs in here.
       await assertMentions(meta, ctx.view.model.tables.find((candidate) => candidate.id === tableId), values, before);
     };
@@ -732,6 +739,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           userId: request.apiKeyPrincipal === null || request.apiKeyPrincipal === undefined ? ((request as unknown as { user?: { id?: string } }).user?.id ?? null) : null,
           today: () => venueDayOf(meta, connectionId),
         },
+        managesPeople: async () => permissionSetAllows(permissions, PERMISSIONS.usersManage),
         hiddenWritable: new Set(hidden.filter((column) => writable?.writable.includes(column) === true || creatable?.writable.includes(column) === true)),
         hiddenCreatable: (tableId, column) => createLimitOf(permissions, connectionId, tableId)?.writable.includes(column) === true,
       };
@@ -2103,6 +2111,20 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const spend = (): void => {
           if (!undoStore.take(token, entry)) throw new NotFoundError('Unknown or already-used undo token.', {});
         };
+        /** The undo's own writes: given up by the database, nothing is written, and the token is there for another try. */
+        const tried = async <T>(write: () => Promise<T>): Promise<T> => {
+          try {
+            return await write();
+          } catch (error) {
+            const cutOff = ranOutOfTime(error);
+            if (cutOff || isWriteConflict(error) || (error instanceof AppError && GIVEN_UP.has(error.code))) undoStore.giveBack(token, entry);
+            if (cutOff) throw writeOutOfTime();
+            if (isWriteConflict(error)) throw writeConflict();
+            // About the rows that follow, to somebody who does not read them: as the hook above tells a save's (this address names no connection).
+            const about = refusalTableOf(error);
+            throw about === undefined || (await request.can(`table:${entry.connectionId}:${about}:read`)) ? error : scrubUnreadRefusal(error);
+          }
+        };
         const view = await viewFor(entry.connectionId);
         const table = view.table(entry.tableId);
         const { db, dialect } = await manager.data(entry.connectionId);
@@ -2143,7 +2165,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // A status move the app lists an undo for is taken back by that move: judged, stamped and told like any.
         if (entry.moveBack !== undefined) {
           spend();
-          return undoByMove(request, undone, entry, entry.moveBack);
+          const back = entry.moveBack;
+          return tried(() => undoByMove(request, undone, entry, back));
         }
         // A token issued before the table kept states: the rule decides now.
         if (takesStateBack(undone, entry.children, entry.links)) {
@@ -2159,10 +2182,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
          * the row was written must not stop it coming back, or a validation
          * becomes a data loss. The named escape is `uncheckedForUndo`.
          */
-        const prepared = await writes.beforeEach(hookAction, target, context, undoRows(entry), {
-          rules: false,
+        const { restored: restoredIds, written, changed, children: undoneChildren } = await tried(async () => {
+          const prepared = await writes.beforeEach(hookAction, target, context, undoRows(entry), { rules: false });
+          return executeUndo(target, entry, prepared, context, undone.rows);
         });
-        const { restored: restoredIds, written, changed, children: undoneChildren } = await executeUndo(target, entry, prepared, context, undone.rows);
         invalidateWidgetData(app, entry.connectionId, entry.tableId);
         /*
          * The removed rows of a table that keeps them (`crud/removals.ts`): a
@@ -2253,7 +2276,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             ...madeBelow.map(({ table: of, row }) => ({ connectionId: entry.connectionId, table: of.id, pk: Object.fromEntries(of.primaryKey.map((c) => [c, row[c]])), label: '' })),
           ]);
         }
-        await writes.afterEach(hookAction, target, context, written);
+        await writes.afterEach(hookAction, target, context, written, { settled: true });
         return { restoredIds };
       },
     );
@@ -2453,7 +2476,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
      * row restored after its deal changed hands names the deal's owner now.
      */
     async function takenAgain(db: Kysely<SourceDatabase>, target: WriteTarget, values: CheckedRow): Promise<CheckedRow> {
-      const again = await copiesAgain({ db, dialect: target.dialect, rules: tableRulesFor(target), values, currency: async () => (await connectionTenantConfig(meta, target.connectionId))?.currency ?? null });
+      const again = await copiesAgain({ db, dialect: target.dialect, rules: tableRulesFor(target), table: target.table, values, zone: async () => target.timezone ?? (await connectionTenantConfig(meta, target.connectionId))?.timezone ?? 'UTC', currency: async () => (await connectionTenantConfig(meta, target.connectionId))?.currency ?? null });
       return again === values ? values : uncheckedForUndo([again])[0]!;
     }
 
@@ -2478,8 +2501,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           code: 'UNDO_CONFLICT',
         });
       };
-      const outcome = await target.db.transaction().execute(async (trx) => {
-        const tdb = trx as unknown as Kysely<SourceDatabase>;
+      const rules = tableRulesFor(target);
+      // Totals it feeds, or rows that follow it (an undone change of a stay's dates brings its extras back into step).
+      const settles = (rules?.rollupsInto?.length ?? 0) + (rules?.ownRollups?.length ?? 0) + (rules?.follows?.length ?? 0) > 0;
+      /** The rows as they stand once the undo has written them, for the totals they feed and for after hooks — read only when either needs them. */
+      const standing: WrittenRow[] = [];
+      const undo = async (tdb: Kysely<SourceDatabase>) => {
         const restored: unknown[] = [];
         const written: { pk: Row; before: Row | null; record: Row | null }[] = [];
         const moved: UndoneRows[] = [];
@@ -2546,21 +2573,29 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         }
         await settleUndone(moved);
         return { restored, written, moved };
+      };
+      /*
+       * One transaction with the totals the rows feed and the rows that follow
+       * them, as a bulk edit's: an undo that cannot bring them along takes
+       * nothing back, and can be tried again.
+       */
+      const outcome = await writes.inBatch(target, {
+        rows: undoRows(entry).map((row) => (row.match === undefined ? { values: row.values } : { pk: row.match, values: row.values })),
+        context,
+        run: async (tdb) => {
+          const done = await undo(tdb);
+          // …and a consent column the log hears of (an undone tick is a tick taken back).
+          if (done.written.length > 0 && (settles || (await writes.wants('after', UNDO_WRITE[entry.action], target, context)) || (await writes.mirrors(target)))) {
+            for (const row of done.written) {
+              const record = row.record ?? (await fetchByPk(tdb, table, row.pk));
+              if (record !== undefined) standing.push({ record, before: row.before });
+            }
+          }
+          return done;
+        },
+        written: () => [{ action: UNDO_WRITE[entry.action], rows: standing }],
       });
-      // The rows as they stand now, for the totals they feed and for after
-      // hooks — read only when either needs them.
-      const rules = tableRulesFor(target);
-      // Totals it feeds, or rows that follow it (an undone change of a stay's dates brings its extras back into step).
-      const settles = (rules?.rollupsInto?.length ?? 0) + (rules?.ownRollups?.length ?? 0) + (rules?.follows?.length ?? 0) > 0;
-      const written: WrittenRow[] = [];
-      // …and a consent column the log hears of (an undone tick is a tick taken back).
-      if (outcome.written.length > 0 && (settles || (await writes.wants('after', UNDO_WRITE[entry.action], target, context)) || (await writes.mirrors(target)))) {
-        for (const row of outcome.written) {
-          const record = row.record ?? (await fetchByPk(target.db, table, row.pk));
-          if (record !== undefined) written.push({ record, before: row.before });
-        }
-      }
-      return { restored: outcome.restored, written, changed: outcome.written, children: outcome.moved };
+      return { restored: outcome.restored, written: standing, changed: outcome.written, children: outcome.moved };
     }
 
     // --- one by one (static segment) --------------------------------------------
@@ -2788,8 +2823,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // What each changed record agrees to be, judged on the row as changed.
         const agrees = action === 'update' ? await recordAgrees(ctx) : null;
 
-        await ctx.db.transaction().execute(async (trx) => {
-          const tdb = trx as unknown as Kysely<SourceDatabase>;
+        // Written with the totals and the followers they move (`inBatch`).
+        const written = (): Parameters<typeof writes.afterEach>[3] =>
+          events.map((event) => (action === 'delete' ? { record: event.before, before: null } : { record: event.after ?? event.before, before: event.before }));
+        const planned = live.map(({ pk, i }) => ({ pk, values: action === 'delete' ? undefined : prepared[i]?.values }));
+        const changeRows = async (tdb: Kysely<SourceDatabase>): Promise<void> => {
           for (const [i, id] of request.body.ids.entries()) {
             const pk = pks[i] as Row;
             const before = out.has(i) ? undefined : await startRow(ctx, pk, action, tdb);
@@ -2829,7 +2867,13 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               mapDbError(error, ctx.table);
             }
           }
-        });
+        };
+        try {
+          await writes.inBatch(ctx.target, { rows: planned, context, run: changeRows, written: () => [{ action, rows: written() }] });
+        } catch (error) {
+          if (error instanceof AppError) throw error;
+          mapDbError(error, ctx.table);
+        }
 
         const okCount = results.filter((r) => r.ok).length;
         /*
@@ -2898,16 +2942,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             ...(action === 'delete' ? { reason, by: actorOfRequest(request) } : {}),
           });
         }
-        await writes.afterEach(
-          action,
-          ctx.target,
-          context,
-          events.map((event) =>
-            action === 'delete'
-              ? { record: event.before, before: null }
-              : { record: event.after ?? event.before, before: event.before },
-          ),
-        );
+        await writes.afterEach(action, ctx.target, context, written(), { settled: true });
         return { results, undoToken };
       },
     );

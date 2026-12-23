@@ -28,6 +28,10 @@ interface EntryLike {
   identity?: unknown;
   visibleWith?: unknown;
   level?: unknown;
+  holds?: unknown;
+  heldBy?: unknown;
+  family?: unknown;
+  ofStaff?: unknown;
   unlockBy?: unknown;
   withhold?: unknown;
   searchable?: unknown;
@@ -193,16 +197,26 @@ function servedLists(app: ListQueryManifest, entries: readonly EntryLike[]): Ser
     .filter(({ entry }) => (entry.key ?? 'customer') === 'customer' && entry.kind !== 'availability' && Array.isArray(entry.methods) && entry.methods.includes('GET'));
 }
 
+/** Whether an entry asks its reader to be somebody, so its lists are a member's. */
+const asksWhoReads = (entry: EntryLike): boolean => entry.claimedBy !== undefined || entry.visibleWith !== undefined || entry.level !== undefined || entry.holds !== undefined;
+
 /**
  * Why an entry may not declare a shopper's list, in the words of the manifest's
  * own rule (`shopperListIssues`), which has the last say; null when it may.
  */
-function whyNotDeclarable(entry: EntryLike, entries: readonly EntryLike[]): string | null {
-  if (entry.claim !== undefined || entry.claimedBy !== undefined || entry.identity !== undefined || entry.visibleWith !== undefined || entry.level !== undefined) {
-    return 'only a list anyone reads with no sign-in may';
-  }
+function whyNotDeclarable(entry: EntryLike, entries: readonly EntryLike[], field: Field): string | null {
+  if (entry.claim !== undefined || entry.identity !== undefined) return 'the entry people sign in through may not';
+  const signedIn = asksWhoReads(entry);
+  if (signedIn && entry.level !== 'verified') return 'only a list anyone reads with no sign-in may, or a signed-in person\'s list that says "level": "verified"';
+  if (signedIn && field === 'via') return 'a filter through another list is only for a list anyone reads with no sign-in';
   if (!Array.isArray(entry.methods) || entry.methods.length !== 1) return 'only a list whose "methods" is ["GET"] alone may';
   if (entry.unlockBy !== undefined) return 'a list a code opens may not';
+  if (signedIn) {
+    if (entry.ofStaff !== undefined || entry.family !== undefined || entry.heldBy !== undefined) return 'a list narrowed by "ofStaff", "family" or "heldBy" may not';
+    if (entry.claimedBy === undefined && entry.visibleWith === undefined && entry.holds === undefined) return 'a signed-in person\'s list may only when it says whose rows it reads ("claimedBy", "visibleWith" or "holds")';
+    const byLink = entries.some((other) => (other.key ?? 'customer') === (entry.key ?? 'customer') && (other.claim as { by?: unknown } | undefined)?.by !== undefined);
+    return byLink ? 'a list opened by a row\'s own link may not' : null;
+  }
   if (entry.withhold !== undefined) return 'a list that withholds columns from some readers may not';
   const holdsPeople = entries.some((other) => {
     const claim = other.claim as { by?: unknown } | undefined;
@@ -376,14 +390,15 @@ export function listQueryMessages(text: string, app: ListQueryManifest): string[
         if (issue !== null) out.add(issue);
         continue;
       }
-      const open = lists.filter((list) => whyNotDeclarable(list.entry, entries) === null);
+      const open = lists.filter((list) => whyNotDeclarable(list.entry, entries, field) === null);
       if (open.length === 0) {
         const list = lists[0] as ServedList;
         const at = `publicAccess[${String(list.index)}]`;
-        out.add(`asks the public API for a list with "${name}" on "${list.table}", and ${at} cannot declare "${field}": ${whyNotDeclarable(list.entry, entries) as string}, so ${REFUSED}. Remove "${name}" from this call, then sort or narrow the rows in the page. To keep rows out of the list for everyone, use ${at}.filters in manifest/access.json.`);
+        out.add(`asks the public API for a list with "${name}" on "${list.table}", and ${at} cannot declare "${field}": ${whyNotDeclarable(list.entry, entries, field) as string}, so ${REFUSED}. Remove "${name}" from this call, then sort or narrow the rows in the page. To keep rows out of the list for everyone, use ${at}.filters in manifest/access.json.`);
         continue;
       }
-      const needed = WORD_FLOORS[word] as string;
+      // On a member's list the same words came later.
+      const needed = WORD_FLOORS[open.every((list) => asksWhoReads(list.entry)) ? 'publicAccess.memberLists' : word] as string;
       const floorLine = typeof floor === 'string' && compareSemver(floor, needed) >= 0 ? '' : ` Also set manifest/app.json, at compatibility.minAdminiumVersion, to "${needed}" or later: a release before it refuses "${field}".`;
       out.add(declareIssue(name, value, open, field, floorLine, name === 'via' ? viaExample(value, open, served, app) : undefined));
     }

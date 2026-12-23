@@ -31,12 +31,12 @@ import type { WriteActor, WriteContext } from '../crud/write-context.js';
 import { createWriteService, type RecordWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
-import { listRuleMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
+import { listMadeRow, sampleListsNaming } from '../apps/sample-ledger.js';
 import { pkOfRowKey, rowKeyOf, type PayableSources } from '../payments/payables.js';
 import { localDate } from '../payments/record.js';
-import { noteRehearsalRow, rehearsalRowOwner } from '../payments/rehearsal-state.js';
 import type { MembershipChanges } from './changes.js';
 import { sameStored } from './gate.js';
+import { cappedByNotice, endsAtOf } from './states.js';
 
 export interface MirrorDeps {
   meta: MetaDb;
@@ -52,19 +52,22 @@ export const MEMBERSHIPS_ACTOR = { kind: 'system', id: null, label: 'Memberships
 const context = (): WriteContext => ({ origin: 'membership', hops: 0, actor: MEMBERSHIPS_ACTOR, request: null });
 
 /** What the member row holds of the membership, by the word's columns. */
-export function memberValues(entry: Pick<MembershipEntry, 'member'>, membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way'> & Partial<Pick<Membership, 'pauseFrom' | 'priceMoveFrom' | 'startsAt'>>, timeZone: string): Row {
+export function memberValues(entry: Pick<MembershipEntry, 'member'>, membership: Pick<Membership, 'status' | 'planKey' | 'nextPlanKey' | 'paidThrough' | 'renewsOn' | 'trialEndsAt' | 'way'> & Partial<Pick<Membership, 'pauseFrom' | 'priceMoveFrom' | 'startsAt' | 'cancelAtPeriodEnd' | 'endsOn' | 'noticeEnd' | 'endedAt' | 'withdrawal'>>, timeZone: string): Row {
   const member = entry.member;
+  // The last day the member has it: a notice may end it before what is paid for does.
+  const through = membership.paidThrough === null ? null : cappedByNotice(membership, membership.paidThrough);
   const out: Row = {
     // An app whose word names no later start has no value for one: it reads as the sign-up it still is.
     [member.status.column]: member.status.values[toWordStatus(membership.status)] ?? member.status.values.pending,
     [member.plan]: membership.planKey,
-    [member.paidThrough]: membership.paidThrough === null ? null : localDate(membership.paidThrough - 1, timeZone),
+    [member.paidThrough]: through === null ? null : localDate(through - 1, timeZone),
   };
   if (member.nextPlan !== undefined && member.nextPlan !== null) out[member.nextPlan] = membership.nextPlanKey;
   out[member.renewsAt] = membership.renewsOn === null ? null : new Date(membership.renewsOn).toISOString();
   if (member.trialEndsAt !== undefined && member.trialEndsAt !== null) out[member.trialEndsAt] = membership.trialEndsAt === null ? null : new Date(membership.trialEndsAt).toISOString();
   const moment = (at: number | null | undefined) => (at == null ? null : new Date(at).toISOString());
   if (member.startsAt !== undefined) out[member.startsAt] = moment(membership.startsAt);
+  if (member.endsAt !== undefined) out[member.endsAt] = moment(endsAtOf({ ...membership, endedAt: membership.endedAt ?? null }));
   if (member.pausesAt != null) out[member.pausesAt] = moment(membership.pauseFrom);
   if (member.priceMovesAt != null) out[member.priceMovesAt] = moment(membership.priceMoveFrom);
   out[member.way] = membership.way;
@@ -148,7 +151,7 @@ const warned = (deps: MirrorDeps, message: string) => (error: unknown) => {
  */
 async function listTestMember(deps: MirrorDeps, at: Found, pk: Row, rehearsedBy: string): Promise<void> {
   if (deps.app === undefined || !deps.app.hasDecorator('rehearsalRows')) return;
-  await deps.app.rehearsalRows.onCreate({ connectionId: at.target.connectionId, table: at.table, pk, userId: rehearsedBy });
+  await deps.app.rehearsalRows.onCreate({ connectionId: at.target.connectionId, table: at.table, pk, userId: rehearsedBy, made: 'door' });
 }
 
 /** A test membership's new period row, in the lists its member row is in, and the rehearsing person's as that row is. */
@@ -156,9 +159,7 @@ async function listTestPeriod(deps: MirrorDeps, members: Found, memberPk: Row, a
   const connectionId = at.target.connectionId;
   const lists = await sampleListsNaming(deps.meta, members.target.db, connectionId, members.table, memberPk);
   if (lists.length === 0) return;
-  await listRuleMadeRow(deps.meta, at.target, pk, lists, Date.now());
-  const owner = await rehearsalRowOwner(deps.meta, connectionId, members.table.id, memberPk);
-  if (owner !== null) await noteRehearsalRow(deps.meta, connectionId, at.table.id, pk, owner);
+  await listMadeRow(deps.meta, at.target, pk, lists, Date.now(), [{ table: members.table, pk: memberPk }]);
 }
 
 /** Brings the member row in step with the engine's record: `written` when it differed, `missing` when the row is gone. */

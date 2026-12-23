@@ -12,7 +12,7 @@
  */
 import { membershipsRepo, type Membership, type MemberTableName, type MetaDb } from '@adminium/meta';
 
-import { isCurrent } from './states.js';
+import { isCurrent, noticeIsOver } from './states.js';
 import { beforeStart } from './terms.js';
 
 /** The row key of the person it is for. */
@@ -49,6 +49,8 @@ export function coversMoment(membership: Membership, now: number, moment: number
   if (!isCurrent(membership, now)) return false;
   if (moment <= now) return true;
   if (membership.pauseFrom !== null && moment >= membership.pauseFrom && (membership.pauseUntil === null || moment < membership.pauseUntil)) return false;
+  // Leaving by a notice before then.
+  if (noticeIsOver(membership, moment)) return false;
   // A later end asked for on the cancel page: it renews until then.
   if (membership.endsOn !== null) return moment < membership.endsOn;
   if (membership.status === 'cancelling' || membership.cancelAtPeriodEnd || membership.status === 'paused') {

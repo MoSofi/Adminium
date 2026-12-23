@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { Dialect } from '@adminium/engine';
 
+import { withoutTail } from '../security/linear-text.js';
 import type { ResolvedColumn } from './identifiers.js';
 
 /**
@@ -198,6 +199,56 @@ export function sameValue(a: unknown, b: unknown): boolean {
     return x !== null && x === y;
   }
   return String(a) === String(b);
+}
+
+/** A number as a writer, a driver or a form spells one: a point and an exponent, never a comma. It can match in one way only. */
+const SPELLED_NUMBER = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:e([+-]?\d{1,5}))?$/i;
+
+/** Longer than any number a column holds: such a text is none. */
+const NUMBER_TEXT_MAX = 400;
+
+/**
+ * One spelling for one number, every digit kept: `120.00`, `+120` and `1.2e2`
+ * alike; no minus on a zero. With `places`, the number a decimal column of
+ * that many keeps of it: rounded, a half away from zero. Null when it is none.
+ */
+function exactNumber(value: unknown, places?: number): string | null {
+  if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'bigint') return null;
+  const text = String(value);
+  if (text.length > NUMBER_TEXT_MAX) return null;
+  const parts = SPELLED_NUMBER.exec(text.trim());
+  if (parts === null) return null;
+  const fraction = parts[3] ?? parts[4] ?? '';
+  let digits = `${parts[2] ?? ''}${fraction}`;
+  let power = Number(parts[5] ?? 0) - fraction.length;
+  if (places !== undefined && -power > places) {
+    const kept = Math.max(0, digits.length - (-power - places));
+    const up = -power - places <= digits.length && Number(digits[kept] ?? 0) >= 5;
+    digits = String(BigInt(digits.slice(0, kept) || '0') + (up ? 1n : 0n));
+    power = -places;
+  }
+  const kept = withoutTail(digits, '0');
+  const first = kept.search(/[1-9]/);
+  if (first === -1) return '0';
+  return `${parts[1] === '-' ? '-' : ''}${kept.slice(first)}e${String(power + digits.length - kept.length)}`;
+}
+
+/**
+ * Whether two values of NUMBER columns are the same number, however each is
+ * written: Postgres and MySQL answer a decimal as text at the column's own
+ * places, so `120.00` and `120.0000` are one amount. `exact` keeps every
+ * digit; without it both are read as the floating-point number the column
+ * holds (a float, and any number on SQLite). A value that is no number is
+ * compared as {@link sameValue} does. Only for columns known to be numbers:
+ * in a text column "007" is not "7". `places`: how many the column `a` is
+ * written to keeps, so it is compared as the row will hold it.
+ */
+export function sameNumber(a: unknown, b: unknown, exact: boolean, places?: number): boolean {
+  const [x, y] = [exactNumber(a, places), exactNumber(b)];
+  // No number, or nothing at all, is never a number: an empty text is not zero.
+  if ((x === null) !== (y === null) && typeof a !== 'boolean' && typeof b !== 'boolean') return false;
+  if (x === null || y === null) return sameValue(a, b);
+  return x === y || (!exact && Number(a) === Number(b));
 }
 
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/;

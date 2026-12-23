@@ -14,8 +14,9 @@
  */
 import { publicKeysRepo, settingsRepo, type MetaDb } from '@adminium/meta';
 
+import { normalizeHost } from '../security/csrf.js';
 import { MAIN_SURFACE, primaryHostIn } from '../surfaces/customer-surfaces.js';
-import type { DomainMapping } from '../surfaces/settings.js';
+import { domainMappingFor, NO_SURFACE_SETTINGS, type DomainMapping } from '../surfaces/settings.js';
 
 export interface GuestBaseDeps {
   meta: MetaDb;
@@ -101,6 +102,22 @@ export async function installSlugOn(meta: MetaDb, appKey: string, connectionId: 
 export async function guestBaseOn(deps: GuestBaseDeps, appKey: string, connectionId: string): Promise<string | null> {
   const slug = await installSlugOn(deps.meta, appKey, connectionId);
   return slug === null ? null : await guestBase(deps, appKey, slug);
+}
+
+/**
+ * The same guest side for a signed-in person trying it out (a rehearsal, a
+ * test payment): their session lives on the host they are on, so the way back
+ * stays there. A PATH on that host, never an address with the host in it: the
+ * `Host` header only chooses between the two paths, it is written nowhere.
+ * On a host mapped to something else, the operator's own address, as above.
+ */
+export async function guestBaseHere(deps: GuestBaseDeps, appKey: string, connectionId: string, host: string | undefined): Promise<string | null> {
+  const slug = await installSlugOn(deps.meta, appKey, connectionId);
+  if (slug === null) return null;
+  const domains = ((await settingsRepo(deps.meta).get('surfaces.domains')) ?? {}) as Record<string, DomainMapping>;
+  const mapped = domainMappingFor({ ...NO_SURFACE_SETTINGS, domains }, host, normalizeHost);
+  if (mapped === null) return `/apps/${appKey}/${slug === '' ? '' : `${slug}/`}customer`;
+  return mapped.appKey === appKey && mapped.side === 'customer' && (mapped.instance ?? '') === slug ? '' : await guestBase(deps, appKey, slug);
 }
 
 /** Whether the server's public address is set: what a later install's guest links start with until a host is mapped to it. */

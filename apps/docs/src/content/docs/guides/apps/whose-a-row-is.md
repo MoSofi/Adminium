@@ -140,6 +140,12 @@ it, a person's own change and new row included: a stamp that copies a proposed p
 listing's person column when a seat is confirmed, or that puts the writer there, is refused the
 same way.
 
+A role that needs a [second factor](/reference/manifest/#a-role-that-needs-a-second-factor) opens
+nothing until its holder has set one up, so they cannot be listed before that. Where that is the
+only thing missing, a writer who may manage people is told: the field also carries
+`reason: "second-factor"`, and the form says that the person has to set theirs up first. Any other
+writer gets `cannot-open` alone, as whether a colleague has one is not theirs to know.
+
 **A hand-over can carry the old owner's rows along.** A record's hand-over button may name child
 tables whose rows go with it (`carries`): the old owner's booked visits and open follow-ups on the
 deal go to the new owner in the same write, while visits already made and a colleague's rows stay.

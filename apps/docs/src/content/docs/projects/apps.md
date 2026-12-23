@@ -166,6 +166,9 @@ export default defineConfig({
 
 On a server the public API also has to be there for a customer side to reach anything: set
 [`ADMINIUM_PUBLIC_API_ORIGINS`](/self-hosting/env-vars/) and switch it on in **Settings → API**.
+`adminium new` writes `ADMINIUM_PUBLIC_API_ORIGINS=self` into a new project's `.env`; copy the line
+into your host's variables when you deploy. A project made before 0.4.12 has no such line, and
+nothing adds it by itself.
 [`adminium check`](/reference/cli/#check) warns about an app that declares public access the config
 has not allowed. A database that `adminium dev` once ran against keeps the access dev gave: a server
 started on it warns the same way.
@@ -212,6 +215,7 @@ is written:
 | `sample.json` | An object with `sampleData` and, when used, `seeds` |
 | `settings.json` | `settings`, as the array |
 | `option-lists.json` | `optionLists`, as the object |
+| `points.json` | `points`, as the object |
 | `documents.json` | `documents`, as the array |
 | `automations.json` | `automations`, as the array |
 | `people.json` | `people`, as the array |

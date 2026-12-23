@@ -75,6 +75,7 @@ const STATE_VALUES = ['state', 'from', 'to', 'named'] as const;
 /** A refusal told without its values: fixed words per code, naming nothing of the row. */
 const TOLD: Readonly<Record<string, string>> = {
   BALANCE_EXCEEDED: 'That is more than the balance.',
+  FOLLOW_TOO_MANY: 'Too many rows follow what is changed here for one save, so nothing was changed. Change it in smaller steps.',
   RECORD_LOCKED: 'This row cannot be changed now.',
   DELETE_REFUSED: 'This row cannot be deleted now.',
   STATE_MOVE_REFUSED: 'This move cannot be made now.',

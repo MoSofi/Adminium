@@ -15,6 +15,7 @@
 import { queryOptions } from '@tanstack/react-query';
 
 import { ApiError, api } from '../../app/api.js';
+import type { PublicApiMissing } from '../public-api/publicSurfaceApi.js';
 
 export type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE' | 'BATCH';
 /** `app` is a phone app's key: an app's install makes it, and this page never does. */
@@ -33,6 +34,8 @@ export interface PublicApiState {
   enabled: boolean;
   /** Whether `ADMINIUM_PUBLIC_API_ORIGINS` opted this server in (an env var, not a control). */
   registered: boolean;
+  /** What this server's own pages lack to call it. Absent from an older server. */
+  missing?: PublicApiMissing[];
   origins: string[];
   /** The API documentation page switch. */
   docsEnabled: boolean;

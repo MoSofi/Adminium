@@ -811,6 +811,12 @@ export interface EffectiveColumn extends ColumnModel {
   venueLocal?: boolean;
   /** `column.yesNo` applied: a yes/no the source keeps as a whole number (SQLite's 0 and 1). */
   storedAsNumber?: true;
+  /**
+   * SQLite only: what the app or the add-on that made this column says it
+   * holds. A write is held to it as the other engines hold one to the
+   * column's type; a column of the owner's own never has it.
+   */
+  installedAs?: 'number' | 'boolean' | 'json';
   /** `column.normalize`: text stored trimmed (`trim`), or trimmed and in lower case (`email`), or as a code (`code`). */
   normalize?: 'trim' | 'email' | 'code';
   /** `column.retryKey`: where a staff create keeps its retry key (`clientKey`), as a hash. */
@@ -1540,7 +1546,12 @@ export interface ApplyOverridesOptions {
    * on (`apps/add-on-tables.ts`). Absent, or answering null: the link is
    * inert — its `tableId` stays null and a lookup through it is not made.
    */
-  addOnTables?: ((addOn: string, ref: string, fromTableId: string | null) => { tableId: string; key: string | null } | null) | undefined;
+  addOnTables?:
+    | (((addOn: string, ref: string, fromTableId: string | null) => { tableId: string; key: string | null } | null) & {
+        /** What the columns an install made on SQLite hold, by table id and column name. */
+        installed?: ReadonlyMap<string, ReadonlyMap<string, 'number' | 'boolean' | 'json'>>;
+      })
+    | undefined;
 }
 
 /** Every link a table's states read through: linked conditions, moments on a linked row, the rows effects move, the row a new row supersedes by. */
@@ -2288,6 +2299,13 @@ export function applyOverrides(
   }
 
   // Links into an add-on's tables: resolved where the add-on is found here, inert where it is not.
+  for (const [id, kinds] of opts.addOnTables?.installed ?? []) {
+    const table = effective.tables.find((candidate) => tableId(candidate as unknown as TableModel) === id);
+    for (const column of (table?.columns ?? []) as EffectiveColumn[]) {
+      const kind = kinds.get(column.name);
+      if (kind !== undefined) column.installedAs = kind;
+    }
+  }
   if (opts.addOnTables !== undefined) {
     for (const table of effective.tables) {
       for (const column of table.columns as EffectiveColumn[]) {

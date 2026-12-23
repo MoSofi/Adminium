@@ -24,6 +24,8 @@ import type { ResolvedLedger } from '../ledgers/registry.js';
 import type { ResolvedColumn, ResolvedTable } from './identifiers.js';
 import type { DeclaredPosting } from './ledger-points.js';
 import type { Row } from './mask.js';
+import { readDay, readInstant } from './moments.js';
+import { venueDay } from './venue-time.js';
 import { booleanOf } from './write-values.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -113,11 +115,33 @@ export async function ledgerSettings(ledger: Pick<ResolvedLedger, 'settings'> & 
 type InputType = ManifestAction['inputs'][string];
 const optional = (type: InputType): boolean => type.endsWith('?');
 
-/** A mapped value as the input's type takes it: a decimal and a text as text, a number as a number. */
+const MOMENT_TYPES: ReadonlySet<string | undefined> = new Set(['timestamp', 'timestamptz']);
+/** A moment spelled as text with its zone (`Z` or an offset). */
+const ZONED = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)$/i;
+
+/**
+ * A stored value as a `date` input takes it: its calendar day. A moment is the
+ * day it falls on AT THE VENUE — worked out here, for no time zone reaches an
+ * add-on's code: handed the instant, it could only read UTC's day, and a class
+ * at half past midnight in Berlin was paid under the day before. A day is
+ * itself in every zone, and a text that names neither is handed as it is.
+ */
+function dayInput(column: Pick<ResolvedColumn, 'logicalType'> | undefined, stored: unknown, timezone: string): Scalar | null {
+  if (empty(stored)) return null;
+  const type = column?.logicalType;
+  if (type === 'date') return readDay(stored);
+  if (stored instanceof Date || MOMENT_TYPES.has(type) || (typeof stored === 'string' && ZONED.test(stored.trim()))) {
+    const instant = readInstant(stored);
+    if (instant !== null) return venueDay(instant, timezone);
+  }
+  return String(scalarOf(column, stored));
+}
+
+/** A mapped value as the input's type takes it: a decimal and a text as text, a number as a number. (A day: `dayInput`.) */
 function asInput(type: InputType, value: Scalar | null): Scalar | null {
   if (value === null || value === '') return null;
   const base = type.replace('?', '');
-  if (base === 'decimal' || base === 'text' || base === 'date' || base === 'tableRef') return String(value);
+  if (base === 'decimal' || base === 'text' || base === 'tableRef') return String(value);
   if (base === 'number') {
     const n = typeof value === 'number' ? value : Number(value);
     return Number.isFinite(n) ? n : null;
@@ -140,7 +164,8 @@ export interface MappedLine {
  * (`rowRef`) is the row itself, or the row a link column points at: the
  * link's table by its stored name, and the key the column holds. An optional
  * input left empty is handed empty; a needed one left empty is named in `missing`, and the caller
- * refuses the save on that column.
+ * refuses the save on that column. An input that takes a day is handed the
+ * day at the venue (`timezone`), whatever the column keeps.
  */
 export function mapInputs(input: {
   posting: Pick<DeclaredPosting, 'map' | 'multipliers'>;
@@ -152,6 +177,10 @@ export function mapInputs(input: {
   /** The `via` parent and its table, for a `{parent}` mapping. */
   parent?: { table: ResolvedTable; row: Row } | null;
   settings: ScalarRow;
+  /** The settings row's table, for what its columns are. */
+  settingsTable?: ResolvedTable | null | undefined;
+  /** The venue's time zone, as `plannerClock` reads it; UTC when none is known. */
+  timezone?: string | undefined;
   /** The stored name of the table a link column of `table` points at; null for a column that is no link. Absent: no column is read as a row. */
   linkRef?: (table: ResolvedTable, column: string) => string | null;
 }): MappedLine {
@@ -167,6 +196,13 @@ export function mapInputs(input: {
     if ('setting' in mapping) return { value: input.settings[mapping.setting] ?? null, column: null };
     return { value: mapping.value, column: null };
   };
+  /** The stored value a mapping names, and the column it comes from: what a day is read of. */
+  const stored = (mapping: DeclaredPosting['map'][string]): { of: ResolvedColumn | undefined; value: unknown } => {
+    if (typeof mapping === 'string') return { of: table.columns.get(mapping), value: row[mapping] };
+    if ('parent' in mapping) return { of: input.parent?.table.columns.get(mapping.parent), value: input.parent?.row[mapping.parent] };
+    if ('setting' in mapping) return { of: input.settingsTable?.columns.get(mapping.setting), value: input.settings[mapping.setting] };
+    return { of: undefined, value: 'row' in mapping ? keyOf() : mapping.value };
+  };
   const inputs: LineInputs = {};
   const missing: MappedLine['missing'] = [];
   for (const [name, type] of Object.entries(input.action.inputs)) {
@@ -177,6 +213,9 @@ export function mapInputs(input: {
       // The row itself; or the row a link points at, named by the link's table and the key the column holds.
       if (found.value !== null && typeof found.value === 'object') value = found.value;
       else value = found.value !== null && typeof found.pointsAt === 'string' ? { table: found.pointsAt, row: String(found.value) } : null;
+    } else if (type === 'date?') {
+      const day = mapping === undefined ? null : stored(mapping);
+      value = day === null ? null : dayInput(day.of, day.value, input.timezone ?? 'UTC');
     } else if (found.value !== null && typeof found.value === 'object') {
       // The row itself, mapped to a plain input: its key.
       value = asInput(type, found.value.row);

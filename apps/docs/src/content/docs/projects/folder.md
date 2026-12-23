@@ -20,7 +20,7 @@ my-admin/
 ├── actions/               buttons on records that run your code
 ├── widgets/               your own table cells and dashboard cards
 ├── .env                   the secret and your database URLs — never committed
-├── .env.example           the same keys, empty, for whoever clones this
+├── .env.example           the same keys, without your values, for whoever clones this
 ├── .adminium/             build output (gitignored)
 ├── data/                  Adminium's own database and uploads while you develop
 ├── Dockerfile             this project on the official Adminium image
@@ -102,16 +102,22 @@ files work on your laptop and on a server.
 
 ## `.env`
 
-`new` writes two values:
+`new` writes three values:
 
 ```bash title=".env"
 ADMINIUM_SECRET=…
 DATABASE_URL=postgres://user:password@localhost:5432/shop
+ADMINIUM_PUBLIC_API_ORIGINS=self
 ```
 
 `ADMINIUM_SECRET` derives the key that encrypts every stored connection string
 and API key. Keep a copy somewhere safe and never change it: without it, those
 values cannot be decrypted. Each server keeps its own.
+
+[`ADMINIUM_PUBLIC_API_ORIGINS=self`](/self-hosting/env-vars/#adminium_public_api_origins) lets the
+customer sides of your apps, served by this server, reach what each app opened for them. A folder
+that already holds an instance doesn't get the line, and neither does a project made before 0.4.12:
+add it yourself to run an app's customer side with `start`.
 
 `dev`, `start`, `build`, `check` and `pull` all read `.env` from the project
 root. A variable already set in the environment wins, and an empty value counts

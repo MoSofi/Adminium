@@ -235,6 +235,11 @@ export function flagSentence(row: ActivityRow, services: readonly ServiceView[],
     case 'status-refused':
       return t('studio:payments.activity.flag.statusRefused', 'Paid and recorded, but {record} did not move to its paid state: {reason} Move it in its app, or refund the payment.', { record, reason: row.flag.message ?? '' });
     case 'refund-owed':
+      // Asked of the service, and not made: what is owed may be less than was paid, and the service may have said why.
+      if (row.flag.owed !== undefined) {
+        const owed = t('studio:payments.activity.flag.refundOwedPart', 'Refund owed: {owed} of {amount} for {record}. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked.', { record, amount, owed: money(row.flag.owed, row.currency, locale) });
+        return row.flag.said === undefined ? owed : `${owed} ${t('studio:payments.activity.flag.serviceSaid', 'The payment service said: “{reason}”', { reason: row.flag.said })}`;
+      }
       return t('studio:payments.activity.flag.refundOwed', 'Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked.', { record, amount });
     case 'record-changed':
       return t('studio:payments.activity.flag.recordChanged', 'A recorded payment changed: {record} · {amount} is no longer written down as it was.', { record, amount });
@@ -301,7 +306,7 @@ export function storyOf(row: ActivityRow, services: readonly ServiceView[], loca
             ? { text: t('studio:payments.activity.story.refundDisputeWon', 'Dispute won — {amount} came back', { amount }), at: row.times.started, tone: 'pos' }
             : { text: t('studio:payments.activity.story.refundDispute', 'Dispute lost — {amount} returned to the customer', { amount }), at: row.times.started, tone: 'warn' }
           : row.refundSource === 'auto'
-            ? { text: t('studio:payments.activity.story.refundAuto', 'Refunded by itself after a free cancellation: {amount}', { amount }), at: row.times.started, tone: 'neutral' }
+            ? { text: t('studio:payments.activity.story.refundAuto', 'Refund of {amount} started by itself after a cancellation', { amount }), at: row.times.started, tone: 'neutral' }
             : row.refundSource === 'app'
               ? { text: t('studio:payments.activity.story.refundInApp', 'Refund of {amount} started from the app’s own refund', { amount }), at: row.times.started, tone: 'neutral' }
               : row.refundSource === 'member'
@@ -642,6 +647,7 @@ function NeedsLookCard({ services, locale, canManage, canRefund, onOpenSetup }: 
               returnTo.current?.focus();
             }}
             attemptId={refunding.id}
+            owed={refunding.flag?.code === 'refund-owed'}
             onRequested={(refund: PanelRefund) => {
               const amount = money(refund.amount, refund.currency, locale);
               toasts.push(

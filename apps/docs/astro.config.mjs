@@ -202,6 +202,7 @@ export default defineConfig({
                 { label: 'Visitors and Tracking', link: '/guides/privacy/visitor-counting/' },
                 { label: 'Legal notes on counting visits', link: '/guides/privacy/legal-notes/' },
                 { label: 'Legal texts', link: '/guides/legal-texts/' },
+                { label: 'Points to check', link: '/guides/points-to-check/' },
               ],
             },
             {

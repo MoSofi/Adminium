@@ -49,13 +49,28 @@ Some rows have no cells, and say why instead:
   were.
 
 **Languages** lists the server's languages: each in its own name, with its tag, its direction, its plural forms and
-how many packages take it. English is the source. Each other language has the **Show AI drafts to customers** switch
+how many packages take it. English is the language the packages are written in; an app's or an add-on's English words
+can be changed on its own page (see [English](#english)). Each other language has the **Show AI drafts to customers** switch
 (see [AI drafts](#ai-drafts)).
 
 Open a package to see its page: its languages, each with its counts and its **Room for edits** ("12 of 48 KB"),
 **Open**, and a ⋯ menu. For an app, an **Installs** card lists **Every install** (the words every business shares
 unless one has its own) and each install, with how many edits it has and **Copy to every install**. An app's
 **E-mails and texts** are counted there and edited where every e-mail and text is.
+
+### English
+
+If your business works in English, an app's or an add-on's English is yours to change like any other language. From
+Adminium 0.4.12 its page lists English first, "your wording wins": **Open** it, and each word shows what the package
+ships beside your own. **Reset** brings the shipped word back.
+
+- What you change is shown to people reading in English. The other languages keep their own words.
+- When an update changes an English word you changed, yours stays and is marked **English changed**.
+- English is never filled by AI and has no export: it is the text the other languages are translated from.
+- Adminium's own English and the legal kit's are not changed here.
+
+An app shows your words where it asks the server for them. An older app may ask only for other languages; its author
+can read [Words people changed](/guides/apps/building-a-side/#words-people-changed).
 
 ### Room for edits
 

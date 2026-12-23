@@ -10,7 +10,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -37,6 +37,7 @@ import { meetsMinimum } from '../../apps/catalog.js';
 import { roleIssues } from '../../apps/manifest-roles.js';
 import { sampleFileAsKept, SampleFileRefused, sampleModelRefusal } from '../../apps/sample-files.js';
 import { unbuiltInManifest } from '../../crud/unbuilt-rules.js';
+import { pointPlaceProblems } from '../../points/places.js';
 import { declaredLedgers, hostAdjustIssue, hostPostingIssue } from './ledger-parts.js';
 import { serverCodeSources } from '../build-shared.js';
 import { MANIFEST_FILE, MANIFEST_PARTS_DIR, SIDES, appPath, readAppFolder, sideEntry, type AppFolder, type AppProblem, type AppSide } from './read-app.js';
@@ -150,6 +151,15 @@ export async function checkAppWithFiles(root: string, key: string, opts: { versi
   for (const model of pendingModels.get(check.findings) ?? []) {
     const refusal = await sampleModelRefusal(model.path, model.bytes, model.file);
     if (refusal !== null) check.findings.push(error(model.where, `assets.${model.label}`, refusal));
+  }
+  // A point to check that names a word names one the app has: its words are files, read here.
+  const words = await pointPlaceProblems(check.manifest?.points, async (path) => {
+    const file = join(check.folder.dir, ...path.split('/'));
+    return existsSync(file) && lstatSync(file).isFile() ? readFileSync(file) : null;
+  });
+  for (const problem of words) {
+    const located = check.folder.origin === null ? null : locateIssue(check.folder.origin, problem.path);
+    check.findings.push(located === null ? error(appPath(key, MANIFEST_FILE), problem.path, problem.message) : error(appPath(key, MANIFEST_PARTS_DIR, located.file), located.path, problem.message));
   }
   return check;
 }

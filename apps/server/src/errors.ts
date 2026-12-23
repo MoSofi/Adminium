@@ -214,6 +214,8 @@ export class ConflictError extends AppError {
       | 'ROW_CHANGED'
       // The page a form was drawn from changed its settings since the form opened.
       | 'PAGE_CHANGED'
+      // A point to check has another revision than the one the person read; `details.rev` is the one now, null when it is gone.
+      | 'POINT_CHANGED'
       | 'UNIQUE_VIOLATION'
       | 'FK_VIOLATION'
       // The booking guard: the slot has no room for this row, or another

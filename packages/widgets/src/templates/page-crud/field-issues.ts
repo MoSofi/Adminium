@@ -38,6 +38,7 @@ export const FIELD_ISSUE_CODES = [
   'used-up',
   'plain-text',
   'not-found',
+  'cannot-open',
   'reserved',
   'mention-unknown',
   'too-many-mentions',
@@ -59,6 +60,8 @@ export interface FieldIssue {
   code: string;
   /** The bound a message needs: "Use at most {n} characters", "{min} or more". */
   n?: number | undefined;
+  /** Why, where the code alone does not say it: `cannot-open` with `second-factor`. */
+  reason?: string | undefined;
 }
 
 type Translate = (key: string, fallback: string, args?: Record<string, unknown>) => string;
@@ -114,6 +117,11 @@ export function fieldIssueMessage(t: Translate, issue: FieldIssue): string {
       return t('ui:formDialog.issue.plainText', 'Use letters, spaces and ordinary punctuation only: no web or email address.');
     case 'not-found':
       return t('ui:formDialog.issue.notFound', 'This is no longer there. Choose another.');
+    // A person who could not open what this record would list them on. What their account lacks is said only when the server did.
+    case 'cannot-open':
+      return issue.reason === 'second-factor'
+        ? t('ui:formDialog.issue.cannotOpenSecondFactor', 'This person has not set up their second factor, and their role opens nothing without it. Ask them to set it up under Password & sessions, then save again.')
+        : t('ui:formDialog.issue.cannotOpen', 'This person cannot open these records yet. They need a role that opens them and, if that role asks for one, a second factor set up on their account.');
     // Somebody named after an @ who does not sign in here (removed since, or typed by hand).
     case 'mention-unknown':
       return t('ui:formDialog.issue.mentionUnknown', 'Somebody mentioned here is not a person who signs in. Type @ and choose them from the list.');
@@ -173,9 +181,9 @@ export function fieldMessagesOf(t: Translate, reason: unknown): Record<string, s
   const out: Record<string, string> = {};
   for (const [column, issue] of Object.entries(issues as Record<string, unknown>)) {
     if (typeof issue !== 'object' || issue === null) continue;
-    const { code, n } = issue as { code?: unknown; n?: unknown };
+    const { code, n, reason: why } = issue as { code?: unknown; n?: unknown; reason?: unknown };
     if (typeof code !== 'string') continue;
-    out[column] = fieldIssueMessage(t, { code, ...(typeof n === 'number' ? { n } : {}) });
+    out[column] = fieldIssueMessage(t, { code, ...(typeof n === 'number' ? { n } : {}), ...(typeof why === 'string' ? { reason: why } : {}) });
   }
   return Object.keys(out).length === 0 ? null : out;
 }

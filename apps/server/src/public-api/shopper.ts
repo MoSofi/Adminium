@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
  * A SHOPPER'S LIST — what a list anyone reads (a catalogue entry a manifest
- * declares) lets a visitor ask, on top of what the entry shows.
+ * declares) lets a visitor ask, on top of what the entry shows. The same
+ * words on a member's list (`level: "verified"` with `claimedBy`,
+ * `visibleWith` or `holds`) let a signed-in person ask them of the rows they
+ * may read: the route ANDs what they ask with their claim, their parent's
+ * rows and what they hold, in the one statement, the count's included. Only
+ * the filter through another list stays a shopper's.
  *
  *  - FILTERS: each column with its own operators (`eq`, `in`, `gte`, `lte`,
  *    `gt`, `lt`, as the entry names them), all of them ANDed: no `or`, no

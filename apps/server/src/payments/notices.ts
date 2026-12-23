@@ -27,7 +27,7 @@
  *   - `payments.card-testing` declines from many addresses paused the payments apps start;
  *   - `payments.auto-refund`  a free cancellation's money went back by itself (`refundOn`).
  */
-import { paymentSettingsRepo, permissionsRepo, rolesRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { paymentSettingsRepo, permissionsRepo, rolesRepo, usersRepo, type MetaDb, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import { translatorFor } from '../i18n/server-i18n.js';
@@ -42,7 +42,13 @@ export interface NoticeWords {
   title: { key: string; fallback: string };
   body: { key: string; fallback: string };
   values: Record<string, string>;
+  /** What the payment service said of it, in its own words: quoted after the body. */
+  said?: string | null;
 }
+
+/** How much of a service's own words a notice quotes. */
+const SAID_MAX = 300;
+const SERVICE_SAID = { key: 'serviceSaid', fallback: 'The payment service said: “{said}”' };
 
 /**
  * Everyone who may manage payments: each role granting `payments.manage`, and every Super Admin. `owners` narrows it
@@ -104,15 +110,58 @@ export function noticeDay(at: number, locale: string): string {
   }
 }
 
+/** The words for a payment marked "Refund owed": how much, and for what. */
+export function owedWords(attempt: Pick<PaymentAttempt, 'mode' | 'takenCurrency' | 'currency' | 'payableLabel'>, amount: string, locale: string, said: string | null = null): NoticeWords {
+  if (attempt.mode !== 'live') return testOwedWords(attempt.payableLabel, noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale), said);
+  return {
+    title: { key: 'memberships.refundOwedTitle', fallback: 'A refund is owed' },
+    body: { key: 'look.refundOwed', fallback: '{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.' },
+    values: { amount: noticeMoney(amount, attempt.takenCurrency ?? attempt.currency, locale), label: attempt.payableLabel },
+    said,
+  };
+}
+
+/** A test payment's refund that was not made: told as a test, for no money is owed to anybody. */
+export function testOwedWords(label: string, amount: string, said: string | null = null): NoticeWords {
+  return {
+    title: { key: 'look.titleTest', fallback: 'A test payment needs a look' },
+    body: { key: 'look.refundOwedTest', fallback: 'The refund of {amount} for {label} was not made. It is a test payment: no money is owed.' },
+    values: { amount, label },
+    said,
+  };
+}
+
+/** What the watch tells of a payment marked "Refund owed" under. */
+export const owedAbout = (attemptId: string): string => `look:${attemptId}:REFUND_OWED`;
+
+/** Takes the watch's name for a mark. False where a mark set then was told of since. */
+async function firstOfMark(docs: ReturnType<typeof paymentSettingsRepo>, mark: { attemptId: string; at: number }, at: number): Promise<boolean> {
+  const name = `${NOTICE_CLAIM_PREFIX}${owedAbout(mark.attemptId)}`;
+  if (await docs.claim(name, claimSchema, { at }, at)) return true;
+  const told = await docs.get(name, claimSchema);
+  if (told !== null && told.at >= mark.at) return false;
+  await docs.set(name, claimSchema, { at }, at);
+  return true;
+}
+
+/** When the payment managers were last told that a refund of this payment is owed; null for never. */
+export async function owedToldAt(meta: MetaDb, attemptId: string): Promise<number | null> {
+  return (await paymentSettingsRepo(meta).get(`${NOTICE_CLAIM_PREFIX}${owedAbout(attemptId)}`, claimSchema))?.at ?? null;
+}
+
 /**
  * Tells every payment manager once about `about`. `words` is built per
  * reader (amounts and days are in their language). Best effort: a notice
  * that cannot be written never undoes what it reports. Returns how many were
  * told (0 when it was told before).
+ *
+ * `mark`: the notice is of a payment marked "Refund owed" at that moment. The
+ * watch tells of such a mark too, under a name of its own: whoever finds it
+ * first tells it, and the other says nothing.
  */
 export async function tellPaymentManagers(
   deps: NoticeDeps,
-  notice: { kind: NoticeKind | 'payments.money-redirect'; about: string; urgent?: boolean; actionUrl?: string; actorLabel?: string | null; actorId?: string | null; audience?: 'all' | 'owners' | 'others'; words: (locale: string) => NoticeWords },
+  notice: { kind: NoticeKind | 'payments.money-redirect'; about: string; urgent?: boolean; actionUrl?: string; actorLabel?: string | null; actorId?: string | null; audience?: 'all' | 'owners' | 'others'; mark?: { attemptId: string; at: number } | undefined; words: (locale: string) => NoticeWords },
 ): Promise<number> {
   const at = (deps.now ?? Date.now)();
   const docs = paymentSettingsRepo(deps.meta);
@@ -127,6 +176,7 @@ export async function tellPaymentManagers(
   if (managers.length === 0) return 0;
   try {
     if (!(await docs.claim(claimName, claimSchema, { at }, at))) return 0;
+    if (notice.mark !== undefined && !(await firstOfMark(docs, notice.mark, at))) return 0;
   } catch {
     return 0;
   }
@@ -137,10 +187,10 @@ export async function tellPaymentManagers(
       const locale = String(i18n.language || 'en-US');
       const words = notice.words(locale);
       // i18n-dynamic-key: each notice names its own words under `payments:notice.`, with the English beside them (a test holds the two together).
-      const say = (part: { key: string; fallback: string }) => i18n.t(`payments:notice.${part.key}`, { defaultValue: part.fallback, ...words.values });
+      const say = (part: { key: string; fallback: string }) => i18n.t(`payments:notice.${part.key}`, { defaultValue: part.fallback, ...words.values, said: words.said?.slice(0, SAID_MAX) ?? '' });
       await notify(
         deps.meta,
-        { userId, kind: notice.kind, ...(notice.actorLabel == null ? {} : { actorLabel: notice.actorLabel }), ...(notice.actorId == null ? {} : { actorId: notice.actorId }), title: say(words.title), body: say(words.body), actionUrl: notice.actionUrl ?? '/studio/payments' },
+        { userId, kind: notice.kind, ...(notice.actorLabel == null ? {} : { actorLabel: notice.actorLabel }), ...(notice.actorId == null ? {} : { actorId: notice.actorId }), title: say(words.title), body: words.said == null || words.said === '' ? say(words.body) : `${say(words.body)} ${say(SERVICE_SAID)}`, actionUrl: notice.actionUrl ?? '/studio/payments' },
         { urgent: notice.urgent === true, at, ...(deps.hub === undefined ? {} : { hub: deps.hub }) },
       );
       told += 1;
@@ -149,7 +199,7 @@ export async function tellPaymentManagers(
     }
   }
   // Told to nobody: let the claim go, so the next run tries again.
-  if (told === 0) await docs.remove(claimName).catch(() => undefined);
+  if (told === 0) for (const name of [claimName, ...(notice.mark === undefined ? [] : [`${NOTICE_CLAIM_PREFIX}${owedAbout(notice.mark.attemptId)}`])]) await docs.remove(name).catch(() => undefined);
   return told;
 }
 

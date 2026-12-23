@@ -82,6 +82,8 @@ describe('adminium new <name>', () => {
     const env = readDotEnv(root);
     expect(env?.ADMINIUM_SECRET).toMatch(/^[0-9a-f]{64}$/);
     expect(env?.DATABASE_URL).toBe('');
+    // The apps' own customer sides are served from the first start, not only under `dev`.
+    expect(env?.ADMINIUM_PUBLIC_API_ORIGINS).toBe('self');
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
     expect(pkg.dependencies['@adminiumjs/adminium']).toBe(APP_VERSION);
     expect(readFileSync(join(root, 'Dockerfile'), 'utf8')).toContain(`adminium:${APP_VERSION}`);
@@ -221,6 +223,8 @@ describe('adminium new, in the current folder', () => {
     deps.openRuntime = vi.fn(openRuntime);
     await expect(runCli(['new', '--yes', '--no-install', '--no-git'], { io, deps })).resolves.toBe(0);
     expect(readDotEnv(dir)?.ADMINIUM_SECRET).toBe(TEST_SECRET);
+    // An instance that ran without the public API keeps running without it.
+    expect(readDotEnv(dir)).not.toHaveProperty('ADMINIUM_PUBLIC_API_ORIGINS');
     expect(io.stdout()).toContain('Wrote 0 page and schema file(s) from the instance.');
   });
 });

@@ -14,7 +14,12 @@
  *    changed that column before: theirs stays theirs ({@link rehashSampleRow});
  *  - a row it made of sample rows alone is entered in the list as one more; a
  *    row that names anybody real — by a link, or only by the address or the
- *    name written in it — is real, and keeps what it names.
+ *    name written in it — is real, and keeps what it names. What
+ *    follows from a rehearsal's row (a strike for a rehearsed booking) is the
+ *    rehearsal's, though both name the person it was rehearsed for.
+ *
+ * What a person rehearsing does next to the rows their rehearsal made is no
+ * change of the owner's either.
  *
  * What is not heard stays as it was: the row reads as changed, or as a record
  * of the owner's, and is kept. A failure here loses nothing.
@@ -28,12 +33,14 @@ import { sql, type Kysely } from 'kysely';
 import type { SourceDatabase } from '../connections/manager.js';
 import { isUniqueViolation } from '../crud/decided-columns.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
-import type { PostedOutcome } from '../crud/ledger-write.js';
+import { RECEIPT_LINK, type PostedOutcome } from '../crud/ledger-write.js';
 import type { Row } from '../crud/mask.js';
 import { fetchByPk } from '../crud/records.js';
 import type { EffectWritten } from '../crud/states.js';
 import type { WriteContext, WriteOrigin } from '../crud/write-context.js';
 import { defaultSchemaOf, recordIsTable } from '../installs/table-id.js';
+import { noteRehearsalRow, rehearsalNoteOf, rehearsalRowOwner, renewRehearsalRow, type RehearsalNote } from '../payments/rehearsal-state.js';
+import { storedTableRef, tableRefIndex } from './table-ref.js';
 
 /** The ledger's `table_ref` width. */
 export const REF_WIDTH = 64;
@@ -282,6 +289,32 @@ export function sampleKeyOf(table: ResolvedTable, row: Row): string | null {
 }
 
 /**
+ * Adminium's own writes, per connection: how many are being entered in a list
+ * right now, and when the last one was. A row is in its table a moment before
+ * it is in the list — longer on a busy machine — and a removal that looks in
+ * between would take it for the owner's: it waits for quiet first.
+ */
+const AT_WORK = new Map<string, { entering: number; last: number }>();
+
+async function entering<T>(connectionId: string, run: () => Promise<T>): Promise<T> {
+  const work = AT_WORK.get(connectionId) ?? { entering: 0, last: 0 };
+  AT_WORK.set(connectionId, work);
+  work.entering += 1;
+  try {
+    return await run();
+  } finally {
+    work.entering -= 1;
+    work.last = Date.now();
+  }
+}
+
+/** Whether Adminium wrote, or is entering, a row of its own on this connection within the last `ms`. */
+export function writingWithin(connectionId: string, ms: number): boolean {
+  const work = AT_WORK.get(connectionId);
+  return work !== undefined && (work.entering > 0 || Date.now() - work.last < ms);
+}
+
+/**
  * A row a rule made from a sample row, entered in each list that names that
  * sample row, as a sample row of its own: "Remove sample data" then takes it
  * with the rest (the follow-up a sample job's sign-off booked), and the
@@ -298,7 +331,10 @@ export async function listRuleMadeRow(
   lists: readonly SampleList[],
   at: number,
 ): Promise<number> {
-  if (lists.length === 0) return 0;
+  return lists.length === 0 ? 0 : await entering(target.connectionId, () => enterRow(meta, target, pk, lists, at));
+}
+
+async function enterRow(meta: MetaDb, target: Parameters<typeof listRuleMadeRow>[1], pk: Row, lists: readonly SampleList[], at: number): Promise<number> {
   const db = asDb(target.db);
   const row = await fetchByPk(db, target.table, pk);
   if (row === undefined) return 0;
@@ -335,9 +371,131 @@ export async function listRuleMadeRow(
   return listed;
 }
 
+/** A row another was made out of. */
+export interface MadeFrom {
+  table: ResolvedTable;
+  pk: Row;
+}
+
+/**
+ * {@link listRuleMadeRow} for a row Adminium made: it is entered, and it is
+ * the rehearsal of whoever rehearsed the rows it comes of — those it links to,
+ * and `from`, which it may not name — however long ago that was: a class
+ * booked in a rehearsal is missed on the day it is held. Its mail then goes to
+ * them, marked TEST, and to nobody the row names. Entered and noted before
+ * anybody hears of the row, or its mail is sent as a real one.
+ *
+ * Only a sample row's note counts (a real row may have the key of one removed
+ * since), so a real row's fee is never taken for a rehearsal's. A row two
+ * people's rehearsals have a part in is neither's, and mails nobody.
+ */
+export async function listMadeRow(
+  meta: MetaDb,
+  target: { connectionId: string; db: Kysely<SourceDatabase>; dialect: string; view: SnapshotView; table: ResolvedTable },
+  pk: Row,
+  lists: readonly SampleList[],
+  at: number,
+  from: readonly MadeFrom[] = [],
+): Promise<number> {
+  const listed = await listRuleMadeRow(meta, target, pk, lists, at);
+  if (listed === 0) return 0;
+  const row = await fetchByPk(asDb(target.db), target.table, pk);
+  const parents = new Map<string, MadeFrom>();
+  const add = (parent: MadeFrom): void => void parents.set(`${parent.table.id}\u0000${canonicalJson(parent.pk)}`, parent);
+  for (const parent of from) add(parent);
+  for (const column of target.table.table.columns) {
+    const to = row === undefined || row[column.name] == null ? null : linkOf(column);
+    if (to === null) continue;
+    try {
+      const table = target.view.table(to.table);
+      if (table.primaryKey.length === 1 && table.primaryKey[0] === to.key) add({ table, pk: { [to.key]: row![column.name] } });
+    } catch {
+      // A table the snapshot does not hold: it has no sample rows to be one of.
+    }
+  }
+  const notes: { note: RehearsalNote; name: readonly [string, string] }[] = [];
+  for (const { table, pk: key } of parents.values()) {
+    if (table.id === target.table.id && canonicalJson(key) === canonicalJson(pk)) continue;
+    const note = await rehearsalNoteOf(meta, target.connectionId, table.id, key);
+    if (note === null || (await sampleListsNaming(meta, target.db, target.connectionId, table, key)).length === 0) continue;
+    notes.push({ note, name: [table.id, String(key[table.primaryKey[0]!])] });
+  }
+  const whose = new Set(notes.map(({ note }) => note.userId));
+  if (whose.size !== 1) return listed;
+  // Of rows somebody typed, which may be real ones: kept with them, and gone with them (`sample-by-hand.ts`).
+  const doors = notes.every(({ note }) => note.made === 'door');
+  await noteRehearsalRow(meta, target.connectionId, target.table.id, pk, notes[0]!.note.userId, Date.now(), doors ? 'door' : 'staff', doors ? [] : notes.map(({ name }) => name));
+  return listed;
+}
+
+/** The table and column a column's value names: a link, or one an add-on declared. */
+function linkOf(column: ResolvedTable['table']['columns'][number]): { table: string; key: string } | null {
+  if (column.references !== null) return { table: column.references.tableId, key: column.references.column };
+  const soft = (column as { addOnLink?: { tableId?: string | null; key?: string | null } }).addOnLink;
+  return typeof soft?.tableId === 'string' && typeof soft.key === 'string' ? { table: soft.tableId, key: soft.key } : null;
+}
+
+/**
+ * A row that is real from now on (a turn on a waiting list, once taken in a
+ * rehearsal, taken again for real): out of every list it was entered in. A
+ * row the sample itself brought is named by its label, and stays on its list.
+ */
+export async function unlistRow(meta: MetaDb, target: { connectionId: string; db: Kysely<SourceDatabase>; table: ResolvedTable }, pk: Row): Promise<void> {
+  const db = asDb(target.db);
+  for (const { ledger, seq } of await ledgersListing(meta, db, target.connectionId, target.table, pk)) {
+    await db.deleteFrom(ledger as never).where('seq' as never, '=', seq as never).where('label' as never, 'is', null as never).execute();
+  }
+}
+
+/** Whether a table holds a ledger's receipts: a source and a line, each by the table's stored name and the row's key. */
+export function isReceipts(table: ResolvedTable): boolean {
+  const named = (name: string) => table.table.columns.find((column) => column.name === name);
+  return named('source_table')?.tableRef === true && named('line_table')?.tableRef === true && named('source_row') !== undefined && named('source_line') !== undefined;
+}
+
+/**
+ * What an add-on's ledger wrote for a row before the row was entered as
+ * sample data (a rehearsal's booking, listed once its write was done): the
+ * receipts that name it, and the rows written on them, entered in the same
+ * lists. Left out, a receipt would read as a record that uses the row and
+ * keep it. Later postings are heard as they are written ({@link sampleWritesOf}).
+ */
+export async function listReceiptsOf(meta: MetaDb, target: { connectionId: string; db: Kysely<SourceDatabase>; dialect: string; table: ResolvedTable }, view: SnapshotView, pk: Row, lists: readonly SampleList[], at: number): Promise<void> {
+  if (target.table.primaryKey.length !== 1) return;
+  const receipts = view.model.tables.flatMap((model) => {
+    const table = model.system || model.excluded === true ? null : view.table(model.id);
+    return table !== null && table.primaryKey.length === 1 && isReceipts(table) ? [table] : [];
+  });
+  if (receipts.length === 0) return;
+  const stored = storedTableRef(await tableRefIndex(meta, target.connectionId, view.model), target.table.id);
+  const key = String(pk[target.table.primaryKey[0]!]);
+  const db = asDb(target.db);
+  for (const table of receipts) {
+    const receiptKey = table.primaryKey[0]!;
+    const found = (await db
+      .selectFrom(table.id as never)
+      .select(receiptKey as never)
+      .where((eb) => eb.or([eb.and([eb('source_table' as never, '=', stored as never), eb('source_row' as never, '=', key as never)]), eb.and([eb('line_table' as never, '=', stored as never), eb('source_line' as never, '=', key as never)])]))
+      .orderBy(receiptKey as never)
+      .execute()) as Row[];
+    if (found.length === 0) continue;
+    const from = [{ table: target.table, pk }];
+    for (const receipt of found) await listMadeRow(meta, { ...target, view, table }, { [receiptKey]: receipt[receiptKey] }, lists, at, from);
+    const ids = found.map((receipt) => receipt[receiptKey]);
+    for (const model of view.model.tables) {
+      const link = model.system || model.excluded === true ? undefined : model.columns.find((column) => column.name === RECEIPT_LINK && column.references?.tableId === table.id);
+      if (link === undefined) continue;
+      const written = view.table(model.id);
+      const rows = (await db.selectFrom(written.id as never).select(written.primaryKey as never).where(link.name as never, 'in', ids as never).execute()) as Row[];
+      for (const row of rows) await listMadeRow(meta, { ...target, view, table: written }, keyOf(written, row), lists, at, from);
+    }
+  }
+}
+
 /** A row as a write found it and as it left it. */
 export interface RowImages {
-  before: Row;
+  /** Null: the write read no row first (nothing on the table is worked out from it), and moved the columns it set. */
+  before: Row | null;
   after: Row;
   /**
    * The columns the write itself set. A job reads its rows, then writes them one by one: what a person changed in
@@ -355,19 +513,19 @@ export interface RowImages {
  *
  * With the write's `images`, only the columns it moved are recorded, and only
  * where the list still knew the value it moved: a column a person had changed
- * before stays changed by them.
+ * before stays changed by them. Whether the row is on a list.
  */
 export async function rehashSampleRow(
   meta: MetaDb,
   target: { connectionId: string; db: Kysely<SourceDatabase>; dialect: string; table: ResolvedTable },
   pk: Row,
   images?: RowImages,
-): Promise<void> {
+): Promise<boolean> {
   const db = asDb(target.db);
   const listed = await ledgersListing(meta, db, target.connectionId, target.table, pk);
-  if (listed.length === 0) return;
+  if (listed.length === 0) return false;
   const now = images?.after ?? (await fetchByPk(db, target.table, pk));
-  if (now === undefined) return;
+  if (now === undefined) return true;
   for (const entry of listed) {
     const recorded = JSON.parse(entry.colHashes) as Record<string, string>;
     const recordedAsDays = Object.prototype.hasOwnProperty.call(recorded, LEDGER_DATES_AS_DAYS);
@@ -376,10 +534,12 @@ export async function rehashSampleRow(
     let hashes = after.colHashes;
     let whole = true;
     if (images !== undefined) {
-      const before = read(images.before).colHashes;
+      const before = images.before === null ? null : read(images.before).colHashes;
+      const moved = (column: string, hash: string): boolean =>
+        before === null ? images.set?.has(column) === true : images.set?.has(column) !== false && before[column] !== hash && (recorded[column] === undefined || recorded[column] === before[column]);
       hashes = { ...recorded };
       delete hashes[LEDGER_DATES_AS_DAYS];
-      for (const [column, hash] of Object.entries(after.colHashes)) if (images.set?.has(column) !== false && before[column] !== hash && (recorded[column] === undefined || recorded[column] === before[column])) hashes[column] = hash;
+      for (const [column, hash] of Object.entries(after.colHashes)) if (moved(column, hash)) hashes[column] = hash;
       whole = Object.entries(after.colHashes).every(([column, hash]) => hashes[column] === hash);
     }
     await db
@@ -389,6 +549,7 @@ export async function rehashSampleRow(
       .where('seq' as never, '=', entry.seq as never)
       .execute();
   }
+  return true;
 }
 
 /** What one write did, once it has committed: told by the write service (`WriteServiceOptions.samples`). */
@@ -397,7 +558,7 @@ export interface SampleWrite {
   view: SnapshotView;
   db: Kysely<SourceDatabase>;
   dialect: Dialect;
-  context: Pick<WriteContext, 'origin' | 'actor'>;
+  context: Pick<WriteContext, 'origin' | 'actor' | 'rehearsedBy'>;
   created?: readonly { table: ResolvedTable; row: Row }[] | undefined;
   changed?: readonly { table: ResolvedTable; pk: Row; before: Row | null; after: Row | null; set: ReadonlySet<string> }[] | undefined;
   /** The rows of other tables the write's own moves moved. */
@@ -416,33 +577,47 @@ export function sampleWritesOf(meta: MetaDb): { written(write: SampleWrite): Pro
       // Rows brought in, a sample's own among them: whoever brings them keeps the list (`sample-data.ts`).
       if (write.context.origin === 'import') return;
       const own = OWN.has(write.context.origin);
-      const changed = [
-        ...(own ? (write.changed ?? []) : []),
-        // A row a move moved, or a ledger wrote, was moved by nobody's hand, whoever made the write.
-        ...(write.effects ?? []).map((effect) => ({ set: undefined, table: write.view.table(effect.table), pk: effect.pk, before: effect.before as Row | null, after: effect.after })),
-        ...(write.postings ?? []).flatMap((posting) => posting.written.filter((row) => row.before !== null).map((row) => ({ set: undefined, table: row.table, pk: keyOf(row.table, row.row), before: row.before, after: row.row as Row | null }))),
-      ];
-      // A rule's rows are entered by the row its run came from (`automations/sample-rows.ts`), a membership's by its mode.
-      const created = write.context.origin === 'automation' && write.context.actor?.kind === 'system' ? (write.created ?? []) : [];
-      const posted = (write.postings ?? []).filter((posting) => posting.record !== undefined && ((posting.receipts ?? []).length > 0 || posting.written.some((row) => row.before === null)));
-      if (changed.length === 0 && created.length === 0 && posted.length === 0) return;
-      const records = await appTablesRepo(meta).forConnection(write.connectionId);
-      if (!records.some((record) => record.role === 'sample-ledger' && record.state === 'created')) return;
-      const at = (table: ResolvedTable) => ({ connectionId: write.connectionId, db: write.db, dialect: write.dialect, table });
-      for (const { table, pk, before, after, set } of changed) if (before !== null && after !== null) await rehashSampleRow(meta, at(table), pk, { before, after, set });
-      for (const { table, row } of created) {
-        const lists = await listsOfParents(meta, write, table, row);
-        if (lists.length > 0) await listRuleMadeRow(meta, at(table), keyOf(table, row), lists, Date.now());
-      }
-      // What a sample row's own save handed to a ledger is the sample's: the receipt names that row and nothing else.
-      for (const posting of posted) {
-        const lists = await sampleListsNaming(meta, write.db, write.connectionId, posting.record!.table, posting.record!.pk);
-        if (lists.length === 0) continue;
-        for (const { table, pk } of posting.receipts ?? []) await listRuleMadeRow(meta, at(table), pk, lists, Date.now());
-        for (const { table, row, before } of posting.written) if (before === null) await listRuleMadeRow(meta, at(table), keyOf(table, row), lists, Date.now());
-      }
+      await (own ? entering(write.connectionId, () => heard(write, own)) : heard(write, own));
     },
   };
+
+  async function heard(write: SampleWrite, own: boolean): Promise<void> {
+    const by = write.context.rehearsedBy;
+    // A rehearsal goes on with the rows it made (a class booked, then cancelled): no change of the owner's.
+    const theirs: NonNullable<SampleWrite['changed']>[number][] = [];
+    if (!own && by !== undefined) for (const one of write.changed ?? []) if ((await rehearsalRowOwner(meta, write.connectionId, one.table.id, one.pk)) === by) theirs.push(one);
+    const changed = [
+      ...(own ? (write.changed ?? []).filter((one) => one.before !== null) : []),
+      // A row a move moved, or a ledger wrote, was moved by nobody's hand, whoever made the write.
+      ...(write.effects ?? []).map((effect) => ({ set: undefined, table: write.view.table(effect.table), pk: effect.pk, before: effect.before as Row | null, after: effect.after })),
+      ...(write.postings ?? []).flatMap((posting) => posting.written.filter((row) => row.before !== null).map((row) => ({ set: undefined, table: row.table, pk: keyOf(row.table, row.row), before: row.before, after: row.row as Row | null }))),
+    ];
+    // A rule's rows are entered by the row its run came from (`automations/sample-rows.ts`), a membership's by its mode.
+    const created = write.context.origin === 'automation' && write.context.actor?.kind === 'system' ? (write.created ?? []) : [];
+    const posted = (write.postings ?? []).filter((posting) => posting.record !== undefined && ((posting.receipts ?? []).length > 0 || posting.written.some((row) => row.before === null)));
+    if (changed.length === 0 && theirs.length === 0 && created.length === 0 && posted.length === 0) return;
+    const records = await appTablesRepo(meta).forConnection(write.connectionId);
+    if (!records.some((record) => record.role === 'sample-ledger' && record.state === 'created')) return;
+    const at = (table: ResolvedTable) => ({ connectionId: write.connectionId, db: write.db, dialect: write.dialect, view: write.view, table });
+    for (const { table, pk, before, after, set } of changed) {
+      if (before === null || after === null || !(await rehashSampleRow(meta, at(table), pk, { before, after, set }))) continue;
+      // Moved on by Adminium, days later as it may be: what is said of it is still the rehearsal's.
+      await renewRehearsalRow(meta, write.connectionId, table.id, pk);
+    }
+    for (const { table, pk, before, after, set } of theirs) if (after !== null) await rehashSampleRow(meta, at(table), pk, { before, after, set });
+    for (const { table, row } of created) {
+      const lists = await listsOfParents(meta, write, table, row);
+      if (lists.length > 0) await listMadeRow(meta, at(table), keyOf(table, row), lists, Date.now());
+    }
+    // What a sample row's own save handed to a ledger is the sample's: the receipt names that row and nothing else.
+    for (const posting of posted) {
+      const lists = await sampleListsNaming(meta, write.db, write.connectionId, posting.record!.table, posting.record!.pk);
+      if (lists.length === 0) continue;
+      const from = [{ table: posting.record!.table, pk: posting.record!.pk }];
+      for (const { table, pk } of posting.receipts ?? []) await listMadeRow(meta, at(table), pk, lists, Date.now(), from);
+      for (const { table, row, before } of posting.written) if (before === null) await listMadeRow(meta, at(table), keyOf(table, row), lists, Date.now(), from);
+    }
+  }
 }
 
 const keyOf = (table: ResolvedTable, row: Row): Row => Object.fromEntries(table.primaryKey.map((column) => [column, row[column]]));
@@ -463,7 +638,10 @@ async function listsOfParents(meta: MetaDb, write: MadeAt, table: ResolvedTable,
 /**
  * Whether everything a row made by Adminium says is of the sample: the lists
  * of the rows it links to, or null when it is real. One real record among its
- * links — a member's booking of a sample class — and it is real. So it is when
+ * links — a member's booking of a sample class — and it is real, unless a
+ * sample row it links to was listed naming that same record: the strike for a
+ * rehearsed booking is the rehearsal's too, though it names who it was
+ * rehearsed for. It is real as well when
  * an address, a phone number or a name written in it is not one a sample row
  * holds: a letter about a sample class to a guest known by address alone.
  * Whatever cannot be told is real, and stays. `about`: the sample row a rule
@@ -472,16 +650,12 @@ async function listsOfParents(meta: MetaDb, write: MadeAt, table: ResolvedTable,
 export async function saysSample(meta: MetaDb, write: MadeAt, table: ResolvedTable, row: Row, about?: Row): Promise<SampleList[] | null> {
   const out = new Map<string, SampleList>();
   const linked: Row[] = about === undefined ? [] : [about];
+  const samples: { table: ResolvedTable; row: Row }[] = [];
+  const real: { table: ResolvedTable; key: string; value: unknown }[] = [];
   for (const column of table.table.columns) {
     const value = row[column.name];
     if (value === null || value === undefined) continue;
-    const soft = (column as { addOnLink?: { tableId?: string | null; key?: string | null } }).addOnLink;
-    const to =
-      column.references !== null
-        ? { table: column.references.tableId, key: column.references.column }
-        : typeof soft?.tableId === 'string' && typeof soft.key === 'string'
-          ? { table: soft.tableId, key: soft.key }
-          : null;
+    const to = linkOf(column);
     if (to === null || (to.table === table.id && table.primaryKey.length === 1 && String(row[table.primaryKey[0]!]) === String(value))) continue;
     let parent: ResolvedTable;
     try {
@@ -491,9 +665,19 @@ export async function saysSample(meta: MetaDb, write: MadeAt, table: ResolvedTab
     }
     if (parent.primaryKey.length !== 1 || parent.primaryKey[0] !== to.key) return null;
     const lists = await sampleListsNaming(meta, write.db, write.connectionId, parent, { [to.key]: value });
-    if (lists.length === 0) return null;
+    if (lists.length === 0) {
+      real.push({ table: parent, key: to.key, value });
+      continue;
+    }
     for (const list of lists) out.set(list.ledger, list);
     const found = await fetchByPk(asDb(write.db), parent, { [to.key]: value });
+    if (found === undefined) continue;
+    linked.push(found);
+    samples.push({ table: parent, row: found });
+  }
+  for (const one of real) {
+    if (!(await listedNaming(meta, write, samples, one))) return null;
+    const found = await fetchByPk(asDb(write.db), one.table, { [one.key]: one.value });
     if (found !== undefined) linked.push(found);
   }
   const said = personalWords(table, row);
@@ -501,6 +685,20 @@ export async function saysSample(meta: MetaDb, write: MadeAt, table: ResolvedTab
   const held = new Set(linked.flatMap((one) => Object.values(one).flatMap((value) => (typeof value === 'string' ? [spelled(value), ...addressesIn(value)] : []))));
   for (const word of said) if (!held.has(word) && !(await onlySampleRowsHold(meta, write, word, { table: table.id, key: sampleKeyOf(table, row) }))) return null;
   return [...out.values()];
+}
+
+/** Whether one of these sample rows was entered in its list naming a real record, and names it still: a rehearsal's row, never one somebody pointed at it since. */
+async function listedNaming(meta: MetaDb, write: MadeAt, samples: readonly { table: ResolvedTable; row: Row }[], real: { table: ResolvedTable; key: string; value: unknown }): Promise<boolean> {
+  for (const { table, row } of samples) {
+    const naming = table.table.columns.filter((column) => column.references?.tableId === real.table.id && column.references.column === real.key && row[column.name] != null && String(row[column.name]) === String(real.value));
+    if (naming.length === 0) continue;
+    const { colHashes } = hashRow(row, table);
+    for (const entry of await ledgersListing(meta, asDb(write.db), write.connectionId, table, keyOf(table, row))) {
+      const recorded = JSON.parse(entry.colHashes) as Record<string, string>;
+      if (naming.some((column) => recorded[column.name] === colHashes[column.name])) return true;
+    }
+  }
+  return false;
 }
 
 const spelled = (value: string): string => value.trim().toLowerCase();

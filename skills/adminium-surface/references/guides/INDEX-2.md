@@ -4,10 +4,17 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/counting-visits--buttons-and-links-on-a-site-measure.md` | Buttons and links on a site: measure | 1551 |
+| `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 502 |
+| `references/guides/public-pictures--overview.md` | Pictures on public pages | 526 |
+| `references/guides/public-pictures--declaring-them.md` | Declaring them | 2279 |
+| `references/guides/public-pictures--what-a-page-puts-in-img-src.md` | What a page puts in `<img src>` | 1475 |
+| `references/guides/public-pictures--when-a-picture-is-served.md` | When a picture is served | 1448 |
 | `references/guides/public-pictures--cleaned-once-and-kept.md` | Cleaned once, and kept | 1547 |
 | `references/guides/public-pictures--caching.md` | Caching | 1121 |
 | `references/guides/public-pictures--sizes-and-types.md` | Sizes and types | 1200 |
-| `references/guides/public-pictures--rate-limits.md` | Rate limits | 658 |
+| `references/guides/public-pictures--pictures-only-members-see.md` | Pictures only members see | 3181 |
+| `references/guides/public-pictures--rate-limits.md` | Rate limits | 778 |
 | `references/guides/public-pictures--upgrading.md` | Upgrading | 272 |
 | `references/guides/public-assets--overview.md` | Models, fonts and SVG pieces on public pages | 797 |
 | `references/guides/public-assets--the-kinds.md` | The kinds | 2312 |

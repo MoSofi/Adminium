@@ -8,6 +8,7 @@ that a route exists and what it answers.
 
 | Method | Path | What | Answers |
 |---|---|---|---|
+| `POST` | `/api/v1/public/memberships/change` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/join` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `POST` | `/api/v1/public/memberships/manage` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/memberships/mine` |  | 200, 400, 401, 403, 404, 409, 429, 503 |
@@ -24,6 +25,7 @@ that a route exists and what it answers.
 | `GET` | `/api/v1/public/payments/available` |  | 200, 401, 429, 503 |
 | `POST` | `/api/v1/public/payments/start` |  | 200, 401, 403, 404, 409, 429, 503 |
 | `GET` | `/api/v1/public/payments/state` |  | 200, 401, 404, 429, 503 |
+| `POST` | `/api/v1/public/picture-links/{ref}` |  | 200, 400, 401, 403, 404, 429, 503 |
 | `GET` | `/api/v1/public/pictures/{keyId}/{ref}/{rowId}/{column}/{fileId}` |  | 404, 429, 503 |
 | `GET` | `/api/v1/public/proofs/{table}/{id}` |  | 200, 400, 401, 403, 404, 409, 413, 415, 422, 429, 503, 507 |
 | `POST` | `/api/v1/public/proofs/{table}/{id}` |  | 200, 400, 401, 403, 404, 409, 413, 415, 422, 429, 503, 507 |

@@ -11,6 +11,10 @@
  * R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY; the app's
  * release workflow maps them from the organization.
  *
+ * An app with points to check (`points` in its manifest) is compared with its
+ * newest release first, read back from the public address: a point that changed
+ * keeps its `rev` only by mistake, and is refused (`points.ts`).
+ *
  * Why the package is staged rather than packed from the app's root: the root is
  * its source. What Adminium installs is `manifest.json` plus the built
  * `dist-surface/<key>/<side>` folders, at `staff/` and `customer/` once the
@@ -37,6 +41,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { CliError, parseFlags, type CliIo } from './io.js';
+import { checkPoints } from './points.js';
 import { assertMinimumReleased, newestAdminium, objectKeyFor, publishObject, r2ConfigFromEnv, registryFromEnv, type Published } from './r2.js';
 
 /**
@@ -170,6 +175,10 @@ export async function publish(args: readonly string[], io: CliIo, options: Publi
   const newest = await newestAdminium({ registry: registryFromEnv(io.env), fetchImpl: io.fetch });
   const minimum = assertMinimumReleased(manifest, newest);
   log(`${key}@${version} needs Adminium ${minimum}; the newest published is ${newest}`);
+
+  // What businesses had checked by a lawyer: no point leads nowhere, and none changes unsaid.
+  const jsonAt = (path: string): unknown => (existsSync(join(root, path)) ? (JSON.parse(readFileSync(join(root, path), 'utf8')) as unknown) : null);
+  await checkPoints(io, { key, version, manifest, ledger: jsonAt('RELEASES.json'), read: jsonAt });
 
   const built = join(root, 'dist-surface', key);
   const sides = ['staff', 'customer'].filter((side) => existsSync(join(built, side, 'index.html')));

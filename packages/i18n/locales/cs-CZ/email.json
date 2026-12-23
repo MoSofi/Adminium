@@ -1479,6 +1479,9 @@
     "heading": "Vaše členství končí {endsOn}",
     "ends": "Vaše členství je vypovězeno. Končí {endsOn} a poté už se nic neúčtuje.",
     "refund": "Vracíme vám {refund}, stejnou cestou, jakou jste platili.",
+    "refundOwed": "Dlužíme vám vrácení {refund}. Zatím je nebylo možné vyplatit: postaráme se, abyste peníze dostali.",
+    "refundChanged": "Oznámená vratka se změnila, protože část vaší platby byla mezitím vrácena. V ten den vám vrátíme {refund}, stejnou cestou, jakou jste platili.",
+    "refundNone": "Oznámená vratka se změnila: vaše platba byla mezitím vrácena, takže v ten den se už nic nevrací.",
     "notice": "Tento e-mail si uschovejte.",
     "footer": "{appName}"
   },

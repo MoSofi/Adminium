@@ -250,6 +250,12 @@ describe('withFactSpecs / withRestOfTable', () => {
     expect(withFactSpecs([holiday], undefined)).toEqual([holiday]);
   });
 
+  it('marks a column the server says holds a person, whatever the page stored', () => {
+    const staff = col({ name: 'user_id', label: 'Staff member', logicalType: 'varchar' });
+    expect(withFactSpecs([staff], [{ spec: { name: 'user_id', label: 'Staff member', logicalType: 'varchar', person: true } }])[0]?.person).toBe(true);
+    expect(withFactSpecs([staff], [{ spec: { name: 'user_id', label: 'Staff member', logicalType: 'varchar' } }])[0]?.person).toBeUndefined();
+  });
+
   it('puts the rest of the table after the stored columns, a file column with its file block', () => {
     const all = withRestOfTable(withFactSpecs([reason], facts), facts);
     expect(all.map((column) => column.name)).toEqual(['reason', 'holiday_id', 'picture']);

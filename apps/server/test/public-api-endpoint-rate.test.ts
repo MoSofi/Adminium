@@ -10,6 +10,8 @@ import {
   endpointRateKeyFor,
   knownCodeKey,
   PUBLIC_FAILED_RESOLUTION,
+  readRateFor,
+  SIGNED_IN_READS_A_MINUTE,
 } from '../src/public-api/limiter.js';
 import { createPublicKeyResolver } from '../src/public-api/resolve.js';
 import { generatePublishableKey } from '../src/public-api/keys.js';
@@ -54,6 +56,14 @@ describe('the endpoint limiter', () => {
     expect(limiter.hitEndpoint(visitor('203.0.113.9'), RATE).allowed).toBe(true);
     // Another ref of the same key is its own bucket.
     expect(limiter.hitEndpoint({ ...visitor('198.51.100.7'), ref: 'products' }, RATE).allowed).toBe(true);
+  });
+
+  it('raises the usual rate for somebody signed in, and never a rate an author named', () => {
+    const on = { limit: 'public-read' as const, app: true, verified: true };
+    const usual = { max: 60, windowMs: 60_000, usual: true as const };
+    expect(readRateFor(usual, on)).toEqual({ max: SIGNED_IN_READS_A_MINUTE, windowMs: 60_000 });
+    expect(readRateFor({ max: 60, windowMs: 60_000 }, on)).toEqual({ max: 60, windowMs: 60_000 });
+    for (const other of [{ ...on, verified: false }, { ...on, app: false }, { ...on, limit: 'public-write' as const }]) expect(readRateFor(usual, other)?.max).toBe(60);
   });
 
   it('a request is allowed only if its whole cost fits, and a refusal spends nothing', () => {

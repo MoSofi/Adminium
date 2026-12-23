@@ -10,6 +10,11 @@
  * one line inside that row, which an owner who had just installed the app
  * and attached a domain did not see. So it is said here, first, with the
  * addresses customers use, and with the switch where the reader may flip it.
+ *
+ * The switch is half of it: a server started without the environment the API
+ * needs registers none of its routes, and no click changes that. So what is
+ * missing is said here too, before the switch and after it, until the server
+ * was restarted with it.
  */
 import { Alert, Button } from '@adminium/ui';
 import { useQueryClient } from '@tanstack/react-query';
@@ -19,6 +24,7 @@ import { useState } from 'react';
 import { holdsSystemAction, type BootstrapData } from '../../app/bootstrap.js';
 import { t } from '../../i18n/t.js';
 import { PUBLIC_API_QUERY_KEY, setPublicApiEnabled } from '../public-api/publicSurfaceApi.js';
+import { PublicApiNeeds } from '../public-api/PublicApiNeeds.js';
 import type { AppSettingsView, InstalledApp } from './appsApi.js';
 
 /** The addresses customers open: the domains given to the customer side, else the side's own address. */
@@ -61,6 +67,12 @@ export function customerTrouble(access: AppSettingsView['publicAccess'], appKey 
       'These pages open, but they cannot read or save anything: the public API is switched off. Switch it on under Admin › API keys.',
     );
   }
+  if ((access.missing ?? []).length > 0) {
+    return t(
+      'studio:appSettings.customerNotServed',
+      'These pages open, but they cannot read or save anything: the public API is switched on, and this server was started without what it needs to serve it.',
+    );
+  }
   return null;
 }
 
@@ -89,6 +101,7 @@ export function CustomerTroubleNotice({
   const apiOff = settings.publicAccess?.granted === true && !settings.publicAccess.apiOn;
   const mayFlip = holdsSystemAction(bootstrap, 'api-keys.manage');
   const addresses = customerAddresses(app, settings);
+  const missing = settings.publicAccess?.granted === true ? (settings.publicAccess.missing ?? []) : [];
 
   const switchOn = async (): Promise<void> => {
     setBusy(true);
@@ -96,15 +109,8 @@ export function CustomerTroubleNotice({
     try {
       const state = await setPublicApiEnabled(true);
       await queryClient.invalidateQueries({ queryKey: PUBLIC_API_QUERY_KEY });
-      if (!state.registered) {
-        // Switched on, and still not served: this server was started without a public API at all.
-        setFailed(
-          t(
-            'studio:appSettings.customerTrouble.notRegistered',
-            'The switch is on, but this server was started without a public API, so nothing is served yet. Open API keys to see what it needs.',
-          ),
-        );
-      } else {
+      // Switched on and still not served: the notice stays, and says what the server lacks.
+      if (state.registered && (state.missing ?? []).length === 0) {
         onNotice(t('studio:appSettings.customerTrouble.switchedOn', 'The public API is on. Customers can use this app now.'));
       }
       await onChanged();
@@ -132,6 +138,10 @@ export function CustomerTroubleNotice({
             </p>
           )}
           <p>{why}</p>
+          {missing.length === 0 ? null : apiOff ? (
+            <p>{t('studio:appSettings.customerTrouble.alsoNeeds', 'The switch alone is not enough: this server was started without what the public API needs.')}</p>
+          ) : null}
+          <PublicApiNeeds missing={missing} />
           {apiOff && !mayFlip ? (
             <p>
               {t('studio:appSettings.customerTrouble.askAdmin', 'Ask someone who manages API keys on this server to switch it on.')}

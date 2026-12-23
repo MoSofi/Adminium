@@ -120,6 +120,50 @@ describe('the memberships word', () => {
     expect(found(early)).toContain('"memberships.content" is read by Adminium');
   });
 
+  it('may ask that the app let a person in first: a row naming them as the member row does, written by no browser', () => {
+    const asks: Doc = { table: 'admissions', by: 'person_id', where: [{ column: 'let_in_at', empty: false }, { column: 'state', in: ['active'] }] };
+    const asking = (over: Doc = {}, entries: Doc[] = []) => {
+      const doc = app([entry({ startRequires: { ...asks, ...over } })], { compatibility: { minAdminiumVersion: WORD_FLOORS['memberships.startRequires'] } });
+      tables(doc).push({
+        ref: 'admissions',
+        columns: [
+          { ref: 'id', type: 'int', role: 'pk' },
+          { ref: 'person_id', type: 'fk', references: 'customers' },
+          { ref: 'state', type: 'enum', enum: ['waiting', 'active', 'refused'], default: 'waiting' },
+          { ref: 'answer', type: 'text', nullable: true },
+          { ref: 'let_in_at', type: 'timestamptz', nullable: true },
+        ],
+      });
+      doc['publicAccess'] = [...((doc['publicAccess'] as Doc[] | undefined) ?? []), ...entries];
+      return doc;
+    };
+    expect(issues(asking())).toEqual([]);
+    expect(installFloorWords(asking()).find((one) => one.word === 'memberships.startRequires')).toEqual({ word: 'memberships.startRequires', path: 'memberships.0.startRequires' });
+    const early = asking();
+    (early['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.10';
+    expect(found(early)).toContain('"memberships.startRequires" is read by Adminium');
+
+    expect(found(asking({ table: 'nowhere' }))).toContain('"nowhere" is not a table of this app');
+    expect(found(asking({ table: 'memberships', by: 'customer_id', where: [{ column: 'paid_through', empty: false }] }))).toContain('"memberships" is written by memberships');
+    expect(found(asking({ by: 'state' }))).toContain('"admissions.state" must be a link (fk)');
+    expect(found(asking({ where: [{ column: 'let_in', empty: false }] }))).toContain('"admissions" has no column "let_in"');
+    expect(found(asking({ where: [{ column: 'state', in: ['approved'] }] }))).toContain('"approved" is not a value of "admissions.state"');
+    expect(found(asking({ where: [{ column: 'state', empty: false }] }))).toContain('"admissions.state" is never empty, so this condition asks nothing');
+    expect(found(asking({ where: [{ column: 'answer', notAfter: 'now' }] }))).toContain('"admissions.answer" is not a date or a time');
+    // Not a membership: who has one would already have paid.
+    expect(issues(asking({ where: [{ column: 'id', member: { table: 'memberships' } }] }))).not.toEqual([]);
+    expect(issues(asking({ where: [] }))).not.toEqual([]);
+
+    // An application is a browser's to send; what lets it in is not.
+    const apply = (writable: string[], over: Doc = {}): Doc => ({ table: 'admissions', methods: ['POST'], select: ['id'], writable, ...over });
+    const writes = 'is read by the startRequires of memberships 0, so no public entry writes it';
+    expect(found(asking({}, [apply(['answer'])]))).not.toContain('startRequires');
+    expect(found(asking({}, [apply(['answer', 'let_in_at'])]))).toContain(`"admissions.let_in_at" ${writes}`);
+    expect(found(asking({}, [apply(['answer'], { defaults: { state: 'active', let_in_at: '2026-01-01T00:00:00Z' } })]))).toContain(`"admissions.let_in_at" ${writes}`);
+    expect(found(asking({}, [apply(['state'], { methods: ['PATCH'] })]))).toContain(`"admissions.state" ${writes}`);
+    expect(found(asking({ where: [{ column: 'state', in: ['active'] }] }, [apply(['answer', 'state'])]))).toContain(`"admissions.state" ${writes}`);
+  });
+
   it('may start after the withdrawal period: a column of its own, a status of its own, and what the member asked', () => {
     const values = (entry()['member'] as { status: { values: Doc } }).status.values;
     const later = (member: Doc = {}, over: Doc = {}) => {
@@ -337,6 +381,28 @@ describe('the memberships word', () => {
     const desk = app([entry()], { roles: [{ key: 'desk', name: 'Front desk', permissions: ['memberships:@:manage'] }] });
     expect(installFloorWords(desk).map((one) => one.word)).toContain('roles.membershipsManage');
     expect(WORD_FLOORS['roles.membershipsManage']).toBe(MEMBERSHIPS_MIN);
+  });
+
+  it('lets a plan name its months of notice, and a member row the day it ends', () => {
+    const plans = { ...(entry()['plans'] as Doc), minimumPeriods: 'minimum_periods', noticeMonths: 'notice_months' };
+    const member = { ...(entry()['member'] as Doc), endsAt: 'ends_at' };
+    const doc = (over: { plans?: Doc; member?: Doc } = {}): Doc => {
+      const made = app([entry({ plans: { ...plans, ...over.plans }, member: { ...member, ...over.member } })], { compatibility: { minAdminiumVersion: WORD_FLOORS['memberships.noticeMonths'] } });
+      columnsOf(made, 'membership_plans').push({ ref: 'notice_months', type: 'int', nullable: true });
+      columnsOf(made, 'memberships').push({ ref: 'ends_at', type: 'timestamptz', nullable: true });
+      return made;
+    };
+    expect(issues(doc())).toEqual([]);
+    expect(installFloorWords(doc()).map((one) => one.word)).toEqual(expect.arrayContaining(['memberships.noticeMonths', 'memberships.endsAt']));
+    expect(found({ ...doc(), compatibility: { minAdminiumVersion: '0.4.10' } })).toContain(`"memberships.noticeMonths" is read by Adminium ${WORD_FLOORS['memberships.noticeMonths']} and later`);
+    // The day is written by the engine: no door of the app writes it.
+    expect(membershipEngineColumns(membershipEntrySchema.parse((doc()['memberships'] as Doc[])[0])).members).toContain('ends_at');
+    expect(found(doc({ plans: { noticeMonths: 'name' } }))).toContain('memberships.0.plans.noticeMonths');
+    expect(found(doc({ plans: { noticeMonths: 'minimum_periods' } }))).toContain('the months of notice and the periods of the first term are two columns');
+    expect(found(doc({ member: { endsAt: 'renews_at' } }))).toContain('the day a membership ends and "renewsAt" are two columns');
+    const filled = doc();
+    delete columnOf(filled, 'memberships', 'ends_at')['nullable'];
+    expect(found(filled)).toContain('is empty for a membership that goes on: it must be nullable');
   });
 
   it('refuses a renewal reminder that cannot reach a yearly renewal 30 days ahead', () => {

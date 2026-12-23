@@ -2027,6 +2027,21 @@ export interface AdminiumTimetableRunsTable {
   changedAt: Ts;
 }
 
+/** A point to check of an install (its manifest's `points`), marked as checked at a rev (wave 0245). */
+export interface AdminiumPointMarksTable {
+  /** The install (`adminium_manifests.id`). */
+  manifestId: Id;
+  point: string;
+  rev: number;
+  /** Who looked at it, as typed. */
+  checkedBy: string;
+  /** The day they did, `YYYY-MM-DD`. */
+  checkedOn: string;
+  note: string | null;
+  markedAt: Ts;
+  markedBy: Id | null;
+}
+
 export interface AdminiumPictureUseTable {
   day: string;
   made: ColumnType<number, number | undefined, number>;
@@ -2659,7 +2674,9 @@ export interface AdminiumMembershipsTable {
   cancelReceivedAt: ColumnType<number | null, number | null | undefined, number | null>;
   /** When it starts (wave 0241), where that is not when it was made; null otherwise. */
   startsAt: ColumnType<number | null, number | null | undefined, number | null>;
-  /** Ended by a withdrawal (wave 0244): `contract`, `renewal`, or null. */
+  /** The day a notice ends it (wave 0270), before what is paid for does; null for every other cancel. */
+  noticeEnd: ColumnType<number | null, number | null | undefined, number | null>;
+  /** Ended by a withdrawal (wave 0244), or by a notice (wave 0270): `contract`, `renewal`, `notice`, or null. */
   withdrawal: ColumnType<string | null, string | null | undefined, string | null>;
   /** The day a member's own pause ends (wave 0242); null for one staff made. */
   pauseUntil: ColumnType<number | null, number | null | undefined, number | null>;
@@ -4141,6 +4158,7 @@ export interface MetaDB {
   adminium_video_assets: AdminiumVideoAssetsTable;
   adminium_video_providers: AdminiumVideoProvidersTable;
   adminium_timetable_runs: AdminiumTimetableRunsTable;
+  adminium_point_marks: AdminiumPointMarksTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
   adminium_team_members: AdminiumTeamMembersTable;
@@ -4448,4 +4466,5 @@ export const META_TABLE_NAMES = [
   'adminium_video_assets',
   'adminium_video_providers',
   'adminium_timetable_runs',
+  'adminium_point_marks',
 ] as const satisfies readonly (keyof MetaDB)[];

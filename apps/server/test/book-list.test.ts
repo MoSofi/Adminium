@@ -360,13 +360,15 @@ describe.each(LEGS)('a waiting list moves on — %s', (dialect, available) => {
     await tell('bookings', null, taken!);
     await tell('bookings', taken!, { ...taken, state: 'attended' });
     await tell('sessions', session, { ...session, places: 2 }, { cause: 'settled' });
-    await tell('sessions', session, { ...session, room_id: 99 });
+    await tell('sessions', session, { ...session, notes: 'Bring a towel' });
     expect(lists()).toEqual([]);
     await tell('bookings', taken!, { ...taken, state: 'cancelled' });
     await tell('bookings', { ...taken, state: 'held' }, taken!);
     await tell('sessions', session, { ...session, places: 2 });
+    // …in another room, with other spots…
+    await tell('sessions', session, { ...session, room_id: 99 });
     // …and before the mails that wait: there are few of these.
-    expect(lists().map((one) => [one.payload.session, one.priority])).toEqual(Array.from({ length: 3 }, () => [s.keyOf(session), 1]));
+    expect(lists().map((one) => [one.payload.session, one.priority])).toEqual(Array.from({ length: 4 }, () => [s.keyOf(session), 1]));
     // The look itself costs little until there is a place to give.
     const turn = (opts = {}) => turnIn(s.at, s.w.targetOf('bookings').db, s.keyOf(session), opts);
     expect(await turn()).toBe(false);

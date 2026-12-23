@@ -169,6 +169,8 @@ export const PUBLIC_ERROR_CODES = [
   'PUBLIC_CODE_UNAVAILABLE',
   /** Changing the address needs a code confirmed in the last few minutes (403). */
   'PUBLIC_CODE_STEP_UP',
+  /** Deleting one's details asks what becomes of what one made: send one of `params.choices` (400). Nothing was changed. */
+  'PUBLIC_FORGET_CHOICE',
   /** The address was changed today already (429). */
   'PUBLIC_EMAIL_CHANGE_LIMIT',
   /**
@@ -617,6 +619,8 @@ export interface PublicMembershipPlan {
   joiningFee: string | null;
   /** The periods a member is held to before a cancel takes effect, or null. */
   minimumPeriods: number | null;
+  /** Months of notice a member gives once the first term is over; null when a cancel ends with what is paid. From Adminium 0.4.12. */
+  noticeMonths?: number | null;
   /** The periods it runs for and then ends ("3 monthly payments"), or null for until cancelled. */
   maxPeriods: number | null;
   maxQuantity: number;
@@ -722,6 +726,10 @@ export interface PublicMembership {
   pausesAt: string | null;
   /** When a cancel asked now would take effect: the end of what was paid, or of the minimum term; null when it cannot be cancelled. */
   cancelTakesAt: string | null;
+  /** What a cancel asked now would give back on that day (a notice after the first term); null for nothing. From Adminium 0.4.12. */
+  cancelGivesBack?: { amount: string; currency: string } | null;
+  /** What goes back on the day it ends, once it is cancelled; null for nothing, and for the member somebody else pays for. From Adminium 0.4.12. */
+  givesBack?: { amount: string; currency: string } | null;
   /**
    * A dearer price offered that changes only with the member's yes (Adminium 0.4.4): the price per period now and
    * offered, its currency, and the renewal it would be charged from. Show both prices and `accept-price`
@@ -802,8 +810,11 @@ export interface PublicMemberships {
    * the key information right above the join button, together and set apart: that it continues until ended, any
    * minimum term, the trial's end and first charge, how often and how much, `minimumTotal`, how to end it, and that a
    * reminder goes `reminderDays` before each renewal the rules name.
+   *
+   * `admitted` (Adminium 0.4.12; left out before): whether the app let the signed-in person join, null while nobody is
+   * signed in. On false, `start` is refused `not-admitted`: say that they cannot join yet, and offer no plan.
    */
-  available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays; ukRules: boolean }>;
+  available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays; ukRules: boolean; admitted?: boolean | null }>;
   /** `for` (Adminium 0.4.9): the key of a child the signed-in guardian follows. The child is the member, the guardian pays; refused `PUBLIC_NOT_GUARDIAN` without a link that reaches. */
   start(input: { members?: string; plan: string; way: 'provider' | 'trial' | 'link'; for?: string; quantity?: number; legal?: { version: string; earlyStart: boolean }; locale?: string }): Promise<{ id: string; next: 'page' | 'trialing' | 'scheduled'; url: string | null; startsAt?: string | null }>;
   mine(options?: { members?: string; signal?: AbortSignal }): Promise<{ member: boolean; memberships: PublicMembership[] }>;
@@ -965,8 +976,10 @@ export interface PublicHealthState {
  * from a box nobody ticked for them. `withdraw` has deleted the answers when
  * it answers. A refusal is `PUBLIC_HEALTH_REFUSED` with `params.reason`; an
  * answer a question does not take is `PUBLIC_WRITE_REJECTED` with
- * `params.questions`, a code by question id. An app that asks nothing answers
- * `PUBLIC_REF_NOT_FOUND`.
+ * `params.questions`, a code by question id. An app that asks nothing now
+ * answers `mine` with `form` and `kept` null and `may.why` `not-asked` (before
+ * Adminium 0.4.11 with `PUBLIC_REF_NOT_FOUND`, as an app with no health
+ * questions at all still does).
  */
 export interface PublicHealth {
   mine(options?: { for?: string; signal?: AbortSignal }): Promise<PublicHealthState>;
@@ -1266,6 +1279,17 @@ export interface PublicRefConfig {
   orderable: string[];
   writable: string[];
   limit: number;
+  /**
+   * What the reader of this list may ask, on an entry whose manifest says so
+   * (a catalogue, or a member's list): the operators each filterable column
+   * takes, what may be asked through another list's rows, and whether the
+   * first page counts. From 0.3.68.
+   */
+  shopper?: {
+    ops: Record<string, PublicFilterAsk[]>;
+    via?: { ref: string; ops: Record<string, PublicFilterAsk[]> };
+    count?: true;
+  };
   /** Absent from a server that predates response shapes: read it as `wrapped`. */
   response?: { shape: PublicResponseShape };
   /** Present on an availability ref: ask `availability` or `bookingTimes`, never `list`. */
@@ -1280,6 +1304,8 @@ export interface PublicRefConfig {
   unlock?: true;
   /** Image columns any visitor may see: `pictureUrl` builds each one's address. */
   pictures?: string[];
+  /** Picture columns only signed-in people see (0.4.12): `pictureLinks` gives their addresses. */
+  memberPictures?: string[];
   /** File columns of product assets (models, fonts, SVG pieces) any visitor's browser may load: `assetUrls` builds their addresses. */
   assets?: string[];
   /**
@@ -1291,6 +1317,19 @@ export interface PublicRefConfig {
 }
 
 /** The kinds of legal text an install keeps with Adminium. */
+/** A picture only signed-in people see, for an `<img src>` (`POST /public/picture-links/...`). */
+export interface PublicPictureLink {
+  /** The row, as it was asked for. */
+  id: string;
+  /** Which picture of the row: 0 for a column of one. */
+  n: number;
+  url: string;
+  /** The same, at most 640 pixels a side, for a list. */
+  small: string;
+  /** When the address ends (epoch ms): ask again for a picture shown later. */
+  expiresAt: number;
+}
+
 /** A signed link to a film, a recording or captions kept as a file (`POST /public/media/...`). */
 export interface PublicFileMediaLink {
   kind: 'file';
@@ -1434,6 +1473,12 @@ export interface PublicConfig {
      * emailed to the person. `email-link`: sessions come only from a link.
      */
     verify?: 'email-code' | 'email-link';
+    /**
+     * What a person may answer as they delete their details: `forgetMe({ choice })` takes one of these names, and is
+     * refused without one (`PUBLIC_FORGET_CHOICE`). Offer every one of them, in words of your own, with none picked
+     * for them. Absent where the app asks nothing, and from servers before 0.4.12.
+     */
+    forgetChoices?: string[];
   } | null;
   /**
    * Whether this key may ask for a document to be drawn.
@@ -1457,12 +1502,23 @@ export interface ListResult<T = Row> {
   data: T[];
   page?: { limit: number; offset: number; total: number | null };
   cursor?: { next: string | null };
+  /** On the first page of a list that counts (`count` on its entry): how many rows match, for this reader. */
+  count?: ListCount;
+}
+
+/** How many rows a list holds for its reader: counted to a thousand, then `atLeast` is true ("1,000+"). */
+export interface ListCount {
+  rows: number;
+  atLeast: boolean;
 }
 
 /** The filter grammar, narrowed to what the public surface accepts. */
 export type FilterOp =
   | 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte'
   | 'in' | 'like' | 'ilike' | 'is_null' | 'not_null' | 'between';
+
+/** The operators such a list may name for a column. */
+export type PublicFilterAsk = 'eq' | 'in' | 'gte' | 'lte' | 'gt' | 'lt';
 
 export type PublicFilter =
   | { column: string; op: FilterOp; value?: unknown }
@@ -1471,7 +1527,7 @@ export type PublicFilter =
 
 /** What a filter through another list may ask: conditions ANDed, never `or`, never a pattern. */
 export type PublicViaFilter =
-  | { column: string; op: 'eq' | 'in' | 'gte' | 'lte' | 'gt' | 'lt'; value: unknown }
+  | { column: string; op: PublicFilterAsk; value: unknown }
   | { and: PublicViaFilter[] };
 
 export interface ListOptions {
@@ -2369,6 +2425,14 @@ export interface PublicClient {
    */
   upload: (ref: string, column: string, file: Blob, name?: string, signal?: AbortSignal) => Promise<UploadedFile>;
   /**
+   * Addresses for the pictures only signed-in people see (Adminium 0.4.12),
+   * for up to 100 rows of a list at once: set `small` or `url` as an `<img>`'s
+   * source. A row this person may not read, or with no picture, is not in the
+   * answer. An address lasts ten to fifteen minutes and shows nothing once
+   * they may no longer read the row. Two hundred pictures at most.
+   */
+  pictureLinks: (ref: string, column: string, ids: readonly (string | number)[], signal?: AbortSignal) => Promise<PublicPictureLink[]>;
+  /**
    * A link a player plays a `media` column's film, recording or captions
    * from (Adminium 0.4.0-rc.16): set `url` as the `<video>`, `<audio>` or
    * `<track>` source. It needs no header, lasts the film's length and half an
@@ -2420,8 +2484,11 @@ export interface PublicClient {
    * gift cards and store credit that keep the person's name and address until
    * they are used up or expire; `giftsNotLinked` says a gift card someone else
    * bought them is not linked to this account, so it was not touched.
+   *
+   * Where the config's `claim.forgetChoices` lists names, the person says what becomes of what they made: send the one
+   * they picked as `choice`. Without it the delete is refused (`PUBLIC_FORGET_CHOICE`). Needs Adminium 0.4.12.
    */
-  forgetMe: () => Promise<ForgetMeResult>;
+  forgetMe: (answer?: { choice: string }) => Promise<ForgetMeResult>;
   /**
    * "Make a new link" for one of the signed-in person's rows (a verified
    * session, never a row's own link): the row's own link stops opening it —
@@ -2483,7 +2550,12 @@ export interface PublicClient {
   assertRefs: (required: Record<string, string[]>) => Promise<void>;
 }
 
-const WRAPPED_KEYS = new Set(['data', 'page', 'cursor']);
+const WRAPPED_KEYS = new Set(['data', 'page', 'cursor', 'count']);
+
+/** A list's count as the server sends it: `{ rows, atLeast }`, never a row's own column named `count`. */
+function isListCount(value: unknown): value is ListCount {
+  return typeof value === 'object' && value !== null && typeof (value as ListCount).rows === 'number' && typeof (value as ListCount).atLeast === 'boolean';
+}
 
 /** A create's `link` as the wire carries it. */
 interface WireLink {
@@ -2576,14 +2648,14 @@ export function linkFromFragment(hash: string): LinkFragment | null {
  * reply itself so that it costs no `/config` request and works against a
  * server that predates shapes:
  * - a bare array is `array`, its next cursor in `X-Next-Cursor`;
- * - `{ data: [...] }` with nothing beyond `page` / `cursor` is `wrapped`;
+ * - `{ data: [...] }` with nothing beyond `page` / `cursor` / `count` is `wrapped`;
  * - any other object is the one row of a `single` endpoint.
  */
 function asListResult<T>(body: unknown, headers: Headers): ListResult<T> {
   if (Array.isArray(body)) return { data: body as T[], cursor: { next: headers.get('x-next-cursor') } };
   if (typeof body === 'object' && body !== null) {
     const record = body as Record<string, unknown>;
-    if (Array.isArray(record['data']) && Object.keys(record).every((k) => WRAPPED_KEYS.has(k))) {
+    if (Array.isArray(record['data']) && Object.keys(record).every((k) => WRAPPED_KEYS.has(k)) && (record['count'] === undefined || isListCount(record['count']))) {
       return body as ListResult<T>;
     }
     return { data: [body as T] };
@@ -3384,6 +3456,12 @@ export function createPublicClient(
       return download(`/api/v1/public/files/${encodeURIComponent(ref)}/${encodeURIComponent(String(id))}/${encodeURIComponent(column)}`, signal);
     },
 
+    async pictureLinks(ref, column, ids, signal) {
+      if (ids.length === 0) return [];
+      const out = await request<{ data: PublicPictureLink[] }>(`/api/v1/public/picture-links/${encodeURIComponent(ref)}`, { method: 'POST', body: JSON.stringify({ column, ids }), ...(signal === undefined ? {} : { signal }) });
+      return out.data.map((one) => ({ ...one, url: `${baseUrl}${one.url}`, small: `${baseUrl}${one.small}` }));
+    },
+
     async mediaLink(ref, id, column, signal) {
       const init: RequestInit = { method: 'POST', ...(signal === undefined ? {} : { signal }) };
       const out = await request<{ data: (Omit<PublicFileMediaLink, 'url' | 'kind'> & { kind?: 'file'; path: string }) | (Omit<PublicVideoMediaLink, 'url'> & { hlsUrl: string | null }) }>(
@@ -3460,8 +3538,8 @@ export function createPublicClient(
       return download('/api/v1/public/account/data', signal);
     },
 
-    async forgetMe() {
-      const out = await request<{ data: ForgetMeResult }>('/api/v1/public/account', { method: 'DELETE' });
+    async forgetMe(answer) {
+      const out = await request<{ data: ForgetMeResult }>('/api/v1/public/account', { method: 'DELETE', ...(answer === undefined ? {} : { body: JSON.stringify({ choice: answer.choice }) }) });
       deviceStore.set(null);
       holdSession(null);
       return out.data;

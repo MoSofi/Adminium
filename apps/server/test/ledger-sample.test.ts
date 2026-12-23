@@ -13,7 +13,10 @@ import { snapshotsRepo } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createSampleDataService, findSampleOwner } from '../src/apps/sample-data.js';
+import { sampleListsNaming } from '../src/apps/sample-ledger.js';
 import { loadAddOnInstalls } from '../src/apps/table-ref.js';
+import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
+import { stampRehearsalRow } from '../src/payments/rehearsal.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { ledgerKitFiles, ledgerKitManifest } from './fixtures/ledger-kit/index.js';
 import { LEGS } from './invoicing-install.helpers.js';
@@ -101,6 +104,31 @@ describe.each(LEGS)('sample rows and a ledger\'s receipts — %s', (dialect, ava
     );
     expect(await remove(service, owner)).toMatchObject({ kept: 2 });
     expect(await count('requests')).toBe(1);
+  });
+
+  it.runIf(available)('a rehearsed row entered as sample data after its write brings its receipts, and one nobody rehearsed keeps its own', async () => {
+    const { harness, service, owner } = await installed();
+    const accounts = await harness.rows('SELECT id FROM ledger_kit_accounts ORDER BY id');
+    // Two more requests, each posted as it was written: somebody's rehearsal, and somebody's own.
+    const made: string[] = [];
+    for (const account of accounts) {
+      await harness.rows(`INSERT INTO ledger_kit_requests (account_id, quantity) VALUES (${String(account['id'])}, '1.000')`);
+      const id = String((await harness.rows('SELECT MAX(id) AS id FROM ledger_kit_requests'))[0]!['id']);
+      made.push(id);
+      await harness.rows(
+        `INSERT INTO ledger_kit_postings (source_table, source_row, source_line, line_table, ledger, action, posting, phase, round, state, ${q('rows')}, add_on_version, origin, ${q('by')}, at) VALUES ('ledger-kit:requests', '${id}', '', '', 'units', 'use', 'request', 'reserve', 1, 'planned', 0, '1.0.0', 'public', 'public', '2026-02-02 10:00:00')`,
+      );
+    }
+    const { db, dialect: engine } = await harness.manager.data(harness.connectionId);
+    const view = await loadSnapshotView(harness.meta, harness.connectionId);
+    const table = view.model.tables.find((one) => one.name === 'ledger_kit_requests')!;
+    const lists = await sampleListsNaming(harness.meta, db, harness.connectionId, view.table(view.model.tables.find((one) => one.name === 'ledger_kit_accounts')!.id), { id: accounts[0]!['id'] });
+    const target = { connectionId: harness.connectionId, db, dialect: engine, table: view.table(table.id) };
+    expect(await stampRehearsalRow({ meta: harness.meta, ledgerFor: async () => lists[0]!.ledger }, target, { id: Number(made[0]) }, 'ledger-kit')).toBe(true);
+    expect(await remove(service, owner)).toMatchObject({ removed: 5, kept: 1 });
+    expect((await harness.rows('SELECT id FROM ledger_kit_requests')).map((row) => String(row['id']))).toEqual([made[1]]);
+    expect((await harness.rows('SELECT source_row FROM ledger_kit_postings')).map((row) => String(row['source_row']))).toEqual([made[1]]);
+    expect((await harness.rows('SELECT id FROM ledger_kit_accounts')).map((row) => String(row['id']))).toEqual([String(accounts[1]!['id'])]);
   });
 
   it.runIf(available)('a bundle\'s own receipts go with it: a receipt that is a sample row keeps nothing', async () => {

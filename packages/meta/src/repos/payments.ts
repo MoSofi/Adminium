@@ -262,6 +262,8 @@ export interface AttemptProblem {
   message: string;
   /** How much is owed back, where that is less than was taken (`REFUND_OWED`). */
   amount?: string;
+  /** Why the payment service refused, in its own words (`REFUND_OWED`): for the people who manage payments. */
+  reason?: string;
 }
 
 export interface CreateAttemptInput {
@@ -601,15 +603,27 @@ export function paymentAttemptsRepo(meta: MetaDb) {
     /**
      * Flags a recorded payment for a person (a refund it is owed), or clears
      * that flag (null): only while it stays recorded, and only the flag of
-     * that code is cleared.
+     * that code is cleared. `flaggedAt`: a flag corrected keeps the moment it was first set. One set anew is
+     * nobody's checked one, whatever was checked on the payment before. One cleared needs no look any more: it counts
+     * as checked, by nobody, at a moment before any dispute that is still to be looked at.
      */
-    async flagRecorded(id: string, problem: AttemptProblem | null, at: number = Date.now(), clearing?: string): Promise<boolean> {
+    async flagRecorded(id: string, problem: AttemptProblem | null, at: number = Date.now(), clearing?: string, flaggedAt: number = at): Promise<boolean> {
       let query = db.updateTable('adminium_payment_attempts').where('id', '=', id).where('state', '=', 'recorded');
       if (problem === null) {
         if (clearing === undefined) throw new RangeError('Clearing a flag names its code.');
         query = query.where('problemCode', '=', clearing);
       }
-      const values = problem === null ? { problem: null, problemCode: null, updatedAt: at } : { problem: packJson(problem), problemCode: problem.code.slice(0, 40), flaggedAt: at, updatedAt: at };
+      if (problem === null) {
+        const cleared = query.set((eb) => ({
+          problem: null,
+          problemCode: null,
+          checkCode: null,
+          checkedAt: eb.fn.coalesce('checkedAt', eb.case().when('disputedAt', '<=', eb.ref('flaggedAt')).then(eb('disputedAt', '-', 1)).else(eb.ref('flaggedAt')).end()),
+          updatedAt: at,
+        }));
+        return affected((await cleared.executeTakeFirst()).numUpdatedRows) === 1;
+      }
+      const values = { problem: packJson(problem), problemCode: problem.code.slice(0, 40), flaggedAt, updatedAt: at, ...(flaggedAt === at ? { checkedAt: null, checkedBy: null, checkNote: null, checkCode: null } : {}) };
       return affected((await query.set(values).executeTakeFirst()).numUpdatedRows) === 1;
     },
 
@@ -812,6 +826,12 @@ export function paymentAttemptsRepo(meta: MetaDb) {
     /** Attempts with a dispute in a state, newest first (Activity, notices). */
     async disputed(state: 'open' | 'closed', limit = 200): Promise<PaymentAttempt[]> {
       const rows = await db.selectFrom('adminium_payment_attempts').selectAll().where('disputeState', '=', state).orderBy('disputedAt', 'desc').limit(limit).execute();
+      return rows.map(decodeAttempt);
+    },
+
+    /** Attempts whose dispute was closed at or after `since`, the latest first. */
+    async disputesClosed(since: number, limit = 200): Promise<PaymentAttempt[]> {
+      const rows = await db.selectFrom('adminium_payment_attempts').selectAll().where('disputeState', '=', 'closed').where('disputeClosedAt', '>=', since).orderBy('disputeClosedAt', 'desc').limit(limit).execute();
       return rows.map(decodeAttempt);
     },
 
@@ -1441,9 +1461,21 @@ export function refundsRepo(meta: MetaDb) {
   }
 
   return {
-    /** The refund asked for an app's refund row, or null when none was. */
+    /** The refund asked for an app's refund row, or null when none was: under the row's own key, or the one the engine asked it under. */
     async forAppRow(row: AppRefundRow): Promise<RefundRow | null> {
-      return byKey(appRefundKeyOf(row));
+      const own = await byKey(appRefundKeyOf(row));
+      if (own !== null) return own;
+      const asked = await db
+        .selectFrom('adminium_refunds')
+        .selectAll()
+        .where('appConnection', '=', row.connectionId)
+        .where('appTable', '=', row.table)
+        .where('appRowKey', '=', row.rowKey)
+        .orderBy('createdAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return asked === undefined ? null : decodeRefund(asked);
     },
 
     /**

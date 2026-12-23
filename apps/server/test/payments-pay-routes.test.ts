@@ -52,6 +52,8 @@ describe('a pay link, end to end', () => {
   let locales: (string | null)[];
   /** When set, the checkout answers this instead of asking the service. */
   let refusal: { kind: 'refused'; code: string; message: string; retryable: boolean } | null = null;
+  /** Whether the record may be paid now, asked on every opening. */
+  let mayPay = true;
   /** Whether live payments are on (links are then live). */
   let live = false;
   const sources: PayableSources = {
@@ -75,6 +77,7 @@ describe('a pay link, end to end', () => {
     jobs = [];
     locales = [];
     live = false;
+    mayPay = true;
     const users = usersRepo(meta);
     const superAdmin = await rolesRepo(meta).findBySlug('super-admin');
     owner = await users.create({ email: 'mara@adminium.test', name: 'Mara', status: 'active' });
@@ -110,7 +113,7 @@ describe('a pay link, end to end', () => {
     // What a browser with JavaScript off gets for a link, read the way the HTML route reads it.
     const reader = createPayPageReader({ meta, sources, checkout, readyProviders: async (mode) => (mode === 'test' ? ['demo'] : []), secret: TEST_SECRET, ...facts });
     app.get<{ Params: { token: string } }>('/noscript/:token', async (request) => reader.noscript(request, request.params.token));
-    await app.register(payRoutes({ meta, sources, checkout: noting, readyProviders: async (mode) => (mode === 'test' ? ['demo'] : []), secret: TEST_SECRET, ...facts }));
+    await app.register(payRoutes({ meta, sources, checkout: noting, mayPay: async () => mayPay, readyProviders: async (mode) => (mode === 'test' ? ['demo'] : []), secret: TEST_SECRET, ...facts }));
     await app.ready();
   });
 
@@ -182,6 +185,20 @@ describe('a pay link, end to end', () => {
     expect(back).toMatchObject({ state: 'paid', test: true, attempt: { provider: 'demo', amount: '120.00', currency: 'EUR', receiptSent: false } });
     expect(jobs).toEqual([attempt!.id]);
     expect(await recordAttempt({ meta, sources }, attempt!.id)).toMatchObject({ state: 'recorded' });
+  });
+
+  it('asks on every opening whether the record may be paid, and starts no checkout once it may not', async () => {
+    const { token } = await mint();
+    const proved = await proof(token);
+    mayPay = false;
+    const page = (await app.inject({ method: 'GET', url: `/pay/api/${token}`, headers: staff() })).json();
+    expect(page).toMatchObject({ state: 'unavailable', ways: [] });
+    const started = await app.inject({ method: 'POST', url: `/pay/api/${token}/checkout`, headers: { ...staff(), 'x-adminium-proof': proved }, payload: { source: 'demo' } });
+    expect(started.json()).toMatchObject({ state: 'unavailable' });
+    expect(started.json().url).toBeUndefined();
+    expect(await paymentAttemptsRepo(meta).forPayable({ kind: 'document', connectionId: null, tableName: null, rowKey: 'doc_inv0042' })).toEqual([]);
+    mayPay = true;
+    expect((await app.inject({ method: 'GET', url: `/pay/api/${token}`, headers: staff() })).json().state).toBe('ready');
   });
 
   it('says why the service refused, so the page can tell a held currency from a try that may work again', async () => {

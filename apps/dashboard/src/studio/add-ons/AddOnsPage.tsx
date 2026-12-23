@@ -68,6 +68,8 @@ import { featureWords } from '../apps/addOnWords.js';
 import { MapsInstallCard } from '../apps/AppPartsCard.js';
 import { StatusPagesCard } from '../apps/StatusPagesCard.js';
 import { SampleDataCard } from '../apps/SampleData.js';
+import { PointsLine } from '../points/PointsLine.js';
+import { openPointsQuery } from '../points/pointsApi.js';
 import { AppsRoleTablesWiderCard } from '../apps/RoleTablesList.js';
 import { PublicWiderCard, publicWiderHold } from '../apps/PublicWiderCard.js';
 import { AddOnNeededDialog, type AddOnNeeded } from './AddOnNeededDialog.js';
@@ -835,6 +837,8 @@ export function AddOnsPage() {
   });
   // Payments opens for either payments key; the button is offered to who it opens for.
   const { data: bootstrap } = useQuery(bootstrapQuery());
+  // An add-on's points reach every app beside it: the privacy action's alone.
+  const openPoints = useQuery({ ...openPointsQuery(), enabled: bootstrap !== undefined && holdsSystemAction(bootstrap, 'privacy.manage') }).data;
   const mayOpenPayments = bootstrap !== undefined && (holdsSystemAction(bootstrap, 'payments.manage') || holdsSystemAction(bootstrap, 'payments.view'));
   // The operator keeps uploads off: the upload card stays, and says so.
   const uploadsOff = useOwnCodeOff('packageUploads');
@@ -1396,6 +1400,8 @@ export function AddOnsPage() {
                     * only place they can be edited.
                     */}
                   <SettingsForm addOn={addOn} busy={busy} />
+
+                  <PointsLine points={openPoints?.find((one) => one.installId === addOn.installId)} />
 
                   {/* Its own example rows, where it ships some: added and removed here, as an app's are on its settings page. */}
                   <SampleDataCard appKey={addOn.key} kind="add-on" connectionName={null} />

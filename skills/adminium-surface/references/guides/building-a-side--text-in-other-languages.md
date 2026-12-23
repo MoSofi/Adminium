@@ -24,6 +24,8 @@ const changed = await staff.translations('staff', 'de-DE');
 const say = (key: string, own: string) => changed[key] ?? own;
 ```
 
+Ask in English too (`'en-US'`): a business that serves in English changes your English the same way.
+
 It answers a map of your keys to what was written, for one part of the app's words (`staff`, `customer`,
 `shared`, `manifest`: see [Package words](https://docs.adminium.dev/guides/package-words/)) in one language. A staff screen reads the
 `staff`, `shared` and `manifest` parts; a customer side reads `customer` and `shared`, and never a machine

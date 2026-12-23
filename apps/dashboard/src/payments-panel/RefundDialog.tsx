@@ -46,6 +46,14 @@ export interface RefundDialogProps {
   client?: RefundClient | undefined;
   /** A line step 1 shows above where the money goes (a membership period: refunding it whole ends it). */
   notice?: ReactNode;
+  /** Opened because this payment's refund is owed: it starts with the sum owed, and is refused once somebody gave it. */
+  owed?: boolean;
+}
+
+/** Why the server refused the refund (`refusalWords`), or nothing it names. */
+function reasonOf(error: ApiError): string {
+  const { reason } = (error.details ?? {}) as { reason?: unknown };
+  return typeof reason === 'string' ? reason : '';
 }
 
 /** What the amount must be, in the decimals the payment was taken in. */
@@ -54,7 +62,7 @@ function amountProblem(typed: string | null, preview: RefundPreview): 'invalid' 
   return moreThan(typed, preview.refundable) ? 'over' : null;
 }
 
-export default function RefundDialog({ open, onOpenChange, attemptId, number, onRequested, client = DASHBOARD_REFUNDS, notice }: RefundDialogProps): ReactNode {
+export default function RefundDialog({ open, onOpenChange, attemptId, number, onRequested, client = DASHBOARD_REFUNDS, notice, owed = false }: RefundDialogProps): ReactNode {
   usePaymentsMessages();
   const locale = readerLocale();
   const [step, setStep] = useState<1 | 2>(1);
@@ -66,9 +74,11 @@ export default function RefundDialog({ open, onOpenChange, attemptId, number, on
   const key = useRef<string | null>(null);
   /** The amount the key was minted for: Back and Continue with the same amount keep it (the same refund). */
   const keyFor = useRef<string | null>(null);
+  /** What was left when the person went on to the question: read anew behind it, it is not what they decided on. */
+  const seen = useRef<string | undefined>(undefined);
   const backRef = useRef<HTMLButtonElement | null>(null);
 
-  const preview = useQuery({ queryKey: ['payment-refund', attemptId], queryFn: () => client.preview(attemptId), enabled: open, staleTime: 0 });
+  const preview = useQuery({ queryKey: ['payment-refund', attemptId, owed], queryFn: () => client.preview(attemptId, owed), enabled: open, staleTime: 0 });
   const view = preview.data;
 
   // A fresh dialog each time it opens: what is left now, Full, and no key yet.
@@ -83,6 +93,14 @@ export default function RefundDialog({ open, onOpenChange, attemptId, number, on
     key.current = null;
     keyFor.current = null;
   }, [open]);
+
+  // Less is owed than is left: that much, unless the person says otherwise.
+  const owedPart = owed && view?.owed != null && moreThan(view.refundable, view.owed) ? view.owed : null;
+  useEffect(() => {
+    if (!open || owedPart === null) return;
+    setMode('part');
+    setPartAmount(owedPart);
+  }, [open, owedPart]);
 
   // Step 2 asks a question: focus waits on Back, the safe answer.
   useEffect(() => {
@@ -102,7 +120,7 @@ export default function RefundDialog({ open, onOpenChange, attemptId, number, on
   }, [view, number, locale]);
 
   const send = useMutation({
-    mutationFn: () => client.request({ attemptId, amount: amount!, reason, note: note.trim() === '' ? null : note.trim(), key: key.current! }),
+    mutationFn: () => client.request({ attemptId, amount: amount!, reason, note: note.trim() === '' ? null : note.trim(), key: key.current!, ...(seen.current === undefined ? {} : { seen: seen.current, ...(owed ? { owed: true } : {}) }) }),
     onSuccess: ({ refund }) => {
       onRequested(refund);
       onOpenChange(false);
@@ -115,7 +133,7 @@ export default function RefundDialog({ open, onOpenChange, attemptId, number, on
         key.current = null;
         keyFor.current = null;
         setStep(1);
-        setProblem(t('payments:refund.failed', 'The refund was not asked: {message}', { message: error.message }));
+        setProblem(t('payments:refund.failed', 'The refund was not asked: {message}', { message: refusalWords(reasonOf(error), view?.provider ?? null, error.message) }));
         void preview.refetch();
         return;
       }
@@ -134,6 +152,7 @@ export default function RefundDialog({ open, onOpenChange, attemptId, number, on
       key.current = newPaymentKey();
       keyFor.current = amount;
     }
+    seen.current = view?.seen;
     setStep(2);
   }
 
@@ -238,6 +257,15 @@ export default function RefundDialog({ open, onOpenChange, attemptId, number, on
                     </p>
                   ) : null}
                 </div>
+                {view.given == null ? null : (
+                  <Alert
+                    tone="info"
+                    title={t('payments:refund.given', 'Already refunded: {amount} on {day}', {
+                      amount: formatMoney(view.given.amount, view.given.currency, locale),
+                      day: new Date(view.given.createdAt).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+                    })}
+                  />
+                )}
                 {notice}
                 <div className="flex items-start gap-2.5 rounded-[10px] border border-border bg-surface-2 px-3 py-2.5">
                   <CornerDownLeft className="mt-0.5 size-[15px] shrink-0 text-fg-subtle" aria-hidden="true" />

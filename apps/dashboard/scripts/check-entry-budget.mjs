@@ -20,7 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-import { DEFERRED_COMMON_KEY } from './entry-deferred-keys.mjs';
+import { DEFERRED_COMMON_KEY, DEFERRED_ERRORS_KEY } from './entry-deferred-keys.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const budget = JSON.parse(readFileSync(join(root, 'chunk-budget.json'), 'utf8'));
@@ -59,6 +59,13 @@ const commonNamers = refs.filter((ref) => DEFERRED_COMMON_KEY.test(readFileSync(
 if (commonNamers.length > 0) {
   console.error(`check-entry-budget: FAIL — the entry names a key of a deferred group of common (${commonNamers.join(', ')}).`);
   console.error('Those words load with their screens: read them in lazy code that waits for them (i18n/commonWords.ts).');
+  process.exit(1);
+}
+
+const errorsNamers = refs.filter((ref) => DEFERRED_ERRORS_KEY.test(readFileSync(join(root, 'dist', ref), 'utf8')));
+if (errorsNamers.length > 0) {
+  console.error(`check-entry-budget: FAIL — the entry names a key of a deferred group of errors (${errorsNamers.join(', ')}).`);
+  console.error('Those words load once a save is refused: read them through api/ledgerRefusal.ts, itself fetched then.');
   process.exit(1);
 }
 

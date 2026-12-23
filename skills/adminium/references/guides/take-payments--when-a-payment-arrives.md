@@ -11,7 +11,10 @@ The payment is written once, whichever of these finds it first. It is written wi
 service named as it spells itself. When the record is paid in full, its status is set as you
 mapped it; an app may also have its record say how it was paid (a ticket order marked "paid
 online"), written with the status by a payment made on the pay page, never by one recorded by hand.
-For a live payment, a receipt email goes to the customer when the record has a customer email.
+For a live payment, a receipt email goes to the customer when the record has a customer email. An
+app may send its own receipt instead (its order confirmation, for example): the customer then gets
+that one. If the app's email is switched off or cannot be sent, Adminium's receipt goes out, usually
+within a few minutes.
 
 If the payment cannot be written (the amount differs from what is due, the invoice was voided, the
 row is gone), nothing is refunded by itself. **Activity** shows it, the people who set up payments

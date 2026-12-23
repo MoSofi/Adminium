@@ -57,10 +57,12 @@ export function changePassword(body: PasswordChangeBody): Promise<unknown> {
   return api.post<unknown>('/api/v1/auth/password/change', body);
 }
 
-/** `{ secret, otpauthUrl }` — shown once, then unrecoverable. */
+/** `{ secret, otpauthUrl, qrSvg }` — shown once, then unrecoverable. */
 export interface TotpEnrollment {
   secret: string;
   otpauthUrl: string;
+  /** The address as a code to scan, drawn by this server. Null (or absent, from an older server) when there is none. */
+  qrSvg?: string | null;
 }
 
 /** Starting the set-up asks for the password: it is what turns on a role that waits for a second factor. */

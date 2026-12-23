@@ -17,7 +17,7 @@
  */
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -1199,6 +1199,21 @@ describe('AddOnsPage', () => {
     };
     const updates = (calls: { method: string; url: string; body?: unknown; install?: string }[]) => calls.filter((c) => c.method === 'POST' && c.url === '/api/v1/add-ons/stock-kit/update');
     const checks = (calls: { method: string; url: string; install?: string }[]) => calls.filter((c) => c.method === 'POST' && c.url === '/api/v1/add-ons/stock-kit/update/plan');
+
+    it('says how many points a copy still has to check, for whoever looks after privacy', async () => {
+      const privacy = (actions: string[]): NonNullable<StubOptions['respond']> => (_method, url) =>
+        url.startsWith('/api/v1/bootstrap')
+          ? { status: 200, body: { data: makeBootstrap({ nav: { groups: [] }, roles: ['admin'], systemActions: actions }) } }
+          : url === '/api/v1/points/open'
+            ? { status: 200, body: { data: { installs: [{ installId: 'ins_kiln', kind: 'add-on', address: 'stock-kit~kiln', open: 1 }] } } }
+            : undefined;
+      await renderPage({ installed: COPIES, entries: [], respond: privacy(['manifests.manage', 'privacy.manage']) });
+      expect((await screen.findByRole('link', { name: '1 point to check' })).getAttribute('href')).toBe('/studio/points?app=stock-kit%7Ekiln');
+      cleanup();
+      const { calls } = await renderPage({ installed: COPIES, entries: [], respond: privacy(['manifests.manage']) });
+      await screen.findAllByText('Stock kit');
+      expect(calls.some((c) => c.url === '/api/v1/points/open')).toBe(false);
+    });
 
     it('Update updates every copy in turn, each check and update naming its copy', async () => {
       const user = userEvent.setup();

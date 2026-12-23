@@ -131,6 +131,8 @@
       "mode": "在 {provider} 以另一種模式付款，未獲認可：{label}",
       "twice": "在 {provider} 付款了兩次：{label}",
       "missing": "已記錄的付款已不存在：{label}",
+      "refundOwed": "{label} 有 {amount} 待退還，且不會自動退款。請退款，或以其他方式支付。",
+      "refundOwedTest": "{label} 的 {amount} 退款未能完成。這是一筆測試付款，無需退還任何款項。",
       "refundedThere": "已在 {provider} 主控台中退款：{label} 的 {amount}。已記錄。"
     },
     "key": {
@@ -186,6 +188,7 @@
     },
     "autoRefund": {
       "title": "已自動退款",
+      "titleTest": "測試付款已自動退款",
       "body": "{label} 的 {amount}，在 {app} 中免費取消之後"
     },
     "memberships": {
@@ -198,6 +201,15 @@
       "selfDeleted": "付款人自行刪除個人資料後仍在繼續扣款的 {app} 會員資格：{n}。付款人已無法登入來取消。系統沒有取消任何會員資格，也沒有退款。請查看「付款 → 會員資格」，逐一取消，並退還此後扣取的款項。",
       "refundOwedTitle": "有一筆退款待支付",
       "refundOwed": "{app} 的一名會員已撤回合約，但付款服務未退還 {amount}。請在 {date} 前以其他方式退還，例如銀行轉帳。",
+      "refundOwedEnded": "{app} 的一個會員資格已結束並應退款，但付款服務沒有退回 {amount}。請稍後在「付款」中再次退款，或以其他方式支付。",
+      "noticeOwed": "{app} 的一份會員資格已在通知期滿後結束，但付款服務未退還其後時段的 {amount}。請在 {date} 前以其他方式退還，例如銀行轉帳。",
+      "noticeByHand": "{app} 的一份會員資格已在通知期滿後結束。其後時段的 {amount} 是人工收取的：請在 {date} 前以同樣方式退還。",
+      "refusedOwed": "{app} 不再接納的一位使用者支付了會員費，但付款服務未退還 {amount}。請在 {date} 前以其他方式退還，例如銀行轉帳。",
+      "turnedAwayTitle": "一份會員資格被拒絕",
+      "turnedAway": "{app} 不再接納的一位使用者支付了會員費。該會員資格未開通，所付款項會自動退還。",
+      "turnedAwayBefore": "{app} 的一份會員資格在首次付款前已停止，因為該會員不再被接納。未收取任何費用。",
+      "noticeSumTitle": "已告知的退款金額有變",
+      "noticeSum": "{app} 的一位會員已提出取消，並被告知將於 {date} 退還 {before}。因其後有一筆退款，現為 {amount}。已通知該會員。",
       "pauseFeeOwed": "{app} 的一次暫停在開始前已取消，但付款服務未退還 {amount} 的費用。請以其他方式退還，例如銀行轉帳。",
       "pauseFeeByHand": "{app} 的一次暫停在開始前已取消。其 {amount} 的費用是人工收取的：請以同樣方式退還。",
       "endedTalking": "一個會員資格已在此結束，但它在 {provider} 的訂閱仍在傳送訊息。請確認 {provider} 已停止扣款。",
@@ -207,7 +219,8 @@
       "cancelFormSerious": "{name}（{address}）因重大理由取消了 {app} 的會員資格：「{reason}」。除非您接受該理由並提前終止，否則將於 {ends} 終止。請透過存檔地址與會員核實，然後在「付款 → 會員資格」中作出決定：會員將透過郵件收到您的決定。",
       "cancelFormSeriousWaiting": "一項因重大理由終止 {app} 的申請正等待擁有者決定。",
       "cancelLetterSerious": "一份因重大理由提交的 {app} 取消請求（透過信件或郵件收到）正在「付款 → 會員資格」中等待您的決定。"
-    }
+    },
+    "serviceSaid": "付款服務的答覆：「{said}」"
   },
   "refund": {
     "step1": "第 1 步，共 2 步",
@@ -239,8 +252,11 @@
     "failed": "未能申請退款：{message}",
     "lost": "沒有收到回覆。請再次點擊「退款」：這會請求同一筆退款，絕不會退第二次。",
     "refusal": {
-      "inApp": "請在此付款所屬的應用程式中退款，它的退款記錄保存在那裡。"
-    }
+      "inApp": "請在此付款所屬的應用程式中退款，它的退款記錄保存在那裡。",
+      "owedGiven": "這筆退款已經退過，或正在途中。沒有其他欠款。",
+      "changed": "在此期間，這筆付款已有另一筆退款。繼續退款前，請先查看剩餘金額。"
+    },
+    "given": "已退款：{amount}，{day}"
   },
   "member": {
     "action": {
@@ -271,7 +287,8 @@
       "amount": "金額",
       "amountErr": "請輸入大於零且不超過 {amount} 的金額。",
       "done": "會員資格已結束。",
-      "doneNoRefund": "會員資格已結束。退款未成功：請手動退還該週期的款項。",
+      "doneOwed": "會員資格已結束。應退還會員 {amount}：付款服務沒有付出這筆退款。",
+      "doneNothingLeft": "會員資格已結束。沒有再退款：已付的款項先前已退還。",
       "doneRefund": "會員資格已結束。{amount} 正在退回。",
       "keep": "保留會員資格",
       "nothingOnline": "當前週期沒有在線付款，因此這裡不會退款。",
@@ -334,10 +351,12 @@
       "notNow": "此會員資格目前無法執行此操作。請再看一下。",
       "notSupported": "此付款服務無法執行此操作。",
       "notUpgrade": "該方案不是升級。",
+      "needsMember": "該會員必須在付款服務處核准此變更。請對方在自己的會員頁面上變更方案。",
       "plan": "該方案不存在。",
       "samePlan": "會員已在使用該方案。",
       "samePrice": "會員已在支付該價格。",
-      "serviceAway": "付款服務沒有響應。沒有任何更改。請稍後再試。"
+      "serviceAway": "付款服務沒有響應。沒有任何更改。請稍後再試。",
+      "serviceRefused": "付款服務拒絕了此操作，沒有任何更改。其答覆：「{reason}」"
     },
     "kind": {
       "difference": "升級差價",
@@ -527,6 +546,7 @@
     "offer": {
       "waiting": "已提供自 {date} 起的新價格 {amount}：會員尚未同意，在同意前保持 {previous}。",
       "accepted": "會員已於 {date} 同意新價格 {amount}。"
-    }
+    },
+    "serviceSaid": "付款服務的答覆：「{reason}」"
   }
 }

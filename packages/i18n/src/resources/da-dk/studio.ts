@@ -2318,7 +2318,7 @@ export default {
       "title": "Nøgler"
     },
     "notRegistered": {
-      "body": "Sæt ADMINIUM_PUBLIC_API_ORIGINS til de præcise origins, der må kalde det, og genstart så. Indtil da serveres disse ruter slet ikke.",
+      "body": "Dens ruter serveres slet ikke, før serveren er startet med det, de skal bruge. ADMINIUM_PUBLIC_API_ORIGINS angiver, hvem der må kalde den: self for denne servers sider og den præcise adresse på ethvert andet websted.",
       "title": "Ikke slået til på denne server"
     },
     "origins": {
@@ -2355,6 +2355,12 @@ export default {
     "toggle": {
       "hint": "Slår du dette fra, stopper enhver offentlig forespørgsel med det samme. Intet slettes — nøgler, scopes og data bevares alle.",
       "label": "Servér det offentlige API"
+    },
+    "needs": {
+      "where": "Sæt dette i serverens miljø (i et projekt: filen .env i projektets mappe), og genstart så Adminium:",
+      "copy": "Kopiér",
+      "self": "Føj self til listen i ADMINIUM_PUBLIC_API_ORIGINS efter et komma. Så må de sider, serveren selv leverer, kalde API’en, og ingen andre websteder.",
+      "proxy": "Serveren tager også imod forbindelser fra andre computere. Står den bag en reverse proxy, så sæt den første af disse; bruges den kun af denne computer, så sæt den anden:"
     }
   },
   "remap": {
@@ -2838,7 +2844,7 @@ export default {
       "failed": "Kontakten blev ikke ændret. Prøv igen.",
       "heading": "Offentligt API",
       "notRegistered": {
-        "body": "Sæt ADMINIUM_PUBLIC_API_ORIGINS, og genstart. Indtil da ændrer disse kontakter ingenting.",
+        "body": "Disse kontakter ændrer ingenting, før serveren er startet med det, den offentlige API skal bruge.",
         "title": "Ikke slået til på denne server"
       }
     },
@@ -3621,7 +3627,8 @@ export default {
       "roomOf": "{used} af {budget} KB",
       "templates": "E-mails og tekster",
       "templatesHelp": "{name} kom med {emails, plural, one {# e-mail} other {# e-mails}} og {texts, plural, one {# tekst} other {# tekster}} på sine sprog; {edited, plural, =0 {ingen ændret her} one {# ændret her} other {# ændret her}}. De redigeres der, hvor hver e-mail og tekst redigeres.",
-      "texts": "Tekster"
+      "texts": "Tekster",
+      "ownEnglish": "din formulering gælder"
     },
     "refused": {
       "back": "Tilbage til start",
@@ -4219,7 +4226,7 @@ export default {
       }
     },
     "note": {
-      "notRegistered": "Det offentlige API er ikke slået til på denne server. Sæt ADMINIUM_PUBLIC_API_ORIGINS, og genstart — nøgler oprettet her virker fra da af.",
+      "notRegistered": "Serveren blev startet uden det, den offentlige API skal bruge, så ingen nøgle virker endnu. Nøgler oprettet her virker, når det er sat.",
       "off": "Det offentlige API er slået fra, så ingen nøgle virker lige nu.",
       "offLink": "Åbn serverindstillinger"
     },
@@ -4466,6 +4473,7 @@ export default {
     "crumb": "Apps",
     "sampleLedger": "Adminiums liste over eksempelposter",
     "customerApiOff": "Siderne åbner, men de kan hverken læse eller gemme noget: den offentlige API er slået fra. Slå den til under Administration › API-nøgler.",
+    "customerNotServed": "Siderne åbner, men de kan hverken læse eller gemme noget: den offentlige API er slået til, men serveren blev startet uden det, den skal bruge for at levere den.",
     "customerNoAccess": "Siderne åbner, men de kan hverken læse eller gemme noget: appen blev installeret uden sin offentlige adgang. Opdater appen, og tillad den.",
     "phone": "Telefonapp",
     "phoneLine": "Denne app har en telefonapp til kunder. Adminium viser den ikke til nogen: Den kører på en telefon og når det, gæster må nå, med sin egen nøgle. Slår du kundeskærmene fra, stopper den også.",
@@ -4475,12 +4483,12 @@ export default {
     "customerConfigDecides": "Siderne åbner, men de kan hverken læse eller gemme noget: serverens adminium.config.ts tillader ikke appens offentlige adgang. Sæt apps.{key}.publicAccess til true dér, og genstart.",
     "customerTrouble": {
       "title": "Kunder kan ikke bruge denne app endnu",
+      "alsoNeeds": "Kontakten alene er ikke nok: serveren blev startet uden det, den offentlige API skal bruge.",
       "at": "Kunder, der åbner {addresses}, ser en fejl.",
       "switchOn": "Slå den offentlige API til",
       "switching": "Slår til…",
       "openApiKeys": "Åbn API-nøgler",
       "askAdmin": "Bed en, der administrerer API-nøgler på denne server, om at slå den til.",
-      "notRegistered": "Kontakten er slået til, men serveren blev startet uden en offentlig API, så intet serveres endnu. Åbn API-nøgler for at se, hvad den mangler.",
       "switchedOn": "Den offentlige API er slået til. Kunder kan bruge denne app nu."
     }
   },
@@ -4544,6 +4552,10 @@ export default {
     "changedList": "{count, plural, one {# eksempelpost, du har redigeret: {names}.} other {# eksempelposter, du har redigeret: {names}.}}",
     "removeFailed": "Eksempeldataene blev ikke fjernet",
     "removeConfirm": "Fjern",
+    "laterTitle": "Resten forsvinder af sig selv",
+    "laterBody": "Adminium skriver stadig poster i disse eksempeldata. Det, der er tilbage, fjernes, så snart det er færdigt, som regel inden for få minutter.",
+    "movingTitle": "Adminium arbejder stadig på dem",
+    "movingBody": "Det skriver stadig poster i disse eksempeldata, så det kan endnu ikke vises, hvad der bliver. Eksempelposter, du har ændret, og dem, dine egne poster bruger, bliver under alle omstændigheder.",
     "banner": "Eksempeldata er indlæst",
     "bannerRemove": "Fjern dem",
     "addOnAddBody": "Nogle få eksempelposter i tilføjelsens egne tabeller. Intet andet berøres.",
@@ -5362,7 +5374,9 @@ export default {
         "recordChanged": "En registreret betaling er ændret: {record} · {amount} står ikke længere som før.",
         "disputed": "Indsigelse: {record} · {amount}. Besvar den i {service}-dashboardet.",
         "disputeLost": "Indsigelse tabt: {amount} gik tilbage til kunden på {record}. Registreret som en refusion.",
-        "refundOwed": "Refundering skyldes: {record} · {amount} blev annulleret, og refunderingen startede ikke af sig selv. Giv pengene tilbage, eller markér den som tjekket."
+        "refundOwed": "Refundering skyldes: {record} · {amount} blev annulleret, og refunderingen startede ikke af sig selv. Giv pengene tilbage, eller markér den som tjekket.",
+        "refundOwedPart": "Refundering skyldes: {owed} af {amount} for {record}. Betalingstjenesten udbetalte den ikke. Refundér igen senere, eller betal på en anden måde og markér den som tjekket.",
+        "serviceSaid": "Betalingstjenesten svarede: “{reason}”"
       },
       "why": {
         "alreadyPaid": "Fakturaen var allerede betalt fuldt ud.",
@@ -5397,7 +5411,7 @@ export default {
         "disputeWon": "Indsigelsen blev vundet.",
         "disputeLost": "Indsigelsen blev tabt: pengene gik tilbage til kunden.",
         "refundDisputeWon": "Indsigelsen vundet — {amount} kom tilbage",
-        "refundAuto": "Refunderet af sig selv efter en gratis annullering: {amount}",
+        "refundAuto": "Refundering af {amount} startet af sig selv efter en annullering",
         "refundInApp": "Refundering af {amount} startet fra appens egen refundering",
         "refundMember": "Fortrydelse fra medlemmet: refundering af {amount} startet"
       },
@@ -5539,7 +5553,7 @@ export default {
     },
     "rehearsal": {
       "title": "TEST · Prøvekørsel til {time}",
-      "body": "Ordrer, du laver i dine apps, er eksempeldata, og du betaler for dem med testbetalinger. Deres e-mails kommer til dig. Fjern eksempeldata fjerner dem alle.",
+      "body": "Ordrer, du laver i dine apps, er eksempeldata, og du betaler for dem med testbetalinger. Deres e-mails kommer til dig. Fjern eksempeldata fjerner dem, men beholder dem, du har tastet på en personaleskærm og ikke betalt, medmindre du vælger andet dér.",
       "stop": "Stop prøvekørslen"
     },
     "readers": {
@@ -5745,7 +5759,8 @@ export default {
       "requests": {
         "failed": "Det virkede ikke. Prøv igen.",
         "refusedDone": "Afvist. Medlemmet får begrundelsen pr. e-mail, og den almindelige afslutning står ved magt.",
-        "acceptedNoRefund": "Accepteret. Refusionen gik ikke igennem: refundér perioden manuelt.",
+        "acceptedOwed": "Accepteret. Medlemmet har en refusion på {amount} til gode: betalingstjenesten udbetalte den ikke.",
+        "acceptedNothingLeft": "Accepteret. Intet mere blev refunderet: det betalte er allerede givet tilbage.",
         "acceptedDone": "Accepteret. Medlemmet får afgørelsen pr. e-mail.",
         "refuseTitle": "Afvis den væsentlige grund",
         "nowTitle": "Acceptér og afslut nu",
@@ -9494,5 +9509,84 @@ export default {
     "title": "En statusside viser personoplysninger",
     "body": "Alle, der har det private link til en post, ser uden konto:",
     "line": "{page}: {fields}"
+  },
+  "points": {
+    "title": "Punkter at få tjekket",
+    "subtitle": "Det en advokat eller skatterådgiver ser på for din virksomhed",
+    "loadFailed": "Punkterne kunne ikke indlæses. Prøv igen.",
+    "none": {
+      "title": "Her er intet at tjekke",
+      "body": "Ingen app eller tilføjelse, du har ansvar for, nævner et punkt, der bør tjekkes. En app får dem med en opdatering."
+    },
+    "note": {
+      "title": "Det er vores valg, ikke juridisk rådgivning.",
+      "body": "Vi har truffet dem med omhu, men ingen advokat eller skatterådgiver har læst dem. Loven er forskellig fra land til land. Få punkterne herunder tjekket af en, der kender dit land. Alt virker imens; intet venter på et tjek.",
+      "label": "Note"
+    },
+    "unknownApp": "Den app har ingen punkter at få tjekket, eller du kan ikke markere dem.",
+    "showAll": "Vis alle apps’ punkter",
+    "allChecked": "Alt er tjekket",
+    "openCount": "{count, plural, one {# at tjekke} other {# at tjekke}}",
+    "line": "{count, plural, one {# punkt at få tjekket} other {# punkter at få tjekket}}",
+    "hub": {
+      "body": "Det dine apps har valgt, og som en advokat eller skatterådgiver bør se på for dit land.",
+      "cta": "Åbn punkter at få tjekket"
+    },
+    "group": {
+      "some": "Kun for nogle lande",
+      "country": "For en virksomhed i dette land: {country}",
+      "every": "For alle lande",
+      "checked": "Tjekket",
+      "elsewhere": "Om andre lande ({count})"
+    },
+    "country": {
+      "app": "Din virksomheds land: {country}, ifølge appens egne indstillinger.",
+      "server": "Din virksomheds land: {country}, ifølge serverens betalingsindstillinger.",
+      "none": "Der er ikke valgt et land for denne virksomhed, så alle punkter tæller.",
+      "setIn": "Vælg det her:",
+      "payments": "Studio › Betalinger"
+    },
+    "ask": {
+      "lawyer": "Spørg en advokat",
+      "tax": "Spørg en skatterådgiver"
+    },
+    "countries": {
+      "every": "Alle lande",
+      "eu": "Den Europæiske Union"
+    },
+    "does": "Hvad appen gør",
+    "why": "Hvorfor det kan være anderledes for dig",
+    "choice": "Vores valg",
+    "where": "Hvor du ændrer det",
+    "earlier": "Åbent igen: teksten er ændret, efter at {name} tjekkede den {date}.",
+    "checkedBy": "Tjekket af {name} {date}",
+    "checkedByEntered": "Tjekket af {name} {date}, indtastet af {person}",
+    "mark": "Markér som tjekket",
+    "reopen": "Åbn igen",
+    "suggest": "Foreslå det til alle",
+    "close": "Luk",
+    "cancel": "Annuller",
+    "changed": "En opdatering ændrede punktet, mens siden var åben. Læs det igen, og markér det så.",
+    "failed": "Det blev ikke gemt. Prøv igen.",
+    "place": {
+      "legal": "Juridiske tekster › {name}",
+      "words": "Oversættelser › {part} › {key}",
+      "email": "E-mail › {name}"
+    },
+    "dialog": {
+      "name": "Tjekket af",
+      "nameHelp": "Advokaten eller skatterådgiveren, eller den, der har set på det.",
+      "nameMissing": "Skriv, hvem der har tjekket det.",
+      "day": "Den",
+      "dayBad": "Vælg en dag til og med i dag.",
+      "note": "Note (valgfri)",
+      "noteHelp": "Hvad de sagde, eller hvor svaret ligger.",
+      "public": "Dette åbner en offentlig issue på GitHub, som alle kan læse. Du skal have en GitHub-konto, og du sender den selv der. Nævn hverken din virksomhed eller dine kunder.",
+      "wording": "Din formulering",
+      "tooLong": "Det er for langt til et link. Forkort det, eller skriv det færdigt på GitHub.",
+      "language": "Sproget",
+      "preview": "Det, der kommer til at stå",
+      "open": "Åbn på GitHub"
+    }
   }
 } as const;

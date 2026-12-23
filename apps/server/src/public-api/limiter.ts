@@ -96,6 +96,10 @@
  * resource with no `rate` — every scope that predates this feature — keeps the
  * class limits above exactly as they were.
  *
+ * An app's own entry is read 60 times a minute where its author names no rate.
+ * A person signed in at `verified` reads it at {@link SIGNED_IN_READS_A_MINUTE}
+ * instead; a number the author names, 60 too, is kept for everybody.
+ *
  * The flood guard still runs first and still caps one address at 450 a
  * minute, and the core `public` bucket caps it at 600 (`plugins/core.ts`):
  * an endpoint's "5,000 a minute" is reachable by a server key's fleet, never
@@ -167,6 +171,21 @@ export const PUBLIC_LIMITS = {
 } as const;
 
 export type PublicLimit = keyof typeof PUBLIC_LIMITS;
+
+/**
+ * What a signed-in person reads of one list of an app a minute. Somebody
+ * reading a community or a course opens one list again and again (each page,
+ * each filter, each return to it), where a stranger looks once. It costs no
+ * more than before: the person is still held to their share of the key over
+ * all lists together ({@link PUBLIC_KEY_SHARES}).
+ */
+export const SIGNED_IN_READS_A_MINUTE = 120;
+
+/** An entry's own limit for this request: a signed-in person's reads of an app's list whose author named no rate are given the higher one. */
+export function readRateFor(rate: { max: number; windowMs: number; usual?: true | undefined } | null, on: { limit: PublicLimit; app: boolean; verified: boolean }): { max: number; windowMs: number } | null {
+  if (rate === null || rate.usual !== true || on.limit !== 'public-read' || !on.app || !on.verified) return rate;
+  return { max: Math.max(rate.max, SIGNED_IN_READS_A_MINUTE), windowMs: rate.windowMs };
+}
 
 /**
  * The count before the key is resolved: every request, any class, per address.

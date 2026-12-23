@@ -26,7 +26,7 @@ The reasons:
 | `too-long` | Longer than the column allows. |
 | `too-short`, `too-small`, `too-large` | Outside the column's bounds. Named on a create that goes the tree's way only: child rows, a dry run, a price check, a retry key, a person found by address, a row's own link or an agreement. |
 | `format` | Not an address, phone number or web address the column asks for; a time of day that does not read as `HH:MM`; a retry key that is not 22 to 64 letters, digits, `-` or `_`. |
-| `invalid-character` | Holds the character U+0000. |
+| `invalid-character` | Holds the character U+0000; or a number holds a space or a mark nobody sees, as one copied from a sheet can. |
 | `unknown` | A typed code that finds no code. |
 | `used-up` | A typed code whose uses are all taken. |
 | `unchanged` | The row is already in the state the write names (a ticket already let in). |

@@ -40,13 +40,14 @@
  * the slow cadence only, and the setup page warns.
  */
 import { DEMO_PAYMENT_KEY, isProviderError, type PaymentMode } from '@adminium/add-on-contracts';
-import { jobsRepo, paymentAttemptsRepo, paymentEventsRepo, paymentSettingsRepo, refundsRepo, type MetaDb, type PayableRef, type PaymentAttempt } from '@adminium/meta';
+import { jobsRepo, paymentAttemptsRepo, paymentEventsRepo, paymentSettingsRepo, refundsRepo, type MetaDb, type PayableRef } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
 import { MAX_CHECKOUT_LIFE_MS, type CheckoutService } from './checkout.js';
 import { eventBodyOf, followEvent, followUnattached, keptUnattached, occurredAtOf, UNATTACHED_GIVE_UP_MS, type Enqueue } from './events.js';
 import type { NoticeDeps } from './notices.js';
+import type { RecordDeps } from './record-deps.js';
 import type { ProviderLookup } from './providers.js';
 import type { TerminalLookup } from './terminals.js';
 import { serviceDocName, serviceStateSchema } from './services.js';
@@ -115,7 +116,7 @@ export interface SweepDeps {
   /** Ends the open pages of a record that may no longer be paid (`row-left.ts`), and says how many; nothing when the record may still be paid. */
   endLeft?: (ref: PayableRef) => Promise<number>;
   /** Told when a dispute moves a taken payment's money (`RecordDeps.onMoneyMoved`). */
-  onMoneyMoved?: (attempt: PaymentAttempt) => Promise<unknown>;
+  onMoneyMoved?: NonNullable<RecordDeps['onMoneyMoved']>;
   /** Reads of the same service this month by another sweep (the memberships'): one budget. */
   otherReads?: (key: string, mode: PaymentMode, at: number) => Promise<number>;
 }

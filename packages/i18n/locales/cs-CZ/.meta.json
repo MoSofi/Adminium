@@ -10331,6 +10331,10 @@
     "status": "mt",
     "srcHash": "e0049a66519c"
   },
+  "common.security.twoFactor.qr": {
+    "status": "mt",
+    "srcHash": "c1e3f3736872"
+  },
   "common.security.twoFactor.recovery.body": {
     "status": "mt",
     "srcHash": "02af3ea8069c"
@@ -10346,6 +10350,10 @@
   "common.security.twoFactor.reveal": {
     "status": "mt",
     "srcHash": "82f292099cfc"
+  },
+  "common.security.twoFactor.scan": {
+    "status": "mt",
+    "srcHash": "c7e4f2296517"
   },
   "common.security.twoFactor.secret": {
     "status": "mt",
@@ -25675,6 +25683,18 @@
     "status": "mt",
     "srcHash": "f5b9fd9a47dc"
   },
+  "email.membershipEnding.refundChanged": {
+    "status": "mt",
+    "srcHash": "49283e901388"
+  },
+  "email.membershipEnding.refundNone": {
+    "status": "mt",
+    "srcHash": "d6f4dbb4fa10"
+  },
+  "email.membershipEnding.refundOwed": {
+    "status": "mt",
+    "srcHash": "e567b5fc64d1"
+  },
   "email.membershipEnding.subject": {
     "status": "mt",
     "srcHash": "7985c97bea1b"
@@ -29627,9 +29647,13 @@
     "status": "mt",
     "srcHash": "467d9d71d521"
   },
-  "payments.member.cancelNow.doneNoRefund": {
+  "payments.member.cancelNow.doneNothingLeft": {
     "status": "mt",
-    "srcHash": "5d17744ff48b"
+    "srcHash": "2277459e6748"
+  },
+  "payments.member.cancelNow.doneOwed": {
+    "status": "mt",
+    "srcHash": "d06855642526"
   },
   "payments.member.cancelNow.doneRefund": {
     "status": "mt",
@@ -29843,6 +29867,10 @@
     "status": "mt",
     "srcHash": "bd4b12046356"
   },
+  "payments.member.error.needsMember": {
+    "status": "mt",
+    "srcHash": "ca7f840ea6da"
+  },
   "payments.member.error.notNow": {
     "status": "mt",
     "srcHash": "e33dcd32a934"
@@ -29870,6 +29898,10 @@
   "payments.member.error.serviceAway": {
     "status": "mt",
     "srcHash": "8e552c79b283"
+  },
+  "payments.member.error.serviceRefused": {
+    "status": "mt",
+    "srcHash": "2197af26069a"
   },
   "payments.member.every.day": {
     "status": "mt",
@@ -30307,6 +30339,10 @@
     "status": "mt",
     "srcHash": "1a7acc51eac3"
   },
+  "payments.member.serviceSaid": {
+    "status": "mt",
+    "srcHash": "ccc91382b403"
+  },
   "payments.member.startsOn": {
     "status": "mt",
     "srcHash": "bd6579cd369f"
@@ -30499,6 +30535,10 @@
     "status": "mt",
     "srcHash": "7ad202bea5a3"
   },
+  "payments.notice.autoRefund.titleTest": {
+    "status": "mt",
+    "srcHash": "0e9a694c4ef8"
+  },
   "payments.notice.cardTesting.body": {
     "status": "mt",
     "srcHash": "541048a85792"
@@ -30583,6 +30623,14 @@
     "status": "mt",
     "srcHash": "dda4a2ffa09a"
   },
+  "payments.notice.look.refundOwed": {
+    "status": "mt",
+    "srcHash": "452723f82df1"
+  },
+  "payments.notice.look.refundOwedTest": {
+    "status": "mt",
+    "srcHash": "a5990d6cfdd6"
+  },
   "payments.notice.look.refundedThere": {
     "status": "mt",
     "srcHash": "2e7cf3be8549"
@@ -30631,6 +30679,22 @@
     "status": "mt",
     "srcHash": "3a0b1723db55"
   },
+  "payments.notice.memberships.noticeByHand": {
+    "status": "mt",
+    "srcHash": "ed1f3f4f4b28"
+  },
+  "payments.notice.memberships.noticeOwed": {
+    "status": "mt",
+    "srcHash": "bb7c055e116e"
+  },
+  "payments.notice.memberships.noticeSum": {
+    "status": "mt",
+    "srcHash": "c40e591d0650"
+  },
+  "payments.notice.memberships.noticeSumTitle": {
+    "status": "mt",
+    "srcHash": "78b1ae88ea5e"
+  },
   "payments.notice.memberships.pastDue": {
     "status": "mt",
     "srcHash": "94671b98775d"
@@ -30655,9 +30719,17 @@
     "status": "mt",
     "srcHash": "2787263556bb"
   },
+  "payments.notice.memberships.refundOwedEnded": {
+    "status": "mt",
+    "srcHash": "869d9e377657"
+  },
   "payments.notice.memberships.refundOwedTitle": {
     "status": "mt",
     "srcHash": "30bfb763a4e4"
+  },
+  "payments.notice.memberships.refusedOwed": {
+    "status": "mt",
+    "srcHash": "c46e876f3ac4"
   },
   "payments.notice.memberships.selfDeleted": {
     "status": "mt",
@@ -30674,6 +30746,18 @@
   "payments.notice.memberships.title": {
     "status": "mt",
     "srcHash": "317e591fd2fb"
+  },
+  "payments.notice.memberships.turnedAway": {
+    "status": "mt",
+    "srcHash": "89c16b8fb139"
+  },
+  "payments.notice.memberships.turnedAwayBefore": {
+    "status": "mt",
+    "srcHash": "e8ab8a2b39df"
+  },
+  "payments.notice.memberships.turnedAwayTitle": {
+    "status": "mt",
+    "srcHash": "e844bb184ff4"
   },
   "payments.notice.reads.body": {
     "status": "mt",
@@ -30718,6 +30802,10 @@
   "payments.notice.refundFailed.titleTest": {
     "status": "mt",
     "srcHash": "615a3503a453"
+  },
+  "payments.notice.serviceSaid": {
+    "status": "mt",
+    "srcHash": "3747944be237"
   },
   "payments.notice.webhook.body": {
     "status": "mt",
@@ -31155,6 +31243,10 @@
     "status": "mt",
     "srcHash": "10b28a8c1e44"
   },
+  "payments.refund.given": {
+    "status": "mt",
+    "srcHash": "05d676299dda"
+  },
   "payments.refund.goesBack": {
     "status": "mt",
     "srcHash": "ded73c8a0d61"
@@ -31207,9 +31299,17 @@
     "status": "mt",
     "srcHash": "502d8ef19445"
   },
+  "payments.refund.refusal.changed": {
+    "status": "mt",
+    "srcHash": "cfa290a95be1"
+  },
   "payments.refund.refusal.inApp": {
     "status": "mt",
     "srcHash": "3f25ccc4a05b"
+  },
+  "payments.refund.refusal.owedGiven": {
+    "status": "mt",
+    "srcHash": "b6f9286057b9"
   },
   "payments.refund.step1": {
     "status": "mt",
@@ -35543,6 +35643,10 @@
     "status": "mt",
     "srcHash": "f724b0fc6f20"
   },
+  "studio.appSettings.customerNotServed": {
+    "status": "mt",
+    "srcHash": "99b07b36b2a2"
+  },
   "studio.appSettings.customerOffHelp": {
     "status": "mt",
     "srcHash": "1dc08a3664cc"
@@ -35551,6 +35655,10 @@
     "status": "mt",
     "srcHash": "8bdf5a47e234"
   },
+  "studio.appSettings.customerTrouble.alsoNeeds": {
+    "status": "mt",
+    "srcHash": "77224fa71ac2"
+  },
   "studio.appSettings.customerTrouble.askAdmin": {
     "status": "mt",
     "srcHash": "97c06e7cf035"
@@ -35558,10 +35666,6 @@
   "studio.appSettings.customerTrouble.at": {
     "status": "mt",
     "srcHash": "4906de9d18a1"
-  },
-  "studio.appSettings.customerTrouble.notRegistered": {
-    "status": "mt",
-    "srcHash": "d6ae65152e0b"
   },
   "studio.appSettings.customerTrouble.openApiKeys": {
     "status": "mt",
@@ -46863,6 +46967,10 @@
     "status": "mt",
     "srcHash": "2a825ea742ed"
   },
+  "studio.payments.activity.flag.refundOwedPart": {
+    "status": "mt",
+    "srcHash": "642a1a6e8d77"
+  },
   "studio.payments.activity.flag.refundPastPaid": {
     "status": "mt",
     "srcHash": "dedd64410903"
@@ -46878,6 +46986,10 @@
   "studio.payments.activity.flag.refundedThereNoRecord": {
     "status": "mt",
     "srcHash": "874d2a88d160"
+  },
+  "studio.payments.activity.flag.serviceSaid": {
+    "status": "mt",
+    "srcHash": "ccc91382b403"
   },
   "studio.payments.activity.flag.statusRefused": {
     "status": "mt",
@@ -47105,7 +47217,7 @@
   },
   "studio.payments.activity.story.refundAuto": {
     "status": "mt",
-    "srcHash": "84877d63be74"
+    "srcHash": "29a58aa94b4f"
   },
   "studio.payments.activity.story.refundDispute": {
     "status": "mt",
@@ -47983,9 +48095,13 @@
     "status": "mt",
     "srcHash": "165206881ea2"
   },
-  "studio.payments.memberships.requests.acceptedNoRefund": {
+  "studio.payments.memberships.requests.acceptedNothingLeft": {
     "status": "mt",
-    "srcHash": "dd7704fe268b"
+    "srcHash": "94a75a82f04b"
+  },
+  "studio.payments.memberships.requests.acceptedOwed": {
+    "status": "mt",
+    "srcHash": "8faf50da1b49"
   },
   "studio.payments.memberships.requests.amount": {
     "status": "mt",
@@ -49970,6 +50086,242 @@
   "studio.payments.webhook.stripeListen": {
     "status": "mt",
     "srcHash": "48142c2d47a3"
+  },
+  "studio.points.allChecked": {
+    "status": "mt",
+    "srcHash": "946af61e3b43"
+  },
+  "studio.points.ask.lawyer": {
+    "status": "mt",
+    "srcHash": "de987087bb50"
+  },
+  "studio.points.ask.tax": {
+    "status": "mt",
+    "srcHash": "0bcee91d4049"
+  },
+  "studio.points.cancel": {
+    "status": "mt",
+    "srcHash": "77dfd2135f4d"
+  },
+  "studio.points.changed": {
+    "status": "mt",
+    "srcHash": "731c1e33e216"
+  },
+  "studio.points.checkedBy": {
+    "status": "mt",
+    "srcHash": "c11fc564956e"
+  },
+  "studio.points.checkedByEntered": {
+    "status": "mt",
+    "srcHash": "6459b591e82c"
+  },
+  "studio.points.choice": {
+    "status": "mt",
+    "srcHash": "ab489a8a26ca"
+  },
+  "studio.points.close": {
+    "status": "mt",
+    "srcHash": "bbfa773e5a63"
+  },
+  "studio.points.countries.eu": {
+    "status": "mt",
+    "srcHash": "1e9cb061f252"
+  },
+  "studio.points.countries.every": {
+    "status": "mt",
+    "srcHash": "c02209289574"
+  },
+  "studio.points.country.app": {
+    "status": "mt",
+    "srcHash": "3bcf29a12836"
+  },
+  "studio.points.country.none": {
+    "status": "mt",
+    "srcHash": "5052b39e88da"
+  },
+  "studio.points.country.payments": {
+    "status": "mt",
+    "srcHash": "b3e2de7bd4cf"
+  },
+  "studio.points.country.server": {
+    "status": "mt",
+    "srcHash": "a425175ac58b"
+  },
+  "studio.points.country.setIn": {
+    "status": "mt",
+    "srcHash": "126fbfc5f1f9"
+  },
+  "studio.points.dialog.day": {
+    "status": "mt",
+    "srcHash": "e0049a66519c"
+  },
+  "studio.points.dialog.dayBad": {
+    "status": "mt",
+    "srcHash": "9d6692b6e495"
+  },
+  "studio.points.dialog.language": {
+    "status": "mt",
+    "srcHash": "7a359a4ce8cc"
+  },
+  "studio.points.dialog.name": {
+    "status": "mt",
+    "srcHash": "14a628e6d319"
+  },
+  "studio.points.dialog.nameHelp": {
+    "status": "mt",
+    "srcHash": "00b8a1d01f8d"
+  },
+  "studio.points.dialog.nameMissing": {
+    "status": "mt",
+    "srcHash": "504094605175"
+  },
+  "studio.points.dialog.note": {
+    "status": "mt",
+    "srcHash": "4e39567064b6"
+  },
+  "studio.points.dialog.noteHelp": {
+    "status": "mt",
+    "srcHash": "2789e392c62e"
+  },
+  "studio.points.dialog.open": {
+    "status": "mt",
+    "srcHash": "8b81ad904910"
+  },
+  "studio.points.dialog.preview": {
+    "status": "mt",
+    "srcHash": "028c146202d1"
+  },
+  "studio.points.dialog.public": {
+    "status": "mt",
+    "srcHash": "6f34e0e4f53d"
+  },
+  "studio.points.dialog.tooLong": {
+    "status": "mt",
+    "srcHash": "1f2f8deecc65"
+  },
+  "studio.points.dialog.wording": {
+    "status": "mt",
+    "srcHash": "81044436218d"
+  },
+  "studio.points.does": {
+    "status": "mt",
+    "srcHash": "ca032b5844df"
+  },
+  "studio.points.earlier": {
+    "status": "mt",
+    "srcHash": "316e4c724acb"
+  },
+  "studio.points.failed": {
+    "status": "mt",
+    "srcHash": "1a21b76bd7bd"
+  },
+  "studio.points.group.checked": {
+    "status": "mt",
+    "srcHash": "b2bc0c005f30"
+  },
+  "studio.points.group.country": {
+    "status": "mt",
+    "srcHash": "3c840ffbe084"
+  },
+  "studio.points.group.elsewhere": {
+    "status": "mt",
+    "srcHash": "ad63e3e1fe42"
+  },
+  "studio.points.group.every": {
+    "status": "mt",
+    "srcHash": "7442e7898ff8"
+  },
+  "studio.points.group.some": {
+    "status": "mt",
+    "srcHash": "b85c8058a203"
+  },
+  "studio.points.hub.body": {
+    "status": "mt",
+    "srcHash": "d0c684db36d0"
+  },
+  "studio.points.hub.cta": {
+    "status": "mt",
+    "srcHash": "c70f9c1f91b2"
+  },
+  "studio.points.line": {
+    "status": "mt",
+    "srcHash": "ecbd5a8c5e87"
+  },
+  "studio.points.loadFailed": {
+    "status": "mt",
+    "srcHash": "2947cdb69a9e"
+  },
+  "studio.points.mark": {
+    "status": "mt",
+    "srcHash": "01587682a893"
+  },
+  "studio.points.none.body": {
+    "status": "mt",
+    "srcHash": "04eb907bd749"
+  },
+  "studio.points.none.title": {
+    "status": "mt",
+    "srcHash": "70df14982e89"
+  },
+  "studio.points.note.body": {
+    "status": "mt",
+    "srcHash": "9db275a6a894"
+  },
+  "studio.points.note.label": {
+    "status": "mt",
+    "srcHash": "2c924e308820"
+  },
+  "studio.points.note.title": {
+    "status": "mt",
+    "srcHash": "cc03a731fadc"
+  },
+  "studio.points.openCount": {
+    "status": "mt",
+    "srcHash": "87bc9971a10c"
+  },
+  "studio.points.place.email": {
+    "status": "src",
+    "srcHash": "356683c2e36f"
+  },
+  "studio.points.place.legal": {
+    "status": "mt",
+    "srcHash": "fbfac323bed6"
+  },
+  "studio.points.place.words": {
+    "status": "mt",
+    "srcHash": "02b21e35c293"
+  },
+  "studio.points.reopen": {
+    "status": "mt",
+    "srcHash": "54f39026b6ee"
+  },
+  "studio.points.showAll": {
+    "status": "mt",
+    "srcHash": "7b814efa8052"
+  },
+  "studio.points.subtitle": {
+    "status": "mt",
+    "srcHash": "62858d776ce1"
+  },
+  "studio.points.suggest": {
+    "status": "mt",
+    "srcHash": "bb7396797293"
+  },
+  "studio.points.title": {
+    "status": "mt",
+    "srcHash": "91c91064e1f4"
+  },
+  "studio.points.unknownApp": {
+    "status": "mt",
+    "srcHash": "f0804f8d0f59"
+  },
+  "studio.points.where": {
+    "status": "mt",
+    "srcHash": "6a90f269bd17"
+  },
+  "studio.points.why": {
+    "status": "mt",
+    "srcHash": "c93ed41d2667"
   },
   "studio.privacy.children.active": {
     "status": "mt",
@@ -52239,6 +52591,22 @@
     "status": "mt",
     "srcHash": "e5651c683f14"
   },
+  "studio.publicApi.needs.copy": {
+    "status": "mt",
+    "srcHash": "af74f7c5362a"
+  },
+  "studio.publicApi.needs.proxy": {
+    "status": "mt",
+    "srcHash": "b5d0c648a1b1"
+  },
+  "studio.publicApi.needs.self": {
+    "status": "mt",
+    "srcHash": "648ca8bc4859"
+  },
+  "studio.publicApi.needs.where": {
+    "status": "mt",
+    "srcHash": "2700966af773"
+  },
   "studio.publicApi.notRegistered.body": {
     "status": "mt",
     "srcHash": "e2166158c41a"
@@ -53279,6 +53647,14 @@
     "status": "mt",
     "srcHash": "d04f9aef88d3"
   },
+  "studio.sampleData.laterBody": {
+    "status": "mt",
+    "srcHash": "ddffbd114303"
+  },
+  "studio.sampleData.laterTitle": {
+    "status": "mt",
+    "srcHash": "2aa7c873b395"
+  },
   "studio.sampleData.loaded": {
     "status": "mt",
     "srcHash": "2423935c1330"
@@ -53286,6 +53662,14 @@
   "studio.sampleData.loadedCount": {
     "status": "mt",
     "srcHash": "db7b8a38ad23"
+  },
+  "studio.sampleData.movingBody": {
+    "status": "mt",
+    "srcHash": "967a6defda9e"
+  },
+  "studio.sampleData.movingTitle": {
+    "status": "mt",
+    "srcHash": "82153758b88f"
   },
   "studio.sampleData.none": {
     "status": "mt",
@@ -62151,6 +62535,10 @@
     "status": "mt",
     "srcHash": "f055b562617d"
   },
+  "studio.translations.pkg.ownEnglish": {
+    "status": "mt",
+    "srcHash": "035fc452aa29"
+  },
   "studio.translations.pkg.room": {
     "status": "mt",
     "srcHash": "05a0f5fa2f9d"
@@ -65307,6 +65695,14 @@
     "status": "mt",
     "srcHash": "aaebc143b694"
   },
+  "ui.formDialog.issue.cannotOpen": {
+    "status": "mt",
+    "srcHash": "ec4d5ea09a22"
+  },
+  "ui.formDialog.issue.cannotOpenSecondFactor": {
+    "status": "mt",
+    "srcHash": "409866268bcd"
+  },
   "ui.formDialog.issue.duplicate": {
     "status": "mt",
     "srcHash": "9a18bc904e20"
@@ -65422,6 +65818,14 @@
   "ui.formDialog.lines.remove": {
     "status": "mt",
     "srcHash": "ff33789c724d"
+  },
+  "ui.formDialog.person.none": {
+    "status": "mt",
+    "srcHash": "87ba9d1c9d61"
+  },
+  "ui.formDialog.person.people": {
+    "status": "mt",
+    "srcHash": "ab3ccc8dba2a"
   },
   "ui.formDialog.quick.clear": {
     "status": "mt",

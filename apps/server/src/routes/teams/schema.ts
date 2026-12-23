@@ -38,6 +38,17 @@ export const peopleQuery = z.object({
   /** Part of a name, any case. */
   q: z.string().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
+  /**
+   * The people with these ids (comma-separated), instead of a search: who a
+   * column that holds a person names, whoever they are now (invited, or
+   * suspended since). An id nobody has is left out.
+   */
+  ids: z
+    .string()
+    .max(8_000)
+    .transform((text) => [...new Set(text.split(',').map((id) => id.trim()).filter((id) => id !== ''))])
+    .refine((ids) => ids.length <= 100, 'at most 100 ids')
+    .optional(),
 });
 
 /** A person as a picker shows one: who, and nothing else. */

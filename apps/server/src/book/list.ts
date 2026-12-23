@@ -11,6 +11,9 @@
  * a place dark by letting offers go by. Never at night nor into it, and never
  * more offers than free places: counted again under the class's lock.
  *
+ * A TEST MEMBERSHIP pays here as at the door: for whoever joined the list in
+ * their rehearsal, and for nobody else (`rehearsed.ts`).
+ *
  * Whoever cannot be booked is PASSED OVER, told why once, and goes on waiting:
  * they are asked again when a place next frees. Only a refusal passes somebody
  * over; a fault (a lock not got, the database away) ends the pass, and the
@@ -32,9 +35,11 @@ import { everyRow, holdsAll, rowsAmong, rowsOf } from '../public-api/enrol.js';
 import { takesPlace, type BookAt } from './at.js';
 import { readBook, type BookFor, type BookKnows, type BookRead } from './facts.js';
 import { isGuardian, type BookHome } from './home.js';
-import { fullFor, spotFor, stoppedBy, waysOf, type BookReason } from './judge.js';
+import { fullFor, spotFor, stoppedBy, waysOf, type BookReason, type Spot } from './judge.js';
 import { lineOf, lineOn, lineRows, lineSettings, lineTimes, movesNow, movesUntil, offersNow, openOffers, type Line, type LineSettings, type LineTimes } from './line.js';
 import { bookPlace, BookRefused, doorContext, lookAt, personLock, targetOf, type BookDeps } from './place.js';
+import { enterRehearsed, forgetRehearsed, rehearsedRow } from './rehearsed.js';
+import { placesOf, spotsOf, whole } from './spots.js';
 import { tellBooked, type BookTeller } from './tell.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -63,7 +68,7 @@ export interface ListInput {
 const UNPAID: ReadonlySet<BookReason> = new Set(['nothing', 'no-membership', 'starts', 'ends', 'cover', 'week', 'month', 'no-pack', 'pack-cover', 'pack-from', 'pack-ends', 'used-up', 'pack', 'ask', 'opens']);
 
 /** Rows of the list written, one save each, told as any is. Null: it was moved meanwhile. */
-async function writeRow(deps: BookDeps, input: Pick<ListInput, 'at' | 'db' | 'context'>, line: Line, row: Row, values: Row, how: { teller?: BookTeller; by?: 'door' | 'desk' | 'job'; locks?: Parameters<RecordWriteService['update']>[0]['locks']; inside?: (trx: Db) => Promise<void> } = {}): Promise<Row | null> {
+async function writeRow(deps: BookDeps, input: Pick<ListInput, 'at' | 'db' | 'context'>, line: Line, row: Row, values: Row, how: { teller?: BookTeller; by?: 'door' | 'desk' | 'job'; locks?: Parameters<RecordWriteService['update']>[0]['locks']; inside?: (trx: Db) => Promise<void>; entered?: (row: Row) => Promise<void> } = {}): Promise<Row | null> {
   const { at, db } = input;
   const { rule } = line;
   try {
@@ -80,6 +85,7 @@ async function writeRow(deps: BookDeps, input: Pick<ListInput, 'at' | 'db' | 'co
       announce: async () => undefined,
     });
     if (outcome.count === 0 || outcome.after === null) return null;
+    await how.entered?.(outcome.after);
     await tellBooked(deps, at, how.teller ?? { by: 'job' }, { table: line.table, action: 'update', before: row, after: outcome.after });
     return outcome.after;
   } catch (error) {
@@ -94,17 +100,21 @@ const classOf = async (input: Pick<ListInput, 'at'>, db: Db, session: string): P
 
 const bookingsOf = (at: BookAt, db: Db, session: string): Promise<Row[]> => everyRow({ db: db as never, view: at.view, dialect: at.dialect }, at.table, [{ column: at.rule.session.column, op: 'eq', value: session as never }]);
 
-/** How many places anybody could book online now, every open offer left out: below nothing, more was offered than there is. */
-async function freePlaces(at: BookAt, line: Line, db: Db, session: Row, now: number): Promise<{ free: number; taken: Row[]; gone: Row[] }> {
+/**
+ * How many places anybody could book online now, every open offer left out: below nothing, more was offered than there is.
+ * `least`: what the caller asks for at all; below it the room's spots are not looked at, as they only make it less.
+ */
+async function freePlaces(at: BookAt, line: Line, db: Db, session: Row, now: number, least = 1): Promise<{ free: number; taken: Row[]; gone: Row[] }> {
   const key = String(session[at.sessions.key]);
   const rows = await bookingsOf(at, db, key);
   const taken = rows.filter((row) => takesPlace(at, row));
   const online = taken.filter((row) => String(row[at.rule.channel.column]) !== at.rule.channel.desk).length;
   const offered = (await openOffers(at, line, db, key, new Set(taken.map((row) => String(row[at.key]))), now)).length;
-  const whole = (value: unknown): number | null => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? null : Math.trunc(Number(value)));
-  const places = whole(session[at.limit.size]) ?? Number.MAX_SAFE_INTEGER;
   const most = at.rule.session.online === undefined ? null : whole(session[at.rule.session.online]);
-  return { free: Math.min(places - taken.length, (most ?? Number.MAX_SAFE_INTEGER) - online) - offered, taken, gone: rows.filter((row) => !takesPlace(at, row)) };
+  const left = (spots: readonly Spot[] | null) => Math.min(placesOf(at, session, spots) - taken.length, (most ?? Number.MAX_SAFE_INTEGER) - online) - offered;
+  let free = left(null);
+  if (free >= least) free = left((await spotsOf(at, db, [session]))[0] ?? null);
+  return { free, taken, gone: rows.filter((row) => !takesPlace(at, row)) };
 }
 
 export interface Pass {
@@ -272,10 +282,12 @@ async function whoFor(input: ListInput, line: Line, row: Row, session: string): 
 
 /** One person asked: booked, offered the place, passed over; `stop` when there is no place after all. */
 async function next(deps: BookDeps, input: ListInput, line: Line, row: Row, on: { row: Row; times: LineTimes; settings: LineSettings; prefer: string | null; now: () => number }): Promise<'booked' | 'offered' | 'passed' | 'gone' | 'stop'> {
-  const { at, db, knows } = input;
+  const { at, db } = input;
   const { rule } = line;
   const session = String(on.row[at.sessions.key]);
   const who = await whoFor(input, line, row, session);
+  const rehearsed = await rehearsedRow(deps.meta, at, db, line.table, row);
+  const knows: BookKnows = { ...input.knows, rehearsing: rehearsed !== null };
   try {
     await bookPlace(deps, {
       at,
@@ -287,6 +299,7 @@ async function next(deps: BookDeps, input: ListInput, line: Line, row: Row, on: 
       teller: { by: 'job' },
       key: null,
       promoted: { freeUntil: on.times.freeUntil },
+      ...(rehearsed === null ? {} : { entered: (rows) => enterRehearsed(deps.meta, at, db, rehearsed, rows).catch((error: unknown) => deps.app?.log.warn({ err: error }, 'rehearsal: a booking could not be entered as sample data')) }),
       ...(who.caller === who.person ? {} : { mayBookFor: (trx: Db) => isGuardian(at, trx, input.home, who.caller, who.person) }),
     });
     return 'booked';
@@ -301,7 +314,7 @@ async function next(deps: BookDeps, input: ListInput, line: Line, row: Row, on: 
       return 'gone';
     }
     if (UNPAID.has(reason as BookReason) && ms(row[rule.offered]) === null && offersNow(on.times, on.settings, on.now(), at.zone)) {
-      const offered = await offer(deps, input, line, row, who, on);
+      const offered = await offer(deps, { ...input, knows }, line, row, who, on);
       if (offered !== null) return offered;
     }
     // Told once, however often they are asked.
@@ -332,7 +345,7 @@ async function offer(deps: BookDeps, input: ListInput, line: Line, row: Row, who
         // Under the class's lock, with this offer counted: never more promised than there is.
         inside: async (trx) => {
           const fresh = await classOf(input, trx, who.session);
-          if (fresh === undefined || !holdsAll(fresh, at.rule.session.where) || (await freePlaces(at, line, trx, fresh, now)).free < 0) throw new BookRefused('full');
+          if (fresh === undefined || !holdsAll(fresh, at.rule.session.where) || (await freePlaces(at, line, trx, fresh, now, 0)).free < 0) throw new BookRefused('full');
         },
       },
     );
@@ -372,7 +385,7 @@ export class WaitRefused extends Error {
 }
 
 /** Puts somebody on the class's list, or answers the place they have there. Under the person's lock and the class's. */
-export async function joinList(deps: BookDeps, input: ListInput, who: BookFor, how: { by: 'door' | 'desk'; teller: BookTeller; mayWaitFor?: ((db: Db) => Promise<boolean>) | undefined }): Promise<{ row: Row; joined: boolean }> {
+export async function joinList(deps: BookDeps, input: ListInput, who: BookFor, how: { by: 'door' | 'desk'; teller: BookTeller; mayWaitFor?: ((db: Db) => Promise<boolean>) | undefined; /** Joined in a rehearsal: the row is entered as one before anybody is told. */ entered?: ((row: Row) => Promise<void>) | undefined }): Promise<{ row: Row; joined: boolean }> {
   const { at, db, knows } = input;
   const line = lineOf(at);
   if (line === null) throw new WaitRefused('list-off');
@@ -409,11 +422,14 @@ export async function joinList(deps: BookDeps, input: ListInput, who: BookFor, h
           },
           announce: async () => undefined,
         });
+        await how.entered?.(outcome.root);
         await tellBooked(deps, at, how.teller, { table: line.table, action: 'create', before: null, after: outcome.root });
         return { row: outcome.root, joined: true };
       }
+      // (Joined for real this time: a rehearsal's turn once taken on the same row is over.)
+      const entered = how.entered ?? ((row: Row) => forgetRehearsed(deps.meta, at, db, line.table, row));
       // Back on the list: last in line, passed over by nobody yet. An offer they once had is never made again.
-      const after = await writeRow(deps, input, line, before, { ...values, [rule.booking]: null, [rule.passed.at]: null, [rule.passed.why]: null }, { teller: how.teller, by: how.by, locks, inside: judged });
+      const after = await writeRow(deps, input, line, before, { ...values, [rule.booking]: null, [rule.passed.at]: null, [rule.passed.why]: null }, { teller: how.teller, by: how.by, locks, inside: judged, entered });
       if (after !== null) return { row: after, joined: true };
     } catch (error) {
       // Pressed twice: the other one's row is theirs.
@@ -529,11 +545,27 @@ export async function lineFor(input: ListInput, session: Row, now: number): Prom
   const out = [];
   for (const row of rows) {
     const who = await whoFor(input, line, row, key);
-    const looked = await lookAt(at, db, knows, who, 'list');
+    const looked = await lookAt(at, db, { ...knows, rehearsing: (await rehearsedRow(knows.meta, at, db, line.table, row)) !== null }, who, 'list');
     const pays = looked === null ? null : wouldPay(looked.read);
     out.push({ id: String(row[line.key]), person: who.person, view: waitView(line, row, waiting, free, now), books: pays?.ok === true, reason: pays?.reason ?? null, way: pays?.way ?? null, holding: pays?.name ?? null });
   }
   return out;
+}
+
+/**
+ * What the list would book somebody with, as their page says it: before they
+ * join, what it would be if they did now; once they wait, by the turn they
+ * have. A test membership is named only to whoever joined, or would join, in
+ * a rehearsal: what is promised here is what happens.
+ */
+export async function paysOnList(at: BookAt, db: Db, knows: BookKnows, read: BookRead): Promise<ReturnType<typeof wouldPay>> {
+  const line = lineOf(at);
+  const { rule } = line ?? {};
+  const who: BookFor = { session: read.facts.session.key, person: read.facts.person.key, caller: read.facts.caller.key };
+  const [row] = line === null ? [] : await rowsOf({ db: db as never, view: at.view, dialect: at.dialect }, line.table, [{ column: rule!.session, op: 'eq', value: who.session as never }, { column: rule!.person, op: 'eq', value: who.person as never }, { column: rule!.state.column, op: 'in', value: [rule!.state.waiting, rule!.state.offered] as never }], 1);
+  const rehearsing = row === undefined ? knows.rehearsing : (await rehearsedRow(knows.meta, at, db, line!.table, row)) !== null;
+  const looked = rehearsing === knows.rehearsing ? null : await lookAt(at, db, { ...knows, rehearsing }, who, 'list');
+  return wouldPay(looked?.read ?? read);
 }
 
 /** What somebody who waits would be booked by, if a place freed now; or why not. */
