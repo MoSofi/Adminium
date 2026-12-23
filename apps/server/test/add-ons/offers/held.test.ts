@@ -315,7 +315,7 @@ describe.each(LEGS)('what a signed-in customer holds — %s', (dialect, availabl
     const packs = await list(PACKS, ava);
     expect(packs.statusCode, packs.body).toBe(200);
     expect(dataOf(packs).map((row) => row['id'])).toContain(pack['id']);
-    expect(Object.keys(dataOf(packs)[0]!).sort()).toEqual(['code_last4', 'expires_on', 'id', 'public_name', 'uses_left', 'uses_total', 'worth']);
+    expect(Object.keys(dataOf(packs)[0]!).sort()).toEqual(['code_last4', 'expires_on', 'id', 'only_at', 'public_name', 'sale_row', 'sale_table', 'usable_from', 'uses_left', 'uses_total', 'worth']);
     expect(packs.body).not.toContain(String(pack['code']));
     const cards = await list(CARDS, ava);
     expect(dataOf(cards).map((row) => row['id'])).toEqual([cardId]);

@@ -38,7 +38,7 @@ half-configured and fail later.
 | `ADMINIUM_SURFACES_DIR` | No | *(unset)* | Directory of built app surfaces, served at `/apps/<app>/<side>/`. Unset means this instance hosts no apps. See below. |
 | `ADMINIUM_COUNTRY_TABLE` | No | `assets/geo/country-table.bin` in the server package | The country table that places a visitor's address in a country for Tracking's region rules (DB-IP's IP to Country Lite, CC BY 4.0; [IP Geolocation by DB-IP](https://db-ip.com)). Read once at start; a missing or damaged file makes every visitor's country unknown, which is decided as the strictest region. The address is never stored. |
 | `ADMINIUM_CSP_IMG_HOSTS` | No | *(unset)* | CSV of extra origins pictures may load from — for app data that links images hosted elsewhere. Named hosts only: **no bare `*`**, no scheme on its own. See below. |
-| `ADMINIUM_DATABASE_HOSTS` | In trial and hosted mode | *(unset)* | CSV of `host[:port]` database hosts a production server may reach on its own loopback, such as `localhost:5432` for a Postgres on the same server. Source databases only. See below. |
+| `ADMINIUM_DATABASE_HOSTS` | In trial, hosted and demo mode | *(unset)* | CSV of `host[:port]` database hosts a production server may reach on its own loopback, such as `localhost:5432` for a Postgres on the same server. Source databases only. See below. |
 | `ADMINIUM_LOCAL_DATABASES` | No | `setting` | `setting` lets a super admin switch on *Allow databases on this server* in Admin's Server settings, for any database on this server's own loopback; `off` locks that switch off, so only `ADMINIUM_DATABASE_HOSTS` counts. See below. |
 | `ADMINIUM_SQLITE_DIRS` | No | *(unset)* | CSV of absolute folders a SQLite source database must lie in, such as `/srv/databases`. Unset means any file the server can open, except Adminium's own. See below. |
 | `ADMINIUM_STORAGE_DIRS` | No | *(unset)* | CSV of absolute folders a `local` storage destination must lie in, such as `/srv/files`. Unset means any folder, except Adminium's own. See below. |
@@ -51,7 +51,7 @@ half-configured and fail later.
 | `ADMINIUM_SUPABASE_CONNECT_URL` | No | *(unset)* | The `https://` address of an operator's connect service. Set, the connect wizards show **Connect Supabase** above the connection-string form, and the instance redeems a one-time code at `<address>/redeem`. **https only**, or the boot fails. Unset, nothing changes. See [Running Adminium for other people](/self-hosting/for-other-people/#8-connect-supabase). |
 | `ADMINIUM_TRIAL_MODE` | No | `off` | `on` runs a trial for someone else on your server: connections only to your host list, no code of their own, no outgoing calls of their choosing (mail goes through your relay), banners and size caps. Needs `ADMINIUM_TRIAL_ENDS_AT`, `ADMINIUM_SETUP_TOKEN`, `ADMINIUM_PUBLIC_ORIGIN` and `ADMINIUM_DATABASE_HOSTS`, or the boot fails. See [Trial mode and the hosted profile](#trial-mode-and-the-hosted-profile). |
 | `ADMINIUM_TRIAL_ENDS_AT` | In trial mode | — | When the trial ends: a date and time **with its zone**, `2026-12-01T00:00:00Z`. |
-| `ADMINIUM_PUBLIC_ORIGIN` | In trial and hosted mode | *(unset)* | Your address for this instance, `https://shop.example.com`. One origin; `http://` only for this machine. Set on any server, the instance answers only on this host and `ADMINIUM_OPERATOR_DOMAINS` (any other `Host` gets 421), and links in email point here. See [Your addresses for the instance](#your-addresses-for-the-instance). |
+| `ADMINIUM_PUBLIC_ORIGIN` | In trial, hosted and demo mode | *(unset)* | Your address for this instance, `https://shop.example.com`. One origin; `http://` only for this machine. Set on any server, the instance answers only on this host and `ADMINIUM_OPERATOR_DOMAINS` (any other `Host` gets 421), and links in email point here. See [Your addresses for the instance](#your-addresses-for-the-instance). |
 | `ADMINIUM_TRIAL_DATA_MAX_MB` | No | `500` | Trial mode: megabytes of live data per database on one of your hosts. |
 | `ADMINIUM_TRIAL_UPLOAD_MAX_MB` | No | `10` | Trial mode: megabytes per uploaded file. |
 | `ADMINIUM_TRIAL_STORAGE_MAX_MB` | No | `1000` | Trial mode: megabytes for the whole data folder. |
@@ -65,6 +65,13 @@ half-configured and fail later.
 | `ADMINIUM_OPERATOR_MAIL_FROM` | With `ADMINIUM_OPERATOR_SMTP_URL` | — | The address your mail server pins for this installation, `shop-7f3a9c@mail.example.com`. Each needs the other, or the boot fails. |
 | `ADMINIUM_OPERATOR_EMAIL_MAX_PER_DAY` | No | `500` | Mail people write, a day, through `ADMINIUM_OPERATOR_SMTP_URL`. Account mail is not counted. |
 | `ADMINIUM_HOSTED_MODE` | No | `off` | `on` runs a paid installation on your server: the trial's host list, network policy, own-code and address rules stay; the clock, banners and caps go. Needs `ADMINIUM_PUBLIC_ORIGIN` and `ADMINIUM_DATABASE_HOSTS`. |
+| `ADMINIUM_DEMO_MODE` | No | `off` | `on` runs a public demo on a PostgreSQL server: every visitor works in a copy of their own, the setup is locked and nothing is sent. Needs `ADMINIUM_DEMO_CONTROL_URL`, `ADMINIUM_DEMO_TEMPLATE`, `ADMINIUM_PUBLIC_ORIGIN` and `ADMINIUM_DATABASE_HOSTS`; not together with trial or hosted mode. See [Demo mode](#demo-mode). |
+| `ADMINIUM_DEMO_CONTROL_URL` | In demo mode | — | Demo mode: the `postgres://` database that remembers which visitor has which copy. Its login makes and drops the copies, so it needs `CREATEDB`. |
+| `ADMINIUM_DEMO_TEMPLATE` | In demo mode | — | Demo mode: the database every copy is made from, on the same PostgreSQL server. |
+| `ADMINIUM_DEMO_ACCOUNTS` | No | *(none)* | Demo mode: accounts offered on the sign-in page, as JSON `[{"label", "email", "password"}]`. Everyone sees these passwords. |
+| `ADMINIUM_DEMO_MAX_COPIES` | No | `300` | Demo mode: copies kept at the same time. Past it a new visitor is told that the demo is full. |
+| `ADMINIUM_DEMO_CUSTOMER` | No | *(unset)* | Demo mode: the sample customer's address, named in the demo's panel for signing in on the app's customer side. |
+| `ADMINIUM_DEMO_ABOUT_URL` | No | *(unset)* | Demo mode: the `https://` page about the app, linked in the demo's panel. |
 | `ADMINIUM_OPERATOR_PROJECT` | No | `off` | Trial or hosted mode only: `on` runs the instance as a project with no config file. Its config is built from the environment (`main` is `ADMINIUM_SOURCE_URL`), its folder is `<ADMINIUM_DATA_DIR>/project` (or `ADMINIUM_PROJECT_DIR`) with only `apps/` and `.adminium/`, and nothing written into that folder is ever read as configuration or run. No config file can say an app of the folder may have [public access](/projects/apps/), so a signed-in person who may manage API keys allows it on the app's page; its customer screens also need `ADMINIUM_PUBLIC_API_ORIGINS` (at least `self`). `adminium archive create` and `archive restore` also take it without either mode, for a stopped trial's one-off. |
 | `ADMINIUM_YOUR_DATABASE` | No | *(unset)* | Needs `ADMINIUM_OPERATOR_PROJECT`: the user's own Postgres or MySQL database, as JSON `{"url", "intent", "tables", "readOnly", "label", "notes"}`. Connected after the server listens (a 5-second check, then retries at 1, 2, 5 and 15 minutes), so a database that is down never holds up the boot. `read-only-analytics` forces read-only. `notes` (at most 2,000 characters, addresses and passwords taken out) go to the schema assistant once. If your AI server refuses that run with a 429 before answering, nothing is counted: the run waits for the `Retry-After` it was given (30 seconds when none; 15 minutes for one over 5 minutes, such as a daily cap, or after 10 refusals in a row) and starts again by itself, after a restart too. `GET /api/v1/llm/yours-assist` shows `waiting` and the time. It never runs again on a store restored from an archive. A secret: taken out of the environment at boot. |
 | `ADMINIUM_DATABASE_USER_HOST` | No | *(unset)* | Trial or hosted mode: the one `host:port` of the user's own database, outside `ADMINIUM_DATABASE_HOSTS`. Public addresses only; the port is required, 1024 or above, and not a known non-database service. With `ADMINIUM_YOUR_DATABASE` it must be that database's host and port. |
@@ -841,7 +848,7 @@ whose only public consumers are its own hosted surfaces needs exactly this and n
 ADMINIUM_PUBLIC_API_ORIGINS='self'
 ```
 
-A project made by `adminium new` starts with this line in its `.env`. A project from before 0.4.12
+A project made by `adminium new` starts with this line in its `.env`. A project from before 0.4.13
 keeps what it has.
 
 Combine it with real origins (`self,https://shop.example.com`) when standalone pages call in from
@@ -1389,6 +1396,39 @@ fails its boot, the relay included.
 
 What it keeps and drops, switch by switch, and the Upgrade from a trial:
 [A paid installation: the hosted profile](/self-hosting/for-other-people/#12-a-paid-installation-the-hosted-profile).
+
+### Demo mode
+
+`ADMINIUM_DEMO_MODE=on` shows an app to anybody, with its sample data. Nobody sees
+what somebody else does: a visitor's first change (signing in is one) gives them a
+copy of the whole database, found again by a cookie. It is deleted two hours after
+their last visit, and after 24 hours at the latest. One address can start five
+copies an hour.
+
+To make one, set up an ordinary Adminium with its own store and the app's tables in
+**one PostgreSQL database**, install the app and its sample data, stop it, and copy
+that database: `CREATE DATABASE shop_template TEMPLATE shop`. Then start it again on
+`shop`, in demo mode:
+
+```sh
+ADMINIUM_META_URL=postgres://demo:…@localhost:5432/shop
+ADMINIUM_PUBLIC_ORIGIN=https://shop-demo.example.com
+ADMINIUM_DATABASE_HOSTS=localhost:5432
+ADMINIUM_DEMO_MODE=on
+ADMINIUM_DEMO_CONTROL_URL=postgres://demo:…@localhost:5432/demo_control
+ADMINIUM_DEMO_TEMPLATE=shop_template
+ADMINIUM_DEMO_ACCOUNTS=[{"label":"Owner","email":"owner@example.com","password":"…"}]
+```
+
+- **What is locked:** everything about the setup, for every account, and AI, add-on
+  installs and calls to other servers. Records can be changed.
+- **Mail and text messages** are never sent. Each visitor reads theirs in an Outbox,
+  from the **Demo** tab at the edge of every page.
+- **Uploads** are pictures of at most 2 MB, kept with the copy.
+- **Search engines** are told not to list the demo.
+- **After an update** of Adminium, make the template again: one from another version is
+  not used, and the demo says that it is being updated.
+- Behind a proxy set `ADMINIUM_TRUST_PROXY`, or all visitors count as one address.
 
 ### Your mail server for a paid installation
 

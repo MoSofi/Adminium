@@ -58,6 +58,8 @@ export interface SmsWiringDeps {
   appOfRow?: ((person: ConsentPerson) => Promise<string | null>) | undefined;
   /** For conversations: who a text is from, the business's clock and language, and a realtime notice. Each has a plain default. */
   conversations?: Partial<Pick<TextThreadsDeps, 'business' | 'zone' | 'locale' | 'apps' | 'notify'>> | undefined;
+  /** A public demo's: every text kept for its visitor, none sent, with no account needed (`demo/outbox.ts`). */
+  keep?: ((service: SmsService) => SmsService) | undefined;
   fetch?: typeof globalThis.fetch | undefined;
   now?: (() => number) | undefined;
 }
@@ -134,11 +136,12 @@ export function createSmsWiring(deps: SmsWiringDeps): SmsWiring {
     return (await defaultCountry()) ?? (await accounts.read().catch(() => null))?.defaultCountry ?? null;
   }
   async function ready(): Promise<boolean> {
+    if (deps.keep !== undefined) return true;
     if (!deps.operator().allowed) return false;
     const account = await accounts.read().catch(() => null);
     return account !== null && account.sender !== null;
   }
-  const service = createSmsService({
+  const sending = createSmsService({
     store: accounts,
     secret,
     defaultCountry,
@@ -151,6 +154,8 @@ export function createSmsWiring(deps: SmsWiringDeps): SmsWiring {
       },
     },
   });
+
+  const service = deps.keep === undefined ? sending : deps.keep(sending);
 
   let sendPath: TextSendPath | null = null;
   const conversations = deps.conversations ?? {};

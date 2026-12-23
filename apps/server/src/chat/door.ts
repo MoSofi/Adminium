@@ -87,6 +87,7 @@ import { identityProofExpiry, identityProofId, identityProofKey, readChatIdentit
 import { offeredLanguages, publicI18n } from '../i18n/public-words.js';
 import { STAFF_ONLY_EVENTS, SYSTEM_LINES, compareKeys, keepsIdentities, type ChatConversation, type ChatMessage, type ChatState, type ChatStore } from './store.js';
 import { chatTokenKey, chatTokenRefusal, makeChatToken, readChatToken, type ChatClaim } from './token.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** The longest "came from" kept: the conversations contract's width. */
 export const CAME_FROM_MAX = 2048;
@@ -266,7 +267,7 @@ export function createChatDoor(deps: ChatDoorDeps) {
     });
   /** The answerer's work still running, so a test (and a shutdown) can wait for it. */
   const running = new Set<Promise<void>>();
-  const authors = new Map<string, { at: number; author: ChatAuthor | null }>();
+  const authors = new VisitorMap<string, { at: number; author: ChatAuthor | null }>();
 
   /** This server's own install (`system.instanceId`): what a token is bound to. */
   const thisInstall = async (): Promise<string> => String((await settingsRepo(meta).get('system.instanceId')) ?? '');

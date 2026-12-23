@@ -2,9 +2,9 @@
   "kind": "add-on",
   "key": "offers",
   "name": "Offers & gift cards",
-  "version": "1.0.38",
+  "version": "1.0.56",
   "compatibility": {
-    "minAdminiumVersion": "0.3.22",
+    "minAdminiumVersion": "0.4.0-rc.14",
     "requires": []
   },
   "addOn": {
@@ -73,7 +73,11 @@
               "language",
               "source_table",
               "source_row",
-              "send_on"
+              "send_on",
+              "batch_id",
+              "face",
+              "expires_on",
+              "remind_on"
             ],
             "update": {
               "by": [
@@ -109,7 +113,13 @@
               "sale_price",
               "tax_later",
               "sale_table",
-              "sale_row"
+              "sale_row",
+              "ends_hard",
+              "quiet",
+              "usable_from",
+              "only_at",
+              "remind_on",
+              "own_reminders"
             ],
             "update": {
               "by": [
@@ -121,7 +131,9 @@
                 "awaiting_sale",
                 "sale_price",
                 "tax_later",
-                "expires_on"
+                "expires_on",
+                "notify",
+                "remind_on"
               ]
             }
           },
@@ -134,13 +146,31 @@
                 "used_up"
               ]
             }
+          },
+          "group_members": {
+            "insert": [
+              "group_id",
+              "email",
+              "active",
+              "held"
+            ],
+            "update": {
+              "by": [
+                "id"
+              ],
+              "set": [
+                "active",
+                "held"
+              ]
+            }
           }
         },
         "actions": {
           "redeem": {
             "inputs": {
               "reason": "link?",
-              "label": "text?"
+              "label": "text?",
+              "called_off": "bool?"
             },
             "phases": [
               "reserve",
@@ -670,7 +700,15 @@
               "holder_name": "text?",
               "language": "text?",
               "proved": "bool?",
-              "tax_later": "bool?"
+              "tax_later": "bool?",
+              "valid_until": "date?",
+              "valid_days": "number?",
+              "quiet": "bool?",
+              "usable_from": "date?",
+              "at_once": "bool?",
+              "only_at": "text?",
+              "everywhere": "bool?",
+              "own_reminders": "bool?"
             },
             "phases": [
               "reserve",
@@ -702,7 +740,8 @@
           },
           "recall-pack": {
             "inputs": {
-              "sale": "rowRef"
+              "sale": "rowRef",
+              "even_if_used": "bool?"
             },
             "phases": [
               "post",
@@ -872,6 +911,126 @@
               "card_ledger",
               "gift_cards"
             ]
+          },
+          "make-cards": {
+            "inputs": {
+              "batch": "link?"
+            },
+            "phases": [
+              "post"
+            ],
+            "reads": [
+              {
+                "as": "batch",
+                "table": "card_batches",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": "input.batch"
+                  }
+                ]
+              },
+              {
+                "as": "cards",
+                "table": "gift_cards",
+                "by": [
+                  {
+                    "column": "batch_id",
+                    "from": "input.batch"
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "cards",
+                "column": "id",
+                "table": "gift_cards"
+              }
+            ],
+            "writes": [
+              "gift_cards",
+              "card_ledger"
+            ]
+          },
+          "activate": {
+            "inputs": {
+              "card": "link?",
+              "code": "text?",
+              "reason": "text?"
+            },
+            "phases": [
+              "post"
+            ],
+            "reads": [
+              {
+                "as": "card",
+                "table": "gift_cards",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": "input.card"
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "card",
+                "column": "id",
+                "table": "gift_cards"
+              }
+            ],
+            "writes": [
+              "card_ledger",
+              "gift_cards"
+            ]
+          },
+          "group-member": {
+            "inputs": {
+              "group": "link?",
+              "email": "text"
+            },
+            "phases": [
+              "post",
+              "reverse"
+            ],
+            "reads": [
+              {
+                "as": "group",
+                "table": "groups",
+                "by": [
+                  {
+                    "column": "id",
+                    "from": "input.group"
+                  }
+                ]
+              },
+              {
+                "as": "member",
+                "table": "group_members",
+                "by": [
+                  {
+                    "column": "group_id",
+                    "from": "input.group"
+                  },
+                  {
+                    "column": "email",
+                    "from": "input.email"
+                  }
+                ]
+              }
+            ],
+            "locks": [
+              {
+                "read": "group",
+                "column": "id",
+                "table": "groups"
+              }
+            ],
+            "writes": [
+              "group_members"
+            ]
           }
         }
       }
@@ -958,7 +1117,8 @@
         "groups": {
           "table": "group_members",
           "member": "member_key",
-          "group": "group_id"
+          "group": "group_id",
+          "active": "active"
         },
         "uses": {
           "table": "redemptions",

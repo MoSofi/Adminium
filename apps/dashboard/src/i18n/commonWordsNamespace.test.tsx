@@ -118,6 +118,9 @@ const SCREENS: Readonly<Record<string, readonly string[]>> = {
   'shell/workspaces/listWorkspace.tsx': [],
   'studio/hub/ConnectionsHub.tsx': ['studio/hub/WorkspaceDialogs.tsx', 'studio/hub/WorkspacesCard.tsx'],
   'settings/GlobalDefaultsPage.tsx': ['account/prefControls.tsx'],
+  // A public demo (`demo`): its accounts on the sign-in page and its locked setup, each fetched on a demo only.
+  'demo/DemoAccounts.tsx': [],
+  'demo/DemoLocked.tsx': [],
   // An app's own file and its copies (`appFiles`, `appCopies`): the Download dialog, the two lists that open it, and a retired address.
   'apps/DownloadAppDialog.tsx': [],
   'apps/RetiredAddress.tsx': [],
@@ -196,8 +199,8 @@ function catalogued(key: string): unknown {
  */
 const KIT = 'kit-host/';
 
-/** A reader that draws nothing, so it cannot suspend: it waits with `commonWordsReady()` before it reads. */
-const WAITS_WITHOUT_DRAWING = ['desktop/menuLabels.ts'] as const;
+/** Readers that draw nothing, so they cannot suspend: each waits with `commonWordsReady()` before it reads. */
+const WAITS_WITHOUT_DRAWING = ['desktop/menuLabels.ts', 'app/refusalWords.ts'] as const;
 
 describe('the modules that read a deferred group of common', () => {
   const readers = sourceFiles(SRC)

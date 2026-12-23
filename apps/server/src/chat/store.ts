@@ -46,6 +46,7 @@ import { publishPublicWrite } from '../public-api/publish.js';
 import type { RealtimeHub } from '../realtime/hub.js';
 import type { ChatTable, LiveChat } from './catalog.js';
 import { whole, yes } from './settings.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 export type ChatState = 'bot' | 'waiting' | 'open' | 'closed';
 export type ChatMessageKind = 'visitor' | 'staff' | 'automatic' | 'system';
@@ -327,7 +328,7 @@ export type ChatPlace = Pick<LiveChat, 'connectionId'> & { conversations: { tabl
 
 export function createChatStore(deps: ChatStoreDeps) {
   const now = deps.now ?? Date.now;
-  const latestKept = new Map<string, ChatLatest>();
+  const latestKept = new VisitorMap<string, ChatLatest>();
 
   const memoryKey = (chat: ChatPlace, id: string): string => `${chat.connectionId}\u0000${chat.conversations.table.id}\u0000${id}`;
 

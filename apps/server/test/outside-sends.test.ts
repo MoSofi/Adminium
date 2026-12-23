@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createBooksKind, type BooksMatch } from '../src/books/kind.js';
 import { placeOf, type BooksProviderDeps } from '../src/books/provider.js';
 import type { AppDocument, AppDocumentAnswer, BooksQuestion, BooksSources } from '../src/books/sources.js';
+import { runAs, type Visitor } from '../src/demo/context.js';
 import { channelMarkOf, createOutsideSends, digestOf, type News, type OutsideSendsDeps } from '../src/outside-sends/service.js';
 import { META_ENGINES } from './meta-dialects.js';
 
@@ -811,6 +812,20 @@ for (const dialect of META_ENGINES) {
       expect(await w.line()).toMatchObject({ hold: 'away', holdAbout: null });
       expect(w.marked()).toBe(0);
       expect(w.books()).toHaveLength(2);
+    });
+
+    it('how long it was tried is counted for each visitor of a public demo by itself', async () => {
+      const [ada, ben] = ['ada', 'ben'].map((id) => ({ id, database: `demo_${id}` })) as [Visitor, Visitor];
+      const w = await friday({ findsMarked: false });
+      w.pass(2 * DAY);
+      for (let hour = 0; hour < 24; hour++) {
+        await runAs(ada, () => w.run());
+        w.pass(HOUR);
+      }
+      await runAs(ben, () => w.run());
+      expect(await w.line()).toMatchObject({ hold: null });
+      await runAs(ada, () => w.run());
+      expect(await w.line()).toMatchObject({ hold: 'away' });
     });
 
     it('who has to sign in again after a weekend is told that, and it goes on after it', async () => {

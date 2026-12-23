@@ -38,6 +38,7 @@ import type { Row } from '../crud/mask.js';
 import { fetchByPk } from '../crud/records.js';
 import type { EffectWritten } from '../crud/states.js';
 import type { WriteContext, WriteOrigin } from '../crud/write-context.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 import { defaultSchemaOf, recordIsTable } from '../installs/table-id.js';
 import { noteRehearsalRow, rehearsalNoteOf, rehearsalRowOwner, renewRehearsalRow, type RehearsalNote } from '../payments/rehearsal-state.js';
 import { storedTableRef, tableRefIndex } from './table-ref.js';
@@ -292,9 +293,10 @@ export function sampleKeyOf(table: ResolvedTable, row: Row): string | null {
  * Adminium's own writes, per connection: how many are being entered in a list
  * right now, and when the last one was. A row is in its table a moment before
  * it is in the list — longer on a busy machine — and a removal that looks in
- * between would take it for the owner's: it waits for quiet first.
+ * between would take it for the owner's: it waits for quiet first. In a public
+ * demo every copy has the same connection, so each visitor's writes are their own.
  */
-const AT_WORK = new Map<string, { entering: number; last: number }>();
+const AT_WORK = new VisitorMap<string, { entering: number; last: number }>();
 
 async function entering<T>(connectionId: string, run: () => Promise<T>): Promise<T> {
   const work = AT_WORK.get(connectionId) ?? { entering: 0, last: 0 };

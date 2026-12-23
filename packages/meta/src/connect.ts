@@ -63,9 +63,17 @@ export function createSqliteMetaDb(config: SqliteDialectConfig): MetaDb {
  * int8 as JS number (all ts values < 2^53); build it with {@link
  * postgresInt8AsNumber}.
  */
-export function createPostgresMetaDb(config: PostgresDialectConfig): MetaDb {
-  return build('postgres', new PostgresDialect(config));
+export function createPostgresMetaDb(config: PostgresDialectConfig, wrap?: WrapPostgres): MetaDb {
+  const base = new PostgresDialect(config);
+  return build('postgres', wrap === undefined ? base : wrap(base, (other) => new PostgresDialect(other)));
 }
+
+/**
+ * What a server puts between a PostgreSQL store and its pool: `base` is the
+ * store's own dialect, `make` the same over another pool (a public demo keeps
+ * a database for each visitor, and picks one per connection).
+ */
+export type WrapPostgres = (base: Dialect, make: (config: PostgresDialectConfig) => Dialect) => Dialect;
 
 /** `pg`'s OID for `bigint`/`int8`. */
 const PG_INT8_OID = 20;

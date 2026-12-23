@@ -141,7 +141,7 @@ describe('gift cards at a till, start to finish', () => {
     // What the model was told before it wrote anything.
     const system = requests[0]!.system ?? '';
     expect(system).toContain('===== adminium-add-ons/SKILL.md =====');
-    expect(system).toContain('- adminium-app/references/guides/manifest-by-task--discounts-codes-and-gift-cards-from-the-offers-add-on.md: Discounts, codes and gift cards from the Offers add-on');
+    expect(system).toContain('- adminium-app/references/guides/manifest-by-task--discounts-codes-and-gift-cards-from-the-offers-add-on.md');
     expect(system).toContain('then call build_on_shape with the Offers shape and your tables');
 
     // What each tool answered.

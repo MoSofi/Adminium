@@ -47,6 +47,7 @@ import type { MetaDb } from '@adminium/meta';
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { DataHandle } from '../connections/manager.js';
 import { privacyNoticeReady } from '../privacy/business.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** The longest a lookup is kept. */
 export const FORM_CACHE_MS = 5_000;
@@ -160,7 +161,7 @@ function primaryKeyOf(manifest: AddOnManifest, ref: string): string | null {
 export function createFormsCatalog(deps: FormsCatalogDeps) {
   const now = deps.now ?? Date.now;
   const vouched = deps.vouched ?? (() => true);
-  const cache = new Map<string, { at: number; lookup: Promise<FormLookup> }>();
+  const cache = new VisitorMap<string, { at: number; lookup: Promise<FormLookup> }>();
 
   /** Every installed add-on that declares forms, with its connection: oldest install first. */
   async function formsAddOns(): Promise<{ key: string; installId: string; connectionId: string; manifest: AddOnManifest; version: string; on: boolean }[]> {

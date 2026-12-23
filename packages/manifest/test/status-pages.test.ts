@@ -32,7 +32,7 @@ describe('a status page', () => {
     expect(said(addOn)).toEqual([]);
     expect(installFloorWords(workshop()).map((one) => one.word)).toEqual(expect.arrayContaining(['statusPages', 'outbox.statusLinks']));
     expect([WORD_FLOORS['statusPages'], WORD_FLOORS['outbox.statusLinks']]).toEqual([STATUS_PAGES_FLOOR, STATUS_PAGES_FLOOR]);
-    expect(changed((doc) => (doc['compatibility'].minAdminiumVersion = '0.4.9'))).toContain('"statusPages" is read by Adminium 0.4.12 and later');
+    expect(changed((doc) => (doc['compatibility'].minAdminiumVersion = '0.4.9'))).toContain('"statusPages" is read by Adminium 0.4.13 and later');
   });
 
   it('names a table of its own, once, and a moment its link ends after', () => {

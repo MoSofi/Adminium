@@ -56,6 +56,7 @@ import { anybodyWaits, LIST_CONTEXT, moveOn, turnIn, type Pass } from './list.js
 import { doorContext, personLock, saleLock, targetOf } from './place.js';
 import { roomsIn, spotsOf, usableOf, whole } from './spots.js';
 import { tellBooked } from './tell.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 export const BOOK_KEEP_JOB = 'app.bookings';
 export const BOOK_LIST_JOB = 'app.booking-list';
@@ -108,7 +109,7 @@ const empty = (value: unknown): boolean => value === null || value === undefined
 const day = (at: number): string => new Date(at).toISOString().slice(0, 10);
 
 /** Rows left alone until a moment, by what was tried on them: kept in memory, a restart asks once more. */
-const LEFT = new Map<string, number>();
+const LEFT = new VisitorMap<string, number>();
 
 type Where = (b: (column: string) => ReturnType<typeof sql.ref>, s: (column: string) => ReturnType<typeof sql.ref>) => ReturnType<typeof sql>[];
 /** Bookings joined with their class, a lot at a time until none is left; every condition is on indexed or bounded columns. */

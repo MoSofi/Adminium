@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../src/version.js', async (load) => ({ ...(await load<typeof import('../src/version.js')>()), APP_VERSION: '0.4.12' }));
+vi.mock('../src/version.js', async (load) => ({ ...(await load<typeof import('../src/version.js')>()), APP_VERSION: '0.4.13' }));
 
 import { addAddOn, ADD_ON, addShop, deliveriesManifest, heldOf } from './add-on-rows.helpers.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';

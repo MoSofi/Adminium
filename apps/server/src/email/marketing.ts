@@ -94,6 +94,7 @@ import type { OutboundDkim } from './types.js';
 import { existingCustomersOn as readExistingCustomersOn } from './existing-customers.js';
 import { mailLinkKeys } from './link-keys.js';
 import { makeUnsubscribeToken, unsubscribeUrl } from './unsubscribe-token.js';
+import { visitorCell } from '../demo/per-visitor.js';
 
 /** Why a marketing mail is not sent to one person. */
 export const MARKETING_SKIPS = ['do-not-email', 'not-agreed', 'replied', 'not-an-address'] as const;
@@ -281,7 +282,7 @@ export function createMarketingMail(deps: MarketingMailDeps): MarketingMail {
   const reach = deps.reach ?? { networkFeatures: true, desktop: false, trustProxy: true };
   const settings = settingsRepo(meta);
   /** What was told already in this process: not asked of the notifications again. */
-  const told = new Set<string>();
+  const told = visitorCell(() => new Set<string>());
 
   const publicOrigin = () => storedPublicOrigin(meta);
 
@@ -413,7 +414,7 @@ export function createMarketingMail(deps: MarketingMailDeps): MarketingMail {
 
     async tellRefused(input) {
       const about = `${input.about}:${input.refusal}`;
-      if (told.has(about)) return 0;
+      if (told.value.has(about)) return 0;
       let people: string[];
       try {
         people = await managers();
@@ -445,7 +446,7 @@ export function createMarketingMail(deps: MarketingMailDeps): MarketingMail {
           // One person's notice failing never stops the others'.
         }
       }
-      told.add(about);
+      told.value.add(about);
       return count;
     },
   };

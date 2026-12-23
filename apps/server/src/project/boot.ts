@@ -69,7 +69,7 @@ export const NEVER_FROM_A_FOLDER: readonly string[] = [
   // The profile is the operator's, read from the environment alone: a folder never switches trial mode or
   // the hosted profile on, nor sets a trial's variables.
   'ADMINIUM_HOSTED_MODE',
-  ...OPERATOR_DECIDED_ENV.filter((name) => name.startsWith('ADMINIUM_TRIAL_')),
+  ...OPERATOR_DECIDED_ENV.filter((name) => name.startsWith('ADMINIUM_TRIAL_') || name.startsWith('ADMINIUM_DEMO_')),
 ];
 
 /**

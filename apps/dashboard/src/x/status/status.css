@@ -44,6 +44,8 @@
 
 .x-status-language {
   appearance: auto;
+  /* A browser gives a menu its own font, not the page's. */
+  font-family: inherit;
 }
 
 .x-status-steps {

@@ -36,6 +36,7 @@ import type { WriteTarget } from '../crud/write-service.js';
 import { privacyNoticeReady } from '../privacy/business.js';
 import { closedDaysOf, holidaysTable } from './holidays.js';
 import { readChatSettings, type ChatSettings } from './settings.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** The longest a lookup is kept. */
 export const CHAT_CACHE_MS = 5_000;
@@ -114,7 +115,7 @@ function chatTable(installs: AddOnInstalls, view: SnapshotView, connectionId: st
 
 export function createChatCatalog(deps: ChatCatalogDeps) {
   const now = deps.now ?? Date.now;
-  const cache = new Map<string, { at: number; lookup: Promise<ChatLookup> }>();
+  const cache = new VisitorMap<string, { at: number; lookup: Promise<ChatLookup> }>();
 
   /**
    * The chat an add-on key names, its tables and its settings, whatever is

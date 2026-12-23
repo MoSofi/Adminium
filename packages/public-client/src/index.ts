@@ -619,7 +619,7 @@ export interface PublicMembershipPlan {
   joiningFee: string | null;
   /** The periods a member is held to before a cancel takes effect, or null. */
   minimumPeriods: number | null;
-  /** Months of notice a member gives once the first term is over; null when a cancel ends with what is paid. From Adminium 0.4.12. */
+  /** Months of notice a member gives once the first term is over; null when a cancel ends with what is paid. From Adminium 0.4.13. */
   noticeMonths?: number | null;
   /** The periods it runs for and then ends ("3 monthly payments"), or null for until cancelled. */
   maxPeriods: number | null;
@@ -726,9 +726,9 @@ export interface PublicMembership {
   pausesAt: string | null;
   /** When a cancel asked now would take effect: the end of what was paid, or of the minimum term; null when it cannot be cancelled. */
   cancelTakesAt: string | null;
-  /** What a cancel asked now would give back on that day (a notice after the first term); null for nothing. From Adminium 0.4.12. */
+  /** What a cancel asked now would give back on that day (a notice after the first term); null for nothing. From Adminium 0.4.13. */
   cancelGivesBack?: { amount: string; currency: string } | null;
-  /** What goes back on the day it ends, once it is cancelled; null for nothing, and for the member somebody else pays for. From Adminium 0.4.12. */
+  /** What goes back on the day it ends, once it is cancelled; null for nothing, and for the member somebody else pays for. From Adminium 0.4.13. */
   givesBack?: { amount: string; currency: string } | null;
   /**
    * A dearer price offered that changes only with the member's yes (Adminium 0.4.4): the price per period now and
@@ -811,7 +811,7 @@ export interface PublicMemberships {
    * minimum term, the trial's end and first charge, how often and how much, `minimumTotal`, how to end it, and that a
    * reminder goes `reminderDays` before each renewal the rules name.
    *
-   * `admitted` (Adminium 0.4.12; left out before): whether the app let the signed-in person join, null while nobody is
+   * `admitted` (Adminium 0.4.13; left out before): whether the app let the signed-in person join, null while nobody is
    * signed in. On false, `start` is refused `not-admitted`: say that they cannot join yet, and offer no plan.
    */
   available(options?: { members?: string; signal?: AbortSignal }): Promise<{ plans: PublicMembershipPlan[]; ways: PublicMembershipWays; ukRules: boolean; admitted?: boolean | null }>;
@@ -826,10 +826,10 @@ export interface PublicMemberships {
   preview(id: string, plan: string): Promise<PublicMembershipPreview>;
   join(id: string, options?: { locale?: string }): Promise<{ url: string | null }>;
   /**
-   * Withdraws inside the withdrawal period; from Adminium 0.4.12 also from a membership that ended in it, by the
-   * business or by a cancel of the member's own. `refund` (0.4.12): what still comes back, as decimal text in the
+   * Withdraws inside the withdrawal period; from Adminium 0.4.13 also from a membership that ended in it, by the
+   * business or by a cancel of the member's own. `refund` (0.4.13): what still comes back, as decimal text in the
    * membership's currency, beyond what was given back before. Null: nothing more does, so say that. `pending`: a payment
-   * is still on its way at the member's bank, and goes back once it arrives. Both are absent before 0.4.12.
+   * is still on its way at the member's bank, and goes back once it arrives. Both are absent before 0.4.13.
    */
   withdraw(id: string): Promise<{ url: string | null; refund?: string | null; pending?: boolean }>;
   /** What a pause of so many periods would be (the shortest when left out). Changes nothing. */
@@ -1310,7 +1310,7 @@ export interface PublicRefConfig {
   unlock?: true;
   /** Image columns any visitor may see: `pictureUrl` builds each one's address. */
   pictures?: string[];
-  /** Picture columns only signed-in people see (0.4.12): `pictureLinks` gives their addresses. */
+  /** Picture columns only signed-in people see (0.4.13): `pictureLinks` gives their addresses. */
   memberPictures?: string[];
   /** File columns of product assets (models, fonts, SVG pieces) any visitor's browser may load: `assetUrls` builds their addresses. */
   assets?: string[];
@@ -1482,7 +1482,7 @@ export interface PublicConfig {
     /**
      * What a person may answer as they delete their details: `forgetMe({ choice })` takes one of these names, and is
      * refused without one (`PUBLIC_FORGET_CHOICE`). Offer every one of them, in words of your own, with none picked
-     * for them. Absent where the app asks nothing, and from servers before 0.4.12.
+     * for them. Absent where the app asks nothing, and from servers before 0.4.13.
      */
     forgetChoices?: string[];
   } | null;
@@ -2431,7 +2431,7 @@ export interface PublicClient {
    */
   upload: (ref: string, column: string, file: Blob, name?: string, signal?: AbortSignal) => Promise<UploadedFile>;
   /**
-   * Addresses for the pictures only signed-in people see (Adminium 0.4.12),
+   * Addresses for the pictures only signed-in people see (Adminium 0.4.13),
    * for up to 100 rows of a list at once: set `small` or `url` as an `<img>`'s
    * source. A row this person may not read, or with no picture, is not in the
    * answer. An address lasts ten to fifteen minutes and shows nothing once
@@ -2492,7 +2492,7 @@ export interface PublicClient {
    * bought them is not linked to this account, so it was not touched.
    *
    * Where the config's `claim.forgetChoices` lists names, the person says what becomes of what they made: send the one
-   * they picked as `choice`. Without it the delete is refused (`PUBLIC_FORGET_CHOICE`). Needs Adminium 0.4.12.
+   * they picked as `choice`. Without it the delete is refused (`PUBLIC_FORGET_CHOICE`). Needs Adminium 0.4.13.
    */
   forgetMe: (answer?: { choice: string }) => Promise<ForgetMeResult>;
   /**

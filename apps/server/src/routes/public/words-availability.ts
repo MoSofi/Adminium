@@ -34,6 +34,7 @@ import { venueClock } from '../../crud/venue-time.js';
 import type { LedgerRuntime, ResolvedLedger } from '../../ledgers/registry.js';
 import { readableKeys, type ReadableQuestion } from './capacity-availability.js';
 import type { PublicAvailabilityQuery } from './schema.js';
+import { VisitorMap } from '../../demo/per-visitor.js';
 
 /** How long a row's public answer is trusted. */
 export const WORDS_CACHE_MS = 5_000;
@@ -62,9 +63,9 @@ export interface WordsCache {
 }
 
 export function createWordsCache(max = WORDS_CACHE_MAX, ttl = WORDS_CACHE_MS, restFor = WORDS_REST_MS): WordsCache {
-  const kept = new Map<string, { value: PublicWord; until: number }>();
-  const resting = new Map<string, number>();
-  const asking = new Map<string, Promise<unknown>>();
+  const kept = new VisitorMap<string, { value: PublicWord; until: number }>();
+  const resting = new VisitorMap<string, number>();
+  const asking = new VisitorMap<string, Promise<unknown>>();
   return {
     resting(words, now) {
       const until = resting.get(words);

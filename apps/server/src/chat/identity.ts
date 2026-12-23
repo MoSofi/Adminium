@@ -34,6 +34,7 @@ import { createHash, verify, type KeyObject } from 'node:crypto';
 import { looksLikeAddress } from '../consent/service.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { linkFreeText, NAME_RULE } from '../public-api/plain-text.js';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** The one header a token may carry, as its encoded segment. */
 export const IDENTITY_HEADER = Buffer.from(JSON.stringify({ alg: 'EdDSA', typ: 'adminium-chat-id+jwt' })).toString('base64url');
@@ -162,7 +163,7 @@ const DAY_MS = 24 * 60 * 60_000;
 const TALLY_MAX = 5_000;
 
 export function createIdentityTally(): IdentityTally {
-  const kept = new Map<string, { at: number; reason: IdentityRefusal }[]>();
+  const kept = new VisitorMap<string, { at: number; reason: IdentityRefusal }[]>();
   return {
     count(addOn, reason, at) {
       const list = kept.get(addOn) ?? [];
