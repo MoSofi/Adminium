@@ -217,6 +217,18 @@ function formFileColumnsOf(config: unknown): string[] {
   return out;
 }
 
+/** The tables of a connection a page shows a row's attachments of, the panel switched off for now or not. */
+export async function tablesShowingAttachments(meta: MetaDb, connectionId: string): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const page of await pagesRepo(meta).listForConnection(connectionId)) {
+    const table = sourceTableOf(page.config);
+    const panel = bodyOf(page.config)['attachments'];
+    // One that names a column keeps its files in the table, where they are read as any column is.
+    if (table !== null && typeof panel === 'object' && panel !== null && (panel as { column?: unknown }).column === undefined) out.add(table);
+  }
+  return out;
+}
+
 export interface ColumnBlockReader {
   /** Every file column on a table, by column name. */
   forTable(connectionId: string, table: string): Promise<ColumnFileBlocks>;

@@ -12,6 +12,7 @@
  *   POST /privacy/records/log/export          the same as a file; logged with its filters
  *   GET  /privacy/records/sweep               how the last night's sweep went
  *   POST /privacy/records/sweep/retry         the classes that failed, again
+ *   …    /privacy/records/files-left           files nothing names any more, for a Super Admin (`files-left.ts`)
  *   GET  /apps/:key/records-statement         what one app records, for its own staff (`records-statement.ts`)
  *
  * `privacy.records` opens the page, the log and the holds. Changing a period
@@ -74,6 +75,8 @@ import { classFigures, sweepRecordClasses, type ClassSweepDeps } from '../../ret
 import { stayingRows } from '../../retention/stays.js';
 import { onSpecialRows } from '../../special/rows.js';
 import { resolveTableRef, tableRefIndex } from '../../apps/table-ref.js';
+import type { FileStore } from '../../files/store.js';
+import { registerFilesLeft } from './files-left.js';
 import { registerRecordsStatement } from './records-statement.js';
 
 export interface RecordKeepingDeps {
@@ -88,6 +91,8 @@ export interface RecordKeepingDeps {
   releases?: ClassSweepDeps['releases'];
   /** The bin a deleted row's files go to. */
   files?: ClassSweepDeps['files'];
+  /** Where files are kept: with it, the files left behind are listed. */
+  storage?: FileStore | undefined;
 }
 
 const CONFIDENTIAL = 'A confidential document';
@@ -843,6 +848,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       return { data: { retried: failed.size, state } };
     });
 
+    if (deps.storage !== undefined) registerFilesLeft(app, { meta, storage: deps.storage });
     registerRecordsStatement(app, { meta, crypto });
   };
 }
