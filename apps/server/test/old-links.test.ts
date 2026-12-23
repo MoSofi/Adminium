@@ -70,7 +70,7 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     await w.h.stageApp(doc);
     const installed = await w.h.install('fixit', '0.1.0', {});
     expect(installed.statusCode, installed.body).toBe(200);
-    await ok(w.h.inject({ method: 'POST', url: '/add-ons/ledger-kit/attachments', payload: { app: 'fixit' } }));
+    expect((await w.h.inject({ method: 'POST', url: '/add-ons/ledger-kit/attachments', payload: { app: 'fixit' } })).statusCode).toBeLessThan(300);
     await w.restart();
   };
   /** As a version that knew nothing of this left them. */
