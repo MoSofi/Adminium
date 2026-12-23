@@ -45,15 +45,15 @@ describe.each(LEGS)('Offers installed with no app — %s', (dialect, available) 
     if (run) await w.h.close();
   });
 
-  it.skipIf(!run)('makes twenty tables under its own name, and says nothing was left out', async () => {
+  it.skipIf(!run)('makes twenty-two tables under its own name, and says nothing was left out', async () => {
     const tables = (offers?.manifest['requiredSchema'] as { tables: { ref: string }[] }).tables.map((table) => table.ref);
-    expect(tables).toHaveLength(20);
+    expect(tables).toHaveLength(22);
     const made = await w.h.tableNames();
     for (const ref of tables) expect(made, ref).toContain(w.real(ref));
     expect((w.reply['rules'] as { skipped?: unknown[] } | undefined)?.skipped ?? []).toEqual([]);
   });
 
-  it.skipIf(!run)('installs the overview and eleven generated lists with no warning, in two groups of the rail', async () => {
+  it.skipIf(!run)('installs the overview and twelve generated lists with no warning, in two groups of the rail', async () => {
     const pages = w.reply['pages'] as { created: string[]; warnings: unknown[] };
     expect(pages.created).toEqual([
       'offers-overview',
@@ -61,6 +61,7 @@ describe.each(LEGS)('Offers installed with no app — %s', (dialect, available) 
       'offers-vouchers',
       'offers-voucher-batches',
       'offers-gift-cards',
+      'offers-card-batches',
       'offers-activity',
       'offers-uses',
       'offers-groups',
