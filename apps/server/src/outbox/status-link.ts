@@ -89,11 +89,12 @@ export async function statusLinkFor(
   },
 ): Promise<{ link: string } | { without: string } | { skip: string }> {
   const door = await mailDoorReach(ctx.meta, ctx.reach);
-  const { origin } = door;
   const shut = doorShutWhy(door);
-  const without = shut ?? (origin === null ? 'this server has no public address' : null);
-  if (without !== null && input.entry.orWithout !== true) return { skip: statusLinkShut(without) };
-  if (input.rehearsal) return without !== null ? { without } : { link: `${origin.replace(/\/+$/, '')}${STATUS_PATH}` };
+  // Where the link would open; null while nobody could open it, for the reason in `without`.
+  const origin = shut === null ? door.origin : null;
+  const without = shut ?? 'this server has no public address';
+  if (origin === null && input.entry.orWithout !== true) return { skip: statusLinkShut(without) };
+  if (input.rehearsal) return origin === null ? { without } : { link: `${origin.replace(/\/+$/, '')}${STATUS_PATH}` };
   const manifest = input.manifest as StatusManifest;
   const found = statusLinkColumn(manifest, input.entry, { column: (table, column) => manifest.requiredSchema?.tables.find((one) => one.ref === table)?.columns.find((one) => one.ref === column) as never });
   const key = 'why' in found ? undefined : input.message[found.column];
@@ -104,7 +105,7 @@ export async function statusLinkFor(
   if (row === undefined) return { skip: STATUS_LINK_SKIPS.noRow };
   if (input.holders.length === 0 || !input.holders.every((holder) => isOfRow(ctx.view, live, row, holder))) return { skip: STATUS_LINK_SKIPS.otherAddress };
   // Nobody could open it, so none is made; a page that has closed stops the message as it does anywhere.
-  if (without !== null) return statusLinkEnds(live, row, ctx.now) <= ctx.now ? { skip: STATUS_LINK_SKIPS.closed } : { without };
+  if (origin === null) return statusLinkEnds(live, row, ctx.now) <= ctx.now ? { skip: STATUS_LINK_SKIPS.closed } : { without };
   const given = await giveStatusLink({ meta: ctx.meta, secret: ctx.secret, now: ctx.now }, live, row, { by: null });
   return given === null ? { skip: STATUS_LINK_SKIPS.closed } : { link: statusUrl(origin, given.token) };
 }

@@ -1,5 +1,15 @@
 # @adminium/widgets
 
+## 0.4.13
+
+### Patch Changes
+
+- 0cee976: Editing a record saves only the lists its form shows, and in them only what was changed. It used to send back every row that points at the record: a product with orders could not be saved ("These rows are saved one at a time."), and a changed price did not reach the product's variants.
+- @adminium/charts@0.4.13
+  - @adminium/i18n@0.4.13
+  - @adminium/tokens@0.4.13
+  - @adminium/ui@0.4.13
+
 ## 0.4.12
 
 ### Patch Changes

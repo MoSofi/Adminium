@@ -25,6 +25,13 @@ import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helper
 // The release that reads these words, whatever this checkout's own number still says.
 vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.9' }));
 
+/** On, the half of the night a class counts or tells in is over at once: one page, and no more. */
+const half = vi.hoisted(() => ({ over: false }));
+vi.mock('../src/retention/pace.js', async (original) => {
+  const pace = await original<typeof import('../src/retention/pace.js')>();
+  return { ...pace, shareOf: (now: number, end: number, left: number) => (half.over && left === 2 ? now : pace.shareOf(now, end, left)) };
+});
+
 const id = { ref: 'id', type: 'int', role: 'pk' };
 const text = (ref: string, nullable = true) => ({ ref, type: 'text', maxLength: 120, nullable });
 const date = (ref: string) => ({ ref, type: 'date', nullable: true });
@@ -138,6 +145,7 @@ for (const [dialect, reachable] of LEGS) {
       await s?.close();
     });
     beforeEach(async () => {
+      half.over = false;
       await forgetStarts(s.meta);
       await longInstalled(s.meta, NOW);
       await s.rows('DROP TABLE IF EXISTS my_refs');
@@ -402,6 +410,71 @@ for (const [dialect, reachable] of LEGS) {
       expect(await notices()).toBeGreaterThan(1);
     }, 170_000);
 
+    it('counts and takes the same part of a class each night, judges it by itself, and goes on behind it', async () => {
+      const people = await withNotes('Parts', 1_000);
+      const notes = await ids('notes');
+      await night(0, {}, 'notes');
+      // Sixty of the first five hundred, and five of the last.
+      await endPasses([...people.slice(0, 60), ...people.slice(-5)], 0);
+      await night(30, {}, 'notes');
+      half.over = true;
+      // More than a tenth of what this night went over, though not of the whole class: said first.
+      expect(await wentOn([31], 'notes')).toEqual({});
+      expect(await start('notes')).toMatchObject({ rows: 60, from: dayOf(38), swept: { after: notes[499] } });
+      // The next night goes on behind it, to the end.
+      expect(await wentOn([32], 'notes')).toEqual({ 32: 5 });
+      half.over = false;
+      expect(await wentOn([37, 38], 'notes')).toEqual({ 38: 60 });
+    }, 120_000);
+
+    it('comes to rows behind others that stay, and to those not said yet, however short the nights are', async () => {
+      const old = await add('sales', 700, OLD);
+      const none = { forMs: 0 };
+      expect(await wentOn([0], 'sales', none)).toEqual({});
+      expect(await start('sales')).toMatchObject({ rows: 500, from: dayOf(7), told: { after: old[499] } });
+      for (const day of [1, 2, 3, 4, 5, 6]) await night(day, none, 'sales');
+      // Ten rows a night: none of them may go yet, and the next night looks at the ten behind them.
+      expect((await start('sales'))?.swept?.after).toBe(old[69]);
+      await night(7, none, 'sales');
+      expect(await start('sales')).toMatchObject({ rows: 200, from: dayOf(14) });
+      expect((await start('sales'))?.told).toBeUndefined();
+      expect(await wentOn([14], 'sales')).toEqual({ 14: 690 });
+    }, 120_000);
+
+    it('takes a row that fell due while the class was gone over in parts, behind the place they had reached', async () => {
+      const [first] = await add('sales', 1, dueOn(2));
+      await add('sales', 15, OLD);
+      await night(0, {}, 'sales');
+      // Two short nights go over the fifteen that wait; the one before them falls due on the second.
+      expect(await wentOn([1, 2], 'sales', { forMs: 0 })).toEqual({});
+      expect([(await start('sales'))?.swept, (await ids('sales'))[0]]).toEqual([undefined, first]);
+      expect(await wentOn([3], 'sales')).toEqual({ 3: 1 });
+      expect(await wentOn([7], 'sales')).toEqual({ 7: 15 });
+    });
+
+    it('says what is late in the night in which not all that fell due could go', async () => {
+      await night(0, {}, 'sales');
+      await add('sales', 30, dueOn(1));
+      await add('sales', 20, OLD);
+      half.over = true;
+      // The half for deleting is over after one portion; the other half says the late rows, and no other.
+      expect(await wentOn([1], 'sales')).toEqual({ 1: 10 });
+      expect(await start('sales')).toMatchObject({ rows: 20, from: dayOf(8) });
+      expect(await wentOn([2], 'sales')).toEqual({ 2: 20 });
+    });
+
+    it('says a row written in the first week of a class, though it fell due in it', async () => {
+      await period('sales', { n: 90, unit: 'days' });
+      await add('sales', 20, OLD);
+      for (const day of [0, 1, 2, 3, 4]) await night(day, {}, 'sales');
+      // Due on the third night of ninety days, written on the fifth day.
+      await add('sales', 1, 3 - 91);
+      const went = await wentOn([5, 6, 7, 13, 14], 'sales');
+      await period('sales', null);
+      // The day of the others is not its day: it is said then, and goes a week later.
+      expect(went).toEqual({ 7: 20, 14: 1 });
+    }, 120_000);
+
     it('lets a new row under the number of one that was said wait its own week', async () => {
       const old = await add('sales', 20, OLD);
       await night(0, {}, 'sales');
@@ -450,7 +523,10 @@ for (const [dialect, reachable] of LEGS) {
     it('goes on the next night with what was said when a night ends half way through it', async () => {
       await add('sales', 600, OLD);
       await night(0, {}, 'sales');
-      const [first, second] = [(await night(7, { forMs: 40 }, 'sales'))['sales']!.count, (await night(8, {}, 'sales'))['sales']!.count];
+      const first = (await night(7, { forMs: 0 }, 'sales'))['sales']!.count;
+      // What was said of a row goes with it, and not only once a night came to the end.
+      expect(await s.meta.db.selectFrom('adminium_records_said').select('id').execute()).toHaveLength(600 - first);
+      const second = (await night(8, {}, 'sales'))['sales']!.count;
       expect([first + second, await count('sales'), await notices()]).toEqual([600, 0, 1]);
       expect(await s.meta.db.selectFrom('adminium_records_said').select('id').execute()).toEqual([]);
     }, 120_000);
