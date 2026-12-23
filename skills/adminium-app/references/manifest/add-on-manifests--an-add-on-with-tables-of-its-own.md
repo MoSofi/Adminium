@@ -21,7 +21,7 @@ A column may keep the name of a table (`"rules": { "tableRef": true }`): Adminiu
 that renaming the table it names keeps the rows pointing at it. Which row of that table is meant
 stands in the column beside it, found by its name: `source_table` with `source_row`, `source_key` or
 `source_record`, and `table_ref` with `row_key`. Mark such a column: from
-Adminium 0.4.14, a row of the add-on that names a row which is surely gone is **set aside**. It is
+Adminium 0.4.15, a row of the add-on that names a row which is surely gone is **set aside**. It is
 never deleted; the table's name in it gets `~` and the add-on row's own key behind it
 (`shop:orders~812`), and a text of that row that must be unique and begins with the table's name gets
 the same ending. That happens when an app's tables are dropped, and when the database gives a new
