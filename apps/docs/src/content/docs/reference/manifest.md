@@ -5712,9 +5712,10 @@ record is kept for no longer than the row it names.
 
 | What points at the row | What happens |
 |---|---|
-| A link that may be empty (`nullable`): an e-mail in the app's outbox, a note, a table the owner made | The link is emptied and the row goes. The record that held the link stays. An e-mail about the row that was still waiting is skipped. Nobody is e-mailed, no rule runs and no history line is written because of it; the audit log says how many links of which tables were emptied. |
+| A link that may be empty (`nullable`): a note, a table the owner made | The link is emptied and the row goes. The record that held the link stays. Nobody is e-mailed, no rule runs and no history line is written because of it; the audit log says how many links of which tables were emptied. |
 | A row of the same class | Its link is never emptied, or an answer would stand there as a question. It goes first, whatever order `tables` lists. If it is not due yet, or its person is on hold, the row waits for it. Rows that name each other go together, once all of them are due. If it has no date at all, it never goes: so the row stays for ever, and is shown and told like the ones below. |
 | A row of a table with [`keep.law`](#kept-by-law), or of a class with `law` or `while` | Its link is never emptied: a payment says what it was for as long as the payment is there. The row stays with it, as in the two lines below. |
+| An e-mail in the app's own outbox, whether it was sent or waits | Its link is emptied, however long the app keeps the outbox. The e-mail keeps its words; one that was still waiting is skipped. Only one to somebody on hold keeps its link. |
 | A row of another class that is kept longer than this one | Its link is not emptied either. The row waits until that one has gone in its own time. |
 | A link that can't be empty, or is not emptied, from a table of another class that deletes | The row waits until that one has gone in its own time. **Privacy → Records** shows how many rows wait and for which records. Nobody is told. |
 | A link that can't be empty, or is not emptied, from a table in no class, or in one that only empties | The row stays, for ever as things are. **Privacy → Records** shows how many stay and which records need them, and everybody who may change the period gets one notice. |
@@ -5725,18 +5726,31 @@ So list a row's own lines in the same class: an order with its `order_lines`, a 
 messages. Left out, they keep the order for good. Before 0.4.12 the first row something pointed at
 stopped its whole class, every night.
 
+A total ([`rollup`](#column-rules)) that counted the rows is added up again as they go, and the totals
+above it. A total in a record that is kept for longer than its rows stays as it was, as does one in a
+row of somebody on hold: an invoice goes on saying what it came to. Where such a total must go on
+matching its rows, keep the rows as long as the record.
+
 A row's files go to the bin with it, as those of any deleted row do, and a file goes when a class
 empties the column that names it. Files whose rows were deleted by an earlier version are counted on
 **Privacy → Records**; nothing deletes them by itself.
 
 ### What waits a week
 
-Rows of a `delete`, `empty` or `bundle` class go in the night after their period ends. Rows that
-should have gone earlier are counted first: more than five of them the first time Adminium 0.4.12
-looks at a class, any at all after the owner made the period shorter, and later on more than a tenth
-of the class's rows within a week. Nothing goes then for seven days. **Privacy → Records** shows how
-many rows of which tables go on which day, whoever may change the period gets a notice, and until
-that day they can keep them longer or place a hold.
+Rows of a `delete`, `empty` or `bundle` class go in the night after their period ends, day by day and
+without a word, once the class and its period have stood for a week. Everything else that is due is
+said first and goes seven days later:
+
+- everything the first week after an app is installed, or after a class or its period is changed;
+- rows that should have gone before: an earlier version could not delete them, a file of old rows was
+  read in, or what kept them is gone.
+
+**Privacy → Records** shows how many rows of which tables go on which day, the audit log has a line
+(`privacy.records.counted`), and whoever may change the period gets a notice, but not for five rows or
+fewer unless the class or its period is new. Until that day they can keep the rows longer or place a
+hold. The day never moves, and only the rows that were said go on it. Rows that turn up meanwhile are
+said next, once that day has come: at most one notice a week for each class. A night that failed or did
+not run changes nothing: what was said still goes, and so does what fell due in the last seven days.
 
 A class with `law` is never kept for less than its own `keep`: the page takes no shorter period.
 
@@ -5779,11 +5793,9 @@ stays, and so does a row of somebody on hold (**Privacy → Records**).
 - **Nothing goes on a guess.** Rows about somebody none of these ever held stay: their membership may only not be brought in yet. So do rows about
   somebody one of these stopped holding on no day it says. An app that adds its `ended` column in an update fills it for the rows that ended before, or their
   people's rows are never deleted. Rows about people who never had anything are for somebody to delete by hand.
-- **Counted first, deleted a week later.** The first night after the app is installed, or after the class or its period is changed, only counts. So does a
-  night that finds more to delete than was said, after a file was imported into one of these tables, or by more than a tenth of the class's rows (and
-  more than five) within seven days. **Record keeping** then shows how many rows would go and from which day, the audit log has a line
-  (`privacy.records.counted`), and everybody who may change the period gets a notice. A week on they go, unless the data was put right or the
-  period made longer.
+- **Said first, deleted a week later**, as in [What waits a week](#what-waits-a-week). A row's day is the day the last of them ended, or its own
+  if that is later. So a membership that ended thirty days ago lets the notes go that night, and one a script or an imported file ended on a day long
+  past is said first, and can be put right.
 - **No copy is left.** There is no undo and no removed row's history, and the row's values are taken out of the audit log. The log still
   says who changed which row and when, and one line says how many rows went, never whose. A row somebody deletes by hand before then
   leaves its values in the log for the log's own time, so mark such a column [`personal`](#column-rules): the log never holds it.

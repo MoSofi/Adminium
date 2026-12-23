@@ -31,11 +31,9 @@ stays, and so does a row of somebody on hold (**Privacy → Records**).
 - **Nothing goes on a guess.** Rows about somebody none of these ever held stay: their membership may only not be brought in yet. So do rows about
   somebody one of these stopped holding on no day it says. An app that adds its `ended` column in an update fills it for the rows that ended before, or their
   people's rows are never deleted. Rows about people who never had anything are for somebody to delete by hand.
-- **Counted first, deleted a week later.** The first night after the app is installed, or after the class or its period is changed, only counts. So does a
-  night that finds more to delete than was said, after a file was imported into one of these tables, or by more than a tenth of the class's rows (and
-  more than five) within seven days. **Record keeping** then shows how many rows would go and from which day, the audit log has a line
-  (`privacy.records.counted`), and everybody who may change the period gets a notice. A week on they go, unless the data was put right or the
-  period made longer.
+- **Said first, deleted a week later**, as in [What waits a week](https://docs.adminium.dev/reference/manifest/#what-waits-a-week). A row's day is the day the last of them ended, or its own
+  if that is later. So a membership that ended thirty days ago lets the notes go that night, and one a script or an imported file ended on a day long
+  past is said first, and can be put right.
 - **No copy is left.** There is no undo and no removed row's history, and the row's values are taken out of the audit log. The log still
   says who changed which row and when, and one line says how many rows went, never whose. A row somebody deletes by hand before then
   leaves its values in the log for the log's own time, so mark such a column [`personal`](https://docs.adminium.dev/reference/manifest/#column-rules): the log never holds it.

@@ -22,10 +22,10 @@
 | `references/manifest/people-3.md` | People (part 3) | 2802 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2533 |
-| `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 3257 |
-| `references/manifest/what-an-app-keeps-and-for-how-long--what-waits-a-week.md` | What an app keeps, and for how long — What waits a week | 893 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 3814 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--what-waits-a-week.md` | What an app keeps, and for how long — What waits a week | 1437 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--what-the-nightly-deletion-costs.md` | What an app keeps, and for how long — What the nightly deletion costs | 909 |
-| `references/manifest/what-an-app-keeps-and-for-how-long--rows-kept-while-something-holds-their-person.md` | What an app keeps, and for how long — Rows kept while something holds their person | 4442 |
+| `references/manifest/what-an-app-keeps-and-for-how-long--rows-kept-while-something-holds-their-person.md` | What an app keeps, and for how long — Rows kept while something holds their person | 4222 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--rows-that-belong-to-no-person.md` | What an app keeps, and for how long — Rows that belong to no person | 872 |
 | `references/manifest/health-questions.md` | Health questions | 4247 |
 | `references/manifest/a-row-issued-when-another-moves.md` | A row issued when another moves | 3862 |
