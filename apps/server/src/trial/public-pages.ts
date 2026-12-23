@@ -42,6 +42,7 @@ import { settingsRepo, type MetaDb } from '@adminium/meta';
 import { errorEnvelope } from '../errors.js';
 import { bcp47 } from '../i18n/bcp47.js';
 import { recipientLocale } from '../i18n/server-i18n.js';
+import { withMark } from '../demo/mark.js';
 import type { OperatorHolds } from '../operator/holds.js';
 import { DEFAULT_WORKSPACE_NAME, negotiateLocale, parseInstancePath, parseSurfacePath, PAY_PREFIX, PAYMENT_WEBHOOK_PREFIX } from '../plugins/surfaces.js';
 import { audienceOf } from '../security/route-audience.js';
@@ -182,6 +183,8 @@ export interface PublicPagesHide {
   meta: MetaDb | null;
   /** Coming-soon addresses (`surfaces/coming-soon.ts`): gated in the same hook, after the hold. */
   comingSoon?: ComingSoonService | undefined;
+  /** A public demo's mark, the last thing in every page (`demo/mark.ts`). */
+  mark?: ((request: FastifyRequest) => Promise<string>) | undefined;
 }
 
 export function registerPublicPages(app: FastifyInstance, policy: Pick<TrialPolicy, 'allows'>, hide?: PublicPagesHide): void {
@@ -224,6 +227,11 @@ export function registerPublicPages(app: FastifyInstance, policy: Pick<TrialPoli
     else return payload;
     // The length a file was sent with is no longer the body's: measured again from the text.
     reply.removeHeader('content-length');
-    return withRobotsMeta(html);
+    if (hide?.mark === undefined) return withRobotsMeta(html);
+    // The file's own tag does not know what was added: a page kept by it would show an older mark.
+    reply.removeHeader('etag');
+    reply.removeHeader('last-modified');
+    void reply.header('cache-control', 'no-store');
+    return withRobotsMeta(withMark(html, await hide.mark(request)));
   });
 }

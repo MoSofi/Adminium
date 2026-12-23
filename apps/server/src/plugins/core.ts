@@ -612,7 +612,8 @@ function principalKey(request: FastifyRequest): string {
   const apiKeyId = request.apiKey?.id;
   if (apiKeyId !== undefined) return `key:${apiKeyId}`;
   const userId = request.user?.id;
-  if (userId !== undefined) return `user:${userId}`;
+  // A demo's visitors all sign in as the same person, each in a copy of their own.
+  if (userId !== undefined) return request.demoVisitor == null ? `user:${userId}` : `user:${userId}@${request.demoVisitor.id}`;
   return `ip:${request.ip}`;
 }
 

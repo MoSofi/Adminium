@@ -51,6 +51,7 @@ import {
   type RealtimeUser,
 } from './hub.js';
 import { orderedSink, whileActive } from './read-frames.js';
+import { asNow } from '../demo/context.js';
 
 /** Max concurrent channel subscriptions per socket. */
 export const WS_MAX_CHANNELS = 64;
@@ -153,7 +154,8 @@ export function registerWsRoute(app: FastifyInstance, deps: RealtimeGatewayDeps)
       heartbeat.unref?.();
 
       // --- protocol --------------------------------------------------------------
-      const onFrame = async (raw: unknown): Promise<void> => {
+      // A socket's frames arrive outside the request that opened it: each is read as its visitor's (a public demo's).
+      const onFrame = asNow(async (raw: unknown): Promise<void> => {
         let frame: ClientFrame;
         try {
           frame = JSON.parse(String(raw)) as ClientFrame;
@@ -215,7 +217,7 @@ export function registerWsRoute(app: FastifyInstance, deps: RealtimeGatewayDeps)
           deps.hub.subscribe(heard, orderedSink(whileActive(stillActive, shown, stop), (event) => send(event))),
         );
         send({ op: 'subscribed', channel });
-      };
+      });
 
       socket.on('message', (raw: unknown) => {
         void onFrame(raw).catch((err: unknown) => {
@@ -224,12 +226,15 @@ export function registerWsRoute(app: FastifyInstance, deps: RealtimeGatewayDeps)
         });
       });
 
-      socket.on('close', () => {
-        clearInterval(heartbeat);
-        release();
-        for (const unsubscribe of subscriptions.values()) unsubscribe();
-        subscriptions.clear();
-      });
+      socket.on(
+        'close',
+        asNow(() => {
+          clearInterval(heartbeat);
+          release();
+          for (const unsubscribe of subscriptions.values()) unsubscribe();
+          subscriptions.clear();
+        }),
+      );
     },
   );
 }

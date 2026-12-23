@@ -329,6 +329,7 @@ export {
   providerError,
   providerErrorSchema,
   refundStateSchema,
+  refundedTotalSchema,
   type CheckoutCreated,
   type CheckoutInput,
   type CheckoutPayable,
@@ -359,6 +360,7 @@ export {
   type RefundInput,
   type RefundReason,
   type RefundState,
+  type RefundedTotal,
   type RefundStatus,
   type WebhookDelivery,
 } from './payment-provider.js';

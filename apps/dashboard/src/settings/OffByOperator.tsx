@@ -92,6 +92,8 @@ export function offByOperatorWords(question: string, reason?: string): string {
       return t('operatorSwitches.extraSources', 'A trial connects at most 3 databases. Remove one to connect another.');
     case 'writes':
       return t('trial.readOnly', 'Read-only: this trial has ended');
+    case 'setupWrites':
+      return t('demo.refused.setup', 'This is a demo, so its setup cannot be changed. Records can.');
     default:
       return offByOperatorReason(reason);
   }
@@ -120,6 +122,8 @@ function offByOperatorReason(reason: string | undefined): string {
       return t('operatorSwitches.reasonOperatorAiOnly', 'On this installation, AI runs on the operator’s connection unless you add your own key to Anthropic, OpenAI or Google.');
     case 'operator-ai-scope':
       return t('operatorSwitches.reasonOperatorAiScope', 'The AI that comes with this installation builds dashboards only.');
+    case 'demo-mode':
+      return t('demo.refused.off', 'This is switched off in the demo.');
     case 'not-allowed':
       return t('operatorSwitches.reasonNotAllowed', 'The operator does not allow this on this installation.');
     default:

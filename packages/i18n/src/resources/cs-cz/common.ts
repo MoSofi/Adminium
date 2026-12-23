@@ -2360,6 +2360,26 @@ export default {
     "reasonOperatorAiScope": "AI dodávaná s touto instalací vytváří jen přehledy.",
     "reasonNotAllowed": "Provozovatel to v této instalaci nepovoluje."
   },
+  "demo": {
+    "accounts": {
+      "title": "Toto je demo",
+      "lead": "Vyberte si účet a rozhlédněte se. Dostanete vlastní kopii: měňte, co chcete, nikdo jiný to neuvidí a do jednoho dne se smaže.",
+      "signInAs": "Přihlásit se jako {label}"
+    },
+    "locked": {
+      "title": "Nastavení je v tomto demu uzamčené",
+      "body": "Všichni, kdo toto demo zkoušejí, začínají se stejným nastavením, proto ho tu nelze měnit. Záznamy ano: přidávejte, upravujte a mažte, jak chcete. Ve vlastním Adminiu je tohle všechno otevřené.",
+      "primary": "Zpět do aplikace"
+    },
+    "refused": {
+      "full": "Toto demo je teď plné. Zkuste to znovu za pár minut.",
+      "limit": "Z této sítě bylo spuštěno příliš mnoho dem. Zkuste to znovu za hodinu.",
+      "notReady": "Toto demo se právě aktualizuje. Zkuste to znovu za pár minut.",
+      "size": "Vaše kopie tohoto dema je plná, proto do ní už nelze nic uložit.",
+      "setup": "Toto je demo, proto jeho nastavení nelze měnit. Záznamy ano.",
+      "off": "V demu je to vypnuté."
+    }
+  },
   "trial": {
     "noBackups": "Zkušební verze se nezálohují. Exportujte vše, co si chcete ponechat.",
     "daysLeft": "{count, plural, one {Zbývá # den} few {Zbývají # dny} many {Zbývá # dne} other {Zbývá # dní}}",

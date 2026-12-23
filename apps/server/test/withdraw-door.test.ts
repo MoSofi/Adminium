@@ -541,11 +541,11 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
       expect((await paymentAttemptsRepo(h.meta).byId(paid))!.check).not.toBeNull();
       expect(await lookedAfter(own.id)).toBe('looked');
       expect([(await paymentAttemptsRepo(h.meta).byId(paid))!.check !== null, (await told(64)).length]).toEqual([true, 1]);
-      // One that fails after that is news: only its own sum, and nobody's checked one.
+      // It is settled then: one made on top of it that fails is no refund owed.
       await byHand(paid, '5.00', slow);
       expect(await fails(paid, 'staff')).toBe('looked');
       const now = (await paymentAttemptsRepo(h.meta).byId(paid))!;
-      expect([now.problem?.amount, now.check, (await told(64)).length]).toEqual(['5.00', null, 2]);
+      expect([now.problem?.amount, now.check !== null, (await told(64)).filter((one) => one.includes('is owed')).length]).toEqual(['20.00', true, 1]);
 
       const other = await half(65);
       expect((await withdraw(65)).statusCode).toBe(201);
@@ -800,12 +800,33 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
           expect([waits?.kind, more]).toEqual([after[how].kind, []]);
           await run(waits!.kind, waits!.payload);
           const now = (await attempts.byId(paid))!;
-          expect([Number(now.refundCommitted), now.owedWaits]).toEqual([moved ? 0 : Number(after[how].still), []]);
+          expect(Number(now.refundCommitted)).toBe(moved ? 0 : Number(after[how].still));
+          // Given or a person's now: should the refund fail later, or the bank take it and give it back after all, they are told.
+          expect(now.owedWaits.map((one) => one.payload)).toEqual(how === 'cancelled' ? [{ attemptId: paid, person: true }] : []);
           if (moved) {
             expect(now.problem).toMatchObject({ code: 'REFUND_OWED', amount: after[how].still });
             expect(now.problem!.waits).not.toBe(true);
           } else expect(now.problem).toBeNull();
         }
+      }
+    }, 60_000);
+
+    it.skipIf(!available)('sent late, after a server was stopped: asks the service what it gave back first, and is a person’s where that cannot say', async () => {
+      const later = Date.now() + 3 * 3_600_000;
+      for (const [id, says, sends] of [[90, null, null], [91, '0', '20.00'], [92, '15.00', '5.00'], [93, '20.00', null]] as const) {
+        const paid = await half(id);
+        await h.rows(`update purchases set person_id = 2 where id = ${String(id)}`);
+        expect((await withdraw(id)).statusCode).toBe(201);
+        const sent: string[] = [];
+        const back = service((input) => {
+          sent.push(input.amount);
+          return { ok: true, ref: `re_${String((nth += 1))}${dialect}`, paymentRef: input.paymentRef, status: 'succeeded', amount: input.amount, currency: input.currency, failureMessage: null };
+        }) as { providerFor: () => Promise<{ provider: object }> };
+        const { provider, ...rest } = await back.providerFor();
+        const deps = { ...back, now: () => later, providerFor: async () => ({ ...rest, provider: { ...provider, ...(says === null ? {} : { refundedOf: async () => ({ ok: true, amount: says, currency: 'EUR' }) }) } }) };
+        await runRefunds(paid, deps as never);
+        expect([sent, (await problem(paid))?.amount ?? null]).toEqual([sends === null ? [] : [sends], says === null ? '20.00' : null]);
+        if (says === null) expect((await problem(paid))!.message).toContain('may have been given back already');
       }
     }, 60_000);
   });

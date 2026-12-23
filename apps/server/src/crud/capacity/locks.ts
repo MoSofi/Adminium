@@ -46,6 +46,7 @@ import type { Dialect } from '@adminium/engine';
 
 import type { SourceDatabase } from '../../connections/manager.js';
 import { AppError, ConflictError } from '../../errors.js';
+import { VisitorWeakMap } from '../../demo/per-visitor.js';
 
 type Db = Kysely<SourceDatabase>;
 
@@ -106,7 +107,7 @@ export class LockMoved extends Error {
 interface Turn {
   waiting: (() => void)[];
 }
-const TURNS = new WeakMap<object, Map<string, Turn>>();
+const TURNS = new VisitorWeakMap<object, Map<string, Turn>>();
 /** Every queue with somebody in it, for {@link queuedTurns}. */
 const LIVE = new Set<Map<string, Turn>>();
 

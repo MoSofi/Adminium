@@ -25,7 +25,7 @@ theirs to settle: the buyer is told `already`. A refusal is `409 PUBLIC_WITHDRAW
 `window` (past the days), `no-right`, `not-paid` or `already`; somebody else's purchase is not there (`404`). Needs
 Adminium 0.4.4.
 
-Once the withdrawal row is there, the rest follows (Adminium 0.4.12). Is the server stopped or the write cut off
+Once the withdrawal row is there, the rest follows (Adminium 0.4.13). Is the server stopped or the write cut off
 halfway, the buyer's next ask finishes it, or Adminium does by itself within a few minutes: the purchase moves, and the
 refund is asked for once. A purchase paid in parts online is given back payment by payment. Where it cannot be finished
 (the app's rules refuse the move, the purchase was moved elsewhere meanwhile, the refund is refused), the payment is

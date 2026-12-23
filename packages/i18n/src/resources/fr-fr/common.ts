@@ -2360,6 +2360,26 @@ export default {
     "reasonOperatorAiScope": "L’IA fournie avec cette installation ne crée que des tableaux de bord.",
     "reasonNotAllowed": "L’opérateur n’autorise pas cela sur cette installation."
   },
+  "demo": {
+    "accounts": {
+      "title": "Ceci est une démo",
+      "lead": "Choisissez un compte pour explorer. Vous avez votre propre copie : modifiez ce que vous voulez, personne d’autre ne le voit, et elle est supprimée en moins d’un jour.",
+      "signInAs": "Se connecter en tant que {label}"
+    },
+    "locked": {
+      "title": "La configuration est verrouillée dans cette démo",
+      "body": "Toutes les personnes qui essaient cette démo partent de la même configuration, elle ne peut donc pas être modifiée ici. Les enregistrements, si : ajoutez, modifiez et supprimez ce que vous voulez. Dans votre propre Adminium, tout cela est ouvert.",
+      "primary": "Retour à l’application"
+    },
+    "refused": {
+      "full": "Cette démo est complète pour le moment. Réessayez dans quelques minutes.",
+      "limit": "Trop de démos ont été lancées depuis ce réseau. Réessayez dans une heure.",
+      "notReady": "Cette démo est en cours de mise à jour. Réessayez dans quelques minutes.",
+      "size": "Votre copie de cette démo est pleine : rien de plus ne peut y être enregistré.",
+      "setup": "Ceci est une démo, sa configuration ne peut donc pas être modifiée. Les enregistrements, si.",
+      "off": "Ceci est désactivé dans la démo."
+    }
+  },
   "trial": {
     "noBackups": "Les essais ne sont pas sauvegardés. Exportez tout ce que vous voulez garder.",
     "daysLeft": "{count, plural, one {# jour restant} other {# jours restants}}",

@@ -126,7 +126,9 @@ export async function systemInfo(deps: SystemInfoDeps): Promise<SystemInfoReply>
     node: process.version,
     dialect: meta?.dialect ?? null,
     runtime: env.ADMINIUM_RUNTIME,
-    smtpConfigured: await smtpConfigured(meta),
+    // A template may have been built on a server with mail set up; a demo sends none.
+    // A public demo keeps every mail for its visitor, so what sends one is on.
+    smtpConfigured: env.ADMINIUM_DEMO_MODE || (trialPolicy(env).allows('mailOut').allowed && (await smtpConfigured(meta))),
     networkFeaturesAllowed: env.ADMINIUM_NETWORK_FEATURES,
     sites: sitesEnabled(),
     lanShare: lanShareActive(env),
@@ -137,6 +139,7 @@ export async function systemInfo(deps: SystemInfoDeps): Promise<SystemInfoReply>
     connect: connectProviders(env).map((provider) => ({ provider: provider.id })),
     trial: trialInfo(env, deps.now?.() ?? Date.now()),
     ownDatabase: ownDatabaseInfo(deps.ownDatabase?.() ?? null),
+    demo: env.ADMINIUM_DEMO_MODE ? { accounts: env.ADMINIUM_DEMO_ACCOUNTS } : null,
     offByOperator: offByOperator(env),
     // Uploads held until the server's operator has checked them (`add-ons/package-review.ts`): Studio says so at the upload.
     packageReview: env.ADMINIUM_PACKAGE_REVIEW === 'operator',

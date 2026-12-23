@@ -211,6 +211,19 @@ const SWEEP: Record<PolicyQuestion, BothWays> = {
     refused: p('trial-size-cap.test.ts', '%s: a fourth source connection'),
     allowed: p('trial-size-cap.test.ts', '%s: a fourth source connection'),
   },
+  // ── a public demo ──
+  ai: {
+    refused: p('ai-connections.test.ts', 'a public demo asks no model, a local one neither, whatever is saved'),
+    allowed: p('ai-connections.test.ts', 'a public demo asks no model, a local one neither, whatever is saved'),
+  },
+  mailOut: {
+    refused: p('demo-mode.test.ts', 'hands no mail to a mail server, whatever the template has saved'),
+    allowed: p('email-transport.test.ts', 'stores the password encrypted and never reads it back'),
+  },
+  setupWrites: {
+    refused: p('demo-mode.test.ts', 'the setup is locked: a refused write names why, makes no copy, and changes nothing for the owner either'),
+    allowed: p('email-transport.test.ts', 'stores the password encrypted and never reads it back'),
+  },
   // ── operator AI ──
   customerScreensOnOperatorAi: {
     refused: p('operator-ai.test.ts', 'writes no customer side by hand, and ends with the card, never the model’s words; on the person’s own key it is written'),

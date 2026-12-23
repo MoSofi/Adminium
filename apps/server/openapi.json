@@ -402,6 +402,45 @@
                         }
                       ]
                     },
+                    "demo": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "accounts": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "email": {
+                                    "type": "string"
+                                  },
+                                  "password": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "label",
+                                  "email",
+                                  "password"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "accounts"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "packageReview": {
                       "type": "boolean"
                     },
@@ -421,6 +460,7 @@
                                   "enum": [
                                     "trial-mode",
                                     "hosted-mode",
+                                    "demo-mode",
                                     "trial-ended",
                                     "operator-ai-only",
                                     "operator-ai-scope",
@@ -453,6 +493,7 @@
                                   "enum": [
                                     "trial-mode",
                                     "hosted-mode",
+                                    "demo-mode",
                                     "trial-ended",
                                     "operator-ai-only",
                                     "operator-ai-scope",
@@ -485,6 +526,7 @@
                                   "enum": [
                                     "trial-mode",
                                     "hosted-mode",
+                                    "demo-mode",
                                     "trial-ended",
                                     "operator-ai-only",
                                     "operator-ai-scope",
@@ -517,6 +559,7 @@
                                   "enum": [
                                     "trial-mode",
                                     "hosted-mode",
+                                    "demo-mode",
                                     "trial-ended",
                                     "operator-ai-only",
                                     "operator-ai-scope",
@@ -549,6 +592,7 @@
                                   "enum": [
                                     "trial-mode",
                                     "hosted-mode",
+                                    "demo-mode",
                                     "trial-ended",
                                     "operator-ai-only",
                                     "operator-ai-scope",
@@ -581,6 +625,7 @@
                                   "enum": [
                                     "trial-mode",
                                     "hosted-mode",
+                                    "demo-mode",
                                     "trial-ended",
                                     "operator-ai-only",
                                     "operator-ai-scope",
@@ -613,6 +658,7 @@
                                   "enum": [
                                     "trial-mode",
                                     "hosted-mode",
+                                    "demo-mode",
                                     "trial-ended",
                                     "operator-ai-only",
                                     "operator-ai-scope",
@@ -661,6 +707,7 @@
                     "connect",
                     "trial",
                     "ownDatabase",
+                    "demo",
                     "packageReview",
                     "offByOperator"
                   ],
@@ -130661,6 +130708,7 @@
                                       "enum": [
                                         "trial-mode",
                                         "hosted-mode",
+                                        "demo-mode",
                                         "trial-ended",
                                         "operator-ai-only",
                                         "operator-ai-scope",
@@ -130693,6 +130741,7 @@
                                       "enum": [
                                         "trial-mode",
                                         "hosted-mode",
+                                        "demo-mode",
                                         "trial-ended",
                                         "operator-ai-only",
                                         "operator-ai-scope",
@@ -130794,6 +130843,7 @@
                                       "enum": [
                                         "trial-mode",
                                         "hosted-mode",
+                                        "demo-mode",
                                         "trial-ended",
                                         "operator-ai-only",
                                         "operator-ai-scope",
@@ -130826,6 +130876,7 @@
                                       "enum": [
                                         "trial-mode",
                                         "hosted-mode",
+                                        "demo-mode",
                                         "trial-ended",
                                         "operator-ai-only",
                                         "operator-ai-scope",
@@ -131312,6 +131363,7 @@
                                       "enum": [
                                         "trial-mode",
                                         "hosted-mode",
+                                        "demo-mode",
                                         "trial-ended",
                                         "operator-ai-only",
                                         "operator-ai-scope",
@@ -131344,6 +131396,7 @@
                                       "enum": [
                                         "trial-mode",
                                         "hosted-mode",
+                                        "demo-mode",
                                         "trial-ended",
                                         "operator-ai-only",
                                         "operator-ai-scope",
@@ -131792,6 +131845,7 @@
                                       "enum": [
                                         "trial-mode",
                                         "hosted-mode",
+                                        "demo-mode",
                                         "trial-ended",
                                         "operator-ai-only",
                                         "operator-ai-scope",
@@ -131824,6 +131878,7 @@
                                       "enum": [
                                         "trial-mode",
                                         "hosted-mode",
+                                        "demo-mode",
                                         "trial-ended",
                                         "operator-ai-only",
                                         "operator-ai-scope",
@@ -132158,6 +132213,7 @@
                           "enum": [
                             "trial-mode",
                             "hosted-mode",
+                            "demo-mode",
                             "trial-ended",
                             "operator-ai-only",
                             "operator-ai-scope",
@@ -132262,6 +132318,7 @@
                           "enum": [
                             "trial-mode",
                             "hosted-mode",
+                            "demo-mode",
                             "trial-ended",
                             "operator-ai-only",
                             "operator-ai-scope",
@@ -251745,6 +251802,7 @@
                                   "enum": [
                                     "trial-mode",
                                     "hosted-mode",
+                                    "demo-mode",
                                     "trial-ended",
                                     "operator-ai-only",
                                     "operator-ai-scope",
@@ -251777,6 +251835,7 @@
                                   "enum": [
                                     "trial-mode",
                                     "hosted-mode",
+                                    "demo-mode",
                                     "trial-ended",
                                     "operator-ai-only",
                                     "operator-ai-scope",
@@ -252061,6 +252120,7 @@
                                   "enum": [
                                     "trial-mode",
                                     "hosted-mode",
+                                    "demo-mode",
                                     "trial-ended",
                                     "operator-ai-only",
                                     "operator-ai-scope",
@@ -252093,6 +252153,7 @@
                                   "enum": [
                                     "trial-mode",
                                     "hosted-mode",
+                                    "demo-mode",
                                     "trial-ended",
                                     "operator-ai-only",
                                     "operator-ai-scope",

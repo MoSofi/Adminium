@@ -218,9 +218,11 @@ export interface StoreGuard {
    * Room for a file of at most `bytes` (0 when not known yet): throws while
    * nothing more may be stored (the data folder past its limit).
    */
-  reserve(bytes: number): { done(bytes: number): void; cancel(): void };
+  reserve(bytes: number): { done(bytes: number): void; cancel(): void } | null;
   /** The largest file a person may upload (an upload, a file brought in, a logo); null for no limit here. */
   uploadMaxBytes: number | null;
+  /** A person uploads pictures and nothing else: a public demo. */
+  picturesOnly?: boolean | undefined;
 }
 
 /** The kinds of file a person hands over, which the upload limit holds; the rest are made by Adminium. */
@@ -276,7 +278,7 @@ export function createFileStore(opts: FileStoreOptions): FileStore {
     spooled: SpooledFile,
     input: { id: string; kind: string; filename: string; mime: string; createdAt: number },
     destinationId: string | null,
-    room: { done(bytes: number): void } | undefined,
+    room: { done(bytes: number): void } | null | undefined,
   ): Promise<StoredBytes> {
     const driver = await destinations.driverFor(destinationId);
     const storageKey = driver.keyFor({ id: input.id, kind: input.kind, filename: input.filename, createdAt: input.createdAt });
@@ -417,7 +419,7 @@ export function createFileStore(opts: FileStoreOptions): FileStore {
               : `That file type is not accepted: ${result.refusal.detail}.`,
           );
         }
-        if (!input.allowedTypes.includes(result.type.key)) {
+        if (!input.allowedTypes.includes(result.type.key) || (guard?.picturesOnly === true && !isPictureMime(result.type.mime))) {
           await spooled.release();
           throw new UnsupportedFileTypeError(
             `Files of type ${result.type.mime} are not accepted here.`,

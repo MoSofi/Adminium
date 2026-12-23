@@ -10,6 +10,7 @@ import { settingsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { CHUNK } from '../src/crud/followed-moments-right.js';
+import { runAs } from '../src/demo/context.js';
 import { gigs } from './gigs.helpers.js';
 import { loseRaceAt } from './lose-race.helpers.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
@@ -129,6 +130,15 @@ for (const [dialect, reachable] of LEGS) {
       await s.rows(`UPDATE gig_tickets SET eve_at = '${spelled(OLD)}' WHERE id = 2`);
       await scan(NOW + 2 * 3_600_000);
       expect(await eve(2)).toBe(OLD);
+    });
+
+    it('once for each visitor of a public demo, whose copies are looked through apart', async () => {
+      await settingsRepo(s.meta).set('apps.followedMomentsRight', []);
+      await scan(NOW + 3 * 3_600_000);
+      expect(await eve(2)).toBe(OLD);
+      await runAs({ id: 'ada', database: 'demo_ada' }, () => scan(NOW + 3 * 3_600_000));
+      expect(await eve(2)).toBe(EVE);
+      expect(await settingsRepo(s.meta).get('apps.followedMomentsRight')).toEqual([s.connectionId]);
     });
 
     const DAY = 86_400_000;

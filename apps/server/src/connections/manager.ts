@@ -39,6 +39,7 @@ import type { NetworkPolicy, OutboundPolicy } from '../net/outbound-check.js';
 import { ORDINARY_POLICY, TRIAL_SOURCE_CONNECTIONS, type TrialPolicy } from '../trial/policy.js';
 import { OffByOperatorError } from '../trial/refuse.js';
 import { assertTrialSourceAllowed, assertUserHostNotOperator, onUserHost, operatorLoginOf, sourcesHeld, type TrialSourceRules } from '../trial/sources.js';
+import { dsnFor, type DemoRouting } from '../demo/routing.js';
 import { canonicalHost, checkDsn, maskDsn, MetaPlacementError, MetaPrefixCollisionError, parseDsn, sameDatabase, type DatabaseHost, type ParsedDsn } from './dsn.js';
 import { PRIVILEGES_PROBE_TIMEOUT_MS, PRIVILEGES_TTL_MS } from './privileges.js';
 import { assertSqliteSourceAllowed, type SqliteSourcePolicy } from './sqlite-guard.js';
@@ -163,6 +164,8 @@ export interface ConnectionManagerOptions {
    * changes (`connections/no-app-tables.ts`). Off, a project's own database named `yours` is an ordinary one.
    */
   operatorProject?: boolean | undefined;
+  /** A public demo's routing (`demo/routing.ts`). */
+  demo?: Pick<DemoRouting, 'dialect'> | undefined;
   /** Test seam: the clock the login lockout counts on. */
   now?: (() => number) | undefined;
 }
@@ -230,10 +233,13 @@ export class ConnectionManager {
   /** Trial mode's size cap (`trial/size-cap.ts`): what holds a source's growth, and hears of every write. */
   #watch: WriteWatch | null = null;
   readonly connections: ReturnType<typeof connectionsRepo>;
+  /** A public demo: a data handle takes each request's connection from its visitor's database. */
+  readonly #demo: Pick<DemoRouting, 'dialect'> | undefined;
   readonly #dataHandles = new Map<string, Promise<DataHandle>>();
   readonly #privileges = new Map<string, { at: number; rights: Promise<TablePrivilegeMap | null> }>();
 
   constructor(opts: ConnectionManagerOptions) {
+    this.#demo = opts.demo;
     this.#meta = opts.meta;
     this.#registry = opts.registry ?? adapterRegistry;
     this.#metaDsn = opts.metaDsn ?? null;
@@ -746,7 +752,19 @@ export class ConnectionManager {
     // The engine package types the dialect opaquely; the server (which owns
     // the kysely dependency) casts at this composition boundary.
     const watch = this.#watch;
-    const dialect = engine.dialect as KyselyDialect;
+    const { dataDsn } = dsns;
+    const demo = this.#demo;
+    // A visitor's copy holds the store and the app's rows together, so a source elsewhere would be one all visitors share.
+    if (demo !== undefined && !this.metaSharesDatabaseWith(dataDsn)) {
+      throw new ValidationFailedError('A demo reads only the database it keeps its own data in.', { connectionId });
+    }
+    const dialect =
+      demo === undefined
+        ? (engine.dialect as KyselyDialect)
+        : demo.dialect(engine.dialect as KyselyDialect, async (to) => {
+            const own = await this.#dialConfig(dsnFor(dataDsn, to), connection.engine);
+            return (await provider.createQueryEngine({ role: 'data', ...own, ...this.#pool })).dialect as KyselyDialect;
+          });
     const db = new Kysely<SourceDatabase>({ dialect: watch === null ? dialect : holdingDialect(dialect, connectionId, watch) });
     if (watch !== null) {
       registerWriteHold(db, { held: () => watch.held(connectionId), settle: () => watch.settle(connectionId) });

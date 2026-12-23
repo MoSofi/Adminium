@@ -35,6 +35,8 @@ import { hashPassword } from './auth/passwords.js';
 import { SESSION_COOKIE, sessionCookieNameOf } from './auth/sessions.js';
 import { loadEnv, type Env } from './config/env.js';
 import { holdOperatorSecrets } from './config/operator-secrets.js';
+import type { Demo } from './demo/index.js';
+import { registerDemoVisitors } from './demo/visitors.js';
 import { AppError, errorEnvelope } from './errors.js';
 import { hideLedgerFigures } from './ledgers/tell.js';
 import { wholeTableReader } from './crud/row-reach-request.js';
@@ -262,6 +264,8 @@ export interface BuildServerOptions {
    * (`SetupServiceDeps.tokenRequired`). Unset: the stored row decides.
    */
   setupTokenRequired?: boolean | undefined;
+  /** A public demo's visitors (`demo/visitors.ts`). */
+  demo?: Demo | undefined;
   /** `false` silences logging (tests); a pino instance overrides `buildLogger`. */
   logger?: boolean | Logger | undefined;
   /**
@@ -449,6 +453,17 @@ export async function buildServer(opts: BuildServerOptions = {}) {
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+
+  // A public demo: first of every hook, so whatever a request touches is its visitor's (`demo/visitors.ts`).
+  if (opts.demo !== undefined) {
+    const { demo } = opts;
+    await demo.copies.open();
+    registerDemoVisitors(app, { ...demo, secure: env.ADMINIUM_PUBLIC_ORIGIN?.startsWith('https:') === true });
+    const stop = demo.start((err, what) => app.log.error({ err }, what));
+    app.addHook('onClose', async () => {
+      stop();
+    });
+  }
 
   // Who each route is for, staff or the public: FIRST, so it sees every route
   // registered anywhere in the tree (`security/route-audience.ts`).
@@ -655,7 +670,8 @@ export async function buildServer(opts: BuildServerOptions = {}) {
   };
   const comingSoon = createComingSoon({ meta: opts.metaDb ?? null, secret: env.ADMINIUM_SECRET, holds: operatorHolds, skinFrameOn });
   app.decorate('comingSoon', comingSoon);
-  registerPublicPages(app, policy, { holds: operatorHolds, meta: opts.metaDb ?? null, comingSoon });
+  registerPublicPages(app, policy, { holds: operatorHolds, meta: opts.metaDb ?? null, comingSoon, mark: opts.demo?.pages.tagFor });
+  opts.demo?.pages.register(app);
   // Past a trial's end date: every write refused but a short list (`trial/read-only.ts`).
   registerTrialReadOnly(app, policy);
   // `staticRoot` rides along so core can hash the served index.html's inline

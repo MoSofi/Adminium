@@ -243,7 +243,9 @@ export default {
       "cancelLetterSerious": "Eine Kündigung von {app} aus wichtigem Grund, die per Brief oder E-Mail einging, wartet unter Zahlungen → Mitgliedschaften auf Ihre Entscheidung.",
       "turnedAwayTest": "Eine Testmitgliedschaft bei {app} wurde gestoppt, weil das Mitglied nicht mehr zugelassen ist. Es ist kein Geld geflossen.",
       "noticeSumTest": "Ein Mitglied mit einer Testmitgliedschaft bei {app} hat gekündigt und erfahren, dass am {date} {before} zurückgehen. Nach einer Testerstattung seitdem sind es {amount}. Es geht kein echtes Geld zurück.",
-      "withdrewByHand": "Ein Mitglied von {app} hat widerrufen. Von dem von Hand Gezahlten gehen {amount} zurück: Geben Sie den Betrag bis {date} auf demselben Weg zurück, abzüglich dessen, was Sie bereits zurückgegeben haben."
+      "withdrewByHand": "Ein Mitglied von {app} hat widerrufen. Von dem von Hand Gezahlten gehen {amount} zurück: Geben Sie den Betrag bis {date} auf demselben Weg zurück, abzüglich dessen, was Sie bereits zurückgegeben haben.",
+      "owedUnsentBy": "Einem Mitglied von {app} stehen bis {date} noch {amount} zu. Adminium hat den Betrag nicht von selbst gesendet, denn ein Teil davon könnte schon zurückgegeben worden sein. Sehen Sie zuerst beim Zahlungsdienst nach, und erstatten Sie dann, was fehlt, oder zahlen Sie es auf anderem Weg.",
+      "owedUnsent": "Einem Mitglied von {app} stehen noch {amount} zu. Adminium hat den Betrag nicht von selbst gesendet, denn ein Teil davon könnte schon zurückgegeben worden sein. Sehen Sie zuerst beim Zahlungsdienst nach, und erstatten Sie dann, was fehlt, oder zahlen Sie es auf anderem Weg."
     },
     "serviceSaid": "Der Zahlungsdienst meldete: „{said}“"
   },

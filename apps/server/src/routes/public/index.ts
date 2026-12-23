@@ -417,6 +417,8 @@ import { tagRoutes } from '../../security/route-audience.js';
 import { scrubUrlForLog } from '../../log-scrub.js';
 
 export interface PublicRoutesDeps {
+  /** A public demo: reading leaves no trace, so a key's last use is not written down. */
+  demo?: boolean | undefined;
   env: Env;
   /** The streaming video service (`ADMINIUM_VIDEO_*`): a media column's `vid_` films play through it. */
   video?: VideoService | undefined;
@@ -1548,6 +1550,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   const sessionTouches = createTouchThrottle();
   /** `last_used_at`, at most once a minute per key. */
   const touchKey = async (keyId: string): Promise<void> => {
+    // Not in a public demo: somebody with no copy of their own reads what everybody sees, and nothing is written there.
+    if (deps.demo === true) return;
     if (keyTouches.due(keyId)) await keys.touchLastUsed(keyId);
   };
 

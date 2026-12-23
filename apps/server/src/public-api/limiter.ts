@@ -123,6 +123,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { hasVisitorReach, type PublicKeyKind } from './keys.js';
 import { isIPv4, isIPv6 } from 'node:net';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** Fixed-window counters. */
 export const PUBLIC_LIMITS = {
@@ -563,8 +564,8 @@ export function createPublicRateLimiter(now: () => number = Date.now, scale = 1)
    * can be far more numerous (key × ref × visitor) and live up to an hour. A
    * sweep of one never scans the other.
    */
-  const windows = new Map<string, Window>();
-  const endpointWindows = new Map<string, Window>();
+  const windows = new VisitorMap<string, Window>();
+  const endpointWindows = new VisitorMap<string, Window>();
   const lastSweep = new WeakMap<Map<string, Window>, number>();
 
   const sweep = (map: Map<string, Window>, at: number): void => {
@@ -639,7 +640,7 @@ export function createPublicRateLimiter(now: () => number = Date.now, scale = 1)
     [`${PUBLIC_GUESS_RUNGS[rung]}|pubkey:${keyId}`, PUBLIC_CODE_GUESSES.key],
   ];
   /** Codes that worked, by key, visitor and the code as typed: a window of an hour each, kept apart from every count. */
-  const known = new Map<string, Window>();
+  const known = new VisitorMap<string, Window>();
   const knownSecret = randomBytes(32);
   const knownKey = (keyId: string, ip: string, code: string): string => knownCodeKey(knownSecret, keyId, ip, code);
   const isKnown = (keyId: string, ip: string, code: string): boolean => {

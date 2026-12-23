@@ -2350,6 +2350,26 @@
     "reasonOperatorAiScope": "Den AI, der følger med denne installation, bygger kun dashboards.",
     "reasonNotAllowed": "Operatøren tillader ikke dette på denne installation."
   },
+  "demo": {
+    "accounts": {
+      "title": "Dette er en demo",
+      "lead": "Vælg en konto, og se dig omkring. Du får din egen kopi: Ret, hvad du vil, ingen andre ser det, og den slettes inden for et døgn.",
+      "signInAs": "Log ind som {label}"
+    },
+    "locked": {
+      "title": "Opsætningen er låst i denne demo",
+      "body": "Alle, der prøver denne demo, starter med den samme opsætning, så den kan ikke ændres her. Det kan poster: Tilføj, rediger og slet, som du vil. I dit eget Adminium er alt dette åbent.",
+      "primary": "Tilbage til appen"
+    },
+    "refused": {
+      "full": "Denne demo er fuld lige nu. Prøv igen om et par minutter.",
+      "limit": "Der er startet for mange demoer fra dette netværk. Prøv igen om en time.",
+      "notReady": "Denne demo er ved at blive opdateret. Prøv igen om et par minutter.",
+      "size": "Din kopi af denne demo er fuld, så der kan ikke gemmes mere i den.",
+      "setup": "Dette er en demo, så opsætningen kan ikke ændres. Det kan poster.",
+      "off": "Dette er slået fra i demoen."
+    }
+  },
   "trial": {
     "noBackups": "Prøveperioder har ingen sikkerhedskopier. Eksportér alt, du vil beholde.",
     "daysLeft": "{count, plural, one {# dag tilbage} other {# dage tilbage}}",

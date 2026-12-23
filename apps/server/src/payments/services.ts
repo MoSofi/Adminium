@@ -18,6 +18,7 @@
 import { PAYMENT_MODES, type CredentialCheck, type PaymentMode, type ProviderError } from '@adminium/add-on-contracts';
 import { paymentSettingsRepo, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
+import { VisitorMap } from '../demo/per-visitor.js';
 
 /** The settings document's name for one add-on. */
 export function serviceDocName(addOnKey: string): string {
@@ -179,7 +180,7 @@ export function checklist(input: ChecklistInput): { step: ChecklistStep; done: b
  * Callers do their slow work (a provider call) outside, and pass only the
  * change they mean.
  */
-const serviceLocks = new Map<string, Promise<unknown>>();
+const serviceLocks = new VisitorMap<string, Promise<unknown>>();
 
 export async function withServiceLock<T>(key: string, run: () => Promise<T>): Promise<T> {
   const before = serviceLocks.get(key) ?? Promise.resolve();

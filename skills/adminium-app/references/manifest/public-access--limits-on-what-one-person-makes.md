@@ -4,7 +4,7 @@
 
 ### Limits on what one person makes
 
-`perPerson` limits how many rows one signed-in person makes through an entry (from 0.4.12):
+`perPerson` limits how many rows one signed-in person makes through an entry (from 0.4.13):
 
 ```json
 { "table": "posts", "methods": ["GET", "POST"], "level": "verified",

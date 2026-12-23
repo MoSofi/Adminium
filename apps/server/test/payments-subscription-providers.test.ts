@@ -160,6 +160,13 @@ describe('a guarded recurring half', () => {
     for (const call of SUBSCRIPTION_CALLS) expect(typeof guarded[call], call).toBe('function');
   });
 
+  it('asks what was given back of a charge where the service can say, and takes no other answer', async () => {
+    expect('refundedOf' in guardSubscriptionProvider(real)).toBe(false);
+    const said = (answer: unknown) => guardSubscriptionProvider({ ...real, refundedOf: async () => answer as never }).refundedOf!('ch_1');
+    expect(await said({ ok: true, amount: '12.00', currency: 'EUR' })).toEqual({ ok: true, amount: '12.00', currency: 'EUR' });
+    expect(code(await said({ ok: true, amount: '12.00' }))).toBe('UNAVAILABLE');
+  });
+
   it('passes on what a service says of itself: one that changes prices from the next period only is never offered an upgrade at once', () => {
     expect(guardSubscriptionProvider({ ...real, changesAtOnce: false }).changesAtOnce).toBe(false);
     expect(guardSubscriptionProvider({ ...real, changesAtOnce: true }).changesAtOnce).toBe(true);

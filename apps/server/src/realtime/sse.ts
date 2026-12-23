@@ -22,6 +22,7 @@ import { ForbiddenError, UnauthorizedError, ValidationFailedError } from '../err
 import { authorizeChannel } from './hub.js';
 import type { RealtimeGatewayDeps } from './ws.js';
 import { orderedSink, whileActive } from './read-frames.js';
+import { asNow } from '../demo/context.js';
 
 /** Keep-alive comment interval. */
 export const SSE_KEEPALIVE_MS = 25_000;
@@ -102,14 +103,15 @@ export function registerSseRoute(
         res.write(`: keep-alive ${new Date().toISOString()}\n\n`);
       }, keepAliveMs);
       keepAlive.unref?.();
-      const close = (): void => {
+      // Called by the socket, outside the request: as its visitor, whose channels these are (a public demo's).
+      const close = asNow((): void => {
         if (closed) return;
         closed = true;
         clearInterval(keepAlive);
         release();
         for (const unsubscribe of unsubscribes) unsubscribe();
         res.end();
-      };
+      });
       const release = deps.hub.holdConnection(user.id, close);
       request.raw.on('close', close);
       res.on('close', close);

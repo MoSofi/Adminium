@@ -19,8 +19,11 @@ let loader: (() => Promise<{ install: () => Promise<void> }>) | null = null;
 /** The operator's check of uploaded packages: its refusals are said in the person's language too. */
 const PACKAGE_CHECK_CODES: ReadonlySet<string> = new Set(['SERVER_CODE_NOT_ALLOWED', 'UPLOAD_LIMIT_REACHED', 'PACKAGE_UNDER_REVIEW']);
 
+/** A public demo that has no copy to give: full, too many from one network, or being updated. */
+const DEMO_CODES: ReadonlySet<string> = new Set(['DEMO_FULL', 'DEMO_LIMIT', 'DEMO_NOT_READY', 'DEMO_SIZE']);
+
 export const isRefusal = (code: string, details: unknown): boolean =>
-  code === 'OFF_BY_OPERATOR' || PACKAGE_CHECK_CODES.has(code) || (code === 'RATE_LIMITED' && (details as { scope?: unknown } | null | undefined)?.scope === 'instance');
+  code === 'OFF_BY_OPERATOR' || DEMO_CODES.has(code) || PACKAGE_CHECK_CODES.has(code) || (code === 'RATE_LIMITED' && (details as { scope?: unknown } | null | undefined)?.scope === 'instance');
 
 export function setRefusalWords(next: RefusalWords | null): void {
   words = next;

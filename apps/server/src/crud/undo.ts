@@ -12,6 +12,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 
+import { VisitorMap } from '../demo/per-visitor.js';
 import type { Row } from './mask.js';
 
 export const UNDO_TTL_MS = 60_000;
@@ -103,7 +104,8 @@ export type UndoConsumeResult =
   | { status: 'unknown' };
 
 export class UndoStore {
-  readonly #entries = new Map<string, UndoEntry>();
+  /** A visitor's own in a public demo. */
+  readonly #entries = new VisitorMap<string, UndoEntry>();
   readonly #now: () => number;
 
   constructor(now: () => number = Date.now) {

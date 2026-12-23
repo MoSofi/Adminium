@@ -12,7 +12,7 @@ import { addressKeyRing } from '../consent/keys.js';
 import { privacyNoticeReady } from '../privacy/business.js';
 import { createArrivals, type Arrivals } from './arrival.js';
 import { createChoices, type Choices } from './choice.js';
-import { createViewCounter, OWN_DOOR_KINDS, kindsOfDoor, type ViewCounter } from './counter.js';
+import { createViewCounter, OWN_DOOR_KINDS, kindsOfDoor, trackingOfLevel, type ViewCounter } from './counter.js';
 import { doorOfThing, rollMonths } from './months.js';
 import { showGroupWords, startCounting, sweepCounting } from './tracking.js';
 import { createVisitorDoor, visitorKey, type VisitorDoor } from './visitor.js';
@@ -60,7 +60,7 @@ export interface CountingLogger {
 }
 
 /** The counter and the visitor door, with the level read and when counting started set (see the header). */
-export async function createCounting(deps: { meta: MetaDb; secret: string; log: CountingLogger; trustProxy?: boolean; now?: () => number }): Promise<Counting> {
+export async function createCounting(deps: { meta: MetaDb; secret: string; log: CountingLogger; trustProxy?: boolean; now?: () => number; nothing?: boolean }): Promise<Counting> {
   const { meta } = deps;
   const now = deps.now ?? Date.now;
   const settings = settingsRepo(meta);
@@ -110,7 +110,8 @@ export async function createCounting(deps: { meta: MetaDb; secret: string; log: 
       }
     },
     zoneOf: zoneOfInstall(meta, now),
-    readTracking: () => settings.get('analytics.tracking'),
+    // A public demo counts nothing: a count is written later, by nobody's request, and there is no place of nobody's to write it.
+    readTracking: async () => (deps.nothing === true ? trackingOfLevel('off') : settings.get('analytics.tracking')),
     readNoticeReady: () => privacyNoticeReady(meta),
     askOf: (request, proof) => (choices === null ? { headers: request.headers, country: null, choice: {} } : choices.askOf(request, proof)),
     visitorOf: (request) => (visitors === null || request.protocol === undefined ? null : visitors.proofOf({ headers: request.headers as never, protocol: request.protocol })),

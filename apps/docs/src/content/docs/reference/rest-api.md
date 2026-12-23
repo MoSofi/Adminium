@@ -2351,7 +2351,7 @@ header. It lasts ten to fifteen minutes, and everything is asked again each time
 session, and whether that person may still read the row. Every refusal is `404`
 `PUBLIC_REF_NOT_FOUND`, one opened outside a page of the app included. See
 [Pictures only members see](/guides/apps/public-pictures/#pictures-only-members-see). Needs
-Adminium 0.4.12.
+Adminium 0.4.13.
 
 ### A guest's file for a column
 
@@ -2417,7 +2417,7 @@ is a `404`. It lasts the film's length (read from an MP4's own index) and half a
 when the length is unknown, twelve at most, and is checked again at every request: `410
 PUBLIC_MEDIA_EXPIRED` when it ran out or the key was revoked, `401 PUBLIC_MEDIA_SESSION_ENDED` when
 the session ended, and `404` when the entry stopped playing the column, the file left the row, or
-(from 0.4.12) the person may no longer read the row: their membership ended, or the row was hidden.
+(from 0.4.13) the person may no longer read the row: their membership ended, or the row was hidden.
 That answer is shared for two seconds. A player may go on with what it has loaded, and with an S3
 store's address for the five minutes it lasts; a film on a video service keeps the token it was
 started with, for the film's length and half an hour.

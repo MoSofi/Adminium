@@ -18,63 +18,76 @@ const TRIAL = {
 };
 const HOSTED = { ADMINIUM_HOSTED_MODE: 'on', ADMINIUM_PUBLIC_ORIGIN: 'https://hollis.example.com', ADMINIUM_DATABASE_HOSTS: 'pg-trials:5432' };
 
+const DEMO = {
+  ADMINIUM_DEMO_MODE: 'on',
+  ADMINIUM_PUBLIC_ORIGIN: 'https://shop.demo.example.com',
+  ADMINIUM_DATABASE_HOSTS: 'pg-demos:5432',
+  ADMINIUM_META_URL: 'postgres://demo:secret@pg-demos:5432/shop',
+  ADMINIUM_DEMO_CONTROL_URL: 'postgres://demo:secret@pg-demos:5432/demo_control',
+  ADMINIUM_DEMO_TEMPLATE: 'shop_template',
+};
+
 const BEFORE_END = Date.parse('2026-11-20T12:00:00Z');
 const AFTER_END = Date.parse('2026-12-01T00:00:00Z');
 
-/** `true` allowed; a reason when not. Columns: an ordinary server, a trial (before its end), the hosted profile. */
-const EXPECTED: Record<PolicyQuestion, [true | PolicyReason, true | PolicyReason, true | PolicyReason]> = {
+/** `true` allowed; a reason when not. Columns: an ordinary server, a trial (before its end), the hosted profile, a public demo. */
+const EXPECTED: Record<PolicyQuestion, [true | PolicyReason, true | PolicyReason, true | PolicyReason, true | PolicyReason]> = {
   // A1
-  localDatabases: [true, 'trial-mode', 'hosted-mode'],
-  sqliteSources: [true, 'trial-mode', 'hosted-mode'],
-  privateNetwork: [true, 'trial-mode', 'hosted-mode'],
-  anyDatabaseLogin: [true, 'trial-mode', 'hosted-mode'],
-  unlimitedConnectionTests: [true, 'trial-mode', 'hosted-mode'],
-  metaStoreRoutes: [true, 'trial-mode', 'hosted-mode'],
-  unlistedDatabaseHosts: [true, 'trial-mode', 'hosted-mode'],
-  yourDatabaseEdits: [true, 'trial-mode', 'hosted-mode'],
+  localDatabases: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  sqliteSources: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  privateNetwork: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  anyDatabaseLogin: [true, 'trial-mode', 'hosted-mode', true],
+  unlimitedConnectionTests: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  metaStoreRoutes: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  unlistedDatabaseHosts: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  yourDatabaseEdits: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
   // A1b
-  storageDestinations: [true, 'trial-mode', 'hosted-mode'],
+  storageDestinations: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
   // A2: off in a trial, allowed again once paid
-  webhooks: [true, 'trial-mode', true],
-  addOnHttp: [true, 'trial-mode', true],
-  paymentProviders: [true, 'trial-mode', true],
-  smsProviders: [true, 'trial-mode', true],
-  geoServers: [true, 'trial-mode', true],
-  designerNetwork: [true, 'trial-mode', true],
-  updateCheck: [true, 'trial-mode', true],
-  telemetry: [true, 'trial-mode', true],
-  ownSmtp: [true, 'trial-mode', true],
-  mailboxes: [true, 'trial-mode', true],
-  fileScanner: [true, 'trial-mode', true],
-  marketingCampaigns: [true, 'trial-mode', true],
-  liftMailHold: [true, 'trial-mode', true],
-  aiBaseUrl: [true, 'trial-mode', true],
-  customAiProviders: [true, 'trial-mode', true],
+  webhooks: [true, 'trial-mode', true, 'demo-mode'],
+  addOnHttp: [true, 'trial-mode', true, 'demo-mode'],
+  paymentProviders: [true, 'trial-mode', true, 'demo-mode'],
+  smsProviders: [true, 'trial-mode', true, 'demo-mode'],
+  geoServers: [true, 'trial-mode', true, 'demo-mode'],
+  designerNetwork: [true, 'trial-mode', true, 'demo-mode'],
+  updateCheck: [true, 'trial-mode', true, 'demo-mode'],
+  telemetry: [true, 'trial-mode', true, 'demo-mode'],
+  ownSmtp: [true, 'trial-mode', true, 'demo-mode'],
+  mailboxes: [true, 'trial-mode', true, 'demo-mode'],
+  fileScanner: [true, 'trial-mode', true, 'demo-mode'],
+  marketingCampaigns: [true, 'trial-mode', true, 'demo-mode'],
+  liftMailHold: [true, 'trial-mode', true, 'demo-mode'],
+  aiBaseUrl: [true, 'trial-mode', true, 'demo-mode'],
+  customAiProviders: [true, 'trial-mode', true, 'demo-mode'],
   // A3: kept by the hosted profile
-  packageUploads: [true, 'trial-mode', 'hosted-mode'],
-  serverCodeUploads: [true, 'trial-mode', 'hosted-mode'],
-  designerUploads: [true, 'trial-mode', 'hosted-mode'],
-  designerCode: [true, 'trial-mode', 'hosted-mode'],
-  ownBuilds: [true, 'trial-mode', 'hosted-mode'],
-  requestPackage: [true, 'trial-mode', 'hosted-mode'],
-  projectDotEnv: [true, 'trial-mode', 'hosted-mode'],
+  packageUploads: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  serverCodeUploads: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  designerUploads: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  designerCode: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  ownBuilds: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  requestPackage: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  projectDotEnv: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
   // A4: the origin lock kept, `noindex` dropped
-  searchIndexing: [true, 'trial-mode', true],
-  publicOriginSetting: [true, 'trial-mode', 'hosted-mode'],
-  anyHost: [true, 'trial-mode', 'hosted-mode'],
-  mappedDomains: [true, 'trial-mode', 'hosted-mode'],
-  payPages: [true, 'trial-mode', true],
-  paymentWebhooks: [true, 'trial-mode', true],
+  searchIndexing: [true, 'trial-mode', true, 'demo-mode'],
+  publicOriginSetting: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  anyHost: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  mappedDomains: [true, 'trial-mode', 'hosted-mode', 'demo-mode'],
+  payPages: [true, 'trial-mode', true, 'demo-mode'],
+  paymentWebhooks: [true, 'trial-mode', true, 'demo-mode'],
   // A5: allowed until the end date (the next test reads the clock)
-  writes: [true, true, true],
-  publicPages: [true, true, true],
-  userMail: [true, true, true],
+  writes: [true, true, true, true],
+  publicPages: [true, true, true, true],
+  userMail: [true, true, true, true],
   // A6: the size caps are a trial's only, asked once a cap is passed
-  dataOverCap: [true, 'size-cap', true],
-  storageOverCap: [true, 'size-cap', true],
-  extraSourceConnections: [true, 'size-cap', true],
+  dataOverCap: [true, 'size-cap', true, true],
+  storageOverCap: [true, 'size-cap', true, true],
+  extraSourceConnections: [true, 'size-cap', true, true],
   // Operator AI: only with its own variable
-  customerScreensOnOperatorAi: [true, true, true],
+  customerScreensOnOperatorAi: [true, true, true, true],
+  // A public demo's alone
+  ai: [true, true, true, 'demo-mode'],
+  mailOut: [true, true, true, 'demo-mode'],
+  setupWrites: [true, true, true, 'demo-mode'],
 };
 
 const answer = (value: true | PolicyReason) => (value === true ? { allowed: true, reason: null } : { allowed: false, reason: value });
@@ -83,6 +96,7 @@ describe('every question, for every profile', () => {
   const off = trialPolicy(makeEnv(), () => BEFORE_END);
   const trial = trialPolicy(makeEnv(TRIAL), () => BEFORE_END);
   const hosted = trialPolicy(makeEnv(HOSTED), () => BEFORE_END);
+  const demo = trialPolicy(makeEnv(DEMO), () => BEFORE_END);
 
   it('the table covers every question the policy answers, and no other', () => {
     expect(Object.keys(EXPECTED).sort()).toEqual([...POLICY_QUESTIONS].sort());
@@ -90,20 +104,22 @@ describe('every question, for every profile', () => {
 
   for (const question of POLICY_QUESTIONS) {
     it(question, () => {
-      const [onOff, onTrial, onHosted] = EXPECTED[question];
+      const [onOff, onTrial, onHosted, onDemo] = EXPECTED[question];
       expect(off.allows(question), 'an ordinary server').toEqual(answer(onOff));
       expect(trial.allows(question), 'a trial').toEqual(answer(onTrial));
       expect(hosted.allows(question), 'the hosted profile').toEqual(answer(onHosted));
+      expect(demo.allows(question), 'a public demo').toEqual(answer(onDemo));
     });
   }
 
   it('names its profile', () => {
-    expect([off.profile, trial.profile, hosted.profile]).toEqual(['off', 'trial', 'hosted']);
+    expect([off.profile, trial.profile, hosted.profile, demo.profile]).toEqual(['off', 'trial', 'hosted', 'demo']);
+    expect(demo.trial(BEFORE_END).on).toBe(false);
     expect(profileOf({ ADMINIUM_TRIAL_MODE: true, ADMINIUM_HOSTED_MODE: true })).toBe('trial');
   });
 
   it('every reason it gives is one the dashboard knows', () => {
-    for (const policy of [off, trial, hosted]) {
+    for (const policy of [off, trial, hosted, demo]) {
       for (const question of POLICY_QUESTIONS) {
         const { reason } = policy.allows(question, AFTER_END);
         if (reason !== null) expect(POLICY_REASONS).toContain(reason);

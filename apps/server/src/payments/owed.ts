@@ -23,20 +23,23 @@
  *
  * What the service refused before is not asked for again by itself, dispute or
  * not: a person gives that money back, there or another way, and is told again
- * once the bank has decided.
+ * once the bank has decided. For money the memberships do not know of by
+ * themselves (a cancelled order, a pause fee), the job that works it out again
+ * is kept with the payment too (`Owes.again`): a lost dispute settles what was
+ * owed, and one that is won after all makes it owed again.
  */
 import { compareAmounts, DEMO_PAYMENT_KEY, subtractAmounts } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { paymentAttemptsRepo, refundsRepo, sumAmounts, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
+import { paymentAttemptsRepo, refundsRepo, sumAmounts, type AttemptWait, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 
 import { noticeDay, noticeMoney, owedAbout, owedDisputedWords, owedTold, owedWords, providerName, tellPaymentManagers, type NoticeWords, type OwedMark } from './notices.js';
 import { exactAmount } from './payables.js';
-import { asAttemptWriter, clearOwed, owedLeft, refundableOf, SUM_CHANGED, type RefundDeps } from './refunds.js';
+import { asAttemptWriter, SUM_CHANGED, type RefundDeps } from './refunds.js';
+import { clearOwed, markAnew, owedLeft, REFUND_OWED, refundableOf, smaller, stands } from './still-owed.js';
+
+export { REFUND_OWED, smaller } from './still-owed.js';
 
 const DAY_MS = 86_400_000;
-
-/** What a payment is flagged with when its money is to go back, and nothing sends it by itself. */
-export const REFUND_OWED = 'REFUND_OWED';
 
 export type MarkDeps = Pick<RefundDeps, 'meta' | 'notices'> & { now?: (() => number) | undefined };
 
@@ -57,8 +60,6 @@ export const serviceSaid = (refund: Pick<RefundRow, 'source' | 'failureMessage'>
 
 /** A sum in the places its currency is written in. */
 export const written = (attempt: PaymentAttempt, sum: string): string => exactAmount(sum, currencyScale(attempt.takenCurrency ?? attempt.currency)) ?? sum;
-
-export const smaller = (a: string, b: string): string => (compareAmounts(a, b) === 1 ? b : a);
 
 // ─── The bank's word ────────────────────────────────────────────────────────
 
@@ -89,30 +90,43 @@ export async function bankDecides(meta: MetaDb, attempt: PaymentAttempt, at: num
 
 type Enqueue = NonNullable<RefundDeps['enqueue']>;
 
-/** Queues what waited for the bank, once it has decided. Each job finds for itself what is still owed; one with nothing left to give is not queued. */
+/** Queues what waited for the bank, once it has decided. Each job finds for itself what is still owed; one with nothing left to give, or marked for a person, is not queued. */
 export async function askAfterDispute(deps: { meta: MetaDb; enqueue?: Enqueue | undefined; now?: (() => number) | undefined }, attempt: PaymentAttempt): Promise<number> {
-  if (deps.enqueue === undefined || attempt.owedWaits.length === 0 || refundableOf(attempt) === '0' || (await bankDecides(deps.meta, attempt, (deps.now ?? Date.now)()))) return 0;
+  if (deps.enqueue === undefined || attempt.owedWaits.length === 0 || refundableOf(attempt) === '0' || isMarked(attempt) || (await bankDecides(deps.meta, attempt, (deps.now ?? Date.now)()))) return 0;
   for (const wait of attempt.owedWaits) await deps.enqueue({ kind: wait.kind, payload: wait.payload, dedupeKey: `${wait.kind}:${attempt.id}`, maxAttempts: 20 });
   return attempt.owedWaits.length;
 }
 
-/** What waited was asked for, or is a person's now: it waits no more, and a mark that only said so goes. */
+/** What waited was asked for, or is owed no more: it waits no more, and a mark that only said so goes. */
 export async function waitedFor(deps: MarkDeps, attemptId: string, kind: string): Promise<void> {
   const seen = await paymentAttemptsRepo(deps.meta).byId(attemptId);
   if (seen === null || !seen.owedWaits.some((one) => one.kind === kind)) return;
-  await asAttemptWriter(deps.meta, attemptId, async (held, attempt) => {
-    const left = attempt.owedWaits.filter((one) => one.kind !== kind);
-    await paymentAttemptsRepo(held).setOwedWaits(attempt.id, left);
-    if (left.length === 0 && attempt.problem?.waits === true) await clearOwed(held, attempt, (deps.now ?? Date.now)());
-  });
+  await asAttemptWriter(deps.meta, attemptId, async (held, attempt) => endWait(held, attempt, kind, (deps.now ?? Date.now)()));
+}
+
+async function endWait(held: MetaDb, attempt: PaymentAttempt, kind: string, at: number): Promise<void> {
+  const left = attempt.owedWaits.filter((one) => one.kind !== kind);
+  if (left.length < attempt.owedWaits.length) await paymentAttemptsRepo(held).setOwedWaits(attempt.id, left);
+  if (left.length === 0 && attempt.problem?.waits === true) await clearOwed(held, attempt, at);
 }
 
 // ─── Marking ────────────────────────────────────────────────────────────────
+
+/** Keeps a job with the payment, to be queued once the bank has decided a dispute on it: one of a kind. */
+export async function keepWait(held: MetaDb, attempt: PaymentAttempt, wait: AttemptWait): Promise<void> {
+  await paymentAttemptsRepo(held).setOwedWaits(attempt.id, [...attempt.owedWaits.filter((one) => one.kind !== wait.kind), wait]);
+}
+
+/** Whether a lost dispute took the money of a payment: what is owed on it then is owed once it is won after all. */
+export const bankHasIt = (attempt: PaymentAttempt): boolean => attempt.state === 'recorded' && attempt.dispute?.outcome === 'lost' && attempt.takenAmount !== null;
 
 /** What is owed on a payment, worked out while it is held; null for nothing. */
 export interface Owes {
   /** Marked for this already: it is neither marked nor told again. */
   marked: (attempt: PaymentAttempt) => boolean;
+  /** Marked for a person already, for less than is owed now: the mark is put right, and told again. */
+  raises?: true | undefined;
+  /** What is still to go back (`owedOf`). */
   amount: (held: MetaDb, attempt: PaymentAttempt) => Promise<string | null>;
   message: (attempt: PaymentAttempt, amount: string) => string;
   reason: (held: MetaDb, attempt: PaymentAttempt) => Promise<string | null>;
@@ -122,6 +136,8 @@ export interface Owes {
   job?: string | undefined;
   /** What that job is queued with once the bank has decided a dispute; without it, a person gives it then. */
   after?: Record<string, unknown> | undefined;
+  /** What that job is queued with where a dispute was lost and is won after all, for money that is a person's to give: it marks and tells it again. */
+  again?: Record<string, unknown> | undefined;
   /** How it is told where no dispute is open, for one with words of its own. */
   words?: OwedWording | undefined;
 }
@@ -136,14 +152,25 @@ export type OwedWording = (locale: string, attempt: PaymentAttempt, amount: stri
  * waits for it with the job that asks afterwards.
  */
 export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): Promise<'marked' | 'waits' | 'nothing'> {
-  const marked = await asAttemptWriter(deps.meta, attemptId, async (held, attempt): Promise<'marked' | 'waits' | null> => {
+  const marked = await asAttemptWriter(deps.meta, attemptId, async (held, attempt): Promise<'marked' | 'waits' | 'raised' | null> => {
     const holds = refundableOf(attempt);
+    const { job, after, again } = owes;
     if (holds === '0' || owes.marked(attempt)) return null;
     const amount = await owes.amount(held, attempt);
-    if (amount === null) return null;
     const at = (deps.now ?? Date.now)();
+    if (amount === null || compareAmounts(amount, '0') !== 1) {
+      if (job !== undefined && attempt.problem?.waits === true) await endWait(held, attempt, job, at);
+      return null;
+    }
     const attempts = paymentAttemptsRepo(held);
-    const { job, after } = owes;
+    const open = owes.raises === true ? openMark(attempt) : null;
+    if (open !== null && open.waits !== true) {
+      if (compareAmounts(amount, (await owedLeft(held, attempt)) ?? '0') !== 1) return null;
+      // A mark's sum is counted from the day it was set: what was given back since is a part of it.
+      const since = (await refundsRepo(held).forAttempt(attempt.id)).filter((one) => stands(one) && one.createdAt >= attempt.flaggedAt!).map((one) => one.amount);
+      const raised = { ...open, message: owes.message(attempt, amount), amount: written(attempt, sumAmounts([amount, ...since])), ...saidReason(await owes.reason(held, attempt)) };
+      return (await attempts.flagRecorded(attempt.id, raised, at, undefined, attempt.flaggedAt!)) ? 'raised' : null;
+    }
     const waits = job !== undefined && after !== undefined && (await bankDecides(held, attempt, at));
     const mine = attempt.owedWaits.find((one) => one.kind === job);
     const earlier = openMark(attempt);
@@ -153,10 +180,11 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
     const all = smaller(other === null ? amount : written(attempt, sumAmounts([before!, amount])), holds);
     const reason = await owes.reason(held, attempt);
     const message = owes.message(attempt, amount);
-    if (waits || mine !== undefined) await attempts.setOwedWaits(attempt.id, [...attempt.owedWaits.filter((one) => one !== mine), ...(waits ? [{ kind: job!, payload: after!, amount }] : [])]);
+    if (waits || mine !== undefined || (job !== undefined && again !== undefined)) await attempts.setOwedWaits(attempt.id, [...attempt.owedWaits.filter((one) => one !== mine), ...(waits ? [{ kind: job!, payload: after!, amount }] : again !== undefined ? [{ kind: job!, payload: again, amount }] : [])]);
     const due = Math.min(owes.due ?? Infinity, other?.due ?? Infinity);
-    const flagged = await attempts.flagRecorded(
-      attempt.id,
+    const flagged = await markAnew(
+      held,
+      attempt,
       {
         code: REFUND_OWED,
         message: other === null ? message : `${message} Owed before: ${other.message}`,
@@ -171,8 +199,8 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
     return flagged ? (waits ? 'waits' : 'marked') : null;
   });
   if (marked === null) return 'nothing';
-  await tellOwed(deps, attemptId, { words: owes.words });
-  return marked;
+  await tellOwed(deps, attemptId, { ...(marked === 'raised' ? { corrected: true } : {}), words: owes.words });
+  return marked === 'raised' ? 'marked' : marked;
 }
 
 // ─── Telling ────────────────────────────────────────────────────────────────

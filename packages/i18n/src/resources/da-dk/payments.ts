@@ -243,7 +243,9 @@ export default {
       "cancelLetterSerious": "En opsigelse af {app} af væsentlig grund, modtaget pr. brev eller e-mail, venter på din afgørelse under Betalinger → Medlemskaber.",
       "turnedAwayTest": "Et testmedlemskab i {app} blev stoppet, fordi medlemmet ikke længere lukkes ind. Der er ikke betalt penge.",
       "noticeSumTest": "Et medlem med et testmedlemskab i {app} sagde op og fik at vide, at {before} går tilbage den {date}. Efter en testrefusion siden da er det {amount}. Der går ingen rigtige penge tilbage.",
-      "withdrewByHand": "Et medlem af {app} har fortrudt. {amount} af det, der blev betalt manuelt, går tilbage: giv beløbet tilbage på samme måde senest {date}, minus det, du allerede har givet tilbage."
+      "withdrewByHand": "Et medlem af {app} har fortrudt. {amount} af det, der blev betalt manuelt, går tilbage: giv beløbet tilbage på samme måde senest {date}, minus det, du allerede har givet tilbage.",
+      "owedUnsentBy": "Et medlem af {app} har {amount} til gode senest {date}. Adminium har ikke sendt beløbet af sig selv, for noget af det kan allerede være givet tilbage. Se først i betalingstjenesten, og refunder så det, der mangler, eller betal det på en anden måde.",
+      "owedUnsent": "Et medlem af {app} har {amount} til gode. Adminium har ikke sendt beløbet af sig selv, for noget af det kan allerede være givet tilbage. Se først i betalingstjenesten, og refunder så det, der mangler, eller betal det på en anden måde."
     },
     "serviceSaid": "Betalingstjenesten svarede: “{said}”"
   },

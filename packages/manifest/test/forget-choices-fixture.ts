@@ -18,7 +18,7 @@ const PICTURE = { ref: 'picture', type: 'text', maxLength: 255, nullable: true, 
 
 export function forgetChoicesApp(): Doc {
   const doc = studio();
-  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.12';
+  (doc['compatibility'] as Doc)['minAdminiumVersion'] = '0.4.13';
   const tables = (doc['requiredSchema'] as { tables: Doc[] }).tables;
   const customers = tables.find((one) => one['ref'] === 'customers')!;
   for (const column of customers['columns'] as Doc[]) if (column['ref'] === 'name' || column['ref'] === 'email') column['nullable'] = true;

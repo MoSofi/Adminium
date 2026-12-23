@@ -63,7 +63,7 @@ While it is on, for you alone:
   and a test pay link that opens for you on this server's address. The test link is the one your
   checkout already opened while it works, else a new one for an hour.
 - What Adminium makes out of such a row is your rehearsal's too, days later as well (Adminium
-  0.4.12): the fee for a booking cancelled late, a payment and its refund, a row one of your
+  0.4.13): the fee for a booking cancelled late, a payment and its refund, a row one of your
   automations adds, a place offered from a waiting list, a test membership's next period. Its email
   comes to you, marked `[TEST]`. **Remove sample data** takes it, or keeps it beside an order you
   typed that it keeps.

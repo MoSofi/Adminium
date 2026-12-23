@@ -50,6 +50,7 @@ import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
 import { settingValue } from './rule-settings.js';
 import type { WriteAction } from './write-context.js';
+import { visitorCell } from '../demo/per-visitor.js';
 
 /**
  * The inputs of a ledger action that Adminium decides (an amount a card may
@@ -414,10 +415,10 @@ const SERIES_FOLLOWS_UP_TO = 2_000_000_000;
  * started: the table is read for its largest number once for each, on the
  * first number it hands out, and not on every create after.
  */
-const seriesReadThisRun = new Set<string>();
+const seriesReadThisRun = visitorCell(() => new Set<string>());
 /** For a test that stands in for a server starting again. */
 export function forgetSeriesRead(): void {
-  seriesReadThisRun.clear();
+  seriesReadThisRun.value.clear();
 }
 
 /**
@@ -479,13 +480,13 @@ export async function claimSequences(
     if (counter === null) {
       const top = await largestNumber(target, sequence);
       await store.raiseTo(key, Math.max(sequence.start, top <= SERIES_FOLLOWS_UP_TO ? top + 1 : 0));
-    } else if (!seriesReadThisRun.has(key)) {
+    } else if (!seriesReadThisRun.value.has(key)) {
       // A counter kept from before may be behind its table: rows restored from a backup, written by hand, or
       // left by an uninstall that dropped the table and an install that made it again. Read once, then trusted.
       const top = await largestNumber(target, sequence);
       if (counter.next <= top && top <= SERIES_FOLLOWS_UP_TO) await store.raiseTo(key, top + 1);
     }
-    seriesReadThisRun.add(key);
+    seriesReadThisRun.value.add(key);
     const next = await store.claim(key);
     out[sequence.column] = sequence.logicalType === 'text' || sequence.logicalType === 'varchar' ? String(next) : next;
     // The number as people read it, written with it: its prefix (the setting's, when a settings row names one) and its digits.

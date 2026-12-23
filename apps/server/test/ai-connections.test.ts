@@ -23,6 +23,7 @@ import { createAiConnections, parseSelected, ProviderNotConfiguredError, type Ai
 import { addressKind, resolveAndCheck } from '../src/llm/outbound.js';
 import { AI_ENV_NAMES, loadDotEnv, readDotEnv, setDotEnv } from '../src/project/dotenv.js';
 import { resolveProviderClient } from '../src/routes/llm/config-service.js';
+import { ORDINARY_POLICY } from '../src/trial/policy.js';
 import { TEST_SECRET } from './helpers.js';
 
 let root: string;
@@ -301,6 +302,16 @@ describe('the model connections', () => {
     await expect(all.runner('env:anthropic', 'claude-x')).rejects.toBeInstanceOf(ProviderError);
     await expect(all.clientForProvider('anthropic')).rejects.toBeInstanceOf(ProviderError);
     await expect(all.runner('env:ollama', 'qwen3')).resolves.toMatchObject({ provider: 'ollama', model: 'qwen3' });
+  });
+
+  it('a public demo asks no model, a local one neither, whatever is saved', async () => {
+    const local = envOf({ ADMINIUM_AI_OLLAMA_BASE_URL: 'http://localhost:11434', ADMINIUM_AI_MODEL: 'ollama/qwen3' });
+    const closed = connections(local, { policy: { ...ORDINARY_POLICY, allows: (question) => (question === 'ai' ? { allowed: false, reason: 'demo-mode' } : { allowed: true, reason: null }) } });
+    expect(closed.refusal((await closed.default())?.connection ?? null)).toBe('network-disabled');
+    await expect(closed.runner('env:ollama', 'qwen3')).rejects.toMatchObject({ code: 'config' });
+    await expect(closed.client('env:ollama')).rejects.toBeInstanceOf(ProviderError);
+    expect(built).toEqual([]);
+    await expect(connections(local).runner('env:ollama', 'qwen3')).resolves.toMatchObject({ provider: 'ollama' });
   });
 
   it('checks the address before any client is built, for a saved connection and for the environment’s', async () => {

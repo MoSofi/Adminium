@@ -56,7 +56,7 @@ import type { JobRegistry } from '../jobs/registry.js';
 import { DISPUTE_DECIDED_MS, isMarked } from '../payments/owed.js';
 import { cancelAtEnd, canTakeBack, endByNotice } from './actions.js';
 import { markDeletedPayers } from './deleted-payers.js';
-import { giveNoticeBack, neverSeenTo } from './give-back.js';
+import { deskMoneyTold, giveNoticeBack, neverSeenTo, type GiveBackDeps } from './give-back.js';
 import { billStart, renewLink, RENEW_DAYS_DEFAULT, startLink } from './link.js';
 import { healLostCancels } from './lost-cancels.js';
 import { tellNoticeSum } from './notice-told.js';
@@ -88,6 +88,8 @@ export type MembershipsDailyDeps = SettleDeps &
     refund?: RefundFn | undefined;
     /** The days paid for after a notice, given back when it has run out (`give-back.ts`). */
     giveBack?: RefundFn | undefined;
+    /** What the payment service says it gave back of a payment (`give-back.ts`). */
+    heard?: GiveBackDeps['heard'];
     /** An app's name as staff know it, where they are told of money owed back. */
     appName?: ((connectionId: string, appKey: string) => Promise<string>) | undefined;
     /** Records the sample members that had no currency to be recorded in (`sample.ts`). */
@@ -266,9 +268,16 @@ export async function runMembershipsDaily(deps: MembershipsDailyDeps, connection
     await repo.setEndRefund(period.id, null, now());
   }
   // Ended with money to give back that was neither asked for nor marked, because the server was stopped right after: for two months.
+  // Sent only where the payment service says what it gave back already; else a person is told. What was paid at the desk is told too.
   for (let page = await repo.endedCharges(connectionId, now() - 60 * DAY_MS); page.length > 0; ) {
     for (const { period } of page) {
       const membership = await repo.get(period.membershipId);
+      if (membership !== null && period.attemptId === null) {
+        await deskMoneyTold({ ...deps, refund: async () => false }, membership, period).catch(() => {
+          tally.failed += 1;
+        });
+        continue;
+      }
       if (membership === null || period.attemptId === null || !(await neverSeenTo(deps.meta, membership, period))) continue;
       await deps.withdrawnCharge?.(period.attemptId).catch(() => {
         tally.failed += 1;

@@ -249,9 +249,11 @@ export async function cancelNow(deps: ActionDeps & { refund: RefundFn } & Partia
 /**
  * A refund given for a membership that has ended already, by the day it did: a
  * serious reason accepted afterwards. What staff gave as they ended it, or
- * the member's own withdrawal, stands; then nothing is given on top.
+ * the member's own withdrawal, stands; then nothing is given on top. `promised`:
+ * the member was told this sum for that day already, so what is missing of it is
+ * owed, and a person's where staff's own went out for less.
  */
-export async function refundAfterEnd(deps: ActionDeps & { refund: RefundFn } & Partial<Pick<GiveBackDeps, 'appName' | 'hub'>>, membership: Membership, refund: string | null): Promise<ActionAnswer & EndRefund> {
+export async function refundAfterEnd(deps: ActionDeps & { refund: RefundFn } & Partial<Pick<GiveBackDeps, 'appName' | 'hub'>>, membership: Membership, refund: string | null, promised = false): Promise<ActionAnswer & EndRefund> {
   if (!isSum(refund)) return { ok: true };
   const at = (deps.now ?? Date.now)();
   const running = await runningPeriod(deps, membership, membership.endedAt ?? at);
@@ -259,8 +261,9 @@ export async function refundAfterEnd(deps: ActionDeps & { refund: RefundFn } & P
   const attempt = running?.attemptId == null ? null : await paymentAttemptsRepo(deps.meta).byId(running.attemptId);
   if (running === null || attempt === null || Number(refund) > Number(running.amount)) return refused('NOT_NOW', TOO_MUCH);
   const repo = membershipsRepo(deps.meta);
-  await repo.addEndRefund(running.id, refund, at);
-  const back = await giveBackAtEnd(deps, membership, running, attempt, (await repo.period(running.id))?.endRefund ?? refund);
+  const gave = promised ? running.endRefund : null;
+  if (gave === null || Number(gave) < Number(refund)) await repo.addEndRefund(running.id, refund, at, gave);
+  const back = await giveBackAtEnd(deps, membership, running, attempt, (await repo.period(running.id))?.endRefund ?? refund, at);
   const now = (await repo.get(membership.id)) ?? membership;
   return { ok: true, ...(now.withdrawal !== null ? await withdrawalSaid(deps.meta, now, running) : refundSaid(back)) };
 }

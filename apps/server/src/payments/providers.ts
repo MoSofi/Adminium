@@ -38,6 +38,7 @@ import {
   minorAmountAnswerSchema,
   providerError,
   providerErrorSchema,
+  refundedTotalSchema,
   type CreatePaymentProvider,
   type DemoPaymentBackend,
   type PaymentCall,
@@ -132,7 +133,7 @@ export function guardProvider(inner: PaymentProvider, log?: PaymentSeamDeps['log
     return providerError('UNAVAILABLE', 'The payment service answered in a way Adminium does not understand.');
   };
 
-  async function checked<T>(call: PaymentCall, run: () => Promise<T | ProviderError>): Promise<T | ProviderError> {
+  async function checked<T>(call: PaymentCall | 'refundedOf', run: () => Promise<T | ProviderError>): Promise<T | ProviderError> {
     let answer: unknown;
     try {
       answer = await run();
@@ -144,7 +145,7 @@ export function guardProvider(inner: PaymentProvider, log?: PaymentSeamDeps['log
       const parsed = providerErrorSchema.safeParse(answer);
       return parsed.success ? (parsed.data as ProviderError) : outside(call);
     }
-    const parsed = PAYMENT_ANSWER_SCHEMAS[call].safeParse(answer);
+    const parsed = (call === 'refundedOf' ? refundedTotalSchema : PAYMENT_ANSWER_SCHEMAS[call]).safeParse(answer);
     return parsed.success ? (parsed.data as T) : outside(call);
   }
 
@@ -174,6 +175,7 @@ export function guardProvider(inner: PaymentProvider, log?: PaymentSeamDeps['log
     expire: (ref) => checked('expire', () => inner.expire(ref)),
     refund: (input) => checked('refund', () => inner.refund(input)),
     refundStatus: (ref) => checked('refundStatus', () => inner.refundStatus(ref)),
+    ...(typeof inner.refundedOf === 'function' ? { refundedOf: (ref: string) => checked('refundedOf', () => inner.refundedOf!(ref)) } : {}),
     verifyWebhook: (delivery) => checked('verifyWebhook', () => inner.verifyWebhook(delivery)),
     listMissedEvents: (cursor) => checked('listMissedEvents', () => inner.listMissedEvents(cursor)),
     methodsFor: (query) => checked('methodsFor', () => inner.methodsFor(query)),

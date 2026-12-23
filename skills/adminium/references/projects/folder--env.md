@@ -16,7 +16,7 @@ values cannot be decrypted. Each server keeps its own.
 
 [`ADMINIUM_PUBLIC_API_ORIGINS=self`](https://docs.adminium.dev/self-hosting/env-vars/#adminium_public_api_origins) lets the
 customer sides of your apps, served by this server, reach what each app opened for them. A folder
-that already holds an instance doesn't get the line, and neither does a project made before 0.4.12:
+that already holds an instance doesn't get the line, and neither does a project made before 0.4.13:
 add it yourself to run an app's customer side with `start`.
 
 `dev`, `start`, `build`, `check` and `pull` all read `.env` from the project
