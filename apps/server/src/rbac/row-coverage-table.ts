@@ -958,6 +958,11 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/public-api': noRows('The public API\'s switch and its counters.'),
   'PUT /api/v1/public-api': noRows('The public API\'s switch and its counters.'),
   'GET /api/v1/public-api/stats': noRows('The public API\'s switch and its counters.'),
+  // --- /points
+  'GET /api/v1/points': rows('safe', 'Reads the country of one install\'s business from its own settings row, as the system, for who may write its legal texts; the marks are kept in the meta store: no person\'s row.'),
+  'GET /api/v1/points/open': rows('safe', 'Reads the country of one install\'s business from its own settings row, as the system, for who may write its legal texts; the marks are kept in the meta store: no person\'s row.'),
+  'DELETE /api/v1/points/installs/:install/:point': rows('safe', 'Reads the country of one install\'s business from its own settings row, as the system, for who may write its legal texts; the marks are kept in the meta store: no person\'s row.'),
+  'PUT /api/v1/points/installs/:install/:point': rows('safe', 'Reads the country of one install\'s business from its own settings row, as the system, for who may write its legal texts; the marks are kept in the meta store: no person\'s row.'),
   // --- /public-endpoints
   'GET /api/v1/public-endpoints': rows('system', 'Public entries are set up under the public-API grant, with whole-table estimates beside them; an entry itself reads with the scope of its key, never the rows of a person.'),
   'DELETE /api/v1/public-endpoints/:connectionId/:ref': rows('system', 'Public entries are set up under the public-API grant, with whole-table estimates beside them; an entry itself reads with the scope of its key, never the rows of a person.'),
@@ -1182,6 +1187,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'payments.reader-poll': rows('system', 'Asks, as the system, a card reader where a charge stands, and moves its attempt kept in meta.'),
   'payments.app-refund': rows('system', "Reads, as the system, an app's refund row and the payment it names, asks the money back, and stamps the row."),
   'payments.auto-refund': rows('system', "Writes, as the system, an app's refund row for a free cancellation (or Adminium's own refund), and asks the money back."),
+  'payments.receipt': rows('system', 'Looks, as the system, whether the app mailed its own receipt for a payment, and sends the receipt of that one payment to the address its record gives if it did not.'),
   'payments.withdraw-finish': rows('system', "Finishes, as the system, a withdrawal its buyer made and the server did not end: reads the purchase and its withdrawal, moves the purchase and starts the refund."),
   'payments.withdraw-refund': rows('system', "Writes, as the system, an app's refund row for a buyer's withdrawal (or Adminium's own refund), and asks back the amount the app gives back."),
   'payments.withdraw-refund-failed': rows('system', "Reads, as the system, a purchase and its buyer's withdrawal after a refund of it failed, and marks its payment, kept in meta, as owed."),
