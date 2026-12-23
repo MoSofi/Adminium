@@ -284,7 +284,10 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     expect((await links()).map((row) => row[1])).toEqual([`${PARTS}~1`, `${PARTS}~2`, `${PARTS}~3`]);
     expect((await said()).sort()).toEqual([['ledger_kit_links', 3, [PARTS]], ['ledger_kit_notes', 1, [PARTS]]]);
     for (const n of [4, 5]) await link(n);
-    expect((await w.make('boss', 'fixit_parts', { account: 999_999, qty: '1', stage: 'asked' })).statusCode).toBeGreaterThanOrEqual(400);
+    // Refused by the add-on, once the row is in: more than the account has.
+    const refused = await w.make('boss', 'fixit_parts', { account, qty: '5000', stage: 'asked' });
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect((await links()).slice(3).map((row) => row[1])).toEqual([PARTS, PARTS]);
     expect(await said()).toHaveLength(2);
   }, 400_000);
 
