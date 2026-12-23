@@ -425,6 +425,11 @@ row's. The audit log says how many rows of each table were set aside.
 If you deleted the tables by mistake, put the database back from a copy first, and then install the
 app over its tables. Rows and links from the copy belong together again and stay as they are.
 
+An Adminium before 0.4.15 set nothing aside when it deleted the tables. For an app that was installed
+again after that, the first start of 0.4.15 sets the old receipts aside, once. It leaves an app alone
+whose tables hold rows from before the uninstall: they came back with a copy. Where a table's rows do
+not say when they were made, it is left too, and the server's log and the audit log name it.
+
 ### After an uninstall
 
 - **A reinstall recognises the kept tables.** Installing the same app into the same database
