@@ -117,7 +117,7 @@ export function LeftFilesTab(): ReactNode {
 
   return (
     <>
-      <section className={`${CARD} flex flex-col gap-3.5 p-[var(--card-pad)]`} data-testid="left-files">
+      <section className={`${CARD} flex flex-col gap-3.5 p-[var(--card-pad)]`} data-testid="files-left-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="max-w-[640px] text-[13px] leading-[1.55] text-fg-muted [text-wrap:pretty]">
             {t('studio:privacy.records.leftIntro', 'Files in Adminium’s storage that nothing uses any more, at least 30 days old. Adminium looks once a week and never deletes them by itself.')}

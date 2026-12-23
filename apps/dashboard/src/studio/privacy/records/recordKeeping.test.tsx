@@ -523,7 +523,7 @@ describe('files left behind', () => {
     roles = ['super-admin'];
     left = listed;
     await renderPage(PATH);
-    const card = await screen.findByTestId('left-files');
+    const card = await screen.findByTestId('files-left-card');
     expect(within(card).getByText('3')).toBeTruthy();
     expect(screen.getByText('passport.png')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open passport.png' }).getAttribute('href')).toBe('/api/v1/files/file_1/content?inline=true');

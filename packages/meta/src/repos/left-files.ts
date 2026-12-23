@@ -84,9 +84,11 @@ export function leftFilesRepo(meta: MetaDb) {
     /** What a look found, in place of what the one before it did. The looks before it are dropped. */
     async found(lookId: string, fileIds: readonly string[], unread: readonly LeftUnread[], at: number): Promise<void> {
       await db.transaction().execute(async (trx) => {
+        // One another look took the place of has nothing to say any more.
+        const done = await trx.updateTable('adminium_left_looks').set({ state: 'looked', finishedAt: at, unread: packJson(unread) }).where('id', '=', lookId).executeTakeFirst();
+        if (Number(done.numUpdatedRows) === 0) return;
         await trx.deleteFrom('adminium_left_files').execute();
         for (const some of chunks(fileIds)) await trx.insertInto('adminium_left_files').values(some.map((fileId) => ({ fileId, lookId, takenAt: null }))).execute();
-        await trx.updateTable('adminium_left_looks').set({ state: 'looked', finishedAt: at, unread: packJson(unread) }).where('id', '=', lookId).execute();
         await trx.deleteFrom('adminium_left_looks').where('id', '!=', lookId).execute();
       });
     },

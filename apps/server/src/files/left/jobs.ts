@@ -26,8 +26,8 @@ export const LEFT_FILES_CRON = '20 4 * * 0';
 /** A look or a deletion that has not ended by then has stopped: another may begin. */
 const STOPPED_AFTER_MS = 6 * 3_600_000;
 const ATTEMPTS = 3;
-/** Files one round has in the bin while it asks. */
-const ROUND = 200;
+/** Files one round has in the bin while it asks: each round reads every place once, so not few. */
+const ROUND = 2_000;
 
 export interface LeftFilesJobDeps extends LeftFilesDeps {
   storage: FileStore;
