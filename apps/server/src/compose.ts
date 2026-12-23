@@ -434,6 +434,7 @@ import { AI_ENV_NAMES, createAiEnv } from './llm/ai-env.js';
 import { DEMO_UPLOAD_MAX_BYTES } from './demo/copies.js';
 import { demoFileDriver } from './demo/files.js';
 import type { Demo } from './demo/index.js';
+import { visitorOwn } from './demo/per-visitor.js';
 import { trialPolicy } from './trial/policy.js';
 import { projectDotEnvValue } from './trial/project-env.js';
 import { createSizeCap, useStorageHold } from './trial/size-cap.js';
@@ -3130,13 +3131,15 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // Pretend money in test mode, with no account: the staff preview and a test
   // payment work on every install. Its hosted page is this server's own
   // (`/pay/demo/<attempt>`), on the host the customer comes back to.
-  const paymentDemo = createDemoPaymentBackend({
+  // It remembers by ids of the rows, which are the same in every copy of a public demo: each visitor has one of their own.
+  const apart: <T extends object>(make: () => T) => T = opts.demo === undefined ? (make) => make() : visitorOwn;
+  const paymentDemo = apart(() => createDemoPaymentBackend({
     pageUrl: (checkout) => `${checkout.successUrl === null ? DEMO_PAYMENT_ORIGIN : new URL(checkout.successUrl).origin}/pay/demo/${encodeURIComponent(checkout.attemptId)}`,
-  });
+  }));
   // Its recurring half, for memberships: a sign-up page on this server too.
-  const subscriptionDemo = createDemoSubscriptionBackend({
+  const subscriptionDemo = apart(() => createDemoSubscriptionBackend({
     pageUrl: (signup) => `${new URL(signup.successUrl).origin}/pay/demo/membership/${encodeURIComponent(signup.id)}`,
-  });
+  }));
   const subscriptionLookup = async (key: string, mode: PaymentMode) =>
     subscriptionProviderFor(
       { runtime: () => addOnRuntime, manifests: appManifests, httpFor: (manifest) => addOnHttpClientFor(meta, manifest, { policy: app.trialPolicy }), demoSubscriptions: subscriptionDemo, log: (message, fields) => app.log.warn(fields, message) },
@@ -3151,7 +3154,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     );
   };
   // Card readers at the counter: the demo reader where the demo payment service is, and add-ons providing `card-terminal@1`.
-  const terminalDemo = createDemoTerminalBackend();
+  const terminalDemo = apart(() => createDemoTerminalBackend());
   const terminalLookup = (key: string, mode: PaymentMode) =>
     cardTerminalFor(
       { runtime: () => addOnRuntime, manifests: appManifests, httpFor: (manifest) => addOnHttpClientFor(meta, manifest, { policy: app.trialPolicy }), demoTerminal: terminalDemo, log: (message, fields) => app.log.warn(fields, message) },
@@ -3476,7 +3479,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       return { view, db, dialect, timezone: (await connectionTenantConfig(meta, connectionId))?.timezone ?? 'UTC' };
     },
     runtime: () => addOnRuntime,
-    demo: demoCalendarFor(process.env['NODE_ENV']),
+    // Like the practice books below: one for the whole server, so none in a public demo.
+    demo: demoCalendarFor(opts.demo === undefined ? process.env['NODE_ENV'] : undefined),
     enqueue: (input) => jobs.enqueue(input),
     publicOrigin: () => storedPublicOrigin(meta),
     reach: async () =>
@@ -3499,7 +3503,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     runtime: () => addOnRuntime,
     sources: opts.booksSources,
     tables: paymentSources,
-    nodeEnv: process.env['NODE_ENV'],
+    // The practice books are one for the whole server, and a public demo is not a developer's: its visitors have none.
+    nodeEnv: opts.demo === undefined ? process.env['NODE_ENV'] : undefined,
     enqueue: (input) => jobs.enqueue(input),
     publicOrigin: () => storedPublicOrigin(meta),
     exportedCopy: projectRoot === null ? null : exportedCopyOf(projectRoot),

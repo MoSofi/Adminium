@@ -1256,7 +1256,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
   }
 
   /** Connections whose times this process looks or looked through, and until when that holds: one that failed is tried again. */
-  const lookedThrough = new Map<string, { until: number; look: Promise<void> }>();
+  const lookedThrough = new VisitorMap<string, { until: number; look: Promise<void> }>();
 
   /** Times left behind their followed column before 0.4.11, put right once, before anything is timed or sent by them. */
   function timesRight(box: LiveOutbox, now: number = Date.now()): Promise<void> {

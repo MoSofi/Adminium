@@ -49,6 +49,8 @@ import {
   type PrepareInput,
 } from '@adminium/meta';
 
+import { VisitorMap } from '../demo/per-visitor.js';
+
 export const OUTSIDE_SENDS_CHANNEL_JOB = 'outside-sends.channel';
 export const OUTSIDE_SENDS_LOOK_JOB = 'outside-sends.look';
 
@@ -344,7 +346,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
   const kinds = new Map(deps.kinds.map((kind) => [kind.kind, kind]));
   const log = (message: string, fields: Record<string, unknown>) => deps.log?.(message, fields);
   /** The tries to find out what was made meanwhile, since the last break: by channel. */
-  const tries = new Map<string, { from: number; last: number }>();
+  const tries = new VisitorMap<string, { from: number; last: number }>();
   /** When a place that asked to be left alone may be asked again. */
   const restUntil = (ms: number | null): number => now() + Math.min(Math.max(ms ?? times.restMs, SECOND), DAY);
 

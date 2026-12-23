@@ -12,23 +12,31 @@
  *    memory that outlives its request and is not kept per visitor
  *    (`demo/per-visitor.ts`) is named here, with the line that wrote it.
  *
+ * And nothing leaves the server: every connection it opens meanwhile is to the
+ * database.
+ *
  * A new route is asked as soon as it is registered. Runs with TEST_POSTGRES_URL.
  */
 import { readdir, readFile } from 'node:fs/promises';
+import { Socket } from 'node:net';
 import { join } from 'node:path';
 import { inspect } from 'node:util';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 
 import type { LightMyRequestResponse } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { currentVisitor, runAs, type Visitor } from '../src/demo/context.js';
 import type { ControlPool } from '../src/demo/copies.js';
 import { enqueueEmail } from '../src/email/send.js';
+import { enqueueMembershipsDaily } from '../src/memberships/daily.js';
 import { openControlPool } from '../src/meta/store.js';
+import { appsInTemplate, usedBy, type DemoApps } from './demo-apps.helpers.js';
 import { Browser, DEMO_TEST_URL, DemoServer, ORIGIN } from './demo-server.js';
 import { routeTable } from './helpers.js';
+
+vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: '0.4.13' }));
 
 const MARK = 'zqxmark';
 /** Finds the mark without being it: an answer that says back what was searched for shows nobody's words. */
@@ -75,6 +83,20 @@ function watchMemories(who: () => Visitor | null): { stop(): void; alive(): stri
   };
 }
 
+/** Where this process opens a connection to, but for the database's own port. */
+function watchConnections(database: string): { stop(): void; elsewhere: string[] } {
+  const own = String(new URL(database).port || 5432);
+  const elsewhere: string[] = [];
+  const connect = Socket.prototype.connect;
+  Socket.prototype.connect = function watched(this: Socket, ...args: unknown[]) {
+    const [first, second] = args.flat(1) as [{ port?: unknown; host?: unknown; path?: unknown } | number | string, unknown];
+    const { port, host, path } = typeof first === 'object' ? first : { port: first, host: second, path: undefined };
+    if (String(port) !== own) elsewhere.push(String(path ?? `${String(host)}:${String(port)}`));
+    return (connect as (...all: unknown[]) => Socket).apply(this, args);
+  } as typeof connect;
+  return { elsewhere, stop: () => void (Socket.prototype.connect = connect) };
+}
+
 /** Every table of a database: its rows with the mark, and a sum over all of them. */
 async function readWhole(pool: ControlPool): Promise<{ marked: string[]; sums: Record<string, string> }> {
   const { rows } = await pool.query(`select quote_ident(schemaname) || '.' || quote_ident(tablename) as name from pg_tables where schemaname not in ('pg_catalog', 'information_schema')`);
@@ -94,6 +116,9 @@ describe.skipIf(DEMO_TEST_URL === undefined)('what one visitor of a demo does', 
   let ben: Browser;
   let who: Visitor | null = null;
   let memories: ReturnType<typeof watchMemories>;
+  let connections: ReturnType<typeof watchConnections>;
+  let apps: DemoApps;
+  let rows: { table: string; id: string }[] = [];
   let deafen: () => void;
   /** What the demo itself reports: setup written by a visitor's request, work that failed. */
   const heard: string[] = [];
@@ -108,7 +133,9 @@ describe.skipIf(DEMO_TEST_URL === undefined)('what one visitor of a demo does', 
 
   beforeAll(async () => {
     // One visitor asks some thousand questions in a few seconds here: with the ordinary limits most are refused, and prove nothing.
-    await server.setUp({ ADMINIUM_RATE_LIMIT_SCALE: '100' });
+    await server.setUp({ ADMINIUM_RATE_LIMIT_SCALE: '100' }, async (maker) => {
+      apps = await appsInTemplate(server, maker);
+    });
     shared = await openControlPool(server.at(server.shop));
     before = (await readWhole(shared)).sums;
     [ada, ben] = [new Browser(server, '192.0.2.41'), new Browser(server, '192.0.2.42')];
@@ -116,10 +143,12 @@ describe.skipIf(DEMO_TEST_URL === undefined)('what one visitor of a demo does', 
     await ben.signIn();
     who = server.demo.copies.visitor(ada.jar.get('adminium_demo') as string);
     memories = watchMemories(() => who);
+    connections = watchConnections(DEMO_TEST_URL as string);
     deafen = server.demo.start((error, what) => heard.push(`${what}: ${String(error)}`));
-  }, 120_000);
+  }, 240_000);
   afterAll(async () => {
     memories.stop();
+    connections.stop();
     deafen();
     await shared.end();
     await server.tearDown();
@@ -152,15 +181,38 @@ describe.skipIf(DEMO_TEST_URL === undefined)('what one visitor of a demo does', 
     await expect.poll(async () => ((await ada.send('GET', `/api/v1/exports/${id}`)).body['data'] as { status: string }).status, { timeout: 15_000 }).toBe('ready');
 
     const { meta } = server.runtime.metaStore;
-    const job = await runAs(who, () => enqueueEmail({ meta, secret: server.env.ADMINIUM_SECRET }, { to: `${MARK}@example.com`, templateKey: 'password-reset', vars: { appName: MARK, name: MARK, resetUrl: `https://x.example/${MARK}`, expiresInMinutes: '30' } }));
-    keep('job', job?.id);
-    server.demo.background.wake(who as Visitor);
-    await expect.poll(async () => (await ada.send('GET', '/x/demo/latest')).body['count'], { timeout: 15_000 }).toBe(1);
-    keep('message', (await ada.send('GET', '/x/demo/latest')).body['newest']);
+    rows = await usedBy(server, ada, apps, MARK);
     // Every schedule too, once for each of them.
     for (const name of server.composed.jobs.scheduler.names()) await server.demo.background.each(() => server.composed.jobs.scheduler.trigger(name));
     await server.demo.background.look();
-  }, 60_000);
+    // What the apps wrote is kept as every mail is: the workshop's thanks, and that the member's letter came. The other
+    // message carries a link that opens for nobody here, and is not written.
+    await expect.poll(async () => (await ada.send('GET', '/x/demo/latest')).body['count'], { timeout: 15_000 }).toBe(2);
+    const messages = (await ada.send('GET', `/api/v1/data/${server.connection}/${apps.t('workshop', 'messages')}`)).body['data'] as { kind: string; status: string }[];
+    expect(messages.map(({ kind, status }) => [kind, status]).sort()).toEqual([['job_ready', 'skipped'], ['thanks', 'sent']]);
+
+    // What only a schedule a demo has no use for would start, asked for all the same: the hourly run over the memberships, and the books.
+    const { jobs, books } = server.composed;
+    await runAs(who, async () => {
+      await enqueueMembershipsDaily({ meta }, (input) => jobs.enqueue(input), Date.now());
+      await books.sends.tick();
+      await books.sends.lookTick();
+    });
+    server.demo.background.wake(who as Visitor);
+    await server.demo.background.look();
+    await runAs(who, async () => {
+      const queued = await meta.db.selectFrom('adminium_jobs').select(['kind', 'status', 'lastError']).execute();
+      expect(queued.filter(({ status }) => status === 'failed')).toEqual([]);
+      expect(queued.map(({ kind }) => kind)).toEqual(expect.arrayContaining(['memberships.daily', 'outside-sends.channel', 'outside-sends.look']));
+    });
+
+    // Last, so that the newest one is theirs.
+    const job = await runAs(who, () => enqueueEmail({ meta, secret: server.env.ADMINIUM_SECRET }, { to: `${MARK}@example.com`, templateKey: 'password-reset', vars: { appName: MARK, name: MARK, resetUrl: `https://x.example/${MARK}`, expiresInMinutes: '30' } }));
+    keep('job', job?.id);
+    server.demo.background.wake(who as Visitor);
+    await expect.poll(async () => (await ada.send('GET', '/x/demo/latest')).body['message'], { timeout: 15_000 }).toMatchObject({ subject: expect.stringContaining(MARK) as string });
+    keep('message', (await ada.send('GET', '/x/demo/latest')).body['newest']);
+  }, 120_000);
 
   it('is shown to nobody else by any address of this server', async () => {
     const ids = [...new Set([...made.values()].flat())];
@@ -184,9 +236,12 @@ describe.skipIf(DEMO_TEST_URL === undefined)('what one visitor of a demo does', 
       const added = [...urls].slice(known);
       if (added.length > 0) firsts.add(added[added.length - 1] as string);
     }
+    for (const { table, id } of rows) for (const path of [table, `${table}/${id}`, `${table}/${id}/history`]) urls.add(`/api/v1/data/${server.connection}/${path}`);
+    for (const id of [...apps.members, apps.books]) for (const route of routes) if (/memberships?\/:|\/books\//.test(route)) urls.add(route.replace(/:[^/]+/g, id));
+    const job = rows.find(({ table }) => table === apps.t('workshop', 'jobs')) as { table: string; id: string };
     const row = made.get('row')?.[0] ?? '';
     const here = `connectionId=${server.connection}`;
-    const queries = ['limit=50', here, `${here}&table=things`, `q=${PART}`, `${here}&q=${PART}`, `connection=${server.connection}&table=things&row=${row}`, 'from=2020-01-01&to=2100-01-01'];
+    const queries = ['limit=50', here, `${here}&table=things`, `q=${PART}`, `${here}&q=${PART}`, `connection=${server.connection}&table=things&row=${row}`, `connection=${server.connection}&table=${job.table}&row=${job.id}`, 'from=2020-01-01&to=2100-01-01'];
 
     const shows = (response: LightMyRequestResponse): boolean => response.rawPayload.includes(MARK) || JSON.stringify(response.headers).includes(MARK);
     const nobody = new Browser(server, '192.0.2.43');
@@ -217,7 +272,7 @@ describe.skipIf(DEMO_TEST_URL === undefined)('what one visitor of a demo does', 
     expect(shown.nobody).toEqual([]);
     expect(shown.broken).toEqual([]);
     // The one it belongs to is shown it, so the questions above were real ones.
-    const seen = [...shown.ada].map((url) => ids.reduce((path, id) => path.split('/').map((part) => (part === id ? ':id' : part)).join('/'), url).replaceAll(server.connection, ':connection'));
+    const seen = [...shown.ada].map((url) => ids.reduce((path, id) => path.split('/').map((part) => (part === id ? ':id' : part)).join('/'), url).replaceAll(server.connection, ':connection').replace(/(public\.(?:workshop|studio)_[a-z_]+)\/\d+/, '$1/:id'));
     expect([...new Set(seen)].sort()).toMatchSnapshot();
   }, 300_000);
 
@@ -243,6 +298,11 @@ describe.skipIf(DEMO_TEST_URL === undefined)('what one visitor of a demo does', 
   it('is in no memory of the server that is not theirs', () => {
     memories.stop();
     expect(memories.alive()).toEqual([]);
+  });
+
+  it('went nowhere but into the database', () => {
+    connections.stop();
+    expect([...new Set(connections.elsewhere)]).toEqual([]);
   });
 
   it('is gone with their copy', async () => {

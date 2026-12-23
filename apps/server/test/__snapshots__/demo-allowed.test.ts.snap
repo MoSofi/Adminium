@@ -176,6 +176,7 @@ exports[`the list > lets in these and no other: a new write is locked until some
   "copy POST /api/v1/public/memberships/withdraw",
   "copy POST /api/v1/public/passes/enter",
   "copy POST /api/v1/public/payments/start",
+  "read POST /api/v1/public/picture-links/:",
   "copy POST /api/v1/public/proofs/:/:",
   "copy POST /api/v1/public/records/:",
   "read POST /api/v1/public/records/:/:/dry-run",

@@ -18,6 +18,7 @@ import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { app as studio } from '../../../packages/manifest/test/memberships-fixture.js';
+import { runAs, type Visitor } from '../src/demo/context.js';
 import { REDACTED, scrubUrlForLog } from '../src/log-scrub.js';
 import { cleanPicture } from '../src/public-api/picture.js';
 import { pictureLinkEnd, pictureLinkKey, readPictureToken, signPictureToken } from '../src/public-api/picture-token.js';
@@ -35,6 +36,7 @@ import { ORIGIN, servePublic, type Served } from './public-lane.helpers.js';
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.13' }));
 
 const DAY = 86_400_000;
+const [ada, ben] = ['ada', 'ben'].map((id) => ({ id, database: `demo_${id}` })) as [Visitor, Visitor];
 type Doc = Record<string, unknown>;
 
 const pk = { ref: 'id', type: 'int', role: 'pk' };
@@ -575,6 +577,14 @@ describe.each(LEGS)('pictures and films only members see — %s', (dialect, avai
         ahead += 3 * SLOW_WAIT_MS;
       }
       expect(next.answers).toEqual([]);
+      // Each visitor of a public demo by itself: their copies hold the same files, and one's slow moment is not the others'.
+      const url = await talk();
+      next.answers = ['slow'];
+      expect(await runAs(ada, () => type(url))).toBe('image/png');
+      expect(await runAs(ada, () => type(url))).toBe('image/png');
+      expect(await runAs(ben, () => type(url))).toBe('image/webp');
+      expect(await runAs(ada, () => type(url))).toBe('image/png');
+      expect(await type(url)).toBe('image/png');
     } finally {
       clock.mockRestore();
       next.answers = [];

@@ -106,6 +106,7 @@ const READ: readonly string[] = [
   'POST /api/v1/analytics/boards/:/figures',
   'POST /api/v1/data/:/:/dry-run',
   'POST /api/v1/data/:/:/:/dry-run',
+  'POST /api/v1/public/picture-links/:',
   'POST /api/v1/public/records/:/dry-run',
   'POST /api/v1/public/records/:/:/dry-run',
 ];

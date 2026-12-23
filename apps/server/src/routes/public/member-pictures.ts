@@ -30,6 +30,7 @@ import { filesRepo, type MetaDb, type StoredFile } from '@adminium/meta';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
+import { VisitorMap } from '../../demo/per-visitor.js';
 import { carriesMadeMark, markMade } from '../../files/made-mark.js';
 import type { FileStore } from '../../files/store.js';
 import type { PublicSessionContext } from '../../public-api/claim.js';
@@ -134,11 +135,12 @@ export function registerMemberPictures(app: FastifyInstance, deps: MemberPicture
   const there = async (fileId: string) => (await files.findById(fileId)) !== null;
   const kept = deps.storage === undefined ? null : createPictureStore(deps.storage, 'served', there);
   const keptSmall = deps.storage === undefined ? null : createPictureStore(deps.storage, 'small', there);
+  // By file, each visitor's own in a public demo: a copy keeps its small pictures in a folder of its own.
   /** Pictures found to have no small one: shown as they are, without being unpacked again. */
-  const noSmall = new Set<string>();
+  const noSmall = new VisitorMap<string, true>();
   /** Pictures that took too long, how often, and until when none is made: one slow moment of the server is not for good, and one hard picture is not tried for ever. */
-  const slow = new Map<string, { tries: number; until: number }>();
-  const making = new Map<string, Promise<boolean>>();
+  const slow = new VisitorMap<string, { tries: number; until: number }>();
+  const making = new VisitorMap<string, Promise<boolean>>();
   const none = (reply: FastifyReply) => deps.fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
 
   /** Make a file's small copy and keep it: false when it has none, or none yet. */
@@ -170,7 +172,7 @@ export function registerMemberPictures(app: FastifyInstance, deps: MemberPicture
     if (made.kind === 'none' || made.kind === 'slow') {
       slow.delete(file.id);
       if (noSmall.size >= 10_000) noSmall.clear();
-      noSmall.add(file.id);
+      noSmall.set(file.id, true);
       return false;
     }
     // A picture AI made says so in every copy of it.

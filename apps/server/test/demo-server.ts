@@ -90,8 +90,8 @@ export class DemoServer {
     return (await this.admin.query('select datname from pg_database where starts_with(datname, $1) order by 1', [`demo_${this.template}_`])).rows.map((row) => String(row['datname']));
   }
 
-  /** `more`: variables of the demo server's own. */
-  async setUp(more: Record<string, string> = {}): Promise<void> {
+  /** `more`: variables of the demo server's own. `prepare`: what else is set up before the template is made. */
+  async setUp(more: Record<string, string> = {}, prepare: (maker: Browser) => Promise<void> = async () => undefined): Promise<void> {
     this.dir = await mkdtemp(join(tmpdir(), 'demo-mode-'));
     this.admin = await openControlPool(DEMO_TEST_URL as string);
     for (const name of [this.shop, this.control]) await this.admin.query(`create database "${name}"`);
@@ -129,6 +129,7 @@ export class DemoServer {
     expect(mail.status, JSON.stringify(mail.body)).toBe(200);
     expect(await resolveSmtpConfig(meta, emailSecretKey(TEST_SECRET))).toMatchObject({ host: 'smtp.example.com' });
     await seedBuiltinEmailTemplates(meta);
+    await prepare(maker);
     await this.stop();
     await this.admin.query(`create database "${this.template}" template "${this.shop}"`);
 

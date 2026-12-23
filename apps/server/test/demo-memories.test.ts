@@ -4,11 +4,13 @@
  * (`demo/per-visitor.ts`), and the locked setup once for everybody
  * (`demo/setup-reads.ts`). No database: each piece by itself.
  */
+import type { MetaDb } from '@adminium/meta';
 import type { CompiledQuery, QueryResult } from 'kysely';
 import { describe, expect, it, vi } from 'vitest';
 
+import { listRuleMadeRow, writingWithin } from '../src/apps/sample-ledger.js';
 import { asNow, currentVisitor, runAs, type Visitor } from '../src/demo/context.js';
-import { visitorCell, VisitorMap, VisitorWeakMap } from '../src/demo/per-visitor.js';
+import { visitorCell, VisitorMap, visitorOwn, VisitorWeakMap } from '../src/demo/per-visitor.js';
 import { createSetupReads } from '../src/demo/setup-reads.js';
 import { RealtimeHub } from '../src/realtime/hub.js';
 import { WidgetDataCache } from '../src/widget-data/cache.js';
@@ -55,6 +57,25 @@ describe('memory kept for each visitor', () => {
       expect(memo.delete(store)).toBe(true);
     });
     expect(cell.value).toBeNull();
+  });
+
+  it('a part that remembers inside itself', () => {
+    const books = visitorOwn(() => {
+      const lines: string[] = [];
+      return { name: 'books', add: (line: string) => lines.push(line), all: () => [...lines] };
+    });
+    runAs(ada, () => books.add('of Ada'));
+    runAs(ben, () => expect([books.name, books.all()]).toEqual(['books', []]));
+    runAs(ada, () => expect(books.all()).toEqual(['of Ada']));
+    expect(books.all()).toEqual([]);
+  });
+
+  it('a row Adminium makes in one copy does not keep a removal of sample data waiting in another', async () => {
+    // Entering it fails, there being no database: that it was at work is what counts.
+    const target = { connectionId: 'conn', db: null as never, dialect: 'postgres', table: { primaryKey: ['id'] } as never };
+    await runAs(ada, () => expect(listRuleMadeRow({} as MetaDb, target, { id: 1 }, [{} as never], 0)).rejects.toThrow());
+    expect(runAs(ada, () => writingWithin('conn', 60_000))).toBe(true);
+    expect(runAs(ben, () => writingWithin('conn', 60_000))).toBe(false);
   });
 
   it('what is called later runs as whoever asked for it', () => {

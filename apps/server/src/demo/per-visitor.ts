@@ -11,7 +11,8 @@
  *
  *  - It holds, or is worked out from, rows, settings, sessions, counts or
  *    messages: {@link VisitorMap}, {@link VisitorWeakMap} or
- *    {@link visitorCell}. When in doubt, too: that only costs a second read.
+ *    {@link visitorCell}; {@link visitorOwn} for a part that remembers inside
+ *    itself. When in doubt, too: that only costs a second read.
  *  - It holds setup alone (the schema, manifests, pages, roles), files of the
  *    package, or its key is random (a token): a plain `Map`. Setup is locked
  *    in a demo and the same in every copy.
@@ -106,4 +107,16 @@ export function visitorCell<T>(initial: () => T): { value: T } {
       of().value = next;
     },
   };
+}
+
+/** A part that remembers what it did inside itself, one for each visitor: `make`'s, asked for through one object. */
+export function visitorOwn<T extends object>(make: () => T): T {
+  const of = perVisitor(make);
+  return new Proxy({} as T, {
+    get: (_none, name) => {
+      const own = of();
+      const part: unknown = Reflect.get(own, name);
+      return typeof part === 'function' ? part.bind(own) : part;
+    },
+  });
 }
