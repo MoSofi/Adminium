@@ -6255,7 +6255,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       if (lacks === null) return true;
       request.log.warn({ keyId: ok.key.keyId, app: ok.key.managedBy }, lacks === 'mail' ? 'sign-in link not sent: no mail service is set up' : 'sign-in link not sent: the app has no public address (map a customer domain or set the public origin)');
       if (lacks === 'address') await auditWrite(request, ok, 'public.claim.link.no-address', { ref: identity.ref });
-      await tellLinkAway({ meta, hub: app.hasDecorator('realtime') ? app.realtime : undefined }, lacks, (await senderOf(ok.key)).appName, Date.now());
+      await tellLinkAway({ meta, hub: app.hasDecorator('realtime') ? app.realtime : undefined }, lacks, (await senderOf(ok.key)).appName, ok.key.installId ?? ok.key.managedBy ?? '', Date.now());
       fail(reply, 503, 'PUBLIC_CODE_UNAVAILABLE', 'A sign-in link cannot be sent right now. Get in touch instead.');
       return false;
     };
