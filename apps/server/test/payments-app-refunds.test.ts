@@ -14,7 +14,7 @@
  * service's reason, told once.
  */
 import { providerError, type ProviderError, type RefundState } from '@adminium/add-on-contracts';
-import { notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRepo, type PaymentAttempt } from '@adminium/meta';
+import { notificationSchedulesRepo, notificationsRepo, paymentAttemptsRepo, refundsRepo, rolesRepo, usersRepo, type PaymentAttempt } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -486,7 +486,19 @@ describe.each(MODELS)('an automatic refund the service does not give — %s, the
   it.skipIf(!available)('of a test payment: told as a test, refused or taken, and never as money owed', async () => {
     const refused = await cancelled('test');
     given = () => providerError('REFUND_REFUSED', 'Not before Monday.');
-    expect(await giveAutoRefund(deps, refused)).toBe('refused');
+    // Quiet hours all week, and a listener for how each notice goes out.
+    const day = { from: '00:00', to: '23:59' };
+    await notificationSchedulesRepo(h.meta).set(manager, { timezone: 'UTC', quiet: { 0: day, 1: day, 2: day, 3: day, 4: day, 5: day, 6: day }, digestDay: null, digestTime: null });
+    const loud: string[] = [];
+    const hub = { publish: (_channel: string, _event: string, data: unknown) => void ((data as { silent?: boolean }).silent === true ? undefined : loud.push((data as { notification: { title: string } }).notification.title)) };
+    const at = Date.UTC(2027, 0, 5, 12);
+    const quiet = { ...deps, now: () => at, notices: { meta: h.meta, hub: hub as never, now: () => at } };
+    expect(await giveAutoRefund(quiet, refused)).toBe('refused');
+    const real = await cancelled();
+    await giveAutoRefund(quiet, real);
+    await notificationSchedulesRepo(h.meta).set(manager, { timezone: null, quiet: null, digestDay: null, digestTime: null });
+    // Money owed is told at any hour; a try-out waits.
+    expect(loud).toEqual(['A refund is owed']);
     // Marked as any other, on its row in Activity, which says Test.
     expect(attemptFlag(await byId(refused))).toMatchObject({ code: 'refund-owed', owed: '12.00' });
     const notes = await told(refused);
