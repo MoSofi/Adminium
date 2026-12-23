@@ -35,7 +35,7 @@
 | `references/guides/add-ons-with-tables--starting-rows.md` | Starting rows | 525 |
 | `references/guides/add-ons-with-tables--updating.md` | Updating | 1144 |
 | `references/guides/add-ons-with-tables--removing.md` | Removing | 691 |
-| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 2282 |
+| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 3020 |
 | `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2313 |
 | `references/guides/add-ons-with-tables--a-panel-on-another-table-s-record.md` | A panel on another table's record | 775 |
 | `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 4242 |
@@ -69,6 +69,7 @@
 | `references/guides/postings--the-lines-of-an-order.md` | The lines of an order | 1707 |
 | `references/guides/postings--put-it-back-first.md` | Put it back first | 3442 |
 | `references/guides/postings--a-hold-has-an-end.md` | A hold has an end | 1103 |
+| `references/guides/postings--hearing-back.md` | Hearing back | 3743 |
 | `references/guides/postings--what-a-rule-cannot-stand-on.md` | What a rule cannot stand on | 749 |
 | `references/guides/postings--every-way-of-writing-a-row.md` | Every way of writing a row | 1718 |
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
@@ -85,6 +86,5 @@
 | `references/guides/inventory--stock-rules.md` | Stock rules | 714 |
 | `references/guides/inventory--the-stock-tab.md` | The Stock tab | 431 |
 | `references/guides/inventory--roles.md` | Roles | 700 |
-| `references/guides/inventory--when-inventory-cannot-answer.md` | When Inventory cannot answer | 581 |
 
 More: `references/guides/INDEX-2.md`

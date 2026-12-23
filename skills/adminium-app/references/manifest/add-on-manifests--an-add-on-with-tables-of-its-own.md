@@ -18,7 +18,16 @@
 | `publicKeys` | At most one key, under a name that is not `customer`, with no `requiresStaff`, `enabledBy` or `peak`. It opens one row by its link and only reads: every entry on it has `"methods": ["GET"]` and either claims by token (`"claim": { "by": "token", "column": "…" }`, on a column with `rules.code { "length": 16, "hiddenFromStaff": true }`) or is read with the row a link opened (`visibleWith`, `claimedBy`). A link that is the row's own (`"own": true`) may also change and remove its row; see [A shopper's own link](https://docs.adminium.dev/reference/manifest/#a-shoppers-own-link). |
 
 A column may keep the name of a table (`"rules": { "tableRef": true }`): Adminium stores it so
-that renaming the table it names keeps the rows pointing at it.
+that renaming the table it names keeps the rows pointing at it. Which row of that table is meant
+stands in the column beside it, found by its name: `source_table` with `source_row`, `source_key` or
+`source_record`, and `table_ref` with `row_key`. Mark such a column: from
+Adminium 0.4.14, a row of the add-on that names a row which is surely gone is **set aside**. It is
+never deleted; the table's name in it gets `~` and the add-on row's own key behind it
+(`shop:orders~812`), and a text of that row that must be unique and begins with the table's name gets
+the same ending. That happens when an app's tables are dropped, and when the database gives a new
+row the number of a deleted one. When in doubt a row stays: one whose record brings its own key (in a
+file, or typed), or came back by an undo or with a copy of the database, still names it. An add-on
+shows a row set aside as one of a removed record.
 
 From Adminium 0.3.43, an add-on whose `compatibility.minAdminiumVersion` is 0.3.43 or later names
 only its own tables in a foreign key's `references`; an app binds it from the app's side (see
@@ -85,20 +94,3 @@ characters. The holder names a row instead, by typing `held:<key>` where a code 
 Every miss is the answer an unknown code gets. Both need 0.3.71.
 
 #### A shopper's own link
-
-The add-on's link key may open a row as the row's own link (`"own": true`): a link mailed only to
-the row's own address (`address`) or handed once to whoever made the row. Such a link reads its
-row and may change it in place, so a shopper who saves a design and comes back keeps one design,
-one code and one mailed link:
-
-```json
-"publicKeys": { "customiser-link": {} },
-"publicAccess": [
-  { "table": "designs", "methods": ["POST"], "writable": ["base_id", "values", "email"],
-    "select": ["id", "code"], "humanCheck": true, "appColumn": "app", "shareLink": "link_token" },
-  { "table": "designs", "key": "customiser-link", "methods": ["GET", "PATCH"],
-    "select": ["id", "base_id", "values", "state"], "writable": ["base_id", "values"],
-    "writableWhen": { "state": ["draft"] },
-    "claim": { "by": "token", "column": "link_token", "own": true, "address": "email" } }
-]
-```

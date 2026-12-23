@@ -2,6 +2,23 @@
 
 # Manifest spec: Add-on manifests — An add-on with tables of its own
 
+The add-on's link key may open a row as the row's own link (`"own": true`): a link mailed only to
+the row's own address (`address`) or handed once to whoever made the row. Such a link reads its
+row and may change it in place, so a shopper who saves a design and comes back keeps one design,
+one code and one mailed link:
+
+```json
+"publicKeys": { "customiser-link": {} },
+"publicAccess": [
+  { "table": "designs", "methods": ["POST"], "writable": ["base_id", "values", "email"],
+    "select": ["id", "code"], "humanCheck": true, "appColumn": "app", "shareLink": "link_token" },
+  { "table": "designs", "key": "customiser-link", "methods": ["GET", "PATCH"],
+    "select": ["id", "base_id", "values", "state"], "writable": ["base_id", "values"],
+    "writableWhen": { "state": ["draft"] },
+    "claim": { "by": "token", "column": "link_token", "own": true, "address": "email" } }
+]
+```
+
 The create through each app's key answers the new row's own link once (`shareLink`): its code,
 the add-on's key name, and a session already open on the row through that key, so the page that
 saved the design changes it with no claim. The mailed link opens the same row from any device

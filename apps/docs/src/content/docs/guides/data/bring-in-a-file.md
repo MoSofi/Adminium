@@ -98,6 +98,20 @@ give a new row … on this table, so it is not imported.**
 Rows an app's sample data adds are different: they are history, written as they
 were, and no stamp is added to them.
 
+## What add-ons know about your rows
+
+An add-on keeps rows of its own about yours: which stock a dish takes, which gift card paid an
+order. They name your row by its key.
+
+- **A file that carries the key** brings back the rows that were there. If you export a list, clear
+  it and read it in again with its `id` column, everything an add-on knew of each row is still true.
+- **A file without the key** makes new rows, and the database counts their numbers. If such a number
+  was a deleted row's before, what an add-on still kept under it is set aside, so that the new row
+  does not begin with it.
+
+So when you move a list together with an add-on's links to it, keep the key in the file; or bring in
+your rows first, and the links after them.
+
 A column you see masked (personal data your role is not shown) cannot be the
 match column, for the same reason you cannot filter by it.
 

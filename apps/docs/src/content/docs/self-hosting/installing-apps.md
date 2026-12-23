@@ -418,6 +418,13 @@ and no other app uses are dropped, and the dialog lists them. A table the app fo
 shares with another app, is always kept. This cannot be undone, and it needs Super Admin: the
 option is not shown to anyone else.
 
+What an add-on kept about the deleted rows (which stock a dish took, which gift card paid an order)
+stays in the add-on's tables, set aside under the old table's name, and is never taken for a later
+row's. The audit log says how many rows of each table were set aside.
+
+If you deleted the tables by mistake, put the database back from a copy first, and then install the
+app over its tables. Rows and links from the copy belong together again and stay as they are.
+
 ### After an uninstall
 
 - **A reinstall recognises the kept tables.** Installing the same app into the same database
