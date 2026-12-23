@@ -594,6 +594,23 @@ describe('MembershipsTab', () => {
     expect(screen.getByText('The payment service said: “Try again from 2026-12-31.”')).toBeTruthy();
   });
 
+  it.each([
+    [{ refunded: true, amount: '12.00' }, 'Accepted. €12.00 is on its way back, and the member is mailed the decision.'],
+    [{ refunded: false, disputed: '20.00' }, 'Accepted. A refund of €20.00 is owed, and the payment is disputed. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.'],
+  ])('names the sum that was sent, or that waits for the bank: %j', async (answer, said) => {
+    const { user } = renderTab(
+      { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2, requests: 1 })] },
+      {
+        'GET /api/v1/payments/memberships/requests': { status: 200, body: { data: { requests: [REQUEST], mayDecide: true } } },
+        'POST /api/v1/payments/memberships/request': { status: 200, body: { data: { request: { ...REQUEST, state: 'accepted' }, ...answer } } },
+      },
+    );
+    await user.click(await screen.findByTestId('memberships-requests-mset_1'));
+    await user.click(within(await screen.findByTestId('memberships-request-mcq_1')).getByTestId('memberships-request-now-mcq_1'));
+    await user.click(screen.getByTestId('memberships-decide-submit'));
+    expect(await screen.findByText(said)).toBeTruthy();
+  });
+
   it('shows anyone but an owner that a serious reason waits, never the reason or the decision', async () => {
     const { user } = renderTab(
       { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2, requests: 1 })] },

@@ -621,6 +621,39 @@ for (const dialect of TEST_DIALECTS) {
       });
     });
 
+    describe('a dispute beside something else to look at', () => {
+      it('takes a look at the dispute as that alone: what it hides needs its own once the bank has decided', async () => {
+        const attempts = paymentAttemptsRepo(meta());
+        const one = (await attempts.create(attempt({ ...DOCUMENT, rowKey: 'waits' }, { mode: 'live', nonce: 'n-waits' }), T0))!;
+        await attempts.move(one.id, 'open', { providerRef: 'cs_waits' }, T0);
+        await attempts.move(one.id, 'succeeded', { takenAmount: '120.00', takenCurrency: 'EUR', paymentRef: 'pi_waits' }, T0);
+        const others = await attempts.countNeedingLook();
+        await meta().db.updateTable('adminium_payment_attempts').set({ problemCode: 'REFUND_OWED', flaggedAt: T0 + 5 }).where('id', '=', one.id).execute();
+        await attempts.noteDispute(one.id, 'open', T0 + 10);
+        // One payment, one look at a time.
+        expect(await attempts.countNeedingLook()).toBe(others + 1);
+        expect(await attempts.check(one.id, 'usr_1', 'Answered.', T0 + 11)).toBe(true);
+        expect(await attempts.check(one.id, 'usr_1', 'Paid another way.', T0 + 12)).toBe(false);
+        expect(await attempts.byId(one.id)).toMatchObject({ check: null, disputeCheck: { at: T0 + 11, by: 'usr_1', note: 'Answered.' } });
+        expect(await attempts.countNeedingLook()).toBe(others);
+        await attempts.noteDispute(one.id, 'closed', T0 + 20, false, 'won');
+        expect(await attempts.countNeedingLook()).toBe(others + 1);
+        expect(await attempts.check(one.id, 'usr_1', 'Paid another way.', T0 + 21)).toBe(true);
+        expect(await attempts.countNeedingLook()).toBe(others);
+      });
+
+      it('keeps what waits for the bank, and what the bank took', async () => {
+        const attempts = paymentAttemptsRepo(meta());
+        const one = (await attempts.create(attempt({ ...DOCUMENT, rowKey: 'took' }, { mode: 'live', nonce: 'n-took' }), T0))!;
+        const took = { dispute: T0, amount: '12.00', currency: 'EUR', since: T0, until: T0 + 5, closedAt: T0 + 5 };
+        await attempts.setDisputeTook(one.id, took);
+        await attempts.setOwedWaits(one.id, [{ kind: 'payments.auto-refund', payload: { attemptId: one.id }, amount: '12.00' }]);
+        expect(await attempts.byId(one.id)).toMatchObject({ disputeTook: took, owedWaits: [{ kind: 'payments.auto-refund', payload: { attemptId: one.id }, amount: '12.00' }] });
+        await attempts.setOwedWaits(one.id, []);
+        expect((await attempts.byId(one.id))!.owedWaits).toEqual([]);
+      });
+    });
+
     describe('refunds', () => {
       const base = {
         attemptId: 'pat_1',

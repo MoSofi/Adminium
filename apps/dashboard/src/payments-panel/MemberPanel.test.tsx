@@ -316,6 +316,10 @@ describe('the member panel', () => {
   it.each([
     [{ refunded: false, owed: { amount: '24.50', reason: 'Try again from 2026-12-31.' } }, 'The membership has ended. A refund of €24.50 is owed to the member: the payment service did not pay it out.', 'The payment service said: “Try again from 2026-12-31.”'],
     [{ refunded: false, owed: { amount: '24.50', reason: null } }, 'The membership has ended. A refund of €24.50 is owed to the member: the payment service did not pay it out.', null],
+    [{ refunded: false, disputed: '24.50' }, 'The membership has ended. A refund of €24.50 is owed, and the payment is disputed. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.', null],
+    [{ refunded: true, amount: '12.25' }, 'The membership has ended. €12.25 is on its way back.', null],
+    [{ refunded: true, withdrew: true, amount: '49.00' }, 'The member withdrew at the same moment. Their withdrawal gives €49.00 back, and nothing is added.', null],
+    [{ refunded: false, withdrew: true }, 'The member withdrew at the same moment. Their withdrawal decides what goes back.', null],
     [{ refunded: false }, 'The membership has ended. Nothing more was refunded: what was paid was given back already.', null],
   ])('says what became of the refund when it is not on its way: %j', async (data, title, why) => {
     const user = userEvent.setup();

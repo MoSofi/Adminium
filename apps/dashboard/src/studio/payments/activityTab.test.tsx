@@ -253,6 +253,22 @@ describe('ActivityTab', () => {
     expect(textOf(drawer)).toContain('Answer it in the Stripe dashboard');
   });
 
+  it('shows a refund owed beside its dispute: the sum, the day, and not to pay it another way', async () => {
+    const of = (id: string, more: Record<string, unknown>) => row({ id, group: 'disputed', flag: { code: 'disputed', reason: null, message: null, ...more } as never, refund: { refundable: '120.00', refusal: { code: 'DISPUTED', message: 'x' } }, dispute: { state: 'open', at: NOW, closedAt: null } });
+    const decided = row({ id: 'pat_43', flag: { code: 'refund-owed', reason: 'REFUND_OWED', message: 'x', owed: '15.00', waits: true } });
+    stub({ open: [of('pat_40', { owed: '15.00', waits: true, due: Date.UTC(2026, 11, 31, 12) }), of('pat_41', { owed: '16.00', waits: true }), of('pat_42', { owed: '17.00' }), decided], list: [], mayRefund: true });
+    show();
+    const card = await screen.findByTestId('activity-needs-look');
+    await waitFor(() => expect(textOf(screen.getByTestId('activity-needs-look-count'))).toBe('4'));
+    const text = textOf(card);
+    expect(text.match(/Disputed: INV-0042 · €120.00\. Answer it in the Stripe dashboard\./g)).toHaveLength(3);
+    expect(text).toMatch(/Refund owed: €15\.00 by [^.]*31[^.]*\. Do not pay it another way: if the dispute is won, Adminium sends the money by itself\./);
+    expect(text).toContain('Refund owed: €16.00. Do not pay it another way: if the dispute is won, Adminium sends the money by itself.');
+    expect(text).toContain('Refund owed: €17.00. Do not pay it another way while the dispute is open.');
+    expect(text).toContain('The dispute is decided, and Adminium asks the payment service for it by itself.');
+    expect(text).not.toContain('or pay it another way');
+  });
+
   it('dates a dispute by when it opened, and says a lost one went back to the customer', async () => {
     const opened = NOW + 18 * 60_000;
     const stampOf = (at: number) => new Intl.DateTimeFormat('en-US-u-nu-latn', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(at));

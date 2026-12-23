@@ -18,6 +18,7 @@ import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-insta
 import { createPayableSources } from '../src/payments/payables.js';
 import { disputeEvent, requestRefund, settleRefund } from '../src/payments/refunds.js';
 import { runPaymentWatch } from '../src/payments/watch.js';
+import { registerAutoRefundHandler } from '../src/payments/refund-moves.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
 import { attemptFlag } from '../src/routes/payments/activity.js';
 import { refusing } from './gigs.helpers.js';
@@ -765,6 +766,47 @@ describe.each(LEGS)('a buyer withdraws from their purchase — %s', (dialect, av
       await changedByStaff(46, 'purchases');
       expect(await look(46)).toBe('owed');
       expect([await asked(paid), await problem(paid)]).toMatchObject([[], { code: 'REFUND_OWED', amount: '20.00' }]);
+    }, 60_000);
+
+    it.skipIf(!available)('waits while the bank decides a dispute, and is left to a person where the purchase was moved meanwhile', async () => {
+      // The other buyer's purchases: one session withdraws only so often a minute.
+      mia = await g.signIn('noah@example.com');
+      const attempts = paymentAttemptsRepo(h.meta);
+      const dispute = async (paid: string, status: 'open' | 'won') => disputeEvent(gives(), (await attempts.byId(paid))!, { type: status === 'open' ? 'charge.dispute.created' : 'charge.dispute.closed', occurredAt: Date.now() + (status === 'open' ? -1000 : 1000), dispute: { status, amount: '40.00', currency: 'EUR' } } as never);
+      const handlers: Record<string, (payload: unknown, ctx: unknown) => Promise<unknown>> = {};
+      const registry = { registerJobHandler: (kind: string, _schema: unknown, run: never) => void (handlers[kind] = run) } as never;
+      registerWithdrawalHandlers(registry, gives());
+      registerAutoRefundHandler(registry, gives());
+      const run = (kind: string, payload: unknown) => handlers[kind]!(payload, { attempt: 1, maxAttempts: 20 });
+      const after = { withdrawn: { still: '20.00', kind: 'payments.withdraw-refund' }, cancelled: { still: '40.00', kind: 'payments.auto-refund' } } as const;
+      let id = 80;
+      for (const how of ['withdrawn', 'cancelled'] as const) {
+        for (const moved of [false, true]) {
+          id += 1;
+          const paid = await half(id);
+          await h.rows(`update purchases set person_id = 2 where id = ${String(id)}`);
+          await dispute(paid, 'open');
+          if (how === 'withdrawn') {
+            expect((await withdraw(id)).statusCode).toBe(201);
+            await runRefunds(paid, gives());
+          } else {
+            await h.rows(`update purchases set status = 'withdrawn' where id = ${String(id)}`);
+            await run('payments.auto-refund', { attemptId: paid });
+          }
+          expect([await given(paid), await problem(paid)]).toMatchObject([0, { code: 'REFUND_OWED', amount: after[how].still, waits: true }]);
+          if (moved) await h.rows(`update purchases set status = 'paid' where id = ${String(id)}`);
+          await dispute(paid, 'won');
+          const [waits, ...more] = (await attempts.byId(paid))!.owedWaits;
+          expect([waits?.kind, more]).toEqual([after[how].kind, []]);
+          await run(waits!.kind, waits!.payload);
+          const now = (await attempts.byId(paid))!;
+          expect([Number(now.refundCommitted), now.owedWaits]).toEqual([moved ? 0 : Number(after[how].still), []]);
+          if (moved) {
+            expect(now.problem).toMatchObject({ code: 'REFUND_OWED', amount: after[how].still });
+            expect(now.problem!.waits).not.toBe(true);
+          } else expect(now.problem).toBeNull();
+        }
+      }
     }, 60_000);
   });
 
