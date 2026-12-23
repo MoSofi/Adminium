@@ -138,6 +138,8 @@ import {
   placeholderPattern,
   requiredPlaceholderNames,
   showWhenNames,
+  statusLinkNeeded,
+  textNeedsStatusLink,
   codeNamesIn,
   isCodeColumn,
   isTextKind,
@@ -221,7 +223,7 @@ import { leftOut } from './except.js';
 import { staffReplyTo } from './staff-reply-to.js';
 import { CALENDAR_GOOGLE_VARIABLE, CALENDAR_OUTLOOK_VARIABLE, calendarPartFor } from './calendar-part.js';
 import { reviewLinkFor } from './review-link.js';
-import { statusLinkFor, statusLinkKind } from './status-link.js';
+import { statusLinkFor, statusLinkKind, statusLinkShut, statusLinkWithout, wentWithoutLink } from './status-link.js';
 import { invitationOf, invitationPerson, keepSurveyToken, SURVEY_LINK_SKIPS, surveyLinkFor, type SurveyLink } from './survey-link.js';
 import { peopleNames } from '../widget-data/people-names.js';
 import type { SignInLinkMinter } from './sign-in-link.js';
@@ -419,6 +421,8 @@ interface Prepared {
   language?: string;
   /** What a named survey's invitation keeps of the link the email carries: written once the message is claimed. */
   survey?: NonNullable<SurveyLink['keep']>;
+  /** What its row says beside `sent`: it went without its status link, and why. */
+  note?: string;
 }
 
 type AnyUpdateQuery = Parameters<NonNullable<UpdateRecordInput['refine']>>[0];
@@ -1996,13 +2000,15 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     }
     // The status page's link of the row the mail is about (`status-link.ts`); never a column's value of that name.
     delete vars[STATUS_LINK_VARIABLE];
+    let withoutLink: string | null = null;
     const status = statusLinkKind(manifest, kind);
     if (status !== undefined && reads.has(STATUS_LINK_VARIABLE)) {
       const secret = deps.secret ?? emailRuntimeSecret();
       if (secret === null || secret === undefined || secret === '') return { status: 'failed', error: 'Email is not set up on this server' };
       const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now, reach: deps.reach ?? UNREACHED }, { installId: box.row.manifestId, manifest, entry: status, message: row, holders: holder === null ? [] : [holder], rehearsal: rehearser !== null });
       if ('skip' in made) return { status: 'skipped', error: sentence(made.skip) };
-      vars[STATUS_LINK_VARIABLE] = made.link;
+      vars[STATUS_LINK_VARIABLE] = 'link' in made ? made.link : '';
+      if ('without' in made) withoutLink = made.without;
     }
     // A reply goes to the person the row's staff column names, when the producer says so and somebody who signs in is there;
     // else to the house's own address, when its settings name one that is an address; else to its sender's reply-to.
@@ -2029,6 +2035,8 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     // First, the blocks whose own condition is not met leave: nothing below asks for what only they print.
     const shown = withConditionsSettled(withoutUnmetBlocks(template, vars, withheld), vars, withheld);
     const sent = withOverride({ subject: shown.subject, blocks: shown.blocks as readonly Record<string, unknown>[] }, override);
+    // Words that need the status link never go with a hole in its place.
+    if (withoutLink !== null && statusLinkNeeded({ ...sent, preheader: template.preheader, footer: template.footer })) return { status: 'skipped', error: sentence(statusLinkShut(withoutLink)) };
     // The rows each list names (an order's tickets), each row judged the same way: every `{{row.*}}` filled, a code only to its holder.
     const rows: Record<string, Record<string, string>[]> = {};
     // The codes drawn as QR codes (the whole value of an image, a row's image); met in text, a code prints as itself.
@@ -2106,6 +2114,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         ...(calendarPart === undefined ? {} : { calendar: calendarPart }),
       },
       ...(surveyKeep === null ? {} : { survey: surveyKeep }),
+      ...(withoutLink === null ? {} : { note: sentence(statusLinkWithout(withoutLink)) }),
       ...(written === to ? {} : { recordTo: to }),
       ...(lookedUp && typeof language === 'string' && language !== '' && language !== own ? { language } : {}),
     };
@@ -2185,7 +2194,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       cols.sentAt !== undefined &&
       row[cols.sentAt] !== null &&
       row[cols.sentAt] !== undefined &&
-      (cols.error === undefined || row[cols.error] === null || row[cols.error] === undefined || row[cols.error] === '');
+      (cols.error === undefined || row[cols.error] === null || row[cols.error] === undefined || row[cols.error] === '' || wentWithoutLink(row[cols.error]));
     /** While the row is still queued as it was read: same address, same wording. */
     const unchanged = (row: Row) => (query: AnyUpdateQuery) => {
       let still = query.where(sql.ref(cols.status), '=', 'queued');
@@ -2330,7 +2339,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         // The claim: sent, now, only while nobody changed it since it was read.
         const claim: Row = { [cols.status]: 'sent' };
         if (cols.sentAt !== undefined) claim[cols.sentAt] = at;
-        if (cols.error !== undefined) claim[cols.error] = null;
+        if (cols.error !== undefined) claim[cols.error] = ready.note ?? null;
         if (ready.recordTo !== undefined) claim[cols.to] = ready.recordTo;
         if (ready.language !== undefined && cols.language !== undefined) claim[cols.language] = ready.language;
         const claimed = await settle(box, target, pk, claim, unchanged(row));
@@ -2447,7 +2456,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     const claim: Row = { [cols.status]: 'sent', [cols.to]: ready.text.text.to };
     if (cols.sentAt !== undefined) claim[cols.sentAt] = write.at;
     // Held for its sending hours: `sent` keeps it from being queued again, and the line says it has not gone yet.
-    if (cols.error !== undefined) claim[cols.error] = ready.text.opensAt === null ? null : textWaitingSentence(ready.text.opensAt);
+    if (cols.error !== undefined) claim[cols.error] = ready.text.opensAt === null ? (ready.note ?? null) : textWaitingSentence(ready.text.opensAt);
     if (cols.textReason !== undefined) claim[cols.textReason] = ready.text.opensAt === null ? 'queued' : 'waiting';
     if (ready.language !== undefined && cols.language !== undefined) claim[cols.language] = ready.language;
     const claimed = await write.claim(claim);
@@ -2459,7 +2468,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         // The message, stable across re-queues: what stops a second delivery opening while the first is unsettled.
         messageKey: `app-outbox:${box.appKey}:${ctx.outbox.id}:${String(row[key])}`,
         claimKey: String(ctx.now),
-        report: { app: box.appKey, connectionId: box.connectionId, table: ctx.outbox.id, pk: { [key]: row[key] as string | number }, sentAt: ctx.now },
+        report: { app: box.appKey, connectionId: box.connectionId, table: ctx.outbox.id, pk: { [key]: row[key] as string | number }, sentAt: ctx.now, ...(ready.note === undefined ? {} : { note: ready.note }) },
         // What the conversation with this number shows of it: never its words. Named by the install (`shop~b`), whose roles read it.
         about: { app: grantKeyOf({ manifestKey: box.appKey, instanceSlug: await slugOfInstall(box.row.manifestId) }), template: ready.template },
       });
@@ -2501,7 +2510,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       labels?: ((locale: string) => ChoiceLabels) | undefined;
     },
     row: Row,
-  ): Promise<Outcome | { path: Pick<TextSendPath, 'prepare' | 'queue'>; text: Extract<TextPrepared, { action: 'send' }>; template: string; language?: string }> {
+  ): Promise<Outcome | { path: Pick<TextSendPath, 'prepare' | 'queue'>; text: Extract<TextPrepared, { action: 'send' }>; template: string; note?: string; language?: string }> {
     const cols = box.definition.columns;
     const recipient = box.definition.recipient;
     const kind = String(row[cols.kind] ?? '');
@@ -2548,12 +2557,15 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     delete vars[STATUS_LINK_VARIABLE];
     const status = statusLinkKind(manifest, kind);
     let statusLink: string | undefined;
+    let note: string | undefined;
     if (status !== undefined && reads.has(STATUS_LINK_VARIABLE)) {
       const secret = deps.secret ?? emailRuntimeSecret();
       if (secret === null || secret === undefined || secret === '') return { status: 'failed', error: TEXT_NOT_CHECKED };
       const made = await statusLinkFor({ meta: deps.meta, secret, db: ctx.db, view: ctx.view, now: ctx.now, reach: deps.reach ?? UNREACHED }, { installId: box.row.manifestId, manifest, entry: status, message: row, holders: addressed.byColumn !== undefined ? [addressed.byColumn] : addressed.address === null ? [] : (addressed.numberOf ?? []), rehearsal: false });
       if ('skip' in made) return { status: 'skipped', error: sentence(made.skip) };
-      statusLink = made.link;
+      if ('without' in made && textNeedsStatusLink(body)) return { status: 'skipped', error: sentence(statusLinkShut(made.without)) };
+      statusLink = 'link' in made ? made.link : '';
+      if ('without' in made) note = sentence(statusLinkWithout(made.without));
     }
 
     const settings = box.definition.settings;
@@ -2586,7 +2598,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
     });
     if (prepared.action === 'skip') return { status: 'skipped', error: textReasonSentence(prepared.reason) };
     if (prepared.action === 'fail') return { status: 'failed', error: TEXT_NOT_CHECKED };
-    return { path, text: prepared, template: templateKey, ...(typeof language === 'string' && language !== '' && language !== own ? { language } : {}) };
+    return { path, text: prepared, template: templateKey, ...(note === undefined ? {} : { note }), ...(typeof language === 'string' && language !== '' && language !== own ? { language } : {}) };
   }
 
   /**
@@ -2950,7 +2962,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
       // Clears what an earlier report wrote: a provider can move a message from failed to delivered.
       if (cols.error === undefined && reason === undefined) return;
       values[cols.status] = 'sent';
-      if (cols.error !== undefined) values[cols.error] = null;
+      if (cols.error !== undefined) values[cols.error] = report.note ?? null;
       if (reason !== undefined) values[reason] = 'sent';
       from = ['sent', 'failed'];
     } else if (mark.mark === 'unknown') {
@@ -2986,7 +2998,7 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
           still = still.where((eb) =>
             eb.or([
               eb(sql.ref(cols.status), '=', 'failed'),
-              ...(cols.error === undefined ? [] : [eb(sql.ref(cols.error), 'is not', null)]),
+              ...(cols.error === undefined ? [] : report.note === undefined ? [eb(sql.ref(cols.error), 'is not', null)] : [eb(sql.ref(cols.error), 'is', null), eb(sql.ref(cols.error), '<>', report.note as never)]),
               ...(reason === undefined ? [] : [eb(sql.ref(reason), 'is', null), eb(sql.ref(reason), '<>', 'sent' as never)]),
             ]),
           );

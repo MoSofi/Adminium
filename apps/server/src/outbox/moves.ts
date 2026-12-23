@@ -59,6 +59,7 @@ import { permissionSetAllows, resolvePermissionSet } from '../rbac/resolver.js';
 import { isOutboxWrite } from './context.js';
 import type { LiveOutbox } from './producers.js';
 import { addressFor, referenced } from './recipient.js';
+import { wentWithoutLink } from './status-link.js';
 import { producerOf, settingReader } from './timing.js';
 
 /** The moves a person may make: from → to. */
@@ -149,7 +150,7 @@ function historyWaits(box: LiveOutbox, target: WriteTarget, values: Row): void {
   const status = values[cols.status];
   // An empty status takes the column's default, most likely `queued`: judged as queued.
   if (!empty(status) && status !== 'queued') return;
-  const went = cols.sentAt !== undefined && !empty(values[cols.sentAt]) && (cols.error === undefined || empty(values[cols.error]) || values[cols.error] === '');
+  const went = cols.sentAt !== undefined && !empty(values[cols.sentAt]) && (cols.error === undefined || empty(values[cols.error]) || values[cols.error] === '' || wentWithoutLink(values[cols.error]));
   if (went) {
     values[cols.status] = 'sent';
     return;

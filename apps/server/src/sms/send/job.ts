@@ -35,6 +35,7 @@ const reportSchema: z.ZodType<TextSendReport> = z.object({
   table: z.string().min(1).max(200),
   pk: z.record(z.string(), z.union([z.string(), z.number()])),
   sentAt: z.number().int().optional(),
+  note: z.string().max(1000).optional(),
 });
 /** The stored report target; null when there is none or it cannot be read. */
 export function readReportTarget(stored: string | null): TextSendReport | null {

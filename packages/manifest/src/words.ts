@@ -1098,6 +1098,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'statusPages.pay',
   'roles.answersNote',
   'outbox.statusLinks',
+  'outbox.statusLinks.orWithout',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1659,6 +1660,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'statusPages.pay': STATUS_PAGES_FLOOR,
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
+  'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -2431,7 +2433,12 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   list(document['statusPages']).forEach((page, p) => {
     for (const key of ['answers', 'pay'] as const) if (isDoc(page) && page[key] !== undefined) out.push({ word: `statusPages.${key}`, path: `statusPages.${String(p)}.${key}` });
   });
-  if (isDoc(document['outbox']) && document['outbox']['statusLinks'] !== undefined) out.push({ word: 'outbox.statusLinks', path: 'outbox.statusLinks' });
+  if (isDoc(document['outbox']) && document['outbox']['statusLinks'] !== undefined) {
+    out.push({ word: 'outbox.statusLinks', path: 'outbox.statusLinks' });
+    list(document['outbox']['statusLinks']).forEach((entry, i) => {
+      if (isDoc(entry) && entry['orWithout'] !== undefined) out.push({ word: 'outbox.statusLinks.orWithout', path: `outbox.statusLinks.${String(i)}.orWithout` });
+    });
+  }
   return out;
 }
 
