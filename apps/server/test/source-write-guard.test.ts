@@ -85,8 +85,8 @@ const ALLOWED: Record<string, string> = {
     "a forms add-on's answer row, which Adminium alone writes (no role, grant or step of the add-on does): a sign-up confirmed by its mail's link turns `confirmed` only from `pending`, in one guarded statement so two presses confirm once, and the sweep lets a sign-up still waiting after its link's days go (`expired`); no rule or hook watches a table nobody else writes, and the consent log is the record",
   'outbox/survey-link.ts':
     "a named survey's invitation keeps the hash of the token its mail carries and when it stops, written as the system once the message is claimed and only while the invitation is unanswered: Adminium's own record of a link it made, never a person's save",
-  'retention/record-classes.ts':
-    "the nightly sweep carries out a record class the app declares and the owner can change: a row past its period has its named columns emptied, by key, as the system, one row at a time and never a held row; no person's save is involved, so there is no write to judge",
+  'retention/class-pass.ts':
+    "the nightly sweep carries out a record class the app declares and the owner can change: a row past its period has its named columns emptied, by key, as the system, in short transactions and never a held row; no person's save is involved, so there is no write to judge",
   'retention/let-go.ts':
     "the nightly sweep's deletes of a record class's rows past their period, by key, as the system, in short transactions and never a held row, with the links that may be empty let go in the same one, as a foreign key's ON DELETE SET NULL would: no person's save is involved, so there is no write to judge, and an emptied link is nobody's change to tell",
   'privacy/form-answers.ts':
