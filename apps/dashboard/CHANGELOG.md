@@ -1,5 +1,21 @@
 # @adminium/dashboard
 
+## 0.4.12
+
+### Patch Changes
+
+- a2da0a5: A server can be run as a public demo (`ADMINIUM_DEMO_MODE=on`): whoever signs in gets a copy of the prepared database of their own, which is deleted within a day. The setup is locked and records can be changed; no email, text or webhook leaves the server, and what it would have sent is shown in an Outbox. Needs PostgreSQL.
+- Updated dependencies [a2da0a5]
+  - @adminium/i18n@0.4.12
+  - @adminium/charts@0.4.12
+  - @adminium/widgets@0.4.12
+  - @adminium/engine@0.4.12
+  - @adminium/add-on-contracts@0.4.12
+  - @adminium/legal-kit@0.4.12
+  - @adminium/site@0.4.12
+  - @adminium/tokens@0.4.12
+  - @adminium/ui@0.4.12
+
 ## 0.4.11
 
 ### Patch Changes
