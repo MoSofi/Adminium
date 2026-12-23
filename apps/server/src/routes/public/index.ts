@@ -6233,7 +6233,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * set up, and a public address to point it at. Asked the same way for
      * every request, before anything about an address; `null` has answered.
      */
-    const linkReady = async (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey }): Promise<boolean> => {
+    const linkReady = async (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey; session: PublicSessionContext | null }): Promise<boolean> => {
       const identity = linkIdentityOf(ok.key.scope);
       // A sign-in link is opened by a web page with the page's own key: a phone app signs people in with a code.
       if (identity === null || isPhoneAppKey(ok.key.kind)) {

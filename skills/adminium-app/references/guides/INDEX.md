@@ -33,7 +33,7 @@
 | `references/guides/sample-data--rows-for-an-add-on-the-app-names.md` | Rows for an add-on the app names | 6385 |
 | `references/guides/sample-data--sample-people.md` | Sample people | 1893 |
 | `references/guides/sample-data--while-it-is-loaded.md` | While it is loaded | 664 |
-| `references/guides/sample-data--removing-it.md` | Removing it | 4183 |
+| `references/guides/sample-data--removing-it.md` | Removing it | 4557 |
 | `references/guides/sample-data--on-uninstall.md` | On uninstall | 453 |
 | `references/guides/roles-and-staff-access--overview.md` | App roles and staff access | 346 |
 | `references/guides/roles-and-staff-access--who-may-open-an-app-s-staff-screens.md` | Who may open an app's staff screens | 848 |

@@ -213577,6 +213577,25 @@
                         "additionalProperties": false
                       }
                     },
+                    "tried": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ref": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "title"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "total": {
                       "type": "number"
                     },
@@ -213588,6 +213607,7 @@
                     "tables",
                     "kept",
                     "changed",
+                    "tried",
                     "total",
                     "moving"
                   ],
@@ -230061,6 +230081,25 @@
                         "additionalProperties": false
                       }
                     },
+                    "tried": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ref": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ref",
+                          "title"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "total": {
                       "type": "number"
                     },
@@ -230072,6 +230111,7 @@
                     "tables",
                     "kept",
                     "changed",
+                    "tried",
                     "total",
                     "moving"
                   ],

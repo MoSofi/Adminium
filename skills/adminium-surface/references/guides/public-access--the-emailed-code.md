@@ -36,7 +36,7 @@ curl -X POST https://admin.example.com/api/v1/public/claim/verify \
 | `PUBLIC_CODE_LOCKED` | 429 | The session's last code died of wrong tries; it waits 15 minutes. `params.retryAfter`. |
 | `PUBLIC_CLAIM_LOCKED` | 403 | Too many wrong tries for this person today. |
 | `PUBLIC_CLAIM_NO_EMAIL` | 409 | The person has no address on file. The page says to ring. |
-| `PUBLIC_CODE_UNAVAILABLE` | 503 | Email cannot be sent from this server. No code is left open. |
+| `PUBLIC_CODE_UNAVAILABLE` | 503 | Email cannot be sent from this server, or a sign-in link would lead nowhere. No code is left open. |
 
 **Limits per person.** The person is their row, whichever page, key or session asks. Each person
 gets at most 3 codes in 15 minutes and 10 a day. Past that the answer looks the same but nothing
