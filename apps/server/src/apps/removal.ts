@@ -97,6 +97,8 @@ export interface RemovalDeps {
   dropEndpointGrants?: ((connectionId: string, endpointIds: readonly string[]) => Promise<unknown>) | undefined;
   /** Tables about to be deleted: their shipping labels let go of them, as a reinstall restarts their ids. */
   retireShippingTables?: ((connectionId: string, tableNames: readonly string[]) => Promise<unknown>) | undefined;
+  /** Tables just dropped, by their stored names: the receipts add-ons keep of their rows are set aside, for the same reason (`ledgers/old-receipts.ts`). */
+  setReceiptsAside?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;
 }
 
 /** Whether an uninstall also deletes the tables it may, and who asks. */
@@ -317,6 +319,7 @@ export function createRemovals(deps: RemovalDeps) {
   async function letGo(record: AppTableRecord, as: 'released' | 'dropped'): Promise<void> {
     await removeManifestRules(deps.meta, [record], record.connectionId);
     await tables.setState(record.id, as);
+    if (as === 'dropped') await deps.setReceiptsAside?.(record.connectionId, [`${record.appKey}:${record.ref}`]);
   }
 
   /** The real table ids a drop names, in the database as it is read. */
@@ -548,6 +551,8 @@ export function createRemovals(deps: RemovalDeps) {
         await tables.setState(entry.record.id, 'dropped');
         dropped.push(realTableOf(entry.record));
       }
+      // After the drop: an app whose tables stood after all would hand over every row again.
+      await deps.setReceiptsAside?.(list.connectionId, doomed.map((entry) => `${entry.record.appKey}:${entry.record.ref}`));
     }
     const kept = list.tables.filter((entry) => !dropped.includes(realTableOf(entry.record)));
     for (const entry of kept) await tables.setState(entry.record.id, 'released');

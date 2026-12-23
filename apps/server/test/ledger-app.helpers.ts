@@ -24,7 +24,7 @@ export interface LedgerApp {
   app: AdminiumServer;
   /** A table by the name the database gives it, as the data routes name it. */
   t: (name: string) => string;
-  send: (who: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: unknown) => Promise<Reply>;
+  send: (who: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: unknown, headers?: Record<string, string>) => Promise<Reply>;
   make: (who: string, table: string, values: Doc, more?: Doc) => Promise<Reply>;
   change: (who: string, table: string, id: unknown, values: Doc) => Promise<Reply>;
   remove: (who: string, table: string, id: unknown) => Promise<Reply>;
@@ -107,7 +107,7 @@ export async function ledgerApp(dialect: Dialect, manifest: Doc, opts: LedgerApp
     if (found === undefined) throw new Error(`no table ${name}`);
     return found.id;
   };
-  const send: LedgerApp['send'] = (who, method, url, payload) => served.composed.app.inject({ method, url, headers: { cookie: cookies[who]! }, ...(payload === undefined ? {} : { payload: payload as never }) });
+  const send: LedgerApp['send'] = (who, method, url, payload, headers = {}) => served.composed.app.inject({ method, url, headers: { cookie: cookies[who]!, ...headers }, ...(payload === undefined ? {} : { payload: payload as never }) });
   const at = (table: string) => `/api/v1/data/${h.connectionId}/${t(table)}`;
   return {
     h,

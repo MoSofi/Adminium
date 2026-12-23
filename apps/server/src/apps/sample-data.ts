@@ -105,6 +105,7 @@ import type { ConnectionManager, DataHandle, SourceDatabase } from '../connectio
 import { SnapshotView, type ResolvedTable } from '../crud/identifiers.js';
 import { settingsRow } from '../crud/settings-row.js';
 import { literalDefault, tableRulesFor } from '../crud/column-rules.js';
+import { postingScope } from '../crud/ledger-points.js';
 import { countersPastTheTable, isUniqueViolation, ruleDecidedColumns } from '../crud/decided-columns.js';
 import { RECEIPT_LINK } from '../crud/ledger-write.js';
 import { labelColumnFor } from '../crud/labels.js';
@@ -125,6 +126,7 @@ import { slotDays } from '../crud/capacity/placement.js';
 import { slotKey as countKey } from '../crud/capacity/count.js';
 import { tallyFor } from '../crud/capacity/judge.js';
 import { rulesFor } from '../crud/capacity/rules.js';
+import { setAsideForNew } from '../ledgers/old-receipts.js';
 import { storedTableRef, tableRefIndex } from './table-ref.js';
 
 export interface SampleDataDeps {
@@ -1680,6 +1682,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
       if (moves.length > 0 && deps.writes === undefined) {
         throw new ValidationFailedError(`The sample rows of "${app.key}" for "${pass.section ?? ''}" ask for moves, which this instance cannot make.`, { reason: 'SAMPLE_MOVES_UNAVAILABLE' });
       }
+      /** Whether the file has brought receipts of its own by now. */
+      let ownReceipts = false;
       const wrote: { ref: string; label: string | null; table: ResolvedTable; key: Row; seq: number }[] = [];
       const quizKeysFile = pass.section === undefined || app.manifest.kind !== 'app' ? undefined : app.manifest.sampleData?.addOns?.[pass.section]?.quizKeys;
       /** Every row this add wrote, for whoever is told of them once they are in (`onRowsAdded`). */
@@ -2137,6 +2141,12 @@ export function createSampleDataService(deps: SampleDataDeps) {
               throw error;
             }
             const key = Object.fromEntries(resolved.primaryKey.map((column) => [column, stored[column]]));
+            // Receipts of a row gone since, under the number this one got, are not the sample's: listed as its own, they would go with it. (Once the file's own receipts are in, one that names this row may be its.)
+            if (isReceipts(resolved)) ownReceipts = true;
+            const posts = postingScope(tableRulesFor(target));
+            if (posts !== null && !ownReceipts) {
+              await setAsideForNew(db, handle.dialect, view, { ref: storedTableRef(refIndex, resolved.id), keys: [resolved.primaryKey.map((column) => String(stored[column])).join('/')], lines: posts.asLine.length > 0 });
+            }
             if (label !== null) {
               labels.set(label, resolved.primaryKey.length === 1 ? stored[resolved.primaryKey[0]!] : key);
             }

@@ -262,6 +262,8 @@ export interface AppRoutesDeps {
   schemaTarget?: AppSchemaTarget | undefined;
   /** Tables an uninstall is about to delete: their shipping labels let go of them. */
   retireShippingTables?: ((connectionId: string, tableNames: readonly string[]) => Promise<unknown>) | undefined;
+  /** Dropped tables, by their stored names: the receipts of their rows are set aside (`ledgers/old-receipts.ts`). */
+  setReceiptsAside?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;
   /**
    * The consent log and the do-not-email list, for what an update carries
    * over once (`people-carry.ts`). Absent, an update with a carry says so in
@@ -832,6 +834,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     credentialCrypto: deps.credentialCrypto,
     schemaTarget: deps.schemaTarget,
     retireShippingTables: deps.retireShippingTables,
+    setReceiptsAside: deps.setReceiptsAside,
     invalidateKey: (keyId) => deps.publicAccess?.invalidateKey?.(keyId),
     names: () => installedAppNames(),
     dropEndpointGrants: async (connectionId, endpointIds) => deps.publicAccess?.service.dropEndpointGrants({ connectionId, endpointIds }),

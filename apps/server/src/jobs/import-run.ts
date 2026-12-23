@@ -37,6 +37,7 @@ import type { ConnectionManager, SourceDatabase } from '../connections/manager.j
 import { tableRulesFor } from '../crud/column-rules.js';
 import type { Row } from '../crud/mask.js';
 import { pkLabel } from '../crud/records.js';
+import { postingScope } from '../crud/ledger-points.js';
 import { rowRefinement } from '../crud/row-limit.js';
 import {
   HookFailedError,
@@ -166,6 +167,8 @@ async function runImport(
    * back with its key, and nothing is told of a line that was not written.
    */
   const heard = deps.outbox !== undefined && (await deps.outbox.hearsCreates(row.connectionId, table.id));
+  /** SQLite hands out the number of a deleted row again: a new line of a table that posts is read back too, so an old receipt under its key is set aside. */
+  const reused = dialect === 'sqlite' && postingScope(tableRulesFor(writeTarget)) !== null;
   const told = async (stored: Row | undefined): Promise<void> => {
     if (!heard || stored === undefined || deps.outbox === undefined) return;
     const pk = Object.fromEntries(table.primaryKey.map((column) => [column, stored[column]]));
@@ -215,7 +218,7 @@ async function runImport(
     const chunk = asked.filter((item) => !unnamed.has(item));
 
     // A row made from a template takes the template's rows in its own write: such a table's lines are written one at a time.
-    if (!judge.fast || fromTemplateOf(table) !== undefined || heard) {
+    if (!judge.fast || fromTemplateOf(table) !== undefined || heard || reused) {
       for (const item of chunk) await writeOne(item);
     } else {
       // THE FAST PATH: no hook wants this write and nothing limits its requester, so the chunk is checked together and goes into one INSERT.
@@ -317,16 +320,20 @@ async function runImport(
         return;
       }
       if (hooked.create) {
+        const began = Date.now();
         const stored = await insertRow(db, dialect, table, await writes.followed(writeTarget, db as Kysely<SourceDatabase>, verdict.values));
         inserted += 1;
+        await writes.startsNew(writeTarget, [stored], began);
         await writes.afterEach('create', writeTarget, context, [{ record: stored, before: null }]);
         await told(stored);
         return;
       }
       const current = await writes.followed(writeTarget, db as Kysely<SourceDatabase>, verdict.values);
       // Read back with its key where an outbox is told of it; written as before otherwise.
-      const stored = heard ? await insertRow(db, dialect, table, current) : (await insertRows(db, dialect, table, [current]), undefined);
+      const began = Date.now();
+      const stored = heard || reused ? await insertRow(db, dialect, table, current) : (await insertRows(db, dialect, table, [current]), undefined);
       inserted += 1;
+      if (stored !== undefined) await writes.startsNew(writeTarget, [stored], began);
       await writes.settle('create', writeTarget, [{ record: stored ?? current, before: null }]);
       await told(stored);
     } catch (error) {

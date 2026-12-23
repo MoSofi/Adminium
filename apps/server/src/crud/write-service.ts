@@ -81,6 +81,7 @@ import type { SampleWrite } from '../apps/sample-ledger.js';
 import { createLedgerWriter, type PostedOutcome, type TreeRowIn, type UsesFor } from './ledger-write.js';
 import type { CustomerKeyOf } from '../public-api/customer-key.js';
 import { couldBeKey, inertLinkWritten, softLinkIssues } from './soft-links.js';
+import { setAsideForNew } from '../ledgers/old-receipts.js';
 import type { LedgerRuntime } from '../ledgers/registry.js';
 import type { FastifyRequest } from 'fastify';
 import { sql, type DeleteQueryBuilder, type DeleteResult, type Kysely, type UpdateQueryBuilder, type UpdateResult } from 'kysely';
@@ -1979,6 +1980,13 @@ export interface RecordWriteService {
    */
   followed<V extends Row>(target: WriteTarget, db: Db, values: V): Promise<V>;
   /**
+   * Rows a path has just inserted itself, before anything else is done with
+   * them: old receipts under their keys are set aside. Every path that makes
+   * new rows without {@link create} calls it; one that puts a row back does
+   * not. `before`: when the insert began, for rows already committed.
+   */
+  startsNew(target: WriteTarget, rows: readonly Row[], before?: number): Promise<void>;
+  /**
    * One transaction for rows prepared by {@link beforeEach} or {@link check},
    * holding the lock of every series without gaps they take a number in until
    * it commits. A multi-row path opens its transaction here: on MySQL a named
@@ -3744,6 +3752,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     for (let attempt = 0; ; attempt += 1) {
       try {
         const row = await underSavepoint(target, () => insertRow(target.db, target.dialect, target.table, current));
+        await startsNew(target, [row]);
         return { row, values: current };
       } catch (error) {
         if (codes.length > 0 && attempt < CODE_RETRIES && isUniqueViolation(error)) {
@@ -3754,6 +3763,19 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         throw error;
       }
     }
+  }
+
+  /**
+   * A row just made has no receipt: one that names its key was written for a
+   * row gone since, and would say its phases are done already
+   * (`ledgers/old-receipts.ts`).
+   */
+  async function startsNew(target: WriteTarget, rows: readonly Row[], before?: number): Promise<void> {
+    const { ledgers } = opts;
+    const scope = postingScope(rulesOf(target));
+    if (ledgers === undefined || scope === null || target.view?.model === undefined) return;
+    const keys = rows.map((row) => target.table.primaryKey.map((column) => String(row[column])).join('/'));
+    await setAsideForNew(target.db, target.dialect, target.view, { ref: ledgers.refOf(target.view.connectionId, target.table.id), keys, lines: scope.asLine.length > 0 }, before);
   }
 
   /** A guard's refusal travels the caller's own `mapError`, like a check's. */
@@ -6556,6 +6578,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     },
 
     settle,
+
+    startsNew,
 
     async followed(target, db, values) {
       const rules = rulesOf(target);

@@ -1379,7 +1379,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         }
         const written = await (async () => {
           try {
-            return await insertRow(db, ctx.dialect, child.child, prepared.values);
+            const made = await insertRow(db, ctx.dialect, child.child, prepared.values);
+            await writes.startsNew({ ...target, db }, [made]);
+            return made;
           } catch (error) {
             return mapDbError(error, child.child);
           }
@@ -3838,6 +3840,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               try {
                 // A copy that follows its parent, read again from the parent as held.
                 made = await insertRow(tdb, ctx.dialect, ctx.table, await writes.followed({ ...ctx.target, db: tdb }, tdb, row.values));
+                await writes.startsNew({ ...ctx.target, db: tdb }, [made]);
               } catch (error) {
                 return mapDbError(error, ctx.table);
               }
@@ -4035,7 +4038,9 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           const tdb = trx as unknown as Kysely<SourceDatabase>;
           const row = await (async () => {
             try {
-              return await insertRow(tdb, ctx.dialect, ctx.table, prepared.values);
+              const made = await insertRow(tdb, ctx.dialect, ctx.table, prepared.values);
+              await writes.startsNew({ ...ctx.target, db: tdb }, [made]);
+              return made;
             } catch (error) {
               return mapDbError(error, ctx.table);
             }

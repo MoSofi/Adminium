@@ -103,6 +103,21 @@ describe.each(LEGS)('sample rows and a ledger\'s receipts — %s', (dialect, ava
     expect(await count('requests')).toBe(1);
   });
 
+  it.runIf(available)('an old receipt under a number a sample row gets is not the sample\'s: it is set aside, and keeps no sample row', async () => {
+    const { service, owner } = await installed();
+    await remove(service, owner);
+    // Of a row somebody had and deleted: SQLite gives its number out again.
+    const next = dialect === 'sqlite' ? '1' : '3';
+    await h!.rows(
+      `INSERT INTO ledger_kit_postings (source_table, source_row, source_line, line_table, ledger, action, posting, phase, round, state, ${q('rows')}, add_on_version, origin, ${q('by')}, at) VALUES ('ledger-kit:requests', '${next}', '', '', 'units', 'use', 'request', 'post', 1, 'planned', 0, '1.0.0', 'staff', 'usr_1', '2026-02-02 10:00:00')`,
+    );
+    await service.add(owner, { locale: 'en-US', userId: h!.owner.id, userLabel: 'owner@test' });
+    expect((await h!.rows('SELECT id FROM ledger_kit_requests ORDER BY id'))[0]).toEqual({ id: Number(next) });
+    expect(await h!.rows('SELECT source_table, source_row FROM ledger_kit_postings')).toEqual([{ source_table: 'ledger-kit:requests~1', source_row: next }]);
+    expect(await remove(service, owner)).toMatchObject({ removed: 4, kept: 0 });
+    expect(await count('postings')).toBe(1);
+  });
+
   it.runIf(available)('a bundle\'s own receipts go with it: a receipt that is a sample row keeps nothing', async () => {
     const { service, owner } = await installed(true);
     expect(await count('postings')).toBe(1);

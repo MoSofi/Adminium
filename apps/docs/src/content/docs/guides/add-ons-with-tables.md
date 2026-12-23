@@ -256,6 +256,12 @@ text (`now`, `today`, `zone`). It answers the rows to insert or update, any refu
   refused `add-on-unavailable` until that version is released. On a developer's own server,
   `ADMINIUM_ADD_ON_DEV_TRUST` names the add-ons whose code runs as it is.
 
+**A receipt belongs to one row, not to its number.** When an app is removed with its tables, or a new
+row gets the number of one that is gone, the old receipts are set aside: the table they name gets
+`~` and the receipt's id behind it (`shop:orders~812`), so they are never taken for the new row's.
+They are not deleted, and your rows still point at them by `receipt_id`. A table of your own that
+keeps a row's `source_table` and `source_row` is yours to look after: Adminium does not change it.
+
 The contracts package ships a conformance suite, `postingRowsConformance`, that an add-on's own
 tests run over its case table: every answer inside `writes`, a give-back that nets to zero, two
 calls that agree.
