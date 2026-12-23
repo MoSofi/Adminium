@@ -1634,5 +1634,15 @@ export default {
   "recordClass": {
     "countedTitle": "{name}: rows will be deleted from {day}",
     "countedBody": "{count, plural, one {# row is} other {# rows are}} about people who have nothing left, as far as your data says. From {day} they are deleted for good, with no copy. If that is wrong, bring in what is missing or keep them longer under Record keeping before then."
+  },
+  "linkAway": {
+    "mail": {
+      "title": "Nobody can sign in to {app}",
+      "body": "Somebody asked for a sign-in link, and Adminium has no mail service to send it with. Set one up in Settings, under Email."
+    },
+    "address": {
+      "title": "Nobody can sign in to {app}",
+      "body": "Somebody asked for a sign-in link, and {app} has no public address it could open. Set the public address in Settings, or give the app a domain of its own."
+    }
   }
 } as const;

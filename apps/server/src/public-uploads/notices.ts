@@ -38,7 +38,7 @@ const HOUR_MS = 3_600_000;
 const claimSchema = z.object({ at: z.number() }).strict();
 
 /** Every active Super Admin: the owner of the install. */
-async function owners(meta: MetaDb): Promise<string[]> {
+export async function owners(meta: MetaDb): Promise<string[]> {
   const superAdmin = await rolesRepo(meta).findBySlug('super-admin');
   if (superAdmin === null) return [];
   const out: string[] = [];

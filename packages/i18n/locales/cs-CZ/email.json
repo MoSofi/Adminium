@@ -1624,5 +1624,15 @@
   "recordClass": {
     "countedTitle": "{name}: od {day} se budou mazat řádky",
     "countedBody": "{count, plural, one {# řádek se týká} few {# řádky se týkají} many {# řádku se týká} other {# řádků se týká}} lidí, kteří podle vašich dat už nic nemají. Od {day} se smažou natrvalo, bez kopie. Pokud to není správně, doplňte do té doby, co chybí, nebo nastavte delší dobu v části „Vedení záznamů“."
+  },
+  "linkAway": {
+    "mail": {
+      "title": "Do aplikace {app} se nikdo nemůže přihlásit",
+      "body": "Někdo požádal o přihlašovací odkaz a Adminium nemá e-mailovou službu, kterou by ho odeslalo. Nastavte ji v Nastavení v části E-mail."
+    },
+    "address": {
+      "title": "Do aplikace {app} se nikdo nemůže přihlásit",
+      "body": "Někdo požádal o přihlašovací odkaz a aplikace {app} nemá veřejnou adresu, kterou by mohl otevřít. Zadejte veřejnou adresu v Nastavení, nebo dejte aplikaci vlastní doménu."
+    }
   }
 }

@@ -1624,5 +1624,15 @@
   "recordClass": {
     "countedTitle": "{name} : des lignes seront supprimées à partir du {day}",
     "countedBody": "{count, plural, one {# ligne concerne} other {# lignes concernent}} des personnes qui n’ont plus rien en cours, d’après vos données. À partir du {day}, elles sont supprimées définitivement, sans copie. Si c’est une erreur, ajoutez avant ce jour ce qui manque ou allongez la durée dans « Conservation des données »."
+  },
+  "linkAway": {
+    "mail": {
+      "title": "Personne ne peut se connecter à {app}",
+      "body": "Quelqu’un a demandé un lien de connexion, et Adminium n’a aucun service d’e-mail pour l’envoyer. Configurez-en un dans les paramètres, sous E-mail."
+    },
+    "address": {
+      "title": "Personne ne peut se connecter à {app}",
+      "body": "Quelqu’un a demandé un lien de connexion, et {app} n’a aucune adresse publique qu’il pourrait ouvrir. Définissez l’adresse publique dans les paramètres, ou donnez à l’application son propre domaine."
+    }
   }
 }

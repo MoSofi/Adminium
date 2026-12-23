@@ -1634,5 +1634,15 @@ export default {
   "recordClass": {
     "countedTitle": "{name}: Ab {day} werden Zeilen gelöscht",
     "countedBody": "{count, plural, one {# Zeile betrifft} other {# Zeilen betreffen}} Personen, für die laut Ihren Daten nichts mehr läuft. Ab {day} werden sie endgültig gelöscht, ohne Kopie. Wenn das nicht stimmt, tragen Sie vorher nach, was fehlt, oder stellen Sie unter „Aufbewahrung“ eine längere Frist ein."
+  },
+  "linkAway": {
+    "mail": {
+      "title": "Niemand kann sich bei {app} anmelden",
+      "body": "Jemand hat einen Anmeldelink angefordert, und Adminium hat keinen E-Mail-Dienst, um ihn zu senden. Richten Sie einen in den Einstellungen unter E-Mail ein."
+    },
+    "address": {
+      "title": "Niemand kann sich bei {app} anmelden",
+      "body": "Jemand hat einen Anmeldelink angefordert, und {app} hat keine öffentliche Adresse, die er öffnen könnte. Legen Sie die öffentliche Adresse in den Einstellungen fest oder geben Sie der App eine eigene Domain."
+    }
   }
 } as const;

@@ -1624,5 +1624,15 @@
   "recordClass": {
     "countedTitle": "{name}: rækker slettes fra {day}",
     "countedBody": "{count, plural, one {# række handler} other {# rækker handler}} om personer, der ifølge dine data ikke har noget tilbage. Fra {day} slettes de for altid, uden kopi. Hvis det er forkert, så tilføj det, der mangler, eller gem dem længere under ”Registrering” inden da."
+  },
+  "linkAway": {
+    "mail": {
+      "title": "Ingen kan logge ind på {app}",
+      "body": "Nogen bad om et login-link, og Adminium har ingen mailtjeneste at sende det med. Opsæt en i Indstillinger under E-mail."
+    },
+    "address": {
+      "title": "Ingen kan logge ind på {app}",
+      "body": "Nogen bad om et login-link, og {app} har ingen offentlig adresse, det kan åbne. Angiv den offentlige adresse i Indstillinger, eller giv appen sit eget domæne."
+    }
   }
 }

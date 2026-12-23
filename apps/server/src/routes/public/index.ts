@@ -204,6 +204,7 @@ import {
   type SignInLinkDeps,
   type SignInLinkJob,
 } from '../../public-api/sign-in-link.js';
+import { tellLinkAway } from '../../public-api/link-away-notice.js';
 import { gatedOnTheWay, gatesNamedBy, opensWithoutSession, parentOf, readerFor, referencesAllowed, visibilityOf, visibleCondition, type HoldsOf, type Visibility } from '../../public-api/visible-with.js';
 import {
   CLAIM_SESSION_TTL_MS,
@@ -6232,20 +6233,31 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * set up, and a public address to point it at. Asked the same way for
      * every request, before anything about an address; `null` has answered.
      */
-    const linkReady = async (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey }): Promise<{ identity: LinkIdentity; base: string | null } | null> => {
+    const linkReady = async (request: FastifyRequest, reply: FastifyReply, ok: { key: ResolvedKey }): Promise<boolean> => {
       const identity = linkIdentityOf(ok.key.scope);
       // A sign-in link is opened by a web page with the page's own key: a phone app signs people in with a code.
       if (identity === null || isPhoneAppKey(ok.key.kind)) {
         fail(reply, 403, 'PUBLIC_CLAIM_UNAVAILABLE', identity === null ? 'This key does not support claims.' : 'A sign-in link opens in a web page. A phone app signs people in with a code.');
-        return null;
+        return false;
       }
-      if (!(await isEmailConfigured(meta, null))) {
-        fail(reply, 503, 'PUBLIC_CODE_UNAVAILABLE', 'A sign-in link cannot be sent right now. Get in touch instead.');
-        return null;
-      }
-      // The key's own install: a later install's link opens its own guest side, not the bare install's; of this request's surface.
-      const base = await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, ok.key, requestSurfaces.get(request)?.id);
-      return { identity, base };
+      /*
+       * What the installation lacks is asked before the address typed is
+       * looked at, and answered alike for all of them: it says nothing of
+       * whose it is, and nobody waits for a mail that cannot come. The key's
+       * own install: a later install's link opens its own guest side, not the
+       * bare install's; of this request's surface.
+       */
+      const lacks = !(await isEmailConfigured(meta, null))
+        ? 'mail'
+        : (await guestBaseOfKey({ meta, hostFor: hostForOf(app) }, ok.key, requestSurfaces.get(request)?.id)) === null
+          ? 'address'
+          : null;
+      if (lacks === null) return true;
+      request.log.warn({ keyId: ok.key.keyId, app: ok.key.managedBy }, lacks === 'mail' ? 'sign-in link not sent: no mail service is set up' : 'sign-in link not sent: the app has no public address (map a customer domain or set the public origin)');
+      if (lacks === 'address') await auditWrite(request, ok, 'public.claim.link.no-address', { ref: identity.ref });
+      await tellLinkAway({ meta, hub: app.hasDecorator('realtime') ? app.realtime : undefined }, lacks, (await senderOf(ok.key)).appName, Date.now());
+      fail(reply, 503, 'PUBLIC_CODE_UNAVAILABLE', 'A sign-in link cannot be sent right now. Get in touch instead.');
+      return false;
     };
 
     /** The language a link's email is written in: the one asked for, else the browser's, else the server's. */
@@ -6499,18 +6511,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       async (request, reply) => {
         const ok = await gate(request, reply, 'public-link', { proof: 'claim' });
         if (ok === null) return reply;
-        const ready = await linkReady(request, reply, ok);
-        if (ready === null) return reply;
+        if (!(await linkReady(request, reply, ok))) return reply;
         const address = request.body.email;
         // The shape of an address only: nothing about whose it is.
         if (!plausibleAddress(address)) return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That address cannot be used.');
         const answer = { data: { sentTo: maskAddress(address) } };
-        if (ready.base === null) {
-          // Nowhere to point a link: nothing is sent, and the desk is told why.
-          request.log.warn({ keyId: ok.key.keyId, app: ok.key.managedBy }, 'sign-in link not sent: the app has no public address (map a customer domain or set the public origin)');
-          await auditWrite(request, ok, 'public.claim.link.no-address', { ref: ready.identity.ref });
-          return reply.code(202).send(answer);
-        }
         await queueLinkWork(startPayload(addressCrypto, ok.key.keyId, address, await linkLocale(request, request.body.lang), surfaceOfRequest(request)));
         return reply.code(202).send(answer);
       },
@@ -6529,15 +6534,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // "Email me a new link": a link asked for like any other, to that link's own address only.
         const ok = await gate(request, reply, 'public-link', { proof: 'claim' });
         if (ok === null) return reply;
-        const ready = await linkReady(request, reply, ok);
-        if (ready === null) return reply;
-        if (ready.base !== null) {
-          await queueLinkWork({ mode: 'resend', keyId: ok.key.keyId, tokenHash: hashLinkToken(request.body.token), locale: await linkLocale(request, undefined) });
-        } else {
-          // Nowhere to point a link: nothing is sent, the same answer is given, and the desk is told why, as for a first link.
-          request.log.warn({ keyId: ok.key.keyId, app: ok.key.managedBy }, 'sign-in link not sent: the app has no public address (map a customer domain or set the public origin)');
-          await auditWrite(request, ok, 'public.claim.link.no-address', { ref: ready.identity.ref });
-        }
+        if (!(await linkReady(request, reply, ok))) return reply;
+        await queueLinkWork({ mode: 'resend', keyId: ok.key.keyId, tokenHash: hashLinkToken(request.body.token), locale: await linkLocale(request, undefined) });
         return reply.code(202).send({ data: {} });
       },
     );
@@ -9264,11 +9262,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
          * another browser of theirs may have been writing all along, and what
          * it wrote since the choice read their rows is chosen about too.
          */
+        await sessions.endBySubject(person.subject, 'forgotten', now);
+        await letGo(left);
         // The files alone: the calendars and the log hear of these rows below.
         const filed = rowsWithFiles([own, ...blanked]);
         await letGoOf({ ...letGone, calendars: undefined }, ok.key.connectionId, filed, await filesOf(meta, ok.key.connectionId, filed));
-        await sessions.endBySubject(person.subject, 'forgotten', now);
-        await letGo(left);
         for (let tries = 1; chosen !== null; tries += 1) {
           try {
             await chosen.after(found.db, letGo, coming);
@@ -9277,9 +9275,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             if (lostRace(error) && tries < 3) continue;
             request.log.warn({ err: error }, 'what a forgotten person wrote during the delete could not be changed');
             break;
-        const blankedRows = blanked.map((one) => ({ connectionId: ok.key.connectionId, table: one.table.id, key: one.key }));
           }
         }
+        const blankedRows = blanked.map((one) => ({ connectionId: ok.key.connectionId, table: one.table.id, key: one.key }));
         // Those rows were written without an announcement, now committed: what they put in staff calendars is written again, nameless.
         if (blanked.length > 0) {
           await deps.calendars?.onErased({ address: '', rows: blankedRows }).catch((error: unknown) => {
