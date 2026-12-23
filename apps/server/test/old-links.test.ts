@@ -221,7 +221,7 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
 
   it.skipIf(!available)('a file with a number on some of its lines: only a line the database counted begins without', async () => {
     await start();
-    const next = dialect === 'sqlite' ? 6 : 1;
+    const next = dialect === 'postgres' ? 1 : 6;
     await link(5);
     await link(next);
     await bring(`id,account,qty,stage\n5,${String(account)},1,wanted\n,${String(account)},1,wanted\n`);
@@ -325,8 +325,10 @@ describe.each(LEGS)('what names a number given again — %s', (dialect, availabl
     await w.rows(dialect === 'mysql' ? "update {ledger_kit_postings} set `at` = '2026-01-05 10:00:00'" : `update {ledger_kit_postings} set "at" = '2026-01-05T10:00:00.000Z'`);
     await leave();
     await come();
-    await asOlder();
     await w.rows(`update {ledger_kit_postings} set source_table = '${PARTS}'`);
+    // This version set all of it aside as the tables went: a name that is there again came back with a copy, and stays.
+    expect(await look()).toMatchObject({ aside: 0 });
+    await asOlder();
     const real = await vi.importActual<typeof import('../src/ledgers/old-receipts.js')>('../src/ledgers/old-receipts.js');
     const looks = real.createOldReceiptLooks(deps());
     const aside = async () => (await receipts()).filter((row) => String(row[1]).includes('~')).length;
