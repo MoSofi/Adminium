@@ -142,6 +142,10 @@ export const PERMISSIONS = {
   // Making texts and pictures with Adminium Studio's presets (`/api/v1/ai/studio/*`): a record's named columns and the
   // person's pictures leave the server, and each run spends the account's AI credits.
   aiMake: 'system:ai:make',
+  // The books: seeing what went to them, customers' names on an invoice included; and apart from it, matching,
+  // switching on, sending and leaving out. Connecting the bookkeeping service itself stays `manifestsManage`.
+  booksRead: 'system:books:read',
+  booksManage: 'system:books:manage',
 } as const;
 
 /**

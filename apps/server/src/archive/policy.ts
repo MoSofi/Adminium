@@ -323,6 +323,14 @@ export function sanitizeDump(tables: Map<string, MetaTableDump>, opts: SanitizeO
     );
   }
 
+  /*
+   * A LINE TO THE BOOKS sends nothing after a restore until a person says so:
+   * what was sent, left out or settled since the backup is not in it. (An
+   * export opened elsewhere is another install, which holds it by itself.)
+   */
+  const channels = tables.get('adminium_outside_channels');
+  if (channels !== undefined && !exporting) commitRows(channels, rowsOf(channels).map((row) => ({ ...row, hold: 'restored', holdSince: null, holdToldAt: null, holdAbout: null, awaySince: null })));
+
   // A copy moved to another server must not answer to this server's webhook address.
   const trackInstalls = tables.get('adminium_shipping_track_installs');
   if (trackInstalls !== undefined && exporting) {

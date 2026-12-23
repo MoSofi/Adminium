@@ -36,6 +36,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import { dirname, join, resolve } from 'node:path';
 
 import type { DsnCrypto, MetaDb } from '@adminium/meta';
+import Database from 'better-sqlite3';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 
 import { APP_VERSION } from '../version.js';
@@ -202,6 +203,21 @@ async function readMetaMigrationVersion(meta: MetaDb): Promise<string> {
 }
 
 /**
+ * A LINE TO THE BOOKS sends nothing after a restore until a person says so:
+ * what was sent, left out or settled since the backup is not in it. A restore
+ * puts this file back byte for byte, so the backup is where that is written.
+ */
+function holdOutsideLines(metaSnapshot: string): void {
+  const db = new Database(metaSnapshot, { fileMustExist: true });
+  try {
+    if (db.prepare("select 1 from sqlite_master where type = 'table' and name = 'adminium_outside_channels'").get() === undefined) return;
+    db.exec("update adminium_outside_channels set hold = 'restored', hold_since = null, hold_told_at = null, hold_about = null, away_since = null");
+  } finally {
+    db.close();
+  }
+}
+
+/**
  * Produce a archive. Returns where it landed and what went in it.
  *
  * `zipSync` + in-memory buffers rather than a streaming writer: a desktop
@@ -247,6 +263,7 @@ export async function createBackup(opts: CreateBackupOptions): Promise<CreateBac
     // is going to be full, be full before the source snapshots waste minutes.
     const metaSnapshot = join(scratch, 'meta.db');
     await snapshotSqliteFile(opts.metaPath, metaSnapshot);
+    holdOutsideLines(metaSnapshot);
     const metaBytes = await readFile(metaSnapshot);
     files[BACKUP_META_PATH] = metaBytes;
 

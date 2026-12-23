@@ -96,7 +96,8 @@ export interface TokenService {
    * shows the token. `ending`: for the steps that end a connection, which need
    * the token after the account is marked `disconnecting`.
    */
-  clientFor(accountId: string, options?: { ending?: boolean }): Promise<AccountClient>;
+  /** `mayCall`: asked right before each request leaves, after any refresh of the token; a no lets nothing out. */
+  clientFor(accountId: string, options?: { ending?: boolean; mayCall?: () => boolean }): Promise<AccountClient>;
 }
 
 export function createTokenService(deps: TokenServiceDeps): TokenService {
@@ -264,6 +265,7 @@ export function createTokenService(deps: TokenServiceDeps): TokenService {
       if (install === null) throw new AccountTokenError('unavailable');
 
       const send = (input: Parameters<AddOnHttpClient>[0], init: Parameters<AddOnHttpClient>[1], token: string) => {
+        if (options?.mayCall?.() === false) throw new Error('This operation is over.');
         const headers = new Headers(init?.headers);
         headers.set('authorization', `Bearer ${token}`);
         return install.http(input, { ...init, headers });

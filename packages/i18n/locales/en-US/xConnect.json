@@ -42,5 +42,20 @@
   "cannotBody": "This address isn’t reachable from the internet, so {provider} can’t send you back to it.",
   "deadTitle": "This link doesn’t work any more",
   "deadBody": "It may have been used already, or be more than 7 days old. Nothing was changed. Ask whoever sent it for a new one.",
-  "nothingBody": "That sign-in couldn’t be finished, so your calendar is unchanged. Try again from this page."
+  "nothingBody": "That sign-in couldn’t be finished, so your calendar is unchanged. Try again from this page.",
+  "books": {
+    "title": "Connect the books of {business}",
+    "titleReconnect": "Sign in again for the books of {business}",
+    "titleBy": "{sender} asked you to connect the books of {business}",
+    "titleReconnectBy": "{sender} asked you to sign in again for the books of {business}",
+    "will1": "Invoices and daily takings of {business} can go to your {account} account. Nothing is sent until someone at {business} turns it on.",
+    "will2": "New entries are only ever added. Nothing that is in your books is changed or deleted.",
+    "will3": "Your companies, accounts and tax rates are read, and entries are looked up by their number.",
+    "doneTitle": "Done — {business} is connected to {provider}.",
+    "doneNext": "Go back to {business} and choose the company. Nothing is sent before that.",
+    "denied": "You didn’t allow access on {provider}’s page, so nothing was connected and your books are unchanged.",
+    "partial": "{business} needs every box on {provider}’s page, or entries would silently go missing. Nothing was connected.",
+    "other": "Another account is connected here already. Ask {who} to disconnect it first.",
+    "nothing": "That sign-in couldn’t be finished, so nothing was connected. Try again from this page."
+  }
 }

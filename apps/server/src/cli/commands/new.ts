@@ -22,6 +22,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, parse as parsePath, relative, resolve, sep } from 'node:path';
 
+import { outsideSendsRepo } from '@adminium/meta';
+
 import { parseDsn } from '../../connections/dsn.js';
 import { copyHtmlSiteInto, pageAtTop, HTML_SITES_DIR, snapshotHtmlSite, htmlSiteNameOf, writeHtmlSiteNote } from '../../designer/html-import/folder.js';
 import { adoptConnections, expandFolder, holdsInstance, importInstance, writeConfig } from '../../project/adopt.js';
@@ -136,7 +138,7 @@ async function chooseDatabase(io: CliIo): Promise<DatabaseChoice> {
  * date, give its connections keys, name them in `adminium.config.ts` and
  * `.env`, and write its pages and schema customizations as files.
  */
-async function adoptInstance(root: string, secret: string, deps: CliDeps, io: CliIo): Promise<void> {
+async function adoptInstance(root: string, secret: string, deps: CliDeps, io: CliIo, copied: boolean): Promise<void> {
   const env = loadCliEnv({
     ...deps.env,
     ADMINIUM_SECRET: secret,
@@ -147,6 +149,8 @@ async function adoptInstance(root: string, secret: string, deps: CliDeps, io: Cl
   const runtime = await deps.openRuntime(env);
   try {
     await readyMetaStore({ runtime, env, io, migrate: true });
+    // The one it was copied from may go on: only one of the two may send to the books.
+    if (copied) await outsideSendsRepo(runtime.metaStore.meta).copiedHere(Date.now());
     let adopted: Awaited<ReturnType<typeof adoptConnections>>;
     try {
       adopted = await adoptConnections(runtime.manager);
@@ -453,7 +457,7 @@ export const newCommand: Command = {
         importInstance(importFrom, join(root, 'data'));
         io.out(`Copied the instance in ${importFrom} into data/.`);
       }
-      await adoptInstance(root, secret ?? dotenv?.ADMINIUM_SECRET ?? '', deps, io);
+      await adoptInstance(root, secret ?? dotenv?.ADMINIUM_SECRET ?? '', deps, io, importFrom !== null);
     }
 
     if (!boolFlag(values['no-git'])) initGit(root, run, io, gitProgram(deps.env));

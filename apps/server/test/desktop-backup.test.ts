@@ -35,6 +35,7 @@ import {
   destroyMetaDb,
   firstRun,
   initMetaDb,
+  outsideSendsRepo,
   type MetaDb,
   type User,
 } from '@adminium/meta';
@@ -620,6 +621,29 @@ describe('createBackup', () => {
     expect('secretEncrypted' in config).toBe(false);
     expect('secretPlain' in config).toBe(false);
     expect(config.dataDir).toBe('/data');
+  });
+
+  it('holds a line to the books in the backup, and not in the store it was made from', async () => {
+    const lines = outsideSendsRepo(f.meta);
+    const { id } = await lines.openChannel(
+      { kind: 'books', remoteKey: 'demo:acme', remoteName: 'Acme', manifestId: null, accountId: null, mark: 'ABCD', instanceId: 'one', origin: null, startDay: '2026-01-01', createdBy: null },
+      1,
+    );
+    await lines.stampChannel(id, { tickedAt: 2 });
+    const result = await createBackup({ meta: f.meta, crypto: f.crypto, dataDir: f.dir, metaPath: f.metaPath, redactedConfig: redactedConfig(), destination: 'auto' });
+    expect(await lines.channel(id)).toMatchObject({ hold: null, tickedAt: 2 });
+
+    const { members, manifest } = readArchive(await readFile(result.path));
+    const bytes = members[BACKUP_META_PATH] as Uint8Array;
+    expect(manifest.meta.sha256).toBe(sha256Hex(bytes));
+    const back = join(f.dir, 'put-back.db');
+    await writeFile(back, bytes);
+    const meta = createSqliteMetaDb({ database: new BetterSqlite3(back) });
+    try {
+      expect(await outsideSendsRepo(meta).channel(id)).toMatchObject({ hold: 'restored', holdToldAt: null, tickedAt: 2 });
+    } finally {
+      await destroyMetaDb(meta);
+    }
   });
 
   it('stages a manual backup outside the rotation, and lands an auto one inside it', async () => {

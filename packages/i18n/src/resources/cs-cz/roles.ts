@@ -102,7 +102,9 @@ export default {
     "translationsManage": "Upravovat, importovat a exportovat překlady",
     "translationsAi": "Vyplňovat překlady pomocí AI",
     "reviewsDelete": "Trvale mazat recenze",
-    "aiMake": "Vytvářet obsah pomocí AI"
+    "aiMake": "Vytvářet obsah pomocí AI",
+    "booksRead": "Vidět, co jde do účetnictví",
+    "booksManage": "Přiřazovat, odesílat a vynechávat, co jde do účetnictví"
   },
   "rename": {
     "failed": "Roli se nepodařilo přejmenovat",

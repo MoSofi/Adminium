@@ -42,5 +42,20 @@
   "cannotBody": "無法從網際網路存取此地址，因此 {provider} 無法將您送回此處。",
   "deadTitle": "此連結已失效",
   "deadBody": "它可能已被使用或已超過 7 天。沒有任何變更。請向傳送者索取新連結。",
-  "nothingBody": "無法完成此次登入，您的日曆未變更。請在此頁面再試一次。"
+  "nothingBody": "無法完成此次登入，您的日曆未變更。請在此頁面再試一次。",
+  "books": {
+    "title": "連結 {business} 的帳簿",
+    "titleReconnect": "重新登入 {business} 的帳簿",
+    "titleBy": "{sender} 請您連結 {business} 的帳簿",
+    "titleReconnectBy": "{sender} 請您重新登入 {business} 的帳簿",
+    "will1": "{business} 的發票和每日營業額可以傳送到您的 {account} 帳戶。在 {business} 有人開啟之前，不會傳送任何內容。",
+    "will2": "只會新增項目。您帳簿中已有的內容不會被變更或刪除。",
+    "will3": "會讀取您的公司、科目和稅率，並依編號尋找項目。",
+    "doneTitle": "完成：{business} 已連結到 {provider}。",
+    "doneNext": "請返回 {business} 並選擇公司。在此之前不會傳送任何內容。",
+    "denied": "您沒有在 {provider} 的頁面上允許存取，因此未建立連結，您的帳簿沒有變更。",
+    "partial": "{business} 需要勾選 {provider} 頁面上的所有選項，否則項目會在無人察覺的情況下缺漏。未建立連結。",
+    "other": "這裡已連結了另一個帳戶。請讓{who}先中斷它。",
+    "nothing": "登入未能完成，因此未建立連結。請在此頁面重試。"
+  }
 }

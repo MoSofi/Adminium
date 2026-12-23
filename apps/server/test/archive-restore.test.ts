@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { connectionsRepo, destinationsRepo, filesRepo, operatorHoldsRepo, operatorTalliesRepo, pagesRepo, sessionsRepo, settingsRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, destinationsRepo, filesRepo, operatorHoldsRepo, operatorTalliesRepo, outsideSendsRepo, pagesRepo, sessionsRepo, settingsRepo, usersRepo, type MetaDb } from '@adminium/meta';
 import { strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -65,10 +65,11 @@ interface Source {
   warnings: string[];
 }
 
-async function source(engine: EngineName, kind: 'full' | 'export' = 'full'): Promise<Source> {
+async function source(engine: EngineName, kind: 'full' | 'export' = 'full', more?: (meta: MetaDb) => Promise<void>): Promise<Source> {
   const { meta } = await store(engine, true);
   const here = await dirs();
   const seeded = await seedInstance(meta, here);
+  await more?.(meta);
   const archive = join(here.root, `out-${kind}.zip`);
   const result = await createArchive({
     meta,
@@ -519,6 +520,22 @@ describe('--hold, --keep-api-keys, --dry-run', () => {
     expect(apps.shop?.off).toContain('customer');
     // Every public page hidden by the operator's own hold, which no Studio setting lifts.
     expect(await operatorHoldsRepo(dest.meta).get(PUBLIC_PAGES_HOLD)).toMatchObject({ held: true, reason: 'Restored on hold.' });
+  });
+
+  it('a line to the books sends nothing after a restore until a person says so, and keeps what it knows', async () => {
+    let id = '';
+    const src = await source('sqlite', 'full', async (meta) => {
+      const sends = outsideSendsRepo(meta);
+      ({ id } = await sends.openChannel({ kind: 'books', remoteKey: 'acme', remoteName: 'Acme', manifestId: null, accountId: null, mark: 'ABCD', instanceId: 'one', origin: null, startDay: '2026-01-01', createdBy: null }, 1));
+      await sends.prepare({ channelId: id, kind: 'invoice', source: '1', mark: 'ABCD1234', number: 'INV-1', day: '2026-03-01', currency: 'EUR', total: 100, tax: 0, bodyHash: 'a'.repeat(64), parts: [], as: 'approved' }, 1);
+      // Held for a passing reason as the backup was made: that one would end by itself.
+      await sends.hold(id, 'sign-in', 1);
+    });
+    const dest = await target('sqlite');
+    await restoreArchive(restoreOptions(src, dest));
+    const back = outsideSendsRepo(dest.meta);
+    expect(await back.channelsOf('books')).toMatchObject([{ id, state: 'open', hold: 'restored', holdToldAt: null }]);
+    expect(await back.bySource(id, 'invoice', '1')).toMatchObject({ state: 'approved', number: 'INV-1' });
   });
 
   it('without --hold, no operator hold is set', async () => {

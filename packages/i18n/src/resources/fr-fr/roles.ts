@@ -102,7 +102,9 @@ export default {
     "translationsManage": "Modifier, importer et exporter les traductions",
     "translationsAi": "Remplir les traductions avec l’IA",
     "reviewsDelete": "Supprimer définitivement des avis",
-    "aiMake": "Créer du contenu avec l’IA"
+    "aiMake": "Créer du contenu avec l’IA",
+    "booksRead": "Voir ce qui part en comptabilité",
+    "booksManage": "Associer, envoyer et écarter ce qui part en comptabilité"
   },
   "rename": {
     "failed": "Impossible de renommer le rôle",

@@ -180,3 +180,32 @@ describe('coming back from the provider', () => {
     expect(await screen.findByRole('button', { name: 'Connect with Google' })).toBeTruthy();
   });
 });
+
+describe('an account for the books', () => {
+  const BOOKS = { ...LINK, person: null, address: null, about: 'books', providers: [{ key: 'books-demo', name: 'Demo Books' }] };
+
+  it('speaks of books, and never of a calendar', async () => {
+    replies['open'] = [{ status: 200, body: BOOKS }];
+    await draw(`/x/connect#${TOKEN}`);
+    await heading(/Selma asked you to connect the books of Lumen Studio/);
+    expect(screen.getByText(/Nothing is sent until someone at Lumen Studio turns it on/)).toBeTruthy();
+    expect(screen.getByText(/Nothing that is in your books is changed or deleted/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/calendar|booking/i);
+  });
+
+  it.each([
+    [{ outcome: 'connected', address: null, addressDiffers: false, testing: false }, /Done — Lumen Studio is connected to Demo Books/, /choose the company/],
+    [{ outcome: 'denied' }, /Nothing was connected/, /your books are unchanged/],
+    [{ outcome: 'partial', missing: ['x'] }, /One box was left unticked/, /entries would silently go missing/],
+    [{ outcome: 'other-provider' }, /already connected another way/, /Another account is connected here already/],
+    [{ outcome: 'nothing' }, /Nothing was connected/, /couldn’t be finished/],
+  ])('%j', async (outcome, title, body) => {
+    window.sessionStorage.setItem('adminium-connect-link', TOKEN);
+    replies['open'] = [{ status: 200, body: BOOKS }];
+    replies['complete'] = [{ status: 200, body: outcome }];
+    await draw(`/x/connect/back#state=${'s'.repeat(20)}&code=abc`);
+    await heading(title);
+    expect(screen.getByText(body)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/calendar|booking/i);
+  });
+});

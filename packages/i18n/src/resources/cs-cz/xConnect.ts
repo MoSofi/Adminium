@@ -52,5 +52,20 @@ export default {
   "cannotBody": "Tato adresa není dostupná z internetu, takže vás {provider} nemůže poslat zpět.",
   "deadTitle": "Tento odkaz už nefunguje",
   "deadBody": "Možná už byl použit nebo je starší než 7 dní. Nic se nezměnilo. Požádejte toho, kdo ho poslal, o nový.",
-  "nothingBody": "Přihlášení se nepodařilo dokončit, váš kalendář je beze změny. Zkuste to znovu z této stránky."
+  "nothingBody": "Přihlášení se nepodařilo dokončit, váš kalendář je beze změny. Zkuste to znovu z této stránky.",
+  "books": {
+    "title": "Připojit účetnictví firmy {business}",
+    "titleReconnect": "Znovu se přihlásit k účetnictví firmy {business}",
+    "titleBy": "{sender} vás žádá o připojení účetnictví firmy {business}",
+    "titleReconnectBy": "{sender} vás žádá o nové přihlášení k účetnictví firmy {business}",
+    "will1": "Faktury a denní tržby firmy {business} mohou jít do vašeho účtu {account}. Nic se neposílá, dokud to někdo ve firmě {business} nezapne.",
+    "will2": "Jen se přidávají nové záznamy. Nic z toho, co ve vašem účetnictví je, se nemění ani nemaže.",
+    "will3": "Čtou se vaše firmy, účty a daňové sazby a záznamy se hledají podle čísla.",
+    "doneTitle": "Hotovo – {business} je připojeno k {provider}.",
+    "doneNext": "Vraťte se do {business} a vyberte firmu. Předtím se nic neposílá.",
+    "denied": "Na stránce {provider} jste přístup nepovolili, takže se nic nepřipojilo a vaše účetnictví je beze změny.",
+    "partial": "{business} potřebuje na stránce {provider} všechna políčka, jinak by záznamy nepozorovaně chyběly. Nic se nepřipojilo.",
+    "other": "Je tu už připojený jiný účet. Požádejte, ať ho {who} nejdřív odpojí.",
+    "nothing": "Přihlášení se nepodařilo dokončit, takže se nic nepřipojilo. Zkuste to znovu z této stránky."
+  }
 } as const;

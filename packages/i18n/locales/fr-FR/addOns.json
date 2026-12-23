@@ -53,6 +53,41 @@
       "namesLeftBody": "Certains événements de l’agenda {calendar} n’ont pas pu être supprimés avant la fin de cette connexion. Demandez à {person} de les y supprimer."
     }
   },
+  "books": {
+    "notice": {
+      "holdTitle": "Rien ne part vers {company} pour le moment",
+      "holdSignIn": "Quelqu’un doit se reconnecter au service de comptabilité. Ce qui attend est conservé et partira ensuite tout seul.",
+      "holdSetup": "Le service de comptabilité a refusé l’application de ce serveur. Vérifiez l’identifiant client et le secret dans le guide.",
+      "holdPermission": "La connexion n’a plus les droits nécessaires dans votre comptabilité. Rendez-les-lui là-bas, ou connectez-vous avec un autre compte.",
+      "holdCompany": "Le compte connecté n’a pas accès à cette société. Connectez-vous avec un compte qui y a accès. Rien n’est envoyé à une autre société.",
+      "holdSwitchedOff": "Le module de comptabilité est désactivé. Ce qui attend est conservé jusqu’à sa réactivation.",
+      "holdCopied": "Ce serveur ressemble à une copie de celui qui était connecté. Un seul des deux peut envoyer. Ouvrez la comptabilité et dites lequel.",
+      "holdRestored": "Une sauvegarde a été restaurée. Vérifiez ce qui attend avant tout nouvel envoi.",
+      "holdAway": "Ce serveur est resté arrêté plus d’une journée, et il a été impossible de savoir ce qui a été envoyé à votre comptabilité entre-temps. Vérifiez-la, puis dites si ce serveur peut continuer.",
+      "holdOther": "Ce serveur est resté arrêté et, entre-temps, un envoi a été fait en son nom : {number} figure dans votre comptabilité et ce serveur n’en sait rien. Il s’agit peut-être d’une ancienne copie. Un seul des deux peut envoyer. Ouvrez la comptabilité et dites lequel.",
+      "holdStopped": "La comptabilité contient d’autres montants que ceux envoyés. Tout attend que vous ayez vérifié.",
+      "holdPaused": "L’envoi a été mis en pause à la main. Il reprendra quand quelqu’un le réactivera.",
+      "slowTitle": "{company} n’a rien accepté depuis six heures",
+      "slowBody": "Le service de comptabilité est saturé ou injoignable. Ce qui attend est conservé et partira tout seul. Rien n’est envoyé deux fois.",
+      "slowGapBody": "Ce serveur est resté arrêté plus d’une journée et n’arrive pas à savoir ce qui a été envoyé à votre comptabilité entre-temps. Rien n’est envoyé d’ici là. Si cela échoue pendant une journée, la question vous sera posée.",
+      "slowAppTitle": "Des enregistrements n’ont pas pu être lus pour la comptabilité",
+      "slowAppBody": "Depuis six heures, tout ce qui revient à {company} n’a pas pu être réuni. Un nouvel essai a lieu toutes les dix minutes. Vérifiez la connexion à votre base de données.",
+      "needsTitle": "{count, plural, one {Une écriture pour la comptabilité a besoin de vous} many {# écritures pour la comptabilité ont besoin de vous} other {# écritures pour la comptabilité ont besoin de vous}}",
+      "needsBody": "Rien de cela n’est parti vers {company}. Ouvrez la comptabilité pour voir pourquoi, et que faire.",
+      "unsureTitle": "{count, plural, one {Une écriture pour la comptabilité est sans réponse} many {# écritures pour la comptabilité sont sans réponse} other {# écritures pour la comptabilité sont sans réponse}}",
+      "unsureBody": "L’attente dure depuis des heures. Nous continuons de vérifier dans {company} et n’envoyons rien deux fois. Vous n’avez rien à faire pour l’instant.",
+      "changedTitle": "{count, plural, one {Une écriture n’est plus la même en comptabilité} many {# écritures ne sont plus les mêmes en comptabilité} other {# écritures ne sont plus les mêmes en comptabilité}}",
+      "changedBody": "Modification, annulation, suppression ou doublon dans {company}, ou modification ici après l’envoi. Nous ne changeons rien là-bas.",
+      "asksTitle": "La comptabilité attend une réponse de votre part",
+      "asksBody": "Un envoi vers {company} est activé, mais une question à son sujet reste ouverte. Rien n’en part tant qu’elle n’a pas de réponse.",
+      "personTitle": "Un autre compte se connecte désormais pour {company}",
+      "personBody": "{account} a été connecté à la place du précédent. Si vous ne le connaissez pas, déconnectez-le dans les modules.",
+      "lookTitle": "Ce qui a été envoyé à {company} n’a pas été vérifié depuis des jours",
+      "lookBody": "Chaque nuit, nous regardons si ce qui a été envoyé est resté identique là-bas. Cela échoue depuis trois jours : une modification, une suppression ou un doublon passerait inaperçu.",
+      "clockTitle": "Rien ne part vers {company} : l’horloge de ce serveur est fausse",
+      "clockBody": "Les horloges de ce serveur et de sa base de données diffèrent de plus de deux minutes. L’envoi attend qu’elles concordent, pour que rien ne soit envoyé deux fois."
+    }
+  },
   "dataKit": {
     "partFailed": "Cette partie de la page n’a pas pu être chargée. Rechargez la page pour réessayer."
   }

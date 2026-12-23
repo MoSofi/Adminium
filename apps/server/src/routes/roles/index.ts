@@ -338,6 +338,9 @@ export const rolesRoutes: FastifyPluginAsyncZod = async (app) => {
       if (role.screensOnly && request.body.grants.includes(PERMISSIONS.privacyRecords)) {
         throw new ValidationFailedError('Record keeping opens in the console, which a screens-only role never reaches. Give the built-in Record keeper role beside this one.', { reason: 'RECORDS_NEEDS_CONSOLE' });
       }
+      if (role.screensOnly && (request.body.grants.includes(PERMISSIONS.booksRead) || request.body.grants.includes(PERMISSIONS.booksManage))) {
+        throw new ValidationFailedError('The books open in the console, which a screens-only role never reaches. Give the built-in Bookkeeper role beside this one.', { reason: 'BOOKS_NEED_CONSOLE' });
+      }
       if (role.screensOnly && request.body.grants.includes(PERMISSIONS.translationsManage)) {
         throw new ValidationFailedError('Translations open in Admin, which a screens-only role never reaches. Give them to a role that opens the dashboard.', { reason: 'TRANSLATIONS_NEED_STUDIO' });
       }

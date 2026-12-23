@@ -111,17 +111,18 @@ describe('slot registry', () => {
 });
 
 describe('contract registry', () => {
-  it('holds exactly twelve contracts, all at version 1', () => {
-    expect(CONTRACT_REGISTRY).toHaveLength(12);
+  it('holds exactly thirteen contracts, all at version 1', () => {
+    expect(CONTRACT_REGISTRY).toHaveLength(13);
     expect(CONTRACT_REGISTRY.every((c) => c.version === 1)).toBe(true);
   });
 
-  it('carries the three wave-4 contracts, the one wave 6 bought, the three that decide inside a save, the payment service, its recurring half, the card reader, the lead source, the calendar, and nothing else', () => {
+  it('carries the three wave-4 contracts, the one wave 6 bought, the three that decide inside a save, the payment service, its recurring half, the card reader, the lead source, the calendar, the books, and nothing else', () => {
     // `document-render` is purchase (Appendix A, seven
     // exhibits). The count above and this list move together on purpose: a
     // contract that arrives without its name being written down here arrived
     // without anybody deciding it should.
     expect([...CONTRACT_IDS].sort()).toEqual([
+      'accounting-provider',
       'artwork-source',
       'calendar-provider',
       'card-terminal',
