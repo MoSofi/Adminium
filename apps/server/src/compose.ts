@@ -3473,6 +3473,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     accounts: connectedAccounts,
     runtime: () => addOnRuntime,
     sources: opts.booksSources,
+    tables: paymentSources,
     nodeEnv: process.env['NODE_ENV'],
     enqueue: (input) => jobs.enqueue(input),
     publicOrigin: () => storedPublicOrigin(meta),

@@ -26,17 +26,20 @@ const manifest = (): Record<string, unknown> => ({
   categories: ['operations'],
   compatibility: { minAdminiumVersion: '0.4.0' },
   requiredSchema: { prefixed: true, tables: [{ ref: 'tickets', keyField: 'name', columns: [{ ref: 'id', type: 'int', role: 'pk' }, { ref: 'name', type: 'text', maxLength: 80, nullable: true }] }] },
+  sampleData: { file: 'seeds/till.sample.json' },
   roles: [{ key: 'clerk', name: 'Clerk', permissions: ['table:@tickets:read', 'page:@staff-tickets:view'] }],
   pages: [{ ref: 'staff-tickets', template: 'page-crud', title: { key: 't', fallback: 'Tickets' }, nav: { group: 'records', icon: 'list', order: 1 }, bindings: { rows: 'tickets' } }],
   frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
 });
+
+const SAMPLE = { format: 'adminium.sample/1', app: 'till', tables: [{ ref: 'tickets', rows: [{ '@label': 'try', name: 'Tried out' }] }] };
 
 const RATE = { question: 'one-rate:till', about: 'rates:2000' };
 
 /** A till's days, each ticket one line; a ticket another entry holds is not in its day any more. */
 function till() {
   const days = new Map<string, Record<string, number>>();
-  const state = { about: RATE.about, booked: null as ReturnType<typeof outsideSendsRepo> | null };
+  const state = { about: RATE.about, booked: null as ReturnType<typeof outsideSendsRepo> | null, stored: null as { connectionId: string; tableName: string } | null };
   const documentOf = (number: string, day: string, tickets: Record<string, number>): AppDocument => {
     const all = Object.entries(tickets);
     const net = all.reduce((sum, [, one]) => sum + one, 0);
@@ -52,7 +55,8 @@ function till() {
       net,
       tax: net / 5,
       total: net * 1.2,
-      parts: all.map(([ticket, one]) => ({ connectionId: 'con_1', tableName: 'tickets', rowKey: ticket, aspect: 'sale', figures: { sales: [one, one / 5] } })),
+      // `#4` is a ticket the app's own table holds.
+      parts: all.map(([ticket, one]) => ({ ...(ticket.startsWith('#') ? { ...state.stored!, rowKey: ticket.slice(1) } : { connectionId: 'con_1', tableName: 'tickets', rowKey: ticket }), aspect: 'sale', figures: { sales: [one, one / 5] } })),
     };
   };
   const sources: BooksSources = {
@@ -117,7 +121,7 @@ for (const engine of META_ENGINES) {
 
     beforeAll(async () => {
       handle = await engine.make();
-      s = await wholeServer('sqlite', manifest(), { meta: handle.meta, people: { ben: [], rita: ['clerk'], nora: ['clerk'] }, compose: { booksSources: app.sources } });
+      s = await wholeServer('sqlite', manifest(), { meta: handle.meta, people: { ben: [], rita: ['clerk'], nora: ['clerk'] }, files: { 'seeds/till.sample.json': JSON.stringify(SAMPLE) }, compose: { booksSources: app.sources } });
       app.state.booked = outsideSendsRepo(s.meta);
       const roles = rolesRepo(s.meta);
       await roles.assignToUser(s.ids['ben']!, (await roles.findBySlug('books-desk'))!.id);
@@ -354,6 +358,30 @@ for (const engine of META_ENGINES) {
       await work();
       expect(books()).toHaveLength(9);
       expect((await state()).company).toMatchObject({ hold: null, holdAbout: null });
+    });
+
+    it('never sends a ticket that was only a try, and names it', async () => {
+      const added = await s.send('owner', 'POST', '/api/v1/apps/till/sample-data', {});
+      expect(said(added), added.body).toBe('ok');
+      await s.jobs();
+      const tickets = () => s.rows(`select id, name from ${s.t('tickets')} order by id`);
+      const [tried] = await tickets();
+      expect(tried).toMatchObject({ name: 'Tried out' });
+      await s.rows(`insert into ${s.t('tickets')} (name) values ('Real')`);
+      const real = (await tickets())[1]!;
+      app.state.stored = { connectionId: s.connectionId, tableName: s.t('tickets') };
+      const before = books().length;
+      app.days.set('2026-03-11', { [`#${String(real['id'])}`]: 1_000, [`#${String(tried!['id'])}`]: 2_000 });
+      await work();
+      expect(books()).toHaveLength(before);
+      const [stuck] = await entries('needs-you');
+      expect(stuck).toMatchObject({ number: 'T-2026-03-11', code: 'does-not-add-up' });
+      expect((await entry(stuck!.id)).entry).toMatchObject({ part: 'check', ref: 'sample' });
+      // Without it, what is real goes.
+      app.days.set('2026-03-11', { [`#${String(real['id'])}`]: 1_000 });
+      await s.meta.db.updateTable('adminium_outside_sends').set({ updatedAt: 1, lookedAt: 1 }).where('id', '=', stuck!.id).execute();
+      await work();
+      expect(books().filter((one) => one.number === 'T-2026-03-11').map((one) => one.total)).toEqual([1_200]);
     });
 
     it('asks nothing of the service from a copy of the server', async () => {

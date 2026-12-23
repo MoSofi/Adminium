@@ -13,8 +13,10 @@ import type { AddOnRuntimeState } from '../add-ons/runtime.js';
 import type { ConnectedAccounts } from '../connected-accounts/service.js';
 import type { NotificationPublisher } from '../notifications/notify.js';
 import { createOutsideSends } from '../outside-sends/service.js';
+import type { PayableSources } from '../payments/payables.js';
 import { SIGNED_IN, createBooksDesk, whoOf } from './desk.js';
 import { BOOKS_CHANNEL, createBooksKind, type BooksWishes } from './kind.js';
+import { sampleRowsAmong } from './moved.js';
 import { tellBooks, tellBooksAsk, tellBooksPerson } from './notices.js';
 import { demoBooksFor, serviceOf, serviceOfAccount } from './provider.js';
 import { NO_BOOKS_SOURCES, type BooksQuestion, type BooksSources } from './sources.js';
@@ -25,6 +27,8 @@ export interface BooksWiring {
   runtime: () => AddOnRuntimeState | null;
   /** What the apps have for the books. Left out: nothing. */
   sources?: BooksSources | undefined;
+  /** The apps' own tables, to tell a sample row from a real one. */
+  tables: Pick<PayableSources, 'table'>;
   nodeEnv: string | undefined;
   enqueue: (input: EnqueueJobInput) => Promise<unknown>;
   publicOrigin: () => Promise<string | null>;
@@ -82,6 +86,7 @@ export function createBooks(wiring: BooksWiring) {
     ...provider,
     sources,
     wishes,
+    onlyTried: (parts) => sampleRowsAmong(meta, wiring.tables, parts),
     tell: (channel, news) => tellBooks(notices, channel, news),
     who,
     lookedBack: async (channel, { since, found }) => {

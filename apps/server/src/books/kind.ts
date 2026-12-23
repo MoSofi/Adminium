@@ -16,9 +16,9 @@ import {
   type AccountingTraits,
   type HeldDocument,
 } from '@adminium/add-on-contracts';
-import type { BooksGear, OutsideChannel } from '@adminium/meta';
+import type { BooksGear, OutsideChannel, OutsidePart } from '@adminium/meta';
 
-import { OUTSIDE_TIMES, type Drafted, type HeldOutside, type News, type Opened, type Refused, type SendKind, type SendLink } from '../outside-sends/service.js';
+import { OUTSIDE_TIMES, type Drafted, type HeldOutside, type News, type Opened, type Refused, type SendKind, type SendLink, type SendRow } from '../outside-sends/service.js';
 import { booksProviderFor, companyOf, serviceOf, type BooksProviderDeps } from './provider.js';
 import type { BooksAnswers, BooksQuestion, BooksSources } from './sources.js';
 
@@ -74,6 +74,8 @@ export async function standingOf(deps: { sources: Pick<BooksSources, 'questions'
 export interface BooksKindDeps extends BooksProviderDeps {
   sources: BooksSources;
   wishes: BooksWishes;
+  /** The rows among these that are only a try: sample data, and what a rehearsal made. */
+  onlyTried?: (parts: readonly OutsidePart[]) => Promise<readonly SendRow[]>;
   tell: (channel: OutsideChannel, news: News) => Promise<void>;
   /** Tells the owner that a switch they turned on waits for an answer. Once for each thing asked. */
   asks?: (channel: OutsideChannel, questions: readonly BooksQuestion[]) => Promise<void>;
@@ -215,6 +217,9 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       if (!lookOnly && document.never === undefined && day < rule.sinceDay) return { ok: false, why: 'off' };
       if (!answer.ok) return { ok: false, why: 'stuck', code: 'does-not-add-up', part: 'check', ref: answer.check, about, parts, ...(answer.rows === undefined ? {} : { rows: answer.rows }) };
       if (document.never !== undefined) return { ok: true, about, parts, body: null, who: null, byItself: false, never: document.never };
+      // Whoever reads the app leaves these out. One that slips through stops here, named, and never becomes a sale.
+      const tried = (await deps.onlyTried?.(parts)) ?? [];
+      if (tried.length > 0) return { ok: false, why: 'stuck', code: 'does-not-add-up', part: 'check', ref: 'sample', about, parts, rows: tried.map((row) => ({ ...row, label: row.rowKey })) };
       // Nothing is made there, so nothing has to be matched.
       if (lookOnly) return { ok: true, about, parts, body: null, who: party?.name ?? null, needs: document.needs ?? null, byItself: true, lookOnly };
 
