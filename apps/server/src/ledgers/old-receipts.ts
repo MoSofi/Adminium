@@ -100,7 +100,7 @@ export async function setAsideForNew(db: Db, dialect: Dialect, view: SnapshotVie
   for (let i = 0; asked.length > 0 && i < made.keys.length; i += STEP) {
     const keys = made.keys.slice(i, i + STEP);
     const found = (await db
-      .selectNoFrom((eb) => asked.map((place, n) => eb.exists(db.selectFrom(place.table.id as never).select(sql`1`.as('n')).where(place.where(keys) as never)).as(`p${String(n)}`)))
+      .selectNoFrom((eb) => asked.map((place, n) => eb.exists(eb.selectFrom(place.table.id as never).select(sql`1`.as('n')).where(place.where(keys) as never)).as(`p${String(n)}`)))
       .executeTakeFirstOrThrow()) as Record<string, unknown>;
     for (const [n, place] of asked.entries()) if (Number(found[`p${String(n)}`]) === 1) count += await place.aside(place.where(keys));
   }
