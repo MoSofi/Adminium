@@ -154,7 +154,7 @@ function createEntryWarnings(entries: readonly PublicAccess[], tables: readonly 
     if (!entry.methods.includes('POST')) return;
     const base = `publicAccess.${String(e)}`;
     const claim = entry.claim !== undefined && 'by' in entry.claim ? entry.claim.column : undefined;
-    check(entry.table, entry, [entry.claimedBy?.column, entry.identity?.link, entry.shareLink, entry.newLink?.column, entry.clientKey, claim], base);
+    check(entry.table, entry, [entry.claimedBy?.column, entry.identity?.link, entry.shareLink, entry.newLink?.column, entry.clientKey, entry.heldBy?.address, claim], base);
     walk(entry.children, base);
   });
   return out;

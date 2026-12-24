@@ -232,6 +232,20 @@ export const ANSWERS_FLOOR = '0.4.15';
 /** The first Adminium that gives back a part of a payment after a move (`refundOn.amount`). */
 export const REFUND_PART_FLOOR = '0.4.16';
 
+/** The first Adminium that adds a row for the address a session proved, and shows the rows that hang on a held one. The release round sets the real version here, in this one edit. */
+export const HELD_ROWS_FLOOR = '0.4.17';
+
+/** Whether an entry's rows are seen with a row a person holds: a reader of its parent's table on the same key says `heldBy`. */
+function seenWithHeld(document: Doc, entry: unknown): boolean {
+  if (!isDoc(entry) || !isDoc(entry['visibleWith'])) return false;
+  const link = entry['visibleWith'];
+  const key = entry['key'] ?? 'customer';
+  return list(document['publicAccess']).some(
+    (other) =>
+      isDoc(other) && other !== entry && other['heldBy'] !== undefined && other['table'] === link['table'] && (other['key'] ?? 'customer') === key && list(other['methods']).includes('GET') && (link['entry'] === undefined || other['name'] === link['entry']),
+  );
+}
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -1109,6 +1123,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
+  // An add-on's create for the address a session proved, and rows seen with a row held in it (HELD_ROWS_FLOOR).
+  'publicAccess.heldBy.create',
+  'publicAccess.visibleWith.heldBy',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1674,6 +1691,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
+  'publicAccess.heldBy.create': HELD_ROWS_FLOOR,
+  'publicAccess.visibleWith.heldBy': HELD_ROWS_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -2406,6 +2425,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (isDoc(entry) && entry['source'] !== undefined) out.push({ word: 'publicAccess.forms.source', path: `publicAccess.${String(e)}.source` });
     if (isDoc(entry) && entry['appColumn'] !== undefined) out.push({ word: 'publicAccess.appColumn', path: `publicAccess.${String(e)}.appColumn` });
     if (isDoc(entry) && entry['heldBy'] !== undefined) out.push({ word: 'publicAccess.heldBy', path: `publicAccess.${String(e)}.heldBy` });
+    if (isDoc(entry) && entry['heldBy'] !== undefined && list(entry['methods']).some((method) => method !== 'GET')) out.push({ word: 'publicAccess.heldBy.create', path: `publicAccess.${String(e)}.heldBy` });
+    if (seenWithHeld(document, entry)) out.push({ word: 'publicAccess.visibleWith.heldBy', path: `publicAccess.${String(e)}.visibleWith` });
     if (isDoc(entry) && isDoc(entry['forget']) && entry['forget']['copies'] !== undefined) out.push({ word: 'publicAccess.forget.copies', path: `publicAccess.${String(e)}.forget.copies` });
     if (isDoc(entry) && isDoc(entry['forget']) && entry['forget']['choices'] !== undefined) out.push({ word: 'publicAccess.forget.choices', path: `publicAccess.${String(e)}.forget.choices` });
     // A guest's uploads, on the entry or on any level of its child rows.
