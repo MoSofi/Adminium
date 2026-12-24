@@ -162763,6 +162763,35 @@
                                             "type": "null"
                                           }
                                         ]
+                                      },
+                                      "stopped": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "undo": {
+                                                "type": "boolean"
+                                              },
+                                              "left": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "at": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "undo",
+                                              "left",
+                                              "at"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -162775,7 +162804,8 @@
                                       "undoing",
                                       "undoneAt",
                                       "back",
-                                      "left"
+                                      "left",
+                                      "stopped"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -164749,6 +164779,27 @@
                     "required": [
                       "settingsId",
                       "undo"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "settingsId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "again": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      }
+                    },
+                    "required": [
+                      "settingsId",
+                      "again"
                     ],
                     "additionalProperties": false
                   }
