@@ -615,11 +615,10 @@
   font-size: 28px;
 }
 
-/* Arrows point the way the page is read. */
+/* Arrows point the way the page is read. The key that deletes doesn't turn: digits run left to right in every language. */
 [dir="rtl"] .x-pin .lucide-arrow-left,
 [dir="rtl"] .x-pin .lucide-arrow-right,
 [dir="rtl"] .x-pin .lucide-corner-down-left,
-[dir="rtl"] .x-pin .lucide-delete,
 [dir="rtl"] .x-pin .lucide-log-in,
 [dir="rtl"] .x-pin .lucide-log-out {
   transform: scaleX(-1);
