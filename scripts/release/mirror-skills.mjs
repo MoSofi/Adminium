@@ -14,8 +14,8 @@
  *   1. refuses unless the references are current and every claim holds
  *      (`skills-references-check`, `skills-claims-check`);
  *   2. clones the public repository (or uses `--dir`);
- *   3. replaces its `skills/` folder and `README.md` with this tree's, and
- *      writes `skills/VERSION`. `LICENSE` and `.git` are left alone;
+ *   3. replaces its `skills/` folder, `README.md` and `LICENSE` with this
+ *      tree's, and writes `skills/VERSION`. `.git` is left alone;
  *   4. commits as the configured release author, and tags `v<version>`;
  *   5. WITHOUT `--push`: stops, prints what changed and where the clone is.
  *      WITH `--push`: pushes the branch and the tag.
@@ -89,6 +89,8 @@ for (const entry of readdirSync(SOURCE, { withFileTypes: true })) {
 }
 writeFileSync(join(clone, 'skills', 'VERSION'), `${version}\n`);
 writeFileSync(join(clone, 'README.md'), readFileSync(join(SOURCE, 'README.md'), 'utf8').replace(/in `VERSION`/g, 'in `skills/VERSION`'));
+// The skills are under the engine's licence, so its file goes with them.
+cpSync(join(ROOT, 'LICENSE'), join(clone, 'LICENSE'));
 
 // 4. Commit and tag.
 git(clone, 'add', '-A');
