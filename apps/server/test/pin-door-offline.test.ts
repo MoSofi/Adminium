@@ -7,9 +7,9 @@
 import { PIN_DOORS_FLOOR } from '@adminium/manifest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { lockPin } from '../../dashboard/src/x/pin/lock.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { DAY, instant, isYes, MINUTE, pinWorld, pressId, type PinWorld } from './pin-door.helpers.js';
+import { lockPin } from './pin-lock.helpers.js';
 
 vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: PIN_DOORS_FLOOR }));
 vi.setConfig({ testTimeout: 120_000 });
@@ -30,7 +30,7 @@ describe.each(LEGS)('a tablet without a signal — %s', (dialect, available) => 
   const test = it.skipIf(!available);
   const kept = async (person: number | string, pin: string, act: string, at: number, over: Partial<Kept> = {}): Promise<Kept> => {
     const about = { person: String(person), act, key: pressId(), saidAt: new Date(at).toISOString() };
-    return { ...about, by: 'row', sealed: await lockPin(lock, pin, about), ...over };
+    return { ...about, by: 'row', sealed: lockPin(lock, pin, about), ...over };
   };
   const send = async (items: Kept[], more = false, token = shelf.token) => {
     const res = await w.door('queue', { device: token, items, more });

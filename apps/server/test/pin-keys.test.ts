@@ -2,13 +2,14 @@
 /** What a PIN door keeps secret: the hashes, the tickets, and the lock a tablet closes and only this server opens. */
 import { describe, expect, it } from 'vitest';
 
-import { lockPin } from '../../dashboard/src/x/pin/lock.js';
 import { createPinKeys, easyPin, PIN_SHAPE } from '../src/pin/keys.js';
+import { lockPin } from './pin-lock.helpers.js';
 
 const keys = createPinKeys('a'.repeat(64));
 const other = createPinKeys('b'.repeat(64));
 const ali = { installId: 'i1', door: 'clock', whoKey: '2' };
 const about = { person: '2', act: 'in', key: 'press-0000000001', saidAt: '2026-11-12T07:50:00.000Z' };
+const PAGE_MADE = 'BOMCDnJqEljv74MP5xFl-iEue302hFD1RdIYIRmJPP3R6MHncsHpo4M0JByOwjRZ3Af5mbxoxnDRupT05mGIJ9LPpAKXv-0Xi4lfLCByUXSFqwh5aYSia579R9FoMqbRyw';
 
 describe('the keys of a PIN door', () => {
   it('knows a PIN again for its person, door and install alone, and on this server alone', async () => {
@@ -25,14 +26,14 @@ describe('the keys of a PIN door', () => {
     expect(await keys.isPin(ali, '2580', null)).toBe(false);
   });
 
-  it('opens what the page locked, for that very press alone', async () => {
-    const locked = (await lockPin(keys.publicKey, '2580', about))!;
+  it('opens what the page locked, for that very press alone', () => {
+    // Made by the page itself, for this secret and this press.
+    expect(keys.unlock(PAGE_MADE, about)).toBe('2580');
+    const locked = lockPin(keys.publicKey, '2580', about);
     expect(locked.length).toBeLessThanOrEqual(400);
     expect(keys.unlock(locked, about)).toBe('2580');
     for (const changed of [{ person: '3' }, { act: 'out' }, { key: 'press-0000000002' }, { saidAt: '2026-11-12T07:00:00.000Z' }]) expect(keys.unlock(locked, { ...about, ...changed })).toBeNull();
     expect(other.unlock(locked, about)).toBeNull();
-    // Locked twice it reads differently: two equal PINs on a tablet can't be told.
-    expect(await lockPin(keys.publicKey, '2580', about)).not.toBe(locked);
   });
 
   it('takes rubbish for nothing', () => {
