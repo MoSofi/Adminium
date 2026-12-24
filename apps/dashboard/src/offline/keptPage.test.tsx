@@ -4,7 +4,7 @@
  * own router: what is kept while there is one, what opens when there is none,
  * and everything that ends it.
  */
-import { KEPT_FOR_COOKIE, keepFrame, KEPT_MARK, openKept, type OfflineAnswer } from '@adminium/app-kit/offline';
+import { KEPT_FOR_COOKIE, KEPT_MARK, openOfflinePage, type OfflineAnswer } from '@adminium/app-kit/offline';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -311,14 +311,16 @@ describe('what ends it, at the next start with a signal', () => {
     const guide = { scope: '/apps/tours/staff/', page: 'side', install: 'i1', connection: 'c1', person: 'usr_guide' };
     const lies = async () => {
       document.cookie = `${KEPT_FOR_COOKIE}=usr_guide; path=/`;
-      await keepFrame(guide, { name: 'Ava' }, { hours: 36 }, 100 * HOUR, new Date());
-      await openKept({ owner: guide, limits: { hours: 36, rows: 10 }, now: () => new Date(), ready: () => ({ left: 100 * HOUR }) }).ask('guests', () => Promise.resolve([{ id: 1 }]));
+      const side = openOfflinePage({ owner: guide, limits: { hours: 36, rows: 10 }, frame: () => ({ name: 'Ava' }), now: () => new Date(), renew: () => Promise.resolve({ ...KEPT, person: 'usr_guide' }) });
+      await side.renew();
+      await side.kept.ask('guests', () => Promise.resolve([{ id: 1 }]));
       expect([phone.held('rows').length, phone.held('frames').length, localStorage.getItem(KEPT_MARK)]).toEqual([1, 1, 'usr_guide']);
     };
     await lies();
     load('/login');
     await waitFor(() => expect([phone.held('rows'), phone.held('frames'), keptFor()]).toEqual([[], [], null]));
     // Somebody else who is signed in already and opens the dashboard.
+    session = makeBootstrap({ user: { ...session.user, id: 'usr_other' } });
     await lies();
     load('/');
     await screen.findByRole('button', { name: 'Account menu' });
