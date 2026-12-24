@@ -16,8 +16,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createPayableSources } from '../src/payments/payables.js';
 import { exportMemberships, forgetMemberships } from '../src/memberships/privacy.js';
+import { writeDue } from '../src/memberships/link.js';
+import { entryOf } from '../src/memberships/settle.js';
 import { heldNow, memberOf, payerOf } from '../src/memberships/who.js';
 import { LEGS } from './invoicing-install.helpers.js';
+import { loseRaceAt } from './lose-race.helpers.js';
 import { openFamily, type Family } from './memberships-family.helpers.js';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.9' }));
@@ -205,6 +208,22 @@ describe.each(LEGS)('a membership a guardian pays for — %s', (dialect, availab
     expect(await forgetMemberships(deps, 'ida@example.com', null, idaRows)).toEqual({ kept: 1, emptied: 0 });
     expect(await f.repo().get(ida.id)).toMatchObject({ status: 'cancelling', forgottenAt: null, payerKey: '1' });
     expect((await row(ida.id))['email']).toBe('gus@example.com');
+    // Halfway by a lost race the first time, it is finished the second: nothing stays due, here or in the app.
+    const entry = (await entryOf((await f.repo().settingsOfConnection(f.h.connectionId))[0]!))!;
+    const { state: period } = entry.periods;
+    const ahead = await writeDue(deps, entry, (await f.repo().get(ida.id))!, { kind: 'period', amount: '30.00', startsAt: ida.paidThrough!, endsAt: ida.paidThrough! + 30 * 86_400_000 }, Date.now());
+    const theirs = async () => (await f.h.rows(`select * from membership_periods where id = ${ahead.periodKey!}`))[0]![period.column];
+    expect(await theirs()).toBe(period.due);
+    const restore = loseRaceAt(dialect, /update\s+\S*membership_periods\S*\s/i);
+    try {
+      await expect(forgetMemberships(deps, 'ida@example.com', null, idaRows)).rejects.toThrow();
+    } finally {
+      restore();
+    }
+    expect(await theirs()).toBe(period.due);
+    expect(await forgetMemberships(deps, 'ida@example.com', null, idaRows)).toEqual({ kept: 1, emptied: 0 });
+    expect(await theirs()).toBe(period.void);
+    expect((await f.repo().periodsOf(ida.id)).map((one) => one.state)).toEqual(['void']);
     // The guardian erased: the same as anybody's, and the child's own row is not touched.
     expect((await forgetMemberships(deps, 'gus@example.com', null, [{ connectionId: f.h.connectionId, table: people, key: '1' }])).kept).toBeGreaterThan(0);
     expect((await f.repo().get(ida.id))!.forgottenAt).not.toBeNull();

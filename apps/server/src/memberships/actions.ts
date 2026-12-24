@@ -234,6 +234,18 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
   return answer;
 }
 
+/**
+ * What a cancel does after it is saved, for one cancelled already: what is
+ * due is voided and the member row says where the membership stands. A cancel
+ * that failed between the two is ended by asking again; for one that did not,
+ * nothing is written, and nobody is told anything twice.
+ */
+export async function finishCancel(deps: ActionDeps, entry: MembershipEntry, membership: Membership): Promise<void> {
+  if (membership.way === 'link') await voidAhead(deps, entry, membership, (deps.now ?? Date.now)());
+  // An ended one's row may be a newer membership's by now.
+  if (membership.status !== 'ended') await mirrorMember(deps, entry, membership);
+}
+
 /** The service's half of a cancel: told now, or held here until it can be told. */
 async function tellCancel(deps: ActionDeps, entry: MembershipEntry, membership: Membership, service: SubscriptionProvider, takesAt: number | null, now: number): Promise<ActionAnswer> {
   const repo = membershipsRepo(deps.meta);

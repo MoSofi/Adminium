@@ -35,7 +35,7 @@ import { membershipsRepo, type Membership, type MembershipSettings } from '@admi
 import { sql } from 'kysely';
 
 import type { ConnectionManager } from '../connections/manager.js';
-import { cancelAtEnd, cancelTakesAt, CANCELLABLE_STATUSES, type ActionDeps } from './actions.js';
+import { cancelAtEnd, cancelTakesAt, CANCELLABLE_STATUSES, finishCancel, type ActionDeps } from './actions.js';
 import { readPlan } from './link.js';
 import { mirrorForget } from './mirror.js';
 import { entryOf, settleMembership } from './settle.js';
@@ -152,14 +152,20 @@ export async function liveMemberRowsOf(deps: MembershipPrivacyDeps, address: str
 /**
  * The memberships whose member is one of these rows and somebody else pays
  * for: each ends with what was paid, and stays the payer's record. `away`: the
- * payment service could not be told of so many, which run on.
+ * payment service could not be told of so many, which run on. One cancelled
+ * already is finished (`finishCancel`): the try before this one may have
+ * stopped halfway.
  */
 export async function endPaidByOthers(deps: MembershipPrivacyDeps, rows: readonly PersonRow[], apps: AppScope = null): Promise<{ ending: number; away: number }> {
   let ending = 0;
   let away = 0;
   for (const { membership, entry } of await heldForOthers(deps, rows, apps)) {
-    if (membership.status === 'ended') continue;
-    if (!membership.cancelAtPeriodEnd && membership.status !== 'cancelling' && !(await cancelAtEnd(deps, entry, membership, null)).ok) away += 1;
+    if (membership.status === 'ended') {
+      await finishCancel(deps, entry, membership);
+      continue;
+    }
+    if (membership.cancelAtPeriodEnd || membership.status === 'cancelling') await finishCancel(deps, entry, membership);
+    else if (!(await cancelAtEnd(deps, entry, membership, null)).ok) away += 1;
     ending += 1;
   }
   return { ending, away };
@@ -211,7 +217,11 @@ export async function stillPaying(deps: MembershipPrivacyDeps, row: PersonRow): 
   return found.find((one) => one.reason === 'running') ?? found.find((one) => one.reason === 'starting') ?? found[0] ?? null;
 }
 
-/** The erasure's half: live memberships cancelled at their end and marked; ended ones emptied now. */
+/**
+ * The erasure's half: live memberships cancelled at their end and marked;
+ * ended ones emptied now. It may be run again after it failed anywhere: each
+ * part looks at what stands, and does what is left of it.
+ */
 export async function forgetMemberships(deps: MembershipPrivacyDeps, address: string, apps: AppScope = null, rows: readonly PersonRow[] = []): Promise<{ kept: number; emptied: number }> {
   const at = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
@@ -221,12 +231,15 @@ export async function forgetMemberships(deps: MembershipPrivacyDeps, address: st
   for (const held of await heldBy(deps, address, apps)) {
     let { membership } = held;
     if (membership.status === 'ended') {
+      await finishCancel(deps, held.entry, membership);
       if (await emptyEnded(deps, held, at)) emptied += 1;
       continue;
     }
     if (!membership.cancelAtPeriodEnd && membership.status !== 'cancelling') {
       await cancelAtEnd(deps, held.entry, membership, null);
       membership = (await repo.get(membership.id)) ?? membership;
+    } else {
+      await finishCancel(deps, held.entry, membership);
     }
     for (let tries = 0; tries < 5 && membership.forgottenAt === null; tries++) {
       const marked = await repo.move(membership.id, membership.version, { forgottenAt: at }, at);

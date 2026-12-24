@@ -87,11 +87,17 @@ export async function voidDifferences(deps: LinkDeps, entry: MembershipEntry, me
   return voided;
 }
 
-/** A pay-link member who cancels: their open difference and a renewal written ahead are voided (and so their pay pages). */
+/**
+ * A pay-link member who cancels: their open difference and a renewal written
+ * ahead are voided (and so their pay pages). One that is void here and still
+ * due in the app, because the write there failed the first time, is voided
+ * there too; with nothing left to do, nothing is written.
+ */
 export async function voidAhead(deps: LinkDeps, entry: MembershipEntry, membership: Pick<Membership, 'id' | 'connectionId' | 'paidThrough'>, at: number): Promise<number> {
   const repo = membershipsRepo(deps.meta);
   let voided = 0;
   for (const period of await repo.periodsOf(membership.id)) {
+    if (period.state === 'void' && period.periodKey !== null) await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'void', 'due');
     if (period.state !== 'due') continue;
     const ahead = period.kind === 'difference' || (period.kind === 'period' && membership.paidThrough !== null && period.startsAt >= membership.paidThrough);
     if (!ahead || !(await repo.movePeriod(period.id, ['due'], { state: 'void' }, at))) continue;

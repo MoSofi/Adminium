@@ -28,6 +28,7 @@ import type { MembershipPlan } from '../src/memberships/plans.js';
 import { DAY_MS } from '../src/memberships/states.js';
 import { endEveryState, runEndEvery } from '../src/memberships/end-every.js';
 import { exportMemberships, forgetMemberships, liveMemberRowsOf, liveMembershipsOf, sweepForgottenMemberships } from '../src/memberships/privacy.js';
+import { again } from '../src/privacy/again.js';
 import { rehearse, rehearseStepsOf } from '../src/memberships/rehearse.js';
 import { cancelNow, deskPaid, endTrialEarly, movePrice, pauseMembership, priceMovesAt, resumeMembership, runningPeriod, unusedPart } from '../src/memberships/staff.js';
 import { endTrialsEarly, undoEndTrialsEarly } from '../src/memberships/trials.js';
@@ -310,6 +311,132 @@ for (const engine of META_ENGINES) {
       expect(await endTrialEarly(deps(), mapping, trial.membership, T0 + DAY_MS)).toMatchObject({ ok: false });
       expect(await endTrialEarly(deps(), mapping, trial.membership, T0 + 5 * DAY_MS)).toEqual({ ok: true });
       expect((await repo().get(trial.membership.id))!.trialEndsAt).toBe(T0 + 5 * DAY_MS);
+    });
+
+    /** The app's database gives one write of this table up, once, as MySQL does. */
+    const loseOnce = (table: string) => {
+      const { update } = app.writes;
+      let lost = 0;
+      app.writes.update = async (input) => {
+        if (lost === 0 && input.target.table.name === table) {
+          lost += 1;
+          throw Object.assign(new Error('Deadlock found when trying to get lock'), { code: 'ER_LOCK_DEADLOCK', errno: 1213 });
+        }
+        return update(input);
+      };
+      return () => lost;
+    };
+    const email = mapping.member.email;
+    const privacy = () => ({ ...deps(), manager: { data: async () => { throw new Error('no database'); } } as never, membersOf: async (_c: string, table: string, column: string, address: string) => app.rows.get(table)!.filter((row) => String(row[column] ?? '').toLowerCase() === address).map((row) => String(row['id'])) });
+    /** Every write that went through and every job asked for, while `run` runs. */
+    const heard = async (run: (on: ReturnType<typeof privacy>) => Promise<unknown>) => {
+      const { create, update } = app.writes;
+      const written: string[] = [];
+      const queued: unknown[] = [];
+      let services = 0;
+      app.writes.create = async (input) => (written.push(`new ${input.target.table.name}`), create(input));
+      app.writes.update = async (input) => {
+        const done = await update(input);
+        written.push(`${input.target.table.name} ${String(input.pk['id'])} ${JSON.stringify(input.values)}`);
+        return done;
+      };
+      await run({ ...privacy(), enqueue: async (job: unknown) => void queued.push(job), subscriptionFor: async () => ((services += 1), { ok: false as const, code: 'NOT_INSTALLED' as const, message: 'no' }) } as never);
+      Object.assign(app.writes, { create, update });
+      return { written: written.sort(), queued, services };
+    };
+    const ready = async () => {
+      const one = await member();
+      app.rows.get('memberships')![0]![email] = 'ana@example.test';
+      clock = one.paidThrough! - 6 * DAY_MS;
+      expect(await runMembershipsDaily(deps(), connectionId)).toMatchObject({ renewed: 1, failed: 0 });
+      // An upgrade at once as well: two things are due.
+      await upgradeLater(one);
+      expect((await repo().periodsOf(one.id)).filter((period) => period.state === 'due')).toHaveLength(2);
+      return one;
+    };
+    const state = async (id: string) => ({
+      due: (await repo().periodsOf(id)).filter((period) => period.state === 'due').length,
+      appDue: periodRows().filter((row) => row[mapping.periods.state.column] === mapping.periods.state.due).length,
+      member: app.rows.get('memberships')![0]![mapping.member.status.column],
+    });
+
+    it('an erasure voids what is due and marks the member', async () => {
+      const one = await ready();
+      expect(await again(() => forgetMemberships(privacy(), 'ana@example.test'))).toEqual({ kept: 1, emptied: 0 });
+      expect(await state(one.id)).toEqual({ due: 0, appDue: 0, member: mapping.member.status.values.cancelling });
+    });
+
+    it('does the same where the write of a period loses a race', async () => {
+      const one = await ready();
+      const lost = loseOnce('membership_periods');
+      expect(await again(() => forgetMemberships(privacy(), 'ana@example.test'))).toEqual({ kept: 1, emptied: 0 });
+      expect(lost()).toBe(1);
+      const now = await state(one.id);
+      await runMembershipsDaily(deps(), connectionId);
+      expect({ now, afterDaily: await state(one.id) }).toEqual({ now: { due: 0, appDue: 0, member: mapping.member.status.values.cancelling }, afterDaily: { due: 0, appDue: 0, member: mapping.member.status.values.cancelling } });
+    });
+
+    it('does the same where the write of the member row loses a race', async () => {
+      const one = await ready();
+      loseOnce('memberships');
+      expect(await again(() => forgetMemberships(privacy(), 'ana@example.test'))).toEqual({ kept: 1, emptied: 0 });
+      await runMembershipsDaily(deps(), connectionId);
+      expect(await state(one.id)).toEqual({ due: 0, appDue: 0, member: mapping.member.status.values.cancelling });
+    });
+
+    it('leaves nothing to pay that would move a forgotten membership on', async () => {
+      const one = await ready();
+      loseOnce('membership_periods');
+      await again(() => forgetMemberships(privacy(), 'ana@example.test'));
+      const open = (await repo().periodsOf(one.id)).filter((period) => period.state === 'due');
+      const outcomes = [];
+      for (const period of open) outcomes.push([period.kind, await pay(period.periodKey!)]);
+      expect({ outcomes, status: (await repo().get(one.id))!.status, moved: (await repo().get(one.id))!.paidThrough !== one.paidThrough }).toEqual({ outcomes: [], status: 'cancelling', moved: false });
+    });
+
+    it('shows nothing due in the app once it has ended', async () => {
+      const one = await ready();
+      loseOnce('membership_periods');
+      await again(() => forgetMemberships(privacy(), 'ana@example.test'));
+      clock = one.paidThrough! + 60_000;
+      await runMembershipsDaily(deps(), connectionId);
+      expect((await repo().get(one.id))!.status).toBe('ended');
+      expect(await state(one.id)).toMatchObject({ due: 0, appDue: 0 });
+    });
+
+    it('writes nothing twice, and asks no payment service and no mail for anything, however often it is asked', async () => {
+      const one = await ready();
+      const attempts = (await meta.db.selectFrom('adminium_payment_attempts').select('id').execute()).length;
+      // Refused halfway, as a person pressing "Erase" would see it, then asked for again by hand.
+      const lost = [loseOnce('membership_periods'), loseOnce('memberships')];
+      const told = await heard(async (on) => {
+        await expect(forgetMemberships(on, 'ana@example.test')).rejects.toThrow('Deadlock');
+        await expect(forgetMemberships(on, 'ana@example.test')).rejects.toThrow('Deadlock');
+        expect(await forgetMemberships(on, 'ana@example.test')).toEqual({ kept: 1, emptied: 0 });
+      });
+      expect(lost.map((count) => count())).toEqual([1, 1]);
+      const { state: period } = mapping.periods;
+      // The two periods voided and the member row moved, each once: every such write is what the app's rules and mails hear.
+      expect(told.written).toHaveLength(3);
+      expect(told.written.filter((line) => line.startsWith('membership_periods') && line.includes(JSON.stringify({ [period.column]: period.void })))).toHaveLength(2);
+      expect(new Set(told.written).size).toBe(3);
+      expect({ queued: told.queued, services: told.services }).toEqual({ queued: [], services: 0 });
+      expect(await heard((on) => forgetMemberships(on, 'ana@example.test'))).toEqual({ written: [], queued: [], services: 0 });
+      expect(await state(one.id)).toEqual({ due: 0, appDue: 0, member: mapping.member.status.values.cancelling });
+      // What was paid stays paid.
+      expect((await repo().periodsOf(one.id)).filter((each) => each.state === 'paid')).toHaveLength(1);
+      expect((await meta.db.selectFrom('adminium_payment_attempts').select('id').execute()).length).toBe(attempts);
+    });
+
+    it('is finished by hand after it has ended: what the app still shows as due is voided there', async () => {
+      const one = await ready();
+      loseOnce('membership_periods');
+      await expect(forgetMemberships(privacy(), 'ana@example.test')).rejects.toThrow('Deadlock');
+      clock = one.paidThrough! + 60_000;
+      await runMembershipsDaily(deps(), connectionId);
+      expect((await repo().get(one.id))!.status).toBe('ended');
+      expect(await forgetMemberships(privacy(), 'ana@example.test')).toEqual({ kept: 0, emptied: 1 });
+      expect(await state(one.id)).toMatchObject({ due: 0, appDue: 0 });
     });
 
     it('cancels a forgotten member at the end, keeps it until then, and empties the address once ended', async () => {

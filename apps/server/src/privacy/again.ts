@@ -8,8 +8,10 @@
  * first would have: nothing is deleted or counted twice. Three more tries,
  * each after a little longer; then the refusal goes on (409, "try again").
  *
- * What is sent again is always one statement on its own, or one transaction
- * whole, and never the erasure from its start: it finds the person's rows
+ * What is sent again is one statement on its own, one transaction whole, or a
+ * step of the erasure that finds what its first try did and does the rest (a
+ * membership's cancel, the texts, received mail, visits); such a step may
+ * count less than was done, never more. Never the erasure from its start: it finds the person's rows
  * once, before it stops their memberships, so that the mail about the end of
  * a membership still goes out. A second search would find that mail and stop
  * it. A statement inside a transaction is never sent again by itself.
