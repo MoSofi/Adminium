@@ -2764,7 +2764,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
    * door may see: the server decides them, and the reply still shows only the
    * entry's own columns.
    */
-  const heldAs = (resource: { heldBy?: string | undefined }) => (resource.heldBy === undefined ? {} : { mandatoryAs: { canReadPii: true } });
+  const heldAs = (resource: { heldBy?: string | undefined }, guardian?: string) => (resource.heldBy === undefined && guardian === undefined ? {} : { mandatoryAs: { canReadPii: true } });
 
   /** Codes typed: a guess reserved before the lookup, kept for a miss, handed back when the reply has gone (`code-guesses.ts`). */
   const guesses = guessRung(limiter, admit);
@@ -3195,7 +3195,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           // Scope predicate AND session predicate, both mandatory, neither
           // removable by any combination of query parameters.
           ...(predicate === null ? {} : { mandatory: predicate }),
-          ...heldAs(resource),
+          // A guardian's rows are the student's own: decided as the student's are, shown without the personal columns (`withholding`).
+          ...heldAs(resource, ok.session?.guardian),
           exposeColumns: withheld.expose,
           searchColumns: searchable,
         });
@@ -3459,7 +3460,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           dialect: found.dialect,
           // Never null: the key condition is always there.
           mandatory: combinePredicates(found.predicate, keyFilter) ?? keyFilter,
-          ...heldAs(found.resource),
+          ...heldAs(found.resource, ok.session?.guardian),
           exposeColumns: withheld.expose,
           searchColumns: found.resource.searchable,
         });
@@ -5088,7 +5089,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (after !== null) await withheld.prepare(found.db, [after]);
         const shown = after === null ? projected : withheld.apply({ ...projected, ...Object.fromEntries(holders.map((column) => [column, after[column]])) });
         // A holder read only to decide is never answered.
-        for (const column of holders) if (!(column in projected)) delete shown[column];
+        for (const column of [...holders, ...hidden]) if (!(column in projected)) delete shown[column];
         const data = wallTimesAsInstants(shown, found.table.columns, found.dialect);
         // A quote runs no before hook: said, as a quote of a create says it.
         if (quote === 'dry') {

@@ -6,8 +6,9 @@
  * verified session says so) and the adult student's accept, or the office's
  * check made outside the app. An invited link, a link proved on one side, an
  * ended link and a student nobody linked all reach nothing; a guardian writes
- * for a student only where an entry stamps the guardian's own key; and no
- * writer but Adminium's doors makes up a proof.
+ * for a student only where an entry stamps the guardian's own key; no writer
+ * but Adminium's doors makes up a proof; and a column Adminium takes for
+ * personal comes back empty to them, beside the rest of the row.
  */
 import { manifestsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -40,6 +41,13 @@ function manifest(): Doc {
   (links['columns'] as Doc[]).push({ ref: 'expires_at', type: 'timestamptz', nullable: true });
   const identity = (doc['publicAccess'] as Doc[]).find((entry) => entry['guardians'] !== undefined)!;
   identity['guardians'] = { ...(identity['guardians'] as Doc), expires: 'expires_at' };
+  // What is personal on a row the student reads: the student's alone.
+  const grades = (doc['requiredSchema'] as { tables: Doc[] }).tables.find((table) => table['ref'] === 'grades')!;
+  (grades['columns'] as Doc[]).push({ ref: 'home_phone', type: 'text', maxLength: 40, nullable: true });
+  const read = (doc['publicAccess'] as Doc[]).find((entry) => entry['table'] === 'grades')!;
+  Object.assign(read, { select: ['id', 'home_phone', 'subject', 'mark'] });
+  // Its rows chosen by that column: the same rows for both, whoever sees it.
+  (doc['publicAccess'] as Doc[]).push({ ...read, name: 'called', filters: [{ column: 'home_phone', op: 'neq', value: 'none' }] });
   doc['compatibility'] = { minAdminiumVersion: '0.4.0-rc.19' };
   return doc;
 }
@@ -131,6 +139,33 @@ describe.each(LEGS)('guardian reach — %s', (dialect, available) => {
     expect((await as(s.gus, 'GET', '/records/lessons_verified', '1')).statusCode).toBe(404);
     // Read-only: no change through the door a guardian reads.
     expect((await as(s.gus, 'PATCH', '/records/grades_verified/1', '1', { values: { mark: 'A+' } })).statusCode).toBe(404);
+  });
+
+  it.skipIf(!available)('answers a personal column empty to the guardian, and the rest of the row as it is', async () => {
+    await h.rows(`update grades set home_phone = '+44 20 7946 0001' where id = 1`);
+    await h.rows(`update grades set home_phone = 'none' where id = 2`);
+    type Rows = { data: Doc[] };
+    const maths = { id: 1, subject: 'Maths', mark: 'A' };
+    const own = (await as(s.mia, 'GET', '/records/grades_verified', null)).json() as Rows;
+    expect(own.data).toContainEqual({ ...maths, home_phone: '+44 20 7946 0001' });
+    const list = await as(s.gus, 'GET', '/records/grades_verified', '1');
+    expect(list.statusCode, list.body).toBe(200);
+    expect((list.json() as Rows).data).toContainEqual({ ...maths, home_phone: null });
+    expect(list.body).not.toContain('7946');
+    // In the order the entry shows them, as the student's own.
+    expect(Object.keys((list.json() as Rows).data[0]!)).toEqual(['id', 'home_phone', 'subject', 'mark']);
+    const row = await as(s.gus, 'GET', '/records/grades_verified/1', '1');
+    expect(row.statusCode, row.body).toBe(200);
+    expect(row.json()).toEqual({ data: { ...maths, home_phone: null } });
+    // Nor told by asking.
+    expect((await as(s.gus, 'GET', `/records/grades_verified?where=${encodeURIComponent(JSON.stringify({ column: 'home_phone', op: 'eq', value: 'none' }))}`, '1')).statusCode).toBe(400);
+    expect((await as(s.gus, 'GET', '/records/grades_verified?order=home_phone', '1')).statusCode).toBe(400);
+    // An entry that chooses its rows by it shows the guardian the rows it shows the student.
+    for (const [session, student] of [[s.mia, null], [s.gus, '1']] as const) {
+      const called = await as(session, 'GET', '/records/grades_verified_2', student);
+      expect(called.statusCode, called.body).toBe(200);
+      expect((called.json() as Rows).data.map((one) => one['subject'])).toEqual(['Maths']);
+    }
   });
 
   it.skipIf(!available)('writes for a linked student only where the entry stamps the guardian, and for nobody else', async () => {
