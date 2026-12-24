@@ -21,6 +21,7 @@ import { FileQuestion, PackageOpen, ShieldAlert } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Card, CardBody, CardHeader, IconTile, MonoText, Skeleton } from '@adminium/ui';
 import { WidgetErrorBoundary, isDeletePreview, type ColumnFacts, type WidgetEvent } from '@adminium/widgets';
+import { isMissingFile } from '@adminium/app-kit/screens';
 import type { PageEnvelope } from '@adminium/engine/config';
 
 import { createCrudApi, type BoundCrudApi, type CrudMutationResult } from '../api/crud.js';
@@ -53,6 +54,7 @@ import {
   type PageSurfaceWidth,
 } from '../shell/PageSurface.js';
 import { NotFound } from '../states/NotFound.js';
+import { Outdated } from '../states/Outdated.js';
 import { StatePage } from '../states/StatePage.js';
 import { PageHostContext, type PageHost } from './pageHost.js';
 import { DEFAULT_TEMPLATE_SURFACE, templateSurface } from './surfaceDefaults.js';
@@ -333,7 +335,7 @@ export function TemplateMount({
 
   return (
     <WidgetErrorBoundary
-      fallback={(error, reset) => (
+      fallback={(error, reset) => isMissingFile(error) ? <Outdated error={error} /> : (
         <PageMessageCard
           icon={<PackageOpen />}
           title={t('page.renderError.title', 'This page failed to render')}

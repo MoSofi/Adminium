@@ -357,6 +357,11 @@
     "partsOff": {
       "title": "Für Sie ist nichts eingeschaltet",
       "body": "Jede Ihrer Rollen gehört zu einem Teil einer App, der gerade ausgeschaltet ist. Es wurde nichts gelöscht. Bitten Sie einen Administrator, diesen Teil einzuschalten oder Ihnen eine andere Rolle zu geben."
+    },
+    "outdated": {
+      "title": "Diese Seite ist veraltet",
+      "body": "Vermutlich wurde Adminium aktualisiert, während diese Seite offen war, und ein Teil der Seite ist nicht mehr da. Laden Sie die Seite neu, um weiterzumachen.",
+      "primary": "Neu laden"
     }
   },
   "notFound": {

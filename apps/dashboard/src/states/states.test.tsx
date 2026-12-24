@@ -4,17 +4,18 @@
  * StateHero renders code/glyph/copy/CTAs/diagnostics.
  */
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SYSTEM_STATE_IDS, stateIdForError } from '../app/query.js';
 import { ApiError } from '../app/api.js';
+import { useLoadsAnew } from './Outdated.js';
 import { StateHero } from './StateHero.js';
 import { SYSTEM_STATES } from './stateMap.js';
 
 describe('SYSTEM_STATES map', () => {
-  it('covers all 16 state ids', () => {
+  it('covers all 17 state ids', () => {
     expect(Object.keys(SYSTEM_STATES).sort()).toEqual([...SYSTEM_STATE_IDS].sort());
-    expect(SYSTEM_STATE_IDS).toHaveLength(16);
+    expect(SYSTEM_STATE_IDS).toHaveLength(17);
   });
 
   it('keeps the comp copy for the 11 designed states', () => {
@@ -36,7 +37,7 @@ describe('SYSTEM_STATES map', () => {
       ...(spec.banner === undefined ? [] : [spec.banner]),
       ...(spec.diagnostics === undefined ? [] : [spec.diagnostics.status, spec.diagnostics.hint]),
     ]);
-    expect(msgs).toHaveLength(59);
+    expect(msgs).toHaveLength(62);
     for (const m of msgs) {
       expect(m.key).toMatch(/^states\.[a-zA-Z]+\.(title|body|primary|secondary|banner|diag\.(status|hint))$/);
       expect(m.en.length).toBeGreaterThan(0);
@@ -219,3 +220,36 @@ describe('an app the dashboard does not show', () => {
   });
 });
 
+describe('a page older than its server', () => {
+  const gone = new TypeError('Failed to fetch dynamically imported module: /assets/Orders-A1b2c3d4.js');
+  const reload = vi.fn();
+  const Probe = ({ error }: { error: unknown }) => {
+    useLoadsAnew(error);
+    return null;
+  };
+  beforeEach(() => {
+    sessionStorage.clear();
+    reload.mockClear();
+    vi.stubGlobal('location', { ...window.location, reload });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is told apart from a lost connection, though the browser calls both a failed fetch', () => {
+    expect(stateIdForError(gone)).toBe('outdated');
+    expect(stateIdForError(new TypeError('Failed to fetch'))).toBe('offline');
+  });
+
+  it('loads itself anew once, and for no other failure', () => {
+    render(<Probe error={new Error('x is undefined')} />);
+    expect(reload).not.toHaveBeenCalled();
+    render(<Probe error={gone} />);
+    render(<Probe error={gone} />);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a file the router has loaded the page anew for already', () => {
+    sessionStorage.setItem(`tanstack_router_reload:${gone.message}`, '1');
+    render(<Probe error={gone} />);
+    expect(reload).not.toHaveBeenCalled();
+  });
+});

@@ -14,7 +14,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -310,6 +310,33 @@ describe('mounting an add-on page', () => {
     expect(screen.queryByText(/fingerprint/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeDefined();
     spy.mockRestore();
+  });
+
+  it('loads the new file of an add-on that was updated while this page was open', async () => {
+    const newer = { ...BUNDLE, url: `${BUNDLE.url}?pin=0a1b2c`, integrity: 'sha256-bmV3ZXI=' };
+    let updated = false;
+    stubFetch({ get addOns() { return [updated ? { ...INSTALLED, version: '1.0.2', bundles: [newer] } : INSTALLED]; } });
+    const tried: string[] = [];
+    restoreImporter = setAddOnModuleImporter((url) => {
+      tried.push(url);
+      if (url === newer.url) return Promise.resolve({ default: () => <p>the new page</p> });
+      updated = true;
+      return Promise.reject(new TypeError('Failed to fetch dynamically imported module'));
+    });
+    await renderAt('/add-ons/invoices/documents');
+    expect(await screen.findByText('the new page')).toBeDefined();
+    expect(tried).toEqual([BUNDLE.url, newer.url]);
+  });
+
+  it('asks for the list once more, and no oftener, when the file is gone for good', async () => {
+    let asked = 0;
+    stubFetch({ get addOns() { asked += 1; return [INSTALLED]; } });
+    restoreImporter = setAddOnModuleImporter(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module')));
+    await renderAt('/add-ons/invoices/documents');
+    expect(await screen.findByText(/could not be fetched/)).toBeDefined();
+    await waitFor(() => expect(asked).toBe(2));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(asked).toBe(2);
   });
 
   it('says the page stopped, with its error, when its own code breaks', async () => {

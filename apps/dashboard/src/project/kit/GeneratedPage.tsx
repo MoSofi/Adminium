@@ -17,6 +17,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { FileQuestion, PackageOpen, ShieldAlert } from 'lucide-react';
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Skeleton } from '@adminium/ui';
+import { isMissingFile } from '@adminium/app-kit/screens';
 import { WidgetErrorBoundary } from '@adminium/widgets';
 import type { PageEnvelope } from '@adminium/engine/config';
 import type { GeneratedPageProps } from '@adminium/server/ui';
@@ -27,6 +28,7 @@ import { bootstrapQuery } from '../../app/bootstrap.js';
 import { t } from '../../i18n/t.js';
 import { PageHostContext, type PageHost } from '../../pages/pageHost.js';
 import type { PageTemplateComponent } from '../../pages/template-types.js';
+import { Outdated } from '../../states/Outdated.js';
 import { projectOf } from '../bootstrapProject.js';
 import { ProjectMessageCard } from '../MessageCard.js';
 import { toLocalPageEnvelope, useProjectPage, type ProjectPageInfo } from '../pageConfig.js';
@@ -116,6 +118,7 @@ function EmbeddedTemplate({
 }
 
 function RenderErrorCard({ error, template, onRetry }: { error: Error; template: string; onRetry: () => void }) {
+  if (isMissingFile(error)) return <Outdated error={error} />;
   return (
     <ProjectMessageCard
       icon={<PackageOpen />}
