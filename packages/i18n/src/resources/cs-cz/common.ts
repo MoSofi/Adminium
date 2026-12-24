@@ -1721,7 +1721,9 @@ export default {
       "deskMailHeld": "Na podpoře je zadržený e-mail",
       "deskAssigned": "Byl vám přidělen tiket",
       "deskAtRisk": "Cíl tiketu je v ohrožení",
-      "deskWeek": "Týden vašeho týmu v helpdesku"
+      "deskWeek": "Týden vašeho týmu v helpdesku",
+      "pinTablet": "Na sdíleném tabletu bylo zadáno mnoho chybných PINů",
+      "pinNewCode": "Někdo vám vytvořil nový startovací kód pro sdílený tablet"
     }
   },
   "theme": {

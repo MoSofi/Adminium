@@ -42,6 +42,7 @@ describe('a PIN door', () => {
     expect(changed((door) => (door['shows'][0].column = 'user_id'))).toContain('is a member of staff');
     expect(changed((door) => (door['shows'][0].column = 'person_id'))).toContain('is a link to another row');
     expect(changed((door) => (door['shows'][0].column = 'nowhere'))).toContain('"members.nowhere" is not a column');
+    expect(changed((door) => (door['shows'][2].more[1].column = 'mail'))).toContain('"members.mail" is personal data, and a shared tablet never shows one');
     expect(changed((door) => (door['shows'][0].as = 'minutes'))).toContain('is not a whole number of minutes');
     expect(changed((door, doc) => ((column(doc, 'shifts', 'job')['rules'] = { personal: true }), door))).toContain('"shifts.job" is personal data');
     expect(changed((door, doc) => ((column(doc, 'members', 'short_name')['rules'] = { secret: true }), door))).toContain('is not a text a tablet may show');

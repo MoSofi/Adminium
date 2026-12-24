@@ -143,8 +143,9 @@ export function pinDoorRoutes(deps: PinDoorRouteDeps): FastifyPluginAsync {
     });
 
     app.post(`${PIN_PATH}/api/queue`, { config: by('pin-queue', pressed), schema: { hide: true, body: queueBody } }, async (request, reply) => {
-      const found = await tablet(request, request.body.device);
-      return found === null ? unconnected(reply) : door.queue(found, request.body.items, request.body.more);
+      const { device, items, more } = request.body;
+      const found = await tablet(request, device);
+      return found === null ? unconnected(reply) : door.queue(found, items, more);
     });
   };
   return routes as unknown as FastifyPluginAsync;

@@ -33,10 +33,10 @@ describe.each(LEGS)('the PIN door — %s', (dialect, available) => {
     const read = await w.door('names', { device: shelf.token });
     expect(read.statusCode, read.body).toBe(200);
     expect(read.json().people).toEqual([
-      { key: '2', name: 'Ali D.', here: false, near: false },
-      { key: '4', name: 'Lena V.', here: false, near: false },
-      { key: '1', name: 'Mia K.', here: true, near: false },
-      { key: '7', name: 'Zoe L.', here: false, near: false },
+      { key: '2', name: 'Ali D.', here: false, near: null },
+      { key: '4', name: 'Lena V.', here: false, near: null },
+      { key: '1', name: 'Mia K.', here: true, near: null },
+      { key: '7', name: 'Zoe L.', here: false, near: null },
     ]);
     expect(read.json()).toMatchObject({ place: 'Mitte', zone: 'Europe/Berlin', digits: 4, alike: false, title: 'Clock in and out' });
     expect(read.json().acts.map((act: { id: string }) => act.id)).toEqual(['in', 'break', 'back', 'out']);
@@ -52,7 +52,14 @@ describe.each(LEGS)('the PIN door — %s', (dialect, available) => {
     await plan(3, 4, 10 * MINUTE, 60 * MINUTE, 'draft');
     await plan(4, 7, 3 * 60 * MINUTE, 6 * 60 * MINUTE);
     const read = (await w.door('names', { device: shelf.token })).json();
-    expect(read.people.filter((one: { near: boolean }) => one.near).map((one: { key: string }) => one.key)).toEqual(['2', '1']);
+    expect(read.people.filter((one: { near: unknown }) => one.near !== null).map((one: { key: string }) => one.key)).toEqual(['2', '1']);
+    expect(read.people.filter((one: { near: unknown }) => one.near !== null).map((one: { near: { ends: boolean; at: string } }) => [one.near.ends, new Date(one.near.at).getTime() < Date.now()])).toEqual([[true, true], [false, false]]);
+    // Where the owner does not say who is there, no time is said either.
+    const no = dialect === 'postgres' ? 'false' : '0';
+    await w.sql(`UPDATE rota_settings SET who_is_in = ${no}`);
+    const quiet = (await w.door('names', { device: shelf.token })).json();
+    expect(quiet.people.map((one: { here: boolean; near: unknown }) => [one.here, one.near])).toEqual([[false, { at: null, ends: false }], [false, null], [false, { at: null, ends: false }], [false, null]]);
+    await w.sql(`UPDATE rota_settings SET who_is_in = ${dialect === 'postgres' ? 'true' : '1'}`);
   });
 
   test('asks somebody without a PIN for a start code, and takes the code once', async () => {
@@ -160,10 +167,10 @@ describe.each(LEGS)('the PIN door — %s', (dialect, available) => {
 
   test('gives a wrong PIN, somebody of another place, somebody who left and nobody one same answer, and notes each', async () => {
     const before = await w.noted();
-    const answers = [await w.open(shelf.token, 1, '9999'), await w.open(shelf.token, 5, '9999'), await w.open(shelf.token, 6, '9999'), await w.open(shelf.token, 4711, '9999'), await w.open(shelf.token, "1' OR 1=1 --", '9999')];
+    const answers = [await w.open(shelf.token, 1, '9999'), await w.open(shelf.token, 5, '9999'), await w.open(shelf.token, 6, '9999'), await w.open(shelf.token, 4711, '9999'), ...(await Promise.all(["1' OR 1=1 --", '1x', '01', '99999999999', '\u0000'].map((one) => w.open(shelf.token, one, '9999'))))];
     for (const answer of answers) expect(answer).toEqual({ state: 'noted', at: new Date().toISOString() });
     const fresh = (await w.noted()).slice(before.length);
-    expect(fresh.map((one) => [one['why'], (one['person'] as { row: string } | null)?.row ?? null, one['act']]).sort()).toEqual([['unknown', null, null], ['unknown', null, null], ['unknown', null, null], ['unknown', null, null], ['wrong', '1', null]].sort());
+    expect(fresh.map((one) => [one['why'], (one['person'] as { row: string } | null)?.row ?? null, one['act']]).sort()).toEqual([...Array.from({ length: 8 }, () => ['unknown', null, null]), ['wrong', '1', null]].sort());
     // The right PIN, typed again within two minutes, settles the wrong one.
     expect(await w.open(shelf.token, 1, '2580')).toMatchObject({ state: 'open' });
     expect((await w.noted()).some((one) => one['why'] === 'wrong')).toBe(false);

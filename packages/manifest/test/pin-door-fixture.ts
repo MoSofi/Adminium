@@ -31,6 +31,8 @@ export const ROTA_TABLES: readonly Doc[] = [
       { ref: 'break_due_at', type: 'timestamptz', nullable: true },
       { ref: 'week_minutes', type: 'int', nullable: true },
       { ref: 'changed_day', type: 'date', nullable: true },
+      { ref: 'changed_minutes', type: 'int', nullable: true },
+      { ref: 'changed_why', type: 'text', maxLength: 200, nullable: true },
     ],
   },
   {
@@ -68,11 +70,11 @@ export const CLOCK_DOOR: Doc = {
   places: { table: 'places', name: 'name', timeZone: 'time_zone' },
   keepers: { table: 'members', place: 'place_id', user: 'user_id', while: 'lead' },
   acts: [
-    { id: 'in', label: said('In', 'Kommen'), first: { column: 'clock_state', in: ['out'] }, create: { table: 'taps', set: { kind: 'in' } } },
-    { id: 'break', label: said('Break', 'Pause'), first: { column: 'clock_state', in: ['in'] }, create: { table: 'taps', set: { kind: 'break' } } },
-    { id: 'back', label: said('Back', 'Zurück'), first: { column: 'clock_state', in: ['break'] }, create: { table: 'taps', set: { kind: 'back' } } },
-    { id: 'out', label: said('Out', 'Gehen'), first: { column: 'clock_state', in: ['in', 'break'] }, create: { table: 'taps', set: { kind: 'out' } } },
-    { id: 'out-rested', label: said('Out, I had my 30 minutes', 'Gehen, ich hatte meine 30 Minuten'), only: { column: 'break_due_at', past: true }, create: { table: 'taps', set: { kind: 'out', break_said: true } } },
+    { id: 'in', icon: 'in', done: said('In at {time}.', 'Gekommen um {time}.'), label: said('In', 'Kommen'), first: { column: 'clock_state', in: ['out'] }, create: { table: 'taps', set: { kind: 'in' } } },
+    { id: 'break', icon: 'break', done: said('Break since {time}.', 'Pause seit {time}.'), label: said('Break', 'Pause'), first: { column: 'clock_state', in: ['in'] }, create: { table: 'taps', set: { kind: 'break' } } },
+    { id: 'back', icon: 'back', done: said('Back at {time}.', 'Zurück um {time}.'), label: said('Back', 'Zurück'), first: { column: 'clock_state', in: ['break'] }, create: { table: 'taps', set: { kind: 'back' } } },
+    { id: 'out', icon: 'out', done: said('Out at {time}.', 'Gegangen um {time}.'), label: said('Out', 'Gehen'), first: { column: 'clock_state', in: ['in', 'break'] }, create: { table: 'taps', set: { kind: 'out' } } },
+    { id: 'out-rested', icon: 'out', done: said('Out at {time}.', 'Gegangen um {time}.'), label: said('Out', 'Gehen'), hint: said('I had my 30 minutes', 'Ich hatte meine 30 Minuten'), only: { column: 'break_due_at', past: true }, create: { table: 'taps', set: { kind: 'out', break_said: true } } },
   ],
   sortedUntil: 'ask_at',
   writes: { row: 'member_id', saidAt: 'said_at', saidOn: 'said_on', dayBefore: 'said_prev', device: 'device', codeRound: 'code_round', doubt: 'doubt', late: 'late', channel: { column: 'via', is: 'tablet' }, key: 'client_key' },
@@ -80,7 +82,10 @@ export const CLOCK_DOOR: Doc = {
   shows: [
     { column: 'since', label: said('In since {value}', 'Da seit {value}') },
     { column: 'week_minutes', label: said('This week {value}', 'Diese Woche {value}'), as: 'minutes' },
-    { column: 'changed_day', label: said('Your lead changed {value}', 'Ihre Leitung hat {value} geändert') },
+    { column: 'changed_day', label: said('Your lead changed {value}', 'Ihre Leitung hat {value} geändert'), more: [
+      { column: 'changed_minutes', label: said('That day {value}', 'An dem Tag {value}'), as: 'minutes' },
+      { column: 'changed_why', label: said('“{value}”', '„{value}“') },
+    ] },
   ],
   settings: { on: 'tablet', digits: 'digits', names: 'names', here: 'who_is_in' },
 };

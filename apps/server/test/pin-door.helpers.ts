@@ -163,11 +163,11 @@ export async function rotaTable(h: Harness, ref: string): Promise<string> {
 }
 export const permissionsOf = (h: Harness) => permissionsRepo(h.meta);
 export const isYes = (value: unknown): boolean => value === true || Number(value) === 1;
-/** A moment as a statement spells it for a column of the engine: SQLite keeps this server's own clock. */
+/** A moment as a statement spells it for a column of the engine: SQLite and MySQL keep this server's own clock. */
 export function moment(dialect: Dialect, at: number): string {
   const iso = new Date(at).toISOString().slice(0, 19).replace('T', ' ');
   if (dialect === 'postgres') return `${iso}+00`;
-  return dialect === 'mysql' ? iso : new Date(at - new Date(at).getTimezoneOffset() * MINUTE).toISOString().slice(0, 19).replace('T', ' ');
+  return new Date(at - new Date(at).getTimezoneOffset() * MINUTE).toISOString().slice(0, 19).replace('T', ' ');
 }
 /** The moment a column holds, however the engine keeps it. */
 export const instant = (value: unknown): string => new Date(value as string).toISOString();

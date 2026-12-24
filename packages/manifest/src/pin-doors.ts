@@ -37,6 +37,8 @@ export const PIN_SHOWS_MAX = 4;
 /** The reasons a press's own time may be doubted, as `writes.doubt` keeps them. */
 export const PIN_DOUBTS = ['before-seen', 'ahead', 'clock'] as const;
 export type PinDoubt = (typeof PIN_DOUBTS)[number];
+/** The pictures a button may have. */
+export const PIN_ICONS = ['in', 'break', 'back', 'out'] as const;
 /** What a press's key needs of the column that keeps it. */
 export const PIN_KEY_WIDTH = 64;
 /** What a tablet's name needs of the column that keeps it. */
@@ -44,6 +46,13 @@ export const PIN_DEVICE_WIDTH = 64;
 
 const doorId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'an id is kebab-case');
 const inValues = z.object({ column: refSchema, in: z.array(z.string().min(1).max(64)).min(1).max(16) }).strict();
+
+const shownShape = {
+  column: refSchema,
+  label: labelsSchema,
+  /** A number of minutes, said as hours and minutes. */
+  as: z.literal('minutes').optional(),
+};
 
 const peopleSchema = z
   .object({
@@ -71,6 +80,12 @@ const actSchema = z
   .object({
     id: doorId,
     label: labelsSchema,
+    /** A second, smaller line of the button, for two that make nearly the same: "I had my 30 minutes". */
+    hint: labelsSchema.optional(),
+    /** The picture on its button. */
+    icon: z.enum(PIN_ICONS).optional(),
+    /** What is said once it is written: "In at {time}." Without it, its label and the time. */
+    done: labelsSchema.optional(),
     /** When this act is the likely one: it stands large. It is offered at any time. */
     first: inValues.optional(),
     /** Offered only once this moment of the person's row has passed: for an act beside the others, never for one somebody must always reach. */
@@ -135,7 +150,11 @@ export const pinDoorSchema = z
       .strict()
       .optional(),
     /** What a person reads of their own row once the PIN was right; "{value}" in a label is where the value goes. */
-    shows: z.array(z.object({ column: refSchema, label: labelsSchema, /** A number of minutes, said as hours and minutes. */ as: z.literal('minutes').optional() }).strict()).min(1).max(PIN_SHOWS_MAX).optional(),
+    shows: z
+      .array(z.object({ ...shownShape, /** What opens under it by a touch: what a lead changed, and why. */ more: z.array(z.object(shownShape).strict()).min(1).max(PIN_SHOWS_MAX).optional() }).strict())
+      .min(1)
+      .max(PIN_SHOWS_MAX)
+      .optional(),
     /** The columns of the add-on's settings table the owner turns the door with. */
     settings: z
       .object({
@@ -240,12 +259,16 @@ export function pinDoorIssues(m: PinManifest, index: TableIndex, decided: (table
       if (people.user !== undefined) column(people.table, people.user, ['people', 'user'], (c) => c.rules?.['staff'] === true, 'a staff column');
       if (people.email !== undefined) column(people.table, people.email, ['people', 'email'], (c) => c.type === 'text', 'a text');
       if (door.sortedUntil !== undefined) column(people.table, door.sortedUntil, ['sortedUntil'], moment, 'a moment');
-      (door.shows ?? []).forEach((shown, s) => {
-        const found = index.column(people.table, shown.column) as Column | undefined;
-        if (found === undefined) return issue(['shows', s, 'column'], `"${people.table}.${shown.column}" is not a column`);
-        const never = neverOnStatusPage(found) ?? (personalColumn({ ref: people.table, columns: tables.get(people.table)!.columns } as never, shown.column) === null ? null : 'personal data');
-        if (never !== null) issue(['shows', s, 'column'], `"${people.table}.${shown.column}" is ${never}, and a shared tablet never shows one`);
-        else if (shown.as === 'minutes' && found.type !== 'int') issue(['shows', s, 'as'], `"${people.table}.${shown.column}" is not a whole number of minutes`);
+      const shown = (one: { column: string; as?: 'minutes' | undefined }, path: (string | number)[]): void => {
+        const found = index.column(people.table, one.column) as Column | undefined;
+        if (found === undefined) return issue([...path, 'column'], `"${people.table}.${one.column}" is not a column`);
+        const never = neverOnStatusPage(found) ?? (personalColumn({ ref: people.table, columns: tables.get(people.table)!.columns } as never, one.column) === null ? null : 'personal data');
+        if (never !== null) issue([...path, 'column'], `"${people.table}.${one.column}" is ${never}, and a shared tablet never shows one`);
+        else if (one.as === 'minutes' && found.type !== 'int') issue([...path, 'as'], `"${people.table}.${one.column}" is not a whole number of minutes`);
+      };
+      (door.shows ?? []).forEach((one, s) => {
+        shown(one, ['shows', s]);
+        (one.more ?? []).forEach((under, u) => shown(under, ['shows', s, 'more', u]));
       });
     }
 

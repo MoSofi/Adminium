@@ -1721,7 +1721,9 @@ export default {
       "deskMailHeld": "En mail er holdt tilbage i helpdesken",
       "deskAssigned": "En ticket er tildelt dig",
       "deskAtRisk": "Et mål for en ticket er i fare",
-      "deskWeek": "Dit teams uge i helpdesken"
+      "deskWeek": "Dit teams uge i helpdesken",
+      "pinTablet": "Der er tastet mange forkerte PIN-koder på en fælles tablet",
+      "pinNewCode": "Nogen har lavet en ny startkode til dig til en fælles tablet"
     }
   },
   "theme": {

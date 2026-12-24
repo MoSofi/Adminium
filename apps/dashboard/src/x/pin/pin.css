@@ -1,0 +1,791 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * The shared tablet at the door, lying or standing. Everything to touch is at
+ * least 72 px high and 16 px from its neighbour; the words are read from a
+ * step away.
+ */
+.x-pin {
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 20px;
+  line-height: 1.35;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.x-pin h1,
+.x-pin h2,
+.x-pin p {
+  margin: 0;
+}
+
+.x-pin h1 {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.x-pin h1:focus {
+  outline: none;
+}
+
+.x-pin h2 {
+  font-size: 19px;
+  font-weight: 700;
+  margin-block-end: 12px;
+}
+
+.x-pin button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.x-pin button:disabled {
+  cursor: default;
+}
+
+.x-pin :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.x-pin-figure,
+.x-pin-clock,
+.x-pin-now b,
+.x-pin-sub b {
+  font-family: "JetBrains Mono", "IBM Plex Sans Arabic", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── The head ── */
+.x-pin-head {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 32px 0;
+}
+
+.x-pin-head[data-first] {
+  align-items: flex-start;
+  padding-block-start: 24px;
+}
+
+.x-pin-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-inline-size: 0;
+}
+
+.x-pin-brand img {
+  block-size: 52px;
+  max-inline-size: 160px;
+  object-fit: contain;
+}
+
+.x-pin-brand b {
+  font-size: 22px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.x-pin-mark {
+  flex-shrink: 0;
+  inline-size: 52px;
+  block-size: 52px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.x-pin-clock {
+  margin-inline-start: auto;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.x-pin-now {
+  margin-inline-start: auto;
+  text-align: end;
+  flex-shrink: 0;
+}
+
+.x-pin-now b {
+  display: block;
+  font-size: 60px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.x-pin-now span {
+  display: block;
+  margin-block-start: 6px;
+  color: var(--fg-muted);
+}
+
+.x-pin-strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-block-size: 60px;
+  padding: 10px 32px;
+  background: var(--surface-3);
+  border-block-end: 1px solid var(--border-strong);
+}
+
+.x-pin-strip[data-line="sending"] {
+  background: var(--pos-soft);
+}
+
+.x-pin-strip[data-line="sending"] .x-icon {
+  color: var(--pos);
+}
+
+.x-pin-strip > span {
+  flex: 1;
+}
+
+.x-pin-time {
+  block-size: 8px;
+  flex-shrink: 0;
+  background: var(--surface-3);
+}
+
+.x-pin-time span {
+  display: block;
+  block-size: 8px;
+  background: var(--accent);
+  animation: x-pin-run linear forwards;
+}
+
+@keyframes x-pin-run {
+  from {
+    inline-size: 100%;
+  }
+  to {
+    inline-size: 0;
+  }
+}
+
+/* ── The names ── */
+.x-pin-names {
+  flex: 1;
+  display: flex;
+  gap: 20px;
+  padding: 20px 32px;
+}
+
+.x-pin-list {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.x-pin-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.x-pin-grid[data-cols="around"],
+.x-pin-names[data-many] .x-pin-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.x-pin-name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-block-size: 108px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--fg-subtle);
+  background: var(--surface);
+  color: var(--fg);
+  text-align: start;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.x-pin-name[data-around] {
+  min-block-size: 116px;
+}
+
+.x-pin-name > span:last-child {
+  min-inline-size: 0;
+}
+
+.x-pin-short {
+  display: block;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.x-pin-short[data-long] {
+  font-size: 20px;
+}
+
+.x-pin-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  margin-block-start: 3px;
+}
+
+.x-pin-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.x-pin-here i {
+  inline-size: 13px;
+  block-size: 13px;
+  border-radius: 50%;
+  background: var(--pos);
+}
+
+.x-pin-face {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.x-pin-face[data-tone="1"] {
+  background: var(--surface-3);
+  color: var(--fg-muted);
+}
+
+.x-pin-face[data-tone="2"] {
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.x-pin-face[data-tone="3"] {
+  background: var(--pos-soft);
+  color: var(--pos);
+}
+
+.x-pin-letters {
+  position: sticky;
+  inset-block-start: 20px;
+  align-self: flex-start;
+  inline-size: 96px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.x-pin-letters .x-pin-button {
+  padding: 0;
+  font-size: 22px;
+}
+
+/* ── Buttons ── */
+.x-pin-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-block-size: 72px;
+  padding: 10px 18px;
+  border-radius: 14px;
+  border: 1.5px solid var(--fg-subtle);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.x-pin-button small {
+  display: block;
+  margin-block-start: 2px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.x-pin-button[data-look="small"] small {
+  font-size: 18px;
+}
+
+.x-pin-button[data-look="big"],
+.x-pin-button[data-look="only"] {
+  min-block-size: 148px;
+  border-radius: 20px;
+  border-width: 2.5px;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-size: 36px;
+  font-weight: 800;
+}
+
+.x-pin-button[data-look="only"] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.x-pin-button:active,
+.x-pin-name:active,
+.x-pin-digit:active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.x-pin-close {
+  inline-size: 72px;
+  padding: 0;
+}
+
+/* ── Digits ── */
+.x-pin-type {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  padding: 20px 32px 28px;
+}
+
+.x-pin-left {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+.x-pin-left .x-pin-ask {
+  font-size: 36px;
+}
+
+.x-pin-left .x-pin-button {
+  font-size: 22px;
+}
+
+.x-pin-id {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.x-pin-id[data-small] {
+  gap: 16px;
+  font-size: 26px;
+}
+
+.x-pin-text {
+  font-size: 24px;
+}
+
+.x-pin-text[data-wrong] {
+  display: flex;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.x-pin-text[data-wrong] .x-icon {
+  margin-block-start: 3px;
+}
+
+.x-pin-boxes {
+  display: flex;
+  gap: 16px;
+}
+
+.x-pin-boxes > span {
+  inline-size: 72px;
+  block-size: 84px;
+  border-radius: 14px;
+  border: 1.5px solid var(--fg-subtle);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 38px/1 "JetBrains Mono", monospace;
+}
+
+.x-pin-boxes[data-long] {
+  gap: 10px;
+}
+
+.x-pin-boxes[data-long] > span {
+  inline-size: 62px;
+}
+
+.x-pin-boxes > span[data-now] {
+  border: 3px solid var(--accent);
+}
+
+.x-pin-boxes i {
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 50%;
+  background: var(--fg);
+}
+
+.x-pin-number {
+  min-inline-size: 240px;
+  max-inline-size: 100%;
+  min-block-size: 84px;
+  padding: 0 20px;
+  border-radius: 14px;
+  border: 3px solid var(--accent);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  font: 700 40px/1 "JetBrains Mono", monospace;
+  letter-spacing: 0.08em;
+}
+
+.x-pin-pad {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 128px);
+  gap: 16px;
+}
+
+.x-pin-digit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 100px;
+  border-radius: 14px;
+  border: 1.5px solid var(--fg-subtle);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.x-pin .x-pin-digit:not(.x-pin-word) {
+  font-family: "JetBrains Mono", monospace;
+}
+
+.x-pin-word {
+  flex-direction: column;
+  gap: 6px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.x-pin-word[data-main] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* ── After the PIN ── */
+.x-pin-acts {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 12px 32px 24px;
+}
+
+.x-pin-acts h1 + .x-pin-text {
+  margin-block-start: 10px;
+}
+
+.x-pin-lines {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  margin-block-start: 12px;
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+
+.x-pin-unfold {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-size: 24px;
+  font-weight: 700;
+  text-align: start;
+}
+
+.x-pin-unfold > span {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: var(--fg-subtle);
+  text-underline-offset: 5px;
+}
+
+.x-pin-more {
+  display: grid;
+  gap: 6px;
+  padding: 16px 20px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.x-pin-big {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-block-start: auto;
+}
+
+.x-pin-big[data-count="1"] {
+  grid-template-columns: 1fr;
+}
+
+.x-pin-big[data-count="3"] {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.x-pin-acts h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-block-end: 10px;
+  color: var(--fg-muted);
+}
+
+.x-pin-rest {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 16px;
+}
+
+/* ── No PIN yet ── */
+.x-pin-none {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+  inline-size: 100%;
+  max-inline-size: 760px;
+  margin-inline: auto;
+  padding: 32px;
+}
+
+.x-pin-none .x-pin-text {
+  font-size: 30px;
+}
+
+.x-pin-none > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.x-pin-none .x-pin-button[data-look="only"] {
+  min-block-size: 96px;
+  font-size: 28px;
+}
+
+/* ── What was done ── */
+.x-pin-said {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 38px;
+  padding: 32px;
+  text-align: center;
+}
+
+.x-pin-said > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.x-pin-said h1 {
+  font-size: 52px;
+}
+
+.x-pin-said p {
+  font-size: 28px;
+}
+
+.x-pin-said .x-icon {
+  color: var(--accent);
+}
+
+.x-pin-said[data-done] .x-icon {
+  color: var(--pos);
+}
+
+.x-pin-said .x-pin-button {
+  min-inline-size: 320px;
+}
+
+/* ── Standing ── */
+@media (orientation: portrait) {
+  .x-pin-names {
+    padding-block-start: 40px;
+  }
+
+  .x-pin-list {
+    gap: 44px;
+  }
+
+  .x-pin-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .x-pin-names[data-many] .x-pin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .x-pin-name,
+  .x-pin-name[data-around] {
+    min-block-size: 136px;
+  }
+
+  .x-pin-type {
+    flex-direction: column;
+    justify-content: center;
+    gap: 44px;
+  }
+
+  .x-pin-left {
+    flex: none;
+    align-items: center;
+    text-align: center;
+    gap: 26px;
+  }
+
+  .x-pin-pad {
+    grid-template-columns: repeat(3, minmax(0, 152px));
+  }
+
+  .x-pin-digit {
+    min-block-size: 112px;
+  }
+
+  .x-pin-acts {
+    gap: 36px;
+    padding-block: 56px 32px;
+  }
+
+  .x-pin-big[data-count="2"],
+  .x-pin-big[data-count="3"] {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* An old phone at the door. */
+@media (max-width: 640px) {
+  .x-pin-head,
+  .x-pin-names,
+  .x-pin-type,
+  .x-pin-acts,
+  .x-pin-strip {
+    padding-inline: 16px;
+  }
+
+  .x-pin-names .x-pin-grid,
+  .x-pin-names[data-many] .x-pin-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .x-pin-name,
+  .x-pin-name[data-around] {
+    min-block-size: 80px;
+  }
+
+  .x-pin-now b {
+    font-size: 40px;
+  }
+
+  .x-pin h1,
+  .x-pin-said h1 {
+    font-size: 32px;
+  }
+
+  .x-pin-left .x-pin-ask {
+    font-size: 26px;
+  }
+
+  .x-pin-type {
+    gap: 20px;
+  }
+
+  .x-pin-pad {
+    inline-size: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .x-pin-digit {
+    min-block-size: 72px;
+  }
+
+  .x-pin-boxes,
+  .x-pin-boxes[data-long] {
+    gap: 6px;
+  }
+
+  .x-pin-boxes > span,
+  .x-pin-boxes[data-long] > span {
+    inline-size: 46px;
+    block-size: 60px;
+  }
+
+  .x-pin-acts {
+    gap: 20px;
+    padding-block: 16px;
+  }
+
+  .x-pin-big {
+    grid-template-columns: 1fr;
+  }
+
+  .x-pin-button[data-look="big"],
+  .x-pin-button[data-look="only"] {
+    min-block-size: 88px;
+    font-size: 28px;
+  }
+
+  .x-pin-rest,
+  .x-pin-none > div {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr;
+  }
+
+  .x-pin-said .x-pin-button {
+    min-inline-size: 0;
+  }
+}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** Who may stand at a PIN door, what it says to them, and what is planned: read from the add-on's own rows, no more than the door lists. */
-import type { Dialect } from '@adminium/engine';
+import type { Dialect, LogicalType } from '@adminium/engine';
 import type { PinDoor } from '@adminium/manifest';
 import type { Kysely, SelectQueryBuilder } from 'kysely';
 
@@ -16,6 +16,14 @@ import type { LivePinDoor, PinDoorsDeps } from './doors.js';
 /** The most names a tablet lists. */
 export const PIN_NAMES_MAX = 400;
 const HOUR = 3_600_000;
+/** The largest key a whole-number column of each kind holds. */
+const KEY_MOST: Partial<Record<LogicalType, number>> = { smallint: 32_767, integer: 2_147_483_647, bigint: Number.MAX_SAFE_INTEGER };
+/** Whether a column could hold a key somebody sent. */
+function couldBe(kind: LogicalType, key: string): boolean {
+  const most = KEY_MOST[kind];
+  if (most !== undefined) return /^(0|[1-9]\d{0,15})$/.test(key) && Number(key) <= most;
+  return kind === 'uuid' ? /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key) : !key.includes('\0');
+}
 
 export interface PinPerson {
   /** The person's row at this place. */
@@ -31,10 +39,26 @@ export type PinValue = StatusValue | { kind: 'minutes'; value: number };
 export interface PinAct {
   id: string;
   label: string;
+  hint: string | null;
+  icon: 'in' | 'break' | 'back' | 'out' | null;
+  /** What is said once it is written, "{time}" where its time goes. */
+  done: string | null;
   /** The likely one now. */
   first: boolean;
   /** Offered beside the others, only now. */
   extra: boolean;
+}
+
+/** A value a person reads of their own row, with its words around it ("{value}"). */
+export interface PinShown {
+  label: string;
+  value: PinValue;
+}
+
+/** A planned time within the hour: its start, or its end. */
+export interface PinNear {
+  at: number;
+  ends: boolean;
 }
 
 export type PinReads = ReturnType<typeof pinReads>;
@@ -67,13 +91,20 @@ export function pinReads(deps: PinDoorsDeps) {
     return String(row[people.place]) === placeKey && row[people.who] !== null && row[people.who] !== undefined && (people.where ?? []).every((one) => (typeof one.eq === 'boolean' ? booleanOf(row[one.column]) === one.eq : one.eq === null ? row[one.column] == null : String(row[one.column]) === String(one.eq)));
   };
 
+  /**
+   * A row by its key. The key is whatever somebody sent: one the column could
+   * not hold finds nothing (one database refuses to compare it, another reads
+   * "1x" as 1), and a row counts only under exactly its own key.
+   */
   async function rowBy(live: LivePinDoor, ref: string, rowKey: string): Promise<Row | null> {
     const table = live.table(ref);
     const pk = pkOfRowKey(table, rowKey);
     if (pk === null) return null;
-    const { db } = await deps.data(live.connectionId);
     const [name, value] = Object.entries(pk)[0]!;
-    return ((await db.selectFrom(table.id).selectAll().where(db.dynamic.ref(name), '=', value as never).executeTakeFirst()) as Row | undefined) ?? null;
+    if (!couldBe(table.columns.get(name)!.logicalType, rowKey)) return null;
+    const { db } = await deps.data(live.connectionId);
+    const row = (await db.selectFrom(table.id).selectAll().where(db.dynamic.ref(name), '=', value as never).executeTakeFirst()) as Row | undefined;
+    return row === undefined || rowKeyOf(table, row) !== rowKey ? null : row;
   }
 
   return {
@@ -124,35 +155,36 @@ export function pinReads(deps: PinDoorsDeps) {
       return rows.length === 1 ? personOf(live, rows[0]!) : null;
     },
 
-    /** The rows of a person, at every place. */
-    async rowsOfWho(live: LivePinDoor, whoKey: string): Promise<PinPerson[]> {
-      const { people } = live.door;
-      const table = live.table(people.table);
-      const { db } = await deps.data(live.connectionId);
-      const rows = (await db.selectFrom(table.id).selectAll().where(db.dynamic.ref(people.who), '=', whoKey as never).limit(50).execute()) as Row[];
-      return rows.map((row) => personOf(live, row));
-    },
-
     isHere(live: LivePinDoor, row: Row): boolean {
       const { here } = live.door.people;
       return live.settings.here && here !== undefined && here.in.includes(String(row[here.column]));
     },
 
-    /** Whose planned time begins or ends within the hour. */
-    async near(live: LivePinDoor, rowKeys: readonly unknown[], now: number): Promise<Set<string>> {
+    /** Whose planned time begins or ends within the hour, and which of the two when, the nearest of each. */
+    async near(live: LivePinDoor, rowKeys: readonly unknown[], now: number): Promise<Map<string, PinNear>> {
       const { next } = live.door;
-      if (next === undefined || rowKeys.length === 0) return new Set();
+      const near = new Map<string, PinNear>();
+      if (next === undefined || rowKeys.length === 0) return near;
       const table = live.table(next.table);
       const { db, dialect } = await deps.data(live.connectionId);
       const { ref } = db.dynamic;
       const at = (name: string, ms: number) => cell(table, name, new Date(ms).toISOString(), dialect) as never;
       let query = db
         .selectFrom(table.id)
-        .select(ref(next.row) as never)
+        .select([ref(next.row), ref(next.starts), ref(next.ends)] as never)
         .where(ref(next.row), 'in', [...rowKeys] as never)
         .where((eb) => eb.or([next.starts, next.ends].map((name) => eb.and([eb(ref(name), '>=', at(name, now - HOUR)), eb(ref(name), '<=', at(name, now + HOUR))]))));
       if (next.while !== undefined) query = query.where(ref(next.while.column), 'in', next.while.in as never);
-      return new Set(((await query.execute()) as Row[]).map((row) => String(row[next.row])));
+      for (const row of (await query.execute()) as Row[]) {
+        const who = String(row[next.row]);
+        for (const [name, ends] of [[next.starts, false], [next.ends, true]] as const) {
+          const when = readInstant(row[name])?.getTime();
+          if (when === undefined || Math.abs(when - now) > HOUR) continue;
+          const known = near.get(who);
+          if (known === undefined || Math.abs(when - now) < Math.abs(known.at - now)) near.set(who, { at: when, ends });
+        }
+      }
+      return near;
     },
 
     /** The next time planned for a person: the one that runs now, else the first to come. */
@@ -174,13 +206,14 @@ export function pinReads(deps: PinDoorsDeps) {
     },
 
     /** What a person reads of their own row once their PIN was right. */
-    shows(live: LivePinDoor, person: PinPerson, language: string): { label: string; value: PinValue }[] {
+    shows(live: LivePinDoor, person: PinPerson, language: string): (PinShown & { more: PinShown[] })[] {
       const table = live.table(live.door.people.table);
-      return (live.door.shows ?? []).flatMap((entry) => {
+      const shown = (entry: { column: string; label: Parameters<typeof say>[0]; as?: 'minutes' | undefined }): PinShown[] => {
         const value = valueOf(table, person.row, entry.column, false, { currency: null, choice: () => undefined });
         if (value === null) return [];
         return [{ label: say(entry.label, language), value: entry.as === 'minutes' && value.kind === 'number' ? { kind: 'minutes' as const, value: Math.round(Number(value.value)) } : value }];
-      });
+      };
+      return (live.door.shows ?? []).flatMap((entry) => shown(entry).map((one) => ({ ...one, more: (entry.more ?? []).flatMap(shown) })));
     },
 
     /** The buttons: the likely ones first, never one missing. After `sortedUntil`, and for nobody known, none is likelier. */
@@ -189,11 +222,12 @@ export function pinReads(deps: PinDoorsDeps) {
       const until = person === null || sortedUntil === undefined ? null : readInstant(person.row[sortedUntil]);
       const sorted = person !== null && (until === null || until.getTime() > now);
       return acts.flatMap((act) => {
+        const said = { id: act.id, label: say(act.label, language), hint: act.hint === undefined ? null : say(act.hint, language), icon: act.icon ?? null, done: act.done === undefined ? null : say(act.done, language) };
         if (act.only !== undefined) {
           const since = person === null ? null : readInstant(person.row[act.only.column]);
-          return since === null || since.getTime() > now ? [] : [{ id: act.id, label: say(act.label, language), first: false, extra: true }];
+          return since === null || since.getTime() > now ? [] : [{ ...said, first: false, extra: true }];
         }
-        return [{ id: act.id, label: say(act.label, language), first: !sorted || act.first === undefined || act.first.in.includes(String(person.row[act.first.column])), extra: false }];
+        return [{ ...said, first: !sorted || act.first === undefined || act.first.in.includes(String(person.row[act.first.column])), extra: false }];
       });
     },
   };

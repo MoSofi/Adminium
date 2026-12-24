@@ -1711,7 +1711,9 @@
       "deskMailHeld": "A mail is held at the desk",
       "deskAssigned": "A ticket is assigned to you",
       "deskAtRisk": "A ticket’s target is at risk",
-      "deskWeek": "Your team’s week at the desk"
+      "deskWeek": "Your team’s week at the desk",
+      "pinTablet": "Many wrong PINs were typed on a shared tablet",
+      "pinNewCode": "Somebody made you a new start code for a shared tablet"
     }
   },
   "theme": {

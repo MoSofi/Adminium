@@ -1648,5 +1648,11 @@
       "title": "Eine gewünschte Löschung ist fällig",
       "body": "{app}: Die Sperre der Person ist aufgehoben. Wer es ist, steht unter Aufbewahrung, Sperren. Löschen Sie die Person unter Datenschutz."
     }
+  },
+  "pin": {
+    "tabletTitle": "Viele falsche PINs am Tablet „{tablet}“, {place}",
+    "tabletBody": "Innerhalb einer Stunde wurde 30-mal eine falsche PIN eingegeben. Das Tablet nimmt weiter jede Buchung an, sagt aber nicht mehr, ob eine PIN richtig war. Sehen Sie nach, wer dort steht. Sobald Sie „Es ist wieder in Ordnung“ drücken, zählen die Buchungen mit der richtigen PIN von selbst.",
+    "codeTitle": "Sie haben einen neuen Startcode",
+    "codeBody": "{by} hat Ihnen einen neuen Startcode für das Tablet bei der Arbeit erstellt. Ihre alte PIN gilt nicht mehr. Wenn Sie nicht darum gebeten haben, sprechen Sie mit {by}."
   }
 }

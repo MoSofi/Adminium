@@ -27,7 +27,7 @@ import { formMarksRepo, pinDoorsRepo, usersRepo, type PinCode, type PinDevice, t
 import { pinDoorFor, type LivePinDoor } from './doors.js';
 import { say } from '../status/draw.js';
 import { easyPin, PIN_SHAPE, type PinKeys, type PinTicket } from './keys.js';
-import { actOf, pinReads, type PinAct, type PinPerson, type PinValue } from './people.js';
+import { actOf, pinReads, type PinAct, type PinPerson, type PinShown } from './people.js';
 import { dayAt, pinPresses, type PinPressDeps } from './press.js';
 import { pinTells, type PinTellDeps } from './tell.js';
 
@@ -89,7 +89,7 @@ export type PinOpened =
       ticket: string;
       name: string;
       acts: PinAct[];
-      shows: { label: string; value: PinValue }[];
+      shows: (PinShown & { more: PinShown[] })[];
       next: { label: string; starts: string | null; ends: string | null; says: string | null } | null;
       /** Somebody made this person a new start code, and no mail told them. */
       newCode: { at: string; by: string | null } | null;
@@ -309,6 +309,11 @@ export function createPinDoor(deps: PinDoorDeps) {
       const { names, digits } = live.settings;
       const people = names ? await reads.people(live, place.key) : [];
       const near = await reads.near(live, people.map((one) => one.row[live.table(live.door.people.table).primaryKey[0]!]), at);
+      // Where the owner does not say who is there, nobody's times are said either.
+      const nearOf = (key: string) => {
+        const one = near.get(key);
+        return one === undefined ? null : live.settings.here ? { at: iso(one.at), ends: one.ends } : { at: null, ends: false };
+      };
       return {
         title: say(live.door.title, language),
         place: place.name,
@@ -318,8 +323,8 @@ export function createPinDoor(deps: PinDoorDeps) {
         alike: device.alikeAt !== null,
         lock: keys.publicKey,
         // With the names switched off a person types their number.
-        people: names ? people.map((one) => ({ key: one.rowKey, name: one.name, here: reads.isHere(live, one.row), near: near.has(one.rowKey) })) : null,
-        acts: reads.acts(live, null, at, language).map(({ id, label }) => ({ id, label })),
+        people: names ? people.map((one) => ({ key: one.rowKey, name: one.name, here: reads.isHere(live, one.row), near: nearOf(one.rowKey) })) : null,
+        acts: reads.acts(live, null, at, language),
       };
     },
 

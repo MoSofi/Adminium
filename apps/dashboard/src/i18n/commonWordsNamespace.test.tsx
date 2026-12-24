@@ -256,10 +256,10 @@ describe('the modules that read a deferred group of common', () => {
 
   it('name only keys the catalogue has', () => {
     // `audit.read` is spelled like a key of the `audit` group and is a permission's name (the router, the sidebar);
-    // `chat.budget`, `chat.waiting`, `chat.paused` and `desktop.backup.completed` are notification kinds (the notification settings' labels).
+    // `chat.budget`, `chat.waiting`, `chat.paused`, `pin.tablet`, `pin.new-code` and `desktop.backup.completed` are notification kinds (the notification settings' labels).
     // `settings.manage` is a permission's name; `settings.defaults.updated` and `settings.branding.updated` are realtime events.
     // `analytics.view` is a permission's name (the rail, the bootstrap, the place's own gate).
-    const notWords = new Set(['audit.read', 'chat.budget', 'chat.waiting', 'chat.paused', 'desktop.backup.completed', 'settings.manage', 'settings.defaults.updated', 'settings.branding.updated', 'analytics.view']);
+    const notWords = new Set(['audit.read', 'chat.budget', 'chat.waiting', 'chat.paused', 'desktop.backup.completed', 'pin.tablet', 'pin.new-code', 'settings.manage', 'settings.defaults.updated', 'settings.branding.updated', 'analytics.view']);
     const missing = sourceFiles(SRC).flatMap((file) => keysIn(file).filter((key) => !notWords.has(key) && catalogued(key) === undefined).map((key) => `${relative(SRC, file)}: ${key}`));
     expect(missing).toEqual([]);
   });
