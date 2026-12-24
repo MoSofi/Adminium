@@ -54,6 +54,8 @@ export function openOfflinePage(options: OfflinePageOptions): OfflinePage {
   let running: string | null | undefined;
   /** Everything of the page's was thrown away since its questions were asked. */
   let emptied = false;
+  /** Whether the frame lies on the phone, once it was tried: without it nothing opens, whatever the worker holds. */
+  let framed = true;
   let looking: Promise<OfflineAnswer> | null = null;
   const listeners = new Set<() => void>();
   const notify = (): void => {
@@ -63,6 +65,9 @@ export function openOfflinePage(options: OfflinePageOptions): OfflinePage {
   kept.subscribe(notify);
 
   async function look(): Promise<OfflineAnswer> {
+    // Before the server is asked: a sign-out from here on counts against whatever it answers.
+    const seen = await kept.seen();
+    const wiped = seen !== null && seen !== (await kept.epoch);
     const heard = await ask(options.owner.scope, { held: options.held?.() === true });
     // Somebody else has signed in on this phone since the page was drawn: nothing of either is mixed.
     const answer: OfflineAnswer = (heard.state === 'kept' || heard.state === 'held') && heard.person !== options.owner.person ? { state: 'refused', why: 'another person' } : heard;
@@ -74,7 +79,10 @@ export function openOfflinePage(options: OfflinePageOptions): OfflinePage {
       if (running === undefined) newer = options.fromPhone === true && moved;
       else newer ||= latest === null || running === null ? moved : latest !== running;
       if (running === undefined) running = latest;
+      // Emptied from another tab (its sign-in page, a sign-out), and the server names this person since: kept anew.
+      if (wiped && kept.anew(seen)) emptied = true;
       const written = await keepFrame(options.owner, answer.state === 'held' ? undefined : options.frame(), options.limits, ready.left, options.now(), store, { epoch: await kept.epoch, rights: answer.rights });
+      framed = written !== false;
       await kept.flush();
       // Thrown away under an open page: its questions are asked anew, or it would say that it opens and open empty.
       if (emptied || written === 'narrowed') void kept.again();
@@ -83,6 +91,8 @@ export function openOfflinePage(options: OfflinePageOptions): OfflinePage {
       ready = null;
       emptied = true;
       await kept.forget();
+    } else if (wiped) {
+      framed = false;
     }
     // A page that has heard nothing yet stays as it was: with no signal, what is kept still opens.
     if (answer.state !== 'unheard' || state === 'starting') state = answer.state;
@@ -93,7 +103,7 @@ export function openOfflinePage(options: OfflinePageOptions): OfflinePage {
   return {
     kept,
     state: () => state,
-    keeps: () => kept.kind() === 'phone' && (state === 'starting' || state === 'kept' || state === 'held' || state === 'unheard'),
+    keeps: () => kept.kind() === 'phone' && framed && (state === 'starting' || state === 'kept' || state === 'held' || state === 'unheard'),
     newer: () => newer,
     renew() {
       looking ??= look().finally(() => {

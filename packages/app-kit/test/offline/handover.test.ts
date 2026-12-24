@@ -108,6 +108,91 @@ describe('after a sign-out', () => {
   });
 });
 
+describe('emptied from another tab, while the same person is signed in', () => {
+  const opened = (answer: () => OfflineAnswer | Promise<OfflineAnswer>) => {
+    const phone = named('ava');
+    const page = openOfflinePage({ owner, limits, frame: () => ({ name: 'Ava' }), now, store: phone.store, renew: async () => answer() });
+    const frame = async () => (await openFrame(owner.scope, owner.page, now(), phone.store)) !== null;
+    return { ...phone, page, frame };
+  };
+
+  it('the page keeps its frame and its rows anew at its next look', async () => {
+    const p = opened(() => ({ ...kept }));
+    await p.page.renew();
+    let rows = [{ id: 1 }];
+    await p.page.kept.ask('stops', async () => rows);
+    await forgetKept(p.store);
+    // Asked before the next look: nothing is written, and the page says so.
+    await p.page.kept.ask('stops', async () => rows);
+    expect([p.page.keeps(), await p.page.kept.read('stops')]).toEqual([false, null]);
+    rows = [{ id: 2 }];
+    await p.page.renew();
+    expect([p.page.keeps(), await p.frame()]).toEqual([true, true]);
+    await vi.waitFor(async () => expect((await p.page.kept.read('stops'))?.rows).toEqual([{ id: 2 }]));
+  });
+
+  it('says that nothing is kept while no server is heard, and while the server names somebody else or nobody', async () => {
+    let answer: OfflineAnswer = { ...kept };
+    const p = opened(() => answer);
+    await p.page.renew();
+    await forgetKept(p.store);
+    answer = { state: 'unheard' };
+    await p.page.renew();
+    expect([p.page.state(), p.page.keeps()]).toEqual(['kept', false]);
+    answer = { ...kept };
+    for (const other of ['ben', null]) {
+      p.say(other);
+      await p.page.renew();
+      p.say('ava');
+      expect([p.page.keeps(), await p.frame()], String(other)).toEqual([false, false]);
+    }
+    await p.page.renew();
+    expect([p.page.keeps(), await p.frame()]).toEqual([true, true]);
+  });
+
+  it('a sign-out while the server answers still counts, and so does one while the rows are on their way', async () => {
+    let wipe = false;
+    const p = opened(async () => {
+      if (wipe) await forgetKept(p.store);
+      return { ...kept };
+    });
+    await p.page.renew();
+    wipe = true;
+    await p.page.renew();
+    expect([p.page.keeps(), await p.frame()]).toEqual([false, false]);
+    wipe = false;
+    let come: (rows: { id: number }[]) => void = () => undefined;
+    const loads = [new Promise<{ id: number }[]>((resolve) => { come = resolve; }), Promise.resolve([{ id: 2 }])];
+    const asked = p.page.kept.ask('stops', () => loads.shift()!);
+    await p.page.renew();
+    await vi.waitFor(async () => expect((await p.page.kept.read('stops'))?.rows).toEqual([{ id: 2 }]));
+    come([{ id: 1 }]);
+    await asked;
+    // The answer of before is not written, and says nothing against what is kept since.
+    expect([(await p.page.kept.read('stops'))?.rows, p.page.keeps()]).toEqual([[{ id: 2 }], true]);
+  });
+});
+
+describe('an old tab of somebody who has left', () => {
+  it('takes away what is its own, and never the same page kept for who came after', async () => {
+    const phone = named('ava');
+    let answer: OfflineAnswer = { ...kept };
+    const open = (person: string) => openOfflinePage({ owner: { ...owner, person }, limits, frame: () => ({ name: person }), now, store: phone.store, renew: async () => answer });
+    const avas = open('ava');
+    await avas.renew();
+    await forgetKept(phone.store);
+    phone.say('ben');
+    answer = { ...kept, person: 'ben' };
+    const bens = open('ben');
+    await bens.renew();
+    await bens.kept.ask('stops', async () => [{ id: 1 }]);
+    expect(await avas.renew()).toMatchObject({ state: 'refused', why: 'another person' });
+    expect(avas.keeps()).toBe(false);
+    expect((await openFrame(owner.scope, owner.page, now(), phone.store))?.person).toBe('ben');
+    expect((await bens.kept.read('stops'))?.rows).toEqual([{ id: 1 }]);
+  });
+});
+
 describe('whose word ends it', () => {
   it('is Adminium\'s alone: a proxy\'s 404, or an answer without a code, is none', async () => {
     expect(endsKept({ status: 404, code: 'NOT_FOUND' })).toBe(true);

@@ -79,6 +79,7 @@ export {
   memoryKept,
   openFrame,
   openKept,
+  signedInHere,
   type AskOptions,
   type Kept,
   type KeptAnswer,
