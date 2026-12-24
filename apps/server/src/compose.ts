@@ -1742,7 +1742,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const widgetDataCache = new WidgetDataCache();
   app.decorate('widgetDataCache', widgetDataCache);
   // Made further down, once the queue exists; the write service asks it only when a write arrives.
-  const automationsMatcher: { current?: { watchesChange(connectionId: string, tableId: string): Promise<boolean> } } = {};
+  const automationsMatcher: { current?: { watchesChange(connectionId: string, tableId: string): Promise<boolean>; hears(connectionId: string, tableId: string): Promise<boolean> } } = {};
   /*
    * WHAT IS INSTALLED, FOR A SAVE. One instance a process: read again only
    * when an install, an attach, a switch, a table record or a schema read
@@ -1875,7 +1875,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     checkDecider: (addOnKey) => deciderFor(addOnRuntime, addOnKey, 'check'),
     // The install the save's database uses: its status is its own, never another copy's.
     versionNow: (addOnKey, connectionId) => addOnStateOn(meta, addOnKey, connectionId),
-    watches: async (connectionId, tableId) => (await outboxProducers.watches(connectionId, tableId)) || (await automationsMatcher.current?.watchesChange(connectionId, tableId)) === true || (await answerWatch.current?.watches(connectionId, tableId)) === true,
+    watches: async (connectionId, tableId) => (await outboxProducers.hears(connectionId, tableId)) || (await automationsMatcher.current?.hears(connectionId, tableId)) === true || (await answerWatch.current?.watches(connectionId, tableId)) === true,
     // A save an add-on's plan failed, or a table of it that cannot be written: one row an operator can act on. Which check failed is told here alone.
     refused: async (event) => {
       const kind = event.actor?.kind;
