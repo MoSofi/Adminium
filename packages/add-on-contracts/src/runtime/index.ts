@@ -479,6 +479,7 @@ export const ADD_ON_DATA_EXPORTS = [
   'useUpload',
   'useLiveTable',
   'useQueueSession',
+  'useWorkOutAgain',
   // Calls
   'openAssistant',
   'studio',

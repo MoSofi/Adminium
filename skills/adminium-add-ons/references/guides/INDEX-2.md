@@ -4,6 +4,8 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/inventory--purchase-orders.md` | Purchase orders | 970 |
+| `references/guides/inventory--the-four-automations.md` | The four automations | 911 |
 | `references/guides/inventory--stock-rules.md` | Stock rules | 714 |
 | `references/guides/inventory--the-stock-tab.md` | The Stock tab | 431 |
 | `references/guides/inventory--roles.md` | Roles | 700 |

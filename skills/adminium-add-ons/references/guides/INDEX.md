@@ -25,8 +25,9 @@
 | `references/guides/add-ons-with-tables--one-database.md` | One database | 515 |
 | `references/guides/add-ons-with-tables--the-check-before-anything-is-made.md` | The check, before anything is made | 718 |
 | `references/guides/add-ons-with-tables--its-pages-are-a-screen-not-a-wall.md` | Its pages are a screen, not a wall | 1283 |
-| `references/guides/add-ons-with-tables--the-data-kit.md` | The data kit | 7558 |
-| `references/guides/add-ons-with-tables--the-data-kit-2.md` | The data kit (part 2) | 1268 |
+| `references/guides/add-ons-with-tables--the-data-kit.md` | The data kit | 1054 |
+| `references/guides/add-ons-with-tables--the-data-kit-2.md` | The data kit (part 2) | 7758 |
+| `references/guides/add-ons-with-tables--the-data-kit-3.md` | The data kit (part 3) | 672 |
 | `references/guides/add-ons-with-tables--the-data-kit--printing-from-a-page.md` | The data kit — Printing from a page | 886 |
 | `references/guides/add-ons-with-tables--the-data-kit--files-in-its-own-columns.md` | The data kit — Files in its own columns | 1902 |
 | `references/guides/add-ons-with-tables--the-data-kit--on-a-phone.md` | The data kit — On a phone | 1971 |
@@ -35,7 +36,7 @@
 | `references/guides/add-ons-with-tables--starting-rows.md` | Starting rows | 525 |
 | `references/guides/add-ons-with-tables--updating.md` | Updating | 1144 |
 | `references/guides/add-ons-with-tables--removing.md` | Removing | 691 |
-| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 3171 |
+| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 3757 |
 | `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2313 |
 | `references/guides/add-ons-with-tables--a-panel-on-another-table-s-record.md` | A panel on another table's record | 775 |
 | `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 4242 |
@@ -76,6 +77,7 @@
 | `references/guides/postings--every-way-of-writing-a-row.md` | Every way of writing a row | 1794 |
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
 | `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 1366 |
+| `references/guides/postings--worked-out-again.md` | Worked out again | 1875 |
 | `references/guides/postings--what-the-owner-can-change.md` | What the owner can change | 747 |
 | `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1569 |
 | `references/guides/inventory--overview.md` | The Inventory add-on | 667 |
@@ -83,7 +85,5 @@
 | `references/guides/inventory--receiving.md` | Receiving | 1102 |
 | `references/guides/inventory--counting.md` | Counting | 576 |
 | `references/guides/inventory--transfers.md` | Transfers | 318 |
-| `references/guides/inventory--purchase-orders.md` | Purchase orders | 970 |
-| `references/guides/inventory--the-four-automations.md` | The four automations | 911 |
 
 More: `references/guides/INDEX-2.md`

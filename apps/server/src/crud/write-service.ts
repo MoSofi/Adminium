@@ -1740,6 +1740,8 @@ export interface PostRecordInput {
   mapError?: ((error: unknown) => never) | undefined;
   /** Plan what a receipt nobody planned stands for (a save let through while the add-on could not answer), rather than start anything. */
   catchUp?: boolean | undefined;
+  /** A person asks for what produced nothing to be worked out again: `post` alone, and only while the row stands at its point. */
+  again?: boolean | undefined;
   /** Give back only what these receipts (by id) still keep until a time: the timed release, which read them a moment before. */
   kept?: readonly (string | number)[] | undefined;
   /** What the phase did, with the row it was run for — once it committed. Not called when there was nothing to do. */
@@ -6542,7 +6544,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const zone = await zoneFor(rules, target);
       const clock = writeClock(context);
       const about = { target, context };
-      const only = { posting: input.posting, phase: input.phase, ...(input.catchUp === true ? { catchUp: true } : {}), ...(input.kept === undefined ? {} : { kept: new Set(input.kept.map(String)) }) };
+      const only = { posting: input.posting, phase: input.phase, ...(input.catchUp === true ? { catchUp: true } : {}), ...(input.again === true ? { again: true } : {}), ...(input.kept === undefined ? {} : { kept: new Set(input.kept.map(String)) }) };
       const at = { ...target, timezone: zone };
       const posts = await ledgerStep(() => ledgerWriter.watched(target, rules), about, input.mapError);
       if (posts === null) return [];

@@ -128,6 +128,11 @@ export const ledgerActionSchema = z
     tells: tellsSchema.optional(),
     /** Which of the add-on's rows hold the person a posting is about, and what of them is theirs (`posted-people.ts`). */
     holdsPeople: holdsPeopleSchema.optional(),
+    /**
+     * A person may ask for a row that produced nothing to be worked out again, when they hold this right on
+     * this table of the add-on: whoever may put its rows right by hand. Absent, nobody is asked for.
+     */
+    again: z.object({ table: refSchema, may: z.enum(['create', 'update']) }).strict().optional(),
   })
   .strict()
   .refine((a) => new Set(a.phases).size === a.phases.length, { message: 'a phase is listed once', path: ['phases'] })
@@ -671,6 +676,7 @@ export const LEDGER_ISSUE_CODES = [
   'LEDGER_SAMPLE',
   'LEDGER_TELLS',
   'LEDGER_HOLDS_PEOPLE',
+  'LEDGER_AGAIN',
 ] as const;
 export type LedgerIssueCode = (typeof LEDGER_ISSUE_CODES)[number];
 
@@ -873,6 +879,16 @@ export function ledgerIssues(m: { tables: readonly LedgerScopeTable[]; ledgers: 
       }
 
       // Which of its rows hold a person: an erasure finds them by the receipts, and by the links between them.
+      if (action.again !== undefined) {
+        const { table: right } = action.again;
+        if (!outside(right, here('again', 'table'), 'the table whose right "again" asks for') && right === ledger.receipts) {
+          out.push({ code: 'LEDGER_AGAIN', path: here('again', 'table'), message: `"${right}" is the receipt table, which nobody writes by hand: name the table whoever corrects the rows writes` });
+        }
+        // Only what is taken, plainly: a hold runs out by itself, and an amount once decided is not decided anew.
+        if (!action.phases.includes('post')) out.push({ code: 'LEDGER_AGAIN', path: here('again'), message: `the action "${name}" has no "post" phase, the only one that is worked out again` });
+        if (action.decides !== undefined) out.push({ code: 'LEDGER_AGAIN', path: here('again'), message: `the action "${name}" decides an amount, which is decided once: it cannot be worked out again` });
+        if (action.holds === true) out.push({ code: 'LEDGER_AGAIN', path: here('again'), message: `the action "${name}" holds until a time: a hold that ran out is not worked out again` });
+      }
       if (action.holdsPeople !== undefined) {
         for (const issue of holdsPeopleIssues(action.holdsPeople, { action: name, tables: tables as unknown as Parameters<typeof holdsPeopleIssues>[1]['tables'], receipts: ledger.receipts, inserts: (ref) => written.includes(ref) && ledger.writes[ref]?.insert !== undefined })) {
           out.push({ code: 'LEDGER_HOLDS_PEOPLE', path: here('holdsPeople', ...issue.path), message: issue.message });

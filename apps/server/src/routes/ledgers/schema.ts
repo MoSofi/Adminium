@@ -79,6 +79,16 @@ export const makeItemsReply = z.object({
   next: z.string().optional(),
 });
 
+/** One row whose posting produced nothing, asked for again. `table`: as the receipts name it (`app:table`, or the add-on's own `add-on:table`). */
+export const againBody = z.object({ connectionId: z.string().min(1).max(64), table: name, row: z.string().min(1).max(200), posting: key }).strict();
+/**
+ * `made`: it wrote rows now. `nothing`: it was worked out again and still
+ * wrote none. `not-due`: there is nothing to work out (it wrote its rows
+ * before, was given back, or never stood where its rule takes).
+ * `refused`: the add-on said no, or cannot be asked now.
+ */
+export const againReply = z.object({ state: z.enum(['made', 'nothing', 'not-due', 'refused']), rows: z.number().int(), reason: z.string().optional() });
+
 export const catchUpBody = z
   .object({
     connectionId: z.string().min(1).max(64),

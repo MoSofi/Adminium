@@ -241,6 +241,9 @@ export const HELD_ROWS_FLOOR = '0.4.17';
  */
 export const POSTING_PEOPLE_FLOOR = '0.4.17';
 
+/** The first Adminium that works a ledger's row out again when a person asks. The release round sets the real version here, in this one edit. */
+export const WORKED_OUT_AGAIN_FLOOR = '0.4.17';
+
 /** The first Adminium whose move hands a value over to other rows, or has two of them exchange theirs. The release round sets the real version here, in this one edit. */
 export const EXCHANGE_FLOOR = '0.4.17';
 
@@ -1139,6 +1142,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.timestampInput',
   // Which of an add-on's rows hold the person a posting is about, and the app's copy that names the posting.
   'ledger.holdsPeople',
+  // An action whose rows a person may have worked out again (WORKED_OUT_AGAIN_FLOOR).
+  'ledger.again',
   'people.copies.posting',
   // Rows kept because working-time law needs them, on a table and on a record class.
   'table.keep.workingTime',
@@ -1715,6 +1720,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.heldBy.create': HELD_ROWS_FLOOR,
   'ledger.timestampInput': POSTING_PEOPLE_FLOOR,
   'ledger.holdsPeople': POSTING_PEOPLE_FLOOR,
+  'ledger.again': WORKED_OUT_AGAIN_FLOOR,
   'people.copies.posting': POSTING_PEOPLE_FLOOR,
   'table.keep.workingTime': POSTING_PEOPLE_FLOOR,
   'recordClasses.workingTime': POSTING_PEOPLE_FLOOR,
@@ -1832,6 +1838,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(action) && action['sample'] !== undefined) out.push({ word: 'ledger.sample', path: `addOn.ledgers.${String(l)}.actions.${name}.sample` });
         if (isDoc(action) && isDoc(action['inputs']) && Object.values(action['inputs']).includes('timestamp?')) out.push({ word: 'ledger.timestampInput', path: `addOn.ledgers.${String(l)}.actions.${name}.inputs` });
         if (isDoc(action) && action['holdsPeople'] !== undefined) out.push({ word: 'ledger.holdsPeople', path: `addOn.ledgers.${String(l)}.actions.${name}.holdsPeople` });
+        if (isDoc(action) && action['again'] !== undefined) out.push({ word: 'ledger.again', path: `addOn.ledgers.${String(l)}.actions.${name}.again` });
         if (isDoc(action) && action['tells'] !== undefined) out.push({ word: 'ledger.tells', path: `addOn.ledgers.${String(l)}.actions.${name}.tells` });
       }
     });

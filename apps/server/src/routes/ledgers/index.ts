@@ -21,6 +21,10 @@
  *  - Two RUNS: "make items from this table" (the ledger's own `adopt` action,
  *    once a row, each its own save) and "record what waited" (the saves let
  *    through while the add-on could not be asked, oldest first).
+ *  - One ASK of a person who puts rows right by hand: "work this row out
+ *    again", for one that produced nothing. Not under the schema grant but
+ *    under the right the ADD-ON names for it (`again` of its action): an
+ *    action that names none is worked out again for nobody.
  *
  * After changing this file: build, then `pnpm openapi`.
  */
@@ -39,8 +43,9 @@ import { columnPolicyFor, type EffectiveTable, type TablePosting, type TableSwit
 import type { ConnectionManager } from '../../connections/manager.js';
 import { ruleDecidedColumns } from '../../crud/decided-columns.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
-import { wholeTableReader } from '../../crud/row-reach-request.js';
-import { receiptOf } from '../../crud/ledger-receipts.js';
+import { requestReadsWhole, wholeTableReader } from '../../crud/row-reach-request.js';
+import { readReachedRow } from '../../crud/row-reached.js';
+import { receiptOf, receiptsOfSource } from '../../crud/ledger-receipts.js';
 import type { Row } from '../../crud/mask.js';
 import { requestWriteContext, type RecordWriteService, type WriteTarget } from '../../crud/write-service.js';
 import { normalizeWriteValue } from '../../crud/write-values.js';
@@ -51,6 +56,8 @@ import type { LedgerRuntime, ResolvedLedger } from '../../ledgers/registry.js';
 import { changeTableRule, columnsHanded, holdingCount, holdsChanged, ledgersOf, ownerPostingIssue, ownTableRule, statesOf, unplannedCount, type RuleReceipts } from '../../ledgers/rules.js';
 import { SCHEMA_REMAP } from '../schema/index.js';
 import {
+  againBody,
+  againReply,
   catchUpBody,
   catchUpReply,
   ledgerParams,
@@ -508,6 +515,76 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
         const more = done < found.length;
         await app.rbac.audit(request, { category: 'data', action: 'ledger.caught-up', connectionId, changes: { after: { addOn, ledger: ledgerId, planned, refused: refused.length, left } } });
         return { planned, refused, left, ...(more && last !== undefined ? { next: String(last) } : {}) };
+      },
+    );
+
+    /** The rule of a row by its id: one on its own table, or on a table whose rows hang under it. */
+    function ruleOver(view: SnapshotView, source: ResolvedTable, id: string, into: { addOn: string; ledger: string }): TablePosting | null {
+      const here = (posting: TablePosting): boolean => posting.id === id && posting.into.addOn === into.addOn && posting.into.ledger === into.ledger;
+      const own = (source.table?.postings ?? []).find((posting) => here(posting) && posting.via === undefined);
+      if (own !== undefined) return own;
+      for (const link of view.model.relations) {
+        if (link.through !== null || link.to.tableId !== source.id || link.from.columns.length !== 1) continue;
+        const under = (view.model.tables.find((table) => table.id === link.from.tableId)?.postings ?? []).find((posting) => here(posting) && posting.via === link.from.columns[0]);
+        if (under !== undefined) return under;
+      }
+      return null;
+    }
+
+    app.post(
+      '/ledgers/:addOn/:ledger/again',
+      { preHandler: requireSession, config: { audit: audited('rbac') }, schema: { params: ledgerParams, body: againBody, response: { 200: againReply } } },
+      async (request) => {
+        const { addOn, ledger: ledgerId } = request.params;
+        const { connectionId, row, posting } = request.body;
+        const view = await viewOf(connectionId);
+        const { declared, resolved } = ledgerOf(view, addOn, ledgerId);
+        // One answer for a table, a rule and a row that are not there, and for a row out of the person's reach.
+        const missing = () => new NotFoundError('There is no such row to work out again.', { addOn, ledger: ledgerId });
+        const tableId = ledgers.tableOfRef?.(connectionId, request.body.table) ?? null;
+        if (resolved === null || tableId === null || !(await request.can(`table:${connectionId}:${tableId}:read`))) throw missing();
+        const source = tableOf(view, tableId);
+        const rule = ruleOver(view, source, posting, { addOn, ledger: ledgerId });
+        const again = rule === null ? undefined : declared.actions[rule.into.action]?.again;
+        // (A rule that records what an order used is written from the order's price, once: it is no row of its own to ask for.)
+        if (rule === null || again === undefined || source.primaryKey.length !== 1 || source.table?.adjust?.uses === posting) throw missing();
+        const right = resolved.table(again.table);
+        const denied = () => new ForbiddenError('Working a row out again takes the right to correct it.', 'TABLE_FORBIDDEN', { table: again.table, needs: again.may });
+        if (right === null || !(await request.can(`table:${connectionId}:${right.id}:${again.may}`))) throw denied();
+        // Somebody who corrects only some rows works out only what they are held to as well: never a row their correcting does not reach.
+        if (again.may === 'update' && !(await requestReadsWhole(meta, request, connectionId, right.id, 'update')) && (await requestReadsWhole(meta, request, connectionId, source.id))) throw denied();
+        const stored = await readReachedRow({ meta, data: (id) => manager.data(id), resolve: (one) => app.rbac.resolve(one) }, request, connectionId, source.id, row);
+        if (stored === undefined) throw missing();
+
+        const key = source.primaryKey[0]!;
+        const { db } = await manager.data(connectionId);
+        const receipts = await receiptsOfSource(db, resolved, { table: ledgers.refOf(connectionId, source.id), row: String(stored[key]) });
+        // What nobody planned yet comes first, in the order it came; only then what was planned and produced nothing.
+        const waits = [...new Set(receipts.filter((receipt) => receipt.posting === posting && receipt.ledger === ledgerId && receipt.state === 'unplanned').map((receipt) => receipt.phase))];
+        const context = { ...requestWriteContext(request, 'dashboard'), origin: 'automation' as const };
+        const answer: z.infer<typeof againReply> = { state: 'not-due', rows: 0 };
+        try {
+          for (const run of waits.length > 0 ? waits.map((phase) => ({ phase, catchUp: true })) : [{ phase: 'post' as const, again: true }]) {
+            const posted = await writes.post({
+              target: await targetOf(view, source),
+              pk: { [key]: stored[key] },
+              posting,
+              ...run,
+              context,
+              announce: async (_row, postings) => {
+                await tellPostings(app, { connectionId, view, postings, origin: 'automation', request });
+              },
+            });
+            answer.rows += posted.reduce((sum, outcome) => sum + outcome.rows, 0);
+            if (posted.length > 0) answer.state = answer.rows > 0 ? 'made' : 'nothing';
+          }
+        } catch (error) {
+          // The reason alone: what a refusal says of the ledger's own rows is not everybody's who corrects one.
+          answer.state = 'refused';
+          answer.reason = reasonOf(error);
+        }
+        await app.rbac.audit(request, { category: 'data', action: 'ledger.worked-out-again', connectionId, changes: { after: { addOn, ledger: ledgerId, table: source.id, row: String(stored[key]), posting, state: answer.state, rows: answer.rows } } });
+        return answer;
       },
     );
   };

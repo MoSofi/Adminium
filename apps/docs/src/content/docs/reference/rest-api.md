@@ -1042,6 +1042,7 @@ GET /api/v1/ledgers/{addOn}/{ledger}/postings
 GET /api/v1/ledgers/{addOn}/{ledger}/sources
 POST /api/v1/ledgers/{addOn}/{ledger}/make-items
 POST /api/v1/ledgers/{addOn}/{ledger}/catch-up
+POST /api/v1/ledgers/{addOn}/{ledger}/again
 ```
 
 ### `/legal`

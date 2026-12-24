@@ -57,6 +57,7 @@ An **action**:
 | `unavailable` | `{ "allow": { "read", "column" } }`: while the code cannot be asked, a save may still go through when every row of that read has the yes/no column on. It leaves a receipt to be worked out later. |
 | `sample` | `true`: an app's [sample rows](https://docs.adminium.dev/reference/manifest/#sample-data) post into this action as real rows would. A sample row is written as history and hands nothing to a ledger, so without it a sample sale has none of the rows a real one makes (a payee's share) and a check that compares the two finds a difference that is not there. Once the app's rows for the add-on (`sampleData.addOns`) are in, each of the app's own sample rows that a rule of its table posts into this action on the row's create (`"post": { "on": { "create": true } }`, no `via`) has that rule's `post` phase run, by the write service: the add-on's own code works out what it writes, and every lock, cap and check of a real save holds. What the ledger wrote is listed as the app's sample and leaves with it; adding again posts nothing twice. A posting the add-on refuses takes out what was posted and the app's rows for the add-on, and says so (`SAMPLE_POST_REFUSED`). An app's rows for the add-on still bring none of the ledger's own tables or receipts. Never on an action that `holds` or `decides`, and only on one with a `post` phase. Needs Adminium 0.4.2. |
 | `holdsPeople` | `{ "<table>": ["<column>", …] \| "delete" }`, 1–8 tables of the add-on: what the rows this action leads to hold of the person an app hands over. The columns are emptied when that person is erased; a table that says `"delete"` has its rows deleted, their files with them (a photo at the door). See [People handed to an add-on](https://docs.adminium.dev/reference/manifest/#people-handed-to-an-add-on). Needs Adminium 0.4.17. |
+| `again` | `{ "table", "may": "create" \| "update" }`: who may ask for a row that produced nothing to be [worked out again](https://docs.adminium.dev/guides/apps/postings/#worked-out-again): whoever holds that right on that table of the add-on, the one its rows are put right in by hand. Left out, nobody may ask. Only on an action with a `post` phase, and never on one that `holds` or `decides`. Needs Adminium 0.4.17. |
 
 Three rules of the add-on's own tables are for ledgers:
 
@@ -72,13 +73,3 @@ Three rules of the add-on's own tables are for ledgers:
   it there is the add and the move in one.
 
 #### The receipt table
-
-One row a phase, written by Adminium: `id`, `source_table` and `line_table` (text, with
-`"rules": { "tableRef": true }`), `source_row`, `source_line`, `ledger`, `action`, `posting` (text),
-`phase` (`reserve`, `post`, `reverse`), `round` (a whole number), `state` (`planned`, `unplanned`),
-`rows` (a whole number), `add_on_version`, `origin` (`staff`, `public`, `system`), `by` (text), `at`
-(a date and time) and `held_until` (a date and time that may be empty). Adminium makes its unique
-key and its indexes itself.
-
-
-#### An add-on's own page in a sandbox (`addOn.framedPage`)

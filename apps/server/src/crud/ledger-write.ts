@@ -314,6 +314,8 @@ export interface PostingCall {
   late?: boolean | undefined;
   /** Planning what an unplanned receipt of this phase stands for (see `OnePhase.catchUp`). */
   catchUp?: boolean | undefined;
+  /** Working out again what produced nothing (see `OnePhase.again`). */
+  again?: boolean | undefined;
   /** Giving back only what these receipts still keep until a time (see `OnePhase.kept`). */
   kept?: ReadonlySet<string> | undefined;
   /**
@@ -426,6 +428,14 @@ export interface OnePhase {
    * receipt and its round — nothing new is started.
    */
   catchUp?: boolean | undefined;
+  /**
+   * A person asks for a row that produced nothing to be worked out again: a
+   * taking whose receipt wrote no row is planned against that same receipt,
+   * one with no receipt at all as it would have been when the row crossed
+   * its point — while the row still stands there. What wrote a row is left
+   * alone, so asking twice writes once.
+   */
+  again?: boolean | undefined;
   /**
    * The timed release: a giving back of only what THESE receipts (by id)
    * still keep until a time. A line whose hold was taken for good or given
@@ -744,6 +754,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         link,
         late: point.late,
         catchUp: only?.catchUp,
+        again: only?.again,
         kept: only?.kept,
         repost: point.repost,
       });
@@ -807,6 +818,23 @@ export function createLedgerWriter(kit: LedgerKit) {
     return point !== undefined && !ownPoint(point) && standsAt(point, gathered.source.row, gathered.source.table.table?.states?.column);
   }
 
+  /** Whether a row stands where its rule takes, now: its own point is read off the line, any other off the row the line hangs under. */
+  function standsAtPost(call: PostingCall, gathered: Gathered, line: CallLine): boolean {
+    const at = (point: Parameters<typeof standsAt>[0]): boolean => {
+      const own = ownPoint(point);
+      const table = own ? line.table : gathered.source.table;
+      return standsAt(point, own ? line.row : gathered.source.row, table.table?.states?.column);
+    };
+    const post = call.posting.post?.on;
+    const reverse = call.posting.reverse?.on;
+    if (post === undefined || (reverse !== undefined && at(reverse))) return false;
+    // A leave that ended gave back what it took, whatever its rule names.
+    const { table, row } = gathered.source;
+    const state = table.table?.states?.column;
+    if (table.table?.leave !== undefined && state !== undefined && LEAVE_ENDED.some((ended) => ended === row[state])) return false;
+    return 'create' in post || at(post);
+  }
+
   type Due = { line: CallLine; round: RoundState; mapped: MappedLine; pending?: Receipt | undefined; overtaken?: boolean | undefined };
 
   /** The lines of a call this phase is still owed for, each with its round and the inputs the rule maps. */
@@ -827,6 +855,14 @@ export function createLedgerWriter(kit: LedgerKit) {
         continue;
       }
       let round = roundOf(receipts, call.posting.id, line.key, line.ref);
+      if (call.again === true) {
+        // What nobody planned yet is planned first, in the order it came (the catch-up): this never overtakes it.
+        const waits = receipts.some((receipt) => receipt.posting === call.posting.id && receipt.sourceLine === line.key && receipt.lineTable === line.ref && receipt.state === 'unplanned');
+        if (waits || !standsAtPost(call, gathered, line)) continue;
+        if (round.posted === null) out.push({ line, round, mapped: mapOrRefuse(call, target, line, settings) });
+        else if (round.posted.rows === 0) out.push({ line, pending: round.posted, round: { ...round, posted: null }, mapped: mapOrRefuse(call, target, line, settings) });
+        continue;
+      }
       // Posted again after its round is given back in the same save: in the next round (the look before the locks sees it still open).
       if (call.repost === 'again' && (round.reserved !== null || round.posted !== null)) round = { round: round.round + 1, reserved: null, posted: null };
       if (!phaseDue(round, call.phase)) continue;

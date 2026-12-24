@@ -843,6 +843,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'ledger.timestampInput',
   // The add-on's rows that hold a person a posting is about (ledgers/copies-by-receipt).
   'ledger.holdsPeople',
+  // A row that produced nothing, worked out again when a person asks (crud/ledger-write, routes/ledgers).
+  'ledger.again',
   'people.copies.posting',
   // Rows working-time law keeps (privacy/what-stays, privacy/records-statement).
   'table.keep.workingTime',

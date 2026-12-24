@@ -290,6 +290,32 @@ export interface UseFormTablesResult {
   tables: readonly FormTable[];
 }
 
+/** One row whose posting into the add-on's ledger produced nothing: the table by its short name (or a host's), the row's key, the rule's id. */
+export interface WorkOutAgainAsk {
+  table: string;
+  key: string | number;
+  posting: string;
+}
+
+/**
+ * What came of it. `made`: rows were written now. `nothing`: it was worked
+ * out and still wrote none. `not-due`: there is nothing to work out: it wrote
+ * its rows before, was given back, or does not stand where its rule takes.
+ * `refused`: the add-on's code said no or cannot be asked now (`reason`).
+ */
+export interface WorkedOutAgain {
+  state: 'made' | 'nothing' | 'not-due' | 'refused';
+  rows: number;
+  reason?: string;
+}
+
+export interface UseWorkOutAgainResult {
+  ask(row: WorkOutAgainAsk): Promise<WorkedOutAgain>;
+  asking: boolean;
+  /** The last ask the server turned away: a missing right, a row that is not there. */
+  error: DataError | null;
+}
+
 /** A file put into a file column of one of the add-on's own rows, and the row as saved with it. */
 export interface UploadResult {
   /** What the column now holds for the file: its reference, in the column's own shape. */
@@ -736,6 +762,8 @@ export interface AddOnDataHooks {
   useFormSummary: (formId: string | number | null) => UseFormSummaryResult;
   /** The tables a form may become a row of (a forms add-on, from Adminium 0.3.40). */
   useFormTables: () => UseFormTablesResult;
+  /** A row that produced nothing in one of the add-on's ledgers, worked out again (from Adminium 0.4.17; absent before). */
+  useWorkOutAgain: (ledger: string) => UseWorkOutAgainResult;
   /** Files into a file column of one of the add-on's own tables (from Adminium 0.3.43; absent before). */
   useUpload: (table: string, column: string) => UseUploadResult;
   /**

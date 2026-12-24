@@ -698,6 +698,7 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/legal/apps/:key/identity': rows('safe', 'Reads one install\'s own settings row (its business name, address, e-mail and its EU switch) as the system, under the install\'s legal grant: no person\'s row.'),
   'PUT /api/v1/legal/apps/:key/identity': rows('safe', 'Reads one install\'s own settings row (its business name, address, e-mail and its EU switch) as the system, under the install\'s legal grant: no person\'s row.'),
   // --- /ledgers
+  'POST /api/v1/ledgers/:addOn/:ledger/again': rows('visible', 'One row is worked out again only after a read of it through the asker\'s row limits, and with the right the add-on names for correcting; any other answers as one that is not there. The answer is a count.'),
   'POST /api/v1/ledgers/:addOn/:ledger/catch-up': rows(['system', 'whole'], 'A ledger is kept by the system under the schema grant, and a ledger\'s answer is whole; a private table is refused.'),
   'POST /api/v1/ledgers/:addOn/:ledger/make-items': rows(['system', 'whole'], 'A ledger is kept by the system under the schema grant, and a ledger\'s answer is whole; a private table is refused.'),
   'GET /api/v1/ledgers/:addOn/:ledger/postings': rows('all', 'The rules of the tables the reader reads. How many rows hold something is told only to somebody who reads every row of that table.'),
