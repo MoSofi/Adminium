@@ -203,7 +203,8 @@ describe.each(LEGS)('a membership a guardian pays for — %s', (dialect, availab
     } finally {
       restore();
     }
-    expect(refused.statusCode, refused.body).toBe(503);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(refused.json()).toMatchObject({ error: { code: 'PUBLIC_SLOT_BUSY', message: expect.stringContaining('Try again') } });
     expect(await state()).toBe(entry.periods.state.due);
     const done = await post(s.sam, 'cancel', { id: one.id });
     expect(done.statusCode, done.body).toBe(200);

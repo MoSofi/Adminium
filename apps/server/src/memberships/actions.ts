@@ -313,7 +313,7 @@ export async function undoCancel(deps: ActionDeps, entry: MembershipEntry, membe
   if (membership.status === 'cancelling' && membership.endsOn === null && membership.paidThrough === null && membership.startsAt !== null && membership.startsAt <= now) return refused('NOT_NOW', 'This membership has ended.');
   if (membership.way !== 'provider') {
     const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: false, status: membership.status === 'cancelling' ? (beforeStart(membership, now) ? 'scheduled' : 'active') : membership.status, endsOn: null, noticeEnd: null, cancelledBy: null, cancelReceivedAt: null }, now);
-    if (moved !== null) await mirrorMember(deps, entry, moved);
+    if (moved !== null) await again(() => mirrorMember(deps, entry, moved));
     return moved === null ? refused('NOT_NOW', 'This membership changed meanwhile. Look again.') : { ok: true };
   }
   const service = await serviceOf(deps, membership);

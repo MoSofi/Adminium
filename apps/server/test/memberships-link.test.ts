@@ -306,6 +306,93 @@ for (const engine of META_ENGINES) {
       expect(await repo().get(one.id)).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
     });
 
+    describe('"End every membership", stopped halfway', () => {
+      /** Members of their own, each with a renewal written ahead. */
+      const three = async (): Promise<Membership[]> => {
+        const all: Membership[] = [];
+        for (const key of ['11', '12', '13']) {
+          const started = await repo().start({ ...name(), customerKey: key, way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '25.00', currency: 'EUR', quantity: 1, status: 'active' });
+          if (!started.ok) throw new Error('slot');
+          app.rows.get('memberships')!.push({ id: Number(key), status: 'active' });
+          const one = (await repo().move(started.membership.id, started.membership.version, { memberKey: key, paidThrough: addInterval(T0, 'month', 1) }, clock))!;
+          await repo().addPeriod({ membershipId: one.id, kind: 'period', attemptId: null, providerRef: null, periodKey: null, amount: '25.00', currency: 'EUR', startsAt: T0, endsAt: one.paidThrough!, state: 'paid' }, clock);
+          expect(await renewLink(deps(), mapping, one, null, one.paidThrough! - DAY_MS)).toBe('written');
+          all.push((await repo().get(one.id))!);
+        }
+        return all;
+      };
+      const due = (all: readonly Membership[]) => Promise.all(all.map(async (one) => {
+        const keys = (await repo().periodsOf(one.id)).map((period) => period.periodKey);
+        return periodRows().filter((row) => keys.includes(String(row['id'])) && row[mapping.periods.state.column] === mapping.periods.state.due).length;
+      }));
+      const sorted = (all: readonly Membership[]) => all.map((one) => one.id).sort();
+      /** Each of the app's own writes asks this first. */
+      const before = (hook: (table: string, pk: unknown) => Promise<void>) => {
+        const { update } = app.writes;
+        app.writes.update = async (input) => {
+          await hook(input.target.table.name, input.pk['id']);
+          return update(input);
+        };
+        return () => void (app.writes.update = update);
+      };
+
+      it('a member the run could not finish keeps nobody waiting, is finished by the next run, and an undo finds everybody', async () => {
+        const all = await three();
+        const theirs = (await repo().periodsOf(all[1]!.id)).find((period) => period.state === 'due')!;
+        const askedAt = clock;
+        const restore = before(async (table, pk) => {
+          if (table === 'membership_periods' && String(pk) === theirs.periodKey) throw new Error('refused');
+        });
+        await expect(runEndEvery(deps(), name(), false, 'usr_1', null, askedAt)).rejects.toThrow('refused');
+        restore();
+        for (const one of all) expect(await repo().get(one.id)).toMatchObject({ status: 'cancelling' });
+        expect(await due(all)).toEqual([0, 1, 0]);
+        expect((await endEveryState({ meta }, name()))!.ended.sort()).toEqual(sorted(all));
+        await runEndEvery(deps(), name(), false, 'usr_1', null, askedAt);
+        expect(await due(all)).toEqual([0, 0, 0]);
+        expect(app.rows.get('memberships')!.map((row) => row['status'])).toEqual(['ending', 'ending', 'ending']);
+        clock += 60_000;
+        expect(await runEndEvery(deps(), name(), true, 'usr_1', null, clock)).toEqual({ done: 3, away: 0 });
+        for (const one of all) expect(await repo().get(one.id)).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
+      });
+
+      it('everybody it begins on is on its list before anybody is cancelled', async () => {
+        const all = await three();
+        let first: string[] | null = null;
+        const restore = before(async () => {
+          first ??= (await endEveryState({ meta }, name()))?.ended ?? [];
+        });
+        await runEndEvery(deps(), name(), false, 'usr_1', null, clock);
+        restore();
+        expect(first).not.toBeNull();
+        expect([...first!].sort()).toEqual(sorted(all));
+      });
+
+      it('one that cancelled by themselves before is not on the list, and no undo touches them', async () => {
+        const all = await three();
+        expect(await cancelAtEnd(deps(), mapping, all[0]!, null)).toEqual({ ok: true });
+        await runEndEvery(deps(), name(), false, 'usr_1', null, clock);
+        expect((await endEveryState({ meta }, name()))!.ended.sort()).toEqual(sorted(all.slice(1)));
+        clock += 60_000;
+        expect(await runEndEvery(deps(), name(), true, 'usr_1', null, clock)).toEqual({ done: 2, away: 0 });
+        expect(await repo().get(all[0]!.id)).toMatchObject({ status: 'cancelling' });
+      });
+
+      it('an undo that fails for one takes the others back, and the next one takes it back too', async () => {
+        const all = await three();
+        await runEndEvery(deps(), name(), false, 'usr_1', null, clock);
+        clock += 60_000;
+        const restore = before(async (table, pk) => {
+          if (table === 'memberships' && pk === 11) throw new Error('refused');
+        });
+        await expect(runEndEvery(deps(), name(), true, 'usr_1', null, clock)).rejects.toThrow('refused');
+        restore();
+        await runEndEvery(deps(), name(), true, 'usr_1', null, clock);
+        for (const one of all) expect(await repo().get(one.id)).toMatchObject({ status: 'active' });
+        expect(app.rows.get('memberships')!.map((row) => row['status'])).toEqual(['active', 'active', 'active']);
+      });
+    });
+
     it('ends one no-card trial early only with three days of notice', async () => {
       const trial = await repo().start({ ...name(), customerKey: '4', way: 'trial', provider: null, mode: 'live', planKey: '7', priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'trialing', trialEndsAt: T0 + 14 * DAY_MS });
       if (!trial.ok) throw new Error('slot');

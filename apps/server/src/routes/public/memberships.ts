@@ -46,6 +46,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import { audited, auditExempt } from '../../audit/coverage.js';
+import { isWriteConflict } from '../../crud/db-errors.js';
 import type { Row } from '../../crud/mask.js';
 import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps, type WithdrawAnswer } from '../../memberships/actions.js';
 import { mayPayPeriod } from '../../memberships/admitted.js';
@@ -746,7 +747,12 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
       if (found === null) return reply;
       if (SELLS.has(path.split('/').pop()!) && !(await mayBuy(reply, ok))) return reply;
       if (!(await mayAct(path.split('/').pop()!, found.entry, found.membership))) return refuse(reply, NOT_ADMITTED);
-      const answer = await run({ request, ok, person, ...found, body: parsed });
+      const answer = await run({ request, ok, person, ...found, body: parsed }).catch((error: unknown) => {
+        if (isWriteConflict(error)) return null;
+        throw error;
+      });
+      // Somebody saved the same rows at that moment, every time it was tried.
+      if (answer === null) return fail(reply, 409, 'PUBLIC_SLOT_BUSY', 'Somebody changed this at the same moment. Try again in a moment.');
       if (!answer.ok) return refuse(reply, answer);
       // A period now due (an upgrade's difference): its pay page.
       const pay = 'pay' in answer ? answer.pay : undefined;
