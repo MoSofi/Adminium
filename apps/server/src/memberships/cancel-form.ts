@@ -68,7 +68,7 @@ import { DAY_MS, hashAddress } from '../public-api/claim-code.js';
 import type { PublicViews } from '../public-api/runtime.js';
 import { declaredNameColumn, greetingColumn, linkSubject, personByAddress, scopeOfKey, type LinkIdentity } from '../public-api/sign-in-link.js';
 import { again } from '../privacy/again.js';
-import { canTakeBack, cancelAtEnd, cancelStands, CANCELLABLE_STATUSES, finishCancel, type ActionDeps } from './actions.js';
+import { canTakeBack, cancelAtEnd, cancelStands, CANCELLABLE_STATUSES, finishCancel, markCancelled, type ActionDeps } from './actions.js';
 import { mirrorMember, type MirrorDeps } from './mirror.js';
 import { tellRequest } from './request-rows.js';
 import { readPlan } from './link.js';
@@ -245,7 +245,7 @@ export type DeclaredOutcome = { outcome: 'cancelled' | 'ending'; endsAt: number 
  * or at the first period's end on or after the day asked; marked with how
  * and when it arrived. `noticeEnd`: the day the plan's notice, or the day asked
  * for, ends it before that (`notice-end.ts`). One ending already is left as it
- * is, but for what its cancel had left to do.
+ * is, but for what its cancel had left to do, and for how this one arrived.
  */
 export async function cancelDeclared(
   actions: ActionDeps,
@@ -256,6 +256,8 @@ export async function cancelDeclared(
   const repo = membershipsRepo(actions.meta);
   const now = actions.now?.() ?? Date.now();
   if (membership.cancelAtPeriodEnd || membership.status === 'cancelling' || membership.endsOn !== null) {
+    // Ending because staff ended every membership: this is the member's own word, and stands when that is taken back.
+    await markCancelled(actions, membership.id, input.by, input.receivedAt);
     // The first time may have stopped halfway: what is left of it is done now.
     if (cancelStands(membership)) await finishCancel(actions, entry, membership);
     else await again(() => mirrorMember(actions, entry, membership));

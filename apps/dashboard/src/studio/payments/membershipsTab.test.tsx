@@ -368,9 +368,22 @@ describe('MembershipsTab', () => {
     await user.click(await screen.findByTestId('memberships-end-every-mset_1'));
     expect(screen.getByTestId('memberships-end-every').textContent).toContain('A membership paid through PayPal ends at once at PayPal, and a paused one paid by card at its payment service. The paid days still run, but this cannot be taken back for them.');
     cleanup();
-    const ran = renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { at: '2026-12-10T09:00:00.000Z', count: 3, undone: false, undoUntil: inDays(4), atOnce: 1 })] }, { 'POST /api/v1/payments/memberships/end-every': { status: 200, body: { data: { queued: true } } } });
+    const state = { at: '2026-12-10T09:00:00.000Z', count: 3, undoUntil: inDays(4), atOnce: 1 };
+    const running = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { ...state, undone: false })] };
+    const undoing = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { ...state, undone: false, running: true, undoing: true, undoneAt: new Date().toISOString() })] };
+    const done = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { current: 2, ending: 1 }, { ...state, undone: true, running: false, undoing: false, undoneAt: new Date().toISOString(), back: 1, left: { own: 1, atOnce: 1, over: 0 } })] };
+    const ran = renderTab(running, {
+      'POST /api/v1/payments/memberships/end-every': { status: 200, body: { data: { queued: true } } },
+      'GET /api/v1/payments/memberships': [{ status: 200, body: { data: running } }, { status: 200, body: { data: undoing } }, { status: 200, body: { data: done } }],
+    });
     await ran.user.click(await screen.findByTestId('memberships-ending-undo-mset_1'));
-    expect(await screen.findByText('Taken back, except 1 membership: it ended at the payment service and still ends when the paid days run out.')).toBeTruthy();
+    // Nothing is said to be done before it is.
+    expect(await screen.findByText('Taking it back. This page says when it is done.')).toBeTruthy();
+    expect((await screen.findByTestId('memberships-ending-mset_1')).textContent).toMatch(/^Being taken back since /);
+    expect(screen.queryByText(/^Taken back/)).toBeNull();
+    const left = 'Taken back. Renew as before: 1. Left to end: cancelled by the member: 1; ended at the payment service: 1; paid days run out: 0.';
+    expect((await screen.findByTestId('memberships-taken-back-mset_1', {}, { timeout: 4_000 })).textContent).toBe(left);
+    await waitFor(() => expect(screen.getAllByText(left)).toHaveLength(2));
     expect(sent(calls, 'POST', '/api/v1/payments/memberships/end-every')).toEqual([]);
   });
 

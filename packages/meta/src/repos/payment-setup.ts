@@ -744,6 +744,29 @@ export function paymentSettingsRepo(meta: MetaDb) {
       }
     },
 
+    /**
+     * Takes a lease of this name until `until`: false while somebody else
+     * holds it. One whose holder stopped without letting go is free once its
+     * time is over. A name of its own, never a document's: the lease is its
+     * row, and `until` says whose it is.
+     */
+    async takeLease(name: string, at: number, until: number): Promise<boolean> {
+      const res = await db.updateTable('adminium_payment_settings').set({ updatedAt: until }).where('name', '=', name).where('updatedAt', '<=', at).executeTakeFirst();
+      if (affected(res.numUpdatedRows) === 1) return true;
+      return this.claim(name, z.object({}).strict(), {}, until);
+    },
+
+    /** Holds a lease longer, only while it is still the one taken. `next` is later than `until`. */
+    async renewLease(name: string, until: number, next: number): Promise<boolean> {
+      const res = await db.updateTable('adminium_payment_settings').set({ updatedAt: next }).where('name', '=', name).where('updatedAt', '=', until).executeTakeFirst();
+      return affected(res.numUpdatedRows) === 1;
+    },
+
+    /** Lets go of a lease, only if it is still the one taken: a holder that ran past its time never frees the next one's. */
+    async endLease(name: string, until: number): Promise<void> {
+      await db.deleteFrom('adminium_payment_settings').where('name', '=', name).where('updatedAt', '=', until).execute();
+    },
+
     /** Removes the documents whose name starts with `prefix` (letters, digits, `-` and `:` only) and that were last written before `before`. */
     async gcPrefix(prefix: string, before: number): Promise<number> {
       if (!/^[a-z0-9:-]+$/.test(prefix)) throw new Error(`gcPrefix takes a plain prefix, not "${prefix}".`);

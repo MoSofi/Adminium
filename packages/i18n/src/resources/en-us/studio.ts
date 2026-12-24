@@ -5621,7 +5621,9 @@ export default {
         "tooLate": "The day to take this back has passed.",
         "nothingToUndo": "There is nothing to take back.",
         "pausedAtOnce": "A membership paid through PayPal ends at once at PayPal, and a paused one paid by card at its payment service. The paid days still run, but this cannot be taken back for them.",
-        "undoneExcept": "Taken back, except {count, plural, one {# membership: it ended at the payment service and still ends} other {# memberships: they ended at the payment service and still end}} when the paid days run out."
+        "undoing": "Taking it back. This page says when it is done.",
+        "undoneLeft": "Taken back. Renew as before: {back}. Left to end: cancelled by the member: {own}; ended at the payment service: {atOnce}; paid days run out: {over}.",
+        "stateUndoing": "Being taken back since {date}: the memberships it ended renew again, one after the other."
       },
       "fail": "When a renewal fails",
       "failHelp": "There is no preset. Choose what fits your business.",

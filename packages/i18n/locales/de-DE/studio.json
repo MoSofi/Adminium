@@ -5611,7 +5611,9 @@
         "tooLate": "Der Tag für die Rücknahme ist vorbei.",
         "nothingToUndo": "Es gibt nichts zurückzunehmen.",
         "pausedAtOnce": "Eine über PayPal bezahlte Mitgliedschaft endet sofort bei PayPal, eine pausierte mit Kartenzahlung sofort beim Zahlungsdienst. Die bezahlten Tage laufen weiter, aber für diese Mitgliedschaften kann dies nicht rückgängig gemacht werden.",
-        "undoneExcept": "Zurückgenommen, außer {count, plural, one {# Mitgliedschaft: Sie wurde beim Zahlungsdienst beendet und endet} other {# Mitgliedschaften: Sie wurden beim Zahlungsdienst beendet und enden}}, wenn die bezahlten Tage ablaufen."
+        "undoing": "Wird zurückgenommen. Diese Seite zeigt, wann es fertig ist.",
+        "undoneLeft": "Zurückgenommen. Verlängern sich wie bisher: {back}. Enden weiterhin: vom Mitglied gekündigt: {own}; beim Zahlungsdienst beendet: {atOnce}; bezahlte Tage abgelaufen: {over}.",
+        "stateUndoing": "Wird seit {date} zurückgenommen: Die beendeten Mitgliedschaften verlängern sich nach und nach wieder."
       },
       "fail": "Wenn eine Verlängerung fehlschlägt",
       "failHelp": "Es gibt keine Voreinstellung. Wählen Sie, was zu Ihrem Geschäft passt.",

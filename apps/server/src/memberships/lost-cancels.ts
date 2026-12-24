@@ -113,7 +113,7 @@ async function historyOf(deps: SettleDeps, suspects: ReadonlyMap<string, Suspect
     for (const id of every?.ended ?? []) {
       if (!suspects.has(id)) continue;
       later(cancelled, id, every!.at);
-      if (every!.undone) later(touched, id, every!.undoneAt ?? every!.at);
+      if (every!.undone || every!.undoneAt !== null) later(touched, id, every!.undoneAt ?? every!.at);
     }
   }
   const cancels: readonly string[] = CANCEL_ACTS;

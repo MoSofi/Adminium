@@ -364,12 +364,22 @@ Germany a consumer membership may bind for 24 months at most.
 
 **End every membership at the end of its period…** cancels every running membership of the app at
 the end of the period each member paid for. Nobody loses a paid day. Each member is emailed by the
-app's own mail. Every payment manager and the Super Admin are told.
+app's own mail. Every payment manager and the Super Admin are told once it is done, with how many
+memberships end.
 
 You choose a day at least three days ahead until which it can be taken back: each membership it
-cancelled whose paid time has not run out then renews as before. A membership paid through PayPal,
-and a paused one paid by card, ends at once at the service (its paid days still run), and that
-cannot be taken back.
+cancelled whose paid time has not run out then renews as before. If memberships are still being
+ended, that stops first. The card says when the undo is done.
+
+An undo leaves some to end, and the card and a notice say how many and why:
+
+- the member cancelled by themselves meanwhile, or was erased;
+- the membership is paid through PayPal, or was paused and is paid by card: it ended at once at the
+  service (its paid days still run), and that cannot be taken back;
+- the paid days have run out.
+
+Somebody who joins while memberships are being ended is not on the list. Switching memberships off
+counts them and refuses until they end too.
 
 You need this before:
 

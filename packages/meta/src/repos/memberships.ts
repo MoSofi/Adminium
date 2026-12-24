@@ -28,8 +28,8 @@ export type MembershipUkRules = (typeof MEMBERSHIP_UK_RULES)[number];
  * when a member was last told what their notice gives back: its moment moves on when they are told another sum.
  */
 export const MEMBERSHIP_NOTICE_KINDS = ['ending', 'reminder', 'cooling-off', 'early-reminder', 'form-ending', 'us-price', 'price-offer', 'told-ended', 'told-pause', 'notice-refund', 'notice-told'] as const;
-/** How a cancel that stands arrived (wave 0235): the public cancel page, or a letter or an e-mail staff recorded. */
-export const MEMBERSHIP_CANCELLED_BY = ['form', 'letter'] as const;
+/** How a cancel that stands arrived (wave 0235): the public cancel page, a letter or an e-mail staff recorded, or the member (signed in, or erased). */
+export const MEMBERSHIP_CANCELLED_BY = ['form', 'letter', 'member'] as const;
 /** The ends that owe money back: a withdrawal from the contract or from a renewal, or a notice after the first term. */
 export const MEMBERSHIP_WITHDRAWALS = ['contract', 'renewal', 'notice', 'refused'] as const;
 export type MembershipWithdrawal = (typeof MEMBERSHIP_WITHDRAWALS)[number];

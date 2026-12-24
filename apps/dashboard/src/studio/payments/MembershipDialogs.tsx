@@ -20,7 +20,7 @@ import { ApiError } from '../../app/api.js';
 import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { dayInput, dayOf, endOfDay, NOTICE_DAYS } from '../../payments-panel/memberText.js';
-import { MEMBERSHIPS_QUERY_KEY, endEvery, endTrialsEarly, undoEndEvery, membersQuery, membershipsQuery, saveMembershipSettings, undoTrialsEarly, type FailedRule, type MemberTable } from './membershipsApi.js';
+import { MEMBERSHIPS_QUERY_KEY, endEvery, endTrialsEarly, undoEndEvery, membersQuery, membershipsQuery, saveMembershipSettings, undoTrialsEarly, type EndEveryState, type FailedRule, type MemberTable } from './membershipsApi.js';
 import { FixedLines, GRACE_MAX, RuleRadios, ruleWord, waysWord } from './MembershipSettings.js';
 import { locale } from './paymentsWords.js';
 
@@ -46,31 +46,44 @@ export const SETTLE_WAITS: readonly number[] = [1_000, 2_000, 3_000, 5_000, 8_00
  * Ending every membership, and taking it back, run as a job: the table reads
  * as before until the job is done. Read the tables again until this one shows
  * the change, or the waits run out, or nobody shows the tables any more;
- * then the member lists once.
+ * then the member lists once. The table as last read; null where it was not.
  */
-export async function refreshUntil(client: QueryClient, settingsId: string, done: (table: MemberTable) => boolean, waits: readonly number[] = SETTLE_WAITS): Promise<void> {
+export async function refreshUntil(client: QueryClient, settingsId: string, done: (table: MemberTable) => boolean, waits: readonly number[] = SETTLE_WAITS): Promise<MemberTable | null> {
   const watched = (): boolean => (client.getQueryCache().find({ queryKey: MEMBERSHIPS_QUERY_KEY, exact: true })?.getObserversCount() ?? 0) > 0;
+  let last: MemberTable | null = null;
   for (const wait of [0, ...waits]) {
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     if (wait > 0 && !watched()) break;
     const view = await client.fetchQuery({ ...membershipsQuery(), staleTime: 0 }).catch(() => null);
     const table = view?.tables.find((one) => one.settings.id === settingsId);
+    last = table ?? last;
     if (table !== undefined && done(table)) break;
   }
   await client.invalidateQueries({ queryKey: [...MEMBERSHIPS_QUERY_KEY, 'members'] });
+  return last;
 }
 
-/** What taking back an end-every says: a membership it ended at once at its service (a paused one, one paid through PayPal) still ends. */
-export function endEveryUndoneText(atOnce: number): string {
-  return atOnce === 0
+/** How many memberships an undo left to end. */
+export const leftToEnd = (state: EndEveryState | null | undefined): number => (state?.left == null ? 0 : state.left.own + state.left.atOnce + state.left.over);
+
+/** What an end-every that was taken back says, once it is: who renews, and who still ends and why. */
+export function endEveryUndoneText(state: EndEveryState | null): string {
+  return leftToEnd(state) === 0
     ? t('studio:payments.memberships.endEvery.undone', 'Taken back: the memberships it ended renew as before.')
-    : t('studio:payments.memberships.endEvery.undoneExcept', 'Taken back, except {count, plural, one {# membership: it ended at the payment service and still ends} other {# memberships: they ended at the payment service and still end}} when the paid days run out.', { count: atOnce });
+    : t('studio:payments.memberships.endEvery.undoneLeft', 'Taken back. Renew as before: {back}. Left to end: cancelled by the member: {own}; ended at the payment service: {atOnce}; paid days run out: {over}.', { back: state?.back ?? 0, ...state!.left! });
 }
 
-/** Ending every membership has run: the table shows it asked and not taken back. */
-export const endEveryRan = (table: MemberTable): boolean => table.endEvery !== null && !table.endEvery.undone;
+/** Ending every membership has run: the table shows it asked, finished and not taken back. */
+export const endEveryRan = (table: MemberTable): boolean => table.endEvery !== null && !table.endEvery.undone && table.endEvery.running !== true;
 /** Taking it back has run. */
 export const endEveryUndone = (table: MemberTable): boolean => table.endEvery === null || table.endEvery.undone;
+
+/** An undo was asked for: says so, and what it came to only once it is done. Until then the card says that it is at work. */
+export async function followUndo(client: QueryClient, push: ReturnType<typeof useAppToasts>['push'], settingsId: string): Promise<void> {
+  push({ variant: 'info', title: t('studio:payments.memberships.endEvery.undoing', 'Taking it back. This page says when it is done.') });
+  const table = await refreshUntil(client, settingsId, endEveryUndone);
+  if (table !== null && endEveryUndone(table)) push({ variant: 'info', title: endEveryUndoneText(table.endEvery) });
+}
 
 /** How many memberships are running now: what "end every membership" would end. */
 export function runningCount(table: MemberTable): number {
@@ -235,13 +248,7 @@ export function EndEveryDialog({ table, onClose }: { table: MemberTable; onClose
   // Undo outlives the dialog (it is in the toast): a plain call, not this sheet's mutation.
   const undo = (): void => {
     undoEndEvery(table.settings.id)
-      .then(async () => {
-        // What it ended at once at a payment service stays ending: read before the words are chosen.
-        const view = await client.fetchQuery({ ...membershipsQuery(), staleTime: 0 }).catch(() => null);
-        const atOnce = view?.tables.find((one) => one.settings.id === table.settings.id)?.endEvery?.atOnce ?? 0;
-        toasts.push({ variant: 'info', title: endEveryUndoneText(atOnce) });
-        await refreshUntil(client, table.settings.id, endEveryUndone);
-      })
+      .then(async () => followUndo(client, toasts.push, table.settings.id))
       .catch((error: unknown) => toasts.push({ variant: 'error', title: endEveryErrorText(error) }));
   };
   const end = useMutation({

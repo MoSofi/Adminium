@@ -63,7 +63,7 @@ export interface MemberView {
   createdAt: string;
   endedAt: string | null;
   /** How the cancel that stands arrived: the cancel page (no sign-in) or a letter staff recorded; null for one made signed in, or none. Absent from older servers. */
-  cancelledBy?: 'form' | 'letter' | null;
+  cancelledBy?: 'form' | 'letter' | 'member' | null;
   /** When that cancel arrived. */
   cancelReceivedAt?: string | null;
 }

@@ -5611,7 +5611,9 @@
         "tooLate": "Den, do kdy to šlo vzít zpět, uplynul.",
         "nothingToUndo": "Není co vzít zpět.",
         "pausedAtOnce": "Členství placené přes PayPal skončí u PayPalu okamžitě a pozastavené členství placené kartou u své platební služby. Zaplacené dny dál běží, ale u nich to nelze vzít zpět.",
-        "undoneExcept": "Vzato zpět, kromě {count, plural, one {# členství: skončilo} few {# členství: skončila} many {# členství: skončilo} other {# členství: skončila}} u platební služby a skončí, až vyprší zaplacené dny."
+        "undoing": "Bere se zpět. Tato stránka ukáže, až bude hotovo.",
+        "undoneLeft": "Vzato zpět. Obnovují se jako dřív: {back}. Přesto skončí: zrušeno členem: {own}; ukončeno u platební služby: {atOnce}; zaplacené dny vypršely: {over}.",
+        "stateUndoing": "Bere se zpět od {date}: ukončená členství se postupně znovu obnovují."
       },
       "fail": "Když se obnovení nepovede",
       "failHelp": "Nic není předvoleno. Zvolte, co se hodí k vašemu podnikání.",

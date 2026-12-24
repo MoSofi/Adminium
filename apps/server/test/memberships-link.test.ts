@@ -15,8 +15,8 @@
  */
 import { addInterval } from '@adminium/add-on-contracts';
 import { membershipEntrySchema } from '@adminium/manifest';
-import { connectionsRepo, membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipSettings, type MetaDb } from '@adminium/meta';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { connectionsRepo, membershipsRepo, notificationsRepo, paymentAttemptsRepo, paymentSettingsRepo, rolesRepo, usersRepo, type Membership, type MembershipSettings, type MetaDb } from '@adminium/meta';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
@@ -27,7 +27,7 @@ import { runMembershipsDaily } from '../src/memberships/daily.js';
 import { differenceOf, linkPeriodPaid, renewLink } from '../src/memberships/link.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
 import { DAY_MS } from '../src/memberships/states.js';
-import { endEveryState, runEndEvery } from '../src/memberships/end-every.js';
+import { askEndEvery, END_EVERY_LEASE_MS, EndEveryBusy, endEveryNow, endEveryState, runEndEvery } from '../src/memberships/end-every.js';
 import { exportMemberships, forgetMemberships, liveMemberRowsOf, liveMembershipsOf, sweepForgottenMemberships } from '../src/memberships/privacy.js';
 import { again } from '../src/privacy/again.js';
 import { rehearse, rehearseStepsOf } from '../src/memberships/rehearse.js';
@@ -390,6 +390,189 @@ for (const engine of META_ENGINES) {
         await runEndEvery(deps(), name(), true, 'usr_1', null, clock);
         for (const one of all) expect(await repo().get(one.id)).toMatchObject({ status: 'active' });
         expect(app.rows.get('memberships')!.map((row) => row['status'])).toEqual(['active', 'active', 'active']);
+      });
+    });
+
+    describe('"End every membership", one run at a time', () => {
+      const many = async (count: number): Promise<Membership[]> => {
+        const all: Membership[] = [];
+        for (let key = 11; key < 11 + count; key += 1) {
+          const started = await repo().start({ ...name(), customerKey: String(key), way: 'link', provider: null, mode: 'live', planKey: '7', priceAmount: '25.00', currency: 'EUR', quantity: 1, status: 'active' });
+          if (!started.ok) throw new Error('slot');
+          app.rows.get('memberships')!.push({ id: key, status: 'active' });
+          all.push((await repo().move(started.membership.id, started.membership.version, { memberKey: String(key), paidThrough: addInterval(T0, 'month', 1) }, clock))!);
+        }
+        return all;
+      };
+      const stands = async (all: readonly Membership[]) => Promise.all(all.map(async (one) => (await repo().get(one.id))!.status));
+      const state = async () => (await endEveryState({ meta }, name()))!;
+      /** At the nth of the app's own saves of a member row. */
+      const atSave = (nth: number, hook: () => Promise<void>) => {
+        const { update } = app.writes;
+        let n = 0;
+        app.writes.update = async (input) => {
+          if (input.target.table.name === 'memberships' && (n += 1) === nth) await hook();
+          return update(input);
+        };
+      };
+      const owner = async (): Promise<string> => {
+        const person = await usersRepo(meta).create({ email: 'mara@adminium.test', name: 'Mara', status: 'active' });
+        await rolesRepo(meta).assignToUser(person.id, ((await rolesRepo(meta).findBySlug('super-admin')) ?? (await rolesRepo(meta).create({ slug: 'super-admin', name: 'Super admin' }))).id);
+        return person.id;
+      };
+      const told = async (person: string) => (await notificationsRepo(meta).listForUser(person, { limit: 50 })).map((one) => `${String(one.title)}: ${String(one.body)}`);
+      const declared = async (one: Membership) => cancelDeclared(deps(), mapping, (await repo().get(one.id))!, { plan: null, earliest: one.paidThrough, wished: null, by: 'form', receivedAt: clock });
+
+      it('a second one waits for its next try, and an undo then finds everybody', async () => {
+        const all = await many(6);
+        let second: unknown = null;
+        atSave(2, async () => {
+          second = await runEndEvery(deps(), name(), false, 'usr_2', null, clock + 60_000).catch((error: unknown) => error);
+        });
+        await runEndEvery(deps(), name(), false, 'usr_1', null, clock);
+        expect(second).toBeInstanceOf(EndEveryBusy);
+        expect((await state()).ended).toHaveLength(6);
+        clock += 60_000;
+        expect(await runEndEvery(deps(), name(), false, 'usr_2', null, clock)).toEqual({ done: 0, away: 0 });
+        expect((await state()).ended).toHaveLength(6);
+        clock += 60_000;
+        await runEndEvery(deps(), name(), true, 'usr_1', null, clock);
+        expect(await stands(all)).toEqual(all.map(() => 'active'));
+      });
+
+      it('two begun at the same moment: one does it, and nobody is lost', async () => {
+        const all = await many(8);
+        const both = await Promise.allSettled([runEndEvery(deps(), name(), false, 'usr_1', null, clock), runEndEvery(deps(), name(), false, 'usr_2', null, clock + 1)]);
+        for (const one of both) if (one.status === 'rejected') expect(one.reason).toBeInstanceOf(EndEveryBusy);
+        expect(both.some((one) => one.status === 'fulfilled')).toBe(true);
+        expect((await state()).ended).toHaveLength(8);
+        clock += 60_000;
+        await runEndEvery(deps(), name(), true, 'usr_1', null, clock);
+        expect(await stands(all)).toEqual(all.map(() => 'active'));
+      });
+
+      it('a server that stopped keeps nobody out for long', async () => {
+        const all = await many(2);
+        const lease = `membership-end-every-run:${connectionId}:studio:memberships`;
+        expect(await paymentSettingsRepo(meta).takeLease(lease, clock, clock + END_EVERY_LEASE_MS)).toBe(true);
+        await expect(runEndEvery(deps(), name(), false, 'usr_1', null, clock)).rejects.toBeInstanceOf(EndEveryBusy);
+        expect(await stands(all)).toEqual(['active', 'active']);
+        const asked = clock;
+        clock += END_EVERY_LEASE_MS;
+        expect(await runEndEvery(deps(), name(), false, 'usr_1', null, asked)).toEqual({ done: 2, away: 0 });
+        // Let go of as it ends.
+        expect(await paymentSettingsRepo(meta).takeLease(lease, clock, clock + 1)).toBe(true);
+      });
+
+      it('one that lost its place stops, and writes nothing over the other\'s list', async () => {
+        const all = await many(3);
+        const lease = `membership-end-every-run:${connectionId}:studio:memberships`;
+        const T = clock;
+        atSave(2, async () => {
+          // It took longer over one member than it is held for, and another server went on.
+          clock += END_EVERY_LEASE_MS + 1;
+          expect(await paymentSettingsRepo(meta).takeLease(lease, clock, clock + END_EVERY_LEASE_MS)).toBe(true);
+        });
+        await expect(runEndEvery(deps(), name(), false, 'usr_1', null, T)).rejects.toBeInstanceOf(EndEveryBusy);
+        expect((await stands(all)).filter((one) => one === 'active')).toHaveLength(1);
+        expect(await state()).toMatchObject({ done: false });
+        expect((await state()).ended).toHaveLength(3);
+      });
+
+      it('an undo stops the run, waits for the member it is at, and takes back the whole list', async () => {
+        const all = await many(6);
+        const person = await owner();
+        const asked = clock;
+        let undo: Promise<unknown> = Promise.resolve();
+        atSave(2, async () => {
+          undo = runEndEvery(deps(), name(), true, 'usr_1', null, asked + 60_000);
+          // The undo is asked for, and the member at hand is finished first.
+          await vi.waitFor(async () => expect(await endEveryNow({ meta }, name())).toMatchObject({ undone: false, undoing: true }));
+        });
+        expect(await runEndEvery(deps(), name(), false, 'usr_1', null, asked)).toEqual({ done: 2, away: 0 });
+        expect(await undo).toEqual({ done: 2, away: 0 });
+        expect(await stands(all)).toEqual(all.map(() => 'active'));
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ undone: true, undoing: false, running: false, back: 6, left: { own: 0, atOnce: 0, over: 0 } });
+        // The run's own late try touches nobody.
+        expect(await runEndEvery(deps(), name(), false, 'usr_1', null, asked)).toEqual({ done: 0, away: 0 });
+        expect(await stands(all)).toEqual(all.map(() => 'active'));
+        expect(await told(person)).toEqual([expect.stringMatching(/^Memberships renew again: .*taken back\. Memberships that renew as before: 6\.$/)]);
+      });
+
+      it('an undo asked before the run began: nobody is cancelled, and staff read that nothing runs', async () => {
+        const all = await many(2);
+        await askEndEvery({ meta }, name(), { undo: false, at: clock, undoUntil: clock + 4 * DAY_MS });
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ at: clock, ended: [], undone: false, running: true, undoUntil: clock + 4 * DAY_MS });
+        await askEndEvery({ meta }, name(), { undo: true, at: clock + 1 });
+        expect(await runEndEvery(deps(), name(), false, 'usr_1', null, clock)).toEqual({ done: 0, away: 0 });
+        expect(await runEndEvery(deps(), name(), true, 'usr_1', null, clock + 1)).toEqual({ done: 0, away: 0 });
+        expect(await stands(all)).toEqual(['active', 'active']);
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ undone: true, running: false, undoing: false });
+      });
+
+      it('says that it is taken back only once everybody is', async () => {
+        const all = await many(3);
+        const person = await owner();
+        await runEndEvery(deps(), name(), false, 'usr_1', clock + 4 * DAY_MS, clock);
+        expect(await told(person)).toEqual([expect.stringMatching(/^Every membership ends: .*Memberships: 3\. It can be taken back until Dec 5\.$/)]);
+        clock += 60_000;
+        const { update } = app.writes;
+        app.writes.update = async () => {
+          throw new Error('refused');
+        };
+        await expect(runEndEvery(deps(), name(), true, 'usr_1', null, clock)).rejects.toThrow('refused');
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ undone: false, undoing: true });
+        expect(await told(person)).toHaveLength(1);
+        app.writes.update = update;
+        await runEndEvery(deps(), name(), true, 'usr_1', null, clock);
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ undone: true, back: 3 });
+        expect(await stands(all)).toEqual(['active', 'active', 'active']);
+        expect(await told(person)).toHaveLength(2);
+      });
+
+      it('a member who cancelled in those days stays cancelled, and one who was erased; staff read how many', async () => {
+        const all = await many(5);
+        const person = await owner();
+        await runEndEvery(deps(), name(), false, 'usr_1', null, clock);
+        clock += 60_000;
+        expect(await declared(all[0]!)).toMatchObject({ outcome: 'ending' });
+        expect(await repo().get(all[0]!.id)).toMatchObject({ cancelledBy: 'form', cancelReceivedAt: clock });
+        const erased = (await repo().get(all[1]!.id))!;
+        await repo().move(erased.id, erased.version, { forgottenAt: clock }, clock);
+        const over = (await repo().get(all[2]!.id))!;
+        await repo().move(over.id, over.version, { paidThrough: clock }, clock);
+        clock += 60_000;
+        expect(await runEndEvery(deps(), name(), true, 'usr_1', null, clock)).toEqual({ done: 2, away: 0 });
+        expect(await stands(all)).toEqual(['cancelling', 'cancelling', 'cancelling', 'active', 'active']);
+        expect(await state()).toMatchObject({ undone: true, back: 2, left: { own: 2, atOnce: 0, over: 1 } });
+        expect((await told(person))[0]).toMatch(/renew as before: 2\. Left to end: cancelled by the member: 2; ended at the payment service: 0; paid days run out: 1\.$/);
+      });
+
+      it('ended anew after an undo, it has a list of its own', async () => {
+        const all = await many(2);
+        for (const undo of [false, true]) await runEndEvery(deps(), name(), undo, 'usr_1', null, (clock += 60_000));
+        clock += 60_000;
+        // Signed in, as the app's own page does it: no word of how it arrived is kept by this one.
+        expect(await cancelAtEnd(deps(), mapping, (await repo().get(all[0]!.id))!, null)).toEqual({ ok: true });
+        for (const undo of [false, true]) await runEndEvery(deps(), name(), undo, 'usr_1', null, (clock += 60_000));
+        expect(await stands(all)).toEqual(['cancelling', 'active']);
+      });
+
+      it('a member who cancels while the run is at others is not on its list', async () => {
+        const all = await many(3);
+        // The newest is first; the oldest cancels by themselves meanwhile.
+        atSave(1, async () => {
+          await cancelAtEnd(deps(), mapping, (await repo().get(all[0]!.id))!, null);
+          // Another one's record moves for a reason of its own, and is ended all the same.
+          const moved = (await repo().get(all[1]!.id))!;
+          await repo().move(moved.id, moved.version, { firstAccessAt: clock }, clock);
+        });
+        await runEndEvery(deps(), name(), false, 'usr_1', null, clock);
+        expect(await stands(all)).toEqual(['cancelling', 'cancelling', 'cancelling']);
+        expect((await state()).ended).toHaveLength(2);
+        clock += 60_000;
+        await runEndEvery(deps(), name(), true, 'usr_1', null, clock);
+        expect((await stands(all)).sort()).toEqual(['active', 'active', 'cancelling']);
       });
     });
 

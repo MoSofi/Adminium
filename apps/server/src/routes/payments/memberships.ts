@@ -66,7 +66,7 @@ import { endingOf, memberPageOf } from '../../memberships/uk.js';
 import { priceConsentOn } from '../../memberships/price-consent.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { LOCALES } from '@adminium/i18n';
-import { END_EVERY_UNDO_MS, endEveryJob, endEveryState } from '../../memberships/end-every.js';
+import { askEndEvery, END_EVERY_UNDO_MS, endEveryJob, endEveryNow } from '../../memberships/end-every.js';
 import { rehearse, rehearseStepsOf, REHEARSE_STEPS } from '../../memberships/rehearse.js';
 import { endTrialsEarly, trialsEarlyState, undoEndTrialsEarly } from '../../memberships/trials.js';
 import { fetchVisible } from '../../crud/row-limit.js';
@@ -141,7 +141,7 @@ const countsView = z.object({
   /** Cancellations for a serious reason waiting for the owner's decision. */
   requests: z.number().int(),
 });
-const endEveryView = z.object({ at: z.string(), count: z.number().int(), undone: z.boolean(), undoUntil: z.string().nullable(), atOnce: z.number().int() }).nullable();
+const endEveryView = z.object({ at: z.string(), count: z.number().int(), undone: z.boolean(), undoUntil: z.string().nullable(), atOnce: z.number().int(), running: z.boolean(), undoing: z.boolean(), undoneAt: z.string().nullable(), back: z.number().int(), left: z.object({ own: z.number().int(), atOnce: z.number().int(), over: z.number().int() }).nullable() }).nullable();
 /** An active plan whose minimum term binds members longer than 24 months, warned of on the card. */
 const longTermView = z.object({ key: z.string(), name: z.string(), months: z.number().int() });
 /** What a service's default card page lets a member do beyond the engine's own, as the service last said: the admin closes it at the service. */
@@ -563,7 +563,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         for (const settings of await repo.settingsOfConnection(connectionId)) {
           const counts = await repo.countsOf(settings);
           const by = (status: Membership['status']) => counts.byStatus[status] ?? 0;
-          const ending = await endEveryState({ meta }, settings);
+          const ending = await endEveryNow({ meta }, settings);
           const early = await trialsEarlyState({ meta }, settings);
           const entry = await entryOf(settings);
           const planRows = entry === null || deps.plansOf === undefined ? [] : await deps.plansOf(connectionId, entry.plans.table).catch(() => []);
@@ -574,7 +574,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
             // Only where members pay at a service: a pay-link or trial-only table has no card page there.
             portalWarnings: settings.ways.includes('provider') ? portals : [],
             trialsEarly: early === null ? null : { endsAt: new Date(early.endsAt).toISOString(), count: early.count },
-            endEvery: ending === null ? null : { at: new Date(ending.at).toISOString(), count: ending.ended.length, undone: ending.undone, undoUntil: ending.undoUntil === null ? null : new Date(ending.undoUntil).toISOString(), atOnce: ending.atOnce.length },
+            endEvery: ending === null ? null : { at: new Date(ending.at).toISOString(), count: ending.ended.length, undone: ending.undone, undoUntil: ending.undoUntil === null ? null : new Date(ending.undoUntil).toISOString(), atOnce: ending.atOnce.length, running: ending.running, undoing: ending.undoing, undoneAt: ending.undoneAt === null ? null : new Date(ending.undoneAt).toISOString(), back: ending.back, left: ending.left },
             settings: settingsViewOf(settings),
             counts: {
               current: by('active'),
@@ -925,13 +925,15 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
         let until: number | null = null;
         if (undo) {
           // Taken back only until the day the admin chose.
-          const ending = await endEveryState({ meta }, settings);
+          const ending = await endEveryNow({ meta }, settings);
           if (ending === null || ending.undone) throw new ValidationFailedError('There is nothing to take back.', { reason: 'nothing-to-undo' });
           if (ending.undoUntil !== null && ending.undoUntil < at) throw new ValidationFailedError('The day to take this back has passed.', { reason: 'too-late' });
         } else {
           until = Date.parse(body.undoUntil);
           if (until < at + END_EVERY_UNDO_MS - 60_000) throw new ValidationFailedError('Choose a day at least three days ahead: the members are told, and may answer.', { reason: 'too-soon', field: 'undoUntil' });
         }
+        // Written down before it is queued: a run at work stops at the next membership, and one still waiting does not begin.
+        await askEndEvery({ meta }, settings, { undo, at, undoUntil: until });
         await deps.actions.enqueue(endEveryJob(settings, undo, person.id, at, until));
         await deps.app.rbac.audit(request, { category: 'payments', action: undo ? 'payments.memberships.end-every-undone' : 'payments.memberships.end-every', changes: { after: { settings: settings.id, ...(until === null ? {} : { undoUntil: new Date(until).toISOString() }) } } });
         return { data: { queued: true as const } };

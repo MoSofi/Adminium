@@ -73,6 +73,7 @@ import {
   Tag,
   TriangleAlert,
   Undo2,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -261,6 +262,7 @@ function headLines(view: MemberPanelView, locale: string): { icon: LucideIcon; t
     put('cancelledBy', Mail, 'payments:member.cancelledForm', 'Cancelled through the cancel page, without signing in, on {date}. The member is mailed 3 days before the end.', { date: dayTimeOf(m.cancelReceivedAt, locale) });
   else if (m.cancelledBy === 'letter' && m.cancelReceivedAt != null)
     put('cancelledBy', FileText, 'payments:member.cancelledLetter', 'Cancelled by a letter or e-mail that arrived on {date}.', { date: dayTimeOf(m.cancelReceivedAt, locale) });
+  else if (m.cancelledBy === 'member' && m.cancelReceivedAt != null) put('cancelledBy', UserRound, 'payments:member.cancelledMember', 'Cancelled by the member on {date}.', { date: dayTimeOf(m.cancelReceivedAt, locale) });
   if (m.nextPlanKey !== null) {
     const next = otherPlanName(view, m.nextPlanKey);
     if (m.renewsOn !== null) put('next', ArrowRight, 'payments:member.nextPlan', '{plan} from {date}, booked', { plan: next, date: dayOf(m.renewsOn, locale) });

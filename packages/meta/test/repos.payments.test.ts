@@ -868,6 +868,26 @@ for (const dialect of TEST_DIALECTS) {
         await expect(settings.gcPrefix('notice_%', T0)).rejects.toThrow(/plain prefix/);
       });
 
+      it('holds a lease for one at a time, and gives it to the next once it ran out', async () => {
+        const settings = paymentSettingsRepo(meta());
+        const both = await Promise.all(Array.from({ length: 4 }, (_, n) => settings.takeLease('run:a', T0, T0 + 100 + n)));
+        expect(both.filter(Boolean)).toHaveLength(1);
+        const until = T0 + 100 + both.indexOf(true);
+        expect(await settings.takeLease('run:a', until - 1, T0 + 500)).toBe(false);
+        expect(await settings.renewLease('run:a', until, T0 + 200)).toBe(true);
+        // Whoever holds an older one renews and frees nothing.
+        expect(await settings.renewLease('run:a', until, T0 + 900)).toBe(false);
+        await settings.endLease('run:a', until);
+        expect(await settings.takeLease('run:a', T0 + 150, T0 + 500)).toBe(false);
+        // Its server is gone: free again as it runs out.
+        const next = await Promise.all(Array.from({ length: 4 }, (_, n) => settings.takeLease('run:a', T0 + 200, T0 + 300 + n)));
+        expect(next.filter(Boolean)).toHaveLength(1);
+        expect(await settings.renewLease('run:a', T0 + 200, T0 + 900)).toBe(false);
+        await settings.endLease('run:a', T0 + 300 + next.indexOf(true));
+        expect(await settings.takeLease('run:a', T0 + 201, T0 + 400)).toBe(true);
+        expect(await settings.takeLease('run:b', T0, T0 + 1)).toBe(true);
+      });
+
       it('counts every hit per hour, under concurrency too', async () => {
         const counters = paymentCountersRepo(meta());
         await Promise.all(Array.from({ length: 8 }, () => counters.hit('link:1', T0)));

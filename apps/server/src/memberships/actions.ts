@@ -33,7 +33,7 @@
  */
 import { FIRST_CHARGE_MIN_LEAD_MS, isProviderError, PAYMENT_MODES, PORTAL_WARNINGS, type PaymentMode, type PortalEnsured, type PortalWarning, type ProviderError, type SubscriptionProvider } from '@adminium/add-on-contracts';
 import type { MembershipEntry } from '@adminium/manifest';
-import { membershipsRepo, paymentAttemptsRepo, paymentSettingsRepo, refundsRepo, type Membership, type MembershipPeriod, type MembershipPrice, type MembershipSettings, type MetaDb } from '@adminium/meta';
+import { membershipsRepo, paymentAttemptsRepo, paymentSettingsRepo, refundsRepo, type Membership, type MembershipCancelledBy, type MembershipPeriod, type MembershipPrice, type MembershipSettings, type MetaDb } from '@adminium/meta';
 import { z } from 'zod';
 
 import { giveBack, giveBackKey, giveNoticeBack, isOwed, lateLinkCharge, markNoticeTold, tellByHand, wasPaid, withdrawalOwes, withdrewLater, type GiveBackDeps, type NoticeGivenBack } from './give-back.js';
@@ -240,6 +240,21 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
 
 /** Whether this membership's cancel is saved, and it runs on to its end. */
 export const cancelStands = (membership: Pick<Membership, 'status' | 'cancelAtPeriodEnd'>): boolean => membership.status !== 'ended' && (membership.cancelAtPeriodEnd || membership.status === 'cancelling');
+
+/**
+ * Keeps how and when a member's own cancel arrived, on a membership that ends already: by it, or because staff ended
+ * every membership. Whoever takes the other end back leaves this one alone. The first to arrive stays; false where one
+ * was kept before, or the membership does not end.
+ */
+export async function markCancelled(deps: Pick<ActionDeps, 'meta' | 'now'>, id: string, by: MembershipCancelledBy, receivedAt: number): Promise<boolean> {
+  const repo = membershipsRepo(deps.meta);
+  for (let tries = 0; tries < 5; tries += 1) {
+    const one = await repo.get(id);
+    if (one === null || one.cancelledBy !== null || (!cancelStands(one) && one.endsOn === null)) return false;
+    if ((await repo.move(one.id, one.version, { cancelledBy: by, cancelReceivedAt: receivedAt }, (deps.now ?? Date.now)())) !== null) return true;
+  }
+  return false;
+}
 
 /**
  * What a cancel does after it is saved, for one cancelled already: what is

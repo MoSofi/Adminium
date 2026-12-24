@@ -40,7 +40,7 @@ import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { refusalReasonOf, type MemberView } from '../../payments-panel/memberPanelApi.js';
 import { CHIP_TONES, chipOf, dayOf, type MemberChip } from '../../payments-panel/memberText.js';
-import { EndEveryDialog, endEveryErrorText, endEveryUndone, endEveryUndoneText, refreshUntil, runningCount, SwitchOffRefused, SwitchOnSheet, TrialsEarlyDialog } from './MembershipDialogs.js';
+import { EndEveryDialog, endEveryErrorText, endEveryUndoneText, followUndo, leftToEnd, runningCount, SwitchOffRefused, SwitchOnSheet, TrialsEarlyDialog } from './MembershipDialogs.js';
 import { MEMBERSHIPS_QUERY_KEY, membersQuery, membershipsQuery, saveMembershipSettings, undoEndEvery, undoTrialsEarly, type MemberTable, type PortalWarning, type PortalWarnings } from './membershipsApi.js';
 import { SettingsForm, SettingsReadOnly } from './MembershipSettings.js';
 import { MembershipRequests } from './MembershipRequests.js';
@@ -234,9 +234,8 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
   const undoEnd = useMutation({
     mutationFn: () => undoEndEvery(s.id),
     onSuccess: async () => {
-      toasts.push({ variant: 'info', title: endEveryUndoneText(table.endEvery?.atOnce ?? 0) });
       // A job takes it back: Undo stays busy until the card shows it.
-      await refreshUntil(client, s.id, endEveryUndone);
+      await followUndo(client, toasts.push, s.id);
     },
     onError: (error) => toasts.push({ variant: 'error', title: endEveryErrorText(error) }),
   });
@@ -266,6 +265,8 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
   });
   const now = Date.now();
   const ending = table.endEvery !== null && !table.endEvery.undone ? table.endEvery : null;
+  // Taken back, but not for all: how many still end, and why, for two weeks.
+  const takenBack = table.endEvery?.undone === true && leftToEnd(table.endEvery) > 0 && table.endEvery.undoneAt != null && now - Date.parse(table.endEvery.undoneAt) < 14 * 86_400_000 ? table.endEvery : null;
   // Undo is offered until its day has passed; a request made before there was such a day keeps it.
   const endUndoable = ending !== null && (ending.undoUntil === null || Date.parse(ending.undoUntil) > now);
   // Trials ended early show while their new end is still ahead; until then they can be taken back.
@@ -393,7 +394,9 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
             <div className="mx-[var(--card-pad,20px)] mb-3.5 flex flex-wrap items-center gap-2.5 rounded-[10px] bg-warn-soft px-3 py-2.5 text-[12.5px] text-fg" role="status" data-testid={`memberships-ending-${s.id}`}>
               <TriangleAlert className="size-[15px] shrink-0 text-warn" aria-hidden="true" />
               <span className="flex-1">
-                {ending.undoUntil !== null && endUndoable
+                {ending.undoing === true
+                  ? t('studio:payments.memberships.endEvery.stateUndoing', 'Being taken back since {date}: the memberships it ended renew again, one after the other.', { date: dayOf(ending.undoneAt ?? ending.at, locale()) })
+                  : ending.undoUntil !== null && endUndoable
                   ? t('studio:payments.memberships.endEvery.stateUntil', 'Every membership ends at the end of its period, asked {date}: {count, plural, one {# membership} other {# memberships}} so far. It can be taken back until {until}.', {
                       date: dayOf(ending.at, locale()),
                       count: ending.count,
@@ -406,6 +409,12 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
                   {t('studio:payments.memberships.undo', 'Undo')}
                 </Button>
               ) : null}
+            </div>
+          )}
+          {takenBack === null ? null : (
+            <div className="mx-[var(--card-pad,20px)] mb-3.5 flex flex-wrap items-center gap-2.5 rounded-[10px] bg-info-soft px-3 py-2.5 text-[12.5px] text-fg" role="status" data-testid={`memberships-taken-back-${s.id}`}>
+              <Undo2 className="size-[15px] shrink-0 text-info" aria-hidden="true" />
+              <span className="flex-1">{endEveryUndoneText(takenBack)}</span>
             </div>
           )}
           {trialsEarly === null ? null : (

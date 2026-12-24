@@ -61,8 +61,22 @@ describe.each(LEGS)('deleting one’s details while paying for a membership — 
     expect(await forget(sam)).toMatchObject({ status: 409, params: { reason: 'running' } });
     const cancelled = await f.g.request('POST', '/memberships/cancel', { session: sam, payload: { id: own.id } });
     expect(cancelled.statusCode, cancelled.body).toBe(200);
+    expect(await f.repo().get(own.id)).toMatchObject({ cancelledBy: 'member' });
     expect((await forget(sam)).status).toBe(200);
     expect(await nameOf(5)).toBeNull();
+  });
+
+  it.skipIf(!available)('one that staff ended already is cancelled by its member too, who then reads it as done', async () => {
+    const own = await f.member({ customerKey: '5', memberKey: await f.memberRow(5, null) } as never);
+    const sam = await f.g.signIn('sam@example.com');
+    const ending = (await f.repo().move(own.id, own.version, { status: 'cancelling', cancelAtPeriodEnd: true }))!;
+    expect(ending.cancelledBy).toBeNull();
+    const cancelled = await f.g.request('POST', '/memberships/cancel', { session: sam, payload: { id: own.id } });
+    expect(cancelled.statusCode, cancelled.body).toBe(200);
+    expect(await f.repo().get(own.id)).toMatchObject({ status: 'cancelling', cancelledBy: 'member' });
+    // Taken up again by the member, it is nobody's cancel any more.
+    expect((await f.g.request('POST', '/memberships/undo-cancel', { session: sam, payload: { id: own.id } })).statusCode).toBe(200);
+    expect(await f.repo().get(own.id)).toMatchObject({ status: 'active', cancelledBy: null });
   });
 
   it.skipIf(!available)('is refused to a guardian who pays for a child, and ends nothing of theirs', async () => {

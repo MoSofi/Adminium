@@ -236,7 +236,13 @@
       "noticeSumTest": "Un membre de {app} avec une adhésion de test a donné son préavis et a appris que {before} seraient rendus le {date}. Après un remboursement de test fait depuis, ce sont {amount}. Aucun argent réel n’est rendu.",
       "withdrewByHand": "Un membre de {app} s’est rétracté. Sur ce qui a été payé à la main, {amount} sont à rendre : rendez-les de la même façon, d’ici le {date}, moins ce que vous avez déjà rendu.",
       "owedUnsentBy": "{amount} sont dus à un membre de {app} d’ici le {date}. Adminium ne les a pas envoyés de lui-même, car une partie a peut-être déjà été rendue. Regardez d’abord dans le service de paiement, puis remboursez ce qui manque, ou payez-le autrement.",
-      "owedUnsent": "{amount} sont dus à un membre de {app}. Adminium ne les a pas envoyés de lui-même, car une partie a peut-être déjà été rendue. Regardez d’abord dans le service de paiement, puis remboursez ce qui manque, ou payez-le autrement."
+      "owedUnsent": "{amount} sont dus à un membre de {app}. Adminium ne les a pas envoyés de lui-même, car une partie a peut-être déjà été rendue. Regardez d’abord dans le service de paiement, puis remboursez ce qui manque, ou payez-le autrement.",
+      "everyEndedTitle": "Tous les abonnements se terminent",
+      "everyEnded": "{app} : chaque abonnement se termine à la fin de sa période payée. Abonnements : {n}.",
+      "everyEndedUntil": "{app} : chaque abonnement se termine à la fin de sa période payée. Abonnements : {n}. Annulable jusqu’au {date}.",
+      "everyUndoneTitle": "Les abonnements se renouvellent de nouveau",
+      "everyUndone": "{app} : la fin de tous les abonnements a été annulée. Abonnements qui se renouvellent comme avant : {n}.",
+      "everyUndoneExcept": "{app} : la fin de tous les abonnements a été annulée. Abonnements qui se renouvellent comme avant : {n}. Se terminent quand même : résiliés par le membre : {own} ; terminés auprès du service de paiement : {atOnce} ; jours payés écoulés : {over}."
     },
     "serviceSaid": "Le service de paiement a répondu : « {said} »"
   },
@@ -564,6 +570,7 @@
     },
     "cancelledForm": "Résilié via la page de résiliation, sans connexion, le {date}. Le membre reçoit un e-mail 3 jours avant la fin.",
     "cancelledLetter": "Résilié par un courrier ou e-mail reçu le {date}.",
+    "cancelledMember": "Résilié par le membre le {date}.",
     "offer": {
       "waiting": "Nouveau prix {amount} proposé à partir du {date} : le membre n’a pas encore accepté et garde {previous} d’ici là.",
       "accepted": "Le membre a accepté le nouveau prix {amount} le {date}."

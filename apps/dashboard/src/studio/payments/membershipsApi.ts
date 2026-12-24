@@ -55,10 +55,20 @@ export interface EndEveryState {
   at: string;
   count: number;
   undone: boolean;
-  /** Paused memberships paid by card it ended at once at their service: no undo brings them back. */
+  /** Memberships it ended at once at their service (a paused one paid by card, one paid through PayPal): no undo brings them back. */
   atOnce: number;
   /** The last moment Undo is taken; null for one asked before there was such a day. */
   undoUntil: string | null;
+  /** Asked, and not finished. This and what follows are absent from older servers. */
+  running?: boolean;
+  /** Being taken back now. */
+  undoing?: boolean;
+  /** When it was asked to be taken back. */
+  undoneAt?: string | null;
+  /** Taken back: how many renew as before, */
+  back?: number;
+  /** and how many were left to end: cancelled by the member, ended at the payment service, or out of paid days. */
+  left?: { own: number; atOnce: number; over: number } | null;
 }
 
 /** Trials without a card ended early that can still be taken back: the day they end, and how many. */

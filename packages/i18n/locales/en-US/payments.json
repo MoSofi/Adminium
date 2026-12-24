@@ -236,7 +236,13 @@
       "noticeSumTest": "A member with a test membership of {app} gave notice and was told {before} goes back on {date}. After a test refund made since, it is {amount}. No real money goes back.",
       "withdrewByHand": "A member of {app} withdrew. {amount} of what they paid by hand goes back: give it back the same way, by {date}, less what you gave back already.",
       "owedUnsentBy": "{amount} is owed back to a member of {app} by {date}. Adminium did not send it by itself, for some of it may have been given back already. Look at the payment service first, then refund what is missing, or pay it another way.",
-      "owedUnsent": "{amount} is owed back to a member of {app}. Adminium did not send it by itself, for some of it may have been given back already. Look at the payment service first, then refund what is missing, or pay it another way."
+      "owedUnsent": "{amount} is owed back to a member of {app}. Adminium did not send it by itself, for some of it may have been given back already. Look at the payment service first, then refund what is missing, or pay it another way.",
+      "everyEndedTitle": "Every membership ends",
+      "everyEnded": "{app}: every membership ends at the end of its paid period. Memberships: {n}.",
+      "everyEndedUntil": "{app}: every membership ends at the end of its paid period. Memberships: {n}. It can be taken back until {date}.",
+      "everyUndoneTitle": "Memberships renew again",
+      "everyUndone": "{app}: ending every membership was taken back. Memberships that renew as before: {n}.",
+      "everyUndoneExcept": "{app}: ending every membership was taken back. Memberships that renew as before: {n}. Left to end: cancelled by the member: {own}; ended at the payment service: {atOnce}; paid days run out: {over}."
     },
     "serviceSaid": "The payment service said: “{said}”"
   },
@@ -564,6 +570,7 @@
     },
     "cancelledForm": "Cancelled through the cancel page, without signing in, on {date}. The member is mailed 3 days before the end.",
     "cancelledLetter": "Cancelled by a letter or e-mail that arrived on {date}.",
+    "cancelledMember": "Cancelled by the member on {date}.",
     "offer": {
       "waiting": "New price {amount} offered from {date}: the member has not agreed yet and keeps {previous} until they do.",
       "accepted": "The member agreed to the new price {amount} on {date}."

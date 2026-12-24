@@ -48,7 +48,7 @@ import { z } from 'zod';
 import { audited, auditExempt } from '../../audit/coverage.js';
 import { isWriteConflict } from '../../crud/db-errors.js';
 import type { Row } from '../../crud/mask.js';
-import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, changePlan, manageCard, previewUpgrade, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps, type WithdrawAnswer } from '../../memberships/actions.js';
+import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, changePlan, manageCard, markCancelled, previewUpgrade, undoCancel, withdraw, withdrawalEnded, type ActionAnswer, type ActionDeps, type WithdrawAnswer } from '../../memberships/actions.js';
 import { mayPayPeriod } from '../../memberships/admitted.js';
 import { everPaid, noticeSum, type GiveBackDeps } from '../../memberships/give-back.js';
 import { cancelEnds } from '../../memberships/notice-end.js';
@@ -791,7 +791,9 @@ export function registerMembershipsPublic(app: FastifyInstance, deps: Membership
   action('/public/memberships/cancel', membershipActionBody, async ({ request, ok, membership, entry }) => {
     const plan = await planFor(request, ok, entry, membership.planKey);
     const ends = cancelEnds(membership, plan, { receivedAt: now(), zone: await appZone(meta, ok.key.connectionId) });
-    return cancelAtEnd(deps.signup, entry, membership, ends.paid, ends.noticeEnd);
+    const answer = await cancelAtEnd(deps.signup, entry, membership, ends.paid, ends.noticeEnd);
+    // One that ends because staff ended every membership is cancelled by its member too.
+    return (await markCancelled(deps.signup, membership.id, 'member', now())) ? { ok: true } : answer;
   });
   action('/public/memberships/undo-cancel', membershipActionBody, async ({ membership, entry }) => undoCancel(deps.signup, entry, membership));
   action('/public/memberships/manage', membershipActionBody, async ({ ok, membership, entry, body }) => {

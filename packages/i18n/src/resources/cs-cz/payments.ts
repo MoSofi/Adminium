@@ -246,7 +246,13 @@ export default {
       "noticeSumTest": "Člen s testovacím členstvím v {app} dal výpověď a bylo mu sděleno, že {date} se vrátí {before}. Po testovacím vrácení peněz provedeném mezitím je to {amount}. Skutečné peníze se nevracejí.",
       "withdrewByHand": "Člen aplikace {app} odstoupil od smlouvy. Z částky, kterou zaplatil ručně, se vrací {amount}: vraťte je stejným způsobem do {date}, po odečtení toho, co jste už vrátili.",
       "owedUnsentBy": "Členovi aplikace {app} je třeba vrátit {amount} do {date}. Adminium částku samo neodeslalo, protože její část už mohla být vrácena. Nejprve se podívejte do platební služby a pak vraťte, co chybí, nebo to zaplaťte jinak.",
-      "owedUnsent": "Členovi aplikace {app} je třeba vrátit {amount}. Adminium částku samo neodeslalo, protože její část už mohla být vrácena. Nejprve se podívejte do platební služby a pak vraťte, co chybí, nebo to zaplaťte jinak."
+      "owedUnsent": "Členovi aplikace {app} je třeba vrátit {amount}. Adminium částku samo neodeslalo, protože její část už mohla být vrácena. Nejprve se podívejte do platební služby a pak vraťte, co chybí, nebo to zaplaťte jinak.",
+      "everyEndedTitle": "Všechna členství končí",
+      "everyEnded": "{app}: každé členství skončí na konci zaplaceného období. Členství: {n}.",
+      "everyEndedUntil": "{app}: každé členství skončí na konci zaplaceného období. Členství: {n}. Lze vzít zpět do {date}.",
+      "everyUndoneTitle": "Členství se znovu obnovují",
+      "everyUndone": "{app}: ukončení všech členství bylo vzato zpět. Členství, která se obnovují jako dřív: {n}.",
+      "everyUndoneExcept": "{app}: ukončení všech členství bylo vzato zpět. Členství, která se obnovují jako dřív: {n}. Přesto skončí: zrušeno členem: {own}; ukončeno u platební služby: {atOnce}; zaplacené dny vypršely: {over}."
     },
     "serviceSaid": "Platební služba uvedla: „{said}“"
   },
@@ -574,6 +580,7 @@ export default {
     },
     "cancelledForm": "Vypovězeno přes stránku výpovědi bez přihlášení dne {date}. Člen dostane e-mail 3 dny před koncem.",
     "cancelledLetter": "Vypovězeno dopisem nebo e-mailem doručeným {date}.",
+    "cancelledMember": "Vypovězeno členem dne {date}.",
     "offer": {
       "waiting": "Nová cena {amount} nabídnuta od {date}: člen zatím nesouhlasil a do té doby platí {previous}.",
       "accepted": "Člen souhlasil s novou cenou {amount} dne {date}."

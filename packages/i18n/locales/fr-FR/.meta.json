@@ -29955,6 +29955,10 @@
     "status": "mt",
     "srcHash": "6fa2d1905fc6"
   },
+  "payments.member.cancelledMember": {
+    "status": "mt",
+    "srcHash": "f3b297ce0073"
+  },
   "payments.member.cantUndo": {
     "status": "mt",
     "srcHash": "fe63a1238d2a"
@@ -30986,6 +30990,30 @@
   "payments.notice.memberships.endedTalking": {
     "status": "mt",
     "srcHash": "122aa03a971f"
+  },
+  "payments.notice.memberships.everyEnded": {
+    "status": "mt",
+    "srcHash": "0e9d411194b3"
+  },
+  "payments.notice.memberships.everyEndedTitle": {
+    "status": "mt",
+    "srcHash": "d9392bb02d00"
+  },
+  "payments.notice.memberships.everyEndedUntil": {
+    "status": "mt",
+    "srcHash": "635c4953743f"
+  },
+  "payments.notice.memberships.everyUndone": {
+    "status": "mt",
+    "srcHash": "a3ca48031792"
+  },
+  "payments.notice.memberships.everyUndoneExcept": {
+    "status": "mt",
+    "srcHash": "f10f164b4bbd"
+  },
+  "payments.notice.memberships.everyUndoneTitle": {
+    "status": "mt",
+    "srcHash": "938ffff993cd"
   },
   "payments.notice.memberships.looks": {
     "status": "mt",
@@ -48207,6 +48235,10 @@
     "status": "mt",
     "srcHash": "347378c556fb"
   },
+  "studio.payments.memberships.endEvery.stateUndoing": {
+    "status": "mt",
+    "srcHash": "5d91cdfe7c5a"
+  },
   "studio.payments.memberships.endEvery.stateUntil": {
     "status": "mt",
     "srcHash": "4c68c377d9b1"
@@ -48223,13 +48255,17 @@
     "status": "mt",
     "srcHash": "1f83587978f5"
   },
+  "studio.payments.memberships.endEvery.undoing": {
+    "status": "mt",
+    "srcHash": "7e71db3eb26a"
+  },
   "studio.payments.memberships.endEvery.undone": {
     "status": "mt",
     "srcHash": "9232fd6d3647"
   },
-  "studio.payments.memberships.endEvery.undoneExcept": {
+  "studio.payments.memberships.endEvery.undoneLeft": {
     "status": "mt",
-    "srcHash": "f2f185c7593c"
+    "srcHash": "41d5a8a67c9e"
   },
   "studio.payments.memberships.endEvery.until": {
     "status": "mt",

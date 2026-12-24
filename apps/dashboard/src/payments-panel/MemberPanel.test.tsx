@@ -443,6 +443,11 @@ describe('the member panel', () => {
     expect(screen.getByTestId('member-notice-request')).toBeTruthy();
   });
 
+  it('says that the member cancelled themselves', async () => {
+    await show(viewOf({}, { cancelAtPeriodEnd: true, status: 'cancelling', cancelledBy: 'member', cancelReceivedAt: '2027-01-29T10:00:00.000Z' }));
+    expect(screen.getByTestId('member-head').textContent).toContain('Cancelled by the member on ');
+  });
+
   it('shows what needs a look and an open sign-up above the head', async () => {
     await show(viewOf({}, { needsLook: true, needsLookReason: 'discounted', signupOpen: true, status: 'pending' }));
     expect(screen.getByTestId('member-notice-signup').textContent).toBe('A sign-up page is open. Nothing is charged until the member finishes it.');

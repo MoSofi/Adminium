@@ -35,7 +35,7 @@ import { membershipsRepo, type Membership, type MembershipSettings } from '@admi
 import { sql } from 'kysely';
 
 import type { ConnectionManager } from '../connections/manager.js';
-import { cancelAtEnd, cancelStands, cancelTakesAt, CANCELLABLE_STATUSES, finishCancel, type ActionDeps } from './actions.js';
+import { cancelAtEnd, cancelStands, cancelTakesAt, CANCELLABLE_STATUSES, finishCancel, markCancelled, type ActionDeps } from './actions.js';
 import { readPlan } from './link.js';
 import { mirrorForget } from './mirror.js';
 import { entryOf, settleMembership } from './settle.js';
@@ -166,6 +166,8 @@ export async function endPaidByOthers(deps: MembershipPrivacyDeps, rows: readonl
     }
     if (cancelStands(membership)) await finishCancel(deps, entry, membership);
     else if (!(await cancelAtEnd(deps, entry, membership, null)).ok) away += 1;
+    // Nobody takes this end back: the member is erased.
+    await markCancelled(deps, membership.id, 'member', (deps.now ?? Date.now)());
     ending += 1;
   }
   return { ending, away };

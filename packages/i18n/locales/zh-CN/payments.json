@@ -236,7 +236,13 @@
       "noticeSumTest": "{app} 的一位测试会员提出了解约，并被告知 {date} 将退还 {before}。此后又有一笔测试退款，现为 {amount}。不会退还真实款项。",
       "withdrewByHand": "{app} 的一名会员已撤回合同。其人工支付的款项中有 {amount} 须退还：请在 {date} 前以同样方式退还，并扣除您已退还的部分。",
       "owedUnsentBy": "须在 {date} 前向 {app} 的一名会员退还 {amount}。Adminium 没有自动发送，因为其中一部分可能已经退还。请先查看支付服务，再退还不足的部分，或以其他方式支付。",
-      "owedUnsent": "须向 {app} 的一名会员退还 {amount}。Adminium 没有自动发送，因为其中一部分可能已经退还。请先查看支付服务，再退还不足的部分，或以其他方式支付。"
+      "owedUnsent": "须向 {app} 的一名会员退还 {amount}。Adminium 没有自动发送，因为其中一部分可能已经退还。请先查看支付服务，再退还不足的部分，或以其他方式支付。",
+      "everyEndedTitle": "所有会员资格都将结束",
+      "everyEnded": "{app}：每个会员资格都将在其已付费周期结束时终止。会员资格：{n}。",
+      "everyEndedUntil": "{app}：每个会员资格都将在其已付费周期结束时终止。会员资格：{n}。可撤销至 {date}。",
+      "everyUndoneTitle": "会员资格恢复续订",
+      "everyUndone": "{app}：已撤销终止所有会员资格。照常续订的会员资格：{n}。",
+      "everyUndoneExcept": "{app}：已撤销终止所有会员资格。照常续订的会员资格：{n}。仍将结束：会员自行取消：{own}；已在支付服务处结束：{atOnce}；已付费天数用完：{over}。"
     },
     "serviceSaid": "支付服务的答复：“{said}”"
   },
@@ -564,6 +570,7 @@
     },
     "cancelledForm": "于 {date} 通过取消页面在未登录的情况下取消。会员将在终止前 3 天收到邮件。",
     "cancelledLetter": "通过 {date} 收到的信件或邮件取消。",
+    "cancelledMember": "会员于 {date} 取消。",
     "offer": {
       "waiting": "已提供自 {date} 起的新价格 {amount}：会员尚未同意，在同意前保持 {previous}。",
       "accepted": "会员已于 {date} 同意新价格 {amount}。"

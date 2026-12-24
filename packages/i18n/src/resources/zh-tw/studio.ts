@@ -5621,7 +5621,9 @@ export default {
         "tooLate": "可復原的日期已過。",
         "nothingToUndo": "沒有可復原的內容。",
         "pausedAtOnce": "透過 PayPal 付款的會員資格會在 PayPal 立即結束；以信用卡付款的已暫停會員資格會在其付款服務處立即結束。已付費的天數仍然有效，但對它們無法撤銷此操作。",
-        "undoneExcept": "已撤銷，但 {count, plural, other {# 個會員資格}}除外：它們已在付款服務處結束，並會在已付費天數用完時結束。"
+        "undoing": "正在復原。完成後本頁會顯示。",
+        "undoneLeft": "已復原。照常續訂：{back}。仍將結束：會員自行取消：{own}；已在付款服務處結束：{atOnce}；已付費天數用完：{over}。",
+        "stateUndoing": "自 {date} 起正在復原：被終止的會員資格正逐一恢復續訂。"
       },
       "fail": "續訂失敗時",
       "failHelp": "沒有預設選項。請選擇適合您業務的方式。",

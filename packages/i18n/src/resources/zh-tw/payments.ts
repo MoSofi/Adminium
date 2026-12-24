@@ -246,7 +246,13 @@ export default {
       "noticeSumTest": "{app} 的一位測試會員提出了解約，並被告知 {date} 將退還 {before}。此後又有一筆測試退款，現為 {amount}。不會退還真實款項。",
       "withdrewByHand": "{app} 的一名會員已撤回合約。其人工支付的款項中有 {amount} 須退還：請在 {date} 前以同樣方式退還，並扣除您已退還的部分。",
       "owedUnsentBy": "須在 {date} 前向 {app} 的一名會員退還 {amount}。Adminium 沒有自動傳送，因為其中一部分可能已經退還。請先查看付款服務，再退還不足的部分，或以其他方式支付。",
-      "owedUnsent": "須向 {app} 的一名會員退還 {amount}。Adminium 沒有自動傳送，因為其中一部分可能已經退還。請先查看付款服務，再退還不足的部分，或以其他方式支付。"
+      "owedUnsent": "須向 {app} 的一名會員退還 {amount}。Adminium 沒有自動傳送，因為其中一部分可能已經退還。請先查看付款服務，再退還不足的部分，或以其他方式支付。",
+      "everyEndedTitle": "所有會員資格都將結束",
+      "everyEnded": "{app}：每個會員資格都將在其已付費週期結束時終止。會員資格：{n}。",
+      "everyEndedUntil": "{app}：每個會員資格都將在其已付費週期結束時終止。會員資格：{n}。可復原至 {date}。",
+      "everyUndoneTitle": "會員資格恢復續訂",
+      "everyUndone": "{app}：已復原終止所有會員資格。照常續訂的會員資格：{n}。",
+      "everyUndoneExcept": "{app}：已復原終止所有會員資格。照常續訂的會員資格：{n}。仍將結束：會員自行取消：{own}；已在付款服務處結束：{atOnce}；已付費天數用完：{over}。"
     },
     "serviceSaid": "付款服務的答覆：「{said}」"
   },
@@ -574,6 +580,7 @@ export default {
     },
     "cancelledForm": "於 {date} 透過取消頁面在未登入的情況下取消。會員將在終止前 3 天收到郵件。",
     "cancelledLetter": "透過 {date} 收到的信件或郵件取消。",
+    "cancelledMember": "會員於 {date} 取消。",
     "offer": {
       "waiting": "已提供自 {date} 起的新價格 {amount}：會員尚未同意，在同意前保持 {previous}。",
       "accepted": "會員已於 {date} 同意新價格 {amount}。"

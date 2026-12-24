@@ -5621,7 +5621,9 @@ export default {
         "tooLate": "Dagen for at fortryde er gået.",
         "nothingToUndo": "Der er intet at fortryde.",
         "pausedAtOnce": "Et medlemskab betalt via PayPal ophører straks hos PayPal, og et sat-på-pause medlemskab betalt med kort hos dets betalingstjeneste. De betalte dage løber stadig, men det kan ikke fortrydes for dem.",
-        "undoneExcept": "Fortrudt, undtagen {count, plural, one {# medlemskab: det} other {# medlemskaber: de}} blev afsluttet hos betalingstjenesten og ophører stadig, når de betalte dage løber ud."
+        "undoing": "Det fortrydes nu. Denne side viser, når det er færdigt.",
+        "undoneLeft": "Fortrudt. Fornyes som før: {back}. Ophører stadig: opsagt af medlemmet: {own}; afsluttet hos betalingstjenesten: {atOnce}; betalte dage udløbet: {over}.",
+        "stateUndoing": "Fortrydes siden {date}: de afsluttede medlemskaber fornyes igen, ét efter ét."
       },
       "fail": "Når en fornyelse mislykkes",
       "failHelp": "Der er ingen forvalg. Vælg det, der passer til din forretning.",

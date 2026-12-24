@@ -236,7 +236,13 @@
       "noticeSumTest": "Ein Mitglied mit einer Testmitgliedschaft bei {app} hat gekündigt und erfahren, dass am {date} {before} zurückgehen. Nach einer Testerstattung seitdem sind es {amount}. Es geht kein echtes Geld zurück.",
       "withdrewByHand": "Ein Mitglied von {app} hat widerrufen. Von dem von Hand Gezahlten gehen {amount} zurück: Geben Sie den Betrag bis {date} auf demselben Weg zurück, abzüglich dessen, was Sie bereits zurückgegeben haben.",
       "owedUnsentBy": "Einem Mitglied von {app} stehen bis {date} noch {amount} zu. Adminium hat den Betrag nicht von selbst gesendet, denn ein Teil davon könnte schon zurückgegeben worden sein. Sehen Sie zuerst beim Zahlungsdienst nach, und erstatten Sie dann, was fehlt, oder zahlen Sie es auf anderem Weg.",
-      "owedUnsent": "Einem Mitglied von {app} stehen noch {amount} zu. Adminium hat den Betrag nicht von selbst gesendet, denn ein Teil davon könnte schon zurückgegeben worden sein. Sehen Sie zuerst beim Zahlungsdienst nach, und erstatten Sie dann, was fehlt, oder zahlen Sie es auf anderem Weg."
+      "owedUnsent": "Einem Mitglied von {app} stehen noch {amount} zu. Adminium hat den Betrag nicht von selbst gesendet, denn ein Teil davon könnte schon zurückgegeben worden sein. Sehen Sie zuerst beim Zahlungsdienst nach, und erstatten Sie dann, was fehlt, oder zahlen Sie es auf anderem Weg.",
+      "everyEndedTitle": "Alle Mitgliedschaften enden",
+      "everyEnded": "{app}: Jede Mitgliedschaft endet am Ende ihres bezahlten Zeitraums. Mitgliedschaften: {n}.",
+      "everyEndedUntil": "{app}: Jede Mitgliedschaft endet am Ende ihres bezahlten Zeitraums. Mitgliedschaften: {n}. Rücknahme möglich bis {date}.",
+      "everyUndoneTitle": "Mitgliedschaften verlängern sich wieder",
+      "everyUndone": "{app}: Das Beenden aller Mitgliedschaften wurde zurückgenommen. Mitgliedschaften, die sich wie bisher verlängern: {n}.",
+      "everyUndoneExcept": "{app}: Das Beenden aller Mitgliedschaften wurde zurückgenommen. Mitgliedschaften, die sich wie bisher verlängern: {n}. Enden weiterhin: vom Mitglied gekündigt: {own}; beim Zahlungsdienst beendet: {atOnce}; bezahlte Tage abgelaufen: {over}."
     },
     "serviceSaid": "Der Zahlungsdienst meldete: „{said}“"
   },
@@ -564,6 +570,7 @@
     },
     "cancelledForm": "Über die Kündigungsseite ohne Anmeldung gekündigt am {date}. Das Mitglied erhält 3 Tage vor dem Ende eine E-Mail.",
     "cancelledLetter": "Gekündigt per Brief oder E-Mail, eingegangen am {date}.",
+    "cancelledMember": "Vom Mitglied gekündigt am {date}.",
     "offer": {
       "waiting": "Neuer Preis {amount} ab {date} angeboten: Das Mitglied hat noch nicht zugestimmt und zahlt bis dahin {previous}.",
       "accepted": "Das Mitglied hat dem neuen Preis {amount} am {date} zugestimmt."

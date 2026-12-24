@@ -127,7 +127,7 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
     expect((await f.h.rows('select state from guardian_links where child_id = 2')).map((one) => one['state'])).toEqual(['ended', 'ended']);
     expect((await row('guardian_links', 2))['state']).toBe('active');
     // It ends with what was paid, and nobody acts for them any more.
-    expect(await f.repo().get(membership)).toMatchObject({ cancelAtPeriodEnd: true });
+    expect(await f.repo().get(membership)).toMatchObject({ cancelAtPeriodEnd: true, cancelledBy: 'member' });
     expect((await f.g.request('GET', '/age?for=2', { session: gus })).statusCode).toBe(403);
     // Not a name of theirs in the log, nor in the download made a moment ago.
     const log = JSON.stringify(await f.h.meta.db.selectFrom('adminium_audit_log').selectAll().execute());
