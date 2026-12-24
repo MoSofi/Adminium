@@ -211,8 +211,11 @@ async function renewNow(held) {
     }
     await Promise.all(hands);
   } catch (error) {
-    if (changed) await caches.delete(setOf(data.version));
-    else {
+    if (changed) {
+      await caches.delete(setOf(data.version));
+      /* The set before is whole and still opens. */
+      if (list) return { state: 'unheard', why: String(error && error.message) };
+    } else {
       /* A set that can't be made whole again opens nothing. */
       list = null;
       await empty();

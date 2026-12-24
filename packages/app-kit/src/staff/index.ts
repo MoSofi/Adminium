@@ -25,6 +25,7 @@ export {
   type StaffConfig,
   type StaffKit,
   type StaffMaps,
+  type StaffOffline,
   type StaffPayments,
   type TableAction,
   type ThemePreference,

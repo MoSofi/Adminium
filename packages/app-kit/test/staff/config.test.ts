@@ -94,6 +94,7 @@ describe('loadStaffConfig', () => {
       dir: 'rtl',
       theme: 'dark',
       payments: { on: true, online: true, test: false, refund: 'yes', extra: 1 },
+      offline: { routes: ['/my-tours', '//elsewhere.example', 3], reads: ['departures', null], hours: 36, rows: 500, extra: 1 },
       kit: { contract: 1, entry: '/assets/kit/kit-abc123.js', styles: ['/assets/kit/root-abc.css', 7, '', 'https://elsewhere.example/x.css', '//elsewhere.example/y.css', '/assets/kit/kit.js'] },
       maps: { enabled: true, server: 'https://tiles.example', routing: false },
       translations: { v: 3, base: '/apps/pos/staff/words/' },
@@ -123,6 +124,7 @@ describe('loadStaffConfig', () => {
       theme: 'dark',
       // Only a yes is a yes; the kit and its sheets only from same-origin paths.
       payments: { on: true, online: true, test: false, refund: false },
+      offline: { routes: ['/my-tours'], reads: ['departures'], hours: 36, rows: 500 },
       kit: { contract: 1, entry: '/assets/kit/kit-abc123.js', styles: ['/assets/kit/root-abc.css'] },
       maps: { enabled: true, server: 'https://tiles.example', routing: false },
     };
@@ -141,6 +143,8 @@ describe('loadStaffConfig', () => {
     // No contract number: a screen cannot tell which kit it would mount.
     expect((await loadStaffConfig({ ...POS, fetch: ok({ kit: { entry: '/assets/kit/kit-a.js' } }) }))?.kit).toBeNull();
     expect((await loadStaffConfig({ ...POS, fetch: ok({ kit: 'x', payments: [true] }) }))?.payments).toBeNull();
+    // `offline` is read whole or not at all.
+    for (const offline of [undefined, true, { routes: ['/a'], reads: [], hours: 0, rows: 5 }, { routes: ['//x'], reads: [], hours: 1, rows: 5 }, { routes: ['/a'], reads: [], hours: '36', rows: 5 }]) expect((await loadStaffConfig({ ...POS, fetch: ok({ offline }) }))?.offline).toBeNull();
   });
 
   it('takes one sheet named alone, as the first kits wrote it, and none when there is none', async () => {

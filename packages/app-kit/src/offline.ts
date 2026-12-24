@@ -51,10 +51,11 @@
  * had kept when it opens again: a line is written to the store before it is
  * sent, and one caught half-way is sent again, with its own retry key.
  *
- * It is not a way to OPEN a page with no signal, and it is no permission:
- * every line is judged by the server when it is sent, as the person signed in
- * then. What is kept is not encrypted (a key on the same phone would protect
- * nothing): a phone that holds customers' photos needs a screen lock.
+ * It is not a way to OPEN a page with no signal (`openStaff` and
+ * `openOfflinePage` are), and it is no permission: every line is judged by the
+ * server when it is sent, as the person signed in then. What is kept is not
+ * encrypted (a key on the same phone would protect nothing): a phone that
+ * holds customers' photos needs a screen lock.
  *
  * ─── The session it is handed ────────────────────────────────────────────────
  *
@@ -65,6 +66,28 @@
  * back, so the line waits; one with a `status` and a `code` is the server's
  * refusal.
  */
+
+/* ─── The page itself, opened without a signal ─── */
+
+export {
+  endsKept,
+  forgetKept,
+  keepOnly,
+  memoryKept,
+  openFrame,
+  openKept,
+  type AskOptions,
+  type Kept,
+  type KeptAnswer,
+  type KeptFrame,
+  type KeptLimits,
+  type KeptOptions,
+  type KeptOwner,
+  type KeptStore,
+} from './offline/kept.js';
+export { openOfflinePage, type OfflinePage, type OfflinePageOptions } from './offline/page.js';
+export { openStaff, type OpenStaffOptions, type StaffOpening } from './offline/side.js';
+export { dropOffline, renewOffline, type OfflineAnswer, type OfflineState } from './offline/worker.js';
 
 /* ─── The session ─── */
 
