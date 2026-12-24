@@ -27,7 +27,7 @@
 | `references/errors/staff-and-api-key-write-codes--unique-violation.md` | Staff and API-key write codes — UNIQUE_VIOLATION | 589 |
 | `references/errors/staff-and-api-key-write-codes--capacity-full.md` | Staff and API-key write codes — CAPACITY_FULL | 1086 |
 | `references/errors/staff-and-api-key-write-codes--states.md` | Staff and API-key write codes — States | 3297 |
-| `references/errors/staff-and-api-key-write-codes--a-ledger-s-refusal.md` | Staff and API-key write codes — A ledger's refusal | 2086 |
+| `references/errors/staff-and-api-key-write-codes--a-ledger-s-refusal.md` | Staff and API-key write codes — A ledger's refusal | 2264 |
 | `references/errors/staff-and-api-key-write-codes--what-a-read-limit-leaves-out.md` | Staff and API-key write codes — What a read limit leaves out | 933 |
 | `references/errors/staff-and-api-key-write-codes--switched-off-by-the-server-s-operator.md` | Staff and API-key write codes — Switched off by the server's operator | 5785 |
 | `references/errors/staff-and-api-key-write-codes--uploads-the-operator-checks.md` | Staff and API-key write codes — Uploads the operator checks | 1748 |

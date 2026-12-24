@@ -28,7 +28,7 @@
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
 | `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 1366 |
 | `references/guides/postings--what-the-owner-can-change.md` | What the owner can change | 747 |
-| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1569 |
+| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1758 |
 | `references/guides/discounts-and-codes--overview.md` | Discounts, codes and refunds worked out by Adminium | 879 |
 | `references/guides/discounts-and-codes--a-price-rule.md` | A price rule | 1737 |
 | `references/guides/discounts-and-codes--when-the-price-is-asked.md` | When the price is asked | 1060 |

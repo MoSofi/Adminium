@@ -28107,6 +28107,10 @@
     "status": "mt",
     "srcHash": "baa0b56487e2"
   },
+  "errors.POSTING_REASON.too-many-tries": {
+    "status": "mt",
+    "srcHash": "809c7cf6005a"
+  },
   "errors.POSTING_REASON.used-up": {
     "status": "mt",
     "srcHash": "afc752af2572"
@@ -50855,6 +50859,10 @@
     "status": "mt",
     "srcHash": "6e124f17d6d3"
   },
+  "studio.privacy.erase.confirmPersonName": {
+    "status": "mt",
+    "srcHash": "24a62aee6407"
+  },
   "studio.privacy.erase.confirmPhone": {
     "status": "mt",
     "srcHash": "8531085713a2"
@@ -52394,6 +52402,14 @@
   "studio.privacy.removedAtRequest": {
     "status": "mt",
     "srcHash": "16e8383107a3"
+  },
+  "studio.privacy.sharing.heading": {
+    "status": "mt",
+    "srcHash": "a9e4a930cd1b"
+  },
+  "studio.privacy.sharing.sub": {
+    "status": "mt",
+    "srcHash": "7f978551d08b"
   },
   "studio.privacy.sources.visits": {
     "status": "mt",
