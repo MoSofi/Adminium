@@ -552,6 +552,8 @@ function refundIssues(
     if (sum !== undefined && price !== undefined && whole(sum.type) !== whole(price.type)) out.push({ path, message: `"${payable.table}.${on.amount.column}" and the price "${payable.amount.column}" are the same kind of number: both whole, or both decimal` });
     // A place filled again gives everything back, and would find a part gone already.
     if ((index.table(payable.table) as { book?: unknown } | undefined)?.book !== undefined) out.push({ path: at('refundOn', 'amount'), message: `"${payable.table}" books places (\`book\`), and a place that is filled again gives back everything: leave \`refundOn.amount\` out` });
+    // Two sums of one purchase, each worked out by itself: what one gave back, the other would not know.
+    if (payable.withdraw !== undefined) out.push({ path: at('refundOn', 'amount'), message: `"${payable.table}" can be withdrawn from (\`withdraw\`), and a withdrawal works out what goes back by itself: leave \`refundOn.amount\` out (the move then gives back everything), or take \`withdraw\` out` });
   }
   if (on.switch !== undefined) setting(on.switch, 'bool', at('refundOn', 'switch'));
   if (on.before !== undefined) {

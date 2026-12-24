@@ -159,7 +159,8 @@ is read as the row stands after the move, once: a later change of it sends nothi
 so that it leaves out what was given back before the move, as the record's own books say it: a refund
 that the service has not finished is not on them, and Adminium takes that one off by itself. With
 refund rows of the app's own, add up every row that did not fail. A table that books places (`book`)
-gives back everything, so it names no part. It needs Adminium 0.4.16.
+gives back everything, so it names no part; nor does one a buyer can withdraw from (`withdraw`),
+where the withdrawal works out its own sum. It needs Adminium 0.4.16.
 
 - Empty, `0` or less: nothing goes back, and nothing is owed.
 - Several online payments: the newest gives first, each up to what it still holds.

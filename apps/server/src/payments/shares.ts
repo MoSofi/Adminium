@@ -16,7 +16,10 @@ import { isMarked, markedSince, openMark, smaller } from './owed.js';
 import { owedLeft, owedOf } from './still-owed.js';
 
 /** Its online payments that were taken and are on record, the newest first. */
-export const paidOnline = async (meta: MetaDb, ref: PayableRef): Promise<PaymentAttempt[]> => (await paymentAttemptsRepo(meta).forPayable(ref, 50)).filter((attempt) => attempt.state === 'recorded' && attempt.paymentRef !== null);
+export const paidOnline = async (meta: MetaDb, ref: PayableRef): Promise<PaymentAttempt[]> => (await onRecord(meta, ref)).filter((attempt) => attempt.paymentRef !== null);
+
+/** The same with those the service gave no reference for: it cannot be asked for their money, and a person gives it. */
+const onRecord = async (meta: MetaDb, ref: PayableRef): Promise<PaymentAttempt[]> => (await paymentAttemptsRepo(meta).forPayable(ref, 50)).filter((attempt) => attempt.state === 'recorded');
 
 /** What the marks "Refund owed" that nobody saw to, set since it became due, still say of each payment. */
 export async function openMarks(meta: MetaDb, attempts: readonly PaymentAttempt[], since: number): Promise<Map<string, string>> {
@@ -53,9 +56,11 @@ export interface SumOwed {
  * nowhere once one of the payments was marked "Refund owed" for a person, or
  * its service named money nobody heard of. `keyOf`: the key Adminium's own
  * refund of it has on a payment. `left`: what none of them can give.
+ * `unnamed`: also from payments without a reference of the service, last.
  */
-export async function sharesOf(meta: MetaDb, ref: PayableRef, owed: SumOwed, keyOf: (attempt: PaymentAttempt) => string): Promise<{ parts: Share[]; left: string }> {
+export async function sharesOf(meta: MetaDb, ref: PayableRef, owed: SumOwed, keyOf: (attempt: PaymentAttempt) => string, unnamed = false): Promise<{ parts: Share[]; left: string }> {
   const attempts = await paidOnline(meta, ref);
+  if (unnamed) attempts.push(...(await onRecord(meta, ref)).filter((attempt) => attempt.paymentRef === null && attempt.takenAmount !== null));
   const first = attempts[0];
   const whole = owed.amount;
   if (first === undefined || compareAmounts(whole, '0') !== 1) return { parts: [], left: whole };

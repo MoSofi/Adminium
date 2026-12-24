@@ -371,6 +371,70 @@ describe.each(CASES)('a move that gives back a part — %s, the %s model', (dial
     expect(await told(key)).toEqual(expect.arrayContaining([expect.stringMatching(/€70 .*Not before Monday/)]));
   });
 
+  it.skipIf(!available)('a payment its service gave no reference for: its part is owed and told, and stays so', async () => {
+    const { trip: key, ids } = await trip(['80.00', '50.00'], '30.00', ['40.00']);
+    await h.meta.db.updateTable('adminium_payment_attempts').set({ paymentRef: null } as never).where('id', '=', ids[1]!).execute();
+    const before = sent.length;
+    await cancel(key);
+    await jobs();
+    expect(sent.slice(before).map((one) => one.amount)).toEqual(['80.00']);
+    expect(await refunds(ids[0]!)).toEqual(['auto 80.00 succeeded']);
+    // 140.00 in all: the last 10.00 are of the transfer.
+    expect(attemptFlag(await byId(ids[1]!))).toMatchObject({ code: 'refund-owed', owed: '50.00' });
+    expect(await refundsRepo(h.meta).forAttempt(ids[1]!)).toEqual([]);
+    const marks = (await Promise.all(ids.map(byId))).map((one) => attemptFlag(one) as { byHand?: string } | null);
+    expect(marks.flatMap((one) => one?.byHand ?? [])).toEqual(['10.00']);
+    const owed = (await told(key)).filter((one) => one.startsWith('A refund is owed'));
+    expect(owed.join()).toContain('€50.00');
+    // Nothing was asked of the service, so it gives no reason.
+    expect(owed.join()).not.toContain('No money was taken');
+    // Seen to by a person: it stays seen to.
+    await paymentAttemptsRepo(h.meta).check(ids[1]!, manager, 'sent by transfer', Date.now());
+    const kept = (await byId(ids[1]!)).owedWaits.find((one) => one.kind === 'payments.auto-refund')!;
+    queued.push({ kind: kept.kind, payload: kept.payload });
+    await jobs();
+    expect((await byId(ids[1]!)).check).not.toBeNull();
+    expect((await told(key)).filter((one) => one.startsWith('A refund is owed'))).toHaveLength(owed.length);
+  });
+
+  it.skipIf(!available).each([['still say it went back', false], ['say that it failed', true]] as const)('a refund of 40.00 was done and then failed, and the books %s: all of the 100.00 goes back', async (_what, undone) => {
+    const { trip: key, ids } = await trip(['200.00'], '100.00');
+    const appRow = { connectionId: h.connectionId, table: model === 'rows' ? w.targetOf('trip_refunds').table.id : '', rowKey: String(1000 * key) };
+    const { refund } = await refundsRepo(h.meta).create({ attemptId: ids[0]!, paymentId: null, provider: 'fakepay', mode: 'live', paymentRef: (await byId(ids[0]!)).paymentRef!, amount: '40.00', currency: 'EUR', reason: 'requested_by_customer', note: null, idempotencyKey: `failed-${ids[0]!}`, source: 'staff', requestedBy: manager, ...(model === 'rows' ? { appRow } : {}) }, Date.now() - 60_000);
+    if (model === 'rows') await h.rows(`insert into ${h.real('trip_refunds')} (id, payment_id, amount, method, refund_state) values (${String(1000 * key)}, ${String(key * 10)}, 40, 'online', '${undone ? 'not-sent' : 'done'}')`);
+    await h.meta.db.updateTable('adminium_refunds').set({ state: 'failed', appliedAt: Date.now() - 50_000, ...(undone ? { undoneAt: Date.now() - 40_000 } : {}) } as never).where('id', '=', refund.id).execute();
+    await h.rows(`update ${h.real('trips')} set paid = ${undone ? '200' : '160'} where id = ${String(key)}`);
+    await cancel(key);
+    await jobs();
+    expect((await refunds(ids[0]!)).filter((one) => one.startsWith('auto'))).toEqual(['auto 100.00 succeeded']);
+  });
+
+  it.skipIf(!available).each(['customer', 'staff'] as const)('the sum and its jobs are kept in one step: a server that stops right after loses nobody\'s part (%s)', async (by) => {
+    const { trip: key, ids } = await trip(['80.00', '50.00'], '30.00');
+    // The server stops as soon as the first payment has its sum: nothing after that step is written.
+    const whole = deps;
+    let steps = 0;
+    const db = new Proxy(h.meta.db, {
+      get: (of, name) => {
+        const own = Reflect.get(of, name) as unknown;
+        if (name === 'transaction') {
+          return () => {
+            if ((steps += 1) > 1) throw new Error('stopped');
+            return of.transaction();
+          };
+        }
+        return typeof own === 'function' ? (own.bind(of) as unknown) : own;
+      },
+    });
+    deps = { ...whole, meta: { ...h.meta, db }, enqueue: async () => Promise.reject(new Error('stopped')) };
+    await expect(cancel(key, by)).rejects.toThrow();
+    deps = whole;
+    expect(steps).toBeGreaterThan(1);
+    await jobs();
+    if (by === 'customer') for (const one of ids) expect(await refunds(one)).toEqual(['auto 50.00 succeeded']);
+    else for (const one of ids) expect(attemptFlag(await byId(one))).toMatchObject({ code: 'refund-owed', owed: '50.00' });
+  });
+
   it.skipIf(!available)('never paid online: the managers are told once, with the sum', async () => {
     const { trip: key } = await trip([], '30.00', ['100.00']);
     await cancel(key);

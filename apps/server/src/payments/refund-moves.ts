@@ -67,12 +67,12 @@ import { createWriteService } from '../crud/write-service.js';
 import { writeStores } from '../crud/write-stores.js';
 import { sampleListsNaming } from '../apps/sample-ledger.js';
 import type { JobRegistry } from '../jobs/registry.js';
-import { askAppRefund } from './app-refunds.js';
+import { askAppRefund, stampOf } from './app-refunds.js';
 import { byHandWords, tellPaymentManagers } from './notices.js';
 import { bankDecides, bankHasIt, isMarked, keepWait, markByHand, markOwed, REFUND_OWED, serviceSaid, smaller, waitedFor } from './owed.js';
 import { exactAmount, resolvePayable, rowKeyOf } from './payables.js';
 import { paidByHand, sumToGive } from './refund-amount.js';
-import { asAttemptWriter, AUTO_REFUND_MARK, givesBackByItself, refundsKnown, refundsSaid, requestRefund, tellGivenByItself, type RefundDeps, type StillToGive } from './refunds.js';
+import { asAttemptWriter, AUTO_REFUND_MARK, givesBackByItself, recordBehind, refundsKnown, refundsSaid, requestRefund, tellGivenByItself, type RefundDeps, type StillToGive } from './refunds.js';
 import { AT_ONCE_MS, markAnew, owedOf, refundableOf, stands, type DueBack } from './still-owed.js';
 import { enterOf } from './sample-money.js';
 import { sharesOf, type SumOwed } from './shares.js';
@@ -154,19 +154,24 @@ export function createRefundMoveWatch(deps: RefundMoveDeps & { warn?: (fields: R
     const currency = first === undefined ? (payable?.currency ?? '') : (first.takenCurrency ?? first.currency);
     const amount = currency === '' ? null : sumToGive(event.after![move.column], profile.mapping!.amount.unit, currencyScale(currency));
     if (amount === null) return;
-    const owed = await withEarlier(meta, paid, amount, at, currencyScale(currency));
-    const { parts, left } = await sharesOf(meta, ref, owed, (one) => autoMark(one.id));
+    const owed = await withEarlier(deps, profile, paid, amount, at, currencyScale(currency));
+    const { parts, left } = await sharesOf(meta, ref, owed, (one) => autoMark(one.id), true);
+    // The service cannot be asked for a payment it gave no reference for: that one is a person's.
+    const byItself = (one: PaymentAttempt): boolean => asks && one.paymentRef !== null;
+    const payloadOf = (one: PaymentAttempt) => ({ attemptId: one.id, ...(byItself(one) ? { since: at } : { person: true }), owed });
     // Kept with each payment first: whatever happens to the job or to a refund later, this sum is what was owed.
-    for (const { id } of paid) {
-      await asAttemptWriter(meta, id, async (held, now) => {
-        const sum = now.owedWaits.find((one) => one.kind === PAYMENTS_AUTO_REFUND_JOB)?.amount ?? parts.find((one) => one.attempt.id === id)?.amount ?? '0';
-        await keepWait(held, now, { kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: id, ...(asks ? { since: at } : { person: true }), owed }, amount: sum });
+    for (const [nth, payment] of paid.entries()) {
+      await asAttemptWriter(meta, payment.id, async (held, now) => {
+        const sum = now.owedWaits.find((one) => one.kind === PAYMENTS_AUTO_REFUND_JOB)?.amount ?? parts.find((one) => one.attempt.id === payment.id)?.amount ?? '0';
+        await keepWait(held, now, { kind: PAYMENTS_AUTO_REFUND_JOB, payload: payloadOf(payment), amount: sum });
+        if (nth > 0 || deps.enqueue === undefined) return;
+        // Every payment's job in the same step as the sum: a server that stops here leaves both, or neither.
+        // A key of this move's own: a job that runs already may have read the sum of an earlier one. One for a person is marked right below; its job, a minute later, finds that done.
+        for (const one of paid) await jobsRepo(held).enqueue({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: payloadOf(one), ...(byItself(one) ? {} : { runAt: Date.now() + 60_000 }), dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${one.id}:${String(at)}`, maxAttempts: 20 });
       });
     }
-    for (const { id } of paid) {
-      // A key of this move's own: a job that runs already may have read the sum of an earlier one.
-      if (asks) await deps.enqueue?.({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: id, since: at, owed }, dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${id}:${String(at)}`, maxAttempts: 20 });
-      else await owedPart(deps, id, owed, (attempt, sum) => `${attempt.payableLabel} moved to ${move.to}: ${sum} ${attempt.takenCurrency ?? attempt.currency} of its online payment is owed back. Someone who may refund gives it back.`);
+    for (const one of paid) {
+      if (!byItself(one)) await owedPart(deps, one.id, owed, (attempt, sum) => `${attempt.payableLabel} moved to ${move.to}: ${sum} ${attempt.takenCurrency ?? attempt.currency} of its online payment is owed back. Someone who may refund gives it back.`);
     }
     if (compareAmounts(left, '0') !== 1) return;
     const key = event.after![event.table.primaryKey[0]!];
@@ -244,14 +249,25 @@ const autoMark = (attemptId: string): string => `${AUTO_REFUND_MARK}${attemptId}
 /**
  * The app's formula leaves out what its own books say went back before the move. A refund that is not on them yet (on
  * its way, or not written down) it cannot know of. So the sum kept is all that is to go back, with what the books say
- * added again, and every refund that stood counts towards it: one that fails later is owed again.
+ * added again, and every refund that stood counts towards it: one that fails later is owed again. One that failed
+ * before, while the books still say it went back, is added too, and counts for nothing.
  */
-async function withEarlier(meta: MetaDb, paid: readonly PaymentAttempt[], amount: string, since: number, scale: number): Promise<SumOwed> {
-  const standing = (await Promise.all(paid.map((one) => refundsRepo(meta).forAttempt(one.id)))).flat().filter(stands);
+async function withEarlier(deps: Pick<RefundDeps, 'meta' | 'sources'>, profile: PayableProfile, paid: readonly PaymentAttempt[], amount: string, since: number, scale: number): Promise<SumOwed> {
+  const made = (await Promise.all(paid.map((one) => refundsRepo(deps.meta).forAttempt(one.id)))).flat();
+  const standing = made.filter(stands);
   // The app's own refund row is on its books from the start.
   const onBooks = standing.filter((one) => one.appliedAt !== null || one.appRow !== null);
+  for (const one of made) if (one.state === 'failed' && (await stillOnBooks(deps, profile, one))) onBooks.push(one);
   const all = sumAmounts([amount, ...onBooks.map((one) => one.amount)]);
   return { amount: exactAmount(all, scale) ?? all, since, earlier: standing.map((one) => one.idempotencyKey) };
+}
+
+/** Whether the app's books still take off a refund that failed: its own row does not say so yet, or the payment it was written to does not. */
+async function stillOnBooks(deps: Pick<RefundDeps, 'sources'>, profile: PayableProfile, refund: RefundRow): Promise<boolean> {
+  if (refund.appRow === null) return recordBehind(refund);
+  const rows = profile.mapping?.refunds?.model === 'rows' ? profile.mapping.refunds : null;
+  const row = rows === null ? null : await deps.sources.readRow(refund.appRow.connectionId, refund.appRow.table, refund.appRow.rowKey);
+  return row !== null && row[rows!.state] !== stampOf(refund);
 }
 
 /** The sum kept with a payment that a move gives back a part of; null where everything goes back. */
@@ -271,7 +287,7 @@ async function keepOwed(deps: Pick<RefundDeps, 'meta'>, attemptId: string, owed:
 /** What of an automatic refund a payment is still to give: its part of the sum, or all that it holds. */
 async function dueOf(held: MetaDb, attempt: PaymentAttempt, owed: SumOwed | null): Promise<{ amount: string; unsure: boolean }> {
   if (owed === null) return { amount: (await owedOf(held, attempt, autoDue(attempt.id))).amount, unsure: false };
-  const { parts } = await sharesOf(held, attempt.payable, owed, (one) => autoMark(one.id));
+  const { parts } = await sharesOf(held, attempt.payable, owed, (one) => autoMark(one.id), true);
   const mine = parts.find((one) => one.attempt.id === attempt.id);
   return { amount: mine?.amount ?? '0', unsure: mine?.unsure ?? false };
 }

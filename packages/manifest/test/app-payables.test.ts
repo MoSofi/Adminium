@@ -183,6 +183,16 @@ describe("a catalog app's payables", () => {
       expect(giving({ type: 'text', scale: undefined, default: undefined, maxLength: 20 })).toContain('"orders.to_return" is not an amount');
     });
 
+    it('give back a part, or let the buyer withdraw: not both on one table', () => {
+      const amount = { refundOn: { moves: [{ to: 'cancelled', by: ['customer'] }], amount: { column: 'to_return' } } };
+      const withdraw = { withdraw: { table: 'order_refunds', link: 'payment_id', within: { days: 14, from: 'paid_on' }, refund: 'to_return', state: { column: 'status', to: 'cancelled' } } };
+      const said = (more: Doc) => issues({ ...withRefunds(more), compatibility: { minAdminiumVersion: REFUND_PART_FLOOR } }).join('\n');
+      const both = '"orders" can be withdrawn from (`withdraw`), and a withdrawal works out what goes back by itself: leave `refundOn.amount` out (the move then gives back everything), or take `withdraw` out';
+      expect(said({ ...amount, ...withdraw })).toContain(both);
+      expect(said(amount)).not.toContain(both);
+      expect(said({ refundOn: { moves: amount.refundOn.moves }, ...withdraw })).not.toContain(both);
+    });
+
     it('never let a public entry write what only Adminium writes', () => {
       const doc = withRefunds();
       doc['publicAccess'] = [{ table: 'order_refunds', methods: ['POST'], writable: ['amount', 'provider_ref'], humanCheck: true }];
