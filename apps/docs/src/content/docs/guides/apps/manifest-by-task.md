@@ -210,6 +210,15 @@ To have an estimate or a cost plan answered line by line on the same page, add `
 Guide: [A status page by private link](/guides/apps/status-pages/). Reference:
 [Status pages](/reference/manifest/#status-pages).
 
+## A shared tablet people use with a PIN
+
+An add-on's `pinDoors` puts a tablet at the door for people without an account: they touch their
+name, type a PIN they chose themselves and press a button, which makes one row. Adminium serves the
+page and keeps the PINs.
+
+Guide: [A shared tablet with a PIN](/guides/add-ons/shared-tablet/). Reference:
+[PIN doors](/reference/manifest/#pin-doors).
+
 ## Add a dashboard page
 
 One file per page, in `manifest/pages/`. A page is a `template` over one of the app's tables.

@@ -61,7 +61,7 @@ export function RunsOut({ ms, touched, onOver }: { ms: number; touched: number; 
   }, [ms, touched]);
   return (
     <div className="x-pin-time" role="timer" aria-label={t('xPin:time.label', 'Closes by itself. Any touch starts it again.')}>
-      <span key={touched} style={{ animationDuration: `${String(ms)}ms` }} />
+      <span key={touched} style={{ '--pin-time': `${String(ms)}ms` }} />
     </div>
   );
 }
@@ -70,7 +70,7 @@ export function RunsOut({ ms, touched, onOver }: { ms: number; touched: number; 
 export function Face({ name, size }: { name: string; size: number }): ReactNode {
   const tone = [...name].reduce((sum, char) => sum + char.codePointAt(0)!, 0) % 4;
   return (
-    <span className="x-pin-face" data-tone={tone} aria-hidden="true" dir="ltr" style={{ inlineSize: size, blockSize: size, fontSize: Math.round(size * 0.35) }}>
+    <span className="x-pin-face" data-tone={tone} aria-hidden="true" dir="ltr" style={{ '--pin-face': `${String(size)}px` }}>
       {monogram(name)}
     </span>
   );

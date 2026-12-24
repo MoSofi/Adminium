@@ -166,7 +166,7 @@
   display: block;
   block-size: 8px;
   background: var(--accent);
-  animation: x-pin-run linear forwards;
+  animation: x-pin-run var(--pin-time) linear forwards;
 }
 
 @keyframes x-pin-run {
@@ -263,6 +263,9 @@
 }
 
 .x-pin-face {
+  inline-size: var(--pin-face);
+  block-size: var(--pin-face);
+  font-size: calc(var(--pin-face) * 0.35);
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
