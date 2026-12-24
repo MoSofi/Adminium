@@ -475,7 +475,7 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
     // Booted from the staff config: the person, the token and the venue are known, and asking the dashboard would be refused for a screens-only person.
     const staff = opts.staff;
     // A page that opened from the phone holds no token. Whose it gets is asked where the page came from, never taken from whoever is signed in.
-    if (staff?.csrfToken === '' && opts.person === undefined) throw changedHands();
+    if (staff?.csrfToken === '' && opts.person === undefined) throw new SessionPortError('This page opened from the phone: name its `person` before anything is asked for them.', 401, 'UNAUTHENTICATED');
     if (connectionId !== null && staff !== undefined && (staff.csrfToken || (opts.person !== undefined && opts.refreshToken !== undefined))) {
       if (!discovered) {
         csrfToken = staff.csrfToken || ((await opts.refreshToken?.()) ?? null);
