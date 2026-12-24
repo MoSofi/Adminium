@@ -35,6 +35,7 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { ANSWERS_MONTHS_COLUMN, formsAddOnsOn, storedFormsAddOns, type FormsAddOnTables } from './installed.js';
+import { again } from '../privacy/again.js';
 
 /** How many answers one statement deletes. */
 const BATCH = 200;
@@ -76,15 +77,15 @@ export async function deleteFormAnswers(target: AnswersTarget, keys: readonly un
     // Their files first: the store's bytes and rows, then the add-on's rows that name these answers.
     if (target.removeFiles !== undefined) files += await target.removeFiles(target.connectionId, target.addOn, group.map(String));
     if (target.files !== null && target.files.columns.has('answer_id')) {
-      await target.db
+      await again(() => target.db
         .deleteFrom(target.files.id as never)
         .where(sql.ref('answer_id'), 'in', group as never)
-        .execute();
+        .execute(), target.db);
     }
-    const result = await target.db
+    const result = await again(() => target.db
       .deleteFrom(target.answers.id as never)
       .where(sql.ref(key), 'in', group as never)
-      .executeTakeFirst();
+      .executeTakeFirst(), target.db);
     deleted += Number(result.numDeletedRows);
   }
   return { answers: deleted, files };

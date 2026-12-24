@@ -54,6 +54,7 @@ import { ERASED_DOMAIN, isErasedAddress } from './erase-values.js';
 import { holdsAny } from './meta-sources.js';
 import { tableOf } from './sources.js';
 import { findPersonRowsByUser, identityTables, STAFF_SUBJECT } from './staff-rows.js';
+import { again } from './again.js';
 
 export { STAFF_SUBJECT } from './staff-rows.js';
 
@@ -212,7 +213,7 @@ function renamed(value: unknown, name: string, email: string, pseudonym: string,
 /** The audit log and the read log, naming them by the pseudonym (see the header). Answers the entries changed. */
 async function pseudonymise(meta: MetaDb, user: User, pseudonym: string): Promise<Record<string, number>> {
   const { db } = meta;
-  const label = (await db.updateTable('adminium_audit_log').set({ actorLabel: pseudonym, ip: null, userAgent: null }).where('actorId', '=', user.id).executeTakeFirst()).numUpdatedRows;
+  const label = (await again(() => db.updateTable('adminium_audit_log').set({ actorLabel: pseudonym, ip: null, userAgent: null }).where('actorId', '=', user.id).executeTakeFirst())).numUpdatedRows;
   const email = user.email.trim().toLowerCase();
   const address = erasedAccountAddress(user.id);
   let naming = 0;
@@ -224,13 +225,13 @@ async function pseudonymise(meta: MetaDb, user: User, pseudonym: string): Promis
     for (const row of page) {
       const changes = renamed(readJson<unknown>(row.changes), user.name, email, pseudonym, address);
       if (!changes.changed) continue;
-      await db.updateTable('adminium_audit_log').set({ changes: packJson(changes.value) }).where('id', '=', row.id).execute();
+      await again(() => db.updateTable('adminium_audit_log').set({ changes: packJson(changes.value) }).where('id', '=', row.id).execute());
       naming += 1;
     }
     if (page.length < 500) break;
     after = page.at(-1)!.id;
   }
-  const read = await readLogRepo(meta).relabelActor(user.id, pseudonym);
+  const read = await again(() => readLogRepo(meta).relabelActor(user.id, pseudonym));
   return { 'audit-actor': Number(label), 'audit-naming': naming, 'read-log': read };
 }
 
@@ -245,7 +246,7 @@ async function eraseAccount(deps: EraseDeps, user: User, pseudonym: string, rows
   const out: Record<string, number> = {};
   // A notice written before notices kept the account is found by the name alone, and only while nobody else bears it.
   const namesake = user.name.trim() === '' || user.name === SYSTEM_ACTOR_LABEL || (await meta.db.selectFrom('adminium_users').select('id').where('name', '=', user.name).where('id', '!=', user.id).limit(1).executeTakeFirst()) !== undefined;
-  await meta.db.transaction().execute(async (trx) => {
+  await again(() => meta.db.transaction().execute(async (trx) => {
     await trx
       .updateTable('adminium_users')
       .set({
@@ -299,7 +300,7 @@ async function eraseAccount(deps: EraseDeps, user: User, pseudonym: string, rows
     // Their own leave feed, on every app: the account is gone, so no link of it may open again.
     feeds += await calendarFeedsRepo({ ...meta, db: trx }).deleteFor({ tableName: LEAVE_FEED_TABLE, rowKey: id });
     out['calendar-feeds'] = feeds;
-  });
+  }));
   if (avatar !== null) {
     const file = await filesRepo(meta).findById(avatar);
     if (file !== null) {

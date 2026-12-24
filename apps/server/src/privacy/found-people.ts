@@ -51,6 +51,7 @@ import type { ErasedRole } from './erase-values.js';
 import type { TheirRow } from './chat-transcripts.js';
 import type { FoundSource } from './types.js';
 import { plainValue } from './values.js';
+import { again } from './again.js';
 
 /** How many keys one statement names. */
 const BATCH = 200;
@@ -370,7 +371,7 @@ async function deleteRows(db: Kysely<SourceDatabase>, table: ResolvedTable, rows
   let gone = 0;
   const keys = rows.map((row) => row[key]);
   for (let at = 0; at < keys.length; at += BATCH) {
-    const result = await db.deleteFrom(table.id as never).where(sql.ref(key), 'in', keys.slice(at, at + BATCH) as never).executeTakeFirst();
+    const result = await again(() => db.deleteFrom(table.id as never).where(sql.ref(key), 'in', keys.slice(at, at + BATCH) as never).executeTakeFirst(), db);
     gone += Number(result.numDeletedRows);
   }
   return gone;

@@ -21,6 +21,7 @@ import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { reviewTablesOn } from './tables.js';
+import { again } from '../privacy/again.js';
 
 /**
  * The (app, ref) pairs a people's table is known by in reviews: each app that
@@ -116,11 +117,11 @@ export async function blankReviews(db: Kysely<SourceDatabase>, found: PersonRevi
   const key = found.table.primaryKey[0]!;
   let count = 0;
   for (let at = 0; at < found.keys.length; at += 500) {
-    const result = await db
+    const result = await again(() => db
       .updateTable(found.table.id as never)
       .set({ shown_name: '', person_table: null, person_key: null } as never)
       .where(key as never, 'in', found.keys.slice(at, at + 500) as never)
-      .executeTakeFirst();
+      .executeTakeFirst(), db);
     count += Number(result.numUpdatedRows ?? 0);
   }
   return count;

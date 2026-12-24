@@ -38,6 +38,7 @@ import { tableOfReal } from '../installs/table-id.js';
 import { blankRow, pkOf } from './erase-rows.js';
 import type { ErasedRole } from './erase-values.js';
 import { addressIs, NO_SECRETS, PRESENT } from './sources.js';
+import { again } from './again.js';
 
 type HolderPerson = Holders['people'][number];
 
@@ -309,7 +310,7 @@ export async function forgetHeldByAddress(deps: { meta: MetaDb; manager: Pick<Co
   for (const one of await heldDatabases(deps)) {
     const { db, dialect } = await deps.manager.data(one.connectionId);
     const index = await heldIndex(deps.meta, one.connectionId, one.view);
-    const done = await db.transaction().execute((trx) => forgetHeld(trx, dialect, one.view, index, one.tables, { address, key: null, byAddress: true }, deps.now()));
+    const done = await again(() => db.transaction().execute((trx) => forgetHeld(trx, dialect, one.view, index, one.tables, { address, key: null, byAddress: true }, deps.now())));
     out.kept += done.kept;
     out.emptied += done.emptied;
   }

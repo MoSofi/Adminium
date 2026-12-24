@@ -50,6 +50,7 @@ import { DESK_OPEN_STATES } from './customer-list.js';
 import { textOf, type DeskTableName } from './door-rows.js';
 import { createDeskPersonFinder, type DeskPerson, type DeskPersonDeps, type DeskPersonInput, type DeskPersonRow, type DeskPlace } from './person.js';
 import { eventData } from './trusted.js';
+import { again } from '../privacy/again.js';
 
 /** One row the erase found, as it was before it was emptied. */
 export type DeskEraseFound = DeskPersonRow;
@@ -189,7 +190,12 @@ export function createDeskErasure(deps: DeskErasureDeps): DeskErasure {
   /** What one desk would lose, read; written as well when `write` is given. */
   async function step(found: DeskPerson, write: { erasedName: string; marker: string } | null): Promise<{ counts: Record<keyof typeof COUNT_KEYS, number>; openTickets: string[]; mailboxCopies: Map<string, number>; fileIds: string[] }> {
     const { place, tickets, person } = found;
-    const { rows } = place;
+    // Each row is written on its own: one the database gave up in a race with somebody's save is written again.
+    const rows: typeof place.rows = {
+      ...place.rows,
+      update: (name, id, given) => again(() => place.rows.update(name, id, given)),
+      remove: (name, equal) => again(() => place.rows.remove(name, equal)),
+    };
     const ticketIds = tickets.map((row) => String(row['id']));
     const counts = Object.fromEntries(Object.keys(COUNT_KEYS).map((key) => [key, 0])) as Record<keyof typeof COUNT_KEYS, number>;
     const strip = (value: unknown): string | null => {

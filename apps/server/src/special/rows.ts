@@ -28,6 +28,7 @@ import { isUniqueViolation } from '../crud/decided-columns.js';
 import { AppError, ConflictError } from '../errors.js';
 import { fileIdsIn } from '../files/column-values.js';
 import type { FileStore } from '../files/store.js';
+import { again } from '../privacy/again.js';
 
 type Db = Kysely<SourceDatabase>;
 
@@ -117,7 +118,7 @@ export async function removeSpecialRows(deps: SpecialFilesDeps, at: { connection
     }
     let query = at.db.deleteFrom(at.table.id as never);
     for (const column of at.table.primaryKey) query = query.where(sql.ref(column), '=', row[column] as never);
-    const result = await wipedForGood(at.db, () => onSpecialRows(at.table, () => query.executeTakeFirst()));
+    const result = await wipedForGood(at.db, () => onSpecialRows(at.table, () => again(() => query.executeTakeFirst(), at.db)));
     gone += Number(result.numDeletedRows) > 0 ? 1 : 0;
   }
   return gone;

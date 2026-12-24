@@ -38,6 +38,7 @@ import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { monthsBefore } from '../forms/answers.js';
 import { readChatSettings } from './settings.js';
 import type { ChatPlace } from './store.js';
+import { again } from '../privacy/again.js';
 
 /** How many conversations one statement removes. */
 const BATCH = 200;
@@ -150,11 +151,15 @@ export async function deleteConversations(target: { db: Kysely<SourceDatabase>; 
   if (conversations === null || key === undefined || keys.length === 0) return gone;
   for (let at = 0; at < keys.length; at += BATCH) {
     const group = keys.slice(at, at + BATCH);
-    await target.db.transaction().execute(async (trx) => {
-      if (choices !== null) gone.choices += Number((await trx.deleteFrom(choices.id as never).where(sql.ref('conversation_id'), 'in', group as never).executeTakeFirst()).numDeletedRows);
-      if (messages !== null) gone.messages += Number((await trx.deleteFrom(messages.id as never).where(sql.ref('conversation_id'), 'in', group as never).executeTakeFirst()).numDeletedRows);
-      gone.conversations += Number((await trx.deleteFrom(conversations.id as never).where(sql.ref(key), 'in', group as never).executeTakeFirst()).numDeletedRows);
-    });
+    const now: ConversationsGone = { conversations: 0, messages: 0, choices: 0 };
+    await again(() => target.db.transaction().execute(async (trx) => {
+      if (choices !== null) now.choices = Number((await trx.deleteFrom(choices.id as never).where(sql.ref('conversation_id'), 'in', group as never).executeTakeFirst()).numDeletedRows);
+      if (messages !== null) now.messages = Number((await trx.deleteFrom(messages.id as never).where(sql.ref('conversation_id'), 'in', group as never).executeTakeFirst()).numDeletedRows);
+      now.conversations = Number((await trx.deleteFrom(conversations.id as never).where(sql.ref(key), 'in', group as never).executeTakeFirst()).numDeletedRows);
+    }), target.db);
+    gone.conversations += now.conversations;
+    gone.messages += now.messages;
+    gone.choices += now.choices;
     for (const id of group) target.forget?.({ connectionId: target.connectionId, conversations: { table: { id: conversations.id } } }, String(id));
   }
   return gone;

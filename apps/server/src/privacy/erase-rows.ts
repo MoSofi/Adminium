@@ -65,6 +65,7 @@ import { TEXT_NO_NUMBER } from '../outbox/text-words.js';
 import { alreadyBlank, blankValue, columnFacts, erasedColumns, type ErasedRole } from './erase-values.js';
 import { addressIs, keptTablesOf, NO_SECRETS, PRESENT, rowsByKey, tableOf, type AppOnDatabase, type RowTarget } from './sources.js';
 import { inScope, type AppScope } from './scope.js';
+import { again } from './again.js';
 
 /** What the erasure does to one row. */
 export interface ErasedRow {
@@ -428,9 +429,9 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
 export async function writePersonRows(found: PersonRows): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   for (const database of found.databases) {
-    await database.db.transaction().execute(async (trx) => {
+    // Counted once it stands: a transaction the database gave up is run again whole.
+    await again(() => database.db.transaction().execute(async (trx) => {
       for (const source of database.sources) {
-        let written = 0;
         for (const row of source.rows) {
           if (Object.keys(row.values).length > 0) {
             let update = trx.updateTable(source.table.id as never).set(row.values as never);
@@ -445,11 +446,10 @@ export async function writePersonRows(found: PersonRows): Promise<Record<string,
             if (status !== undefined) skip = skip.where(sql.ref(status), '=', 'queued' as never);
             await skip.execute();
           }
-          written += 1;
         }
-        counts[source.id] = (counts[source.id] ?? 0) + written;
       }
-    });
+    }));
+    for (const source of database.sources) counts[source.id] = (counts[source.id] ?? 0) + source.rows.length;
   }
   return counts;
 }

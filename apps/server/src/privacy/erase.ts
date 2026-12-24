@@ -44,6 +44,9 @@
  * their rows still hold the address, and the next run finds them and does
  * every step again (each changes nothing the second time).
  *
+ * A write the database gives up in a race with somebody's save is sent again,
+ * a few times, before the erasure is refused (`again.ts`).
+ *
  * An erasure narrowed to some apps (`scope.ts`: a shop owner's
  * `privacy.people`) empties only those apps' rows and copies, the consent
  * rows and Adminium's own rows about them, and the downloads its caller made;
@@ -72,6 +75,7 @@
 import { holdsRepo, isRowHeld, privacyExportsRepo, filesRepo, surfaceMembersRepo, type ConsentPerson, type MetaDb } from '@adminium/meta';
 import type { Kysely } from 'kysely';
 
+import { again } from './again.js';
 import { addressKey, hashAddress } from '../public-api/claim-code.js';
 import { recordKept } from '../retention/holds.js';
 
@@ -693,7 +697,7 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   if (theirRows(narrowed).some((row) => isRowHeld(held, row.connectionId, row.table, row.key))) throw recordKept();
   // Their memberships first, while their rows still hold their address: a live one is cancelled at its period's end.
   // Their mail was found above, before this: the "your membership ends" mail the cancel queues goes out.
-  const forgotten = memberships === null ? null : await memberships.forget(address, apps, theirRows(narrowed));
+  const forgotten = memberships === null ? null : await again(() => memberships.forget(address, apps, theirRows(narrowed)));
   const forms = whole ? await findFormRows(deps, address) : [];
   // Found before their rows are emptied: a chat that became one of them is found by the row's key, which stays.
   const chats = workspace ? await findChatRows(deps, address, theirRows(narrowed)) : [];
@@ -709,20 +713,20 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   if (forgotten !== null && forgotten.emptied > 0) counts['membership-emptied'] = forgotten.emptied;
 
   // Before anything else of theirs goes: what the law protects most, by their rows' keys, with its files.
-  const apart = deps.special === undefined || only !== undefined ? 0 : await deps.special.erase(theirRows(rows));
+  const apart = deps.special === undefined || only !== undefined ? 0 : await again(() => deps.special!.erase(theirRows(rows)));
   if (apart > 0) counts['special'] = apart;
 
   // 1. Still stopped, by the hash alone. The do-not-email list is the workspace's: an erasure for some apps leaves it.
   //    The keeping sweep's stops the found person: a source that finds them again is refused.
   if (whole || (only !== undefined && address !== '')) {
-    await consent.eraseDisplay(address, { addIfMissing: true, at: started });
+    await again(() => consent.eraseDisplay(address, { addIfMissing: true, at: started }));
     counts['stop-list'] = 1;
   }
 
   // The number's stop entry too, first for the same reason. The keeping sweep's found person was never texted.
   let quoted: { numbers: string[]; country: string | null } | null = null;
   if (deps.texts !== undefined && only === undefined) {
-    const { erased, numbers, country } = await eraseTexts(deps, deps.texts, rows, phone, workspace, started);
+    const { erased, numbers, country } = await again(() => eraseTexts(deps, deps.texts!, rows, phone, workspace, started));
     if (erased.stopEntry > 0) counts['text-stop-list'] = erased.stopEntry;
     if (erased.consentRows > 0) counts['text-consent'] = erased.consentRows;
     if (erased.inboundEvents > 0) counts['inbound-events'] = erased.inboundEvents;
@@ -738,7 +742,7 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
       for (const source of database.sources) {
         if (source.kind !== 'people') continue;
         for (const row of source.rows) {
-          await deps.signIns({
+          await again(() => deps.signIns!({
             connectionId: source.connectionId,
             table: source.table,
             action: 'delete',
@@ -746,7 +750,7 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
             before: row.before,
             after: null,
             origin: 'dashboard',
-          });
+          }));
         }
       }
     }
@@ -755,20 +759,20 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   // The private links about them end now, while their rows still say which they are, and before anything is emptied:
   // when this fails, the erasure fails whole and can be asked for again.
   if (deps.statusLinks !== undefined) {
-    const ended = await deps.statusLinks.end(everyRow);
+    const ended = await again(() => deps.statusLinks!.end(everyRow));
     if (ended > 0) counts['status-links'] = ended;
   }
 
   // 3. Their consent rows, and first their ticks held for a click in a mail (counted on their own).
-  let ticks = whole ? await consent.confirmations.deleteFor({ address }) : 0;
-  for (const row of people) ticks += await consent.confirmations.deleteFor({ person: { connectionId: row.connectionId, table: row.table, key: row.key } });
+  let ticks = whole ? await again(() => consent.confirmations.deleteFor({ address })) : 0;
+  for (const row of people) ticks += await again(() => consent.confirmations.deleteFor({ person: { connectionId: row.connectionId, table: row.table, key: row.key } }));
   if (ticks > 0) counts['consent-confirmations'] = ticks;
-  let deleted = whole ? await consent.deleteForPerson({ address }) : 0;
-  for (const row of people) deleted += await consent.deleteForPerson({ person: { connectionId: row.connectionId, table: row.table, key: row.key } });
+  let deleted = whole ? await again(() => consent.deleteForPerson({ address })) : 0;
+  for (const row of people) deleted += await again(() => consent.deleteForPerson({ person: { connectionId: row.connectionId, table: row.table, key: row.key } }));
   counts['consent'] = deleted;
   // Invitations to a customer surface's group: the address goes off every list it was on.
   if (whole) {
-    const invites = await surfaceMembersRepo(meta).eraseAddress(hashAddress(addressKey(deps.secret), address));
+    const invites = await again(() => surfaceMembersRepo(meta).eraseAddress(hashAddress(addressKey(deps.secret), address)));
     if (invites > 0) counts['surface-invites'] = invites;
   }
 
@@ -776,7 +780,7 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   counts['campaign-mail'] = await blankCampaignSends(meta, await campaignSendIds(meta, address, people, whole), now());
   // Mail they sent in, with its stored body and any file of it.
   if (whole && deps.mailIn !== undefined) {
-    const received = await deps.mailIn.erase(address);
+    const received = await again(() => deps.mailIn!.erase(address));
     if (received > 0) counts['received-mail'] = received;
   }
   if (whole) {
@@ -785,17 +789,18 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     counts['mail-errors'] = mail.sends + mail.jobs;
   }
   if (quoted !== null && deps.texts !== undefined) {
-    const cleared = await deps.texts.clearQuotedErrors(quoted.numbers, quoted.country);
+    const { numbers, country } = quoted;
+    const cleared = await again(() => deps.texts!.clearQuotedErrors(numbers, country));
     if (cleared > 0) counts['text-errors'] = cleared;
   }
-  const downloads = await privacyExportsRepo(meta).deleteAboutPerson(hashes, whole || scope === undefined ? {} : { requestedBy: scope.by });
+  const downloads = await again(() => privacyExportsRepo(meta).deleteAboutPerson(hashes, whole || scope === undefined ? {} : { requestedBy: scope.by }));
   let filesFailed = 0;
   for (const fileId of downloads.fileIds) {
     const file = await filesRepo(meta).findById(fileId);
     if (file === null) continue;
     try {
       await deps.storage.remove(file);
-      await filesRepo(meta).purge(file.id);
+      await again(() => filesRepo(meta).purge(file.id));
     } catch {
       filesFailed += 1;
     }
@@ -870,11 +875,11 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   Object.assign(counts, found.counts);
   // "Pages they saw": the visitors joined to their address, with their visits.
   if (whole) {
-    const gone = await erasePageVisits(meta, deps.secret, address);
+    const gone = await again(() => erasePageVisits(meta, deps.secret, address));
     if (gone.visits > 0 || gone.visitors > 0) Object.assign(counts, { 'page-visits': gone.visits, visitors: gone.visitors });
   }
   // What they looked at signed in as a customer, kept under their rows: with the rows.
-  const looks = await eraseCustomerActivity(meta, theirRows(rows));
+  const looks = await again(() => eraseCustomerActivity(meta, theirRows(rows)));
   if (looks > 0) counts['customer-activity'] = looks;
   // Written without an announcement, so the sync is told: what their rows put in staff calendars is written again, nameless.
   if (deps.calendars !== undefined) {

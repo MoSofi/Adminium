@@ -41,6 +41,7 @@ import type { ImageTarget } from './erase-meta.js';
 import { alreadyBlank, blankValue, columnFacts, type ErasedRole } from './erase-values.js';
 import type { FoundSource } from './types.js';
 import { plainValue } from './values.js';
+import { again } from './again.js';
 
 /** The columns of an answer that are the person's: its image in the audit log and the removed-row history loses them. */
 const ANSWER_COLUMNS = ['email', 'name', 'values', 'ip', 'user_agent', 'sent_from', 'consent_wording'] as const;
@@ -297,8 +298,7 @@ export async function eraseFormRows(found: readonly FormPersonRows[], erasedName
     }
     const invitations = addOn.invitations;
     if (invitations !== null && one.invitations.length > 0) {
-      let written = 0;
-      await one.db.transaction().execute(async (trx) => {
+      await again(() => one.db.transaction().execute(async (trx) => {
         for (const row of one.invitations) {
           const values: Row = {};
           for (const [column, role] of INVITATION_COLUMNS) {
@@ -313,10 +313,9 @@ export async function eraseFormRows(found: readonly FormPersonRows[], erasedName
             for (const column of invitations.primaryKey) update = update.where(sql.ref(column), '=', row[column] as never);
             await update.execute();
           }
-          written += 1;
         }
-      });
-      counts[`form-invitations-${addOn.key}`] = written;
+      }));
+      counts[`form-invitations-${addOn.key}`] = one.invitations.length;
     }
   }
   return counts;

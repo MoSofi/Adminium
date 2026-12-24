@@ -37,6 +37,7 @@ import type { FileStore } from '../files/store.js';
 import { removeCleanedPicture } from '../public-api/picture-store.js';
 import { holdsAny } from './meta-sources.js';
 import { holdsAddress } from './values.js';
+import { again } from './again.js';
 
 /** How many entries are read at a time, and how many keys go in one `in (…)`. */
 const BATCH = 500;
@@ -134,11 +135,11 @@ export async function scrubAuditImages(meta: MetaDb, targets: readonly ImageTarg
         // Their own write through a public page: where they wrote from goes with them.
         const theirs = target.own && row.actorKind === 'api-key' && row.actorLabel.startsWith('public:') && (row.ip !== null || row.userAgent !== null);
         if (!imageChanged && !theirs) continue;
-        await db
+        await again(() => db
           .updateTable('adminium_audit_log')
           .set({ ...(imageChanged ? { changes: packJson(changes) } : {}), ...(theirs ? { ip: null, userAgent: null } : {}) })
           .where('id', '=', row.id)
-          .execute();
+          .execute(), db);
         changed += 1;
       }
     }
@@ -163,7 +164,7 @@ export async function scrubRemovedRows(meta: MetaDb, targets: readonly ImageTarg
   const { db } = meta;
   let changed = 0;
   const write = async (id: string, image: unknown) => {
-    await db.updateTable('adminium_removed_rows').set({ image: packJson(image) }).where('id', '=', id).execute();
+    await again(() => db.updateTable('adminium_removed_rows').set({ image: packJson(image) }).where('id', '=', id).execute(), db);
     changed += 1;
   };
   for (const target of targets) {
@@ -213,7 +214,7 @@ export async function scrubRemovedRows(meta: MetaDb, targets: readonly ImageTarg
 export async function sweepAddress(meta: MetaDb, address: string): Promise<{ audit: number; removedRows: number; rows: { connectionId: string; table: string; key: string }[] }> {
   const { db } = meta;
   // An account's pending move to this address: it holds the address in clear, and opening its link would bring it back.
-  await db.deleteFrom('adminium_email_changes').where('newEmail', '=', address.trim().toLowerCase()).execute();
+  await again(() => db.deleteFrom('adminium_email_changes').where('newEmail', '=', address.trim().toLowerCase()).execute(), db);
   let changed = 0;
   let audit = 0;
   let after: string | null = null;
@@ -225,11 +226,11 @@ export async function sweepAddress(meta: MetaDb, address: string): Promise<{ aud
       const changes = nullAddress(readJson<unknown>(row.changes), address);
       const entity = nullAddress(readJson<unknown>(row.entity), address);
       if (!changes.changed && !entity.changed) continue;
-      await db
+      await again(() => db
         .updateTable('adminium_audit_log')
         .set({ ...(changes.changed ? { changes: changes.value === null ? null : packJson(changes.value) } : {}), ...(entity.changed ? { entity: null, entityTable: null, entityId: null } : {}) })
         .where('id', '=', row.id)
-        .execute();
+        .execute(), db);
       changed += 1;
     }
     if (rows.length < BATCH) break;
@@ -247,7 +248,7 @@ export async function sweepAddress(meta: MetaDb, address: string): Promise<{ aud
     for (const row of rows) {
       const image = nullAddress(readJson<unknown>(row.image), address);
       if (!image.changed) continue;
-      await db.updateTable('adminium_removed_rows').set({ image: packJson(image.value ?? {}) }).where('id', '=', row.id).execute();
+      await again(() => db.updateTable('adminium_removed_rows').set({ image: packJson(image.value ?? {}) }).where('id', '=', row.id).execute(), db);
       changed += 1;
       held.push({ connectionId: row.connectionId, table: row.entityTable, key: row.entityId });
     }
@@ -291,8 +292,8 @@ export async function campaignSendIds(meta: MetaDb, address: string, people: rea
 export async function blankCampaignSends(meta: MetaDb, ids: readonly string[], at: number): Promise<number> {
   const { db } = meta;
   for (const chunk of chunks(ids)) {
-    await db.updateTable('adminium_email_sends').set({ state: 'skipped-stop', reason: 'erased', updatedAt: at }).where('id', 'in', chunk).where('state', '=', 'queued').execute();
-    await db.updateTable('adminium_email_sends').set({ address: '', name: '', updatedAt: at }).where('id', 'in', chunk).execute();
+    await again(() => db.updateTable('adminium_email_sends').set({ state: 'skipped-stop', reason: 'erased', updatedAt: at }).where('id', 'in', chunk).where('state', '=', 'queued').execute(), db);
+    await again(() => db.updateTable('adminium_email_sends').set({ address: '', name: '', updatedAt: at }).where('id', 'in', chunk).execute(), db);
   }
   return ids.length;
 }
@@ -334,7 +335,7 @@ export async function sweepMailAddress(meta: MetaDb, address: string, at: number
         kept.push(item);
       }
       if (!changed) continue;
-      await db.updateTable('adminium_email_runs').set({ failures: packJson(kept), updatedAt: at }).where('id', '=', row.id).execute();
+      await again(() => db.updateTable('adminium_email_runs').set({ failures: packJson(kept), updatedAt: at }).where('id', '=', row.id).execute(), db);
       runs += 1;
     }
     if (rows.length < BATCH) break;
@@ -350,8 +351,8 @@ export async function sweepMailAddress(meta: MetaDb, address: string, at: number
       const hit = rows.filter((row) => typeof row.text === 'string' && holdsAddress(row.text, address)).map((row) => row.id);
       for (const ids of chunks(hit)) {
         // Each store named as it is, so it reads as Adminium's own (never an app's database).
-        if (table === 'adminium_email_sends') await db.updateTable('adminium_email_sends').set({ reason: null }).where('id', 'in', ids).execute();
-        else await db.updateTable('adminium_jobs').set({ lastError: null }).where('id', 'in', ids).execute();
+        if (table === 'adminium_email_sends') await again(() => db.updateTable('adminium_email_sends').set({ reason: null }).where('id', 'in', ids).execute(), db);
+        else await again(() => db.updateTable('adminium_jobs').set({ lastError: null }).where('id', 'in', ids).execute(), db);
         changed += ids.length;
       }
       if (rows.length < BATCH) break;
@@ -501,7 +502,7 @@ export async function purgeRowFiles(meta: MetaDb, storage: FileStore, ids: reado
       await removeCleanedPicture(storage, file);
       await storage.remove(file);
       await forgetFileNames(meta, file.id, at);
-      await files.purge(file.id);
+      await again(() => files.purge(file.id));
       // Again, for a copy that was being kept while the bytes went.
       await removeCleanedPicture(storage, file).catch(() => undefined);
       purged += 1;
@@ -515,6 +516,6 @@ export async function purgeRowFiles(meta: MetaDb, storage: FileStore, ids: reado
 /** A purged file's name, where a received mail's part or a guest's upload kept it: emptied, and the row names no file. */
 export async function forgetFileNames(meta: MetaDb, fileId: string, at: number): Promise<void> {
   // A mail's part goes as the attachment sweep removes one: dropped by its own sweep from now.
-  await meta.db.updateTable('adminium_mail_files').set({ name: '', fileId: null, state: 'removed', preview: meta.dialect === 'postgres' ? false : 0, expiresAt: at }).where('fileId', '=', fileId).execute();
-  await meta.db.updateTable('adminium_public_uploads').set({ name: null, fileId: null, removedAt: at }).where('fileId', '=', fileId).execute();
+  await again(() => meta.db.updateTable('adminium_mail_files').set({ name: '', fileId: null, state: 'removed', preview: meta.dialect === 'postgres' ? false : 0, expiresAt: at }).where('fileId', '=', fileId).execute(), meta.db);
+  await again(() => meta.db.updateTable('adminium_public_uploads').set({ name: null, fileId: null, removedAt: at }).where('fileId', '=', fileId).execute(), meta.db);
 }

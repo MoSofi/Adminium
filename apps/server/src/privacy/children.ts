@@ -33,6 +33,7 @@ import { peopleTablesOf } from '../people/tables-of.js';
 import { eraseRowPerson, previewRowErasure, type EraseDeps, type ErasePreview, type EraseResult, type EraseScope } from './erase.js';
 import { inScope, type AppScope } from './scope.js';
 import { addressIs, NO_SECRETS, PRESENT, searchAddress, tableOf, type RowTarget } from './sources.js';
+import { again } from './again.js';
 
 /** A child somebody follows, or followed: what the page shows, and what names them in the next request. */
 export interface GuardedChild extends RowTarget {
@@ -135,12 +136,12 @@ export async function eraseChild(deps: EraseDeps, child: GuardedChild, scope: Er
     if (one.people.id !== child.table || one.spec.state.ended === undefined) continue;
     const at = one.spec.ended === undefined ? undefined : one.links.columns.get(one.spec.ended);
     const { dialect } = await deps.manager.data(one.connectionId);
-    const done = await one.db
+    const done = await again(() => one.db
       .updateTable(one.links.id as never)
       .set({ [one.spec.state.column]: one.spec.state.ended, ...(at === undefined ? {} : { [at.name]: bindWriteValue(at, new Date((deps.now ?? Date.now)()).toISOString(), dialect) }) } as never)
       .where(sql.ref(one.spec.student), '=', child.key as never)
       .where(sql.ref(one.spec.state.column), '<>', one.spec.state.ended as never)
-      .executeTakeFirst();
+      .executeTakeFirst());
     ended += Number(done.numUpdatedRows ?? 0);
   }
   return ended === 0 ? result : { ...result, counts: { ...result.counts, 'guardian-links': ended } };
