@@ -71,7 +71,8 @@ screen, and end their sessions under **People** when a phone is lost.
 :::
 
 **Settings → Security → Pages that open without a signal** switches all of it off for the whole
-server. Each phone then empties itself the next time it opens the page with a signal; saves that
+server. Each phone then empties itself the next time it opens the page with a signal (within half a
+minute); saves that
 wait stay until they are sent.
 
 ## An add-on's page

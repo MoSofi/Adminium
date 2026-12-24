@@ -335,7 +335,9 @@ test('the switch off: the worker on the phone is replaced by one that empties it
   await page.goto(`${SERVER}${STOPS_PAGE}`);
   await expect(stops(page)).toHaveCount(3);
   await expect(page.getByText('Nothing is kept on this phone now', { exact: false })).toBeVisible();
-  await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, files: [] });
+  // The rows go at once. The files are the worker's, and Chromium puts a new worker in the old one's place only once that has gone quiet: up to half a minute.
+  await expect.poll(async () => (await onPhone(page)).rows).toEqual([]);
+  await expect.poll(() => onPhone(page), { timeout: 45_000 }).toMatchObject({ ...EMPTY, files: [] });
   await world.cut();
   await opensNothing(page, STOPS_PAGE);
   // On again, the same phone keeps the page again.
@@ -359,7 +361,7 @@ test('what an older worker left in another layout is thrown away by the newer on
 test('a file planted among the kept ones is thrown away at the next look, and one changed is fetched again', async ({ page, context }) => {
   await signIn(context, 'ava');
   await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
-  const code = '/api/v1/add-ons/rounds/pages/rounds-mine/bundle';
+  const code = await page.evaluate(() => performance.getEntriesByType('resource').map((entry) => entry.name).find((name) => name.includes('/pages/rounds-mine/bundle'))!);
   await page.evaluate(async (address) => {
     const set = (await caches.keys()).find((name) => name.startsWith('adminium-offline') && !name.endsWith('|now'))!;
     const cache = await caches.open(set);
