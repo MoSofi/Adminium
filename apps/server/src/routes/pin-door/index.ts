@@ -30,10 +30,9 @@ import { z } from 'zod';
 
 import { auditExempt } from '../../audit/coverage.js';
 import { mailDoorReach, type MailDoorReachFacts } from '../../email/door-reach.js';
-import type { FormCaps } from '../../forms/caps.js';
 import { strangerBusiness } from '../../forms/view.js';
 import { offeredLanguages, pickOffered, publicI18n } from '../../i18n/public-words.js';
-import type { PinDoorService, PinTablet } from '../../pin/door.js';
+import { PinDoorBusy, type PinClosed, type PinDoorService, type PinTablet } from '../../pin/door.js';
 import { rateAddress } from '../../public-api/limiter.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import { framedPageOf, xDoorHeaders } from '../x-door/headers.js';
@@ -42,9 +41,6 @@ import { sameSite } from '../x-door/same-site.js';
 import { strangerDoor } from '../x-door/stranger.js';
 
 export const PIN_PATH = '/x/pin';
-/** Wrong pairing codes everybody together may type in ten minutes. */
-const PAIR_WRONG = 100;
-const PAIR_WINDOW = 10 * 60_000;
 /** The most presses in one sending. */
 export const PIN_QUEUE_MAX = 25;
 
@@ -76,11 +72,12 @@ const queueBody = z
   .strict();
 
 const unconnected = (reply: FastifyReply) => reply.status(404).send({ error: 'unconnected' });
+/** A connected tablet that cannot be spoken to now keeps what is pressed: `wait`, in a moment again; `off`, the owner has it switched off. */
+const closed = (reply: FastifyReply, why: PinClosed) => reply.status(503).send({ error: why });
 
 export interface PinDoorRouteDeps {
   meta: MetaDb;
   door: PinDoorService;
-  caps: Pick<FormCaps, 'once'>;
   /** Whether strangers reach this server, and at which address: the page asks from there. */
   reach: MailDoorReachFacts;
 }
@@ -107,7 +104,18 @@ export function pinDoorRoutes(deps: PinDoorRouteDeps): FastifyPluginAsync {
     const by = (rateLimitBucket: 'pin-read' | 'pin-press' | 'pin-queue', audit: typeof read) => ({ rateLimitBucket, rateLimitSubject: subject, rateLimitHook: 'preHandler' as const, csrf: 'exempt' as const, audit });
 
     const offered = async (request: FastifyRequest, wish: string | undefined): Promise<string> => pickOffered(await offeredLanguages(meta), [...(wish === undefined ? [] : [wish]), ...(request.headers['accept-language'] ?? '').split(',').map((one) => one.split(';')[0]!.trim()).filter((one) => one !== '')]);
-    const tablet = async (request: FastifyRequest, given: string, wish?: string): Promise<PinTablet | null> => ((await asked(request)) ? door.tablet(given, await offered(request, wish)) : null);
+    /** Answers for a connected tablet; anything else is told that it is none, or why not now. */
+    const forTablet = async (request: FastifyRequest, reply: FastifyReply, run: (tablet: PinTablet) => Promise<unknown>, wish?: string) => {
+      const found = (await asked(request)) ? await door.tablet((request.body as { device: string }).device, await offered(request, wish)) : null;
+      if (found === null) return unconnected(reply);
+      if (typeof found === 'string') return closed(reply, found);
+      try {
+        return await run(found);
+      } catch (error) {
+        if (error instanceof PinDoorBusy) return closed(reply, 'wait');
+        throw error;
+      }
+    };
 
     app.get(PIN_PATH, { config: { rateLimitBucket: 'pin-door', audit: read }, schema: { hide: true } }, async (request, reply) => page(request, reply, 'live'));
 
@@ -116,37 +124,25 @@ export function pinDoorRoutes(deps: PinDoorRouteDeps): FastifyPluginAsync {
       const { code, language: wish } = request.body;
       const out = await door.pair(code, wish === undefined ? undefined : await offered(request, wish));
       if ('token' in out) return out;
-      // Six digits are few: guesses from many networks at once are stopped as one.
-      if (out.state === 'wrong' && !(await deps.caps.once('pin-pair:all', 'pin-pair', PAIR_WRONG, PAIR_WINDOW, door.now()))) return reply.status(429).send({ error: 'wait' });
-      return reply.status(404).send({ error: out.state });
+      return reply.status(out.state === 'wait' ? 429 : 404).send({ error: out.state });
     });
 
-    app.post(`${PIN_PATH}/api/names`, { config: by('pin-read', read), schema: { hide: true, body: namesBody } }, async (request, reply) => {
-      const found = await tablet(request, request.body.device, request.body.language);
-      if (found === null) return unconnected(reply);
-      return { ...(await strangerBusiness(meta)), language: found.language, ...(await door.names(found, request.body.kept)), ...(await publicI18n(meta, found.language, ['x', 'xPin'])) };
-    });
+    app.post(`${PIN_PATH}/api/names`, { config: by('pin-read', read), schema: { hide: true, body: namesBody } }, async (request, reply) =>
+      forTablet(
+        request,
+        reply,
+        async (found) => ({ ...(await strangerBusiness(meta)), language: found.language, ...(await door.names(found, request.body.kept)), ...(await publicI18n(meta, found.language, ['x', 'xPin'])) }),
+        request.body.language,
+      ),
+    );
 
-    app.post(`${PIN_PATH}/api/open`, { config: by('pin-press', pressed), schema: { hide: true, body: openBody } }, async (request, reply) => {
-      const found = await tablet(request, request.body.device);
-      return found === null ? unconnected(reply) : door.open(found, request.body.person, request.body.pin);
-    });
+    app.post(`${PIN_PATH}/api/open`, { config: by('pin-press', pressed), schema: { hide: true, body: openBody } }, async (request, reply) => forTablet(request, reply, (found) => door.open(found, request.body.person, request.body.pin)));
 
-    app.post(`${PIN_PATH}/api/act`, { config: by('pin-press', pressed), schema: { hide: true, body: actBody } }, async (request, reply) => {
-      const found = await tablet(request, request.body.device);
-      return found === null ? unconnected(reply) : door.act(found, request.body);
-    });
+    app.post(`${PIN_PATH}/api/act`, { config: by('pin-press', pressed), schema: { hide: true, body: actBody } }, async (request, reply) => forTablet(request, reply, (found) => door.act(found, request.body)));
 
-    app.post(`${PIN_PATH}/api/setup`, { config: by('pin-press', pressed), schema: { hide: true, body: setupBody } }, async (request, reply) => {
-      const found = await tablet(request, request.body.device);
-      return found === null ? unconnected(reply) : door.setup(found, request.body.person, request.body.code, request.body.pin ?? null);
-    });
+    app.post(`${PIN_PATH}/api/setup`, { config: by('pin-press', pressed), schema: { hide: true, body: setupBody } }, async (request, reply) => forTablet(request, reply, (found) => door.setup(found, request.body.person, request.body.code, request.body.pin ?? null)));
 
-    app.post(`${PIN_PATH}/api/queue`, { config: by('pin-queue', pressed), schema: { hide: true, body: queueBody } }, async (request, reply) => {
-      const { device, items, more } = request.body;
-      const found = await tablet(request, device);
-      return found === null ? unconnected(reply) : door.queue(found, items, more);
-    });
+    app.post(`${PIN_PATH}/api/queue`, { config: by('pin-queue', pressed), schema: { hide: true, body: queueBody } }, async (request, reply) => forTablet(request, reply, (found) => door.queue(found, request.body.items, request.body.more)));
   };
   return routes as unknown as FastifyPluginAsync;
 }

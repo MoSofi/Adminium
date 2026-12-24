@@ -101,10 +101,28 @@ for (const dialect of TEST_DIALECTS) {
       expect((await pins.open({ ...door, deviceIds: [made.id] })).map((one) => one.press)).toEqual(['press-3']);
       expect([await pins.beginAlike(made.id, T0), await pins.beginAlike(made.id, T0 + 1)]).toEqual([true, false]);
       const held = await note(made.id, 'press-4', { why: 'held', sealedPin: 'enc:v1:x' });
-      await pins.judged(held.id, 'right');
-      await pins.judged(held.id, 'wrong');
-      expect(await pins.noteById(held.id)).toMatchObject({ verdict: 'right', sealedPin: null });
-      expect((await pins.heldOf(who('7'))).map((one) => one.press)).toEqual(['press-4']);
+      // A wish for a PIN is held as well, and is no press.
+      await note(made.id, 'press-5', { why: 'held' });
+      const early = await note(made.id, 'press-6', { why: 'held', act: 'in', receivedAt: T0 - MIN, saidAt: T0 + DAY });
+      const late = await note(made.id, 'press-7', { why: 'held', late: true, receivedAt: T0 + 2 * MIN });
+      const waits = async () => (await pins.waiting({ ...door, whoKey: '7', deviceIds: [made.id] })).map((one) => one.id);
+      // In the order they were received, whatever time they say.
+      expect(await waits()).toEqual([early.id, held.id, late.id]);
+      expect([await pins.judged(held.id), await pins.judged(held.id)]).toEqual([true, false]);
+      expect(await pins.noteById(held.id)).toMatchObject({ why: 'held', verdict: 'right', sealedPin: null });
+      await pins.becomes(early.id, 'wrong');
+      await pins.becomes(early.id, 'locked');
+      expect(await pins.noteById(early.id)).toMatchObject({ why: 'wrong', settledAt: null });
+      expect(await waits()).toEqual([held.id, late.id]);
+      await pins.becomes(late.id, 'wrong', T0 + 3 * MIN);
+      expect(await pins.noteById(late.id)).toMatchObject({ outcome: 'over', settledAt: T0 + 3 * MIN });
+      // Its row counts more than a lead who closed it in the same moment, and is written once.
+      expect([await pins.settle(held.id, 'closed', 'usr_b', T0 + 4 * MIN), await pins.written(held.id, 'usr_a', T0 + 4 * MIN), await pins.written(held.id, 'usr_b', T0 + 5 * MIN)]).toEqual([true, true, false]);
+      expect(await pins.noteById(held.id)).toMatchObject({ outcome: 'written', settledBy: 'usr_a' });
+      expect([await pins.receivedSince(made.id, T0 - DAY), await pins.receivedSince(made.id, T0 + MIN)]).toEqual([7, 1]);
+      const other = await note(made.id, 'press-8', { why: 'held', act: 'in', sealedPin: 'enc:v1:y' });
+      await pins.leaveHeld({ ...door, deviceIds: [made.id] });
+      expect(await pins.noteById(other.id)).toMatchObject({ why: 'unchecked', sealedPin: null, settledAt: null });
       expect([await pins.endAlike(made.id, T0 + 9), await pins.endAlike(made.id, T0 + 10), (await pins.device(made.id))?.fineAt]).toEqual([true, false, T0 + 9]);
     });
 

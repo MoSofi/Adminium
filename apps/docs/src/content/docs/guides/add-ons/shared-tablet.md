@@ -73,9 +73,12 @@ four digits (six, where the owner asks for them). A PIN that is easy to guess is
 times the same, a run like 1234, this year.
 
 A new start code ends the old PIN at once. The person is told who made it: in their notifications and
-by mail when they have an account, by mail to the address on their row, or else on the tablet after
-their next right PIN. Each row says which start code its PIN goes back to (`writes.codeRound`), so
+by mail when they have an account, by mail to the address on their row, or else on the tablet, which
+says it after each right PIN for a week. Each row says which start code its PIN goes back to (`writes.codeRound`), so
 a tap made with a code somebody else asked for can be found.
+
+Where people type a staff number instead of touching a name, the tablet tells nobody whether a number
+has a PIN yet. So *I have a start code* stands beside the digits there, for everybody.
 
 Somebody with an account can set their own PIN without a start code. Somebody who works at two
 places has one PIN and stands on both lists.
@@ -97,7 +100,16 @@ So nobody can lock a colleague out by typing nonsense, and nobody can try all PI
 
 The tablet keeps each tap with its own time and says "Noted. It is checked when the line is back."
 The typed PIN is locked for the server with a key the tablet can't open again. When the signal is back
-the taps go in order, are checked, and the row says it came later (`writes.late`).
+the taps are sent, and the server says only that they arrived. It checks them afterwards, one after
+another, and the row says it came later (`writes.late`).
+
+These taps are under the same limits as a PIN typed with a signal: five wrong in a row lock the
+person, 30 within an hour the tablet. One with a wrong PIN waits for the lead. The tablet never learns
+which it was, so nobody can try PINs by sending taps "from before". The server takes up to 1,000 such
+taps a day from one tablet; the tablet keeps any more and sends them the next day.
+
+While the add-on is being updated the tablet says "One moment." and keeps each tap the same way. While
+the owner has the tablets switched off it says so, and keeps what it still holds.
 
 A time the server can't be sure of is written and marked, never refused (`writes.doubt`):
 
@@ -112,11 +124,20 @@ A page that is reloaded without a signal doesn't open yet. The kept taps stay on
 sent once it opens again.
 :::
 
+## When a tablet is lost
+
+A lead ends it. From that moment it opens nothing, whatever it still held. Taps it had handed in that
+were not checked yet become noted taps for the lead to look at, and none of them counts by itself:
+whoever had the tablet may have made them.
+
 ## What the lead settles
 
-Taps with a wrong PIN, of somebody not on the list, or that a rule of the add-on refused wait for the
-lead. The lead counts one, with its own time and by their own name, or closes it. Both are in the
+Taps with a wrong PIN, of somebody not on the list, of a tablet that was ended, or that a rule of the
+add-on refused wait for the lead. The lead counts one, with its own time and by their own name, or closes it. Both are in the
 audit log. Noted taps are kept for 14 days.
+
+A PIN goes with its person: when their last row is deleted, or when they are erased, their PIN and
+their noted taps are gone at once.
 
 The add-on's page draws these screens from Adminium's API, as the signed-in person:
 
@@ -124,7 +145,7 @@ The add-on's page draws these screens from Adminium's API, as the signed-in pers
 |---|---|
 | `GET /api/v1/pin-devices` | The places the person looks after, and their tablets |
 | `POST /api/v1/pin-devices` | Six digits for a new tablet |
-| `DELETE /api/v1/pin-devices/:id` | Ends a tablet at once |
+| `DELETE /api/v1/pin-devices/:id` | Ends a tablet at once; what it held waits for the lead |
 | `POST /api/v1/pin-devices/:id/fine` | "It is fine again" |
 | `GET /api/v1/pin-codes` | Who has a PIN, who is locked until when, and who made their last start code |
 | `POST /api/v1/pin-codes/:who/reset` | A start code, shown once |

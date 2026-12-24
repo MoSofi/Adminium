@@ -13,7 +13,8 @@ export default {
     "off": "没有连接。",
     "kept": "打卡会保存在这里。",
     "count": "已保存 {n} 条",
-    "sending": "正在发送 {n} 条"
+    "sending": "正在发送 {n} 条",
+    "wait": "请稍候。"
   },
   "time": {
     "label": "会自动关闭。触摸屏幕可重新计时。"
@@ -27,7 +28,8 @@ export default {
     "notYou": "不是您？",
     "digit": "第 {i} 位，共 {n} 位",
     "four": "您的四位数字",
-    "six": "您的六位数字"
+    "six": "您的六位数字",
+    "start": "我有初始码"
   },
   "names": {
     "around": "当前时段",
@@ -45,6 +47,7 @@ export default {
     "title": "已记录 {time}。",
     "body": "您的主管会核对。",
     "later": "恢复连接后会进行核对。",
+    "soon": "稍后会进行核对。",
     "again": "重新输入我的 PIN 码"
   },
   "acts": {
@@ -64,6 +67,7 @@ export default {
     "body": "六位数字，由您的主管提供。",
     "old": "此初始码已超过 24 小时。请向您的主管索取新的。",
     "later": "此处目前无法操作。",
+    "wait": "请一分钟后再试。",
     "off": "没有连接。",
     "offBody": "使用初始码需要连接。恢复后请重试。"
   },
@@ -78,6 +82,12 @@ export default {
     "doneBody": "下次：先点您的名字，再输入这些数字。",
     "doneNumber": "下次：先输入您的编号，再输入这些数字。"
   },
+  "gone": {
+    "off": "此平板电脑目前已停用。",
+    "title": "此平板电脑未连接。",
+    "body": "请询问您的主管。",
+    "retry": "会自动重试。"
+  },
   "connect": {
     "title": "连接此平板电脑",
     "body": "请输入主管屏幕上的六位数字。",
@@ -86,10 +96,5 @@ export default {
     "wait": "尝试次数过多。请等待十分钟。",
     "done": "已连接：{place}",
     "doneBody": "此地点的所有人现在都可以在这里打卡。"
-  },
-  "gone": {
-    "title": "此平板电脑未连接。",
-    "body": "请询问您的主管。",
-    "retry": "会自动重试。"
   }
 } as const;

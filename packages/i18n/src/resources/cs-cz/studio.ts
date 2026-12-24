@@ -5932,7 +5932,8 @@ export default {
         "shippingLabels": "{count, plural, one {# soubor přepravního štítku} few {# soubory přepravních štítků} many {# souboru přepravních štítků} other {# souborů přepravních štítků}}",
         "surfaceInvites": "{count, plural, one {# pozvánka do zákaznického prostoru} few {# pozvánky do zákaznických prostorů} many {# pozvánky do zákaznických prostorů} other {# pozvánek do zákaznických prostorů}}",
         "special": "{count, plural, one {# odděleně uložený záznam i se souborem} few {# odděleně uložené záznamy i se soubory} many {# odděleně uloženého záznamu i se soubory} other {# odděleně uložených záznamů i se soubory}}: údaje o zdraví, doklady",
-        "statusLinks": "{count, plural, one {# soukromý odkaz na stránku stavu} few {# soukromé odkazy na stránky stavu} many {# soukromého odkazu na stránky stavu} other {# soukromých odkazů na stránky stavu}}"
+        "statusLinks": "{count, plural, one {# soukromý odkaz na stránku stavu} few {# soukromé odkazy na stránky stavu} many {# soukromého odkazu na stránky stavu} other {# soukromých odkazů na stránky stavu}}",
+        "pinCodes": "{count, plural, one {# PIN ke sdílenému tabletu} few {# PINy ke sdíleným tabletům} many {# PINu ke sdíleným tabletům} other {# PINů ke sdíleným tabletům}}"
       },
       "stays": {
         "forGood": "Uchováno natrvalo.",

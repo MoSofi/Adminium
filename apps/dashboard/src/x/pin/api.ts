@@ -69,8 +69,14 @@ export interface KeptPress {
   sealed: string | null;
 }
 
-/** No signal, or a server that cannot answer now: the press is kept. */
-export class NoLine extends Error {}
+/** No signal, or a server that cannot answer now: the press is kept. `wait`: the server is there and says "in a moment". */
+export class NoLine extends Error {
+  constructor(readonly wait = false) {
+    super();
+  }
+}
+/** The owner has the tablets switched off. */
+export class SwitchedOff extends Error {}
 /** The one answer for a tablet that is not, or no longer, connected. */
 export class Unconnected extends Error {}
 
@@ -94,7 +100,8 @@ async function ask<T>(path: string, body: unknown): Promise<T> {
   const { status, said } = await send(path, body);
   if (status === 200) return said as T;
   if (status === 404 && said['error'] === 'unconnected') throw new Unconnected();
-  throw new NoLine();
+  if (said['error'] === 'off') throw new SwitchedOff();
+  throw new NoLine(said['error'] === 'wait');
 }
 
 export async function pair(code: string, language: string): Promise<{ token: string } | { state: 'wrong' | 'old' | 'wait' }> {

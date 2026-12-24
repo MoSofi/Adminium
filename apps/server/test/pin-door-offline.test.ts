@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 /**
  * WHAT A TABLET KEPT WHILE IT HAD NO SIGNAL, on SQLite, PostgreSQL and MySQL:
- * locked as the page locks it, sent when the line is back, judged in the
- * order of its times, and marked where a time does not fit.
+ * locked as the page locks it, sent when the line is back, judged after
+ * the answer, and marked where a time does not fit.
  */
 import { PIN_DOORS_FLOOR } from '@adminium/manifest';
+import { pinDoorsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { LEGS } from './invoicing-install.helpers.js';
@@ -35,6 +36,8 @@ describe.each(LEGS)('a tablet without a signal — %s', (dialect, available) => 
   const send = async (items: Kept[], more = false, token = shelf.token) => {
     const res = await w.door('queue', { device: token, items, more });
     expect(res.statusCode, res.body).toBe(200);
+    // They are judged after the answer; whoever reads the notes waits for it.
+    await w.noted();
     return res.json() as { taken: string[] };
   };
   const names = async (keptNow = 0) => (await w.door('names', { device: shelf.token, kept: keptNow })).json();
@@ -98,29 +101,43 @@ describe.each(LEGS)('a tablet without a signal — %s', (dialect, available) => 
     expect((await w.noted('lena')).filter((one) => one['why'] === 'unchecked')).toHaveLength(7);
   });
 
-  test('judges at most five wrong for a person and sending, and fifteen a day', async () => {
+  test('judges them under the limits every try has: five in a row, and fifteen a day', async () => {
     w.later(DAY + MINUTE);
     const count = (await w.taps()).length;
-    const guesses = async (from: number, right = false) => {
-      const items: Kept[] = [];
-      for (let i = 0; i < 8; i += 1) items.push(await kept(7, `4${String(from + i).padStart(3, '0')}`, 'in', Date.now() - (20 - i) * 1_000));
-      if (right) items.push(await kept(7, '7391', 'in', Date.now()));
-      return items;
-    };
-    await send(await guesses(0, true));
-    // The right one came after five wrong of one sending: not looked at, and the lead sees it.
+    const zoe = async () => (await pinDoorsRepo(w.h.meta).code({ installId: (await pinDoorsRepo(w.h.meta).device(shelf.id))!.installId, door: 'clock', whoKey: '6' }))!;
+    const guesses = async (from: number) => Promise.all(Array.from({ length: 8 }, (_, i) => kept(7, `4${String(from + i).padStart(3, '0')}`, 'in', Date.now() - (20 - i) * 1_000)));
+    // The right one came after five wrong of one sending: Zoe is locked by then, and the lead sees it.
+    const first = await kept(7, '7391', 'in', Date.now());
+    await send([...(await guesses(0)), first]);
     expect(await w.taps()).toHaveLength(count);
-    await send(await guesses(10));
-    await send(await guesses(20));
+    expect((await zoe()).dayMisses).toBe(5);
+    expect(await w.open(shelf.token, 7, '7391')).toMatchObject({ state: 'noted' });
+    for (const from of [10, 20]) {
+      w.later(16 * MINUTE);
+      await send(await guesses(from));
+    }
     // Fifteen were looked at in all, whatever else was sent.
-    expect(await w.h.meta.db.selectFrom('adminium_form_marks').select(['id']).where('purpose', '=', 'pin-queue').where('createdAt', '>', Date.now() - MINUTE).execute()).toHaveLength(15);
-    await send([await kept(7, '7391', 'in', Date.now())]);
+    expect(await zoe()).toMatchObject({ dayMisses: 15, stoppedAt: Date.now() });
+    w.later(16 * MINUTE);
+    const last = await kept(7, '7391', 'out', Date.now());
+    await send([last]);
     expect(await w.taps()).toHaveLength(count);
     // Over twenty notes of a day both with the right PIN are kept, beside the many somebody else may have typed.
-    expect((await w.noted('lena')).filter((one) => one['why'] === 'unchecked' && one['saidAt'] === new Date().toISOString() && (one['person'] as { row: string }).row === '7')).toHaveLength(2);
-    // At the tablet with a signal they are not locked by any of it.
-    w.later(MINUTE);
+    const locked = (await w.noted('lena')).filter((one) => one['why'] === 'locked').map((one) => one['saidAt']);
+    expect(locked).toEqual(expect.arrayContaining([first.saidAt, last.saidAt]));
+    await w.pinFor(shelf.token, 7, '7391');
     expect(await w.open(shelf.token, 7, '7391')).toMatchObject({ state: 'open' });
+  });
+
+  test('finds the fifteen of a day also in sendings that arrive together', async () => {
+    w.later(DAY + MINUTE);
+    const from = Date.now();
+    const at = (round: number, i: number) => kept(2, `1${String(round)}0${String(i)}`, 'in', from);
+    await Promise.all(Array.from({ length: 6 }, async (_, round) => w.door('queue', { device: shelf.token, items: await Promise.all([0, 1, 2, 3].map((i) => at(round, i))), more: true })));
+    const ali = (await w.noted('lena')).filter((one) => (one['person'] as { row: string } | null)?.row === '2');
+    // Five were looked at, and locked him; none of the others was.
+    expect(ali.filter((one) => one['why'] === 'wrong')).toHaveLength(5);
+    expect(ali.filter((one) => one['why'] === 'locked')).toHaveLength(15);
   });
 
   test('stops judging a stolen queue after thirty wrong in all, and holds the rest until a lead looks', async () => {
@@ -132,14 +149,27 @@ describe.each(LEGS)('a tablet without a signal — %s', (dialect, available) => 
       await send(items);
     }
     expect((await names()).alike).toBe(true);
+    w.later(16 * MINUTE);
     const right = await kept(1, '2580', 'out', Date.now());
     expect(await send([right])).toEqual({ taken: [right.key] });
     expect(await w.taps()).toHaveLength(count);
-    await w.staff('lena', 'POST', `pin-devices/${shelf.id}/fine`);
-    // Five of Mia's were still held and wrong: hers came at the same moment, so the lead looks at it.
-    const all = await w.taps();
-    const noted = (await w.noted('lena')).find((one) => one['act'] === 'out' && one['why'] === 'locked');
-    expect(all.length - count + (noted === undefined ? 0 : 1)).toBe(1);
+    expect((await w.staff('lena', 'POST', `pin-devices/${shelf.id}/fine`)).json().data).toMatchObject({ counted: 1 });
+    expect((await w.taps()).slice(count).map((tap) => [Number(tap['member_id']), instant(tap['said_at'])])).toEqual([[1, right.saidAt]]);
+  });
+
+  test('leaves what it takes no more than a thousand a day of with the tablet', async () => {
+    w.later(DAY + MINUTE);
+    const pins = pinDoorsRepo(w.h.meta);
+    const device = (await pins.device(shelf.id))!;
+    const one = { installId: device.installId, door: 'clock', deviceId: shelf.id, whoKey: null, rowKey: null, act: 'in', saidAt: Date.now(), receivedAt: Date.now(), why: 'unknown', sealedPin: null, doubt: null, late: true };
+    for (let i = 0; i < 999; i += 111) await Promise.all(Array.from({ length: 111 }, () => pins.note({ ...one, press: pressId() })));
+    const [first, second] = [await kept(1, '2580', 'in', Date.now() - MINUTE), await kept(1, '2580', 'out', Date.now())];
+    const count = (await w.taps()).length;
+    expect(await send([first, second])).toEqual({ taken: [first.key] });
+    expect(await send([second])).toEqual({ taken: [] });
+    w.later(DAY + MINUTE);
+    expect(await send([second])).toEqual({ taken: [second.key] });
+    expect(await w.taps()).toHaveLength(count + 2);
   });
 
   test('takes numbers where the names are switched off', async () => {

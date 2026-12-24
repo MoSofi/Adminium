@@ -5922,7 +5922,8 @@
         "shippingLabels": "{count, plural, other {# 個託運標籤檔案}}",
         "surfaceInvites": "{count, plural, other {# 個客戶介面邀請}}",
         "special": "{count, plural, other {# 筆單獨保存的記錄及其檔案}}：健康回答、證明",
-        "statusLinks": "{count, plural, other {# 個狀態頁面的私密連結}}"
+        "statusLinks": "{count, plural, other {# 個狀態頁面的私密連結}}",
+        "pinCodes": "{count, plural, other {# 個共用平板電腦的 PIN 碼}}"
       },
       "stays": {
         "forGood": "永久保留。",

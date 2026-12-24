@@ -670,6 +670,7 @@ import { statusLinkRoutes } from './routes/status-links/index.js';
 import { registerAnswerToldHandler, type AnswerDeps } from './status/answer.js';
 import { answerKey } from './status/cards.js';
 import { createPinDoor } from './pin/door.js';
+import { createPinGone } from './pin/gone.js';
 import { createPinKeys } from './pin/keys.js';
 import { PIN_TIDY_CRON, PIN_TIDY_NAME, tidyPinDoors } from './pin/tidy.js';
 import { pinDoorRoutes } from './routes/pin-door/index.js';
@@ -1857,6 +1858,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       }
     },
   });
+  // Somebody erased or deleted has no PIN at a shared tablet any more.
+  const pinReads = { meta, viewFor: (connectionId: string, locale?: string) => factsViewFor(meta, connectionId, locale), data: (connectionId: string) => manager.data(connectionId) };
+  const pinGone = createPinGone({ ...pinReads, warn: (error, connectionId) => app.log.warn({ err: error, connectionId }, 'somebody who is gone may have kept a PIN') });
+  app.decorate('pinRows', pinGone);
   app.decorate('shippingRows', {
     onRowDeleted: async (connectionId: string, tableName: string, rowKey: string) => {
       try {
@@ -2612,8 +2617,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const statusDoorKey = answerKey(env.ADMINIUM_SECRET);
   const statusCaps = createFormCaps(meta, capKey(env.ADMINIUM_SECRET));
   // A shared tablet people use with a PIN (`pin/`): its door at `/x/pin`, and what the leads of a place do.
-  const pinReads = { meta, viewFor: (connectionId: string, locale?: string) => factsViewFor(meta, connectionId, locale), data: (connectionId: string) => manager.data(connectionId) };
   const pinDoor = createPinDoor({ ...pinReads, sources: paymentSources, writes: () => recordWrites, app, secret: env.ADMINIUM_SECRET, keys: createPinKeys(env.ADMINIUM_SECRET), hub: jobs.hub, logger: app.log });
+  // A held press being written is written before the databases close.
+  app.addHook('onClose', () => pinDoor.idle());
   // How an install's own settings are read live for its business name: the pay page and the payment mails read it alike.
   const installIdentity = { dataFor: async (connectionId: string) => (await manager.data(connectionId)).db };
   // A coming-soon page names the business as its install's own settings do (`surfaces/coming-soon.ts`).
@@ -3044,7 +3050,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     secret: env.ADMINIUM_SECRET,
     erase: (address, scope) =>
       erasePerson(
-        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, statusLinks: statusErasure, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
+        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, statusLinks: statusErasure, pins: pinGone, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
         address,
         scope,
       ),
@@ -4569,6 +4575,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // …and ends their tickets' links for good.
           deskLinks: deskEraseLinks,
           statusLinks: statusErasure,
+          pins: pinGone,
           // …and their tickets' words, their addresses and the mail held from them.
           desk: deskErasure,
           // A download may hold back notes on their tickets, once a person has read them.
@@ -5928,6 +5935,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         calendars: calendarSync,
         deskLinks: deskEraseLinks,
         statusLinks: statusErasure,
+        pins: pinGone,
         desk: deskErasure,
         texts: sms.erasure,
         mailIn: mailInErasure,
@@ -6018,7 +6026,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const statusPictures = { storage, kept: createPictureStore(storage), cache: createPictureCache() };
   await app.register(statusDoorRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers, caps: statusCaps, nudge: () => jobs.nudge(), pictures: statusPictures, startPay: statusStartPay, reach: mailDoorFacts }));
   // A shared tablet people use with a PIN (`/x/pin`).
-  await app.register(pinDoorRoutes({ meta, door: pinDoor, caps: statusCaps, reach: mailDoorFacts }));
+  await app.register(pinDoorRoutes({ meta, door: pinDoor, reach: mailDoorFacts }));
   // The visitor banner's "Yes" and "Cookie choice" (`/x/consent/visit`).
   await app.register(
     xConsentRoutes({
@@ -6428,6 +6436,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         special: { installs: () => addOnInstalls.fresh(), vouched: doorVouched, noticeReady: (installId) => privacyNoticeReady(meta, installId), forget: async (rows) => { const gone = await specialErasure.erase(rows); if ((await specialErasure.count(rows)) > 0) throw new Error('some of what is kept apart is still there'); return gone; }, storage, uploads: publicUploads, columns: columnUploads, log: app.log },
         calendars: calendarSync,
         statusLinks: statusErasure,
+        pins: pinGone,
         pay: publicPay,
         cardTesting,
         // Memberships from an app's page: joining, what a member holds, and what they do themselves.

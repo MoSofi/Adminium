@@ -234,6 +234,31 @@ test('keeps a press whose answer never came, and it counts once', async () => {
   await home();
 });
 
+test('says "one moment" while the add-on is updated, and loses nothing', async () => {
+  const before = world.taps().length;
+  await who('Olga').click();
+  await type('2580');
+  await expect(page.getByRole('heading', { name: /Olga\.$/ })).toBeVisible();
+  await world.addOnIs('updating');
+  await page.getByRole('button', { name: 'Out', exact: true }).click();
+  await expect(page.getByText('It is checked in a moment.')).toBeVisible();
+  await expect(page.getByText('One moment.')).toBeVisible();
+  await look('wait-noted');
+  await home();
+  await look('wait-names');
+  await world.addOnIs('installed');
+  await expect.poll(() => world.taps().slice(before).map((tap) => [tap['kind'], tap['late']]), { timeout: 20_000 }).toEqual([['out', 1]]);
+  await expect(page.getByText('One moment.')).toBeHidden();
+  // Switched off by the owner is neither: it is the lead who knows.
+  world.sql('UPDATE rota_settings SET tablet = 0');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'This tablet is switched off just now.' })).toBeVisible();
+  await look('switched-off');
+  world.sql('UPDATE rota_settings SET tablet = 1');
+  await page.reload();
+  await home();
+});
+
 test('answers everybody alike once somebody guessed on it, and loses nothing', async () => {
   const before = world.taps().length;
   await world.guess((await token())!, 30);
@@ -267,6 +292,19 @@ test('takes a number where the names are switched off, and has letters where the
   await type('2580');
   await expect(page.getByRole('heading', { name: /Olga\.$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Back to the names' }).click();
+  // Nobody is told that they have no PIN yet, so the way to a first one stands there for everybody.
+  const start = await world.startCode(5);
+  await type('205');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await look('number-pin');
+  await page.getByRole('button', { name: 'I have a start code' }).click();
+  await type(start);
+  await expect(page.getByRole('heading', { name: 'Choose four digits' })).toBeVisible();
+  await type('3691');
+  await expect(page.getByRole('heading', { name: 'Once more, the same' })).toBeVisible();
+  await type('3691');
+  await expect(page.getByRole('heading', { name: 'Your PIN is set.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Type your staff number' })).toBeVisible({ timeout: 25_000 });
   world.sql('UPDATE rota_settings SET names = 1');
   for (let i = 0; i < 40; i += 1) {
     world.sql('INSERT INTO rota_persons (id, full_name) VALUES (?, ?)', 100 + i, `More ${String(i)}`);

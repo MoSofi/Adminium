@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** WHO LOOKS AFTER THE TABLETS, on SQLite, PostgreSQL and MySQL: each asked as themselves, with the role they really hold. */
 import { PIN_DOORS_FLOOR } from '@adminium/manifest';
-import { notificationsRepo, pinDoorsRepo } from '@adminium/meta';
+import { NO_MAILBOX_DOMAIN, notificationsRepo, pinDoorsRepo, settingsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { encryptSecret } from '../src/config/secrets.js';
+import { emailSecretKey } from '../src/email/config.js';
 import { tidyPinDoors } from '../src/pin/tidy.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
+import { TEST_SECRET } from './helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { DAY, DOOR, instant, MINUTE, permissionsOf, pinWorld, rotaTable, type PinWorld, type Staff } from './pin-door.helpers.js';
 
@@ -78,6 +81,10 @@ describe.each(LEGS)('a PIN door for staff — %s', (dialect, available) => {
     expect(await status('lena', 'GET', `pin-devices?${query}`)).toBe(404);
     await w.sql(`UPDATE rota_members SET ${lead} = ${dialect === 'postgres' ? 'true' : '1'} WHERE id = 4`);
     expect(await status('lena', 'GET', `pin-devices?${query}`)).toBe(200);
+    // …or stand on its list no more, whatever else their row still says.
+    await w.sql(`UPDATE rota_members SET active = ${dialect === 'postgres' ? 'false' : '0'} WHERE id = 4`);
+    expect(await status('lena', 'POST', 'pin-codes/1/reset', DOOR)).toBe(404);
+    await w.sql(`UPDATE rota_members SET active = ${dialect === 'postgres' ? 'true' : '1'} WHERE id = 4`);
   });
 
   test('holds a role that may change some places to those', async () => {
@@ -121,18 +128,36 @@ describe.each(LEGS)('a PIN door for staff — %s', (dialect, available) => {
     await w.pinFor(shelf.token, 7, '6284', 'lena');
     const [note] = await of(w.people.zoe);
     expect(note!.body).toContain('Lena made you a new start code');
-    // No mail goes from this server, so the tablet says it after the next right PIN: once, from the second start code on.
+    // No mail goes from this server, so the tablet says it after a right PIN, from the second start code on: for a week, for the first to type it may be whoever made it.
     expect(await w.open(shelf.token, 7, '6284')).toMatchObject({ state: 'open', newCode: null });
     const at = Date.now();
     await w.pinFor(shelf.token, 7, '7391', 'boss');
     expect(await w.open(shelf.token, 7, '7391')).toMatchObject({ newCode: { by: 'Boss', at: new Date(at).toISOString() } });
-    expect(await w.open(shelf.token, 7, '7391')).toMatchObject({ newCode: null });
+    expect(await w.open(shelf.token, 7, '7391')).toMatchObject({ newCode: { by: 'Boss' } });
     // Each tap says which start code its PIN goes back to.
     await w.press(shelf.token, 7, '7391', 'in');
     expect((await w.taps()).at(-1)).toMatchObject({ code_round: 2 });
     // …and whoever looks after the place can say whose hand that was.
     const codes = (await w.staff('lena', 'GET', `pin-codes?${query}`)).json().data as { person: string; lastCode: unknown }[];
     expect(codes.find((one) => one.person === '7')!.lastCode).toEqual({ round: 2, at: new Date(at).toISOString(), by: 'Boss' });
+    w.later(7 * DAY);
+    expect(await w.open(shelf.token, 7, '7391')).toMatchObject({ state: 'open', newCode: null });
+  });
+
+  test('says "told" only of a mail that went to a mailbox', async () => {
+    await settingsRepo(w.h.meta).set('email.smtp', { host: 'localhost', port: 587, user: 'p', passEncrypted: encryptSecret('x', emailSecretKey(TEST_SECRET)), from: 'Rota <hello@rota.example>', secure: false } as never);
+    const users = (email: string) => w.h.meta.db.updateTable('adminium_users').set({ email }).where('id', '=', w.people.zoe).execute();
+    const told = async () => (await w.staff('lena', 'POST', 'pin-codes/7/reset', DOOR)).json().data.told;
+    try {
+      expect(await told()).toBe(true);
+      // Somebody who signs in with a name has none.
+      await users(`zoe@${NO_MAILBOX_DOMAIN}`);
+      expect(await told()).toBe(false);
+    } finally {
+      await users('zoe@rota.test');
+      await settingsRepo(w.h.meta).set('email.smtp', null as never);
+      await w.pinFor(shelf.token, 7, '7391');
+    }
   });
 
   test('lets somebody signed in set their own PIN, and nobody else’s', async () => {

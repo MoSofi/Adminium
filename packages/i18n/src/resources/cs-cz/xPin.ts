@@ -13,7 +13,8 @@ export default {
     "off": "Bez připojení.",
     "kept": "Záznamy se tu uchovají.",
     "count": "Uchováno: {n}",
-    "sending": "Odesílá se: {n}"
+    "sending": "Odesílá se: {n}",
+    "wait": "Okamžik."
   },
   "time": {
     "label": "Zavře se samo. Každý dotek začne znovu."
@@ -27,7 +28,8 @@ export default {
     "notYou": "Nejste to vy?",
     "digit": "Číslice {i} z {n}",
     "four": "Vaše čtyři číslice",
-    "six": "Vašich šest číslic"
+    "six": "Vašich šest číslic",
+    "start": "Mám startovací kód"
   },
   "names": {
     "around": "Právě teď",
@@ -45,6 +47,7 @@ export default {
     "title": "Zaznamenáno v {time}.",
     "body": "Vedoucí to zkontroluje.",
     "later": "Zkontroluje se, až bude připojení zpět.",
+    "soon": "Za okamžik se to zkontroluje.",
     "again": "Zadat PIN znovu"
   },
   "acts": {
@@ -64,6 +67,7 @@ export default {
     "body": "Šest číslic od vašeho vedoucího.",
     "old": "Tento startovací kód je starší než 24 hodin. Požádejte vedoucího o nový.",
     "later": "Tady to teď nejde.",
+    "wait": "Zkuste to znovu za minutu.",
     "off": "Bez připojení.",
     "offBody": "Startovací kód ho potřebuje. Zkuste to znovu, až bude zpět."
   },
@@ -78,6 +82,12 @@ export default {
     "doneBody": "Příště: vaše jméno, pak tyto číslice.",
     "doneNumber": "Příště: vaše číslo, pak tyto číslice."
   },
+  "gone": {
+    "off": "Tento tablet je teď vypnutý.",
+    "title": "Tento tablet není připojen.",
+    "body": "Zeptejte se vedoucího.",
+    "retry": "Zkusí se to znovu samo."
+  },
   "connect": {
     "title": "Připojit tento tablet",
     "body": "Zadejte šest číslic z obrazovky vedoucího.",
@@ -86,10 +96,5 @@ export default {
     "wait": "Příliš mnoho pokusů. Počkejte deset minut.",
     "done": "Připojeno: {place}",
     "doneBody": "Všichni z tohoto místa se tu teď mohou zapisovat."
-  },
-  "gone": {
-    "title": "Tento tablet není připojen.",
-    "body": "Zeptejte se vedoucího.",
-    "retry": "Zkusí se to znovu samo."
   }
 } as const;

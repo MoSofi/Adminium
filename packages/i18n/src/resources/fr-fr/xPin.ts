@@ -13,7 +13,8 @@ export default {
     "off": "Pas de connexion.",
     "kept": "Les pointages sont gardés ici.",
     "count": "{n} en attente",
-    "sending": "Envoi de {n}"
+    "sending": "Envoi de {n}",
+    "wait": "Un instant."
   },
   "time": {
     "label": "Se ferme tout seul. Chaque contact relance le délai."
@@ -27,7 +28,8 @@ export default {
     "notYou": "Ce n’est pas vous ?",
     "digit": "Chiffre {i} sur {n}",
     "four": "Vos quatre chiffres",
-    "six": "Vos six chiffres"
+    "six": "Vos six chiffres",
+    "start": "J’ai un code de départ"
   },
   "names": {
     "around": "En ce moment",
@@ -45,6 +47,7 @@ export default {
     "title": "Noté à {time}.",
     "body": "Votre responsable va vérifier.",
     "later": "Ce sera vérifié dès le retour de la connexion.",
+    "soon": "Ce sera vérifié dans un instant.",
     "again": "Retaper mon code PIN"
   },
   "acts": {
@@ -64,6 +67,7 @@ export default {
     "body": "Six chiffres, donnés par votre responsable.",
     "old": "Ce code de départ a plus de 24 heures. Demandez-en un nouveau à votre responsable.",
     "later": "Pas possible ici pour le moment.",
+    "wait": "Réessayez dans une minute.",
     "off": "Pas de connexion.",
     "offBody": "Un code de départ en a besoin. Réessayez à son retour."
   },
@@ -78,6 +82,12 @@ export default {
     "doneBody": "La prochaine fois : votre nom, puis ces chiffres.",
     "doneNumber": "La prochaine fois : votre numéro, puis ces chiffres."
   },
+  "gone": {
+    "off": "Cette tablette est désactivée pour le moment.",
+    "title": "Cette tablette n’est pas connectée.",
+    "body": "Demandez à votre responsable.",
+    "retry": "Un nouvel essai se fait tout seul."
+  },
   "connect": {
     "title": "Connecter cette tablette",
     "body": "Tapez les six chiffres affichés sur l’écran de votre responsable.",
@@ -86,10 +96,5 @@ export default {
     "wait": "Trop d’essais. Attendez dix minutes.",
     "done": "Connectée : {place}",
     "doneBody": "Toutes les personnes de ce lieu peuvent maintenant pointer ici."
-  },
-  "gone": {
-    "title": "Cette tablette n’est pas connectée.",
-    "body": "Demandez à votre responsable.",
-    "retry": "Un nouvel essai se fait tout seul."
   }
 } as const;

@@ -148,7 +148,7 @@ describe.each(LEGS)('a tablet with many wrong PINs — %s', (dialect, available)
     expect([Number(last['member_id']), last['kind'], instant(last['said_at'])]).toEqual([4, 'out', locked['saidAt']]);
   });
 
-  test('says "noted" again for a press sent again, whether or not it was kept', async () => {
+  test('says "noted" again for a press sent again, whatever its PIN', async () => {
     w.later(61 * MINUTE);
     await thirtyWrong(shelf.token);
     const twice = async (pin: string) => {
@@ -164,20 +164,26 @@ describe.each(LEGS)('a tablet with many wrong PINs — %s', (dialect, available)
     const at = new Date().toISOString();
     expect(await twice('7099')).toEqual([{ state: 'noted', at }, { state: 'noted', at }]);
     expect(await twice('2580')).toEqual([{ state: 'noted', at }, { state: 'noted', at }]);
-    // Over twenty of a person a day only one with the right PIN is kept.
-    const held = await w.h.meta.db.selectFrom('adminium_pin_noted').select(['id']).where('why', '=', 'held').where('whoKey', '=', '1').where('receivedAt', '>', Date.now() - 86_400_000).execute();
-    expect(held).toHaveLength(21);
+    // All are kept, also over twenty of a person a day: that only one with the right PIN was would tell which it is.
+    const held = await w.h.meta.db.selectFrom('adminium_pin_noted').select(['id']).where('why', '=', 'held').where('whoKey', '=', '1').where('settledAt', 'is', null).where('receivedAt', '>', Date.now() - 86_400_000).execute();
+    expect(held).toHaveLength(23);
     // Its PINs are kept sealed, never in clear.
     expect(JSON.stringify(await w.h.meta.db.selectFrom('adminium_pin_noted').selectAll().execute())).not.toContain('2580');
   });
 
-  test('is judged before the tablet is taken away: a press is somebody’s hours', async () => {
+  test('hands what it held to the lead, unjudged, when the tablet is taken away', async () => {
     const other = await w.tablet('Till');
     await thirtyWrong(other.token);
+    const at = new Date().toISOString();
     await w.press(other.token, 7, '7391', 'out');
     const before = (await w.taps()).length;
-    expect((await w.staff('lena', 'DELETE', `pin-devices/${other.id}`)).statusCode).toBe(200);
-    expect((await w.taps()).slice(before).map((tap) => [Number(tap['member_id']), tap['device']])).toEqual([[7, 'Till']]);
+    expect((await w.staff('lena', 'DELETE', `pin-devices/${other.id}`)).json().data).toEqual({ ended: true });
     expect((await w.door('names', { device: other.token })).statusCode).toBe(404);
+    expect(await w.taps()).toHaveLength(before);
+    // A press is somebody's hours: it waits there with its own time, and counts by hand.
+    const held = (await w.noted('lena')).find((one) => one['saidAt'] === at && one['act'] === 'out')!;
+    expect(held).toMatchObject({ why: 'unchecked', person: { row: '7' } });
+    expect((await w.staff('lena', 'POST', `pin-noted/${String(held['id'])}/settle`, { count: true })).json().data).toEqual({ outcome: 'written' });
+    expect((await w.taps()).slice(before).map((tap) => [Number(tap['member_id']), tap['device']])).toEqual([[7, 'Till']]);
   });
 });

@@ -13,7 +13,8 @@ export default {
     "off": "Keine Verbindung.",
     "kept": "Buchungen bleiben hier gespeichert.",
     "count": "{n} gespeichert",
-    "sending": "{n} werden gesendet"
+    "sending": "{n} werden gesendet",
+    "wait": "Einen Moment."
   },
   "time": {
     "label": "Schließt von selbst. Jede Berührung startet neu."
@@ -27,7 +28,8 @@ export default {
     "notYou": "Nicht Sie?",
     "digit": "Ziffer {i} von {n}",
     "four": "Ihre vier Ziffern",
-    "six": "Ihre sechs Ziffern"
+    "six": "Ihre sechs Ziffern",
+    "start": "Ich habe einen Startcode"
   },
   "names": {
     "around": "Gerade dran",
@@ -45,6 +47,7 @@ export default {
     "title": "Notiert, {time}.",
     "body": "Ihre Leitung sieht es sich an.",
     "later": "Es wird geprüft, sobald die Verbindung wieder da ist.",
+    "soon": "Es wird gleich geprüft.",
     "again": "PIN noch einmal eingeben"
   },
   "acts": {
@@ -64,6 +67,7 @@ export default {
     "body": "Sechs Ziffern, von Ihrer Leitung.",
     "old": "Dieser Startcode ist älter als 24 Stunden. Bitten Sie Ihre Leitung um einen neuen.",
     "later": "Hier gerade nicht möglich.",
+    "wait": "Versuchen Sie es in einer Minute noch einmal.",
     "off": "Keine Verbindung.",
     "offBody": "Ein Startcode braucht eine. Versuchen Sie es wieder, sobald sie da ist."
   },
@@ -78,6 +82,12 @@ export default {
     "doneBody": "Nächstes Mal: Ihr Name, dann diese Ziffern.",
     "doneNumber": "Nächstes Mal: Ihre Nummer, dann diese Ziffern."
   },
+  "gone": {
+    "off": "Dieses Tablet ist gerade ausgeschaltet.",
+    "title": "Dieses Tablet ist nicht verbunden.",
+    "body": "Fragen Sie Ihre Leitung.",
+    "retry": "Es wird von selbst neu versucht."
+  },
   "connect": {
     "title": "Dieses Tablet verbinden",
     "body": "Tippen Sie die sechs Ziffern vom Bildschirm Ihrer Leitung.",
@@ -86,10 +96,5 @@ export default {
     "wait": "Zu viele Versuche. Warten Sie zehn Minuten.",
     "done": "Verbunden: {place}",
     "doneBody": "Alle an diesem Standort können hier jetzt stempeln."
-  },
-  "gone": {
-    "title": "Dieses Tablet ist nicht verbunden.",
-    "body": "Fragen Sie Ihre Leitung.",
-    "retry": "Es wird von selbst neu versucht."
   }
 } as const;

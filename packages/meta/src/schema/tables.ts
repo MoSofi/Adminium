@@ -3265,7 +3265,9 @@ export interface AdminiumPinNotedTable {
   press: string;
   saidAt: Ts;
   receivedAt: Ts;
+  /** `held` until somebody may judge it, then what it was found to be. */
   why: string;
+  /** `right`: judged, and its row is still to be written. */
   verdict: string | null;
   sealedPin: string | null;
   doubt: string | null;

@@ -50939,6 +50939,10 @@
     "status": "mt",
     "srcHash": "08131ab98dff"
   },
+  "studio.privacy.erase.goes.pinCodes": {
+    "status": "mt",
+    "srcHash": "ce8bc11dd663"
+  },
   "studio.privacy.erase.goes.receivedMail": {
     "status": "mt",
     "srcHash": "8d22acbcda57"
@@ -74175,6 +74179,10 @@
     "status": "mt",
     "srcHash": "382c653d4167"
   },
+  "xPin.code.wait": {
+    "status": "mt",
+    "srcHash": "d4dad849d868"
+  },
   "xPin.connect.body": {
     "status": "mt",
     "srcHash": "26abb2265e48"
@@ -74207,6 +74215,10 @@
     "status": "mt",
     "srcHash": "0646705af212"
   },
+  "xPin.gone.off": {
+    "status": "mt",
+    "srcHash": "e824a655c2be"
+  },
   "xPin.gone.retry": {
     "status": "mt",
     "srcHash": "c45f8d484769"
@@ -74230,6 +74242,10 @@
   "xPin.line.sending": {
     "status": "mt",
     "srcHash": "531fcee19a66"
+  },
+  "xPin.line.wait": {
+    "status": "mt",
+    "srcHash": "b0fb11827cde"
   },
   "xPin.names.around": {
     "status": "mt",
@@ -74275,6 +74291,10 @@
     "status": "mt",
     "srcHash": "1c963301bcd4"
   },
+  "xPin.noted.soon": {
+    "status": "mt",
+    "srcHash": "3bb717be2e33"
+  },
   "xPin.noted.title": {
     "status": "mt",
     "srcHash": "6e75eb8368e8"
@@ -74306,6 +74326,10 @@
   "xPin.pin.six": {
     "status": "mt",
     "srcHash": "a76cb3a173b1"
+  },
+  "xPin.pin.start": {
+    "status": "mt",
+    "srcHash": "333c28bf329d"
   },
   "xPin.time.label": {
     "status": "mt",

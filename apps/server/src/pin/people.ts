@@ -88,7 +88,7 @@ export function pinReads(deps: PinDoorsDeps) {
   /** Whether a row stands on the list of a place. */
   const stands = (live: LivePinDoor, row: Row, placeKey: string): boolean => {
     const { people } = live.door;
-    return String(row[people.place]) === placeKey && row[people.who] !== null && row[people.who] !== undefined && (people.where ?? []).every((one) => (typeof one.eq === 'boolean' ? booleanOf(row[one.column]) === one.eq : one.eq === null ? row[one.column] == null : String(row[one.column]) === String(one.eq)));
+    return String(row[people.place]) === placeKey && row[people.who] !== null && row[people.who] !== undefined && holdsWhere(live.door, row);
   };
 
   /**
@@ -235,3 +235,6 @@ export function pinReads(deps: PinDoorsDeps) {
 
 /** One of a door's acts, by its id. */
 export const actOf = (door: PinDoor, id: string | null) => door.acts.find((act) => act.id === id) ?? null;
+
+/** Whether a row of the people's table is one the door lists (`people.where`). */
+export const holdsWhere = (door: PinDoor, row: Row): boolean => (door.people.where ?? []).every((one) => (typeof one.eq === 'boolean' ? booleanOf(row[one.column]) === one.eq : one.eq === null ? row[one.column] == null : String(row[one.column]) === String(one.eq)));

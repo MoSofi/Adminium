@@ -175,6 +175,90 @@ describe('the tablet at the door', () => {
     expect(await screen.findByText('This page could not be reached.')).toBeTruthy();
   });
 
+  const OPEN = { state: 'open', ticket: 't', name: 'Olga P.', acts: ACTS, shows: [], next: null, newCode: null };
+  const olga = async (): Promise<void> => user.click((await screen.findAllByRole('button', { name: /Olga/ }))[1]!);
+
+  it.each([
+    ['is ended', 404, 'unconnected', 'This tablet is not connected.'],
+    ['is switched off', 503, 'off', 'This tablet is switched off just now.'],
+  ])('keeps the press that was just made when the tablet %s, and says that it waits', async (_, status, error, title) => {
+    let gone = false;
+    answer = (path) => (gone ? { status, body: { error } } : path === 'open' ? { status: 200, body: OPEN } : null);
+    await draw();
+    await olga();
+    await type('2580');
+    await screen.findByRole('heading', { name: /Olga\.$/ });
+    gone = true;
+    await touch('Out');
+    expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
+    expect(pressesKept().map((one) => one.act)).toEqual(['out']);
+    expect(screen.getByText('1 kept')).toBeTruthy();
+  });
+
+  it('says "one moment" while the server cannot go on, keeps every press, and sends them when it can', async () => {
+    let updating = false;
+    answer = (path) => (updating ? { status: 503, body: { error: 'wait' } } : path === 'open' ? { status: 200, body: OPEN } : null);
+    await draw();
+    await olga();
+    await type('2580');
+    await screen.findByRole('heading', { name: /Olga\.$/ });
+    updating = true;
+    await touch('Out');
+    expect(await screen.findByText('It is checked in a moment.')).toBeTruthy();
+    expect(screen.getByText('One moment.')).toBeTruthy();
+    expect(screen.queryByText('No connection.')).toBeNull();
+    updating = false;
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(pressesKept()).toEqual([]));
+    expect(of('queue').at(-1)!.body['items']).toMatchObject([{ act: 'out' }]);
+  });
+
+  it('goes on by itself where somebody touched "Connect" on a tablet that is connected', async () => {
+    let gone = true;
+    answer = () => (gone ? { status: 404, body: { error: 'unconnected' } } : null);
+    await draw();
+    await user.click(await screen.findByRole('button', { name: 'Connect this tablet' }));
+    gone = false;
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    expect(await screen.findByRole('heading', { name: 'Everybody' })).toBeTruthy();
+  });
+
+  it('keeps a press no ticket could be had for, and says that it is noted', async () => {
+    let opened = 0;
+    answer = (path) => {
+      // The ticket ran out, and meanwhile somebody typed wrong PINs for her at another tablet.
+      if (path === 'open') return { status: 200, body: (opened += 1) === 1 ? OPEN : { state: 'noted', at: '2027-06-09T07:21:00.000Z' } };
+      if (path === 'act') return { status: 200, body: { state: 'over' } };
+      return null;
+    };
+    await draw();
+    await olga();
+    await type('2580');
+    await touch('In');
+    expect(await screen.findByRole('heading', { name: /^Noted / })).toBeTruthy();
+    expect(screen.getByText('Your lead will check it.')).toBeTruthy();
+    await waitFor(() => expect(of('queue').flatMap((one) => one.body['items'] as KeptPress[]).map((one) => [one.key, one.act])).toEqual([[of('act')[0]!.body['key'], 'in']]));
+  });
+
+  it('offers a start code to everybody where numbers are typed, and only there', async () => {
+    let numbers = false;
+    answer = (path) => (path === 'names' ? { status: 200, body: { ...NAMES(), ...(numbers ? { people: null } : {}) } } : path === 'setup' ? { status: 200, body: { state: 'choose' } } : null);
+    await draw();
+    await olga();
+    expect(screen.queryByRole('button', { name: 'I have a start code' })).toBeNull();
+    cleanup();
+    numbers = true;
+    await draw();
+    await screen.findByRole('heading', { name: 'Type your staff number' });
+    await type('104');
+    await touch(/Next/);
+    await touch('I have a start code');
+    await screen.findByRole('heading', { name: 'Type your start code' });
+    await type('472905');
+    expect(await screen.findByRole('heading', { name: 'Choose four digits' })).toBeTruthy();
+    expect(of('setup')[0]!.body).toMatchObject({ person: '104', code: '472905' });
+  });
+
   it('draws nothing of a visit that is over', async () => {
     let late: ((value: { status: number; body: unknown }) => void) | null = null;
     await draw();

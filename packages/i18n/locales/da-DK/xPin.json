@@ -3,7 +3,8 @@
     "off": "Ingen forbindelse.",
     "kept": "Registreringer gemmes her.",
     "count": "{n} gemt",
-    "sending": "Sender {n}"
+    "sending": "Sender {n}",
+    "wait": "Et øjeblik."
   },
   "time": {
     "label": "Lukker af sig selv. Hver berøring starter forfra."
@@ -17,7 +18,8 @@
     "notYou": "Ikke dig?",
     "digit": "Ciffer {i} af {n}",
     "four": "Dine fire cifre",
-    "six": "Dine seks cifre"
+    "six": "Dine seks cifre",
+    "start": "Jeg har en startkode"
   },
   "names": {
     "around": "Lige nu",
@@ -35,6 +37,7 @@
     "title": "Noteret kl. {time}.",
     "body": "Din leder ser på det.",
     "later": "Det kontrolleres, når forbindelsen er tilbage.",
+    "soon": "Det kontrolleres om et øjeblik.",
     "again": "Tast min PIN igen"
   },
   "acts": {
@@ -54,6 +57,7 @@
     "body": "Seks cifre fra din leder.",
     "old": "Startkoden er mere end 24 timer gammel. Bed din leder om en ny.",
     "later": "Ikke muligt her lige nu.",
+    "wait": "Prøv igen om et minut.",
     "off": "Ingen forbindelse.",
     "offBody": "En startkode kræver en. Prøv igen, når den er tilbage."
   },
@@ -68,6 +72,12 @@
     "doneBody": "Næste gang: dit navn, så disse cifre.",
     "doneNumber": "Næste gang: dit nummer, så disse cifre."
   },
+  "gone": {
+    "off": "Denne tablet er slået fra lige nu.",
+    "title": "Denne tablet er ikke forbundet.",
+    "body": "Spørg din leder.",
+    "retry": "Den prøver igen af sig selv."
+  },
   "connect": {
     "title": "Forbind denne tablet",
     "body": "Tast de seks cifre fra din leders skærm.",
@@ -76,10 +86,5 @@
     "wait": "For mange forsøg. Vent ti minutter.",
     "done": "Forbundet: {place}",
     "doneBody": "Alle på dette sted kan nu stemple ind her."
-  },
-  "gone": {
-    "title": "Denne tablet er ikke forbundet.",
-    "body": "Spørg din leder.",
-    "retry": "Den prøver igen af sig selv."
   }
 }

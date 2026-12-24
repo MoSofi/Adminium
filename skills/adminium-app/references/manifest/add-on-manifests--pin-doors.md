@@ -25,7 +25,7 @@ people it names (`access`): a shared tablet never reaches such a table.
 | `people.here` | `{ "column", "in" }`: who is there now, shown by a green point |
 | `people.user`, `people.email` | Their account (a staff column) and their address: a new start code is told there |
 | `places` | `table`, `name` and `timeZone` (an IANA name): a day is counted by the clock of the place |
-| `keepers` | `table`, `place`, `user` and an optional yes-or-no column `while`: who looks after the tablets, start codes and noted taps of a place, beside whoever may update `places.table` |
+| `keepers` | `table`, `place`, `user` and an optional yes-or-no column `while`: who looks after the tablets, start codes and noted taps of a place, beside whoever may update `places.table`. Where it is `people.table`, a row counts only while `people.where` holds |
 | `acts` | 1–6 buttons, see below |
 | `sortedUntil` | A moment of the person's row after which no button is likelier than another: all stand large |
 | `writes` | The columns Adminium fills in, see below |

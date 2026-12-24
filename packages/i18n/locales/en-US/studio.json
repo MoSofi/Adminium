@@ -5922,7 +5922,8 @@
         "shippingLabels": "{count, plural, one {# shipping label file} other {# shipping label files}}",
         "surfaceInvites": "{count, plural, one {# invitation to a customer surface} other {# invitations to customer surfaces}}",
         "special": "{count, plural, one {# record kept apart, with its file} other {# records kept apart, with their files}}: health answers, proofs",
-        "statusLinks": "{count, plural, one {# private link to a status page} other {# private links to status pages}}"
+        "statusLinks": "{count, plural, one {# private link to a status page} other {# private links to status pages}}",
+        "pinCodes": "{count, plural, one {# PIN for a shared tablet} other {# PINs for shared tablets}}"
       },
       "stays": {
         "forGood": "Kept for good.",

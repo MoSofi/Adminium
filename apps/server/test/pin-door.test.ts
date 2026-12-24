@@ -215,7 +215,8 @@ describe.each(LEGS)('the PIN door — %s', (dialect, available) => {
     expect((await w.noted()).length - before).toBe(20);
     // One with the right PIN is kept all the same: nobody loses a tap to somebody who typed twenty wrong ones.
     await w.open(shelf.token, 1, '2580');
-    expect((await w.noted()).length - before).toBe(21);
+    // It is written after the answer, which took no longer for it.
+    await expect.poll(async () => (await w.noted()).length - before).toBe(21);
     await w.pinFor(shelf.token, 1, '2580');
   });
 
@@ -236,14 +237,19 @@ describe.each(LEGS)('the PIN door — %s', (dialect, available) => {
     expect(await said('A'.repeat(43))).toEqual(one);
     // From another site's page.
     expect(await said(shelf.token, { origin: 'https://elsewhere.example', 'sec-fetch-site': 'cross-site' })).toEqual(one);
-    // The owner has the tablets off; the place is gone; the add-on is off.
+    // One that is connected is told why it cannot go on now, and keeps what is pressed: the owner has the tablets off, or the add-on.
+    const closed = (error: string) => new Set([JSON.stringify([503, { error }])]);
     await w.sql(`UPDATE rota_settings SET tablet = ${dialect === 'postgres' ? 'false' : '0'}`);
-    expect(await said(shelf.token)).toEqual(one);
+    expect(await said(shelf.token)).toEqual(closed('off'));
     await w.sql(`UPDATE rota_settings SET tablet = ${dialect === 'postgres' ? 'true' : '1'}`);
     const row = (await manifestsRepo(w.h.meta, { encrypt: (v: string) => v, decrypt: (v: string) => v } as never).listByKey('rota'))[0]!.row;
     const status = (value: string) => w.h.meta.db.updateTable('adminium_manifests').set({ status: value } as never).where('id', '=', row.id).execute();
     await status('disabled');
-    expect(await said(shelf.token)).toEqual(one);
+    expect(await said(shelf.token)).toEqual(closed('off'));
+    // …or the add-on is being updated: in a moment it is there again.
+    await status('updating');
+    expect(await said(shelf.token)).toEqual(closed('wait'));
+    expect(await said(gone.token)).toEqual(one);
     await status('installed');
     w.later(MINUTE);
     expect((await w.door('names', { device: shelf.token })).statusCode).toBe(200);

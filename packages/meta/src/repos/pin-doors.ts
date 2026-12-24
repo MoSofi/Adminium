@@ -240,6 +240,18 @@ export function pinDoorsRepo(meta: MetaDb) {
       return (await db.selectFrom(codes).select('whoKey').where('installId', '=', key.installId).where('door', '=', key.door).where('whoKey', '>', whoKey).orderBy('whoKey').limit(limit).execute()).map((row) => row.whoKey);
     },
 
+    /** Whether anybody has a PIN, or is noted, at any door: most servers have none, and are asked nothing more. */
+    async any(): Promise<boolean> {
+      return (await db.selectFrom(codes).select('whoKey').limit(1).executeTakeFirst()) !== undefined || (await db.selectFrom(notes).select('id').limit(1).executeTakeFirst()) !== undefined;
+    },
+
+    /** Whether something is kept of somebody at a door. */
+    async keeps(who: PinWho): Promise<boolean> {
+      const mine = { installId: who.installId, door: who.door, whoKey: who.whoKey };
+      const of = (table: typeof codes | typeof notes) => db.selectFrom(table).select('whoKey').where('installId', '=', mine.installId).where('door', '=', mine.door).where('whoKey', '=', mine.whoKey).limit(1).executeTakeFirst();
+      return (await of(codes)) !== undefined || (await of(notes)) !== undefined;
+    },
+
     /** Forgets somebody at a door: their PIN, and who the noted presses were. */
     async forget(who: PinWho): Promise<void> {
       await db.deleteFrom(codes).where('installId', '=', who.installId).where('door', '=', who.door).where('whoKey', '=', who.whoKey).execute();
@@ -277,7 +289,7 @@ export function pinDoorsRepo(meta: MetaDb) {
     },
 
     /** The presses that wait for somebody, in the order they were made. */
-    async open(key: PinDoorKey & { deviceIds?: readonly string[] | undefined; whoKey?: string | undefined }, limit = 1000): Promise<PinNoted[]> {
+    async open(key: PinDoorKey & { deviceIds?: readonly string[] | undefined; whoKey?: string | undefined }, limit = 5000): Promise<PinNoted[]> {
       if (key.deviceIds !== undefined && key.deviceIds.length === 0) return [];
       let query = db.selectFrom(notes).selectAll().where('installId', '=', key.installId).where('door', '=', key.door).where('settledAt', 'is', null);
       if (key.deviceIds !== undefined) query = query.where('deviceId', 'in', [...key.deviceIds]);
@@ -285,25 +297,53 @@ export function pinDoorsRepo(meta: MetaDb) {
       return (await query.orderBy('saidAt').orderBy('id').limit(limit).execute()).map(noted);
     },
 
-    /** What was held of a person at a door, judged or not and settled or not: what the next judgement begins from. */
-    async heldOf(who: PinWho): Promise<PinNoted[]> {
-      return (await db.selectFrom(notes).selectAll().where('installId', '=', who.installId).where('door', '=', who.door).where('whoKey', '=', who.whoKey).where('why', '=', 'held').orderBy('saidAt').orderBy('id').execute()).map(noted);
+    /** How many presses one tablet handed in since a moment, whatever they were. */
+    async receivedSince(deviceId: string, since: number): Promise<number> {
+      const row = await db.selectFrom(notes).select((eb) => eb.fn.countAll().as('n')).where('deviceId', '=', deviceId).where('receivedAt', '>', since).executeTakeFirst();
+      return Number(row?.n ?? 0);
     },
 
-    /** A judged press: right, wrong, or not looked at because somebody had none left. Its PIN is emptied. */
-    async judged(id: string, verdict: 'right' | 'wrong' | 'locked'): Promise<void> {
-      await db.updateTable(notes).set({ verdict, sealedPin: null }).where('id', '=', id).where('verdict', 'is', null).execute();
+    /**
+     * The held presses nobody has judged, or judged right and not written, in
+     * the order they were received; those of one sending in the order they
+     * were made. A wish for a PIN (no act, typed at the tablet) is no press.
+     */
+    async waiting(of: PinDoorKey & { deviceIds?: readonly string[] | undefined; whoKey?: string | undefined }): Promise<Pick<PinNoted, 'id' | 'deviceId'>[]> {
+      if (of.deviceIds !== undefined && of.deviceIds.length === 0) return [];
+      let query = db.selectFrom(notes).select(['id', 'deviceId']).where('installId', '=', of.installId).where('door', '=', of.door).where('settledAt', 'is', null).where('why', '=', 'held').where((eb) => eb.or([eb('act', 'is not', null), eb('late', '=', flag(true))]));
+      if (of.deviceIds !== undefined) query = query.where('deviceId', 'in', [...of.deviceIds]);
+      if (of.whoKey !== undefined) query = query.where('whoKey', '=', of.whoKey);
+      return query.orderBy('receivedAt').orderBy('saidAt').orderBy('id').execute();
     },
 
-    /** Settles a press. Whether this call was the one: two leads who press at once write one row. */
+    /** A held press was judged right: it may be written. Its PIN is emptied. Whether this call was the one. */
+    async judged(id: string): Promise<boolean> {
+      const done = await db.updateTable(notes).set({ verdict: 'right', sealedPin: null }).where('id', '=', id).where('why', '=', 'held').where('verdict', 'is', null).where('settledAt', 'is', null).executeTakeFirst();
+      return Number(done.numUpdatedRows) > 0;
+    },
+
+    /** A held press becomes one for the lead, and says why. `closedAt`: one too many of its day, so nobody is asked to look. */
+    async becomes(id: string, why: string, closedAt: number | null = null): Promise<void> {
+      await db.updateTable(notes).set({ why, verdict: null, sealedPin: null, ...(closedAt === null ? {} : { settledAt: closedAt, outcome: 'over' }) }).where('id', '=', id).where('why', '=', 'held').where('settledAt', 'is', null).execute();
+    },
+
+    /** Everything these tablets still hold becomes the lead's to look at, unjudged: in one statement, so none of it holds up another. */
+    async leaveHeld(of: PinDoorKey & ({ deviceIds: readonly string[] } | { whoKey: string })): Promise<void> {
+      if ('deviceIds' in of && of.deviceIds.length === 0) return;
+      const query = db.updateTable(notes).set({ why: 'unchecked', verdict: null, sealedPin: null }).where('installId', '=', of.installId).where('door', '=', of.door).where('why', '=', 'held').where('settledAt', 'is', null).where((eb) => eb.or([eb('act', 'is not', null), eb('late', '=', flag(true))]));
+      await ('deviceIds' in of ? query.where('deviceId', 'in', [...of.deviceIds]) : query.where('whoKey', '=', of.whoKey).where('verdict', 'is', null)).execute();
+    },
+
+    /** Settles a press. Whether this call was the one. */
     async settle(id: string, outcome: string, by: string | null, at: number): Promise<boolean> {
       const done = await db.updateTable(notes).set({ settledAt: at, settledBy: by, outcome, sealedPin: null }).where('id', '=', id).where('settledAt', 'is', null).executeTakeFirst();
       return Number(done.numUpdatedRows) > 0;
     },
 
-    /** Takes a settling back: the row could not be written after all. */
-    async unsettle(id: string): Promise<void> {
-      await db.updateTable(notes).set({ settledAt: null, settledBy: null, outcome: null }).where('id', '=', id).execute();
+    /** The row of a press is written: the press is settled, also when somebody closed it in that moment. Whether this call was the one. */
+    async written(id: string, by: string | null, at: number): Promise<boolean> {
+      const done = await db.updateTable(notes).set({ settledAt: at, settledBy: by, outcome: 'written', sealedPin: null }).where('id', '=', id).where((eb) => eb.or([eb('outcome', 'is', null), eb('outcome', '!=', 'written')])).executeTakeFirst();
+      return Number(done.numUpdatedRows) > 0;
     },
 
     /** A right PIN typed again settles the wrong try just before it. */

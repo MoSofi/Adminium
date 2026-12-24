@@ -28,7 +28,7 @@
  * The account is kept, so every entry still points at someone: suspended for
  * good, its address `erased-<id>@erased.invalid` and its name the pseudonym,
  * with every way back in gone (password, two-step secret and recovery codes,
- * sessions, links, the people door's links, preferences, notifications, roles
+ * PINs at a shared tablet, sessions, links, the people door's links, preferences, notifications, roles
  * and teams, its picture, the private calendar feeds of its rows). Nobody can
  * make it active again (`routes/users`), and the address can never be typed.
  * A row naming the account and not theirs (a cover they gave or were given,
@@ -149,7 +149,7 @@ export async function assertErasable(deps: EraseDeps, user: User, by: string, ro
 /** Their way in for `erase.ts`: their account's rows, the subject their downloads are kept under, and what the law keeps. */
 async function staffTarget(deps: EraseDeps, user: User): Promise<StaffTarget> {
   const { rows, kept } = await findPersonRowsByUser(deps.meta, deps.manager, user.id);
-  return { rows, subject: `${STAFF_SUBJECT}${user.id}`, kept };
+  return { userId: user.id, rows, subject: `${STAFF_SUBJECT}${user.id}`, kept };
 }
 
 export interface StaffPreview extends ErasePreview {

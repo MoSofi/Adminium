@@ -73,6 +73,7 @@ import { askedToForget, holdsOver, type TouchedRow } from '../../privacy/forget-
 import { blankOwnCopies, keptOn, ownCopyRows, ownCopyTables, rowsWithFiles } from '../../privacy/forget-copies.js';
 import { parcelRowsOfPerson } from '../../privacy/forget-labels.js';
 import { eraseLabelsOfRows } from '../../shipping/labels.js';
+import type { PinErasure } from '../../pin/gone.js';
 import type { StatusErasure } from '../../status/erased.js';
 import { forgetHeld, heldIndex, holderTablesOn, moveHeldToAddress, reachesGiftsOnlyBySale } from '../../privacy/held-values.js';
 import { erasedNameOf } from '../../privacy/sources.js';
@@ -491,6 +492,8 @@ export interface PublicRoutesDeps {
   special?: (Pick<HealthPublicDeps, 'installs' | 'vouched' | 'noticeReady'> & Pick<ProofPublicDeps, 'storage' | 'uploads' | 'columns' | 'log'> & { /** Takes what is kept apart about a person who deletes their details (`special/person.ts`). */ forget: (rows: readonly { connectionId: string; table: string; key: string }[]) => Promise<number> }) | undefined;
   /** The private links of status pages (`status/erased.ts`): those about a person who deletes their details end with them. */
   statusLinks?: Pick<StatusErasure, 'end'> | undefined;
+  /** Their PINs at a shared tablet (`pin/gone.ts`): gone with them. */
+  pins?: Pick<PinErasure, 'end'> | undefined;
   /** The calendar sync: rows a forgetting blanked put a name in staff calendars, and are written again without it. */
   calendars?: { onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<unknown> } | undefined;
   /** Paying from an app's own screens (`payments/public-pay.ts`). Absent = this server takes no payments from the public API. */
@@ -9306,6 +9309,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         // …and the links of their copies' rows, with any made in the moment between: a message on its way, or somebody at the desk.
         await deps.statusLinks?.end([linked, ...blankedRows]).catch((error: unknown) => {
           request.log.warn({ err: error }, 'a forgotten person\'s private links could not all be ended');
+        });
+        await deps.pins?.end([linked, ...blankedRows]).catch((error: unknown) => {
+          request.log.warn({ err: error }, 'a forgotten person\'s PINs could not all be forgotten');
         });
         // Once more, now the row is empty: for a label bought in the moment before it was.
         if (labelStore !== undefined) {

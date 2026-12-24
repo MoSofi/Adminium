@@ -391,6 +391,12 @@
   font-size: 22px;
 }
 
+.x-pin-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
 .x-pin-id {
   display: flex;
   align-items: center;
@@ -697,6 +703,10 @@
     align-items: center;
     text-align: center;
     gap: 26px;
+  }
+
+  .x-pin-ways {
+    justify-content: center;
   }
 
   .x-pin-pad {

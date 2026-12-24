@@ -13,7 +13,8 @@ export default {
     "off": "No connection.",
     "kept": "Taps are kept here.",
     "count": "{n} kept",
-    "sending": "Sending {n}"
+    "sending": "Sending {n}",
+    "wait": "One moment."
   },
   "time": {
     "label": "Closes by itself. Any touch starts it again."
@@ -27,7 +28,8 @@ export default {
     "notYou": "Not you?",
     "digit": "Digit {i} of {n}",
     "four": "Your four digits",
-    "six": "Your six digits"
+    "six": "Your six digits",
+    "start": "I have a start code"
   },
   "names": {
     "around": "Around now",
@@ -45,6 +47,7 @@ export default {
     "title": "Noted {time}.",
     "body": "Your lead will check it.",
     "later": "It is checked when the line is back.",
+    "soon": "It is checked in a moment.",
     "again": "Type my PIN again"
   },
   "acts": {
@@ -64,6 +67,7 @@ export default {
     "body": "Six digits, from your lead.",
     "old": "This start code is older than 24 hours. Ask your lead for a new one.",
     "later": "Not possible here just now.",
+    "wait": "Try again in a minute.",
     "off": "No connection.",
     "offBody": "A start code needs one. Try again when it is back."
   },
@@ -78,6 +82,12 @@ export default {
     "doneBody": "Next time: your name, then these digits.",
     "doneNumber": "Next time: your number, then these digits."
   },
+  "gone": {
+    "off": "This tablet is switched off just now.",
+    "title": "This tablet is not connected.",
+    "body": "Ask your lead.",
+    "retry": "It tries again by itself."
+  },
   "connect": {
     "title": "Connect this tablet",
     "body": "Type the six digits from your lead’s screen.",
@@ -86,10 +96,5 @@ export default {
     "wait": "Too many tries. Wait ten minutes.",
     "done": "Connected: {place}",
     "doneBody": "Everybody at this place can clock in here now."
-  },
-  "gone": {
-    "title": "This tablet is not connected.",
-    "body": "Ask your lead.",
-    "retry": "It tries again by itself."
   }
 } as const;

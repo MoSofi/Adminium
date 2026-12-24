@@ -15,16 +15,19 @@
  *   note for the lead. Nobody loses a colleague's tap by typing wrong PINs.
  * - After thirty wrong within an hour a tablet judges nothing any more: every
  *   press gets one answer and is held, until a lead says it is fine again.
- *   Then the presses are judged in the order they were made, under the same
- *   limits, and the right ones count with their own time.
  * - What a tablet kept while it had no signal comes locked with this
- *   server's key. It is judged in the order of its times, at most five wrong
- *   for each person and sending; the answer says only that it arrived.
+ *   server's key. The answer says only that it arrived.
+ * - A HELD PRESS TELLS THE TABLET NOTHING OF ITS PIN: not by an answer, not
+ *   by a time, not by what is kept of it. All are kept the same way, whoever
+ *   they name. They are judged afterwards, away from every request, in the
+ *   order they were received and against the limits every try counts against.
+ *   A right one is written with its own time, a wrong one is the lead's.
  */
 import type { PinDoubt } from '@adminium/manifest';
 import { formMarksRepo, pinDoorsRepo, usersRepo, type PinCode, type PinDevice, type PinLimits, type PinNoted, type PinWho } from '@adminium/meta';
 
-import { pinDoorFor, type LivePinDoor } from './doors.js';
+import { pinDoorNow, type LivePinDoor } from './doors.js';
+import { AppError } from '../errors.js';
 import { say } from '../status/draw.js';
 import { easyPin, PIN_SHAPE, type PinKeys, type PinTicket } from './keys.js';
 import { actOf, pinReads, type PinAct, type PinPerson, type PinShown } from './people.js';
@@ -48,8 +51,17 @@ export const PIN_CLOCK_MS = 5 * MINUTE;
 /** How long a right PIN takes back the wrong one typed just before. */
 export const PIN_AGAIN_MS = 2 * MINUTE;
 export const PIN_KEEP_MS = 14 * DAY;
-/** Wrong PINs judged for one person in one sending. */
-export const PIN_QUEUE_WRONG = 5;
+/** Presses one tablet may hand in within a day, unjudged. Over it nothing is taken: the tablet keeps them and tries again. */
+export const PIN_KEPT_A_DAY = 1_000;
+/** Notes kept of one person a day that came with no PIN to look at: a limit of their own, so wrong PINs drop none of them. */
+export const PIN_UNCHECKED_A_DAY = 50;
+/** How many days a tablet says that somebody made a new start code. */
+export const PIN_NEW_CODE_MS = 7 * DAY;
+/** Wrong pairing codes in ten minutes, from everywhere together. */
+export const PIN_PAIR_WRONG = 100;
+/** How long somebody waits for held presses to be judged; the rest goes on without them. */
+const WAIT_MS = 8_000;
+const OWN_WAIT_MS = 2_000;
 /** Every judged answer takes this long, whatever was found: how long it took tells nothing. */
 export const PIN_ANSWER_MS = 400;
 
@@ -95,6 +107,14 @@ export type PinOpened =
       newCode: { at: string; by: string | null } | null;
     };
 export type PinActed = { state: 'done'; act: string; at: string } | { state: 'noted'; at: string } | { state: 'over' };
+/** Why a tablet that is connected cannot be spoken to: in a moment again, or while the owner has the door switched off. */
+export type PinClosed = 'wait' | 'off';
+/** A tablet handed in more than is kept: it keeps the press itself. */
+export class PinDoorBusy extends AppError {
+  constructor() {
+    super(503, 'PIN_DOOR_BUSY', 'One moment.');
+  }
+}
 export type PinSetUp = { state: 'noted'; at: string } | { state: 'later' } | { state: 'old' } | { state: 'choose' } | { state: 'easy'; why: 'same' | 'run' | 'year' | 'digits' } | { state: 'set'; name: string };
 
 export function createPinDoor(deps: PinDoorDeps) {
@@ -114,7 +134,7 @@ export function createPinDoor(deps: PinDoorDeps) {
   const missSubject = (device: PinDevice): string => `pin-tablet:${device.id}`;
   const MISS = 'pin-miss';
   /** Counts a try on the tablet. `alike`: there were too many, so this one is not looked at. */
-  async function countTry(tablet: PinTablet): Promise<{ alike: true } | { alike: false; right: () => Promise<void>; wrong: () => Promise<void> }> {
+  async function countTry(tablet: Pick<PinTablet, 'device' | 'live' | 'place'>): Promise<{ alike: true } | { alike: false; right: () => Promise<void>; wrong: () => Promise<void> }> {
     const { device, live, place } = tablet;
     const at = now();
     const since = Math.max(at - HOUR, device.fineAt ?? 0);
@@ -138,14 +158,11 @@ export function createPinDoor(deps: PinDoorDeps) {
   // ─── Notes ──────────────────────────────────────────────────────────────
 
   type NoteInput = Pick<PinNoted, 'why' | 'act' | 'press'> & { saidAt?: number; pin?: string | null; doubt?: PinDoubt | null; late?: boolean };
-  /** Notes a press, at most so many of a person a day. `keep`: this one is kept over that. */
-  async function note(tablet: PinTablet, person: PinPerson | null, input: NoteInput, keep = false): Promise<void> {
-    const { device, live } = tablet;
+  const write = (tablet: PinTablet, person: PinPerson | null, input: NoteInput): Promise<PinNoted> => {
     const at = now();
-    if (!keep && (await full(tablet, person, input.why, at))) return;
-    await pins.note({
-      ...live.key,
-      deviceId: device.id,
+    return pins.note({
+      ...tablet.live.key,
+      deviceId: tablet.device.id,
       whoKey: person?.whoKey ?? null,
       rowKey: person?.rowKey ?? null,
       act: input.act,
@@ -153,14 +170,23 @@ export function createPinDoor(deps: PinDoorDeps) {
       saidAt: input.saidAt ?? at,
       receivedAt: at,
       why: input.why,
-      sealedPin: input.pin == null || person === null ? null : keys.keepPin(input.pin),
+      sealedPin: input.pin == null || !PIN_SHAPE.test(input.pin) || person === null ? null : keys.keepPin(input.pin),
       doubt: input.doubt ?? null,
       late: input.late ?? false,
     });
+  };
+  /** Notes a press for the lead, at most so many of a person a day. */
+  async function note(tablet: PinTablet, person: PinPerson | null, input: NoteInput): Promise<void> {
+    if (!(await full(tablet.live, person?.whoKey ?? null, tablet.device.id, input.why))) await write(tablet, person, input);
   }
-  const KINDS = { held: ['held'], other: ['wrong', 'locked', 'code', 'unknown', 'inactive', 'unchecked', 'refused'] } as const;
-  const full = async (tablet: PinTablet, person: PinPerson | null, why: string, at: number): Promise<boolean> =>
-    (await pins.notesSince({ ...tablet.live.key, whoKey: person?.whoKey ?? null, deviceId: tablet.device.id }, why === 'held' ? KINDS.held : KINDS.other, at - DAY)) >= PIN_NOTES_A_DAY;
+  const KINDS = { unchecked: ['unchecked'], other: ['wrong', 'locked', 'code', 'unknown', 'inactive'] } as const;
+  /** Whether there are enough notes of somebody (null: of nobody known, on one tablet) for a day. */
+  const full = async (live: LivePinDoor, whoKey: string | null, deviceId: string, why: string): Promise<boolean> =>
+    why === 'unchecked'
+      ? (await pins.notesSince({ ...live.key, whoKey, deviceId }, KINDS.unchecked, now() - DAY)) >= PIN_UNCHECKED_A_DAY
+      : (await pins.notesSince({ ...live.key, whoKey, deviceId }, KINDS.other, now() - DAY)) >= PIN_NOTES_A_DAY;
+  /** How many more presses a tablet may hand in today. */
+  const room = async (device: PinDevice): Promise<number> => PIN_KEPT_A_DAY - (await pins.receivedSince(device.id, now() - DAY));
 
   const nonce = (): string => keys.newToken().slice(0, 32);
   const iso = (at: number): string => new Date(at).toISOString();
@@ -181,87 +207,163 @@ export function createPinDoor(deps: PinDoorDeps) {
 
   /**
    * Judges one PIN of somebody listed, under the limits. The same work is
-   * done whether the person is known, locked or neither.
+   * done whether the person is known, locked or neither. `match`: whether it
+   * was their PIN, also when they had no try left. That is for what the lead
+   * finds, and never for the tablet.
    */
-  async function judge(live: LivePinDoor, person: PinPerson | null, pin: string, at: number): Promise<'right' | 'wrong' | 'locked'> {
+  async function judge(live: LivePinDoor, person: Pick<PinPerson, 'whoKey'> | null, pin: string, at: number): Promise<{ verdict: 'right' | 'wrong' | 'locked'; match: boolean }> {
     const who = person === null ? { ...live.key, whoKey: '' } : whoOf(live, person);
     if (person !== null) await pins.begin(who, at);
     const had = person !== null && (await pins.reserve(who, PIN_LIMITS, at));
-    const hash = had ? pinOf(live, await pins.code(who)) : null;
-    const right = await keys.isPin(who, pin, hash);
-    if (!had) return person === null ? 'wrong' : 'locked';
-    if (right) await pins.right(who);
+    const match = await keys.isPin(who, pin, person === null ? null : pinOf(live, await pins.code(who)));
+    if (!had) return { verdict: person === null ? 'wrong' : 'locked', match };
+    if (match) await pins.right(who);
     else await pins.wrong(who, PIN_LIMITS, at);
-    return right ? 'right' : 'wrong';
+    return { verdict: match ? 'right' : 'wrong', match };
   }
 
   // ─── Held presses ───────────────────────────────────────────────────────
 
+  const warn = (error: unknown): void => deps.logger?.warn({ err: error }, 'a held press at a PIN door could not be judged or written now');
+  /** What goes on after an answer: nobody waits for it, and nothing is said of it. */
+  const behind = new Set<Promise<void>>();
+  function after(run: () => Promise<unknown>): Promise<void> {
+    const going: Promise<void> = run().then(() => undefined, warn).finally(() => behind.delete(going));
+    behind.add(going);
+    return going;
+  }
+  /** One held press after the other at a door, whoever asked: none is judged twice. */
+  const turns = new Map<string, Promise<unknown>>();
+  function inTurn<T>(live: LivePinDoor, run: () => Promise<T>): Promise<T> {
+    const name = JSON.stringify([live.key.installId, live.key.door]);
+    const next = (turns.get(name) ?? Promise.resolve()).then(run);
+    const over = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    turns.set(name, over);
+    void over.then(() => turns.get(name) === over && turns.delete(name));
+    return next;
+  }
+
   /**
-   * Judges what was held of one person, in the order it was typed and under
-   * the limits that would have held then. Says nothing to anybody and writes
-   * no row; also run before a PIN is replaced, while the old one is known.
+   * Judges one held press by the moment it was received, under the limits
+   * every try is under. `place`: its tablet speaks, so the try counts there
+   * as well, unless a lead said since that the tablet is fine. The press when
+   * its row may be written, `stop` when the tablet judges nothing any more.
    */
-  async function judgeHeld(live: LivePinDoor, whoKey: string): Promise<void> {
-    const who = { ...live.key, whoKey };
-    const held = await pins.heldOf(who);
-    if (!held.some((one) => one.verdict === null && one.sealedPin !== null)) return;
-    const hash = pinOf(live, await pins.code(who));
-    let row = 0;
-    let lockedUntil = 0;
-    const wrongs: number[] = [];
-    for (const one of held) {
-      const at = one.receivedAt;
-      const none = at < lockedUntil || wrongs.filter((when) => when > at - PIN_LIMITS.dayMs).length >= PIN_LIMITS.dayMisses;
-      let verdict = one.verdict as 'right' | 'wrong' | 'locked' | null;
-      if (verdict === null) {
-        const pin = one.sealedPin === null ? null : keys.keptPin(one.sealedPin);
-        verdict = none ? 'locked' : pin !== null && (await keys.isPin(who, pin, hash)) ? 'right' : 'wrong';
-        await pins.judged(one.id, verdict);
-      }
-      if (verdict === 'right') row = 0;
-      if (verdict === 'wrong') {
-        wrongs.push(at);
-        row += 1;
-        if (row >= PIN_LIMITS.misses) {
-          row = 0;
-          lockedUntil = at + PIN_LIMITS.lockMs;
+  async function judgeOne(live: LivePinDoor, id: string, place: PinTablet['place'] | null): Promise<PinNoted | 'stop' | null> {
+    const one = await pins.noteById(id);
+    if (one === null || one.why !== 'held' || one.settledAt !== null) return null;
+    const device = await pins.device(one.deviceId);
+    if (device === null || device.endedAt !== null) return null;
+    if (place !== null && device.alikeAt !== null) return 'stop';
+    if (one.verdict === 'right') return one;
+    const act = actOf(live.door, one.act);
+    const pin = one.sealedPin === null ? null : keys.keptPin(one.sealedPin);
+    // No PIN to look at, or an act no tablet could offer without asking first: that is no try.
+    if (one.whoKey !== null && (pin === null || act === null || act.only !== undefined)) {
+      await pins.becomes(id, 'unchecked', (await full(live, one.whoKey, one.deviceId, 'unchecked')) ? now() : null);
+      return null;
+    }
+    const tried = place !== null && one.receivedAt > (device.fineAt ?? 0) ? await countTry({ device, live, place }) : null;
+    if (tried?.alike === true) return 'stop';
+    const { verdict, match } = await judge(live, one.whoKey === null ? null : { whoKey: one.whoKey }, pin ?? '', one.receivedAt);
+    if (verdict === 'right') {
+      await tried?.right();
+      return (await pins.judged(id)) ? { ...one, verdict: 'right', sealedPin: null } : null;
+    }
+    const why = one.whoKey === null ? 'unknown' : verdict;
+    // Beside the many a stranger may have typed, one with the right PIN stays the lead's to look at.
+    const over = !match && (await full(live, one.whoKey, one.deviceId, why));
+    await pins.becomes(id, why, over ? now() : null);
+    await tried?.wrong();
+    return null;
+  }
+
+  /** Judges one held press and writes its row when it was right. */
+  async function settleOne(live: LivePinDoor, id: string, place: PinTablet['place']): Promise<'written' | 'stop' | null> {
+    const one = await judgeOne(live, id, place);
+    if (one === null || one === 'stop') return one;
+    const out = await count(live, one, one.act!, null);
+    if (out === 'written') return 'written';
+    await pins.becomes(id, out === 'refused' ? 'refused' : 'inactive');
+    return null;
+  }
+
+  /** The runs that go on, by tablet: one after the other. */
+  const runs = new Map<string, Promise<void>>();
+  /** The tablets whose held presses were looked for since this server started. */
+  const looked = new Set<string>();
+  /** Judges and writes what a tablet that speaks still holds. */
+  function settleHeld(deviceId: string, given?: LivePinDoor): { counted: number; done: Promise<void> } {
+    const run = { counted: 0, done: Promise.resolve() };
+    const before = runs.get(deviceId) ?? Promise.resolve();
+    looked.add(deviceId);
+    run.done = after(async () => {
+      await before;
+      const device = await pins.device(deviceId);
+      if (device === null || device.endedAt !== null || device.alikeAt !== null) return;
+      const live = given ?? (await pinDoorNow(deps, device));
+      const place = live === null || typeof live === 'string' ? null : await reads.place(live, device.placeKey);
+      // Not now: the next time the tablet is heard they are looked for again.
+      if (live === null || typeof live === 'string' || place === null) return void looked.delete(deviceId);
+      let failed = 0;
+      for (const { id } of await pins.waiting({ ...live.key, deviceIds: [deviceId] })) {
+        try {
+          const out = await inTurn(live, () => settleOne(live, id, { key: device.placeKey, ...place }));
+          if (out === 'stop') return;
+          if (out === 'written') run.counted += 1;
+          failed = 0;
+        } catch (error) {
+          warn(error);
+          looked.delete(deviceId);
+          if ((failed += 1) >= 3) return;
         }
       }
+    });
+    runs.set(deviceId, run.done);
+    void run.done.then(() => runs.get(deviceId) === run.done && runs.delete(deviceId));
+    return run;
+  }
+  const atMost = async (run: Promise<unknown>, ms: number): Promise<void> => {
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([run, new Promise((resolve) => (timer = setTimeout(resolve, ms)))]);
+    clearTimeout(timer);
+  };
+
+  /** What this person made at this tablet before is written before what they press now. */
+  async function settleOwn(tablet: PinTablet, person: PinPerson): Promise<boolean> {
+    const { live, device, place } = tablet;
+    const own = device.alikeAt === null ? await pins.waiting({ ...live.key, deviceIds: [device.id], whoKey: person.whoKey }) : [];
+    const until = performance.now() + OWN_WAIT_MS;
+    for (const { id } of own) {
+      if (performance.now() > until || (await inTurn(live, () => settleOne(live, id, place))) === 'stop') break;
+    }
+    return own.length > 0;
+  }
+
+  /** Before a PIN is replaced: what was typed with the old one is judged while it is known. No row is written by it. */
+  async function judgeOld(live: LivePinDoor, whoKey: string): Promise<void> {
+    const until = performance.now() + WAIT_MS;
+    for (const { id } of await pins.waiting({ ...live.key, whoKey })) {
+      if (performance.now() > until) return pins.leaveHeld({ ...live.key, whoKey });
+      await inTurn(live, () => judgeOne(live, id, null));
     }
   }
 
-  /** Writes the row of a noted press, once: whoever settles it first. */
-  async function count(live: LivePinDoor, one: PinNoted, act: string, by: { id: string; name: string } | null): Promise<'written' | 'refused' | 'gone'> {
+  /** Writes the row of a noted press: first the row, whose key makes it one, then the note is settled. A stop between the two loses nothing. */
+  async function count(live: LivePinDoor, given: PinNoted, act: string, by: { id: string; name: string } | null): Promise<'written' | 'refused' | 'gone'> {
+    const one = await pins.noteById(given.id);
+    if (one === null || one.settledAt !== null) return 'gone';
     const row = one.rowKey === null ? null : await reads.rowBy(live, live.door.people.table, one.rowKey);
     const device = await pins.device(one.deviceId);
     if (row === null || device === null || one.whoKey === null) return 'gone';
     const place = await reads.place(live, String(row[live.door.people.place]));
-    if (!(await pins.settle(one.id, 'written', by?.id ?? null, now()))) return 'gone';
     const code = await pins.code({ ...live.key, whoKey: one.whoKey });
-    try {
-      const out = await presses.write(live, { row, act, saidAt: one.saidAt, zone: place?.zone ?? 'UTC', device, round: code?.round ?? 0, doubt: one.doubt as PinDoubt | null, late: one.late, press: one.press, by });
-      if (out === 'refused') await pins.unsettle(one.id);
-      return out;
-    } catch (error) {
-      await pins.unsettle(one.id);
-      throw error;
-    }
-  }
-
-  /** Judges and counts everything held on a door's tablets that speak again. How many counted by themselves. */
-  async function countHeld(live: LivePinDoor, devices: readonly PinDevice[]): Promise<number> {
-    const ids = devices.filter((device) => device.alikeAt === null).map((device) => device.id);
-    const held = (await pins.open({ ...live.key, deviceIds: ids })).filter((one) => one.why === 'held' && one.whoKey !== null);
-    for (const whoKey of new Set(held.map((one) => one.whoKey!))) await judgeHeld(live, whoKey);
-    let counted = 0;
-    for (const one of held) {
-      const judged = await pins.noteById(one.id);
-      // A start code typed meanwhile is a wish for a PIN, no press: nothing to count.
-      if (judged === null || judged.verdict !== 'right' || judged.settledAt !== null || judged.act === null) continue;
-      if ((await count(live, judged, judged.act, null)) === 'written') counted += 1;
-    }
-    return counted;
+    const out = await presses.write(live, { row, act, saidAt: one.saidAt, zone: place?.zone ?? 'UTC', device, round: code?.round ?? 0, doubt: one.doubt as PinDoubt | null, late: one.late, press: one.press, by });
+    if (out === 'refused') return out;
+    return (await pins.written(one.id, by?.id ?? null, now())) ? 'written' : 'gone';
   }
 
   // ─── What a tablet may ask ──────────────────────────────────────────────
@@ -278,14 +380,15 @@ export function createPinDoor(deps: PinDoorDeps) {
     reads,
     pins,
 
-    /** The tablet a token belongs to; null for every other: never paired, ended, its door off or its place gone. */
-    async tablet(token: string, language?: string | null): Promise<PinTablet | null> {
+    /** The tablet a token belongs to; null for every other: never paired, or ended. One that is connected and has no door now is told why. */
+    async tablet(token: string, language?: string | null): Promise<PinTablet | PinClosed | null> {
       const device = /^[A-Za-z0-9_-]{43}$/.test(token) ? await pins.deviceByToken(keys.tokenHash(token)) : null;
       if (device === null || device.endedAt !== null) return null;
       const drawn = device.language ?? language ?? 'en-US';
-      const live = await pinDoorFor(deps, device, drawn);
-      const place = live === null ? null : await reads.place(live, device.placeKey);
-      return live === null || place === null ? null : { device, live, place: { key: device.placeKey, ...place }, language: drawn };
+      const live = await pinDoorNow(deps, device, drawn);
+      if (live === null || typeof live === 'string') return live;
+      const place = await reads.place(live, device.placeKey);
+      return place === null ? 'off' : { device, live, place: { key: device.placeKey, ...place }, language: drawn };
     },
 
     /** The id of the tablet a token belongs to, for what is counted by tablet. */
@@ -293,11 +396,21 @@ export function createPinDoor(deps: PinDoorDeps) {
       return /^[A-Za-z0-9_-]{43}$/.test(token) ? ((await pins.deviceByToken(keys.tokenHash(token)))?.id ?? null) : null;
     },
 
-    async pair(code: string, language: string | undefined): Promise<{ token: string } | { state: 'old' | 'wrong' }> {
+    /** Six digits are few: guesses from everywhere are counted as one, each before it is tried. */
+    async pair(code: string, language: string | undefined): Promise<{ token: string } | { state: 'old' | 'wrong' | 'wait' }> {
+      const about = { subject: 'pin-pair:all', purpose: 'pin-pair' };
+      const mark = await marks.mark(about, now());
+      if ((await marks.sentSince(about.subject, now() - PIN_PAIR_MS, about.purpose)) > PIN_PAIR_WRONG) {
+        await marks.unmark([mark]);
+        return { state: 'wait' };
+      }
       const hash = keys.codeHash(pairAbout, code);
       const token = keys.newToken();
       const device = await pins.pair(hash, keys.tokenHash(token), now(), language);
-      if (device !== null) return { token };
+      if (device !== null) {
+        await marks.unmark([mark]);
+        return { token };
+      }
       return { state: (await pins.pairingRanOut(hash, now())) ? 'old' : 'wrong' };
     },
 
@@ -306,6 +419,8 @@ export function createPinDoor(deps: PinDoorDeps) {
       const { live, place, device, language } = tablet;
       const at = now();
       if (kept === 0) await pins.seen(device.id, at);
+      // What a stop of this server left unjudged.
+      if (device.alikeAt === null && !looked.has(device.id)) settleHeld(device.id);
       const { names, digits } = live.settings;
       const people = names ? await reads.people(live, place.key) : [];
       const near = await reads.near(live, people.map((one) => one.row[live.table(live.door.people.table).primaryKey[0]!]), at);
@@ -346,10 +461,12 @@ export function createPinDoor(deps: PinDoorDeps) {
         }
         const tried = await countTry(tablet);
         if (tried.alike) return alike();
-        const verdict = await judge(live, person, pin, at);
+        const { verdict, match } = await judge(live, person, pin, at);
         if (verdict !== 'right' || person === null) {
-          const lost = person !== null && verdict === 'locked' && (await full(tablet, person, 'locked', at)) ? await keys.isPin(whoOf(live, person), pin, pinOf(live, await pins.code(whoOf(live, person)))) : false;
-          await note(tablet, person, { why: person === null ? 'unknown' : verdict, act: null, press: nonce() }, lost);
+          const about: NoteInput = { why: person === null ? 'unknown' : verdict, act: null, press: nonce(), saidAt: at };
+          if (!(await full(live, person?.whoKey ?? null, device.id, about.why))) await write(tablet, person, about);
+          // Beside the many a stranger may have typed one with the right PIN is kept: written after the answer, so its time says nothing.
+          else if (match) void after(() => write(tablet, person, about));
           await tried.wrong();
           return { state: 'noted', at: iso(at) };
         }
@@ -357,9 +474,9 @@ export function createPinDoor(deps: PinDoorDeps) {
         const who = whoOf(live, person);
         await pins.settleRepeated(who, device.id, at - PIN_AGAIN_MS, at);
         const code = (await pins.code(who))!;
-        // The first start code is one they asked for; a later one somebody else may have made.
-        const isNew = code.round > 1 && code.resetAt !== null && code.toldAt === null;
-        const newCode = isNew && (await pins.told(who, code.round, at)) ? { at: iso(code.resetAt!), by: code.resetBy === null ? null : ((await usersRepo(meta).findById(code.resetBy))?.name ?? null) } : null;
+        // The first start code is one they asked for; a later one somebody else may have made, and used. So it is said for days, not to the first who types it.
+        const isNew = code.round > 1 && code.resetAt !== null && code.toldAt === null && code.resetAt > at - PIN_NEW_CODE_MS;
+        const newCode = isNew ? { at: iso(code.resetAt!), by: code.resetBy === null ? null : ((await usersRepo(meta).findById(code.resetBy))?.name ?? null) } : null;
         return {
           state: 'open',
           ticket: keys.ticket({ device: device.id, row: person.rowKey, typed: null, nonce: nonce(), until: at + PIN_TICKET_MS }),
@@ -377,7 +494,7 @@ export function createPinDoor(deps: PinDoorDeps) {
         const { live, device, place, language } = tablet;
         const at = now();
         const ticket = readTicket(tablet, input.ticket);
-        if (ticket === null || actOf(live.door, input.act) === null) return { state: 'over' };
+        if (ticket === null || ticket.until <= at || actOf(live.door, input.act) === null) return { state: 'over' };
         const said = Date.parse(input.saidAt);
         // A tablet's clock that is off is not believed: the time here counts, and the row says so.
         const off = Number.isNaN(said) || Math.abs(said - at) > PIN_CLOCK_MS;
@@ -386,29 +503,30 @@ export function createPinDoor(deps: PinDoorDeps) {
 
         if (ticket.typed !== null) {
           const { typed } = ticket;
-          // A ticket that was used says "noted" whatever became of it: whether a press was kept tells of its PIN.
           return once(ticket, at, { state: 'noted', at: iso(saidAt) }, async () => {
             const person = await personOf(tablet, typed.person);
-            // Beside the many a stranger may have typed, one with the right PIN is always kept.
-            const right = await keys.isPin(person === null ? { ...live.key, whoKey: '' } : whoOf(live, person), typed.pin, person === null ? null : pinOf(live, await pins.code(whoOf(live, person))));
-            await note(tablet, person, { why: person === null ? 'unknown' : 'held', act: input.act, press: input.key, saidAt, pin: typed.pin, doubt }, right);
+            if ((await room(device)) <= 0) throw new PinDoorBusy();
+            await write(tablet, person, { why: 'held', act: input.act, press: input.key, saidAt, pin: typed.pin, doubt });
             return { state: 'noted', at: iso(saidAt) };
           });
         }
 
-        const person = ticket.row === null ? null : await reads.person(live, place.key, ticket.row, 'row');
+        const listed = ticket.row === null ? null : await reads.person(live, place.key, ticket.row, 'row');
+        const person = listed !== null && (await settleOwn(tablet, listed)) ? await reads.person(live, place.key, listed.rowKey, 'row') : listed;
         if (person === null) return { state: 'over' };
         const done = (when: number): PinActed => ({ state: 'done', act: input.act, at: iso(when) });
         const before = await presses.madeByAny(live, device.id, input.key);
         if (before !== null) return String(before[live.door.writes.row]) === person.rowKey ? done(saidAt) : { state: 'over' };
-        if ((await pins.noteByPress(device.id, input.key)) !== null) return { state: 'noted', at: iso(saidAt) };
+        // Of a press that is somebody else's nothing is said.
+        const noted = await pins.noteByPress(device.id, input.key);
+        if (noted !== null) return noted.whoKey === person.whoKey ? { state: 'noted', at: iso(saidAt) } : { state: 'over' };
         if (!reads.acts(live, person, at, language).some((one) => one.id === input.act)) return { state: 'over' };
         return once(ticket, at, { state: 'over' }, async () => {
           const code = await pins.code(whoOf(live, person));
           const out = await presses.write(live, { row: person.row, act: input.act, saidAt, zone: place.zone, device, round: code?.round ?? 0, doubt, late: false, press: input.key, by: null });
           if (out === 'written') return done(saidAt);
           // A rule of the add-on's own did not take it: the lead looks at it.
-          await note(tablet, person, { why: 'refused', act: input.act, press: input.key, saidAt, doubt }, true);
+          await write(tablet, person, { why: 'refused', act: input.act, press: input.key, saidAt, doubt });
           return { state: 'noted', at: iso(saidAt) };
         });
       }),
@@ -420,7 +538,8 @@ export function createPinDoor(deps: PinDoorDeps) {
         const at = now();
         const person = await personOf(tablet, typed);
         const later = async (): Promise<PinSetUp> => {
-          await note(tablet, person, { why: person === null ? 'unknown' : 'held', act: null, press: nonce() });
+          if (person === null) await note(tablet, null, { why: 'unknown', act: null, press: nonce() });
+          else if ((await room(device)) > 0) await write(tablet, person, { why: 'held', act: null, press: nonce() });
           return { state: 'later' };
         };
         if (device.alikeAt !== null) return later();
@@ -451,61 +570,35 @@ export function createPinDoor(deps: PinDoorDeps) {
         return set ? { state: 'set', name: person.name } : { state: 'old' };
       }),
 
-    /** What a tablet kept while it had no signal. Answers which presses arrived, and nothing of what became of them. */
-    async queue(tablet: PinTablet, items: readonly QueuedPress[], more: boolean): Promise<{ taken: string[] }> {
-      const { live, device, place } = tablet;
-      const at = now();
-      const wrongs = new Map<string, number>();
-      const taken: string[] = [];
-      let silent = device.alikeAt !== null;
-      for (const item of [...items].sort((a, b) => Date.parse(a.saidAt) - Date.parse(b.saidAt))) {
-        taken.push(item.key);
-        if ((await pins.noteByPress(device.id, item.key)) !== null || (await presses.madeByAny(live, device.id, item.key)) !== null) continue;
-        const said = Date.parse(item.saidAt);
-        const ahead = Number.isNaN(said) || said > at + PIN_CLOCK_MS;
-        const doubt: PinDoubt | null = ahead ? 'ahead' : device.lastSeenAt !== null && said < device.lastSeenAt - MINUTE ? 'before-seen' : null;
-        const saidAt = Number.isNaN(said) ? at : said;
-        const act = actOf(live.door, item.act);
-        const person = await reads.person(live, place.key, item.person, item.by);
-        const pin = item.sealed === null ? null : keys.unlock(item.sealed, { person: item.person, act: item.act, key: item.key, saidAt: item.saidAt });
-        const about = { act: act === null ? null : act.id, press: item.key, saidAt, doubt, late: true };
-        if (person === null) {
-          await note(tablet, null, { ...about, why: 'unknown' });
-          continue;
+    /**
+     * What a tablet kept while it had no signal. Each is noted the same way,
+     * whomever it names and whatever its PIN is; the answer says which
+     * arrived. Judging them begins once they are noted, and is no part of it.
+     */
+    queue: (tablet: PinTablet, items: readonly QueuedPress[], more: boolean): Promise<{ taken: string[] }> =>
+      evenly(async () => {
+        const { live, device, place } = tablet;
+        const at = now();
+        const taken: string[] = [];
+        let left = await room(device);
+        for (const item of [...items].sort((a, b) => Date.parse(a.saidAt) - Date.parse(b.saidAt))) {
+          const said = Date.parse(item.saidAt);
+          const ahead = Number.isNaN(said) || said > at + PIN_CLOCK_MS;
+          const doubt: PinDoubt | null = ahead ? 'ahead' : device.lastSeenAt !== null && said < device.lastSeenAt - MINUTE ? 'before-seen' : null;
+          const person = await reads.person(live, place.key, item.person, item.by);
+          const pin = item.sealed === null ? null : keys.unlock(item.sealed, { person: item.person, act: item.act, key: item.key, saidAt: item.saidAt });
+          const [noted, made] = [await pins.noteByPress(device.id, item.key), await presses.madeByAny(live, device.id, item.key)];
+          if (noted === null && made === null) {
+            if (left <= 0) continue;
+            left -= 1;
+            await write(tablet, person, { why: 'held', act: actOf(live.door, item.act)?.id ?? null, press: item.key, saidAt: Number.isNaN(said) ? at : said, pin, doubt, late: true });
+          }
+          taken.push(item.key);
         }
-        const right = async () => keys.isPin(whoOf(live, person), pin ?? '', pin === null ? null : pinOf(live, await pins.code(whoOf(live, person))));
-        if (silent) {
-          await note(tablet, person, { ...about, why: pin === null ? 'unchecked' : 'held', pin }, await right());
-          continue;
-        }
-        // An act for now only is none a tablet without a signal could offer.
-        const wrong = wrongs.get(person.whoKey) ?? 0;
-        if (pin === null || !PIN_SHAPE.test(pin) || act === null || act.only !== undefined || wrong >= PIN_QUEUE_WRONG || !(await fewWrong(live, person, at))) {
-          // Not said to be right or wrong; but beside the many a stranger may have typed, one with the right PIN is kept.
-          await note(tablet, person, { ...about, why: 'unchecked' }, await right());
-          continue;
-        }
-        const tried = await countTry(tablet);
-        if (tried.alike) {
-          silent = true;
-          await note(tablet, person, { ...about, why: 'held', pin }, await right());
-          continue;
-        }
-        if (!(await right())) {
-          wrongs.set(person.whoKey, wrong + 1);
-          await marks.mark({ subject: queueSubject(live, person), purpose: 'pin-queue' }, at);
-          await note(tablet, person, { ...about, why: 'wrong' });
-          await tried.wrong();
-          continue;
-        }
-        await tried.right();
-        const code = await pins.code(whoOf(live, person));
-        const out = await presses.write(live, { row: person.row, act: act.id, saidAt, zone: place.zone, device, round: code?.round ?? 0, doubt, late: true, press: item.key, by: null });
-        if (out === 'refused') await note(tablet, person, { ...about, why: 'refused' }, true);
-      }
-      if (!more) await pins.seen(device.id, at);
-      return { taken };
-    },
+        if (!more && taken.length === items.length) await pins.seen(device.id, at);
+        if (device.alikeAt === null) settleHeld(device.id);
+        return { taken };
+      }),
 
     // ─── For staff ────────────────────────────────────────────────────────
 
@@ -518,19 +611,40 @@ export function createPinDoor(deps: PinDoorDeps) {
       }
     },
 
-    /** "It is fine again": the tablet says whether a PIN is right, and what it held is judged. */
+    /** "It is fine again": the tablet says whether a PIN is right, and what it held is judged. How many counted by themselves so far. */
     async fine(live: LivePinDoor, device: PinDevice): Promise<{ counted: number }> {
       await pins.endAlike(device.id, now());
-      const fresh = await pins.device(device.id);
-      return { counted: fresh === null ? 0 : await countHeld(live, [fresh]) };
+      const run = settleHeld(device.id, live);
+      await atMost(run.done, WAIT_MS);
+      return { counted: run.counted };
     },
-    countHeld,
+
+    /** Ends a tablet: first it opens nothing any more. What it held is the lead's to look at, unjudged, so nothing of it is waited for. */
+    async end(live: LivePinDoor, device: PinDevice): Promise<boolean> {
+      const ended = await pins.endDevice(device.id, now());
+      await pins.leaveHeld({ ...live.key, deviceIds: [device.id] });
+      return ended;
+    },
+
+    /** Before a lead reads what is noted: what these tablets handed in is judged, as far as it can be now. */
+    async settled(live: LivePinDoor, devices: readonly PinDevice[]): Promise<void> {
+      // One handed in while its tablet was being ended.
+      await pins.leaveHeld({ ...live.key, deviceIds: devices.filter((device) => device.endedAt !== null).map((device) => device.id) });
+      const speaking = new Set(devices.filter((device) => device.endedAt === null && device.alikeAt === null).map((device) => device.id));
+      const waiting = new Set((await pins.waiting({ ...live.key, deviceIds: [...speaking] })).map((one) => one.deviceId));
+      await atMost(Promise.all([...waiting].map((id) => settleHeld(id, live).done)), WAIT_MS);
+    },
+
+    /** Once everything that goes on after an answer is over. */
+    async idle(): Promise<void> {
+      while (behind.size > 0) await Promise.all(behind);
+    },
 
     /** A new start code for a person: the old PIN is dead from now on. */
     async reset(live: LivePinDoor, person: PinPerson, by: { id: string; name: string }): Promise<{ code: string; until: number; told: boolean }> {
       const who = whoOf(live, person);
       // What was typed with the old PIN is judged while it is known.
-      await judgeHeld(live, person.whoKey);
+      await judgeOld(live, person.whoKey);
       const { code, hash } = keys.newCode(codeAbout(who));
       const at = now();
       await pins.reset(who, { hash, until: at + PIN_CODE_MS, by: by.id }, at);
@@ -545,7 +659,7 @@ export function createPinDoor(deps: PinDoorDeps) {
       const at = now();
       const easy = why(live, pin, at, zone);
       if (easy !== null) return easy;
-      await judgeHeld(live, person.whoKey);
+      await judgeOld(live, person.whoKey);
       await pins.setOwn(whoOf(live, person), { hash: await keys.hashPin(whoOf(live, person), pin), digits: pin.length }, at);
       return null;
     },
@@ -559,14 +673,6 @@ export function createPinDoor(deps: PinDoorDeps) {
     return !PIN_SHAPE.test(pin) || pin.length !== live.settings.digits ? 'digits' : easyPin(pin, Number(dayAt(at, zone).slice(0, 4)));
   }
 
-  function queueSubject(live: LivePinDoor, person: PinPerson): string {
-    return `pin-queue:${keys.tokenHash(JSON.stringify([live.key.installId, live.key.door, person.whoKey]))}`;
-  }
-  /** Fewer than a day's wrong PINs came for somebody from tablets without a signal. */
-  async function fewWrong(live: LivePinDoor, person: PinPerson, at: number): Promise<boolean> {
-    return (await marks.sentSince(queueSubject(live, person), at - DAY, 'pin-queue')) < PIN_LIMITS.dayMisses;
-  }
-
   /** Uses a ticket: once, and in its time. What fails on the way gives it back, for the same press sent again. */
   async function once(ticket: PinTicket, at: number, used: PinActed, run: () => Promise<PinActed>): Promise<PinActed> {
     const subject = `pin-ticket:${ticket.nonce}`;
@@ -574,10 +680,6 @@ export function createPinDoor(deps: PinDoorDeps) {
     if ((await marks.sentSince(subject, at - HOUR, 'pin-ticket')) > 1) {
       await marks.unmark([id]);
       return used;
-    }
-    if (ticket.until <= at) {
-      await marks.unmark([id]);
-      return { state: 'over' };
     }
     try {
       return await run();

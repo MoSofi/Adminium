@@ -76,7 +76,7 @@ const codeOut = z.object({
   lastCode: z.object({ round: z.number(), at: z.string(), by: z.string().nullable() }).nullable(),
 });
 const codesReply = z.object({ data: z.array(codeOut) });
-const resetReply = z.object({ data: z.object({ code: z.string(), until: z.string(), /** Whether a mail told them; without, the tablet does after their next right PIN. */ told: z.boolean() }) });
+const resetReply = z.object({ data: z.object({ code: z.string(), until: z.string(), /** Whether a mail told them; without, the tablet does for some days, after each right PIN. */ told: z.boolean() }) });
 const mineReply = z.object({ data: z.object({ state: z.enum(['none', 'set']), digits: z.number() }) });
 const mineBody = doorQuery.extend({ pin: z.string().max(6) }).strict();
 const notedOut = z.object({
@@ -197,9 +197,7 @@ export function pinStaffRoutes(deps: PinStaffDeps): FastifyPluginAsyncZod {
 
     app.delete('/pin-devices/:id', { ...changes, schema: { params: idParams, response: { 200: endedReply } } }, async (request) => {
       const { live, device } = await deviceFor(request, request.params.id);
-      // What it held is judged first: a press is somebody's hours, whatever becomes of the tablet.
-      await door.fine(live, device);
-      const ended = await pins.endDevice(device.id, door.now());
+      const ended = await door.end(live, device);
       await log(request, 'pin-tablet.end', live, { tablet: device.id, label: device.label, place: device.placeKey });
       return { data: { ended } };
     });
@@ -292,8 +290,7 @@ export function pinStaffRoutes(deps: PinStaffDeps): FastifyPluginAsyncZod {
       const { place } = request.query;
       if (place !== undefined && !holds(place)) throw missing();
       const devices = new Map((await pins.devicesOfAll(live.key)).filter((device) => (place === undefined ? holds(device.placeKey) : device.placeKey === place)).map((device) => [device.id, device]));
-      // What a tablet held and nobody judged, because the server stopped on the way, is judged now.
-      await door.countHeld(live, [...devices.values()]);
+      await door.settled(live, [...devices.values()]);
       const names = new Map<string, string>();
       const out: z.infer<typeof notedOut>[] = [];
       for (const one of await pins.open({ ...live.key, deviceIds: [...devices.keys()] })) {
@@ -331,8 +328,7 @@ export function pinStaffRoutes(deps: PinStaffDeps): FastifyPluginAsyncZod {
   };
 }
 
-/** What the lead reads of a press: what became of a held one once it was judged. */
+/** What the lead reads of a press: one that is held of somebody nobody knows says so. */
 function whyOf(one: PinNoted): z.infer<typeof notedOut>['why'] {
-  if (one.why === 'held' && one.verdict !== null && one.verdict !== 'right') return one.verdict as 'wrong' | 'locked';
-  return one.why as z.infer<typeof notedOut>['why'];
+  return (one.why === 'held' && one.whoKey === null ? 'unknown' : one.why) as z.infer<typeof notedOut>['why'];
 }

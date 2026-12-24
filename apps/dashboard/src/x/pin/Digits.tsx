@@ -16,6 +16,7 @@ export function DigitEntry({
   busy,
   onAll,
   onBack,
+  children,
 }: {
   /** Whose digits: their name, or their number where the names are switched off. */
   who: string | null;
@@ -29,6 +30,8 @@ export function DigitEntry({
   busy: boolean;
   onAll: (typed: string) => void;
   onBack?: (() => void) | undefined;
+  /** Another way on, beside the way back. */
+  children?: ReactNode;
 }): ReactNode {
   const [typed, setTyped] = useState('');
   // Two quick touches come before the page is drawn again: what is typed is kept beside it.
@@ -79,7 +82,12 @@ export function DigitEntry({
           </p>
         )}
         <Boxes typed={typed} length={length} open={open} />
-        {onBack === undefined ? null : <NotYou onClick={onBack} />}
+        {onBack === undefined ? null : (
+          <div className="x-pin-ways">
+            <NotYou onClick={onBack} />
+            {children}
+          </div>
+        )}
       </div>
       <Pad
         busy={busy}

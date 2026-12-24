@@ -5,7 +5,7 @@
  * code. Neither says a PIN, a code or a time somebody worked.
  */
 import type { MetaDb } from '@adminium/meta';
-import { usersRepo } from '@adminium/meta';
+import { isNoMailbox, usersRepo } from '@adminium/meta';
 
 import { enqueueEmail, isEmailConfigured, NOTIFICATION_EMAIL_TEMPLATE_KEY, NOTIFICATION_FALLBACK_TEMPLATE, type EmailLogger } from '../email/send.js';
 import { holdersOf } from '../forms/mail.js';
@@ -71,7 +71,8 @@ export function pinTells(deps: PinTellDeps) {
         const body = i18n.t('email:pin.codeBody', { by, defaultValue: '{by} made you a new start code for the tablet at work. Your old PIN no longer works. If you did not ask for it, speak to {by}.' });
         if (user !== null && user.status === 'active') {
           await notify(meta, { userId: user.id, kind: PIN_CODE_NOTICE, title, body, actionUrl: null }, { ...opts(at), urgent: true, channels: { inApp: true, email: true } });
-          return mails;
+          // Somebody who signs in with a name has a bell and no mailbox.
+          return mails && !isNoMailbox(user.email);
         }
         const to = people.email === undefined ? null : person.row[people.email];
         if (typeof to !== 'string' || !to.includes('@') || !mails) return false;

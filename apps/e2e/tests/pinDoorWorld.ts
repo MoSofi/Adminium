@@ -45,6 +45,8 @@ export interface PinDoorWorld {
   noted(): Promise<Doc[]>;
   taps(): Doc[];
   sql(statement: string, ...args: unknown[]): void;
+  /** What the add-on is doing just now, as its update writes it. */
+  addOnIs(status: 'installed' | 'updating'): Promise<void>;
   /** A tablet somebody guessed on: wrong PINs of nobody, straight at the door. */
   guess(token: string, times: number): Promise<void>;
   close(): Promise<void>;
@@ -135,6 +137,9 @@ export async function startPinDoorWorld(): Promise<PinDoorWorld> {
       return (await staff('GET', 'pin-noted?addOn=rota&door=clock'))['data'] as Doc[];
     },
     taps: () => db.prepare('SELECT * FROM rota_taps ORDER BY id').all() as Doc[],
+    async addOnIs(status) {
+      await meta.db.updateTable('adminium_manifests').set({ status }).where('manifestKey', '=', 'rota').execute();
+    },
     async guess(token, times) {
       await Promise.all(Array.from({ length: times }, (_, i) => composed.app.inject({ method: 'POST', url: '/x/pin/api/open', headers: { host: `127.0.0.1:${String(PORT)}`, origin: SERVER }, payload: { device: token, person: `nobody-${String(i)}`, pin: '0000' } })));
     },
