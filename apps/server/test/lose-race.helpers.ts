@@ -2,11 +2,12 @@
 /**
  * The engine giving a write up in a lock race, on demand: the next statement
  * that matches a pattern fails as each driver fails one (Postgres 40P01,
- * MySQL 1213, SQLite SQLITE_BUSY), once. For the tests of how each door tells
+ * MySQL 1213, SQLite SQLITE_BUSY_SNAPSHOT), once. For the tests of how each door tells
  * a lost race: a moment's wait, never a refusal. `time`: the statement was cut
  * off for running too long instead (Postgres 57014, MySQL 3024; SQLite has no
  * such limit). `afterMs`: the statement fails only then, as one that waited. `always`: every
- * time, until it is put back.
+ * time, until it is put back. `wait`: it waited for another writer's lock until
+ * the wait ran out (Postgres 55P03, MySQL 1205, SQLite SQLITE_BUSY).
  */
 import { createRequire } from 'node:module';
 
@@ -22,17 +23,19 @@ const mysqlBase = Object.getPrototypeOf(mysql.Connection.prototype) as { query: 
 const mysqlQuery = mysqlBase.query;
 
 /** The engine giving this write up in a lock race, once (or `always`), at the statement that matches `pattern`. */
-export function loseRaceAt(dialect: string, pattern: RegExp, how: 'race' | 'time' = 'race', afterMs = 0, always = false): () => void {
-  const pgError = how === 'race' ? Object.assign(new Error('deadlock detected'), { code: '40P01' }) : Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
+export function loseRaceAt(dialect: string, pattern: RegExp, how: 'race' | 'wait' | 'time' = 'race', afterMs = 0, always = false): () => void {
+  const pgError = how === 'wait' ? Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' }) : how === 'race' ? Object.assign(new Error('deadlock detected'), { code: '40P01' }) : Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
   const mysqlError =
-    how === 'race'
-      ? Object.assign(new Error('Deadlock found when trying to get lock'), { code: 'ER_LOCK_DEADLOCK', errno: 1213 })
-      : Object.assign(new Error('Query execution was interrupted, maximum statement execution time exceeded'), { code: 'ER_QUERY_TIMEOUT', errno: 3024 });
+    how === 'wait'
+      ? Object.assign(new Error('Lock wait timeout exceeded'), { code: 'ER_LOCK_WAIT_TIMEOUT', errno: 1205 })
+      : how === 'race'
+        ? Object.assign(new Error('Deadlock found when trying to get lock'), { code: 'ER_LOCK_DEADLOCK', errno: 1213 })
+        : Object.assign(new Error('Query execution was interrupted, maximum statement execution time exceeded'), { code: 'ER_QUERY_TIMEOUT', errno: 3024 });
   let fired = false;
   const hit = (sql: unknown) => (always || !fired) && typeof sql === 'string' && pattern.test(sql) && (fired = true);
   if (dialect === 'sqlite') {
     const spy = vi.spyOn(BetterSqlite3.prototype, 'prepare').mockImplementation(function (this: BetterSqlite3.Database, source: string) {
-      if (hit(source)) throw Object.assign(new Error('database is locked'), { code: 'SQLITE_BUSY' });
+      if (hit(source)) throw Object.assign(new Error('database is locked'), { code: how === 'wait' ? 'SQLITE_BUSY' : 'SQLITE_BUSY_SNAPSHOT' });
       return prepare.call(this, source);
     } as never);
     return () => spy.mockRestore();

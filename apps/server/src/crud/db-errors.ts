@@ -285,6 +285,18 @@ export function isWriteConflict(error: unknown): boolean {
 }
 
 /**
+ * A lost race that was waited for: another writer kept its lock as long as
+ * this session waits for one (Postgres `55P03`, MySQL 1205, SQLite's own busy
+ * wait). Unlike a deadlock, which the database ends at once, every further
+ * try may wait as long again.
+ */
+export function isLockWaitOver(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { code, errno } = error as DriverError;
+  return code === '55P03' || code === 'ER_LOCK_WAIT_TIMEOUT' || errno === 1205 || code === 'SQLITE_BUSY' || code === 'SQLITE_BUSY_TIMEOUT';
+}
+
+/**
  * Whether the database cut a statement off for running too long: Postgres
  * `57014` (the data session's statement budget), MySQL `3024` (a limit an
  * operator set on the server), MariaDB `1969` (its own, which covers writes).
@@ -309,21 +321,25 @@ export function isStatementCutOff(error: unknown): boolean {
  * it fails and that lands the same result however often it runs (an app
  * update's derived-columns fill), never for a person's write, whose hooks
  * and effects would run twice. `tries` counts every run, the first included;
- * each wait is a little longer than the last. Anything but a lost race, and
+ * each wait is a little longer than the last. `waits`: the most of them that may
+ * end after waiting for somebody's lock ({@link isLockWaitOver}). `stop`: an
+ * error not to try again after, whatever it is. Anything but a lost race, and
  * the last lost race, is thrown as it came.
  */
 export async function retryLockRace<T>(
   run: () => Promise<T>,
-  options: { tries?: number; pauseMs?: number; onRetry?: (attempt: number, error: unknown) => void; sleep?: (ms: number) => Promise<void> } = {},
+  options: { tries?: number; waits?: number; stop?: (error: unknown) => boolean; pauseMs?: number; onRetry?: (attempt: number, error: unknown) => void; sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<T> {
   const tries = Math.max(1, options.tries ?? 3);
   const pause = options.pauseMs ?? 100;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  let waited = 0;
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await run();
     } catch (error) {
-      if (attempt >= tries || !isWriteConflict(error)) throw error;
+      if (isLockWaitOver(error)) waited += 1;
+      if (attempt >= tries || waited >= (options.waits ?? tries) || !isWriteConflict(error) || options.stop?.(error) === true) throw error;
       options.onRetry?.(attempt, error);
       // A little longer each time, and never in step with the writer it lost to.
       await sleep(pause * attempt + Math.floor(Math.random() * pause));

@@ -47,7 +47,7 @@ const shop = (): Record<string, unknown> => ({
   frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
 });
 
-const WHO = { ben: 1, marta: 2, nora: 3, omar: 4 } as const;
+const WHO = { ben: 1, marta: 2, nora: 3, omar: 4, vera: 5 } as const;
 type Who = keyof typeof WHO;
 const addressOf = (who: Who) => `${who}@example.com`;
 
@@ -132,6 +132,22 @@ for (const [dialect, reachable] of LEGS) {
       await erased('nora');
     }, 60_000);
 
+    it('gives up after a second wait for a lock somebody keeps', async () => {
+      let tries = 0;
+      const always = { test: (text: string) => /^\s*update\s+\S*shop_notes\b/i.test(text) && (tries += 1) > 0 } as unknown as RegExp;
+      const restore = loseRaceAt(dialect, always, 'wait', 0, true);
+      let refused;
+      try {
+        refused = await erase('vera');
+      } finally {
+        restore();
+      }
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(tries).toBe(2);
+      expect((await erase('vera')).statusCode).toBe(200);
+      await erased('vera');
+    }, 60_000);
+
     it.skipIf(dialect === 'sqlite')('wins a real race with somebody saving her note', async () => {
       const { db } = (await s.manager.data(s.connectionId)) as unknown as { db: Kysely<Record<string, Record<string, unknown>>> };
       for (let id = 100; id < 160; id += 1) await s.rows(`INSERT INTO shop_notes (id, said) VALUES (${String(id)}, 'nobody')`);
@@ -172,4 +188,30 @@ it('sends a statement again on its own, and never one inside a transaction', asy
   tries = 0;
   await expect(again(lost, { isTransaction: true })).rejects.toThrow('Deadlock');
   expect(tries).toBe(1);
+});
+
+it('tries once more, not three times, after a wait for a lock that ran out', async () => {
+  const losing = (errors: readonly string[]) => {
+    let tries = 0;
+    return { tried: () => tries, run: async (): Promise<string> => {
+      const code = errors[tries];
+      tries += 1;
+      if (code !== undefined) throw Object.assign(new Error(code), { code });
+      return 'done';
+    } };
+  };
+  for (const wait of ['55P03', 'ER_LOCK_WAIT_TIMEOUT', 'SQLITE_BUSY']) {
+    const once = losing([wait]);
+    expect(await again(once.run)).toBe('done');
+    const held = losing([wait, wait, wait]);
+    await expect(again(held.run)).rejects.toThrow(wait);
+    expect(held.tried(), wait).toBe(2);
+  }
+  // A deadlock costs no wait: four tries, and a wait among them counts as one.
+  const deadlocked = losing(['40P01', '55P03', '40P01']);
+  expect(await again(deadlocked.run)).toBe('done');
+  // A step around another that gave up does not begin the tries anew.
+  const inner = losing(Array.from({ length: 40 }, () => 'ER_LOCK_DEADLOCK'));
+  await expect(again(() => again(inner.run))).rejects.toThrow('ER_LOCK_DEADLOCK');
+  expect(inner.tried()).toBe(4);
 });
