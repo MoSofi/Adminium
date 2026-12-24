@@ -16,7 +16,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { connectionsRepo, createFirstSuperAdmin, manifestsRepo, permissionsRepo, rolesRepo, settingsRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, createFirstSuperAdmin, manifestsRepo, permissionsRepo, rolesRepo, settingsRepo, userPrefsRepo, usersRepo, type MetaDb } from '@adminium/meta';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { createAddOnStore, sha512Integrity, type AddOnStore } from '../src/add-ons/store.js';
@@ -64,8 +64,8 @@ beforeAll(async () => {
   dist = await mkdtemp(join(tmpdir(), 'adminium-offline-dash-'));
   await mkdir(join(dist, 'assets', 'kit'), { recursive: true });
   await writeFile(join(dist, 'index.html'), INDEX);
-  for (const name of ['assets/page-AAAAAAAA.js', 'assets/de-DE-BBBBBBBB.js', 'assets/map-CCCCCCCC.js', 'assets/kit/kit-DDDDDDDD.js']) await writeFile(join(dist, name), `// ${name}`);
-  await writeFile(join(dist, 'offline.json'), JSON.stringify({ contract: 1, page: { files: ['assets/page-AAAAAAAA.js'], locales: { 'de-DE': ['assets/de-DE-BBBBBBBB.js'] } }, kit: { files: ['assets/kit/kit-DDDDDDDD.js', '../../etc/passwd'], locales: {} } }));
+  for (const name of ['assets/page-AAAAAAAA.js', 'assets/de-DE-BBBBBBBB.js', 'assets/en-US-EEEEEEEE.js', 'assets/fr-FR-FFFFFFFF.js', 'assets/map-CCCCCCCC.js', 'assets/kit/kit-DDDDDDDD.js']) await writeFile(join(dist, name), `// ${name}`);
+  await writeFile(join(dist, 'offline.json'), JSON.stringify({ contract: 1, page: { files: ['assets/page-AAAAAAAA.js'], locales: { 'de-DE': ['assets/de-DE-BBBBBBBB.js'], 'en-US': ['assets/en-US-EEEEEEEE.js'], 'fr-FR': ['assets/fr-FR-FFFFFFFF.js'] } }, kit: { files: ['assets/kit/kit-DDDDDDDD.js', '../../etc/passwd'], locales: {} } }));
   const root = await mkdtemp(join(tmpdir(), 'adminium-offline-sides-'));
   await mkdir(join(root, 'tours', 'staff', 'assets'), { recursive: true });
   await writeFile(join(root, 'tours', 'staff', 'index.html'), SIDE_INDEX);
@@ -167,11 +167,22 @@ describe.each(META_ENGINES.filter((engine) => engine.available).map((engine) => 
     expect(Object.fromEntries(list.files.map((file: { url: string; sha256: string }) => [file.url, file.sha256]))).toEqual({
       '/index.html': hash(INDEX),
       '/assets/page-AAAAAAAA.js': hash('// assets/page-AAAAAAAA.js'),
+      '/assets/en-US-EEEEEEEE.js': hash('// assets/en-US-EEEEEEEE.js'),
       '/api/v1/add-ons/rounds/pages/rounds-mine/bundle': hash(PAGE_CODE),
       '/api/v1/add-ons/rounds/pages/rounds-mine/files/fonts/a.woff2': hash(FONT),
     });
     // What the shell's own address answers is what its hash says.
     expect(hash((await t.get('/index.html', driver.cookie)).body)).toBe(hash(INDEX));
+  });
+
+  it('lists the words of the language the person reads in, and the English behind it', async () => {
+    const t = await build();
+    await installRounds(t);
+    const driver = await t.person('driver', ['page:rounds-mine:view']);
+    await userPrefsRepo(t.meta).set(driver.id, { locale: 'de_DE' } as never);
+    const urls = (await t.get(`${FILES}/add-ons/`, driver.cookie)).json().data.files.map((file: { url: string }) => file.url);
+    expect(urls).toEqual(expect.arrayContaining(['/assets/de-DE-BBBBBBBB.js', '/assets/en-US-EEEEEEEE.js']));
+    expect(urls).not.toContain('/assets/fr-FR-FFFFFFFF.js');
   });
 
   it('lists nothing to somebody whose roles do not open the page, and refuses nobody signed in at all', async () => {

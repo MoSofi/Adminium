@@ -116,10 +116,13 @@ export async function offlineBuildOf(spaRoot: string | null): Promise<OfflineBui
   }
 }
 
-/** One group's files for a reader of `locale`, hashed. Null when one of them is not in the build. */
-export async function filesOfBuild(spaRoot: string, group: BuildGroup, locale: string): Promise<OfflineFile[] | null> {
+/** English stands behind every language: a word nobody translated yet is read from it. */
+const ENGLISH = 'en-US';
+
+/** One group's files for a reader of the language `tag` (`de-DE`), hashed. Null when one of them is not in the build. */
+export async function filesOfBuild(spaRoot: string, group: BuildGroup, tag: string): Promise<OfflineFile[] | null> {
   const out: OfflineFile[] = [];
-  for (const name of new Set([...group.files, ...(group.locales[locale] ?? [])])) {
+  for (const name of new Set([...group.files, ...(group.locales[ENGLISH] ?? []), ...(group.locales[tag] ?? [])])) {
     const found = await hashOfFile(join(spaRoot, name));
     if (found === null) return null;
     out.push({ url: `/${name}`, sha256: found.sha256 });

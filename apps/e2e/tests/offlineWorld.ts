@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { createFirstSuperAdmin, firstRun, rolesRepo, settingsRepo, usersRepo } from '@adminium/meta';
+import { createFirstSuperAdmin, firstRun, rolesRepo, settingsRepo, userPrefsRepo, usersRepo } from '@adminium/meta';
 import { composeServer, loadCliEnv, openRuntime } from '@adminium/server';
 
 import { bundleOf } from './appBundle.js';
@@ -207,6 +207,8 @@ export interface OfflineWorld {
   roles(person: Person, on: boolean): Promise<void>;
   /** Every session of this person's ended. */
   endSessions(person: Person): Promise<void>;
+  /** The language this person reads Adminium in. */
+  language(person: Person, locale: string): Promise<void>;
   switchPages(on: boolean): Promise<void>;
   /** The add-on updated to a version whose page says so, through the update route. */
   update(version: string): Promise<void>;
@@ -354,6 +356,9 @@ export async function startOfflineWorld(): Promise<OfflineWorld> {
     },
     async endSessions(person) {
       await meta.db.deleteFrom('adminium_sessions').where('userId', '=', ids[person]!).execute();
+    },
+    async language(person, locale) {
+      await userPrefsRepo(meta).set(ids[person]!, { locale } as never);
     },
     async switchPages(on) {
       await settingsRepo(meta).set('offline.pages', on, { updatedBy: null, at: Date.now() });

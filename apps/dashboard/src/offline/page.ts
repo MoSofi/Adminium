@@ -9,9 +9,10 @@
  * files waits (`held`): they share one worker, and the page that made a save
  * is the one that says how it ended.
  */
-import { openOfflinePage, type OfflineAnswer, type OfflinePage } from '@adminium/app-kit/offline';
+import { openOfflinePage, type OfflineAnswer } from '@adminium/app-kit/offline';
 import type { QueryClient } from '@tanstack/react-query';
 
+import type { AddOnPageKept } from '../add-ons/data-kit/context.js';
 import { addOnKitQuery } from '../add-ons/data-kit/resolve.js';
 import { unsentSaves } from '../add-ons/deviceSaves.js';
 import { api } from '../app/api.js';
@@ -21,17 +22,6 @@ import { markKept } from './mark.js';
 import { bundleOf, FOLDER, onSignal, pageFrame, refused, signalNow } from './open.js';
 
 const AGAIN = 15 * 60_000;
-
-export interface AddOnPageKept {
-  readonly offline: OfflinePage;
-  /** The tables whose rows may be kept, by the add-on's own names. */
-  readonly reads: readonly string[];
-  readonly rows: number;
-  /** Asks the worker now: the last save has gone, or the page was just opened. */
-  look(): Promise<void>;
-  /** Hears the signal and the clock until the answer is called. */
-  watch(): () => void;
-}
 
 export interface AddOnPageAsked {
   page: AddOnNavPage;

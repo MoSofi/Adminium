@@ -36,8 +36,7 @@ import { PageActions } from '../shell/PageActionsProvider.js';
 import { addOnMessagesReady } from './addOnMessages.js';
 import { isComponent, loadAddOnModule } from './client.js';
 import { bundleOf } from '../offline/open.js';
-import type { AddOnPageKept } from '../offline/page.js';
-import { AddOnInstallContext, AddOnKeyContext, AddOnKeptContext } from './data-kit/context.js';
+import { AddOnInstallContext, AddOnKeyContext, AddOnKeptContext, type AddOnPageKept } from './data-kit/context.js';
 
 /** What an add-on page module's default export must be: a component. */
 type PageComponent = (props: Record<string, never>) => ReactNode;

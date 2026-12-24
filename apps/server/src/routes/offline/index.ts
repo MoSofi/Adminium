@@ -121,7 +121,7 @@ export function offlineRoutes(deps: OfflineRoutesDeps): FastifyPluginAsyncZod {
           }
           if (opens.length === 0) return none('nothing');
           const index = await hashOfFile(join(spaRoot, 'index.html'));
-          const own = await filesOfBuild(spaRoot, build.page, locale);
+          const own = await filesOfBuild(spaRoot, build.page, bcp47(locale));
           if (index === null || own === null) return none('nothing');
           return answered({ opens: opens.sort(), shell: '/index.html', files: [{ url: '/index.html', sha256: index.sha256 }, ...own, ...files] });
         }
@@ -131,7 +131,7 @@ export function offlineRoutes(deps: OfflineRoutesDeps): FastifyPluginAsyncZod {
         const index = await hashOfFile(join(side.surface.root, 'index.html'));
         const own = await filesOfSide(side.surface.root, side.surface.prefix);
         if (own === null) return none('too-big');
-        const kit = spaRoot === null || build === null ? [] : ((await filesOfBuild(spaRoot, build.kit, locale)) ?? []);
+        const kit = spaRoot === null || build === null ? [] : ((await filesOfBuild(spaRoot, build.kit, bcp47(locale))) ?? []);
         if (index === null) return none('nothing');
         const i18n = await createServerI18n({ locale: locale as never, overrides: await loadOverrideMap(deps.meta, locale) });
         return answered({

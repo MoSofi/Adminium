@@ -96,12 +96,14 @@ async function openAndKeep(page: Page, address: string, rowText: string): Promis
 const stops = (page: Page) => page.getByTestId('stop');
 const signalBack = (page: Page) => page.evaluate(() => void window.dispatchEvent(new Event('online')));
 const EMPTY = { caches: [], people: [], rows: [], frames: [], workers: [] };
-/** The kept page did not open: neither its frame nor a row of it. */
+/** The kept page does not open: neither its frame nor a row of it. In a tab of its own: a browser may leave the last page standing where a load failed. */
 async function opensNothing(page: Page, address: string): Promise<void> {
-  await page.goto(`${SERVER}${address}`, { timeout: 30_000 }).catch(() => undefined);
-  await page.waitForTimeout(6_000);
-  await expect(page.getByTestId('kept-shell')).toHaveCount(0);
-  await expect(page.getByText('Harbour Cafe')).toHaveCount(0);
+  const fresh = await page.context().newPage();
+  await fresh.goto(`${SERVER}${address}`, { timeout: 30_000 }).catch(() => undefined);
+  await fresh.waitForTimeout(6_000);
+  await expect(fresh.getByTestId('kept-shell')).toHaveCount(0);
+  await expect(fresh.getByText('Harbour Cafe')).toHaveCount(0);
+  await fresh.close();
 }
 
 test('a page that does not say offline is served as before: no worker, nothing kept, not one request more', async ({ page, context }) => {
@@ -162,7 +164,7 @@ test('every file the page asks for stands in the list: nothing it needs is missi
   const failed: string[] = [];
   page.on('requestfailed', (request) => {
     const { pathname } = new URL(request.url());
-    if (!pathname.startsWith('/api/') || /\/(bundle|files\/)/.test(pathname)) failed.push(pathname);
+    if (!pathname.startsWith('/api/') || /\/pages\/[^/]+\/(bundle|files\/)/.test(pathname)) failed.push(pathname);
   });
   await page.goto(`${SERVER}${STOPS_PAGE}`);
   await expect(stops(page)).toHaveCount(3);
@@ -180,6 +182,34 @@ test('one bar of signal: a line that takes the call and never answers opens the 
   await page.goto(`${SERVER}${STOPS_PAGE}`, { timeout: 60_000 });
   await expect(stops(page)).toHaveCount(3, { timeout: 60_000 });
   await expect(page.getByTestId('kept-away')).toBeVisible();
+  await world.join();
+  await signalBack(page);
+  await expect(page.getByTestId('kept-back')).toBeVisible();
+});
+
+for (const [locale, away] of [['de_DE', /^Kein Empfang\. Diese Seite kommt von Ihrem Handy, Stand/], ['ar_EG', /^لا يوجد اتصال/]] as const) {
+  test(`in the person's own language without a signal too (${locale})`, async ({ page, context }) => {
+    await world.language('ava', locale);
+    await signIn(context, 'ava');
+    await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+    await world.cut();
+    await page.goto(`${SERVER}${STOPS_PAGE}`);
+    await expect(page.getByTestId('kept-away')).toHaveText(away);
+    await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar_EG' ? 'rtl' : 'ltr');
+    // The part's own words, a file apart.
+    await expect(page.getByTestId('kit-offline-as-of')).toHaveText(locale === 'ar_EG' ? /^لا رد من الخادم/ : /^Keine Antwort vom Server/);
+  });
+}
+
+test('a neighbour in the same folder that does not say offline stays a page of the server alone', async ({ page, context }) => {
+  await signIn(context, 'owner');
+  const held = await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  expect(held.files.some((one) => one.includes('rounds-office'))).toBe(false);
+  await page.goto(`${SERVER}${OFFICE_PAGE}`);
+  await expect(page.getByTestId('office')).toHaveText('Office: 3 stops');
+  await expect(page.getByRole('navigation').first()).toBeAttached();
+  await world.cut();
+  await expect(page.goto(`${SERVER}${OFFICE_PAGE}`)).rejects.toThrow();
 });
 
 test('signed out: rows, frame, files and worker go, and without a signal nothing opens', async ({ page, context }) => {
@@ -257,7 +287,7 @@ test('37 hours without a signal: nothing opens, and what was kept is not shown',
   await world.cut();
   await page.goto(`${SERVER}${STOPS_PAGE}`);
   await expect(stops(page)).toHaveCount(3);
-  // The page's own clock, a day and a half on; the page stays open all the while.
+  // The phone's clock, a day and a half on, in every tab.
   await page.clock.install({ time: Date.now() + 37 * 3_600_000 });
   await opensNothing(page, STOPS_PAGE);
 });
@@ -306,6 +336,22 @@ test('the switch off: the worker on the phone is replaced by one that empties it
   await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, files: [] });
   await world.cut();
   await opensNothing(page, STOPS_PAGE);
+  // On again, the same phone keeps the page again.
+  await world.switchPages(true);
+  await world.join();
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+});
+
+test('what an older worker left in another layout is thrown away by the newer one', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await page.goto(`${SERVER}/login`);
+  await page.evaluate(async () => {
+    await (await caches.open('adminium-offline:0:/add-ons/|a1')).put('/assets/old.js', new Response('old'));
+    await (await caches.open('somebody-elses')).put('/assets/theirs.js', new Response('theirs'));
+  });
+  const held = await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  expect(held.caches.filter((name) => name.startsWith('adminium-offline:0:'))).toEqual([]);
+  expect(await page.evaluate(() => caches.has('somebody-elses'))).toBe(true);
 });
 
 test('a file planted among the kept ones is thrown away at the next look, and one changed is fetched again', async ({ page, context }) => {

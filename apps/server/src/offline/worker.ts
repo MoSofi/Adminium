@@ -183,6 +183,8 @@ async function renewNow(held) {
   var data;
   try {
     var reply = await within(ASK, fetch('/api/v1/offline/files?for=' + encodeURIComponent(SCOPE), { credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers: { accept: 'application/json' } }));
+    /* Heard: the next page is asked for from the server again, at once. */
+    goneUntil = 0;
     if (reply.status === 401 || reply.status === 403 || reply.status === 404) {
       list = null;
       await empty();
