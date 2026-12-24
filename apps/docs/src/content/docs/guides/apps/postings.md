@@ -254,6 +254,20 @@ the reason `answer-refused`, and the owner is told once a day for each rule.
 If hearing makes the row post again, and that moves the add-on's row, which is heard again, Adminium
 stops after three rounds.
 
+## When the row is about a person
+
+A posting that maps a name, an address or a number puts them on the add-on's rows. So that
+[erasing a person](/guides/email/privacy/#erasing-a-person) reaches them there, the app adds the
+posting to the copies of its `people` entry, and the add-on says on the action which of its columns
+hold them (`holdsPeople`):
+
+```json
+"copies": [{ "table": "orders", "column": "email", "holds": "email", "via": "customer_id" }, { "posting": "van" }]
+```
+
+The rows are found by their receipts. [People handed to an add-on](/reference/manifest/#people-handed-to-an-add-on)
+has both sides and their rules. Needs Adminium 0.4.17.
+
 ## What a rule cannot stand on
 
 Two things change a row with no save of it, so nothing would tell the ledger. A rule that depends

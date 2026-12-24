@@ -44,6 +44,11 @@
  * theirs: it names nobody itself, so none of its personal columns go. It is
  * the same source as the table's other copies, one row once.
  *
+ * A posting that hands the person to an add-on (`posted`) leads to the rows
+ * the add-on made of theirs, by their receipts (`ledgers/copies-by-receipt.ts`):
+ * what the add-on's manifest lists of such a row is theirs, or the whole row.
+ * A row found by a phone number alone is not followed there.
+ *
  * Never a key, never a link, never a column another table's link points at,
  * never a secret. Reads only.
  */
@@ -52,6 +57,7 @@ import { sql, type Kysely } from 'kysely';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { postedRows, type PostedPeople } from '../ledgers/copies-by-receipt.js';
 import type { DeclaredCopy } from '../people/declared.js';
 import { foreignKeyOf } from '../public-api/tree-checks.js';
 import { rowKeyOf } from '../payments/payables.js';
@@ -66,6 +72,8 @@ export interface TheirCopyRow {
   columns: Map<string, ErasedRole>;
   /** The links on the row that name one of their rows (the download shows them). */
   links: string[];
+  /** Found by the number alone, which a household may share: nothing is followed from this row. */
+  numberOnly?: true;
 }
 
 /** One copy table of one people entry: its copies, and the rows that are theirs. */
@@ -73,6 +81,8 @@ export interface TheirCopyTable {
   table: ResolvedTable;
   copies: DeclaredCopy[];
   rows: TheirCopyRow[];
+  /** An add-on's table whose rows of theirs go whole, rather than being emptied. */
+  whole?: true;
 }
 
 export interface CopyRowsInput {
@@ -80,6 +90,8 @@ export interface CopyRowsInput {
   view: SnapshotView;
   /** The people entry's copies, by the copy table's id (as declared). */
   copies: readonly DeclaredCopy[];
+  /** The entry's postings that hand the person to an add-on. */
+  posted?: readonly PostedPeople[] | undefined;
   address: string;
   /** Their rows' key values on the people table: what a copy's link points at. */
   pks: readonly unknown[];
@@ -90,6 +102,8 @@ export interface CopyRowsInput {
   tableOf: (id: string) => ResolvedTable | null;
   /** The most rows a table gives (the search's cap); none for the erasure. */
   limit?: number;
+  /** Told each link of an add-on's table to a row of theirs: a row removed while it linked there is theirs in the removed-row history. */
+  removed?: ((link: { copyTable: string; via: string; columns: string[]; parentTable: string; parentKeys: string[] }) => void) | undefined;
   /** An erasure by phone: the number itself, for a person with no row of their own to read it from. */
   phone?: string | undefined;
 }
@@ -269,7 +283,7 @@ function judge(table: ResolvedTable, row: Row, copies: readonly DeclaredCopy[], 
   }
   // Nobody else on the row: their own words on it go with them.
   if (!someoneElse) for (const column of table.columns.values()) if (column.masked) take(column.name, 'other');
-  return { key: rowKeyOf(table, row), row, columns, links: [...linkedTo] };
+  return { key: rowKeyOf(table, row), row, columns, links: [...linkedTo], ...(surely ? {} : { numberOnly: true as const }) };
 }
 
 /**
@@ -356,6 +370,7 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
       if (theirs !== undefined) {
         for (const [column, role] of columns) if (!theirs.columns.has(column)) theirs.columns.set(column, role);
         if (!theirs.links.includes(link)) theirs.links.push(link);
+        delete theirs.numberOnly;
         continue;
       }
       if (limit !== undefined && held.rows.size >= limit) break;
@@ -420,7 +435,44 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
     }
     if (rows.length > 0) out.push({ table, copies, rows });
   }
+
+  // The rows an add-on made of theirs, by the receipts of what was handed to it.
+  const followed = (tableId: string): Row[] => {
+    if (input.ownTable !== null && tableId === input.ownTable.id) return [...input.ownRows];
+    return [...(tables.find((held) => held.table.id === tableId)?.rows.values() ?? [])].flatMap((theirs) => (theirs.numberOnly === true ? [] : [theirs.row]));
+  };
+  for (const posted of input.posted ?? []) {
+    const reached = await postedRows({ db, view, posted, theirRowsOf: followed, tableOf: input.tableOf, limit });
+    for (const { table, held, rows: found } of reached) {
+      const ref = `${posted.addOn}-${held.ref}-${posted.posting}`;
+      const links = linkColumnsOf(view, table.id);
+      const listed = held.columns === 'delete' ? [...table.columns.values()].filter((column) => !column.isPrimaryKey && !column.secret && !links.has(column.name)).map((column) => column.name) : held.columns;
+      const columns = new Map<string, ErasedRole>();
+      for (const name of listed) {
+        const column = table.columns.get(name);
+        if (column === undefined || column.isPrimaryKey || column.secret || links.has(name)) continue;
+        columns.set(name, postedRole(table, name));
+      }
+      // A table listed only as the way to another holds nothing of theirs itself.
+      if (columns.size === 0) continue;
+      for (const link of held.links) {
+        const parent = reached.find((one) => one.table.id === link.to);
+        if (parent !== undefined && parent.rows.length > 0) input.removed?.({ copyTable: table.id, via: link.column, columns: [...columns.keys()], parentTable: parent.table.id, parentKeys: parent.rows.map((row) => rowKeyOf(parent.table, row)) });
+      }
+      if (found.length === 0) continue;
+      const copies = [...columns.keys()].map((column): DeclaredCopy => ({ table: table.id, ref, column, holds: 'details', via: null }));
+      out.push({ table, copies, rows: found.map((row) => ({ key: rowKeyOf(table, row), row, columns: new Map(columns), links: [] })), ...(held.columns === 'delete' ? { whole: true as const } : {}) });
+    }
+  }
   return out;
+}
+
+/** What a column an add-on lists is to the person, by the kind the schema reads and its name. */
+function postedRole(table: ResolvedTable, name: string): ErasedRole {
+  const column = table.table.columns.find((one) => one.name === name);
+  if (column?.logicalType === 'json') return 'json';
+  if (column?.semantics?.primary === 'email') return 'email';
+  return name === 'name' || name.endsWith('_name') ? 'name' : 'other';
 }
 
 /** The add-on table an app's link names as its manifest declares it, by its one-column key; null when it is not here. */

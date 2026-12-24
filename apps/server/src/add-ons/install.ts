@@ -29,11 +29,13 @@
  */
 import { NO_PACKAGE_REVIEWS, type PackageReviews } from './package-review.js';
 import { pagesAreGated } from './page-gate.js';
+import { ledgersOf } from '../ledgers/rules.js';
 import {
   compareSemver,
   installsLikeAnApp,
   isAddOnManifest,
   planInstall,
+  postedCopyMisfits,
   prefixFor,
   satisfiesSemverRange,
   validateManifest,
@@ -129,13 +131,27 @@ export interface HostApp {
   skinContract?: string | null;
   /** Its name as its manifest says it, for refusals an owner reads; absent when unknown. */
   name?: string | null;
+  /** Its manifest, for what it says of the add-on's rows (`postedCopyMisfits`); absent when unknown. */
+  document?: Manifest | null;
 }
 
 /** Why an add-on may not be mounted on a host. */
 export interface HostProblem {
-  code: 'ATTACH_NOT_DECLARED' | 'ADD_ON_RANGE' | 'SKIN_CONTRACT';
+  code: 'ATTACH_NOT_DECLARED' | 'ADD_ON_RANGE' | 'SKIN_CONTRACT' | 'PEOPLE_NOT_REACHED';
   table: string;
   message: string;
+}
+
+/**
+ * What an app hands of its people to these add-ons while they do not say which of their rows then hold them
+ * (`holdsPeople`): erasing somebody would pass those rows by, so the two are not put together.
+ */
+export function peopleNotReached(app: Manifest | null, addOns: readonly AddOnManifest[]): string[] {
+  if (app === null || app.kind !== 'app') return [];
+  return postedCopyMisfits(app, (key) => {
+    const addOn = addOns.find((one) => one.key === key);
+    return addOn === undefined ? null : { name: addOn.name, ledgers: ledgersOf(addOn) };
+  }).map((one) => one.message);
 }
 
 /** An add-on plan, with the attach checks folded in. */
@@ -276,6 +292,7 @@ export function hostOfApp(row: InstalledManifest): HostApp {
     connectionId: row.row.connectionId,
     skinContract: typeof customer?.skin?.contract === 'string' ? customer.skin.contract : null,
     name: nameOfManifest(document),
+    document,
   };
 }
 
@@ -365,6 +382,7 @@ export function hostProblems(manifest: AddOnManifest, hosts: readonly HostApp[])
       const misfit = host.skinContract === null ? takesNoSkin(host) : fitProblem(`${manifest.name}`, host.skinContract, skin.of.contract);
       if (misfit !== null) problems.push({ code: 'SKIN_CONTRACT', table: host.key, message: misfit });
     }
+    for (const message of peopleNotReached(host.document ?? null, [manifest])) problems.push({ code: 'PEOPLE_NOT_REACHED', table: host.key, message });
   }
   return problems;
 }
@@ -990,6 +1008,8 @@ export async function upgradeRangeRefusal(
     if (outOfRange !== null) {
       return new AppError(409, 'ADD_ON_RANGE', outOfRange, { addOn: manifest.key, app: host.key, version: manifest.version });
     }
+    const unreached = peopleNotReached(host.document ?? null, [manifest])[0];
+    if (unreached !== undefined) return new AppError(409, 'PEOPLE_NOT_REACHED', `${unreached}.`, { addOn: manifest.key, app: host.key, version: manifest.version });
   }
   for (const need of await needsOf(deps.meta, manifest.key)) {
     if (need.app === opts.except) continue;

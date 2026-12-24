@@ -25,6 +25,7 @@
 import { z } from 'zod';
 
 import { hearingIssues, hearsIssues, hearsSchema, tellsIssues, tellsSchema } from './answers.js';
+import { holdsPeopleIssues, holdsPeopleSchema } from './posted-people.js';
 import { refSchema, scalarSchema, type ReferenceIssue } from './refs.js';
 
 const kebab = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/, 'a kebab-case id');
@@ -125,6 +126,8 @@ export const ledgerActionSchema = z
     sample: z.literal(true).optional(),
     /** What a posting into this action may hear of the row it wrote (`answers.ts`). */
     tells: tellsSchema.optional(),
+    /** Which of the add-on's rows hold the person a posting is about, and what of them is theirs (`posted-people.ts`). */
+    holdsPeople: holdsPeopleSchema.optional(),
   })
   .strict()
   .refine((a) => new Set(a.phases).size === a.phases.length, { message: 'a phase is listed once', path: ['phases'] })
@@ -667,6 +670,7 @@ export const LEDGER_ISSUE_CODES = [
   'LEDGER_DECIDES_TYPE',
   'LEDGER_SAMPLE',
   'LEDGER_TELLS',
+  'LEDGER_HOLDS_PEOPLE',
 ] as const;
 export type LedgerIssueCode = (typeof LEDGER_ISSUE_CODES)[number];
 
@@ -865,6 +869,13 @@ export function ledgerIssues(m: { tables: readonly LedgerScopeTable[]; ledgers: 
       if (action.tells !== undefined) {
         for (const issue of tellsIssues(action.tells, { action: name, tables: tables as unknown as Parameters<typeof tellsIssues>[1]['tables'], written, inserts: (ref) => ledger.writes[ref]?.insert !== undefined })) {
           out.push({ code: 'LEDGER_TELLS', path: here('tells', ...issue.path), message: issue.message });
+        }
+      }
+
+      // Which of its rows hold a person: an erasure finds them by the receipts, and by the links between them.
+      if (action.holdsPeople !== undefined) {
+        for (const issue of holdsPeopleIssues(action.holdsPeople, { action: name, tables: tables as unknown as Parameters<typeof holdsPeopleIssues>[1]['tables'], receipts: ledger.receipts, inserts: (ref) => written.includes(ref) && ledger.writes[ref]?.insert !== undefined })) {
+          out.push({ code: 'LEDGER_HOLDS_PEOPLE', path: here('holdsPeople', ...issue.path), message: issue.message });
         }
       }
 

@@ -13,7 +13,7 @@
 | `references/manifest/requiredschema.md` | requiredSchema | 720 |
 | `references/manifest/requiredschema--table-names-and-prefixed.md` | requiredSchema — Table names and `prefixed` | 1246 |
 | `references/manifest/requiredschema--what-the-plan-does-with-each-table.md` | requiredSchema — What the plan does with each table | 3104 |
-| `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 6303 |
+| `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 6321 |
 | `references/manifest/requiredschema--columns.md` | requiredSchema — Columns | 7388 |
 | `references/manifest/requiredschema--columns-2.md` | requiredSchema — Columns (part 2) | 3978 |
 | `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7662 |
@@ -50,7 +50,7 @@
 | `references/manifest/requiredschema--a-price-an-add-on-lowers.md` | requiredSchema — A price an add-on lowers | 3110 |
 | `references/manifest/requiredschema--a-design-an-add-on-checks.md` | requiredSchema — A design an add-on checks | 3227 |
 | `references/manifest/requiredschema--removed-rows.md` | requiredSchema — Removed rows | 3442 |
-| `references/manifest/requiredschema--kept-by-law.md` | requiredSchema — Kept by law | 1254 |
+| `references/manifest/requiredschema--kept-by-law.md` | requiredSchema — Kept by law | 1325 |
 | `references/manifest/requiredschema--a-column-made-optional.md` | requiredSchema — A column made optional | 1200 |
 | `references/manifest/requiredschema--retired-columns.md` | requiredSchema — Retired columns | 4020 |
 | `references/manifest/requiredschema--shared-tables.md` | requiredSchema — Shared tables | 1948 |

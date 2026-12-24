@@ -5932,6 +5932,7 @@
         "lawHealth": "{count, plural, zero {لا صفوف} one {صف واحد} two {صفّان} few {# صفوف} many {# صفًا} other {# صف}} في {label}، لأن قانون الصحة يتطلّبها.",
         "lawContract": "{count, plural, zero {لا صفوف} one {صف واحد} two {صفّان} few {# صفوف} many {# صفًا} other {# صف}} في {label}، لأن عقدًا يتطلّبها.",
         "lawSafety": "{count, plural, zero {لا صفوف} one {صف واحد} two {صفّان} few {# صفوف} many {# صفًا} other {# صف}} في {label}، لأن قانون السلامة يتطلّبها.",
+        "lawWorkingTime": "{count, plural, zero {لا صفوف} one {صف واحد} two {صفّان} few {# صفوف} many {# صفًا} other {# صف}} في {label}، لأن قانون ساعات العمل يتطلّبها.",
         "lawTax": "{count, plural, zero {لا صفوف} one {صف واحد} two {صفّان} few {# صفوف} many {# صفًا} other {# صف}} في {label}، لأن قانون الضرائب يتطلّبها.",
         "documents": "{count, plural, zero {لا مستندات.} one {مستند واحد، كما أُرسل.} two {مستندان، كما أُرسلا.} few {# مستندات، كما أُرسلت.} many {# مستندًا، كما أُرسلت.} other {# مستند، كما أُرسلت.}}",
         "invoices": "{count, plural, zero {لا فواتير.} one {فاتورة واحدة، لأن قانون الضرائب يتطلّبها.} two {فاتورتان، لأن قانون الضرائب يتطلّبهما.} few {# فواتير، لأن قانون الضرائب يتطلّبها.} many {# فاتورة، لأن قانون الضرائب يتطلّبها.} other {# فاتورة، لأن قانون الضرائب يتطلّبها.}}",

@@ -5942,6 +5942,7 @@ export default {
         "lawHealth": "{count, plural, one {# Zeile} other {# Zeilen}} in {label}, weil das Gesundheitsrecht sie verlangt.",
         "lawContract": "{count, plural, one {# Zeile} other {# Zeilen}} in {label}, weil ein Vertrag sie verlangt.",
         "lawSafety": "{count, plural, one {# Zeile} other {# Zeilen}} in {label}, weil das Sicherheitsrecht sie verlangt.",
+        "lawWorkingTime": "{count, plural, one {# Zeile} other {# Zeilen}} in {label}, weil das Arbeitszeitrecht sie verlangt.",
         "lawTax": "{count, plural, one {# Zeile} other {# Zeilen}} in {label}, weil das Steuerrecht sie verlangt.",
         "documents": "{count, plural, one {# Dokument, so wie es versandt wurde.} other {# Dokumente, so wie sie versandt wurden.}}",
         "invoices": "{count, plural, one {# Rechnung, weil das Steuerrecht sie verlangt.} other {# Rechnungen, weil das Steuerrecht sie verlangt.}}",

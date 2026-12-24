@@ -193,4 +193,11 @@ describe('record classes', () => {
   it('refuses a law the engine has no reason for', () => {
     expect(said([{ ...notes, law: 'whim' }])).not.toBe('');
   });
+
+  it('knows the working-time law, from the release that names it', () => {
+    const doc = manifest([{ ...notes, law: 'working-time' }]);
+    expect(installFloorWords(doc)).toContainEqual({ word: 'recordClasses.workingTime', path: 'recordClasses.0.law' });
+    expect(said([{ ...notes, law: 'working-time' }])).toContain('0.4.17');
+    expect(validateManifest({ ...doc, compatibility: { minAdminiumVersion: '0.4.17' } }).ok).toBe(true);
+  });
 });

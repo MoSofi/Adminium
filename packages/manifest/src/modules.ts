@@ -385,6 +385,8 @@ export function withoutModules<T>(manifest: T, gone: readonly string[]): T {
       const copies = list(entry['copies']).filter((copy) => {
         if (!isDoc(copy)) return true;
         if (onGoneTable(copy['table'])) return false;
+        // A copy on the rows a posting made goes when the posting did, with its table.
+        if (copy['posting'] !== undefined) return tablesOf(out).some((table) => list(table['postings']).some((posting) => isDoc(posting) && posting['id'] === copy['posting']));
         if (Array.isArray(copy['via'])) {
           // A chain goes when one of its links went with a table left out: walked through the tables as declared.
           let at = text(copy['table']) ?? '';

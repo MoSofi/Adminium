@@ -5932,6 +5932,7 @@
         "lawHealth": "{count, plural, one {# row} other {# rows}} in {label}, because health law needs them.",
         "lawContract": "{count, plural, one {# row} other {# rows}} in {label}, because a contract needs them.",
         "lawSafety": "{count, plural, one {# row} other {# rows}} in {label}, because safety law needs them.",
+        "lawWorkingTime": "{count, plural, one {# row} other {# rows}} in {label}, because working-time law needs them.",
         "lawTax": "{count, plural, one {# row} other {# rows}} in {label}, because tax law needs them.",
         "documents": "{count, plural, one {# document, as it was sent.} other {# documents, as they were sent.}}",
         "invoices": "{count, plural, one {# invoice, because tax law needs it.} other {# invoices, because tax law needs them.}}",

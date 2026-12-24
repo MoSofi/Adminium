@@ -5932,6 +5932,7 @@
         "lawHealth": "{count, plural, one {# ligne} other {# lignes}} dans {label}, car le droit de la santé l’exige.",
         "lawContract": "{count, plural, one {# ligne} other {# lignes}} dans {label}, car un contrat l’exige.",
         "lawSafety": "{count, plural, one {# ligne} other {# lignes}} dans {label}, car le droit de la sécurité l’exige.",
+        "lawWorkingTime": "{count, plural, one {# ligne} other {# lignes}} dans {label}, car le droit du temps de travail l’exige.",
         "lawTax": "{count, plural, one {# ligne} other {# lignes}} dans {label}, car le droit fiscal l’exige.",
         "documents": "{count, plural, one {# document, tel qu’il a été envoyé.} other {# documents, tels qu’ils ont été envoyés.}}",
         "invoices": "{count, plural, one {# facture, car le droit fiscal l’exige.} other {# factures, car le droit fiscal l’exige.}}",

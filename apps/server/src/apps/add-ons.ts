@@ -205,6 +205,7 @@ export function appHost(manifest: Manifest, connectionId: string | null): HostAp
     version: manifest.version,
     tables: (manifest.requiredSchema?.tables ?? []).map((table) => table.ref),
     connectionId,
+    document: manifest,
   };
 }
 

@@ -841,6 +841,12 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // A create for the address a session proved, and rows seen with a held row (routes/public, public-api/visible-with).
   'publicAccess.heldBy.create',
   'ledger.timestampInput',
+  // The add-on's rows that hold a person a posting is about (ledgers/copies-by-receipt).
+  'ledger.holdsPeople',
+  'people.copies.posting',
+  // Rows working-time law keeps (privacy/what-stays, privacy/records-statement).
+  'table.keep.workingTime',
+  'recordClasses.workingTime',
   'publicAccess.visibleWith.heldBy',
   // A page that says how far a row has come, by its private link (status/, routes/status-door, routes/status-links),
   // and the mails and texts that carry the link (outbox/status-link.ts).

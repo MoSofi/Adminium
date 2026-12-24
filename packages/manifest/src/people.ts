@@ -75,6 +75,7 @@
  */
 import { z } from 'zod';
 
+import { isPostedCopy, postedCopyIssues, postedCopySchema, type PostedCopy } from './posted-people.js';
 import { bcp47TagSchema, refSchema, type ReferenceIssue, type TableIndex } from './refs.js';
 
 /** What a people entry holds. */
@@ -95,7 +96,7 @@ export const PEOPLE_MAX = 8;
 export const PEOPLE_COPIES_MAX = 32;
 
 /** Why the law keeps a table's rows: each is a reason "What stays" names, in the reader's language. */
-export const KEPT_BY_LAW_REASONS = ['tax', 'health', 'contract', 'safety'] as const;
+export const KEPT_BY_LAW_REASONS = ['tax', 'health', 'contract', 'safety', 'working-time'] as const;
 export type KeptByLawReason = (typeof KEPT_BY_LAW_REASONS)[number];
 
 /** The longest consent sentence, in characters, and the highest version it may have. */
@@ -320,8 +321,18 @@ export type PeopleAddOnCopy = PeopleCopy & { addOn: string; via: string };
 /** Whether a copy sits on a table of an add-on. */
 export const isAddOnCopy = (copy: PeopleCopy): copy is PeopleAddOnCopy => copy.addOn !== undefined;
 
+/** An entry's copies that name a table and a column: all but the ones on the rows a posting made (`posted-people.ts`). */
+export const columnCopies = (entry: { copies?: readonly (PeopleCopy | PostedCopy)[] | undefined }): PeopleCopy[] => (entry.copies ?? []).filter((copy): copy is PeopleCopy => !isPostedCopy(copy));
+
 /** The links a copy reaches the person through, parent by parent, when its `via` is a chain; null for a copy with one link or none. */
 export const copyChain = (copy: Pick<PeopleCopy, 'addOn' | 'via'>): readonly string[] | null => (copy.addOn === undefined && Array.isArray(copy.via) ? copy.via : null);
+
+/** Either kind of copy, judged as the kind it is: one that names a posting, else one that names a column. */
+const anyCopySchema = z.custom<PeopleCopy | PostedCopy>().superRefine((value, ctx) => {
+  const parsed = (typeof value === 'object' && value !== null && isPostedCopy(value) ? postedCopySchema : copySchema).safeParse(value);
+  if (parsed.success) return;
+  for (const issue of parsed.error.issues) ctx.addIssue({ ...issue, path: [...issue.path], continue: false } as never);
+});
 
 export const peopleEntrySchema = z
   .object({
@@ -335,7 +346,7 @@ export const peopleEntrySchema = z
     language: refSchema.optional(),
     firstName: z.union([z.object({ column: refSchema }).strict(), z.literal(FIRST_WORD_OF_NAME)]).optional(),
     consent: z.object({ column: refSchema, purpose: z.enum(CONSENT_PURPOSES) }).strict().optional(),
-    copies: z.array(copySchema).max(PEOPLE_COPIES_MAX).optional(),
+    copies: z.array(anyCopySchema).max(PEOPLE_COPIES_MAX).optional(),
     customer: refSchema.optional(),
     optOutMark: z.union([refSchema, optOutMarkSchema]).optional(),
     carry: z.array(carrySchema).min(1).max(PEOPLE_CARRY_MAX).optional(),
@@ -380,7 +391,7 @@ export function peopleIssues<C extends PeopleColumn>(
     people?: People | undefined;
     outbox?: { recipient: { table: string; email?: string | undefined } } | undefined;
     publicAccess?: readonly { table: string; claim?: unknown }[] | undefined;
-    requiredSchema: { tables: readonly { ref: string; keyField?: string | undefined; columns?: readonly C[] }[] };
+    requiredSchema: { tables: readonly { ref: string; keyField?: string | undefined; columns?: readonly C[]; postings?: readonly { id: string; into: { addOn: string; ledger: string; action: string } }[] | undefined }[] };
     addOns?: { requires?: readonly { key: string }[] | undefined } | undefined;
   },
   index: TableIndex<C>,
@@ -469,9 +480,16 @@ export function peopleIssues<C extends PeopleColumn>(
 
     const seen = new Set<string>();
     /** The tables of the app that reach the person: their own, and each copy table of the entry's own. */
-    const reaching = new Set([entry.table, ...(entry.copies ?? []).filter((copy) => !isAddOnCopy(copy)).map((copy) => copy.table)]);
+    const reaching = new Set([entry.table, ...columnCopies(entry).filter((copy) => !isAddOnCopy(copy)).map((copy) => copy.table)]);
     (entry.copies ?? []).forEach((copy, c) => {
       const here = (...rest: (string | number)[]) => at('copies', c, ...rest);
+      if (isPostedCopy(copy)) {
+        const id = `posting:${copy.table ?? ''}:${copy.posting}`;
+        if (seen.has(id)) out.push({ path: here('posting'), message: `the posting "${copy.posting}" is listed twice` });
+        seen.add(id);
+        for (const issue of postedCopyIssues(copy, { person: entry.table, tables: m.requiredSchema.tables, reaching })) out.push({ path: here(...issue.path), message: issue.message });
+        return;
+      }
       if (isAddOnCopy(copy)) {
         const id = `${copy.addOn}:${copy.table}.${copy.column}${copy.from === undefined ? '' : `<${copy.from.join('<')}`}`;
         if (seen.has(id)) out.push({ path: here('column'), message: `"${copy.table}.${copy.column}" of "${copy.addOn}" is listed twice` });

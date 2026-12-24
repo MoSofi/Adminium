@@ -5932,6 +5932,7 @@
         "lawHealth": "{label} 中的 {count, plural, other {# 列}}，因為衛生法規要求保留。",
         "lawContract": "{label} 中的 {count, plural, other {# 列}}，因為合約要求保留。",
         "lawSafety": "{label} 中的 {count, plural, other {# 列}}，因為安全法規要求保留。",
+        "lawWorkingTime": "{label} 中的 {count, plural, other {# 列}}，因為工時法規要求保留。",
         "lawTax": "{label} 中的 {count, plural, other {# 列}}，因為稅法要求保留。",
         "documents": "{count, plural, other {# 份文件，保持寄出時的樣子。}}",
         "invoices": "{count, plural, other {# 張發票，因為稅法要求保留。}}",

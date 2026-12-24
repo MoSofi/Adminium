@@ -315,7 +315,8 @@
       "tax": "Tax law keeps these: erasing someone leaves them until the period ends.",
       "health": "Health law keeps these: erasing someone leaves them until the period ends.",
       "contract": "Contract law keeps these: erasing someone leaves them until the period ends.",
-      "safety": "Safety law keeps these: erasing someone leaves them until the period ends."
+      "safety": "Safety law keeps these: erasing someone leaves them until the period ends.",
+      "workingTime": "Working-time law keeps these: erasing someone leaves them until the period ends."
     },
     "readers": {
       "qualified": "{role} ({limits})",

@@ -18,10 +18,11 @@
 | `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
 | `references/manifest/status-pages.md` | Status pages | 7230 |
 | `references/manifest/people.md` | People | 979 |
-| `references/manifest/people-2.md` | People (part 2) | 7098 |
-| `references/manifest/people-3.md` | People (part 3) | 2802 |
+| `references/manifest/people-2.md` | People (part 2) | 7335 |
+| `references/manifest/people-3.md` | People (part 3) | 2614 |
+| `references/manifest/people--people-handed-to-an-add-on.md` | People — People handed to an add-on | 3031 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
-| `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2533 |
+| `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2564 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 4115 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--what-waits-a-week.md` | What an app keeps, and for how long — What waits a week | 1742 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--what-the-nightly-deletion-costs.md` | What an app keeps, and for how long — What the nightly deletion costs | 1007 |

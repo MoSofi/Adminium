@@ -23,6 +23,7 @@
 | `references/guides/postings--put-it-back-first.md` | Put it back first | 3442 |
 | `references/guides/postings--a-hold-has-an-end.md` | A hold has an end | 1103 |
 | `references/guides/postings--hearing-back.md` | Hearing back | 3743 |
+| `references/guides/postings--when-the-row-is-about-a-person.md` | When the row is about a person | 861 |
 | `references/guides/postings--what-a-rule-cannot-stand-on.md` | What a rule cannot stand on | 749 |
 | `references/guides/postings--every-way-of-writing-a-row.md` | Every way of writing a row | 1718 |
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
@@ -89,6 +90,5 @@
 | `references/guides/public-access--guests-finding-their-own-booking.md` | Guests finding their own booking | 1498 |
 | `references/guides/public-access--a-person-s-own-rows.md` | A person's own rows | 3259 |
 | `references/guides/public-access--the-emailed-code.md` | The emailed code | 4456 |
-| `references/guides/public-access--signing-in-with-an-emailed-link.md` | Signing in with an emailed link | 1993 |
 
 More: `references/guides/INDEX-3.md`

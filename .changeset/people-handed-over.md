@@ -1,0 +1,6 @@
+---
+"@adminium/server": patch
+"@adminium/manifest": patch
+---
+
+Erasing a person now reaches what an add-on made of their rows. An app that hands its orders to an add-on says so with one line (`{ "posting": "van" }` among the copies of its people), and the add-on says which of its columns hold the customer (`holdsPeople`): a search finds those rows, a download holds them, and an erasure empties them and deletes the photos that go with them, also while the add-on is switched off. An add-on's action may also be handed a date with its time (`timestamp?`), and rows can be kept because working-time law needs them.

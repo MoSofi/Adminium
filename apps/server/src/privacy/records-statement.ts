@@ -159,6 +159,7 @@ const WORDS = {
   'law.health': 'dataio:recordsStatement.law.health',
   'law.contract': 'dataio:recordsStatement.law.contract',
   'law.safety': 'dataio:recordsStatement.law.safety',
+  'law.working-time': 'dataio:recordsStatement.law.workingTime',
   'readers.qualified': 'dataio:recordsStatement.readers.qualified',
   'readers.none': 'dataio:recordsStatement.readers.none',
   'readers.private': 'dataio:recordsStatement.readers.private',

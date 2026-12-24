@@ -126,7 +126,9 @@ export function staysWords(item: StaysItem): { line: string; kept: string | null
             ? t('studio:privacy.erase.stays.lawContract', '{count, plural, one {# row} other {# rows}} in {label}, because a contract needs them.', { count, label })
             : item.reason === 'safety'
               ? t('studio:privacy.erase.stays.lawSafety', '{count, plural, one {# row} other {# rows}} in {label}, because safety law needs them.', { count, label })
-              : t('studio:privacy.erase.stays.lawTax', '{count, plural, one {# row} other {# rows}} in {label}, because tax law needs them.', { count, label });
+              : item.reason === 'working-time'
+                ? t('studio:privacy.erase.stays.lawWorkingTime', '{count, plural, one {# row} other {# rows}} in {label}, because working-time law needs them.', { count, label })
+                : t('studio:privacy.erase.stays.lawTax', '{count, plural, one {# row} other {# rows}} in {label}, because tax law needs them.', { count, label });
       return { line, kept };
     }
     case 'documents':

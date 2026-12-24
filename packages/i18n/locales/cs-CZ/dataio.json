@@ -315,7 +315,8 @@
       "tax": "Tyto záznamy vyžaduje daňový zákon: výmaz je ponechá až do konce lhůty.",
       "health": "Tyto záznamy vyžaduje zdravotnický zákon: výmaz je ponechá až do konce lhůty.",
       "contract": "Tyto záznamy vyžaduje smluvní právo: výmaz je ponechá až do konce lhůty.",
-      "safety": "Tyto záznamy vyžaduje zákon o bezpečnosti: výmaz je ponechá až do konce lhůty."
+      "safety": "Tyto záznamy vyžaduje zákon o bezpečnosti: výmaz je ponechá až do konce lhůty.",
+      "workingTime": "Tyto záznamy vyžadují předpisy o pracovní době: výmaz je ponechá až do konce lhůty."
     },
     "readers": {
       "qualified": "{role} ({limits})",

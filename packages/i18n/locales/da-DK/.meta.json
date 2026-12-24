@@ -13827,6 +13827,10 @@
     "status": "mt",
     "srcHash": "4c227d00de64"
   },
+  "dataio.recordsStatement.law.workingTime": {
+    "status": "mt",
+    "srcHash": "d10523e5fab3"
+  },
   "dataio.recordsStatement.limits.columns": {
     "status": "mt",
     "srcHash": "134e7e996418"
@@ -51062,6 +51066,10 @@
   "studio.privacy.erase.stays.lawTax": {
     "status": "mt",
     "srcHash": "e5da5ec5afb4"
+  },
+  "studio.privacy.erase.stays.lawWorkingTime": {
+    "status": "mt",
+    "srcHash": "b6c8d3fdd0d4"
   },
   "studio.privacy.erase.stays.memberships": {
     "status": "mt",

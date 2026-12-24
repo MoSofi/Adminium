@@ -282,6 +282,7 @@ function learningAsksWords(document: Doc, out: ManifestWord[]): void {
   if (isDoc(document['sampleData']) && document['sampleData']['memberships'] !== undefined) out.push({ word: 'sampleData.memberships', path: 'sampleData.memberships' });
   list(document['recordClasses']).forEach((entry, c) => {
     if (isDoc(entry) && entry['person'] === undefined) out.push({ word: 'recordClasses.noPerson', path: `recordClasses.${String(c)}` });
+    if (isDoc(entry) && entry['law'] === 'working-time') out.push({ word: 'recordClasses.workingTime', path: `recordClasses.${String(c)}.law` });
     if (isDoc(entry) && isDoc(entry['keep']) && entry['keep']['while'] !== undefined) out.push({ word: 'recordClasses.while', path: `recordClasses.${String(c)}.keep.while` });
   });
   list(document['roles']).forEach((role, r) => {
@@ -1133,6 +1134,12 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.heldBy.create',
   // A ledger's action that takes a moment (POSTING_PEOPLE_FLOOR).
   'ledger.timestampInput',
+  // Which of an add-on's rows hold the person a posting is about, and the app's copy that names the posting.
+  'ledger.holdsPeople',
+  'people.copies.posting',
+  // Rows kept because working-time law needs them, on a table and on a record class.
+  'table.keep.workingTime',
+  'recordClasses.workingTime',
   'publicAccess.visibleWith.heldBy',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
@@ -1701,6 +1708,10 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
   'publicAccess.heldBy.create': HELD_ROWS_FLOOR,
   'ledger.timestampInput': POSTING_PEOPLE_FLOOR,
+  'ledger.holdsPeople': POSTING_PEOPLE_FLOOR,
+  'people.copies.posting': POSTING_PEOPLE_FLOOR,
+  'table.keep.workingTime': POSTING_PEOPLE_FLOOR,
+  'recordClasses.workingTime': POSTING_PEOPLE_FLOOR,
   'publicAccess.visibleWith.heldBy': HELD_ROWS_FLOOR,
 };
 
@@ -1812,6 +1823,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         // An action an app's sample rows may post into (LEARNING_042_FLOOR).
         if (isDoc(action) && action['sample'] !== undefined) out.push({ word: 'ledger.sample', path: `addOn.ledgers.${String(l)}.actions.${name}.sample` });
         if (isDoc(action) && isDoc(action['inputs']) && Object.values(action['inputs']).includes('timestamp?')) out.push({ word: 'ledger.timestampInput', path: `addOn.ledgers.${String(l)}.actions.${name}.inputs` });
+        if (isDoc(action) && action['holdsPeople'] !== undefined) out.push({ word: 'ledger.holdsPeople', path: `addOn.ledgers.${String(l)}.actions.${name}.holdsPeople` });
         if (isDoc(action) && action['tells'] !== undefined) out.push({ word: 'ledger.tells', path: `addOn.ledgers.${String(l)}.actions.${name}.tells` });
       }
     });
@@ -1906,6 +1918,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     list(document['people']).forEach((entry, e) => {
       list(isDoc(entry) ? entry['copies'] : undefined).forEach((copy, c) => {
         if (isDoc(copy) && copy['addOn'] !== undefined) out.push({ word: 'people.addOnCopies', path: `people.${String(e)}.copies.${String(c)}.addOn` });
+        if (isDoc(copy) && copy['posting'] !== undefined) out.push({ word: 'people.copies.posting', path: `people.${String(e)}.copies.${String(c)}.posting` });
         if (isDoc(copy) && copy['holds'] === 'details') out.push({ word: 'people.copyDetails', path: `people.${String(e)}.copies.${String(c)}.holds` });
         if (isDoc(copy) && copy['from'] !== undefined) out.push({ word: 'people.addOnCopyFrom', path: `people.${String(e)}.copies.${String(c)}.from` });
         if (isDoc(copy) && copy['evenIfKept'] !== undefined) out.push({ word: 'people.copyEvenIfKept', path: `people.${String(e)}.copies.${String(c)}.evenIfKept` });
@@ -2035,6 +2048,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['desk'] !== undefined) out.push({ word: 'table.desk', path: `${at}.desk` });
     if (table['removal'] !== undefined) out.push({ word: 'table.removal', path: `${at}.removal` });
     if (table['keep'] !== undefined) out.push({ word: 'table.keep', path: `${at}.keep` });
+    if (isDoc(table['keep']) && table['keep']['law'] === 'working-time') out.push({ word: 'table.keep.workingTime', path: `${at}.keep.law` });
     if (table['expire'] !== undefined) out.push({ word: 'table.expire', path: `${at}.expire` });
     if (table['holders'] !== undefined) out.push({ word: 'table.holders', path: `${at}.holders` });
     if (isDoc(table['states']) && table['states']['actions'] !== undefined) out.push({ word: 'states.actions', path: `${at}.states.actions` });

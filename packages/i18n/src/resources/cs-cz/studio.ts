@@ -5942,6 +5942,7 @@ export default {
         "lawHealth": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}} v {label}, protože to vyžaduje zdravotnické právo.",
         "lawContract": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}} v {label}, protože to vyžaduje smlouva.",
         "lawSafety": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}} v {label}, protože to vyžadují bezpečnostní předpisy.",
+        "lawWorkingTime": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}} v {label}, protože to vyžadují předpisy o pracovní době.",
         "lawTax": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}} v {label}, protože to vyžaduje daňové právo.",
         "documents": "{count, plural, one {# dokument, jak byl odeslán.} few {# dokumenty, jak byly odeslány.} many {# dokumentu, jak byl odeslán.} other {# dokumentů, jak byly odeslány.}}",
         "invoices": "{count, plural, one {# faktura, protože to vyžaduje daňové právo.} few {# faktury, protože to vyžaduje daňové právo.} many {# faktury, protože to vyžaduje daňové právo.} other {# faktur, protože to vyžaduje daňové právo.}}",

@@ -2,6 +2,22 @@
 
 # Manifest spec: Add-on manifests — Ledgers
 
+Some services can only be used by loading their script in the visitor's browser. Such a script must
+never run in an app's page, which holds a guest's session and whose policy allows its own host alone.
+The add-on names one script of its package, and the outside hosts that page may reach:
+
+```json
+"framedPage": {
+  "script": "dist/frame.js",
+  "title": "Google reviews",
+  "evalScripts": true,
+  "hosts": { "script": ["https://maps.googleapis.com"], "connect": ["https://*.googleapis.com"] }
+}
+```
+
+Adminium serves it at `/x/add-on-frame/<key>`, and its script at `…/frame.js`, while the add-on is
+attached to an installed app and switched on there; otherwise both are a 404. The page's own policy:
+
 - **sandboxes it however it is opened** (`allow-scripts allow-popups allow-popups-to-escape-sandbox`),
   so it has no origin, none of the app's storage and no reach into the page around it;
 - allows its one script and the listed `https` hosts, by directive (`script`, `style`, `img`, `font`,

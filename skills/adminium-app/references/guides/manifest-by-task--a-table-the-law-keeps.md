@@ -8,7 +8,7 @@ Rows the law makes the business keep (invoices, a patient's records) say so in t
 "keep": { "law": "tax" }
 ```
 
-`law` is `tax`, `health`, `contract` or `safety`. An erasure leaves these rows as they are and
+`law` is `tax`, `health`, `contract`, `safety` or `working-time` (since `0.4.17`). An erasure leaves these rows as they are and
 lists them, with the reason, under "What stays". Needs `0.3.38`.
 
 Reference: [Kept by law](https://docs.adminium.dev/reference/manifest/#kept-by-law).

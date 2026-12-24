@@ -5942,6 +5942,7 @@ export default {
         "lawHealth": "{count, plural, one {# række} other {# rækker}} i {label}, fordi sundhedslovgivningen kræver dem.",
         "lawContract": "{count, plural, one {# række} other {# rækker}} i {label}, fordi en kontrakt kræver dem.",
         "lawSafety": "{count, plural, one {# række} other {# rækker}} i {label}, fordi sikkerhedslovgivningen kræver dem.",
+        "lawWorkingTime": "{count, plural, one {# række} other {# rækker}} i {label}, fordi arbejdstidslovgivningen kræver dem.",
         "lawTax": "{count, plural, one {# række} other {# rækker}} i {label}, fordi skattelovgivningen kræver dem.",
         "documents": "{count, plural, one {# dokument, som det blev sendt.} other {# dokumenter, som de blev sendt.}}",
         "invoices": "{count, plural, one {# faktura, fordi skattelovgivningen kræver den.} other {# fakturaer, fordi skattelovgivningen kræver dem.}}",

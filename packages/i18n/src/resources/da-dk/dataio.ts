@@ -325,7 +325,8 @@ export default {
       "tax": "Skatteloven kræver dem gemt: en sletning lader dem stå, til perioden udløber.",
       "health": "Sundhedsloven kræver dem gemt: en sletning lader dem stå, til perioden udløber.",
       "contract": "Aftaleretten kræver dem gemt: en sletning lader dem stå, til perioden udløber.",
-      "safety": "Arbejdsmiljøloven kræver dem gemt: en sletning lader dem stå, til perioden udløber."
+      "safety": "Arbejdsmiljøloven kræver dem gemt: en sletning lader dem stå, til perioden udløber.",
+      "workingTime": "Arbejdstidsloven kræver dem gemt: en sletning lader dem stå, til perioden udløber."
     },
     "readers": {
       "qualified": "{role} ({limits})",

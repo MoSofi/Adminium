@@ -7,7 +7,7 @@
  *
  *   - rows of an app table the app marks kept by law (`keep: {law}`): theirs,
  *     a copy of them on one, or one that points at them (an invoice to them),
- *     with the law's reason (tax, health, contract, safety); kept as long as
+ *     with the law's reason (tax, health, contract, safety, working time); kept as long as
  *     the app keeps them;
  *   - a rendered document (a quote, an invoice, a receipt): an issued
  *     document is kept as it was sent; for `retention.documentsDays`, or for

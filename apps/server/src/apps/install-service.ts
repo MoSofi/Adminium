@@ -79,7 +79,7 @@ import {
 import type { z } from 'zod';
 
 import { lenientMinimum, type CatalogClient } from '../add-ons/catalog.js';
-import { addOnManifestFromStore, mapsUnanswered, type AddOnInstallerDeps } from '../add-ons/install.js';
+import { addOnManifestFromStore, mapsUnanswered, peopleNotReached, type AddOnInstallerDeps } from '../add-ons/install.js';
 import { addOnsHereFor, asInstalledHere, modulesFor, unknownPicks } from './app-modules.js';
 import { forgetClosedDoors } from '../rbac/app-parts.js';
 import { builtOnTables, shapeProblems, shapeRecordsFor, shapesForPlan } from './app-shapes.js';
@@ -1408,6 +1408,9 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       ...(await roleSlugProblems(deps.meta, manifest)).map((issue) => ({ code: issue.code, table: issue.role, message: issue.message })),
       // A role's grant of an add-on's page or panel, against that add-on's manifest where one is at hand.
       ...addOnPageGrantIssues(manifest, await addOnManifestsForCheck(manifest, addOnRows, connectionId)).map((issue) => ({ code: issue.code, table: issue.role, message: issue.message })),
+      // People this app hands to an add-on that does not say which of its rows then hold them: an erasure would pass those by.
+      // One this install may bring or connect says so on its own row, where it can be left out.
+      ...peopleNotReached(manifest, [...(await addOnManifestsForCheck(manifest, addOnRows, connectionId))].flatMap(([key, addOn]) => (['install', 'attach'].includes(addOnRows?.find((row) => row.key === key)?.action ?? '') ? [] : [addOn]))).map((message) => ({ code: 'PEOPLE_NOT_REACHED' as const, table: manifest.key, message })),
       // The tables built on an add-on's shape, against the shape the install will run on.
       ...shapeIssues.map((issue) => ({ code: issue.code as PlanProblem['code'], table: issue.table, message: issue.message })),
       ...(await repeatedUniques(pure, connectionId, manifest, dialect)),
