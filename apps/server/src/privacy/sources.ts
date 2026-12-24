@@ -90,7 +90,7 @@ import { addressIs, exported, NO_SECRETS, PRESENT, rowsByKey, tableOf, type RowT
 import { inScope, type AppScope } from './scope.js';
 import { addressesOfRow, whoseAddress, type SharingPerson } from './whose.js';
 import type { FoundSource } from './types.js';
-import { addressesOf, eachAddress, plainRow, plainValue, type Addresses } from './values.js';
+import { addressesOf, eachAddress, plainRow, type Addresses } from './values.js';
 
 export { addressIs, NO_SECRETS, PRESENT, ROW_SUBJECT, rowsByKey, rowSubject, tableOf, type RowTarget } from './reading.js';
 export { SOURCE_KINDS, type FoundSource, type SourceGroup, type SourceKind } from './types.js';

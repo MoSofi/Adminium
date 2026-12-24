@@ -27,7 +27,6 @@
  * is somebody else.
  */
 import { auditEntityKeyPart, filesRepo, packJson, readJson, type MetaDb } from '@adminium/meta';
-import { sql } from 'kysely';
 
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
