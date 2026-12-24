@@ -134,6 +134,7 @@
       "refundOwed": "{amount} is owed back for {label}, and nothing sends it by itself. Refund it, or pay it another way.",
       "refundOwedTest": "The refund of {amount} for {label} was not made. It is a test payment: no money is owed.",
       "refundedThere": "Refunded in the {provider} dashboard: {amount} on {label}. Recorded.",
+      "refundOwedByHand": "{amount} is owed back for {label}. It was not paid online: give it back by hand.",
       "refundOwedBy": "{amount} is owed back for {label} by {date}, and nothing sends it by itself. Refund it, or pay it another way.",
       "owedDisputed": "{amount} is owed back for {label}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.",
       "owedDisputedBy": "{amount} is owed back for {label} by {date}. The payment is disputed: do not pay it another way. Answer the dispute: if it is won, Adminium sends the money by itself. Or accept it at {provider}: then the bank gives the money back, and nothing more is owed.",

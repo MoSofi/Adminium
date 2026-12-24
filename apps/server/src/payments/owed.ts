@@ -32,10 +32,10 @@ import { compareAmounts, DEMO_PAYMENT_KEY, subtractAmounts } from '@adminium/add
 import { currencyScale } from '@adminium/manifest';
 import { paymentAttemptsRepo, refundsRepo, sumAmounts, type AttemptProblem, type AttemptWait, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
 
-import { noticeDay, noticeMoney, owedAbout, owedDisputedWords, owedTold, owedWords, providerName, tellPaymentManagers, type NoticeWords, type OwedMark } from './notices.js';
+import { byHandWords, noticeDay, noticeMoney, owedAbout, owedDisputedWords, owedTold, owedWords, providerName, tellPaymentManagers, type NoticeWords, type OwedMark } from './notices.js';
 import { exactAmount } from './payables.js';
 import { asAttemptWriter, SUM_CHANGED, type RefundDeps } from './refunds.js';
-import { clearOwed, markAnew, owedLeft, REFUND_OWED, refundableOf, smaller, stands } from './still-owed.js';
+import { clearOwed, handMessage, markAnew, onlyByHand, owedLeft, REFUND_OWED, refundableOf, smaller, stands } from './still-owed.js';
 
 export { REFUND_OWED, smaller } from './still-owed.js';
 
@@ -47,10 +47,10 @@ export type MarkDeps = Pick<RefundDeps, 'meta' | 'notices'> & { now?: (() => num
 export const openMark = (attempt: PaymentAttempt) => (attempt.problem?.code === REFUND_OWED && attempt.check === null ? attempt.problem : null);
 
 /** A payment marked since a moment, checked or paid back meanwhile or not: a person's to see to. One that only waits for the bank is not. */
-export const markedSince = (attempt: PaymentAttempt, since: number): boolean => attempt.flaggedAt !== null && attempt.flaggedAt >= since && attempt.problem?.waits !== true;
+export const markedSince = (attempt: PaymentAttempt, since: number): boolean => attempt.flaggedAt !== null && attempt.flaggedAt >= since && attempt.problem?.waits !== true && !onlyByHand(attempt.problem);
 
-/** Marked for a person: not one that only waits for the bank. */
-export const isMarked = (attempt: PaymentAttempt): boolean => attempt.problem?.code === REFUND_OWED && attempt.problem.waits !== true;
+/** Marked for a person: not one that only waits for the bank, or only says what was not paid online. */
+export const isMarked = (attempt: PaymentAttempt): boolean => attempt.problem?.code === REFUND_OWED && attempt.problem.waits !== true && !onlyByHand(attempt.problem);
 
 export const saidReason = (reason: string | null) => (reason === null ? {} : { reason });
 
@@ -212,6 +212,22 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
   return marked === 'raised' ? 'marked' : marked;
 }
 
+/**
+ * Marks a payment "Refund owed" for money of its record that was not paid
+ * online, beside what the payment itself may owe, and tells the payment
+ * managers once.
+ */
+export async function markByHand(deps: MarkDeps, attemptId: string, sum: string): Promise<void> {
+  const marked = await asAttemptWriter(deps.meta, attemptId, async (held, attempt) => {
+    const at = (deps.now ?? Date.now)();
+    const open = openMark(attempt);
+    if (open === null) return (await markAnew(held, attempt, { code: REFUND_OWED, message: handMessage(attempt, sum), amount: '0', byHand: sum }, at)) ? 'new' : null;
+    if (open.byHand === sum) return null;
+    return (await paymentAttemptsRepo(held).flagRecorded(attempt.id, { ...open, byHand: sum }, at, undefined, attempt.flaggedAt!)) ? 'more' : null;
+  });
+  if (marked !== null) await tellOwed(deps, attemptId, marked === 'more' ? { corrected: true } : {});
+}
+
 // ─── Telling ────────────────────────────────────────────────────────────────
 
 /** How long the managers may still be told of a mark: "told once" is not kept for ever, and an old mark is no news. */
@@ -256,17 +272,20 @@ export async function tellOwed(deps: MarkDeps, attemptId: string, how: { words?:
   if (how.corrected !== true && at - now.since > TELL_WITHIN_MS) return 0;
   const mark: OwedMark = { ...now, at: how.corrected === true ? at : now.at };
   if (await owedTold(deps.meta, mark)) return 0;
-  const left = await owedLeft(deps.meta, attempt);
+  const online = await owedLeft(deps.meta, attempt);
+  const { byHand } = attempt.problem ?? {};
+  // Money that was not paid online is nothing the bank decides on.
+  const open = attempt.dispute?.state === 'open' && online !== null;
+  const left = open || byHand === undefined ? online : sumAmounts([online ?? '0', byHand]);
   if (left === null) return 0;
   const reason = attempt.problem?.reason ?? null;
-  const open = attempt.dispute?.state === 'open';
   return tellPaymentManagers(deps.notices ?? { meta: deps.meta, ...(deps.now === undefined ? {} : { now: deps.now }) }, {
     kind: 'payments.needs-look',
-    about: `${owedAbout(attempt.id)}:${String(mark.at)}:${mark.amount ?? ''}:${mark.state ?? ''}`,
+    about: `${owedAbout(attempt.id)}:${String(mark.at)}:${mark.amount ?? ''}:${mark.state ?? ''}${byHand === undefined ? '' : `:${byHand}`}`,
     mark: { attemptId: mark.attemptId, at: mark.at, amount: mark.amount, state: mark.state },
     urgent: attempt.mode === 'live',
     actionUrl: '/studio/payments?tab=activity',
-    words: (locale) => (open ? owedDisputedWords(attempt, left, locale, attempt.problem?.waits === true) : (how.words ?? plainWords)(locale, attempt, left, reason)),
+    words: (locale) => (open ? owedDisputedWords(attempt, left, locale, attempt.problem?.waits === true) : online === null && attempt.mode === 'live' ? byHandWords(attempt.payableLabel, left, attempt.takenCurrency ?? attempt.currency, locale) : (how.words ?? plainWords)(locale, attempt, left, reason)),
   }).catch(() => 0);
 }
 

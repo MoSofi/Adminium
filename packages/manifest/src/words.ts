@@ -229,6 +229,8 @@ const SIGNED_IN_KEYS = ['claim', 'identity', 'claimedBy', 'visibleWith', 'level'
 
 /** The first Adminium that writes back onto a row what an add-on's ledger answered (`answers.ts`). */
 export const ANSWERS_FLOOR = '0.4.15';
+/** The first Adminium that gives back a part of a payment after a move (`refundOn.amount`). */
+export const REFUND_PART_FLOOR = '0.4.16';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -827,6 +829,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'emailTemplate.calendar',
   'publicAccess.consent.no',
   'payments.refundOnStaff',
+  // A move that gives back a sum the app worked out, instead of everything.
+  'payments.refundOnAmount',
   // A public tick that counts only once the person confirms it by a click in a mail (double opt-in).
   'publicAccess.consent.confirm',
   // Bookings out to, and busy times in from, each person's connected calendar.
@@ -1494,6 +1498,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'emailTemplate.calendar': '0.3.71',
   'publicAccess.consent.no': '0.3.71',
   'payments.refundOnStaff': '0.3.71',
+  'payments.refundOnAmount': REFUND_PART_FLOOR,
   'publicAccess.consent.confirm': CONSENT_CONFIRM_FLOOR,
   'table.booking.sync': '0.3.71',
   // A column that says who a row is about: a hand-over leaves it alone.
@@ -1856,6 +1861,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       if (payments !== null && (payments['country'] !== undefined || payments['fee'] !== undefined)) out.push({ word: 'payments.evidence', path: `payments.payables.${String(p)}.payments` });
       if (payments !== null && payments['receipt'] !== undefined) out.push({ word: 'payments.receipt', path: `payments.payables.${String(p)}.payments.receipt` });
       const refundOn = isDoc(payable['refundOn']) ? payable['refundOn'] : null;
+      if (refundOn !== null && refundOn['amount'] !== undefined) out.push({ word: 'payments.refundOnAmount', path: `payments.payables.${String(p)}.refundOn.amount` });
       if (refundOn !== null && ((isDoc(refundOn['before']) && refundOn['before']['binds'] !== undefined) || list(refundOn['moves']).some((move) => isDoc(move) && list(move['by']).includes('staff')))) {
         out.push({ word: 'payments.refundOnStaff', path: `payments.payables.${String(p)}.refundOn` });
       }

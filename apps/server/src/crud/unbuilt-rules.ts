@@ -693,6 +693,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'publicAccess.consent.no',
   'publicAccess.consent.confirm',
   'payments.refundOnStaff',
+  // A sum the app worked out goes back after a move, instead of everything (payments/refund-moves.ts, refund-amount.ts).
+  'payments.refundOnAmount',
   // Bookings out to, and busy times in from, each person's connected calendar (calendar-sync/).
   'table.booking.sync',
   'addOn.reviews',

@@ -143,20 +143,36 @@ async function keepTicked(held: MetaDb, attempt: PaymentAttempt): Promise<void> 
   if (ticked !== null) await paymentAttemptsRepo(held).setOwedGiven(attempt.id, [...attempt.owedGiven, { ...ticked, how: 'checked' }]);
 }
 
-/** Marks a payment "Refund owed" anew, for a person who has not seen it. */
+/** What a mark nobody saw to says is owed beside the payment itself: money that was not paid online. */
+const handOf = (attempt: PaymentAttempt): string | undefined => (attempt.problem?.code === REFUND_OWED && attempt.check === null ? attempt.problem.byHand : undefined);
+
+/** A mark only for money that was not paid online: the payment itself owes nothing. */
+export const onlyByHand = (mark: AttemptProblem | null): boolean => mark?.byHand !== undefined && mark.amount !== undefined && !above(mark.amount);
+
+/** The sentence kept with a mark for money that was not paid online. */
+export const handMessage = (attempt: PaymentAttempt, sum: string): string => `${sum} ${attempt.takenCurrency ?? attempt.currency} of ${attempt.payableLabel} is owed back and was not paid online. Someone who may refund gives it back by hand.`;
+
+/** Marks a payment "Refund owed" anew, for a person who has not seen it. What was marked beside it, not paid online, is still owed. */
 export async function markAnew(held: MetaDb, attempt: PaymentAttempt, problem: AttemptProblem, at: number): Promise<boolean> {
+  const byHand = problem.byHand ?? handOf(attempt);
   await keepTicked(held, attempt);
-  return paymentAttemptsRepo(held).flagRecorded(attempt.id, problem, at);
+  return paymentAttemptsRepo(held).flagRecorded(attempt.id, byHand === undefined ? problem : { ...problem, byHand }, at);
 }
 
 /**
  * Takes the mark "Refund owed" off a payment that owes nothing now. One that only waited for the bank goes without a
  * trace. One a person checked stays where a lost dispute gave the money back: they saw to it, and are not asked again
- * should the bank's money come back.
+ * should the bank's money come back. What it says beside it of money not paid online stays.
  */
 export async function clearOwed(held: MetaDb, attempt: PaymentAttempt, at: number): Promise<void> {
   if (attempt.problem?.code !== REFUND_OWED || (attempt.check !== null && attempt.dispute?.outcome === 'lost')) return;
   const attempts = paymentAttemptsRepo(held);
+  const byHand = handOf(attempt);
+  if (byHand !== undefined) {
+    // What was not paid online is owed until a person says otherwise.
+    if (!onlyByHand(attempt.problem)) await attempts.flagRecorded(attempt.id, { code: REFUND_OWED, message: handMessage(attempt, byHand), amount: '0', byHand }, at, undefined, attempt.flaggedAt ?? at);
+    return;
+  }
   if (attempt.problem.waits === true) return void (await attempts.unflagWaiting(attempt.id, REFUND_OWED, at));
   await keepTicked(held, attempt);
   await attempts.flagRecorded(attempt.id, null, at, REFUND_OWED);

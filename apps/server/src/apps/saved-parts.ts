@@ -394,6 +394,7 @@ function storedMapping(payable: SavedPayable, realId: (ref: string) => string | 
     if (toggle === null || hours === null) return { reason: 'a refund setting is not in a table the install made' };
     refundOn = {
       moves: on.moves.map((move) => ({ ...(move.from === undefined ? {} : { from: [...move.from] }), to: move.to, by: [...move.by] })),
+      ...(on.amount === undefined ? {} : { amount: { column: on.amount.column } }),
       ...(toggle === undefined ? {} : { switch: toggle }),
       ...(hours === undefined || on.before === undefined ? {} : { before: { column: on.before.column, hours, ...(on.before.binds === undefined ? {} : { binds: on.before.binds }) } }),
     };

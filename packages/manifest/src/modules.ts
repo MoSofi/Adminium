@@ -479,6 +479,7 @@ function payableNeeds(entry: Doc): [string, string | undefined][] {
   const refundOn = isDoc(entry['refundOn']) ? entry['refundOn'] : undefined;
   if (refundOn !== undefined) {
     setting(refundOn['switch']);
+    if (isDoc(refundOn['amount'])) on(table, refundOn['amount']['column']);
     if (isDoc(refundOn['before'])) {
       on(table, refundOn['before']['column']);
       setting(refundOn['before']['hours']);

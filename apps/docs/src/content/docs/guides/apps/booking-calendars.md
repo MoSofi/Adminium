@@ -142,5 +142,29 @@ right. A rule or a key is not, and leaves "Refund owed" as before. With `binds`,
 cancels late gets nothing back and is owed nothing, while the studio's own cancel is refunded in
 full.
 
+## A cancel that gives back a part
+
+With `amount`, the move gives back a sum instead of everything:
+
+```json
+"refundOn": {
+  "moves": [{ "from": ["booked"], "to": "cancelled", "by": ["customer", "staff"] }],
+  "amount": { "column": "to_return" }
+}
+```
+
+`to_return` is a number column of the record with a formula (`rules.formula`), so nobody types it. It
+is read as the row stands after the move, once: a later change of it sends nothing. Write the formula
+so that it leaves out what was given back before the move. It needs Adminium 0.4.16.
+
+- Empty, `0` or less: nothing goes back, and nothing is owed.
+- Several online payments: the newest gives first, each up to what it still holds.
+- What was not paid online (cash, a transfer, a voucher) cannot be sent by Adminium. If the sum asks
+  for some of it, the payment is marked "Refund owed" with that part, up to what was paid that way. If
+  nothing was paid online, the people who manage payments are told instead.
+- A move that may not refund by itself marks the same sum as owed, and no more.
+- Each payment is refunded by itself once. If the record moves back and is cancelled again, what is
+  still due then is marked for a person.
+
 To keep the late flag for a customer's cancel only, use `states.late` with a `where` on who
 cancelled, not `booking.cancel.flag`, which is set whoever writes.

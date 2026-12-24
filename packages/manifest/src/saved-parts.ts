@@ -197,7 +197,7 @@ const refundRowsSchema = z
   })
   .strict();
 
-/** The moves after which the full refund starts by itself, judged at the move: by whom, behind the app's own switch, and before a moment. */
+/** The moves after which the refund (all of it, or `amount`) starts by itself, judged at the move: by whom, behind the app's own switch, and before a moment. */
 const refundOnSchema = z
   .object({
     moves: z
@@ -216,6 +216,8 @@ const refundOnSchema = z
       )
       .min(1)
       .max(8),
+    /** Only this sum goes back, instead of everything: a column of the payable the app works out (a formula), as the row reads after the move. */
+    amount: z.object({ column: refSchema }).strict().optional(),
     /** "Refund free cancellations automatically": a yes/no column of the app's settings row, read at the move. */
     switch: settingRefSchema.optional(),
     /** Only while the moment in `column` is at least the settings row's `hours` ahead (a clinic's late-cancel window). */
@@ -537,6 +539,14 @@ function refundIssues(
       out.push({ path: name, message: type === 'bool' ? `"${ref.table}.${ref.column}" is not a yes/no column` : `"${ref.table}.${ref.column}" holds no number of hours` });
     }
   };
+  if (on.amount !== undefined) {
+    const sum = index.column(payable.table, on.amount.column) as { type?: string; rules?: { formula?: unknown } } | undefined;
+    const path = at('refundOn', 'amount', 'column');
+    if (sum === undefined) out.push({ path, message: `"${payable.table}" has no column "${on.amount.column}"` });
+    else if (!['decimal', 'money', 'int', 'bigint'].includes(sum.type ?? '')) out.push({ path, message: `"${payable.table}.${on.amount.column}" is not an amount` });
+    // Money goes back by itself for what it says: worked out by Adminium, never typed by staff or a guest.
+    else if (sum.rules?.formula === undefined) out.push({ path, message: `"${payable.table}.${on.amount.column}" says how much money goes back by itself, so Adminium works it out: give it a formula (\`rules.formula\`)` });
+  }
   if (on.switch !== undefined) setting(on.switch, 'bool', at('refundOn', 'switch'));
   if (on.before !== undefined) {
     const moment = index.column(payable.table, on.before.column) as { type?: string } | undefined;

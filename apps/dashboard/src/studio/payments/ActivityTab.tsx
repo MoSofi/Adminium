@@ -172,6 +172,22 @@ function recordOf(row: ActivityRow): string {
   return row.payable?.label ?? row.payable?.rowKey ?? t('studio:payments.activity.noRecord', 'a record no longer there');
 }
 
+/** What is owed back of the record that was not paid online; null for nothing. */
+const owedByHand = (row: ActivityRow, record: string, locale: string): string | null =>
+  row.flag?.byHand === undefined ? null : t('studio:payments.activity.flag.refundOwedByHand', 'Refund owed: {owed} for {record} was not paid online. Give it back by hand, and mark it as checked.', { record, owed: money(row.flag.byHand, row.currency, locale) });
+
+/** What a payment owes of what was paid online. */
+function owedOnline(row: ActivityRow, record: string, amount: string, locale: string): string {
+  if (row.flag === null) return '';
+  // Asked of the service, and not made: what is owed may be less than was paid, and the service may have said why.
+  if (row.flag.waits === true) return t('studio:payments.activity.flag.refundOwedNext', 'Refund owed: {owed} for {record}. The dispute is decided, and Adminium asks the payment service for it by itself.', { record, owed: row.flag.owed === undefined ? amount : money(row.flag.owed, row.currency, locale) });
+  if (row.flag.owed !== undefined) {
+    const owed = t('studio:payments.activity.flag.refundOwedPart', 'Refund owed: {owed} of {amount} for {record}. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked.', { record, amount, owed: money(row.flag.owed, row.currency, locale) });
+    return row.flag.said === undefined ? owed : `${owed} ${t('studio:payments.activity.flag.serviceSaid', 'The payment service said: “{reason}”', { reason: row.flag.said })}`;
+  }
+  return t('studio:payments.activity.flag.refundOwed', 'Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked.', { record, amount });
+}
+
 /** The flag's own sentence, with what it is about. */
 export function flagSentence(row: ActivityRow, services: readonly ServiceView[], locale: string): string {
   const service = serviceName(row.service, services);
@@ -234,19 +250,18 @@ export function flagSentence(row: ActivityRow, services: readonly ServiceView[],
     }
     case 'status-refused':
       return t('studio:payments.activity.flag.statusRefused', 'Paid and recorded, but {record} did not move to its paid state: {reason} Move it in its app, or refund the payment.', { record, reason: row.flag.message ?? '' });
-    case 'refund-owed':
-      // Asked of the service, and not made: what is owed may be less than was paid, and the service may have said why.
-      if (row.flag.waits === true) return t('studio:payments.activity.flag.refundOwedNext', 'Refund owed: {owed} for {record}. The dispute is decided, and Adminium asks the payment service for it by itself.', { record, owed: row.flag.owed === undefined ? amount : money(row.flag.owed, row.currency, locale) });
-      if (row.flag.owed !== undefined) {
-        const owed = t('studio:payments.activity.flag.refundOwedPart', 'Refund owed: {owed} of {amount} for {record}. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked.', { record, amount, owed: money(row.flag.owed, row.currency, locale) });
-        return row.flag.said === undefined ? owed : `${owed} ${t('studio:payments.activity.flag.serviceSaid', 'The payment service said: “{reason}”', { reason: row.flag.said })}`;
-      }
-      return t('studio:payments.activity.flag.refundOwed', 'Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked.', { record, amount });
+    case 'refund-owed': {
+      const hand = owedByHand(row, record, locale);
+      const online = hand !== null && row.flag.owed === undefined && row.flag.waits !== true ? null : owedOnline(row, record, amount, locale);
+      return [online, hand].filter((one) => one !== null).join(' ');
+    }
     case 'record-changed':
       return t('studio:payments.activity.flag.recordChanged', 'A recorded payment changed: {record} · {amount} is no longer written down as it was.', { record, amount });
     case 'disputed':
       {
-        const disputed = t('studio:payments.activity.flag.disputed', 'Disputed: {record} · {amount}. Answer it in the {service} dashboard.', { record, amount, service });
+        const alone = t('studio:payments.activity.flag.disputed', 'Disputed: {record} · {amount}. Answer it in the {service} dashboard.', { record, amount, service });
+        const hand = owedByHand(row, record, locale);
+        const disputed = hand === null ? alone : `${alone} ${hand}`;
         if (row.flag.owed === undefined) return disputed;
         const owed = money(row.flag.owed, row.currency, locale);
         const beside =
@@ -438,7 +453,8 @@ function FlagRow({
 }): ReactNode {
   const look = flagLook(row);
   // Money may be owed back, and some of it may still go back online.
-  const refundable = canRefund && row.check === null && row.flag !== null && REFUND_FLAGS.has(row.flag.code) && row.refund !== null && row.refund.refusal === null;
+  const byHandOnly = row.flag?.byHand !== undefined && row.flag.owed === undefined;
+  const refundable = canRefund && !byHandOnly && row.check === null && row.flag !== null && REFUND_FLAGS.has(row.flag.code) && row.refund !== null && row.refund.refusal === null;
   const markable = canManage && row.check === null;
   return (
     <div className={`flex flex-wrap items-start gap-3.5 px-5 py-4 ${first ? '' : 'border-t border-border'} ${row.check === null ? '' : 'bg-surface-2'}`} data-testid={`activity-flag-${row.id}`}>

@@ -276,6 +276,8 @@ export interface AttemptProblem {
   due?: number;
   /** The bank has the money while it decides a dispute (`REFUND_OWED`): what is owed after that is asked for by itself. */
   waits?: true;
+  /** Beside `amount`: how much more is owed back of what was not paid online, for a person to give (`REFUND_OWED`). */
+  byHand?: string;
 }
 
 /**

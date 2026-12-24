@@ -50,6 +50,7 @@ import { z } from 'zod';
 import { audited } from '../../audit/coverage.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { refundableOf, refundRefusalOf } from '../../payments/refunds.js';
+import { onlyByHand } from '../../payments/still-owed.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
@@ -162,6 +163,8 @@ const rowView = z.object({
       due: z.number().optional(),
       /** A refund owed that waits for the bank to decide a dispute: Adminium asks for it by itself then. */
       waits: z.boolean().optional(),
+      /** A refund owed: how much of it was not paid online, so a person gives it back by hand. */
+      byHand: z.string().optional(),
     })
     .nullable(),
   check: z.object({ at: z.number(), by: z.string().nullable(), byName: z.string().nullable(), note: z.string().nullable() }).nullable(),
@@ -181,7 +184,8 @@ const markCleared = (attempt: PaymentAttempt): boolean => attempt.problem === nu
 
 /** What a payment marked "Refund owed" says of it. */
 const owedView = (problem: NonNullable<PaymentAttempt['problem']>) => ({
-  ...(problem.amount === undefined ? {} : { owed: problem.amount }),
+  ...(problem.amount === undefined || onlyByHand(problem) ? {} : { owed: problem.amount }),
+  ...(problem.byHand === undefined ? {} : { byHand: problem.byHand }),
   ...(problem.reason === undefined ? {} : { said: problem.reason }),
   ...(problem.due === undefined ? {} : { due: problem.due }),
   ...(problem.waits === undefined ? {} : { waits: problem.waits }),

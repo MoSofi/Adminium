@@ -5366,6 +5366,7 @@
         "disputed": "有争议：{record} · {amount}。请在 {service} 控制台中答复。",
         "disputeLost": "争议败诉：{record} 的 {amount} 已退回客户。已记为退款。",
         "refundOwed": "待退款：{record} · {amount} 已取消，但退款没有自动开始。请退还，或标记为已检查。",
+        "refundOwedByHand": "待退款：{record} 的 {owed} 不是在线支付的。请自行退还，并标记为已检查。",
         "refundOwedPart": "待退款：{record} 的 {amount} 中应退 {owed}。支付服务没有付出这笔退款。请稍后再次退款，或以其他方式支付并标记为已检查。",
         "serviceSaid": "支付服务的答复：“{reason}”",
         "refundOwedNext": "待退款：{record} 应退 {owed}。争议已裁定，Adminium 会自动向支付服务申请退款。",

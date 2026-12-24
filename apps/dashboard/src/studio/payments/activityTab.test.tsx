@@ -237,6 +237,20 @@ describe('ActivityTab', () => {
     expect(within(told).queryByRole('button', { name: 'Continue' })?.getAttribute('aria-disabled') ?? 'true').toBe('true');
   });
 
+  it('says what is owed back and was not paid online, with no refund to start for that alone', async () => {
+    const refund = { refundable: '70.00', refusal: null };
+    const alone = row({ id: 'pat_61', lookAt: NOW, flag: { code: 'refund-owed', reason: null, message: 'x', byHand: '80.00' }, refund });
+    const both = row({ id: 'pat_62', lookAt: NOW, flag: { code: 'refund-owed', reason: null, message: 'x', owed: '50.00', byHand: '30.00' }, refund });
+    stub({ open: [alone, both], list: [], mayRefund: true });
+    show();
+    const card = await screen.findByTestId('activity-needs-look');
+    const byHand = (sum: string) => `Refund owed: €${sum} for INV-0042 was not paid online. Give it back by hand, and mark it as checked.`;
+    await waitFor(() => expect(textOf(card)).toContain(byHand('80.00')));
+    expect(textOf(card)).toContain('Refund owed: €50.00 of €120.00 for INV-0042.');
+    expect(textOf(card)).toContain(byHand('30.00'));
+    expect(within(card).getAllByRole('button', { name: /^Refund/ })).toHaveLength(1);
+  });
+
   it('says a disputed payment needs answering in the service, in the list, the flag and its story', async () => {
     const disputed = row({ id: 'pat_33', group: 'disputed', flag: { code: 'disputed', reason: null, message: null }, refund: { refundable: '120.00', refusal: { code: 'DISPUTED', message: 'x' } }, dispute: { state: 'open', at: NOW + 3_600_000, closedAt: null } });
     stub({ open: [disputed], list: [disputed], mayRefund: true });

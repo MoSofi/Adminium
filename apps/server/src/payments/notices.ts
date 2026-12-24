@@ -131,6 +131,15 @@ export function owedWords(attempt: OwedOf, amount: string, locale: string, said:
   };
 }
 
+/** The same for money that was not paid online: no payment service can send it. */
+export function byHandWords(label: string, amount: string, currency: string, locale: string): NoticeWords {
+  return {
+    title: OWED_TITLE,
+    body: { key: 'look.refundOwedByHand', fallback: '{amount} is owed back for {label}. It was not paid online: give it back by hand.' },
+    values: { amount: noticeMoney(amount, currency, locale), label },
+  };
+}
+
 /**
  * The same while the payment is disputed: the bank has the money, so nobody pays it another way. `waits`: won, it is
  * sent by itself; otherwise its refund was refused or failed before, and a person gives it once the bank has decided.

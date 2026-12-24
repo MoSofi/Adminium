@@ -5376,6 +5376,7 @@ export default {
         "disputed": "Indsigelse: {record} · {amount}. Besvar den i {service}-dashboardet.",
         "disputeLost": "Indsigelse tabt: {amount} gik tilbage til kunden på {record}. Registreret som en refusion.",
         "refundOwed": "Refundering skyldes: {record} · {amount} blev annulleret, og refunderingen startede ikke af sig selv. Giv pengene tilbage, eller markér den som tjekket.",
+        "refundOwedByHand": "Refundering skyldes: {owed} for {record} blev ikke betalt online. Giv beløbet tilbage selv, og markér det som tjekket.",
         "refundOwedPart": "Refundering skyldes: {owed} af {amount} for {record}. Betalingstjenesten udbetalte den ikke. Refundér igen senere, eller betal på en anden måde og markér den som tjekket.",
         "serviceSaid": "Betalingstjenesten svarede: “{reason}”",
         "refundOwedNext": "Refundering skyldes: {owed} for {record}. Indsigelsen er afgjort, og Adminium beder selv betalingstjenesten om den.",

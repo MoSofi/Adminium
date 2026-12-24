@@ -134,6 +134,7 @@
       "refundOwed": "{label} 有 {amount} 待退還，且不會自動退款。請退款，或以其他方式支付。",
       "refundOwedTest": "{label} 的 {amount} 退款未能完成。這是一筆測試付款，無需退還任何款項。",
       "refundedThere": "已在 {provider} 主控台中退款：{label} 的 {amount}。已記錄。",
+      "refundOwedByHand": "{label} 有 {amount} 須退還。這筆錢不是線上付款的：請自行退還。",
       "refundOwedBy": "{label} 有 {amount} 須在 {date} 前退還，且不會自動退款。請退款，或以其他方式支付。",
       "owedDisputed": "{label} 有 {amount} 待退還。該付款有爭議：請勿以其他方式支付。請回覆爭議：如果勝訴，Adminium 會自動退款。或者在 {provider} 接受爭議：銀行將退還款項，您無需再退。",
       "owedDisputedBy": "{label} 有 {amount} 須在 {date} 前退還。該付款有爭議：請勿以其他方式支付。請回覆爭議：如果勝訴，Adminium 會自動退款。或者在 {provider} 接受爭議：銀行將退還款項，您無需再退。",

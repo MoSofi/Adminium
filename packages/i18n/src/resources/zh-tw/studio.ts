@@ -5376,6 +5376,7 @@ export default {
         "disputed": "有爭議：{record} · {amount}。請在 {service} 主控台中回覆。",
         "disputeLost": "爭議敗訴：{record} 的 {amount} 已退回客戶。已記為退款。",
         "refundOwed": "待退款：{record} · {amount} 已取消，但退款沒有自動開始。請退還，或標記為已檢查。",
+        "refundOwedByHand": "待退款：{record} 的 {owed} 不是線上付款的。請自行退還，並標記為已檢查。",
         "refundOwedPart": "待退款：{record} 的 {amount} 中應退 {owed}。付款服務沒有付出這筆退款。請稍後再次退款，或以其他方式支付並標記為已檢查。",
         "serviceSaid": "付款服務的答覆：「{reason}」",
         "refundOwedNext": "待退款：{record} 應退 {owed}。爭議已裁定，Adminium 會自動向付款服務申請退款。",

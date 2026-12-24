@@ -134,6 +134,7 @@
       "refundOwed": "{amount} sont à rendre pour {label}, et rien ne part tout seul. Remboursez ce montant, ou rendez-le autrement.",
       "refundOwedTest": "Le remboursement de {amount} pour {label} n’a pas été effectué. C’est un paiement de test : aucun argent n’est dû.",
       "refundedThere": "Remboursé dans le tableau de bord {provider} : {amount} sur {label}. Enregistré.",
+      "refundOwedByHand": "{amount} sont à rendre pour {label}. La somme n’a pas été payée en ligne : rendez-la vous-même.",
       "refundOwedBy": "{amount} sont à rendre pour {label} avant le {date}, et rien ne part tout seul. Remboursez ce montant, ou rendez-le autrement.",
       "owedDisputed": "{amount} sont à rendre pour {label}. Le paiement est en litige : ne rendez pas la somme autrement. Répondez au litige : s’il est gagné, Adminium envoie l’argent tout seul. Ou acceptez-le chez {provider} : la banque rend alors l’argent, et plus rien n’est dû.",
       "owedDisputedBy": "{amount} sont à rendre pour {label} avant le {date}. Le paiement est en litige : ne rendez pas la somme autrement. Répondez au litige : s’il est gagné, Adminium envoie l’argent tout seul. Ou acceptez-le chez {provider} : la banque rend alors l’argent, et plus rien n’est dû.",

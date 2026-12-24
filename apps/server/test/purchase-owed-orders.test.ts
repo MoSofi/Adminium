@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * What is owed back of a purchase withdrawn from, in whatever order things happen to it, paid with one online payment
+ * What is owed back of a purchase withdrawn from, or cancelled for a part of its money (`refundOn.amount`), in whatever
+ * order things happen to it, paid with one online payment
  * or two: refunds by hand on either, refusals, refunds that fail days later, disputes, sums ticked off, a server
  * stopped in between. By a fixed seed; the seed and the steps are named where one goes wrong. Three things hold in
  * each: never more is sent than is owed or was paid, nothing is owed at the end that nobody was told of, and the
@@ -16,6 +17,7 @@ import { createPayableSources } from '../src/payments/payables.js';
 import { disputeMoved } from '../src/payments/owed.js';
 import { disputeEvent, owedLeft, refundEvent, requestRefund, settleRefund } from '../src/payments/refunds.js';
 import { runPaymentWatch } from '../src/payments/watch.js';
+import { createRefundMoveWatch, registerAutoRefundHandler } from '../src/payments/refund-moves.js';
 import { heardRefundFailed, purchaseRef, registerWithdrawalHandlers, startWithdrawalRefund } from '../src/payments/withdrawals.js';
 import { WITHDRAW_MADE } from '../src/payments/withdrawal-begun.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
@@ -86,7 +88,7 @@ describe.each(LEGS)('money owed back of a purchase, in any order of events — %
     return made.id;
   };
 
-  const order = async (seed: number, purchase: number): Promise<string[]> => {
+  const order = async (seed: number, purchase: number, kind: 'withdrawn' | 'cancelled' = 'withdrawn'): Promise<string[]> => {
     const roll = dice(seed);
     const pick = <T>(from: readonly T[]): T => from[Math.floor(roll() * from.length)]!;
     const steps: string[] = [];
@@ -153,12 +155,18 @@ describe.each(LEGS)('money owed back of a purchase, in any order of events — %
         return undefined;
       },
     } as never;
-    const profile = (await payableProfilesRepo(h.meta).byTable(h.connectionId, purchasesId))!;
+    const profiles = payableProfilesRepo(h.meta);
+    let profile = (await profiles.byTable(h.connectionId, purchasesId))!;
+    const { refundOn: _gone, ...plain } = profile.mapping!;
+    await h.meta.db.updateTable('adminium_payable_profiles').set({ mapping: JSON.stringify(kind === 'withdrawn' ? plain : { ...plain, refundOn: { moves: [{ from: ['paid'], to: 'withdrawn', by: ['customer'] }], amount: { column: 'refund' } } }) as never }).where('id', '=', profile.id).execute();
+    profile = (await profiles.byTable(h.connectionId, purchasesId))!;
     const start = () => startWithdrawalRefund({ meta: h.meta, now, notices, enqueue } as never, profile, purchaseRef(profile, h.connectionId, purchasesId, String(purchase)), { refund: DUE, since: since! });
     const done = new Set<string>();
     const jobs = async () => {
       const handlers: Record<string, (payload: unknown, ctx: unknown) => Promise<unknown>> = {};
-      registerWithdrawalHandlers({ registerJobHandler: (name: string, _schema: unknown, one: never) => void (handlers[name] = one) } as never, deps);
+      const registry = { registerJobHandler: (name: string, _schema: unknown, one: never) => void (handlers[name] = one) } as never;
+      registerWithdrawalHandlers(registry, deps);
+      registerAutoRefundHandler(registry, deps);
       let turns = 0;
       for (let more = true; more; later(1)) {
         more = false;
@@ -178,9 +186,20 @@ describe.each(LEGS)('money owed back of a purchase, in any order of events — %
     };
     let stopped = false;
     let cut = false;
+    /** The purchase moves, and a sum of its money goes back: queued, whether the server runs on or stops. */
+    const cancel = async () => {
+      since = clock;
+      await h.rows(`update purchases set status = 'withdrawn' where id = ${String(purchase)}`);
+      const table = (await factsViewFor(h.meta, h.connectionId))!.table(purchasesId);
+      const row = { id: purchase, refund: DUE };
+      await createRefundMoveWatch({ ...(deps as object), warn: (fields: unknown) => void wrong.push(`the watch failed: ${String((fields as { err: unknown }).err)}`) } as never).onRecordEvent({ connectionId: h.connectionId, table, action: 'update', before: { ...row, status: 'paid' }, after: { ...row, status: 'withdrawn' }, origin: 'public' } as never);
+      stopped = roll() < 0.4;
+      return stopped ? `${DUE}, stopped` : DUE;
+    };
     const events: Record<string, () => Promise<string | null>> = {
       withdraw: async () => {
         if (since !== null) return null;
+        if (kind === 'cancelled') return cancel();
         since = clock;
         await h.rows(`insert into withdrawals (purchase_id, refund, kept, name, email) values (${String(purchase)}, ${DUE}, ${String(40 - Number(DUE))}, 'Mia', 'mia@example.com')`);
         await h.rows(`update purchases set status = 'withdrawn' where id = ${String(purchase)}`);
@@ -332,6 +351,15 @@ describe.each(LEGS)('money owed back of a purchase, in any order of events — %
     const found: string[] = [];
     for (let n = 0; n < EACH; n += 1) {
       found.push(...(await order(FROM + 1000 * part + n, 1000 + part * 1000 + n)));
+      await turn();
+    }
+    expect(found.join('\n'), `${String(found.length)} of ${String(EACH)} orders`).toBe('');
+  }, 240_000);
+
+  it.skipIf(!available).each(Array.from({ length: dialect === 'sqlite' ? 5 : 1 }, (_, one) => one))('part %i, where a move gives back a sum the app worked out: the same holds', async (part) => {
+    const found: string[] = [];
+    for (let n = 0; n < EACH; n += 1) {
+      found.push(...(await order(FROM + 50_000 + 1000 * part + n, 20_000 + part * 1000 + n, 'cancelled')));
       await turn();
     }
     expect(found.join('\n'), `${String(found.length)} of ${String(EACH)} orders`).toBe('');

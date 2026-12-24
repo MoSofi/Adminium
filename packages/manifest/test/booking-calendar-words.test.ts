@@ -12,7 +12,7 @@ import { REVIEW_COLUMNS, REVIEW_HIDE_REASONS } from '../src/review.js';
 import { publicConsentIssues, publicConsentSchema } from '../src/people.js';
 import { outboxSchema, emailTemplateSchema } from '../src/outbox.js';
 import { savedPayableSchema } from '../src/saved-parts.js';
-import { installFloorWords, WORD_FLOORS } from '../src/words.js';
+import { installFloorWords, REFUND_PART_FLOOR, WORD_FLOORS } from '../src/words.js';
 
 const calendar: BookingCalendar = {
   revision: 'revision',
@@ -160,8 +160,12 @@ describe('the floor', () => {
     expect(words({ kind: 'app', payments: { payables: [{ refundOn: { moves: [{ to: 'c', by: ['staff'] }] } }] } })).toContain('payments.refundOnStaff');
     expect(words({ kind: 'app', payments: { payables: [{ refundOn: { moves: [{ to: 'c', by: ['customer'] }], before: { binds: ['customer'] } } }] } })).toContain('payments.refundOnStaff');
   });
+  it('a part of the money given back asks for the release that reads it', () => {
+    expect(WORD_FLOORS['payments.refundOnAmount']).toBe(REFUND_PART_FLOOR);
+    expect(words({ kind: 'app', payments: { payables: [{ refundOn: { moves: [{ to: 'c', by: ['customer'] }], amount: { column: 'to_return' } } }] } })).toContain('payments.refundOnAmount');
+  });
   it('a document with none of them asks for none', () => {
     const none = words({ kind: 'app', publicAccess: [{ table: 'o', consent: { column: 'x' } }], payments: { payables: [{ refundOn: { moves: [{ to: 'c', by: ['customer'] }] } }] } });
-    for (const word of ['publicAccess.consent.no', 'payments.refundOnStaff']) expect(none).not.toContain(word);
+    for (const word of ['publicAccess.consent.no', 'payments.refundOnStaff', 'payments.refundOnAmount']) expect(none).not.toContain(word);
   });
 });

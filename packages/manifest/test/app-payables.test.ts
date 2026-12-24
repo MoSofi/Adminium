@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { installFloorWords, validateManifest, WORD_FLOORS } from '../src/index.js';
+import { installFloorWords, REFUND_PART_FLOOR, validateManifest, WORD_FLOORS } from '../src/index.js';
 
 type Doc = Record<string, unknown>;
 
@@ -167,6 +167,19 @@ describe("a catalog app's payables", () => {
       expect(said({ refunds: { model: 'rows', table: 'order_refunds', payment: 'payment_id', amount: 'amount', when: [{ column: 'method', eq: 'online' }], providerRef: 'provider_ref', state: 'refund_state' } })).toContain('say its values (`refunds.auto`)');
       // The column model needs no rows: the full refund is the engine's own.
       expect(said({ refunds: { model: 'column' } })).toBe('');
+    });
+
+    it('give back a part only by a number the app works out by a formula of its own', () => {
+      const giving = (column: Doc | null): string => {
+        const doc = withRefunds({ refundOn: { moves: [{ to: 'cancelled', by: ['customer'] }], amount: { column: 'to_return' } } });
+        if (column !== null) ((doc['requiredSchema'] as { tables: Doc[] }).tables.find((one) => one['ref'] === 'orders')!['columns'] as Doc[]).push({ ref: 'to_return', type: 'decimal', scale: 2, default: 0, ...column });
+        doc['compatibility'] = { minAdminiumVersion: REFUND_PART_FLOOR };
+        return issues(doc).join('\n');
+      };
+      expect(giving({ rules: { formula: { mul: ['total', 0.5] } } })).toBe('');
+      expect(giving(null)).toContain('"orders" has no column "to_return"');
+      expect(giving({})).toContain('give it a formula');
+      expect(giving({ type: 'text', scale: undefined, default: undefined, maxLength: 20 })).toContain('"orders.to_return" is not an amount');
     });
 
     it('never let a public entry write what only Adminium writes', () => {

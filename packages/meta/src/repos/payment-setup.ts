@@ -349,6 +349,8 @@ export const refundOnSchema = z
       .array(z.object({ from: z.array(stateValue).min(1).max(16).optional(), to: stateValue, by: z.array(z.enum(REFUND_ON_WHO)).min(1).max(4) }).strict())
       .min(1)
       .max(8),
+    /** Only this sum goes back: a column of the payable the app works out, as the row reads after the move. */
+    amount: z.object({ column }).strict().optional(),
     /** The app's own switch ("Refund free cancellations automatically"), a boolean column of its one-row settings table, read at the move. */
     switch: z.object({ table: column, column }).strict().optional(),
     /** Only while the moment in this column is still this many hours ahead (a clinic's late-cancel window), read from the settings row. */

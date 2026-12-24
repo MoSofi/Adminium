@@ -134,6 +134,7 @@
       "refundOwed": "{amount} für {label} sind zurückzuzahlen, und nichts geht von selbst. Erstatten Sie den Betrag oder zahlen Sie ihn auf anderem Weg zurück.",
       "refundOwedTest": "Die Erstattung von {amount} für {label} wurde nicht ausgeführt. Es ist eine Testzahlung: Es ist kein Geld zurückzuzahlen.",
       "refundedThere": "Im Dashboard von {provider} erstattet: {amount} für {label}. Erfasst.",
+      "refundOwedByHand": "{amount} für {label} sind zurückzuzahlen. Der Betrag wurde nicht online bezahlt: Geben Sie ihn selbst zurück.",
       "refundOwedBy": "{amount} für {label} sind bis {date} zurückzuzahlen, und nichts geht von selbst. Erstatten Sie den Betrag oder zahlen Sie ihn auf anderem Weg zurück.",
       "owedDisputed": "{amount} für {label} sind zurückzuzahlen. Die Zahlung ist strittig: Zahlen Sie den Betrag nicht auf anderem Weg zurück. Beantworten Sie die Rückbuchung: Wird sie gewonnen, sendet Adminium das Geld von selbst. Oder nehmen Sie sie bei {provider} an: Dann gibt die Bank das Geld zurück, und es ist nichts mehr offen.",
       "owedDisputedBy": "{amount} für {label} sind bis {date} zurückzuzahlen. Die Zahlung ist strittig: Zahlen Sie den Betrag nicht auf anderem Weg zurück. Beantworten Sie die Rückbuchung: Wird sie gewonnen, sendet Adminium das Geld von selbst. Oder nehmen Sie sie bei {provider} an: Dann gibt die Bank das Geld zurück, und es ist nichts mehr offen.",
