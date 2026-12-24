@@ -156,6 +156,49 @@ describe('renderEmail — direction', () => {
   });
 });
 
+describe('renderEmail — a value in a right-to-left mail', () => {
+  const VARS = { phone: '+49 341 0000 990', number: '2026-0042-R', plain: 'R1042', name: 'جوليا سومر', url: 'https://bikes.example/s/AbC/', address: 'desk@bikes.example', lines: '12-A\nشارع النيل 4' };
+  const document = {
+    subject: 'طلبك رقم {{number}}',
+    preheader: 'اتصل بنا: {{phone}}',
+    footer: 'هاتف {{phone}}',
+    blocks: [
+      { block: 'email.heading', data: { text: 'مرحبًا {{name}}' } },
+      { block: 'email.text', data: { paras: ['طلبك رقم {{number}} ({{plain}}) جاهز. اتصل بنا على {{phone}} أو {{address}}.', '{{lines}}', 'تابع هنا: {{url}}'] } },
+      { block: 'email.button', data: { label: 'طلب {{number}}', url: '{{url}}' } },
+    ],
+  };
+  const draw = (dir: 'ltr' | 'rtl') => renderEmail({ document, locale: 'ar_EG', vars: VARS, dir });
+
+  it('stands in its own direction: a phone number and an order number are not read backwards', () => {
+    const { html, text, subject } = draw('rtl');
+    expect(html).toContain('اتصل بنا على <span dir="ltr">+49 341 0000 990</span>');
+    expect(html).toContain('طلبك رقم <span dir="ltr">2026-0042-R</span> (R1042) جاهز');
+    expect(html).toContain('هاتف <span dir="ltr">+49 341 0000 990</span>');
+    // No mark a reader would copy with the number.
+    expect(html.slice(html.indexOf('<table'))).not.toMatch(/[\u2066-\u2069]/);
+    expect(subject).toBe('طلبك رقم \u20662026-0042-R\u2069');
+    expect(text).toContain('على \u2066+49 341 0000 990\u2069 أو desk@bikes.example.');
+    // Each line its own: the marks end with the line.
+    expect(text).toContain('\u206612-A\u2069\nشارع النيل 4');
+  });
+
+  it('leaves a value in Arabic, a single word and every address to open as they are', () => {
+    const { html, text } = draw('rtl');
+    expect(html).toContain('مرحبًا جوليا سومر');
+    expect(html).toContain('href="https://bikes.example/s/AbC/"');
+    expect(text).toContain(': https://bikes.example/s/AbC/\n');
+    // In a plain text nothing stands against an address, or the link a mail program makes of it would take it in.
+    expect(text).toContain('تابع هنا: https://bikes.example/s/AbC/');
+  });
+
+  it('changes nothing in a left-to-right mail', () => {
+    const { html, text, subject } = draw('ltr');
+    expect(html).not.toContain('<span dir="ltr">');
+    expect(`${text}${subject}`).not.toMatch(/[\u2066-\u2069]/);
+  });
+});
+
 describe('renderEmail — the server’s own mail in a dark mail client', () => {
   it('carries a dark stylesheet keyed to its own inline colours; a template a person built keeps one palette', () => {
     const own = renderEmail({ document: builtin('password-reset'), locale: 'en_US', vars: RESET_VARS, dir: 'ltr', serverMail: true });

@@ -80,12 +80,16 @@ export function placeholderValue(placeholder: Pick<Placeholder, 'whole' | 'name'
   return Object.hasOwn(vars, placeholder.name) ? (vars[placeholder.name] ?? '') : placeholder.whole;
 }
 
-/** A text with every placeholder written out. `escape` is applied once to each piece, written and filled alike. */
-export function fillPlaceholders(text: string, vars: Readonly<Record<string, string>>, escape: (piece: string) => string = (piece) => piece): string {
+/**
+ * A text with every placeholder written out. `escape` is applied once to each
+ * piece, written and filled alike; `filledIn`, where given, to the filled ones
+ * in its place.
+ */
+export function fillPlaceholders(text: string, vars: Readonly<Record<string, string>>, escape: (piece: string) => string = (piece) => piece, filledIn: (piece: string) => string = escape): string {
   let out = '';
   let cursor = 0;
   for (const placeholder of placeholdersIn(text)) {
-    out += escape(text.slice(cursor, placeholder.at)) + escape(placeholderValue(placeholder, vars));
+    out += escape(text.slice(cursor, placeholder.at)) + filledIn(placeholderValue(placeholder, vars));
     cursor = placeholder.at + placeholder.whole.length;
   }
   return out + escape(text.slice(cursor));

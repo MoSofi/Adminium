@@ -357,11 +357,46 @@ interface RenderCtx {
   serverMail: boolean;
 }
 
-function htmlOf(source: string, ctx: RenderCtx): string {
-  return fill(source, ctx.vars, escapeHtml);
+/** A letter or a digit written from right to left, or a mark that says so: a value with one lies right in a right-to-left sentence as it is. */
+const RIGHT_TO_LEFT = /[\u0590-\u08FF\u200F\u2067\uFB1D-\uFDFF\uFE70-\uFEFC]/;
+/** What keeps its order anywhere: a number alone, or what begins with a letter and ends with a letter or a digit ("Ava Reyes", "R-1042"). */
+const KEEPS_ORDER = /^(?:\p{N}*|\p{L}(?:.*[\p{L}\p{N}])?)$/su;
+/** An address a mail program makes a link of: in a plain text nothing may stand against it. */
+const ADDRESS = /^\S*(?::\/\/|@)\S*$/;
+
+/**
+ * A value filled into a right-to-left mail stands in its own direction. The
+ * groups of a phone number and the parts of an order number are read
+ * backwards otherwise: the sentence around them decides the order of every
+ * piece between two spaces or dashes. A value in a right-to-left script needs
+ * nothing, nor does one that keeps its order anywhere.
+ */
+const turnsRound = (value: string, dir: RenderCtx['dir']): boolean => dir === 'rtl' && !RIGHT_TO_LEFT.test(value) && !KEEPS_ORDER.test(value.trim());
+
+/** For the HTML part: an element, which nobody copies along with the number. */
+function ownWayHtml(value: string, dir: RenderCtx['dir']): string {
+  return turnsRound(value, dir) ? `<span dir="ltr">${escapeHtml(value)}</span>` : escapeHtml(value);
 }
 
-function textOf(source: string, ctx: RenderCtx): string {
+/** For the text part and the subject: the two marks Unicode has for it, a line at a time (a line's end closes them). */
+function ownWayText(value: string, dir: RenderCtx['dir']): string {
+  return value
+    .split('\n')
+    .map((line) => (turnsRound(line, dir) && !ADDRESS.test(line.trim()) ? `\u2066${line}\u2069` : line))
+    .join('\n');
+}
+
+function htmlOf(source: string, ctx: Pick<RenderCtx, 'vars' | 'dir'>): string {
+  return fillPlaceholders(source, ctx.vars, escapeHtml, (value) => ownWayHtml(value, ctx.dir));
+}
+
+/** A text as its reader sees it. */
+function textOf(source: string, ctx: Pick<RenderCtx, 'vars' | 'dir'>): string {
+  return fillPlaceholders(source, ctx.vars, identity, (value) => ownWayText(value, ctx.dir));
+}
+
+/** A text no reader sees as it is: an address to open. */
+function plainOf(source: string, ctx: Pick<RenderCtx, 'vars'>): string {
   return fill(source, ctx.vars, identity);
 }
 
@@ -375,7 +410,7 @@ function textOf(source: string, ctx: RenderCtx): string {
 function filledOr(source: unknown, ctx: RenderCtx): string | null {
   const raw = str(source);
   if (raw === null) return null;
-  return textOf(raw, ctx).trim() === '' ? null : raw;
+  return plainOf(raw, ctx).trim() === '' ? null : raw;
 }
 
 /** `white-space:pre-wrap` in mail: keep the author's line breaks as `<br>`. */
@@ -443,7 +478,7 @@ function renderButton(data: Record<string, unknown>, ctx: RenderCtx): BlockOut |
   const label = filledOr(data['label'], ctx);
   const url = filledOr(data['url'], ctx);
   if (label === null || url === null) return null;
-  const href = escapeHtml(safeHref(textOf(url, ctx)));
+  const href = escapeHtml(safeHref(plainOf(url, ctx)));
   const anchorStyle =
     `display:inline-block;padding:12px 24px;font-family:${FONT};font-size:13.5px;` +
     `font-weight:700;line-height:1.2;color:${PALETTE.onAccent};text-decoration:none;` +
@@ -455,7 +490,7 @@ function renderButton(data: Record<string, unknown>, ctx: RenderCtx): BlockOut |
     `</td></tr></table>`;
   // `label: url` — the whole point of the text part. A reset link that exists
   // only inside an anchor's href is a reset a text-only client cannot deliver.
-  return { html, text: `${textOf(label, ctx)}: ${textOf(url, ctx)}\n\n` };
+  return { html, text: `${textOf(label, ctx)}: ${plainOf(url, ctx)}\n\n` };
 }
 
 /** `{ height, line }` (the comp's "Divider / spacer"); a bare `{}` is the legacy 1px rule. */
@@ -725,7 +760,7 @@ function renderSocial(data: Record<string, unknown>, ctx: RenderCtx): BlockOut |
   if (links.length === 0) return null;
   const chips = links
     .map((l, i) => {
-      const href = escapeHtml(safeHref(textOf(strOr(l['url']), ctx)));
+      const href = escapeHtml(safeHref(plainOf(strOr(l['url']), ctx)));
       return (
         `<td style="padding:${i === 0 ? '0' : '0 0 0 8px'};">` +
         `<a href="${href}" style="display:inline-block;padding:6px 11px;border:1px solid ${PALETTE.rule};border-radius:20px;` +
@@ -736,7 +771,7 @@ function renderSocial(data: Record<string, unknown>, ctx: RenderCtx): BlockOut |
   const html = `<table role="presentation" border="0" cellpadding="0" cellspacing="0" align="${ctx.align}"><tr>${chips}</tr></table>`;
   return {
     html,
-    text: `${links.map((l) => `${textOf(strOr(l['label']), ctx)}: ${textOf(strOr(l['url']), ctx)}`).join('\n')}\n\n`,
+    text: `${links.map((l) => `${textOf(strOr(l['label']), ctx)}: ${plainOf(strOr(l['url']), ctx)}`).join('\n')}\n\n`,
   };
 }
 
@@ -1238,8 +1273,8 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     first = false;
   }
 
-  const subject = sanitizeSubject(fill(document.subject, input.vars, identity));
-  const preheader = sanitizeSubject(fill(document.preheader ?? '', input.vars, identity));
+  const subject = sanitizeSubject(textOf(document.subject, input));
+  const preheader = sanitizeSubject(textOf(document.preheader ?? '', input));
   const lang = escapeHtml(tagFromLocaleId(input.locale));
 
   // --- the brand header: bgcolor, never a gradient; the mark by CID ---
@@ -1259,7 +1294,7 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
         `<table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr>${markHtml}` +
         `<td style="font-family:${FONT};font-size:15px;font-weight:800;letter-spacing:-.01em;color:${PALETTE.onAccent};">${escapeHtml(brandName)}</td></tr></table></td></tr>`;
 
-  const footerText = fill(document.footer ?? '', input.vars, identity).trim();
+  const footerText = textOf(document.footer ?? '', input).trim();
   const footer =
     footerText === ''
       ? `<tr><td style="padding:0 0 26px;font-size:0;line-height:0;">&nbsp;</td></tr>`
