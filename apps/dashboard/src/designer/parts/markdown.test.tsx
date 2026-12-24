@@ -122,14 +122,32 @@ describe('a reply made to be slow', () => {
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual(['Orders', 'C#', 'Trailing', 'Mixed # marks']);
   });
 
-  it('a long run of brackets with no end is words, not a search of the whole reply at each one', () => {
-    expect(timed('['.repeat(50_000))).toBeLessThan(1500);
-    cleanup();
-    expect(timed('!['.repeat(25_000))).toBeLessThan(1500);
-    cleanup();
-    // Emphasis that opens and never closes.
-    expect(timed('_a '.repeat(20_000))).toBeLessThan(1500);
-    cleanup();
-    expect(timed('**a '.repeat(15_000))).toBeLessThan(1500);
-  });
+  /**
+   * How many times longer four times the text takes, against a run of its own
+   * on the same machine: about 4 when each mark looks a fixed way ahead, about
+   * 16 when each one searches the whole reply. The quickest of a few runs of
+   * each is taken, by turns, so one pause of a busy machine decides nothing.
+   */
+  const growth = (mark: string, characters: number): number => {
+    const long = mark.repeat(Math.floor(characters / mark.length));
+    const short = mark.repeat(Math.floor(characters / 4 / mark.length));
+    let quickestShort = Infinity;
+    let quickestLong = Infinity;
+    for (let run = 0; run < 4; run += 1) {
+      quickestShort = Math.min(quickestShort, timed(short));
+      cleanup();
+      quickestLong = Math.min(quickestLong, timed(long));
+      cleanup();
+    }
+    return quickestLong / quickestShort;
+  };
+
+  it.each([
+    ['links that never end', '['],
+    ['images that never end', '!['],
+    ['emphasis that opens and never closes', '_a '],
+    ['bold that opens and never closes', '**a '],
+  ])('%s are words, not a search of the whole reply at each one', (_what, mark) => {
+    expect(growth(mark, 56_000)).toBeLessThan(8);
+  }, 60_000);
 });
