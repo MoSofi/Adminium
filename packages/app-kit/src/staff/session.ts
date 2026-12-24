@@ -43,6 +43,15 @@ const CSRF_HEADER = 'x-adminium-csrf';
  */
 export const INSTALL_HEADER = 'x-adminium-install';
 
+/**
+ * Whose call this is: `<person>` or `<person>;<install>`. The server refuses
+ * it with a 401 when somebody else is signed in on this browser by then, or
+ * the install is there no more, so what one person kept on a phone is never
+ * read or written as another. From Adminium 0.4.17; an older one ignores it.
+ */
+export const ACTING_HEADER = 'x-adminium-as';
+export const actingAs = (person: string, installId?: string | null): string => (installId ? `${person};${installId}` : person);
+
 /** The data route's `limit` maximum. */
 const PAGE_MAX = 200;
 
@@ -68,6 +77,12 @@ export interface SessionPortOptions {
    * installs per database), nothing is sent.
    */
   installId?: string | null | undefined;
+  /**
+   * The person the screens were drawn for (`document.user.id`). Named, every
+   * call says it is theirs (`ACTING_HEADER`) and no token of anybody else's is
+   * taken: a page that opened from the phone (`openStaff`) must name them.
+   */
+  person?: string;
   /**
    * The staff config's own facts, when the screens were served one: the
    * person's token and the venue's zone and money. With a token and a
@@ -150,7 +165,7 @@ export function rateLimitWait(retryAfter: string | null): number {
  *   GET /api/v1/data/:conn/:table        -> { data: [ ... ], page: { ... } }
  */
 interface BootstrapReply {
-  data?: { csrfToken?: string; systemActions?: unknown };
+  data?: { csrfToken?: string; systemActions?: unknown; user?: { id?: unknown } };
 }
 
 interface ConnectionRow {
@@ -397,6 +412,7 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
           ...(init?.body !== undefined ? { 'content-type': raw.contentType ?? 'application/json' } : {}),
           ...(mutating && csrfToken !== null ? { [CSRF_HEADER]: csrfToken } : {}),
           ...(installId !== null ? { [INSTALL_HEADER]: installId } : {}),
+          ...(opts.person === undefined ? {} : { [ACTING_HEADER]: actingAs(opts.person, installId) }),
           ...(init?.headers as Record<string, string> | undefined),
         },
       });
@@ -448,14 +464,23 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
     }
   }
 
+  /** Somebody else is signed in on this browser now: nothing is asked or sent for the person the screens are for. */
+  function changedHands(): SessionPortError {
+    for (const hear of endedListeners) hear('UNAUTHENTICATED');
+    return new SessionPortError('Somebody else is signed in on this browser now.', 401, 'UNAUTHENTICATED');
+  }
+
   let discovered = false;
   async function discover(): Promise<string> {
     // Booted from the staff config: the person, the token and the venue are known, and asking the dashboard would be refused for a screens-only person.
     const staff = opts.staff;
-    if (staff?.csrfToken && connectionId !== null) {
+    // A page that opened from the phone holds no token. Whose it gets is asked where the page came from, never taken from whoever is signed in.
+    if (staff?.csrfToken === '' && opts.person === undefined) throw changedHands();
+    if (connectionId !== null && staff !== undefined && (staff.csrfToken || (opts.person !== undefined && opts.refreshToken !== undefined))) {
       if (!discovered) {
+        csrfToken = staff.csrfToken || ((await opts.refreshToken?.()) ?? null);
+        if (csrfToken === null) throw changedHands();
         discovered = true;
-        csrfToken = staff.csrfToken;
         serverTimezone = staff.serverTimezone ?? null;
         tenantTimezone = opts.timezone ?? staff.timezone ?? null;
         tenantTimezoneSource = sourceOf(opts.timezone, {
@@ -468,6 +493,7 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
       return connectionId;
     }
     const boot = await call<BootstrapReply>('/api/v1/bootstrap');
+    if (opts.person !== undefined && boot.data?.user?.id !== opts.person) throw changedHands();
     csrfToken = boot.data?.csrfToken ?? null;
     heldActions = actionsOf(boot);
 
@@ -653,6 +679,7 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
         return;
       }
       const boot = await call<BootstrapReply>('/api/v1/bootstrap');
+      if (opts.person !== undefined && boot.data?.user?.id !== opts.person) throw changedHands();
       csrfToken = boot.data?.csrfToken ?? null;
       heldActions = actionsOf(boot);
     },
@@ -672,6 +699,7 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
       return call<T>(path, undefined, options);
     },
     async mutate<T>(path: string, method: WriteMethod, body?: unknown, options: MutateOptions = {}): Promise<T> {
+      if (csrfToken === null && opts.person !== undefined) await discover();
       if (csrfToken === null) {
         // Not a fallback: a tokenless write answers CSRF_FAILED, which reads like a permissions problem.
         throw new SessionPortError('call config() before mutate(): the CSRF token is captured there', 500, 'CSRF_TOKEN_MISSING');

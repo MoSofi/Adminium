@@ -6,11 +6,17 @@
  *
  * ─── Whose ──────────────────────────────────────────────────────────────────
  *
- * Every set of rows belongs to one worker's folder, one page or install, one
+ * Every set of rows belongs to one worker's folder, one page, one install, one
  * connection and one PERSON. Opening the store as somebody throws away what
  * anybody else had there, whichever page it was for. `forgetKept()` is the
  * sign-out: everything goes, and a page still open in another tab writes
  * nothing more.
+ *
+ * Whose they are is compared each time they are used, with the person the
+ * SERVER named last on this browser ({@link KEPT_FOR_COOKIE}). It names one
+ * with the list of files a phone may keep, and takes the name back with every
+ * sign-out and every sign-in as somebody else, whichever screen asked for it.
+ * An app that signs out by its own call needs to know nothing of these rows.
  *
  * ─── How long ───────────────────────────────────────────────────────────────
  *
@@ -32,8 +38,10 @@
 export interface KeptOwner {
   /** The worker's folder: `/add-ons/`, or a staff side's mount. */
   scope: string;
-  /** The page or install, as its own name. */
+  /** The page, as its own name. */
   page: string;
+  /** The install's id: another copy at the same address is another owner. Empty where the server names none. */
+  install: string;
   connection: string;
   person: string;
 }
@@ -74,6 +82,8 @@ export interface KeptSet extends KeptOwner {
 export interface KeptFrame extends KeptOwner {
   id: string;
   data: unknown;
+  /** What the person might read when it was written (a hash of the server's): changed, the page's rows are asked again. */
+  rights?: string;
   at: number;
   goes: number;
 }
@@ -89,6 +99,10 @@ export interface KeptHeld {
 export interface KeptStore {
   /** `none`: this browser keeps nothing. */
   readonly kind: 'phone' | 'none';
+  /** The person the server named last on this browser; null once it took the name back. Left out where nobody can say (a test's store). */
+  signedIn?(): string | null;
+  /** Told whose rows or frame was written. */
+  noted?(person: string): void;
   /** One change, alone: reads everything, and writes back what `work` answers. */
   change<T>(work: (held: KeptHeld) => { held?: Partial<KeptHeld>; answer: T }): Promise<T>;
 }
@@ -174,10 +188,32 @@ export function indexedKept(factory: IDBFactory = indexedDB): KeptStore {
   };
 }
 
+/** Whose pages this browser may keep, as the server said it last: a person's id, in a cookie that scripts may read. */
+export const KEPT_FOR_COOKIE = 'adminium_kept_for';
+/** Says in `localStorage` that something is kept here, and for whom: a page that keeps nothing itself looks no further without it. */
+export const KEPT_MARK = 'adminium-offline';
+
+function signedIn(): string | null {
+  const found = document.cookie.split(/;\s*/).find((one) => one.startsWith(`${KEPT_FOR_COOKIE}=`));
+  if (found === undefined) return null;
+  try {
+    return decodeURIComponent(found.slice(KEPT_FOR_COOKIE.length + 1)) || null;
+  } catch {
+    return null;
+  }
+}
+function noted(person: string): void {
+  try {
+    localStorage.setItem(KEPT_MARK, person);
+  } catch {
+    // The cookie still says whose they are.
+  }
+}
+
 /** The phone's own store, or the one that keeps nothing where the browser has none. */
 export function phoneKept(): KeptStore {
   try {
-    if (typeof indexedDB !== 'undefined' && indexedDB !== null) return indexedKept();
+    if (typeof indexedDB !== 'undefined' && indexedDB !== null) return typeof document === 'undefined' ? indexedKept() : { ...indexedKept(), signedIn, noted };
   } catch {
     // A browser that refuses storage (some private windows).
   }
@@ -190,7 +226,16 @@ const CLOCK_SLACK = 5 * 60_000;
 /** How long a question waits for the server before the kept answer is shown. */
 const WAIT = 4_000;
 
-const isOwners = (one: KeptOwner, owner: KeptOwner): boolean => one.scope === owner.scope && one.page === owner.page && one.connection === owner.connection && one.person === owner.person;
+const isOwners = (one: KeptOwner, owner: KeptOwner): boolean => one.scope === owner.scope && one.page === owner.page && one.install === owner.install && one.connection === owner.connection && one.person === owner.person;
+/** Of the same page, at the install that was there before. */
+const isFormers = (one: KeptOwner, owner: KeptOwner): boolean => one.scope === owner.scope && one.page === owner.page && one.install !== owner.install;
+
+/** `held` without what is not the signed-in person's, as the server named them last. */
+function theirs<T extends { rows: KeptSet[]; frames: KeptFrame[] }>(held: T, store: KeptStore): T {
+  if (store.signedIn === undefined) return held;
+  const person = store.signedIn();
+  return { ...held, rows: held.rows.filter((one) => one.person === person), frames: held.frames.filter((one) => one.person === person) };
+}
 
 /** What may still be shown: nothing past its time, and nothing at all on a phone whose clock was turned back. */
 function sound(held: KeptHeld, now: number): { rows: KeptSet[]; frames: KeptFrame[]; clock: KeptHeld['clock'] } {
@@ -199,10 +244,15 @@ function sound(held: KeptHeld, now: number): { rows: KeptSet[]; frames: KeptFram
   return { rows: held.rows.filter(stays), frames: held.frames.filter(stays), clock: { ...held.clock, latest: turned ? now : Math.max(held.clock.latest, now) } };
 }
 
-/** The status of an answer that ends what a page keeps: the server knows this person, or this page, no more. */
+/**
+ * Whether an answer ends what a page keeps: the server knows this person, or
+ * this page, no more. Only Adminium's own word does, and that names its code:
+ * a proxy that says 404 while the server restarts has said nothing about
+ * anybody. (`INTERNAL` is what the clients call an answer without one.)
+ */
 export function endsKept(error: unknown): boolean {
-  const status = error !== null && typeof error === 'object' ? (error as { status?: unknown }).status : undefined;
-  return status === 401 || status === 403 || status === 404 || status === 410;
+  const { status, code } = error !== null && typeof error === 'object' ? (error as { status?: unknown; code?: unknown }) : {};
+  return (status === 401 || status === 403 || status === 404 || status === 410) && typeof code === 'string' && code !== 'INTERNAL' && /^[A-Z][A-Z0-9_]+$/.test(code);
 }
 
 export interface KeptOptions {
@@ -217,6 +267,8 @@ export interface KeptOptions {
    * not kept.
    */
   ready: () => { left: number } | null;
+  /** The tables whose rows may be kept, by short name. A question is named after its table (`guests`, `guests:42`): one of another table is answered and never kept. Left out, the caller sees to it. */
+  reads?: readonly string[];
   store?: KeptStore;
   /** How long to wait for the server before the kept answer is shown (ms). */
   wait?: number;
@@ -244,6 +296,10 @@ export interface Kept {
   forget(): Promise<void>;
   /** Writes down what was heard before the page's worker was ready. */
   flush(): Promise<void>;
+  /** Asks every question of this page again and keeps the answers (`late` is told them): after everything was thrown away under an open page. */
+  again(): Promise<void>;
+  /** The sign-outs this phone had seen when the page opened; -1 on one that keeps nothing. */
+  readonly epoch: Promise<number>;
   subscribe(listener: () => void): () => void;
 }
 
@@ -259,13 +315,13 @@ export function openKept(options: KeptOptions): Kept {
     failed = is;
     for (const listener of listeners) listener();
   };
-  const idOf = (name: string): string => JSON.stringify([owner.scope, owner.page, owner.connection, owner.person, name]);
+  const idOf = (name: string): string => JSON.stringify([owner.scope, owner.page, owner.install, owner.connection, owner.person, name]);
 
   /** What the store held at the last sign-out this page knows of: a later one is not written past. */
   const epoch: Promise<number> = store
     .change((held) => {
       const { rows, frames, clock } = sound(held, now());
-      return { held: { rows: rows.filter((one) => one.person === owner.person), frames: frames.filter((one) => one.person === owner.person), clock }, answer: clock.epoch };
+      return { held: { rows: rows.filter((one) => one.person === owner.person && !isFormers(one, owner)), frames: frames.filter((one) => one.person === owner.person), clock }, answer: clock.epoch };
     })
     .catch(() => {
       failedNow(true);
@@ -277,7 +333,7 @@ export function openKept(options: KeptOptions): Kept {
     if (known === -1) return null;
     try {
       return await store.change((held) => {
-        const left = sound(held, now());
+        const left = theirs(sound(held, now()), store);
         const found = left.clock.epoch === known ? left.rows.find((one) => one.id === idOf(name)) : undefined;
         return { held: left, answer: found === undefined ? null : { rows: found.rows as T[], live: false, asOf: new Date(found.at), cut: found.cut } };
       });
@@ -289,6 +345,15 @@ export function openKept(options: KeptOptions): Kept {
 
   /** The last answers heard while the worker was still at work. */
   const early = new Map<string, () => Promise<void>>();
+  /** What this page has asked, to be asked again. */
+  const asked = new Map<string, () => Promise<void>>();
+  /** Whether a question's rows may be kept at all. */
+  const mayKeep = (name: string): boolean => {
+    const table = name.split(':', 1)[0] ?? name;
+    if (options.reads === undefined || options.reads.includes(table)) return true;
+    console.warn(`[adminium] "${table}" is not one of this page's offline reads (${options.reads.join(', ')}): its rows are not kept. Name a question after its table.`);
+    return false;
+  };
 
   async function keep<T extends object>(name: string, rows: T[], at: number, until: Date | null): Promise<void> {
     const ready = options.ready();
@@ -301,23 +366,24 @@ export function openKept(options: KeptOptions): Kept {
     if (known === -1) return;
     const goes = Math.min(at + limits.hours * HOUR, at + ready.left, until?.getTime() ?? Infinity);
     try {
-      await store.change((held) => {
+      const written = await store.change((held) => {
         const left = sound(held, now());
-        // Signed out meanwhile: nothing more is written.
-        if (left.clock.epoch !== known) return { answer: undefined };
+        // Signed out meanwhile: nothing more is written, and the page says so.
+        if (left.clock.epoch !== known) return { answer: false };
         // The server just answered, so this is the time it is.
         const clock = { ...left.clock, latest: now() };
         const others = left.rows.filter((one) => one.id !== idOf(name));
-        if (goes <= now()) return { held: { ...left, rows: others, clock }, answer: undefined };
+        if (goes <= now()) return { held: { ...left, rows: others, clock }, answer: true };
         const mine = others.filter((one) => isOwners(one, owner)).sort((a, b) => b.at - a.at);
         const kept = rows.slice(0, limits.rows);
         let room = limits.rows - kept.length;
         // The newest answers stay; one that no longer fits goes as a whole.
         const stay = new Set(mine.filter((one) => (one.rows.length <= room ? ((room -= one.rows.length), true) : false)).map((one) => one.id));
         const set: KeptSet = { ...owner, id: idOf(name), name, rows: kept as Row[], cut: kept.length < rows.length, at, goes };
-        return { held: { ...left, rows: [...others.filter((one) => !isOwners(one, owner) || stay.has(one.id)), set], clock }, answer: undefined };
+        return { held: { ...left, rows: [...others.filter((one) => !isOwners(one, owner) || stay.has(one.id)), set], clock }, answer: true };
       });
-      failedNow(false);
+      if (written) store.noted?.(owner.person);
+      failedNow(!written);
     } catch {
       failedNow(true);
     }
@@ -340,22 +406,32 @@ export function openKept(options: KeptOptions): Kept {
       early.clear();
       for (const write of all) await write();
     },
+    epoch,
+    async again() {
+      await Promise.all([...asked.values()].map((ask) => ask().catch(() => undefined)));
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     async ask<T extends object>(name: string, load: () => Promise<T[]>, more: AskOptions<T> = {}): Promise<KeptAnswer<T>> {
-      const live = (async (): Promise<KeptAnswer<T>> => {
+      if (!mayKeep(name)) return { rows: await load(), live: true, asOf: new Date(now()), cut: false };
+      const heard = async (): Promise<KeptAnswer<T>> => {
         try {
           const rows = await load();
           const at = now();
           await keep(name, rows, at, more.until?.(rows) ?? null);
           return { rows, live: true, asOf: new Date(at), cut: false };
         } catch (error) {
-          if (endsKept(error)) await forget();
+          if (endsKept(error)) {
+            asked.delete(name);
+            await forget();
+          }
           throw error;
         }
-      })();
+      };
+      asked.set(name, async () => more.late?.(await heard()));
+      const live = heard();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const slow = new Promise<null>((resolve) => {
         timer = setTimeout(() => resolve(null), wait);
@@ -388,32 +464,41 @@ export function openKept(options: KeptOptions): Kept {
  *
  * `undefined` leaves what is kept as it is and only says that it still stands:
  * a page whose newer version waits is drawn with what belongs to the older one.
+ *
+ * Answers `narrowed` when what the person may read has changed since the last
+ * one (`rights`): the page's rows went with it, today's and yesterday's, and
+ * are asked again. A sign-out since `epoch` leaves nothing to write.
  */
-export async function keepFrame(owner: KeptOwner, data: unknown, limits: Pick<KeptLimits, 'hours'>, left: number, now: Date, store: KeptStore = phoneKept()): Promise<boolean> {
+export async function keepFrame(owner: KeptOwner, data: unknown, limits: Pick<KeptLimits, 'hours'>, left: number, now: Date, store: KeptStore = phoneKept(), more: { epoch?: number; rights?: string | undefined } = {}): Promise<false | 'kept' | 'narrowed'> {
   const at = now.getTime();
   const goes = Math.min(at + limits.hours * HOUR, at + left);
   if (store.kind === 'none' || goes <= at) return false;
   try {
-    return await store.change((held) => {
+    const written = await store.change<false | 'kept' | 'narrowed'>((held) => {
       const { rows, frames, clock } = sound(held, at);
+      if (more.epoch !== undefined && clock.epoch !== more.epoch) return { answer: false };
       const id = JSON.stringify([owner.scope, owner.page]);
-      const before = frames.find((one) => one.id === id && one.person === owner.person);
+      const before = frames.find((one) => one.id === id && isOwners(one, owner));
+      const narrowed = before !== undefined && before.rights !== more.rights;
+      const stays = (one: KeptSet): boolean => one.person === owner.person && !isFormers(one, owner) && !(narrowed && isOwners(one, owner));
       if (data === undefined && before === undefined) return { answer: false };
       return {
-        held: { rows: rows.filter((one) => one.person === owner.person), frames: [...frames.filter((one) => one.person === owner.person && one.id !== id), { ...owner, id, data: data ?? before?.data, at, goes }], clock: { ...clock, latest: at } },
-        answer: true,
+        held: { rows: rows.filter(stays), frames: [...frames.filter((one) => one.person === owner.person && one.id !== id), { ...owner, id, data: data ?? before?.data, ...(more.rights === undefined ? {} : { rights: more.rights }), at, goes }], clock: { ...clock, latest: at } },
+        answer: narrowed ? 'narrowed' : 'kept',
       };
     });
+    if (written !== false) store.noted?.(owner.person);
+    return written;
   } catch {
     return false;
   }
 }
 
-/** The frame kept for a page, whoever it is for; null when there is none that may still be shown. */
+/** The frame kept for a page, for the person the server named last; null when there is none that may still be shown. Anybody else's goes. */
 export async function openFrame(scope: string, page: string, now: Date, store: KeptStore = phoneKept()): Promise<KeptFrame | null> {
   try {
     return await store.change((held) => {
-      const left = sound(held, now.getTime());
+      const left = theirs(sound(held, now.getTime()), store);
       return { held: left, answer: left.frames.find((one) => one.id === JSON.stringify([scope, page])) ?? null };
     });
   } catch {
@@ -425,12 +510,22 @@ export async function openFrame(scope: string, page: string, now: Date, store: K
 
 /** Everything kept on this phone thrown away, whoever it was for: the sign-out. Pages still open write nothing more. */
 export async function forgetKept(store: KeptStore = phoneKept()): Promise<void> {
+  try {
+    localStorage.removeItem(KEPT_MARK);
+  } catch {
+    // Nothing to take back.
+  }
   await store.change((held) => ({ held: { rows: [], frames: [], clock: { ...held.clock, epoch: held.clock.epoch + 1 } }, answer: undefined })).catch(() => undefined);
 }
 
-/** Every kept row and page thrown away but those `stays` answers true for. */
-export async function keepWhere(stays: (one: KeptOwner) => boolean, store: KeptStore = phoneKept()): Promise<void> {
-  await store.change((held) => ({ held: { rows: held.rows.filter(stays), frames: held.frames.filter(stays) }, answer: undefined })).catch(() => undefined);
+/** Every kept row and page thrown away but those `stays` answers true for. Answers how many are left. */
+export async function keepWhere(stays: (one: KeptOwner) => boolean, store: KeptStore = phoneKept()): Promise<number> {
+  return await store
+    .change((held) => {
+      const [rows, frames] = [held.rows.filter(stays), held.frames.filter(stays)];
+      return { held: { rows, frames }, answer: rows.length + frames.length };
+    })
+    .catch(() => 0);
 }
 
 /** Everything of anybody but `person` thrown away: somebody else has signed in on this phone. */

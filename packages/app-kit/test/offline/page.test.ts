@@ -13,7 +13,7 @@ import type { OfflineAnswer } from '../../src/offline/worker.js';
 
 const HOUR = 3_600_000;
 const START = Date.UTC(2026, 7, 5, 9, 12);
-const owner: KeptOwner = { scope: '/add-ons/', page: 'rounds/rounds-mine', connection: 'c1', person: 'u1' };
+const owner: KeptOwner = { scope: '/add-ons/', page: 'rounds/rounds-mine', install: 'i1', connection: 'c1', person: 'u1' };
 const here = (over: Partial<OfflineAnswer> = {}): OfflineAnswer => ({ state: 'kept', person: 'u1', version: 'a', left: 100 * HOUR, changed: true, ...over });
 
 function page(answers: OfflineAnswer[], over: Partial<OfflinePageOptions> = {}) {
@@ -37,7 +37,7 @@ describe('one page that opens without a signal', () => {
   });
 
   it.each<[string, OfflineAnswer]>([
-    ['signed out', { state: 'refused', status: 401 }],
+    ['signed out', { state: 'refused', status: 401, code: 'UNAUTHENTICATED' }],
     ['the switch is off', { state: 'left', why: 'off' }],
     ['the add-on is gone', { state: 'left', why: 'nothing' }],
     ['the files could not be kept', { state: 'failed' }],
@@ -148,7 +148,8 @@ describe('a staff side\'s start', () => {
     expect(doc).toMatchObject({ connectionId: 'c1', installId: 'i1', tables: DOC.tables, user: { id: 'u1', name: 'Ava' }, settings: { hold_hours: 12 }, offline: DOC.offline });
     // The server's clock goes on from where it was.
     expect(doc['now']).toBe(new Date(START + HOUR + 60_000).toISOString());
-    expect(JSON.stringify(doc)).not.toMatch(/ava@example|token|pk_1|secret_note|payments|crm/);
+    expect(doc['csrfToken']).toBe('');
+    expect(JSON.stringify(Object.values(doc))).not.toMatch(/ava@example|token|pk_1|secret_note|payments|crm/);
   });
 
   it('opens what was kept when the server does not answer in time, or is not well', async () => {
@@ -160,7 +161,7 @@ describe('a staff side\'s start', () => {
     expect((await s.start(async () => new Response('<h1>Bad gateway</h1>', { status: 502 }))).state).toBe('kept');
   });
 
-  it.each([[401, {}], [403, {}], [410, {}], [503, { error: { code: 'APP_DISABLED' } }], [503, { error: { code: 'SURFACE_OFF' } }]])('throws what was kept away at a %i of the server\'s own', async (status, body) => {
+  it.each([[401, { error: { code: 'SESSION_EXPIRED' } }], [403, { error: { code: 'FORBIDDEN' } }], [404, { error: { code: 'NOT_FOUND' } }], [410, { error: { code: 'GONE' } }], [503, { error: { code: 'APP_DISABLED' } }], [503, { error: { code: 'SURFACE_OFF' } }]])('throws what was kept away at a %i of the server\'s own', async (status, body) => {
     const s = side();
     const live = await s.start(async () => json(DOC));
     await (live as { page: { renew: () => Promise<unknown> } }).page.renew();
@@ -187,7 +188,7 @@ describe('a staff side\'s start', () => {
 
   it('never opens one person\'s frame for another who signed in after', async () => {
     const s = side();
-    await keepFrame({ scope: '/apps/tours/staff/', page: 'side', connection: 'c1', person: 'u1' }, { document: DOC, ahead: 0 }, { hours: 36 }, 100 * HOUR, new Date(START), s.store);
+    await keepFrame({ scope: '/apps/tours/staff/', page: 'side', install: 'i1', connection: 'c1', person: 'u1' }, { document: DOC, ahead: 0 }, { hours: 36 }, 100 * HOUR, new Date(START), s.store);
     const live = await s.start(async () => json({ ...DOC, user: { id: 'u2', name: 'Ben', email: 'b@example.com' } }), { renew: async () => here({ person: 'u2' }) });
     await (live as { page: { renew: () => Promise<unknown> } }).page.renew();
     expect((await s.start(lost) as { document: { user: unknown } }).document.user).toEqual({ id: 'u2', name: 'Ben' });

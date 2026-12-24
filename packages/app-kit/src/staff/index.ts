@@ -32,6 +32,8 @@ export {
 } from './config.js';
 export {
   createSessionTransport,
+  ACTING_HEADER,
+  actingAs,
   INSTALL_HEADER,
   isSameOriginPath,
   NoAnswerError,

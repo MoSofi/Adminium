@@ -325,7 +325,8 @@ export function parseStaffConfig<Extra extends object>(doc: unknown, options: Pa
     currency: text(doc.currency),
     now: text(doc.now),
     user: userId === null ? null : { id: userId, name: text(user.name) ?? '', email: text(user.email) ?? '' },
-    csrfToken: text(doc.csrfToken),
+    // Empty on a document kept on the phone: it holds none, and says so (`offline/side.ts`).
+    csrfToken: doc.csrfToken === '' ? '' : text(doc.csrfToken),
     secondFactorNeeded: doc.secondFactorNeeded === true,
     publicKeys: names(doc.publicKeys),
     access: accessOf(doc.access),

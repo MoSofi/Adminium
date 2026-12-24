@@ -12,6 +12,8 @@
  * answers `none`, and the page says that nothing is kept.
  */
 
+import { forgetKept } from './kept.js';
+
 export type OfflineState =
   /** The files are all here: the page opens without a signal. */
   | 'kept'
@@ -34,10 +36,16 @@ export interface OfflineAnswer {
   person?: string;
   left?: number;
   version?: string;
+  /** The newest version the server has, on `held` too. */
+  newest?: string;
+  /** What the person may read, as a hash of the server's: another one, other rows. */
+  rights?: string;
   /** On `kept`: the files are of a newer version than those this page may be running from. */
   changed?: boolean;
   why?: string | null;
+  /** On `refused`: the server's own answer. */
   status?: number;
+  code?: string;
 }
 
 const MESSAGE = 'adminium-offline';
@@ -65,7 +73,8 @@ async function running(registration: ServiceWorkerRegistration, ms: number): Pro
 function tell(worker: ServiceWorker, message: Record<string, unknown>, ms: number): Promise<OfflineAnswer> {
   return new Promise((resolve) => {
     const channel = new MessageChannel();
-    const timer = setTimeout(() => resolve({ state: 'failed', why: 'no answer' }), ms);
+    const timer = setTimeout(() => resolve({ state: 'unheard', why: 'no answer' }), ms);
+    // Given up on, not failed: a slow line or a phone that slept says nothing about the files, and the older ones still open.
     channel.port1.onmessage = (event: MessageEvent<OfflineAnswer>) => {
       clearTimeout(timer);
       channel.port1.close();
@@ -89,7 +98,9 @@ export async function renewOffline(folder: string, more: { held?: boolean } = {}
     const worker = await running(registration, 20_000);
     return worker === null ? { state: 'failed', why: 'not running' } : await tell(worker, { act: 'renew', held: more.held === true }, 180_000);
   } catch {
-    return { state: 'none' };
+    // The script did not come (a server that restarts): one that is here already goes on.
+    const here = await (async () => at.getRegistration(folder))().catch(() => undefined);
+    return { state: here?.active != null ? 'unheard' : 'none' };
   }
 }
 
@@ -117,4 +128,14 @@ export async function dropOffline(): Promise<void> {
   }
   if (typeof caches === 'undefined') return;
   for (const name of await caches.keys().catch(() => [])) if (name.startsWith(CACHES)) await caches.delete(name).catch(() => false);
+}
+
+/**
+ * The phone emptied of every page kept here, whoever it was for: rows, frames,
+ * files and workers. Each sign-out ends in it. Saves that wait to be sent are
+ * another store (`openQueue`): they stay, for whoever made them.
+ */
+export async function emptyPhone(): Promise<void> {
+  await forgetKept();
+  await dropOffline();
 }

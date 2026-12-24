@@ -72,6 +72,8 @@
 export {
   endsKept,
   forgetKept,
+  KEPT_FOR_COOKIE,
+  KEPT_MARK,
   keepOnly,
   keepWhere,
   memoryKept,
@@ -88,7 +90,7 @@ export {
 } from './offline/kept.js';
 export { openOfflinePage, type OfflinePage, type OfflinePageOptions } from './offline/page.js';
 export { openStaff, type OpenStaffOptions, type StaffOpening } from './offline/side.js';
-export { dropOffline, renewOffline, type OfflineAnswer, type OfflineState } from './offline/worker.js';
+export { dropOffline, emptyPhone, renewOffline, type OfflineAnswer, type OfflineState } from './offline/worker.js';
 
 /* ─── The session ─── */
 
@@ -370,8 +372,8 @@ export function phoneStore(name: string): QueueStore {
   return memoryStore();
 }
 
-/** The database's name: one per app, connection and person, so one person's saves never go as another's. */
-export const queueName = (app: string, connectionId: string, userId: string): string => `adminium-queue:${app}:${connectionId}:${userId}`;
+/** The database's name: one per app, install, connection and person, so one person's saves never go as another's, nor one install's to the next. Leave the install out only for a store that had its name before. */
+export const queueName = (app: string, connectionId: string, userId: string, installId?: string | null): string => `adminium-queue:${app}${installId ? `.${installId}` : ''}:${connectionId}:${userId}`;
 
 /* ─── The queue ─── */
 

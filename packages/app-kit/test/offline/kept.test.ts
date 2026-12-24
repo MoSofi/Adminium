@@ -11,8 +11,8 @@ import { endsKept, forgetKept, keepFrame, keepOnly, memoryKept, noKept, openFram
 
 const HOUR = 3_600_000;
 const START = Date.UTC(2026, 7, 5, 9, 12);
-const driver: KeptOwner = { scope: '/add-ons/', page: 'rounds/rounds-mine', connection: 'c1', person: 'u1' };
-const said = (status: number) => Object.assign(new Error('no'), { status, code: 'X' });
+const driver: KeptOwner = { scope: '/add-ons/', page: 'rounds/rounds-mine', install: 'i1', connection: 'c1', person: 'u1' };
+const said = (status: number) => Object.assign(new Error('no'), { status, code: 'SAID_NO' });
 const noSignal = () => Promise.reject(new TypeError('Failed to fetch'));
 const stops = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: from + i }));
 
@@ -196,7 +196,7 @@ describe('rows kept on the phone', () => {
 describe('the frame', () => {
   it('is one per page, goes with its hours, and is the last person\'s alone', async () => {
     const p = phone();
-    expect(await keepFrame(driver, { name: 'Ava' }, { hours: 36 }, 720 * HOUR, p.now(), p.store)).toBe(true);
+    expect(await keepFrame(driver, { name: 'Ava' }, { hours: 36 }, 720 * HOUR, p.now(), p.store)).toBe('kept');
     expect((await openFrame(driver.scope, driver.page, p.now(), p.store))?.data).toEqual({ name: 'Ava' });
     expect(await openFrame(driver.scope, 'rounds/other', p.now(), p.store)).toBeNull();
     await keepFrame({ ...driver, person: 'u2' }, { name: 'Ben' }, { hours: 36 }, 720 * HOUR, p.now(), p.store);
