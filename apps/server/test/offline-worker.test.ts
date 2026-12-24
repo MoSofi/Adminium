@@ -44,6 +44,8 @@ function phone() {
     words: null as Record<string, string> | null,
     /** A file the list names with a hash that is not what is served. */
     wrong: null as string | null,
+    /** What the page's own address answers, where the server says no before any code of the page runs. */
+    page: 200,
     asked: [] as string[],
   };
   const list = () => {
@@ -57,6 +59,7 @@ function phone() {
     if (server.line === 'gone') return Promise.reject(new TypeError('Failed to fetch'));
     if (server.line === 'hangs') return new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted'))));
     if (url.pathname === '/api/v1/offline/files') return Promise.resolve(server.status === 200 ? Response.json({ data: list() }) : new Response('{}', { status: server.status }));
+    if (server.page !== 200 && url.pathname.startsWith(PAGE)) return Promise.resolve(new Response('no', { status: server.page }));
     const text = server.files.get(url.pathname);
     return Promise.resolve(text === undefined ? new Response('server', { status: 200 }) : new Response(text, { headers: { 'content-type': 'text/plain', 'x-request-id': 'r' } }));
   });
@@ -86,8 +89,11 @@ function phone() {
     /** What a request gets: the worker's answer as text, or null when it passes the worker by. */
     const ask = async (path: string, more: { mode?: string; method?: string; origin?: string } = {}): Promise<Response | null> => {
       let answer: Promise<Response> | null = null;
-      handlers.get('fetch')!({ request: { url: `${more.origin ?? ORIGIN}${path}`, method: more.method ?? 'GET', mode: more.mode ?? 'cors' }, respondWith: (given: Promise<Response>) => { answer = given; } });
-      return answer === null ? null : await (answer as Promise<Response>);
+      let after: Promise<unknown> = Promise.resolve();
+      handlers.get('fetch')!({ waitUntil: (work: Promise<unknown>) => { after = work; }, request: { url: `${more.origin ?? ORIGIN}${path}`, method: more.method ?? 'GET', mode: more.mode ?? 'cors' }, respondWith: (given: Promise<Response>) => { answer = given; } });
+      const given = answer === null ? null : await (answer as Promise<Response>);
+      await after;
+      return given;
     };
     return { self, unregister, waited, tell, ask, renew: (held = false) => tell({ act: 'renew', held }), open: (path = PAGE) => ask(path, { mode: 'navigate' }) };
   };
@@ -110,6 +116,8 @@ describe('what it keeps', () => {
     const page = await worker.open();
     expect(await page!.text()).toBe('<html>v1');
     expect(page!.headers.get('x-request-id')).toBeNull();
+    // Never taken from the browser's own memory once a newer one is served.
+    expect(page!.headers.get('cache-control')).toBe('no-cache');
   });
 
   it('is nothing at all when one file is not what the list says', async () => {
@@ -244,6 +252,24 @@ describe('when it lets go', () => {
     expect(on.stores.size).toBe(0);
     on.server.line = 'gone';
     expect(await worker.open()).toBeNull();
+  });
+
+  it('the page itself is refused: no code of it runs to hear so, and the list is asked by the worker', async () => {
+    const worker = on.start();
+    await worker.renew();
+    on.server.page = 403;
+    on.server.opens = [];
+    expect((await worker.open())!.status).toBe(403);
+    expect(worker.unregister).toHaveBeenCalled();
+    expect(on.files()).toEqual([]);
+  });
+
+  it('a page refused for a moment, while the list still names it, keeps what is here', async () => {
+    const worker = on.start();
+    await worker.renew();
+    on.server.page = 404;
+    await worker.open();
+    expect(on.files()).toEqual([CODE, '/assets/a.js', '/index.html']);
   });
 
   it('a server that is not well, or not there, changes nothing', async () => {

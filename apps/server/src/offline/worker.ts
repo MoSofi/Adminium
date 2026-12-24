@@ -150,6 +150,8 @@ function copyOf(answer, bytes) {
     var value = answer.headers.get(name);
     if (value !== null) headers.set(name, value);
   });
+  /* A browser that remembers this copy itself would go on using it after a newer one is served at the same address. */
+  headers.set('cache-control', 'no-cache');
   return new Response(bytes, { status: 200, headers: headers });
 }
 async function fetchOne(file, shell) {
@@ -270,7 +272,9 @@ function needs(known) {
 async function kept(known, address) {
   return (await caches.open(setOf(known.version))).match(address, { ignoreVary: true });
 }
-async function answer(request, known, address) {
+/* The server's no to a page of its own, or its way to the sign-in: no code of the page runs to hear it, so the list is asked here. */
+function toldNo(heard) { return heard.type === 'opaqueredirect' || heard.status === 401 || heard.status === 403 || heard.status === 404; }
+async function answer(request, known, address, event) {
   if (address === 'needs') {
     try { return await fetch(request); } catch (error) { return needs(known); }
   }
@@ -284,6 +288,7 @@ async function answer(request, known, address) {
   try {
     var heard = await within(WAIT, asked);
     goneUntil = 0;
+    if (request.mode === 'navigate' && toldNo(heard)) event.waitUntil(renew(true));
     return heard;
   } catch (error) {
     var held = await kept(known, address);
@@ -303,7 +308,7 @@ self.addEventListener('fetch', function (event) {
   if (url.origin !== self.location.origin) return;
   if (list !== undefined) {
     var address = standIn(list, request, url);
-    if (address !== null) event.respondWith(answer(request, list, address));
+    if (address !== null) event.respondWith(answer(request, list, address, event));
     return;
   }
   /* Just woken, the list not read yet: only what could be listed waits for it. */
@@ -311,7 +316,7 @@ self.addEventListener('fetch', function (event) {
   if (!could) return;
   event.respondWith(reading.then(function (known) {
     var found = standIn(known, request, url);
-    return found === null ? fetch(request) : answer(request, known, found);
+    return found === null ? fetch(request) : answer(request, known, found, event);
   }));
 });
 `;
