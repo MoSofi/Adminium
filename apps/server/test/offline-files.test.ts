@@ -16,7 +16,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { connectionsRepo, createFirstSuperAdmin, manifestsRepo, permissionsRepo, rolesRepo, settingsRepo, userPrefsRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, createFirstSuperAdmin, manifestsRepo, permissionsRepo, rolesRepo, sessionsRepo, settingsRepo, userPrefsRepo, usersRepo, type MetaDb } from '@adminium/meta';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { createAddOnStore, sha512Integrity, type AddOnStore } from '../src/add-ons/store.js';
@@ -294,6 +294,36 @@ describe.each(META_ENGINES.filter((engine) => engine.available).map((engine) => 
     const benToken = (await t.get('/api/v1/bootstrap', ben.cookie)).json().data.csrfToken;
     const drawn = await t.app.inject({ method: 'POST', url: '/surface-sign-out', headers: { cookie: kept(ben.cookie), 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost' }, payload: `csrf=${encodeURIComponent(benToken)}` });
     goes(drawn as never);
+  });
+
+  it('names nobody in a list that is answered after the sign-out', async () => {
+    const t = await build();
+    await installTours(t);
+    const ava = await t.person('ava', ['app:tours:staff']);
+    const cookie = `${ava.cookie}; adminium_kept_for=${ava.id}`;
+    // The session ends after the list was asked for, and before it is answered: when the rights are read.
+    const server = t.app;
+    const sideAt = server.offlineSideAt.bind(server);
+    server.offlineSideAt = async (request, folder) => {
+      await sessionsRepo(t.meta).revoke(request.session!.id);
+      return sideAt(request, folder);
+    };
+    const list = await t.get(`${FILES}/apps/tours/staff/`, cookie);
+    expect(list.statusCode).toBe(401);
+    const said = [list.headers['set-cookie'] ?? []].flat().map(String);
+    expect(said).toEqual([expect.stringMatching(/^adminium_kept_for=;/)]);
+  });
+
+  it('a call with a key, right or wrong, takes no name from who is signed in beside it', async () => {
+    const t = await build();
+    await installTours(t);
+    const ava = await t.person('ava', ['app:tours:staff']);
+    const cookie = `${ava.cookie}; adminium_kept_for=${ava.id}`;
+    for (const url of ['/api/v1/bootstrap', `${FILES}/apps/tours/staff/`]) {
+      const wrong = await t.app.inject({ method: 'GET', url, headers: { cookie, authorization: 'Bearer adm_sk_not-a-key' } });
+      expect([wrong.statusCode, wrong.headers['set-cookie']], url).toEqual([401, undefined]);
+    }
+    expect((await t.get('/api/v1/bootstrap', cookie)).statusCode).toBe(200);
   });
 
   it('refuses a call made for one person, install or database when another is meant by now', async () => {

@@ -20,12 +20,13 @@ import { join } from 'node:path';
 
 import { createServerI18n } from '@adminium/i18n/server';
 import { addOnManifestSchema } from '@adminium/manifest';
-import { manifestsRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
+import { manifestsRepo, sessionsRepo, userPrefsRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { addOnPagePermission, appsSwitchedOn, pageFileType, pageFolderOf, pagesAreGated, pagesOnDashboard } from '../../add-ons/page-gate.js';
 import type { AddOnStore } from '../../add-ons/store.js';
+import { UnauthorizedError } from '../../errors.js';
 import { bcp47 } from '../../i18n/bcp47.js';
 import { loadOverrideMap } from '../../i18n/server-i18n.js';
 import { installReachOf } from '../../installs/reach.js';
@@ -83,7 +84,8 @@ export function offlineRoutes(deps: OfflineRoutesDeps): FastifyPluginAsyncZod {
         const none = (why: NonNullable<OfflineFiles['why']>): { data: OfflineFiles } => ({ data: { version: '', opens: [], why, shell: null, files: [], person, left: 0 } });
         const off = !(await offlinePagesOn(deps.meta));
         if (off || !mayKeep(request)) {
-          forgetKeeper(reply, request);
+          // A key says nothing of the person signed in beside it.
+          if (request.apiKey === null) forgetKeeper(reply, request);
           return none(off ? 'off' : 'not-kept');
         }
         const locale = (await userPrefsRepo(deps.meta).resolve(person)).locale;
@@ -93,7 +95,13 @@ export function offlineRoutes(deps: OfflineRoutesDeps): FastifyPluginAsyncZod {
         // Asking for anything reads the person's rights once for this request.
         if (typeof request.can === 'function') await request.can('app:none:staff');
         const rights = request.rbacResolution == null ? undefined : rightsOf(request.rbacResolution);
-        const answered = (list: { opens: string[]; shell: string; files: OfflineFile[]; words?: OfflineFiles['words'] }): { data: OfflineFiles } => {
+        const answered = async (list: { opens: string[]; shell: string; files: OfflineFile[]; words?: OfflineFiles['words'] }): Promise<{ data: OfflineFiles }> => {
+          // Read once more, last of all: a sign-out answered while this list was made has taken the name back, and it stays taken.
+          const session = request.session === null ? null : await sessionsRepo(deps.meta).findById(request.session.id);
+          if (session === null || session.revokedAt !== null || session.expiresAt <= now()) {
+            forgetKeeper(reply, request);
+            throw new UnauthorizedError('UNAUTHENTICATED');
+          }
           nameKeeper(reply, request, person, left);
           return { data: { version: versionOf(list), person, left, ...(rights === undefined ? {} : { rights }), ...list } };
         };
