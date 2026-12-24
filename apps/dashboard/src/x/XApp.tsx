@@ -36,8 +36,9 @@ import { useI18n, useT } from '@adminium/i18n/react';
 import { Ban, Check, ChevronDown, CircleCheck, Globe, Link2Off, RotateCcw, SearchX, TriangleAlert, type LucideIcon } from 'lucide-react';
 
 import { fetchForm, type XBusiness, type XPage } from './api.js';
-import { FormBody, Icon, MailLink, sentWords, type Ending } from './FormBody.js';
+import type { Ending } from './FormBody.js';
 import type { FrameLink } from './frame.js';
+import { Icon, MailLink } from './parts.js';
 import type { XRoute } from './route.js';
 import { VisitCountingSlot } from './banner/VisitCountingSlot.js';
 import { XFooter, XHeader } from './Shell.js';
@@ -76,6 +77,8 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
   const menuRef = useRef<HTMLDivElement | null>(null);
   const moveFocus = useRef<string | null>(null);
   const link = useRef<FrameLink | null>(null);
+  /** The form's own part of the page, off every first load: there before a form is drawn (`load`). */
+  const [formPart, setFormPart] = useState<typeof import('./FormBody.js') | null>(null);
 
   const form = page?.state === 'live' ? page.form : null;
   // Never in a frame or a preview: the server says nothing of it there, and the page asks nothing either.
@@ -89,10 +92,14 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
       setEnding({ kind: 'unavailable' });
       return;
     }
+    // Beside the form itself, so that it costs a form's page no wait of its own; a form that is closed or gone needs none of it.
+    const part = import('./FormBody.js');
+    part.catch(() => undefined);
     try {
       const next = await fetchForm(route.slug, { lang, frame, token: route.token, preview: route.preview });
       // The engine's words follow the language the form is drawn in, with the words people changed, before it is drawn.
       if (next.state === 'live') await chooseWords(await takeWords(i18n, next.form.language, next.i18n));
+      if (next.state === 'live') setFormPart(await part);
       setPage(next);
       setEnding(next.state === 'live' ? null : { kind: next.state });
       if (ACCENTS.has(next.accent)) document.documentElement.dataset['accent'] = next.accent;
@@ -175,7 +182,7 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
     switch (current.kind) {
       case 'sent': {
         const definition = form?.definition;
-        const { title, paras } = sentWords(t, current, form);
+        const { title, paras } = formPart?.sentWords(t, current, form) ?? { title: '', paras: [] };
         const onwards =
           definition?.ending.kind === 'page' ? (
             <a className="x-button-secondary" href={definition.ending.url} target="_top" rel="noreferrer">
@@ -286,8 +293,8 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
         {card.action ?? null}
         {card.contact && business.email !== null ? <MailLink email={business.email} icon /> : null}
       </section>
-    ) : form !== null && page?.state === 'live' && route.kind === 'form' ? (
-      <FormBody
+    ) : form !== null && formPart !== null && page?.state === 'live' && route.kind === 'form' ? (
+      <formPart.FormBody
         slug={route.slug}
         token={route.token}
         query={route.query}

@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useI18n, useT } from '@adminium/i18n/react';
 import { Ban, Check, ChevronDown, Link2Off, RotateCcw, TriangleAlert } from 'lucide-react';
 
-import { Icon } from '../FormBody.js';
+import { Icon } from '../parts.js';
 import { XFooter, XHeader } from '../Shell.js';
 import { ACCENTS, applyDirection } from '../XApp.js';
 import { takeWords, xLanguages } from '../words.js';

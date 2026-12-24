@@ -17,7 +17,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useI18n, useT } from '@adminium/i18n/react';
 import { Check, CircleCheck, CircleX, MessageSquare, Phone, Printer, TriangleAlert, X, ZoomIn } from 'lucide-react';
 
-import { Icon } from '../FormBody.js';
+import { Icon } from '../parts.js';
 import { payAddress, pressKey, readPicture, sendAnswer, sendWord, tokenOf, type AnswerRefusal, type CardLine, type ClosedCard, type OpenCard, type StatusOpened, type StatusValue } from './api.js';
 
 const QUESTION_MAX = 500;

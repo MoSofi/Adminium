@@ -43,7 +43,7 @@ import '@adminium/site/site.css';
 
 import type { XBusiness } from '../api.js';
 import { VisitCountingSlot } from '../banner/VisitCountingSlot.js';
-import { Icon, MailLink } from '../FormBody.js';
+import { Icon, MailLink } from '../parts.js';
 import type { XRoute } from '../route.js';
 import { XFooter, XHeader } from '../Shell.js';
 import { fetchSite, sendSeen, type XSite } from './api.js';

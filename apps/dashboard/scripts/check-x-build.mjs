@@ -28,7 +28,8 @@ const dist = join(root, 'dist');
  * The page's first load, gzipped: a ratchet like the dashboard's entry
  * budget. Measured 104,326 bytes on 2026-11-01 (React, the page's words
  * loader and English, the form's check without its schemas, the styles),
- * plus 2 KiB of minifier headroom. It may only go down.
+ * plus 2 KiB of minifier headroom. It may only go down. Since the form's own
+ * part is loaded beside the form (`src/x/XApp.tsx`), about 6 KiB are free.
  */
 export const FIRST_LOAD_GZ_BYTES = 104 * 1024;
 /** The loader's ceiling, as served (not gzipped): 5 KiB since the signed-in visitors' hand-over (W7 T3a) took it past 4. */

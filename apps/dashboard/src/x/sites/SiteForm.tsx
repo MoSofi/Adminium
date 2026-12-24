@@ -17,7 +17,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useT } from '@adminium/i18n/react';
 import type { FormElement, SiteFormField } from '@adminium/site';
 
-import { waitWords } from '../FormBody.js';
+import { waitWords } from '../parts.js';
 import { fetchSiteForm, fetchSiteFormChallenge, postSiteForm, type SiteFormReply } from './api.js';
 
 type SiteFormElement = Extract<FormElement, { entry: string }>;

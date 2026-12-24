@@ -17,15 +17,20 @@
  * form, a landing page inside the Form block. A host that draws too many
  * sends as an ending of its own says so (`onTooMany`); otherwise it is said
  * over Send and the answers stay.
+ *
+ * No page loads it before it knows there is a form to draw: a form's page
+ * fetches it beside the form itself, so nothing here is imported by a file
+ * every page needs (`parts.tsx` holds what those share with it).
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useT } from '@adminium/i18n/react';
-import { EyeOff, LoaderCircle, Mail, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { EyeOff, TriangleAlert } from 'lucide-react';
 import type { FormDefinition, FormQuestion, FormQuestionOf, FormTickPurpose } from '@adminium/add-on-contracts/forms';
 
 import { answerValues, checkBeforeSend, formOf, hiddenQuery, loadCheck, shownQuestions, WHOLE_ANSWER, type Held } from './answers.js';
 import { fetchChallenge, postAnswer, type XBusiness, type XForm, type XInvitation } from './api.js';
 import type { FileRow } from './Files.js';
+import { Icon, waitWords } from './parts.js';
 import { controlId, Question, textOf } from './Questions.js';
 import type { refusalWords as RefusalWords } from './refusals.js';
 
@@ -38,34 +43,11 @@ export type Ending =
   | { kind: 'dead' }
   | { kind: 'offline' };
 
-export function Icon({ of: Of, size = 18 }: { of: LucideIcon | 'spinner'; size?: number }): ReactNode {
-  if (Of === 'spinner') return <LoaderCircle className="x-icon x-spin" size={size} strokeWidth={2} aria-hidden="true" />;
-  return <Of className="x-icon" size={size} strokeWidth={2} aria-hidden="true" />;
-}
-
-export function MailLink({ email, icon = false }: { email: string; icon?: boolean }): ReactNode {
-  return (
-    <a href={`mailto:${email}`} className={icon ? 'x-contact' : undefined}>
-      {icon ? <Icon of={Mail} size={16} /> : null}
-      <bdi dir="ltr">{email}</bdi>
-    </a>
-  );
-}
-
 /** The first word of a typed name, for "Thanks, {name}.". */
 function firstName(value: Held): string | null {
   if (typeof value !== 'string') return null;
   const first = value.trim().split(/\s+/)[0] ?? '';
   return first === '' ? null : [...first].slice(0, 40).join('');
-}
-
-/** A wait in seconds, said as the page's language says "in an hour". */
-export function waitWords(seconds: number | null, tag: string, day = false): string {
-  const rtf = new Intl.RelativeTimeFormat(tag, { numeric: 'auto' });
-  // A day's cap opens again tomorrow, whatever the hours.
-  if (day) return rtf.format(1, 'day');
-  const s = seconds === null || seconds <= 0 ? 3600 : seconds;
-  return s >= 3600 ? rtf.format(Math.ceil(s / 3600), 'hour') : rtf.format(Math.max(1, Math.ceil(s / 60)), 'minute');
 }
 
 type Translate = ReturnType<typeof useT>;

@@ -20,7 +20,7 @@ import { useI18n, useT } from '@adminium/i18n/react';
 import { BookOpenCheck, CalendarPlus, CalendarX2, Check, CircleSlash, Eye, EyeOff, FilePlus2, Link2Off, RotateCcw, ShieldAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
 
 import type { XBusiness } from '../api.js';
-import { Icon, MailLink } from '../FormBody.js';
+import { Icon, MailLink } from '../parts.js';
 import { XFooter, XHeader } from '../Shell.js';
 import { completeSignIn, forgetToken, openLink, startSignIn, takeReturn, takeToken, type ConnectOpened, type ConnectOutcome } from './api.js';
 import { addConnectWords } from './words.js';

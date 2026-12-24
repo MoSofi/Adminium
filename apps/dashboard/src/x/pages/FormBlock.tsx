@@ -23,7 +23,8 @@ import { CircleCheck, Clock, Lock, RotateCw, WifiOff, type LucideIcon } from 'lu
 import type { LandingBlockOf } from '@adminium/add-on-contracts/landing';
 
 import { fetchForm, type XBusiness } from '../api.js';
-import { FormBody, Icon, sentWords, waitWords, type Ending } from '../FormBody.js';
+import { FormBody, sentWords, type Ending } from '../FormBody.js';
+import { Icon, waitWords } from '../parts.js';
 import type { PageForm } from './api.js';
 
 /** How near the screen the block is when it asks: about a phone's screen ahead. */

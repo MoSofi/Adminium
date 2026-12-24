@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { useT } from '@adminium/i18n/react';
 
 import type { XBusiness } from './api.js';
-import { MailLink } from './FormBody.js';
+import { MailLink } from './parts.js';
 
 /** The tile that stands in for a business with no logo: the first mark of its first two words. */
 export function monogram(name: string): string {
