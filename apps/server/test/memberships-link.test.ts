@@ -27,7 +27,7 @@ import { runMembershipsDaily } from '../src/memberships/daily.js';
 import { differenceOf, linkPeriodPaid, renewLink } from '../src/memberships/link.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
 import { DAY_MS } from '../src/memberships/states.js';
-import { askEndEvery, END_EVERY_LEASE_MS, EndEveryBusy, endEveryNow, endEveryState, runEndEvery } from '../src/memberships/end-every.js';
+import { askEndEvery, END_EVERY_LEASE_MS, EndEveryBusy, endEveryJob, endEveryNow, endEveryState, registerEndEveryJob, runEndEvery } from '../src/memberships/end-every.js';
 import { exportMemberships, forgetMemberships, liveMemberRowsOf, liveMembershipsOf, sweepForgottenMemberships } from '../src/memberships/privacy.js';
 import { again } from '../src/privacy/again.js';
 import { rehearse, rehearseStepsOf } from '../src/memberships/rehearse.js';
@@ -528,6 +528,70 @@ for (const engine of META_ENGINES) {
         expect(await endEveryNow({ meta }, name())).toMatchObject({ undone: true, back: 3 });
         expect(await stands(all)).toEqual(['active', 'active', 'active']);
         expect(await told(person)).toHaveLength(2);
+      });
+
+      /** One try of an ask, as the worker runs it. */
+      const tryOnce = async (undo: boolean, askedAt: number, attempt: number, undoUntil: number | null = null) => {
+        let run: (payload: unknown, ctx: unknown) => Promise<unknown> = async () => undefined;
+        registerEndEveryJob({ registerJobHandler: (_kind: string, _schema: unknown, handler: never) => void (run = handler) } as never, { ...deps(), appName: async () => 'Studio' });
+        const job = endEveryJob(name(), undo, 'usr_1', askedAt, undoUntil);
+        return run(job.payload, { attempt, maxAttempts: job.maxAttempts });
+      };
+      /** The app's row of these members cannot be saved. */
+      const refuse = (...keys: number[]) => {
+        const { update } = app.writes;
+        app.writes.update = async (input) => (input.target.table.name === 'memberships' && keys.includes(Number(input.pk['id'])) ? Promise.reject(new Error('refused')) : update(input));
+        return () => void (app.writes.update = update);
+      };
+
+      it('after its last try the managers read how many are left, and the same asked again goes on with its list', async () => {
+        const all = await many(4);
+        const person = await owner();
+        const until = clock + 4 * DAY_MS;
+        const first = clock;
+        let restore = refuse(12, 13);
+        await expect(tryOnce(false, first, 7, until)).rejects.toThrow('refused');
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ running: true, stopped: null });
+        expect(await told(person)).toEqual([]);
+        await expect(tryOnce(false, first, 8, until)).rejects.toThrow('refused');
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ at: first, running: false, undoing: false, undoUntil: until, stopped: { undo: false, n: 2, at: clock } });
+        expect(await told(person)).toEqual(['Some memberships are left: Studio: ending every membership has stopped after several tries. Memberships still to end: 2. "Try again" in Studio, under Payments, goes on with them.']);
+        restore();
+        // The route asks the same once more: at work again, then done with the list it had.
+        clock += 60_000;
+        await askEndEvery({ meta }, name(), { undo: false, at: clock, undoUntil: until });
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ running: true, stopped: null });
+        await tryOnce(false, clock, 1, until);
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ at: first, running: false, undoUntil: until, stopped: null });
+        expect((await state()).ended).toHaveLength(4);
+        // The same of an undo.
+        clock += 60_000;
+        const undoAt = clock;
+        restore = refuse(11);
+        await expect(tryOnce(true, undoAt, 8)).rejects.toThrow('refused');
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ undone: false, running: false, undoing: false, stopped: { undo: true, n: 1, at: clock } });
+        expect((await told(person)).filter((one) => one.includes('has stopped'))).toEqual(expect.arrayContaining([expect.stringMatching(/Memberships not taken back yet: 1\. "Try again"/)]));
+        restore();
+        clock += 60_000;
+        await tryOnce(true, clock, 1);
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ undone: true, back: 4, stopped: null });
+        expect(await stands(all)).toEqual(all.map(() => 'active'));
+      });
+
+      it('a last try that never got its turn says how many are left too, but not where something else was asked since', async () => {
+        await many(3);
+        const person = await owner();
+        const lease = `membership-end-every-run:${connectionId}:studio:memberships`;
+        const first = clock;
+        await paymentSettingsRepo(meta).takeLease(lease, clock, clock + END_EVERY_LEASE_MS);
+        await expect(tryOnce(false, first, 8)).rejects.toBeInstanceOf(EndEveryBusy);
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ ended: [], running: false, stopped: { undo: false, n: 3 } });
+        expect(await told(person)).toHaveLength(1);
+        clock += 1000;
+        await askEndEvery({ meta }, name(), { undo: false, at: clock });
+        await expect(tryOnce(false, first, 8)).rejects.toBeInstanceOf(EndEveryBusy);
+        expect(await endEveryNow({ meta }, name())).toMatchObject({ running: true, stopped: null });
+        expect(await told(person)).toHaveLength(1);
       });
 
       it('a member who cancelled in those days stays cancelled, and one who was erased; staff read how many', async () => {

@@ -5617,7 +5617,12 @@
         "pausedAtOnce": "Une adhésion payée par PayPal prend fin immédiatement auprès de PayPal, et une adhésion en pause payée par carte auprès de son service de paiement. Les jours payés restent acquis, mais cette action ne peut pas être annulée pour elles.",
         "undoing": "Annulation en cours. Cette page indique quand elle est terminée.",
         "undoneLeft": "Annulé. Se renouvellent comme avant : {back}. Se terminent quand même : résiliées par le membre : {own} ; terminées auprès du service de paiement : {atOnce} ; jours payés écoulés : {over}.",
-        "stateUndoing": "Annulation en cours depuis le {date} : les adhésions terminées se renouvellent de nouveau, l’une après l’autre."
+        "stateUndoing": "Annulation en cours depuis le {date} : les adhésions terminées se renouvellent de nouveau, l’une après l’autre.",
+        "again": "Réessayer",
+        "stateStopped": "Arrêté le {date} après plusieurs essais. Encore à terminer : {left}. Rien n’est en cours ; « Réessayer » reprend la même liste.",
+        "stateUndoStopped": "L’annulation s’est arrêtée le {date} après plusieurs essais. Pas encore rétablies : {left}. Rien n’est en cours ; « Réessayer » reprend la même liste.",
+        "trying": "Nouvel essai en cours. Cette page indique quand il est terminé.",
+        "nothingToTry": "Il n’y a rien à réessayer."
       },
       "fail": "Quand un renouvellement échoue",
       "failHelp": "Il n’y a pas de choix par défaut. Choisissez ce qui convient à votre activité.",

@@ -69,6 +69,8 @@ export interface EndEveryState {
   back?: number;
   /** and how many were left to end: cancelled by the member, ended at the payment service, or out of paid days. */
   left?: { own: number; atOnce: number; over: number } | null;
+  /** Its tries are used up, and nobody is at work: how many are left to end, or to take back (`undo`). "Try again" goes on with them. */
+  stopped?: { undo: boolean; left: number; at: string } | null;
 }
 
 /** Trials without a card ended early that can still be taken back: the day they end, and how many. */
@@ -160,6 +162,11 @@ export async function endEvery(settingsId: string, undoUntil: string): Promise<v
 /** Takes ending every membership back, while its day to do so has not passed. */
 export async function undoEndEvery(settingsId: string): Promise<void> {
   await api.post('/api/v1/payments/memberships/end-every', { settingsId, undo: true });
+}
+
+/** Asks once more for what stopped after its last try: the end, or the undo, goes on with the same list. */
+export async function tryEndEveryAgain(settingsId: string): Promise<void> {
+  await api.post('/api/v1/payments/memberships/end-every', { settingsId, again: true });
 }
 
 /** Every no-card trial running past `endsAt` ends on it; answers how many moved. */

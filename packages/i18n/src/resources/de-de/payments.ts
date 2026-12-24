@@ -252,7 +252,10 @@ export default {
       "everyEndedUntil": "{app}: Jede Mitgliedschaft endet am Ende ihres bezahlten Zeitraums. Mitgliedschaften: {n}. Rücknahme möglich bis {date}.",
       "everyUndoneTitle": "Mitgliedschaften verlängern sich wieder",
       "everyUndone": "{app}: Das Beenden aller Mitgliedschaften wurde zurückgenommen. Mitgliedschaften, die sich wie bisher verlängern: {n}.",
-      "everyUndoneExcept": "{app}: Das Beenden aller Mitgliedschaften wurde zurückgenommen. Mitgliedschaften, die sich wie bisher verlängern: {n}. Enden weiterhin: vom Mitglied gekündigt: {own}; beim Zahlungsdienst beendet: {atOnce}; bezahlte Tage abgelaufen: {over}."
+      "everyUndoneExcept": "{app}: Das Beenden aller Mitgliedschaften wurde zurückgenommen. Mitgliedschaften, die sich wie bisher verlängern: {n}. Enden weiterhin: vom Mitglied gekündigt: {own}; beim Zahlungsdienst beendet: {atOnce}; bezahlte Tage abgelaufen: {over}.",
+      "everyStoppedTitle": "Einige Mitgliedschaften sind noch offen",
+      "everyStopped": "{app}: Das Beenden aller Mitgliedschaften wurde nach mehreren Versuchen angehalten. Noch zu beenden: {n}. „Erneut versuchen“ im Studio unter Zahlungen macht damit weiter.",
+      "everyUndoStopped": "{app}: Die Rücknahme wurde nach mehreren Versuchen angehalten. Noch nicht zurückgenommene Mitgliedschaften: {n}. „Erneut versuchen“ im Studio unter Zahlungen macht damit weiter."
     },
     "serviceSaid": "Der Zahlungsdienst meldete: „{said}“"
   },

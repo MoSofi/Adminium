@@ -252,7 +252,10 @@ export default {
       "everyEndedUntil": "{app}：每个会员资格都将在其已付费周期结束时终止。会员资格：{n}。可撤销至 {date}。",
       "everyUndoneTitle": "会员资格恢复续订",
       "everyUndone": "{app}：已撤销终止所有会员资格。照常续订的会员资格：{n}。",
-      "everyUndoneExcept": "{app}：已撤销终止所有会员资格。照常续订的会员资格：{n}。仍将结束：会员自行取消：{own}；已在支付服务处结束：{atOnce}；已付费天数用完：{over}。"
+      "everyUndoneExcept": "{app}：已撤销终止所有会员资格。照常续订的会员资格：{n}。仍将结束：会员自行取消：{own}；已在支付服务处结束：{atOnce}；已付费天数用完：{over}。",
+      "everyStoppedTitle": "仍有会员资格未处理",
+      "everyStopped": "{app}：终止所有会员资格在多次尝试后已停止。尚待终止的会员资格：{n}。在 Studio 的“付款”中点击“重试”可继续处理。",
+      "everyUndoStopped": "{app}：撤销终止所有会员资格在多次尝试后已停止。尚未撤销的会员资格：{n}。在 Studio 的“付款”中点击“重试”可继续处理。"
     },
     "serviceSaid": "支付服务的答复：“{said}”"
   },

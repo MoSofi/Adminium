@@ -387,6 +387,35 @@ describe('MembershipsTab', () => {
     expect(sent(calls, 'POST', '/api/v1/payments/memberships/end-every')).toEqual([]);
   });
 
+  it('offers "Try again" for what stopped after its last try, with how many are left', async () => {
+    const state = { at: '2026-12-10T09:00:00.000Z', count: 2, undone: false, undoUntil: inDays(4), atOnce: 0, running: false, undoing: false };
+    const at = new Date().toISOString();
+    const stopped = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 2, current: 1 }, { ...state, stopped: { undo: false, left: 1, at } })] };
+    const done = { canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { ...state, count: 3, stopped: null })] };
+    const { user, calls } = renderTab(stopped, {
+      'POST /api/v1/payments/memberships/end-every': { status: 200, body: { data: { queued: true } } },
+      'GET /api/v1/payments/memberships': [{ status: 200, body: { data: stopped } }, { status: 200, body: { data: done } }],
+    });
+    const line = await screen.findByTestId('memberships-ending-mset_1');
+    expect(line.textContent).toMatch(/^Stopped on .+ after several tries\. Still to end: 1\. /);
+    expect(line.textContent).not.toContain('so far');
+    expect(screen.getByTestId('memberships-ending-undo-mset_1')).toBeTruthy();
+    await user.click(screen.getByTestId('memberships-ending-again-mset_1'));
+    await waitFor(() => expect(sent(calls, 'POST', '/api/v1/payments/memberships/end-every')).toEqual([{ settingsId: 'mset_1', again: true }]));
+    await waitFor(() => expect(screen.getByTestId('memberships-ending-mset_1').textContent).toContain('3 memberships so far'));
+    expect(screen.queryByTestId('memberships-ending-again-mset_1')).toBeNull();
+    cleanup();
+    // An undo that stopped: "Try again" alone, also once the day to take it back has passed.
+    renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 2 }, { ...state, undoUntil: inDays(-1), stopped: { undo: true, left: 2, at } })] });
+    expect((await screen.findByTestId('memberships-ending-mset_1')).textContent).toMatch(/^Taking it back stopped on .+ Not taken back yet: 2\. /);
+    expect(screen.getByTestId('memberships-ending-again-mset_1')).toBeTruthy();
+    expect(screen.queryByTestId('memberships-ending-undo-mset_1')).toBeNull();
+    cleanup();
+    renderTab({ canManage: false, tables: [tableOf({ failedRule: 'lock' }, { ending: 2 }, { ...state, stopped: { undo: false, left: 2, at } })] });
+    await screen.findByTestId('memberships-ending-mset_1');
+    expect(screen.queryByTestId('memberships-ending-again-mset_1')).toBeNull();
+  });
+
   it('hides Undo on an end-every once its day has passed', async () => {
     renderTab({ canManage: true, tables: [tableOf({ failedRule: 'lock' }, { ending: 3 }, { at: '2026-12-01T09:00:00.000Z', count: 3, undone: false, undoUntil: inDays(-1), atOnce: 0 })] });
     const line = await screen.findByTestId('memberships-ending-mset_1');

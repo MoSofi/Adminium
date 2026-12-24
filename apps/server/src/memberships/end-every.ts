@@ -23,6 +23,10 @@
  * whole list. Whoever cancelled by themselves in those days, or was erased,
  * stays cancelled, and the payment managers are told how many were left to end,
  * and why.
+ *
+ * A job has so many tries, over about an hour. After the last one nobody is at
+ * work any more: the managers are told how many memberships are left, and staff
+ * may ask for the same again, which goes on with the same list.
  */
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -58,6 +62,8 @@ const keptSchema = z
     /** How many of the list an undo has running again. */
     back: z.number().int().default(0),
     left: leftSchema.nullable().default(null),
+    /** How many the last whole run could not see to; null where none got to the end since. */
+    missed: z.number().int().nullable().default(null),
   })
   .strict();
 export type EndEveryKept = z.infer<typeof keptSchema>;
@@ -77,6 +83,12 @@ export async function askEndEvery(deps: Pick<ActionDeps, 'meta'>, name: MemberTa
   const last = await docs.get(askedName(name), askedSchema);
   if (last === null || last.at < ask.at) await docs.set(askedName(name), askedSchema, { undo: ask.undo, at: ask.at, undoUntil: ask.undoUntil ?? null }, ask.at);
 }
+
+// ─── Given up ───────────────────────────────────────────────────────────────
+
+/** The ask nobody works at any more, its tries used up, and how many memberships are left of it. A new ask has another moment. */
+const stoppedSchema = z.object({ asked: z.number().int(), at: z.number().int(), n: z.number().int() }).strict();
+const stoppedName = (name: MemberTableName) => `membership-end-every-stopped:${name.connectionId}:${name.appKey}:${name.membersTable}`;
 
 // ─── One run at a time ──────────────────────────────────────────────────────
 
@@ -134,12 +146,24 @@ export async function endEveryState(deps: Pick<ActionDeps, 'meta'>, name: Member
   return paymentSettingsRepo(deps.meta).get(keptName(name), keptSchema);
 }
 
-/** The same as staff see it: with what was asked and no run has begun on yet. `running`: not finished; `undoing`: being taken back. */
-export async function endEveryNow(deps: Pick<ActionDeps, 'meta'>, name: MemberTableName): Promise<(EndEveryKept & { running: boolean; undoing: boolean }) | null> {
+/** As staff see it. `running`: not finished, and at work; `undoing`: being taken back; `stopped`: neither, its tries are used up. */
+export type EndEveryNow = EndEveryKept & { running: boolean; undoing: boolean; stopped: { undo: boolean; n: number; at: number } | null };
+
+/** The same as staff see it: with what was asked and no run has begun on yet. */
+export async function endEveryNow(deps: Pick<ActionDeps, 'meta'>, name: MemberTableName): Promise<EndEveryNow | null> {
+  const now = await atWork(deps, name);
+  if (now === null || !now.running) return now === null ? null : { ...now, stopped: null };
+  const docs = paymentSettingsRepo(deps.meta);
+  const stopped = await docs.get(stoppedName(name), stoppedSchema);
+  if (stopped === null || (await docs.get(askedName(name), askedSchema))?.at !== stopped.asked) return { ...now, stopped: null };
+  return { ...now, running: false, undoing: false, stopped: { undo: now.undoing, n: stopped.n, at: stopped.at } };
+}
+
+async function atWork(deps: Pick<ActionDeps, 'meta'>, name: MemberTableName): Promise<(EndEveryKept & { running: boolean; undoing: boolean }) | null> {
   const kept = await endEveryState(deps, name);
   const asked = await paymentSettingsRepo(deps.meta).get(askedName(name), askedSchema);
   if (asked !== null && !asked.undo && (kept === null || (kept.undoneAt !== null && kept.undoneAt >= kept.at && asked.at > kept.undoneAt))) {
-    return { at: asked.at, by: null, ended: [], undone: false, undoUntil: asked.undoUntil, undoneAt: null, atOnce: [], done: false, back: 0, left: null, running: true, undoing: false };
+    return { at: asked.at, by: null, ended: [], undone: false, undoUntil: asked.undoUntil, undoneAt: null, atOnce: [], done: false, back: 0, left: null, missed: null, running: true, undoing: false };
   }
   if (kept === null) return null;
   const undoing = !kept.undone && ((asked?.undo === true && asked.at >= kept.at) || (kept.undoneAt !== null && kept.undoneAt >= kept.at));
@@ -216,9 +240,9 @@ async function endAll(deps: ActionDeps, name: MemberTableName, entry: Entry, run
   // A paused membership paid by card, and any paid through a wallet, ends at once at its service (`cancelAtEnd`): no undo brings it back, so it is kept apart.
   const atOnce = new Set(found?.atOnce.filter((id) => ended.has(id)) ?? []);
   const from = anew ? { at: asked, undoUntil } : { at: found.at, undoUntil: found.undoUntil ?? undoUntil };
-  const save = async (done = false): Promise<void> => {
+  const save = async (missed: number | null = null): Promise<void> => {
     await hold();
-    await docs.set(keptName(name), keptSchema, { ...from, by, ended: [...ended], undone: false, undoneAt: found?.undoneAt ?? null, atOnce: [...atOnce], done, back: 0, left: null }, at);
+    await docs.set(keptName(name), keptSchema, { ...from, by, ended: [...ended], undone: false, undoneAt: found?.undoneAt ?? null, atOnce: [...atOnce], done: missed === 0, back: 0, left: null, missed }, at);
   };
   let done = 0;
   let away = 0;
@@ -273,7 +297,7 @@ async function endAll(deps: ActionDeps, name: MemberTableName, entry: Entry, run
     await save();
     if (page.length < PAGE) break;
   }
-  await save(failed.length === 0 && away === 0);
+  await save(failed.length + away);
   orAgain(failed, away);
   if (ended.size > 0) await tell(deps, name, `ended:${String(from.at)}`, (locale, app) => ({
     title: TITLE_ENDED,
@@ -293,10 +317,10 @@ async function takeBack(deps: ActionDeps, name: MemberTableName, entry: Entry, r
   // Done before. One an older version called done while some were still to come is asked with the same moment.
   if (found?.undone === true && (found.left !== null || asked !== found.undoneAt)) return { done: 0, away: 0 };
   // Asked before a run began: nobody was ended, and that run will find it was taken back.
-  const kept: EndEveryKept = found ?? { at: asked, by, ended: [], undone: false, undoUntil: null, undoneAt: null, atOnce: [], done: true, back: 0, left: null };
+  const kept: EndEveryKept = found ?? { at: asked, by, ended: [], undone: false, undoUntil: null, undoneAt: null, atOnce: [], done: true, back: 0, left: null, missed: null };
   const save = async (more: Partial<EndEveryKept>): Promise<void> => {
     await hold();
-    await docs.set(keptName(name), keptSchema, { ...kept, undone: false, undoneAt: asked, ...more }, at);
+    await docs.set(keptName(name), keptSchema, { ...kept, undone: false, undoneAt: asked, missed: null, ...more }, at);
   };
   await save({});
   const left = { own: 0, atOnce: 0, over: 0 };
@@ -332,7 +356,7 @@ async function takeBack(deps: ActionDeps, name: MemberTableName, entry: Entry, r
     });
   }
   const all = failed.length === 0 && away === 0;
-  await save({ undone: all, back, left: all ? left : null, ...(all ? { done: true } : {}) });
+  await save({ undone: all, back, left: all ? left : null, missed: failed.length + away, ...(all ? { done: true } : {}) });
   orAgain(failed, away);
   if (kept.ended.length > 0) await tell(deps, name, `undone:${String(asked)}`, (_locale, app) => ({
     title: TITLE_UNDONE,
@@ -346,6 +370,7 @@ async function takeBack(deps: ActionDeps, name: MemberTableName, entry: Entry, r
 }
 
 const TITLE_ENDED = { key: 'memberships.everyEndedTitle', fallback: 'Every membership ends' };
+const TITLE_STOPPED = { key: 'memberships.everyStoppedTitle', fallback: 'Some memberships are left' };
 const TITLE_UNDONE = { key: 'memberships.everyUndoneTitle', fallback: 'Memberships renew again' };
 
 /** Tells every payment manager and the Super Admin once, when a run has done what was asked. */
@@ -354,6 +379,62 @@ async function tell(deps: ActionDeps, name: MemberTableName, what: string, words
   await tellPaymentManagers({ meta: deps.meta, ...(deps.now === undefined ? {} : { now: deps.now }) }, { kind: 'payments.needs-look', about: `memberships-every:${name.connectionId}:${name.membersTable}:${what}`, words: (locale) => words(locale, app) }).catch(() => 0);
 }
 
+/** How many memberships an ask that is not finished still has before it: as the last whole run counted them, or counted here. */
+async function leftOf(deps: ActionDeps, name: MemberTableName, now: EndEveryKept & { undoing: boolean }): Promise<number> {
+  if (now.missed !== null) return now.missed;
+  const repo = membershipsRepo(deps.meta);
+  const at = (deps.now ?? Date.now)();
+  let n = 0;
+  if (now.undoing) {
+    for (const id of now.ended) {
+      const one = await repo.get(id);
+      if (one !== null && one.status !== 'ended' && cancelStands(one) && !theirOwn(one) && canTakeBack(one) && (one.paidThrough === null || one.paidThrough > at)) n += 1;
+    }
+    return n;
+  }
+  for (let before: string | null = null; ; ) {
+    const page: Membership[] = await repo.ofTable(name, { statuses: CANCELLABLE_STATUSES, before, limit: PAGE });
+    n += page.filter((one) => !one.cancelAtPeriodEnd).length;
+    if (page.length < PAGE) return n;
+    before = page[page.length - 1]!.id;
+  }
+}
+
+/**
+ * The last try of an ask failed: nobody is at work any more. Written down for
+ * the card, and the managers are told how many are left. Not where staff asked
+ * for something else since: that has tries of its own.
+ */
+async function gaveUp(deps: ActionDeps, name: MemberTableName, undo: boolean, askedAt: number | null): Promise<void> {
+  const docs = paymentSettingsRepo(deps.meta);
+  const last = await docs.get(askedName(name), askedSchema);
+  if (last === null || last.undo !== undo || (askedAt !== null && last.at !== askedAt)) return;
+  const now = await atWork(deps, name);
+  if (now === null || !now.running) return;
+  const n = await leftOf(deps, name, now);
+  const at = (deps.now ?? Date.now)();
+  await docs.set(stoppedName(name), stoppedSchema, { asked: last.at, at, n }, at);
+  await tell(deps, name, `stopped:${String(last.at)}`, (_locale, app) => ({
+    title: TITLE_STOPPED,
+    body: undo
+      ? { key: 'memberships.everyUndoStopped', fallback: '{app}: taking back the end of every membership has stopped after several tries. Memberships not taken back yet: {n}. "Try again" in Studio, under Payments, goes on with them.' }
+      : { key: 'memberships.everyStopped', fallback: '{app}: ending every membership has stopped after several tries. Memberships still to end: {n}. "Try again" in Studio, under Payments, goes on with them.' },
+    values: { app, n: String(n) },
+  }));
+}
+
 export function registerEndEveryJob(registry: JobRegistry, deps: ActionDeps): void {
-  registry.registerJobHandler(MEMBERSHIPS_END_EVERY_JOB, payloadSchema, async (payload) => runEndEvery(deps, payload, payload.undo, payload.by, payload.undoUntil, payload.at), { internal: true });
+  registry.registerJobHandler(
+    MEMBERSHIPS_END_EVERY_JOB,
+    payloadSchema,
+    async (payload, ctx) => {
+      try {
+        return await runEndEvery(deps, payload, payload.undo, payload.by, payload.undoUntil, payload.at);
+      } catch (error) {
+        if (ctx.attempt >= ctx.maxAttempts) await again(() => gaveUp(deps, payload, payload.undo, payload.at)).catch(() => undefined);
+        throw error;
+      }
+    },
+    { internal: true },
+  );
 }

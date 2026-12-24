@@ -252,7 +252,10 @@ export default {
       "everyEndedUntil": "{app}：每個會員資格都將在其已付費週期結束時終止。會員資格：{n}。可復原至 {date}。",
       "everyUndoneTitle": "會員資格恢復續訂",
       "everyUndone": "{app}：已復原終止所有會員資格。照常續訂的會員資格：{n}。",
-      "everyUndoneExcept": "{app}：已復原終止所有會員資格。照常續訂的會員資格：{n}。仍將結束：會員自行取消：{own}；已在付款服務處結束：{atOnce}；已付費天數用完：{over}。"
+      "everyUndoneExcept": "{app}：已復原終止所有會員資格。照常續訂的會員資格：{n}。仍將結束：會員自行取消：{own}；已在付款服務處結束：{atOnce}；已付費天數用完：{over}。",
+      "everyStoppedTitle": "仍有會員資格未處理",
+      "everyStopped": "{app}：終止所有會員資格在多次嘗試後已停止。尚待終止的會員資格：{n}。在 Studio 的「付款」中按「重試」可繼續處理。",
+      "everyUndoStopped": "{app}：復原終止所有會員資格在多次嘗試後已停止。尚未復原的會員資格：{n}。在 Studio 的「付款」中按「重試」可繼續處理。"
     },
     "serviceSaid": "付款服務的答覆：「{said}」"
   },

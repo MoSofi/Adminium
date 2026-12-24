@@ -30,7 +30,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, CalendarX, FileText, Flag, FlaskConical, Hourglass, Repeat, TriangleAlert, Undo2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarX, FileText, Flag, FlaskConical, Hourglass, Repeat, RotateCw, TriangleAlert, Undo2 } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, IconTile, Skeleton, Switch } from '@adminium/ui';
 
 import { ApiError } from '../../app/api.js';
@@ -40,8 +40,8 @@ import { t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { refusalReasonOf, type MemberView } from '../../payments-panel/memberPanelApi.js';
 import { CHIP_TONES, chipOf, dayOf, type MemberChip } from '../../payments-panel/memberText.js';
-import { EndEveryDialog, endEveryErrorText, endEveryUndoneText, followUndo, leftToEnd, runningCount, SwitchOffRefused, SwitchOnSheet, TrialsEarlyDialog } from './MembershipDialogs.js';
-import { MEMBERSHIPS_QUERY_KEY, membersQuery, membershipsQuery, saveMembershipSettings, undoEndEvery, undoTrialsEarly, type MemberTable, type PortalWarning, type PortalWarnings } from './membershipsApi.js';
+import { EndEveryDialog, endEveryErrorText, endEveryUndoneText, followAgain, followUndo, leftToEnd, runningCount, SwitchOffRefused, SwitchOnSheet, TrialsEarlyDialog } from './MembershipDialogs.js';
+import { MEMBERSHIPS_QUERY_KEY, membersQuery, membershipsQuery, saveMembershipSettings, tryEndEveryAgain, undoEndEvery, undoTrialsEarly, type MemberTable, type PortalWarning, type PortalWarnings } from './membershipsApi.js';
 import { SettingsForm, SettingsReadOnly } from './MembershipSettings.js';
 import { MembershipRequests } from './MembershipRequests.js';
 import { REHEARSAL_QUERY_KEY, setRehearsal } from './paymentsApi.js';
@@ -239,6 +239,13 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
     },
     onError: (error) => toasts.push({ variant: 'error', title: endEveryErrorText(error) }),
   });
+  const tryAgain = useMutation({
+    mutationFn: () => tryEndEveryAgain(s.id),
+    onSuccess: async () => {
+      await followAgain(client, toasts.push, s.id);
+    },
+    onError: (error) => toasts.push({ variant: 'error', title: endEveryErrorText(error) }),
+  });
   const undoTrials = useMutation({
     mutationFn: () => undoTrialsEarly(s.id),
     onSuccess: async (moved) => {
@@ -394,7 +401,11 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
             <div className="mx-[var(--card-pad,20px)] mb-3.5 flex flex-wrap items-center gap-2.5 rounded-[10px] bg-warn-soft px-3 py-2.5 text-[12.5px] text-fg" role="status" data-testid={`memberships-ending-${s.id}`}>
               <TriangleAlert className="size-[15px] shrink-0 text-warn" aria-hidden="true" />
               <span className="flex-1">
-                {ending.undoing === true
+                {ending.stopped != null
+                  ? ending.stopped.undo
+                    ? t('studio:payments.memberships.endEvery.stateUndoStopped', 'Taking it back stopped on {date} after several tries. Not taken back yet: {left}. Nobody is at work on them now; "Try again" goes on with the same list.', { date: dayOf(ending.stopped.at, locale()), left: ending.stopped.left })
+                    : t('studio:payments.memberships.endEvery.stateStopped', 'Stopped on {date} after several tries. Still to end: {left}. Nobody is at work on them now; "Try again" goes on with the same list.', { date: dayOf(ending.stopped.at, locale()), left: ending.stopped.left })
+                  : ending.undoing === true
                   ? t('studio:payments.memberships.endEvery.stateUndoing', 'Being taken back since {date}: the memberships it ended renew again, one after the other.', { date: dayOf(ending.undoneAt ?? ending.at, locale()) })
                   : ending.undoUntil !== null && endUndoable
                   ? t('studio:payments.memberships.endEvery.stateUntil', 'Every membership ends at the end of its period, asked {date}: {count, plural, one {# membership} other {# memberships}} so far. It can be taken back until {until}.', {
@@ -404,7 +415,13 @@ function TableCard({ table, appName, canManage, connected, stripe, noCurrency, m
                     })
                   : t('studio:payments.memberships.endEvery.state', 'Every membership ends at the end of its period, asked {date}: {count, plural, one {# membership} other {# memberships}} so far.', { date: dayOf(ending.at, locale()), count: ending.count })}
               </span>
-              {canManage && endUndoable ? (
+              {canManage && ending.stopped != null ? (
+                <Button size="sm" variant="secondary" iconLeft={<RotateCw aria-hidden="true" />} loading={tryAgain.isPending} onClick={() => tryAgain.mutate()} data-testid={`memberships-ending-again-${s.id}`}>
+                  {t('studio:payments.memberships.endEvery.again', 'Try again')}
+                </Button>
+              ) : null}
+              {/* An undo that stopped goes on by "Try again". */}
+              {canManage && endUndoable && ending.stopped?.undo !== true ? (
                 <Button size="sm" variant="secondary" iconLeft={<Undo2 aria-hidden="true" />} loading={undoEnd.isPending} onClick={() => undoEnd.mutate()} data-testid={`memberships-ending-undo-${s.id}`}>
                   {t('studio:payments.memberships.undo', 'Undo')}
                 </Button>

@@ -9,7 +9,7 @@
  *   POST  /payments/memberships/action          one action on one membership
  *   POST  /payments/memberships/preview         what an upgrade at once would make due now
  *   POST  /payments/memberships/trials-early    end every no-card trial on a date, or take that back
- *   POST  /payments/memberships/end-every       end every membership at its period's end, or take that back
+ *   POST  /payments/memberships/end-every       end every membership at its period's end, take that back, or try again what is left
  *   POST  /payments/memberships/rehearse        walk a test membership through a renewal, a failure, a cancel
  *   GET   /payments/memberships/requests        one table's cancellations for a serious reason, open or decided
  *   POST  /payments/memberships/request         the owner's decision on one: accept (now, or on the day asked) or refuse
@@ -141,7 +141,7 @@ const countsView = z.object({
   /** Cancellations for a serious reason waiting for the owner's decision. */
   requests: z.number().int(),
 });
-const endEveryView = z.object({ at: z.string(), count: z.number().int(), undone: z.boolean(), undoUntil: z.string().nullable(), atOnce: z.number().int(), running: z.boolean(), undoing: z.boolean(), undoneAt: z.string().nullable(), back: z.number().int(), left: z.object({ own: z.number().int(), atOnce: z.number().int(), over: z.number().int() }).nullable() }).nullable();
+const endEveryView = z.object({ at: z.string(), count: z.number().int(), undone: z.boolean(), undoUntil: z.string().nullable(), atOnce: z.number().int(), running: z.boolean(), undoing: z.boolean(), undoneAt: z.string().nullable(), back: z.number().int(), left: z.object({ own: z.number().int(), atOnce: z.number().int(), over: z.number().int() }).nullable(), stopped: z.object({ undo: z.boolean(), left: z.number().int(), at: z.string() }).nullable() }).nullable();
 /** An active plan whose minimum term binds members longer than 24 months, warned of on the card. */
 const longTermView = z.object({ key: z.string(), name: z.string(), months: z.number().int() });
 /** What a service's default card page lets a member do beyond the engine's own, as the service last said: the admin closes it at the service. */
@@ -574,7 +574,7 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
             // Only where members pay at a service: a pay-link or trial-only table has no card page there.
             portalWarnings: settings.ways.includes('provider') ? portals : [],
             trialsEarly: early === null ? null : { endsAt: new Date(early.endsAt).toISOString(), count: early.count },
-            endEvery: ending === null ? null : { at: new Date(ending.at).toISOString(), count: ending.ended.length, undone: ending.undone, undoUntil: ending.undoUntil === null ? null : new Date(ending.undoUntil).toISOString(), atOnce: ending.atOnce.length, running: ending.running, undoing: ending.undoing, undoneAt: ending.undoneAt === null ? null : new Date(ending.undoneAt).toISOString(), back: ending.back, left: ending.left },
+            endEvery: ending === null ? null : { at: new Date(ending.at).toISOString(), count: ending.ended.length, undone: ending.undone, undoUntil: ending.undoUntil === null ? null : new Date(ending.undoUntil).toISOString(), atOnce: ending.atOnce.length, running: ending.running, undoing: ending.undoing, undoneAt: ending.undoneAt === null ? null : new Date(ending.undoneAt).toISOString(), back: ending.back, left: ending.left, stopped: ending.stopped === null ? null : { undo: ending.stopped.undo, left: ending.stopped.n, at: new Date(ending.stopped.at).toISOString() } },
             settings: settingsViewOf(settings),
             counts: {
               current: by('active'),
@@ -913,17 +913,23 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
 
     app.post(
       '/payments/memberships/end-every',
-      { config: { audit: audited('rbac') }, schema: { body: z.union([z.object({ settingsId: id, undoUntil: z.string().datetime() }).strict(), z.object({ settingsId: id, undo: z.literal(true) }).strict()]), response: { 200: z.object({ data: z.object({ queued: z.literal(true) }) }) } } },
+      { config: { audit: audited('rbac') }, schema: { body: z.union([z.object({ settingsId: id, undoUntil: z.string().datetime() }).strict(), z.object({ settingsId: id, undo: z.literal(true) }).strict(), z.object({ settingsId: id, again: z.literal(true) }).strict()]), response: { 200: z.object({ data: z.object({ queued: z.literal(true) }) }) } } },
       async (request) => {
         const person = signedIn(request);
         if (!(await request.can(PERMISSIONS.paymentsManage))) throw new ForbiddenError('Ending every membership needs payments.manage.', 'FORBIDDEN', { permission: PERMISSIONS.paymentsManage });
         const settings = await settingsById(request.body.settingsId);
         if (settings === null) throw new NotFoundError('No such member table.');
         const body = request.body;
-        const undo = 'undo' in body;
+        let undo = 'undo' in body;
         const at = now();
         let until: number | null = null;
-        if (undo) {
+        if ('again' in body) {
+          // Its tries are used up: the same is asked once more, and goes on with the same list. An undo asked in time still is one.
+          const ending = await endEveryNow({ meta }, settings);
+          if (ending === null || ending.stopped === null) throw new ValidationFailedError('There is nothing to try again.', { reason: 'nothing-to-try' });
+          undo = ending.stopped.undo;
+          until = undo ? null : ending.undoUntil;
+        } else if ('undo' in body) {
           // Taken back only until the day the admin chose.
           const ending = await endEveryNow({ meta }, settings);
           if (ending === null || ending.undone) throw new ValidationFailedError('There is nothing to take back.', { reason: 'nothing-to-undo' });

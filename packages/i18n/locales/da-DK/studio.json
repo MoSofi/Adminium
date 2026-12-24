@@ -5617,7 +5617,12 @@
         "pausedAtOnce": "Et medlemskab betalt via PayPal ophører straks hos PayPal, og et sat-på-pause medlemskab betalt med kort hos dets betalingstjeneste. De betalte dage løber stadig, men det kan ikke fortrydes for dem.",
         "undoing": "Det fortrydes nu. Denne side viser, når det er færdigt.",
         "undoneLeft": "Fortrudt. Fornyes som før: {back}. Ophører stadig: opsagt af medlemmet: {own}; afsluttet hos betalingstjenesten: {atOnce}; betalte dage udløbet: {over}.",
-        "stateUndoing": "Fortrydes siden {date}: de afsluttede medlemskaber fornyes igen, ét efter ét."
+        "stateUndoing": "Fortrydes siden {date}: de afsluttede medlemskaber fornyes igen, ét efter ét.",
+        "again": "Prøv igen",
+        "stateStopped": "Standset {date} efter flere forsøg. Mangler at blive afsluttet: {left}. Intet er i gang nu; \"Prøv igen\" fortsætter med den samme liste.",
+        "stateUndoStopped": "Fortrydelsen standsede {date} efter flere forsøg. Endnu ikke fortrudt: {left}. Intet er i gang nu; \"Prøv igen\" fortsætter med den samme liste.",
+        "trying": "Der prøves igen. Denne side viser, når det er færdigt.",
+        "nothingToTry": "Der er intet at prøve igen."
       },
       "fail": "Når en fornyelse mislykkes",
       "failHelp": "Der er ingen forvalg. Vælg det, der passer til din forretning.",

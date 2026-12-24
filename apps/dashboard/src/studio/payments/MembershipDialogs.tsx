@@ -34,6 +34,7 @@ export function endEveryErrorText(error: unknown): string {
   if (reason === 'too-soon') return t('studio:payments.memberships.tooSoon', 'Choose a day at least 3 days from today.');
   if (reason === 'too-late') return t('studio:payments.memberships.endEvery.tooLate', 'The day to take this back has passed.');
   if (reason === 'nothing-to-undo') return t('studio:payments.memberships.endEvery.nothingToUndo', 'There is nothing to take back.');
+  if (reason === 'nothing-to-try') return t('studio:payments.memberships.endEvery.nothingToTry', 'There is nothing to try again.');
   return errorText(error);
 }
 
@@ -83,6 +84,12 @@ export async function followUndo(client: QueryClient, push: ReturnType<typeof us
   push({ variant: 'info', title: t('studio:payments.memberships.endEvery.undoing', 'Taking it back. This page says when it is done.') });
   const table = await refreshUntil(client, settingsId, endEveryUndone);
   if (table !== null && endEveryUndone(table)) push({ variant: 'info', title: endEveryUndoneText(table.endEvery) });
+}
+
+/** What had stopped was asked for again: says so, and reads the card until it is done, or has stopped again. */
+export async function followAgain(client: QueryClient, push: ReturnType<typeof useAppToasts>['push'], settingsId: string): Promise<void> {
+  push({ variant: 'info', title: t('studio:payments.memberships.endEvery.trying', 'Trying again. This page says when it is done.') });
+  await refreshUntil(client, settingsId, (table) => endEveryUndone(table) || (table.endEvery?.running !== true && table.endEvery?.undoing !== true));
 }
 
 /** How many memberships are running now: what "end every membership" would end. */

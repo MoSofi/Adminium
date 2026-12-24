@@ -242,7 +242,10 @@
       "everyEndedUntil": "{app}: hvert medlemskab slutter ved udgangen af sin betalte periode. Medlemskaber: {n}. Kan fortrydes indtil {date}.",
       "everyUndoneTitle": "Medlemskaber fornyes igen",
       "everyUndone": "{app}: afslutningen af alle medlemskaber er fortrudt. Medlemskaber, der fornyes som før: {n}.",
-      "everyUndoneExcept": "{app}: afslutningen af alle medlemskaber er fortrudt. Medlemskaber, der fornyes som før: {n}. Ophører stadig: opsagt af medlemmet: {own}; afsluttet hos betalingstjenesten: {atOnce}; betalte dage udløbet: {over}."
+      "everyUndoneExcept": "{app}: afslutningen af alle medlemskaber er fortrudt. Medlemskaber, der fornyes som før: {n}. Ophører stadig: opsagt af medlemmet: {own}; afsluttet hos betalingstjenesten: {atOnce}; betalte dage udløbet: {over}.",
+      "everyStoppedTitle": "Nogle medlemskaber mangler",
+      "everyStopped": "{app}: afslutningen af alle medlemskaber er standset efter flere forsøg. Medlemskaber, der stadig skal afsluttes: {n}. \"Prøv igen\" i Studio under Betalinger fortsætter med dem.",
+      "everyUndoStopped": "{app}: fortrydelsen af afslutningen er standset efter flere forsøg. Medlemskaber, der endnu ikke er fortrudt: {n}. \"Prøv igen\" i Studio under Betalinger fortsætter med dem."
     },
     "serviceSaid": "Betalingstjenesten svarede: “{said}”"
   },

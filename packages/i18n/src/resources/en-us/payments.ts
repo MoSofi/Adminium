@@ -252,7 +252,10 @@ export default {
       "everyEndedUntil": "{app}: every membership ends at the end of its paid period. Memberships: {n}. It can be taken back until {date}.",
       "everyUndoneTitle": "Memberships renew again",
       "everyUndone": "{app}: ending every membership was taken back. Memberships that renew as before: {n}.",
-      "everyUndoneExcept": "{app}: ending every membership was taken back. Memberships that renew as before: {n}. Left to end: cancelled by the member: {own}; ended at the payment service: {atOnce}; paid days run out: {over}."
+      "everyUndoneExcept": "{app}: ending every membership was taken back. Memberships that renew as before: {n}. Left to end: cancelled by the member: {own}; ended at the payment service: {atOnce}; paid days run out: {over}.",
+      "everyStoppedTitle": "Some memberships are left",
+      "everyStopped": "{app}: ending every membership has stopped after several tries. Memberships still to end: {n}. \"Try again\" in Studio, under Payments, goes on with them.",
+      "everyUndoStopped": "{app}: taking back the end of every membership has stopped after several tries. Memberships not taken back yet: {n}. \"Try again\" in Studio, under Payments, goes on with them."
     },
     "serviceSaid": "The payment service said: “{said}”"
   },

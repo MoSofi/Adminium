@@ -242,7 +242,10 @@
       "everyEndedUntil": "{app}: každé členství skončí na konci zaplaceného období. Členství: {n}. Lze vzít zpět do {date}.",
       "everyUndoneTitle": "Členství se znovu obnovují",
       "everyUndone": "{app}: ukončení všech členství bylo vzato zpět. Členství, která se obnovují jako dřív: {n}.",
-      "everyUndoneExcept": "{app}: ukončení všech členství bylo vzato zpět. Členství, která se obnovují jako dřív: {n}. Přesto skončí: zrušeno členem: {own}; ukončeno u platební služby: {atOnce}; zaplacené dny vypršely: {over}."
+      "everyUndoneExcept": "{app}: ukončení všech členství bylo vzato zpět. Členství, která se obnovují jako dřív: {n}. Přesto skončí: zrušeno členem: {own}; ukončeno u platební služby: {atOnce}; zaplacené dny vypršely: {over}.",
+      "everyStoppedTitle": "Některá členství zbývají",
+      "everyStopped": "{app}: ukončování všech členství se po několika pokusech zastavilo. Zbývá ukončit členství: {n}. „Zkusit znovu“ ve Studiu v části Platby s nimi pokračuje.",
+      "everyUndoStopped": "{app}: vzetí ukončení zpět se po několika pokusech zastavilo. Členství, která ještě nejsou vzata zpět: {n}. „Zkusit znovu“ ve Studiu v části Platby s nimi pokračuje."
     },
     "serviceSaid": "Platební služba uvedla: „{said}“"
   },

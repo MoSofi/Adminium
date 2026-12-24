@@ -5627,7 +5627,12 @@ export default {
         "pausedAtOnce": "透過 PayPal 付款的會員資格會在 PayPal 立即結束；以信用卡付款的已暫停會員資格會在其付款服務處立即結束。已付費的天數仍然有效，但對它們無法撤銷此操作。",
         "undoing": "正在復原。完成後本頁會顯示。",
         "undoneLeft": "已復原。照常續訂：{back}。仍將結束：會員自行取消：{own}；已在付款服務處結束：{atOnce}；已付費天數用完：{over}。",
-        "stateUndoing": "自 {date} 起正在復原：被終止的會員資格正逐一恢復續訂。"
+        "stateUndoing": "自 {date} 起正在復原：被終止的會員資格正逐一恢復續訂。",
+        "again": "重試",
+        "stateStopped": "多次嘗試後已於 {date} 停止。尚待終止：{left}。目前沒有工作在進行；「重試」會繼續處理同一份名單。",
+        "stateUndoStopped": "復原在多次嘗試後已於 {date} 停止。尚未復原：{left}。目前沒有工作在進行；「重試」會繼續處理同一份名單。",
+        "trying": "正在重試。完成後本頁會顯示。",
+        "nothingToTry": "沒有可重試的內容。"
       },
       "fail": "續訂失敗時",
       "failHelp": "沒有預設選項。請選擇適合您業務的方式。",

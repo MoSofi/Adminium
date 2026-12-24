@@ -16,6 +16,7 @@
 import BetterSqlite3 from 'better-sqlite3';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { sql } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { membershipEntrySchema } from '@adminium/manifest';
@@ -27,7 +28,7 @@ import { errorEnvelope } from '../src/errors.js';
 import { rbacPlugin } from '../src/plugins/rbac.js';
 import { appMembershipsPermission, matrixRowsFromGrants, PERMISSIONS } from '../src/rbac/permissions.js';
 import type { ActionDeps } from '../src/memberships/actions.js';
-import { runEndEvery } from '../src/memberships/end-every.js';
+import { registerEndEveryJob, runEndEvery } from '../src/memberships/end-every.js';
 import { membershipStaffRoutes } from '../src/routes/payments/memberships.js';
 import { TEST_SECRET } from './helpers.js';
 
@@ -210,6 +211,44 @@ describe('membership staff routes', () => {
     expect((await end({ undo: true })).statusCode).toBe(200);
     clock = Date.parse(day(4));
     expect((await end({ undo: true })).json().error.details.reason).toBe('too-late');
+  });
+
+  it('offers to try again once the tries are used up, for the same thing, also after the last day to take it back', async () => {
+    const settings = (await membershipsRepo(meta).settingsFor(NAME))!;
+    const url = '/api/v1/payments/memberships/end-every';
+    const post = (user: User, body: Record<string, unknown>) => app.inject({ method: 'POST', url, headers: as(user), payload: { settingsId: settings.id, ...body } });
+    const card = async () => (await app.inject({ method: 'GET', url: '/api/v1/payments/memberships', headers: as(owner) })).json().data.tables[0].endEvery;
+    type Asked = { payload: { undo: boolean; undoUntil: number | null; at: number } };
+    let run: (payload: unknown, ctx: unknown) => Promise<unknown> = async () => undefined;
+    registerEndEveryJob({ registerJobHandler: (_kind: string, _schema: unknown, handler: never) => void (run = handler) } as never, actions);
+    /** The last try of the job queued last, while no membership can be saved. */
+    const usedUp = async () => {
+      await sql`create trigger refuse_memberships before update on adminium_memberships begin select raise(abort, 'refused'); end`.execute(meta.db);
+      await expect(run((queued.at(-1) as Asked).payload, { attempt: 8, maxAttempts: 8 })).rejects.toThrow('refused');
+      await sql`drop trigger refuse_memberships`.execute(meta.db);
+    };
+    const until = new Date(clock + 4 * 86_400_000).toISOString();
+    expect((await post(owner, { again: true })).json().error.details.reason).toBe('nothing-to-try');
+    expect((await post(owner, { undoUntil: until })).statusCode).toBe(200);
+    expect((await post(owner, { again: true })).json().error.details.reason).toBe('nothing-to-try');
+    await usedUp();
+    expect(await card()).toMatchObject({ running: false, undoing: false, undoUntil: until, stopped: { undo: false, left: 1 } });
+    expect((await post(desk, { again: true })).statusCode).toBe(403);
+    clock += 60_000;
+    expect((await post(owner, { again: true })).statusCode).toBe(200);
+    // The same day to take it back as before.
+    expect((queued.at(-1) as Asked).payload).toMatchObject({ undo: false, undoUntil: Date.parse(until), at: clock });
+    expect(await card()).toMatchObject({ running: true, stopped: null });
+    await run((queued.at(-1) as Asked).payload, { attempt: 1, maxAttempts: 8 });
+    expect(await card()).toMatchObject({ count: 1, running: false, stopped: null });
+    clock += 60_000;
+    expect((await post(owner, { undo: true })).statusCode).toBe(200);
+    await usedUp();
+    expect(await card()).toMatchObject({ undone: false, undoing: false, stopped: { undo: true, left: 1 } });
+    clock = Date.parse(until) + 86_400_000;
+    expect((await post(owner, { undo: true })).json().error.details.reason).toBe('too-late');
+    expect((await post(owner, { again: true })).statusCode).toBe(200);
+    expect((queued.at(-1) as Asked).payload).toMatchObject({ undo: true, at: clock });
   });
 
   it('lets a payment manager upgrade a pay-link member at once, after reading what it makes due now', async () => {

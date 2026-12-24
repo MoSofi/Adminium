@@ -5627,7 +5627,12 @@ export default {
         "pausedAtOnce": "Eine über PayPal bezahlte Mitgliedschaft endet sofort bei PayPal, eine pausierte mit Kartenzahlung sofort beim Zahlungsdienst. Die bezahlten Tage laufen weiter, aber für diese Mitgliedschaften kann dies nicht rückgängig gemacht werden.",
         "undoing": "Wird zurückgenommen. Diese Seite zeigt, wann es fertig ist.",
         "undoneLeft": "Zurückgenommen. Verlängern sich wie bisher: {back}. Enden weiterhin: vom Mitglied gekündigt: {own}; beim Zahlungsdienst beendet: {atOnce}; bezahlte Tage abgelaufen: {over}.",
-        "stateUndoing": "Wird seit {date} zurückgenommen: Die beendeten Mitgliedschaften verlängern sich nach und nach wieder."
+        "stateUndoing": "Wird seit {date} zurückgenommen: Die beendeten Mitgliedschaften verlängern sich nach und nach wieder.",
+        "again": "Erneut versuchen",
+        "stateStopped": "Am {date} nach mehreren Versuchen angehalten. Noch zu beenden: {left}. Zurzeit läuft nichts mehr; „Erneut versuchen“ macht mit derselben Liste weiter.",
+        "stateUndoStopped": "Die Rücknahme wurde am {date} nach mehreren Versuchen angehalten. Noch nicht zurückgenommen: {left}. Zurzeit läuft nichts mehr; „Erneut versuchen“ macht mit derselben Liste weiter.",
+        "trying": "Wird erneut versucht. Diese Seite zeigt, wann es fertig ist.",
+        "nothingToTry": "Es gibt nichts erneut zu versuchen."
       },
       "fail": "Wenn eine Verlängerung fehlschlägt",
       "failHelp": "Es gibt keine Voreinstellung. Wählen Sie, was zu Ihrem Geschäft passt.",

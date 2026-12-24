@@ -367,6 +367,11 @@ the end of the period each member paid for. Nobody loses a paid day. Each member
 app's own mail. Every payment manager and the Super Admin are told once it is done, with how many
 memberships end.
 
+If a payment service or a database cannot be reached, Adminium tries again for about an hour. After
+that it stops, and the same people are told how many memberships are left. The card then offers **Try
+again**, which goes on with the same list. An undo that could not finish works the same way, also
+after the last day to take it back.
+
 You choose a day at least three days ahead until which it can be taken back: each membership it
 cancelled whose paid time has not run out then renews as before. If memberships are still being
 ended, that stops first. The card says when the undo is done.

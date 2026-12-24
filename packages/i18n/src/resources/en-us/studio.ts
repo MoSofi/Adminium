@@ -5627,7 +5627,12 @@ export default {
         "pausedAtOnce": "A membership paid through PayPal ends at once at PayPal, and a paused one paid by card at its payment service. The paid days still run, but this cannot be taken back for them.",
         "undoing": "Taking it back. This page says when it is done.",
         "undoneLeft": "Taken back. Renew as before: {back}. Left to end: cancelled by the member: {own}; ended at the payment service: {atOnce}; paid days run out: {over}.",
-        "stateUndoing": "Being taken back since {date}: the memberships it ended renew again, one after the other."
+        "stateUndoing": "Being taken back since {date}: the memberships it ended renew again, one after the other.",
+        "again": "Try again",
+        "stateStopped": "Stopped on {date} after several tries. Still to end: {left}. Nobody is at work on them now; \"Try again\" goes on with the same list.",
+        "stateUndoStopped": "Taking it back stopped on {date} after several tries. Not taken back yet: {left}. Nobody is at work on them now; \"Try again\" goes on with the same list.",
+        "trying": "Trying again. This page says when it is done.",
+        "nothingToTry": "There is nothing to try again."
       },
       "fail": "When a renewal fails",
       "failHelp": "There is no preset. Choose what fits your business.",

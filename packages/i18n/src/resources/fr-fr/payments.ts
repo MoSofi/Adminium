@@ -252,7 +252,10 @@ export default {
       "everyEndedUntil": "{app} : chaque abonnement se termine à la fin de sa période payée. Abonnements : {n}. Annulable jusqu’au {date}.",
       "everyUndoneTitle": "Les abonnements se renouvellent de nouveau",
       "everyUndone": "{app} : la fin de tous les abonnements a été annulée. Abonnements qui se renouvellent comme avant : {n}.",
-      "everyUndoneExcept": "{app} : la fin de tous les abonnements a été annulée. Abonnements qui se renouvellent comme avant : {n}. Se terminent quand même : résiliés par le membre : {own} ; terminés auprès du service de paiement : {atOnce} ; jours payés écoulés : {over}."
+      "everyUndoneExcept": "{app} : la fin de tous les abonnements a été annulée. Abonnements qui se renouvellent comme avant : {n}. Se terminent quand même : résiliés par le membre : {own} ; terminés auprès du service de paiement : {atOnce} ; jours payés écoulés : {over}.",
+      "everyStoppedTitle": "Il reste des abonnements",
+      "everyStopped": "{app} : la fin de tous les abonnements s’est arrêtée après plusieurs essais. Abonnements encore à terminer : {n}. « Réessayer » dans Studio, sous Paiements, reprend avec eux.",
+      "everyUndoStopped": "{app} : l’annulation de la fin de tous les abonnements s’est arrêtée après plusieurs essais. Abonnements pas encore rétablis : {n}. « Réessayer » dans Studio, sous Paiements, reprend avec eux."
     },
     "serviceSaid": "Le service de paiement a répondu : « {said} »"
   },
