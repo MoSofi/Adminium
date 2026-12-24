@@ -309,11 +309,18 @@ async function claim(input: {
 }
 
 /**
- * A rule whose rows are chosen differently starts every spell afresh: what
- * it remembered was told of rows the old conditions chose. The same rows, the
- * same conditions and the same table keep what was told.
+ * A "once per spell" rule whose rows are chosen differently starts every spell
+ * afresh: what it remembered was told of rows the old conditions chose. The
+ * same rows, the same conditions and the same table keep what was told.
+ *
+ * For every other rule a row held open is one taken as seen (`old-matches.ts`).
+ * It stays so while it matches what the rule asks now: whoever narrows a rule
+ * does not ask it to write to everybody about old rows.
  */
 export async function forgetSpellsIfChosenAnew(meta: MetaDb, ruleId: string, before: AutomationTrigger, after: AutomationTrigger): Promise<void> {
-  const chosen = (trigger: AutomationTrigger): string => (trigger.kind === 'schedule' && trigger.forEach !== undefined && trigger.forEach !== null ? JSON.stringify(trigger.forEach) : '');
-  if (chosen(before) !== chosen(after)) await automationSpellsRepo(meta).clear(ruleId);
+  const chosen = (trigger: AutomationTrigger) => (trigger.kind === 'schedule' ? (trigger.forEach ?? null) : null);
+  const [was, is] = [chosen(before), chosen(after)];
+  if (JSON.stringify(was) === JSON.stringify(is)) return;
+  if (was !== null && is !== null && was.once !== 'per-spell' && was.table === is.table) return;
+  await automationSpellsRepo(meta).clear(ruleId);
 }

@@ -8,7 +8,13 @@
  * spell; a row held open is only stamped. Every row held open that the tick
  * did not see has its spell closed (unless the tick could not read them all).
  * What `settle` answers are the rows whose spell STARTED: the rows to run.
+ *
+ * Beside them stand the ANSWERS a rule goes by until they change
+ * ({@link holdAnswers}), under spell 0 and a key that is no row's: they
+ * belong to one step and one row, and no tick opens or closes them.
  */
+
+import { createHash } from 'node:crypto';
 
 import type { MetaDb } from '../connect.js';
 import { readBool, writeBool } from './util.js';
@@ -18,6 +24,10 @@ export interface SpellStart {
   spell: number;
 }
 
+/** The spell of an answer that is held; a row's spells count from 1. */
+const ANSWER = 0;
+const answerKey = (nodeId: string, rowKey: string): string => `answer:${createHash('sha256').update(JSON.stringify([nodeId, rowKey])).digest('hex')}`;
+
 export function automationSpellsRepo(meta: MetaDb) {
   const { db } = meta;
   return {
@@ -26,7 +36,7 @@ export function automationSpellsRepo(meta: MetaDb) {
      * @param complete False when the tick stopped at its cap: rows it did not reach may still match, so none is closed.
      */
     async settle(automationId: string, matching: readonly string[], opts: { at: number; complete: boolean }): Promise<SpellStart[]> {
-      const held = await db.selectFrom('adminium_automation_spells').select(['rowKey', 'spell', 'open']).where('automationId', '=', automationId).execute();
+      const held = await db.selectFrom('adminium_automation_spells').select(['rowKey', 'spell', 'open']).where('automationId', '=', automationId).where('spell', '>', ANSWER).execute();
       const byKey = new Map(held.map((row) => [row.rowKey, { spell: row.spell, open: readBool(row.open) }]));
       const seen = new Set(matching);
       const started: SpellStart[] = [];
@@ -79,7 +89,7 @@ export function automationSpellsRepo(meta: MetaDb) {
     },
 
     async listFor(automationId: string): Promise<{ rowKey: string; spell: number; open: boolean; lastTick: number }[]> {
-      const rows = await db.selectFrom('adminium_automation_spells').selectAll().where('automationId', '=', automationId).orderBy('rowKey', 'asc').execute();
+      const rows = await db.selectFrom('adminium_automation_spells').selectAll().where('automationId', '=', automationId).where('spell', '>', ANSWER).orderBy('rowKey', 'asc').execute();
       return rows.map((row) => ({ rowKey: row.rowKey, spell: row.spell, open: readBool(row.open), lastTick: row.lastTick }));
     },
 
@@ -91,7 +101,28 @@ export function automationSpellsRepo(meta: MetaDb) {
      * as a repeat, and never be told again.
      */
     async clear(automationId: string): Promise<void> {
-      await db.updateTable('adminium_automation_spells').set({ open: writeBool(meta, false) }).where('automationId', '=', automationId).execute();
+      await db.updateTable('adminium_automation_spells').set({ open: writeBool(meta, false) }).where('automationId', '=', automationId).where('spell', '>', ANSWER).execute();
+    },
+
+    /** Holds what a step answered for these rows until its answer changes: the rule goes on for them as it did. */
+    async holdAnswers(automationId: string, nodeId: string, rowKeys: readonly string[], at: number): Promise<void> {
+      const held = new Set((await db.selectFrom('adminium_automation_spells').select('rowKey').where('automationId', '=', automationId).where('spell', '=', ANSWER).execute()).map((row) => row.rowKey));
+      const fresh = [...new Set(rowKeys.map((rowKey) => answerKey(nodeId, rowKey)))].filter((key) => !held.has(key));
+      for (let i = 0; i < fresh.length; i += 200) {
+        await db
+          .insertInto('adminium_automation_spells')
+          .values(fresh.slice(i, i + 200).map((rowKey) => ({ automationId, rowKey, spell: ANSWER, open: writeBool(meta, true), lastTick: at })))
+          .execute();
+      }
+    },
+
+    /** Whether a step's answer is held for a row. */
+    async holdsAnswer(automationId: string, nodeId: string, rowKey: string): Promise<boolean> {
+      return (await db.selectFrom('adminium_automation_spells').select('spell').where('automationId', '=', automationId).where('rowKey', '=', answerKey(nodeId, rowKey)).executeTakeFirst()) !== undefined;
+    },
+
+    async dropAnswer(automationId: string, nodeId: string, rowKey: string): Promise<void> {
+      await db.deleteFrom('adminium_automation_spells').where('automationId', '=', automationId).where('rowKey', '=', answerKey(nodeId, rowKey)).execute();
     },
   };
 }

@@ -77,7 +77,9 @@ import { dryRunCompanyFillAction, runCompanyFillAction } from './actions/company
 import { dryRunTextAction, runTextAction, textRecipientNumbers } from './actions/text.js';
 import type { RenderDeps } from '../documents/render.js';
 import { ActionFailure, type ActionContext, type ActionSource } from './actions/types.js';
-import { evaluateCondition, type ConditionContext } from './conditions.js';
+import type { ConditionContext } from './conditions.js';
+import { spellRowKey } from './events.js';
+import { answerOf } from './old-matches.js';
 import { askWords } from './words-condition.js';
 import type { LedgerRuntime } from '../ledgers/registry.js';
 import { connectionTenantConfig } from '@adminium/meta';
@@ -323,6 +325,10 @@ export async function walkRule(deps: RunnerDeps, input: WalkInput): Promise<RunO
             }),
   });
 
+  /** What a condition or branch step answers for this record. */
+  const answer = async (node: { id: string; condition: AutomationCondition }): Promise<boolean> =>
+    answerOf(deps.meta, { ruleId: input.rule.id, nodeId: node.id, rowKey: source === null || input.rule.trigger.kind !== 'schedule' ? null : spellRowKey(source.table, source.record.pk), dry: dryRun }, await settled(node.condition), conditionCtx());
+
   let error: string | null = null;
   let failed = trace.failed;
   /** A stop node, a filter that did not match, or a fatal step failure. */
@@ -332,7 +338,7 @@ export async function walkRule(deps: RunnerDeps, input: WalkInput): Promise<RunO
   const branchLogs = new Map<string, string>();
   const decide = async (node: AutomationNode): Promise<number | null> => {
     if (node.kind !== 'branch' || halted) return null;
-    const ok = await evaluateCondition(await settled(node.condition), conditionCtx());
+    const ok = await answer(node);
     const chosen = ok ? 0 : 1;
     branchLogs.set(node.id, node.branches[chosen].label);
     return chosen;
@@ -390,7 +396,7 @@ export async function walkRule(deps: RunnerDeps, input: WalkInput): Promise<RunO
     }
 
     if (node.kind === 'condition') {
-      const ok = await evaluateCondition(await settled(node.condition), conditionCtx());
+      const ok = await answer(node);
       trace.add({
         nodeId: node.id,
         name: node.title,
