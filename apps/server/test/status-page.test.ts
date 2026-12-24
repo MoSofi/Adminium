@@ -156,6 +156,21 @@ describe.each(LEGS)('a status page by private link — %s', (dialect, available)
     ]);
   });
 
+  it.skipIf(!available)('leaves a step out that was passed over: one that says when it was reached, and never was', async () => {
+    const id = await job({ state: 'collected', ready_at: null });
+    const token = await w.copy(id);
+    const drawn = async () => ((await w.open(token)).json().status.steps as { label: string; state: string }[]).map((step) => [step.label, step.state]);
+    // "Booked in" and "On the stand" name no moment: nothing says they were passed over, so they stand.
+    expect(await drawn()).toEqual([['Booked in', 'done'], ['On the stand', 'done'], ['Collected', 'now']]);
+    await w.set('jobs', id, { ready_at: '2026-11-03T10:00:00Z' });
+    expect(await drawn()).toEqual([['Booked in', 'done'], ['On the stand', 'done'], ['Ready to collect', 'done'], ['Collected', 'now']]);
+    // Not reached yet, it is still ahead; and where the row stands at it, it is shown without a time.
+    await w.set('jobs', id, { state: 'working', ready_at: null });
+    expect(await drawn()).toEqual([['Booked in', 'done'], ['On the stand', 'now'], ['Ready to collect', 'next'], ['Collected', 'next']]);
+    await w.set('jobs', id, { state: 'ready' });
+    expect((await drawn())[2]).toEqual(['Ready to collect', 'now']);
+  });
+
   it.skipIf(!available)('keeps the link of a repair that is ready and not collected, for a year and no longer', async () => {
     const id = await job();
     const token = await w.copy(id);

@@ -124,7 +124,12 @@ function stepsOf(steps: StatusSteps | undefined, table: ResolvedTable, row: Row,
   }
   const now = path.findIndex((step) => step.in.includes(state));
   if (now === -1) return [];
-  return path.map((step, i) => ({ label: say(step.label, language), state: i < now ? 'done' : i === now ? 'now' : 'next', at: i <= now ? at(step) : null }));
+  return path.flatMap((step, i) => {
+    const when = i <= now ? at(step) : null;
+    // A step that says when it was reached and has no time was passed over, not reached: it is no part of this row's way.
+    if (i < now && when === null && step.at !== undefined && openColumn(table, step.at, false)) return [];
+    return [{ label: say(step.label, language), state: i < now ? ('done' as const) : i === now ? ('now' as const) : ('next' as const), at: when }];
+  });
 }
 
 export function drawStatus(input: { page: StatusPage; table: ResolvedTable; row: Row; lines: { table: ResolvedTable; rows: readonly Row[] } | null; language: string; currency: string | null; choice: ChoiceWord }): DrawnStatus {
