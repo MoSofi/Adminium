@@ -89,6 +89,7 @@ import {
   shippingBookingsRepo,
   shippingRepo,
   packageReviewsRepo,
+  usersRepo,
 } from '@adminium/meta';
 
 import { z } from 'zod';
@@ -1910,6 +1911,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId),
     // A leave run posts on its own transaction, and adds the totals up the way a save does.
     settleOn: (db, dialect) => (starts) => settleChain(db, dialect, starts, NO_CURRENCY, { cap: 'strict' }),
+    // What a run changes of the requests goes to the add-on that hears of leave, by the person who runs it.
+    handOver: async ({ target, by, locks, run }) => {
+      const user = await usersRepo(meta).findById(by);
+      const actor = { kind: 'user' as const, id: by, label: user?.name ?? user?.email ?? by };
+      return recordWrites.handOver({
+        target,
+        context: { origin: 'leave', hops: 0, actor },
+        locks,
+        run: (db, touched) => run(db, { changing: (id) => touched.changing({ id }), removing: (id) => touched.removing({ id }) }),
+        announce: (postings) => tellPostings(app, { connectionId: target.connectionId, view: target.view, postings, origin: 'action', actor }),
+      });
+    },
     // A leaver's access ends through the app's people door, reading their row on the run's own transaction.
     leaverAccess: (db, input) => leaverAccess({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }, db, input),
     // The weekly note's "Open the queue": the app's staff side on its own host, as the outbox's links.

@@ -1744,6 +1744,19 @@ export interface PostRecordInput {
   announce: (row: Row, postings: PostedOutcome[]) => Promise<void>;
 }
 
+/** Work whose changes of one table hand something on: see `handOver` of the service. */
+export interface HandOverInput<T> {
+  /** The table whose rows are changed. */
+  target: WriteTarget;
+  context: WriteContext;
+  /** The names the work itself stands on, taken with the add-on's in one call. */
+  locks: readonly NamedLock[];
+  /** Tells of each row by its key before it is changed or removed. May be run again: an undone try leaves nothing. */
+  run: (db: Kysely<SourceDatabase>, touched: { changing: (pk: Row) => Promise<void>; removing: (pk: Row) => Promise<void> }) => Promise<T>;
+  /** What was handed on, once it committed. */
+  announce: (postings: PostedOutcome[]) => Promise<void>;
+}
+
 export interface DeleteRecordInput {
   target: WriteTarget;
   pk: Row;
@@ -1940,6 +1953,12 @@ export interface RecordWriteService {
    * has already seen writes nothing. Answers what it did.
    */
   post(input: PostRecordInput): Promise<PostedOutcome[]>;
+  /**
+   * Work on rows of one table by statements that are no save of this service
+   * (a leave run), with what each changed row hands to an add-on run on the
+   * same transaction, under the same locks, as a save of that row would.
+   */
+  handOver<T>(input: HandOverInput<T>): Promise<T>;
   /**
    * The rules of a table's code columns as a write makes codes by them: with
    * the words a made code may not start with, read from what is installed now.
@@ -6044,6 +6063,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       /** What the change hands to a ledger, from the look each attempt takes before its locks. */
       let posting: Awaited<ReturnType<typeof ledgerWriter.peek>> = null;
       let posted: PostedOutcome[] = [];
+      /** A leave request as its verb left it in the last try: the state and the dates are the verb's to set, so no look before the locks sees them. */
+      let asDecided: Row | null = null;
       const writeRow = async (db: Db) => {
         // A try that is run again starts from nothing: what an undone try posted was undone with it.
         posted = [];
@@ -6212,6 +6233,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           const after = (await fetchByPk(db, target.table, pk)) ?? null;
           const peeked = posting;
           if (after !== null) {
+            if (leaveStep !== null) {
+              // What the verb wrote is judged as what a person writes is, and named before the next try when this one did not foresee it.
+              asDecided = after;
+              await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'update', stood, values: after }), about, input.mapError);
+            }
             posted = await ledgerStep(() => ledgerWriter.postStep(db, peeked, { target: { ...target, timezone: zone }, rules, action: 'update', before: stood, row: after, context, clock, uses: usesRecorded(adjusted) }).catch(usesRefused(adjusted, context)), about, input.mapError);
             // A payment kept until a time stands, once its row reaches a posting state.
             await ledgerWriter.closeHeld(db, { target, rules, before: stood, row: after });
@@ -6267,8 +6293,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                     posting = await ledgerStep(
                       async () => {
                         // (Every row a use of this order could be of, looked up now: the rule that records uses names its locks from them.)
-                        const peeked = current === null ? null : await ledgerWriter.peek({ target: { ...target, timezone: zone }, rules, action: 'update', before: current, after: merged, context, uses: await usesNamed(ownPricing, { key: pk[ownPricing?.adjust.key ?? ''] }) });
-                        if (peeked !== null) ledger.push(...(await peeked.names(merged)));
+                        const peeked = current === null ? null : await ledgerWriter.peek({ target: { ...target, timezone: zone }, rules, action: 'update', before: current, after: asDecided ?? merged, context, uses: await usesNamed(ownPricing, { key: pk[ownPricing?.adjust.key ?? ''] }) });
+                        if (peeked !== null) ledger.push(...(await peeked.names(asDecided ?? merged)));
                         return peeked;
                       },
                       about,
@@ -6436,6 +6462,75 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         await input.announce(stored, posted);
       }
       return posted;
+    },
+
+    async handOver<T>(input: HandOverInput<T>): Promise<T> {
+      const { context } = input;
+      const target = freshReads(await withRights(input.target));
+      const rules = rulesOf(target);
+      const about = { target, context };
+      const posts = await ledgerStep(() => ledgerWriter.watched(target, rules), about, undefined);
+      const nobody = async () => undefined;
+      if (posts === null) return await withNamedLocks(input.target, input.locks, (db) => input.run(db, { changing: nobody, removing: nobody }));
+      const zone = await zoneFor(rules, target);
+      const clock = writeClock(context);
+      const at = { ...target, timezone: zone };
+      const keyOf = (pk: Row): string => JSON.stringify(target.table.primaryKey.map((column) => String(pk[column])));
+      /** What the last try changed: its names are taken before the next one. The first try has nothing to go by. */
+      let foreseen = new Map<string, { before: Row; row: Row }>();
+      let looks = new Map<string, Awaited<ReturnType<typeof ledgerWriter.peek>>>();
+      let posted: PostedOutcome[] = [];
+      const result = await conflicted(
+        () =>
+          withDeciders(posts, () =>
+            withLimitLocks(
+              target,
+              async () => {
+                looks = new Map();
+                const names = [...input.locks];
+                for (const [key, { before, row }] of foreseen) {
+                  const look = await ledgerStep(() => ledgerWriter.peek({ target: at, rules, action: 'update', before, after: row, context }), about, undefined);
+                  looks.set(key, look);
+                  if (look !== null) names.push(...(await look.names(row)));
+                }
+                return names;
+              },
+              async (db) => {
+                posted = [];
+                const stood = new Map<string, { pk: Row; before: Row }>();
+                const done = await input.run(db, {
+                  changing: async (pk) => {
+                    if (stood.has(keyOf(pk))) return;
+                    const before = await fetchHeld(db, target, pk, true);
+                    if (before !== undefined) stood.set(keyOf(pk), { pk, before });
+                  },
+                  removing: async (pk) => {
+                    const row = await fetchHeld(db, target, pk, true);
+                    if (row !== undefined) await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'delete', stood: row }), about, undefined);
+                  },
+                });
+                foreseen = new Map();
+                for (const [key, { pk, before }] of stood) {
+                  const row = await fetchByPk(db, target.table, pk);
+                  if (row !== undefined) foreseen.set(key, { before, row });
+                }
+                for (const [key, { before, row }] of foreseen) {
+                  await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'update', stood: before, values: row }), about, undefined);
+                  posted.push(...(await ledgerStep(() => ledgerWriter.postStep(db, looks.get(key) ?? null, { target: at, rules, action: 'update', before, row, context, clock }), about, undefined)));
+                  await ledgerWriter.closeHeld(db, { target, rules, before, row });
+                }
+                return done;
+              },
+              clock,
+            ),
+          ),
+        undefined,
+      );
+      if (posted.length > 0) {
+        await tellSamples(target, context, { postings: posted });
+        await input.announce(posted);
+      }
+      return result;
     },
 
     async delete(input) {

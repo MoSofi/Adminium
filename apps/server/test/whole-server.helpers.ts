@@ -114,6 +114,8 @@ export interface WholeServer {
   meta: MetaDb;
   manager: ConnectionManager;
   connectionId: string;
+  /** Its data directory: packages are staged there. */
+  dataDir: string;
   /** The id of one of the app's tables, as the data routes name it. */
   t: (ref: string) => string;
   rows: (statement: string) => Promise<Record<string, unknown>[]>;
@@ -259,6 +261,7 @@ export async function wholeServer(
     meta,
     manager,
     connectionId: connection.id,
+    dataDir,
     t,
     rows: async (statement) => (await sql.raw<Record<string, unknown>>(statement).execute((await manager.data(connection.id)).db)).rows,
     cookie,

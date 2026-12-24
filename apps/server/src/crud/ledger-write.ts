@@ -566,6 +566,9 @@ function tableFacts(kit: LedgerKit, target: WriteTarget, ledger: ResolvedLedger,
   return out;
 }
 
+/** Where a leave request ends with its days standing: a sickness that is over, leave closed as its person left. */
+const LEAVE_ENDED: readonly string[] = ['closed'];
+
 /** The refusals an operator can act on: each leaves one audit row. An add-on's own "no" (out of stock) leaves none. */
 const AUDITED: ReadonlySet<string> = new Set(['planner-failed', 'too-large', 'add-on-unavailable', 'hooked', 'guarded']);
 
@@ -656,7 +659,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         ...scope.linePostings.filter((line) => line.posting.id === only.posting).map((line) => ({ posting: line.posting, phase: only.phase, role: 'parent' as const, lines: { child: line.child, via: line.via, parentKey: line.parentKey } })),
       ];
     } else {
-      fired = firedPoints(scope, input.before, input.after, input.action, input.rules?.states?.column);
+      fired = firedPoints(scope, input.before, input.after, input.action, input.rules?.states?.column, input.rules?.leave === undefined ? [] : LEAVE_ENDED);
       // A line made later: the phases its parent's points fire are run for it when its siblings' round has reached them (judged on their receipts, under the locks).
       for (const posting of scope.asLine) {
         // …and so is one that joins its siblings by a change: moved under another parent, or no longer left out (un-voided).

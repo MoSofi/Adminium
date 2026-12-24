@@ -268,6 +268,35 @@ hold them (`holdsPeople`):
 The rows are found by their receipts. [People handed to an add-on](/reference/manifest/#people-handed-to-an-add-on)
 has both sides and their rules. Needs Adminium 0.4.17.
 
+## When the row is somebody's leave
+
+A table with the `leave` word is saved like any other, so its rows can post: a request decided,
+moved or withdrawn, a sick report made, extended or ended. The state and the days reach the add-on
+as the leave rules decided them.
+
+```json
+{
+  "id": "away",
+  "into": { "addOn": "rota", "ledger": "days", "action": "away" },
+  "post": { "on": { "to": ["approved", "reported", "recorded"] } },
+  "reverse": { "on": { "to": ["withdrawn", "cancelled"] } },
+  "onChange": "repost",
+  "map": { "person": "employee_id", "first_day": "first_day", "last_day": "last_day" }
+}
+```
+
+- Leave ends as `closed` with its days standing: a sickness that is over, leave cut short because
+  the person left. Its new last day is posted again, and nothing is given back for good. So `closed`
+  belongs in neither list.
+- A leave run posts what it changes of a request, on each person's own line: an add-on that says no,
+  or cannot answer, leaves that line with the reason and the rest goes on. A recount, which moves
+  neither the days nor the state, posts nothing.
+- Leave brought over by an opening run is history, like an import: nothing is posted for it.
+- Hand over the person and the days, never the kind of leave or the state: whoever reads the plan
+  would learn who was ill.
+
+Needs Adminium 0.4.17.
+
 ## What a rule cannot stand on
 
 Two things change a row with no save of it, so nothing would tell the ledger. A rule that depends
@@ -290,6 +319,7 @@ round read, or delete a row with an open round — rather than write rows the le
 | A guest's create or change through an app's [public access](/guides/apps/public-access/) | yes |
 | A [timed move](/guides/apps/timed-moves/), an automation's step, project code | yes |
 | `POST /data/:connection/:table/one-by-one` | yes, one save a row |
+| A move of a leave request, and a leave run | yes, one request at a time |
 | A bulk edit, an [undo](/guides/apps/undo-a-status-move/), a form's child rows, a public batch, a [state's effect](/reference/manifest/#states) on another row | no: `409 POSTING_REFUSED {reason: "one-at-a-time"}` when it would |
 | An import, sample data | a new row is history: nothing is posted and nothing refused. A change of a stored row that would post is that row's own refusal, and the import goes on |
 | A row the add-on's own code writes | never: its tables' own rules do not fire on it |

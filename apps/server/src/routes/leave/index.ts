@@ -43,6 +43,7 @@ import { z } from 'zod';
 import { auditExempt, audited } from '../../audit/coverage.js';
 import type { ConnectionManager } from '../../connections/manager.js';
 import { afterRecordWrite } from '../../crud/after-record-write.js';
+import { tellPostings } from '../../ledgers/announce.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { Row } from '../../crud/mask.js';
 import { fetchByPk, parseRecordId, pkLabel } from '../../crud/records.js';
@@ -359,6 +360,7 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
         mapError: (error) => mapDbError(error, table),
         announce: async (done) => {
           await afterRecordWrite(app, { request, connectionId: target.connectionId, table, action: 'update', entity: { connectionId: target.connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: done.before ?? stored, after: done.after, origin: 'action' });
+          await tellPostings(app, { connectionId: target.connectionId, view: target.view, postings: done.postings, origin: 'action', request });
         },
       });
       if (outcome.after === null) throw new NotFoundError('Record not found.');
@@ -500,9 +502,10 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
               if (error instanceof LeaveRetried) throw error;
               return mapDbError(error, table);
             },
-            announce: async (made) => {
+            announce: async (made, _written, postings) => {
               const pk = Object.fromEntries(table.primaryKey.map((column) => [column, made[column]]));
               await afterRecordWrite(app, { request, connectionId, table, action: 'create', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: null, after: made, origin: 'action' });
+              await tellPostings(app, { connectionId, view: target.view, postings, origin: 'action', request });
             },
           });
           return await reply.status(201).send(cardOf(row));
@@ -535,9 +538,10 @@ export function leaveRoutes(deps: LeaveRouteDeps): FastifyPluginAsyncZod {
           values: { employee_id, leave_type_id: type, first_day, last_day, first_part: first_part ?? 'full', last_part: last_part ?? 'full' },
           context,
           mapError: (error) => mapDbError(error, table),
-          announce: async (made) => {
+          announce: async (made, _written, postings) => {
             const pk = Object.fromEntries(table.primaryKey.map((column) => [column, made[column]]));
             await afterRecordWrite(app, { request, connectionId, table, action: 'create', entity: { connectionId, table: table.id, pk, label: pkLabel(table, pk) }, before: null, after: made, origin: 'action' });
+            await tellPostings(app, { connectionId, view: target.view, postings, origin: 'action', request });
           },
         });
         return reply.status(201).send(cardOf(row));

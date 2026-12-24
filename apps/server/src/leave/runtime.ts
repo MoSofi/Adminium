@@ -93,8 +93,8 @@ export async function inviteAddressOf(meta: MetaDb, target: Pick<WriteTarget, 'c
 /** Where the desk keeps what waits for a decider: the weekly note's "Open the queue". */
 export const LEAVE_QUEUE_PATH = 'approvals';
 
-export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProofDeps, 'meta'> | undefined; staffHostFor?: ((appKey: string) => Promise<string | undefined>) | undefined } & Pick<LeaveDeps, 'isSamplePerson' | 'samplePeople' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn' | 'leaverAccess'>): LeaveRuntime {
-  const { meta, settleOn, leaverAccess, proof, staffHostFor, ...rest } = input;
+export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProofDeps, 'meta'> | undefined; staffHostFor?: ((appKey: string) => Promise<string | undefined>) | undefined } & Pick<LeaveDeps, 'isSamplePerson' | 'samplePeople' | 'queueIn' | 'now' | 'invalidate'> & Pick<PeriodDeps, 'settleOn' | 'leaverAccess' | 'handOver'>): LeaveRuntime {
+  const { meta, settleOn, leaverAccess, handOver, proof, staffHostFor, ...rest } = input;
   const appKeyOf = (connectionId: string, tableId: string): Promise<string | null> => appKeyOfTable(meta, connectionId, tableId);
   // The weekly note's words are the compiled catalogue's too, each language made once.
   const weekly = new Map<string, Promise<WeeklyWords>>();
@@ -127,7 +127,7 @@ export function createLeaveRuntime(input: { meta: MetaDb; proof?: Omit<MailProof
     }
     return made;
   };
-  const periods = createPeriods({ ...deps, settleOn, leaverAccess, proveNotice, wordsFor: async (userId) => wordsIn(await recipientLocale(meta, userId)) }, LEAVE_RUN_KINDS);
+  const periods = createPeriods({ ...deps, settleOn, leaverAccess, handOver, proveNotice, wordsFor: async (userId) => wordsIn(await recipientLocale(meta, userId)) }, LEAVE_RUN_KINDS);
   const made = createLeaveFigures(deps, () => periods);
   const limitsIn = limitWordsCache();
   const figures: LeaveFiguresRuntime = {
