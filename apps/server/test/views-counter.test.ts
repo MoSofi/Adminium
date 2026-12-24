@@ -21,7 +21,7 @@ import { manifestsRepo, settingsRepo, trackingWith, viewDaysRepo, viewFacetsRepo
 
 import { createArrivals } from '../src/views/arrival.js';
 import { BOT_MARKERS, isKnownBot, isPrefetch } from '../src/views/bots.js';
-import { createViewCounter, DEDUPE_MAX, DEDUPE_MS, dayIn, LEVEL_FRESH_MS, type CountInput } from '../src/views/counter.js';
+import { createViewCounter, DEDUPE_MAX, DEDUPE_MS, dayIn, LEVEL_FRESH_MS, trackingOfLevel, type CountInput } from '../src/views/counter.js';
 import type { TrackingLevel } from '../src/views/level.js';
 import { trackingSnapshot } from '../src/views/signals.js';
 import { newVisitor, visitorCookieName, visitorKey, type Newcomer } from '../src/views/visitor.js';
@@ -244,6 +244,32 @@ describe('the view counter', () => {
     expect(views.level()).toBe('off');
     views.count({ installId: INSTALL, kind: 'page', thing: '8', request: req('198.51.100.2') });
     expect(views.pending().counts).toBe(1);
+  });
+
+  it('never lets a slow read put back a setting changed since it began', async () => {
+    const reads: ((level: TrackingLevel) => void)[] = [];
+    const views = createViewCounter({ add: async (count) => void written.push(count), zoneOf: async () => 'UTC', readLevel: () => new Promise((resolve) => reads.push(resolve)), now: () => at });
+    // Asked while counting was off, and answered only after it was switched on here.
+    const late = views.refresh();
+    views.setLevel('counts');
+    reads[0]!('off');
+    await expect(late).resolves.toBe('counts');
+    expect(views.level()).toBe('counts');
+    // Two reads that end the other way round: the one begun last is the one that stands.
+    const first = views.refresh();
+    const second = views.refresh();
+    reads[2]!('visitor');
+    await expect(second).resolves.toBe('visitor');
+    reads[1]!('off');
+    await expect(first).resolves.toBe('visitor');
+    expect(views.level()).toBe('visitor');
+    // The other way: switched off here, a late read never counts anybody again.
+    const third = views.refresh();
+    views.setTracking(trackingOfLevel('off'));
+    reads[3]!('visitor');
+    await third;
+    views.count({ installId: INSTALL, kind: 'page', thing: '7', request: req('198.51.100.1') });
+    expect(views.pending().counts).toBe(0);
   });
 
   it('deletes every visitor once more at the first flush after this process sees the level go down from Per visitor', async () => {

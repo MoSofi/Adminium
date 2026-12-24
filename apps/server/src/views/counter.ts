@@ -403,6 +403,12 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   /** When the level was last read from the settings, and the read under way. */
   let readAt = Number.NEGATIVE_INFINITY;
   let reading: Promise<TrackingLevel> | null = null;
+  /**
+   * Every reading of the setting, and every save here, has a number, given when it begins: one that ends after a
+   * newer one was taken holds an older setting, and is let go. Without it a slow read put back what a save had changed.
+   */
+  let asked = 0;
+  let taken = 0;
   /** Set when this process saw the level go down from "Per visitor": its next flush deletes every visitor once more. */
   let wentDown = false;
   /** Whether the privacy notice was set at the last read (a save here keeps what was read). */
@@ -590,8 +596,11 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     }
   }
 
-  /** Takes a setting read; remembering visitors turned off (everywhere, or at a place) is remembered for the next flush. */
-  function take(tracking: AnalyticsTracking, noticeReady = noticeHeld): TrackingLevel {
+  /** Takes a setting read, unless a newer one was taken already; remembering visitors turned off (everywhere, or at a place) is remembered for the next flush. */
+  function take(number: number, tracking: AnalyticsTracking, noticeReady = noticeHeld): TrackingLevel {
+    if (number < taken) return held.level;
+    taken = number;
+    readAt = now();
     noticeHeld = noticeReady;
     const next = trackingSnapshot(tracking, { noticeReady });
     if (held.onAnywhere('perVisitor') && !next.onAnywhere('perVisitor')) wentDown = true;
@@ -608,11 +617,11 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
   }
 
   async function refresh(): Promise<TrackingLevel> {
+    const number = (asked += 1);
     // One await either way, so a view that asked is answered as soon as before.
     const tracking = deps.readTracking !== undefined ? await deps.readTracking() : trackingOfLevel(await deps.readLevel!());
     const noticeReady = deps.readNoticeReady === undefined ? true : await deps.readNoticeReady().catch(() => false);
-    readAt = now();
-    return take(tracking, noticeReady);
+    return take(number, tracking, noticeReady);
   }
 
   /** Read the level again when what is held is stale; one read at a time. */
@@ -785,13 +794,11 @@ export function createViewCounter(deps: ViewCounterDeps): ViewCounter {
     level: () => held.level,
     setLevel(level) {
       if (!(TRACKING_LEVELS as readonly string[]).includes(level)) return;
-      take(trackingOfLevel(level));
-      readAt = now();
+      take((asked += 1), trackingOfLevel(level));
     },
     snapshot: () => held,
     setTracking(tracking) {
-      take(tracking);
-      readAt = now();
+      take((asked += 1), tracking);
     },
     refresh,
     levelNow: refreshStale,
