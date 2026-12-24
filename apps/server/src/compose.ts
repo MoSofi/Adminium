@@ -1917,7 +1917,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       const actor = { kind: 'user' as const, id: by, label: user?.name ?? user?.email ?? by };
       return recordWrites.handOver({
         target,
-        context: { origin: 'leave', hops: 0, actor },
+        context: { origin: 'leave', hops: 0, actor, request: null },
         locks,
         run: (db, touched) => run(db, { changing: (id) => touched.changing({ id }), removing: (id) => touched.removing({ id }) }),
         announce: (postings) => tellPostings(app, { connectionId: target.connectionId, view: target.view, postings, origin: 'action', actor }),

@@ -155,6 +155,7 @@ export {
   type PageTabs,
 } from './page-config.js';
 export { PAGE_BOARD_ONLY_MAX, PAGE_BOARD_ONLY_TYPES, PAGE_BOARD_ONLY_VALUES_MAX, PAGE_BOARD_TOTALS_MAX, PAGE_BOARD_TOTAL_FNS, pageBoardIssues, pageBoardOnlyValues, pageBoardSchema, type PageBoard } from './page-board.js';
+export { exchangeEffectSchema, giveVias, givingOf, handEffectSchema, isGiveEffect, type ExchangeEffect, type GiveEffect, type GivenRow, type Giving, type HandEffect } from './state-exchange.js';
 export { CARRIES_MAX, STATE_ACTIONS_MAX, carrySchema, type Carry, stateActionIssues, stateActionKind, stateActionSchema, stateActionsSchema, type StateAction, type StateActionsContext } from './state-actions.js';
 
 export {
@@ -681,6 +682,7 @@ export {
   settingConditionSchema,
   changeEffectSchema,
   isChangeEffect,
+  isMoveEffect,
   moveEffectSchema,
   stateEffectSchema,
   strictStatesSchema,
@@ -851,7 +853,7 @@ export {
   type PointPlace,
   type Points,
 } from './points.js';
-export { ADD_ON_ROWS_FLOOR, STATUS_PAGES_FLOOR, ADD_ON_INSTALL_BLOCKS, ANSWERS_FLOOR, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, HELD_ROWS_FLOOR, POSTING_PEOPLE_FLOOR, MEDIA_LARGE_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, NAMES_SHOWN_FLOOR, namesOnlyShown, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REFUND_PART_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { ADD_ON_ROWS_FLOOR, STATUS_PAGES_FLOOR, ADD_ON_INSTALL_BLOCKS, ANSWERS_FLOOR, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, EXCHANGE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, HELD_ROWS_FLOOR, POSTING_PEOPLE_FLOOR, MEDIA_LARGE_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, NAMES_SHOWN_FLOOR, namesOnlyShown, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REFUND_PART_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
 export { HOLDS_PEOPLE_DELETE, HOLDS_PEOPLE_TABLES_MAX, holdsPeopleIssues, holdsPeopleSchema, isPostedCopy, postedCopyIssues, postedCopyMisfits, postedCopySchema, postedCopyTables, type HoldsPeople, type PostedCopy } from './posted-people.js';
 export { HEARS_MAX, TELLS_MAX, heardColumns, hearingIssues, hearsSchema, tellsSchema, type AnswerSide, type Hears, type Tells } from './answers.js';
 export {

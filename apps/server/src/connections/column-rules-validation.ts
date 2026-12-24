@@ -18,7 +18,7 @@
  * contradicted by the database.
  */
 import { parseEnumCheck, type ColumnModel, type DatabaseModel, type LogicalType, type RelationKind, type TableModel } from '@adminium/engine';
-import { DESK_COLUMNS, DESK_HELP_COLUMNS, DESK_HELP_KEYS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_COLUMN_MAX_BYTES, FILE_UPLOAD_KINDS, MEDIA_PLAY_KINDS, takesMediaOnly, formulaColumns, formulaExprSchema, isChangeEffect, isJoinColumn, isTextFormula, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States, type Timetable, bookDecidedColumns, type Book } from '@adminium/manifest';
+import { DESK_COLUMNS, DESK_HELP_COLUMNS, DESK_HELP_KEYS, DESK_SETUP_COLUMNS, DESK_TABLE_KEYS, DESK_TICKET_COLUMNS, type DeskKeptKey, type DeskSetupKey, LEAVE_COLUMNS, LEAVE_REQUEST_COLUMNS, LEAVE_SETUP_COLUMNS, LEAVE_TABLE_KEYS, type LeaveKeptKey, type LeaveSetupKey, dayColumns, FILE_COLUMN_KINDS, FILE_COLUMN_MAX_BYTES, FILE_UPLOAD_KINDS, MEDIA_PLAY_KINDS, takesMediaOnly, formulaColumns, formulaExprSchema, givingOf, isChangeEffect, isGiveEffect, isJoinColumn, isTextFormula, momentColumns, notPastIssues, supersedesIssues, undoMoveIssues, type States, type Timetable, bookDecidedColumns, type Book } from '@adminium/manifest';
 
 import { storedAdjust, storedCheck, storedPosting } from '@adminium/meta';
 import { z } from 'zod';
@@ -1335,6 +1335,16 @@ function conditionedStatesIssue(states: States, table: TableModel, model: Databa
     }
   }
   for (const effect of states.effects ?? []) {
+    if (isGiveEffect(effect)) {
+      const giving = givingOf(effect);
+      const named = [...(effect.where ?? []).map((condition) => condition.column), ...giving.rows.flatMap((row) => [row.holds, row.gives])];
+      for (const name of named) if (name !== null && !own(name)) return `${table.name} has no column ${JSON.stringify(name)}.`;
+      for (const row of giving.rows) {
+        const issue = through(row.via, [giving.column, ...Object.keys(giving.set ?? {})]);
+        if (issue !== null) return issue;
+      }
+      continue;
+    }
     const issue = isChangeEffect(effect)
       ? through(effect.on.change, [...Object.keys(effect.old?.set ?? {}), ...Object.keys(effect.new?.set ?? {})])
       : through(effect.via, Object.keys(effect.set));

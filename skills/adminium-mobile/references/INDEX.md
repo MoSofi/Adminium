@@ -9,5 +9,5 @@ file. Every file is 8 KB or less.
 |---|---|---|
 | guides | 71 | `references/guides/INDEX.md` |
 | public-api | 6 | `references/public-api/INDEX.md` |
-| errors | 43 | `references/errors/INDEX.md` |
+| errors | 45 | `references/errors/INDEX.md` |
 | cli | 32 | `references/cli/INDEX.md` |

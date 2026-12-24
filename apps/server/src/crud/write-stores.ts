@@ -14,6 +14,7 @@ import { addOnSettingsRepo, apiKeysRepo, connectionTenantConfig, documentSequenc
 
 import { SUPER_ADMIN_SLUG } from '../rbac/resolver.js';
 import type { WriteServiceOptions } from './write-service.js';
+import { moverMayChange } from './mover.js';
 import { installedCustomerKey } from '../public-api/customer-key.js';
 import { createFileColumnJudge } from '../files/column-judge.js';
 import { assertListedCanOpen } from './row-writes.js';
@@ -54,7 +55,7 @@ function defaultIn(document: unknown, setting: string): unknown {
 
 export function writeStores(
   meta: MetaDb,
-): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'samples' | 'paymentInFlight' | 'reviewPublish' | 'secondFactorOf'> {
+): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'moverMayChange' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'samples' | 'paymentInFlight' | 'reviewPublish' | 'secondFactorOf'> {
   return {
     // Whether a staff member has a second factor: yes or no, read from their account (`crud/second-factor.ts`).
     secondFactorOf: async (userId) => (await usersRepo(meta).findById(userId))?.totpEnabled === true,
@@ -95,6 +96,8 @@ export function writeStores(
       addOnSetting: (addOnKey, setting, connectionId) => addOnSetting(meta, addOnKey, setting, connectionId),
       defaultSetting: (key, setting, connectionId) => declaredDefault(meta, key, setting, connectionId),
     },
+    // A move that hands a value over to other rows is made only by who could change them (`mover.ts`).
+    moverMayChange: moverMayChange(meta),
     rolesOf: async (actor) => {
       const roles = rolesRepo(meta);
       let held: { slug: string }[] = [];

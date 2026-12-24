@@ -38,11 +38,12 @@
 | `references/manifest/requiredschema--a-resource-and-a-time.md` | requiredSchema — A resource and a time | 6425 |
 | `references/manifest/requiredschema--a-weekly-timetable.md` | requiredSchema — A weekly timetable | 7563 |
 | `references/manifest/requiredschema--a-weekly-timetable-2.md` | requiredSchema — A weekly timetable (part 2) | 658 |
-| `references/manifest/requiredschema--states.md` | requiredSchema — States | 7725 |
+| `references/manifest/requiredschema--states.md` | requiredSchema — States | 7754 |
 | `references/manifest/requiredschema--states-2.md` | requiredSchema — States (part 2) | 7486 |
 | `references/manifest/requiredschema--states-3.md` | requiredSchema — States (part 3) | 7516 |
-| `references/manifest/requiredschema--states-4.md` | requiredSchema — States (part 4) | 7411 |
-| `references/manifest/requiredschema--states-5.md` | requiredSchema — States (part 5) | 5796 |
+| `references/manifest/requiredschema--states-4.md` | requiredSchema — States (part 4) | 7662 |
+| `references/manifest/requiredschema--states-5.md` | requiredSchema — States (part 5) | 7729 |
+| `references/manifest/requiredschema--states-6.md` | requiredSchema — States (part 6) | 2076 |
 | `references/manifest/requiredschema--buttons-on-a-record.md` | requiredSchema — Buttons on a record | 3020 |
 | `references/manifest/requiredschema--a-place-booked-by-what-a-person-holds.md` | requiredSchema — A place booked by what a person holds | 7638 |
 | `references/manifest/requiredschema--a-place-booked-by-what-a-person-holds-2.md` | requiredSchema — A place booked by what a person holds (part 2) | 7207 |
@@ -87,6 +88,5 @@
 | `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 7537 |
 | `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 5521 |
 | `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 7756 |
-| `references/manifest/emails--outbox-5.md` | Emails — outbox (part 5) | 3750 |
 
 More: `references/manifest/INDEX-2.md`

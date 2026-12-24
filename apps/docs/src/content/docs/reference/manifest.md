@@ -2061,7 +2061,7 @@ lines are locked and payments may be recorded against it.
 | `strict` | no | `true`, or `{ "show": [1–4 columns] }`: a write naming the state the row already holds is refused rather than passing silently (a ticket let in once). See [Once means once](#once-means-once). |
 | `late` | no | 1–4 moves judged late when made close to a moment; see [Late moves](#late-moves). |
 | `timed` | no | 1–8 moves Adminium makes by itself once a moment has passed; see [Timed moves](#timed-moves). |
-| `effects` | no | 1–8 moves of the row a link points at, set off by this row's move or by a change of the link; see [Effects](#effects). |
+| `effects` | no | 1–8 moves of the row a link points at, set off by this row's move or by a change of the link, or values handed over to it; see [Effects](#effects). |
 | `create` | no | `{ "requires" }`: what a new row must meet to be created; see [Conditions on a new row](#conditions-on-a-new-row). |
 | `supersedes` | no | `{ "by", "from", "to" }`: a new row moves the earlier rows sharing its link `by` that are still in one of `from` to `to` (a proof sent again). Needs Adminium 0.3.50. See [A new row supersedes the earlier ones](#a-new-row-supersedes-the-earlier-ones). |
 
@@ -2334,7 +2334,8 @@ turns the room to cleaning.
 ]
 ```
 
-There are two kinds, up to 8 effects a table:
+There are two kinds that move a row, up to 8 effects a table (and two that hand a value over to
+it, [below](#a-move-that-hands-a-value-over)):
 
 - **On a move** (`on.to`): when this row moves to the state, the row `via` points at moves to the
   state `set` names. At most one such effect per state and link.
@@ -2365,6 +2366,59 @@ replaces); and the move it makes may not wait for another row, be an
 undo, or be judged late by another row's time. A table a project hook watches is refused at run
 time. History (an import, sample data) sets off no effect. A move that set off an effect offers no
 Undo.
+
+#### A move that hands a value over
+
+Two people swap their shifts, somebody takes a free one, somebody lets one go: a request is
+approved, and in the same save the shifts change their people (Adminium 0.4.17).
+
+```json
+"effects": [
+  { "on": { "to": "approved" }, "where": [{ "column": "kind", "eq": "swap" }],
+    "exchange": { "column": "member_id", "while": ["assigned"],
+      "between": [{ "via": "shift_id", "holds": "from_member" },
+                  { "via": "other_shift_id", "holds": "to_member" }] } },
+  { "on": { "to": "approved" }, "where": [{ "column": "kind", "eq": "take" }],
+    "hand": { "via": "shift_id", "column": "member_id", "holds": null, "gives": "from_member",
+      "while": ["open"], "set": { "state": "assigned" } } },
+  { "on": { "to": "approved" }, "where": [{ "column": "kind", "eq": "drop" }],
+    "hand": { "via": "shift_id", "column": "member_id", "holds": "from_member", "gives": null,
+      "while": ["assigned"], "set": { "state": "open" } } }
+]
+```
+
+| Field | Rule |
+|---|---|
+| `on.to` | The state this row moves to. |
+| `where` | 1–4 conditions on this row, as the save leaves it. The effect is made only while all hold. Two effects over one link and one state each need a `where`. |
+| `exchange` | Two rows of one other table change what they hold in `column`. `between` names each by a link of this row (`via`) and says what it holds (`holds`, a column of this row). |
+| `hand` | One row gets a value in `column`: what this row holds in `gives`, or nothing (`gives: null`). `holds` is the column of this row that says what the other row holds now, or `null`: it holds nothing. |
+| `column` | A column both rows have: not the key, not the state, not one another rule writes, and for an `exchange` not part of a unique key. `holds` and `gives` hold the same kind of value: a link to the same table, or the same type. |
+| `while` | The states the other rows may be in. |
+| `set` | `hand` only: a listed move the row makes with it, as an effect's `set`. |
+
+- **What the rows hold is read again.** Every row is held, and compared with what this row says it
+  holds. One that holds something else by now, that is in another state, or that is gone refuses the
+  whole save: `409` `EXCHANGE_STALE`, and neither the request nor a row changes. So an approval on an
+  old screen moves nobody, and of two approvals for one free shift one goes through. A request that
+  names nobody, or one row twice, is refused in the same way (`details.reason`).
+- **Whoever makes the move needs the change of every row it makes**, unlike an effect that only moves
+  a row to a state: the update of that table, the rows their role reaches, and the columns and values
+  it writes. A lead of one place cannot approve a swap into another. The refusal is `403`
+  `EXCHANGE_FORBIDDEN`, or `COLUMN_FORBIDDEN` for a column their role does not write. Through the
+  public API it is always refused. A move Adminium makes by itself (a timed one, a rule's) asks nobody.
+- **Each row is a save of its own**: its rules, its totals, its history, and the emails and rules that
+  run on it. A limit, and [a resource taken for a time](#a-resource-and-a-time), are judged for
+  all rows of the effect together, so two people who swap the same day are not in each other's way,
+  while one who works that day elsewhere refuses it (`409` `BOOKING_TAKEN`). Where the rows' table
+  keeps either, many requests cannot be approved in one bulk edit.
+- **Who may ask, agree and approve** is not said here. Say it with the column's own
+  [`changes`](#who-may-change-a-column): an approval not by one of the two, an agreement only
+  by the other person.
+
+The other table may not be this one, nor one whose rows are changed through a page of their own
+(leave requests, tickets, booked places) or that books people, and it may not set off effects of its
+own from what it is given.
 
 #### A new child moves its parent
 

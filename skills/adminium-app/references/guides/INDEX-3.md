@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/public-access--the-emailed-code.md` | The emailed code | 4456 |
 | `references/guides/public-access--signing-in-with-an-emailed-link.md` | Signing in with an emailed link | 1993 |
 | `references/guides/public-access--a-link-that-opens-one-row.md` | A link that opens one row | 1800 |
 | `references/guides/public-access--rows-reached-through-their-parent.md` | Rows reached through their parent | 846 |

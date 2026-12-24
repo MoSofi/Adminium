@@ -241,6 +241,9 @@ export const HELD_ROWS_FLOOR = '0.4.17';
  */
 export const POSTING_PEOPLE_FLOOR = '0.4.17';
 
+/** The first Adminium whose move hands a value over to other rows, or has two of them exchange theirs. The release round sets the real version here, in this one edit. */
+export const EXCHANGE_FLOOR = '0.4.17';
+
 /** Whether an entry's rows are seen with a row a person holds: a reader of its parent's table on the same key says `heldBy`. */
 function seenWithHeld(document: Doc, entry: unknown): boolean {
   if (!isDoc(entry) || !isDoc(entry['visibleWith'])) return false;
@@ -1141,6 +1144,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.keep.workingTime',
   'recordClasses.workingTime',
   'publicAccess.visibleWith.heldBy',
+  // A move that has two rows exchange what they hold, or hands one a value (EXCHANGE_FLOOR).
+  'states.exchange',
+  'states.hand',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1713,6 +1719,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.keep.workingTime': POSTING_PEOPLE_FLOOR,
   'recordClasses.workingTime': POSTING_PEOPLE_FLOOR,
   'publicAccess.visibleWith.heldBy': HELD_ROWS_FLOOR,
+  'states.exchange': EXCHANGE_FLOOR,
+  'states.hand': EXCHANGE_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -2070,6 +2078,9 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(rule) && rule['moveOnCreate'] !== undefined) out.push({ word: 'states.moveOnCreate', path: `${at}.states.children.${child}.moveOnCreate` });
       }
       if (table['states']['supersedes'] !== undefined) out.push({ word: 'states.supersedes', path: `${at}.states.supersedes` });
+      list(table['states']['effects']).forEach((effect, e) => {
+        for (const form of ['exchange', 'hand'] as const) if (isDoc(effect) && effect[form] !== undefined) out.push({ word: `states.${form}`, path: `${at}.states.effects.${String(e)}.${form}` });
+      });
       if (table['states']['starts'] !== undefined) out.push({ word: 'states.starts', path: `${at}.states.starts` });
       list(table['states']['timed']).forEach((rule, r) => {
         if (isDoc(rule) && rule['waitsForPayment'] !== undefined) out.push({ word: 'states.waitsForPayment', path: `${at}.states.timed.${String(r)}.waitsForPayment` });

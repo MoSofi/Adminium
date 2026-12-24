@@ -848,6 +848,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.keep.workingTime',
   'recordClasses.workingTime',
   'publicAccess.visibleWith.heldBy',
+  // A move that hands a value over to other rows (crud/exchange, crud/mover).
+  'states.exchange',
+  'states.hand',
   // A page that says how far a row has come, by its private link (status/, routes/status-door, routes/status-links),
   // and the mails and texts that carry the link (outbox/status-link.ts).
   'statusPages',
