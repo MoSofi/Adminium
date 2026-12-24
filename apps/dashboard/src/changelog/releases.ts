@@ -67,6 +67,32 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.15',
+    date: '2026-12-24',
+    title: 'Look through your stock and gift-card links once',
+    summary:
+      'What Inventory, Offers and Earnings keep about a record could pass to a new record that got the same number, after an app was removed with its tables and installed again. This no longer happens. “Delete my details” now deletes the person’s files too, and a refund is not sent twice when the server stops at the wrong moment.',
+    notice: {
+      title: 'If you removed an app with its tables and installed it again',
+      items: [
+        'Look once through its links in Inventory, Offers and Earnings. A new record could have got an old record’s stock, gift card or earnings, and a link that is already wrong can’t be told from a right one.',
+        'Rows that can no longer be right are set aside, never deleted. The audit log says for each table how many. Tables that keep no creation time are named in the server’s log as unsure.',
+        'If you use Inventory there, count the stock once. The first sales after the new installation may have taken none, and they are not made up for.',
+      ],
+    },
+    changes: [
+      { tag: 'Fixed', text: 'A new record no longer gets the stock, the gift card or the earnings of an old record with the same number, and the first sales after an app was installed again take stock.' },
+      { tag: 'Fixed', text: '“Delete my details” deletes the files a person sent in as well. A file that something else still uses stays.' },
+      { tag: 'Improved', text: '“Delete my details” waits while the person’s records are on hold. The person is told that the request has reached the team, and you find it under Record keeping, on Holds.' },
+      { tag: 'Fixed', text: 'When the server stops before a refund is sent and is back within minutes, the payment service is asked first what it gave back. If it can’t say, your payment managers are told the sum.' },
+      { tag: 'New', text: 'An add-on can answer the record that asked it for something: a part that was set aside is “on order until Friday” on the repair that needs it.' },
+      { tag: 'Improved', text: 'The pages of your apps open sooner on a slow connection. On a trial hosted by us, the packed files count toward its storage.' },
+      { tag: 'Fixed', text: '“Remove sample data” keeps more of what you typed yourself while trying out payments, and names it before you remove anything.' },
+      { tag: 'Fixed', text: 'An app without a public address no longer says “look in your mail” when no sign-in link can be sent. You get a notification that says what is missing.' },
+      { tag: 'Fixed', text: 'A status page shows the next step right after an answer, and trying out a declined card works in the browser.' },
+    ],
+  },
+  {
     version: '0.4.14',
     date: '2026-12-23',
     title: 'Status pages, points to check, and what is still owed',

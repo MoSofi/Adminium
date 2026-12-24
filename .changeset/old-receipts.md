@@ -1,6 +1,0 @@
----
-'@adminium/server': patch
-'@adminium/meta': patch
----
-
-An app that was removed with its tables and installed again now hands over its first new records to an add-on. The new records get the old ones' numbers, and the add-on's old receipts said they were done already, so the first sales took no stock and nothing was said. The old receipts are now set aside when the tables are dropped, never deleted, and also when a new record is made under the number of one that is gone (SQLite gives such numbers out again). Where this happened before, the old receipts are set aside at the next start: the audit log says which tables were dropped and when, and the present rows say when they were made. That is done once for each uninstall. If a table holds rows from before the uninstall, the data was put back from a copy, and nothing is changed. Where neither the log nor the rows can tell, the receipts are left and the server's log names the tables, once. An uninstall that drops the tables now also gives back what their records only held, such as stock set aside for an open order, before the records go: it stayed held for good. What was sold or used stays so. Records that were left out before are not handed over afterwards: count the stock once in a shop that was installed again.

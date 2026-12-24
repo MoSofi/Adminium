@@ -1,5 +1,41 @@
 # @adminium/server
 
+## 0.4.15
+
+### Patch Changes
+
+- 3094b5d: An add-on answers the row that posted into it. A ledger's action says what may be told of its row (`tells`), and an app's posting says which of its own columns hear it (`hears`), with one more that keeps the posting's receipt (`receipt`), so an answer reaches the row that asked and never another under the same key: a part set aside is "on order until Friday" on the repair that asked for it, whoever changed it in the add-on. Written by Adminium alone, a moment after the add-on's save, through a queue that outlives a restart; rows are brought up to date when an add-on comes back or an update tells more. A row that refuses the answer is reported to the owner. A secret or personal data of the add-on is never told, and what a deletion of a person's details emptied is not filled again. The receipt a ledger's row was made under is now shown and written by Adminium alone, in every add-on with a ledger.
+- bcaad8b: A refund that staff decided on as they ended a membership, or that a member's withdrawal gives, is sent without asking the payment service only by the call that decided it. Where the server was stopped before it was sent and is back within minutes, the payment service is asked first what it gave back. Where it cannot say, nothing is sent: the payment managers are told the sum by the hourly run, and look at the payment service first.
+- 584a225: "Delete my details" now waits while you keep a person's records on hold, as erasing them from Studio already did. Nothing is changed, and the person reads that it can't be done right now and that their request has reached the team (`409` `PUBLIC_FORGET_LATER`), never why. The request stands under **Record keeping → Holds**, with the day they asked. Whoever may open that page gets a notification, and another once the hold is lifted and the deletion is due.
+- d5f413e: An app no longer says "look in your mail" when no sign-in link can be sent. Where an app has no public address yet, asking for a link was answered as if one had gone. It now answers `503` `PUBLIC_CODE_UNAVAILABLE`, as it did with no mail service set up, and the same for every address, so it says nothing of who has an account. Super Admins get a notification that says what is missing, at most once a day for each app.
+- 25dee84: What an add-on keeps about a record (which stock a dish takes, which gift card paid an order) no longer passes to another record that gets the same number. This happened after an app was removed with its tables and installed again: the first dish could take the old first dish's stock, and a refund could go to a stranger's gift card. Such rows are now set aside when the tables are dropped, also those of an add-on that is switched off or was taken away, and when the database gives a new record the number of a deleted one. They are never deleted, and the audit log says for each table how many were set aside. When in doubt whether a link is right, it stays: a file that brings its own numbers, an undo and a database put back from a copy all keep their links. Links made by hand carry no date, so where this has already happened they cannot be told from right ones: if you removed an app with its tables and installed it again, look through its links in Inventory, Offers and Earnings once.
+- 5dc8b54: An app that was removed with its tables and installed again now hands over its first new records to an add-on. The new records get the old ones' numbers, and the add-on's old receipts said they were done already, so the first sales took no stock and nothing was said. The old receipts are now set aside when the tables are dropped, never deleted, and also when a new record is made under the number of one that is gone (SQLite gives such numbers out again). Where this happened before, the old receipts are set aside at the next start: the audit log says which tables were dropped and when, and the present rows say when they were made. That is done once for each uninstall. If a table holds rows from before the uninstall, the data was put back from a copy, and nothing is changed. Where neither the log nor the rows can tell, the receipts are left and the server's log names the tables, once. An uninstall that drops the tables now also gives back what their records only held, such as stock set aside for an open order, before the records go: it stayed held for good. What was sold or used stays so. Records that were left out before are not handed over afterwards: count the stock once in a shop that was installed again.
+- dff65f0: An app's pages open sooner on a slow connection. The scripts, styles and words of its sides are packed with Brotli and gzip when the app is installed or updated, and sent that way to every browser that takes them, which is all of them: about a third of the size. Apps installed before are packed once, at the next start. Only an app's own files are packed; a page, its configuration and the API's answers leave as they did. The packed files lie in `packed/` in the data folder and can be deleted at any time. When they cannot be written, as on a full disk, the files are sent as they are.
+- f896129: Right after somebody answers on a status page, the page shows where the row stands now. It said "Thank you" while the step below still waited for the answer, because the app's rules that move the row on had not run yet. The page now waits a moment for them, and for the rows an answer issues that its sums are added up from, and reads again by itself where they take longer. It waits for what this answer set off alone, never for another customer's. Whoever answers late, from a page that was open since before, is told what was answered already and sees the same page.
+- 5ae1e46: Trying a declined card works in a browser. On the demo payment service's card page, **Use a card that is declined** was refused with `CSRF_FAILED`, so nobody could see what an app does when a renewal fails. **Sign out** on the page of an app that is switched off was refused the same way, and works again. A post from another site is refused as before.
+- 8c2fbe1: "Delete my details" takes the person's files with it. The rows an app lists as copies of a person were emptied, a picture they had sent in among them, but the file itself stayed in the storage, named by nothing. It is now deleted for good, as it is when your staff erase somebody, and so is a picture on the person's own row. A file of somebody else's, one that another row or column still names, or one your staff attached, stays.
+- a8c8c93: "Remove sample data" leaves more of your own work alone after you tried an app's payments out. Since 0.4.11 what you type on an app's staff screens meanwhile is yours, but a record that named the person you had tried it as went with that person: your own entry in the team, a note about them. Now it stays, and the person with it. So does what somebody with a real account wrote on the customer screens in those hours, unless it is part of what was tried out. Both are named before you remove, and this holds for sample data already in your app. The preview also says by name what goes because it was made trying payments out.
+- Updated dependencies [3094b5d]
+- Updated dependencies [584a225]
+- Updated dependencies [d5f413e]
+- Updated dependencies [25dee84]
+- Updated dependencies [5dc8b54]
+- Updated dependencies [f896129]
+- Updated dependencies [a8c8c93]
+  - @adminium/manifest@0.4.15
+  - @adminium/meta@0.4.15
+  - @adminium/i18n@0.4.15
+  - @adminium/legal-kit@0.4.15
+  - @adminium/engine@0.4.15
+  - @adminium/llm@0.4.15
+  - @adminium/adapter-mysql@0.4.15
+  - @adminium/adapter-postgres@0.4.15
+  - @adminium/adapter-sqlite@0.4.15
+  - @adminium/schema-import@0.4.15
+  - @adminium/add-on-contracts@0.4.15
+  - @adminium/site@0.4.15
+  - @adminium/skin-kit@0.4.15
+
 ## 0.4.14
 
 ### Patch Changes

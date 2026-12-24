@@ -1,5 +1,13 @@
 # @adminium/manifest
 
+## 0.4.15
+
+### Patch Changes
+
+- 3094b5d: An add-on answers the row that posted into it. A ledger's action says what may be told of its row (`tells`), and an app's posting says which of its own columns hear it (`hears`), with one more that keeps the posting's receipt (`receipt`), so an answer reaches the row that asked and never another under the same key: a part set aside is "on order until Friday" on the repair that asked for it, whoever changed it in the add-on. Written by Adminium alone, a moment after the add-on's save, through a queue that outlives a restart; rows are brought up to date when an add-on comes back or an update tells more. A row that refuses the answer is reported to the owner. A secret or personal data of the add-on is never told, and what a deletion of a person's details emptied is not filled again. The receipt a ledger's row was made under is now shown and written by Adminium alone, in every add-on with a ledger.
+- 25dee84: What an add-on keeps about a record (which stock a dish takes, which gift card paid an order) no longer passes to another record that gets the same number. This happened after an app was removed with its tables and installed again: the first dish could take the old first dish's stock, and a refund could go to a stranger's gift card. Such rows are now set aside when the tables are dropped, also those of an add-on that is switched off or was taken away, and when the database gives a new record the number of a deleted one. They are never deleted, and the audit log says for each table how many were set aside. When in doubt whether a link is right, it stays: a file that brings its own numbers, an undo and a database put back from a copy all keep their links. Links made by hand carry no date, so where this has already happened they cannot be told from right ones: if you removed an app with its tables and installed it again, look through its links in Inventory, Offers and Earnings once.
+- @adminium/add-on-contracts@0.4.15
+
 ## 0.4.14
 
 ### Patch Changes

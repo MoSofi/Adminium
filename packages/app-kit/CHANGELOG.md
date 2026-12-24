@@ -1,5 +1,11 @@
 # @adminium/app-kit
 
+## 0.4.15
+
+### Patch Changes
+
+- ca8b7f8: `adminium-app publish` reads the manifest of an app's last release when it is larger than 1 MiB. Before, an app with points to check stopped there with "spawnSync tar ENOBUFS".
+
 ## 0.4.14
 
 ### Patch Changes
