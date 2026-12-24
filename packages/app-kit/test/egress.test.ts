@@ -14,7 +14,8 @@
  *   navigates or imports a script from elsewhere;
  * - it reads no clock and rolls no dice: the apps derive every date from a
  *   moment they pass in, and the kit's code runs inside their screens (the
- *   offline queue alone rolls dice, for its retry keys);
+ *   offline queue alone rolls dice, for its retry keys, and the boundary
+ *   around a screen alone reads the time, to load a page anew only so often);
  * - it imports nothing of Node, reads no `import.meta` and no `process`, and
  *   no package at all: the kit has no runtime dependency.
  *
@@ -32,11 +33,15 @@ import { withoutComments } from '../src/testing/source.js';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 /** The modules that run in a browser: the rest (`vite`, `words`, `testing`, `cli`) are Node only. */
-const BROWSER_ROOTS = ['staff', 'url.ts', 'embed.ts', 'offline.ts', 'demo'];
+const BROWSER_ROOTS = ['staff', 'url.ts', 'embed.ts', 'offline.ts', 'screens.ts', 'demo'];
 /** Only the staff connection speaks to the server. */
 const MAY_FETCH = 'staff/';
 /** The offline queue makes a retry key per save and a name per file: the one place that needs a die. */
-const MAY_ROLL: Record<string, string> = { 'offline.ts': 'crypto.getRandomValues(), the same die' };
+const MAY_ROLL: Record<string, string> = {
+  'offline.ts': 'crypto.getRandomValues(), the same die',
+  // A page loads itself anew at most once in ten minutes, and nothing the app derives hangs on it.
+  'screens.ts': 'Date.now(), the real clock',
+};
 
 const walk = (path: string): string[] =>
   statSync(path).isDirectory() ? readdirSync(path).flatMap((entry) => walk(join(path, entry))) : [path];
