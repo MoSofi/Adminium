@@ -45,6 +45,7 @@ import { labelColumnFor } from '../labels.js';
 import { ledgerSettings, rowOut, type ScalarRow } from '../ledger-reads.js';
 import { receiptsOfSource, roundOf, roundRows } from '../ledger-receipts.js';
 import type { Row } from '../mask.js';
+import { readInstant } from '../moments.js';
 import { priceNights } from '../per-night.js';
 import { figureFrom, type RefusalSource } from '../refusal-table.js';
 import { venueClock } from '../venue-time.js';
@@ -465,15 +466,6 @@ function storedStaff(adjust: CompiledAdjust, order: Row, places: number): Adjust
   return { kind, value: ratioText(value, kind === 'percent' ? 2 : places), reason, ceiling: null, judge: false };
 }
 
-/** A stored moment as an instant: a text with no zone is UTC, as every engine's column of moments is written. */
-function instantOf(value: unknown): Date | null {
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
-  if (typeof value !== 'string' || value === '') return null;
-  const text = /[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value.replace(' ', 'T')}Z`;
-  const at = new Date(text);
-  return Number.isNaN(at.getTime()) ? null : at;
-}
-
 /** How often the order's own open round used each offer: what a customer's count of uses leaves out for this order. */
 function ownUses(adjuster: ResolvedAdjuster, held: Record<string, ScalarRow[]> | undefined): Record<string, number> {
   const uses = adjuster.declared.person?.uses;
@@ -603,7 +595,7 @@ export function createAdjuster(kit: AdjustKit) {
     const only = new Set(stored.flatMap((row) => (empty(row[columns.offer]) ? [] : [String(row[columns.offer])])));
     const kept = adjuster.declared.person?.uses;
     if (kept !== undefined) for (const row of held?.[kept.table] ?? []) if (!empty(row[kept.offer])) only.add(String(row[kept.offer]));
-    const times = stored.map((row) => instantOf(row[columns.at])).filter((at): at is Date => at !== null);
+    const times = stored.map((row) => readInstant(row[columns.at])).filter((at): at is Date => at !== null);
     return { only, at: times.length === 0 ? null : new Date(Math.max(...times.map((at) => at.getTime()))) };
   }
 
