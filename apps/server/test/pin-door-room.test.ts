@@ -166,8 +166,7 @@ describe.each(LEGS)('junk at a PIN door — %s', (dialect, available) => {
     expect((await close('lena', stolen.id, 0, { fitting: true })).json().data).toMatchObject({ left: 0 });
     expect(await of(stolen.id)).toEqual([]);
     const log = await w.h.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'pin-noted.close-many').execute();
-    expect(log).toHaveLength(2);
-    expect(JSON.stringify(log)).toContain('Stolen');
+    expect(log.filter((one) => JSON.stringify(one).includes('Stolen'))).toHaveLength(2);
   });
 
   test('gives a press with a time nobody can have pressed at to the lead at once, and goes on with the others', async () => {

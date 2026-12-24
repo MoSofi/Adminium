@@ -796,7 +796,8 @@ export function createPinDoor(deps: PinDoorDeps) {
   /** Which noted presses fit what is planned for their person: true or false, null where nothing can be said. By the press's id. */
   async function fitting(live: LivePinDoor, noted: readonly PinNoted[]): Promise<Map<string, boolean | null>> {
     const out = new Map<string, boolean | null>(noted.map((one) => [one.id, null]));
-    const known = noted.filter((one) => one.rowKey !== null);
+    // A time nobody pressed at fits nothing, and is no time to ask a database about.
+    const known = noted.filter((one) => one.rowKey !== null && one.saidAt >= one.receivedAt - PIN_OLDEST_MS && one.saidAt <= one.receivedAt + PIN_AHEAD_MS);
     if (live.door.next === undefined || known.length === 0) return out;
     const times = known.map((one) => one.saidAt);
     const planned = await reads.planned(live, [...new Set(known.map((one) => one.rowKey!))], times.reduce((a, b) => Math.min(a, b)) - HOUR, times.reduce((a, b) => Math.max(a, b)) + HOUR);
