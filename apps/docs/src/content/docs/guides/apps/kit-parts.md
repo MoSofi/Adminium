@@ -753,6 +753,38 @@ The part's confirms and its Record consent form open inside the panel, not over 
 table no app declares as people it draws nothing; a record the person may not read is said in a
 line with "Try again". An erased person's row says so, and offers nothing.
 
+## Without a signal
+
+The `offline` part is the line above a screen that [opens without a
+signal](/guides/apps/without-a-signal/): since when its rows are, that nothing is kept on this
+phone, that a newer version is here, and the saves that wait, with a list of them. With nothing to
+say it draws nothing. It needs Adminium 0.4.17.
+
+```ts
+const bar = await kit.mount('offline', document.querySelector('#bar'), {
+  queue,                                  // openQueue() of @adminiumjs/app-kit/offline
+  asOf: answer.live ? null : answer.asOf,
+  keeps: page.keeps(),
+  newer: page.newer(),
+  describe: (line) => `Check-in, ${line.kind}`,
+  locale: config.locale,
+  dir: config.dir,
+});
+page.subscribe(() => bar.update({ keeps: page.keeps(), newer: page.newer() }));
+```
+
+| Prop | |
+|---|---|
+| `queue` | Your offline queue. The part reads its lines and presses its buttons; it sends nothing itself. Leave it out on a screen that saves nothing. |
+| `asOf` | When the rows on the screen were heard, or `null` while they are live. |
+| `keeps` | `false` says in red that nothing is kept on this phone now. |
+| `newer`, `onNewer()` | A newer version is here: offered once no save waits. Without `onNewer` its button loads the page again. |
+| `describe(line)` | A waiting save in your own words. |
+| `refusal(line)` | Why one was not accepted, in your own words. Default: the server's message. |
+| `onTell(line)` | Adds a **Tell the office** button to a refused save. |
+
+A save leaves the list unsent only in two presses, and never while it is being sent.
+
 ## The look
 
 The kit brings its own styles and loads them when a part is first mounted. Every rule is held

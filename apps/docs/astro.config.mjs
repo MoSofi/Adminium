@@ -258,6 +258,7 @@ export default defineConfig({
                 { label: 'Site templates', link: '/guides/apps/site-templates/' },
                 { label: 'Adminium’s own parts on an app’s screen', link: '/guides/apps/kit-parts/' },
                 { label: 'An app’s screens on your website', link: '/guides/apps/on-your-website/' },
+                { label: 'Pages that open without a signal', link: '/guides/apps/without-a-signal/' },
                 { label: 'A phone app for an app', link: '/guides/apps/phone-app/' },
                 { label: 'An app’s public access', link: '/guides/apps/public-access/' },
                 { label: 'Counting what visitors look at', link: '/guides/apps/counting-visits/' },
