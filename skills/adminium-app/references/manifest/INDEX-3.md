@@ -27,7 +27,7 @@
 | `references/manifest/a-self-made-app--payments-2.md` | A self-made app — `payments` (part 2) | 5986 |
 | `references/manifest/a-self-made-app--lookup.md` | A self-made app — `lookUp` | 2024 |
 | `references/manifest/a-self-made-app--a-buyer-s-withdrawal.md` | A self-made app — A buyer's withdrawal | 5619 |
-| `references/manifest/add-on-manifests.md` | Add-on manifests | 5803 |
+| `references/manifest/add-on-manifests.md` | Add-on manifests | 5878 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own.md` | Add-on manifests — An add-on with tables of its own | 7768 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-2.md` | Add-on manifests — An add-on with tables of its own (part 2) | 5356 |
 | `references/manifest/add-on-manifests--what-an-app-s-role-may-hold-of-an-add-on-s-table.md` | Add-on manifests — What an app's role may hold of an add-on's table | 4222 |
@@ -43,6 +43,7 @@
 | `references/manifest/add-on-manifests--a-panel-on-another-table-s-record.md` | Add-on manifests — A panel on another table's record | 2611 |
 | `references/manifest/add-on-manifests--an-add-on-that-works-with-another.md` | Add-on manifests — An add-on that works with another | 743 |
 | `references/manifest/add-on-manifests--what-a-typed-code-may-find.md` | Add-on manifests — What a typed code may find | 1966 |
+| `references/manifest/add-on-manifests--pin-doors.md` | Add-on manifests — PIN doors | 4566 |
 | `references/manifest/add-on-manifests--live-chat.md` | Add-on manifests — Live chat | 7678 |
 | `references/manifest/add-on-manifests--live-chat-2.md` | Add-on manifests — Live chat (part 2) | 2649 |
 | `references/manifest/add-on-manifests--landing-pages.md` | Add-on manifests — Landing pages | 7632 |

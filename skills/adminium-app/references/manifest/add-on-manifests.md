@@ -11,7 +11,7 @@ An add-on manifest has `"kind": "add-on"` and shares the identity fields, `compa
 - **An add-on that keeps tables of its own** sets `compatibility.minAdminiumVersion` to `0.3.18`
   or later and `requiredSchema.prefixed` to `true`. It may then declare, in an app's words,
   `pages`, `navGroups`, `roles`, `optionLists`, `documents`, `seeds`, `outbox`, `emailTemplates`,
-  `sampleData`, `publicAccess` and `publicKeys`. See
+  `sampleData`, `publicAccess` and `publicKeys`, and [`pinDoors`](https://docs.adminium.dev/reference/manifest/#pin-doors). See
   [below](https://docs.adminium.dev/reference/manifest/#an-add-on-with-tables-of-its-own). An add-on released before that floor declares none
   of them and installs exactly as it always did: it uses its host app's tables, or creates
   unprefixed ones that are kept when it is disconnected.
