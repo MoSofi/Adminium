@@ -44,6 +44,7 @@ import { lookUpIssues, lookUpSchema, type LookUp, type LookUpTable } from './loo
 import { pageBoardIssues } from './page-board.js';
 import { pageCalendarIssues } from './page-calendar.js';
 import { keptFromStaff, pageConfigIssues } from './page-config.js';
+import { pinDoorIssues, pinDoorsSchema } from './pin-doors.js';
 import { statusPageIssues, statusPagesSchema } from './status-pages.js';
 import { emailTemplateSchema, mustCarryIssues, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
 import { CHAT_KEY, FORMS_KEY, PUBLIC_ENTRIES_MAX, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess, type StartRequires } from './public-access.js';
@@ -4714,6 +4715,8 @@ export const addOnManifestSchema = z
     /** Generated pages over the add-on's own tables. */
     pages: z.array(pageSchema).min(1).optional(),
     ...installBlocksShape,
+    /** Shared tablets people use with a PIN (see `pin-doors.ts`). */
+    pinDoors: pinDoorsSchema.optional(),
     /** The add-on's pages show maps: its install asks for them as an app's does (see the app's `maps`). */
     maps: z.literal(true).optional(),
     /** Other add-ons this one works with when they are there. Never one it needs. */
@@ -4837,7 +4840,7 @@ function installFloorIssues(m: { compatibility: { minAdminiumVersion: string } }
 }
 
 /** The top-level blocks an add-on declares in an app's words. */
-const ADD_ON_BLOCKS = ['pages', 'roles', 'seeds', 'navGroups', 'optionLists', 'publicAccess', 'publicKeys', 'outbox', 'emailTemplates', 'sampleData', 'documents', 'automations', 'addOns'] as const;
+const ADD_ON_BLOCKS = ['pages', 'roles', 'seeds', 'navGroups', 'optionLists', 'publicAccess', 'publicKeys', 'outbox', 'emailTemplates', 'sampleData', 'documents', 'automations', 'addOns', 'pinDoors'] as const;
 
 /**
  * Whether an add-on is installed the way an app is: it declares a block an
@@ -5203,6 +5206,8 @@ function addOnInstallIssues(m: AddOnManifest): { path: (string | number)[]; mess
   });
   out.push(...appReferenceIssues({ ...m, requiredSchema: m.requiredSchema ?? { tables: [] }, ledgers, codePages: (m.addOn.pages ?? []).map((page) => page.ref) }));
   if (m.pages !== undefined) out.push(...pageCalendarIssues(m.pages, tableIndex(tables)), ...pageBoardIssues(m.pages, tableIndex(tables)), ...pageConfigIssues(m.pages, tableIndex(tables)));
+
+  if (m.pinDoors !== undefined) out.push(...pinDoorIssues(m as never, tableIndex(tables), (table, column) => decidedByRules(byRef.get(table)?.columns.find((candidate) => candidate.ref === column)?.rules)));
 
   // The look-up is typed loosely in the contracts package: its tables and columns are checked here.
   if (m.addOn.lookUp !== undefined) {

@@ -232,6 +232,9 @@ export const ANSWERS_FLOOR = '0.4.15';
 /** The first Adminium that gives back a part of a payment after a move (`refundOn.amount`). */
 export const REFUND_PART_FLOOR = '0.4.16';
 
+/** The first Adminium that serves a PIN door. The release round sets the real version here, in this one edit. */
+export const PIN_DOORS_FLOOR = '0.4.17';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -1109,6 +1112,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
+  // An add-on's shared tablets, used with a PIN (PIN_DOORS_FLOOR).
+  'pinDoors',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1674,6 +1679,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
+  pinDoors: PIN_DOORS_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -2462,6 +2468,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
 function addOnRowWords(document: Doc, out: ManifestWord[]): void {
   const schema = isDoc(document['requiredSchema']) ? document['requiredSchema'] : {};
   if (document['kind'] === 'add-on') {
+    if (document['pinDoors'] !== undefined) out.push({ word: 'pinDoors', path: 'pinDoors' });
     if (document['maps'] !== undefined) out.push({ word: 'addOn.maps', path: 'maps' });
     list(schema['tables']).forEach((table, t) => {
       if (!isDoc(table)) return;
