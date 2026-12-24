@@ -48,6 +48,17 @@ describe('whose rows they are', () => {
     expect(await openFrame(owner.scope, owner.page, now(), phone.store)).toBeNull();
   });
 
+  it('is asked before writing too: rows a page of the first person hears for the second are not kept under either name', async () => {
+    const phone = named('ava');
+    const page = openKept({ owner, limits, now, ready, store: phone.store });
+    phone.say('ben');
+    await page.ask('stops', async () => [{ id: 1, of: 'ben' }]);
+    expect(await keepFrame(owner, {}, limits, 1e9, now(), phone.store)).toBe(false);
+    expect(page.kind()).toBe('none');
+    phone.say('ava');
+    expect(await page.read('stops')).toBeNull();
+  });
+
   it('is read from the cookie the server sets, and marked for the dashboard to look', async () => {
     const marks = new Map<string, string>();
     vi.stubGlobal('localStorage', { setItem: (key: string, value: string) => marks.set(key, value), removeItem: (key: string) => marks.delete(key) });

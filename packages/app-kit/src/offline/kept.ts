@@ -230,6 +230,9 @@ const isOwners = (one: KeptOwner, owner: KeptOwner): boolean => one.scope === ow
 /** Of the same page, at the install that was there before. */
 const isFormers = (one: KeptOwner, owner: KeptOwner): boolean => one.scope === owner.scope && one.page === owner.page && one.install !== owner.install;
 
+/** Somebody else is signed in here by now, or nobody: what was just heard may be theirs, and is not written under this name. */
+const isAnothers = (store: KeptStore, owner: KeptOwner): boolean => store.signedIn !== undefined && store.signedIn() !== owner.person;
+
 /** `held` without what is not the signed-in person's, as the server named them last. */
 function theirs<T extends { rows: KeptSet[]; frames: KeptFrame[] }>(held: T, store: KeptStore): T {
   if (store.signedIn === undefined) return held;
@@ -369,7 +372,7 @@ export function openKept(options: KeptOptions): Kept {
       const written = await store.change((held) => {
         const left = sound(held, now());
         // Signed out meanwhile: nothing more is written, and the page says so.
-        if (left.clock.epoch !== known) return { answer: false };
+        if (left.clock.epoch !== known || isAnothers(store, owner)) return { answer: false };
         // The server just answered, so this is the time it is.
         const clock = { ...left.clock, latest: now() };
         const others = left.rows.filter((one) => one.id !== idOf(name));
@@ -476,7 +479,7 @@ export async function keepFrame(owner: KeptOwner, data: unknown, limits: Pick<Ke
   try {
     const written = await store.change<false | 'kept' | 'narrowed'>((held) => {
       const { rows, frames, clock } = sound(held, at);
-      if (more.epoch !== undefined && clock.epoch !== more.epoch) return { answer: false };
+      if ((more.epoch !== undefined && clock.epoch !== more.epoch) || isAnothers(store, owner)) return { answer: false };
       const id = JSON.stringify([owner.scope, owner.page]);
       const before = frames.find((one) => one.id === id && isOwners(one, owner));
       const narrowed = before !== undefined && before.rights !== more.rights;
