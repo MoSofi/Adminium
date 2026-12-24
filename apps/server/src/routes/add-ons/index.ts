@@ -166,6 +166,7 @@ import { refuseOwnCode, refuseOwnCodeHook, refuseServerParts } from '../../trial
 import { getPrincipal } from '../../rbac/principal.js';
 import { APP_VERSION } from '../../version.js';
 import { isRetiredAddOn } from '../../add-ons/retired.js';
+import { pinnedAddress, pinTag } from '../../offline/files.js';
 import { speaksForSources } from '../../lead-sources/state.js';
 import { declaresShippingCarrier, isShippingCarrier } from '../../shipping/shop.js';
 import { registerSourceRoutes } from './sources.js';
@@ -526,11 +527,6 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     return [...open, ...(manifest.addOn.pages ?? []).map((page) => ({ path: page.client, url: `/api/v1/add-ons/${manifest.key}/pages/${page.ref}/bundle`, ref: page.ref })), ...panels];
   }
 
-  /** The pin a slot file's address carries: enough of its sha256 that a new version is a new address. */
-  function pinTagOf(sha256Hex: string): string {
-    return sha256Hex.slice(0, 16);
-  }
-
   /** One file of an installed package, re-hashed against the pin recorded when it was unpacked. */
   /**
    * An add-on held for the operator's check (installed before the check was
@@ -573,7 +569,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       // Any other address is asked again each time, as before: the bytes are
       // pinned to the installed version's hash, so a stale copy would fail
       // the pin rather than run.
-      .header('cache-control', askedPin !== undefined && askedPin === pinTagOf(sha256) ? 'private, max-age=31536000, immutable' : 'no-cache')
+      .header('cache-control', askedPin !== undefined && askedPin === pinTag(sha256) ? 'private, max-age=31536000, immutable' : 'no-cache')
       .send(bytes);
   }
 
@@ -883,7 +879,9 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
                 path,
               );
               // A slot file's address names its bytes, so it may be kept (`sendBundle`); a page's and a panel's are asked each time.
-              const at = ref === undefined && panel === undefined ? `${url}?v=${pinTagOf(sha256)}` : url;
+              // A page a phone may keep has its bytes named too: a browser that remembers what the phone's copy answered would run the old version under the same address.
+              const kept = ref !== undefined && (manifest.addOn.pages ?? []).some((page) => page.ref === ref && page.offline !== undefined);
+              const at = kept || (ref === undefined && panel === undefined) ? pinnedAddress(url, sha256) : url;
               return { path, url: at, integrity: sriFor(sha256), ...(ref === undefined ? {} : { ref }), ...(panel === undefined ? {} : { panel }) };
             } catch {
               return null;

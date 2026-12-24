@@ -168,9 +168,12 @@ describe.each(META_ENGINES.filter((engine) => engine.available).map((engine) => 
       '/index.html': hash(INDEX),
       '/assets/page-AAAAAAAA.js': hash('// assets/page-AAAAAAAA.js'),
       '/assets/en-US-EEEEEEEE.js': hash('// assets/en-US-EEEEEEEE.js'),
-      '/api/v1/add-ons/rounds/pages/rounds-mine/bundle': hash(PAGE_CODE),
+      [`/api/v1/add-ons/rounds/pages/rounds-mine/bundle?v=${hash(PAGE_CODE).slice(0, 16)}`]: hash(PAGE_CODE),
       '/api/v1/add-ons/rounds/pages/rounds-mine/files/fonts/a.woff2': hash(FONT),
     });
+    // The page is handed the very address the phone keeps: it names its bytes, so no browser runs an older version under it.
+    const told = (await t.get('/api/v1/add-ons', driver.cookie)).json().addOns as { key: string; bundles: { url: string }[] }[];
+    expect(told.find((one) => one.key === 'rounds')?.bundles.map((file) => file.url)).toContain(`/api/v1/add-ons/rounds/pages/rounds-mine/bundle?v=${hash(PAGE_CODE).slice(0, 16)}`);
     // What the shell's own address answers is what its hash says.
     expect(hash((await t.get('/index.html', driver.cookie)).body)).toBe(hash(INDEX));
   });

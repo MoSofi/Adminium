@@ -29,7 +29,7 @@ import type { AddOnStore } from '../../add-ons/store.js';
 import { bcp47 } from '../../i18n/bcp47.js';
 import { loadOverrideMap } from '../../i18n/server-i18n.js';
 import { installReachOf } from '../../installs/reach.js';
-import { filesOfBuild, filesOfSide, hashOfFile, offlineBuildOf, versionOf, type OfflineFile } from '../../offline/files.js';
+import { filesOfBuild, filesOfSide, hashOfFile, offlineBuildOf, pinnedAddress, versionOf, type OfflineFile } from '../../offline/files.js';
 import { mayKeep, offlinePagesOn, sessionLeft } from '../../offline/switch.js';
 import { addressKey } from '../../surfaces/settings.js';
 
@@ -112,7 +112,7 @@ export function offlineRoutes(deps: OfflineRoutesDeps): FastifyPluginAsyncZod {
               const at = `/api/v1/add-ons/${key}/pages/${page.ref}`;
               if (seen.has(at)) continue;
               seen.add(at);
-              files.push({ url: `${at}/bundle`, sha256: code });
+              files.push({ url: pinnedAddress(`${at}/bundle`, code), sha256: code });
               const folder = pageFolderOf(page.client);
               for (const [name, sha256] of Object.entries(pins)) {
                 if (name.startsWith(folder) && pageFileType(name) !== undefined) files.push({ url: `${at}/files/${name.slice(folder.length).split('/').map(encodeURIComponent).join('/')}`, sha256 });

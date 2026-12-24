@@ -135,3 +135,7 @@ export function versionOf(parts: { opens: readonly string[]; shell: string | nul
   const lines = [...parts.opens, parts.shell ?? '', ...parts.files.map((file) => `${file.url} ${file.sha256}`).sort()];
   return createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 32);
 }
+
+/** The pin a file's address can carry (`?v=`): enough of its sha256 that a new version is a new address. */
+export const pinTag = (sha256: string): string => sha256.slice(0, 16);
+export const pinnedAddress = (url: string, sha256: string): string => `${url}?v=${pinTag(sha256)}`;
