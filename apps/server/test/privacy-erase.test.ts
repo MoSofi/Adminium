@@ -657,6 +657,21 @@ for (const [dialect, reachable] of LEGS) {
       expect((await one('enquiries', 2))['email']).not.toBe('ben@other.example');
       // The mail the cancel queued is not taken back by the erasure that asked for it: the member is told.
       expect(await one('messages', 9)).toMatchObject({ status: 'queued', to_address: BEN, error: null });
+      // What is told after the rows, and may fail without failing the erasure, is sent again too when it loses a race.
+      const tries: Record<string, number> = {};
+      const losing = <T>(what: string, answer: T) => async (): Promise<T> => {
+        tries[what] = (tries[what] ?? 0) + 1;
+        if (tries[what] === 1) throw Object.assign(new Error('Deadlock found when trying to get lock'), { code: 'ER_LOCK_DEADLOCK', errno: 1213 });
+        return answer;
+      };
+      let ends = 0;
+      const late = losing('links made meanwhile', 1);
+      const told = await erasePerson(
+        { ...deps, memberships: undefined, calendars: { onErased: losing('calendars', { events: 2, accounts: 0 }) }, deskLinks: { onErased: losing('ticket links', 3) }, statusLinks: { end: async () => ((ends += 1) === 1 ? 0 : late()) } } as never,
+        BEN,
+      );
+      expect(tries).toEqual({ calendars: 2, 'ticket links': 2, 'links made meanwhile': 2 });
+      expect(told.counts).toMatchObject({ 'calendar-events': 2, 'desk-links': 3, 'status-links': 1 });
     });
   });
 }

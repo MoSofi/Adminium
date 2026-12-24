@@ -883,12 +883,11 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   if (looks > 0) counts['customer-activity'] = looks;
   // Written without an announcement, so the sync is told: what their rows put in staff calendars is written again, nameless.
   if (deps.calendars !== undefined) {
-    const told = await deps.calendars
-      .onErased({
-        address: whole ? address : '',
-        rows: rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key })))),
-      })
-      .catch(() => ({ events: 0, accounts: 0 }));
+    const gone = {
+      address: whole ? address : '',
+      rows: rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key })))),
+    };
+    const told = await again(() => deps.calendars!.onErased(gone)).catch(() => ({ events: 0, accounts: 0 }));
     if (told.events > 0) counts['calendar-events'] = told.events;
     if (told.accounts > 0) counts['calendar-accounts'] = told.accounts;
   }
@@ -900,12 +899,12 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
       const key = `${one.connectionId}\n${one.table}\n${one.key}`;
       return !seen.has(key) && seen.add(key) !== undefined;
     });
-    const stopped = await deps.deskLinks.onErased(written, now()).catch(() => 0);
+    const stopped = await again(() => deps.deskLinks!.onErased(written, now())).catch(() => 0);
     if (stopped > 0) counts['desk-links'] = stopped;
   }
   // A link made while this ran: a message on its way, or somebody at the desk.
   if (deps.statusLinks !== undefined) {
-    const late = await deps.statusLinks.end(everyRow).catch(() => 0);
+    const late = await again(() => deps.statusLinks!.end(everyRow)).catch(() => 0);
     if (late > 0) counts['status-links'] = (counts['status-links'] ?? 0) + late;
   }
   // An entry written about one of their rows while this ran.
