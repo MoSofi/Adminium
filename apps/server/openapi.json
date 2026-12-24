@@ -165957,6 +165957,9 @@
                                       },
                                       "waits": {
                                         "type": "boolean"
+                                      },
+                                      "byHand": {
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
@@ -168697,6 +168700,20 @@
                               "additionalProperties": false
                             }
                           },
+                          "amount": {
+                            "type": "object",
+                            "properties": {
+                              "column": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 255
+                              }
+                            },
+                            "required": [
+                              "column"
+                            ],
+                            "additionalProperties": false
+                          },
                           "switch": {
                             "type": "object",
                             "properties": {
@@ -169901,6 +169918,20 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "amount": {
+                            "type": "object",
+                            "properties": {
+                              "column": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 255
+                              }
+                            },
+                            "required": [
+                              "column"
+                            ],
+                            "additionalProperties": false
                           },
                           "switch": {
                             "type": "object",
@@ -171197,6 +171228,20 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "amount": {
+                            "type": "object",
+                            "properties": {
+                              "column": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 255
+                              }
+                            },
+                            "required": [
+                              "column"
+                            ],
+                            "additionalProperties": false
                           },
                           "switch": {
                             "type": "object",

@@ -164,8 +164,8 @@ export function createRefundMoveWatch(deps: RefundMoveDeps & { warn?: (fields: R
       });
     }
     for (const { id } of paid) {
-      // Never left to a job that runs already: it may have read the sum of an earlier move.
-      if (asks) await deps.enqueue?.({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: id, since: at, owed }, maxAttempts: 20 });
+      // A key of this move's own: a job that runs already may have read the sum of an earlier one.
+      if (asks) await deps.enqueue?.({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: id, since: at, owed }, dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${id}:${String(at)}`, maxAttempts: 20 });
       else await owedPart(deps, id, owed, (attempt, sum) => `${attempt.payableLabel} moved to ${move.to}: ${sum} ${attempt.takenCurrency ?? attempt.currency} of its online payment is owed back. Someone who may refund gives it back.`);
     }
     if (compareAmounts(left, '0') !== 1) return;
