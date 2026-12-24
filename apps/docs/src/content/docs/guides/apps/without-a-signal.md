@@ -43,6 +43,7 @@ Name only the tables the person needs without a signal, and only the hours their
 | Rows | The answers the page last got of the tables in `reads`, as this person may read them, at most `rows` of them. |
 | A frame | The person's name, their language and look, and what the page is called. Never their address, their roles, the menu or a key. |
 | Saves | What was saved without a signal, in the [offline queue](/guides/add-ons-with-tables/#saves-made-with-no-signal). |
+| Whose it is | The person's id, in a cookie (`adminium_kept_for`). The server sets it when a page may be kept, and takes it back at every sign-out. Without it nothing kept is shown. |
 
 Nothing else of the server's answers is kept, and no file of a row.
 

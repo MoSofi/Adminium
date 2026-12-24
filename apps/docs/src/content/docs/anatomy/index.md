@@ -659,7 +659,9 @@ Granularity is table-level for rows and column-level only for PII masking and
 secret hiding. There is no row-level filtering.
 
 Authentication is a signed, httpOnly `adminium_session` cookie carrying an
-opaque token whose SHA-256 hash is the only stored form. Passwords are argon2id
+opaque token whose SHA-256 hash is the only stored form. On a browser that keeps
+a page for use without a signal, a second cookie, `adminium_kept_for`, names whose
+it is; it opens nothing. Passwords are argon2id
 at OWASP parameters. TOTP secrets are encrypted; recovery codes are argon2id
 hashes. API keys are an alternative principal that acts with exactly one role's
 grants.
