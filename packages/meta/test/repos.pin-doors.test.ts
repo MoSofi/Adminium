@@ -144,7 +144,7 @@ for (const dialect of TEST_DIALECTS) {
       const calm = (await pins.offer(tablet('code-t1'), T0))!;
       const alike = (await pins.offer(tablet('code-t2'), T0))!;
       const other = (await pins.offer(tablet('code-t3', { installId: gone }), T0))!;
-      for (const [index, one] of [calm, alike, other].entries()) await pins.pair(`code-t${String(index + 1)}`, `tok-${String(index)}`, T0 + 1);
+      for (const index of [calm, alike, other].keys()) await pins.pair(`code-t${String(index + 1)}`, `tok-${String(index)}`, T0 + 1);
       await pins.beginAlike(alike.id, T0);
       await note(calm.id, 'old-held', { why: 'held', sealedPin: 'x' });
       await note(alike.id, 'old-held', { why: 'held', sealedPin: 'x' });
