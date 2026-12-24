@@ -56,7 +56,7 @@
  */
 import { compareAmounts, decimalToMinor } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { jobsRepo, payableProfilesRepo, paymentAttemptsRepo, refundsRepo, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundOn, type RefundRow } from '@adminium/meta';
+import { jobsRepo, payableProfilesRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundOn, type RefundRow } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import { sql } from 'kysely';
 import { z } from 'zod';
@@ -70,7 +70,7 @@ import type { JobRegistry } from '../jobs/registry.js';
 import { askAppRefund } from './app-refunds.js';
 import { byHandWords, tellPaymentManagers } from './notices.js';
 import { bankDecides, bankHasIt, isMarked, keepWait, markByHand, markOwed, REFUND_OWED, serviceSaid, smaller, waitedFor } from './owed.js';
-import { resolvePayable, rowKeyOf } from './payables.js';
+import { exactAmount, resolvePayable, rowKeyOf } from './payables.js';
 import { paidByHand, sumToGive } from './refund-amount.js';
 import { asAttemptWriter, AUTO_REFUND_MARK, givesBackByItself, refundsKnown, refundsSaid, requestRefund, tellGivenByItself, type RefundDeps, type StillToGive } from './refunds.js';
 import { AT_ONCE_MS, markAnew, owedOf, refundableOf, stands, type DueBack } from './still-owed.js';
@@ -154,7 +154,7 @@ export function createRefundMoveWatch(deps: RefundMoveDeps & { warn?: (fields: R
     const currency = first === undefined ? (payable?.currency ?? '') : (first.takenCurrency ?? first.currency);
     const amount = currency === '' ? null : sumToGive(event.after![move.column], profile.mapping!.amount.unit, currencyScale(currency));
     if (amount === null) return;
-    const owed: SumOwed = { amount, since: at };
+    const owed = await withEarlier(meta, paid, amount, at, currencyScale(currency));
     const { parts, left } = await sharesOf(meta, ref, owed, (one) => autoMark(one.id));
     // Kept with each payment first: whatever happens to the job or to a refund later, this sum is what was owed.
     for (const { id } of paid) {
@@ -205,9 +205,11 @@ export function createRefundMoveWatch(deps: RefundMoveDeps & { warn?: (fields: R
         const verdict = await judge(deps, event.connectionId, on, move, await moverOf(event, profile.ownerApp), event.after);
         if (verdict === 'none') return;
         const at = (deps.now ?? Date.now)();
-        if (on.amount !== undefined) return await part(event, { profile, ref, online, paid, column: on.amount.column, to, asks: verdict === 'refund', at });
+        // The column is gone from the table, or has another name now: that is not "nothing is due". All of it is marked, for a person to look at.
+        const lost = on.amount !== undefined && event.after[on.amount.column] === undefined;
+        if (on.amount !== undefined && !lost) return await part(event, { profile, ref, online, paid, column: on.amount.column, to, asks: verdict === 'refund', at });
         for (const attempt of paid) {
-          if (verdict === 'refund') {
+          if (verdict === 'refund' && !lost) {
             await deps.enqueue?.({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: attempt.id, since: at }, dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${attempt.id}`, maxAttempts: 20 });
           } else {
             const message = `${attempt.payableLabel} moved to ${to}: its online payment is owed a refund. Someone who may refund gives it back.`;
@@ -238,6 +240,19 @@ export async function refundHeld(deps: RefundDeps & { enqueue?: RefundMoveDeps['
 
 /** The mark an automatic refund row carries in its reference column until the provider's reference replaces it. */
 const autoMark = (attemptId: string): string => `${AUTO_REFUND_MARK}${attemptId}`;
+
+/**
+ * The app's formula leaves out what its own books say went back before the move. A refund that is not on them yet (on
+ * its way, or not written down) it cannot know of. So the sum kept is all that is to go back, with what the books say
+ * added again, and every refund that stood counts towards it: one that fails later is owed again.
+ */
+async function withEarlier(meta: MetaDb, paid: readonly PaymentAttempt[], amount: string, since: number, scale: number): Promise<SumOwed> {
+  const standing = (await Promise.all(paid.map((one) => refundsRepo(meta).forAttempt(one.id)))).flat().filter(stands);
+  // The app's own refund row is on its books from the start.
+  const onBooks = standing.filter((one) => one.appliedAt !== null || one.appRow !== null);
+  const all = sumAmounts([amount, ...onBooks.map((one) => one.amount)]);
+  return { amount: exactAmount(all, scale) ?? all, since, earlier: standing.map((one) => one.idempotencyKey) };
+}
 
 /** The sum kept with a payment that a move gives back a part of; null where everything goes back. */
 const keptOwed = (attempt: PaymentAttempt): SumOwed | null => (attempt.owedWaits.find((one) => one.kind === PAYMENTS_AUTO_REFUND_JOB)?.payload['owed'] as SumOwed | undefined) ?? null;
@@ -543,7 +558,7 @@ export async function membershipRefund(asked: RefundDeps, input: { attemptId: st
 }
 
 /** `while`: what its record read as it began to wait for a dispute. */
-const autoRefundPayload = z.object({ attemptId: z.string().min(1).max(64), while: z.string().max(200).optional(), since: z.number().int().optional(), person: z.literal(true).optional(), owed: z.object({ amount: z.string().min(1).max(32), since: z.number().int() }).strict().optional() }).strict();
+const autoRefundPayload = z.object({ attemptId: z.string().min(1).max(64), while: z.string().max(200).optional(), since: z.number().int().optional(), person: z.literal(true).optional(), owed: z.object({ amount: z.string().min(1).max(32), since: z.number().int(), earlier: z.array(z.string().min(1).max(200)).max(500).optional() }).strict().optional() }).strict();
 
 export function registerAutoRefundHandler(registry: JobRegistry, deps: RefundDeps): void {
   registry.registerJobHandler(PAYMENTS_AUTO_REFUND_JOB, autoRefundPayload, async (payload, ctx) => ({ outcome: await giveAutoRefund(deps, payload.attemptId, ctx.attempt >= ctx.maxAttempts, payload.while ?? null, payload) }), { internal: true });

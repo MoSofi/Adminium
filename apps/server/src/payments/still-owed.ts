@@ -93,6 +93,11 @@ export interface DueBack {
   key: string;
   /** Keys of refunds that are a part of it whenever they were made. */
   parts?: readonly string[];
+  /**
+   * For a sum the app worked out: the keys of every refund that stood at `since`, each a part of it. What was heard of
+   * later was on nobody's books then, whenever it was made.
+   */
+  earlier?: readonly string[] | undefined;
 }
 
 export interface StillOwed {
@@ -115,12 +120,13 @@ export async function owedOf(held: MetaDb, attempt: PaymentAttempt, due: DueBack
   const own = refunds.find((one) => one.idempotencyKey === due.key) ?? null;
   // Taken, and its amount not on record yet: nothing says less is left.
   const room = attempt.takenAmount === null ? null : asOf === null ? roomOf(attempt, refunds) : lessOf(attempt, attempt.takenAmount, sumAmounts([sumOf(refunds.filter(stands)), givenOtherwise(attempt, refunds, { until: asOf })]));
-  const { amount: whole, since } = due;
+  const { amount: whole, since, earlier } = due;
   if (whole === null) return { amount: room ?? '0', left: room ?? '0', own, unsure: false };
-  const gave = refunds.filter((row) => stands(row) && (row === own || row.source === 'dispute' || due.parts?.includes(row.idempotencyKey) === true || (since !== null && madeAt(row) >= since)));
+  const before = (row: RefundRow): boolean => (earlier === undefined ? row.source === 'dispute' || due.parts?.includes(row.idempotencyKey) === true : earlier.includes(row.idempotencyKey));
+  const gave = refunds.filter((row) => stands(row) && (row === own || before(row) || (since !== null && (earlier === undefined ? madeAt(row) : row.createdAt) >= since)));
   const left = lessOf(attempt, whole, sumAmounts([sumOf(gave), since === null ? '0' : givenOtherwise(attempt, refunds, { since, until: asOf, how: 'checked' })]));
   const amount = room === null ? left : smaller(left, room);
-  return { amount, left, own, unsure: since !== null && above(amount) && above(givenOtherwise(attempt, refunds, { since, until: asOf, how: 'service' })) };
+  return { amount, left, own, unsure: since !== null && above(amount) && above(givenOtherwise(attempt, refunds, { since: earlier === undefined ? since : null, until: asOf, how: 'service' })) };
 }
 
 /**

@@ -13,6 +13,16 @@ const withBook = (book: (book: Doc) => void) => said(classStudio({ book }));
 const withTable = (table: (table: Doc) => void) => said(classStudio({ table }));
 const column = (table: Doc, ref: string): Doc => table['columns'].find((one: Doc) => one['ref'] === ref);
 
+describe('a place paid online', () => {
+  it('gives back everything as it is filled again, so its table names no part', () => {
+    const made = classStudio({}) as Doc;
+    const table = (made['requiredSchema'] as { tables: Doc[] }).tables.find((one) => one['book'] !== undefined)!;
+    const [entry] = (made['payments'] as { payables: Doc[] }).payables;
+    Object.assign(entry!, { table: table['ref'], refundOn: { moves: [{ to: 'cancelled', by: ['customer'] }], amount: { column: 'nope' } } });
+    expect(said(made).join('\n')).toContain('a place that is filled again gives back everything');
+  });
+});
+
 describe('the booking rule', () => {
   it('is read from one release on, on the table and on the person’s own entry', () => {
     const doc = classStudio();

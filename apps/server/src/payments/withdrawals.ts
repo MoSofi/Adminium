@@ -174,7 +174,8 @@ async function markMore(deps: MarkDeps, profile: PayableProfile, ref: PayableRef
     const problem = { code: REFUND_OWED, message: owedMessage(attempt, why, amount), amount, ...saidReason(failed.reason), due: owed.since + REFUND_DUE_MS, ...(mark?.byHand === undefined ? {} : { byHand: mark.byHand }) };
     return mark === null ? markAnew(held, attempt, problem, at) : paymentAttemptsRepo(held).flagRecorded(attempt.id, problem, at, undefined, attempt.flaggedAt!);
   });
-  if (marked === true) await tellOwed(deps, failed.attemptId, { corrected: true });
+  // Marked for as much already: told all the same, where the last notice named less.
+  await tellOwed(deps, failed.attemptId, marked === true ? { corrected: true } : {});
   return marked === true ? added : '0';
 }
 

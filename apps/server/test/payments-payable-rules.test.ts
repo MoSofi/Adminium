@@ -36,6 +36,8 @@ const orders = {
     // A SQLite CHECK list: the column stays `text`, its enum named by `enumRef`.
     column('state', 'text', { enumRef: 'main.orders.state' }),
     column('paid_flag', 'boolean'),
+    column('to_return', 'decimal', { numericScale: 2, formula: { mul: ['total', 0.5] } }),
+    column('cents_back', 'integer', { formula: { mul: ['total', 50] } }),
     column('stage', 'text', { options: { values: [{ value: 'new' }, { value: 'done' }] } }),
   ],
 };
@@ -103,6 +105,14 @@ describe('marking a table payable', () => {
   it('needs the connection currency when told to use it', () => {
     expect(issues({ currency: { connection: true } }, { connectionCurrency: null })).toEqual(['NO_CURRENCY currency']);
     expect(issues({ currency: { connection: true } })).toEqual([]);
+  });
+
+  it('takes the part that goes back only from a formula, in the kind of number the amount is', () => {
+    const back = (column: string) => issues({ refundOn: { moves: [{ to: 'refunded', by: ['customer'] }], amount: { column } } });
+    expect(back('to_return')).toEqual([]);
+    expect(back('due')).toEqual(['NOT_A_MONEY_COLUMN refundOn.amount']);
+    expect(back('cents_back')).toEqual(['NOT_A_MONEY_COLUMN refundOn.amount']);
+    expect(back('nope')).toEqual(['NO_SUCH_COLUMN refundOn.amount']);
   });
 
   it('names a missing column beside its field', () => {

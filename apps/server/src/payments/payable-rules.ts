@@ -18,6 +18,8 @@
  *   - the status Adminium may set has a list of values (`valuesOf`: yes/no,
  *     an enum whatever its logical type, Adminium's own list), and never a key, a link, a column Adminium decides
  *     (a sequence, a formula, a stamp…), a personal or secret column;
+ *   - the part that goes back by itself after a move (`refundOn.amount`) is a
+ *     formula's, and the same kind of number as the amount;
  *   - the pay page shows only declared fields, none personal or secret;
  *   - no column belongs to a private table.
  *
@@ -231,6 +233,14 @@ export function payableIssues(input: PayableRulesInput): PayableIssue[] {
         if (mapping.status.refunded !== null && !values.includes(mapping.status.refunded)) add('STATUS_VALUE_UNKNOWN', 'status.refunded', status.name);
       }
     }
+  }
+
+  // ─── The part that goes back by itself ───────────────────────────────────
+  if (mapping.refundOn?.amount !== undefined) {
+    const sum = columnOf(table, mapping.refundOn.amount.column, 'refundOn.amount');
+    const price = table.columns.find((one) => one.name === mapping.amount.column);
+    // Worked out by Adminium, never typed, and the same kind of number as the price: cents beside euros give too much back.
+    if (sum !== null && (sum.formula === undefined || !NUMBER_TYPES.has(sum.logicalType) || (price !== undefined && WHOLE_TYPES.has(sum.logicalType) !== WHOLE_TYPES.has(price.logicalType)))) add('NOT_A_MONEY_COLUMN', 'refundOn.amount', sum.name);
   }
 
   // ─── What the pay page and staff lists show ──────────────────────────────

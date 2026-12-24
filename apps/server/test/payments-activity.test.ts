@@ -158,6 +158,11 @@ describe('payments activity', () => {
     await repo.noteDispute(id, 'closed', Date.now() + 1000, false, 'won');
     expect(await row()).toMatchObject({ flag: { code: 'refund-owed', owed: '30.00' }, check: null });
     expect(await count()).toBe(1);
+    // Some of it is on its way: what is left is what a person may still pay another way.
+    const { refund: on } = await refundsRepo(meta).create({ attemptId: id, paymentId: null, provider: 'payments-stripe', mode: 'live', paymentRef: 'pi_o', amount: '3.00', currency: 'EUR', reason: 'requested_by_customer', note: null, idempotencyKey: `on-its-way-${id}`, source: 'staff', requestedBy: null, state: 'pending' });
+    expect(await row()).toMatchObject({ flag: { code: 'refund-owed', owed: '27.00' } });
+    await refundsRepo(meta).move(on.id, 'failed');
+    expect(await row()).toMatchObject({ flag: { code: 'refund-owed', owed: '30.00' } });
   });
 
   it('flags a lost dispute as a refund of its own, dated by itself, and shows how the dispute ended', async () => {

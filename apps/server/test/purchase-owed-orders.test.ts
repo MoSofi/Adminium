@@ -6,6 +6,9 @@
  * stopped in between. By a fixed seed; the seed and the steps are named where one goes wrong. Three things hold in
  * each: never more is sent than is owed or was paid, nothing is owed at the end that nobody was told of, and the
  * payments together are never marked for more than is owed.
+ *
+ * A withdrawal says what is owed from then on. A cancelled one says what goes back in all: the app's formula leaves out
+ * what its own books say went back before, and what they do not say yet (a refund by hand on its way) counts all the same.
  */
 import { compareAmounts, subtractAmounts } from '@adminium/add-on-contracts';
 import { validateManifest } from '@adminium/manifest';
@@ -106,6 +109,9 @@ describe.each(LEGS)('money owed back of a purchase, in any order of events — %
     let byHand = false;
     const queued: { kind: string; payload: Record<string, unknown> }[] = [];
     let since: number | null = null;
+    /** Cancelled where the app's books say all of it went back before: nothing is due. */
+    let settled = false;
+    const counts = (row: RefundRow): boolean => stands(row) && (kind === 'cancelled' || row.source === 'dispute' || row.createdAt >= since!);
     const ticked: { id: string; amount: string; at: number }[] = [];
     const dispute = new Map<string, 'none' | 'open' | 'lost' | 'won' | 'over'>(ids.map((id) => [id, 'none']));
     const taken = new Map<string, string>();
@@ -121,7 +127,7 @@ describe.each(LEGS)('money owed back of a purchase, in any order of events — %
       const id = ids.find((one) => `pi_${one}` === paymentRef)!;
       if (since === null) return void wrong.push(`${amount} sent, and nothing is due`);
       if (compareAmounts(amount, await holds(id)) === 1) wrong.push(`${amount} sent, and only ${await holds(id)} is left`);
-      const given = (await rows()).filter((one) => stands(one) && one.state !== 'requested' && (one.source === 'dispute' || one.createdAt >= since!)).map((one) => one.amount);
+      const given = (await rows()).filter((one) => counts(one) && one.state !== 'requested').map((one) => one.amount);
       const all = sum([...given, ...ticked.filter((one) => one.at >= since!).map((one) => one.amount), amount]);
       if (compareAmounts(all, DUE) === 1) wrong.push(`${amount} sent: that makes ${all} of ${DUE}`);
       if (dispute.get(id) === 'open') wrong.push(`${amount} sent while the bank decides`);
@@ -188,17 +194,26 @@ describe.each(LEGS)('money owed back of a purchase, in any order of events — %
     let cut = false;
     /** The purchase moves, and a sum of its money goes back: queued, whether the server runs on or stops. */
     const cancel = async () => {
-      since = clock;
       await h.rows(`update purchases set status = 'withdrawn' where id = ${String(purchase)}`);
       const table = (await factsViewFor(h.meta, h.connectionId))!.table(purchasesId);
-      const row = { id: purchase, refund: DUE };
+      // Most refunds that are done are on the app's books by now, and its formula leaves those out.
+      const booked: string[] = [];
+      for (const one of (await rows()).filter((row) => row.state === 'succeeded')) {
+        const written = roll() < 0.8;
+        await h.meta.db.updateTable('adminium_refunds').set({ appliedAt: written ? clock : null } as never).where('id', '=', one.id).execute();
+        if (written) booked.push(one.amount);
+      }
+      const says = less(DUE, sum(booked));
+      settled = !some(says);
+      if (!settled) since = clock;
+      const row = { id: purchase, refund: says };
       await createRefundMoveWatch({ ...(deps as object), warn: (fields: unknown) => void wrong.push(`the watch failed: ${String((fields as { err: unknown }).err)}`) } as never).onRecordEvent({ connectionId: h.connectionId, table, action: 'update', before: { ...row, status: 'paid' }, after: { ...row, status: 'withdrawn' }, origin: 'public' } as never);
       stopped = roll() < 0.4;
-      return stopped ? `${DUE}, stopped` : DUE;
+      return `${says} of ${DUE}${stopped ? ', stopped' : ''}`;
     };
     const events: Record<string, () => Promise<string | null>> = {
       withdraw: async () => {
-        if (since !== null) return null;
+        if (since !== null || settled) return null;
         if (kind === 'cancelled') return cancel();
         since = clock;
         await h.rows(`insert into withdrawals (purchase_id, refund, kept, name, email) values (${String(purchase)}, ${DUE}, ${String(40 - Number(DUE))}, 'Mia', 'mia@example.com')`);
@@ -292,6 +307,12 @@ describe.each(LEGS)('money owed back of a purchase, in any order of events — %
       await refundEvent(deps, { provider: 'stripe', mode: 'live', refundRef: ref });
     };
     const draw = [...Object.keys(events), 'refund', 'on its way next', 'a refund fails', 'a refund fails', 'ticked off', 'ticked off', 'dispute'];
+    if (kind === 'cancelled' && roll() < 0.5) {
+      // Given back by hand first, and mostly still on its way as the purchase is cancelled.
+      answers.push(pick(['pending', 'pending', 'succeeded']));
+      steps.push('by hand first');
+      steps.push(`refund ${String(await events['refund']!())}`);
+    }
     const length = 6 + Math.floor(roll() * 9);
     for (let n = 0; n < length; n += 1) {
       const name = n === 1 && roll() < 0.7 ? 'withdraw' : pick(draw);
@@ -334,12 +355,15 @@ describe.each(LEGS)('money owed back of a purchase, in any order of events — %
     } else {
       const standing = (await rows()).filter(stands);
       const paid = ticked.filter((one) => one.at >= since!).map((one) => one.amount);
-      const all = sum([...standing.filter((one) => one.source === 'dispute' || one.createdAt >= since!).map((one) => one.amount), ...paid]);
+      const all = sum([...standing.filter(counts).map((one) => one.amount), ...paid]);
       const room = sum(await Promise.all(ids.map(holds)));
       const missing = least(less(DUE, all), room);
       if (compareAmounts(left, missing) !== 0) wrong.push(`${left} is marked owed, and ${missing} of ${DUE} is missing`);
+      /** The newest first. */
       const told = (await notificationsRepo(h.meta).listForUser(owner, { limit: 200 })).filter((one) => String(one.title).includes('refund is owed') && new RegExp(`Purchase ${String(purchase)}(\\D|$)`).test(String(one.body)));
-      for (const one of lefts.filter(some)) if (!told.some((note) => Number(/[\d.]+/.exec(String(note.body).split('€')[1] ?? '')?.[0] ?? 0) >= Number(one))) wrong.push(`${one} is owed, and nobody was told: ${told.map((note) => String(note.body)).join(' | ')}`);
+      const named = told.map((note) => Number(/[\d.]+/.exec(String(note.body).split('€')[1] ?? '')?.[0] ?? 0));
+      // With one payment the last word on it is what a person goes by; with two, any that named as much.
+      for (const one of lefts.filter(some)) if (!(ids.length === 1 ? named.slice(0, 1) : named).some((amount) => amount >= Number(one))) wrong.push(`${one} is owed, and nobody was told: ${told.map((note) => String(note.body)).join(' | ')}`);
     }
     return wrong.length === 0 ? [] : [`seed ${String(seed)} (${parts.join('+')}): ${wrong.join('; ')}\n    ${steps.join(' > ')}\n    ${(await rows()).map((one) => `${String(ids.indexOf(one.attemptId!))}: ${one.source} ${one.amount} ${one.state}`).join(', ')}; marks ${JSON.stringify(await Promise.all(ids.map(async (id) => (await charge(id)).problem)))}`];
   };

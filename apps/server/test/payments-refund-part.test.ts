@@ -12,8 +12,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Row } from '../src/crud/mask.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { createRefundMoveWatch, REFUND_OWED, registerAutoRefundHandler } from '../src/payments/refund-moves.js';
-import { requestRefund, settleRefund, type RefundDeps } from '../src/payments/refunds.js';
+import { disputeEvent, requestRefund, settleRefund, type RefundDeps } from '../src/payments/refunds.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
+import { disputeMoved, tellOwed } from '../src/payments/owed.js';
+import { owedLeft } from '../src/payments/still-owed.js';
 import { attemptFlag } from '../src/routes/payments/activity.js';
 import { installInvoicing, invoicingManifest, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
 
@@ -179,6 +181,15 @@ describe.each(CASES)('a move that gives back a part — %s, the %s model', (dial
     }
   });
 
+  it.skipIf(!available)('a column that is gone from the row is not nothing: the payment is marked for a person', async () => {
+    const { trip: key, ids } = await trip(['90.00'], '50.00');
+    const { to_return: _gone, ...after } = { ...(await h.rows(`select * from ${h.real('trips')} where id = ${String(key)}`))[0]!, status: 'cancelled' } as Row;
+    await createRefundMoveWatch(deps).onRecordEvent({ connectionId: h.connectionId, table: w.targetOf('trips').table, action: 'update', before: { ...after, status: 'booked' }, after, origin: 'public', request: null } as never);
+    await jobs();
+    expect(await refunds(ids[0]!)).toEqual([]);
+    expect((await byId(ids[0]!)).problem).toMatchObject({ code: 'REFUND_OWED' });
+  });
+
   it.skipIf(!available)('takes the newest payment first, then the one before it', async () => {
     const { trip: key, ids } = await trip(['100.00', '30.00'], '80.00');
     await cancel(key);
@@ -263,6 +274,61 @@ describe.each(CASES)('a move that gives back a part — %s, the %s model', (dial
     await settleRefund(deps, row!.id);
     await jobs();
     expect([(await byId(ids[0]!)).problem, (await byId(ids[1]!)).problem]).toEqual([expect.objectContaining({ amount: '20.00' }), expect.objectContaining({ amount: '30.00' })]);
+  });
+
+  it.skipIf(!available || model === 'rows').each(['pending', 'succeeded'] as const)('staff gave it back before the move, and it is not on the record yet (%s): it does not go back twice', async (status) => {
+    given = state(status);
+    const { trip: key, ids } = await trip(['200.00'], '160.00');
+    expect(await requestRefund(deps, { attemptId: ids[0]!, amount: '40.00', reason: 'requested_by_customer', note: null, key: `staff-before-${ids[0]!}`, requestedBy: manager })).toMatchObject({ ok: true });
+    // Done, and its write to the record is still to come.
+    await h.meta.db.updateTable('adminium_refunds').set({ createdAt: Date.now() - 60_000, appliedAt: null } as never).where('attemptId', '=', ids[0]!).execute();
+    given = state('succeeded');
+    const before = sent.length;
+    await cancel(key);
+    await jobs();
+    expect(sent).toHaveLength(before);
+    expect(await refunds(ids[0]!)).toEqual([`staff 40.00 ${status}`]);
+    expect((await byId(ids[0]!)).problem).toBeNull();
+    if (status === 'succeeded') return;
+    // It fails after all: now nothing went back, and it is owed.
+    const [row] = await refundsRepo(h.meta).forAttempt(ids[0]!);
+    later = (ref) => ({ ok: true, ref, paymentRef: row!.paymentRef, status: 'failed', amount: '40.00', currency: 'EUR', failureMessage: 'The card was closed.' }) as RefundState;
+    await settleRefund(deps, row!.id);
+    await jobs();
+    const [auto] = (await refundsRepo(h.meta).forAttempt(ids[0]!)).filter((one) => one.source === 'auto');
+    expect([auto?.amount ?? null, (await byId(ids[0]!)).problem?.amount ?? null]).toEqual([null, '40.00']);
+  });
+
+  it.skipIf(!available || model === 'rows')('told of less while some of it was on its way, and that fails: the managers read the whole sum again', async () => {
+    given = () => providerError('REFUND_REFUSED', 'Not now.');
+    const { trip: key, ids } = await trip(['200.00'], '185.00');
+    await cancel(key);
+    await jobs();
+    const notices = async () => (await told(key)).filter((one) => one.startsWith('A refund is owed'));
+    expect(await notices()).toEqual([expect.stringMatching(/€15(\.00)? /)]);
+    given = state('pending');
+    expect(await requestRefund(deps, { attemptId: ids[0]!, amount: '3.00', reason: 'requested_by_customer', note: null, key: `staff-three-${ids[0]!}`, requestedBy: manager })).toMatchObject({ ok: true });
+    given = state('succeeded');
+    expect(await owedLeft(h.meta, await byId(ids[0]!))).toMatch(/^12/);
+    // A dispute opens and is won: each time the managers hear what is left at that moment.
+    for (const [type, status] of [['created', 'open'], ['closed', 'won']] as const) {
+      await new Promise((done) => setTimeout(done, 5));
+      await disputeEvent(deps, await byId(ids[0]!), { type: `charge.dispute.${type}`, occurredAt: Date.now(), dispute: { status, amount: '10.00', currency: 'EUR' } } as never);
+      await disputeMoved({ meta: h.meta, notices: deps.notices, enqueue: deps.enqueue } as never, ids[0]!);
+    }
+    await jobs();
+    expect((await notices())[0]).toMatch(/€12(\.00)? /);
+    const before = (await notices()).length;
+    const three = (await refundsRepo(h.meta).forAttempt(ids[0]!)).find((one) => one.source === 'staff')!;
+    later = (ref) => ({ ok: true, ref, paymentRef: three.paymentRef, status: 'failed', amount: '3.00', currency: 'EUR', failureMessage: 'The card was closed.' }) as RefundState;
+    await new Promise((done) => setTimeout(done, 5));
+    await settleRefund(deps, three.id);
+    await jobs();
+    expect(await owedLeft(h.meta, await byId(ids[0]!))).toMatch(/^15/);
+    expect((await notices())[0]).toMatch(/€15(\.00)? /);
+    // Once.
+    await tellOwed(deps, ids[0]!);
+    expect(await notices()).toHaveLength(before + 1);
   });
 
   it.skipIf(!available)('moved back, and cancelled again: a second sum counts what went back since, and is a person\'s', async () => {

@@ -153,9 +153,13 @@ With `amount`, the move gives back a sum instead of everything:
 }
 ```
 
-`to_return` is a number column of the record with a formula (`rules.formula`), so nobody types it. It
+`to_return` is a number column of the record with a formula (`rules.formula`), so nobody types it,
+and the same kind of number as the price: both whole, or both decimal. It
 is read as the row stands after the move, once: a later change of it sends nothing. Write the formula
-so that it leaves out what was given back before the move. It needs Adminium 0.4.16.
+so that it leaves out what was given back before the move, as the record's own books say it: a refund
+that the service has not finished is not on them, and Adminium takes that one off by itself. With
+refund rows of the app's own, add up every row that did not fail. A table that books places (`book`)
+gives back everything, so it names no part. It needs Adminium 0.4.16.
 
 - Empty, `0` or less: nothing goes back, and nothing is owed.
 - Several online payments: the newest gives first, each up to what it still holds.
@@ -165,6 +169,7 @@ so that it leaves out what was given back before the move. It needs Adminium 0.4
 - A move that may not refund by itself marks the same sum as owed, and no more.
 - Each payment is refunded by itself once. If the record moves back and is cancelled again, what is
   still due then is marked for a person.
+- If the column is missing from the record, all of the payment is marked "Refund owed".
 
 To keep the late flag for a customer's cancel only, use `states.late` with a `where` on who
 cancelled, not `booking.cancel.flag`, which is set whoever writes.

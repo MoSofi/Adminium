@@ -50,7 +50,7 @@ import { z } from 'zod';
 import { audited } from '../../audit/coverage.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { refundableOf, refundRefusalOf } from '../../payments/refunds.js';
-import { onlyByHand } from '../../payments/still-owed.js';
+import { onlyByHand, owedLeft, REFUND_OWED } from '../../payments/still-owed.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
@@ -182,20 +182,20 @@ const PAGE = 50;
 /** Whether the mark a payment had was cleared by what was done since (`flagRecorded`), and no person checked it: nothing is left to say. */
 const markCleared = (attempt: PaymentAttempt): boolean => attempt.problem === null && attempt.flaggedAt !== null && attempt.check !== null && attempt.check.by === null && attempt.check.note === null;
 
-/** What a payment marked "Refund owed" says of it. */
-const owedView = (problem: NonNullable<PaymentAttempt['problem']>) => ({
-  ...(problem.amount === undefined || onlyByHand(problem) ? {} : { owed: problem.amount }),
+/** What a payment marked "Refund owed" says of it. `left`: what refunds made since, or on their way, leave of its sum. */
+const owedView = (problem: NonNullable<PaymentAttempt['problem']>, left: string | null | undefined) => ({
+  ...(problem.amount === undefined || onlyByHand(problem) || left === null ? {} : { owed: left ?? problem.amount }),
   ...(problem.byHand === undefined ? {} : { byHand: problem.byHand }),
   ...(problem.reason === undefined ? {} : { said: problem.reason }),
   ...(problem.due === undefined ? {} : { due: problem.due }),
   ...(problem.waits === undefined ? {} : { waits: problem.waits }),
 });
 
-/** The flag an attempt carries, if any; `now` decides how long a payment has waited for the bank. */
-export function attemptFlag(attempt: PaymentAttempt, now: number = Date.now()): RowView['flag'] {
+/** The flag an attempt carries, if any; `now` decides how long a payment has waited for the bank. `left`: what is still owed of a refund owed (`owedLeft`). */
+export function attemptFlag(attempt: PaymentAttempt, now: number = Date.now(), left?: string | null): RowView['flag'] {
   const problem = attempt.problem;
   // A refund owed is said beside the dispute that holds it back.
-  if (attempt.dispute?.state === 'open') return { code: 'disputed', reason: null, message: null, ...(problem?.code === 'REFUND_OWED' && attempt.check === null ? owedView(problem) : {}) };
+  if (attempt.dispute?.state === 'open') return { code: 'disputed', reason: null, message: null, ...(problem?.code === 'REFUND_OWED' && attempt.check === null ? owedView(problem, left) : {}) };
   if (problem?.code === 'MODE_MISMATCH') return { code: 'mode-mismatch', reason: problem.code, message: problem.message };
   if (attempt.flaggedAt !== null && attempt.state !== 'record_refused') {
     if (markCleared(attempt)) return null;
@@ -203,7 +203,7 @@ export function attemptFlag(attempt: PaymentAttempt, now: number = Date.now()): 
     // Written down, but the record would not move to its paid state: a person moves it, or refunds.
     if (problem?.code === 'STATUS_REFUSED') return { code: 'status-refused', reason: problem.code, message: problem.message };
     // Its record was cancelled by someone who may not refund (or with the app's switch off): a person gives it back.
-    if (problem?.code === 'REFUND_OWED') return { code: 'refund-owed', reason: problem.code, message: problem.message, ...owedView(problem) };
+    if (problem?.code === 'REFUND_OWED') return { code: 'refund-owed', reason: problem.code, message: problem.message, ...owedView(problem, left) };
     return { code: 'record-changed', reason: problem?.code ?? null, message: problem?.message ?? null };
   }
   if (attempt.state === 'processing' && now - attempt.createdAt > WAITING_LONG_MS) return { code: 'waiting-long', reason: null, message: null };
@@ -223,9 +223,9 @@ function checkView(check: PaymentAttempt['check'], names: Names): RowView['check
 /** The states in which an attempt took money. */
 const TOOK_MONEY: ReadonlySet<AttemptState> = new Set(['succeeded', 'recording', 'recorded', 'record_refused']);
 
-function attemptRow(attempt: PaymentAttempt, names: Names, now: number): RowView {
+function attemptRow(attempt: PaymentAttempt, names: Names, now: number, left: string | null | undefined): RowView {
   const paidWith = attempt.paidWith as { label?: string; method?: string } | null;
-  const flag = attemptFlag(attempt, now);
+  const flag = attemptFlag(attempt, now, left);
   // A dispute is looked at for itself: a look at anything else is none at it.
   const check = flag?.code === 'disputed' ? checkView(attempt.disputeCheck, names) : flag === null && markCleared(attempt) ? null : checkView(attempt.check, names);
   return {
@@ -393,7 +393,9 @@ export function paymentActivityRoutes(deps: PaymentActivityDeps): FastifyPluginA
       const refundRows = wantRefunds ? await refunds.list({ ...scope, ...(before === undefined ? {} : { before }), ...(open ? { needingLook: true } : {}), limit: batch }) : [];
       const from = await attemptsOf(refundRows);
       const names = await namesOf([...attemptRows.map((one) => one.check?.by ?? null), ...refundRows.map((one) => one.check?.by ?? null)]);
-      const merged = [...new Map([...attemptRows.map((one) => attemptRow(one, names, now)), ...refundRows.map((one) => refundRow(one, one.attemptId === null ? null : (from.get(one.attemptId) ?? null), names))].map((row) => [row.id, row])).values()]
+      const left = new Map<string, string | null>();
+      for (const one of attemptRows) if (one.problem?.code === REFUND_OWED && one.check === null) left.set(one.id, await owedLeft(deps.meta, one));
+      const merged = [...new Map([...attemptRows.map((one) => attemptRow(one, names, now, left.get(one.id))), ...refundRows.map((one) => refundRow(one, one.attemptId === null ? null : (from.get(one.attemptId) ?? null), names))].map((row) => [row.id, row])).values()]
         .filter((row) => cursor === null || row.at < cursor.at || (row.at === cursor.at && row.id < cursor.id))
         .sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1))
         .slice(0, batch);

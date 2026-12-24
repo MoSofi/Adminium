@@ -77,8 +77,8 @@ export async function paymentManagers(meta: MetaDb, audience: 'all' | 'owners' |
 export const NOTICE_CLAIM_DAYS = 90;
 export const NOTICE_CLAIM_PREFIX = 'notice:';
 
-/** `amount`, `state`: what was told of a payment marked "Refund owed" (`OwedMark`). */
-const claimSchema = z.object({ at: z.number(), amount: z.string().optional(), state: z.string().optional() }).strict();
+/** `amount`, `state`, `left`: what was told of a payment marked "Refund owed" (`OwedMark`). */
+const claimSchema = z.object({ at: z.number(), amount: z.string().optional(), state: z.string().optional(), left: z.string().optional() }).strict();
 
 export interface NoticeDeps {
   meta: MetaDb;
@@ -187,21 +187,24 @@ export interface OwedMark {
   at: number;
   amount?: string | undefined;
   state?: string | undefined;
+  /** The sum the notice names: what was left of it then. */
+  left?: string | undefined;
 }
 
 /** Whether a mark was told of, as it is now. What was told before sums and states were kept counts as told. */
 const toldOf = (told: z.infer<typeof claimSchema> | null, mark: OwedMark): boolean =>
   told !== null && told.at >= mark.at && (told.amount === undefined || mark.amount === undefined || told.amount === mark.amount) && (told.state ?? '') === (mark.state ?? '');
 
-/** Whether the payment managers were told of a mark as it is now. */
-export async function owedTold(meta: MetaDb, mark: OwedMark): Promise<boolean> {
-  return toldOf(await paymentSettingsRepo(meta).get(`${NOTICE_CLAIM_PREFIX}${owedAbout(mark.attemptId)}`, claimSchema), mark);
+/** Whether the payment managers were told of a mark as it is now, and the sum the last notice of the payment named. */
+export async function owedTold(meta: MetaDb, mark: OwedMark): Promise<{ told: boolean; left: string | null }> {
+  const last = await paymentSettingsRepo(meta).get(`${NOTICE_CLAIM_PREFIX}${owedAbout(mark.attemptId)}`, claimSchema);
+  return { told: toldOf(last, mark), left: last?.left ?? null };
 }
 
 /** Takes the payment's name for a mark. False where it was told of as it is now. */
 async function firstOfMark(docs: ReturnType<typeof paymentSettingsRepo>, mark: OwedMark, at: number): Promise<boolean> {
   const name = `${NOTICE_CLAIM_PREFIX}${owedAbout(mark.attemptId)}`;
-  const say = { at, ...(mark.amount === undefined ? {} : { amount: mark.amount }), ...(mark.state === undefined || mark.state === '' ? {} : { state: mark.state }) };
+  const say = { at, ...(mark.amount === undefined ? {} : { amount: mark.amount }), ...(mark.state === undefined || mark.state === '' ? {} : { state: mark.state }), ...(mark.left === undefined ? {} : { left: mark.left }) };
   if (await docs.claim(name, claimSchema, say, at)) return true;
   if (toldOf(await docs.get(name, claimSchema), mark)) return false;
   await docs.set(name, claimSchema, say, at);

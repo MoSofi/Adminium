@@ -179,6 +179,7 @@ describe("a catalog app's payables", () => {
       expect(giving({ rules: { formula: { mul: ['total', 0.5] } } })).toBe('');
       expect(giving(null)).toContain('"orders" has no column "to_return"');
       expect(giving({})).toContain('give it a formula');
+      expect(giving({ type: 'int', scale: undefined, rules: { formula: { mul: ['total', 50] } } })).toContain('are the same kind of number');
       expect(giving({ type: 'text', scale: undefined, default: undefined, maxLength: 20 })).toContain('"orders.to_return" is not an amount');
     });
 

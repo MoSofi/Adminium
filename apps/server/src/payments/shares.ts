@@ -43,6 +43,8 @@ export interface SumOwed {
   /** Decimal text in the currency's own places. */
   amount: string;
   since: number;
+  /** The keys of the refunds that stood then, all of them a part of the sum (`DueBack.earlier`). */
+  earlier?: readonly string[] | undefined;
 }
 
 /**
@@ -62,7 +64,7 @@ export async function sharesOf(meta: MetaDb, ref: PayableRef, owed: SumOwed, key
   /** What each payment gave of it since, and has left. */
   const each = await Promise.all(
     attempts.map(async (attempt) => {
-      const { left, unsure } = await owedOf(meta, attempt, { amount: whole, since: owed.since, key: '' });
+      const { left, unsure } = await owedOf(meta, attempt, { amount: whole, since: owed.since, key: '', earlier: owed.earlier });
       const { amount: room, own } = await owedOf(meta, attempt, { amount: null, since: null, key: keyOf(attempt) });
       return { attempt, given: less(whole, left), room, own, unsure };
     }),

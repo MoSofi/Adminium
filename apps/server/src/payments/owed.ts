@@ -158,7 +158,7 @@ export type OwedWording = (locale: string, attempt: PaymentAttempt, amount: stri
  * waits for it with the job that asks afterwards.
  */
 export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): Promise<'marked' | 'waits' | 'nothing'> {
-  const marked = await asAttemptWriter(deps.meta, attemptId, async (held, attempt): Promise<'marked' | 'waits' | 'raised' | null> => {
+  const marked = await asAttemptWriter(deps.meta, attemptId, async (held, attempt): Promise<'marked' | 'waits' | 'raised' | 'same' | null> => {
     const holds = refundableOf(attempt);
     const { job, after, again } = owes;
     if (holds === '0' || owes.marked(attempt)) return null;
@@ -174,7 +174,7 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
     if (open !== null && open.waits !== true) {
       const now = compareAmounts(amount, (await owedLeft(held, attempt)) ?? '0');
       // For less only where the mark is for this alone.
-      if (now === 0 || (now === -1 && !standsAlone(open))) return null;
+      if (now === 0 || (now === -1 && !standsAlone(open))) return 'same';
       // A mark's sum is counted from the day it was set: what was given back since is a part of it.
       const since = (await refundsRepo(held).forAttempt(attempt.id)).filter((one) => stands(one) && one.createdAt >= attempt.flaggedAt!).map((one) => one.amount);
       const raised = { ...open, message: owes.message(attempt, amount), amount: written(attempt, sumAmounts([amount, ...since])), ...saidReason(await owes.reason(held, attempt)) };
@@ -209,7 +209,7 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
   });
   if (marked === null) return 'nothing';
   await tellOwed(deps, attemptId, { ...(marked === 'raised' ? { corrected: true } : {}), words: owes.words });
-  return marked === 'raised' ? 'marked' : marked;
+  return marked === 'raised' ? 'marked' : marked === 'same' ? 'nothing' : marked;
 }
 
 /**
@@ -255,8 +255,9 @@ function owedNow(attempt: PaymentAttempt): (OwedMark & { since: number }) | null
 
 /**
  * The payment managers are told of a marked payment as it is now, once: the
- * sum, and what to do. Told again where the sum is another, or where a dispute
- * was opened on it or decided since. `words`: for one with words of its own
+ * sum, and what to do. Told again where the sum is another, where a dispute was
+ * opened on it or decided since, or where more is left of it than the last
+ * notice said: a refund that was on its way then has failed. `words`: for one with words of its own
  * where no dispute is open. `corrected`: its sum has just been put right.
  */
 export async function tellOwed(deps: MarkDeps, attemptId: string, how: { words?: OwedWording | undefined; corrected?: boolean } = {}): Promise<number> {
@@ -269,20 +270,21 @@ export async function tellOwed(deps: MarkDeps, attemptId: string, how: { words?:
   const at = (deps.now ?? Date.now)();
   // Just decided, and what the bank gave back is about to be written down: what is left is told then.
   if (attempt.dispute?.state === 'closed' && (await bankDecides(deps.meta, attempt, at))) return 0;
-  if (how.corrected !== true && at - now.since > TELL_WITHIN_MS) return 0;
-  const mark: OwedMark = { ...now, at: how.corrected === true ? at : now.at };
-  if (await owedTold(deps.meta, mark)) return 0;
   const online = await owedLeft(deps.meta, attempt);
   const { byHand } = attempt.problem ?? {};
   // Money that was not paid online is nothing the bank decides on.
   const open = attempt.dispute?.state === 'open' && online !== null;
   const left = open || byHand === undefined ? online : sumAmounts([online ?? '0', byHand]);
   if (left === null) return 0;
+  const last = await owedTold(deps.meta, now);
+  const anew = how.corrected === true || (last.told && last.left !== null && compareAmounts(left, last.left) === 1);
+  if (!anew && (last.told || at - now.since > TELL_WITHIN_MS)) return 0;
+  const mark: OwedMark = { ...now, at: anew ? at : now.at, left };
   const reason = attempt.problem?.reason ?? null;
   return tellPaymentManagers(deps.notices ?? { meta: deps.meta, ...(deps.now === undefined ? {} : { now: deps.now }) }, {
     kind: 'payments.needs-look',
     about: `${owedAbout(attempt.id)}:${String(mark.at)}:${mark.amount ?? ''}:${mark.state ?? ''}${byHand === undefined ? '' : `:${byHand}`}`,
-    mark: { attemptId: mark.attemptId, at: mark.at, amount: mark.amount, state: mark.state },
+    mark: { attemptId: mark.attemptId, at: mark.at, amount: mark.amount, state: mark.state, left },
     urgent: attempt.mode === 'live',
     actionUrl: '/studio/payments?tab=activity',
     words: (locale) => (open ? owedDisputedWords(attempt, left, locale, attempt.problem?.waits === true) : online === null && attempt.mode === 'live' ? byHandWords(attempt.payableLabel, left, attempt.takenCurrency ?? attempt.currency, locale) : (how.words ?? plainWords)(locale, attempt, left, reason)),
