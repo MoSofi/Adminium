@@ -540,6 +540,7 @@ or Adminium on its behalf, said no. Nothing was saved. `details.reason` says why
 | `out-of-stock`, `expired`, `needs-batch` | the add-on, on a ledger of stock | `ledger`, `posting`, `line`?, `path`?, `left`?, `item`? |
 | `not-valid`, `inactive`, `void`, `empty`, `used-up`, `over-limit`, `needs-customer`, `refund-over`, `not-allowed` | the add-on, on a ledger of value | the same |
 | `out-of-stock`, `over-limit` | the ledger's own cap or limit, when the add-on let the save through | `phase: "reverse"` when it was a give-back that would go below zero |
+| `too-many-tries` | Adminium, before the add-on is asked: too many wrong proofs of who somebody is, for that person or by that user | `ledger`, `posting`, `retryAfterSeconds` |
 | `mapped-changed` | a column the open round read was changed | `posting`, `column` |
 | `receipt-open` | a row with an open round was deleted, or a rule rows hold under was changed or removed | `posting`, `rows`? |
 | `one-at-a-time` | a bulk edit, an undo, a form's child rows, a batch or an effect would have posted | `posting`?, `effect`? |

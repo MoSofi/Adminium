@@ -232,6 +232,9 @@ export const ANSWERS_FLOOR = '0.4.15';
 /** The first Adminium that gives back a part of a payment after a move (`refundOn.amount`). */
 export const REFUND_PART_FLOOR = '0.4.16';
 
+/** The first Adminium that counts wrong proofs of who somebody is, and that lets a person's letters go elsewhere than their sign-in. The release round sets the real version here, in this one edit. */
+export const PEOPLE_DATA_FLOOR = '0.4.17';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -1082,6 +1085,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.sample',
   // What a ledger's action tells of its row, and the posting that hears it (ANSWERS_FLOOR).
   'ledger.tells',
+  // An action that says which input proves who somebody is (PEOPLE_DATA_FLOOR).
+  'ledger.proof',
   'posting.hears',
   // The enrol door's way in by a membership whose plan opens the course (LEARNING_042_FLOOR).
   'publicAccess.enrol.membership',
@@ -1658,6 +1663,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'rollup.within': LEARNING_041_FLOOR,
   'ledger.sample': LEARNING_042_FLOOR,
   'ledger.tells': ANSWERS_FLOOR,
+  'ledger.proof': PEOPLE_DATA_FLOOR,
   'posting.hears': ANSWERS_FLOOR,
   'publicAccess.enrol.membership': LEARNING_042_FLOOR,
   'outbox.settingInPart': LEARNING_043_FLOOR,
@@ -1783,6 +1789,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(action) && action['decides'] !== undefined) out.push({ word: 'ledger.decides', path: `addOn.ledgers.${String(l)}.actions.${name}.decides` });
         // An action an app's sample rows may post into (LEARNING_042_FLOOR).
         if (isDoc(action) && action['sample'] !== undefined) out.push({ word: 'ledger.sample', path: `addOn.ledgers.${String(l)}.actions.${name}.sample` });
+        if (isDoc(action) && action['proof'] !== undefined) out.push({ word: 'ledger.proof', path: `addOn.ledgers.${String(l)}.actions.${name}.proof` });
         if (isDoc(action) && action['tells'] !== undefined) out.push({ word: 'ledger.tells', path: `addOn.ledgers.${String(l)}.actions.${name}.tells` });
       }
     });

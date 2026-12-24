@@ -66,7 +66,8 @@ export default {
     "too-large": "Dette er mere, end der kan gemmes på én gang.",
     "hooked": "Projektkode ændrer en tabel, som tilføjelsen fører, så intet kan registreres der under en lagring.",
     "guarded": "En tabel, som tilføjelsen fører, har sin egen lås, så intet kan registreres der under en lagring.",
-    "card-pays-card": "Dette kan ikke betales på denne måde."
+    "card-pays-card": "Dette kan ikke betales på denne måde.",
+    "too-many-tries": "Det var forkert for mange gange. Vent lidt, og prøv så igen."
   },
   "ADJUST_REFUSED": "Dette kunne ikke anvendes på prisen.",
   "ADJUST_REASON": {

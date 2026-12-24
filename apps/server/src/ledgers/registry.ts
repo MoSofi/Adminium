@@ -29,6 +29,7 @@ import { deciderGate, type DeciderGate, type InstalledDecider } from '../add-ons
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { DeclaredPosting } from '../crud/ledger-points.js';
+import { createProofTries, type ProofTries } from './proof-tries.js';
 import { storedAdjustIssue, storedPostingIssue } from './rules.js';
 
 export type { LedgerAction };
@@ -159,6 +160,8 @@ export interface LedgerRuntime {
   ledgerOf?(view: SnapshotView, addOnKey: string, ledgerId: string): ResolvedLedger | null;
   /** Whose rule a posting is: the app whose manifest stored it (`app` when it cannot be told which), or null for one the owner drew. */
   ownerOf?(view: SnapshotView, table: ResolvedTable, posting: DeclaredPosting): string | null;
+  /** The wrong proofs counted, for each person asked about and each user (`proof-tries.ts`). */
+  proofs?: ProofTries;
   /** Records a refusal an operator can act on (a plan that failed, a table that cannot be written): one audit row, after the save is gone. */
   refused?(event: LedgerRefusal): Promise<void>;
 }
@@ -193,6 +196,7 @@ export interface LedgerRuntimeDeps {
   /** Reads what is installed again when it moved (the kept instance's `fresh`). */
   refresh?: (() => Promise<unknown>) | undefined;
   refused?: ((event: LedgerRefusal) => Promise<void>) | undefined;
+  now?: (() => number) | undefined;
 }
 
 /**
@@ -545,6 +549,7 @@ export function createLedgerRuntime(deps: LedgerRuntimeDeps): LedgerRuntime {
       if (typeof ledger === 'string' || action === undefined || decider === null || decider.version !== addOn.version) return null;
       return { ledger, action, decider };
     },
+    proofs: createProofTries(deps.now),
     ...(deps.refused === undefined ? {} : { refused: deps.refused }),
   };
 }

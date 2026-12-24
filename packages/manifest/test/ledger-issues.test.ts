@@ -38,7 +38,7 @@ const read = (as: string, tableRef: string, from: unknown, column = 'id') => ({ 
 describe('the fixture', () => {
   it('declares a ledger that stays inside its own tables', () => {
     expect(issuesOf(kit())).toEqual([]);
-    expect(LEDGER_ISSUE_CODES).toHaveLength(9);
+    expect(LEDGER_ISSUE_CODES).toHaveLength(10);
   });
 });
 
@@ -238,5 +238,21 @@ describe('LEDGER_DECIDES_TYPE — an amount decided that is no number', () => {
     expect(decides({ input: 'quantity', min: '0', max: { read: 'accounts', column: 'name' } })).toContain('"accounts.name" is not a number to take a ceiling from');
     expect(decides({ input: 'quantity', min: '0', max: { read: 'accounts', column: 'balance' } })).toBe('');
     expect(decides({ input: 'quantity', min: '0', max: { input: 'due' } })).toBe('');
+  });
+});
+
+describe('LEDGER_PROOF — a proof that is not typed, or is about nobody', () => {
+  const inputs = { ...USE.inputs, who: 'text?', digits: 'text' };
+  const proof = (said: Doc) => coded(kit({ use: { inputs, proof: said } }), 'LEDGER_PROOF');
+
+  it('a text, beside a link or a text that says who', () => {
+    expect(proof({ input: 'digits', of: ['account', 'who'] })).toBe('');
+  });
+  it('anything else is refused where it is said', () => {
+    expect(proof({ input: 'account', of: ['who'] })).toContain('proof.input: "account" is link: a proof is typed, so it is a text');
+    expect(proof({ input: 'nope', of: ['who'] })).toContain('takes no input "nope"');
+    expect(proof({ input: 'digits', of: ['digits'] })).toContain('proof.of.0: "digits" is the proof itself');
+    expect(proof({ input: 'digits', of: ['who', 'who'] })).toContain('proof.of.1: "who" is named twice');
+    expect(proof({ input: 'digits', of: ['nobody'] })).toContain('takes no input "nobody"');
   });
 });

@@ -103,6 +103,15 @@ const decidesSchema = z
   })
   .strict();
 
+/**
+ * An input somebody types to prove who a person is (their address, the last
+ * digits of their mobile), and the inputs that say who is asked about. What
+ * is typed is counted before anything of the person is read, and a wrong one
+ * stays counted: after a few, for that person or by that user, nothing more
+ * is tried for a while.
+ */
+const proofSchema = z.object({ input: inputName, of: z.array(inputName).min(1).max(3) }).strict();
+
 export const ledgerActionSchema = z
   .object({
     inputs: z.record(inputName, z.enum(LEDGER_INPUT_TYPES)),
@@ -111,6 +120,7 @@ export const ledgerActionSchema = z
     /** What a lock is named by: a column of a read's rows, standing for a row of `table`. */
     locks: z.array(z.object({ read: readName, column: refSchema, table: refSchema }).strict()).min(1).max(4),
     decides: z.array(decidesSchema).min(1).max(4).optional(),
+    proof: proofSchema.optional(),
     /** A reserve writes rows that expire: a posting into this action says until when. */
     holds: z.literal(true).optional(),
     /** While the add-on cannot answer: a yes/no column of a read that lets the save through unplanned. */
@@ -646,6 +656,7 @@ export const LEDGER_ISSUE_CODES = [
   'LEDGER_DECIDES_TYPE',
   'LEDGER_SAMPLE',
   'LEDGER_TELLS',
+  'LEDGER_PROOF',
 ] as const;
 export type LedgerIssueCode = (typeof LEDGER_ISSUE_CODES)[number];
 
@@ -845,6 +856,21 @@ export function ledgerIssues(m: { tables: readonly LedgerScopeTable[]; ledgers: 
         for (const issue of tellsIssues(action.tells, { action: name, tables: tables as unknown as Parameters<typeof tellsIssues>[1]['tables'], written, inserts: (ref) => ledger.writes[ref]?.insert !== undefined })) {
           out.push({ code: 'LEDGER_TELLS', path: here('tells', ...issue.path), message: issue.message });
         }
+      }
+
+      // What proves who a person is: typed text, beside at least one input that says who.
+      if (action.proof !== undefined) {
+        const { input, of } = action.proof;
+        const kind = action.inputs[input];
+        if (kind !== 'text' && kind !== 'text?') out.push({ code: 'LEDGER_PROOF', path: here('proof', 'input'), message: kind === undefined ? `the action "${name}" takes no input "${input}"` : `"${input}" is ${kind}: a proof is typed, so it is a text` });
+        of.forEach((who, i) => {
+          const type = action.inputs[who];
+          const at = here('proof', 'of', i);
+          if (type === undefined) out.push({ code: 'LEDGER_PROOF', path: at, message: `the action "${name}" takes no input "${who}"` });
+          else if (who === input) out.push({ code: 'LEDGER_PROOF', path: at, message: `"${who}" is the proof itself: name the input that says who the person is` });
+          else if (!['link', 'link?', 'text', 'text?'].includes(type)) out.push({ code: 'LEDGER_PROOF', path: at, message: `"${who}" is ${type}: a person is named by a link or a text` });
+          else if (of.indexOf(who) !== i) out.push({ code: 'LEDGER_PROOF', path: at, message: `"${who}" is named twice` });
+        });
       }
 
       // Rule 7: an amount Adminium decides is a number, between zero and a number it reads.

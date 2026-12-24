@@ -56,7 +56,8 @@
     "too-large": "C’est plus que ce qui peut être enregistré en une fois.",
     "hooked": "Du code du projet modifie une table tenue par le module ; rien ne peut y être inscrit pendant un enregistrement.",
     "guarded": "Une table tenue par le module a son propre verrou ; rien ne peut y être inscrit pendant un enregistrement.",
-    "card-pays-card": "Ceci ne peut pas être payé de cette façon."
+    "card-pays-card": "Ceci ne peut pas être payé de cette façon.",
+    "too-many-tries": "Trop d’essais erronés. Patientez un peu, puis réessayez."
   },
   "ADJUST_REFUSED": "Cela n’a pas pu être appliqué au prix.",
   "ADJUST_REASON": {

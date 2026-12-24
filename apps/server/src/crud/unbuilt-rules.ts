@@ -822,6 +822,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'ledger.sample',
   // An add-on's row answers the posting that made it: written back onto the app's row, by a job (answers/).
   'ledger.tells',
+  // Wrong proofs of who somebody is are counted (ledgers/proof-tries).
+  'ledger.proof',
   'posting.hears',
   // The enrol door's way in by a membership whose plan opens the course (routes/public/index.ts, the enrol door).
   'publicAccess.enrol.membership',
