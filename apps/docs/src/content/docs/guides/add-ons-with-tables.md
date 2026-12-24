@@ -310,7 +310,8 @@ text (`now`, `today`, `zone`). It answers the rows to insert or update, any refu
   says which check.
 - **This is hardening, not a sandbox.** It stops mistakes, not an attacker. So the file runs only
   when its package is one this server can vouch for: bundled with this release or an earlier one
-  (from add-ons 1.0.48 on, known by their exact bytes), or downloaded from the catalogue. Any other
+  (from add-ons 1.0.48 on, known by their exact bytes), downloaded from the catalogue, or put in
+  the host's own add-on folder (`ADMINIUM_OPERATOR_ADD_ONS`). Any other
   package uploaded by hand installs, and every save that would ask its code is refused
   `add-on-unavailable` until that version is released. On a developer's own server,
   `ADMINIUM_ADD_ON_DEV_TRUST` names the add-ons whose code runs as it is.
