@@ -108,6 +108,7 @@ export async function pair(code: string, language: string): Promise<{ token: str
 
 export const names = (device: string, kept: number, language: string): Promise<PinNames> => ask('names', { device, kept, language });
 export const open = (device: string, person: string, pin: string): Promise<PinOpened> => ask('open', { device, person, pin });
-export const act = (device: string, press: { ticket: string; act: string; key: string; saidAt: string }): Promise<PinActed> => ask('act', { device, ...press });
+/** Names what it sends: the door takes nothing more, and a caller's press knows more. */
+export const act = (device: string, press: { ticket: string; act: string; key: string; saidAt: string }): Promise<PinActed> => ask('act', { device, ticket: press.ticket, act: press.act, key: press.key, saidAt: press.saidAt });
 export const setUp = (device: string, person: string, code: string, pin?: string): Promise<PinSetUp> => ask('setup', { device, person, code, ...(pin === undefined ? {} : { pin }) });
 export const queue = (device: string, items: KeptPress[], more: boolean): Promise<{ taken: string[] }> => ask('queue', { device, items, more });

@@ -60,9 +60,9 @@ export function RunsOut({ ms, touched, onOver }: { ms: number; touched: number; 
     return () => clearTimeout(timer);
   }, [ms, touched]);
   return (
-    <div className="x-pin-time" role="timer" aria-label={t('xPin:time.label', 'Closes by itself. Any touch starts it again.')}>
-      <span key={touched} style={{ '--pin-time': `${String(ms)}ms` }} />
-    </div>
+    <footer className="x-pin-time">
+      <span key={touched} role="timer" aria-label={t('xPin:time.label', 'Closes by itself. Any touch starts it again.')} style={{ '--pin-time': `${String(ms)}ms` }} />
+    </footer>
   );
 }
 

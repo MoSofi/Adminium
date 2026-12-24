@@ -146,6 +146,8 @@ describe('the tablet at the door', () => {
     await touch('In');
     expect(await screen.findByRole('heading', { name: 'In at 09:21.' })).toBeTruthy();
     expect(new Set(of('act').map((one) => one.body['key'])).size).toBe(1);
+    // The door refuses a word it does not know.
+    for (const one of of('act')) expect(Object.keys(one.body).sort()).toEqual(['act', 'device', 'key', 'saidAt', 'ticket']);
   });
 
   it('says a tablet is not connected, forgets nothing it kept, and lets it be connected again', async () => {
