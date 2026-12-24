@@ -79,6 +79,8 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
   const link = useRef<FrameLink | null>(null);
   /** The form's own part of the page, off every first load: there before a form is drawn (`load`). */
   const [formPart, setFormPart] = useState<typeof import('./FormBody.js') | null>(null);
+  /** The server answers and that part does not come: this page is older than the server, and only a new one knows the part's new name. */
+  const outdated = useRef(false);
 
   const form = page?.state === 'live' ? page.form : null;
   // Never in a frame or a preview: the server says nothing of it there, and the page asks nothing either.
@@ -92,14 +94,25 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
       setEnding({ kind: 'unavailable' });
       return;
     }
-    // Beside the form itself, so that it costs a form's page no wait of its own; a form that is closed or gone needs none of it.
+    // Beside the form itself, so that it costs a form's page no wait of its own.
     const part = import('./FormBody.js');
     part.catch(() => undefined);
+    outdated.current = false;
     try {
       const next = await fetchForm(route.slug, { lang, frame, token: route.token, preview: route.preview });
       // The engine's words follow the language the form is drawn in, with the words people changed, before it is drawn.
       if (next.state === 'live') await chooseWords(await takeWords(i18n, next.form.language, next.i18n));
-      if (next.state === 'live') setFormPart(await part);
+      if (next.state === 'live') {
+        const drawn = await part.catch(() => null);
+        if (drawn === null) {
+          outdated.current = true;
+          // Nothing is typed yet, so the page loads itself anew: once, and never where it cannot tell whether it did.
+          const came = (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
+          if (came !== undefined && came !== 'reload') return window.location.reload();
+          throw new Error('The form could not be loaded.');
+        }
+        setFormPart(drawn);
+      }
       setPage(next);
       setEnding(next.state === 'live' ? null : { kind: next.state });
       if (ACCENTS.has(next.accent)) document.documentElement.dataset['accent'] = next.accent;
@@ -205,7 +218,7 @@ export function XApp({ route }: { route: XRoute }): ReactNode {
           paras: [t('x:ending.offlineBody', 'Check your connection and try again.')],
           contact: true,
           action: (
-            <button type="button" className="x-button" onClick={() => void load(tag)}>
+            <button type="button" className="x-button" onClick={() => (outdated.current ? window.location.reload() : void load(tag))}>
               <Icon of={RotateCcw} size={16} />
               <span>{t('x:ending.retry', 'Try again')}</span>
             </button>
