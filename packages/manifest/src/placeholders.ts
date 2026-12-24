@@ -83,14 +83,20 @@ export function placeholderValue(placeholder: Pick<Placeholder, 'whole' | 'name'
 /**
  * A text with every placeholder written out. `escape` is applied once to each
  * piece, written and filled alike; `filledIn`, where given, to the filled ones
- * in its place.
+ * in its place. It is told the text before the piece, filled in and not
+ * escaped, and the text after it as it was written.
  */
-export function fillPlaceholders(text: string, vars: Readonly<Record<string, string>>, escape: (piece: string) => string = (piece) => piece, filledIn: (piece: string) => string = escape): string {
+export function fillPlaceholders(text: string, vars: Readonly<Record<string, string>>, escape: (piece: string) => string = (piece) => piece, filledIn?: (piece: string, before: string, after: string) => string): string {
   let out = '';
+  let before = '';
   let cursor = 0;
   for (const placeholder of placeholdersIn(text)) {
-    out += escape(text.slice(cursor, placeholder.at)) + filledIn(placeholderValue(placeholder, vars));
+    const written = text.slice(cursor, placeholder.at);
+    const value = placeholderValue(placeholder, vars);
     cursor = placeholder.at + placeholder.whole.length;
+    before += written;
+    out += escape(written) + (filledIn === undefined ? escape(value) : filledIn(value, before, text.slice(cursor)));
+    before += value;
   }
   return out + escape(text.slice(cursor));
 }

@@ -157,7 +157,7 @@ describe('renderEmail — direction', () => {
 });
 
 describe('renderEmail — a value in a right-to-left mail', () => {
-  const VARS = { phone: '+49 341 0000 990', number: '2026-0042-R', plain: 'R1042', name: 'جوليا سومر', url: 'https://bikes.example/s/AbC/', address: 'desk@bikes.example', lines: '12-A\nشارع النيل 4' };
+  const VARS = { phone: '+49 341 0000 990', number: '2026-0042-R', plain: 'R1042', name: 'جوليا سومر', url: 'https://bikes.example/s/AbC/', address: 'desk@bikes.example', lines: 'شارع النيل 4\n+20 2 5550 101' };
   const document = {
     subject: 'طلبك رقم {{number}}',
     preheader: 'اتصل بنا: {{phone}}',
@@ -177,10 +177,31 @@ describe('renderEmail — a value in a right-to-left mail', () => {
     expect(html).toContain('هاتف <span dir="ltr">+49 341 0000 990</span>');
     // No mark a reader would copy with the number.
     expect(html.slice(html.indexOf('<table'))).not.toMatch(/[\u2066-\u2069]/);
-    expect(subject).toBe('طلبك رقم \u20662026-0042-R\u2069');
     expect(text).toContain('على \u2066+49 341 0000 990\u2069 أو desk@bikes.example.');
-    // Each line its own: the marks end with the line.
-    expect(text).toContain('\u206612-A\u2069\nشارع النيل 4');
+    expect(renderEmail({ document: { ...document, subject: 'اتصل بنا: {{phone}}' }, locale: 'ar_EG', vars: VARS, dir: 'rtl' }).subject).toBe('اتصل بنا: \u2066+49 341 0000 990\u2069');
+    // Each line its own: the marks end with the line, and so does the element.
+    expect(text).toContain('شارع النيل 4\n\u2066+20 2 5550 101\u2069');
+    expect(html).toContain('شارع النيل 4<br><span dir="ltr">+20 2 5550 101</span>');
+    expect(subject).toBe('طلبك رقم 2026-0042-R');
+  });
+
+  it('puts no mark beside a code in the plain text, where a person would copy it along', () => {
+    const paras = ['رمزك {{gift}}', 'طلبك {{number}}', 'رمز {{digits}}', 'رمز {{word}}', 'هاتف {{phone}}'];
+    const { html, text, subject } = renderEmail({ document: { subject: 'رمزك {{gift}}', blocks: [{ block: 'email.text', data: { paras } }] }, locale: 'ar_EG', vars: { ...VARS, gift: '7K3M-9QXA', digits: '482913', word: 'WELCOME-10' }, dir: 'rtl' });
+    expect(text).toContain('رمزك 7K3M-9QXA\n\nطلبك 2026-0042-R\n\nرمز 482913\n\nرمز WELCOME-10\n\nهاتف \u2066+49 341 0000 990\u2069');
+    expect(subject).toBe('رمزك 7K3M-9QXA');
+    expect(html).toContain('<span dir="ltr">7K3M-9QXA</span>');
+  });
+
+  it('leaves an address whole that the template writes around a value, and a code it writes the other half of', () => {
+    const paras = ['https://shop.example/orders/{{number}}', 'https://shop.example/{{number}}/{{phone}}', '{{number}}@shop.example', 'INV-{{number}}', '{{number}}-B', '#{{phone}}'];
+    const { html, text } = renderEmail({ document: { subject: 'x', blocks: [{ block: 'email.text', data: { paras } }] }, locale: 'ar_EG', vars: VARS, dir: 'rtl' });
+    for (const whole of ['https://shop.example/orders/2026-0042-R', 'https://shop.example/2026-0042-R/+49 341 0000 990', '2026-0042-R@shop.example', 'INV-2026-0042-R', '2026-0042-R-B']) {
+      expect(html).toContain(`>${whole}<`);
+      expect(text).toContain(`${whole}\n`);
+    }
+    // A sign before a number is no address.
+    expect(html).toContain('#<span dir="ltr">+49 341 0000 990</span>');
   });
 
   it('leaves a value in Arabic, a single word and every address to open as they are', () => {

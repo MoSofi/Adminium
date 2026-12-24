@@ -363,36 +363,52 @@ const RIGHT_TO_LEFT = /[\u0590-\u08FF\u200F\u2067\uFB1D-\uFDFF\uFE70-\uFEFC]/;
 const KEEPS_ORDER = /^(?:\p{N}*|\p{L}(?:.*[\p{L}\p{N}])?)$/su;
 /** An address a mail program makes a link of: in a plain text nothing may stand against it. */
 const ADDRESS = /^\S*(?::\/\/|@)\S*$/;
+/** What a person may copy to type it in somewhere: letters and digits with single signs between them ("7K3M-9QXA", "2026-0042-R"). */
+const CODE = /^[\p{L}\p{N}]+(?:[-_./][\p{L}\p{N}]+)*$/u;
+/** The text before or after a value goes on with it as one word: an address the template writes around it, or a code's other half. */
+const JOINED_BEFORE = /(?:[/@=]\S*|[\p{Script=Latin}\p{N}_]-?)$/u;
+const JOINED_AFTER = /^(?:\S*[/@=]|-?[\p{Script=Latin}\p{N}_])/u;
 
 /**
  * A value filled into a right-to-left mail stands in its own direction. The
  * groups of a phone number and the parts of an order number are read
  * backwards otherwise: the sentence around them decides the order of every
  * piece between two spaces or dashes. A value in a right-to-left script needs
- * nothing, nor does one that keeps its order anywhere.
+ * nothing, nor does one that keeps its order anywhere. One that is part of a
+ * longer word is left as it is: a mark in the middle of an address breaks it.
  */
 const turnsRound = (value: string, dir: RenderCtx['dir']): boolean => dir === 'rtl' && !RIGHT_TO_LEFT.test(value) && !KEEPS_ORDER.test(value.trim());
 
-/** For the HTML part: an element, which nobody copies along with the number. */
+const joined = (before: string, after: string): boolean => JOINED_BEFORE.test(before) || JOINED_AFTER.test(after);
+
+/** For the HTML part: an element, which nobody copies along with the number. A line at a time, as the lines are drawn. */
 function ownWayHtml(value: string, dir: RenderCtx['dir']): string {
-  return turnsRound(value, dir) ? `<span dir="ltr">${escapeHtml(value)}</span>` : escapeHtml(value);
+  return value
+    .split('\n')
+    .map((line) => (turnsRound(line, dir) ? `<span dir="ltr">${escapeHtml(line)}</span>` : escapeHtml(line)))
+    .join('\n');
 }
 
-/** For the text part and the subject: the two marks Unicode has for it, a line at a time (a line's end closes them). */
+/**
+ * For the text part and the subject: the two marks Unicode has for it, a line
+ * at a time (a line's end closes them). Whoever copies the value copies them
+ * along, unseen, so a code goes without: better read the wrong way round than
+ * refused where it is typed in.
+ */
 function ownWayText(value: string, dir: RenderCtx['dir']): string {
   return value
     .split('\n')
-    .map((line) => (turnsRound(line, dir) && !ADDRESS.test(line.trim()) ? `\u2066${line}\u2069` : line))
+    .map((line) => (turnsRound(line, dir) && !ADDRESS.test(line.trim()) && !CODE.test(line.trim()) ? `\u2066${line}\u2069` : line))
     .join('\n');
 }
 
 function htmlOf(source: string, ctx: Pick<RenderCtx, 'vars' | 'dir'>): string {
-  return fillPlaceholders(source, ctx.vars, escapeHtml, (value) => ownWayHtml(value, ctx.dir));
+  return fillPlaceholders(source, ctx.vars, escapeHtml, (value, before, after) => (joined(before, after) ? escapeHtml(value) : ownWayHtml(value, ctx.dir)));
 }
 
 /** A text as its reader sees it. */
 function textOf(source: string, ctx: Pick<RenderCtx, 'vars' | 'dir'>): string {
-  return fillPlaceholders(source, ctx.vars, identity, (value) => ownWayText(value, ctx.dir));
+  return fillPlaceholders(source, ctx.vars, identity, (value, before, after) => (joined(before, after) ? value : ownWayText(value, ctx.dir)));
 }
 
 /** A text no reader sees as it is: an address to open. */
