@@ -327,6 +327,14 @@ A value Adminium does not recognise as one of its own files — a link some othe
 application wrote into that column — is never attached and never trashed. It is
 left exactly as it is.
 
+:::caution[A copy of your installation needs a file store of its own]
+A copy, such as one for trying things out or one restored from an archive, knows the same files as the
+live one. If both use the same bucket or server, emptying the trash in the copy deletes the live
+installation's files, and the daily sweep empties it by itself. Copy the
+files to [a destination of its own](/guides/files/storage-destinations/) and enter that one in the copy
+before anybody uses it.
+:::
+
 ### Files left behind
 
 From Adminium 0.4.16, **Record keeping → Files left behind** lists the files nothing uses any more: how

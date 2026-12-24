@@ -63,6 +63,11 @@ row, and writes nothing. A file whose names would land on one file on a disk
 that ignores case (`Readme.txt` and `README.txt`), or that names one path as a
 file and as a folder, is refused before anything is written.
 
+If the old instance goes on running, the restored one must not share its bucket or WebDAV server: emptying
+the trash in one deletes the files of the other, and the daily sweep does that by itself. Copy the files to a
+bucket of their own, and enter that one under **Settings → Storage** in the restored instance before anybody
+uses it.
+
 After the restore:
 
 - Everyone signs in again; no session survives. Passwords are unchanged.

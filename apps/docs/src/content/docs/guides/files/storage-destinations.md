@@ -56,6 +56,9 @@ Configure them in **Admin → Settings → Storage** (`/studio/storage`, needs t
 | **S3-compatible bucket** | AWS S3, DigitalOcean Spaces, Cloudflare R2, Tigris, Backblaze B2, Wasabi, MinIO, Garage, Supabase Storage, Google Cloud Storage through HMAC interop | **Endpoint** (blank for AWS itself), **Region**, **Bucket**, optional **Prefix**, **Path-style addressing** on or off, optional **Public base URL**, **Access key ID** + **Secret access key** |
 | **WebDAV server** | A NAS, Nextcloud, a Hetzner Storage Box, nginx or Caddy with WebDAV switched on | **Collection URL**, optional **Prefix**, optional **Public base URL**, **Username** + **Password** |
 
+A destination belongs to one installation. A copy of an installation must not use the live one's bucket or
+server: the copy knows the same files, so emptying its trash deletes them for the live one too.
+
 Two fields deserve a note:
 
 - **Prefix** — a key prefix inside the destination. `invoices/` and `avatars/` on
