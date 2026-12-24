@@ -17,9 +17,12 @@ import {
   EARLY_ACCESS_DIGITAL,
   EARLY_START_REQUEST,
   ecommerceSteps,
+  CANCEL_PAGE_WORDS,
   FULL_STOP,
   labels,
+  LEGAL_EMAIL_WORDS,
   LOCALES,
+  MODEL_FORM,
   NO_WITHDRAWAL,
   NO_WITHDRAWAL_BASIS,
   NO_WITHDRAWAL_REASONS,
@@ -72,6 +75,13 @@ describe('the locked lines', () => {
     expect(buttonWords('bookPrepaid', 'de-DE')).toBe('Buchen');
     expect(WITHDRAWAL_BUTTONS['de-DE']).toEqual({ start: 'Vertrag widerrufen', confirm: 'Widerruf bestätigen' });
     expect([buttonWords('order', 'en-US'), buttonWords('book', 'en-US'), buttonWords('acceptQuote', 'en-US')]).toEqual(['Order and pay', 'Book and pay', 'Accept and pay']);
+  });
+
+  it('call a withdrawal by its own word in Arabic, never "cancel"', () => {
+    // الانسحاب is the withdrawal of the law; إلغاء and إنهاء are a cancellation, which is another right.
+    expect(WITHDRAWAL_BUTTONS['ar-EG']).toEqual({ start: 'الانسحاب من العقد', confirm: 'تأكيد الانسحاب' });
+    expect(JSON.stringify([WITHDRAWAL_BUTTONS['ar-EG'], NO_WITHDRAWAL['ar-EG'], EARLY_START_REQUEST['ar-EG'], EARLY_ACCESS_DIGITAL['ar-EG'], LEGAL_EMAIL_WORDS['ar-EG'], MODEL_FORM['ar-EG']])).not.toMatch(/إلغاء|إنهاء/);
+    expect(JSON.stringify(CANCEL_PAGE_WORDS['ar-EG'])).not.toContain('انسحاب');
   });
 
   it('never put an amount or a placeholder in a button', () => {

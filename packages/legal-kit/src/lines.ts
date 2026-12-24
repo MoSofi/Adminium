@@ -158,7 +158,7 @@ export const WITHDRAWAL_BUTTONS: InEvery<WithdrawalButtons> = {
   'fr-FR': { start: 'Se rétracter du contrat', confirm: 'Confirmer la rétractation' },
   'da-DK': { start: 'Fortryd aftalen', confirm: 'Bekræft fortrydelsen' },
   'cs-CZ': { start: 'Odstoupit od smlouvy', confirm: 'Potvrdit odstoupení' },
-  'ar-EG': { start: 'إلغاء العقد', confirm: 'تأكيد الإلغاء' },
+  'ar-EG': { start: 'الانسحاب من العقد', confirm: 'تأكيد الانسحاب' },
   'zh-CN': { start: '撤销合同', confirm: '确认撤销' },
   'zh-TW': { start: '撤銷合約', confirm: '確認撤銷' },
 };
