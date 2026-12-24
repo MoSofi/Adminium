@@ -130,6 +130,9 @@ describe.each(LEGS)('a PIN door for staff — %s', (dialect, available) => {
     // Each tap says which start code its PIN goes back to.
     await w.press(shelf.token, 7, '7391', 'in');
     expect((await w.taps()).at(-1)).toMatchObject({ code_round: 2 });
+    // …and whoever looks after the place can say whose hand that was.
+    const codes = (await w.staff('lena', 'GET', `pin-codes?${query}`)).json().data as { person: string; lastCode: unknown }[];
+    expect(codes.find((one) => one.person === '7')!.lastCode).toEqual({ round: 2, at: new Date(at).toISOString(), by: 'Boss' });
   });
 
   test('lets somebody signed in set their own PIN, and nobody else’s', async () => {

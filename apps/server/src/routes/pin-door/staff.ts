@@ -24,7 +24,7 @@
  * stand in no log. Each is an audit entry, as is every press counted by hand.
  */
 import { PIN_DOUBTS } from '@adminium/manifest';
-import type { MetaDb, PinDevice, PinNoted } from '@adminium/meta';
+import { usersRepo, type MetaDb, type PinDevice, type PinNoted } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -72,6 +72,8 @@ const codeOut = z.object({
   /** Until when the start code they were given can be used. */
   codeUntil: z.string().nullable(),
   lockedUntil: z.string().nullable(),
+  /** The start code their PIN goes back to, as `writes.codeRound` counts them: which one, when it was made, and by whom. */
+  lastCode: z.object({ round: z.number(), at: z.string(), by: z.string().nullable() }).nullable(),
 });
 const codesReply = z.object({ data: z.array(codeOut) });
 const resetReply = z.object({ data: z.object({ code: z.string(), until: z.string(), /** Whether a mail told them; without, the tablet does after their next right PIN. */ told: z.boolean() }) });
@@ -217,6 +219,12 @@ export function pinStaffRoutes(deps: PinStaffDeps): FastifyPluginAsyncZod {
       if (place !== undefined && !holds(place)) throw missing();
       const at = door.now();
       const out: z.infer<typeof codeOut>[] = [];
+      const makers = new Map<string, string | null>();
+      const maker = async (id: string | null): Promise<string | null> => {
+        if (id === null) return null;
+        if (!makers.has(id)) makers.set(id, (await usersRepo(meta).findById(id))?.name ?? null);
+        return makers.get(id)!;
+      };
       for (const one of place === undefined ? places : places.filter((each) => each.key === place)) {
         const people = await reads.people(live, one.key);
         const codes = new Map((await pins.codesOf(live.key, people.map((person) => person.whoKey))).map((code) => [code.whoKey, code]));
@@ -225,7 +233,7 @@ export function pinStaffRoutes(deps: PinStaffDeps): FastifyPluginAsyncZod {
           const locked = code?.lockedUntil != null && code.lockedUntil > at;
           const waits = code?.setupHash != null && (code.setupUntil ?? 0) > at;
           const set = code?.hash != null && code.digits === live.settings.digits;
-          out.push({ person: person.rowKey, name: person.name, place: one.key, state: code?.stoppedAt != null ? 'stopped' : locked ? 'locked' : set ? 'set' : waits ? 'code' : 'none', setAt: set ? iso(code.setAt) : null, codeUntil: waits ? iso(code.setupUntil) : null, lockedUntil: locked ? iso(code.lockedUntil) : null });
+          out.push({ person: person.rowKey, name: person.name, place: one.key, state: code?.stoppedAt != null ? 'stopped' : locked ? 'locked' : set ? 'set' : waits ? 'code' : 'none', setAt: set ? iso(code.setAt) : null, codeUntil: waits ? iso(code.setupUntil) : null, lockedUntil: locked ? iso(code.lockedUntil) : null, lastCode: code?.resetAt == null ? null : { round: code.round, at: iso(code.resetAt)!, by: await maker(code.resetBy) } });
         }
       }
       return { data: out };

@@ -126,7 +126,7 @@ The add-on's page draws these screens from Adminium's API, as the signed-in pers
 | `POST /api/v1/pin-devices` | Six digits for a new tablet |
 | `DELETE /api/v1/pin-devices/:id` | Ends a tablet at once |
 | `POST /api/v1/pin-devices/:id/fine` | "It is fine again" |
-| `GET /api/v1/pin-codes` | Who has a PIN, and who is locked until when |
+| `GET /api/v1/pin-codes` | Who has a PIN, who is locked until when, and who made their last start code |
 | `POST /api/v1/pin-codes/:who/reset` | A start code, shown once |
 | `GET`, `POST /api/v1/pin-codes/mine` | Whether I have a PIN; set my own |
 | `GET /api/v1/pin-noted` | Taps that wait for a lead |
