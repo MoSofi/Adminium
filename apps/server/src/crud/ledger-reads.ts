@@ -137,6 +137,17 @@ function dayInput(column: Pick<ResolvedColumn, 'logicalType'> | undefined, store
   return String(scalarOf(column, stored));
 }
 
+/**
+ * A stored value as a `timestamp` input takes it: the instant, as text in UTC
+ * (`2026-05-01T06:00:00.000Z`) on every engine. A window or a tap is a moment,
+ * and a day would lose it. Anything that is no moment is handed empty.
+ */
+function momentInput(column: Pick<ResolvedColumn, 'logicalType'> | undefined, stored: unknown): string | null {
+  if (empty(stored)) return null;
+  if (!(stored instanceof Date) && !MOMENT_TYPES.has(column?.logicalType) && !(typeof stored === 'string' && ZONED.test(stored.trim()))) return null;
+  return readInstant(stored)?.toISOString() ?? null;
+}
+
 /** A mapped value as the input's type takes it: a decimal and a text as text, a number as a number. (A day: `dayInput`.) */
 function asInput(type: InputType, value: Scalar | null): Scalar | null {
   if (value === null || value === '') return null;
@@ -165,7 +176,8 @@ export interface MappedLine {
  * link's table by its stored name, and the key the column holds. An optional
  * input left empty is handed empty; a needed one left empty is named in `missing`, and the caller
  * refuses the save on that column. An input that takes a day is handed the
- * day at the venue (`timezone`), whatever the column keeps.
+ * day at the venue (`timezone`), whatever the column keeps; one that takes a
+ * moment is handed the instant.
  */
 export function mapInputs(input: {
   posting: Pick<DeclaredPosting, 'map' | 'multipliers'>;
@@ -216,6 +228,9 @@ export function mapInputs(input: {
     } else if (type === 'date?') {
       const day = mapping === undefined ? null : stored(mapping);
       value = day === null ? null : dayInput(day.of, day.value, input.timezone ?? 'UTC');
+    } else if (type === 'timestamp?') {
+      const moment = mapping === undefined ? null : stored(mapping);
+      value = moment === null ? null : momentInput(moment.of, moment.value);
     } else if (found.value !== null && typeof found.value === 'object') {
       // The row itself, mapped to a plain input: its key.
       value = asInput(type, found.value.row);

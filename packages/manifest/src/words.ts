@@ -235,6 +235,12 @@ export const REFUND_PART_FLOOR = '0.4.16';
 /** The first Adminium that adds a row for the address a session proved, and shows the rows that hang on a held one. The release round sets the real version here, in this one edit. */
 export const HELD_ROWS_FLOOR = '0.4.17';
 
+/**
+ * The first Adminium whose postings hand over a moment, whose actions say which rows keep a person, and which knows
+ * working-time law as a reason to keep rows. The release round sets the real version here, in this one edit.
+ */
+export const POSTING_PEOPLE_FLOOR = '0.4.17';
+
 /** Whether an entry's rows are seen with a row a person holds: a reader of its parent's table on the same key says `heldBy`. */
 function seenWithHeld(document: Doc, entry: unknown): boolean {
   if (!isDoc(entry) || !isDoc(entry['visibleWith'])) return false;
@@ -1125,6 +1131,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'outbox.statusLinks.orWithout',
   // An add-on's create for the address a session proved, and rows seen with a row held in it (HELD_ROWS_FLOOR).
   'publicAccess.heldBy.create',
+  // A ledger's action that takes a moment (POSTING_PEOPLE_FLOOR).
+  'ledger.timestampInput',
   'publicAccess.visibleWith.heldBy',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
@@ -1692,6 +1700,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
   'publicAccess.heldBy.create': HELD_ROWS_FLOOR,
+  'ledger.timestampInput': POSTING_PEOPLE_FLOOR,
   'publicAccess.visibleWith.heldBy': HELD_ROWS_FLOOR,
 };
 
@@ -1802,6 +1811,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(action) && action['decides'] !== undefined) out.push({ word: 'ledger.decides', path: `addOn.ledgers.${String(l)}.actions.${name}.decides` });
         // An action an app's sample rows may post into (LEARNING_042_FLOOR).
         if (isDoc(action) && action['sample'] !== undefined) out.push({ word: 'ledger.sample', path: `addOn.ledgers.${String(l)}.actions.${name}.sample` });
+        if (isDoc(action) && isDoc(action['inputs']) && Object.values(action['inputs']).includes('timestamp?')) out.push({ word: 'ledger.timestampInput', path: `addOn.ledgers.${String(l)}.actions.${name}.inputs` });
         if (isDoc(action) && action['tells'] !== undefined) out.push({ word: 'ledger.tells', path: `addOn.ledgers.${String(l)}.actions.${name}.tells` });
       }
     });

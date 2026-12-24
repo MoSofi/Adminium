@@ -16,7 +16,7 @@
  * saves were let through unasked and wait to be worked out.
  */
 import type { DatabaseModel, TableModel } from '@adminium/engine';
-import { optionalInput, postingFitIssues, type AddOnManifest, type Adjuster, type Ledger, type LedgerAction, type Posting } from '@adminium/manifest';
+import { givesMoment, MOMENT_WANTED, optionalInput, postingFitIssues, type AddOnManifest, type Adjuster, type Ledger, type LedgerAction, type Posting } from '@adminium/manifest';
 import { overridesRepo, type MetaDb } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
@@ -225,6 +225,12 @@ export function storedPostingIssue({ model, table, posting, manifest }: PostingJ
     if (clash !== null) return clash;
   }
   const parent = posting.via === undefined ? undefined : model.tables.find((candidate) => candidate.id === model.relations.find((r) => r.through === null && r.from.tableId === table.id && r.from.columns.length === 1 && r.from.columns[0] === posting.via)?.to.tableId);
+  // A window or a tap is a moment: a day, or a word, would reach the add-on as nothing at all.
+  const typeOf = (of: EffectiveTable | undefined, name: string) => of?.columns.find((column) => column.name === name)?.logicalType;
+  for (const [input, mapping] of [...Object.entries(posting.map), ...Object.entries(posting.reverse?.map ?? {})]) {
+    if (action.inputs[input] !== 'timestamp?') continue;
+    if (!givesMoment(mapping, () => (typeof mapping === 'string' ? typeOf(table, mapping) : 'parent' in mapping ? typeOf(parent, mapping.parent) : undefined))) return `"${input}" ${MOMENT_WANTED}.`;
+  }
   for (const phase of ['reserve', 'post', 'reverse'] as const) {
     const point = posting[phase]?.on;
     if (point === undefined || !('to' in point)) continue;

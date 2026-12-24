@@ -50,8 +50,8 @@ export const POSTINGS_PER_TABLE = 6;
 
 // ── the ledger ───────────────────────────────────────────────────────────────
 
-/** What an action's input is: a link, a number, text, a date, a yes/no, a table's stored name, or a row of any table. */
-export const LEDGER_INPUT_TYPES = ['link', 'link?', 'number', 'number?', 'decimal', 'decimal?', 'text', 'text?', 'date?', 'bool?', 'tableRef', 'rowRef'] as const;
+/** What an action's input is: a link, a number, text, a day, a moment, a yes/no, a table's stored name, or a row of any table. */
+export const LEDGER_INPUT_TYPES = ['link', 'link?', 'number', 'number?', 'decimal', 'decimal?', 'text', 'text?', 'date?', 'timestamp?', 'bool?', 'tableRef', 'rowRef'] as const;
 export type LedgerInputType = (typeof LEDGER_INPUT_TYPES)[number];
 
 /** Whether a posting may leave the input unmapped. */
@@ -472,7 +472,7 @@ export function postingIssues(
       const ledger = ctx.ledgers.find((candidate) => candidate.id === posting.into.ledger);
       if (ledger === undefined) out.push({ path: here('into', 'ledger'), message: `this add-on declares no ledger "${posting.into.ledger}"` });
       else {
-        out.push(...postingFitIssues(posting, ledger, { timed: parentTimed(posting, table, parent) }).map((issue) => ({ path: here(...issue.path), message: issue.message })));
+        out.push(...postingFitIssues(posting, ledger, { timed: parentTimed(posting, table, parent), typeOf: (mapping) => (typeof mapping === 'string' ? has(mapping)?.type : 'parent' in mapping && parent !== undefined ? has(mapping.parent, parent)?.type : undefined) }).map((issue) => ({ path: here(...issue.path), message: issue.message })));
         const action = ledger.actions[posting.into.action];
         if (action !== undefined && posting.hears !== undefined) {
           const side = (of: LedgerTableShape | undefined) => (ref: string) => {
@@ -494,6 +494,20 @@ export function postingIssues(
   return out;
 }
 
+/** A moment as text, with its zone. */
+const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/** What a `timestamp?` input takes, for the refusal of anything else. */
+export const MOMENT_WANTED = 'takes a moment: a column that keeps a date and a time, or {"value": …} with its time zone ("2026-05-01T08:00:00Z")';
+
+/** Whether a mapping gives a moment, as far as the caller can say what its column keeps. */
+export function givesMoment(mapping: PostingMapping, typeOf: ((mapping: PostingMapping) => string | undefined) | undefined): boolean {
+  if (typeof mapping === 'object' && 'row' in mapping) return false;
+  if (typeof mapping === 'object' && 'value' in mapping) return typeof mapping.value === 'string' && MOMENT.test(mapping.value) && !Number.isNaN(Date.parse(mapping.value));
+  const type = typeOf?.(mapping);
+  return type === undefined || type === 'timestamptz' || type === 'timestamp';
+}
+
 /** Whether the row a posting's points are judged on moves by itself in time (`states.timed`). */
 function parentTimed(posting: Posting, table: LedgerTableShape, parent: LedgerTableShape | undefined): boolean {
   const judged = posting.via === undefined ? table : parent;
@@ -507,8 +521,10 @@ function parentTimed(posting: Posting, table: LedgerTableShape, parent: LedgerTa
  *
  * `timed`: whether the judged row's table moves by itself in time — a round
  * that Adminium decides at the create must be given back by something.
+ * `typeOf`: the type of the column a mapping names, where the caller has the
+ * tables at hand; a moment is read of a column that keeps one.
  */
-export function postingFitIssues(posting: Posting, ledger: Ledger, facts: { timed: boolean }): ReferenceIssue[] {
+export function postingFitIssues(posting: Posting, ledger: Ledger, facts: { timed: boolean; typeOf?: (mapping: PostingMapping) => string | undefined }): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
   const action = ledger.actions[posting.into.action];
   if (action === undefined) {
@@ -519,6 +535,11 @@ export function postingFitIssues(posting: Posting, ledger: Ledger, facts: { time
     const decided = (action.decides ?? []).some((rule) => rule.input === input);
     if (posting.map[input] === undefined && !optionalInput(type) && !decided) {
       out.push({ path: ['map'], message: `the action "${posting.into.action}" needs "${input}" (${type}): map it to a column, {"row": true}, {"parent": …}, {"setting": …} or {"value": …}` });
+    }
+  }
+  for (const [at, map] of [[['map'], posting.map], [['reverse', 'map'], posting.reverse?.map ?? {}]] as const) {
+    for (const [input, mapping] of Object.entries(map)) {
+      if (action.inputs[input] === 'timestamp?' && !givesMoment(mapping, facts.typeOf)) out.push({ path: [...at, input], message: `"${input}" ${MOMENT_WANTED}` });
     }
   }
   for (const input of Object.keys(posting.map)) {

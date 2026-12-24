@@ -840,6 +840,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'roles.tables.own',
   // A create for the address a session proved, and rows seen with a held row (routes/public, public-api/visible-with).
   'publicAccess.heldBy.create',
+  'ledger.timestampInput',
   'publicAccess.visibleWith.heldBy',
   // A page that says how far a row has come, by its private link (status/, routes/status-door, routes/status-links),
   // and the mails and texts that carry the link (outbox/status-link.ts).
