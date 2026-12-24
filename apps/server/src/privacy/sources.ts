@@ -32,7 +32,9 @@
  *   - every installed add-on that finds people: the found person's rows that
  *     name one of their rows or that a tell mail to the address names, those
  *     mails, and the sources of their fields (`found-people.ts`);
- *
+ *   - what they hold on an add-on's table that names its holders (a voucher, a
+ *     gift card, points), and the add-on's mail to them about it
+ *     (`held-tables.ts`);
  *   - "Pages they saw": at "Per visitor", the visitors who said yes and sent
  *     a form with the address, and the pages each saw (`page-visits.ts`).
  *
@@ -40,9 +42,10 @@
  *
  * A request narrowed to some apps (`scope.ts`: a shop owner's
  * `privacy.people`) reads only those apps' people tables, copies and
- * outboxes, the consent rows and Adminium's own rows about the rows found
- * there; never a store matched by the address alone, the do-not-email list,
- * a forms add-on's answers or a chat's conversations.
+ * outboxes, what is held on an add-on that only those apps use, the consent
+ * rows and Adminium's own rows about the rows found there; never a store
+ * matched by the address alone, the do-not-email list, a forms add-on's
+ * answers or a chat's conversations.
  *
  * The address is compared as `normaliseAddress` spells it, trimmed and in
  * lower case on both sides; nothing else is folded.
@@ -68,9 +71,10 @@ import type { DeclaredPeopleTable } from '../people/declared.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { theirCopyRows } from './copy-rows.js';
 import { copyFileIds, type CopyRowFiles } from './erase-meta.js';
-import { erasedColumns, parsedJson } from './erase-values.js';
+import { erasedColumns } from './erase-values.js';
 import { chatSources, findChatRows, type TheirRow } from './chat-transcripts.js';
 import { findFormRows, formSources } from './form-answers.js';
+import { findHeld } from './held-tables.js';
 import { reviewSources } from './reviews.js';
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import { findFoundPeopleRows, foundPeopleSources } from './found-people.js';
@@ -78,10 +82,12 @@ import { findInMeta, ROWS_MAX, type FoundRow } from './meta-sources.js';
 import { customerActivitySources, findCustomerActivity } from './customer-activity.js';
 import { findPageVisits, pageVisitSources } from './page-visits.js';
 import type { ChatForget } from '../chat/transcripts.js';
+import { addressIs, exported, NO_SECRETS, PRESENT } from './reading.js';
 import { inScope, type AppScope } from './scope.js';
 import type { FoundSource } from './types.js';
 import { plainRow, plainValue } from './values.js';
 
+export { addressIs, NO_SECRETS, PRESENT } from './reading.js';
 export { SOURCE_KINDS, type FoundSource, type SourceGroup, type SourceKind } from './types.js';
 
 /** Rows of a kept-by-law table that point at one of the person's rows (an invoice to them): "What stays" lists them. */
@@ -151,20 +157,8 @@ export interface PrivacyFindDeps {
   reviewInstalls?: (() => Promise<AddOnInstalls>) | undefined;
 }
 
-/** A manifest reader that never touches a credential (finding and erasing read stored manifests only). */
-export const NO_SECRETS = {
-  encrypt: (): string => {
-    throw new Error('finding a person never stores a credential');
-  },
-  decrypt: (): string => {
-    throw new Error('finding a person never reads a credential');
-  },
-};
-
 /** The states in which an app still holds a table. */
 export const HELD = new Set(['created', 'adopted', 'shared']);
-/** Apps whose tables are still there. */
-export const PRESENT = new Set(['installed', 'disabled']);
 
 /** The address a search is for, as kept; refused when it is no address. */
 export function searchAddress(raw: string): string {
@@ -180,25 +174,6 @@ export function tableOf(view: SnapshotView, name: string): ResolvedTable | null 
     return null;
   }
 }
-
-/**
- * A row as the download writes it: every column but the secret ones. `json`
- * names the columns that keep JSON, written as the value they hold whatever
- * the engine handed back (SQLite keeps it as text).
- */
-function exported(table: ResolvedTable, row: Row, only?: ReadonlySet<string>, json?: ReadonlySet<string>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(row)) {
-    const column = table.columns.get(name);
-    if (column?.secret === true) continue;
-    if (only !== undefined && !only.has(name) && !table.primaryKey.includes(name)) continue;
-    out[name] = plainValue(json?.has(name) === true ? parsedJson(value) : value);
-  }
-  return out;
-}
-
-/** `lower(trim(column)) = address`: the address as stored, in either case, spaces around it or not. */
-export const addressIs = (column: string, address: string) => sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}`;
 
 async function rowsWhere(db: Kysely<SourceDatabase>, table: ResolvedTable, conditions: ReturnType<typeof sql<boolean>>[], limit: number = ROWS_MAX): Promise<Row[]> {
   if (conditions.length === 0) return [];
@@ -539,6 +514,15 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   }
 
   if (options.rowsOnly === true) return { address, person, sources, lawLinked, loggedRows, parcelRows };
+
+  // ── what they hold on an add-on's table ──────────────────────────────────
+  if (address !== '') {
+    const holds = await findHeld(deps, address, apps ?? null);
+    sources.push(...holds.sources);
+    appRows.push(...holds.rows);
+    loggedRows.push(...holds.logged);
+    if (person === null && holds.name !== null) person = { name: holds.name, company: null };
+  }
 
   // ── the forms add-ons: their answers, and the invitations sent to them ───
   const forms = whole ? await formSources(await findFormRows(deps, address, ROWS_MAX)) : [];

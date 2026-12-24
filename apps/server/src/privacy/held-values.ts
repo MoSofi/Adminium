@@ -25,40 +25,24 @@
  * rule, no mail. A table the law keeps is never touched.
  */
 import type { Dialect } from '@adminium/engine';
-import type { AddOnManifest, Holders, Outbox } from '@adminium/manifest';
-import { appTablesRepo, manifestsRepo, realTableOf, type MetaDb } from '@adminium/meta';
+import type { Holders } from '@adminium/manifest';
+import type { MetaDb } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
 import { resolveTableRef, tableRefIndex, type TableRefIndex } from '../apps/table-ref.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { loadSnapshotView } from '../data-io/snapshot-view.js';
-import { tableOfReal } from '../installs/table-id.js';
 import { blankRow, pkOf } from './erase-rows.js';
 import type { ErasedRole } from './erase-values.js';
-import { addressIs, NO_SECRETS, PRESENT } from './sources.js';
+import { heldDatabases, holderTablesOn, type HolderTable } from './held-tables.js';
+import { addressIs } from './reading.js';
+import type { AppScope } from './scope.js';
 import { again } from './again.js';
 
+export { holderTablesOn, type HolderTable } from './held-tables.js';
+
 type HolderPerson = Holders['people'][number];
-
-/** The add-on's mail about a row: its address goes when the row's does. */
-interface HeldMail {
-  table: ResolvedTable;
-  link: string;
-  to: string;
-  status: string;
-  error: string | undefined;
-  skipReason: string | undefined;
-}
-
-export interface HolderTable {
-  addOn: string;
-  ref: string;
-  table: ResolvedTable;
-  holders: Holders;
-  mail: HeldMail[];
-}
 
 /** Who is asking. `person` is their own row, for what they bought; `byAddress` is the staff erasure's reach. */
 export interface HeldAsker {
@@ -112,41 +96,6 @@ export function isLive(live: Holders['live'], row: Row, now: number): boolean {
   if (live.waiting?.includes(status) === true) return true;
   const left = row[live.left];
   return !set(left) || Number(left) > 0;
-}
-
-/** The tables of the add-ons on this database that declare holders. */
-export async function holderTablesOn(meta: MetaDb, connectionId: string, view: SnapshotView): Promise<HolderTable[]> {
-  const addOns = (await manifestsRepo(meta, NO_SECRETS).list('add-on')).filter((entry) => entry.row.connectionId === connectionId && PRESENT.has(entry.row.status));
-  const out: HolderTable[] = [];
-  for (const entry of addOns) {
-    const manifest = entry.document as AddOnManifest | null;
-    const declared = (manifest?.requiredSchema?.tables ?? []).filter((table) => table.holders !== undefined && table.keep === undefined);
-    if (declared.length === 0) continue;
-    const addOn = entry.row.manifestKey;
-    const records = (await appTablesRepo(meta).forInstall(connectionId, addOn)).filter((record) => record.state === 'created' || record.state === 'adopted');
-    const tableOfRef = (ref: string): ResolvedTable | null => {
-      const record = records.find((one) => one.ref === ref);
-      const model = record === undefined ? undefined : tableOfReal(view.model, realTableOf(record));
-      return model === undefined ? null : view.table(model.id);
-    };
-    const outbox = (manifest as { outbox?: Outbox } | null)?.outbox;
-    for (const one of declared) {
-      const table = tableOfRef(one.ref);
-      if (table === null || table.primaryKey.length !== 1) continue;
-      const mail: HeldMail[] = [];
-      const box = outbox === undefined ? null : tableOfRef(outbox.table);
-      if (outbox !== undefined && box !== null && box.primaryKey.length > 0) {
-        const boxColumns = manifest?.requiredSchema?.tables.find((candidate) => candidate.ref === outbox.table)?.columns ?? [];
-        for (const link of Object.values(outbox.links ?? {})) {
-          const column = boxColumns.find((candidate) => candidate.ref === link) as { references?: unknown } | undefined;
-          if (column?.references !== one.ref) continue;
-          mail.push({ table: box, link, to: outbox.columns.to, status: outbox.columns.status, error: outbox.columns.error, skipReason: outbox.columns.skipReason });
-        }
-      }
-      out.push({ addOn, ref: one.ref, table, holders: one.holders!, mail });
-    }
-  }
-  return out;
 }
 
 /** The keys of one table's rows that lead to the person, by one link or by two. */
@@ -304,10 +253,10 @@ export async function forgetHeld(db: Kysely<SourceDatabase>, dialect: Dialect, v
   return { kept: kept.size, emptied: emptied.size };
 }
 
-/** The staff erasure's half: every database that has such a table, by the address, each in its own transaction. */
-export async function forgetHeldByAddress(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'>; now: () => number }, address: string): Promise<HeldOutcome> {
+/** The staff erasure's half: every database that has such a table (`apps`: only the add-ons of these apps alone), by the address, each in its own transaction. */
+export async function forgetHeldByAddress(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'>; now: () => number }, address: string, apps: AppScope = null): Promise<HeldOutcome> {
   const out: HeldOutcome = { kept: 0, emptied: 0 };
-  for (const one of await heldDatabases(deps)) {
+  for (const one of await heldDatabases(deps, apps)) {
     const { db, dialect } = await deps.manager.data(one.connectionId);
     const index = await heldIndex(deps.meta, one.connectionId, one.view);
     const done = await again(() => db.transaction().execute((trx) => forgetHeld(trx, dialect, one.view, index, one.tables, { address, key: null, byAddress: true }, deps.now())));
@@ -317,38 +266,22 @@ export async function forgetHeldByAddress(deps: { meta: MetaDb; manager: Pick<Co
   return out;
 }
 
-/** How many rows the staff erasure would keep for this address, for what it says stays. Writes nothing. */
-export async function countHeldByAddress(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'>; now: () => number }, address: string): Promise<{ connectionId: string; table: string; label: string; count: number }[]> {
-  const out: { connectionId: string; table: string; label: string; count: number }[] = [];
-  for (const one of await heldDatabases(deps)) {
+/** What the staff erasure would keep for this address, and what it would empty, table by table. Writes nothing. */
+export async function countHeldByAddress(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'>; now: () => number }, address: string, apps: AppScope = null): Promise<{ connectionId: string; table: string; addOn: string; label: string; kept: number; emptied: number }[]> {
+  const out: { connectionId: string; table: string; addOn: string; label: string; kept: number; emptied: number }[] = [];
+  for (const one of await heldDatabases(deps, apps)) {
     const { db } = await deps.manager.data(one.connectionId);
     const index = await heldIndex(deps.meta, one.connectionId, one.view);
     for (const held of one.tables) {
       const live = new Set<string>();
+      const ended = new Set<string>();
       for (const holder of held.holders.people) {
         for (const row of await rowsOf(db, one.view, index, held, holder, { address, key: null, byAddress: true })) {
-          if (isLive(held.holders.live, row, deps.now())) live.add(String(row[held.table.primaryKey[0]!]));
+          (isLive(held.holders.live, row, deps.now()) ? live : ended).add(String(row[held.table.primaryKey[0]!]));
         }
       }
-      if (live.size > 0) out.push({ connectionId: one.connectionId, table: held.table.id, label: held.table.table.label ?? held.table.name, count: live.size });
+      if (live.size + ended.size > 0) out.push({ connectionId: one.connectionId, table: held.table.id, addOn: held.addOn, label: held.table.table.label ?? held.table.name, kept: live.size, emptied: ended.size });
     }
-  }
-  return out;
-}
-
-async function heldDatabases(deps: { meta: MetaDb }): Promise<{ connectionId: string; view: SnapshotView; tables: HolderTable[] }[]> {
-  const addOns = (await manifestsRepo(deps.meta, NO_SECRETS).list('add-on')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status));
-  const connections = [...new Set(addOns.filter((entry) => ((entry.document as AddOnManifest | null)?.requiredSchema?.tables ?? []).some((table) => table.holders !== undefined)).map((entry) => entry.row.connectionId as string))];
-  const out: { connectionId: string; view: SnapshotView; tables: HolderTable[] }[] = [];
-  for (const connectionId of connections) {
-    let view: SnapshotView;
-    try {
-      view = await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true });
-    } catch {
-      continue;
-    }
-    const tables = await holderTablesOn(deps.meta, connectionId, view);
-    if (tables.length > 0) out.push({ connectionId, view, tables });
   }
   return out;
 }

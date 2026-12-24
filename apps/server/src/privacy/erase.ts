@@ -640,7 +640,10 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   if (staff !== undefined) stays.push(...staff.kept);
   // What they still hold with a balance keeps them until the balance ends (`held-values.ts`).
   for (const one of memberships === null ? [] : await memberships.preview(address, apps, rowOnly === undefined ? [] : theirRows(rows))) stays.push({ kind: 'memberships', reason: 'live-membership', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table });
-  if (byAddress) for (const one of await countHeldByAddress({ meta: deps.meta, manager: deps.manager, now }, address)) stays.push({ kind: 'held-values', reason: 'live-balance', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table, label: one.label });
+  for (const one of address === '' ? [] : await countHeldByAddress({ meta: deps.meta, manager: deps.manager, now }, address, apps)) {
+    if (one.emptied > 0) goes.push({ kind: 'copy', count: one.emptied, connectionId: one.connectionId, table: one.table, app: one.addOn, label: one.label });
+    if (one.kept > 0) stays.push({ kind: 'held-values', reason: 'live-balance', count: one.kept, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table, label: one.label });
+  }
   // A support desk's tickets of theirs, and their address wherever the desk keeps it: a staff person's are not these.
   const desk = deps.desk === undefined || staff !== undefined ? null : await deps.desk.preview({ address, byAddress: address !== '', apps, rows: foundRows(rows) });
   for (const one of desk?.goes ?? []) goes.push({ kind: 'desk', count: one.count, connectionId: one.connectionId, table: one.table, label: one.label });
@@ -871,8 +874,8 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     }
   }
   // What they hold on an add-on's table: emptied where its value has ended, kept and marked where it has not.
-  if (whole) {
-    const held = await forgetHeldByAddress({ meta, manager: deps.manager, now }, address);
+  if (only === undefined && address !== '') {
+    const held = await forgetHeldByAddress({ meta, manager: deps.manager, now }, address, apps);
     if (held.emptied > 0) counts['held-emptied'] = held.emptied;
     if (held.kept > 0) counts['held-kept'] = held.kept;
   }
