@@ -2,6 +2,7 @@
 /** The one shape of a leave run, with a kind made up here, on SQLite, Postgres and MySQL. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { withNamedLocks } from '../src/crud/capacity/locks.js';
 import { createPeriods, hashLine } from '../src/leave/periods/run.js';
 import type { Periods, PlannedLine, RunKind } from '../src/leave/periods/types.js';
 import { leaveAccounts } from '../src/leave/runtime.js';
