@@ -2,7 +2,7 @@
   "kind": "add-on",
   "key": "offers",
   "name": "Offers & gift cards",
-  "version": "1.0.56",
+  "version": "1.0.57",
   "compatibility": {
     "minAdminiumVersion": "0.4.0-rc.14",
     "requires": []
