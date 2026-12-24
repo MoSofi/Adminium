@@ -385,6 +385,9 @@ export function openKept(options: KeptOptions): Kept {
  * What a page is drawn with before any row, kept for one page: who it is for
  * and the few facts it can't be drawn without. Never a token, a key or an
  * address: whoever holds the phone reads it.
+ *
+ * `undefined` leaves what is kept as it is and only says that it still stands:
+ * a page whose newer version waits is drawn with what belongs to the older one.
  */
 export async function keepFrame(owner: KeptOwner, data: unknown, limits: Pick<KeptLimits, 'hours'>, left: number, now: Date, store: KeptStore = phoneKept()): Promise<boolean> {
   const at = now.getTime();
@@ -394,8 +397,10 @@ export async function keepFrame(owner: KeptOwner, data: unknown, limits: Pick<Ke
     return await store.change((held) => {
       const { rows, frames, clock } = sound(held, at);
       const id = JSON.stringify([owner.scope, owner.page]);
+      const before = frames.find((one) => one.id === id && one.person === owner.person);
+      if (data === undefined && before === undefined) return { answer: false };
       return {
-        held: { rows: rows.filter((one) => one.person === owner.person), frames: [...frames.filter((one) => one.person === owner.person && one.id !== id), { ...owner, id, data, at, goes }], clock: { ...clock, latest: at } },
+        held: { rows: rows.filter((one) => one.person === owner.person), frames: [...frames.filter((one) => one.person === owner.person && one.id !== id), { ...owner, id, data: data ?? before?.data, at, goes }], clock: { ...clock, latest: at } },
         answer: true,
       };
     });
@@ -423,9 +428,12 @@ export async function forgetKept(store: KeptStore = phoneKept()): Promise<void> 
   await store.change((held) => ({ held: { rows: [], frames: [], clock: { ...held.clock, epoch: held.clock.epoch + 1 } }, answer: undefined })).catch(() => undefined);
 }
 
+/** Every kept row and page thrown away but those `stays` answers true for. */
+export async function keepWhere(stays: (one: KeptOwner) => boolean, store: KeptStore = phoneKept()): Promise<void> {
+  await store.change((held) => ({ held: { rows: held.rows.filter(stays), frames: held.frames.filter(stays) }, answer: undefined })).catch(() => undefined);
+}
+
 /** Everything of anybody but `person` thrown away: somebody else has signed in on this phone. */
 export async function keepOnly(person: string, store: KeptStore = phoneKept()): Promise<void> {
-  await store
-    .change((held) => ({ held: { rows: held.rows.filter((one) => one.person === person), frames: held.frames.filter((one) => one.person === person) }, answer: undefined }))
-    .catch(() => undefined);
+  await keepWhere((one) => one.person === person, store);
 }

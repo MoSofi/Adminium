@@ -325,6 +325,29 @@ const words: KitWords = {
     "payments:panel.toast.copied": "Betalingslink kopieret.",
     "payments:panel.toast.copyFailed": "Betalingslinket er lavet, men denne browser ville ikke kopiere det: {url}",
     "payments:panel.toast.failed": "Det virkede ikke: {message}"
+  },
+  "offline": {
+    "addOns:offline.asOf": "Intet svar fra serveren. Du ser det, som det var {time}.",
+    "addOns:offline.count": "{count, plural, =0 {Intet venter på at blive sendt} one {# ændring venter på at blive sendt} other {# ændringer venter på at blive sendt}}",
+    "addOns:offline.countRefused": "{count, plural, one {# blev ikke godtaget} other {# blev ikke godtaget}}",
+    "addOns:offline.keep": "Behold",
+    "addOns:offline.made": "Lavet {time}",
+    "addOns:offline.memory": "Det, du gemmer uden forbindelse, går tabt, når siden lukkes.",
+    "addOns:offline.name": "Uden forbindelse",
+    "addOns:offline.newer": "Der er en nyere version af denne side.",
+    "addOns:offline.newerWaits": "En nyere version af siden åbner, når alt er sendt.",
+    "addOns:offline.nothing": "Der er ikke gemt noget på denne telefon nu.",
+    "addOns:offline.nothingMore": "Uden forbindelse åbner denne side ikke her.",
+    "addOns:offline.old": "Det er nogle dage gammelt og sendes derfor ikke af sig selv.",
+    "addOns:offline.openNewer": "Åbn den",
+    "addOns:offline.refused": "Ikke godtaget: {reason}",
+    "addOns:offline.sendOld": "Send alligevel",
+    "addOns:offline.sending": "Sendes nu",
+    "addOns:offline.sure": "Fjern det fra denne telefon? Det bliver ikke sendt.",
+    "addOns:offline.takeOff": "Fjern",
+    "addOns:offline.tell": "Sig det til kontoret",
+    "addOns:offline.title": "Venter på at blive sendt",
+    "addOns:offline.waits": "Sendes af sig selv, når der er forbindelse"
   }
 };
 

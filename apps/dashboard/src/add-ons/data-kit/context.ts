@@ -7,6 +7,8 @@
  */
 import { createContext, useContext } from 'react';
 
+import type { AddOnPageKept } from '../../offline/page.js';
+
 export const AddOnKeyContext = createContext<string | null>(null);
 
 /** The add-on whose page is being drawn; a hook called anywhere else has no tables to name. */
@@ -26,4 +28,11 @@ export const AddOnInstallContext = createContext<string | null>(null);
 
 export function useAddOnInstall(): string | null {
   return useContext(AddOnInstallContext);
+}
+
+/** What keeps the page on this phone; null for a page that does not say `offline`, and where nothing may be kept. */
+export const AddOnKeptContext = createContext<AddOnPageKept | null>(null);
+
+export function useAddOnKept(): AddOnPageKept | null {
+  return useContext(AddOnKeptContext);
 }

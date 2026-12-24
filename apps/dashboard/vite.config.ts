@@ -60,6 +60,103 @@ function kitManifest(): Plugin {
 }
 
 /**
+ * What a phone may keep of this build, as `offline.json` beside index.html:
+ * the server reads it, hashes each file and hands a phone the list
+ * (apps/server/src/offline/). The build is some eighty megabytes, and only it
+ * knows which of its files a page needs.
+ *
+ * `page` is what an add-on's own page needs of the dashboard: the entry, and
+ * everything the modules in {@link OFFLINE_ROOTS} pull in. `kit` is what an
+ * app's own screens need of the kit. A module that is only ever fetched on
+ * demand (`import()`) is in the list only when it is a root itself; those of
+ * one language are listed under it, so a phone keeps the reader's alone. The
+ * map is in neither: its pictures come from a map server, which a phone
+ * without a signal can't reach.
+ */
+const OFFLINE_ROOTS = [
+  '/src/add-ons/AddOnPageHost.tsx',
+  '/src/add-ons/runtime.ts',
+  '/src/add-ons/data-kit/index.ts',
+  '/src/offline/open.ts',
+  '/src/offline/page.ts',
+  '/src/offline/KeptShell.tsx',
+  '/src/add-ons/deviceSaves.ts',
+  '/src/pages/toastStack.ts',
+  '/src/app/refusalWords.ts',
+] as const;
+/** The parts a phone's page is built of; the rest of the kit works on the server's rows and is of no use without it. */
+const OFFLINE_PARTS = ['mentions', 'signature', 'photos', 'offline'].map((part) => `/src/kit-host/parts/${part}.tsx`);
+/** The words those pages and parts read: the namespaces fetched per language, and the kit's own file of each. */
+const OFFLINE_WORDS = /\/packages\/i18n\/(?:src|dist)\/resources\/([a-z]{2}-[a-z]{2})\/(common|ui|generated|errors|addOns)\.[jt]s$/;
+const KIT_WORDS = /\/src\/kit-host\/words\/([a-z]{2}-[A-Z]{2})\.ts$/;
+const LOCALE_TAG = (folder: string): string => folder.replace(/-([a-z]{2})$/, (_, region: string) => `-${region.toUpperCase()}`);
+
+function offlineManifest(): Plugin {
+  return {
+    name: 'adminium-offline-manifest',
+    apply: 'build',
+    // After every sheet and chunk has its last name.
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      type Chunk = Extract<(typeof bundle)[string], { type: 'chunk' }> & { viteMetadata?: { importedCss: Set<string>; importedAssets: Set<string> } };
+      const chunks = Object.values(bundle).filter((file): file is Chunk => file.type === 'chunk');
+      const holding = (id: (module: string) => boolean): Chunk[] => chunks.filter((chunk) => chunk.moduleIds.some((module) => id(module.replaceAll('\\', '/'))));
+      const closure = (from: readonly Chunk[]): Set<string> => {
+        const names = new Set<string>();
+        const visit = (chunk: Chunk): void => {
+          if (names.has(chunk.fileName)) return;
+          names.add(chunk.fileName);
+          for (const name of chunk.viteMetadata?.importedCss ?? []) names.add(name);
+          for (const name of chunk.viteMetadata?.importedAssets ?? []) names.add(name);
+          for (const name of chunk.imports) {
+            const next = bundle[name];
+            if (next?.type === 'chunk') visit(next);
+          }
+        };
+        from.forEach(visit);
+        return names;
+      };
+      const roots = (wanted: readonly string[]): Chunk[] =>
+        wanted.flatMap((source) => {
+          const found = holding((module) => module.endsWith(source));
+          if (found.length === 0) this.error(`offline.json: ${source} is in no chunk of the build.`);
+          return found;
+        });
+      const byLocale = (pattern: RegExp, tag: (found: string) => string, base: ReadonlySet<string>): Record<string, string[]> => {
+        const out: Record<string, Set<string>> = {};
+        for (const chunk of chunks) {
+          for (const module of chunk.moduleIds) {
+            const found = pattern.exec(module.replaceAll('\\', '/'));
+            if (found === null) continue;
+            const names = (out[tag(found[1]!)] ??= new Set());
+            for (const name of closure([chunk])) if (!base.has(name)) names.add(name);
+          }
+        }
+        return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)).map(([locale, names]) => [locale, [...names].sort()]));
+      };
+      const entry = (name: string): Chunk => chunks.find((chunk) => chunk.isEntry && chunk.name === name) ?? this.error(`offline.json: the build has no entry "${name}".`);
+      const page = closure([entry('index'), ...roots([...OFFLINE_ROOTS, ...OFFLINE_PARTS])]);
+      const kit = closure([entry('kit'), ...roots(OFFLINE_PARTS)]);
+      const merged = (...all: Record<string, string[]>[]): Record<string, string[]> => {
+        const out: Record<string, string[]> = {};
+        for (const one of all) for (const [locale, names] of Object.entries(one)) out[locale] = [...new Set([...(out[locale] ?? []), ...names])].sort();
+        return out;
+      };
+      const kitWords = (base: ReadonlySet<string>) => byLocale(KIT_WORDS, (tag) => tag, base);
+      this.emitFile({
+        type: 'asset',
+        fileName: 'offline.json',
+        source: `${JSON.stringify({
+          contract: 1,
+          page: { files: [...page].sort(), locales: merged(byLocale(OFFLINE_WORDS, LOCALE_TAG, page), kitWords(page)) },
+          kit: { files: [...kit].sort(), locales: kitWords(kit) },
+        })}\n`,
+      });
+    },
+  };
+}
+
+/**
  * A library's own sheet, held under the kit's wrapper: a stylesheet imported
  * with `?kit-scoped` (the map library's, by src/kit-host/parts/map.tsx) has
  * every rule of it put inside `.adm-kit { … }`, so `.maplibregl-map` becomes
@@ -91,7 +188,7 @@ function kitScopedSheet(): Plugin {
 const API_HOST = process.env.ADMINIUM_DEV_API ?? '127.0.0.1:4600';
 
 export default defineConfig({
-  plugins: [react(), kitScopedSheet(), tailwindcss(), kitManifest()],
+  plugins: [react(), kitScopedSheet(), tailwindcss(), kitManifest(), offlineManifest()],
   server: {
     port: Number(process.env.ADMINIUM_DEV_PORT ?? 5173),
     proxy: {

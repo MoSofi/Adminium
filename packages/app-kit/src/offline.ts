@@ -73,6 +73,7 @@ export {
   endsKept,
   forgetKept,
   keepOnly,
+  keepWhere,
   memoryKept,
   openFrame,
   openKept,

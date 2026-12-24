@@ -14,7 +14,7 @@
  */
 import { KIT_CONTRACT, KIT_PARTS_AVAILABLE, KitPartUnavailableError, type KitMounted, type KitPartName, type KitPartProps } from './contract.js';
 
-export type { BoardCard, BoardCardAction, BoardCardLine, BoardColumn, BoardProps, ConsentProps, ImportProps, ImportResult, ImportTable, KitCommonProps, KitFileTarget, KitMaps, KitMounted, KitPartName, KitPartProps, KitPerson, KitRefused, KitTone, MapAreaGeometry, MapAreaShape, MapLeg, MapPin, MapProps, MapStop, MapWay, MentionsProps, PayLinkProps, PhotosProps, RefundProps, SignatureProps } from './contract.js';
+export type { BoardCard, BoardCardAction, BoardCardLine, BoardColumn, BoardProps, ConsentProps, ImportProps, ImportResult, ImportTable, KitCommonProps, KitFileTarget, KitMaps, KitMounted, KitPartName, KitPartProps, KitPerson, KitRefused, KitTone, MapAreaGeometry, MapAreaShape, MapLeg, MapPin, MapProps, MapStop, MapWay, MentionsProps, OfflineLine, OfflineProps, OfflineQueue, PayLinkProps, PhotosProps, RefundProps, SignatureProps } from './contract.js';
 
 /** The contract this kit speaks; the side's config says the same number. */
 export const contract = KIT_CONTRACT;
@@ -34,6 +34,7 @@ const LOADERS: { [P in KitPartName]: (() => Promise<{ default: Mounter<P> }>) | 
   consent: () => import('./parts/consent.js'),
   refund: () => import('./parts/refund.js'),
   'pay-link': () => import('./parts/pay-link.js'),
+  offline: () => import('./parts/offline.js'),
 };
 
 /**

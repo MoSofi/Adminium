@@ -97,5 +97,44 @@
   },
   "dataKit": {
     "partFailed": "Denne del af siden kunne ikke indlæses. Genindlæs siden for at prøve igen."
+  },
+  "offline": {
+    "name": "Uden forbindelse",
+    "made": "Lavet {time}",
+    "refused": "Ikke godtaget: {reason}",
+    "old": "Det er nogle dage gammelt og sendes derfor ikke af sig selv.",
+    "sending": "Sendes nu",
+    "waits": "Sendes af sig selv, når der er forbindelse",
+    "sure": "Fjern det fra denne telefon? Det bliver ikke sendt.",
+    "takeOff": "Fjern",
+    "keep": "Behold",
+    "tell": "Sig det til kontoret",
+    "sendOld": "Send alligevel",
+    "nothing": "Der er ikke gemt noget på denne telefon nu.",
+    "nothingMore": "Uden forbindelse åbner denne side ikke her.",
+    "memory": "Det, du gemmer uden forbindelse, går tabt, når siden lukkes.",
+    "asOf": "Intet svar fra serveren. Du ser det, som det var {time}.",
+    "newerWaits": "En nyere version af siden åbner, når alt er sendt.",
+    "newer": "Der er en nyere version af denne side.",
+    "openNewer": "Åbn den",
+    "count": "{count, plural, =0 {Intet venter på at blive sendt} one {# ændring venter på at blive sendt} other {# ændringer venter på at blive sendt}}",
+    "countRefused": "{count, plural, one {# blev ikke godtaget} other {# blev ikke godtaget}}",
+    "title": "Venter på at blive sendt"
+  },
+  "kept": {
+    "away": "Ingen forbindelse. Siden er åbnet fra din telefon, som den var {time}.",
+    "back": "Forbindelsen er tilbage.",
+    "whole": "Åbn hele Adminium",
+    "refused": {
+      "title": "Log ind igen",
+      "body": "Det, der var gemt på telefonen, er slettet. Det, der ikke blev sendt, er her stadig og sendes, når du er logget ind som samme person.",
+      "open": "Log ind"
+    },
+    "elsewhere": {
+      "title": "Denne side kræver forbindelse",
+      "body": "Der er ingen forbindelse lige nu. Det, der er gemt på denne telefon, åbner uden.",
+      "open": "Åbn det gemte"
+    },
+    "noAnswer": "Der er ingen forbindelse, og der er ikke gemt noget til dette på din telefon."
   }
 }

@@ -14,19 +14,20 @@
  * pin the person picked, a pin's new spot until the rows are read again), and
  * a page that is drawn again for another reason must not undo that.
  */
-import type { MapViewPin, MapViewProps, PhotoInputProps, SignaturePadProps } from '@adminium/add-on-contracts/runtime';
+import type { MapViewPin, MapViewProps, OfflineBarProps, PhotoInputProps, SignaturePadProps } from '@adminium/add-on-contracts/runtime';
 import { useTheme } from '@adminium/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 
 import { api, csrfHeaders } from '../../app/api.js';
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { t } from '../../i18n/t.js';
 import type { KitMounted, KitPartProps, MapPin, MapWay } from '../../kit-host/contract.js';
 import { useLocaleTag } from '../locale.js';
+import { useAddOnKept } from './context.js';
 import { resolveOwnTable, useKit } from './resolve.js';
 
-type PhonePart = 'map' | 'signature' | 'photos';
+type PhonePart = 'map' | 'signature' | 'photos' | 'offline';
 type Mount<N extends PhonePart> = (element: Element, props: KitPartProps[N]) => Promise<KitMounted<KitPartProps[N]>>;
 type AnyFunction = (...args: unknown[]) => unknown;
 
@@ -34,6 +35,7 @@ const LOAD: { readonly [N in PhonePart]: () => Promise<{ default: Mount<N> }> } 
   map: () => import('../../kit-host/parts/map.js'),
   signature: () => import('../../kit-host/parts/signature.js'),
   photos: () => import('../../kit-host/parts/photos.js'),
+  offline: () => import('../../kit-host/parts/offline.js'),
 };
 
 /** One fetch of each part's code, however many of it a page draws at once. A fetch that failed is tried again by the next one drawn. */
@@ -50,8 +52,9 @@ function load<N extends PhonePart>(name: N): Promise<{ default: Mount<N> }> {
   return one as Promise<{ default: Mount<N> }>;
 }
 
-/** Whether two values say the same: a list written out again on each draw is no change. */
-const same = (a: unknown, b: unknown): boolean => Object.is(a, b) || (typeof a === 'object' && typeof b === 'object' && a !== null && b !== null && JSON.stringify(a) === JSON.stringify(b));
+/** Whether two values say the same: a list written out again on each draw is no change. A thing with functions of its own (a queue) is only ever itself. */
+const plain = (value: object): boolean => !Object.values(value).some((one) => typeof one === 'function');
+const same = (a: unknown, b: unknown): boolean => Object.is(a, b) || (typeof a === 'object' && typeof b === 'object' && a !== null && b !== null && plain(a) && plain(b) && JSON.stringify(a) === JSON.stringify(b));
 
 /** One part, mounted for as long as the page draws it. */
 function Part<N extends PhonePart>({ name, props }: { name: N; props: KitPartProps[N] }): ReactNode {
@@ -207,6 +210,41 @@ export function PhotoInput({ table, column, fetch: send, value, max, maxSide, on
     <Part
       name="photos"
       props={{ ...common, ...target, ...look(rest), value: value ?? [], ...(max === undefined ? {} : { max }), ...(maxSide === undefined ? {} : { maxSide }), onChange, ...(onBusy === undefined ? {} : { onBusy }) }}
+    />
+  );
+}
+
+/** The bar of a page that works without a signal: what the page gives it, and what the host knows of the phone. */
+export function OfflineBar({ queue, asOf, describe, refusal, onTell }: OfflineBarProps): ReactNode {
+  const common = useCommon();
+  const page = useAddOnKept();
+  const [, again] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => page?.offline.subscribe(again), [page]);
+  // The last save has gone: a newer version of the page has nothing more to wait for.
+  useEffect(() => {
+    if (queue === undefined || page === null) return undefined;
+    const waits = () => queue.lines().some((line) => line.state === 'waiting' || line.state === 'sending');
+    let waited = waits();
+    return queue.subscribe(() => {
+      const now = waits();
+      if (waited && !now) void page.look();
+      waited = now;
+    });
+  }, [queue, page]);
+  return (
+    <Part
+      name="offline"
+      props={{
+        ...common,
+        queue,
+        asOf: asOf ?? null,
+        // Said as soon as it is known: a page that has only just asked says nothing yet.
+        keeps: page === null ? false : page.offline.keeps(),
+        newer: page?.offline.newer() === true,
+        describe,
+        refusal,
+        onTell,
+      }}
     />
   );
 }

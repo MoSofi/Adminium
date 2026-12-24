@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@adminium/add-on-contracts": "workspace:*",
+    "@adminium/app-kit": "workspace:*",
     "@adminium/charts": "workspace:*",
     "@adminium/engine": "workspace:*",
     "@adminium/i18n": "workspace:*",

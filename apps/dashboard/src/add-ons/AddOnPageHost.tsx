@@ -23,7 +23,7 @@
  */
 import { Component, Suspense, use, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useParams } from '@tanstack/react-router';
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Button, EmptyState, Spinner } from '@adminium/ui';
 
 import { ApiError, scopeInstall } from '../app/api.js';
@@ -35,14 +35,16 @@ import { t } from '../i18n/t.js';
 import { PageActions } from '../shell/PageActionsProvider.js';
 import { addOnMessagesReady } from './addOnMessages.js';
 import { isComponent, loadAddOnModule } from './client.js';
-import { AddOnInstallContext, AddOnKeyContext } from './data-kit/context.js';
+import { bundleOf } from '../offline/open.js';
+import type { AddOnPageKept } from '../offline/page.js';
+import { AddOnInstallContext, AddOnKeyContext, AddOnKeptContext } from './data-kit/context.js';
 
 /** What an add-on page module's default export must be: a component. */
 type PageComponent = (props: Record<string, never>) => ReactNode;
 
 type MountState =
   | { status: 'loading' }
-  | { status: 'ready'; Component: PageComponent }
+  | { status: 'ready'; Component: PageComponent; kept: AddOnPageKept | null }
   | { status: 'failed'; error: Error }
   /** The code loaded and ran, then stopped: the page's own crash, or a request of its refused. */
   | { status: 'crashed'; error: Error };
@@ -92,21 +94,29 @@ function Failed({ title, body, onRetry }: { title: string; body: string; onRetry
  * above it for no gain — and a suspending read with no boundary renders
  * NOTHING at all, which is the failure this file exists to avoid.
  */
-function MountedPage({ page }: { page: AddOnNavPage }) {
+function MountedPage({ page, address, install }: { page: AddOnNavPage; address: string; install: string | null }) {
+  const client = useQueryClient();
   const addOns = useQuery(addOnsQuery);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<MountState>({ status: 'loading' });
 
   const installed = addOns.data?.find((addOn) => addOn.key === page.addOnKey);
-  // A page kept behind its own permission has an address of its own, named by its ref; any other shares its file's.
-  const bundle = installed?.bundles.find((file) => file.ref === page.ref) ?? installed?.bundles.find((file) => file.ref === undefined && file.path === page.client);
+  const listed = bundleOf(installed, page);
+  // A page that works without a signal runs on from the file it began with: a newer one is offered by the page, never put in its place under a save.
+  const [began, setBegan] = useState<typeof listed>(undefined);
+  if (page.offline !== undefined && began === undefined && listed !== undefined) setBegan(listed);
+  const bundle = page.offline === undefined ? listed : (began ?? listed);
 
   useEffect(() => {
     if (bundle === undefined) return;
     let alive = true;
     setState({ status: 'loading' });
-    loadAddOnModule({ url: bundle.url, integrity: bundle.integrity, hostApi: installed?.hostApi }).then(
-      (value) => {
+    Promise.all([
+      loadAddOnModule({ url: bundle.url, integrity: bundle.integrity, hostApi: installed?.hostApi }),
+      // What keeps the page on this phone: fetched for a page that says so, and for no other.
+      page.offline === undefined || installed === undefined ? null : import('../offline/page.js').then((module) => module.keepAddOnPage(client, { page, address, install, addOn: installed })).catch(() => null),
+    ]).then(
+      ([value, kept]) => {
         if (!alive) return;
         if (!isComponent(value)) {
           setState({
@@ -115,7 +125,7 @@ function MountedPage({ page }: { page: AddOnNavPage }) {
           });
           return;
         }
-        setState({ status: 'ready', Component: value as PageComponent });
+        setState({ status: 'ready', Component: value as PageComponent, kept });
       },
       (error: unknown) => {
         if (alive) {
@@ -127,6 +137,8 @@ function MountedPage({ page }: { page: AddOnNavPage }) {
       alive = false;
     };
   }, [bundle?.url, bundle?.integrity, installed?.hostApi, attempt]);
+  const kept = state.status === 'ready' ? state.kept : null;
+  useEffect(() => kept?.watch(), [kept]);
 
   // Still asking which bundles this add-on ships.
   if (addOns.isPending) {
@@ -144,7 +156,7 @@ function MountedPage({ page }: { page: AddOnNavPage }) {
    * too deep, the query resolved to nothing, and the screen blamed the add-on
    * for not shipping a file it ships perfectly well.
    */
-  if (addOns.isError) {
+  if (addOns.isError && (page.offline === undefined || addOns.data === undefined)) {
     return (
       <Failed
         title={t('addOns:failed.title', 'This page could not be loaded')}
@@ -249,7 +261,9 @@ function MountedPage({ page }: { page: AddOnNavPage }) {
       >
         {/* Whose page this is: the data kit's hooks read it to know whose tables a short name means. */}
         <AddOnKeyContext.Provider value={page.addOnKey}>
-          <Page />
+          <AddOnKeptContext.Provider value={kept}>
+            <Page />
+          </AddOnKeptContext.Provider>
         </AddOnKeyContext.Provider>
       </Suspense>
     </PageBoundary>
@@ -377,7 +391,7 @@ function ResolvedAddOnPage() {
       <PageActions title={t(page.labelKey, page.fallback)} />
       <InstallScoped key={address} addOnKey={key} installId={installId}>
         <AddOnInstallContext.Provider value={installId}>
-          <MountedPage key={`${address}/${page.ref}`} page={page} />
+          <MountedPage key={`${address}/${page.ref}`} page={page} address={address} install={installId} />
         </AddOnInstallContext.Provider>
       </InstallScoped>
     </>

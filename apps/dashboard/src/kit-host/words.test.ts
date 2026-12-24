@@ -82,6 +82,7 @@ const PART_SOURCES: Record<KitPartName, string[]> = {
   ],
   refund: ['apps/dashboard/src/kit-host/parts/refund.tsx'],
   'pay-link': ['apps/dashboard/src/kit-host/parts/pay-link.tsx'],
+  offline: ['apps/dashboard/src/kit-host/parts/offline.tsx'],
 };
 
 function catalogueText(tag: string, key: string): unknown {

@@ -325,6 +325,29 @@ const words: KitWords = {
     "payments:panel.toast.copied": "Zahlungslink kopiert.",
     "payments:panel.toast.copyFailed": "Der Zahlungslink ist erstellt, aber dieser Browser hat ihn nicht kopiert: {url}",
     "payments:panel.toast.failed": "Das hat nicht geklappt: {message}"
+  },
+  "offline": {
+    "addOns:offline.asOf": "Keine Antwort vom Server. Sie sehen den Stand von {time}.",
+    "addOns:offline.count": "{count, plural, =0 {Nichts muss mehr gesendet werden} one {# Eintrag wartet auf das Senden} other {# Einträge warten auf das Senden}}",
+    "addOns:offline.countRefused": "{count, plural, one {# wurde nicht angenommen} other {# wurden nicht angenommen}}",
+    "addOns:offline.keep": "Behalten",
+    "addOns:offline.made": "Gemacht {time}",
+    "addOns:offline.memory": "Was Sie ohne Empfang speichern, geht verloren, wenn diese Seite geschlossen wird.",
+    "addOns:offline.name": "Ohne Empfang",
+    "addOns:offline.newer": "Eine neuere Version dieser Seite ist da.",
+    "addOns:offline.newerWaits": "Eine neuere Version dieser Seite geht auf, sobald alles gesendet ist.",
+    "addOns:offline.nothing": "Auf diesem Handy ist gerade nichts behalten.",
+    "addOns:offline.nothingMore": "Ohne Empfang geht diese Seite hier nicht auf.",
+    "addOns:offline.old": "Es ist einige Tage alt und wird deshalb nicht von selbst gesendet.",
+    "addOns:offline.openNewer": "Öffnen",
+    "addOns:offline.refused": "Nicht angenommen: {reason}",
+    "addOns:offline.sendOld": "Trotzdem senden",
+    "addOns:offline.sending": "Wird gerade gesendet",
+    "addOns:offline.sure": "Von diesem Handy nehmen? Es wird nicht gesendet.",
+    "addOns:offline.takeOff": "Entfernen",
+    "addOns:offline.tell": "Dem Büro sagen",
+    "addOns:offline.title": "Wartet auf das Senden",
+    "addOns:offline.waits": "Geht von selbst, sobald es Empfang gibt"
   }
 };
 

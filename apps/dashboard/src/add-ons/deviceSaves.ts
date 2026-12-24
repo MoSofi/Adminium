@@ -8,9 +8,16 @@
  * open when somebody signs out, so the dashboard looks for the stores itself:
  * it asks first while something is unsent, and leaves nothing behind.
  *
+ * The rows and the pages kept for use without a signal go with it, whoever
+ * they are for, and their workers with them: an app's own screens' too, since
+ * the sign-out ends that session as well.
+ *
  * An app's own screens name their stores differently and clear them at their
  * own sign-out: they are not touched here.
  */
+import { dropOffline, forgetKept } from '@adminium/app-kit/offline';
+
+import { markKept } from '../offline/mark.js';
 
 /** Every store of an add-on's page starts so; then `<add-on>[.<install>]:<connection>:<person>`. */
 export const ADD_ON_QUEUE_PREFIX = 'adminium-queue:add-on.';
@@ -89,6 +96,9 @@ export async function unsentSaves(person: string): Promise<number> {
  * page in another tab does not let go of goes when that tab is closed.
  */
 export async function clearSaves(person: string): Promise<number> {
+  markKept(null);
+  await forgetKept();
+  await dropOffline().catch(() => undefined);
   const left: string[] = [];
   const stores = await storesOf(person);
   for (const name of stores) {

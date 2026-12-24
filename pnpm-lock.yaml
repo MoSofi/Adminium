@@ -53,6 +53,9 @@ importers:
       '@adminium/add-on-contracts':
         specifier: workspace:*
         version: link:../../packages/add-on-contracts
+      '@adminium/app-kit':
+        specifier: workspace:*
+        version: link:../../packages/app-kit
       '@adminium/charts':
         specifier: workspace:*
         version: link:../../packages/charts

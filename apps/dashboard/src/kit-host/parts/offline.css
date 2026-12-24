@@ -1,0 +1,114 @@
+/* SPDX-License-Identifier: MIT */
+/*
+ * The bar of a screen that works without a signal, on an app's own screen and
+ * on an add-on's page. Written by hand like the signature pad's sheet
+ * (files.css): every rule under `.adm-kit`, colours from the `--adm-kit-*`
+ * names, sides logical. Its buttons are tall enough for a gloved thumb.
+ */
+.adm-kit[data-kit-part='offline'] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+.adm-kit .adm-kit-offline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--adm-kit-border-strong);
+  border-radius: 12px;
+  background: var(--adm-kit-surface);
+}
+.adm-kit .adm-kit-offline p {
+  overflow-wrap: anywhere;
+}
+.adm-kit .adm-kit-offline-red {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--adm-kit-danger-soft-solid);
+  color: var(--adm-kit-danger);
+}
+.adm-kit .adm-kit-offline-red-text {
+  color: var(--adm-kit-danger);
+}
+.adm-kit .adm-kit-offline-as-of {
+  color: var(--adm-kit-warn);
+  font-weight: 600;
+}
+.adm-kit .adm-kit-offline-newer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.adm-kit .adm-kit-offline-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 44px;
+  align-items: center;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.adm-kit .adm-kit-offline-title {
+  margin: 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--adm-kit-fg-muted);
+}
+.adm-kit .adm-kit-offline-line {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--adm-kit-border);
+}
+.adm-kit .adm-kit-offline-what {
+  font-weight: 600;
+}
+.adm-kit .adm-kit-offline-when,
+.adm-kit .adm-kit-offline-state {
+  color: var(--adm-kit-fg-muted);
+}
+.adm-kit [data-state='refused'] .adm-kit-offline-state,
+.adm-kit [data-state='old'] .adm-kit-offline-state {
+  color: var(--adm-kit-danger);
+}
+.adm-kit .adm-kit-offline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.adm-kit .adm-kit-offline-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--adm-kit-border-strong);
+  border-radius: 10px;
+  background: var(--adm-kit-surface);
+  color: var(--adm-kit-fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+.adm-kit .adm-kit-offline-main {
+  border-color: var(--adm-kit-accent);
+  background: var(--adm-kit-accent);
+  color: var(--adm-kit-accent-fg);
+}
+.adm-kit .adm-kit-offline-danger {
+  border-color: var(--adm-kit-danger);
+  color: var(--adm-kit-danger);
+}
+.adm-kit .adm-kit-offline-button:focus-visible,
+.adm-kit .adm-kit-offline-toggle:focus-visible {
+  outline: 2px solid var(--adm-kit-accent);
+  outline-offset: 2px;
+}

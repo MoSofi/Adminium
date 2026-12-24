@@ -107,5 +107,44 @@ export default {
   },
   "dataKit": {
     "partFailed": "Tuto část stránky se nepodařilo načíst. Zkuste stránku načíst znovu."
+  },
+  "offline": {
+    "name": "Bez signálu",
+    "made": "Zadáno {time}",
+    "refused": "Nepřijato: {reason}",
+    "old": "Je několik dní staré, proto se neodešle samo.",
+    "sending": "Právě se odesílá",
+    "waits": "Odešle se samo, jakmile bude signál",
+    "sure": "Odebrat z tohoto telefonu? Neodešle se.",
+    "takeOff": "Odebrat",
+    "keep": "Ponechat",
+    "tell": "Dát vědět kanceláři",
+    "sendOld": "Přesto odeslat",
+    "nothing": "V tomto telefonu teď není nic uchované.",
+    "nothingMore": "Bez signálu se tu tato stránka neotevře.",
+    "memory": "Co uložíte bez signálu, se po zavření stránky ztratí.",
+    "asOf": "Server neodpovídá. Vidíte stav z {time}.",
+    "newerWaits": "Novější verze této stránky se otevře, až bude vše odeslané.",
+    "newer": "Je tu novější verze této stránky.",
+    "openNewer": "Otevřít",
+    "count": "{count, plural, =0 {Nic nečeká na odeslání} one {# záznam čeká na odeslání} few {# záznamy čekají na odeslání} many {# záznamu čeká na odeslání} other {# záznamů čeká na odeslání}}",
+    "countRefused": "{count, plural, one {# nebyl přijat} few {# nebyly přijaty} many {# nebylo přijato} other {# nebylo přijato}}",
+    "title": "Čeká na odeslání"
+  },
+  "kept": {
+    "away": "Bez signálu. Stránka se otevřela z telefonu, stav z {time}.",
+    "back": "Signál je zpět.",
+    "whole": "Otevřít celé Adminium",
+    "refused": {
+      "title": "Přihlaste se znovu",
+      "body": "Co bylo v telefonu uchované, je smazané. Neodeslané záznamy tu zůstaly a odešlou se, až se přihlásíte jako stejný člověk.",
+      "open": "Přihlásit se"
+    },
+    "elsewhere": {
+      "title": "Tato stránka potřebuje připojení",
+      "body": "Právě není signál. Co je uchované v tomto telefonu, se otevře i bez něj.",
+      "open": "Otevřít uchované"
+    },
+    "noAnswer": "Není signál a v telefonu pro to není nic uchované."
   }
 } as const;

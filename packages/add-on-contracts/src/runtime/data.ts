@@ -52,6 +52,8 @@ export const ConfirmModal = data['ConfirmModal'] as never;
 export const MapView = data['MapView'] as never;
 export const SignaturePad = data['SignaturePad'] as never;
 export const PhotoInput = data['PhotoInput'] as never;
+/** Undefined on a host older than 0.4.17 (`OfflineBarProps` types it). */
+export const OfflineBar = data['OfflineBar'] as never;
 export const Link = data['Link'] as never;
 export const useRecords = data['useRecords'] as never;
 export const useRecord = data['useRecord'] as never;
@@ -72,6 +74,8 @@ export const useUpload = data['useUpload'] as never;
 export const useLiveTable = data['useLiveTable'] as never;
 /** Undefined on a host older than 0.4.14: a page asks `host.data.useQueueSession` before it keeps saves on the phone. */
 export const useQueueSession = data['useQueueSession'] as never;
+/** Undefined on a host older than 0.4.17: a page that says `offline` asks its lists with it. */
+export const useKept = data['useKept'] as never;
 /** Undefined on a host older than 0.3.64: a page asks `host.data.openAssistant` before it offers "Ask Milo". */
 export const openAssistant = data['openAssistant'] as never;
 /** Undefined on a host older than 0.4.5: a page asks `studio?.available` before it offers Adminium Studio. */

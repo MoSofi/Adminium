@@ -16,8 +16,9 @@ import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
 import { createCrudApi } from '../../api/crud.js';
-import { api, ApiError, csrfHeaders } from '../../app/api.js';
+import { api, ApiError, csrfHeaders, hasCsrfToken } from '../../app/api.js';
 import { bootstrapQuery, type BootstrapData } from '../../app/bootstrap.js';
+import { comeBack, signalNow } from '../../offline/open.js';
 import { ADD_ON_QUEUE_PREFIX, noteStore } from '../deviceSaves.js';
 import { addOnKitQuery, resolveOwnTable, useKit, type Kit } from './resolve.js';
 
@@ -95,6 +96,8 @@ export function useQueueSession(): QueueSessionResult {
     const row = (table: string, id: string | number): string => `${base(table)}/${encodeURIComponent(String(id))}`;
     const as = <T>(call: () => Promise<T>): (() => Promise<T>) => async () => {
       if (client.getQueryData<BootstrapData>(bootstrapQuery().queryKey)?.user.id !== person) throw changedHands();
+      // A page that opened without a signal holds no token yet: who is signed in is asked before anything is sent.
+      if (!hasCsrfToken() && !(await comeBack())) throw signalNow() === 'refused' ? changedHands() : new LostReply('Not heard from the server yet.');
       return call();
     };
     const written = async (call: () => Promise<{ data: unknown }>): Promise<QueueSaved> => {

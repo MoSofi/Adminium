@@ -325,6 +325,29 @@ const words: KitWords = {
     "payments:panel.toast.copied": "Platební odkaz zkopírován.",
     "payments:panel.toast.copyFailed": "Platební odkaz je vytvořen, ale tento prohlížeč ho nezkopíroval: {url}",
     "payments:panel.toast.failed": "To se nepovedlo: {message}"
+  },
+  "offline": {
+    "addOns:offline.asOf": "Server neodpovídá. Vidíte stav z {time}.",
+    "addOns:offline.count": "{count, plural, =0 {Nic nečeká na odeslání} one {# záznam čeká na odeslání} few {# záznamy čekají na odeslání} many {# záznamu čeká na odeslání} other {# záznamů čeká na odeslání}}",
+    "addOns:offline.countRefused": "{count, plural, one {# nebyl přijat} few {# nebyly přijaty} many {# nebylo přijato} other {# nebylo přijato}}",
+    "addOns:offline.keep": "Ponechat",
+    "addOns:offline.made": "Zadáno {time}",
+    "addOns:offline.memory": "Co uložíte bez signálu, se po zavření stránky ztratí.",
+    "addOns:offline.name": "Bez signálu",
+    "addOns:offline.newer": "Je tu novější verze této stránky.",
+    "addOns:offline.newerWaits": "Novější verze této stránky se otevře, až bude vše odeslané.",
+    "addOns:offline.nothing": "V tomto telefonu teď není nic uchované.",
+    "addOns:offline.nothingMore": "Bez signálu se tu tato stránka neotevře.",
+    "addOns:offline.old": "Je několik dní staré, proto se neodešle samo.",
+    "addOns:offline.openNewer": "Otevřít",
+    "addOns:offline.refused": "Nepřijato: {reason}",
+    "addOns:offline.sendOld": "Přesto odeslat",
+    "addOns:offline.sending": "Právě se odesílá",
+    "addOns:offline.sure": "Odebrat z tohoto telefonu? Neodešle se.",
+    "addOns:offline.takeOff": "Odebrat",
+    "addOns:offline.tell": "Dát vědět kanceláři",
+    "addOns:offline.title": "Čeká na odeslání",
+    "addOns:offline.waits": "Odešle se samo, jakmile bude signál"
   }
 };
 

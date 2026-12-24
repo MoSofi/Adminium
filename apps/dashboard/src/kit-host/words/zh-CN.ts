@@ -325,6 +325,29 @@ const words: KitWords = {
     "payments:panel.toast.copied": "已复制付款链接。",
     "payments:panel.toast.copyFailed": "付款链接已创建，但此浏览器未能复制：{url}",
     "payments:panel.toast.failed": "操作未成功：{message}"
+  },
+  "offline": {
+    "addOns:offline.asOf": "服务器没有响应。您看到的是 {time} 的内容。",
+    "addOns:offline.count": "{count, plural, =0 {没有等待发送的内容} other {# 条记录等待发送}}",
+    "addOns:offline.countRefused": "{count, plural, other {# 条未被接受}}",
+    "addOns:offline.keep": "保留",
+    "addOns:offline.made": "记录于 {time}",
+    "addOns:offline.memory": "没有信号时保存的内容会在关闭此页面后丢失。",
+    "addOns:offline.name": "没有信号",
+    "addOns:offline.newer": "此页面有新版本。",
+    "addOns:offline.newerWaits": "全部发送后即可打开此页面的新版本。",
+    "addOns:offline.nothing": "这部手机上现在没有保存任何内容。",
+    "addOns:offline.nothingMore": "没有信号时，此页面无法在这里打开。",
+    "addOns:offline.old": "已是几天前的记录，因此不会自动发送。",
+    "addOns:offline.openNewer": "打开",
+    "addOns:offline.refused": "未被接受：{reason}",
+    "addOns:offline.sendOld": "仍然发送",
+    "addOns:offline.sending": "正在发送",
+    "addOns:offline.sure": "从这部手机上移除？它不会被发送。",
+    "addOns:offline.takeOff": "移除",
+    "addOns:offline.tell": "告诉办公室",
+    "addOns:offline.title": "等待发送",
+    "addOns:offline.waits": "有信号后会自动发送"
   }
 };
 

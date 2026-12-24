@@ -14,7 +14,7 @@ import { renewOffline, type OfflineAnswer, type OfflineState } from './worker.js
 export interface OfflinePageOptions {
   owner: KeptOwner;
   limits: KeptLimits;
-  /** What the page is drawn with before any row; written once the files are here. Never a token, a key or an address. */
+  /** What the page is drawn with before any row; written once the files are here, and with each newer version of them. Never a token, a key or an address. */
   frame: () => unknown;
   /** The phone's own clock. */
   now: () => Date;
@@ -61,7 +61,7 @@ export function openOfflinePage(options: OfflinePageOptions): OfflinePage {
     if (answer.state === 'kept' || answer.state === 'held') {
       ready = { left: answer.left ?? 0 };
       newer = answer.state === 'held' || (state !== 'starting' && answer.changed === true) || newer;
-      await keepFrame(options.owner, options.frame(), options.limits, ready.left, options.now(), store);
+      await keepFrame(options.owner, answer.state === 'held' ? undefined : options.frame(), options.limits, ready.left, options.now(), store);
       await kept.flush();
     } else if (answer.state !== 'unheard') {
       ready = null;

@@ -1076,7 +1076,7 @@ function WorkspaceForm({
             </FormField>
           </div>
 
-          {security.offlinePages === undefined ? null : (
+          {initialSecurity.offlinePages === undefined ? null : (
             <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
               <div className="min-w-0 flex-1">
                 <div className="text-body-sm font-bold text-fg">

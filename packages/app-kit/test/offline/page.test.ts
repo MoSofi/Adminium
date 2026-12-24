@@ -66,6 +66,20 @@ describe('one page that opens without a signal', () => {
     expect(await p.made.kept.read('stops')).not.toBeNull();
   });
 
+  it('draws a page whose newer version waits with what belongs to the older one', async () => {
+    let name = 'the first build';
+    const p = page([{ state: 'held', person: 'u1', left: HOUR }, here(), { state: 'held', person: 'u1', left: 2 * HOUR }, here({ version: 'b' })], { frame: () => ({ name }) });
+    // Nothing of the page is kept yet: there is no frame to leave as it is.
+    await p.made.renew();
+    expect(await p.frame()).toBeNull();
+    await p.made.renew();
+    name = 'the second build';
+    await p.made.renew();
+    expect(await p.frame()).toMatchObject({ data: { name: 'the first build' }, goes: START + 2 * HOUR });
+    await p.made.renew();
+    expect((await p.frame())?.data).toEqual({ name: 'the second build' });
+  });
+
   it('says that saves wait, and that a newer version is here or waiting', async () => {
     let held = true;
     const p = page([here(), { state: 'held', person: 'u1', left: HOUR }, here({ version: 'b' })], { held: () => held });

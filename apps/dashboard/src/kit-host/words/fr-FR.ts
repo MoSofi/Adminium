@@ -325,6 +325,29 @@ const words: KitWords = {
     "payments:panel.toast.copied": "Lien de paiement copié.",
     "payments:panel.toast.copyFailed": "Le lien de paiement est créé, mais ce navigateur ne l’a pas copié : {url}",
     "payments:panel.toast.failed": "Cela n’a pas fonctionné : {message}"
+  },
+  "offline": {
+    "addOns:offline.asOf": "Pas de réponse du serveur. Vous voyez l’état de {time}.",
+    "addOns:offline.count": "{count, plural, =0 {Rien n’attend d’être envoyé} one {# saisie attend d’être envoyée} many {# saisies attendent d’être envoyées} other {# saisies attendent d’être envoyées}}",
+    "addOns:offline.countRefused": "{count, plural, one {# refusée} many {# refusées} other {# refusées}}",
+    "addOns:offline.keep": "Garder",
+    "addOns:offline.made": "Fait à {time}",
+    "addOns:offline.memory": "Ce que vous enregistrez sans réseau est perdu à la fermeture de cette page.",
+    "addOns:offline.name": "Sans réseau",
+    "addOns:offline.newer": "Une version plus récente de cette page est là.",
+    "addOns:offline.newerWaits": "Une version plus récente de cette page s’ouvrira quand tout sera envoyé.",
+    "addOns:offline.nothing": "Rien n’est gardé sur ce téléphone pour le moment.",
+    "addOns:offline.nothingMore": "Sans réseau, cette page ne s’ouvrira pas ici.",
+    "addOns:offline.old": "Il date de plusieurs jours et n’est donc pas envoyé tout seul.",
+    "addOns:offline.openNewer": "L’ouvrir",
+    "addOns:offline.refused": "Refusé : {reason}",
+    "addOns:offline.sendOld": "Envoyer quand même",
+    "addOns:offline.sending": "Envoi en cours",
+    "addOns:offline.sure": "Le retirer de ce téléphone ? Il ne sera pas envoyé.",
+    "addOns:offline.takeOff": "Retirer",
+    "addOns:offline.tell": "Prévenir le bureau",
+    "addOns:offline.title": "En attente d’envoi",
+    "addOns:offline.waits": "Part tout seul dès qu’il y a du réseau"
   }
 };
 

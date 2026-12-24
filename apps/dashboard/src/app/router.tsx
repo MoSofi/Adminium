@@ -71,6 +71,7 @@ import {
 } from './bootstrap.js';
 import { isHostedPlanSurface } from './capabilities.js';
 import { followLanguage } from './followLanguage.js';
+import { beganKept, keptFor } from '../offline/mark.js';
 import { requestIdForError, stateIdForError } from './query.js';
 
 /** The people who sign in here whose name holds what was typed (who a mention may name), or who the given ids are. */
@@ -499,12 +500,18 @@ function AppErrorComponent({ error }: { error: unknown }) {
   return <SystemStateScreen stateId={stateIdForError(error)} requestId={requestIdForError(error)} />;
 }
 
+/** The shell, or what stands in for it for as long as a page that opened without a signal is open. */
+const KeptShellLazy = lazyRoute(async () => (await import('../offline/KeptShell.js')).KeptShell);
+const AppFrame = () => (beganKept() ? <KeptShellLazy /> : <AppShell />);
+
 const appRoute = createRoute({
   id: 'app',
   getParentRoute: () => rootRoute,
   beforeLoad: async ({ context, location }): Promise<{ bootstrap: BootstrapData }> => {
     try {
-      const bootstrap = await context.queryClient.ensureQueryData(bootstrapQuery());
+      // Only a phone that keeps an add-on's page fetches what opens one without a signal.
+      const kept = keptFor() === null ? null : await import('../offline/open.js').catch(() => null);
+      const bootstrap = await (kept === null ? context.queryClient.ensureQueryData(bootstrapQuery()) : kept.openBootstrap(context.queryClient, location.pathname));
       return { bootstrap };
     } catch (error) {
       // 401 → login with returnTo (failure branches); everything else falls
@@ -529,7 +536,7 @@ const appRoute = createRoute({
     }
   },
   errorComponent: AppErrorComponent,
-  component: AppShell,
+  component: AppFrame,
 });
 
 const indexRoute = createRoute({

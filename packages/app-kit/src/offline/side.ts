@@ -12,7 +12,7 @@
  * they may do. Never their address, the token their writes carry, a browser
  * key, or a setting the app did not name.
  */
-import { endsKept, openFrame, phoneKept, type KeptStore } from './kept.js';
+import { endsKept, keepWhere, openFrame, phoneKept, type KeptStore } from './kept.js';
 import { openOfflinePage, type OfflinePage } from './page.js';
 import type { renewOffline } from './worker.js';
 import { configBase, parseStaffConfig } from '../staff/config.js';
@@ -100,9 +100,7 @@ export async function openStaff(options: OpenStaffOptions): Promise<StaffOpening
   };
   /** This side's rows and frame gone, whoever they were for; what waits to be sent is another store. */
   const refused = async (status: number): Promise<StaffOpening> => {
-    await store
-      .change((held) => ({ held: { rows: held.rows.filter((one) => one.scope !== folder), frames: held.frames.filter((one) => one.scope !== folder) }, answer: undefined }))
-      .catch(() => undefined);
+    await keepWhere((one) => one.scope !== folder, store);
     return { state: 'refused', folder, status };
   };
 
