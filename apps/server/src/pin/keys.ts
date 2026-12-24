@@ -23,7 +23,7 @@ const CURVE = 'prime256v1';
 const POINT = 65;
 const IV = 12;
 const TAG = 16;
-/** Said by the page as well (`x/pin/seal.ts`): both ends make the same key of the same secret. */
+/** Said by the page as well (`x/pin/lock.ts`): both ends make the same key of the same secret. */
 export const PIN_SEAL_INFO = 'adminium:pin-door:v1';
 
 /** What is locked together with a PIN: moved to another press, it does not open. */
