@@ -110,6 +110,8 @@ var QUIET = 30000;
 var ASK = 15000;
 /* undefined: not read yet. null: nothing is kept. */
 var list;
+/* What a wait ends with when its time is over. */
+var HUNG = new Error('no answer');
 /* Until when the network is taken for gone, after it did not answer. */
 var goneUntil = 0;
 
@@ -137,7 +139,7 @@ async function hashOf(bytes) {
 }
 function within(ms, promise) {
   return new Promise(function (resolve, reject) {
-    var timer = setTimeout(function () { reject(new Error('no answer')); }, ms);
+    var timer = setTimeout(function () { reject(HUNG); }, ms);
     promise.then(function (value) { clearTimeout(timer); resolve(value); }, function (error) { clearTimeout(timer); reject(error); });
   });
 }
@@ -288,7 +290,8 @@ async function answer(request, known, address) {
     if (!held) return asked;
     asked.catch(function () {});
     if (stop) stop.abort();
-    goneUntil = Date.now() + QUIET;
+    /* Only a line that hangs is left alone for a while. One that is gone says so at once; and a request a page let go of as it was left says nothing about the line. */
+    if (error === HUNG) goneUntil = Date.now() + QUIET;
     return held;
   }
 }
