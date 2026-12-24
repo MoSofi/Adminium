@@ -18,7 +18,7 @@ const here = (over: Partial<OfflineAnswer> = {}): OfflineAnswer => ({ state: 'ke
 
 function page(answers: OfflineAnswer[], over: Partial<OfflinePageOptions> = {}) {
   const store = over.store ?? memoryKept();
-  const renew = vi.fn(async (_folder: string, _more?: { held?: boolean }) => answers.shift() ?? ({ state: 'unheard' } as OfflineAnswer));
+  const renew = vi.fn<(folder: string, more?: { held?: boolean }) => Promise<OfflineAnswer>>(async () => answers.shift() ?? { state: 'unheard' });
   const made = openOfflinePage({ owner, limits: { hours: 36, rows: 500 }, frame: () => ({ name: 'Ava' }), now: () => new Date(START), store, renew, ...over });
   return { made, store, renew, frame: () => openFrame(owner.scope, owner.page, new Date(START), store) };
 }
