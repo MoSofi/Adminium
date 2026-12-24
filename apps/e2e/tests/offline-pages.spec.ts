@@ -121,6 +121,8 @@ async function withoutSignal(context: BrowserContext, address: string): Promise<
 }
 /** The one line of the page's queue, changed as it lies on the phone. */
 async function changeLine(page: Page, over: Record<string, unknown>): Promise<void> {
+  // The try the press itself started has ended first: it would write the line as it was.
+  await page.waitForTimeout(2_000);
   await page.evaluate(async (change) => {
     const name = (await indexedDB.databases()).find((one) => one.name?.startsWith('adminium-queue:') === true)!.name!;
     await new Promise<void>((done) => {
@@ -496,7 +498,8 @@ test('on a slow line a waiting save is not sent with the sign-in of somebody who
   await signalBack(page);
   await heard;
   await page.waitForTimeout(300);
-  await signalBack(page);
+  // By now the page may be on its way to being loaded as the other person's.
+  await signalBack(page).catch(() => undefined);
   await page.waitForTimeout(8_000);
   expect(world.asked().filter((one) => /^(POST|PATCH) .*\/data\//.test(one))).toEqual([]);
   world.slow(0);
