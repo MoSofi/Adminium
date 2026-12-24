@@ -162713,6 +162713,56 @@
                                         "type": "integer",
                                         "minimum": -9007199254740991,
                                         "maximum": 9007199254740991
+                                      },
+                                      "running": {
+                                        "type": "boolean"
+                                      },
+                                      "undoing": {
+                                        "type": "boolean"
+                                      },
+                                      "undoneAt": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "back": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "left": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "own": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "atOnce": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "over": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              }
+                                            },
+                                            "required": [
+                                              "own",
+                                              "atOnce",
+                                              "over"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -162720,7 +162770,12 @@
                                       "count",
                                       "undone",
                                       "undoUntil",
-                                      "atOnce"
+                                      "atOnce",
+                                      "running",
+                                      "undoing",
+                                      "undoneAt",
+                                      "back",
+                                      "left"
                                     ],
                                     "additionalProperties": false
                                   },
@@ -163408,7 +163463,8 @@
                                     "type": "string",
                                     "enum": [
                                       "form",
-                                      "letter"
+                                      "letter",
+                                      "member"
                                     ]
                                   },
                                   {
@@ -163707,7 +163763,8 @@
                                       "type": "string",
                                       "enum": [
                                         "form",
-                                        "letter"
+                                        "letter",
+                                        "member"
                                       ]
                                     },
                                     {
@@ -164074,7 +164131,8 @@
                                     "type": "string",
                                     "enum": [
                                       "form",
-                                      "letter"
+                                      "letter",
+                                      "member"
                                     ]
                                   },
                                   "state": {
@@ -164797,7 +164855,8 @@
                                 "type": "string",
                                 "enum": [
                                   "form",
-                                  "letter"
+                                  "letter",
+                                  "member"
                                 ]
                               },
                               "state": {
@@ -165232,7 +165291,8 @@
                               "type": "string",
                               "enum": [
                                 "form",
-                                "letter"
+                                "letter",
+                                "member"
                               ]
                             },
                             "state": {
@@ -221631,6 +221691,9 @@
                               "null"
                             ]
                           },
+                          "upgradeStaged": {
+                            "type": "boolean"
+                          },
                           "needsNewerAdminium": {
                             "anyOf": [
                               {
@@ -221707,6 +221770,7 @@
                           "source",
                           "state",
                           "upgradeTo",
+                          "upgradeStaged",
                           "needsNewerAdminium",
                           "tagline",
                           "categories",

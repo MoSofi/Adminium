@@ -565,7 +565,7 @@ for (const engine of META_ENGINES) {
           await cancelAtEnd(deps(), mapping, (await repo().get(all[0]!.id))!, null);
           // Another one's record moves for a reason of its own, and is ended all the same.
           const moved = (await repo().get(all[1]!.id))!;
-          await repo().move(moved.id, moved.version, { firstAccessAt: clock }, clock);
+          await repo().move(moved.id, moved.version, { quantity: 2 }, clock);
         });
         await runEndEvery(deps(), name(), false, 'usr_1', null, clock);
         expect(await stands(all)).toEqual(['cancelling', 'cancelling', 'cancelling']);

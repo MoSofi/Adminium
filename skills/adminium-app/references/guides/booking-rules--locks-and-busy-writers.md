@@ -24,7 +24,8 @@ that could take from a limit (a create that counts, or a change that moves a row
 takes, or into a counted state) is refused: staff get `409` `CONFLICT` with the reason
 `CAPACITY_ONE_AT_A_TIME`, a guest `400` `PUBLIC_WRITE_REFUSED`. A change out of counting goes
 through: a bulk cancel is fine. An import and sample data are written as history and are not
-judged.
+judged. One kind of imported row is: a row that takes its parts from a template is judged as if staff
+had made it. Leave the template out of a file of old rows whose times overlap.
 
 > **Caution: Upgrading**
 > The names of the limit locks changed after 0.3.4: a slot limit now locks a whole venue day.
