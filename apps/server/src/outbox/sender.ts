@@ -389,6 +389,8 @@ type Waiting = { wait: string };
 
 /** A message its reader may not read (any more): a membership ended, a row hidden or removed, somebody they hid. */
 export const NOT_THEIRS = 'They may no longer read this';
+/** What only a membership made in test mode opens: news of it is for members who paid. */
+export const ONLY_IN_TEST = 'Only a test membership opens this, and those get no news';
 /** Who may read it could not be asked: it waits, and never goes unjudged. */
 export const READER_UNASKED = 'Waiting: who may read this could not be asked';
 /** A mail made of its reader's own rows, with none of them. */
@@ -1768,7 +1770,11 @@ export function createOutboxSender(deps: OutboxSenderDeps): OutboxSender {
         if (record === null || aboutId === undefined) return notTheirs;
         const table = ctx.view.table(aboutId);
         const shown = await reader.row(producer.readsAs, table, record);
-        if (shown === null) return notTheirs;
+        if (shown === null) {
+          // Somebody trying the app out reads it on the page and would take the missing mail for a fault: the row says why.
+          const trying = rehearsing ? null : await (await ctx.readers()).readerOf(recipient.table, person!, { rehearsing: true });
+          return trying !== null && (await trying.row(producer.readsAs, table, record)) !== null ? { status: 'skipped', error: ONLY_IN_TEST } : notTheirs;
+        }
         about = { table, pk: Object.fromEntries(table.primaryKey.map((column) => [column, record[column]])), row: shown };
       }
       for (const block of blocks) {

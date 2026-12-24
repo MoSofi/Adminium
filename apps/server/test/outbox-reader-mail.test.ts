@@ -16,7 +16,7 @@ import { readerMail } from '../../../packages/manifest/test/reader-mail-fixture.
 import { createWriteService } from '../src/crud/write-service.js';
 import { clockMoment, clockSpan } from '../src/outbox/clock-moment.js';
 import { createOutboxProducers } from '../src/outbox/producers.js';
-import { NOT_THEIRS, NOTHING_TO_TELL } from '../src/outbox/sender.js';
+import { NOT_THEIRS, NOTHING_TO_TELL, ONLY_IN_TEST } from '../src/outbox/sender.js';
 import { createPublicViews } from '../src/public-api/runtime.js';
 import { installInvoicing, LEGS, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { guest, mailOf, mailReady } from './person-fixture.js';
@@ -70,9 +70,9 @@ describe.each(LEGS)('mail judged for its reader — %s', (dialect, available) =>
   const fates = async () => Object.fromEntries((await h.rows('select customer_id, status, error from messages order by id')).map((row) => [Number(row['customer_id']), row['status'] === 'sent' ? 'sent' : `${String(row['status'])}: ${String(row['error'])}`]));
   const skipped = `skipped: ${NOT_THEIRS}`;
   let membersTable = '';
-  const start = async (customerKey: string, planKey: string) => {
+  const start = async (customerKey: string, planKey: string, mode: 'live' | 'test' = 'live') => {
     const repo = membershipsRepo(h.meta);
-    const made = await repo.start({ connectionId: h.connectionId, appKey: 'studio', membersTable, customerKey, way: 'link', provider: null, mode: 'live', planKey, priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'active' });
+    const made = await repo.start({ connectionId: h.connectionId, appKey: 'studio', membersTable, customerKey, way: 'link', provider: null, mode, planKey, priceAmount: '30.00', currency: 'EUR', quantity: 1, status: 'active' });
     if (!made.ok) throw new Error('slot taken');
     memberships[customerKey] = made.membership.id;
     return (await repo.move(made.membership.id, made.membership.version, { paidThrough: Date.now() + 20 * DAY }))!;
@@ -154,6 +154,24 @@ describe.each(LEGS)('mail judged for its reader — %s', (dialect, available) =>
     await send();
     expect(await fates()).toEqual({ 2: skipped });
     expect(await mails()).toEqual([]);
+  });
+
+  it.skipIf(!available)('says why somebody who joined in test mode gets none, and still tells them nothing', async () => {
+    const trying = await start('4', '8', 'test');
+    await queue('answered', 4, 2);
+    // Ola's membership ended: a test one is not what is missing.
+    await queue('answered', 3, 2);
+    await send();
+    expect(await fates()).toEqual({ 3: skipped, 4: `skipped: ${ONLY_IN_TEST}` });
+    expect(await mails()).toEqual([]);
+    // Hidden from everybody, it is not theirs in test mode either.
+    await h.rows('delete from messages');
+    await h.rows(`update posts set hidden = ${yes} where id = 3`);
+    await queue('answered', 4, 2);
+    await send();
+    expect(await fates()).toEqual({ 4: skipped });
+    await h.rows(`update posts set hidden = ${no} where id = 3`);
+    await membershipsRepo(h.meta).move(trying.id, trying.version, { status: 'ended', paidThrough: Date.now() - DAY });
   });
 
   it.skipIf(!available)('goes to the person’s own address, never to one somebody typed', async () => {
