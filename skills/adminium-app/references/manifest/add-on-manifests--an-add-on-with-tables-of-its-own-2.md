@@ -2,6 +2,45 @@
 
 # Manifest spec: Add-on manifests — An add-on with tables of its own
 
+- The install refuses the address column in `writable`, `writableValues`, `defaults`, `requires` or
+  `select`, a level other than `verified`, `from`, and every word that says in another way who the
+  person is or makes more than the one row (`claimedBy`, `identity`, `shareLink`, `children`,
+  `anonymous`, `humanCheck` and others). What may stand beside it: `writable`, `writableValues`,
+  `defaults`, `requires`, `requiresWhen`, `select`, `agrees`, `appColumn`, `clientKey`, `perPerson`,
+  `requireSetting`, `requirePayments` and `module`.
+- No other entry on the key reads the table without the same `heldBy`, and no other entry writes the
+  address column: nobody could tell a typed address from a proved one.
+- Somebody with no session, with a session that only found them, or with a row's own link gets the
+  answer of an unknown ref. A body that names the address column is refused with `400`.
+- A retry key (`clientKey`) replays the row to the person who added it, and to nobody else.
+- The server puts no limit on it by itself: say one with `perPerson`.
+- An owner who allowed the add-on's public entries before is asked again: until they say yes, no key
+  gains the create.
+
+**Rows seen with a held row.** From 0.4.17 on, a read may hang on an entry with `heldBy`, so a member
+sees the months their points came from:
+
+```json
+{ "table": "lots", "methods": ["GET"], "level": "verified",
+  "visibleWith": { "table": "members", "via": "member_id" },
+  "select": ["id", "month", "points_left"] }
+```
+
+It is one step from the held row, `GET` alone, at level `verified`, with a `select`, and serves no
+files. Where the held row still waits for its day (`from`), so do the rows below it.
+
+**Spending what you hold, with no code in the browser.** A read like this shows only a code's last
+characters. The holder names a row instead, by typing `held:<key>` where a code goes:
+
+- on a price rule's codes, when the add-on's `adjuster.vouchers.held` names the voucher's holder
+  column. Only a row with a holder is found, and the add-on holds it to the proved customer;
+- on a `lookup` that names `held`, the address column of the codes table. The row is found only when
+  that column holds the address this session proved.
+
+Every miss is the answer an unknown code gets. Both need 0.3.71.
+
+#### A shopper's own link
+
 The add-on's link key may open a row as the row's own link (`"own": true`): a link mailed only to
 the row's own address (`address`) or handed once to whoever made the row. Such a link reads its
 row and may change it in place, so a shopper who saves a design and comes back keeps one design,

@@ -2586,6 +2586,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * the page then starts the code step. Nothing about any row is said.
      */
     if (resource.level === 'verified' && ok.session !== null && ok.session.level !== 'verified' && opts.bypassClaimGate !== true) {
+      // A create for a proved address says nothing to anybody who proved none, not even that it is there.
+      if (resource.heldBy !== undefined && action !== 'read') {
+        fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
+        return null;
+      }
       fail(reply, 403, 'PUBLIC_CLAIM_LEVEL', 'Confirm the code we emailed you first.');
       return null;
     }
@@ -2595,7 +2600,9 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      * answer an unknown ref gets, and never every row.
      */
     let provedAddress: string | null = null;
-    if (resource.heldBy !== undefined) {
+    // Or the rows that hang on one of them: the parent is read by that address, and so are they.
+    const heldParent = parentOf(resource) === null ? undefined : ok.key.scope.byRef.get(parentOf(resource)!.ref);
+    if (resource.heldBy !== undefined || heldParent?.heldBy !== undefined) {
       const address = provedAddressOf(ok.key.scope, ok.session, await claimedRowOf(ok), addressSecret);
       if (address === null) {
         fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
@@ -2616,7 +2623,15 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       fail(reply, 503, 'PUBLIC_UPSTREAM_UNAVAILABLE', 'The resource is unavailable.');
       return null;
     }
-    const held = provedAddress === null ? null : rowsOfAddress(resource, table, provedAddress, ok.key.scope.timezone);
+    const held = provedAddress === null || resource.heldBy === undefined ? null : rowsOfAddress(resource, table, provedAddress, ok.key.scope.timezone);
+    let addressed: RecordFilter | null = null;
+    if (provedAddress !== null && heldParent?.heldBy !== undefined) {
+      try {
+        addressed = rowsOfAddress(heldParent, view.table(heldParent.table), provedAddress, ok.key.scope.timezone);
+      } catch {
+        // The parent's table is gone: nothing is reached below, and the answer is the one 404.
+      }
+    }
     /*
      * Rows visible with a parent: reachable only while every parent up the
      * chain is, for this session — else the one 404, the same answer as an
@@ -2624,7 +2639,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      */
     // Whether the parent's own gate lets the person in is asked below, once the database answers: until then, only the way there.
     const parentGate = parentOf(resource)?.holds === true ? ok.key.scope.byRef.get(parentOf(resource)!.ref) : undefined;
-    let visibility = visibilityOf({ scope: ok.key.scope, resource, session: ok.session, view, ...(parentGate === undefined ? {} : { held: { kind: 'full' } }) });
+    let visibility = visibilityOf({ scope: ok.key.scope, resource, session: ok.session, view, addressed, ...(parentGate === undefined ? {} : { held: { kind: 'full' } }) });
     if (!visibility.reachable) {
       fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
       return null;
@@ -2652,7 +2667,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
      */
     let switchedOff = false;
     if (action !== 'read') {
-      const unsigned = ok.session === null || resource.claim === null;
+      const unsigned = ok.session === null || (resource.claim === null && resource.heldBy === undefined);
       for (const setting of resource.requireSetting) {
         if (setting.when === 'anonymous' && !(unsigned && (action === 'create' || action === 'batch'))) continue;
         if (!(await switches.isOn(ok.key.connectionId, setting.table, setting.column, setting.in))) {
@@ -2721,7 +2736,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
         return null;
       }
-      visibility = visibilityOf({ scope: ok.key.scope, resource, session: ok.session, view, held: parentHolding });
+      visibility = visibilityOf({ scope: ok.key.scope, resource, session: ok.session, view, addressed, held: parentHolding });
       if (!visibility.reachable) {
         fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         return null;
@@ -2743,6 +2758,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       dialect,
       /** What the person holds, on an entry open only to holders: a create's row must be one of it. */
       holding,
+      /** The address this session proved, on an entry read by it or that adds rows for it (`heldBy`). */
+      provedAddress,
       /** What gave the person these rows: a membership's first access is told by it. */
       gave: holding ?? parentHolding,
       holdsOf,
@@ -3816,7 +3833,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       const place = (at: TreePath) => at.join('\u0000');
 
       // The root: the columns the guest may write, the entry's defaults, the claim.
-      const values = prepareValues(resource, body.values, ok.session, 'create', dialect, table.columns);
+      const values = prepareValues(resource, body.values, ok.session, 'create', dialect, table.columns, found.provedAddress);
       if (values === null) return refused();
       // On an entry open only to holders, the row made is one of theirs (a class their plan covers).
       if (found.holding !== null && !holdingRow(found.holding, values)) return fail(reply, 403, 'PUBLIC_NOT_HOLDING', 'This is open to members only.');
@@ -3967,9 +3984,11 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
       /** The rows a create under the same retry key stored, read on `db`, or null. */
       const replay = async (db: Kysely<SourceDatabase>): Promise<TreeReplay | null> => {
         if (retryKey === null || keyColumn === null) return null;
-        const found = (await db.selectFrom(table.id).selectAll().where(db.dynamic.ref(keyColumn), '=', retryKey as never).limit(1).executeTakeFirst()) as Row | undefined;
-        if (found === undefined) return null;
-        const rows: TreeWritten[] = [{ node: { ...root, children: [] }, record: found }];
+        const made = (await db.selectFrom(table.id).selectAll().where(db.dynamic.ref(keyColumn), '=', retryKey as never).limit(1).executeTakeFirst()) as Row | undefined;
+        if (made === undefined) return null;
+        // A row added for a proved address replays to that address alone: another person's key finds nothing of theirs.
+        if (resource.heldBy !== undefined && made[resource.heldBy] !== found.provedAddress) return null;
+        const rows: TreeWritten[] = [{ node: { ...root, children: [] }, record: made }];
         const below = async (declared: Readonly<Record<string, Omit<ScopeChild, 'children'> & { children?: ScopeChild['children'] }>>, parent: Row, parentTable: ResolvedTable, prefix: TreePath) => {
           for (const [name, child] of Object.entries(declared)) {
             const childTable = tableOf(child.table);
@@ -3986,8 +4005,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             }
           }
         };
-        await below(Object.fromEntries(lists), found, table, []);
-        return { root: found, rows };
+        await below(Object.fromEntries(lists), made, table, []);
+        return { root: made, rows };
       };
 
       /**
@@ -4446,6 +4465,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           'create',
           found.dialect,
           found.table.columns,
+          found.provedAddress,
         );
         if (values === null) {
           return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That column is not writable here.');

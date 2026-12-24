@@ -179,3 +179,22 @@ describe('the claim writes itself in, last', () => {
     expect(prepareValues(r, { body: 'x' }, null, 'create', 'sqlite')).toEqual({ body: 'x' });
   });
 });
+
+describe('a create for a proved address', () => {
+  const held = () => resource({ heldBy: 'email', writable: new Set(['body', 'email']), defaults: { email: 'typed@lumen.example' } });
+
+  it('carries the address the session proved, over anything a default left there', () => {
+    expect(prepareValues(held(), { body: 'x' }, session('conv_7'), 'create', 'sqlite', undefined, 'ava@lumen.example')).toMatchObject({ body: 'x', email: 'ava@lumen.example' });
+  });
+
+  it('makes nothing with none proved, on whatever door asks, nor with one sent', () => {
+    expect(prepareValues(held(), { body: 'x' }, session('conv_7'), 'create', 'sqlite')).toBeNull();
+    expect(prepareValues(held(), { body: 'x' }, null, 'create', 'sqlite', undefined, null)).toBeNull();
+    // Named as writable by a scope written by hand: refused all the same.
+    expect(prepareValues(held(), { body: 'x', email: 'ben@lumen.example' }, session('conv_7'), 'create', 'sqlite', undefined, 'ava@lumen.example')).toBeNull();
+  });
+
+  it('is never a change', () => {
+    expect(prepareValues(held(), { body: 'x' }, session('conv_7'), 'update', 'sqlite', undefined, 'ava@lumen.example')).toBeNull();
+  });
+});

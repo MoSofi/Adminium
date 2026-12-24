@@ -8577,12 +8577,52 @@ address the session **proved by reading mail**:
   "select": ["id", "public_name", "uses_left", "expires_on", "code_last4"] }
 ```
 
-The entry is an add-on's, on the app's `customer` key, `GET` only, at level `verified`, with a
+The entry is an add-on's, on the app's `customer` key, `GET` alone, at level `verified`, with a
 `select`. Its column keeps an address in one spelling (`normalize: "email"`). A session that only
 found the person, a row's own link, and no session at all are answered as an unknown ref. The address
 is what chooses the rows, compared byte for byte on every engine, and is not shown unless the entry
 selects it. `from` names a date column: a row dated for a later day is not listed before that day.
 Needs 0.3.71.
+
+**A row added for that address.** From 0.4.17 on, `heldBy` also stands on a create, in an entry of its
+own with `POST` alone. Adminium writes the address the session proved into the column of every row the
+entry adds. A browser can neither send the address nor choose it, so what an add-on does with the row
+is done for that person: somebody joins a points programme, or swaps points for a voucher.
+
+```json
+{ "table": "requests", "methods": ["POST"], "level": "verified",
+  "heldBy": { "address": "email" },
+  "writable": ["kind", "reward_id", "client_key"],
+  "writableValues": { "kind": ["join", "swap", "leave"] },
+  "select": ["id", "kind"], "appColumn": "app", "clientKey": "client_key" }
+```
+
+- The install refuses the address column in `writable`, `writableValues`, `defaults`, `requires` or
+  `select`, a level other than `verified`, `from`, and every word that says in another way who the
+  person is or makes more than the one row (`claimedBy`, `identity`, `shareLink`, `children`,
+  `anonymous`, `humanCheck` and others). What may stand beside it: `writable`, `writableValues`,
+  `defaults`, `requires`, `requiresWhen`, `select`, `agrees`, `appColumn`, `clientKey`, `perPerson`,
+  `requireSetting`, `requirePayments` and `module`.
+- No other entry on the key reads the table without the same `heldBy`, and no other entry writes the
+  address column: nobody could tell a typed address from a proved one.
+- Somebody with no session, with a session that only found them, or with a row's own link gets the
+  answer of an unknown ref. A body that names the address column is refused with `400`.
+- A retry key (`clientKey`) replays the row to the person who added it, and to nobody else.
+- The server puts no limit on it by itself: say one with `perPerson`.
+- An owner who allowed the add-on's public entries before is asked again: until they say yes, no key
+  gains the create.
+
+**Rows seen with a held row.** From 0.4.17 on, a read may hang on an entry with `heldBy`, so a member
+sees the months their points came from:
+
+```json
+{ "table": "lots", "methods": ["GET"], "level": "verified",
+  "visibleWith": { "table": "members", "via": "member_id" },
+  "select": ["id", "month", "points_left"] }
+```
+
+It is one step from the held row, `GET` alone, at level `verified`, with a `select`, and serves no
+files. Where the held row still waits for its day (`from`), so do the rows below it.
 
 **Spending what you hold, with no code in the browser.** A read like this shows only a code's last
 characters. The holder names a row instead, by typing `held:<key>` where a code goes:
