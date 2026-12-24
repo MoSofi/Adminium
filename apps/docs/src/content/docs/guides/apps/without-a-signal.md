@@ -57,11 +57,12 @@ always asks the server first.
 | `hours` have passed since the server last answered | The rows are not shown any more. |
 | The sign-in would have ended by now | The same: a page never outlives the session it was opened in. |
 | The person signs out in the dashboard | Rows, files and saves go. Something unsent is asked about first. |
+| The sign-in page is opened | Rows and files go, unless somebody is still signed in. A page that is open in another tab keeps its own again at its next look, when the same person is signed in; until then it says that nothing is kept. |
 | The person signs out anywhere else, with an app's own button too | The rows are not shown from that moment on, with a signal or without. They and the files are deleted by the next page of Adminium that opens. Unsent saves stay for them alone. |
 | Somebody else signs in on the same phone | The first person's rows go. Their unsent saves stay for them alone: nobody sees them, and nothing is sent in another name. |
 | What the person may read has changed | At the next contact the rows of the page go and are asked again. |
 | A role was taken away, or the person was switched off | At the next contact the rows and files go. Until then the phone cannot know. |
-| The app was installed anew, or moved to another database | The rows of the old install are not shown, and what waited for it is not sent to the new one. |
+| The app was installed anew, or moved to another database | The rows of the old install are not shown, and what waited for it is not sent to the new one. For an add-on's page the person is told once that those saves can't be sent any more; they go when the person signs out. |
 | The app or add-on was removed, or the switch below is off | At the next contact the phone empties itself. |
 | "Keep me signed in" was not ticked, or the device is shared | Nothing is kept at all. |
 
@@ -182,6 +183,29 @@ const queue = openQueue({ session, store: phoneStore(queueName('tours', connecti
 - `opened.token()` gives the token only when the server names the same person, install and database.
 - Without `person`, a transport on a document from the phone sends nothing at all.
 
+:::caution[Adding `installId` to the queue's name later]
+`queueName` with the install makes another name, and so another store. An app that was released
+with `queueName('tours', connectionId, user.id)` and adds `installId` in an update leaves every save
+that still waits in the old store: it is not lost, but nothing opens it, sends it or shows it. Two ways
+out:
+
+- Leave the name as it is. The old name does not say which install a save was made for: when the app
+  is removed and installed anew on the same database, what still waited goes to the new install.
+- Send the old store empty first. Open it beside the new one, with the same session, for as long as it
+  holds anything, and add new saves to the new store only:
+
+```ts
+const queue = openQueue({ session, store: phoneStore(queueName('tours', connectionId, user.id, installId)) });
+const before = openQueue({ session, store: phoneStore(queueName('tours', connectionId, user.id)) });
+before.watch();               // sends what an earlier version left, as this person
+const held = () => queue.waits() || before.waits();
+```
+
+Count both in `held`, in what the page shows as waiting, and in the question at your sign-out, and
+clear both there. Keep the old store open for as many releases as a phone may skip. A new app names
+the install from the start.
+:::
+
 **At your side's own sign-out**, ask first while `queue.busy()`, and empty the phone at once:
 
 ```ts
@@ -197,7 +221,7 @@ kept is shown after that.
 ## A new version
 
 A new version of the page is loaded beside the old one. While saves wait to be sent, the old page stays: it
-made them, so it sends them. A save the server refused holds nothing back. Then `OfflineBar`, or the `offline` part, offers the new version with a
+made them, so it sends them. A save the server refused holds nothing back, and neither does one of an add-on that is gone. Then `OfflineBar`, or the `offline` part, offers the new version with a
 button. A page never changes under somebody's hands.
 
 ## What to know before you rely on it
