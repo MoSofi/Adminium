@@ -3677,8 +3677,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       rowOf,
       async ({ link, key, before, values }) => {
         const theirs: WriteTarget = { ...target, table: target.view.table(link.table), db };
-        // A service built with nobody to ask knows of no right: refused, as a role's move is.
-        const answer = opts.moverMayChange === undefined ? { refused: 'no-update' as const } : await opts.moverMayChange(theirs, context.actor, { pk: { [link.key]: key }, before, values }).catch(about(link, key));
+        // A service built with nobody to ask knows of no right: refused, as a role's move is. So is a visitor's write,
+        // whoever it is written down as.
+        const answer = opts.moverMayChange === undefined ? { refused: 'no-update' as const } : await opts.moverMayChange(theirs, context.origin === 'public' ? null : context.actor, { pk: { [link.key]: key }, before, values }).catch(about(link, key));
         if (answer.refused !== null) {
           throw new ExchangeForbidden(`This move changes a ${theirs.table.name} row too, and that one is not yours to change.`, { column: link.via, reason: answer.refused });
         }

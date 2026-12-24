@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { EXCHANGE_FLOOR, givingOf, installFloorWords, isMoveEffect, statesSchema, validateManifest, WORD_FLOORS, type GiveEffect } from '../src/index.js';
+import { deskManifest, deskTables } from './ticket-desk-fixture.js';
 
 const en = (text: string) => ({ 'en-US': text });
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -168,6 +169,21 @@ describe('a move that hands a value over', () => {
       (table(doc, 'shifts')['columns'] as Doc[]).push({ ref: 'who', type: 'text', maxLength: 64, nullable: true, format: 'user-id' });
       table(doc, 'shifts')['belongs'] = [{ column: 'who' }];
     })).toContain('hands nothing over to its rows');
+  });
+
+  it('refuses rows that are changed through their own page', () => {
+    const doc = deskManifest({
+      floor: EXCHANGE_FLOOR,
+      tables: [
+        ...deskTables(),
+        {
+          ref: 'turns',
+          columns: [id, link('ticket_id', 'tickets'), { ref: 'title', type: 'text', maxLength: 80, nullable: true }, { ref: 'state', type: 'enum', enum: ['asked', 'approved'], default: 'asked' }],
+          states: { column: 'state', initial: 'asked', moves: { asked: ['approved'] }, effects: [{ on: { to: 'approved' }, hand: { via: 'ticket_id', column: 'subject', holds: null, gives: 'title' } }] },
+        },
+      ],
+    });
+    expect(issuesOf(doc).join('\n')).toContain('are changed through their own page');
   });
 
   it('takes a table whose rows take somebody for a time, unlike an effect that only moves', () => {

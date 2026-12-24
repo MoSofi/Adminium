@@ -19,6 +19,7 @@ vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.17' }));
 
 import { moverMayChange } from '../src/crud/mover.js';
 import type { WriteTarget } from '../src/crud/write-context.js';
+import { runTimedMoves } from '../src/states/timed-moves.js';
 import { LEGS, said, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 type Doc = Record<string, unknown>;
@@ -87,12 +88,15 @@ function rota(limit = false): Doc {
             fk('other_shift_id', 'shifts', maybe),
             fk('from_member', 'members', maybe),
             fk('to_member', 'members', maybe),
+            { ref: 'settles', type: 'date', nullable: true },
             { ref: 'state', type: 'enum', enum: ['asked', 'approved', 'refused'], default: 'asked', rules: { changes: [{ to: ['approved'], from: ['asked'], notBy: notTheTwo }] } },
           ],
           states: {
             column: 'state',
             initial: 'asked',
             moves: { asked: ['approved', 'refused'] },
+            // An app may let a request nobody answered go through on a day.
+            timed: [{ from: 'asked', to: 'approved', at: { column: 'settles', time: '12:00' } }],
             effects: [
               { on: { to: 'approved' }, where: [{ column: 'kind', eq: 'swap' }], exchange: { column: 'member_id', between: [{ via: 'shift_id', holds: 'from_member' }, { via: 'other_shift_id', holds: 'to_member' }], while: ['assigned'] } },
               { on: { to: 'approved' }, where: [{ column: 'kind', eq: 'take' }], hand: { via: 'shift_id', column: 'member_id', holds: null, gives: 'from_member', while: ['open'], set: { state: 'assigned' } } },
@@ -289,6 +293,27 @@ describe.each(LEGS)('a value handed over in the save that approves it [%s]', (di
       const res = await s.send('lena', 'POST', `/api/v1/data/${s.connectionId}/${s.t('requests')}/bulk`, { action: 'update', ids: [String(request)], values: { state: 'approved' } });
       expect(res.body).toContain('CAPACITY_ONE_AT_A_TIME');
       expect([await at(a), await at(b), await stateOf(request)]).toEqual(['Jon assigned', 'Mia assigned', 'asked']);
+    });
+
+    it('shows a lead what an approval would do, and changes nothing', async () => {
+      const [a, b, c] = [await shift(JON, '2027-03-21'), await shift(MIA, '2027-03-22'), await shift(TOM, '2027-03-23')];
+      const [good, stale] = [await swap(a, b), await swap(a, c)];
+      const look = (who: string, request: number) => s.send(who, 'POST', `/api/v1/data/${s.connectionId}/${s.t('requests')}/${String(request)}/dry-run`, { values: { state: 'approved' } });
+      const shown = await look('lena', good);
+      expect(said(shown), shown.body).toBe('ok');
+      expect(said(await look('lena', stale))).toBe('409 EXCHANGE_STALE');
+      expect(said(await look('olga', good))).toBe('403 EXCHANGE_FORBIDDEN');
+      expect([await at(a), await at(b), await stateOf(good)]).toEqual(['Jon assigned', 'Mia assigned', 'asked']);
+    });
+
+    it('is made by Adminium itself where the app lets a request go through on a day, with nobody to ask', async () => {
+      const [a, b] = [await shift(JON, '2027-03-24'), await shift(MIA, '2027-03-25')];
+      const request = await insert('requests', { kind: 'swap', shift_id: a, other_shift_id: b, from_member: JON, to_member: MIA, state: 'asked', settles: '2026-03-20' });
+      const run = async (when: string) => runTimedMoves({ meta: s.meta, manager: s.manager }, s.connectionId, {}, new Date(when));
+      await run('2026-03-20T09:00:00Z');
+      expect(await stateOf(request)).toBe('asked');
+      await run('2026-03-20T15:00:00Z');
+      expect([await at(a), await at(b), await stateOf(request)]).toEqual(['Mia assigned', 'Jon assigned', 'approved']);
     });
 
     it('asks a visitor and a key, and nobody for what Adminium moves itself', async () => {
