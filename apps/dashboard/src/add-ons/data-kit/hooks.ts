@@ -631,9 +631,9 @@ export const LIVE_TABLE_WAIT_MS = BARE_CHANGE_WAIT_MS;
  * A frame says "this table changed", and nothing is taken from the row it may
  * carry: the lists and rows of the table under `['data', connection, table]`
  * are read again through the data routes, with the reader's own limits. A
- * burst of frames is read once. A live line that comes back after a drop
- * reads them again too, since what was published while it was down is never
- * sent again.
+ * burst of frames is read once. Each time the line comes up they are read
+ * again too, the first time as well: what was written before it was joined
+ * (after the page's first reading, or while it was down) is never sent.
  */
 export function useLiveTable(table: string, options: { enabled?: boolean } = {}): UseLiveTableResult {
   const kit = useKit();
@@ -646,9 +646,6 @@ export function useLiveTable(table: string, options: { enabled?: boolean } = {})
     if (!enabled) return;
     const key = ['data', at.connectionId, at.id] as const;
     let wait: ReturnType<typeof setTimeout> | null = null;
-    /** Whether the line has been up once: the first "up" is the join, not a return. */
-    let wasUp = false;
-    let down = false;
     const readAgain = (): void => {
       if (wait !== null) return;
       wait = setTimeout(() => {
@@ -661,14 +658,8 @@ export function useLiveTable(table: string, options: { enabled?: boolean } = {})
       () => readAgain(),
       (up) => {
         setConnected(up);
-        if (!up) {
-          down = wasUp || down;
-          return;
-        }
-        // Back after a drop: whatever was written meanwhile was told to nobody.
-        if (wasUp && down) readAgain();
-        wasUp = true;
-        down = false;
+        // Said at each opening of the line, also one after a short drop nobody was told of: what was written before it was told to nobody here.
+        if (up) readAgain();
       },
     );
     return () => {
