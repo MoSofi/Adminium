@@ -297,10 +297,43 @@ export function pinDoorsRepo(meta: MetaDb) {
       return (await query.orderBy('saidAt').orderBy('id').limit(limit).execute()).map(noted);
     },
 
-    /** How many presses one tablet handed in since a moment, whatever they were. */
-    async receivedSince(deviceId: string, since: number): Promise<number> {
-      const row = await db.selectFrom(notes).select((eb) => eb.fn.countAll().as('n')).where('deviceId', '=', deviceId).where('receivedAt', '>', since).executeTakeFirst();
+    /**
+     * How many presses named as one person a tablet handed in unjudged since a
+     * moment, or since a lead last settled one of them there: whoever looked
+     * at them made room. What settled by itself gives none back, for that
+     * would say that its PIN was right. A PIN typed with a signal is no
+     * press, nor is a wish for one.
+     */
+    async handedIn(of: { deviceId: string; whoKey: string }, since: number): Promise<number> {
+      const mine = db.selectFrom(notes).where('deviceId', '=', of.deviceId).where('whoKey', '=', of.whoKey);
+      const looked = await mine.select((eb) => eb.fn.max('settledAt').as('at')).where('settledBy', 'is not', null).executeTakeFirst();
+      const row = await mine
+        .select((eb) => eb.fn.countAll().as('n'))
+        .where('receivedAt', '>', Math.max(since, Number(looked?.at ?? 0)))
+        .where((eb) => eb.or([eb('act', 'is not', null), eb('late', '=', flag(true))]))
+        .executeTakeFirst();
       return Number(row?.n ?? 0);
+    },
+
+    /** How many notes of nobody known one tablet made since a moment. */
+    async ofNobody(deviceId: string, since: number): Promise<number> {
+      const row = await db.selectFrom(notes).select((eb) => eb.fn.countAll().as('n')).where('deviceId', '=', deviceId).where('whoKey', 'is', null).where('receivedAt', '>', since).executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
+
+    /** What one tablet handed in between two moments and waits for somebody, a batch after the other by id. */
+    async openBetween(deviceId: string, from: number, to: number, after: string, limit: number): Promise<PinNoted[]> {
+      return (await db.selectFrom(notes).selectAll().where('deviceId', '=', deviceId).where('settledAt', 'is', null).where('receivedAt', '>=', from).where('receivedAt', '<=', to).where('id', '>', after).orderBy('id').limit(limit).execute()).map(noted);
+    },
+
+    /** Closes these presses for somebody who said that none of them counts. How many this call closed. */
+    async closeAll(ids: readonly string[], by: string, at: number): Promise<number> {
+      let closed = 0;
+      for (let i = 0; i < ids.length; i += 400) {
+        const done = await db.updateTable(notes).set({ settledAt: at, settledBy: by, outcome: 'closed', sealedPin: null }).where('id', 'in', ids.slice(i, i + 400)).where('settledAt', 'is', null).executeTakeFirst();
+        closed += Number(done.numUpdatedRows);
+      }
+      return closed;
     },
 
     /**

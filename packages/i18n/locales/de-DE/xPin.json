@@ -4,7 +4,9 @@
     "kept": "Buchungen bleiben hier gespeichert.",
     "count": "{n} gespeichert",
     "sending": "{n} werden gesendet",
-    "wait": "Einen Moment."
+    "wait": "Einen Moment.",
+    "stuck": "Dieses Tablet funktioniert gerade nicht. Sagen Sie Ihrer Leitung Bescheid.",
+    "left": "Einige Buchungen konnten noch nicht übergeben werden. Sie gehen später von selbst raus."
   },
   "time": {
     "label": "Schließt von selbst. Jede Berührung startet neu."
@@ -38,6 +40,8 @@
     "body": "Ihre Leitung sieht es sich an.",
     "later": "Es wird geprüft, sobald die Verbindung wieder da ist.",
     "soon": "Es wird gleich geprüft.",
+    "stuck": "Die Buchung bleibt auf diesem Tablet, bis es wieder funktioniert. Sagen Sie Ihrer Leitung Bescheid.",
+    "left": "Die Buchung bleibt auf diesem Tablet und geht später von selbst raus. Sagen Sie Ihrer Leitung Bescheid.",
     "again": "PIN noch einmal eingeben"
   },
   "acts": {

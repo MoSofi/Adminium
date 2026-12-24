@@ -11,7 +11,9 @@
  * here with its own time and its PIN locked for the server (`lock.ts`), and
  * the person reads that it was noted. When the line is
  * back the kept ones go first, the oldest first; until they are gone a new
- * press joins them, so they arrive in the order they were made.
+ * press joins them, so they arrive in the order they were made. One the
+ * server does not take today stays here, is said, and is sent again later; it
+ * keeps nobody else from their PIN.
  *
  * NOTHING STAYS OPEN. Every screen but the names closes after 20 seconds
  * without a touch, and a PIN is held only while its own screens are open.
@@ -28,7 +30,7 @@ import { ACCENTS, applyDirection } from '../XApp.js';
 import { takeWords } from '../words.js';
 import { Acts } from './Acts.js';
 import * as api from './api.js';
-import { NoLine, SwitchedOff, Unconnected, type PinAct, type PinNames, type PinOpen } from './api.js';
+import { NoLine, NoRoom, SwitchedOff, Unconnected, type PinAct, type PinNames, type PinOpen } from './api.js';
 import { DigitEntry } from './Digits.js';
 import { lockPin } from './lock.js';
 import { NameList, NumberEntry } from './Names.js';
@@ -50,6 +52,8 @@ const READ_MS = 30_000;
 const TRY_MS = 10_000;
 /** What was sent is judged after it arrived: who is here is read once more then. */
 const JUDGED_MS = 3_000;
+/** "One moment" is said this long; then the tablet says that it does not work, and whom to tell. */
+const STUCK_MS = 10 * 60_000;
 /** The most presses in one sending. */
 const PART = 25;
 
@@ -69,6 +73,8 @@ type View =
   | { kind: 'choose'; who: Who; code: string; wrong: { easy: string } | 'differ' | null; first: string | null }
   | { kind: 'said'; done: boolean; icon?: LucideIcon; title: string; body: string; ms: number; again?: Who };
 
+/** Why the server did not take a step: no line, in a moment again, or enough of this person's for today. */
+type Why = 'off' | 'wait' | 'full';
 type Stage = 'loading' | 'connect' | 'gone' | 'off' | 'unread' | 'ready';
 
 export function PinApp({ lang }: { lang: string | null }): ReactNode {
@@ -79,6 +85,13 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
   const [view, setView] = useState<View>({ kind: 'names' });
   const [line, setLine] = useState<Line>('on');
   const [kept, setKept] = useState(() => pressesKept().length);
+  /** The kept presses the server did not take when they were sent last. */
+  const left = useRef<ReadonlySet<string>>(new Set());
+  /** Kept, and not refused yet: these go first, and a new press joins them. */
+  const fresh = useCallback(() => pressesKept().filter((one) => !left.current.has(one.key)), []);
+  /** Since when the server says "in a moment", and whether that was too long ago. */
+  const waitsSince = useRef<number | null>(null);
+  const [stuck, setStuck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(0);
   const [pairing, setPairing] = useState<'wrong' | 'old' | 'wait' | 'off' | null>(null);
@@ -110,20 +123,27 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
       const device = token.current;
       if (device === null) return setStage('connect');
       try {
-        let waiting = pressesKept();
         // Asked first whether the line is back at all: "Sending" is said only when it is.
-        if (waiting.length > 0) await api.names(device, waiting.length, language);
-        while (waiting.length > 0) {
-          setLine('sending');
+        if (pressesKept().length > 0) await api.names(device, fresh().length, language);
+        const refused = new Set<string>();
+        let some = false;
+        for (;;) {
+          // Those refused before go last, so they hold up none that is new.
+          const waiting = [...fresh(), ...pressesKept().filter((one) => left.current.has(one.key))].filter((one) => !refused.has(one.key));
+          if (waiting.length === 0) break;
+          if (!left.current.has(waiting[0]!.key)) setLine('sending');
           const part = waiting.slice(0, PART);
           const { taken } = await api.queue(device, part, waiting.length > part.length);
-          if (taken.length === 0) throw new NoLine();
+          for (const one of part) if (!taken.includes(one.key)) refused.add(one.key);
           dropPresses(taken);
-          waiting = pressesKept();
-          setKept(waiting.length);
-          if (waiting.length === 0) setSent((n) => n + 1);
+          some ||= taken.length > 0;
+          setKept(pressesKept().length);
         }
-        const answer = await api.names(device, pressesKept().length, language);
+        left.current = refused;
+        if (some) setSent((n) => n + 1);
+        const answer = await api.names(device, fresh().length, language);
+        waitsSince.current = null;
+        setStuck(false);
         ahead.current = Date.parse(answer.now) - Date.now();
         await addPinWords(i18n, answer.language);
         applyDirection(await takeWords(i18n, answer.language, answer.i18n));
@@ -141,7 +161,12 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
           setStage((was) => (was === 'connect' ? was : 'off'));
           home();
         } else {
-          setLine(caught instanceof NoLine && caught.wait ? 'wait' : 'off');
+          const wait = caught instanceof NoLine && caught.wait;
+          setLine(wait ? 'wait' : 'off');
+          if (wait) {
+            waitsSince.current ??= Date.now();
+            setStuck(Date.now() - waitsSince.current >= STUCK_MS);
+          }
           setStage((was) => (was === 'loading' ? 'unread' : was));
         }
       }
@@ -150,7 +175,7 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
       syncing.current = null;
     });
     return syncing.current;
-  }, [home, i18n, language]);
+  }, [fresh, home, i18n, language]);
 
   useEffect(() => {
     void sync();
@@ -206,7 +231,7 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
 
   // ── A visit ────────────────────────────────────────────────────────────
   /** Runs one step of a visit; what comes back after it is over is not drawn. `without`: what is done when the server did not take it, whatever its reason. */
-  async function step(ask: (device: string) => Promise<() => void>, without: (here: boolean, wait: boolean) => void | Promise<void>): Promise<void> {
+  async function step(ask: (device: string) => Promise<() => void>, without: (here: boolean, why: Why) => void | Promise<void>): Promise<void> {
     const mine = (visit.current += 1);
     setBusy(true);
     try {
@@ -214,13 +239,14 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
       if (mine === visit.current) draw();
     } catch (caught) {
       if (caught instanceof Unconnected || caught instanceof SwitchedOff) {
-        await without(false, false);
+        await without(false, 'off');
         setStage(caught instanceof Unconnected ? 'gone' : 'off');
         home();
-      } else {
-        const wait = caught instanceof NoLine && caught.wait;
-        setLine(wait ? 'wait' : 'off');
-        await without(mine === visit.current, wait);
+      } else if (caught instanceof NoRoom) await without(mine === visit.current, 'full');
+      else {
+        const why = caught instanceof NoLine && caught.wait ? 'wait' : 'off';
+        setLine(why);
+        await without(mine === visit.current, why);
       }
     }
     if (mine === visit.current) setBusy(false);
@@ -235,7 +261,7 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
     const blind = (here: boolean): void => {
       if (here) show({ kind: 'acts', who, pin, ticket: null, opened: null, acts: read!.acts });
     };
-    if (line !== 'on' || pressesKept().length > 0) return blind(true);
+    if (line !== 'on' || fresh().length > 0) return blind(true);
     void step(async (device) => {
       const answer = await api.open(device, who.person, pin);
       return () => {
@@ -249,10 +275,17 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
   function pressed(on: Extract<View, { kind: 'acts' }>, act: PinAct): void {
     const at = now();
     const about = { person: on.who.person, act: act.id, key: pressKey(), saidAt: new Date(at).toISOString() };
-    const keep = async (here: boolean, wait = line === 'wait'): Promise<void> => {
+    const keep = async (here: boolean, why: Why = line === 'wait' ? 'wait' : 'off'): Promise<void> => {
       keepPress({ ...about, by: on.who.by, sealed: await lockPin(read!.lock, on.pin, about) });
+      if (why === 'full') left.current = new Set([...left.current, about.key]);
       setKept(pressesKept().length);
-      if (here) noted(at, wait ? t('xPin:noted.soon', 'It is checked in a moment.') : t('xPin:noted.later', 'It is checked when the line is back.'));
+      if (!here) return;
+      const said = {
+        off: t('xPin:noted.later', 'It is checked when the line is back.'),
+        wait: stuck ? t('xPin:noted.stuck', 'It stays on this tablet until it works again. Tell your lead.') : t('xPin:noted.soon', 'It is checked in a moment.'),
+        full: t('xPin:noted.left', 'It stays on this tablet and goes later by itself. Tell your lead.'),
+      };
+      noted(at, said[why]);
     };
     if (on.ticket === null) {
       setBusy(true);
@@ -285,18 +318,17 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
     }, keep);
   }
 
-  const noLineNow = (here: boolean, wait: boolean): void =>
-    void (
-      here &&
-      show({
-        kind: 'said',
-        done: false,
-        icon: Info,
-        title: wait ? t('xPin:line.wait', 'One moment.') : t('xPin:code.off', 'No connection.'),
-        body: wait ? t('xPin:code.wait', 'Try again in a minute.') : t('xPin:code.offBody', 'A start code needs one. Try again when it is back.'),
-        ms: NOTED_MS,
-      })
-    );
+  const noLineNow = (here: boolean, why: Why): void => {
+    if (!here) return;
+    show({
+      kind: 'said',
+      done: false,
+      icon: Info,
+      title: why === 'off' ? t('xPin:code.off', 'No connection.') : t('xPin:line.wait', 'One moment.'),
+      body: why === 'off' ? t('xPin:code.offBody', 'A start code needs one. Try again when it is back.') : stuck ? t('xPin:gone.body', 'Ask your lead.') : t('xPin:code.wait', 'Try again in a minute.'),
+      ms: NOTED_MS,
+    });
+  };
   function coded(who: Who, code: string, pin?: string): void {
     void step(async (device) => {
       const answer = await api.setUp(device, who.person, code, pin);
@@ -314,12 +346,13 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
   // ── What is drawn ──────────────────────────────────────────────────────
   const touch = { onPointerDownCapture: () => setTouched((n) => n + 1), onKeyDownCapture: () => setTouched((n) => n + 1) };
 
+  const says = line === 'wait' && stuck ? 'stuck' : line === 'on' && kept > 0 && left.current.size > 0 ? 'left' : line;
   if (stage === 'loading') return <div className="x-pin" aria-busy="true" />;
   if (stage === 'unread')
     return (
       <div className="x-pin">
-        <Strip line={line} kept={kept} />
-        <Said icon={Info} title={line === 'wait' ? t('xPin:line.wait', 'One moment.') : t('x:ending.offline', 'This page could not be reached.')} body={t('xPin:gone.retry', 'It tries again by itself.')} />
+        <Strip line={says} kept={kept} />
+        <Said icon={Info} title={says === 'stuck' ? t('xPin:line.stuck', 'This tablet is not working just now. Tell your lead.') : line === 'wait' ? t('xPin:line.wait', 'One moment.') : t('x:ending.offline', 'This page could not be reached.')} body={t('xPin:gone.retry', 'It tries again by itself.')} />
       </div>
     );
   // What was pressed here and is not sent yet stays, and is said.
@@ -380,7 +413,7 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
       ) : null}
     </header>
   );
-  const strip = <Strip line={line} kept={kept} />;
+  const strip = <Strip line={says} kept={kept} />;
   const runs = (ms: number): ReactNode => (busy ? <div className="x-pin-time" data-busy="" /> : <RunsOut ms={ms} touched={touched} onOver={home} />);
 
   if (view.kind === 'names')

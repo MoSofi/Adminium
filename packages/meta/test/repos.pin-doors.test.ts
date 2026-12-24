@@ -119,7 +119,17 @@ for (const dialect of TEST_DIALECTS) {
       // Its row counts more than a lead who closed it in the same moment, and is written once.
       expect([await pins.settle(held.id, 'closed', 'usr_b', T0 + 4 * MIN), await pins.written(held.id, 'usr_a', T0 + 4 * MIN), await pins.written(held.id, 'usr_b', T0 + 5 * MIN)]).toEqual([true, true, false]);
       expect(await pins.noteById(held.id)).toMatchObject({ outcome: 'written', settledBy: 'usr_a' });
-      expect([await pins.receivedSince(made.id, T0 - DAY), await pins.receivedSince(made.id, T0 + MIN)]).toEqual([7, 1]);
+      // Pressed or sent later is handed in; a PIN typed and a wish for one are not. Whoever settled one at 4 made room.
+      const mine = { deviceId: made.id, whoKey: '7' };
+      expect([await pins.handedIn(mine, T0 - DAY), await pins.handedIn({ ...mine, whoKey: '8' }, T0 - DAY)]).toEqual([0, 0]);
+      await note(made.id, 'press-9', { why: 'held', act: 'in', receivedAt: T0 + 5 * MIN });
+      await note(made.id, 'press-10', { receivedAt: T0 + 5 * MIN });
+      const nobody = await note(made.id, 'press-11', { act: 'in', whoKey: null, rowKey: null, receivedAt: T0 + 6 * MIN });
+      expect([await pins.handedIn(mine, T0 - DAY), await pins.handedIn(mine, T0 + 5 * MIN), await pins.ofNobody(made.id, T0)]).toEqual([1, 0, 1]);
+      const span = async (from: number, to: number) => (await pins.openBetween(made.id, from, to, '', 50)).map((one) => one.press).sort();
+      expect([await span(T0 + 5 * MIN, T0 + 5 * MIN), await span(T0 + 6 * MIN, T0 + DAY)]).toEqual([['press-10', 'press-9'], ['press-11']]);
+      expect([await pins.closeAll([nobody.id, held.id], 'usr_a', T0 + 7 * MIN), await pins.closeAll([nobody.id], 'usr_b', T0 + 8 * MIN), await pins.closeAll([], 'usr_a', T0)]).toEqual([1, 0, 0]);
+      expect(await pins.noteById(nobody.id)).toMatchObject({ outcome: 'closed', settledBy: 'usr_a', settledAt: T0 + 7 * MIN });
       const other = await note(made.id, 'press-8', { why: 'held', act: 'in', sealedPin: 'enc:v1:y' });
       await pins.leaveHeld({ ...door, deviceIds: [made.id] });
       expect(await pins.noteById(other.id)).toMatchObject({ why: 'unchecked', sealedPin: null, settledAt: null });

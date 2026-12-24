@@ -14,7 +14,9 @@ export default {
     "kept": "Záznamy se tu uchovají.",
     "count": "Uchováno: {n}",
     "sending": "Odesílá se: {n}",
-    "wait": "Okamžik."
+    "wait": "Okamžik.",
+    "stuck": "Tento tablet teď nefunguje. Řekněte to vedoucímu.",
+    "left": "Některé záznamy se zatím nepodařilo předat. Odešlou se později samy."
   },
   "time": {
     "label": "Zavře se samo. Každý dotek začne znovu."
@@ -48,6 +50,8 @@ export default {
     "body": "Vedoucí to zkontroluje.",
     "later": "Zkontroluje se, až bude připojení zpět.",
     "soon": "Za okamžik se to zkontroluje.",
+    "stuck": "Záznam zůstane v tomto tabletu, dokud nebude zase fungovat. Řekněte to vedoucímu.",
+    "left": "Záznam zůstane v tomto tabletu a odešle se později sám. Řekněte to vedoucímu.",
     "again": "Zadat PIN znovu"
   },
   "acts": {

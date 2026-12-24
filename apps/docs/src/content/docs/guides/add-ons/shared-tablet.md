@@ -105,11 +105,17 @@ another, and the row says it came later (`writes.late`).
 
 These taps are under the same limits as a PIN typed with a signal: five wrong in a row lock the
 person, 30 within an hour the tablet. One with a wrong PIN waits for the lead. The tablet never learns
-which it was, so nobody can try PINs by sending taps "from before". The server takes up to 1,000 such
-taps a day from one tablet; the tablet keeps any more and sends them the next day.
+which it was, so nobody can try PINs by sending taps "from before".
 
-While the add-on is being updated the tablet says "One moment." and keeps each tap the same way. While
-the owner has the tablets switched off it says so, and keeps what it still holds.
+The server takes up to 100 such taps a day of one person from one tablet. The tablet keeps any more,
+says so, and sends them later by itself. Everybody else goes on as usual, so made-up taps under one
+name keep nobody else's out. As soon as a lead counts or closes one of that person's taps from that
+tablet, or says the tablet is fine again, there is room for 100 more.
+
+While the add-on is being updated the tablet says "One moment." and keeps each tap the same way. After
+ten minutes it says that it isn't working and to tell the lead, and still keeps every tap. While the
+owner has the tablets switched off, or when a new version of the add-on has no tablet any more, it says
+that it is switched off, and keeps what it still holds.
 
 A time the server can't be sure of is written and marked, never refused (`writes.doubt`):
 
@@ -117,7 +123,10 @@ A time the server can't be sure of is written and marked, never refused (`writes
 |---|---|
 | `before-seen` | The time is before the server last heard from the tablet. Its clock may have been turned back |
 | `ahead` | The time was in the future when it arrived |
-| `clock` | The tablet's clock was more than five minutes off while it had a signal; the server's time was taken |
+| `clock` | The tablet's clock was more than five minutes off while it had a signal, or a tap sent later said an impossible time; the server's time was taken |
+
+A tap sent later that is older than 60 days or more than a day ahead says an impossible time. It goes to
+the lead at once (`why` is `date`), with the time it arrived, and never counts by itself.
 
 :::note
 A page that is reloaded without a signal doesn't open yet. The kept taps stay on the tablet and are
@@ -136,6 +145,19 @@ Taps with a wrong PIN, of somebody not on the list, of a tablet that was ended, 
 add-on refused wait for the lead. The lead counts one, with its own time and by their own name, or closes it. Both are in the
 audit log. Noted taps are kept for 14 days.
 
+Somebody who had a tablet for an evening may leave hundreds. **None of these count** closes what one
+tablet handed in between two moments, also of a tablet that was ended:
+
+```json title="POST /api/v1/pin-noted/close"
+{ "addOn": "rota", "door": "clock", "tablet": "pind_…", "from": "2026-11-12T17:00:00Z", "to": "2026-11-12T23:30:00Z" }
+```
+
+The span is about when the server received them, never about the time a tap claims. A real tap may
+stand among them, so each says whether it fits the person's planned time (`fits`): coming within an
+hour of a beginning, going within an hour of an end, anything else in between. Those that fit stay
+open, and the answer says how many (`left`); show them to the lead first. Only `"fitting": true` closes
+them too. Without planned times in the manifest (`next`), `fits` is `null` and nothing is held back.
+
 A PIN goes with its person: when their last row is deleted, or when they are erased, their PIN and
 their noted taps are gone at once.
 
@@ -150,8 +172,9 @@ The add-on's page draws these screens from Adminium's API, as the signed-in pers
 | `GET /api/v1/pin-codes` | Who has a PIN, who is locked until when, and who made their last start code |
 | `POST /api/v1/pin-codes/:who/reset` | A start code, shown once |
 | `GET`, `POST /api/v1/pin-codes/mine` | Whether I have a PIN; set my own |
-| `GET /api/v1/pin-noted` | Taps that wait for a lead |
+| `GET /api/v1/pin-noted` | Taps that wait for a lead, 5,000 at most; `more` says whether there are others |
 | `POST /api/v1/pin-noted/:id/settle` | Counts one, or closes it |
+| `POST /api/v1/pin-noted/close` | "None of these count": closes what a tablet handed in between two moments |
 
 An API key can't use them: a lead is a person. A place somebody doesn't look after answers `404`,
 as if it weren't there.

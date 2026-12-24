@@ -75,6 +75,8 @@ export class NoLine extends Error {
     super();
   }
 }
+/** Enough of this person's was kept for a day: this one press stays here, and the tablet goes on. */
+export class NoRoom extends Error {}
 /** The owner has the tablets switched off. */
 export class SwitchedOff extends Error {}
 /** The one answer for a tablet that is not, or no longer, connected. */
@@ -101,6 +103,7 @@ async function ask<T>(path: string, body: unknown): Promise<T> {
   if (status === 200) return said as T;
   if (status === 404 && said['error'] === 'unconnected') throw new Unconnected();
   if (said['error'] === 'off') throw new SwitchedOff();
+  if (said['error'] === 'full') throw new NoRoom();
   throw new NoLine(said['error'] === 'wait');
 }
 

@@ -8,6 +8,7 @@ import { PIN_DOORS_FLOOR } from '@adminium/manifest';
 import { pinDoorsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { PIN_KEPT_A_DAY } from '../src/pin/door.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { DAY, instant, isYes, MINUTE, pinWorld, pressId, type PinWorld } from './pin-door.helpers.js';
 import { lockPin } from './pin-lock.helpers.js';
@@ -157,19 +158,19 @@ describe.each(LEGS)('a tablet without a signal — %s', (dialect, available) => 
     expect((await w.taps()).slice(count).map((tap) => [Number(tap['member_id']), instant(tap['said_at'])])).toEqual([[1, right.saidAt]]);
   });
 
-  test('leaves what it takes no more than a thousand a day of with the tablet', async () => {
+  test('leaves what it takes no more of a person a day of with the tablet, till the day after', async () => {
     w.later(DAY + MINUTE);
     const pins = pinDoorsRepo(w.h.meta);
     const device = (await pins.device(shelf.id))!;
-    const one = { installId: device.installId, door: 'clock', deviceId: shelf.id, whoKey: null, rowKey: null, act: 'in', saidAt: Date.now(), receivedAt: Date.now(), why: 'unknown', sealedPin: null, doubt: null, late: true };
-    for (let i = 0; i < 999; i += 111) await Promise.all(Array.from({ length: 111 }, () => pins.note({ ...one, press: pressId() })));
-    const [first, second] = [await kept(1, '2580', 'in', Date.now() - MINUTE), await kept(1, '2580', 'out', Date.now())];
+    const one = { installId: device.installId, door: 'clock', deviceId: shelf.id, whoKey: '1', rowKey: '1', act: 'in', saidAt: Date.now(), receivedAt: Date.now(), why: 'locked', sealedPin: null, doubt: null, late: true };
+    await Promise.all(Array.from({ length: PIN_KEPT_A_DAY - 1 }, () => pins.note({ ...one, press: pressId() })));
+    const [first, second, other] = [await kept(1, '2580', 'in', Date.now() - MINUTE), await kept(1, '2580', 'out', Date.now()), await kept(2, '3691', 'in', Date.now())];
     const count = (await w.taps()).length;
-    expect(await send([first, second])).toEqual({ taken: [first.key] });
+    expect((await send([first, second, other])).taken.sort()).toEqual([first.key, other.key].sort());
     expect(await send([second])).toEqual({ taken: [] });
     w.later(DAY + MINUTE);
     expect(await send([second])).toEqual({ taken: [second.key] });
-    expect(await w.taps()).toHaveLength(count + 2);
+    expect(await w.taps()).toHaveLength(count + 3);
   });
 
   test('takes numbers where the names are switched off', async () => {

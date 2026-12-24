@@ -97,13 +97,16 @@ async function doorsOf(deps: PinDoorsDeps, install: InstalledManifest, locale?: 
 
 /**
  * The door a tablet belongs to. Null once the add-on is uninstalled. `off`:
- * the add-on or its tablets are switched off. `wait`: it is being updated, or
+ * the add-on or its tablets are switched off, or its version has no such door. `wait`: it is being updated, or
  * its tables cannot be read just now, so in a moment it is there again.
  */
 export async function pinDoorNow(deps: PinDoorsDeps, key: PinDoorKey, locale?: string): Promise<LivePinDoor | 'wait' | 'off' | null> {
   const install = await manifestsRepo(deps.meta, NO_SECRETS).findById(key.installId);
   if (install === null) return null;
   if (install.row.status === 'disabled' || (install.row.status === 'installed' && isOff(install))) return 'off';
+  // A version that names no such door will not have one in a moment either.
+  const named = pinDoorsSchema.safeParse((install.document as { pinDoors?: unknown } | null)?.pinDoors);
+  if (install.row.status === 'installed' && !(named.success && named.data.some((one) => one.id === key.door))) return 'off';
   const live = (await doorsOf(deps, install, locale)).find((one) => one.door.id === key.door);
   return live === undefined ? 'wait' : live.settings.on ? live : 'off';
 }

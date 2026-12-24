@@ -74235,6 +74235,10 @@
     "status": "mt",
     "srcHash": "33849c584928"
   },
+  "xPin.line.left": {
+    "status": "mt",
+    "srcHash": "6ce8c7aac77b"
+  },
   "xPin.line.off": {
     "status": "mt",
     "srcHash": "4c4c583f2e3c"
@@ -74242,6 +74246,10 @@
   "xPin.line.sending": {
     "status": "mt",
     "srcHash": "531fcee19a66"
+  },
+  "xPin.line.stuck": {
+    "status": "mt",
+    "srcHash": "2a24c4e11608"
   },
   "xPin.line.wait": {
     "status": "mt",
@@ -74291,9 +74299,17 @@
     "status": "mt",
     "srcHash": "1c963301bcd4"
   },
+  "xPin.noted.left": {
+    "status": "mt",
+    "srcHash": "02adfaf1078b"
+  },
   "xPin.noted.soon": {
     "status": "mt",
     "srcHash": "3bb717be2e33"
+  },
+  "xPin.noted.stuck": {
+    "status": "mt",
+    "srcHash": "bd522b030454"
   },
   "xPin.noted.title": {
     "status": "mt",

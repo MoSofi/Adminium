@@ -2,7 +2,7 @@
 /** What the screens of a shared tablet are made of: the head, the strip of the line, the 20 seconds, the digits, a face. */
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useT } from '@adminium/i18n/react';
-import { ArrowLeft, ArrowRight, ClipboardCheck, Coffee, CornerDownLeft, Delete, LogIn, LogOut, RefreshCw, WifiOff, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ClipboardCheck, Coffee, CornerDownLeft, Delete, LogIn, LogOut, RefreshCw, TriangleAlert, WifiOff, type LucideIcon } from 'lucide-react';
 
 import type { XBusiness } from '../api.js';
 import { Icon } from '../parts.js';
@@ -11,8 +11,8 @@ import type { PinAct } from './api.js';
 
 /** `wait`: the server is there, and what stands behind the tablet is not just now (it is being updated). */
 export type Line = 'on' | 'off' | 'wait' | 'sending';
-/** What the strip may say; `held`: only that something is kept, on a tablet that is ended or switched off. */
-type Says = Line | 'held';
+/** What the strip may say. `held`: only that something is kept, on a tablet that is ended or switched off. `left`: all is well but for some the server did not take yet. `stuck`: "one moment" went on too long. */
+type Says = Line | 'held' | 'left' | 'stuck';
 
 export function Brand({ business, place }: { business: XBusiness; place: string | null }): ReactNode {
   const mark = monogram(business.name);
@@ -38,11 +38,17 @@ export function Strip({ line, kept }: { line: Says; kept: number }): ReactNode {
   if (line === 'on' || (line === 'sending' && kept === 0)) return null;
   return (
     <div className="x-pin-strip" data-line={line} role="status">
-      <Icon of={line === 'off' ? WifiOff : line === 'held' ? ClipboardCheck : RefreshCw} size={26} />
+      <Icon of={line === 'off' ? WifiOff : line === 'held' || line === 'left' ? ClipboardCheck : line === 'stuck' ? TriangleAlert : RefreshCw} size={26} />
       {line !== 'sending' ? (
         <>
           <span>
-            {line === 'held' ? null : <b>{line === 'off' ? t('xPin:line.off', 'No connection.') : t('xPin:line.wait', 'One moment.')}</b>} {t('xPin:line.kept', 'Taps are kept here.')}
+            {line === 'left' ? (
+              t('xPin:line.left', 'Some taps could not be handed in yet. They go later by themselves.')
+            ) : (
+              <>
+                {line === 'held' ? null : <b>{line === 'off' ? t('xPin:line.off', 'No connection.') : line === 'stuck' ? t('xPin:line.stuck', 'This tablet is not working just now. Tell your lead.') : t('xPin:line.wait', 'One moment.')}</b>} {t('xPin:line.kept', 'Taps are kept here.')}
+              </>
+            )}
           </span>
           {kept === 0 ? null : <b>{t('xPin:line.count', '{n} kept', { n: kept })}</b>}
         </>

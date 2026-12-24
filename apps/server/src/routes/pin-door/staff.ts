@@ -13,6 +13,7 @@
  *   POST   /api/v1/pin-codes/mine         my own PIN
  *   GET    /api/v1/pin-noted              the presses that wait
  *   POST   /api/v1/pin-noted/:id/settle   counts one, or closes it
+ *   POST   /api/v1/pin-noted/close        "None of these count": what a tablet handed in between two moments
  *
  * A place is looked after by the people the add-on names for it, and by
  * whoever may change that place's row. Nobody else, a lead of another place
@@ -89,11 +90,26 @@ const notedOut = z.object({
   act: z.string().nullable(),
   saidAt: z.string(),
   receivedAt: z.string(),
-  why: z.enum(['wrong', 'locked', 'code', 'unknown', 'inactive', 'unchecked', 'refused', 'held']),
+  why: z.enum(['wrong', 'locked', 'code', 'unknown', 'inactive', 'unchecked', 'date', 'refused', 'held']),
   doubt: z.enum(PIN_DOUBTS).nullable(),
   late: z.boolean(),
+  /** Whether it fits what is planned for the person: within an hour of a beginning or an end. Null where the add-on plans no times, or nobody knows whose it was. */
+  fits: z.boolean().nullable(),
 });
-const notedReply = z.object({ data: z.array(notedOut) });
+/** The most presses in one list. */
+const NOTED_MAX = 5_000;
+const notedReply = z.object({ data: z.array(notedOut), /** Whether there are more than the list holds. */ more: z.boolean() });
+const closeBody = doorQuery
+  .extend({
+    tablet: z.string().min(1).max(64),
+    /** By when the server received them. */
+    from: z.string().datetime({ offset: true }),
+    to: z.string().datetime({ offset: true }),
+    /** Closes those that fit somebody's planned time as well. */
+    fitting: z.boolean().default(false),
+  })
+  .strict();
+const closedReply = z.object({ data: z.object({ closed: z.number(), /** Those that fit a planned time and still wait. */ left: z.number() }) });
 const settleBody = z.object({ count: z.boolean(), act: z.string().max(40).optional() }).strict();
 const settledReply = z.object({ data: z.object({ outcome: z.enum(['written', 'closed']) }) });
 
@@ -293,15 +309,19 @@ export function pinStaffRoutes(deps: PinStaffDeps): FastifyPluginAsyncZod {
       await door.settled(live, [...devices.values()]);
       const names = new Map<string, string>();
       const out: z.infer<typeof notedOut>[] = [];
-      for (const one of await pins.open({ ...live.key, deviceIds: [...devices.keys()] })) {
+      const open = await pins.open({ ...live.key, deviceIds: [...devices.keys()] }, NOTED_MAX + 1);
+      const more = open.length > NOTED_MAX;
+      const listed = open.slice(0, NOTED_MAX);
+      const fits = await door.fitting(live, listed);
+      for (const one of listed) {
         const device = devices.get(one.deviceId)!;
         if (one.rowKey !== null && !names.has(one.rowKey)) {
           const row = await reads.rowBy(live, live.door.people.table, one.rowKey);
           names.set(one.rowKey, row === null ? '' : reads.personOf(live, row).name);
         }
-        out.push({ id: one.id, device: { id: device.id, label: device.label }, place: device.placeKey, person: one.rowKey === null ? null : { row: one.rowKey, name: names.get(one.rowKey)! }, act: one.act, saidAt: iso(one.saidAt)!, receivedAt: iso(one.receivedAt)!, why: whyOf(one), doubt: one.doubt as never, late: one.late });
+        out.push({ id: one.id, device: { id: device.id, label: device.label }, place: device.placeKey, person: one.rowKey === null ? null : { row: one.rowKey, name: names.get(one.rowKey)! }, act: one.act, saidAt: iso(one.saidAt)!, receivedAt: iso(one.receivedAt)!, why: whyOf(one), doubt: one.doubt as never, late: one.late, fits: fits.get(one.id) ?? null });
       }
-      return { data: out };
+      return { data: out, more };
     });
 
     app.post('/pin-noted/:id/settle', { ...changes, schema: { params: idParams, body: settleBody, response: { 200: settledReply } } }, async (request) => {
@@ -312,7 +332,7 @@ export function pinStaffRoutes(deps: PinStaffDeps): FastifyPluginAsyncZod {
       if (one === null || device === null || live === null || !(await placesOf(request, live)).some((place) => place.key === device.placeKey)) throw missing();
       if (one.settledAt !== null) throw new ConflictError('Somebody has looked at this already.', undefined, { reason: 'SETTLED' });
       if (!request.body.count) {
-        if (!(await pins.settle(one.id, 'closed', by.id, door.now()))) throw new ConflictError('Somebody has looked at this already.', undefined, { reason: 'SETTLED' });
+        if (!(await door.close(one, by.id))) throw new ConflictError('Somebody has looked at this already.', undefined, { reason: 'SETTLED' });
         await log(request, 'pin-noted.close', live, { person: one.rowKey, tablet: device.id });
         return { data: { outcome: 'closed' as const } };
       }
@@ -324,6 +344,17 @@ export function pinStaffRoutes(deps: PinStaffDeps): FastifyPluginAsyncZod {
       if (out === 'refused') throw new ConflictError('A rule of the add-on does not take this entry.', undefined, { reason: 'REFUSED' });
       await log(request, 'pin-noted.count', live, { person: one.rowKey, tablet: device.id, act: act.id, saidAt: iso(one.saidAt) });
       return { data: { outcome: 'written' as const } };
+    });
+
+    app.post('/pin-noted/close', { ...changes, schema: { body: closeBody, response: { 200: closedReply } } }, async (request) => {
+      const { tablet, from, to, fitting, ...query } = request.body;
+      const { live, holds } = await mineOnly(request, query);
+      const device = await pins.device(tablet);
+      // One that was ended as well: what it left is what this is for.
+      if (device === null || device.installId !== live.key.installId || device.door !== live.key.door || !holds(device.placeKey)) throw missing();
+      const out = await door.closeBetween(live, device, { from: Date.parse(from), to: Date.parse(to), fitting }, me(request).id);
+      await log(request, 'pin-noted.close-many', live, { tablet: device.id, label: device.label, from, to, fitting, ...out });
+      return { data: out };
     });
   };
 }

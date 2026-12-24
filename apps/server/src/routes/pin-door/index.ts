@@ -32,7 +32,7 @@ import { auditExempt } from '../../audit/coverage.js';
 import { mailDoorReach, type MailDoorReachFacts } from '../../email/door-reach.js';
 import { strangerBusiness } from '../../forms/view.js';
 import { offeredLanguages, pickOffered, publicI18n } from '../../i18n/public-words.js';
-import { PinDoorBusy, type PinClosed, type PinDoorService, type PinTablet } from '../../pin/door.js';
+import { PinDoorFull, type PinClosed, type PinDoorService, type PinTablet } from '../../pin/door.js';
 import { rateAddress } from '../../public-api/limiter.js';
 import { tagRoutes } from '../../security/route-audience.js';
 import { framedPageOf, xDoorHeaders } from '../x-door/headers.js';
@@ -72,8 +72,8 @@ const queueBody = z
   .strict();
 
 const unconnected = (reply: FastifyReply) => reply.status(404).send({ error: 'unconnected' });
-/** A connected tablet that cannot be spoken to now keeps what is pressed: `wait`, in a moment again; `off`, the owner has it switched off. */
-const closed = (reply: FastifyReply, why: PinClosed) => reply.status(503).send({ error: why });
+/** A connected tablet that cannot be spoken to now keeps what is pressed: `wait`, in a moment again; `off`, the owner has it switched off; `full`, enough was kept of whom this press names, so this one stays there and everybody else goes on. */
+const closed = (reply: FastifyReply, why: PinClosed | 'full') => reply.status(503).send({ error: why });
 
 export interface PinDoorRouteDeps {
   meta: MetaDb;
@@ -112,7 +112,7 @@ export function pinDoorRoutes(deps: PinDoorRouteDeps): FastifyPluginAsync {
       try {
         return await run(found);
       } catch (error) {
-        if (error instanceof PinDoorBusy) return closed(reply, 'wait');
+        if (error instanceof PinDoorFull) return closed(reply, 'full');
         throw error;
       }
     };

@@ -14,7 +14,9 @@ export default {
     "kept": "Registreringer gemmes her.",
     "count": "{n} gemt",
     "sending": "Sender {n}",
-    "wait": "Et øjeblik."
+    "wait": "Et øjeblik.",
+    "stuck": "Denne tablet virker ikke lige nu. Sig det til din leder.",
+    "left": "Nogle registreringer kunne ikke afleveres endnu. De sendes senere af sig selv."
   },
   "time": {
     "label": "Lukker af sig selv. Hver berøring starter forfra."
@@ -48,6 +50,8 @@ export default {
     "body": "Din leder ser på det.",
     "later": "Det kontrolleres, når forbindelsen er tilbage.",
     "soon": "Det kontrolleres om et øjeblik.",
+    "stuck": "Registreringen bliver på denne tablet, til den virker igen. Sig det til din leder.",
+    "left": "Registreringen bliver på denne tablet og sendes senere af sig selv. Sig det til din leder.",
     "again": "Tast min PIN igen"
   },
   "acts": {

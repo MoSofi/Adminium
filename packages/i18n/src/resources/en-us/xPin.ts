@@ -14,7 +14,9 @@ export default {
     "kept": "Taps are kept here.",
     "count": "{n} kept",
     "sending": "Sending {n}",
-    "wait": "One moment."
+    "wait": "One moment.",
+    "stuck": "This tablet is not working just now. Tell your lead.",
+    "left": "Some taps could not be handed in yet. They go later by themselves."
   },
   "time": {
     "label": "Closes by itself. Any touch starts it again."
@@ -48,6 +50,8 @@ export default {
     "body": "Your lead will check it.",
     "later": "It is checked when the line is back.",
     "soon": "It is checked in a moment.",
+    "stuck": "It stays on this tablet until it works again. Tell your lead.",
+    "left": "It stays on this tablet and goes later by itself. Tell your lead.",
     "again": "Type my PIN again"
   },
   "acts": {

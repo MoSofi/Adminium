@@ -4,7 +4,9 @@
     "kept": "Les pointages sont gardés ici.",
     "count": "{n} en attente",
     "sending": "Envoi de {n}",
-    "wait": "Un instant."
+    "wait": "Un instant.",
+    "stuck": "Cette tablette ne fonctionne pas pour le moment. Prévenez votre responsable.",
+    "left": "Certains pointages n’ont pas encore pu être transmis. Ils partiront plus tard, tout seuls."
   },
   "time": {
     "label": "Se ferme tout seul. Chaque contact relance le délai."
@@ -38,6 +40,8 @@
     "body": "Votre responsable va vérifier.",
     "later": "Ce sera vérifié dès le retour de la connexion.",
     "soon": "Ce sera vérifié dans un instant.",
+    "stuck": "Le pointage reste sur cette tablette jusqu’à ce qu’elle fonctionne à nouveau. Prévenez votre responsable.",
+    "left": "Le pointage reste sur cette tablette et partira plus tard, tout seul. Prévenez votre responsable.",
     "again": "Retaper mon code PIN"
   },
   "acts": {

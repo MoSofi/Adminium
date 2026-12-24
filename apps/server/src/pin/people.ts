@@ -187,6 +187,30 @@ export function pinReads(deps: PinDoorsDeps) {
       return near;
     },
 
+    /** What is planned for these people that touches a span of time: when each begins and ends, by the person's row. */
+    async planned(live: LivePinDoor, rowKeys: readonly string[], from: number, to: number): Promise<Map<string, { starts: number; ends: number }[]>> {
+      const { next } = live.door;
+      const out = new Map<string, { starts: number; ends: number }[]>();
+      if (next === undefined) return out;
+      const table = live.table(next.table);
+      const people = live.table(live.door.people.table);
+      const { db, dialect } = await deps.data(live.connectionId);
+      const { ref } = db.dynamic;
+      const at = (name: string, ms: number) => cell(table, name, new Date(ms).toISOString(), dialect) as never;
+      const keys = rowKeys.flatMap((key) => Object.values(pkOfRowKey(people, key) ?? {}));
+      for (let i = 0; i < keys.length; i += 400) {
+        let query = db.selectFrom(table.id).select([ref(next.row), ref(next.starts), ref(next.ends)] as never).where(ref(next.row), 'in', keys.slice(i, i + 400) as never).where(ref(next.starts), '<=', at(next.starts, to)).where(ref(next.ends), '>=', at(next.ends, from));
+        if (next.while !== undefined) query = query.where(ref(next.while.column), 'in', next.while.in as never);
+        for (const row of (await query.execute()) as Row[]) {
+          const [starts, ends] = [readInstant(row[next.starts])?.getTime(), readInstant(row[next.ends])?.getTime()];
+          if (starts === undefined || ends === undefined) continue;
+          const who = String(row[next.row]);
+          out.set(who, [...(out.get(who) ?? []), { starts, ends }]);
+        }
+      }
+      return out;
+    },
+
     /** The next time planned for a person: the one that runs now, else the first to come. */
     async next(live: LivePinDoor, person: PinPerson, now: number, language: string): Promise<{ label: string; starts: string | null; ends: string | null; says: string | null } | null> {
       const { next } = live.door;

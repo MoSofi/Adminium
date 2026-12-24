@@ -213,6 +213,88 @@ describe('the tablet at the door', () => {
     expect(of('queue').at(-1)!.body['items']).toMatchObject([{ act: 'out' }]);
   });
 
+  it('opens, and asks the next person for their PIN, while it keeps a press the server does not take today', async () => {
+    keepPress(press('key-000000000001', '2027-06-09T06:00:00.000Z'));
+    keepPress(press('key-000000000002', '2027-06-09T06:01:00.000Z'));
+    let room = false;
+    answer = (path, body) =>
+      path === 'open'
+        ? { status: 200, body: OPEN }
+        : path === 'act'
+          ? { status: 200, body: { state: 'done', act: 'out', at: new Date().toISOString() } }
+          : path === 'queue' && !room
+            ? { status: 200, body: { taken: (body['items'] as KeptPress[]).map((one) => one.key).filter((key) => key !== 'key-000000000001') } }
+            : null;
+    await draw();
+    await screen.findByRole('heading', { name: 'Everybody' });
+    // The other one arrived; this one stays, and is said.
+    expect(pressesKept().map((one) => one.key)).toEqual(['key-000000000001']);
+    expect(await screen.findByText('Some taps could not be handed in yet. They go later by themselves.')).toBeTruthy();
+    expect(screen.getByText('1 kept')).toBeTruthy();
+    await olga();
+    await type('2580');
+    await screen.findByRole('heading', { name: /Olga\.$/ });
+    expect(of('open')).toHaveLength(1);
+    await touch('Out');
+    expect(await screen.findByText(/^Out at /)).toBeTruthy();
+    // It is sent again, and goes once there is room.
+    room = true;
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    await waitFor(() => expect(pressesKept()).toEqual([]));
+    await waitFor(() => expect(screen.queryByText(/could not be handed in yet/)).toBeNull());
+  });
+
+  it('keeps a press there is no room for, says so, and stays open for everybody else', async () => {
+    answer = (path) => (path === 'open' ? { status: 200, body: OPEN } : path === 'act' ? { status: 503, body: { error: 'full' } } : path === 'queue' ? { status: 200, body: { taken: [] } } : null);
+    await draw();
+    await olga();
+    await type('2580');
+    await touch('Out');
+    expect(await screen.findByText('It stays on this tablet and goes later by itself. Tell your lead.')).toBeTruthy();
+    expect(pressesKept().map((one) => one.act)).toEqual(['out']);
+    expect(screen.queryByText('No connection.')).toBeNull();
+    cleanup();
+    // The page is loaded anew, and Ali comes next.
+    await draw();
+    await olga();
+    await type('2580');
+    await screen.findByRole('heading', { name: /Olga\.$/ });
+    expect(of('open')).toHaveLength(2);
+  });
+
+  it('says after ten minutes of "one moment" that it does not work and whom to tell, and goes on keeping presses', async () => {
+    let updating = false;
+    answer = (path) => (updating ? { status: 503, body: { error: 'wait' } } : path === 'open' ? { status: 200, body: OPEN } : null);
+    await draw();
+    await screen.findByRole('heading', { name: 'Everybody' });
+    updating = true;
+    const again = async () => act(async () => void window.dispatchEvent(new Event('online')));
+    const from = Date.now();
+    const time = vi.spyOn(Date, 'now');
+    try {
+      await again();
+      expect(await screen.findByText('One moment.')).toBeTruthy();
+      time.mockReturnValue(from + 9 * 60_000);
+      await again();
+      expect(screen.getByText('One moment.')).toBeTruthy();
+      time.mockReturnValue(from + 11 * 60_000);
+      await again();
+      expect(await screen.findByText('This tablet is not working just now. Tell your lead.')).toBeTruthy();
+      expect(screen.queryByText('One moment.')).toBeNull();
+      await olga();
+      await type('2580');
+      await touch('Out');
+      expect(await screen.findByText('It stays on this tablet until it works again. Tell your lead.')).toBeTruthy();
+      expect(pressesKept().map((one) => one.act)).toEqual(['out']);
+      updating = false;
+      await again();
+      await waitFor(() => expect(pressesKept()).toEqual([]));
+      expect(screen.queryByText('This tablet is not working just now. Tell your lead.')).toBeNull();
+    } finally {
+      time.mockRestore();
+    }
+  });
+
   it('goes on by itself where somebody touched "Connect" on a tablet that is connected', async () => {
     let gone = true;
     answer = () => (gone ? { status: 404, body: { error: 'unconnected' } } : null);
