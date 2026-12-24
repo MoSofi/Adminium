@@ -215,7 +215,8 @@ test('keeps every tap while there is no signal, and sends them in order when it 
   await page.context().setOffline(false);
   await expect.poll(() => world.taps().slice(before).map((tap) => [tap['kind'], tap['late'], tap['doubt']]), { timeout: 20_000 }).toEqual([['back', 1, null], ['out', 1, null]]);
   await expect(page.getByText('No connection.')).toBeHidden();
-  expect(await page.evaluate(() => window.localStorage.getItem('adminium-pin-kept'))).toBe('[]');
+  // The rows are written beside the answer, which takes its even time: the tablet lets go of them once it has it.
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem('adminium-pin-kept'))).toBe('[]');
 });
 
 test('keeps a press whose answer never came, and it counts once', async () => {

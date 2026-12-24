@@ -100,7 +100,7 @@ for (const dialect of TEST_DIALECTS) {
       expect(await pins.settleRepeated(who('7'), made.id, T0, T0 + 2 * MIN)).toBe(1);
       expect((await pins.open({ ...door, deviceIds: [made.id] })).map((one) => one.press)).toEqual(['press-3']);
       expect([await pins.beginAlike(made.id, T0), await pins.beginAlike(made.id, T0 + 1)]).toEqual([true, false]);
-      const held = await note(made.id, 'press-4', { why: 'held', sealedPin: 'enc:v1:x' });
+      const held = await note(made.id, 'press-4', { why: 'held', act: 'in', sealedPin: 'enc:v1:x' });
       // A wish for a PIN is held as well, and is no press.
       await note(made.id, 'press-5', { why: 'held' });
       const early = await note(made.id, 'press-6', { why: 'held', act: 'in', receivedAt: T0 - MIN, saidAt: T0 + DAY });
