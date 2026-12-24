@@ -26,12 +26,14 @@
  *  5. the audit log's and the removed-row history's images of their rows
  *     lose the fields the erasure empties, and any text that still holds the
  *     address is nulled (the entries stay: who changed what, and when);
+ *     then what is found by their rows alone goes: the name on their
+ *     reviews, their website chats with their messages and the answerer's
+ *     choices (`chat-transcripts.ts`: by the address too), and what they
+ *     looked at signed in;
  *  6. their rows in the apps' databases are emptied (`erase-rows.ts`), in
  *     one transaction per database; their form answers are deleted (with
  *     their files) and the survey invitations sent to them lose the address
- *     and the name (`form-answers.ts`); their website chats are deleted with
- *     their messages and the answerer's choices (`chat-transcripts.ts`),
- *     found by the address and by the rows of theirs a chat became; a person
+ *     and the name (`form-answers.ts`); a person
  *     a source found loses their found person's rows, their tell mails and
  *     their fields' sources (`found-people.ts`), and only the days they were
  *     told on are kept, in the audit entry below; an entry written about one of those
@@ -838,6 +840,15 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   if (removedLabels.deleted > 0) counts['shipping-labels'] = (counts['shipping-labels'] ?? 0) + removedLabels.deleted;
   filesFailed += removedLabels.failed;
 
+  // What is found by their rows alone, before those lose their address: an erasure refused after them is asked for again, and finds no row of theirs.
+  let blanked = 0;
+  for (const { db, found } of reviewed) blanked += await blankReviews(db, found);
+  if (blanked > 0) counts['reviews'] = blanked;
+  Object.assign(counts, await eraseChatRows(chats, deps.chatForget));
+  // What they looked at signed in as a customer, kept under their rows.
+  const looks = await again(() => eraseCustomerActivity(meta, theirRows(rows)));
+  if (looks > 0) counts['customer-activity'] = looks;
+
   // 6. Their rows.
   Object.assign(counts, await writePersonRows(rows));
   // A support desk's tickets of theirs, read by what their rows were: their words, the name in staff's, their addresses and held mail.
@@ -866,10 +877,6 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     if (held.kept > 0) counts['held-kept'] = held.kept;
   }
   Object.assign(counts, await eraseFormRows(forms, erasedName, deps.answerFiles));
-  let blanked = 0;
-  for (const { db, found } of reviewed) blanked += await blankReviews(db, found);
-  if (blanked > 0) counts['reviews'] = blanked;
-  Object.assign(counts, await eraseChatRows(chats, deps.chatForget));
   // The people a source found: gone, but for the days they were told on.
   const found = await eraseFoundPeopleRows(foundPeople);
   Object.assign(counts, found.counts);
@@ -878,9 +885,6 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     const gone = await again(() => erasePageVisits(meta, deps.secret, address));
     if (gone.visits > 0 || gone.visitors > 0) Object.assign(counts, { 'page-visits': gone.visits, visitors: gone.visitors });
   }
-  // What they looked at signed in as a customer, kept under their rows: with the rows.
-  const looks = await again(() => eraseCustomerActivity(meta, theirRows(rows)));
-  if (looks > 0) counts['customer-activity'] = looks;
   // Written without an announcement, so the sync is told: what their rows put in staff calendars is written again, nameless.
   if (deps.calendars !== undefined) {
     const gone = {

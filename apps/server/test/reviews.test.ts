@@ -20,13 +20,13 @@
  *  - a forgotten person's reviews keep their stars and words, and lose their
  *    name and whose they are.
  */
-import { publicKeysRepo, rolesRepo, usersRepo } from '@adminium/meta';
+import { customerActivityRepo, publicKeysRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
 import { unzipSync } from 'fflate';
 import { createConsentService } from '../src/consent/service.js';
-import { previewErasure } from '../src/privacy/erase.js';
+import { erasePerson, previewErasure } from '../src/privacy/erase.js';
 import { personZip } from '../src/privacy/export.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { TEST_SECRET } from './helpers.js';
@@ -271,6 +271,30 @@ describe.each(LEGS)("a customer's review of a shipped order line — %s", (diale
     expect(files.some((name) => name.startsWith(theirs!.id))).toBe(true);
     const preview = await previewErasure({ meta: h.meta, manager: h.manager, consent, storage: null as never, secret: TEST_SECRET, reviewInstalls }, 'priya@example.com');
     expect(preview.goes.find((item) => item.kind === 'reviews')).toMatchObject({ count: 2, app: REVIEWS_KIT });
+  });
+
+  it.skipIf(!available)('an erasure refused after their rows are emptied leaves none of their reviews and looks for the second try to miss', async () => {
+    const at = dialect === 'mysql' ? "'2026-11-20 10:00:00'" : "'2026-11-20T10:00:00Z'";
+    await h.rows(`INSERT INTO shop_customers (id, first_name, last_name, email) VALUES (77, 'Zoe', 'Hart', 'zoe@example.com')`);
+    await h.rows(`INSERT INTO ${REVIEWS_TABLE} (app, subject_table, subject_key, about_table, about_key, about_name, stars, shown_name, state, submitted_at, person_table, person_key) VALUES ('shop', 'order_lines', '770', 'products', '1', 'Ridge Shell', 3, 'Zoe H.', 'waiting', ${at}, 'customers', '77')`);
+    const installId = (await h.meta.db.selectFrom('adminium_manifests').select('id').where('manifestKey', '=', 'shop').executeTakeFirstOrThrow()).id;
+    const customers = (await loadSnapshotView(h.meta, h.connectionId)).model.tables.find((table) => table.name === 'shop_customers')!.id;
+    await customerActivityRepo(h.meta).add([{ installId, entry: 'products', thing: '1', claimedTable: customers, claimedRow: '77', at: Date.now() }]);
+    let refuse = true;
+    const deps = {
+      meta: h.meta, manager: h.manager, consent: createConsentService({ meta: h.meta, secret: TEST_SECRET }), secret: TEST_SECRET, signIns: async () => undefined,
+      reviewInstalls: async () => keepAddOnInstalls(h.meta, async () => (await loadSnapshotView(h.meta, h.connectionId)).model as never).fresh(),
+      storage: { remove: async () => undefined, driverFor: async () => ({ remove: async () => undefined }) },
+      // The step right after their rows, refused the first time.
+      desk: { preview: async () => null, erase: async () => { if (refuse) throw new Error('refused at the end'); return { counts: null, tickets: [], fileIds: [] }; } },
+    } as never;
+    await expect(erasePerson(deps, 'zoe@example.com')).rejects.toThrow('refused at the end');
+    expect((await h.rows(`SELECT email FROM shop_customers WHERE id = 77`))[0]!['email']).toBeNull();
+    refuse = false;
+    await erasePerson(deps, 'zoe@example.com');
+    expect((await h.rows(`SELECT shown_name, person_key FROM ${REVIEWS_TABLE} WHERE subject_key = '770'`))[0]).toEqual({ shown_name: '', person_key: null });
+    expect(await h.meta.db.selectFrom('adminium_customer_activity').select('id').where('claimedRow', '=', '77').execute()).toEqual([]);
+    await h.rows(`DELETE FROM ${REVIEWS_TABLE} WHERE subject_key = '770'`);
   });
 
   it.skipIf(!available)('the totals are worked out again from the published reviews, and stars never change once taken', async () => {
