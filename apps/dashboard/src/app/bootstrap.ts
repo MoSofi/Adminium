@@ -669,15 +669,15 @@ export function bootstrapQuery() {
   });
 }
 
-/** The session, asked of the server. */
-export async function readBootstrap(signal?: AbortSignal): Promise<BootstrapData> {
+/** The session, asked of the server. With `person`, its token is taken only when it is theirs: a page drawn for them must not send with somebody else's. */
+export async function readBootstrap(signal?: AbortSignal, person?: string): Promise<BootstrapData> {
   const { data } = await api.get<{ data: BootstrapData }>('/api/v1/bootstrap', signal && { signal });
   // The single writer of the CSRF holder every mutating call site reads
   // (app/api.ts). Here rather than in a component because the four call
   // sites that bypass `api` are not inside the React tree's data flow,
   // and because this read is the one thing guaranteed to run before the
   // shell can mutate anything.
-  setCsrfToken(data.csrfToken ?? null);
+  setCsrfToken(person === undefined || data.user.id === person ? (data.csrfToken ?? null) : null);
   return data;
 }
 

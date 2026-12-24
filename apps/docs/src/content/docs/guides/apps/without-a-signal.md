@@ -55,11 +55,17 @@ always asks the server first.
 |---|---|
 | `hours` have passed since the server last answered | The rows are not shown any more. |
 | The sign-in would have ended by now | The same: a page never outlives the session it was opened in. |
-| The person signs out | Rows, files and saves go. Something unsent is asked about first. |
+| The person signs out in the dashboard | Rows, files and saves go. Something unsent is asked about first. |
+| The person signs out anywhere else, with an app's own button too | The rows are not shown from that moment on, with a signal or without. They and the files are deleted by the next page of Adminium that opens. Unsent saves stay for them alone. |
 | Somebody else signs in on the same phone | The first person's rows go. Their unsent saves stay for them alone: nobody sees them, and nothing is sent in another name. |
+| What the person may read has changed | At the next contact the rows of the page go and are asked again. |
 | A role was taken away, or the person was switched off | At the next contact the rows and files go. Until then the phone cannot know. |
+| The app was installed anew, or moved to another database | The rows of the old install are not shown, and what waited for it is not sent to the new one. |
 | The app or add-on was removed, or the switch below is off | At the next contact the phone empties itself. |
 | "Keep me signed in" was not ticked, or the device is shared | Nothing is kept at all. |
+
+Only Adminium's own answer deletes anything. A proxy that answers 404 or 502 while the server behind
+it restarts, or a line too slow for a new version, leaves the phone as it is.
 
 When a page keeps nothing (a private window, storage the browser took back), it says so in red:
 **Nothing is kept on this phone now.**
@@ -130,18 +136,21 @@ const opened = await openStaff({
   base: import.meta.env.BASE_URL,
   pathname: location.pathname,
   now: () => new Date(),
-  held: () => queue?.busy() ?? false,
+  held: () => queue?.waits() ?? false,
 });
 
 if (opened.state === 'refused') showSignInAgain();
 else if (opened.state === 'none') showNoConnection();
 else {
   const { document, page } = opened;              // `page` is null when nothing is kept here
-  const answer = await page?.kept.ask('today', () => readToday(document), { late: show });
+  const answer = await page?.kept.ask('guests:today', () => readToday(document), { late: show });
 }
 ```
 
 - `state` is `live`, `kept` (with `asOf`), `refused` or `none`.
+- A question is named after its table's short name, with a word of your own after a colon:
+  `guests`, `guests:today`, `guests:42`. The rows of a table that is not in `reads` are given to you
+  and never kept, and the browser's console says so.
 - `page.kept.ask(name, load, { until, late })` runs your own `load` and keeps its rows. With no
   answer in four seconds it gives the kept rows, and hands the live ones to `late` when they come.
 - The kept document has the settings you name in `settings`, and no others.
@@ -149,21 +158,45 @@ else {
 - Any other route of the side says "This page needs a connection" and leads back to the kept one.
 - The build must load its files from its own folder. A script or font from another host is not kept.
 
-**At your side's own sign-out**, throw everything away before the session ends, and ask first while
-`queue.busy()`:
+### Sending as the person the page is for
+
+A page that opened from the phone holds no token, and by the time there is a signal somebody else may
+be signed in on that browser. Give the transport and the queue the person, the install and the way
+back to the server:
 
 ```ts
-import { dropOffline, forgetKept } from '@adminiumjs/app-kit/offline';
+const { user, installId, connectionId } = parseStaffConfig(opened.document);
+
+const transport = createSessionTransport({
+  tableOfRef, connectionId, installId, staff: opened.document,
+  person: user.id,               // every call says whose it is
+  refreshToken: opened.token,    // asks the server who is signed in now
+});
+const queue = openQueue({ session, store: phoneStore(queueName('tours', connectionId, user.id, installId)) });
+```
+
+- With `person`, each call carries `x-adminium-as`, and the server refuses it with a 401 when
+  somebody else is signed in by then, or the install or its database is another. The queue takes a
+  401 for "not now": the save waits for whoever made it.
+- `opened.token()` gives the token only when the server names the same person, install and database.
+- Without `person`, a transport on a document from the phone sends nothing at all.
+
+**At your side's own sign-out**, ask first while `queue.busy()`, and empty the phone at once:
+
+```ts
+import { emptyPhone } from '@adminiumjs/app-kit/offline';
 
 await queue.clear();
-await forgetKept();
-await dropOffline();
+await emptyPhone();
 ```
+
+A side that forgets it is covered: the server takes its word back with every sign-out, and nothing
+kept is shown after that.
 
 ## A new version
 
-A new version of the page is loaded beside the old one. While saves wait, the old page stays: it
-made them, so it sends them. Then `OfflineBar`, or the `offline` part, offers the new version with a
+A new version of the page is loaded beside the old one. While saves wait to be sent, the old page stays: it
+made them, so it sends them. A save the server refused holds nothing back. Then `OfflineBar`, or the `offline` part, offers the new version with a
 button. A page never changes under somebody's hands.
 
 ## What to know before you rely on it

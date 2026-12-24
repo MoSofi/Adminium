@@ -276,7 +276,7 @@ describe('what an app sends from a page that opened from the phone', () => {
     s.says(() => Response.json(config({ csrfToken: 'a-new-token' })));
     const to = server('ava');
     await transportOf(s.opened, to.fetchImpl, { person: 'ava', refreshToken: s.opened.token }).mutate(write, 'POST', { values: {} });
-    expect(to.sent).toEqual([{ path: write, as: 'ava;i1', token: 'a-new-token' }]);
+    expect(to.sent).toEqual([{ path: write, as: 'ava;i1;c1', token: 'a-new-token' }]);
   });
 
   it.each([['another person', { user: { id: 'ben', name: 'Ben' }, csrfToken: 'token-of-ben' }], ['another install', { installId: 'i2' }], ['another connection', { connectionId: 'c2' }]])('is not sent to %s, however the app asks', async (_what, over) => {

@@ -13,15 +13,16 @@
  *  - the same person: the page goes on with live answers, where it is. What
  *    was being typed stays, so the rest of the dashboard comes with the next
  *    page that is opened;
- *  - somebody else: the page is loaded anew, as theirs;
+ *  - somebody else: nothing is sent with their sign-in, and the page is
+ *    loaded anew, as theirs;
  *  - signed out, or no longer allowed in: what was kept is thrown away and the
  *    page says "Sign in again". Saves that wait stay for whoever made them.
  */
-import { endsKept, keepOnly, keepWhere, openFrame, renewOffline, type KeptFrame } from '@adminium/app-kit/offline';
+import { actingAs, ACTING_HEADER, endsKept, keepOnly, keepWhere, leaveOffline, openFrame, type KeptFrame } from '@adminium/app-kit/offline';
 import type { QueryClient } from '@tanstack/react-query';
 
 import { addOnKitQuery, type KitReply } from '../add-ons/data-kit/resolve.js';
-import { ApiError, hasCsrfToken } from '../app/api.js';
+import { ApiError, hasCsrfToken, INSTALL_HEADER, type ApiOptions } from '../app/api.js';
 import { addOnNavOf, bootstrapQuery, readBootstrap, type AddOnNavPage, type BootstrapData } from '../app/bootstrap.js';
 import { isNetworkFailure } from '../app/query.js';
 import { splitAddress } from '../apps/installAddress.js';
@@ -84,6 +85,11 @@ export function bundleOf(addOn: AddOnDto | undefined, page: AddOnNavPage): AddOn
   return addOn?.bundles.find((file) => file.ref === page.ref) ?? addOn?.bundles.find((file) => file.ref === undefined && file.path === page.client);
 }
 
+/** What each call of a page that keeps something carries: whose it is. The server refuses it (401) once another person is signed in, or the install or its database is another. */
+export const actingOptions = (person: string, install: string | null, connection: string): ApiOptions => ({
+  headers: { [ACTING_HEADER]: actingAs(person, install, connection), ...(install === null ? {} : { [INSTALL_HEADER]: install }) },
+});
+
 /* ─── What was heard since ─── */
 
 export type Signal =
@@ -115,12 +121,11 @@ function heard(next: Signal): void {
 }
 
 /** The session, asked with a time to answer in. */
-async function ask(ms: number): Promise<BootstrapData> {
-  if (navigator.onLine === false) throw new TypeError('Failed to fetch');
+async function ask(ms: number, person?: string): Promise<BootstrapData> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), ms);
   try {
-    return await readBootstrap(stop.signal);
+    return await readBootstrap(stop.signal, person);
   } finally {
     clearTimeout(timer);
   }
@@ -205,8 +210,9 @@ async function look(reload: () => void): Promise<boolean> {
   if (queryClient === null) return false;
   const drawnFor = queryClient.getQueryData<BootstrapData>(bootstrapQuery().queryKey)?.user.id;
   try {
-    const live = await ask(TRY_WAIT);
+    const live = await ask(TRY_WAIT, drawnFor);
     if (live.user.id !== drawnFor) {
+      heard('refused');
       await keepOnly(live.user.id);
       reload();
       return false;
@@ -240,8 +246,8 @@ let settled: BootstrapData | null = null;
 /**
  * With each answer about the session: what is kept for anybody else goes, and
  * what is kept of a page this person may no longer open. When none of their
- * pages opens without a signal any more, the worker is asked too, hears so
- * from the server, and leaves.
+ * pages opens without a signal any more, the worker is told to leave. An app's
+ * own screens keep theirs under the same mark.
  */
 export async function settle(bootstrap: BootstrapData): Promise<void> {
   if (settled === bootstrap || keptFor() === null) return;
@@ -253,13 +259,9 @@ export async function settle(bootstrap: BootstrapData): Promise<void> {
     const [address, ref] = [name.slice(0, at), name.slice(at + 1)];
     return pages.some((page) => page.ref === ref && page.addOnKey === splitAddress(address).key && (page.address === undefined || page.address === address));
   };
-  await keepWhere((one) => one.person === person && (one.scope !== FOLDER || open(one.page)));
-  if (pages.length > 0) {
-    markKept(person);
-    return;
-  }
-  markKept(null);
-  await renewOffline(FOLDER);
+  const left = await keepWhere((one) => one.person === person && (one.scope !== FOLDER || open(one.page)));
+  markKept(pages.length > 0 || left > 0 ? person : null);
+  if (pages.length === 0) await leaveOffline(FOLDER);
 }
 
 /** Test seam. */

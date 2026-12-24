@@ -38,6 +38,8 @@ function phone() {
   const server = {
     files: new Map<string, string>([['/index.html', '<html>v1'], ['/assets/a.js', 'a1'], [CODE, 'code 1']]),
     status: 200,
+    /** The status is a proxy's, not Adminium's. */
+    proxy: false,
     line: 'there' as 'there' | 'gone' | 'hangs',
     opens: [PAGE] as string[],
     why: undefined as string | undefined,
@@ -58,7 +60,7 @@ function phone() {
     server.asked.push(url.pathname);
     if (server.line === 'gone') return Promise.reject(new TypeError('Failed to fetch'));
     if (server.line === 'hangs') return new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted'))));
-    if (url.pathname === '/api/v1/offline/files') return Promise.resolve(server.status === 200 ? Response.json({ data: list() }) : new Response('{}', { status: server.status }));
+    if (url.pathname === '/api/v1/offline/files') return Promise.resolve(server.status === 200 ? Response.json({ data: list() }) : server.proxy ? new Response('404 page not found', { status: server.status }) : Response.json({ error: { code: 'SAID_NO', message: 'no', requestId: 'r1' } }, { status: server.status }));
     if (server.page !== 200 && url.pathname.startsWith(PAGE)) return Promise.resolve(new Response('no', { status: server.page }));
     const text = server.files.get(url.pathname);
     return Promise.resolve(text === undefined ? new Response('server', { status: 200 }) : new Response(text, { headers: { 'content-type': 'text/plain', 'x-request-id': 'r' } }));
@@ -221,7 +223,7 @@ describe('a new version', () => {
     const worker = on.start();
     const { version } = await worker.renew();
     on.server.files.set(CODE, 'code 2');
-    expect(await worker.renew(true)).toMatchObject({ state: 'held', version });
+    expect(await worker.renew(true)).toMatchObject({ state: 'held', version, newest: expect.not.stringMatching(String(version)) });
     on.server.line = 'gone';
     expect(await (await worker.ask(CODE))!.text()).toBe('code 1');
     on.server.line = 'there';
@@ -248,10 +250,20 @@ describe('when it lets go', () => {
     const worker = on.start();
     await worker.renew();
     on.server.status = status;
-    expect(await worker.renew()).toEqual({ state: 'refused', status });
+    expect(await worker.renew()).toEqual({ state: 'refused', status, code: 'SAID_NO' });
     expect(on.stores.size).toBe(0);
     on.server.line = 'gone';
     expect(await worker.open()).toBeNull();
+  });
+
+  it.each([401, 403, 404])('a proxy says %i while the server restarts: nothing goes, and the page still opens', async (status) => {
+    const worker = on.start();
+    await worker.renew();
+    Object.assign(on.server, { status, proxy: true });
+    expect(await worker.renew()).toEqual({ state: 'unheard' });
+    expect(on.files()).toEqual([CODE, '/assets/a.js', '/index.html']);
+    on.server.line = 'gone';
+    expect(await worker.open()).not.toBeNull();
   });
 
   it('the page itself is refused: no code of it runs to hear so, and the list is asked by the worker', async () => {

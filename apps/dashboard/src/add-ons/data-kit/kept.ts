@@ -21,7 +21,7 @@ import { createCrudApi } from '../../api/crud.js';
 import { ApiError } from '../../app/api.js';
 import { isNetworkFailure } from '../../app/query.js';
 import { t } from '../../i18n/t.js';
-import { onSignal } from '../../offline/open.js';
+import { actingOptions, onSignal } from '../../offline/open.js';
 import { useAddOnKept } from './context.js';
 import { dataError, listParams, refreshOnRefusal } from './hooks.js';
 import { resolveTable, useKit } from './resolve.js';
@@ -48,10 +48,12 @@ export function useKept(name: string, options: UseKeptOptions): UseKeptResult {
 
   const load = async (): Promise<DataRow[]> => {
     const rows: DataRow[] = [];
+    // Rows that are kept are asked for as the person they are kept for.
+    const read = keeps ? actingOptions(page.person, kit.install, at.connectionId) : undefined;
     try {
       while (rows.length < most) {
         const asked = Math.min(AT_ONCE, most - rows.length);
-        const { data } = await createCrudApi(at.connectionId, at.id).list({ ...params, limit: asked, offset: rows.length });
+        const { data } = await createCrudApi(at.connectionId, at.id, { read }).list({ ...params, limit: asked, offset: rows.length });
         rows.push(...(data as DataRow[]));
         if (data.length < asked) break;
       }

@@ -4,7 +4,7 @@
  * own router: what is kept while there is one, what opens when there is none,
  * and everything that ends it.
  */
-import type { OfflineAnswer } from '@adminium/app-kit/offline';
+import { KEPT_FOR_COOKIE, keepFrame, KEPT_MARK, openKept, type OfflineAnswer } from '@adminium/app-kit/offline';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -13,7 +13,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { forgetAddOnModules, setAddOnModuleImporter } from '../add-ons/client.js';
 import { useKept } from '../add-ons/data-kit/kept.js';
-import { setCsrfToken } from '../app/api.js';
+import { hasCsrfToken, setCsrfToken } from '../app/api.js';
 import type { AddOnNavPage, BootstrapData } from '../app/bootstrap.js';
 import { createQueryClient } from '../app/query.js';
 import { createAppRouter } from '../app/router.js';
@@ -34,6 +34,7 @@ type Server = { bootstrap: () => Response | Promise<Response>; stops: () => Resp
 let phone: ReturnType<typeof testPhone>;
 let server: Server | null;
 let calls: string[];
+let carried: Record<string, string>[];
 let session: BootstrapData;
 let restoreI18n: () => void;
 let restoreImporter: () => void;
@@ -65,6 +66,7 @@ afterAll(() => {
 });
 beforeEach(() => {
   calls = [];
+  carried = [];
   session = makeBootstrap({ csrfToken: 'the-token', addOnNav: { groups: [], pages: [PAGE] } } as Partial<BootstrapData>);
   server = {
     bootstrap: () => jsonResponse(200, { data: session }),
@@ -77,9 +79,10 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', class { send(): void {} close(): void {} });
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: unknown) => {
+    vi.fn(async (input: unknown, init?: RequestInit) => {
       const url = String(input);
       calls.push(url);
+      if (url.includes('rounds_stops')) carried.push((init?.headers ?? {}) as Record<string, string>);
       if (server === null) throw new TypeError('Failed to fetch');
       if (url.startsWith('/api/v1/bootstrap')) return server.bootstrap();
       if (url.includes('/kit')) return jsonResponse(200, KIT);
@@ -140,6 +143,8 @@ describe('with a signal', () => {
     expect(await screen.findByRole('button', { name: 'Account menu' })).toBeTruthy();
     expect(await said('stops')).toEqual([['Harbour Cafe'], true, null]);
     expect(await said('people')).toEqual([1, null]);
+    // Rows that are kept are asked for as the person they are kept for.
+    expect(carried[0]).toMatchObject({ 'x-adminium-as': 'usr_test' });
     expect(keptFor()).toBe('usr_test');
     expect(phone.held('rows').map((row) => [row['scope'], row['page'], row['connection'], row['person']])).toEqual([['/add-ons/', 'rounds/mine', 'cnx_1', 'usr_test']]);
     const text = phone.text();
@@ -258,6 +263,9 @@ describe('when the server is heard again', () => {
     const reload = vi.fn();
     await act(async () => expect(await comeBack(reload)).toBe(false));
     expect(reload).toHaveBeenCalledOnce();
+    // Their token is not taken by a page drawn for the one before: nothing that waited goes with it.
+    expect(hasCsrfToken()).toBe(false);
+    expect(signalNow()).toBe('refused');
     expect([phone.held('rows'), phone.held('frames')]).toEqual([[], []]);
   });
 
@@ -287,6 +295,34 @@ describe('what ends it, at the next start with a signal', () => {
     await waitFor(() => expect([phone.held('rows'), phone.held('frames')]).toEqual([[], []]));
     // None of their pages opens without a signal: the worker was asked, so that it leaves.
     await waitFor(() => expect(keptFor()).toBeNull());
+  });
+
+  it('a sign-out by any screen: nothing opens without a signal, and nothing is left', async () => {
+    await opened();
+    // An app's own sign-out: the server took the name back, and no code of the dashboard ran.
+    document.cookie = `${KEPT_FOR_COOKIE}=; path=/; max-age=0`;
+    server = null;
+    load();
+    await waitFor(() => expect(document.body.textContent).toMatch(/offline/i));
+    expect([phone.held('rows'), phone.held('frames')]).toEqual([[], []]);
+  });
+
+  it('the sign-in page empties the phone, also of an app that was the only one to keep anything', async () => {
+    const guide = { scope: '/apps/tours/staff/', page: 'side', install: 'i1', connection: 'c1', person: 'usr_guide' };
+    const lies = async () => {
+      document.cookie = `${KEPT_FOR_COOKIE}=usr_guide; path=/`;
+      await keepFrame(guide, { name: 'Ava' }, { hours: 36 }, 100 * HOUR, new Date());
+      await openKept({ owner: guide, limits: { hours: 36, rows: 10 }, now: () => new Date(), ready: () => ({ left: 100 * HOUR }) }).ask('guests', () => Promise.resolve([{ id: 1 }]));
+      expect([phone.held('rows').length, phone.held('frames').length, localStorage.getItem(KEPT_MARK)]).toEqual([1, 1, 'usr_guide']);
+    };
+    await lies();
+    load('/login');
+    await waitFor(() => expect([phone.held('rows'), phone.held('frames'), keptFor()]).toEqual([[], [], null]));
+    // Somebody else who is signed in already and opens the dashboard.
+    await lies();
+    load('/');
+    await screen.findByRole('button', { name: 'Account menu' });
+    await waitFor(() => expect([phone.held('rows'), phone.held('frames'), keptFor()]).toEqual([[], [], null]));
   });
 
   it('a page taken away with its role, while another stays', async () => {

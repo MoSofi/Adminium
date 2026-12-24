@@ -7,14 +7,15 @@
  *
  * While any add-on's page still has saves to send, a newer version of the
  * files waits (`held`): they share one worker, and the page that made a save
- * is the one that says how it ended.
+ * is the one that says how it ended. A save the server refused holds nothing
+ * back: it may stay for days until somebody looks at it.
  */
 import { openOfflinePage, type OfflineAnswer } from '@adminium/app-kit/offline';
 import type { QueryClient } from '@tanstack/react-query';
 
 import type { AddOnPageKept } from '../add-ons/data-kit/context.js';
 import { addOnKitQuery } from '../add-ons/data-kit/resolve.js';
-import { unsentSaves } from '../add-ons/deviceSaves.js';
+import { waitingSaves } from '../add-ons/deviceSaves.js';
 import { api } from '../app/api.js';
 import { addOnNavOf, bootstrapQuery, type AddOnNavPage, type BootstrapData } from '../app/bootstrap.js';
 import type { AddOnDto } from '../studio/add-ons/addOnsApi.js';
@@ -45,7 +46,7 @@ export async function keepAddOnPage(client: QueryClient, asked: AddOnPageAsked):
   let newest = asked.addOn;
   let waiting = false;
   const offline = openOfflinePage({
-    owner: { scope: FOLDER, page: `${address}/${page.ref}`, connection: kit?.connectionId ?? page.connectionId ?? '', person },
+    owner: { scope: FOLDER, page: `${address}/${page.ref}`, connection: kit?.connectionId ?? page.connectionId ?? '', install: install ?? '', person },
     limits: { hours: limits.hours, rows: limits.rows },
     frame: () => {
       const now = session()!;
@@ -60,7 +61,7 @@ export async function keepAddOnPage(client: QueryClient, asked: AddOnPageAsked):
   const look = async (): Promise<void> => {
     // Without a word from the server there is nothing to renew: the page has just opened from what is here.
     if (signalNow() === 'away' || signalNow() === 'refused' || session()?.user.id !== person) return;
-    waiting = (await unsentSaves(person).catch(() => 0)) > 0;
+    waiting = (await waitingSaves(person).catch(() => 0)) > 0;
     const list = await api.get<{ addOns: AddOnDto[] }>('/api/v1/add-ons').catch(() => null);
     const row = list?.addOns.find((one) => one.key === page.addOnKey && (install === null || one.installId === undefined || one.installId === install) && bundleOf(one, page) !== undefined);
     if (row !== undefined) newest = row;
@@ -73,6 +74,7 @@ export async function keepAddOnPage(client: QueryClient, asked: AddOnPageAsked):
     offline,
     reads: limits.reads,
     rows: limits.rows,
+    person,
     look,
     watch: () => {
       const again = () => void look();

@@ -34,6 +34,7 @@ import {
 } from '../auth/sessions.js';
 import { totpEncryptionKey } from '../auth/totp.js';
 import { sessionBelongsHere } from '../designer/live-preview.js';
+import { forgetKeeper, heldToCaller } from '../offline/owner.js';
 import { API_KEY_PREFIX } from '../rbac/api-keys.js';
 import { signedInGuard } from '../security/route-audience.js';
 
@@ -148,7 +149,7 @@ export const authPlugin = fp<AuthPluginOptions>(
 
     if (context === null) return;
 
-    app.addHook('onRequest', async (request) => {
+    app.addHook('onRequest', async (request, reply) => {
       const now = Date.now();
 
       // API-key bearer stub: resolves the principal; RBAC comes later.
@@ -180,8 +181,15 @@ export const authPlugin = fp<AuthPluginOptions>(
 
       request.user = user;
       request.session = resolution.session;
+      // What this browser keeps is for the person it was named for (`offline/owner.ts`): not them any more, and the name goes.
+      forgetKeeper(reply, request, user.id);
+      await heldToCaller(context.meta, request);
       // Sliding idle window: throttled by the repo, to a minute or less where the session's own limit is short.
       await sessionsRepo(context.meta).touch(resolution.session.id, now, sessionTouchInterval(resolution.session));
+    });
+
+    app.addHook('onSend', async (request, reply) => {
+      if (request.user === null && request.apiKey === null && reply.statusCode === 401) forgetKeeper(reply, request);
     });
   },
   { name: 'adminium-auth', fastify: '5.x', dependencies: ['adminium-core'] },

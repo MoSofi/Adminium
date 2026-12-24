@@ -15,7 +15,7 @@
  * An app's own screens name their stores differently and clear them at their
  * own sign-out: they are not touched here.
  */
-import { dropOffline, forgetKept } from '@adminium/app-kit/offline';
+import { emptyPhone } from '@adminium/app-kit/offline';
 
 import { markKept } from '../offline/mark.js';
 
@@ -70,16 +70,25 @@ async function openStore(name: string): Promise<IDBDatabase> {
   return answered(request);
 }
 
+interface HeldLine {
+  state?: string;
+  quiet?: boolean;
+}
+
 /** How many of this person's saves are still on this device: waiting, or refused and not yet looked at. */
-export async function unsentSaves(person: string): Promise<number> {
+export const unsentSaves = (person: string): Promise<number> => countLines(person, (line) => line.state !== 'sent' && !(line.quiet === true && line.state === 'refused'));
+/** How many are still to be sent. */
+export const waitingSaves = (person: string): Promise<number> => countLines(person, (line) => line.state === 'waiting' || line.state === 'sending');
+
+async function countLines(person: string, counts: (line: HeldLine) => boolean): Promise<number> {
   let unsent = 0;
   for (const name of await storesOf(person).catch(() => [])) {
     try {
       const base = await openStore(name);
       try {
         if (!base.objectStoreNames.contains('lines')) continue;
-        const lines = (await answered(base.transaction('lines', 'readonly').objectStore('lines').getAll())) as { state?: string; quiet?: boolean }[];
-        unsent += lines.filter((line) => line.state !== 'sent' && !(line.quiet === true && line.state === 'refused')).length;
+        const lines = (await answered(base.transaction('lines', 'readonly').objectStore('lines').getAll())) as HeldLine[];
+        unsent += lines.filter(counts).length;
       } finally {
         base.close();
       }
@@ -97,8 +106,7 @@ export async function unsentSaves(person: string): Promise<number> {
  */
 export async function clearSaves(person: string): Promise<number> {
   markKept(null);
-  await forgetKept();
-  await dropOffline().catch(() => undefined);
+  await emptyPhone().catch(() => undefined);
   const left: string[] = [];
   const stores = await storesOf(person);
   for (const name of stores) {

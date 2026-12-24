@@ -22,7 +22,7 @@ import { jsonResponse } from '../test/fixtures.js';
 import { AddOnInstallContext, AddOnKeyContext } from './data-kit/context.js';
 import { useQueueSession } from './data-kit/queue.js';
 import type { KitReply } from './data-kit/resolve.js';
-import { clearSaves, unsentSaves } from './deviceSaves.js';
+import { clearSaves, unsentSaves, waitingSaves } from './deviceSaves.js';
 
 const KIT: KitReply = {
   connectionId: 'cnx_1',
@@ -97,13 +97,18 @@ describe('what it sends', () => {
       ['GET', `${STOPS}/7`, undefined],
       ['GET', PROOFS, undefined],
     ]);
+    // Each says whose it is, so that the server can refuse it for anybody else.
+    expect(asked.map((call) => call.headers['x-adminium-as'])).toEqual(asked.map(() => 'usr_dana'));
     rerender();
     expect(result.current).toBe(queue);
     await expect(queue.create('people', {}, 'k')).rejects.toThrow('is not a table of deliveries');
   });
 
   it('each copy of an add-on has a store of its own', async () => {
-    expect((await session('ins_2')).result.current.storeName).toBe('adminium-queue:add-on.deliveries.ins_2:cnx_1:usr_dana');
+    const queue = (await session('ins_2')).result.current;
+    expect(queue.storeName).toBe('adminium-queue:add-on.deliveries.ins_2:cnx_1:usr_dana');
+    await queue.get('stops', 7);
+    expect(asked[0]!.headers).toMatchObject({ 'x-adminium-as': 'usr_dana;ins_2;cnx_1', 'x-adminium-install': 'ins_2' });
   });
 
   it('sends files of its own tables, and nothing else', async () => {
@@ -115,6 +120,7 @@ describe('what it sends', () => {
       await expect(queue.call('POST', `/files?connectionId=cnx_other&table=${table}&column=photo&filename=a.jpg`, bytes, { 'content-type': 'image/jpeg' })).resolves.toEqual({ data: { id: 'file_9' } });
     }
     for (const call of asked) {
+      expect(call.headers['x-adminium-as']).toBe('usr_dana');
       expect(call.url).toBe('/api/v1/files?connectionId=cnx_1&table=public.deliveries_proofs&column=photo&filename=a.jpg');
       expect(call.headers).toMatchObject({ 'content-type': 'image/jpeg', 'x-adminium-csrf': 'csrf-1' });
     }
@@ -176,6 +182,8 @@ describe('at a sign-out', () => {
       deleteDatabase: (name: string) => soon(void stores.delete(name)),
     });
     expect(await unsentSaves('usr_dana')).toBe(3);
+    // A refused one is asked about, and holds no new version of a page back.
+    expect(await waitingSaves('usr_dana')).toBe(2);
     expect(await clearSaves('usr_dana')).toBe(0);
     expect([...stores.keys()]).toEqual(['adminium-queue:add-on.deliveries:cnx_1:usr_omar', 'adminium-queue:crm:cnx_1:usr_dana', 'something-else']);
     expect(await unsentSaves('usr_dana')).toBe(0);

@@ -190,10 +190,14 @@ async function renewNow(held) {
     /* Heard: the next page is asked for from the server again, at once. */
     goneUntil = 0;
     if (reply.status === 401 || reply.status === 403 || reply.status === 404) {
+      /* Only Adminium's own no: a proxy says 404 while the server behind it restarts. */
+      var no = await reply.json().catch(function () { return null; });
+      var code = no && no.error && typeof no.error.code === 'string' && typeof no.error.requestId === 'string' ? no.error.code : '';
+      if (code === '') return { state: 'unheard' };
       list = null;
       await empty();
       await forgetRows();
-      return { state: 'refused', status: reply.status };
+      return { state: 'refused', status: reply.status, code: code };
     }
     if (!reply.ok) return { state: 'unheard' };
     data = (await reply.json()).data;
@@ -204,7 +208,7 @@ async function renewNow(held) {
     await leave();
     return { state: 'left', why: data.why || null };
   }
-  var answer = { person: data.person, version: data.version, left: data.left };
+  var answer = { person: data.person, version: data.version, newest: data.version, left: data.left, rights: data.rights };
   var changed = !list || list.version !== data.version;
   if (changed && list && held) return Object.assign(answer, { state: 'held', version: list.version });
   var cache = await caches.open(setOf(data.version));

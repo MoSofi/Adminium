@@ -30,7 +30,7 @@ import type {
 
 import { PageSettingsChangedError } from '@adminium/widgets';
 
-import { ApiError, api } from '../app/api.js';
+import { ApiError, api, type ApiOptions } from '../app/api.js';
 import { namesMintedFile } from '../files/minted.js';
 import { getI18nInstance } from '../i18n/t.js';
 
@@ -266,6 +266,8 @@ export interface CrudApiOptions {
   page?: CrudPageStamp | undefined;
   /** Told when the server refused a save because the page's settings moved on: the host reads the page again. */
   onPageChanged?: (() => void) | undefined;
+  /** What each read carries: an add-on's page that keeps rows says whose they are. */
+  read?: ApiOptions | undefined;
 }
 
 export function createCrudApi(connectionId: string, table: string, opts: CrudApiOptions = {}): BoundCrudApi {
@@ -295,7 +297,7 @@ export function createCrudApi(connectionId: string, table: string, opts: CrudApi
     table,
 
     async list(params: CrudListParams = {}): Promise<CrudListResult> {
-      return api.get<CrudListResult>(`${base}${listSearch(params)}`);
+      return api.get<CrudListResult>(`${base}${listSearch(params)}`, opts.read);
     },
 
     async get(recordId, options = {}): Promise<CrudGetResult> {
@@ -305,7 +307,7 @@ export function createCrudApi(connectionId: string, table: string, opts: CrudApi
       for (const agg of options.agg ?? []) search.append('agg', agg);
       if (options.compute !== undefined) search.set('compute', options.compute);
       const suffix = search.size === 0 ? '' : `?${search.toString()}`;
-      return api.get<CrudGetResult>(`${base}/${encodeURIComponent(recordId)}${suffix}`);
+      return api.get<CrudGetResult>(`${base}/${encodeURIComponent(recordId)}${suffix}`, opts.read);
     },
 
     async create(

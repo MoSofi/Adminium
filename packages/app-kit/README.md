@@ -17,7 +17,7 @@ npm install --save-dev --save-exact @adminiumjs/app-kit@next
 | `@adminiumjs/app-kit/staff` | `loadStaffConfig` and `parseStaffConfig` (the staff side's `surface-config.json`), `sessionPort` and `createSessionTransport` (every call through the signed-in session, same origin only), `mountKey`, the `SnapshotPort` type |
 | `@adminiumjs/app-kit/url` | `attachUrlSync` and the path helpers; the `SurfaceNavEntry` and `SurfaceParamEntry` types |
 | `@adminiumjs/app-kit/embed` | `isEmbedded` and `connectToHost`, the bridge to a page that shows the app in a frame |
-| `@adminiumjs/app-kit/offline` | `openQueue`: a save a phone makes with no signal is kept on it, with its files and its retry key, and sent once, in order, when the signal is back; `phoneStore` and `queueName` (where it is kept, one store per app, connection and person), `queueView` for a pill and a list; `openStaff` for a staff side that opens again without a signal |
+| `@adminiumjs/app-kit/offline` | `openQueue`: a save a phone makes with no signal is kept on it, with its files and its retry key, and sent once, in order, when the signal is back; `phoneStore` and `queueName` (where it is kept, one store per app, install, connection and person), `queueView` for a pill and a list; `openStaff` for a staff side that opens again without a signal |
 | `@adminiumjs/app-kit/vite` | `adminiumApp()`: the build flags, the dev proxy, and the `surface.json` and `demo.json` the build ships |
 | `@adminiumjs/app-kit/demo` | the demo contract's types; `demo-types.app.ts` is the same file, byte for byte, for apps that keep a copy |
 | `@adminiumjs/app-kit/words` | the translations folder read and written, the converter, the review status, the folder check |
@@ -43,7 +43,7 @@ import { openQueue, phoneStore, queueName } from "@adminiumjs/app-kit/offline";
 
 const queue = openQueue({
   session, // your staff session, or useQueueSession() on an add-on's console page
-  store: phoneStore(queueName("repairs", session.connectionId, userId)),
+  store: phoneStore(queueName("repairs", session.connectionId, userId, installId)),
   oldAfterDays: 14,
 });
 const stop = queue.watch(); // hears the signal, and tries again while lines wait
@@ -60,7 +60,7 @@ The page draws the pill and the list from `queueView(queue.lines())`, in its own
   holds customers' photos needs a screen lock.
 - The queue alone does not open a page that has no signal. A page whose manifest says `offline` does, on Adminium
   0.4.17: `openStaff` starts such a staff side with or without the server, `page.kept.ask` keeps its rows, and
-  `forgetKept` with `dropOffline` belong in your sign-out. See
+  `emptyPhone` belongs in your sign-out. See
   [Pages that open without a signal](https://docs.adminium.dev/guides/apps/without-a-signal/).
 
 Nothing in the kit reads `import.meta.env` or `location`: the app passes what it baked (`import.meta.env.BASE_URL`,

@@ -26,6 +26,9 @@ export interface OfflineFile {
 export const OFFLINE_BYTES_MAX = 25 * 1024 * 1024;
 export const OFFLINE_FILES_MAX = 600;
 
+/** A file's name as a browser asks for it: `logo@2x.png` and `(home).js` as they stand, a space or an umlaut encoded. The worker compares addresses letter by letter. */
+export const addressOfFile = (name: string): string => new URL(name.replace(/[%?#\\]/g, encodeURIComponent), 'http://files.invalid/').pathname.slice(1);
+
 /** What a page can't be drawn without, and what it is only drawn nicer with. */
 const NEEDED = /\.(?:js|mjs|css|json|woff2|wasm)$/i;
 const NICER = /\.(?:svg|png|jpe?g|webp|avif|gif|ico|woff|ttf|otf)$/i;
@@ -78,7 +81,7 @@ export async function filesOfSide(root: string, prefix: string): Promise<Offline
         continue;
       }
       bytes += found.size;
-      files.push({ url: `${prefix}/${name.split('/').map(encodeURIComponent).join('/')}`, sha256: found.sha256 });
+      files.push({ url: `${prefix}/${addressOfFile(name)}`, sha256: found.sha256 });
     }
   }
   return files;

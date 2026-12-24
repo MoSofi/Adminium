@@ -28,7 +28,7 @@ import { rbacPlugin } from '../src/plugins/rbac.js';
 import { matrixRowsFromGrants } from '../src/rbac/permissions.js';
 import { offlineRoutes } from '../src/routes/offline/index.js';
 import { packageTarball } from './app-bundle-helpers.js';
-import { ADMIN_EMAIL, ADMIN_NAME, adminPasswordHash, login } from './auth-helpers.js';
+import { ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD, adminPasswordHash, login } from './auth-helpers.js';
 import { makeEnv } from './helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 
@@ -71,6 +71,7 @@ beforeAll(async () => {
   await writeFile(join(root, 'tours', 'staff', 'index.html'), SIDE_INDEX);
   await writeFile(join(root, 'tours', 'staff', 'assets', 'app.js'), 'export const tours = 1;');
   await writeFile(join(root, 'tours', 'staff', 'assets', 'app.js.map'), '{}');
+  await writeFile(join(root, 'tours', 'staff', 'assets', 'logo@2x (new) ü#1.png'), 'png');
   await mkdir(join(root, 'plain', 'staff'), { recursive: true });
   await writeFile(join(root, 'plain', 'staff', 'index.html'), SIDE_INDEX);
   await writeFile(join(root, 'plain', 'staff', 'sw.js'), '/* its own */');
@@ -236,7 +237,7 @@ describe.each(META_ENGINES.filter((engine) => engine.available).map((engine) => 
     expect(list.words.title).toBe('This page needs a connection');
     const files = Object.fromEntries(list.files.map((file: { url: string; sha256: string }) => [file.url, file.sha256]));
     // Its page, its code, the kit; no source map, and no name that is not a file of the build.
-    expect(files).toEqual({ '/apps/tours/staff/': hash(SIDE_INDEX), '/apps/tours/staff/assets/app.js': hash('export const tours = 1;'), '/assets/kit/kit-DDDDDDDD.js': hash('// assets/kit/kit-DDDDDDDD.js') });
+    expect(files).toEqual({ '/apps/tours/staff/': hash(SIDE_INDEX), '/apps/tours/staff/assets/app.js': hash('export const tours = 1;'), [new URL('/apps/tours/staff/assets/logo@2x (new) ü%231.png', 'http://x').pathname]: hash('png'), '/assets/kit/kit-DDDDDDDD.js': hash('// assets/kit/kit-DDDDDDDD.js') });
     expect(hash((await t.get('/apps/tours/staff/', guide.cookie, { 'x-adminium-offline': '1' })).body)).toBe(files['/apps/tours/staff/']);
     // The other copy is another install, and another grant.
     expect((await t.get(`${FILES}/apps/tours/harbour/staff/`, guide.cookie)).json().data.opens).toEqual([]);
@@ -255,6 +256,81 @@ describe.each(META_ENGINES.filter((engine) => engine.available).map((engine) => 
     for (const folder of ['/apps/tours/customer/', '/apps/tours/', '/apps/plain/staff/', '/apps/none/staff/', '/apps/tours/staff', '/apps/../staff/', 'https://elsewhere.example/', '/']) {
       expect((await t.get(`${FILES}${encodeURIComponent(folder)}`, t.admin)).json().data, folder).toMatchObject({ opens: [], files: [], shell: null });
     }
+  });
+
+  it('names whose pages this browser may keep, and takes the name back at every sign-out and for anybody else', async () => {
+    const t = await build();
+    await installTours(t);
+    const [ava, ben] = [await t.person('ava', ['app:tours:staff']), await t.person('ben', ['app:tours:staff'])];
+    const list = `${FILES}/apps/tours/staff/`;
+    const said = (reply: { headers: Record<string, unknown> }): string | undefined => [reply.headers['set-cookie'] ?? []].flat().map(String).find((one) => one.startsWith('adminium_kept_for='));
+    const named = said(await t.get(list, ava.cookie))!;
+    expect(named).toContain(`adminium_kept_for=${ava.id};`);
+    // Read by the page's own scripts, for the whole address, and no longer than the sign-in.
+    expect(named).not.toMatch(/httponly/i);
+    expect(named).toMatch(/Path=\/;/);
+    expect(named).toMatch(/SameSite=Lax/i);
+    expect(Number(/Max-Age=(\d+)/.exec(named)?.[1])).toBeGreaterThan(3_600);
+    const goes = (reply: { headers: Record<string, unknown> }) => expect(said(reply)).toMatch(/adminium_kept_for=;.*Expires=Thu, 01 Jan 1970/);
+    const kept = (cookie: string) => `${cookie}; adminium_kept_for=${ava.id}`;
+    // Ava's own calls leave it as it is.
+    expect(said(await t.get('/api/v1/bootstrap', kept(ava.cookie)))).toBeUndefined();
+    // Somebody else signs in, by whichever page, or is found signed in.
+    const signIn = (email: string) => t.app.inject({ method: 'POST', url: '/api/v1/auth/login', headers: { cookie: `adminium_kept_for=${ava.id}` }, payload: { email, password: ADMIN_PASSWORD } });
+    goes(await signIn('ben@test.example') as never);
+    expect(said(await signIn('ava@test.example') as never)).toBeUndefined();
+    goes(await t.get('/api/v1/bootstrap', kept(ben.cookie)));
+    expect(said(await t.get(list, kept(ben.cookie)))).toContain(`adminium_kept_for=${ben.id};`);
+    // Nobody is signed in any more.
+    goes(await t.get('/api/v1/bootstrap', `adminium_kept_for=${ava.id}`));
+    // The switch goes off.
+    await off(t);
+    goes(await t.get(list, kept(ava.cookie)));
+    // An app's own sign-out, by the call it has always made, and the sign-out the server draws itself.
+    const { csrfToken } = (await t.get('/api/v1/bootstrap', ava.cookie)).json().data;
+    const out = await t.app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers: { cookie: kept(ava.cookie), 'x-adminium-csrf': csrfToken } });
+    expect(out.statusCode).toBeLessThan(300);
+    goes(out as never);
+    const benToken = (await t.get('/api/v1/bootstrap', ben.cookie)).json().data.csrfToken;
+    const drawn = await t.app.inject({ method: 'POST', url: '/surface-sign-out', headers: { cookie: kept(ben.cookie), 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost' }, payload: `csrf=${encodeURIComponent(benToken)}` });
+    goes(drawn as never);
+  });
+
+  it('refuses a call made for one person, install or database when another is meant by now', async () => {
+    const t = await build();
+    const { first, second } = await installTours(t);
+    const connection = (await t.meta.db.selectFrom('adminium_manifests').select('connectionId').where('id', '=', first).executeTakeFirstOrThrow()).connectionId!;
+    const ava = await t.person('ava', ['app:tours:staff']);
+    const as = async (word: string | undefined, cookie: string | null = ava.cookie) => {
+      const reply = await t.get('/api/v1/bootstrap', cookie, word === undefined ? {} : { 'x-adminium-as': word });
+      return reply.statusCode === 401 ? reply.json().error.code : reply.statusCode;
+    };
+    const plain = await as(undefined);
+    expect(plain).not.toBe('UNAUTHENTICATED');
+    for (const word of [ava.id, `${ava.id};${first}`, `${ava.id};${first};${connection}`]) expect(await as(word), word).toBe(plain);
+    for (const word of ['', 'somebody-else', `x${ava.id}`, `${ava.id};gone`, `${ava.id};${second};${connection}`, `${ava.id};${first};another`]) expect(await as(word), word).toBe('UNAUTHENTICATED');
+    // It opens nothing by itself.
+    expect(await as(ava.id, null)).toBe('UNAUTHENTICATED');
+    // Nothing is written for the person who is signed in instead.
+    const { csrfToken } = (await t.get('/api/v1/bootstrap', t.admin)).json().data;
+    const prefs = await t.app.inject({ method: 'PATCH', url: '/api/v1/me/prefs', headers: { cookie: t.admin, 'x-adminium-csrf': csrfToken, 'x-adminium-as': ava.id }, payload: { locale: 'de' } });
+    expect(prefs.statusCode).toBe(401);
+    // The app is moved to another database: what waited for the old one is not sent.
+    await t.meta.db.deleteFrom('adminium_manifests').where('id', '=', first).execute();
+    expect(await as(`${ava.id};${first}`)).toBe('UNAUTHENTICATED');
+  });
+
+  it('says when what a person may read has changed, and nothing else moves it', async () => {
+    const t = await build();
+    await installTours(t);
+    const ava = await t.person('ava', ['app:tours:staff', 'table:c1:guests:read']);
+    const rights = async () => (await t.get(`${FILES}/apps/tours/staff/`, ava.cookie)).json().data.rights as string;
+    const first = await rights();
+    expect(first).toMatch(/^[0-9a-f]{16}$/);
+    expect(await rights()).toBe(first);
+    const { rows } = matrixRowsFromGrants(['table:c1:tours:read']);
+    for (const row of rows) await permissionsRepo(t.meta).grant(ava.role, row.resourceKind, row.resourceRef, row.actions);
+    expect(await rights()).not.toBe(first);
   });
 
   it('says `offline` in the bootstrap and in the staff config, and to nobody once the switch is off', async () => {
@@ -287,10 +363,12 @@ describe.each(META_ENGINES.filter((engine) => engine.available).map((engine) => 
     // No app there, a domain no longer mapped: an old worker is told to go.
     expect((await script('/apps/none/staff/sw.js')).is).toBe('leaves');
     expect((await script('/sw.js')).is).toBe('leaves');
-    // A side with a worker of its own, a customer's side and a customer's domain are left alone.
+    // A side with a worker of its own, and a customer's side, are left alone.
     expect((await script('/apps/plain/staff/sw.js')).is).toBe('other');
     expect((await script('/apps/tours/customer/sw.js')).is).toBe('other');
-    expect((await script('/sw.js', 'shop.example.test')).is).toBe('other');
+    // A customer's domain may have been the staff side's: the worker it had then goes.
+    expect((await script('/sw.js', 'shop.example.test')).is).toBe('leaves');
+    expect((await script('/add-ons/sw.js', 'shop.example.test')).is).toBe('other');
     // Switched off as a whole.
     await off(t);
     for (const url of ['/add-ons/sw.js', '/apps/tours/staff/sw.js', '/apps/tours/harbour/staff/sw.js']) expect((await script(url)).is, url).toBe('leaves');

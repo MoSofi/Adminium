@@ -13,7 +13,8 @@
  * The line is a plain TCP relay in front of the server. `cut()` closes it: a
  * browser's page, its worker and its open sockets all lose the server at once,
  * which is what a phone in a cellar sees. `hang()` takes connections and never
- * answers: one bar of signal.
+ * answers: one bar of signal. `slow()` answers late, and `away()` is a proxy
+ * whose server behind it restarts: it says 404 to everything.
  */
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -170,7 +171,7 @@ else {
   if (page !== null) {
     const load = async () => {
       const reply = await fetch('/api/v1/data/' + config.connectionId + '/' + encodeURIComponent(config.tables.guests) + '?limit=100', { credentials: 'same-origin' });
-      if (!reply.ok) throw Object.assign(new Error('refused'), { status: reply.status });
+      if (!reply.ok) throw Object.assign(new Error('refused'), { status: reply.status, code: (await reply.json().catch(() => null))?.error?.code });
       return (await reply.json()).data;
     };
     const show = (answer) => {
@@ -195,6 +196,10 @@ export interface OfflineWorld {
   cut(): Promise<void>;
   /** Takes connections and never answers. */
   hang(): Promise<void>;
+  /** Answers 404 for everything, as a reverse proxy does while its server restarts. */
+  away(): Promise<void>;
+  /** Every answer comes this much later (ms), on the line as it is. */
+  slow(ms: number): void;
   /** The line again. */
   join(): Promise<void>;
   /** Requests that reached the server, `METHOD /path`, since the last `forget`. */
@@ -320,30 +325,43 @@ export async function startOfflineWorld(): Promise<OfflineWorld> {
     for (const socket of sockets) socket.destroy();
     await closed;
   };
-  const up = async (answers: boolean): Promise<void> => {
+  let late = 0;
+  const up = async (how: 'answers' | 'hangs' | 'away'): Promise<void> => {
     await down();
     const next = createServer((socket) => {
       sockets.add(socket);
       socket.on('close', () => sockets.delete(socket));
       socket.on('error', () => socket.destroy());
-      if (!answers) return;
+      if (how === 'hangs') return;
+      if (how === 'away') {
+        const page = '404 page not found\n';
+        socket.once('data', () => socket.end(`HTTP/1.1 404 Not Found\r\ncontent-type: text/plain; charset=utf-8\r\ncontent-length: ${String(page.length)}\r\nconnection: close\r\n\r\n${page}`));
+        return;
+      }
       const through = connect({ port: inner, host: '127.0.0.1' });
       through.on('error', () => socket.destroy());
-      through.on('close', () => socket.destroy());
+      through.on('close', () => setTimeout(() => socket.destroy(), late));
       socket.on('close', () => through.destroy());
       socket.pipe(through);
-      through.pipe(socket);
+      through.on('data', (bytes: Buffer) => {
+        if (late === 0) socket.write(bytes);
+        else setTimeout(() => void (socket.destroyed || socket.write(bytes)), late);
+      });
     });
     // Both of the names `localhost` may mean.
     await new Promise<void>((done) => next.listen(PORT, 'localhost', done));
     line = next;
   };
-  await up(true);
+  await up('answers');
 
   return {
     cut: down,
-    hang: () => up(false),
-    join: () => up(true),
+    hang: () => up('hangs'),
+    away: () => up('away'),
+    slow: (ms) => {
+      late = ms;
+    },
+    join: () => up('answers'),
     asked: () => asked,
     forget: () => void asked.splice(0),
     stops: () => db.prepare(`SELECT id, name, state FROM ${stops} ORDER BY id`).all() as { id: number; name: string; state: string }[],

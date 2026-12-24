@@ -44,13 +44,13 @@ const CSRF_HEADER = 'x-adminium-csrf';
 export const INSTALL_HEADER = 'x-adminium-install';
 
 /**
- * Whose call this is: `<person>` or `<person>;<install>`. The server refuses
- * it with a 401 when somebody else is signed in on this browser by then, or
- * the install is there no more, so what one person kept on a phone is never
+ * Whose call this is: `<person>[;<install>[;<connection>]]`. The server
+ * refuses it with a 401 when somebody else is signed in on this browser by
+ * then, or the install is gone or on another database, so what one person kept on a phone is never
  * read or written as another. From Adminium 0.4.17; an older one ignores it.
  */
 export const ACTING_HEADER = 'x-adminium-as';
-export const actingAs = (person: string, installId?: string | null): string => (installId ? `${person};${installId}` : person);
+export const actingAs = (person: string, installId?: string | null, connectionId?: string | null): string => (installId ? `${person};${installId}${connectionId ? `;${connectionId}` : ''}` : person);
 
 /** The data route's `limit` maximum. */
 const PAGE_MAX = 200;
@@ -412,7 +412,7 @@ export function createSessionTransport(opts: SessionPortOptions): SessionTranspo
           ...(init?.body !== undefined ? { 'content-type': raw.contentType ?? 'application/json' } : {}),
           ...(mutating && csrfToken !== null ? { [CSRF_HEADER]: csrfToken } : {}),
           ...(installId !== null ? { [INSTALL_HEADER]: installId } : {}),
-          ...(opts.person === undefined ? {} : { [ACTING_HEADER]: actingAs(opts.person, installId) }),
+          ...(opts.person === undefined ? {} : { [ACTING_HEADER]: actingAs(opts.person, installId, opts.connectionId) }),
           ...(init?.headers as Record<string, string> | undefined),
         },
       });

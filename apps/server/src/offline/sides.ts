@@ -12,8 +12,9 @@
  * signed in on, or one whose app was removed last week, must still be told to
  * empty itself. It says only which of the two scripts its folder has.
  *
- * Left alone: a customer side, a customer's domain, and a staff side that
- * says nothing of `offline` and ships a `sw.js` of its own.
+ * Left alone: a customer side, and any side that says nothing of `offline`
+ * and ships a `sw.js` of its own. A customer's domain without one answers the
+ * worker that leaves: the domain may have been a staff side's.
  */
 import { offlineSideSchema, type OfflineSide } from '@adminium/manifest';
 import { readJson, type MetaDb } from '@adminium/meta';
@@ -102,7 +103,11 @@ export function offlineWorkerHook(app: FastifyInstance, meta: MetaDb | undefined
     const folder = path.slice(0, -'sw.js'.length);
     const settings = (await app.surfaceSettings?.read()) ?? NO_SURFACE_SETTINGS;
     const mapping = domainMappingFor(settings, request.host, normalizeHost);
-    if (mapping?.side === 'customer') return undefined;
+    if (mapping?.side === 'customer') {
+      // A domain that was a staff side's once: its old worker would go on answering customers. A customer side with a worker of its own replaces it.
+      const surface = app.surfaces.find((one) => one.appKey === mapping.appKey && one.side === 'customer');
+      return folder !== '/' || (surface !== undefined && ownFile(surface.root, '/sw.js') !== null) ? undefined : send(reply, OFFLINE_WORKER_LEAVING);
+    }
     if (folder === '/add-ons/' && mapping === null) return send(reply, (await offlinePagesOn(meta)) ? OFFLINE_WORKER : OFFLINE_WORKER_LEAVING);
     // `/sw.js` of the dashboard's own address: a domain that was mapped to a staff side once.
     if (folder !== '/' && !SIDE_FOLDER.test(folder)) return undefined;

@@ -7,7 +7,8 @@
  * after a sign-out, for somebody else on the same phone, with a role taken
  * away, past the hours, with the add-on removed, with a new version while
  * something waits to be sent, with the switch off, with a file somebody
- * planted. And that a page which does not say `offline` is served as before.
+ * planted. What must not throw it away: a proxy whose server restarts, a line
+ * too slow for a new version. And that a page which does not say `offline` is served as before.
  *
  * Run alone, on its own port, after `pnpm build`:
  * `E2E_PORT=4940 pnpm --filter @adminium/e2e e2e:offline`.
@@ -106,6 +107,36 @@ async function opensNothing(page: Page, address: string): Promise<void> {
   await expect(fresh.getByTestId('kept-shell')).toHaveCount(0);
   await expect(fresh.getByText('Harbour Cafe')).toHaveCount(0);
   await fresh.close();
+}
+
+/** What an address shows with the line cut, in a tab of its own. */
+async function withoutSignal(context: BrowserContext, address: string): Promise<string> {
+  await world.cut();
+  const fresh = await context.newPage();
+  await fresh.goto(`${SERVER}${address}`, { timeout: 30_000 }).catch(() => undefined);
+  await fresh.waitForTimeout(6_000);
+  const text = await fresh.locator('body').innerText().catch(() => '');
+  await fresh.close();
+  return text;
+}
+/** The one line of the page's queue, changed as it lies on the phone. */
+async function changeLine(page: Page, over: Record<string, unknown>): Promise<void> {
+  await page.evaluate(async (change) => {
+    const name = (await indexedDB.databases()).find((one) => one.name?.startsWith('adminium-queue:') === true)!.name!;
+    await new Promise<void>((done) => {
+      const opening = indexedDB.open(name);
+      opening.onsuccess = () => {
+        const db = opening.result;
+        const tx = db.transaction('lines', 'readwrite');
+        const all = tx.objectStore('lines').getAll();
+        all.onsuccess = () => tx.objectStore('lines').put({ ...(all.result as object[])[0], ...change });
+        tx.oncomplete = () => {
+          db.close();
+          done();
+        };
+      };
+    });
+  }, over);
 }
 
 test('a page that does not say offline is served as before: no worker, nothing kept, not one request more', async ({ page, context }) => {
@@ -413,4 +444,123 @@ test('an app\'s staff side: its named route opens without a signal, its other pa
   await page.goto(`${SERVER}${STAFF}today`).catch(() => undefined);
   await expect(page.getByText('Priya Nair')).toHaveCount(0);
   await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, files: [] });
+});
+
+test('signed out by a button that knows nothing of kept pages: nothing opens any more, and nothing is left', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  // An app's own sign-out, with the call every app makes. No page of the dashboard is opened after it.
+  const { csrfToken } = ((await (await context.request.get(`${SERVER}/api/v1/bootstrap`)).json()) as { data: { csrfToken: string } }).data;
+  expect(await page.evaluate(async (token) => (await fetch('/api/v1/auth/logout', { method: 'POST', headers: { 'x-adminium-csrf': token } })).status, csrfToken)).toBeLessThan(300);
+  expect(await withoutSignal(context, STOPS_PAGE)).not.toContain('Harbour Cafe');
+  await world.join();
+
+  // The button the server draws itself, on an app's page this person may not open.
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  await page.goto(`${SERVER}${STAFF}today`);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, files: [] });
+  expect(await withoutSignal(context, STOPS_PAGE)).not.toContain('Harbour Cafe');
+});
+
+test('somebody else who never opens the app: what its staff side kept for the first person goes all the same', async ({ page, context }) => {
+  await signIn(context, 'guide');
+  await openAndKeep(page, `${STAFF}today`, 'Priya Nair');
+  await world.endSessions('guide');
+  await world.roles('ben', false);
+  await signIn(context, 'ben');
+  await page.goto(`${SERVER}/`);
+  await expect.poll(async () => (await onPhone(page)).rows).toEqual([]);
+  expect(await withoutSignal(context, `${STAFF}today`)).not.toContain('Priya Nair');
+});
+
+test('on a slow line a waiting save is not sent with the sign-in of somebody who came after', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  await world.cut();
+  await page.goto(`${SERVER}${STOPS_PAGE}`);
+  await page.getByRole('button', { name: 'Deliver 1' }).click();
+  await expect(page.getByTestId('state-1')).toHaveText('waits');
+  // A new row, which nothing is read for before it is sent.
+  await changeLine(page, { op: { type: 'create', table: 'stops', values: { name: 'Made by Ava' }, key: 'A'.repeat(32) } });
+  await page.goto(`${SERVER}${STOPS_PAGE}`);
+  await expect(page.getByTestId('kept-shell')).toBeVisible();
+  await world.join();
+  await signIn(context, 'owner');
+  world.forget();
+  world.slow(2_500);
+  // At a cellar's door: the signal comes, goes, and comes again.
+  const heard = page.waitForResponse((response) => response.url().endsWith('/api/v1/bootstrap'));
+  await signalBack(page);
+  await heard;
+  await page.waitForTimeout(300);
+  await signalBack(page);
+  await page.waitForTimeout(8_000);
+  expect(world.asked().filter((one) => /^(POST|PATCH) .*\/data\//.test(one))).toEqual([]);
+  world.slow(0);
+  await expect.poll(async () => (await onPhone(page)).waiting).toBe(1);
+});
+
+test('a proxy that says 404 while the server restarts throws nothing away', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  await world.away();
+  const second = await context.newPage();
+  await second.goto(`${SERVER}${STOPS_PAGE}`).catch(() => undefined);
+  await second.waitForTimeout(5_000);
+  await signalBack(page);
+  await page.waitForTimeout(5_000);
+  await world.join();
+  expect((await onPhone(page)).rows.map((one) => one.text).join()).toContain('Harbour Cafe');
+  expect(await withoutSignal(context, STOPS_PAGE)).toContain('Harbour Cafe');
+});
+
+test('a page that slept while its worker looked for files keeps its rows', async ({ page, context }) => {
+  await page.clock.install();
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  world.slow(3_000);
+  await page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForTimeout(8_000);
+  await page.clock.fastForward(10 * 60_000);
+  await page.waitForTimeout(1_000);
+  world.slow(0);
+  await page.waitForTimeout(8_000);
+  expect((await onPhone(page)).rows.map((one) => one.text).join()).toContain('Harbour Cafe');
+  await expect(page.getByText('Nothing is kept on this phone now', { exact: false })).toHaveCount(0);
+  expect(await withoutSignal(context, STOPS_PAGE)).toContain('Harbour Cafe');
+});
+
+test('a browser that says it has no network, beside a server that answers: the page is live', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  // The desktop app on a laptop with every network off.
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
+  const laptop = await context.newPage();
+  await laptop.goto(`${SERVER}${STOPS_PAGE}`);
+  await expect(laptop.getByTestId('live')).toHaveText('live');
+  await expect(laptop.getByTestId('kept-shell')).toHaveCount(0);
+});
+
+test('a refused save holds no new version back, and a page the server drew never offers itself', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  await world.cut();
+  await page.goto(`${SERVER}${STOPS_PAGE}`);
+  await page.getByRole('button', { name: 'Deliver 1' }).click();
+  await expect(page.getByTestId('state-1')).toHaveText('waits');
+  await changeLine(page, { state: 'refused', refusal: { status: 409, code: 'CONFLICT', message: 'Moved by the office', details: {}, at: new Date().toISOString() } });
+  await page.goto('about:blank');
+  await world.update('1.1.0');
+  await world.join();
+  for (let look = 0; look < 2; look += 1) {
+    await page.goto(`${SERVER}${STOPS_PAGE}`);
+    await expect(page.getByTestId('build')).toHaveText('1.1.0');
+    await page.waitForTimeout(5_000);
+  }
+  await expect(page.getByTestId('kit-offline-toggle')).toContainText('1 was not accepted');
+  await expect(page.getByTestId('kit-offline-newer')).toHaveCount(0);
+  expect(await withoutSignal(context, STOPS_PAGE)).toContain('1.1.0');
 });

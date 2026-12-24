@@ -90,7 +90,8 @@ export {
 } from './offline/kept.js';
 export { openOfflinePage, type OfflinePage, type OfflinePageOptions } from './offline/page.js';
 export { openStaff, type OpenStaffOptions, type StaffOpening } from './offline/side.js';
-export { dropOffline, emptyPhone, renewOffline, type OfflineAnswer, type OfflineState } from './offline/worker.js';
+export { ACTING_HEADER, actingAs } from './staff/session.js';
+export { dropOffline, emptyPhone, leaveOffline, renewOffline, type OfflineAnswer, type OfflineState } from './offline/worker.js';
 
 /* ─── The session ─── */
 
@@ -438,6 +439,8 @@ export interface Queue {
   fetchFor(real: (input: string, init?: RequestInit) => Promise<Response>): (input: string, init?: RequestInit) => Promise<Response>;
   /** Anything waiting, being sent, or refused: what a sign-out would throw away. */
   busy(): boolean;
+  /** Whether a line is still to be sent. A refused one is not: `held` of `openStaff` asks this, so that it holds no new version back. */
+  waits(): boolean;
   /** Throw everything away (sign-out): a line being sent is let finish first. */
   clear(): Promise<void>;
   /** Hear the browser's signal and try again now and then while lines wait. Answers the way to stop. */
@@ -839,6 +842,8 @@ export function openQueue(options: QueueOptions): Queue {
 
     // A hidden line still to send counts too (the record of a refused sign-off): signing out would throw it away.
     busy: () => lines.some((line) => line.state !== 'sent' && (!line.quiet || line.state === 'waiting' || line.state === 'sending')),
+
+    waits: () => lines.some((line) => line.state === 'waiting' || line.state === 'sending'),
 
     async clear() {
       stopping = true;

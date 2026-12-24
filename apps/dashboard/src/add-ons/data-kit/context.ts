@@ -35,6 +35,8 @@ export interface AddOnPageKept {
   /** The tables whose rows may be kept, by the add-on's own names. */
   readonly reads: readonly string[];
   readonly rows: number;
+  /** Whose rows they are. */
+  readonly person: string;
   /** Asks the worker now: the last save has gone, or the page was just opened. */
   look(): Promise<void>;
   /** Hears the signal and the clock until the answer is called. */

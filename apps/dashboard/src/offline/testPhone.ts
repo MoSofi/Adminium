@@ -4,7 +4,7 @@
  * worker that answers what the test says. Both run for real in the browsers of
  * the end-to-end suite.
  */
-import type { OfflineAnswer } from '@adminium/app-kit/offline';
+import { KEPT_FOR_COOKIE, type OfflineAnswer } from '@adminium/app-kit/offline';
 import { vi } from 'vitest';
 
 interface Asked {
@@ -56,6 +56,8 @@ export function testPhone() {
     scriptURL: 'http://localhost/add-ons/sw.js',
     postMessage: (message: Asked, [port]: MessagePort[]) => {
       asked.push({ act: message.act, held: message.held });
+      // As the server does with the list it gives: the browser is told whose pages it may keep.
+      if (answer.state === 'kept' || answer.state === 'held') document.cookie = `${KEPT_FOR_COOKIE}=${answer.person ?? ''}; path=/`;
       port!.postMessage(answer);
     },
   };
@@ -66,6 +68,7 @@ export function testPhone() {
       registered += 1;
       return Promise.resolve(registration);
     }),
+    getRegistration: () => Promise.resolve(registered > 0 ? registration : undefined),
     getRegistrations: () => Promise.resolve(registered > 0 ? [registration] : []),
   };
   return {
@@ -76,6 +79,7 @@ export function testPhone() {
     },
     leave(): void {
       Reflect.deleteProperty(navigator, 'serviceWorker');
+      document.cookie = `${KEPT_FOR_COOKIE}=; path=/; max-age=0`;
     },
     answers(next: OfflineAnswer): void {
       answer = next;
