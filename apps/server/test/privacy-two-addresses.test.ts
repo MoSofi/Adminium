@@ -22,7 +22,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { addOnCredentialCryptoFromSecret } from '../src/add-ons/credential-crypto.js';
 import { createConsentService, type ConsentService } from '../src/consent/index.js';
-import { eraseObjector, type EraseDeps } from '../src/privacy/erase.js';
+import { erasePerson, type EraseDeps } from '../src/privacy/erase.js';
 import { addressesOfRow, whoseAddress } from '../src/privacy/whose.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
@@ -208,7 +208,7 @@ describe.each(LEGS)('two addresses for a person — %s', (dialect, available) =>
   it.skipIf(!available)('who objects at a shared address takes nobody else with them', async () => {
     const deps: EraseDeps = { meta: h.meta, manager: h.manager, consent, storage: createTestFileStore({ dataDir: h.dataDir, meta: h.meta }), secret: TEST_SECRET };
     const before = await people();
-    await eraseObjector(deps, FAMILY, []);
+    await erasePerson(deps, FAMILY, { apps: null, by: '', objecting: [] });
     expect(await people()).toEqual(before);
     // No mail goes there any more.
     expect(await consent.stop.entryFor(FAMILY)).not.toBeNull();

@@ -199,6 +199,8 @@ export interface EraseScope {
    * kept for its own purpose. Their address goes on the do-not-email list.
    */
   only?: { rows: readonly TheirRow[]; found: readonly FoundPersonRows[] } | undefined;
+  /** They objected through the link in a mail (`routes/mail-door/object.ts`): the row the mail was about, while it is theirs. */
+  objecting?: readonly TheirRow[] | undefined;
 }
 
 /** The rows of `found` that are these people rows of theirs, and nothing else (no copy, no mail). */
@@ -682,6 +684,7 @@ export async function erasePerson(deps: EraseDeps, rawAddress: string, scope?: E
   const address = searchAddress(rawAddress);
   // The keeping sweep names the rows it erases, whoever else has the address.
   if (scope?.only !== undefined) return eraseTarget(deps, address, undefined, scope);
+  if (scope?.objecting !== undefined) return eraseObjector(deps, address, scope.objecting);
   const whose = await whoseAddress(deps, address, scope?.apps);
   refuseShared(whose);
   return eraseTarget(deps, addressesOf(whose.addresses), undefined, scope, undefined, undefined, whose.rows);
@@ -693,8 +696,7 @@ export async function erasePerson(deps: EraseDeps, rawAddress: string, scope?: E
  * about alone, the person a source found (`person`: their row, while it is
  * theirs): the others said nothing.
  */
-export async function eraseObjector(deps: EraseDeps, rawAddress: string, person: readonly TheirRow[]): Promise<EraseResult> {
-  const address = searchAddress(rawAddress);
+async function eraseObjector(deps: EraseDeps, address: string, person: readonly TheirRow[]): Promise<EraseResult> {
   if ((await whoseAddress(deps, address)).sharing.length === 0) return erasePerson(deps, address);
   return eraseTarget(deps, address, undefined, { apps: null, by: '', only: { rows: person, found: await findFoundPeopleRows(deps, address, person) } });
 }
