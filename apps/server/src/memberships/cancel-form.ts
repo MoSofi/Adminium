@@ -67,7 +67,8 @@ import { rowKeyOf } from '../payments/payables.js';
 import { DAY_MS, hashAddress } from '../public-api/claim-code.js';
 import type { PublicViews } from '../public-api/runtime.js';
 import { declaredNameColumn, greetingColumn, linkSubject, personByAddress, scopeOfKey, type LinkIdentity } from '../public-api/sign-in-link.js';
-import { canTakeBack, cancelAtEnd, CANCELLABLE_STATUSES, type ActionDeps } from './actions.js';
+import { again } from '../privacy/again.js';
+import { canTakeBack, cancelAtEnd, cancelStands, CANCELLABLE_STATUSES, finishCancel, type ActionDeps } from './actions.js';
 import { mirrorMember, type MirrorDeps } from './mirror.js';
 import { tellRequest } from './request-rows.js';
 import { readPlan } from './link.js';
@@ -243,7 +244,8 @@ export type DeclaredOutcome = { outcome: 'cancelled' | 'ending'; endsAt: number 
  * recorded: at its earliest end (`earliest`, as of the moment it arrived),
  * or at the first period's end on or after the day asked; marked with how
  * and when it arrived. `noticeEnd`: the day the plan's notice, or the day asked
- * for, ends it before that (`notice-end.ts`). One ending already is left as it is.
+ * for, ends it before that (`notice-end.ts`). One ending already is left as it
+ * is, but for what its cancel had left to do.
  */
 export async function cancelDeclared(
   actions: ActionDeps,
@@ -254,6 +256,9 @@ export async function cancelDeclared(
   const repo = membershipsRepo(actions.meta);
   const now = actions.now?.() ?? Date.now();
   if (membership.cancelAtPeriodEnd || membership.status === 'cancelling' || membership.endsOn !== null) {
+    // The first time may have stopped halfway: what is left of it is done now.
+    if (cancelStands(membership)) await finishCancel(actions, entry, membership);
+    else await again(() => mirrorMember(actions, entry, membership));
     return { outcome: 'ending', endsAt: endingOf(membership), final: !canTakeBack(membership) };
   }
   if (!CANCELLABLE.includes(membership.status)) return { outcome: 'look', endsAt: null };
@@ -266,7 +271,7 @@ export async function cancelDeclared(
     const moved = await repo.move(membership.id, membership.version, { endsOn: later, noticeEnd, ...mark }, now);
     if (moved === null) return { outcome: 'look', endsAt: null };
     if (noticeEnd !== null) await markNoticeTold(actions.meta, membership.id, noticeEnd, now);
-    await mirrorMember(actions, entry, moved);
+    await again(() => mirrorMember(actions, entry, moved));
     return { outcome: 'cancelled', endsAt: endingOf(moved), final: false };
   }
   const takesAt = later !== null && earliest !== null && later > earliest ? later : earliest;
@@ -275,7 +280,7 @@ export async function cancelDeclared(
   const after = (await repo.get(membership.id)) ?? membership;
   // The later end the service was told, kept to show the member and to say in the receipt; and how the cancel came.
   const moved = await repo.move(after.id, after.version, { ...(takesAt !== null && takesAt !== earliest ? { endsOn: takesAt } : {}), ...mark }, now);
-  if (moved !== null) await mirrorMember(actions, entry, moved);
+  if (moved !== null) await again(() => mirrorMember(actions, entry, moved));
   return { outcome: 'cancelled', endsAt: cappedByNotice(moved ?? after, endOf(after, takesAt)), final: !canTakeBack(moved ?? after) };
 }
 

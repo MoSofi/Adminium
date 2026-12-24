@@ -39,6 +39,7 @@ import { z } from 'zod';
 import { giveBack, giveBackKey, giveNoticeBack, isOwed, lateLinkCharge, markNoticeTold, tellByHand, wasPaid, withdrawalOwes, withdrewLater, type GiveBackDeps, type NoticeGivenBack } from './give-back.js';
 import { mirrorMember, mirrorPeriodState } from './mirror.js';
 import { settleMembership, type SettleDeps } from './settle.js';
+import { again } from '../privacy/again.js';
 import { differenceOf, readPlan, upgradeLinkNow, voidAhead } from './link.js';
 import { quantityTimes, type MembershipPlan } from './plans.js';
 import { noticeIsOver } from './states.js';
@@ -193,20 +194,23 @@ export const CANCELLABLE_STATUSES: readonly Membership['status'][] = ['scheduled
 
 /**
  * Cancel at the end of what was paid (or of the minimum term). One that has not begun and binds nobody ends on the day it would have, nothing charged.
+ * One cancelled already is finished where its first cancel stopped halfway, and refused where it did not.
  * `noticeEnd`: the day a notice ends it before that (`notice-end.ts`). The service is told the same either way: it charges nothing more, and the day is kept here.
  */
 export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, membership: Membership, takesAt: number | null, noticeEnd: number | null = null): Promise<ActionAnswer> {
   const now = (deps.now ?? Date.now)();
   const repo = membershipsRepo(deps.meta);
-  if (!CANCELLABLE_STATUSES.includes(membership.status) || membership.cancelAtPeriodEnd) return refused('NOT_NOW', 'This membership cannot be cancelled now.');
+  if (!CANCELLABLE_STATUSES.includes(membership.status) || membership.cancelAtPeriodEnd) {
+    // Cancelled already: where the first time stopped halfway, this one does the rest.
+    return cancelStands(membership) && (await finishCancel(deps, entry, membership)) ? { ok: true } : refused('NOT_NOW', 'This membership cannot be cancelled now.');
+  }
   if (noticeEnd !== null) await markNoticeTold(deps.meta, membership.id, noticeEnd, now);
   if (membership.way !== 'provider') {
     // A later end asked for before gives way to this cancel (`ends_on`).
-    const moved = await repo.move(membership.id, membership.version, { cancelAtPeriodEnd: true, status: membership.status === 'trialing' ? 'trialing' : 'cancelling', renewsOn: null, endsOn: null, noticeEnd }, now);
+    const moved = await again(() => repo.move(membership.id, membership.version, { cancelAtPeriodEnd: true, status: membership.status === 'trialing' ? 'trialing' : 'cancelling', renewsOn: null, endsOn: null, noticeEnd }, now));
     if (moved === null) return refused('NOT_NOW', 'This membership changed meanwhile. Look again.');
     // Nothing more is billed: a renewal written ahead and an open difference are voided.
-    if (membership.way === 'link') await voidAhead(deps, entry, moved, now);
-    await mirrorMember(deps, entry, moved);
+    await finishCancel(deps, entry, moved);
     return { ok: true };
   }
   const service = await serviceOf(deps, membership);
@@ -234,16 +238,24 @@ export async function cancelAtEnd(deps: ActionDeps, entry: MembershipEntry, memb
   return answer;
 }
 
+/** Whether this membership's cancel is saved, and it runs on to its end. */
+export const cancelStands = (membership: Pick<Membership, 'status' | 'cancelAtPeriodEnd'>): boolean => membership.status !== 'ended' && (membership.cancelAtPeriodEnd || membership.status === 'cancelling');
+
 /**
  * What a cancel does after it is saved, for one cancelled already: what is
  * due is voided and the member row says where the membership stands. A cancel
  * that failed between the two is ended by asking again; for one that did not,
- * nothing is written, and nobody is told anything twice.
+ * nothing is written, nobody is told anything twice, and the answer is false.
+ * Read afresh, so that a cancel taken back meanwhile stays taken back.
  */
-export async function finishCancel(deps: ActionDeps, entry: MembershipEntry, membership: Membership): Promise<void> {
-  if (membership.way === 'link') await voidAhead(deps, entry, membership, (deps.now ?? Date.now)());
-  // An ended one's row may be a newer membership's by now.
-  if (membership.status !== 'ended') await mirrorMember(deps, entry, membership);
+export async function finishCancel(deps: ActionDeps, entry: MembershipEntry, membership: Pick<Membership, 'id'>): Promise<boolean> {
+  return again(async () => {
+    const now = await membershipsRepo(deps.meta).get(membership.id);
+    if (now === null || (now.status !== 'ended' && !cancelStands(now))) return false;
+    const voided = now.way === 'link' ? await voidAhead(deps, entry, now, (deps.now ?? Date.now)()) : 0;
+    // An ended one's row may be a newer membership's by now.
+    return (now.status !== 'ended' && (await mirrorMember(deps, entry, now)) === 'written') || voided > 0;
+  });
 }
 
 /** The service's half of a cancel: told now, or held here until it can be told. */

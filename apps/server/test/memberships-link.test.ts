@@ -21,7 +21,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
 import { dsnCryptoFromSecret } from '../src/connections/crypto.js';
 import type { Row } from '../src/crud/mask.js';
-import { cancelAtEnd, changePlan } from '../src/memberships/actions.js';
+import { cancelAtEnd, changePlan, undoCancel } from '../src/memberships/actions.js';
+import { cancelDeclared } from '../src/memberships/cancel-form.js';
 import { runMembershipsDaily } from '../src/memberships/daily.js';
 import { differenceOf, linkPeriodPaid, renewLink } from '../src/memberships/link.js';
 import type { MembershipPlan } from '../src/memberships/plans.js';
@@ -313,12 +314,12 @@ for (const engine of META_ENGINES) {
       expect((await repo().get(trial.membership.id))!.trialEndsAt).toBe(T0 + 5 * DAY_MS);
     });
 
-    /** The app's database gives one write of this table up, once, as MySQL does. */
-    const loseOnce = (table: string) => {
+    /** The app's database gives the writes of this table up, once or `times` in a row, as MySQL does. */
+    const loseOnce = (table: string, times = 1) => {
       const { update } = app.writes;
       let lost = 0;
       app.writes.update = async (input) => {
-        if (lost === 0 && input.target.table.name === table) {
+        if (lost < times && input.target.table.name === table) {
           lost += 1;
           throw Object.assign(new Error('Deadlock found when trying to get lock'), { code: 'ER_LOCK_DEADLOCK', errno: 1213 });
         }
@@ -408,13 +409,14 @@ for (const engine of META_ENGINES) {
       const one = await ready();
       const attempts = (await meta.db.selectFrom('adminium_payment_attempts').select('id').execute()).length;
       // Refused halfway, as a person pressing "Erase" would see it, then asked for again by hand.
-      const lost = [loseOnce('membership_periods'), loseOnce('memberships')];
+      const lost = [loseOnce('membership_periods', 4), loseOnce('memberships', 4)];
       const told = await heard(async (on) => {
         await expect(forgetMemberships(on, 'ana@example.test')).rejects.toThrow('Deadlock');
         await expect(forgetMemberships(on, 'ana@example.test')).rejects.toThrow('Deadlock');
         expect(await forgetMemberships(on, 'ana@example.test')).toEqual({ kept: 1, emptied: 0 });
       });
-      expect(lost.map((count) => count())).toEqual([1, 1]);
+      // Four tries each, and none by a step around them.
+      expect(lost.map((count) => count())).toEqual([4, 4]);
       const { state: period } = mapping.periods;
       // The two periods voided and the member row moved, each once: every such write is what the app's rules and mails hear.
       expect(told.written).toHaveLength(3);
@@ -430,13 +432,74 @@ for (const engine of META_ENGINES) {
 
     it('is finished by hand after it has ended: what the app still shows as due is voided there', async () => {
       const one = await ready();
-      loseOnce('membership_periods');
+      loseOnce('membership_periods', 4);
       await expect(forgetMemberships(privacy(), 'ana@example.test')).rejects.toThrow('Deadlock');
       clock = one.paidThrough! + 60_000;
       await runMembershipsDaily(deps(), connectionId);
       expect((await repo().get(one.id))!.status).toBe('ended');
       expect(await forgetMemberships(privacy(), 'ana@example.test')).toEqual({ kept: 0, emptied: 1 });
       expect(await state(one.id)).toMatchObject({ due: 0, appDue: 0 });
+    });
+
+    const cancel = async (id: string) => cancelAtEnd(deps(), mapping, (await repo().get(id))!, null);
+    const clean = { due: 0, appDue: 0, member: mapping.member.status.values.cancelling };
+
+    it('a cancel goes through though each of its writes loses a race, and writes nothing twice', async () => {
+      const one = await ready();
+      const lost = [loseOnce('membership_periods'), loseOnce('memberships')];
+      const told = await heard(async () => expect(await cancel(one.id)).toEqual({ ok: true }));
+      expect(lost.map((count) => count())).toEqual([1, 1]);
+      expect(told.written).toHaveLength(3);
+      expect(new Set(told.written).size).toBe(3);
+      expect(await state(one.id)).toEqual(clean);
+    });
+
+    it.each(['membership_periods', 'memberships'])('a cancel refused halfway, its writes to %s lost every time, is finished by asking again', async (table) => {
+      const one = await ready();
+      loseOnce(table, 4);
+      await expect(cancel(one.id)).rejects.toThrow('Deadlock');
+      expect(await state(one.id)).not.toEqual(clean);
+      expect(await cancel(one.id)).toEqual({ ok: true });
+      expect(await state(one.id)).toEqual(clean);
+      // Nothing is left of it: refused as before, and nothing is written.
+      const told = await heard(async () => expect(await cancel(one.id)).toMatchObject({ ok: false, code: 'NOT_NOW' }));
+      expect(told.written).toEqual([]);
+      // Taken back, it runs on, and what the first cancel voided stays void.
+      expect(await undoCancel(deps(), mapping, (await repo().get(one.id))!)).toEqual({ ok: true });
+      expect(await state(one.id)).toEqual({ due: 0, appDue: 0, member: mapping.member.status.values.active });
+    });
+
+    it('does not cancel anew what was taken back meanwhile', async () => {
+      const one = await ready();
+      expect(await cancel(one.id)).toEqual({ ok: true });
+      const seen = (await repo().get(one.id))!;
+      expect(await undoCancel(deps(), mapping, seen)).toEqual({ ok: true });
+      await upgradeLater(one);
+      expect(await cancelAtEnd(deps(), mapping, seen, null)).toMatchObject({ ok: false, code: 'NOT_NOW' });
+      expect(await state(one.id)).toMatchObject({ due: 1, appDue: 1 });
+    });
+
+    it('a cancel by the cancel page or a letter, stopped halfway, is finished by the next one', async () => {
+      const one = await ready();
+      const declared = async () => cancelDeclared(deps(), mapping, (await repo().get(one.id))!, { plan: null, earliest: one.paidThrough, wished: null, by: 'form', receivedAt: clock });
+      loseOnce('membership_periods', 4);
+      await expect(declared()).rejects.toThrow('Deadlock');
+      expect(await declared()).toMatchObject({ outcome: 'ending' });
+      expect(await state(one.id)).toEqual(clean);
+    });
+
+    it('ends it now though its writes lose a race, and finishes one refused halfway, with no refund asked for', async () => {
+      const refunds: unknown[] = [];
+      const staff = () => ({ ...deps(), refund: async (...asked: unknown[]) => (refunds.push(asked), true) });
+      const one = await ready();
+      loseOnce('membership_periods', 4);
+      await expect(cancelNow(staff(), mapping, one, null)).rejects.toThrow('Deadlock');
+      expect((await repo().get(one.id))!.status).toBe('active');
+      loseOnce('memberships');
+      expect(await cancelNow(staff(), mapping, (await repo().get(one.id))!, null)).toMatchObject({ ok: true });
+      expect((await repo().get(one.id))!.status).toBe('ended');
+      expect(await state(one.id)).toEqual({ due: 0, appDue: 0, member: mapping.member.status.values.ended });
+      expect(refunds).toEqual([]);
     });
 
     it('cancels a forgotten member at the end, keeps it until then, and empties the address once ended', async () => {

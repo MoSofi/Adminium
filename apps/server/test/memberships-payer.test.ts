@@ -190,6 +190,28 @@ describe.each(LEGS)('a membership a guardian pays for — %s', (dialect, availab
     expect((await join(s.gus, { for: '3' })).json()).toMatchObject({ error: { code: 'PUBLIC_NOT_GUARDIAN' } });
   });
 
+  it.skipIf(!available)('a cancel by the member, refused halfway in a race, is finished when they ask again', async () => {
+    const one = await f.member({ customerKey: '5', memberKey: await f.memberRow(5, null) });
+    const entry = (await entryOf((await f.repo().settingsOfConnection(f.h.connectionId))[0]!))!;
+    const deps = { meta: f.h.meta, sources: createPayableSources({ meta: f.h.meta, manager: f.h.manager }) } as never;
+    const ahead = await writeDue(deps, entry, one, { kind: 'period', amount: '30.00', startsAt: one.paidThrough!, endsAt: one.paidThrough! + 30 * 86_400_000 }, Date.now());
+    const state = async () => (await f.h.rows(`select * from membership_periods where id = ${ahead.periodKey!}`))[0]![entry.periods.state.column];
+    const restore = loseRaceAt(dialect, /update\s+\S*membership_periods\S*\s/i, 'race', 0, true);
+    let refused;
+    try {
+      refused = await post(s.sam, 'cancel', { id: one.id });
+    } finally {
+      restore();
+    }
+    expect(refused.statusCode, refused.body).toBe(503);
+    expect(await state()).toBe(entry.periods.state.due);
+    const done = await post(s.sam, 'cancel', { id: one.id });
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await state()).toBe(entry.periods.state.void);
+    expect((await row(one.id))['status']).toBe(entry.member.status.values.cancelling);
+    expect((await post(s.sam, 'cancel', { id: one.id })).json()).toMatchObject({ error: { params: { reason: 'not-now' } } });
+  });
+
   it.skipIf(!available)('erased or downloaded for one, leaves the other’s', async () => {
     const people = f.tableId('customers');
     const sources = createPayableSources({ meta: f.h.meta, manager: f.h.manager });
@@ -214,7 +236,7 @@ describe.each(LEGS)('a membership a guardian pays for — %s', (dialect, availab
     const ahead = await writeDue(deps, entry, (await f.repo().get(ida.id))!, { kind: 'period', amount: '30.00', startsAt: ida.paidThrough!, endsAt: ida.paidThrough! + 30 * 86_400_000 }, Date.now());
     const theirs = async () => (await f.h.rows(`select * from membership_periods where id = ${ahead.periodKey!}`))[0]![period.column];
     expect(await theirs()).toBe(period.due);
-    const restore = loseRaceAt(dialect, /update\s+\S*membership_periods\S*\s/i);
+    const restore = loseRaceAt(dialect, /update\s+\S*membership_periods\S*\s/i, 'race', 0, true);
     try {
       await expect(forgetMemberships(deps, 'ida@example.com', null, idaRows)).rejects.toThrow();
     } finally {

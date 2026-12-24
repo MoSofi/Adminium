@@ -35,7 +35,7 @@ import { membershipsRepo, type Membership, type MembershipSettings } from '@admi
 import { sql } from 'kysely';
 
 import type { ConnectionManager } from '../connections/manager.js';
-import { cancelAtEnd, cancelTakesAt, CANCELLABLE_STATUSES, finishCancel, type ActionDeps } from './actions.js';
+import { cancelAtEnd, cancelStands, cancelTakesAt, CANCELLABLE_STATUSES, finishCancel, type ActionDeps } from './actions.js';
 import { readPlan } from './link.js';
 import { mirrorForget } from './mirror.js';
 import { entryOf, settleMembership } from './settle.js';
@@ -164,7 +164,7 @@ export async function endPaidByOthers(deps: MembershipPrivacyDeps, rows: readonl
       await finishCancel(deps, entry, membership);
       continue;
     }
-    if (membership.cancelAtPeriodEnd || membership.status === 'cancelling') await finishCancel(deps, entry, membership);
+    if (cancelStands(membership)) await finishCancel(deps, entry, membership);
     else if (!(await cancelAtEnd(deps, entry, membership, null)).ok) away += 1;
     ending += 1;
   }
@@ -235,7 +235,7 @@ export async function forgetMemberships(deps: MembershipPrivacyDeps, address: st
       if (await emptyEnded(deps, held, at)) emptied += 1;
       continue;
     }
-    if (!membership.cancelAtPeriodEnd && membership.status !== 'cancelling') {
+    if (!cancelStands(membership)) {
       await cancelAtEnd(deps, held.entry, membership, null);
       membership = (await repo.get(membership.id)) ?? membership;
     } else {

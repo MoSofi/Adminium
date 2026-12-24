@@ -28,7 +28,7 @@ import { membershipsRepo, paymentAttemptsRepo, type Membership, type MembershipP
 import { z } from 'zod';
 
 import type { JobRegistry } from '../jobs/registry.js';
-import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, type MirrorDeps } from './mirror.js';
+import { mirrorMember, mirrorNewPeriod, mirrorPeriodState, movePeriodRow, type MirrorDeps } from './mirror.js';
 import { planOf, quantityTimes, type MembershipPlan } from './plans.js';
 import { entryOf, paidThroughOf } from './settle.js';
 import { servedOut } from './served.js';
@@ -91,15 +91,16 @@ export async function voidDifferences(deps: LinkDeps, entry: MembershipEntry, me
  * A pay-link member who cancels: their open difference and a renewal written
  * ahead are voided (and so their pay pages). One that is void here and still
  * due in the app, because the write there failed the first time, is voided
- * there too; with nothing left to do, nothing is written.
+ * there too; with nothing left to do, nothing is written. Answers how many it
+ * voided, here or there. `all`: whatever is due, for a membership ended now.
  */
-export async function voidAhead(deps: LinkDeps, entry: MembershipEntry, membership: Pick<Membership, 'id' | 'connectionId' | 'paidThrough'>, at: number): Promise<number> {
+export async function voidAhead(deps: LinkDeps, entry: MembershipEntry, membership: Pick<Membership, 'id' | 'connectionId' | 'paidThrough'>, at: number, all = false): Promise<number> {
   const repo = membershipsRepo(deps.meta);
   let voided = 0;
   for (const period of await repo.periodsOf(membership.id)) {
-    if (period.state === 'void' && period.periodKey !== null) await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'void', 'due');
+    if (period.state === 'void' && period.periodKey !== null && (await movePeriodRow(deps, entry, membership.connectionId, period.periodKey, 'void', 'due')) === 'written') voided += 1;
     if (period.state !== 'due') continue;
-    const ahead = period.kind === 'difference' || (period.kind === 'period' && membership.paidThrough !== null && period.startsAt >= membership.paidThrough);
+    const ahead = all || period.kind === 'difference' || (period.kind === 'period' && membership.paidThrough !== null && period.startsAt >= membership.paidThrough);
     if (!ahead || !(await repo.movePeriod(period.id, ['due'], { state: 'void' }, at))) continue;
     voided += 1;
     if (period.periodKey !== null) await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'void');

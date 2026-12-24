@@ -55,7 +55,7 @@ import { grantKeyOn, installOnConnection } from '../../installs/resolve.js';
 import { roleSlugFor } from '../../apps/manifest-roles.js';
 import { NO_SECRETS } from '../../privacy/sources.js';
 import { heldRoles } from '../../rbac/held-roles.js';
-import { cancelAtEnd, CANCELLABLE_STATUSES, changePlan, checkPortals, portalWarningsOf, previewUpgrade, undoCancel, type ActionAnswer, type ActionDeps, type ActionRefused } from '../../memberships/actions.js';
+import { cancelAtEnd, cancelStands, CANCELLABLE_STATUSES, changePlan, checkPortals, portalWarningsOf, previewUpgrade, undoCancel, type ActionAnswer, type ActionDeps, type ActionRefused } from '../../memberships/actions.js';
 import type { GiveBackDeps } from '../../memberships/give-back.js';
 import { readPlan } from '../../memberships/link.js';
 import { longTermPlans, planOf, type MembershipPlan } from '../../memberships/plans.js';
@@ -772,8 +772,10 @@ export function membershipStaffRoutes(deps: MembershipStaffDeps): FastifyPluginA
       const { membership, settings, entry } = await found(body.id);
       const rights = await rightsOn(request, membership);
       if (!rights.read) throw new NotFoundError('No such membership.');
-      if (!staffActionsOf(membership, { manage: true, desk: true }, settings).includes(body.action)) throw new ValidationFailedError('This cannot be done to this membership now.', { reason: 'not-now' });
-      if (!staffActionsOf(membership, rights, settings).includes(body.action)) throw new ForbiddenError(DESK_ACTIONS.includes(body.action) ? "This needs the right to manage the app's members." : 'This needs payments.manage.', 'FORBIDDEN');
+      // A cancel asked for again may find its first one stopped halfway: it is judged as the first was, and refused below where nothing is left of it.
+      const judged = body.action === 'cancel' && cancelStands(membership) ? { ...membership, status: 'active' as const, cancelAtPeriodEnd: false } : membership;
+      if (!staffActionsOf(judged, { manage: true, desk: true }, settings).includes(body.action)) throw new ValidationFailedError('This cannot be done to this membership now.', { reason: 'not-now' });
+      if (!staffActionsOf(judged, rights, settings).includes(body.action)) throw new ForbiddenError(DESK_ACTIONS.includes(body.action) ? "This needs the right to manage the app's members." : 'This needs payments.manage.', 'FORBIDDEN');
       const actions = deps.actions;
       const refund: RefundFn = (attemptId, amount, key, still) => deps.refund(request, attemptId, amount, key, still);
       const plan = async (key: string) => readPlan(actions, entry, membership, key);

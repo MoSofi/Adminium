@@ -350,17 +350,23 @@ async function rowByRef(at: Found, column: string, ref: string): Promise<string 
  * either).
  */
 export async function mirrorPeriodState(deps: MirrorDeps, entry: MembershipEntry, connectionId: string, periodKey: string, state: 'disputed' | 'void' | 'due' | 'paid', from?: 'paid' | 'disputed' | 'due'): Promise<boolean> {
+  const moved = await movePeriodRow(deps, entry, connectionId, periodKey, state, from);
+  return moved === 'written' || moved === 'same';
+}
+
+/** {@link mirrorPeriodState}, saying whether the row had to be written. */
+export async function movePeriodRow(deps: MirrorDeps, entry: MembershipEntry, connectionId: string, periodKey: string, state: 'disputed' | 'void' | 'due' | 'paid', from?: 'paid' | 'disputed' | 'due'): Promise<'same' | 'written' | 'missing' | 'other'> {
   const at = await found(deps, connectionId, entry.periods.table);
   const { table, target } = at;
   const pk = pkOfRowKey(table, periodKey);
-  if (pk === null) return false;
+  if (pk === null) return 'missing';
   const before = await deps.sources.readRow(connectionId, entry.periods.table, periodKey);
-  if (before === null) return false;
+  if (before === null) return 'missing';
   const value = entry.periods.state[state];
   const now = String(before[entry.periods.state.column] ?? '');
-  if (now === value) return true;
-  if (from !== undefined && now !== entry.periods.state[from]) return false;
+  if (now === value) return 'same';
+  if (from !== undefined && now !== entry.periods.state[from]) return 'other';
   const writes = deps.writes ?? createWriteService(writeStores(deps.meta));
   await writes.update({ target, pk, values: prepared(table, { [entry.periods.state.column]: value }), before, context: context(), announce: async (outcome) => (outcome.count === 0 ? undefined : announced(deps, at, 'update', pk, outcome.before ?? before, outcome.after)) });
-  return true;
+  return 'written';
 }

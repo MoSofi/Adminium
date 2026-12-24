@@ -170,6 +170,19 @@ describe('membership staff routes', () => {
     expect(tables.json().data.tables[0].longTerms).toEqual([{ key: '7', name: 'Plan 7', months: 30 }]);
   });
 
+  it('finishes a cancel that stopped halfway when staff ask again, and refuses one with nothing left', async () => {
+    const repo = membershipsRepo(meta);
+    expect((await act(desk, { id: membership.id, action: 'cancel' })).statusCode).toBe(200);
+    const again = await act(desk, { id: membership.id, action: 'cancel' });
+    expect([again.statusCode, again.json().error.details ?? again.json().error.params]).toEqual([422, expect.objectContaining({ reason: 'not-now' })]);
+    // As a cancel stopped between its two steps leaves it: a renewal still due.
+    const left = await repo.addPeriod({ membershipId: membership.id, kind: 'period', attemptId: null, providerRef: null, periodKey: null, amount: '25.00', currency: 'USD', startsAt: membership.paidThrough!, endsAt: membership.paidThrough! + 30 * 86_400_000, state: 'due' }, clock);
+    expect((await act(stranger, { id: membership.id, action: 'cancel' })).statusCode).toBe(404);
+    expect((await act(desk, { id: membership.id, action: 'cancel' })).statusCode).toBe(200);
+    expect((await repo.periodsOf(membership.id)).find((one) => one.id === left.id)!.state).toBe('void');
+    expect((await act(desk, { id: membership.id, action: 'cancel' })).statusCode).toBe(422);
+  });
+
   it('lets the front desk pause, never cancel now; a payment manager cancels now', async () => {
     expect((await act(desk, { id: membership.id, action: 'cancel-now', refund: null })).statusCode).toBe(403);
     expect((await act(stranger, { id: membership.id, action: 'pause' })).statusCode).toBe(404);

@@ -26,8 +26,9 @@ import type { ConnectionManager } from '../connections/manager.js';
 import type { PayableSources } from '../payments/payables.js';
 import type { StillToGive } from '../payments/refunds.js';
 import { serviceAway, serviceLookup, servicePrice, type ActionAnswer, type ActionDeps } from './actions.js';
+import { again } from '../privacy/again.js';
 import { differenceOf, periodPaid, readPlan, voidAhead, writeDue } from './link.js';
-import { mirrorMember, mirrorPeriodState } from './mirror.js';
+import { mirrorMember } from './mirror.js';
 import { pauseLeft } from './pause-rows.js';
 import type { MembershipPlan } from './plans.js';
 import { firstUncharged, handedPrice, statedLeadMs, swapLeadMs } from './price-move.js';
@@ -226,10 +227,8 @@ export async function cancelNow(deps: ActionDeps & { refund: RefundFn } & Partia
       return serviceAway(ended, AWAY);
     }
   }
-  for (const period of await repo.periodsOf(membership.id)) {
-    if (period.state !== 'due' || !(await repo.movePeriod(period.id, ['due'], { state: 'void' }, at))) continue;
-    if (period.periodKey !== null) await mirrorPeriodState(deps, entry, membership.connectionId, period.periodKey, 'void');
-  }
+  // Before it ends: a write here that is refused leaves the membership as it was, and ending it again voids what is left.
+  await again(() => voidAhead(deps, entry, membership, at, true));
   let ended: Membership | null = null;
   let current: Membership | null = membership;
   for (let tries = 0; ended === null && current !== null && tries < 5; tries++) {
@@ -245,7 +244,9 @@ export async function cancelNow(deps: ActionDeps & { refund: RefundFn } & Partia
   const said = refundSaid(back);
   // Under the UK rules the member is told it ended, and any refund (s.261 DMCCA): staff act on what the member asked.
   await sendEndingNotice(deps, entry, undefined, ended, { endsAt: ended.endedAt ?? at, refunded: said.amount ?? null, owed: said.owed?.amount ?? null, bank: said.bank ?? null }).catch(() => 'skip');
-  await mirrorMember(deps, entry, ended);
+  // Tried again after a lost race: it has ended and the money has gone back, so nobody can ask for this a second time.
+  const last = ended;
+  await again(() => mirrorMember(deps, entry, last));
   return { ok: true, ...said };
 }
 
