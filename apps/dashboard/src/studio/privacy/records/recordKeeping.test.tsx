@@ -549,6 +549,14 @@ describe('files left behind', () => {
     expect(screen.queryByRole('button', { name: 'Delete these files' })).toBeNull();
   });
 
+  it('says so when a look found none', async () => {
+    actions = ['privacy.records'];
+    roles = ['super-admin'];
+    left = { ...noneLeft, look: 'lflk_1', state: 'looked', at: NEXT };
+    await renderPage(PATH);
+    expect(await screen.findByText('No files are left behind.')).toBeTruthy();
+  });
+
   it('deletes only once the person has read that it can\u2019t be undone', async () => {
     actions = ['privacy.records'];
     roles = ['super-admin'];
@@ -560,8 +568,9 @@ describe('files left behind', () => {
     expect(within(dialog).getByText(/This can\u2019t be undone/)).toBeTruthy();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete these files' }));
-    expect(await screen.findByText('No files are left behind.')).toBeTruthy();
-    expect(screen.getByText(/2 files deleted/).textContent).toContain('1 file was kept');
+    expect((await screen.findByText(/2 files deleted/)).textContent).toContain('1 file was kept');
+    // One is still there: the page may not say that none is.
+    expect(screen.queryByText('No files are left behind.')).toBeNull();
     expect(calls.find((call) => call.method === 'POST')).toMatchObject({ url: '/api/v1/privacy/records/files-left/delete', body: { look: 'lflk_1' } });
   });
 });

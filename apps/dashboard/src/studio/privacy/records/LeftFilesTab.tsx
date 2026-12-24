@@ -161,7 +161,7 @@ export function LeftFilesTab(): ReactNode {
             </Button>
           </div>
         ) : null}
-        {left.state === 'looked' && left.files === 0 && !left.stopped ? <p className="border-t border-border pt-3.5 text-[13px] font-semibold">{t('studio:privacy.records.leftNone', 'No files are left behind.')}</p> : null}
+        {left.state === 'looked' && left.files === 0 && !left.stopped && (left.gone?.kept ?? 0) === 0 ? <p className="border-t border-border pt-3.5 text-[13px] font-semibold">{t('studio:privacy.records.leftNone', 'No files are left behind.')}</p> : null}
       </section>
       {left.state === 'looked' && reasons.length > 0 ? (
         <div role="note" className="flex items-start gap-2.5 rounded-[12px] bg-info-soft px-3.5 py-[11px] text-fg">
