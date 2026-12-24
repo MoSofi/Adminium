@@ -77,7 +77,7 @@ describe('the code of a page kept behind its permission', () => {
     // The permission is asked each time, so no browser keeps the reply for itself; whoever lacks it is refused here too.
     const reply = await h.inject({ method: 'GET', url: url.replace('/api/v1', ''), as: await person(h, 'stock-kit-manager') });
     expect(reply.statusCode, reply.body).toBe(200);
-    expect(reply.headers['cache-control']).toBe('no-cache');
+    expect((reply as unknown as { headers: Record<string, unknown> }).headers['cache-control']).toBe('no-cache');
     expect((await h.inject({ method: 'GET', url: url.replace('/api/v1', ''), as: await person(h, null) })).statusCode).toBe(403);
   });
 
