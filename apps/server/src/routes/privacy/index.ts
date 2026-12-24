@@ -189,7 +189,7 @@ export interface PrivacyRoutesDeps {
   /** Whether a mailbox or mail service is connected, so the keeping table shows received mail before any arrives. */
   mailConnected?: (() => Promise<boolean>) | undefined;
   /** The view counter of this process: told a new level at once (`views/counter.ts`). */
-  counting?: { setTracking: (tracking: AnalyticsTracking) => void } | undefined;
+  counting?: { setTracking: (tracking: AnalyticsTracking) => void; refresh?: () => Promise<unknown> } | undefined;
 }
 
 /** One plain e-mail address, as the DPO contact setting takes it. */
@@ -500,6 +500,8 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const months = (setting: SettingKey): TrackingMonths | undefined => changes.find((change) => change.setting === setting)?.months as TrackingMonths | undefined;
         const written = await changeKeeping(meta, { views: months('privacy.viewCountsMonths'), perVisitor: months('privacy.visitsMonths') }, { by: actingUserId(request), at });
         deps.counting?.setTracking(written.after);
+        // Read again: another save may have gone in between, and the newest is the one that counts.
+        await deps.counting?.refresh?.().catch(() => undefined);
         await app.rbac.audit(request, { category: 'settings', action: 'privacy.keeping.update', changes: { before, after: Object.fromEntries(changes.map((change) => [change.key, change.months])) } });
         return keepingNow();
       },
@@ -526,6 +528,8 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
           throw error;
         }
         deps.counting?.setTracking(await settingsRepo(meta).get('analytics.tracking'));
+        // Read again: another save may have gone in between, and the newest is the one that counts.
+        await deps.counting?.refresh?.().catch(() => undefined);
         // One entry: the levels, whether the words changed, and what going down deleted (counts, never an id).
         await app.rbac.audit(request, {
           category: 'settings',

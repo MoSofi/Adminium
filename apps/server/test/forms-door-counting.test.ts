@@ -42,7 +42,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { strFromU8, unzipSync } from 'fflate';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { FormSettingsInput } from '@adminium/add-on-contracts/forms';
 import { permissionsRepo, rolesRepo, settingsRepo, usersRepo, viewDaysRepo, visitorsRepo } from '@adminium/meta';
@@ -66,6 +66,17 @@ import { adminPasswordHash, ADMIN_PASSWORD, sessionCookie } from './auth-helpers
 import { published, SHOWROOM } from './forms-door.helpers.js';
 import { makeEnv, TEST_SECRET } from './helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
+
+/** Holds a save of the keeping between its write and what follows it. */
+const held: { save: Promise<void> | null } = { save: null };
+vi.mock('../src/views/tracking.js', async (original) => {
+  const real = await original<typeof import('../src/views/tracking.js')>();
+  return { ...real, changeKeeping: async (...args: Parameters<typeof real.changeKeeping>) => {
+    const written = await real.changeKeeping(...args);
+    await held.save;
+    return written;
+  } };
+});
 
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a reply read freely
 
@@ -321,6 +332,25 @@ describe.each(LEGS)('visitor counting at the forms door — %s', (dialect, avail
     expect(back.statusCode).toBe(200);
     // Counting started again, now.
     expect((back.json() as Doc).data.countingSince).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it.skipIf(!available)('of two saves at the same moment, the one written last is the one that counts', async () => {
+    expect((await setLevel('off')).statusCode).toBe(200);
+    let release = (): void => undefined;
+    held.save = new Promise((resolve) => (release = resolve));
+    const slow = composed.app.inject({ method: 'PUT', url: '/api/v1/privacy/keeping', headers: { cookie: owner }, payload: { rows: [{ key: 'view-counts', months: 12 }] } }).then((reply) => reply);
+    // Written while counting was off; switched on before that save is done.
+    await vi.waitFor(async () => expect(await settingsRepo(h.meta).get('privacy.viewCountsMonths')).toBe(12), 10_000);
+    expect((await setLevel('counts')).statusCode).toBe(200);
+    release();
+    expect((await slow).statusCode).toBe(200);
+    held.save = null;
+    const before = await total('form-page', '41');
+    await read('/x/forms/api/showroom-visit');
+    await flush();
+    expect(await total('form-page', '41')).toBe(before + 1);
+    // As the tests after this one know it.
+    expect((await composed.app.inject({ method: 'PUT', url: '/api/v1/privacy/keeping', headers: { cookie: owner }, payload: { rows: [{ key: 'view-counts', months: 13 }] } })).statusCode).toBe(200);
   });
 
   it.skipIf(!available)('at Counts only a read sets no cookie and says nothing of a visitor', async () => {
