@@ -145,6 +145,10 @@ export default {
       "body": "Právě není signál. Co je uchované v tomto telefonu, se otevře i bez něj.",
       "open": "Otevřít uchované"
     },
-    "noAnswer": "Není signál a v telefonu pro to není nic uchované."
+    "noAnswer": "Není signál a v telefonu pro to není nic uchované.",
+    "stranded": {
+      "title": "Některé záznamy už nelze odeslat",
+      "body": "{count, plural, one {# záznam v tomto zařízení vznikl} few {# záznamy v tomto zařízení vznikly} many {# záznamu v tomto zařízení vzniklo} other {# záznamů v tomto zařízení vzniklo}} na stránce, která už není ve vaší nabídce. Už se neodešle. Smaže se při odhlášení."
+    }
   }
 } as const;

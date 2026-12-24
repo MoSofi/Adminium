@@ -85,6 +85,10 @@ export function testPhone() {
       answer = next;
     },
     asked,
+    /** The lines of a queue's store: every database of this phone is one, so any store that is named holds them. */
+    lines(all: { key: string; state: string }[]): void {
+      stores.set('lines', new Map(all.map((line) => [line.key, line])));
+    },
     serviceWorker,
     registration,
     held: (store: 'rows' | 'frames'): Record<string, unknown>[] => [...(stores.get(store)?.values() ?? [])] as Record<string, unknown>[],

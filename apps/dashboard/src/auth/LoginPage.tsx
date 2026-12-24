@@ -38,6 +38,25 @@ const emptied = (): Promise<unknown> =>
     new Promise((resolve) => setTimeout(resolve, EMPTIED_WAIT)),
   ]);
 
+/**
+ * The same as the page opens, unless somebody is signed in: a bookmark of it
+ * opened beside a page in use takes nothing from them. The server is asked,
+ * and takes the name back with its no; without an answer the name stands.
+ */
+async function emptiedUnlessSignedIn(): Promise<void> {
+  try {
+    const { signedInHere } = await import('@adminium/app-kit/offline');
+    if (signedInHere() !== null) {
+      await fetch('/api/v1/bootstrap', { credentials: 'same-origin', cache: 'no-store' }).catch(() => undefined);
+      if (signedInHere() !== null) return;
+    }
+  } catch {
+    // Not loaded: a sign-in tries again.
+    return;
+  }
+  await emptied();
+}
+
 export function LoginPage() {
   const router = useRouter();
   const { returnTo, next, passwordSet, why } = useSearch({ from: '/login' });
@@ -51,7 +70,7 @@ export function LoginPage() {
   const { names, codes } = useSignInOptions();
   const demo = useQuery(systemInfoQuery()).data?.demo;
 
-  useEffect(() => void emptied(), []);
+  useEffect(() => void emptiedUnlessSignedIn(), []);
 
   const finish = async (to: string | undefined, userName: string) => {
     // Once more, and waited for: another tab may have kept a page since, and what is kept from here on is this person's.

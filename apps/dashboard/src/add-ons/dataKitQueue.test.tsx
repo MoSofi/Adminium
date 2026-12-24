@@ -22,7 +22,7 @@ import { jsonResponse } from '../test/fixtures.js';
 import { AddOnInstallContext, AddOnKeyContext } from './data-kit/context.js';
 import { useQueueSession } from './data-kit/queue.js';
 import type { KitReply } from './data-kit/resolve.js';
-import { clearSaves, unsentSaves, waitingSaves } from './deviceSaves.js';
+import { clearSaves, notYetTold, unsentSaves, waitingSaves } from './deviceSaves.js';
 
 const KIT: KitReply = {
   connectionId: 'cnx_1',
@@ -183,10 +183,24 @@ describe('at a sign-out', () => {
     });
     expect(await unsentSaves('usr_dana')).toBe(3);
     // A refused one is asked about, and holds no new version of a page back.
-    expect(await waitingSaves('usr_dana')).toBe(2);
+    const [deliveries, rota] = [{ addOnKey: 'deliveries' }, { addOnKey: 'rota' }];
+    const without = (key: string) => ({ store: `adminium-queue:add-on.${key}:cnx_1:usr_dana`, saves: 1 });
+    expect(await waitingSaves('usr_dana', [deliveries, rota])).toEqual({ waiting: 2, stranded: [] });
+    // A store no page of the menu opens any more: the add-on gone, installed anew, or on another database.
+    expect(await waitingSaves('usr_dana', [deliveries])).toEqual({ waiting: 1, stranded: [without('rota')] });
+    expect(await waitingSaves('usr_dana', [deliveries, { ...rota, installId: 'mft_2' }])).toEqual({ waiting: 1, stranded: [without('rota')] });
+    expect(await waitingSaves('usr_dana', [{ ...deliveries, connectionId: 'cnx_2' }, { ...rota, connectionId: null }])).toEqual({ waiting: 1, stranded: [without('deliveries')] });
+    stores.set('adminium-queue:add-on.rota.mft_1:cnx_1:usr_dana', [{ state: 'waiting' }]);
+    expect((await waitingSaves('usr_dana', [{ ...rota, installId: 'mft_1' }])).waiting).toBe(1);
+    expect((await waitingSaves('usr_dana', [rota])).waiting).toBe(2);
+    // Said once, until they are gone.
+    expect(notYetTold([without('rota')])).toBe(1);
+    expect(notYetTold([without('rota'), without('deliveries')])).toBe(1);
+    expect(notYetTold([without('rota')])).toBe(0);
     expect(await clearSaves('usr_dana')).toBe(0);
     expect([...stores.keys()]).toEqual(['adminium-queue:add-on.deliveries:cnx_1:usr_omar', 'adminium-queue:crm:cnx_1:usr_dana', 'something-else']);
     expect(await unsentSaves('usr_dana')).toBe(0);
+    expect(localStorage.getItem('adminium-queues-told')).toBeNull();
   });
 
   it('finds them in a browser that cannot list its databases, and says when one could not be deleted', async () => {

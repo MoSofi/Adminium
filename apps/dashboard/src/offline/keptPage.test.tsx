@@ -4,7 +4,7 @@
  * own router: what is kept while there is one, what opens when there is none,
  * and everything that ends it.
  */
-import { KEPT_FOR_COOKIE, KEPT_MARK, openOfflinePage, type OfflineAnswer } from '@adminium/app-kit/offline';
+import { emptyPhone, KEPT_FOR_COOKIE, KEPT_MARK, openOfflinePage, type OfflineAnswer } from '@adminium/app-kit/offline';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -20,7 +20,7 @@ import { createAppRouter } from '../app/router.js';
 import { installTestI18n } from '../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../test/fixtures.js';
 import { keptFor } from './mark.js';
-import { comeBack, resetSignal, signalNow } from './open.js';
+import { comeBack, refused, resetSignal, signalNow } from './open.js';
 import { testPhone } from './testPhone.js';
 
 const HOUR = 3_600_000;
@@ -278,6 +278,50 @@ describe('when the server is heard again', () => {
   });
 });
 
+describe('a save no page can send any more', () => {
+  const GONE = 'adminium-queue:add-on.checks.mft_gone:cnx_1:usr_test';
+  const looked = () => act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  const told = () => screen.queryAllByText('Some saves can’t be sent any more');
+
+  it('holds no new version back, and is said once', async () => {
+    await opened();
+    phone.lines([{ key: 'a', state: 'waiting' }, { key: 'b', state: 'sent' }]);
+    localStorage.setItem('adminium-queues', JSON.stringify([GONE]));
+    for (let look = 0; look < 2; look += 1) {
+      const before = phone.asked.length;
+      looked();
+      await waitFor(() => expect(phone.asked.length).toBeGreaterThan(before));
+      expect(phone.asked.at(-1)).toMatchObject({ held: false });
+      await waitFor(() => expect(told()).toHaveLength(1));
+    }
+    expect(screen.getByText(/^1 save on this device was made on a page that is no longer in your menu/)).toBeTruthy();
+    // Loaded again: it was said.
+    load();
+    await said('stops');
+    await waitFor(() => expect(phone.asked.at(-1)).toMatchObject({ held: false }));
+    expect(told()).toHaveLength(0);
+  });
+
+  it('is waited for after all when the server\'s menu lists its page by now, or the server is not heard', async () => {
+    await opened();
+    phone.lines([{ key: 'a', state: 'waiting' }]);
+    localStorage.setItem('adminium-queues', JSON.stringify([GONE]));
+    const { bootstrap } = server!;
+    const lookedHeld = async () => {
+      const before = phone.asked.length;
+      looked();
+      await waitFor(() => expect(phone.asked.length).toBeGreaterThan(before));
+      expect(phone.asked.at(-1)).toMatchObject({ held: true });
+    };
+    server!.bootstrap = () => jsonResponse(503, { error: { code: 'UNAVAILABLE', message: 'x', requestId: 'r' } });
+    await lookedHeld();
+    server!.bootstrap = bootstrap;
+    session = { ...session, addOnNav: { groups: [], pages: [PAGE, { ...PAGE, addOnKey: 'checks', installId: 'mft_gone' }] } } as BootstrapData;
+    await lookedHeld();
+    expect(told()).toHaveLength(0);
+  });
+});
+
 describe('what ends it, at the next start with a signal', () => {
   it('signed out: what was kept is gone', async () => {
     await opened();
@@ -317,14 +361,50 @@ describe('what ends it, at the next start with a signal', () => {
       expect([phone.held('rows').length, phone.held('frames').length, localStorage.getItem(KEPT_MARK)]).toEqual([1, 1, 'usr_guide']);
     };
     await lies();
+    // Their session is over: the server says so, and takes the name back with it.
+    const { bootstrap } = server!;
+    server!.bootstrap = () => {
+      document.cookie = `${KEPT_FOR_COOKIE}=; path=/; max-age=0`;
+      return refusal(401);
+    };
     load('/login');
     await waitFor(() => expect([phone.held('rows'), phone.held('frames'), keptFor()]).toEqual([[], [], null]));
+    server!.bootstrap = bootstrap;
     // Somebody else who is signed in already and opens the dashboard.
     session = makeBootstrap({ user: { ...session.user, id: 'usr_other' } });
     await lies();
     load('/');
     await screen.findByRole('button', { name: 'Account menu' });
     await waitFor(() => expect([phone.held('rows'), phone.held('frames'), keptFor()]).toEqual([[], [], null]));
+  });
+
+  it('the sign-in page opened by somebody who is signed in takes nothing from them, and neither does one that hears no server', async () => {
+    await opened();
+    load('/login');
+    await waitFor(() => expect(calls).toContain('/api/v1/bootstrap'));
+    server = null;
+    load('/login');
+    await waitFor(() => expect(calls).toContain('/api/v1/bootstrap'));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect([phone.held('rows').length, phone.held('frames').length, keptFor()]).toEqual([1, 1, 'usr_test']);
+  });
+
+  it('emptied from another tab while the page is open: the next look keeps it again', async () => {
+    await opened();
+    await emptyPhone();
+    expect([phone.held('rows'), phone.held('frames')]).toEqual([[], []]);
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect([phone.held('rows').length, phone.held('frames').length]).toEqual([1, 1]));
+  });
+
+  it('a session that is over takes this person\'s rows, and not those of who is signed in by then', async () => {
+    await opened();
+    const no = { status: 401, code: 'UNAUTHENTICATED' };
+    document.cookie = `${KEPT_FOR_COOKIE}=usr_test; path=/`;
+    await refused(no, 'usr_ava');
+    expect(phone.held('rows')).toHaveLength(1);
+    await refused(no, 'usr_test');
+    expect([phone.held('rows'), phone.held('frames')]).toEqual([[], []]);
   });
 
   it('a page taken away with its role, while another stays', async () => {

@@ -135,6 +135,10 @@
       "body": "Il n’y a pas de réseau pour le moment. Ce qui a été gardé sur ce téléphone s’ouvre sans.",
       "open": "Ouvrir ce qui a été gardé"
     },
-    "noAnswer": "Il n’y a pas de réseau, et rien n’est gardé pour cela sur votre téléphone."
+    "noAnswer": "Il n’y a pas de réseau, et rien n’est gardé pour cela sur votre téléphone.",
+    "stranded": {
+      "title": "Des saisies ne peuvent plus être envoyées",
+      "body": "{count, plural, one {# saisie sur cet appareil vient} many {# saisies sur cet appareil viennent} other {# saisies sur cet appareil viennent}} d’une page qui n’est plus dans votre menu. Rien ne sera plus envoyé de là. Tout est supprimé quand vous vous déconnectez."
+    }
   }
 }

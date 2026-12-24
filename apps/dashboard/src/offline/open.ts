@@ -18,7 +18,7 @@
  *  - signed out, or no longer allowed in: what was kept is thrown away and the
  *    page says "Sign in again". Saves that wait stay for whoever made them.
  */
-import { actingAs, ACTING_HEADER, endsKept, keepOnly, keepWhere, leaveOffline, openFrame, type KeptFrame } from '@adminium/app-kit/offline';
+import { actingAs, ACTING_HEADER, endsKept, keepOnly, keepWhere, leaveOffline, openFrame, signedInHere, type KeptFrame } from '@adminium/app-kit/offline';
 import type { QueryClient } from '@tanstack/react-query';
 
 import { addOnKitQuery, type KitReply } from '../add-ons/data-kit/resolve.js';
@@ -227,17 +227,22 @@ async function look(reload: () => void): Promise<boolean> {
     return true;
   } catch (error) {
     if (unheard(error)) return false;
-    await refused(error);
+    await refused(error, drawnFor);
     return false;
   }
 }
 
 /* ─── What may stay on the phone ─── */
 
-/** The server said no to the session itself: every kept row of every page goes. What waits to be sent stays. */
-export async function refused(error: unknown): Promise<void> {
+/**
+ * The server said no to the session itself: every kept row of every page goes.
+ * What waits to be sent stays. `person` is whose page asked: when somebody
+ * else is signed in by then, what this browser keeps for them is not its to take.
+ */
+export async function refused(error: unknown, person?: string): Promise<void> {
   if (!endsKept(error)) return;
-  await keepWhere(() => false);
+  const named = person === undefined ? null : signedInHere();
+  await keepWhere((one) => named !== null && named !== person && one.person === named);
   if (signal !== 'live') heard('refused');
 }
 

@@ -39,8 +39,8 @@ export interface AddOnPageKept {
   readonly person: string;
   /** Asks the worker now: the last save has gone, or the page was just opened. */
   look(): Promise<void>;
-  /** Hears the signal and the clock until the answer is called. */
-  watch(): () => void;
+  /** Hears the signal and the clock until the answer is called. `told` hears, once, how many saves no page can send any more. */
+  watch(told?: (saves: number) => void): () => void;
 }
 
 /** What keeps the page on this phone; null for a page that does not say `offline`, and where nothing may be kept. */

@@ -145,6 +145,10 @@ export default {
       "body": "Gerade gibt es keinen Empfang. Was auf diesem Handy behalten wurde, geht auch ohne auf.",
       "open": "Behaltenes öffnen"
     },
-    "noAnswer": "Es gibt keinen Empfang, und dafür ist auf Ihrem Handy nichts behalten."
+    "noAnswer": "Es gibt keinen Empfang, und dafür ist auf Ihrem Handy nichts behalten.",
+    "stranded": {
+      "title": "Einiges kann nicht mehr gesendet werden",
+      "body": "{count, plural, one {# Eintrag auf diesem Gerät stammt} other {# Einträge auf diesem Gerät stammen}} von einer Seite, die nicht mehr in Ihrem Menü steht. Gesendet wird davon nichts mehr. Beim Abmelden wird es gelöscht."
+    }
   }
 } as const;

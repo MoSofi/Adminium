@@ -135,6 +135,10 @@
       "body": "Der er ingen forbindelse lige nu. Det, der er gemt på denne telefon, åbner uden.",
       "open": "Åbn det gemte"
     },
-    "noAnswer": "Der er ingen forbindelse, og der er ikke gemt noget til dette på din telefon."
+    "noAnswer": "Der er ingen forbindelse, og der er ikke gemt noget til dette på din telefon.",
+    "stranded": {
+      "title": "Noget kan ikke længere sendes",
+      "body": "{count, plural, one {# registrering på denne enhed er} other {# registreringer på denne enhed er}} lavet på en side, der ikke længere er i din menu. Det bliver ikke sendt. Det slettes, når du logger ud."
+    }
   }
 }

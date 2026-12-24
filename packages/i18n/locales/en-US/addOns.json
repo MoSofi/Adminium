@@ -135,6 +135,10 @@
       "body": "There is no signal just now. What was kept on this phone opens without one.",
       "open": "Open what was kept"
     },
-    "noAnswer": "There is no signal, and nothing is kept for this on your phone."
+    "noAnswer": "There is no signal, and nothing is kept for this on your phone.",
+    "stranded": {
+      "title": "Some saves can’t be sent any more",
+      "body": "{count, plural, one {# save on this device was} other {# saves on this device were}} made on a page that is no longer in your menu. Nothing sends them now. They are deleted when you sign out."
+    }
   }
 }

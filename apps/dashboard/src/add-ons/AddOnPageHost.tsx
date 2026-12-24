@@ -32,6 +32,7 @@ import { splitAddress } from '../apps/installAddress.js';
 import { RetiredAddress } from '../apps/RetiredAddress.js';
 import { addOnsQuery } from '../studio/add-ons/addOnsApi.js';
 import { t } from '../i18n/t.js';
+import { useAppToasts } from '../pages/toasts.js';
 import { PageActions } from '../shell/PageActionsProvider.js';
 import { addOnMessagesReady } from './addOnMessages.js';
 import { isComponent, loadAddOnModule } from './client.js';
@@ -137,7 +138,19 @@ function MountedPage({ page, address, install }: { page: AddOnNavPage; address: 
     };
   }, [bundle?.url, bundle?.integrity, installed?.hostApi, attempt]);
   const kept = state.status === 'ready' ? state.kept : null;
-  useEffect(() => kept?.watch(), [kept]);
+  const { push } = useAppToasts();
+  useEffect(
+    () =>
+      kept?.watch((saves) =>
+        push({
+          variant: 'warning',
+          duration: null,
+          title: t('addOns:kept.stranded.title', 'Some saves can’t be sent any more'),
+          description: t('addOns:kept.stranded.body', '{count, plural, one {# save on this device was} other {# saves on this device were}} made on a page that is no longer in your menu. Nothing sends them now. They are deleted when you sign out.', { count: saves }),
+        }),
+      ),
+    [kept, push],
+  );
 
   // Still asking which bundles this add-on ships.
   if (addOns.isPending) {

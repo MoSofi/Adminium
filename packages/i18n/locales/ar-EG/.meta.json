@@ -267,6 +267,14 @@
     "status": "mt",
     "srcHash": "7842ff560609"
   },
+  "addOns.kept.stranded.body": {
+    "status": "mt",
+    "srcHash": "97e63707a37d"
+  },
+  "addOns.kept.stranded.title": {
+    "status": "mt",
+    "srcHash": "61b73952ab70"
+  },
   "addOns.kept.whole": {
     "status": "mt",
     "srcHash": "f36acb90f5a3"
