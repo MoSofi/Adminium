@@ -32,6 +32,12 @@
  * enqueues at most 10,000 runs and writes an audit row saying it stopped —
  * loudly, because a rule that silently processes the first ten thousand rows
  * of a million-row table every hour is worse than one that fails.
+ *
+ * --- Rows taken as seen ----------------------------------------------------
+ *
+ * A row a rule holds open without a run (`old-matches.ts`) starts nothing,
+ * whatever `once` says, for as long as it goes on matching. It is not counted
+ * against the cap either, so old rows never keep a new one from its turn.
  */
 
 import { closedToOthers } from '../connections/closed-to-others.js';
@@ -63,6 +69,7 @@ import {
   AUTOMATION_SCAN_CAP,
   AUTOMATION_SCAN_PAGE,
 } from './kinds.js';
+import { takeOldMatches } from './old-matches.js';
 import { toRecordFilterAll } from './relative-time.js';
 import { readsSettings, ruleSettingReader, withSettingAmounts } from './setting-operands.js';
 
@@ -110,10 +117,13 @@ export interface ScheduleTickResult {
 export async function scanDueSchedules(deps: ScheduleScanDeps): Promise<ScheduleTickResult> {
   const now = (deps.now ?? Date.now)();
   const rules = automationsRepo(deps.meta);
+  // First of all the rows an update made visible: until they are taken as seen their rule waits.
+  const waiting = await takeOldMatches(deps, now);
   const due = await rules.listDue(now);
   const result: ScheduleTickResult = { rulesDue: 0, runsStarted: 0, capped: 0 };
 
   for (const rule of due) {
+    if (waiting.has(rule.id)) continue;
     result.rulesDue += 1;
     try {
       const started = await runOneSchedule({ deps, rule, now });
@@ -136,6 +146,26 @@ export async function scanDueSchedules(deps: ScheduleScanDeps): Promise<Schedule
   return result;
 }
 
+/** What a rule's scan asks, and where. Null for a rule that asks nothing it may read. */
+export async function ruleScan(deps: Pick<ScheduleScanDeps, 'meta' | 'manager'>, rule: Automation, now: number) {
+  if (rule.trigger.kind !== 'schedule' || rule.trigger.forEach === undefined || rule.trigger.connectionId === null) return null;
+  const { forEach, connectionId } = rule.trigger;
+  // As a rule reads: a private table is not in its view, and a rule over one starts nothing.
+  const view = await loadSnapshotView(deps.meta, connectionId, { forOthers: true });
+  const { db, dialect } = await deps.manager.data(connectionId);
+  let table: ResolvedTable;
+  try {
+    table = view.table(forEach.table);
+  } catch (error) {
+    // Only a private table is passed over; a table that is not there at all fails the tick, as it always did.
+    if (closedToOthers((await loadSnapshotView(deps.meta, connectionId)).linkTable(forEach.table)?.table)) return null;
+    throw error;
+  }
+  // An amount a setting holds (`nudge_quiet_days`) is read once for this tick.
+  const where = readsSettings(forEach.where) ? await withSettingAmounts(forEach.where, ruleSettingReader(deps.meta, db as never, view)) : forEach.where;
+  return { connectionId, view, db, dialect, table, filter: toRecordFilterAll(where, { table, dialect, now }) };
+}
+
 async function runOneSchedule(input: {
   deps: ScheduleScanDeps;
   rule: Automation;
@@ -153,23 +183,9 @@ async function runOneSchedule(input: {
     return { runsStarted: started ? 1 : 0, capped: false };
   }
 
-  const connectionId = rule.trigger.connectionId;
-  if (connectionId === null) return { runsStarted: 0, capped: false };
-  // As a rule reads: a private table is not in its view, and a rule over one starts nothing.
-  const view = await loadSnapshotView(deps.meta, connectionId, { forOthers: true });
-  const { db, dialect } = await deps.manager.data(connectionId);
-  let table: ResolvedTable;
-  try {
-    table = view.table(forEach.table);
-  } catch (error) {
-    // Only a private table is passed over; a table that is not there at all fails the tick, as it always did.
-    if (closedToOthers((await loadSnapshotView(deps.meta, connectionId)).linkTable(forEach.table)?.table)) return { runsStarted: 0, capped: false };
-    throw error;
-  }
-
-  // An amount a setting holds (`nudge_quiet_days`) is read once for this tick.
-  const where = readsSettings(forEach.where) ? await withSettingAmounts(forEach.where, ruleSettingReader(deps.meta, db as never, view)) : forEach.where;
-  const filter = toRecordFilterAll(where, { table, dialect, now });
+  const scan = await ruleScan(deps, rule, now);
+  if (scan === null) return { runsStarted: 0, capped: false };
+  const { connectionId, view, db, dialect, table, filter } = scan;
   const page = deps.page ?? AUTOMATION_SCAN_PAGE;
   const cap = deps.cap ?? AUTOMATION_SCAN_CAP;
 
@@ -187,6 +203,10 @@ async function runOneSchedule(input: {
    */
   const perSpell = forEach.once === 'per-spell';
   const matching = new Map<string, { row: Row; pk: Row }>();
+  const spells = automationSpellsRepo(deps.meta);
+  // The rows it holds open: in their spell, or taken as seen.
+  const open = new Set((await spells.listFor(rule.id)).filter((one) => one.open).map((one) => one.rowKey));
+  const still: string[] = [];
 
   for (;;) {
     const rows = await readPage({ db, view, table, dialect, filter, page, after });
@@ -194,13 +214,22 @@ async function runOneSchedule(input: {
     for (const row of rows) {
       const pk = Object.fromEntries(table.primaryKey.map((c) => [c, row[c]]));
       if (perSpell) {
-        matching.set(spellRowKey(table, pk), { row, pk });
+        const key = spellRowKey(table, pk);
+        matching.set(key, { row, pk });
+        if (open.has(key)) continue;
         scanned += 1;
         if (scanned >= cap) {
           capped = true;
           break;
         }
         continue;
+      }
+      if (open.size > 0) {
+        const key = spellRowKey(table, pk);
+        if (open.has(key)) {
+          still.push(key);
+          continue;
+        }
       }
       const started = await claim({
         deps,
@@ -224,8 +253,9 @@ async function runOneSchedule(input: {
     after = rows[rows.length - 1] ?? null;
   }
 
+  // A row taken as seen that matches no longer is let go: when it matches again, that is new.
+  if (!perSpell && open.size > 0) await spells.settle(rule.id, still, { at: now, complete: !capped });
   if (perSpell) {
-    const spells = automationSpellsRepo(deps.meta);
     const starts = await spells.settle(rule.id, [...matching.keys()], { at: now, complete: !capped });
     for (const [at, start] of starts.entries()) {
       const found = matching.get(start.rowKey)!;
@@ -255,7 +285,7 @@ async function runOneSchedule(input: {
 }
 
 /** Keyset page over the primary key — a scan must not depend on OFFSET. */
-async function readPage(input: {
+export async function readPage(input: {
   db: Kysely<SourceDatabase>;
   view: SnapshotView;
   table: ResolvedTable;

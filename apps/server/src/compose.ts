@@ -420,6 +420,7 @@ import {
   AUTOMATION_WATCH_SCHEDULE_NAME,
 } from './automations/kinds.js';
 import { pollWatchedTables } from './automations/watch.js';
+import { noteOldMatches } from './automations/old-matches.js';
 import { scanDueSchedules } from './automations/schedule.js';
 import { INSIGHTS_JOB_KIND, INSIGHTS_SCHEDULE_NAME, insightsCron, registerInsightsHandler } from './jobs/insights.js';
 import { FIGURE_SCAN_JITTER_MS, FIGURE_SCAN_NAME, registerFigureCheckHandler, scanDueFigures } from './automations/figure-alerts.js';
@@ -6709,6 +6710,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     app.log.warn({ err }, 'could not read which add-ons were installed before this release');
     return null;
   });
+  // …and the rules on the clock an update shows old rows to (`automations/old-matches.ts`): before anything makes a new one.
+  await noteOldMatches(meta);
   // `/readyz` answers 503 until both seeds have settled (`routes/system`).
   let packagesSeeding = true;
   void Promise.all([appSeed, addOnSeed]).finally(() => {
