@@ -289,6 +289,7 @@ optional peers, for the entry points that need them.
 |---|---|
 | `./staff` | The staff session, the connection to the engine and the config the staff side reads. |
 | `./url`, `./embed` | The page's state kept in its address, and an app shown inside another page. |
+| `./screens` | The boundary around a screen whose file is gone because the app was updated under an open page: a sentence, "Load again", and one load by itself in ten minutes. The app hands in its React. |
 | `./vite` | The Vite plugin that writes the surface and demo files an app's build ships. |
 | `./demo` | The demo contract (`demo-types.app.ts` is the same file, byte for byte, for apps that check it). |
 | `./words` | The helpers an app's word lists use. |
