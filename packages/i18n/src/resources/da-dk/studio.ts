@@ -5976,6 +5976,7 @@ export default {
       "sharedBody": "{numbers}: et delt eller videregivet nummer. Kun deres egne sms-data slettes. Nummerets sms’er og samtaler med den anden person bliver.",
       "confirmPhone": "Skriv nummeret for at bekræfte",
       "confirmName": "Skriv barnets navn for at bekræfte",
+      "confirmPersonName": "Skriv navnet for at bekræfte",
       "phoneMismatch": "Det er ikke det samme nummer. Skriv det igen."
     },
     "title": "Privatliv & offentlige sider",
@@ -6424,6 +6425,10 @@ export default {
       "download": "Hent",
       "downloadLabel": "Hent alt om {name}",
       "eraseLabel": "Slet… alt om {name}"
+    },
+    "sharing": {
+      "heading": "Flere personer har denne adresse",
+      "sub": "Hvis data har du brug for? Hver person hentes og slettes for sig. Det, der kun er gemt under adressen, for eksempel samtykke, er ikke med i nogens download og bliver, indtil kun én person har adressen."
     }
   },
   "marketingMail": {

@@ -50,8 +50,9 @@ import { peopleTablesOf } from '../people/tables-of.js';
 import type { ErasedRole } from './erase-values.js';
 import type { TheirRow } from './chat-transcripts.js';
 import type { FoundSource } from './types.js';
-import { plainValue } from './values.js';
+import { plainValue, type Addresses } from './values.js';
 import { again } from './again.js';
+import { addressIs } from './reading.js';
 
 /** How many keys one statement names. */
 const BATCH = 200;
@@ -90,8 +91,6 @@ export interface FoundPeopleDeps {
   meta: MetaDb;
   manager: Pick<ConnectionManager, 'data'>;
 }
-
-const addressIs = (column: string, address: string) => sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}`;
 
 /** Every name a stored table name may hold for a table: its id, its maker's `<app>:<ref>`, and every app's that holds it. */
 function namesOf(index: TableRefIndex, view: SnapshotView, tableId: string): string[] {
@@ -135,7 +134,7 @@ function newRows(table: ResolvedTable, held: Row[], more: readonly Row[]): Row[]
  * address their tell mails went to (`limit`: the most rows a search keeps
  * per add-on and part).
  */
-export async function findFoundPeopleRows(deps: FoundPeopleDeps, address: string, theirs: readonly TheirRow[], limit?: number): Promise<FoundPersonRows[]> {
+export async function findFoundPeopleRows(deps: FoundPeopleDeps, address: Addresses, theirs: readonly TheirRow[], limit?: number): Promise<FoundPersonRows[]> {
   const stored = await storedLeadsAddOns(deps.meta);
   const out: FoundPersonRows[] = [];
   for (const connectionId of [...new Set(stored.map((one) => one.connectionId))].sort()) {

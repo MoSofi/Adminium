@@ -5976,6 +5976,7 @@ export default {
       "sharedBody": "{numbers} : une ligne partagée ou transmise. Seules ses propres données SMS sont supprimées. Les SMS et conversations du numéro avec l’autre personne restent.",
       "confirmPhone": "Saisissez le numéro pour confirmer",
       "confirmName": "Saisissez le nom de l’enfant pour confirmer",
+      "confirmPersonName": "Saisissez le nom pour confirmer",
       "phoneMismatch": "Ce n’est pas le même numéro. Saisissez-le à nouveau."
     },
     "title": "Confidentialité et pages publiques",
@@ -6424,6 +6425,10 @@ export default {
       "download": "Télécharger",
       "downloadLabel": "Télécharger tout sur {name}",
       "eraseLabel": "Effacer… tout sur {name}"
+    },
+    "sharing": {
+      "heading": "Plusieurs personnes ont cette adresse",
+      "sub": "De qui avez-vous besoin des données ? Chaque personne est téléchargée et effacée séparément. Ce qui est conservé sous l’adresse seule, comme les consentements, ne figure dans aucun téléchargement et reste jusqu’à ce qu’une seule personne ait l’adresse."
     }
   },
   "marketingMail": {

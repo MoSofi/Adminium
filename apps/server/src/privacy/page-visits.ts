@@ -16,6 +16,7 @@ import { visitorsRepo, type MetaDb, type Visit, type Visitor } from '@adminium/m
 
 import { addressKeyRing } from '../consent/keys.js';
 import type { FoundSource } from './types.js';
+import { eachAddress, type Addresses } from './values.js';
 
 /** One person's visitors and their visits (at most `limit` of them read, all counted). */
 export interface PageVisitsFound {
@@ -24,10 +25,13 @@ export interface PageVisitsFound {
   visits: Visit[];
 }
 
+/** The keyed hashes of each address of theirs, under every key version. */
+const hashesOf = async (meta: MetaDb, secret: string, address: Addresses) => (await Promise.all(eachAddress(address).map((each) => addressKeyRing(meta, secret).hashesOf(each)))).flat();
+
 /** Their visitors and visits, by the address under every key version. */
-export async function findPageVisits(meta: MetaDb, secret: string, address: string, limit: number): Promise<PageVisitsFound> {
+export async function findPageVisits(meta: MetaDb, secret: string, address: Addresses, limit: number): Promise<PageVisitsFound> {
   const repo = visitorsRepo(meta);
-  const visitors = await repo.byAddress(await addressKeyRing(meta, secret).hashesOf(address));
+  const visitors = await repo.byAddress(await hashesOf(meta, secret, address));
   if (visitors.length === 0) return { visitors, count: 0, visits: [] };
   const { count, visits } = await repo.visitsOf(visitors.map((one) => one.id), limit);
   return { visitors, count, visits };
@@ -55,6 +59,6 @@ export function pageVisitSources(found: PageVisitsFound): FoundSource[] {
 }
 
 /** Erases their visitors and visits. Answers how many of each went. */
-export async function erasePageVisits(meta: MetaDb, secret: string, address: string): Promise<{ visitors: number; visits: number }> {
-  return visitorsRepo(meta).eraseByAddress(await addressKeyRing(meta, secret).hashesOf(address));
+export async function erasePageVisits(meta: MetaDb, secret: string, address: Addresses): Promise<{ visitors: number; visits: number }> {
+  return visitorsRepo(meta).eraseByAddress(await hashesOf(meta, secret, address));
 }

@@ -112,6 +112,8 @@ import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipp
 import { countHeldByAddress, forgetHeldByAddress } from './held-values.js';
 import { whatStays, type StaysItem } from './what-stays.js';
 import type { StatusErasure } from '../status/erased.js';
+import { addressesOf, eachAddress, type Addresses } from './values.js';
+import { addressesOfRow, refuseShared, whoseAddress } from './whose.js';
 import type { DeskEraseFound, DeskErasePart, DeskErasure } from '../desk/erase.js';
 
 export interface EraseDeps {
@@ -534,24 +536,32 @@ async function phoneTargetOf(deps: EraseDeps, raw: string): Promise<PhoneTarget>
 }
 
 /** Their consent rows: by the address, and by each of their rows. */
-async function consentIds(consent: ConsentService, address: string, people: readonly PersonRowRef[], byAddress: boolean): Promise<number> {
+async function consentIds(consent: ConsentService, address: Addresses, people: readonly PersonRowRef[], byAddress: boolean): Promise<number> {
   const ids = new Set<string>();
-  if (byAddress) for (const one of await consent.history({ address }, { limit: 500 })) ids.add(one.id);
+  for (const each of byAddress ? eachAddress(address) : []) for (const one of await consent.history({ address: each }, { limit: 500 })) ids.add(one.id);
   for (const row of people) for (const one of await consent.history({ person: { connectionId: row.connectionId, table: row.table, key: row.key } }, { limit: 500 })) ids.add(one.id);
   return ids.size;
 }
 
 /** Their ticks held for a click in a mail: by the address, and by each of their rows, as the erasure deletes them. */
-async function heldTickIds(consent: ConsentService, address: string, people: readonly PersonRowRef[], byAddress: boolean): Promise<number> {
+async function heldTickIds(consent: ConsentService, address: Addresses, people: readonly PersonRowRef[], byAddress: boolean): Promise<number> {
   const ids = new Set<string>();
-  if (byAddress) for (const one of await consent.confirmations.listFor({ address })) ids.add(one.id);
+  for (const each of byAddress ? eachAddress(address) : []) for (const one of await consent.confirmations.listFor({ address: each })) ids.add(one.id);
   for (const row of people) for (const one of await consent.confirmations.listFor({ person: { connectionId: row.connectionId, table: row.table, key: row.key } })) ids.add(one.id);
   return ids.size;
 }
 
+/** Their live memberships that keep their member row, by each address of theirs; `rows` once, for those somebody else pays for. */
+async function liveMemberships(memberships: MembershipErasure, address: Addresses, apps: AppScope, rows: readonly TheirRow[]): Promise<{ connectionId: string; table: string; count: number }[]> {
+  const each = eachAddress(address);
+  return (await Promise.all((each.length === 0 ? [''] : each).map((one, at) => memberships.preview(one, apps, at === 0 ? rows : [])))).flat();
+}
+
 /** What an erasure of this address would do, and what it would leave (nothing is written). */
 export async function previewErasure(deps: EraseDeps, rawAddress: string, scope?: EraseScope): Promise<ErasePreview> {
-  return previewTarget(deps, searchAddress(rawAddress), undefined, scope);
+  const whose = await whoseAddress(deps, searchAddress(rawAddress), scope?.apps);
+  refuseShared(whose);
+  return previewTarget(deps, addressesOf(whose.addresses), undefined, scope);
 }
 
 /** {@link previewErasure} for a person known only by phone. `address` in the answer is the number, masked by the route. */
@@ -561,10 +571,11 @@ export async function previewPhoneErasure(deps: EraseDeps, rawPhone: string, sco
 
 /** {@link previewErasure} for a staff person, their account's rows joined (`staff-person.ts`); `address` is theirs, or empty. */
 export async function previewStaffTarget(deps: EraseDeps, address: string, staff: StaffTarget): Promise<ErasePreview> {
-  return previewTarget(deps, address, undefined, undefined, staff);
+  // An address several people have finds none of them for a staff person: their account's rows do.
+  return previewTarget(deps, addressesOf((await whoseAddress(deps, address)).addresses), undefined, undefined, staff);
 }
 
-async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarget | undefined, scope?: EraseScope, staff?: StaffTarget, rowOnly?: RowTarget): Promise<ErasePreview> {
+async function previewTarget(deps: EraseDeps, address: Addresses, phone: PhoneTarget | undefined, scope?: EraseScope, staff?: StaffTarget, rowOnly?: RowTarget): Promise<ErasePreview> {
   const now = deps.now ?? Date.now;
   const apps = scope?.apps ?? null;
   const whole = apps === null;
@@ -572,7 +583,7 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   const byAddress = whole && address !== '';
   // A live membership keeps its member row: it is not among what goes, and says why it stays.
   const memberships = deps.memberships === undefined || (address === '' && rowOnly === undefined) || staff !== undefined ? null : deps.memberships;
-  const kept = memberships === null ? [] : await memberships.keepRows(address, apps);
+  const kept = memberships === null ? [] : (await Promise.all(eachAddress(address).map((each) => memberships.keepRows(each, apps)))).flat();
   const rows = withoutRows(joinRows(await findPersonRows({ meta: deps.meta, manager: deps.manager, erasedName: await erasedNameOf(deps.meta), now }, address, apps, phone, rowOnly), staff), kept);
   const people = peopleRefs(rows);
   const goes: GoesItem[] = [];
@@ -613,16 +624,18 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   const textRecords = (texts?.inboundEvents ?? 0) + (texts?.deliveries ?? 0) + (texts?.marketing ?? 0) + (texts?.conversations ?? 0);
   if (textRecords > 0) goes.push({ kind: 'text-records', count: textRecords });
   // Mail they sent in, found by the address alone.
-  const received = byAddress && deps.mailIn !== undefined ? await deps.mailIn.count(address) : 0;
+  let received = 0;
+  if (byAddress && deps.mailIn !== undefined) for (const each of eachAddress(address)) received += await deps.mailIn.count(each);
   if (received > 0) goes.push({ kind: 'received-mail', count: received });
   // "Pages they saw": by the address, and what they looked at signed in, by their rows.
   const visits = (byAddress ? (await findPageVisits(deps.meta, deps.secret, address, 0)).count : 0) + (await findCustomerActivity(deps.meta, theirRows(rows))).length;
   if (visits > 0) goes.push({ kind: 'page-visits', count: visits });
   // Their invitations to customer surfaces, by the address alone.
-  const invites = byAddress ? (await surfaceMembersRepo(deps.meta).findByAddress(hashAddress(addressKey(deps.secret), address))).length : 0;
+  let invites = 0;
+  if (byAddress) for (const each of eachAddress(address)) invites += (await surfaceMembersRepo(deps.meta).findByAddress(hashAddress(addressKey(deps.secret), each))).length;
   if (invites > 0) goes.push({ kind: 'surface-invites', count: invites });
   // Every row of theirs, a kept one too: an order the law keeps stays, and neither its private link nor its label is that record.
-  const everyRow = [...theirRows(rows), ...(address === '' ? [] : rowsInSources(await findPerson(deps, address, apps, { rowsOnly: true })))];
+  const everyRow = [...theirRows(rows), ...(address === '' ? [] : rowsInSources(await findPerson(deps, eachAddress(address), apps, { rowsOnly: true })))];
   // The private links of status pages that show their rows.
   const links = deps.statusLinks === undefined ? 0 : await deps.statusLinks.count(everyRow);
   if (links > 0) goes.push({ kind: 'status-links', count: links });
@@ -636,40 +649,59 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   const stays: StaysItem[] =
     address === '' && rowOnly === undefined
       ? (rows.keptByPhone ?? []).map((one) => ({ kind: 'app-rows', reason: one.reason, count: one.count, keptDays: null, forever: true, connectionId: one.connectionId, table: one.table, app: one.app, label: one.label }))
-      : await whatStays(deps.meta, await findPerson(deps, address, apps, rowOnly === undefined ? {} : { row: rowOnly }));
+      : await whatStays(deps.meta, await (rowOnly === undefined ? findPerson(deps, eachAddress(address), apps) : findPerson(deps, '', apps, { row: rowOnly })));
   if (staff !== undefined) stays.push(...staff.kept);
   // What they still hold with a balance keeps them until the balance ends (`held-values.ts`).
-  for (const one of memberships === null ? [] : await memberships.preview(address, apps, rowOnly === undefined ? [] : theirRows(rows))) stays.push({ kind: 'memberships', reason: 'live-membership', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table });
-  for (const one of address === '' ? [] : await countHeldByAddress({ meta: deps.meta, manager: deps.manager, now }, address, apps)) {
+  for (const one of memberships === null ? [] : await liveMemberships(memberships, address, apps, rowOnly === undefined ? [] : theirRows(rows))) stays.push({ kind: 'memberships', reason: 'live-membership', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table });
+  for (const one of (await Promise.all(eachAddress(address).map((each) => countHeldByAddress({ meta: deps.meta, manager: deps.manager, now }, each, apps)))).flat()) {
     if (one.emptied > 0) goes.push({ kind: 'copy', count: one.emptied, connectionId: one.connectionId, table: one.table, app: one.addOn, label: one.label });
     if (one.kept > 0) stays.push({ kind: 'held-values', reason: 'live-balance', count: one.kept, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table, label: one.label });
   }
   // A support desk's tickets of theirs, and their address wherever the desk keeps it: a staff person's are not these.
   const desk = deps.desk === undefined || staff !== undefined ? null : await deps.desk.preview({ address, byAddress: address !== '', apps, rows: foundRows(rows) });
   for (const one of desk?.goes ?? []) goes.push({ kind: 'desk', count: one.count, connectionId: one.connectionId, table: one.table, label: one.label });
-  const found = goes.length > 0 || stays.some((item) => item.count !== null && item.count > 0) || (texts?.stopEntry ?? 0) > 0 || (byAddress && (await deps.consent.stop.entryFor(address)) !== null);
+  const found = goes.length > 0 || stays.some((item) => item.count !== null && item.count > 0) || (texts?.stopEntry ?? 0) > 0 || (byAddress && (await Promise.all(eachAddress(address).map((each) => deps.consent.stop.entryFor(each)))).some((entry) => entry !== null));
   // A number of theirs another person's row still holds: its conversations and records stay with that person.
-  return { address, found, goes, stays, left: rows.left, sharedNumbers: (texts?.shared ?? []).map(maskPhone), ...(deps.desk === undefined ? {} : { desk: desk?.desk ?? null }) };
+  return { address: eachAddress(address)[0] ?? '', found, goes, stays, left: rows.left, sharedNumbers: (texts?.shared ?? []).map(maskPhone), ...(deps.desk === undefined ? {} : { desk: desk?.desk ?? null }) };
 }
 
-/** {@link previewErasure} for somebody found by their one row, with no address of their own. */
+/** {@link previewErasure} for somebody named by their one row: by the addresses that are theirs alone, else by the row. */
 export async function previewRowErasure(deps: EraseDeps, one: RowTarget, scope?: EraseScope): Promise<ErasePreview> {
-  return previewTarget(deps, '', undefined, scope, undefined, one);
+  const own = addressesOf(await addressesOfRow(deps, one, scope?.apps));
+  return own === '' ? previewTarget(deps, '', undefined, scope, undefined, one) : previewTarget(deps, own, undefined, scope);
 }
 
-/** Erases somebody found by their one row, with no address of their own. */
+/** Erases somebody named by their one row, as {@link previewRowErasure} finds them. */
 export async function eraseRowPerson(deps: EraseDeps, one: RowTarget, scope?: EraseScope): Promise<EraseResult> {
-  return eraseTarget(deps, '', undefined, scope, undefined, one);
+  const own = addressesOf(await addressesOfRow(deps, one, scope?.apps));
+  return own === '' ? eraseTarget(deps, '', undefined, scope, undefined, one) : eraseTarget(deps, own, undefined, scope, undefined, undefined, [one]);
 }
 
 /** Erases the person with this address (see the header). */
 export async function erasePerson(deps: EraseDeps, rawAddress: string, scope?: EraseScope): Promise<EraseResult> {
-  return eraseTarget(deps, searchAddress(rawAddress), undefined, scope);
+  const address = searchAddress(rawAddress);
+  // The keeping sweep names the rows it erases, whoever else has the address.
+  if (scope?.only !== undefined) return eraseTarget(deps, address, undefined, scope);
+  const whose = await whoseAddress(deps, address, scope?.apps);
+  refuseShared(whose);
+  return eraseTarget(deps, addressesOf(whose.addresses), undefined, scope, undefined, undefined, whose.rows);
+}
+
+/**
+ * Erases the person who objected through the link in a mail to this address:
+ * all of theirs. Where several people have the address, what the mail was
+ * about alone, the person a source found (`person`: their row, while it is
+ * theirs): the others said nothing.
+ */
+export async function eraseObjector(deps: EraseDeps, rawAddress: string, person: readonly TheirRow[]): Promise<EraseResult> {
+  const address = searchAddress(rawAddress);
+  if ((await whoseAddress(deps, address)).sharing.length === 0) return erasePerson(deps, address);
+  return eraseTarget(deps, address, undefined, { apps: null, by: '', only: { rows: person, found: await findFoundPeopleRows(deps, address, person) } });
 }
 
 /** Erases a staff person: their address's rows (when they have a real one) and their account's (`staff-person.ts`). */
 export async function eraseStaffTarget(deps: EraseDeps, address: string, staff: StaffTarget): Promise<EraseResult> {
-  return eraseTarget(deps, address, undefined, undefined, staff);
+  return eraseTarget(deps, addressesOf((await whoseAddress(deps, address)).addresses), undefined, undefined, staff);
 }
 
 /** Erases the person known by this phone number (see the header). */
@@ -677,8 +709,10 @@ export async function erasePhonePerson(deps: EraseDeps, rawPhone: string, scope?
   return eraseTarget(deps, '', await phoneTargetOf(deps, rawPhone), scope);
 }
 
-async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget | undefined, scope?: EraseScope, staff?: StaffTarget, rowOnly?: RowTarget): Promise<EraseResult> {
+async function eraseTarget(deps: EraseDeps, address: Addresses, phone: PhoneTarget | undefined, scope?: EraseScope, staff?: StaffTarget, rowOnly?: RowTarget, named: readonly RowTarget[] = []): Promise<EraseResult> {
   const { meta, consent } = deps;
+  const addresses = eachAddress(address);
+  const first = addresses[0] ?? '';
   const now = deps.now ?? Date.now;
   const apps = scope?.apps ?? null;
   const only = scope?.only;
@@ -687,14 +721,15 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   const whole = workspace && address !== '';
   const started = now();
   // The keys first: while they cannot be read, nothing is touched (the caller answers 503).
-  const subject = staff?.subject ?? (rowOnly !== undefined ? rowSubject(rowOnly) : phone === undefined ? address : textSubject(phone.e164));
+  const subject = staff?.subject ?? (rowOnly !== undefined ? rowSubject(rowOnly) : phone === undefined ? first : textSubject(phone.e164));
   const hash = await personHash(meta, deps.secret, subject);
-  // A staff person's downloads are kept under their account, and under their address when asked for by it.
-  const hashes = [...(await personHashes(meta, deps.secret, subject)), ...(staff === undefined || address === '' ? [] : await personHashes(meta, deps.secret, address))];
+  // Their downloads, by whatever they were asked for with: a staff person's account, each address, a row they were chosen by.
+  const subjects = new Set([subject, ...addresses, ...named.map(rowSubject)]);
+  const hashes = (await Promise.all([...subjects].map((one) => personHashes(meta, deps.secret, one)))).flat();
   const erasedName = await erasedNameOf(meta);
   // A live membership's member row is kept whole until the membership ends.
   const memberships = deps.memberships === undefined || (address === '' && rowOnly === undefined) || staff !== undefined || only !== undefined ? null : deps.memberships;
-  const kept = memberships === null ? [] : await memberships.keepRows(address, apps);
+  const kept = memberships === null ? [] : (await Promise.all(eachAddress(address).map((each) => memberships.keepRows(each, apps)))).flat();
   const all = withoutRows(joinRows(await findPersonRows({ meta, manager: deps.manager, erasedName, now }, address, apps, phone, rowOnly), staff), kept);
   const narrowed = only === undefined ? all : onlyTheseRows(all, only.rows);
   // Before anything is touched: a person on hold is not erased.
@@ -702,7 +737,12 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   if (theirRows(narrowed).some((row) => isRowHeld(held, row.connectionId, row.table, row.key))) throw recordKept();
   // Their memberships first, while their rows still hold their address: a live one is cancelled at its period's end.
   // Their mail was found above, before this: the "your membership ends" mail the cancel queues goes out.
-  const forgotten = memberships === null ? null : await again(() => memberships.forget(address, apps, theirRows(narrowed)));
+  const forgotten = memberships === null ? null : { kept: 0, emptied: 0 };
+  for (const [at, each] of (memberships === null || forgotten === null ? [] : addresses.length === 0 ? [''] : addresses).entries()) {
+    const done = await again(() => memberships!.forget(each, apps, at === 0 ? theirRows(narrowed) : []));
+    forgotten!.kept += done.kept;
+    forgotten!.emptied += done.emptied;
+  }
   const forms = whole ? await findFormRows(deps, address) : [];
   // Found before their rows are emptied: a chat that became one of them is found by the row's key, which stays.
   const chats = workspace ? await findChatRows(deps, address, theirRows(narrowed)) : [];
@@ -712,7 +752,7 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   const rows = await withSoleTraders(deps, narrowed, foundPeople, erasedName);
   const people = peopleRefs(rows);
   // Found while their rows still hold their address. A narrowed erasure takes only the rows it was given.
-  const everyRow = [...theirRows(rows), ...(only === undefined && address !== '' ? rowsInSources(await findPerson(deps, address, apps, { rowsOnly: true })) : [])];
+  const everyRow = [...theirRows(rows), ...(only === undefined && address !== '' ? rowsInSources(await findPerson(deps, eachAddress(address), apps, { rowsOnly: true })) : [])];
   const counts: Record<string, number> = {};
   if (forgotten !== null && forgotten.kept > 0) counts['membership-kept'] = forgotten.kept;
   if (forgotten !== null && forgotten.emptied > 0) counts['membership-emptied'] = forgotten.emptied;
@@ -724,8 +764,8 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   // 1. Still stopped, by the hash alone. The do-not-email list is the workspace's: an erasure for some apps leaves it.
   //    The keeping sweep's stops the found person: a source that finds them again is refused.
   if (whole || (only !== undefined && address !== '')) {
-    await again(() => consent.eraseDisplay(address, { addIfMissing: true, at: started }));
-    counts['stop-list'] = 1;
+    for (const each of addresses) await again(() => consent.eraseDisplay(each, { addIfMissing: true, at: started }));
+    counts['stop-list'] = addresses.length;
   }
 
   // The number's stop entry too, first for the same reason. The keeping sweep's found person was never texted.
@@ -769,15 +809,18 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   }
 
   // 3. Their consent rows, and first their ticks held for a click in a mail (counted on their own).
-  let ticks = whole ? await again(() => consent.confirmations.deleteFor({ address })) : 0;
+  let ticks = 0;
+  for (const each of whole ? addresses : []) ticks += await again(() => consent.confirmations.deleteFor({ address: each }));
   for (const row of people) ticks += await again(() => consent.confirmations.deleteFor({ person: { connectionId: row.connectionId, table: row.table, key: row.key } }));
   if (ticks > 0) counts['consent-confirmations'] = ticks;
-  let deleted = whole ? await again(() => consent.deleteForPerson({ address })) : 0;
+  let deleted = 0;
+  for (const each of whole ? addresses : []) deleted += await again(() => consent.deleteForPerson({ address: each }));
   for (const row of people) deleted += await again(() => consent.deleteForPerson({ person: { connectionId: row.connectionId, table: row.table, key: row.key } }));
   counts['consent'] = deleted;
   // Invitations to a customer surface's group: the address goes off every list it was on.
   if (whole) {
-    const invites = await again(() => surfaceMembersRepo(meta).eraseAddress(hashAddress(addressKey(deps.secret), address)));
+    let invites = 0;
+    for (const each of addresses) invites += await again(() => surfaceMembersRepo(meta).eraseAddress(hashAddress(addressKey(deps.secret), each)));
     if (invites > 0) counts['surface-invites'] = invites;
   }
 
@@ -785,13 +828,14 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   counts['campaign-mail'] = await blankCampaignSends(meta, await campaignSendIds(meta, address, people, whole), now());
   // Mail they sent in, with its stored body and any file of it.
   if (whole && deps.mailIn !== undefined) {
-    const received = await again(() => deps.mailIn!.erase(address));
+    let received = 0;
+    for (const each of addresses) received += await again(() => deps.mailIn!.erase(each));
     if (received > 0) counts['received-mail'] = received;
   }
-  if (whole) {
-    const mail = await sweepMailAddress(meta, address, now());
-    counts['campaign-failures'] = mail.runs;
-    counts['mail-errors'] = mail.sends + mail.jobs;
+  for (const each of whole ? addresses : []) {
+    const mail = await sweepMailAddress(meta, each, now());
+    counts['campaign-failures'] = (counts['campaign-failures'] ?? 0) + mail.runs;
+    counts['mail-errors'] = (counts['mail-errors'] ?? 0) + mail.sends + mail.jobs;
   }
   if (quoted !== null && deps.texts !== undefined) {
     const { numbers, country } = quoted;
@@ -832,7 +876,13 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   const removed = await scrubRemovedRows(meta, targets, copyLinks(rows));
   let audit = await scrubAuditImages(meta, [...targets, ...removed.copies]);
   // With no address there is nothing to look for, and the search would read the whole log.
-  const swept = address === '' ? { audit: 0, removedRows: 0, rows: [] } : await sweepAddress(meta, address);
+  const swept: Awaited<ReturnType<typeof sweepAddress>> = { audit: 0, removedRows: 0, rows: [] };
+  for (const each of addresses) {
+    const one = await sweepAddress(meta, each);
+    swept.audit += one.audit;
+    swept.removedRows += one.removedRows;
+    swept.rows.push(...one.rows);
+  }
   counts['removed-rows'] = removed.changed + swept.removedRows;
   // An order already deleted is in no search, and its label is still in the bin until its 90 days are up.
   const removedLabels = await eraseLabelsOfRows(
@@ -874,10 +924,10 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     }
   }
   // What they hold on an add-on's table: emptied where its value has ended, kept and marked where it has not.
-  if (only === undefined && address !== '') {
-    const held = await forgetHeldByAddress({ meta, manager: deps.manager, now }, address, apps);
-    if (held.emptied > 0) counts['held-emptied'] = held.emptied;
-    if (held.kept > 0) counts['held-kept'] = held.kept;
+  for (const each of only === undefined ? addresses : []) {
+    const held = await forgetHeldByAddress({ meta, manager: deps.manager, now }, each, apps);
+    if (held.emptied > 0) counts['held-emptied'] = (counts['held-emptied'] ?? 0) + held.emptied;
+    if (held.kept > 0) counts['held-kept'] = (counts['held-kept'] ?? 0) + held.kept;
   }
   Object.assign(counts, await eraseFormRows(forms, erasedName, deps.answerFiles));
   // The people a source found: gone, but for the days they were told on.
@@ -889,14 +939,15 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     if (gone.visits > 0 || gone.visitors > 0) Object.assign(counts, { 'page-visits': gone.visits, visitors: gone.visitors });
   }
   // Written without an announcement, so the sync is told: what their rows put in staff calendars is written again, nameless.
-  if (deps.calendars !== undefined) {
+  for (const [at, each] of (deps.calendars === undefined ? [] : whole ? addresses : ['']).entries()) {
+    // Their rows with the first address: told once.
     const gone = {
-      address: whole ? address : '',
-      rows: rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key })))),
+      address: each,
+      rows: at > 0 ? [] : rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key })))),
     };
     const told = await again(() => deps.calendars!.onErased(gone)).catch(() => ({ events: 0, accounts: 0 }));
-    if (told.events > 0) counts['calendar-events'] = told.events;
-    if (told.accounts > 0) counts['calendar-accounts'] = told.accounts;
+    if (told.events > 0) counts['calendar-events'] = (counts['calendar-events'] ?? 0) + told.events;
+    if (told.accounts > 0) counts['calendar-accounts'] = (counts['calendar-accounts'] ?? 0) + told.accounts;
   }
   // Their tickets' links, mailed to the address that is gone: none opens anything again.
   if (deps.deskLinks !== undefined) {

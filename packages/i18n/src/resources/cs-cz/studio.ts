@@ -5976,6 +5976,7 @@ export default {
       "sharedBody": "{numbers}: sdílená nebo předaná linka. Smažou se jen jejich vlastní SMS záznamy. SMS a konverzace čísla s druhou osobou zůstanou.",
       "confirmPhone": "Pro potvrzení zadejte číslo",
       "confirmName": "Pro potvrzení napište jméno dítěte",
+      "confirmPersonName": "Pro potvrzení napište jméno",
       "phoneMismatch": "To není stejné číslo. Zadejte ho znovu."
     },
     "title": "Soukromí a veřejné stránky",
@@ -6424,6 +6425,10 @@ export default {
       "download": "Stáhnout",
       "downloadLabel": "Stáhnout vše o osobě {name}",
       "eraseLabel": "Smazat… vše o osobě {name}"
+    },
+    "sharing": {
+      "heading": "Tuto adresu má více lidí",
+      "sub": "Čí údaje potřebujete? Každý člověk se stahuje a maže zvlášť. Co je uloženo jen pod adresou, například souhlasy, není v žádném stažení a zůstane, dokud adresu nebude mít jediný člověk."
     }
   },
   "marketingMail": {

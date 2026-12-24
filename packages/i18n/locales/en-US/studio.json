@@ -5966,6 +5966,7 @@
       "sharedBody": "{numbers}: a shared or passed-on line. Only their own text records go. The texts and conversations of the number with the other person stay.",
       "confirmPhone": "Type the number to confirm",
       "confirmName": "Type the child’s name to confirm",
+      "confirmPersonName": "Type the name to confirm",
       "phoneMismatch": "That isn’t the same number. Type it again."
     },
     "title": "Privacy & public pages",
@@ -6414,6 +6415,10 @@
       "download": "Download",
       "downloadLabel": "Download everything about {name}",
       "eraseLabel": "Erase… everything about {name}"
+    },
+    "sharing": {
+      "heading": "Several people have this address",
+      "sub": "Whose data do you need? Each person is downloaded and erased separately. What is kept under the address alone, such as consent, is in nobody’s download and stays until one person has the address."
     }
   },
   "marketingMail": {

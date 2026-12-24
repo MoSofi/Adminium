@@ -1087,6 +1087,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.tells',
   // An action that says which input proves who somebody is (PEOPLE_DATA_FLOOR).
   'ledger.proof',
+  // A person's sign-in address kept apart from the one their letters go to (PEOPLE_DATA_FLOOR).
+  'people.signIn',
   'posting.hears',
   // The enrol door's way in by a membership whose plan opens the course (LEARNING_042_FLOOR).
   'publicAccess.enrol.membership',
@@ -1664,6 +1666,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'ledger.sample': LEARNING_042_FLOOR,
   'ledger.tells': ANSWERS_FLOOR,
   'ledger.proof': PEOPLE_DATA_FLOOR,
+  'people.signIn': PEOPLE_DATA_FLOOR,
   'posting.hears': ANSWERS_FLOOR,
   'publicAccess.enrol.membership': LEARNING_042_FLOOR,
   'outbox.settingInPart': LEARNING_043_FLOOR,
@@ -1891,6 +1894,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       });
       if (isDoc(entry) && entry['lead'] !== undefined) out.push({ word: 'people.lead', path: `people.${String(e)}.lead` });
       if (isDoc(entry) && entry['phone'] !== undefined) out.push({ word: 'people.phone', path: `people.${String(e)}.phone` });
+      if (isDoc(entry) && entry['signIn'] !== undefined) out.push({ word: 'people.signIn', path: `people.${String(e)}.signIn` });
     });
     if (document['shipping'] !== undefined) out.push({ word: 'shipping', path: 'shipping' });
     if (isDoc(document['shipping'])) {

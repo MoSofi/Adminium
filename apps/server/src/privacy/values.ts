@@ -11,12 +11,25 @@ const BEFORE = /[a-z0-9._%+-]/;
 const AFTER = /[a-z0-9_-]/;
 
 /**
+ * An address a person is searched by; or, for somebody with two of their own
+ * (one their letters go to, one they sign in with), both. Empty: none.
+ */
+export type Addresses = string | readonly string[];
+
+/** Each address of {@link Addresses}. */
+export const eachAddress = (address: Addresses): readonly string[] => (typeof address === 'string' ? (address === '' ? [] : [address]) : address);
+
+/** One address as itself, several as a list, none as the empty text. */
+export const addressesOf = (all: readonly string[]): Addresses => (all.length > 1 ? all : (all[0] ?? ''));
+
+/**
  * Whether `text` holds `address` (already normalised) as a whole address:
  * `Marta <marta@cobalt.example>` and `…wrote to marta@cobalt.example.` do;
  * `xmarta@cobalt.example` and `marta@cobalt.example.org` do not. Case is
  * ignored, as everywhere an address is compared.
  */
-export function holdsAddress(text: string, address: string): boolean {
+export function holdsAddress(text: string, address: Addresses): boolean {
+  if (typeof address !== 'string') return address.some((one) => holdsAddress(text, one));
   if (address === '') return false;
   const haystack = text.toLowerCase();
   let at = haystack.indexOf(address);
@@ -32,13 +45,13 @@ export function holdsAddress(text: string, address: string): boolean {
   return false;
 }
 
-/** Whether a stored value is the address itself, as `normaliseAddress` spells both. */
-export function isAddress(value: unknown, address: string): boolean {
-  return typeof value === 'string' && normaliseAddress(value) === address;
+/** Whether a stored value is the address itself (or one of theirs), as `normaliseAddress` spells both. */
+export function isAddress(value: unknown, address: Addresses): boolean {
+  return typeof value === 'string' && (typeof address === 'string' ? normaliseAddress(value) === address : address.includes(normaliseAddress(value)));
 }
 
 /** Whether a JSON value holds the address in any of its strings (keys included). */
-export function jsonHoldsAddress(value: unknown, address: string): boolean {
+export function jsonHoldsAddress(value: unknown, address: Addresses): boolean {
   if (typeof value === 'string') return holdsAddress(value, address);
   if (Array.isArray(value)) return value.some((item) => jsonHoldsAddress(item, address));
   if (value !== null && typeof value === 'object') return Object.entries(value).some(([key, item]) => holdsAddress(key, address) || jsonHoldsAddress(item, address));

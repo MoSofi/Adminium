@@ -21,6 +21,7 @@ import type { ConnectionManager, SourceDatabase } from '../connections/manager.j
 import { pkLabel } from '../crud/records.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { ConflictError } from '../errors.js';
+import { addressColumnsOf } from '../people/declared.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { personHashes } from '../privacy/export.js';
 import { parseRecordId, fetchByPk } from '../crud/records.js';
@@ -57,11 +58,14 @@ export async function heldExportHashes(deps: Omit<HoldDeps, 'crypto'> & { secret
     const table = view.linkTable(hold.personTable);
     if (table === null) continue;
     const declared = (await peopleTablesOf(deps.meta).all(hold.connectionId, view.model)).find((one) => one.table === table.id);
-    if (declared?.email === null || declared?.email === undefined) continue;
+    const columns = declared === undefined ? [] : addressColumnsOf(declared);
+    if (columns.length === 0) continue;
     const { db } = await deps.manager.data(hold.connectionId);
     const row = await fetchByPk(db as unknown as Kysely<SourceDatabase>, table, parseRecordId(table, hold.personKey));
-    const address = row?.[declared.email];
-    if (typeof address === 'string' && address.length > 0) await add(address);
+    for (const column of columns) {
+      const address = row?.[column];
+      if (typeof address === 'string' && address.length > 0) await add(address);
+    }
   }
   return hashes;
 }

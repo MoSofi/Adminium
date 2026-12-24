@@ -101,6 +101,8 @@ export interface DeclaredPeopleTable {
   table: string;
   kind: 'people' | 'companies';
   email: string | null;
+  /** The column holding the address they sign in with (`people.signIn`), when the app keeps it apart from the one their letters go to: such a table's `email` may be shared by several people. */
+  signIn?: string;
   /** The column holding the person's mobile (`people.phone`), when the app names one the table still has. */
   phone?: string;
   name: string | null;
@@ -121,6 +123,9 @@ export interface DeclaredPeopleTable {
   /** A companies table: the columns a company's details go in, each a real column of it. Absent when it names none. */
   lead?: DeclaredLead;
 }
+
+/** The columns of a people table that hold an address of the person: where their letters go, and what they sign in with. */
+export const addressColumnsOf = (entry: Pick<DeclaredPeopleTable, 'email' | 'signIn'>): string[] => [...new Set([entry.email, entry.signIn ?? null])].filter((column): column is string => column !== null);
 
 /** A companies table's `lead` word, resolved: only the keys whose column the table has. */
 export type DeclaredLead = PeopleLead;
@@ -395,6 +400,7 @@ export function resolveDeclaredPeople(source: PeopleSource): DeclaredPeopleTable
         canEmail: email !== null && !switchedOff,
         ...(Object.keys(lead).length === 0 ? {} : { lead }),
         ...(column(entry.phone) === null ? {} : { phone: column(entry.phone)! }),
+        ...(column(entry.signIn) === null ? {} : { signIn: column(entry.signIn)! }),
       };
 
       // One declaration a real table: the app that made it says it, else the first app by key.

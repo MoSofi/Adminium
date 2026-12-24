@@ -271,6 +271,7 @@ import { installedCustomerKey } from '../../public-api/customer-key.js';
 import { provedAddressOf } from '../../public-api/proved-address.js';
 import { countsOf, personZip } from '../../privacy/export.js';
 import { findPerson, type PrivacyFindDeps } from '../../privacy/sources.js';
+import { keepsTwoAddresses } from '../../privacy/whose.js';
 import { createSwitches, type Switches } from '../../public-api/switches.js';
 import { dsnCryptoFromSecret } from '../../connections/crypto.js';
 import { checkProof, issueChallenge, proofKey, type ProofPurpose } from '../../public-api/proof.js';
@@ -9023,7 +9024,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (row === null || installId === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         const address = provedAddressOf(ok.key.scope, session, row, addressSecret);
         if (address === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
-        const kept = await findPerson({ meta, manager: deps.manager, consent: deps.download.consent, secret: deps.download.secret }, address, new Set([installId]));
+        const reach = { meta, manager: deps.manager, consent: deps.download.consent, secret: deps.download.secret };
+        const install = new Set([installId]);
+        // Where a person has two addresses, one of them maybe a family's: only what is this one person's, by their own row.
+        const kept = (await keepsTwoAddresses(reach, ok.key.connectionId, found.table.id, install))
+          ? await findPerson(reach, '', install, { row: { connectionId: ok.key.connectionId, table: found.table.id, key: rowKeyOf(found.table, row) } })
+          : await findPerson(reach, address, install);
         // Logged before the file is answered, as the privacy download logs it: the person themselves, by this key.
         if (kept.loggedRows.length > 0) {
           const opens: ReadLogOpen[] = kept.loggedRows.map((one) => ({ ...one, actorId: ok.key.keyId, actorLabel: 'The person, downloading their own data', door: 'privacy' as const }));

@@ -36,7 +36,8 @@ import { fileIdsIn } from '../files/column-values.js';
 import type { FileStore } from '../files/store.js';
 import { removeCleanedPicture } from '../public-api/picture-store.js';
 import { holdsAny } from './meta-sources.js';
-import { holdsAddress } from './values.js';
+import { addressIs } from './reading.js';
+import { holdsAddress, type Addresses } from './values.js';
 import { again } from './again.js';
 
 /** How many entries are read at a time, and how many keys go in one `in (…)`. */
@@ -267,11 +268,11 @@ export interface PersonRowRef {
 }
 
 /** Their campaign sends: to the address, or to one of their rows (whatever address it went to). */
-export async function campaignSendIds(meta: MetaDb, address: string, people: readonly PersonRowRef[], byAddress = true): Promise<string[]> {
+export async function campaignSendIds(meta: MetaDb, address: Addresses, people: readonly PersonRowRef[], byAddress = true): Promise<string[]> {
   const { db } = meta;
   const ids = new Set<string>();
   // By the address alone only for the whole workspace: a send to it that names no row of theirs is no app's.
-  if (byAddress) for (const row of await db.selectFrom('adminium_email_sends').select(['id']).where(sql<boolean>`lower(trim(${sql.ref('address')})) = ${address}`).execute()) ids.add(row.id);
+  if (byAddress && address !== '') for (const row of await db.selectFrom('adminium_email_sends').select(['id']).where(addressIs('address', address)).execute()) ids.add(row.id);
   const tables = [...new Set(people.flatMap((row) => [row.table, row.tableName]))];
   for (const connectionId of new Set(people.map((row) => row.connectionId))) {
     const keys = [...new Set(people.filter((row) => row.connectionId === connectionId).map((row) => row.key))];

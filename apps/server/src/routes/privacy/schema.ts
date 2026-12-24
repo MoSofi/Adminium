@@ -95,6 +95,8 @@ export const privacyFindReply = z.object({
     sources: z.array(sourceView),
     /** The children with no address of their own whom this person follows, or followed: each is downloaded and erased by itself. */
     children: z.array(z.object({ connectionId: z.string(), table: z.string(), key: z.string(), app: z.string(), name: z.string().nullable(), link: z.enum(['active', 'waiting', 'ended']) })),
+    /** The people this address may mean, when several have it: nothing else is found by it, and each is asked for by itself. */
+    sharing: z.array(z.object({ connectionId: z.string(), table: z.string(), key: z.string(), app: z.string(), name: z.string().nullable() })),
   }),
 });
 
@@ -115,7 +117,7 @@ export const whatStaysReply = z.object({ data: z.object({ items: z.array(staysIt
 
 /** The erasure, confirmed by the address typed again (any case, spaces around it or not). */
 export const eraseBody = z.object({ address: addressField, confirm: addressField });
-/** A child with no address, named by the guardian's and by what the search answered of them. */
+/** A child with no address, named by the guardian's and by what the search answered of them; or one of the people who share the address. */
 export const childBody = z.object({ address: addressField, child: z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(200) }).strict() }).strict();
 /** Confirmed by the child's name typed again (their key, for one with no name). */
 export const childEraseBody = childBody.extend({ confirm: z.string().trim().min(1).max(320) }).strict();

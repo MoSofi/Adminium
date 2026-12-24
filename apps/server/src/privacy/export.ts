@@ -52,7 +52,8 @@ import { findPersonRows, textTargets, type PersonRows } from './erase-rows.js';
 import { findPersonRowsByUser, STAFF_SUBJECT } from './staff-rows.js';
 import { privacyScopeOf, refuseStaffAddress, type AppScope } from './scope.js';
 import { erasedNameOf, findPerson, ROW_SUBJECT, rowSubject, searchAddress, type FoundSource, type PersonFound, type PrivacyFindDeps } from './sources.js';
-import { plainValue } from './values.js';
+import { addressesOf, plainValue } from './values.js';
+import { addressesOfRow, whoseAddress } from './whose.js';
 
 export const PRIVACY_EXPORT_KIND = 'privacy.export';
 /** The most notes one download may hold back. */
@@ -226,9 +227,9 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
 
   // Whether, and how far, the person who asked may still use the privacy action.
   const scope = row.requestedBy === payload.userId ? await privacyScopeOf(meta, payload.userId) : null;
-  const refuse = async (): Promise<'failed'> => {
-    await repo.markFailed(row.id, 'not-allowed', now());
-    await audit('privacy.export.failed', { reason: 'not-allowed' });
+  const refuse = async (reason = 'not-allowed'): Promise<'failed'> => {
+    await repo.markFailed(row.id, reason, now());
+    await audit('privacy.export.failed', { reason });
     return 'failed';
   };
   if (scope === null) return refuse();
@@ -240,13 +241,18 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
     // A staff person is the privacy manager's alone to download.
     if (staffId !== null && !scope.manage) return await refuse();
     // A staff account's address, for one who holds `privacy.people` alone: nothing is written.
-    if (phone === null && staffId === null && payload.row === undefined && !(await refuseStaffAddress(meta, scope, subject).then(() => true, () => false))) return await refuse();
-    // Somebody with no address, by their one row: the request named them through their guardian (`children.ts`).
+    // Somebody named by their one row, through their guardian's address or one they share (`children.ts`).
     const row1 = staffId === null && phone === null && payload.row !== undefined ? payload.row : null;
     if (row1 === null ? subject.startsWith(ROW_SUBJECT) : subject.toLowerCase() !== rowSubject(row1).toLowerCase()) return await refuse();
-    /** Whose requests, memberships and texts are asked for by address: nobody's, for one found another way. */
-    const wanted = row1 === null && staffId === null && phone === null ? searchAddress(subject) : '';
-    const theirs = async () => findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, wanted, scope.apps, undefined, row1 ?? undefined);
+    // The addresses that are theirs alone: nobody's, for one found another way, or for one several people have.
+    const own = staffId !== null || phone !== null ? [] : row1 !== null ? await addressesOfRow(deps, row1, scope.apps) : (await whoseAddress(deps, searchAddress(subject), scope.apps)).addresses;
+    // Shared since it was asked for: nothing is written, for it would be several people's.
+    if (staffId === null && phone === null && row1 === null && own.length === 0) return await refuse('address-shared');
+    // A staff account's address, for one who holds `privacy.people` alone: nothing is written.
+    for (const each of own) if (!(await refuseStaffAddress(meta, scope, each).then(() => true, () => false))) return await refuse();
+    /** Whose requests, memberships and texts are asked for by address. */
+    const wanted = addressesOf(own);
+    const theirs = async () => findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, wanted, scope.apps, undefined, wanted === '' ? (row1 ?? undefined) : undefined);
     const country = deps.texts === undefined ? null : await deps.texts.country();
     const extra: ExtraFile[] = [];
     let found: PersonFound;
@@ -259,7 +265,7 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
     } else if (row1 !== null) {
       found = await findPerson(deps, '', scope.apps, { row: row1 });
     } else if (phone === null) {
-      found = await findPerson(deps, subject, scope.apps);
+      found = await findPerson(deps, own, scope.apps);
     } else {
       // By the number: the rows that hold it, as the erasure by phone finds them.
       rows = await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, '', scope.apps, { e164: phone, country });
@@ -276,7 +282,8 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
     }
     if (deps.memberships !== undefined && staffId === null && phone === null) {
       rows ??= await theirs();
-      const memberships = await deps.memberships.exportOf(wanted, scope.apps, foundRowsOf(rows));
+      const memberships: Record<string, unknown>[] = [];
+      for (const [at, each] of (own.length === 0 ? [''] : own).entries()) memberships.push(...(await deps.memberships.exportOf(each, scope.apps, at === 0 ? foundRowsOf(rows) : [])));
       if (memberships.length > 0) extra.push({ id: 'memberships', rows: memberships });
     }
     if (deps.special !== undefined) {

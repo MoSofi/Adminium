@@ -55,7 +55,7 @@ import { bindWriteValue } from '../crud/write-values.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { parsePhone } from '../phone/index.js';
-import type { DeclaredPeopleTable } from '../people/declared.js';
+import { addressColumnsOf, type DeclaredPeopleTable } from '../people/declared.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { forgetOf, forgetsOn, type TableForgets } from '../public-api/forgets-on.js';
 import { findRowsByPhone } from '../sms/consent/find-rows.js';
@@ -66,6 +66,7 @@ import { alreadyBlank, blankValue, columnFacts, erasedColumns, type ErasedRole }
 import { addressIs, keptTablesOf, NO_SECRETS, PRESENT, rowsByKey, tableOf, type AppOnDatabase, type RowTarget } from './sources.js';
 import { inScope, type AppScope } from './scope.js';
 import { again } from './again.js';
+import type { Addresses } from './values.js';
 
 /** What the erasure does to one row. */
 export interface ErasedRow {
@@ -130,7 +131,7 @@ export interface KeptPhoneRows {
 }
 
 export interface PersonRows {
-  address: string;
+  address: Addresses;
   databases: {
     connectionId: string;
     db: Kysely<SourceDatabase>;
@@ -166,11 +167,12 @@ function stampTouches(stamp: ColumnStamp, columns: ReadonlySet<string>): boolean
 /** A person's own fields on a people row, each with what it is to them (see the header). */
 function ownColumns(view: SnapshotView, table: ResolvedTable, entry: DeclaredPeopleTable, forgets: TableForgets): Map<string, ErasedRole> {
   const out = new Map<string, ErasedRole>();
-  const role = (column: string): ErasedRole => (column === entry.email ? 'email' : column === entry.name || (entry.firstName !== null && typeof entry.firstName === 'object' && entry.firstName.column === column) ? 'name' : 'other');
+  const role = (column: string): ErasedRole => (column === entry.email || column === entry.signIn ? 'email' : column === entry.name || (entry.firstName !== null && typeof entry.firstName === 'object' && entry.firstName.column === column) ? 'name' : 'other');
   const add = (column: string | null | undefined) => {
     if (column !== null && column !== undefined && table.columns.has(column)) out.set(column, role(column));
   };
   add(entry.email);
+  add(entry.signIn);
   if (entry.kind === 'people') {
     add(entry.name);
     if (entry.firstName !== null && typeof entry.firstName === 'object') add(entry.firstName.column);
@@ -257,7 +259,7 @@ export function blankRow(table: ResolvedTable, row: Row, columns: ReadonlyMap<st
 }
 
 /** Everything of a person in the apps' own databases, with what each row gets (nothing is written). */
-export async function findPersonRows(deps: EraseRowsDeps, address: string, scope?: AppScope, phone?: PhoneTarget, one?: RowTarget): Promise<PersonRows> {
+export async function findPersonRows(deps: EraseRowsDeps, address: Addresses, scope?: AppScope, phone?: PhoneTarget, one?: RowTarget): Promise<PersonRows> {
   const { meta } = deps;
   const out: PersonRows = { address, databases: [], left: [], ...(phone === undefined ? {} : { keptByPhone: [] }) };
   const oneKey = one?.key;
@@ -299,10 +301,10 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
       const table = tableOf(view, entry.table);
       if (table === null || table.primaryKey.length === 0) continue;
       // By the address; by phone, a person's row is one that holds the number and names no address.
-      const byAddress = entry.email === null || address === '' ? [] : await rowsWhere(db, table, [addressIs(entry.email, address)]);
+      const theirAddress = addressColumnsOf(entry);
+      const byAddress = address === '' ? [] : await rowsWhere(db, table, theirAddress.map((column) => addressIs(column, address)));
       const byNumber = phone === undefined ? [] : await rowsHoldingNumber(db, table, phoneColumnsOf(table), phone);
-      const email = entry.email;
-      const namesAddress = (row: Row): boolean => email !== null && isFilled(row[email]);
+      const namesAddress = (row: Row): boolean => theirAddress.some((column) => isFilled(row[column]));
       const soleRows = entry.kind === 'people' ? byNumber.filter((one) => !namesAddress(one.row)) : [];
       const sharedRows = byNumber.filter((one) => !soleRows.includes(one));
       if (phone !== undefined && kept.has(table.id) && byNumber.length > 0) {

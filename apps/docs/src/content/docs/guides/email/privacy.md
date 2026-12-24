@@ -50,6 +50,16 @@ It looks in:
   (on a row that is theirs only as a copy, the files its copy columns hold,
   and those the bin still keeps of them: the same files an erasure takes).
 
+An app may keep [two addresses for a person](/reference/manifest/#people): one for
+letters, which a family may share, and one to sign in with. Then either address finds
+them, with what is kept under both. An address several people have finds nobody by
+itself: the answer names them in `sharing`, and you choose whose data you need. Each is
+downloaded and erased by themself, through `POST /api/v1/privacy/child/exports` and
+`POST /api/v1/privacy/child/erase` with `child` as `sharing` names them, confirmed by
+their name. Asking for a download or an erasure by the shared address itself is
+`409` with `reason: "address-shared"`. What is kept under that address alone (a consent
+given with it, mail sent to it) is in nobody's download and stays until one person has it.
+
 The answer lists each source with how many rows it holds and their keys. A
 private table is not read. Secret columns are never read out.
 

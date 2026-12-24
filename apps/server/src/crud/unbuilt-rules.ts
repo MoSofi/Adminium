@@ -824,6 +824,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'ledger.tells',
   // Wrong proofs of who somebody is are counted (ledgers/proof-tries).
   'ledger.proof',
+  // Two addresses for a person: the search, the export and the erasure find them by either (privacy/whose).
+  'people.signIn',
   'posting.hears',
   // The enrol door's way in by a membership whose plan opens the course (routes/public/index.ts, the enrol door).
   'publicAccess.enrol.membership',

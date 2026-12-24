@@ -17,7 +17,7 @@
  *   GET  /privacy/exports/:id/download   its file, for the person who asked alone
  *   POST /privacy/erase/preview          what an erasure would do: what goes and what stays, with counts
  *   POST /privacy/erase                  erase the person in place, confirmed by the address typed again
- *   POST /privacy/child/erase/preview    what erasing a child with no address would do, found through their guardian's
+ *   POST /privacy/child/erase/preview    what erasing a child with no address would do, found through their guardian's; or one of several who share the address
  *   POST /privacy/child/erase            erase the child, confirmed by their name typed again
  *   POST /privacy/child/exports          "Download everything" for the child
  *   POST /privacy/phone/erase/preview    the same preview for a person known only by phone
@@ -93,6 +93,7 @@ import { embeddableApps } from '../../privacy/embeds.js';
 import { addWebsites, keyFingerprint, readPastedKey, readWebsites, removeWebsite, setWebsiteKey, type ListedWebsite } from '../../forms/websites.js';
 import { refuseUnlistedWebsites } from '../../trial/operator-hosts.js';
 import { businessName, privacyNoticeOf, senderPostalAddress } from '../../privacy/business.js';
+import { addressesOfRow, refuseShared, whoseAddress } from '../../privacy/whose.js';
 import { childrenOf, childThrough, eraseChild, previewChildErasure } from '../../privacy/children.js';
 import { erasePerson, erasePhonePerson, previewErasure, previewPhoneErasure, type EraseDeps } from '../../privacy/erase.js';
 import { peopleFoundNotice } from '../../leads/notice.js';
@@ -242,6 +243,8 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     const scope = await privacyScopeOf(meta, personOf(request));
     if (scope === null) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { permission: PERMISSIONS.privacyPeople });
     await refuseStaffAddress(meta, scope, address);
+    // Whichever of a person's two addresses was typed.
+    if (!scope.manage) for (const other of (await whoseAddress(deps, address, scope.apps)).addresses) await refuseStaffAddress(meta, scope, other);
     return scope;
   }
 
@@ -459,6 +462,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
             person: found.person,
             sources: found.sources.map(({ rows: _rows, csvRows: _csv, ...view }) => view),
             children,
+            sharing: found.sharing ?? [],
           },
         };
       },
@@ -469,7 +473,9 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
       { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { body: privacyAddressBody, response: { 200: whatStaysReply } } },
       async (request) => {
         const address = searchAddress(request.body.address);
-        const items = await whatStays(meta, await find(address, await scopeFor(request, address)));
+        const scope = await scopeFor(request, address);
+        refuseShared(await whoseAddress(deps, address, scope.apps));
+        const items = await whatStays(meta, await find(address, scope));
         await app.rbac.audit(request, { category: 'data', action: 'privacy.what-stays', changes: { after: { address: await hashOf(address), items: items.length } } });
         return { data: { items } };
       },
@@ -551,11 +557,13 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const userId = personOf(request);
         const address = searchAddress(request.body.address);
         const scope = await scopeFor(request, address);
+        const whose = await whoseAddress(deps, address, scope.apps);
+        refuseShared(whose);
         // Notes held back after a person read them: each must be a note on one of their tickets, on a desk in scope.
         const withhold = request.body.withhold ?? [];
         if (withhold.length > 0) {
-          const rows = await unlocked(async () => foundRowsOf(await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now: () => app.rbac.now() }, address, scope.apps)));
-          const strangers = deps.deskExport === undefined ? withhold : await deps.deskExport.notTheirs({ address, byAddress: true, apps: scope.apps, rows }, withhold);
+          const rows = await unlocked(async () => foundRowsOf(await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now: () => app.rbac.now() }, whose.addresses, scope.apps)));
+          const strangers = deps.deskExport === undefined ? withhold : await deps.deskExport.notTheirs({ address: whose.addresses, byAddress: true, apps: scope.apps, rows }, withhold);
           if (strangers.length > 0) throw new ValidationFailedError('Only notes on this person\'s own requests can be held back.', { reason: 'DESK_WITHHOLD_NOT_THEIRS', count: strangers.length });
         }
         const hash = await hashOf(address);
@@ -624,9 +632,10 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const scope = await scopeFor(request, address);
         // Typed again, as the dialog asks: the same address, any case. The refusal never repeats it.
         if (normaliseAddress(request.body.confirm) !== address) throw new ConflictError('Type the address again to confirm the erasure.', 'CONFLICT', { reason: 'confirm-mismatch' });
+        const { addresses } = await whoseAddress(deps, address, scope.apps);
         const result = await unlocked(() => erasePerson(eraseDeps, address, { apps: scope.apps, by: userId }));
         // A desk writes all the time: what of theirs a write in flight left goes in a second run, a quarter of an hour on.
-        if (reachedADesk(result.counts)) await queueEraseAgain({ secret, enqueue: deps.enqueue }, address, { apps: scope.apps, by: userId });
+        if (reachedADesk(result.counts)) for (const each of addresses) await queueEraseAgain({ secret, enqueue: deps.enqueue }, each, { apps: scope.apps, by: userId });
         await app.rbac.audit(request, {
           category: 'data',
           action: 'privacy.erase',
@@ -637,12 +646,14 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
       },
     );
 
-    // ── a child with no address, through their guardian's (`children.ts`) ────
-    // Asked for again with each step, so a request reaches a child of this person's and no other row. Logged by keyed hash.
+    // ── a child with no address, through their guardian's; one of several who share an address (`children.ts`) ────
+    // Asked for again with each step, so a request reaches a person this address names and no other row. Logged by keyed hash.
     const childOf = async (request: FastifyRequest, body: { address: string; child: { connectionId: string; table: string; key: string } }) => {
       const address = searchAddress(body.address);
       const scope = await scopeFor(request, address);
-      return { child: await unlocked(() => childThrough({ meta, manager: deps.manager }, address, body.child, scope.apps)), scope: { apps: scope.apps, by: personOf(request) } };
+      const child = await unlocked(() => childThrough({ meta, manager: deps.manager }, address, body.child, scope.apps));
+      if (!scope.manage) for (const own of await addressesOfRow(deps, child, scope.apps)) await refuseStaffAddress(meta, scope, own);
+      return { child, scope: { apps: scope.apps, by: personOf(request) } };
     };
 
     app.post(
@@ -664,7 +675,9 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         // Typed again, as the dialog asks: the child's own name, never the guardian's address. The refusal never repeats it.
         const plain = (value: string) => value.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
         if (plain(request.body.confirm) !== plain(child.name ?? child.key)) throw new ConflictError('Type the name again to confirm the erasure.', 'CONFLICT', { reason: 'confirm-mismatch' });
+        const own = await addressesOfRow(deps, child, scope.apps);
         const result = await unlocked(() => eraseChild(eraseDeps, child, scope));
+        if (reachedADesk(result.counts)) for (const each of own) await queueEraseAgain({ secret, enqueue: deps.enqueue }, each, scope);
         await app.rbac.audit(request, { category: 'data', action: 'privacy.erase', changes: { after: { address: result.address, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed } } });
         return { data: { counts: result.counts, left: result.left, filesFailed: result.filesFailed } };
       },

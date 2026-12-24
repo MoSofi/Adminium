@@ -29,7 +29,8 @@ import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { rowKeyOf } from '../payments/payables.js';
 import type { FoundSource } from './types.js';
-import { plainValue } from './values.js';
+import { plainValue, type Addresses } from './values.js';
+import { addressIs } from './reading.js';
 
 /** How many conversations one read of their messages names. */
 const BATCH = 200;
@@ -60,8 +61,6 @@ export interface ChatRowsDeps {
   /** Makes the chat store forget an erased conversation; absent, nothing is kept to forget. */
   chatForget?: ChatForget | undefined;
 }
-
-const addressIs = (column: string, address: string) => sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}`;
 
 /** The names a `became_table` may hold for a table: its id, and `<app>:<ref>` for each app that holds it. */
 async function namesOf(meta: MetaDb, connectionId: string, view: SnapshotView, tableId: string): Promise<string[]> {
@@ -96,7 +95,7 @@ async function rowsIn(db: Kysely<SourceDatabase>, table: ResolvedTable | null, c
  * the rows of theirs a conversation became (`limit`: the most conversations
  * a search keeps per add-on), with their messages and choices.
  */
-export async function findChatRows(deps: ChatRowsDeps, address: string, theirs: readonly TheirRow[], limit?: number): Promise<ChatPersonRows[]> {
+export async function findChatRows(deps: ChatRowsDeps, address: Addresses, theirs: readonly TheirRow[], limit?: number): Promise<ChatPersonRows[]> {
   const stored = await storedChatAddOns(deps.meta);
   const out: ChatPersonRows[] = [];
   for (const connectionId of [...new Set(stored.map((one) => one.connectionId))].sort()) {

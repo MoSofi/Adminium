@@ -14,6 +14,10 @@
  * names some other row of the people table finds nobody. One who has an
  * address of their own is not listed: they are found by it.
  *
+ * Somebody who shares the address is reached the same way (`whose.ts`): one of
+ * several people a family's address may mean, chosen by name and then
+ * downloaded or erased by themself.
+ *
  * Their membership, which the guardian pays for, ends with the period paid
  * for, and stays the guardian's record. Every link to them is ended with the
  * erasure, so nobody acts for somebody who is gone.
@@ -29,11 +33,13 @@ import { bindWriteValue } from '../crud/write-values.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { NotFoundError } from '../errors.js';
 import { rowKeyOf } from '../payments/payables.js';
+import { addressColumnsOf } from '../people/declared.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { eraseRowPerson, previewRowErasure, type EraseDeps, type ErasePreview, type EraseResult, type EraseScope } from './erase.js';
 import { inScope, type AppScope } from './scope.js';
 import { addressIs, NO_SECRETS, PRESENT, searchAddress, tableOf, type RowTarget } from './sources.js';
 import { again } from './again.js';
+import { whoseAddress, type SharingPerson } from './whose.js';
 
 /** A child somebody follows, or followed: what the page shows, and what names them in the next request. */
 export interface GuardedChild extends RowTarget {
@@ -43,6 +49,9 @@ export interface GuardedChild extends RowTarget {
   link: 'active' | 'waiting' | 'ended';
 }
 
+/** Somebody chosen by name under an address: one who shares it, or a child found through it. */
+export type NamedPerson = SharingPerson;
+
 interface Links {
   connectionId: string;
   db: Kysely<SourceDatabase>;
@@ -50,7 +59,8 @@ interface Links {
   app: string;
   spec: Guardians;
   people: ResolvedTable;
-  email: string;
+  /** The columns that hold an address of a person (`people/declared.ts`). */
+  emails: string[];
   name: string | null;
   links: ResolvedTable;
 }
@@ -76,8 +86,8 @@ async function linksOf(meta: MetaDb, manager: Pick<ConnectionManager, 'data'>, s
       const links = real(linkRef);
       const people = real(identity);
       const said = people === null ? undefined : (await peopleTablesOf(meta).all(connectionId, view.model)).find((one) => one.appKey === entry.row.manifestKey && one.kind === 'people' && tableOf(view, one.table)?.id === people.id);
-      if (links === null || people === null || said === undefined || said.email === null || people.primaryKey.length !== 1 || links.primaryKey.length !== 1) continue;
-      out.push({ connectionId, db, view, app: entry.row.manifestKey, spec: guardians, people, email: said.email, name: typeof said.name === 'string' ? said.name : null, links });
+      if (links === null || people === null || said === undefined || addressColumnsOf(said).length === 0 || people.primaryKey.length !== 1 || links.primaryKey.length !== 1) continue;
+      out.push({ connectionId, db, view, app: entry.row.manifestKey, spec: guardians, people, emails: addressColumnsOf(said), name: typeof said.name === 'string' ? said.name : null, links });
     }
   }
   return out;
@@ -92,12 +102,12 @@ export async function childrenOf(deps: { meta: MetaDb; manager: Pick<ConnectionM
   const out = new Map<string, GuardedChild>();
   for (const one of await linksOf(deps.meta, deps.manager, scope)) {
     const id = one.people.primaryKey[0]!;
-    const guardians = ((await one.db.selectFrom(one.people.id as never).select(sql.ref(id).as('key') as never).where(addressIs(one.email, address)).execute()) as { key: unknown }[]).map((row) => row.key);
+    const guardians = ((await one.db.selectFrom(one.people.id as never).select(sql.ref(id).as('key') as never).where(sql<boolean>`(${sql.join(one.emails.map((column) => addressIs(column, address)), sql` or `)})`).execute()) as { key: unknown }[]).map((row) => row.key);
     if (guardians.length === 0) continue;
     const links = (await one.db.selectFrom(one.links.id as never).selectAll().where(sql.ref(one.spec.guardian), 'in', guardians as never).execute()) as Row[];
     for (const link of links) {
       const child = ((await one.db.selectFrom(one.people.id as never).selectAll().where(sql.ref(id), '=', link[one.spec.student] as never).limit(1).executeTakeFirst()) ?? null) as Row | null;
-      if (child === null || !blank(child[one.email])) continue;
+      if (child === null || one.emails.some((column) => !blank(child[column]))) continue;
       const state = link[one.spec.state.column];
       const found: GuardedChild = {
         connectionId: one.connectionId,
@@ -116,20 +126,21 @@ export async function childrenOf(deps: { meta: MetaDb; manager: Pick<ConnectionM
   return [...out.values()].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '') || a.key.localeCompare(b.key));
 }
 
-/** The child a request names, still found through that address; 404 for any other row. */
-export async function childThrough(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, address: string, target: RowTarget, scope?: AppScope): Promise<GuardedChild> {
-  const found = (await childrenOf(deps, address, scope)).find((one) => one.connectionId === target.connectionId && one.table === target.table && one.key === target.key);
+/** The child, or the one of several who share it, a request names: still found through that address; 404 for any other row. */
+export async function childThrough(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, address: string, target: RowTarget, scope?: AppScope): Promise<NamedPerson> {
+  const isIt = (one: RowTarget): boolean => one.connectionId === target.connectionId && one.table === target.table && one.key === target.key;
+  const found: NamedPerson | undefined = (await whoseAddress(deps, searchAddress(address), scope)).sharing.find(isIt) ?? (await childrenOf(deps, address, scope)).find(isIt);
   if (found === undefined) throw new NotFoundError('There is no such child of this person.');
   return found;
 }
 
 /** What erasing the child would do (nothing is written). */
-export async function previewChildErasure(deps: EraseDeps, child: GuardedChild, scope: EraseScope): Promise<ErasePreview> {
+export async function previewChildErasure(deps: EraseDeps, child: NamedPerson, scope: EraseScope): Promise<ErasePreview> {
   return previewRowErasure(deps, child, scope);
 }
 
 /** Erases the child, and ends every link to them. Run again, it finds the same row and changes nothing. */
-export async function eraseChild(deps: EraseDeps, child: GuardedChild, scope: EraseScope): Promise<EraseResult> {
+export async function eraseChild(deps: EraseDeps, child: NamedPerson, scope: EraseScope): Promise<EraseResult> {
   const result = await eraseRowPerson(deps, child, scope);
   let ended = 0;
   for (const one of await linksOf(deps.meta, deps.manager, scope.apps, child.connectionId)) {

@@ -5966,6 +5966,7 @@
       "sharedBody": "{numbers}：共用或已转给他人的号码。只删除其本人的短信记录。该号码与另一人的短信和对话会保留。",
       "confirmPhone": "输入号码以确认",
       "confirmName": "输入孩子的姓名以确认",
+      "confirmPersonName": "输入姓名以确认",
       "phoneMismatch": "号码不一致。请重新输入。"
     },
     "title": "隐私与公开页面",
@@ -6414,6 +6415,10 @@
       "download": "下载",
       "downloadLabel": "下载关于 {name} 的全部内容",
       "eraseLabel": "清除……关于 {name} 的全部内容"
+    },
+    "sharing": {
+      "heading": "多人使用此地址",
+      "sub": "您需要谁的数据？每个人的数据单独下载、单独删除。仅按该地址保存的内容（例如同意记录）不会出现在任何人的下载中，并会保留到只有一个人使用该地址为止。"
     }
   },
   "marketingMail": {

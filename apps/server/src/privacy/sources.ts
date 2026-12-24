@@ -47,6 +47,11 @@
  * matched by the address alone, the do-not-email list, a forms add-on's
  * answers or a chat's conversations.
  *
+ * An app may keep two addresses for a person, one for letters and one to sign
+ * in with (`whose.ts`): both are searched when both are theirs alone, and an
+ * address several people have finds nobody by itself: they are named, to be
+ * asked for one by one.
+ *
  * The address is compared as `normaliseAddress` spells it, trimmed and in
  * lower case on both sides; nothing else is folded.
  */
@@ -61,13 +66,12 @@ import type { ConnectionManager, SourceDatabase } from '../connections/manager.j
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { LoggedOpen } from '../crud/read-log-door.js';
-import { parseRecordId } from '../crud/records.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { ValidationFailedError } from '../errors.js';
 import { translatorFor } from '../i18n/server-i18n.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { peopleTablesOf } from '../people/tables-of.js';
-import type { DeclaredPeopleTable } from '../people/declared.js';
+import { addressColumnsOf, type DeclaredPeopleTable } from '../people/declared.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { theirCopyRows } from './copy-rows.js';
 import { copyFileIds, type CopyRowFiles } from './erase-meta.js';
@@ -82,12 +86,13 @@ import { findInMeta, ROWS_MAX, type FoundRow } from './meta-sources.js';
 import { customerActivitySources, findCustomerActivity } from './customer-activity.js';
 import { findPageVisits, pageVisitSources } from './page-visits.js';
 import type { ChatForget } from '../chat/transcripts.js';
-import { addressIs, exported, NO_SECRETS, PRESENT } from './reading.js';
+import { addressIs, exported, NO_SECRETS, PRESENT, rowsByKey, tableOf, type RowTarget } from './reading.js';
 import { inScope, type AppScope } from './scope.js';
+import { addressesOfRow, whoseAddress, type SharingPerson } from './whose.js';
 import type { FoundSource } from './types.js';
-import { plainRow, plainValue } from './values.js';
+import { addressesOf, eachAddress, plainRow, plainValue, type Addresses } from './values.js';
 
-export { addressIs, NO_SECRETS, PRESENT } from './reading.js';
+export { addressIs, NO_SECRETS, PRESENT, ROW_SUBJECT, rowsByKey, rowSubject, tableOf, type RowTarget } from './reading.js';
 export { SOURCE_KINDS, type FoundSource, type SourceGroup, type SourceKind } from './types.js';
 
 /** Rows of a kept-by-law table that point at one of the person's rows (an invoice to them): "What stays" lists them. */
@@ -105,21 +110,10 @@ export interface LawLinkedRows {
 /** How many rows of one table an erasure reads when it looks for what hangs on them. */
 const ERASURE_ROWS_MAX = 1_000_000;
 
-/** One row of the people of an app, named by its key: somebody with no address or number to be found by (`children.ts`). */
-export interface RowTarget {
-  connectionId: string;
-  table: string;
-  key: string;
-}
-
-/** What the keyed hash of somebody with no address is made from: their one row (`children.ts`). */
-export const ROW_SUBJECT = 'row:';
-export const rowSubject = (one: RowTarget): string => `${ROW_SUBJECT}${JSON.stringify([one.connectionId, one.table, one.key])}`;
-
 export interface FindOptions {
   /** Only their rows in the apps' tables, past the download's cap: what an erasure needs to find their labels. */
   rowsOnly?: boolean;
-  /** Somebody with no address: their one row of an app's people (`children.ts`). The address given is then empty. */
+  /** Somebody named by their one row of an app's people (`children.ts`, `whose.ts`). The address given is then empty: what is theirs alone is read from the row. */
   row?: RowTarget;
 }
 
@@ -143,6 +137,8 @@ export interface PersonFound {
   loggedRows: Omit<LoggedOpen, 'door'>[];
   /** Orders with a parcel booked that point at them by a key alone: their labels are theirs. */
   parcelRows: ParcelRow[];
+  /** The people the address may mean, when several have it: then nothing else is found by it (`whose.ts`). */
+  sharing?: SharingPerson[];
 }
 
 export interface PrivacyFindDeps {
@@ -166,15 +162,6 @@ export function searchAddress(raw: string): string {
   return normaliseAddress(raw);
 }
 
-/** A table of the view, or null when it is gone (or private: the view has none). */
-export function tableOf(view: SnapshotView, name: string): ResolvedTable | null {
-  try {
-    return view.table(name);
-  } catch {
-    return null;
-  }
-}
-
 async function rowsWhere(db: Kysely<SourceDatabase>, table: ResolvedTable, conditions: ReturnType<typeof sql<boolean>>[], limit: number = ROWS_MAX): Promise<Row[]> {
   if (conditions.length === 0) return [];
   return (await db
@@ -183,18 +170,6 @@ async function rowsWhere(db: Kysely<SourceDatabase>, table: ResolvedTable, condi
     .where(sql<boolean>`(${sql.join(conditions, sql` or `)})`)
     .limit(limit)
     .execute()) as Row[];
-}
-
-/** The row of a table with this key, as `rowKeyOf` spells it. */
-export async function rowsByKey(db: Kysely<SourceDatabase>, table: ResolvedTable, key: string): Promise<Row[]> {
-  let pk: Row;
-  try {
-    pk = parseRecordId(table, key);
-  } catch {
-    return [];
-  }
-  const rows = await rowsWhere(db, table, [sql<boolean>`(${sql.join(table.primaryKey.map((column) => sql<boolean>`${sql.ref(column)} = ${pk[column] as never}`), sql` and `)})`]);
-  return rows.filter((row) => rowKeyOf(table, row) === key);
 }
 
 /** Each installed app on a database: its key, the manifest it stored, and its records of its tables. */
@@ -308,12 +283,17 @@ export async function removedAtRequestOf(meta: MetaDb): Promise<string> {
 /**
  * Everything the install keeps about one address (see the header), within
  * `apps` (none: the whole workspace). `rawAddress` is refused when it is no
- * address.
+ * address; a list is one person's addresses, looked up before (`whose.ts`).
  */
-export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps?: AppScope, options: FindOptions = {}): Promise<PersonFound> {
+export async function findPerson(deps: PrivacyFindDeps, rawAddress: Addresses, apps?: AppScope, options: FindOptions = {}): Promise<PersonFound> {
   const rowLimit = options.rowsOnly === true ? ERASURE_ROWS_MAX : ROWS_MAX;
-  const { row: one } = options;
-  const address = one === undefined ? searchAddress(rawAddress) : '';
+  const whose = typeof rawAddress === 'string' && options.row === undefined ? await whoseAddress(deps, searchAddress(rawAddress), apps) : null;
+  const typed = whose === null ? '' : searchAddress(rawAddress as string);
+  if (whose !== null && whose.sharing.length > 0) return { address: typed, person: null, sources: [], lawLinked: [], loggedRows: [], parcelRows: [], sharing: whose.sharing };
+  const address = addressesOf(whose?.addresses ?? (options.row === undefined ? eachAddress(rawAddress) : await addressesOfRow(deps, options.row, apps)));
+  const shown = eachAddress(address)[0] ?? '';
+  // Only somebody with no address of their own is read by the row alone.
+  const one = address === '' ? options.row : undefined;
   // What is found by an address alone: the whole workspace's, and nobody's without one.
   const whole = (apps === undefined || apps === null) && address !== '';
   const everyApp = apps === undefined || apps === null;
@@ -367,7 +347,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
     for (const entry of declared) {
       const table = tableOf(view, entry.table);
       if (table === null) continue;
-      const rows = one !== undefined ? (one.table === table.id && entry.kind === 'people' ? await rowsByKey(db, table, one.key) : []) : entry.email === null ? [] : await rowsWhere(db, table, [addressIs(entry.email, address)], rowLimit);
+      const rows = one !== undefined ? (one.table === table.id && entry.kind === 'people' ? await rowsByKey(db, table, one.key) : []) : address === '' ? [] : await rowsWhere(db, table, addressColumnsOf(entry).map((column) => addressIs(column, address)), rowLimit);
       if (rows.length === 0) continue;
       const found = appSource('people', `people-${entry.appKey}-${entry.ref}`, connectionId, table, entry.appKey, entry.ref, kept.get(table.id)?.reason ?? null);
       for (const row of rows) {
@@ -479,7 +459,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   // ── consent and the do-not-email list, through the consent door ─────────
   const events = new Map<string, ConsentEvent>();
   // By the address alone, only for the whole workspace: such a row is no app's.
-  if (whole) for (const one of await consent.history({ address }, { limit: 500 })) events.set(one.id, one);
+  for (const each of whole ? eachAddress(address) : []) for (const one of await consent.history({ address: each }, { limit: 500 })) events.set(one.id, one);
   for (const row of peopleRows) {
     for (const one of await consent.history({ person: row }, { limit: 500 })) events.set(one.id, one);
   }
@@ -489,14 +469,14 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   }
   // A tick of theirs held for its click in a mail (any state): the address and the network address it came from.
   const held = new Map<string, ConsentConfirmation>();
-  if (whole) for (const one of await consent.confirmations.listFor({ address })) held.set(one.id, one);
+  for (const each of whole ? eachAddress(address) : []) for (const one of await consent.confirmations.listFor({ address: each })) held.set(one.id, one);
   for (const row of peopleRows) for (const one of await consent.confirmations.listFor({ person: row })) held.set(one.id, one);
   if (held.size > 0) {
     const ordered = [...held.values()].sort((a, b) => b.tickedAt - a.tickedAt || b.id.localeCompare(a.id));
     sources.push({ id: 'consent-confirmations', kind: 'consent-confirmations', group: 'agreed', connectionId: null, table: null, app: null, ref: null, label: null, keptByLaw: null, count: ordered.length, keys: ordered.map((one) => one.id), rows: ordered.map(confirmationRow) });
   }
-  const stopped = whole ? await consent.stop.entryFor(address) : null;
-  if (stopped !== null) {
+  const stopped = (await Promise.all((whole ? eachAddress(address) : []).map((each) => consent.stop.entryFor(each)))).filter((entry) => entry !== null);
+  if (stopped.length > 0) {
     sources.push({
       id: 'stop-list',
       kind: 'stop-list',
@@ -507,13 +487,13 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
       ref: null,
       label: null,
       keptByLaw: null,
-      count: 1,
-      keys: [stopped.id],
-      rows: [plainRow({ address: stopped.address, reason: stopped.reason, origin: stopped.origin, addedAt: new Date(stopped.addedAt), addedBy: stopped.addedBy?.label ?? null })],
+      count: stopped.length,
+      keys: stopped.map((entry) => entry.id),
+      rows: stopped.map((entry) => plainRow({ address: entry.address, reason: entry.reason, origin: entry.origin, addedAt: new Date(entry.addedAt), addedBy: entry.addedBy?.label ?? null })),
     });
   }
 
-  if (options.rowsOnly === true) return { address, person, sources, lawLinked, loggedRows, parcelRows };
+  if (options.rowsOnly === true) return { address: shown, person, sources, lawLinked, loggedRows, parcelRows };
 
   // ── what they hold on an add-on's table ──────────────────────────────────
   if (address !== '') {
@@ -558,7 +538,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
   // ── what Adminium keeps itself ────────────────────────────────────────────
   sources.push(...(await findInMeta(meta, address, appRows, { byAddress: whole, copyFiles: await copyFileIds(meta, copyRows), parcelRows })));
 
-  return { address, person, sources, lawLinked, loggedRows, parcelRows };
+  return { address: shown, person, sources, lawLinked, loggedRows, parcelRows };
 }
 
 /**
@@ -566,8 +546,8 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
  * address (`adminium_surface_members`): one row per invitation, which is the
  * person's place in that surface's group. An erasure takes every one.
  */
-export async function surfaceInviteSources(meta: MetaDb, secret: string, address: string): Promise<FoundSource[]> {
-  const invites = await surfaceMembersRepo(meta).findByAddress(hashAddress(addressKey(secret), address));
+export async function surfaceInviteSources(meta: MetaDb, secret: string, address: Addresses): Promise<FoundSource[]> {
+  const invites = (await Promise.all(eachAddress(address).map((each) => surfaceMembersRepo(meta).findByAddress(hashAddress(addressKey(secret), each))))).flat();
   if (invites.length === 0) return [];
   const installs = await meta.db
     .selectFrom('adminium_manifests')

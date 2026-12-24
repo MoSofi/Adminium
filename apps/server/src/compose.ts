@@ -230,7 +230,7 @@ import { recordActionsFor } from './leads/record-actions.js';
 import { createWebsiteReaderState, readerCallsOut } from './net/website-reader.js';
 import { FOUND_PEOPLE_SWEEP_CRON, FOUND_PEOPLE_SWEEP_NAME, sweepFoundPeople, type SweepDone } from './leads/sweep.js';
 import { createTellMail } from './leads/tell.js';
-import { erasePerson, type EraseScope, type MembershipErasure, type SpecialErasure } from './privacy/erase.js';
+import { eraseObjector, erasePerson, type EraseDeps, type EraseScope, type MembershipErasure, type SpecialErasure } from './privacy/erase.js';
 import { registerEraseAgainJob } from './privacy/erase-again.js';
 import { privacyScopeOf } from './privacy/scope.js';
 import { erasedNameOf, removedAtRequestOf } from './privacy/sources.js';
@@ -5898,29 +5898,25 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * the found people's keeping sweep erase by address exactly as the privacy
    * page does (their sessions ended, their answers' files and chats gone).
    */
-  const eraseAsEngine = (address: string, scope?: EraseScope) =>
-    erasePerson(
-      {
-        meta,
-        manager,
-        consent,
-        storage,
-        secret: env.ADMINIUM_SECRET,
-        signIns: (event) => app.publicIdentities.onRecordEvent(event),
-        answerFiles: formsFiles.removeAnswerFiles,
-        chatForget: (place, id) => chatStore.forget(place, id),
-        reviewInstalls: () => addOnInstalls.fresh(),
-        calendars: calendarSync,
-        deskLinks: deskEraseLinks,
-        statusLinks: statusErasure,
-        desk: deskErasure,
-        texts: sms.erasure,
-        mailIn: mailInErasure,
-        memberships: membershipErasure, special: specialErasure,
-      },
-      address,
-      scope,
-    );
+  const eraseDepsHere: EraseDeps = {
+    meta,
+    manager,
+    consent,
+    storage,
+    secret: env.ADMINIUM_SECRET,
+    signIns: (event) => app.publicIdentities.onRecordEvent(event),
+    answerFiles: formsFiles.removeAnswerFiles,
+    chatForget: (place, id) => chatStore.forget(place, id),
+    reviewInstalls: () => addOnInstalls.fresh(),
+    calendars: calendarSync,
+    deskLinks: deskEraseLinks,
+    statusLinks: statusErasure,
+    desk: deskErasure,
+    texts: sms.erasure,
+    mailIn: mailInErasure,
+    memberships: membershipErasure, special: specialErasure,
+  };
+  const eraseAsEngine = (address: string, scope?: EraseScope) => erasePerson(eraseDepsHere, address, scope);
   // The Object page (`/m/o/`): a found person objects, and is erased. Beside the unsubscribe page, by the door's rules.
   await app.register(
     objectDoorRoutes({
@@ -5931,7 +5927,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       networkFeatures: env.ADMINIUM_NETWORK_FEATURES,
       desktop: env.ADMINIUM_RUNTIME === 'desktop',
       trustProxy: env.ADMINIUM_TRUST_PROXY,
-      erase: eraseAsEngine,
+      erase: (address, person) => eraseObjector(eraseDepsHere, address, person),
     }),
   );
   // The marketing text confirm page (`/m/t/`): double opt-in, by the link in the mail that asks. Beside the unsubscribe page.

@@ -39,7 +39,7 @@ import { createAppRouter } from '../../app/router.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../../test/fixtures.js';
 import { sampleCustom } from '../../tracking/trackingSamples.js';
-import type { EmbedApp, ErasePreview, GuardedChild, KeepingRow, ListedWebsite, PersonFound, PrivacyExport, PrivacyNotice, PublicReach } from './privacyApi.js';
+import type { EmbedApp, ErasePreview, GuardedChild, NamedPerson, KeepingRow, ListedWebsite, PersonFound, PrivacyExport, PrivacyNotice, PublicReach } from './privacyApi.js';
 
 class FakeWebSocket {
   onopen: (() => void) | null = null;
@@ -71,6 +71,8 @@ const STAFF_ADDRESS = 'olga@shop.dev';
 let previewHangs = false;
 /** The children found under the address. */
 let foundChildren: GuardedChild[] = [];
+/** The people an address may mean, when several have it. */
+let foundSharing: NamedPerson[] = [];
 let reach: PublicReach;
 let websites: ListedWebsite[];
 let embedApps: EmbedApp[] = [];
@@ -175,6 +177,7 @@ function stub(): Call[] {
       if (url === '/api/v1/privacy/find') {
         const address = (body as { address: string }).address.toLowerCase();
         if (address === STAFF_ADDRESS) return ok({ error: { code: 'STAFF_ADDRESS', message: 'This address belongs to a member of staff here.' } }, 403);
+        if (foundSharing.length > 0) return ok({ data: { address, found: false, person: null, sources: [], children: foundChildren, sharing: foundSharing } });
         return ok({ data: address === MARTA ? { ...FOUND, children: foundChildren } : { address, found: false, person: null, sources: [] } });
       }
       if (url === '/api/v1/privacy/exports' && method === 'GET') return ok({ data: exportsList });
@@ -501,6 +504,34 @@ describe('a person’s data', () => {
     foundChildren = [];
     expect(calls.find((call) => call.url === '/api/v1/privacy/child/erase')!.body).toEqual({ address: MARTA, child: ref, confirm: 'lea berg' });
     expect(calls.some((call) => call.url === '/api/v1/privacy/erase' || call.url === '/api/v1/privacy/erase/preview')).toBe(false);
+  });
+
+  it('asks whose data when several people have the address, and downloads and erases one of them by name', async () => {
+    const mia = { connectionId: 'con_1', table: 'people', key: '2', app: 'club', name: 'Mia Berg' };
+    foundSharing = [mia, { ...mia, key: '3', name: null }];
+    asSuperAdmin();
+    const { calls } = await renderAt('/studio/privacy?tab=person');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('E-mail address'), 'berg@family.example');
+    await user.click(screen.getByTestId('privacy-person-find'));
+    const card = await screen.findByTestId('privacy-sharing');
+    expect(within(card).getByRole('heading', { name: 'Several people have this address' })).toBeTruthy();
+    // Nobody is guessed: no result, and no "nothing here".
+    for (const other of ['privacy-result', 'privacy-none', 'privacy-children']) expect(screen.queryByTestId(other), other).toBeNull();
+    const rows = within(card).getAllByTestId('privacy-sharing-person');
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('Mia Berg'), expect.stringContaining('No name (record 3)')]);
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Download everything about Mia Berg' }));
+    const ref = { connectionId: 'con_1', table: 'people', key: '2' };
+    await waitFor(() => expect(calls.find((call) => call.url === '/api/v1/privacy/child/exports')?.body).toEqual({ address: 'berg@family.example', child: ref }));
+    await user.click(within(rows[0]!).getByTestId('privacy-sharing-person-erase'));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(await within(dialog).findByLabelText('Type the name to confirm'), 'Mia Berg');
+    const erase = within(dialog).getByTestId('erase-for-good');
+    await waitFor(() => expect((erase as HTMLButtonElement).disabled).toBe(false));
+    await user.click(erase);
+    await screen.findByTestId('privacy-erased');
+    foundSharing = [];
+    expect(calls.find((call) => call.url === '/api/v1/privacy/child/erase')!.body).toEqual({ address: 'berg@family.example', child: ref, confirm: 'Mia Berg' });
   });
 
   it('"Download everything" by phone asks for the .zip of a person known only by their number, beside the search by address', async () => {

@@ -276,6 +276,29 @@ describe('the people an app keeps', () => {
     expect(issuesOf(doc)).toContain('signs "contacts" in by "notes" (claim.email)');
   });
 
+  it('two addresses: letters go to one, a person signs in with the other', () => {
+    const two = (over: Record<string, unknown> = {}, signsInBy = 'login_email') => {
+      const doc = withPeople(contacts({ signIn: 'login_email', ...over }));
+      doc.requiredSchema.tables.find((table) => table.ref === 'contacts')!.columns.push(text('login_email', 254));
+      doc.publicAccess = [{ table: 'contacts', methods: ['GET'], select: ['name'], claim: { verify: 'email-link', email: signsInBy }, humanCheck: true }];
+      doc.compatibility.minAdminiumVersion = '0.4.17';
+      return doc;
+    };
+    expect(issuesOf(two())).toBe('');
+    expect(words(two())).toContain('people.signIn');
+    const older = two();
+    older.compatibility.minAdminiumVersion = '0.4.16';
+    expect(issuesOf(older)).toContain('"people.signIn" is read by Adminium 0.4.17 and later');
+    // The claim is the second column's: the letters address no longer signs anybody in.
+    expect(issuesOf(two({}, 'email'))).toContain('signs "contacts" in by "email" (claim.email)');
+    expect(issuesOf(two({}, 'email'))).toContain('people.0.signIn: no publicAccess entry signs "contacts" in by "login_email"');
+    // Mail still goes to `email`, whatever a person signs in with.
+    expect(issuesOf(two({ email: 'login_email', signIn: 'email' }))).toContain('people.0.email: the outbox writes to "contacts.email"');
+    expect(issuesOf(two({ signIn: 'email' }))).toContain('is the address their letters go to already');
+    expect(issuesOf(two({ signIn: 'won_deals' }))).toContain('people.0.signIn: "contacts.won_deals" is not a text column (an address)');
+    expect(issuesOf(withPeople(contacts({ signIn: 'nope' })))).toContain('"contacts" has no column "nope"');
+  });
+
   it('an opt-out mark that is not a strict stamp is refused, and so is one that is no moment', () => {
     expect(issuesOf(withPeople(contacts({ optOutMark: 'seen_at' })))).toContain('"contacts.seen_at" is set by the screen that shows the opt-out line, never by hand: make it a strict stamp');
     expect(issuesOf(withPeople(contacts({ optOutMark: 'notes' })))).toContain('"contacts.notes" is not a moment (timestamptz)');

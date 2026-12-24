@@ -251,6 +251,8 @@ export function createPeopleConsent(deps: PeopleConsentDeps): PeopleConsent {
         .where((eb) => eb(eb.fn('lower', [eb.fn('trim', [eb.ref(email as never)])]), '=', wanted as never))
         .limit(ROWS_PER_ADDRESS)
         .execute()) as Row[];
+      // An address several people of the app may share: a no stops the mail to it, a yes is one person's and names nobody here.
+      if (event.state === 'yes' && declared.signIn !== undefined && rows.length > 1) continue;
       for (const row of rows) if (await applyTo(declared, rowKeyOf(found.table, row), event)) written += 1;
     }
     return written;

@@ -5976,6 +5976,7 @@ export default {
       "sharedBody": "{numbers}: eine geteilte oder weitergegebene Nummer. Nur ihre eigenen SMS-Daten werden gelöscht. Die SMS und Unterhaltungen der Nummer mit der anderen Person bleiben.",
       "confirmPhone": "Geben Sie zur Bestätigung die Nummer ein",
       "confirmName": "Zur Bestätigung den Namen des Kindes eingeben",
+      "confirmPersonName": "Zur Bestätigung den Namen eingeben",
       "phoneMismatch": "Das ist nicht dieselbe Nummer. Geben Sie sie erneut ein."
     },
     "title": "Datenschutz & öffentliche Seiten",
@@ -6424,6 +6425,10 @@ export default {
       "download": "Herunterladen",
       "downloadLabel": "Alles über {name} herunterladen",
       "eraseLabel": "Löschen… alles über {name}"
+    },
+    "sharing": {
+      "heading": "Diese Adresse haben mehrere Personen",
+      "sub": "Um wessen Daten geht es? Jede Person wird einzeln heruntergeladen und gelöscht. Was nur unter der Adresse gespeichert ist, zum Beispiel Einwilligungen, steht in keinem Download und bleibt, bis nur noch eine Person die Adresse hat."
     }
   },
   "marketingMail": {

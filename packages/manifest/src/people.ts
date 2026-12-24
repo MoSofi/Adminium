@@ -13,12 +13,18 @@
  * Much of it was said before, per feature: the outbox's `recipient` names its
  * people table and that table's address column, and a public entry's claim
  * names the address a person signs in with. The validator holds the three
- * equal, so they cannot drift apart.
+ * equal, so they cannot drift apart; only `signIn` says that the third is
+ * another one.
  *
  * An entry:
  *  - `table`, and `kind`: `people`, or `companies` (a company may have no
  *    address of its own; its people are mailed);
  *  - `email`: the address column (a `people` entry has one, or a `phone`);
+ *  - `signIn`: the column of the address they sign in with, where it is not the
+ *    one their letters go to. A family may have one address for letters, and
+ *    one of them signs in with their own: `email` may then be several
+ *    people's, and the privacy page finds a person by either and asks whom an
+ *    address means when several have it. Every mail still goes to `email`;
  *  - `phone`: the column that holds the person's mobile number, for texts, the
  *    text stop list and an erasure by phone. A person may be known by it alone:
  *    a `people` entry that names it needs no `email`;
@@ -328,6 +334,8 @@ export const peopleEntrySchema = z
     table: refSchema,
     kind: z.enum(PEOPLE_KINDS),
     email: refSchema.optional(),
+    /** The address they sign in with, kept apart from the one their letters go to. From Adminium 0.4.17 (`people.signIn`). */
+    signIn: refSchema.optional(),
     /** The person's mobile number. From Adminium's first release with texts (`people.phone`). */
     phone: refSchema.optional(),
     name: refSchema.optional(),
@@ -343,6 +351,7 @@ export const peopleEntrySchema = z
   })
   .strict()
   .refine((entry) => entry.kind !== 'people' || entry.email !== undefined || entry.phone !== undefined, { message: 'a people table names the column that holds the address ("email")', path: ['email'] })
+  .refine((entry) => entry.signIn === undefined || (entry.kind === 'people' && entry.email !== undefined), { message: 'a sign-in address of its own ("signIn") stands beside the address a person\'s letters go to: name that one ("email")', path: ['signIn'] })
   .refine((entry) => entry.kind === 'people' || entry.phone === undefined, { message: 'a company\'s number is its details\' ("lead.phone"): "phone" is a person\'s mobile', path: ['phone'] })
   .refine((entry) => entry.kind === 'companies' || entry.lead === undefined, { message: 'a company\'s details ("lead") are said on a companies entry, not on a table of people', path: ['lead'] });
 export type PeopleEntry = z.infer<typeof peopleEntrySchema>;
@@ -401,6 +410,13 @@ export function peopleIssues<C extends PeopleColumn>(
     };
 
     if (entry.email !== undefined) col(entry.table, entry.email, ['text'], at('email'), 'a text column (an address)');
+    if (entry.signIn !== undefined) {
+      col(entry.table, entry.signIn, ['text'], at('signIn'), 'a text column (an address)');
+      if (entry.signIn === entry.email) out.push({ path: at('signIn'), message: `"${entry.table}.${entry.signIn}" is the address their letters go to already: "signIn" is said only for another column` });
+      else if (entry.signIn === entry.phone) out.push({ path: at('signIn'), message: `"${entry.table}.${entry.signIn}" is the phone number: an address is kept in a column of its own` });
+      // A person signs in by it somewhere: a column nobody signs in with would only be searched.
+      else if (!(m.publicAccess ?? []).some((access) => access.table === entry.table && (access.claim as { email?: unknown } | undefined)?.email === entry.signIn)) out.push({ path: at('signIn'), message: `no publicAccess entry signs "${entry.table}" in by "${entry.signIn}" (claim.email): leave "signIn" out, or name the column they sign in with` });
+    }
     if (entry.phone !== undefined) {
       col(entry.table, entry.phone, ['text'], at('phone'), 'a text column (a phone number)');
       if (entry.phone === entry.email) out.push({ path: at('phone'), message: `"${entry.table}.${entry.phone}" is the address: a phone number is kept in a column of its own` });
@@ -584,8 +600,8 @@ export function peopleIssues<C extends PeopleColumn>(
     }
     (m.publicAccess ?? []).forEach((access, a) => {
       const claimed = (access.claim as { email?: unknown } | undefined)?.email;
-      if (access.table !== entry.table || typeof claimed !== 'string' || claimed === entry.email) return;
-      out.push({ path: at('email'), message: `publicAccess ${String(a)} signs "${entry.table}" in by "${claimed}" (claim.email), so the people of "${entry.table}" have that address: name it here` });
+      if (access.table !== entry.table || typeof claimed !== 'string' || claimed === (entry.signIn ?? entry.email)) return;
+      out.push({ path: at('email'), message: `publicAccess ${String(a)} signs "${entry.table}" in by "${claimed}" (claim.email), so the people of "${entry.table}" have that address: ${entry.signIn === undefined ? 'name it here, or as "signIn" when their letters go to another' : 'name it here'}` });
     });
   });
   return out;

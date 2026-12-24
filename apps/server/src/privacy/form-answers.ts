@@ -40,8 +40,9 @@ import { rowKeyOf } from '../payments/payables.js';
 import type { ImageTarget } from './erase-meta.js';
 import { alreadyBlank, blankValue, columnFacts, type ErasedRole } from './erase-values.js';
 import type { FoundSource } from './types.js';
-import { plainValue } from './values.js';
+import { plainValue, type Addresses } from './values.js';
 import { again } from './again.js';
+import { addressIs } from './reading.js';
 
 /** The columns of an answer that are the person's: its image in the audit log and the removed-row history loses them. */
 const ANSWER_COLUMNS = ['email', 'name', 'values', 'ip', 'user_agent', 'sent_from', 'consent_wording'] as const;
@@ -77,9 +78,7 @@ export interface FormRowsDeps {
   answerFiles?: AnswerFilesRemover | undefined;
 }
 
-const addressIs = (column: string, address: string) => sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}`;
-
-async function rowsOf(db: Kysely<SourceDatabase>, table: ResolvedTable, address: string, limit: number | undefined): Promise<Row[]> {
+async function rowsOf(db: Kysely<SourceDatabase>, table: ResolvedTable, address: Addresses, limit: number | undefined): Promise<Row[]> {
   if (!table.columns.has('email')) return [];
   let query = db
     .selectFrom(table.id as never)
@@ -108,7 +107,7 @@ async function filesOf(db: Kysely<SourceDatabase>, addOn: FormsAddOnTables, answ
 }
 
 /** Every forms add-on's answers and invitations of one address (`limit`: the most of each a search keeps). */
-export async function findFormRows(deps: FormRowsDeps, address: string, limit?: number): Promise<FormPersonRows[]> {
+export async function findFormRows(deps: FormRowsDeps, address: Addresses, limit?: number): Promise<FormPersonRows[]> {
   const stored = await storedFormsAddOns(deps.meta);
   const out: FormPersonRows[] = [];
   for (const connectionId of [...new Set(stored.map((one) => one.connectionId))].sort()) {

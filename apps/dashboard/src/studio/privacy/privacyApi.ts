@@ -121,19 +121,25 @@ export interface PersonFound {
   sources: FoundSource[];
   /** The children with no address of their own whom they follow, or followed. */
   children?: GuardedChild[];
+  /** The people this address may mean, when several have it: nothing else is found by it, and each is asked for by themself. */
+  sharing?: NamedPerson[];
 }
 
-/** A child with no address: found under their guardian's, and downloaded and erased by themself. */
-export interface GuardedChild {
+/** Somebody chosen by name under an address: one of several who share it, or a child found through it. */
+export interface NamedPerson {
   connectionId: string;
   table: string;
   key: string;
   app: string;
   name: string | null;
+}
+
+/** A child with no address: found under their guardian's, and downloaded and erased by themself. */
+export interface GuardedChild extends NamedPerson {
   /** `waiting`: the link was never confirmed; `ended`: it is over. */
   link: 'active' | 'waiting' | 'ended';
 }
-const named = ({ connectionId, table, key }: GuardedChild) => ({ connectionId, table, key });
+const named = ({ connectionId, table, key }: NamedPerson) => ({ connectionId, table, key });
 
 export async function findPerson(address: string): Promise<PersonFound> {
   return (await api.post<{ data: PersonFound }>('/api/v1/privacy/find', { address })).data;
@@ -221,18 +227,18 @@ export async function erasePhonePerson(phone: string, confirm: string): Promise<
   return (await api.post<{ data: EraseResult }>('/api/v1/privacy/phone/erase', { phone, confirm })).data;
 }
 
-/** What erasing a child would do, asked for through the guardian's address. */
-export async function previewChildErasure(address: string, child: GuardedChild): Promise<ErasePreview> {
+/** What erasing a child, or one of several who share the address, would do: asked for through that address. */
+export async function previewChildErasure(address: string, child: NamedPerson): Promise<ErasePreview> {
   return (await api.post<{ data: ErasePreview }>('/api/v1/privacy/child/erase/preview', { address, child: named(child) })).data;
 }
 
-/** The erasure of a child, confirmed by the child's name typed again. */
-export async function eraseChild(address: string, child: GuardedChild, confirm: string): Promise<EraseResult> {
+/** The erasure of that person, confirmed by their name typed again. */
+export async function eraseChild(address: string, child: NamedPerson, confirm: string): Promise<EraseResult> {
   return (await api.post<{ data: EraseResult }>('/api/v1/privacy/child/erase', { address, child: named(child), confirm })).data;
 }
 
-/** "Download everything" for a child, asked for through the guardian's address. */
-export async function requestChildExport(address: string, child: GuardedChild): Promise<PrivacyExport> {
+/** "Download everything" for that person, asked for through the address. */
+export async function requestChildExport(address: string, child: NamedPerson): Promise<PrivacyExport> {
   return (await api.post<{ data: PrivacyExport }>('/api/v1/privacy/child/exports', { address, child: named(child) })).data;
 }
 

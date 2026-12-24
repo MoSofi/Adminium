@@ -72,7 +72,7 @@ import { useAppToasts } from '../../pages/toasts.js';
 import { AuditLink } from './AuditLink.js';
 import { EraseDialog, type EraseSubject } from './EraseDialog.js';
 import { isStaffAddress, lockedWords, staffAddressWords } from './privacyWords.js';
-import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPerson, privacyExportsQuery, requestChildExport, requestExport, requestPhoneExport, type FoundSource, type GuardedChild, type PersonFound, type PrivacyExport, type SourceKind } from './privacyApi.js';
+import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPerson, privacyExportsQuery, requestChildExport, requestExport, requestPhoneExport, type FoundSource, type GuardedChild, type NamedPerson, type PersonFound, type PrivacyExport, type SourceKind } from './privacyApi.js';
 
 const ICONS: Record<SourceKind, LucideIcon> = {
   people: Contact,
@@ -263,7 +263,7 @@ export function PersonDataTab(): ReactNode {
     }
   }
 
-  async function download(address: string, child?: GuardedChild): Promise<void> {
+  async function download(address: string, child?: NamedPerson): Promise<void> {
     setAsking(true);
     try {
       await (child === undefined ? requestExport(address) : requestChildExport(address, child));
@@ -327,7 +327,9 @@ export function PersonDataTab(): ReactNode {
         </section>
       )}
 
-      {found === null || done !== null ? null : found.found ? (
+      {found === null || done !== null ? null : (found.sharing ?? []).length > 0 ? (
+        <SharingCard found={found} asking={asking} onDownload={(person) => void download(found.address, person)} onErase={(child) => setErasing({ kind: 'sharing', address: found.address, child })} onChildErase={(child) => setErasing({ kind: 'child', address: found.address, child })} />
+      ) : found.found ? (
         <ResultCard found={found} asking={asking} onDownload={() => void download(found.address)} onErase={() => setErasing({ kind: 'address', address: found.address })} onChildDownload={(child) => void download(found.address, child)} onChildErase={(child) => setErasing({ kind: 'child', address: found.address, child })} />
       ) : (
         <section role="status" className="flex flex-col items-center gap-2.5 rounded-lg border border-border bg-surface px-[var(--card-pad)] py-10 text-center shadow-card" data-testid="privacy-none">
@@ -480,6 +482,76 @@ function linkWords(link: GuardedChild['link']): string {
   return link === 'ended' ? t('studio:privacy.children.ended', 'No longer linked') : t('studio:privacy.children.waiting', 'Not confirmed yet');
 }
 
+/** People chosen by name, each downloaded and erased by themself: the children found through an address, or those who share one. */
+function PeopleRows<Person extends NamedPerson>({ people, sub, testId, asking, onDownload, onErase }: { people: Person[]; sub?: (person: Person) => string; testId: string; asking: boolean; onDownload: (person: Person) => void; onErase: (person: Person) => void }): ReactNode {
+  return (
+    <ul>
+      {people.map((person) => {
+        const name = person.name ?? t('studio:privacy.children.noName', 'No name (record {key})', { key: person.key });
+        return (
+          <li key={`${person.connectionId}-${person.table}-${person.key}`} className="flex min-h-[var(--hit,34px)] flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-[var(--card-pad)] py-[var(--row-py,13px)] text-[length:var(--cell-fs,13px)] last:border-b-0" data-testid={testId}>
+            <Contact aria-hidden className="size-4 shrink-0 text-fg-muted" />
+            <span className="min-w-[140px] flex-1">
+              <bdi className="font-semibold [overflow-wrap:anywhere]">{name}</bdi>
+              {sub === undefined ? null : <span className="block text-caption text-fg-subtle">{sub(person)}</span>}
+            </span>
+            <Button variant="secondary" size="sm" iconLeft={<Download />} disabled={asking} onClick={() => onDownload(person)} aria-label={t('studio:privacy.children.downloadLabel', 'Download everything about {name}', { name })} className="font-bold max-sm:min-h-11" data-testid={`${testId}-download`}>
+              {t('studio:privacy.children.download', 'Download')}
+            </Button>
+            <Button variant="outline" size="sm" iconLeft={<Trash2 />} onClick={() => onErase(person)} aria-label={t('studio:privacy.children.eraseLabel', 'Erase… everything about {name}', { name })} className="border-danger font-bold text-danger hover:bg-danger-soft max-sm:min-h-11" data-testid={`${testId}-erase`}>
+              {t('studio:privacy.person.erase', 'Erase…')}
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+interface ChildrenProps {
+  found: PersonFound;
+  asking: boolean;
+  onDownload: (child: GuardedChild) => void;
+  onErase: (child: GuardedChild) => void;
+}
+
+function Children({ found, asking, onDownload, onErase }: ChildrenProps): ReactNode {
+  const children = found.children ?? [];
+  if (children.length === 0) return null;
+  return (
+    <div className="border-b border-border last:border-b-0" data-testid="privacy-children">
+      <div className="border-b border-border bg-surface-2 px-[var(--card-pad)] pb-1.5 pt-2.5">
+        <h3 className="text-micro uppercase text-fg-subtle">{t('studio:privacy.children.heading', 'Children with no address of their own')}</h3>
+        <p className="text-caption text-fg-subtle">{t('studio:privacy.children.sub', 'Each is downloaded and erased separately. Erasing this person leaves them.')}</p>
+      </div>
+      <PeopleRows people={children} sub={(child) => linkWords(child.link)} testId="privacy-child" asking={asking} onDownload={onDownload} onErase={onErase} />
+    </div>
+  );
+}
+
+/** An address several people have: whose data is asked for is chosen here, never guessed. */
+function SharingCard({ found, asking, onDownload, onErase, onChildErase }: Omit<ChildrenProps, 'onDownload' | 'onErase'> & { onDownload: (person: NamedPerson) => void; onErase: (person: NamedPerson) => void; onChildErase: (child: GuardedChild) => void }): ReactNode {
+  return (
+    <Card padded={false} className="overflow-hidden" data-testid="privacy-sharing">
+      <section aria-labelledby="privacy-sharing-h">
+        <div className="border-b border-border p-[var(--card-pad)]">
+          <h2 id="privacy-sharing-h" className="text-section text-fg">
+            {t('studio:privacy.sharing.heading', 'Several people have this address')}
+          </h2>
+          <p className="mt-0.5">
+            <span dir="ltr" className="font-mono text-[12px] text-fg-muted [overflow-wrap:anywhere]">
+              {found.address}
+            </span>
+          </p>
+          <p className="mt-1.5 text-body-sm text-fg-muted">{t('studio:privacy.sharing.sub', 'Whose data do you need? Each person is downloaded and erased separately. What is kept under the address alone, such as consent, is in nobody’s download and stays until one person has the address.')}</p>
+        </div>
+        <PeopleRows people={found.sharing ?? []} testId="privacy-sharing-person" asking={asking} onDownload={onDownload} onErase={onErase} />
+        <Children found={found} asking={asking} onDownload={onDownload} onErase={onChildErase} />
+      </section>
+    </Card>
+  );
+}
+
 interface ResultCardProps {
   found: PersonFound;
   asking: boolean;
@@ -549,34 +621,7 @@ function ResultCard({ found, asking, onDownload, onErase, onChildDownload, onChi
             </div>
           );
         })}
-        {(found.children ?? []).length === 0 ? null : (
-          <div data-testid="privacy-children">
-            <div className="border-b border-border bg-surface-2 px-[var(--card-pad)] pb-1.5 pt-2.5">
-              <h3 className="text-micro uppercase text-fg-subtle">{t('studio:privacy.children.heading', 'Children with no address of their own')}</h3>
-              <p className="text-caption text-fg-subtle">{t('studio:privacy.children.sub', 'Each is downloaded and erased separately. Erasing this person leaves them.')}</p>
-            </div>
-            <ul>
-              {(found.children ?? []).map((child) => {
-                const name = child.name ?? t('studio:privacy.children.noName', 'No name (record {key})', { key: child.key });
-                return (
-                  <li key={`${child.connectionId}-${child.table}-${child.key}`} className="flex min-h-[var(--hit,34px)] flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-[var(--card-pad)] py-[var(--row-py,13px)] text-[length:var(--cell-fs,13px)]" data-testid="privacy-child">
-                    <Contact aria-hidden className="size-4 shrink-0 text-fg-muted" />
-                    <span className="min-w-[140px] flex-1">
-                      <bdi className="font-semibold [overflow-wrap:anywhere]">{name}</bdi>
-                      <span className="block text-caption text-fg-subtle">{linkWords(child.link)}</span>
-                    </span>
-                    <Button variant="secondary" size="sm" iconLeft={<Download />} disabled={asking} onClick={() => onChildDownload(child)} aria-label={t('studio:privacy.children.downloadLabel', 'Download everything about {name}', { name })} className="font-bold max-sm:min-h-11" data-testid="privacy-child-download">
-                      {t('studio:privacy.children.download', 'Download')}
-                    </Button>
-                    <Button variant="outline" size="sm" iconLeft={<Trash2 />} onClick={() => onChildErase(child)} aria-label={t('studio:privacy.children.eraseLabel', 'Erase… everything about {name}', { name })} className="border-danger font-bold text-danger hover:bg-danger-soft max-sm:min-h-11" data-testid="privacy-child-erase">
-                      {t('studio:privacy.person.erase', 'Erase…')}
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
+        <Children found={found} asking={asking} onDownload={onChildDownload} onErase={onChildErase} />
         <div className="flex flex-wrap items-center gap-3 p-[var(--card-pad)]">
           <Button variant="secondary" iconLeft={<Download />} loading={asking} onClick={onDownload} className="font-bold max-sm:min-h-11" data-testid="privacy-download">
             {t('studio:privacy.person.download', 'Download everything')}

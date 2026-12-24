@@ -5966,6 +5966,7 @@
       "sharedBody": "{numbers}：共用或已轉給他人的號碼。只刪除其本人的簡訊記錄。該號碼與另一人的簡訊和對話會保留。",
       "confirmPhone": "輸入號碼以確認",
       "confirmName": "輸入孩子的姓名以確認",
+      "confirmPersonName": "輸入姓名以確認",
       "phoneMismatch": "號碼不一致。請重新輸入。"
     },
     "title": "隱私與公開頁面",
@@ -6414,6 +6415,10 @@
       "download": "下載",
       "downloadLabel": "下載關於 {name} 的全部內容",
       "eraseLabel": "清除……關於 {name} 的全部內容"
+    },
+    "sharing": {
+      "heading": "多人使用此地址",
+      "sub": "您需要誰的資料？每個人的資料分別下載、分別刪除。僅依該地址保存的內容（例如同意紀錄）不會出現在任何人的下載中，並會保留到只有一個人使用該地址為止。"
     }
   },
   "marketingMail": {

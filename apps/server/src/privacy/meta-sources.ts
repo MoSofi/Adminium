@@ -40,7 +40,7 @@ import { sql, type RawBuilder } from 'kysely';
 import { SHIPPING_LABEL_FILE_KIND, readJson, type MetaDb } from '@adminium/meta';
 
 import type { FoundSource } from './types.js';
-import { holdsAddress, isAddress, jsonHoldsAddress, plainRow, plainValue } from './values.js';
+import { eachAddress, holdsAddress, isAddress, jsonHoldsAddress, plainRow, plainValue, type Addresses } from './values.js';
 
 /** A row of an app table found to be the person's (their row, a copy of them, their outbox mail). */
 export interface FoundRow {
@@ -125,9 +125,10 @@ async function* batches<T extends { id: string }>(read: (after: string | null) =
 }
 
 /** The meta store's sources for one person (see the header). Only sources with something in them are answered. */
-export async function findInMeta(meta: MetaDb, address: string, rows: readonly FoundRow[], options: { byAddress?: boolean; copyFiles?: readonly string[]; parcelRows?: readonly FoundRow[] } = {}): Promise<FoundSource[]> {
+export async function findInMeta(meta: MetaDb, address: Addresses, rows: readonly FoundRow[], options: { byAddress?: boolean; copyFiles?: readonly string[]; parcelRows?: readonly FoundRow[] } = {}): Promise<FoundSource[]> {
   const { db } = meta;
-  const byAddress = options.byAddress !== false;
+  const needles = eachAddress(address);
+  const byAddress = options.byAddress !== false && needles.length > 0;
   // Matched by the address alone: only for the whole workspace.
   const addressOf = (matches: boolean): boolean => byAddress && matches;
   const index = rowIndex(rows);
@@ -143,7 +144,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
       .select(['id', 'runId', 'address', 'name', 'language', 'connectionId', 'personTable', 'personKey', 'state', 'reason', 'sentAt', 'clicks', 'createdAt'])
       .where((eb) =>
         eb.or([
-          ...(byAddress ? [eb(sql<string>`lower(trim(${sql.ref('address')}))`, '=', address)] : []),
+          ...(byAddress ? [eb(sql<string>`lower(trim(${sql.ref('address')}))`, 'in', [...needles])] : []),
           ...(people.length === 0
             ? []
             : [eb.and([eb('connectionId', 'in', [...new Set(people.map((row) => row.connectionId))]), eb('personTable', 'in', tables), eb('personKey', 'in', [...new Set(people.map((row) => row.key))])])]),
@@ -162,7 +163,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   // ── a campaign's failure list ─────────────────────────────────────────────
   const failures = source('campaign-failures', 'held');
   if (byAddress) for await (const batch of batches((after) => {
-    let query = db.selectFrom('adminium_email_runs').select(['id', 'failures', 'startedAt']).where(holdsAny(meta, 'failures', [address]));
+    let query = db.selectFrom('adminium_email_runs').select(['id', 'failures', 'startedAt']).where(holdsAny(meta, 'failures', needles));
     if (after !== null) query = query.where('id', '>', after);
     return query.orderBy('id', 'asc').limit(BATCH).execute();
   })) {
@@ -184,7 +185,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
     let query = db
       .selectFrom('adminium_documents')
       .select(['id', 'addOnKey', 'kind', 'connectionId', 'entityTable', 'entityId', 'subject', 'number', 'status', 'delivery', 'locale', 'format', 'renderedAt', 'sentAt', 'voidedAt', 'createdAt'])
-      .where((eb) => eb.or([...(byAddress ? [holdsAny(meta, 'subject', [address])] : []), ...(tables.length === 0 ? [] : [eb('entityTable', 'in', tables)])]));
+      .where((eb) => eb.or([...(byAddress ? [holdsAny(meta, 'subject', needles)] : []), ...(tables.length === 0 ? [] : [eb('entityTable', 'in', tables)])]));
     if (after !== null) query = query.where('id', '>', after);
     return query.orderBy('id', 'asc').limit(BATCH).execute();
   })) {
@@ -201,7 +202,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   // ── designer invoices ─────────────────────────────────────────────────────
   const invoices = source('invoices', 'held');
   if (byAddress) for await (const batch of batches((after) => {
-    let query = db.selectFrom('adminium_invoice_documents').select(['id', 'kind', 'name', 'number', 'status', 'body', 'createdAt', 'updatedAt']).where('kind', '=', 'invoice').where(holdsAny(meta, 'body', [address]));
+    let query = db.selectFrom('adminium_invoice_documents').select(['id', 'kind', 'name', 'number', 'status', 'body', 'createdAt', 'updatedAt']).where('kind', '=', 'invoice').where(holdsAny(meta, 'body', needles));
     if (after !== null) query = query.where('id', '>', after);
     return query.orderBy('id', 'asc').limit(BATCH).execute();
   })) {
@@ -240,7 +241,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
 
   const events = source('payment-events', 'held');
   if (byAddress) for await (const batch of batches((after) => {
-    let query = db.selectFrom('adminium_payment_events').select(['id', 'provider', 'mode', 'type', 'kind', 'body', 'receivedAt']).where(holdsAny(meta, 'body', [address]));
+    let query = db.selectFrom('adminium_payment_events').select(['id', 'provider', 'mode', 'type', 'kind', 'body', 'receivedAt']).where(holdsAny(meta, 'body', needles));
     if (after !== null) query = query.where('id', '>', after);
     return query.orderBy('id', 'asc').limit(BATCH).execute();
   })) {
@@ -256,7 +257,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   const runs = source('automation-runs', 'held');
   const tableNeedles = tables.map((table) => `"${table}"`);
   if (byAddress || tableNeedles.length > 0) for await (const batch of batches((after) => {
-    let query = db.selectFrom('adminium_automation_runs').select(['id', 'automationId', 'status', 'triggerEvent', 'startedAt', 'finishedAt']).where(holdsAny(meta, 'triggerEvent', [...(byAddress ? [address] : []), ...tableNeedles]));
+    let query = db.selectFrom('adminium_automation_runs').select(['id', 'automationId', 'status', 'triggerEvent', 'startedAt', 'finishedAt']).where(holdsAny(meta, 'triggerEvent', [...(byAddress ? needles : []), ...tableNeedles]));
     if (after !== null) query = query.where('id', '>', after);
     return query.orderBy('id', 'asc').limit(BATCH).execute();
   })) {
@@ -276,7 +277,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
     let query = db
       .selectFrom('adminium_notifications')
       .select(['id', 'kind', 'title', 'body', 'entity', 'createdAt', 'readAt'])
-      .where((eb) => eb.or([...(byAddress ? [holdsAny(meta, 'title', [address]), holdsAny(meta, 'body', [address])] : []), ...(tableNeedles.length === 0 ? [] : [holdsAny(meta, 'entity', tableNeedles)])]));
+      .where((eb) => eb.or([...(byAddress ? [holdsAny(meta, 'title', needles), holdsAny(meta, 'body', needles)] : []), ...(tableNeedles.length === 0 ? [] : [holdsAny(meta, 'entity', tableNeedles)])]));
     if (after !== null) query = query.where('id', '>', after);
     return query.orderBy('id', 'asc').limit(BATCH).execute();
   })) {
