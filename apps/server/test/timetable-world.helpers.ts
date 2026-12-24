@@ -49,7 +49,7 @@ export const TIMETABLE = {
   ],
 };
 
-export function studioManifest(change: (tables: Record<string, Record<string, unknown>>) => void = () => undefined): Record<string, unknown> {
+export function studioManifest(change: (tables: Record<string, Record<string, unknown>>, add: (table: Record<string, unknown>) => void) => void = () => undefined): Record<string, unknown> {
   const tables: Record<string, unknown>[] = [
     {
       ref: 'settings',
@@ -107,7 +107,7 @@ export function studioManifest(change: (tables: Record<string, Record<string, un
       ],
     },
   ];
-  change(Object.fromEntries(tables.map((table) => [table['ref'] as string, table])));
+  change(Object.fromEntries(tables.map((table) => [table['ref'] as string, table])), (table) => void tables.push(table));
   const grants = (table: string, ...actions: string[]) => actions.map((action) => `table:@${table}:${action}`);
   const own = { reach: 'own' };
   return {

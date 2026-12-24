@@ -5097,6 +5097,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           ...(input.leaveDoor === true ? { leaveDoor: true as const } : {}),
           // The template's rows, and nothing else, below it.
           maxRows: 0,
+          // One that takes a resource for a time is placed as a create places it, its template's rows with it.
+          placeRoot: true,
           announce: async (written) => {
             if (written.node.at.length === 0) await input.announce(written.record, written.record);
             else await input.announceChild?.(written.node.target.table, written.record);
@@ -5417,14 +5419,16 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
        * for it (`placeRoot`: the desk's create with a retry key), is made as
        * a single create makes it (`create`): its day's lock is named with the
        * write's other locks, and the row is judged under it, inside the
-       * transaction. So a create sent with a retry key, which comes this way
-       * to be found again, is placed like any other; and a second key for a
-       * time that is taken is refused by the rule, as an unkeyed create is.
+       * transaction. The rows its own template gives it are no reason to
+       * refuse it: nobody sent them. So a create sent with a retry key, which
+       * comes this way to be found again, is placed like any other; and a
+       * second key for a time that is taken is refused by the rule, as an
+       * unkeyed create is.
        * The public door asks for more (`with-rows`): its rows below are written
        * under that lock, and its quote is judged by the rule without one.
        */
       const rootBooking = rulesOf(rootRow.target)?.booking;
-      const rootPlaced = input.placeRoot === 'with-rows' || (input.placeRoot === true && !dry && everyRow.length === 1);
+      const rootPlaced = input.placeRoot === 'with-rows' || (input.placeRoot === true && !dry && everyRow.length === 1 + templated.added);
       if (rootBooking !== undefined && !rootPlaced) await at(rootRow.node, () => Promise.reject(new GuardedBatchError(rootRow.target.table.name)));
       // A leave request is saved alone, under its person's lock: no quote through here (the dry-run has its own answer), and no rows below it.
       const rootLeave = rulesOf(rootRow.target)?.leave;

@@ -125,8 +125,9 @@ export interface CreateTreeInput {
    * A root whose table takes a resource for a time (a booking, a cover), with
    * no rows below it, is placed as a single create places it: under its day's
    * lock, judged by the rule inside the transaction. The desk's create with a
-   * retry key asks for it. Absent, such a root is refused as it always was
-   * (`CAPACITY_ONE_AT_A_TIME`); with rows below it, or as a quote, it still is.
+   * retry key asks for it, and every create of a row made from a template,
+   * whose own rows are written under that lock too. Absent, such a root is refused as it always was
+   * (`CAPACITY_ONE_AT_A_TIME`); with rows sent below it, or as a quote, it still is.
    * `with-rows` (the public door) also places it with rows below it, whose own
    * tables take no time, and answers a quote: judged by the same rule, with no
    * lock, because a quote holds nothing.
