@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: MIT
+/** Who may stand at a PIN door, what it says to them, and what is planned: read from the add-on's own rows, no more than the door lists. */
+import type { Dialect } from '@adminium/engine';
+import type { PinDoor } from '@adminium/manifest';
+import type { Kysely, SelectQueryBuilder } from 'kysely';
+
+import type { SourceDatabase } from '../connections/manager.js';
+import type { ResolvedTable } from '../crud/identifiers.js';
+import type { Row } from '../crud/mask.js';
+import { readInstant } from '../crud/moments.js';
+import { bindWriteValue, booleanOf } from '../crud/write-values.js';
+import { pkOfRowKey, rowKeyOf } from '../payments/payables.js';
+import { openColumn, say, valueOf, type StatusValue } from '../status/draw.js';
+import type { LivePinDoor, PinDoorsDeps } from './doors.js';
+
+/** The most names a tablet lists. */
+export const PIN_NAMES_MAX = 400;
+const HOUR = 3_600_000;
+
+export interface PinPerson {
+  /** The person's row at this place. */
+  rowKey: string;
+  row: Row;
+  /** Whose PIN it is: the same at every place they work at. */
+  whoKey: string;
+  name: string;
+}
+
+export type PinValue = StatusValue | { kind: 'minutes'; value: number };
+
+export interface PinAct {
+  id: string;
+  label: string;
+  /** The likely one now. */
+  first: boolean;
+  /** Offered beside the others, only now. */
+  extra: boolean;
+}
+
+export type PinReads = ReturnType<typeof pinReads>;
+
+export function pinReads(deps: PinDoorsDeps) {
+  const cell = (table: ResolvedTable, name: string, value: unknown, dialect: Dialect): unknown => {
+    const column = table.columns.get(name)!;
+    const bound = bindWriteValue(column, value, dialect);
+    return typeof bound === 'boolean' && dialect !== 'postgres' ? (bound ? 1 : 0) : bound;
+  };
+
+  const personOf = (live: LivePinDoor, row: Row): PinPerson => {
+    const { people } = live.door;
+    return { rowKey: rowKeyOf(live.table(people.table), row), row, whoKey: String(row[people.who]), name: String(row[people.name] ?? '').slice(0, 80) };
+  };
+
+  /** The people of a place who may stand at its tablet, as a query. */
+  async function listed(live: LivePinDoor, placeKey: string): Promise<{ db: Kysely<SourceDatabase>; table: ResolvedTable; query: SelectQueryBuilder<SourceDatabase, string, Row> }> {
+    const { people } = live.door;
+    const table = live.table(people.table);
+    const { db, dialect } = await deps.data(live.connectionId);
+    let query = db.selectFrom(table.id).selectAll().where(db.dynamic.ref(people.place), '=', placeKey as never).where(db.dynamic.ref(people.who), 'is not', null);
+    for (const one of people.where ?? []) query = one.eq === null ? query.where(db.dynamic.ref(one.column), 'is', null) : query.where(db.dynamic.ref(one.column), '=', cell(table, one.column, one.eq, dialect) as never);
+    return { db, table, query: query as never };
+  }
+
+  /** Whether a row stands on the list of a place. */
+  const stands = (live: LivePinDoor, row: Row, placeKey: string): boolean => {
+    const { people } = live.door;
+    return String(row[people.place]) === placeKey && row[people.who] !== null && row[people.who] !== undefined && (people.where ?? []).every((one) => (typeof one.eq === 'boolean' ? booleanOf(row[one.column]) === one.eq : one.eq === null ? row[one.column] == null : String(row[one.column]) === String(one.eq)));
+  };
+
+  async function rowBy(live: LivePinDoor, ref: string, rowKey: string): Promise<Row | null> {
+    const table = live.table(ref);
+    const pk = pkOfRowKey(table, rowKey);
+    if (pk === null) return null;
+    const { db } = await deps.data(live.connectionId);
+    const [name, value] = Object.entries(pk)[0]!;
+    return ((await db.selectFrom(table.id).selectAll().where(db.dynamic.ref(name), '=', value as never).executeTakeFirst()) as Row | undefined) ?? null;
+  }
+
+  return {
+    rowBy,
+    personOf,
+
+    /** The place a tablet stands at: its name and its clock. */
+    async place(live: LivePinDoor, placeKey: string): Promise<{ name: string; zone: string } | null> {
+      const { places } = live.door;
+      const row = await rowBy(live, places.table, placeKey);
+      if (row === null) return null;
+      const zone = String(row[places.timeZone] ?? '');
+      let known = 'UTC';
+      try {
+        known = new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone;
+      } catch {
+        // A zone nobody knows: the day is counted by the clock every zone is counted from.
+      }
+      return { name: String(row[places.name] ?? ''), zone: zone === '' ? 'UTC' : known };
+    },
+
+    async places(live: LivePinDoor): Promise<{ key: string; name: string }[]> {
+      const { places } = live.door;
+      const table = live.table(places.table);
+      const { db } = await deps.data(live.connectionId);
+      const rows = (await db.selectFrom(table.id).selectAll().orderBy(db.dynamic.ref(places.name)).limit(500).execute()) as Row[];
+      return rows.map((row) => ({ key: rowKeyOf(table, row), name: String(row[places.name] ?? '') }));
+    },
+
+    /** Everybody of a place, by name. */
+    async people(live: LivePinDoor, placeKey: string): Promise<PinPerson[]> {
+      const { db, query } = await listed(live, placeKey);
+      const rows = await query.orderBy(db.dynamic.ref(live.door.people.name) as never).limit(PIN_NAMES_MAX).execute();
+      return rows.map((row) => personOf(live, row));
+    },
+
+    /** Somebody a tablet names, by their row or by the number they typed; null for nobody of this place. */
+    async person(live: LivePinDoor, placeKey: string, typed: string, by: 'row' | 'number'): Promise<PinPerson | null> {
+      if (by === 'row') {
+        const row = await rowBy(live, live.door.people.table, typed);
+        return row === null || !stands(live, row, placeKey) ? null : personOf(live, row);
+      }
+      const { number } = live.door.people;
+      if (number === undefined || !/^\d{1,9}$/.test(typed)) return null;
+      const { db, query } = await listed(live, placeKey);
+      const rows = await query.where(db.dynamic.ref(number) as never, '=', (live.table(live.door.people.table).columns.get(number)!.logicalType === 'text' ? typed : Number(typed)) as never).limit(2).execute();
+      // A number two people have is nobody's.
+      return rows.length === 1 ? personOf(live, rows[0]!) : null;
+    },
+
+    /** The rows of a person, at every place. */
+    async rowsOfWho(live: LivePinDoor, whoKey: string): Promise<PinPerson[]> {
+      const { people } = live.door;
+      const table = live.table(people.table);
+      const { db } = await deps.data(live.connectionId);
+      const rows = (await db.selectFrom(table.id).selectAll().where(db.dynamic.ref(people.who), '=', whoKey as never).limit(50).execute()) as Row[];
+      return rows.map((row) => personOf(live, row));
+    },
+
+    isHere(live: LivePinDoor, row: Row): boolean {
+      const { here } = live.door.people;
+      return live.settings.here && here !== undefined && here.in.includes(String(row[here.column]));
+    },
+
+    /** Whose planned time begins or ends within the hour. */
+    async near(live: LivePinDoor, rowKeys: readonly unknown[], now: number): Promise<Set<string>> {
+      const { next } = live.door;
+      if (next === undefined || rowKeys.length === 0) return new Set();
+      const table = live.table(next.table);
+      const { db, dialect } = await deps.data(live.connectionId);
+      const { ref } = db.dynamic;
+      const at = (name: string, ms: number) => cell(table, name, new Date(ms).toISOString(), dialect) as never;
+      let query = db
+        .selectFrom(table.id)
+        .select(ref(next.row) as never)
+        .where(ref(next.row), 'in', [...rowKeys] as never)
+        .where((eb) => eb.or([next.starts, next.ends].map((name) => eb.and([eb(ref(name), '>=', at(name, now - HOUR)), eb(ref(name), '<=', at(name, now + HOUR))]))));
+      if (next.while !== undefined) query = query.where(ref(next.while.column), 'in', next.while.in as never);
+      return new Set(((await query.execute()) as Row[]).map((row) => String(row[next.row])));
+    },
+
+    /** The next time planned for a person: the one that runs now, else the first to come. */
+    async next(live: LivePinDoor, person: PinPerson, now: number, language: string): Promise<{ label: string; starts: string | null; ends: string | null; says: string | null } | null> {
+      const { next } = live.door;
+      if (next === undefined) return null;
+      const table = live.table(next.table);
+      const { db, dialect } = await deps.data(live.connectionId);
+      const { ref } = db.dynamic;
+      let query = db.selectFrom(table.id).selectAll().where(ref(next.row), '=', person.row[live.table(live.door.people.table).primaryKey[0]!] as never).where(ref(next.ends), '>', cell(table, next.ends, new Date(now).toISOString(), dialect) as never);
+      if (next.while !== undefined) query = query.where(ref(next.while.column), 'in', next.while.in as never);
+      const row = (await query.orderBy(ref(next.starts)).limit(1).executeTakeFirst()) as Row | undefined;
+      if (row === undefined) return next.none === undefined ? null : { label: say(next.none, language), starts: null, ends: null, says: null };
+      const starts = readInstant(row[next.starts]);
+      const ends = readInstant(row[next.ends]);
+      if (starts === null || ends === null) return null;
+      const says = next.says === undefined || !openColumn(table, next.says, false) ? null : row[next.says];
+      return { label: next.label === undefined ? '{value}' : say(next.label, language), starts: starts.toISOString(), ends: ends.toISOString(), says: typeof says === 'string' && says !== '' ? says.slice(0, 80) : null };
+    },
+
+    /** What a person reads of their own row once their PIN was right. */
+    shows(live: LivePinDoor, person: PinPerson, language: string): { label: string; value: PinValue }[] {
+      const table = live.table(live.door.people.table);
+      return (live.door.shows ?? []).flatMap((entry) => {
+        const value = valueOf(table, person.row, entry.column, false, { currency: null, choice: () => undefined });
+        if (value === null) return [];
+        return [{ label: say(entry.label, language), value: entry.as === 'minutes' && value.kind === 'number' ? { kind: 'minutes' as const, value: Math.round(Number(value.value)) } : value }];
+      });
+    },
+
+    /** The buttons: the likely ones first, never one missing. After `sortedUntil`, and for nobody known, none is likelier. */
+    acts(live: LivePinDoor, person: PinPerson | null, now: number, language: string): PinAct[] {
+      const { acts, sortedUntil } = live.door;
+      const until = person === null || sortedUntil === undefined ? null : readInstant(person.row[sortedUntil]);
+      const sorted = person !== null && (until === null || until.getTime() > now);
+      return acts.flatMap((act) => {
+        if (act.only !== undefined) {
+          const since = person === null ? null : readInstant(person.row[act.only.column]);
+          return since === null || since.getTime() > now ? [] : [{ id: act.id, label: say(act.label, language), first: false, extra: true }];
+        }
+        return [{ id: act.id, label: say(act.label, language), first: !sorted || act.first === undefined || act.first.in.includes(String(person.row[act.first.column])), extra: false }];
+      });
+    },
+  };
+}
+
+/** One of a door's acts, by its id. */
+export const actOf = (door: PinDoor, id: string | null) => door.acts.find((act) => act.id === id) ?? null;

@@ -69,6 +69,10 @@ export const NEVER_ARCHIVED_TABLES: readonly string[] = [
   'adminium_connect_links',
   // Which calendar link is live: a file must never bring back a link someone renewed because it got out.
   'adminium_calendar_feeds',
+  // A shared tablet is paired again and a PIN set again: hashes made with this server's secret open nothing elsewhere.
+  'adminium_pin_devices',
+  'adminium_pin_codes',
+  'adminium_pin_noted',
   // The same of a status page's link: ended ones stay ended, and it is sealed to this server's secret.
   'adminium_status_links',
   'adminium_status_link_copies',

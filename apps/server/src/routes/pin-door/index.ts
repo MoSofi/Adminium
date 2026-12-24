@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: MIT
+/**
+ * THE PIN DOOR: a shared tablet people use with a few digits, signed in to
+ * nothing (`pin/`).
+ *
+ *   GET  /x/pin             the page, the same for everybody
+ *   POST /x/pin/api/pair    a pairing code for the tablet's own token, once
+ *   POST /x/pin/api/names   the short names of the tablet's place
+ *   POST /x/pin/api/open    who, and a PIN: what fits now, and a ticket for one act
+ *   POST /x/pin/api/act     one act
+ *   POST /x/pin/api/setup   a start code, and the PIN somebody chooses
+ *   POST /x/pin/api/queue   what was pressed while there was no signal
+ *
+ * The tablet's token is the only gate, and it opens this door alone:
+ *
+ * - Whatever is wrong with a tablet has one answer: never connected, ended,
+ *   its door or its add-on switched off, its place gone.
+ * - Whoever is signed in on the same browser is nobody here, so a tablet
+ *   somebody set up while signed in holds no more than any other.
+ * - The token travels in the body, never in an address a log keeps.
+ * - Pairing is limited by network and for everybody together; everything else
+ *   by the tablet. A tablet that is held up keeps the press and sends it later.
+ *
+ * Tagged `public`: hidden with every other page strangers open.
+ */
+import type { MetaDb } from '@adminium/meta';
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+
+import { auditExempt } from '../../audit/coverage.js';
+import { mailDoorReach, type MailDoorReachFacts } from '../../email/door-reach.js';
+import type { FormCaps } from '../../forms/caps.js';
+import { strangerBusiness } from '../../forms/view.js';
+import { offeredLanguages, pickOffered, publicI18n } from '../../i18n/public-words.js';
+import type { PinDoorService, PinTablet } from '../../pin/door.js';
+import { rateAddress } from '../../public-api/limiter.js';
+import { tagRoutes } from '../../security/route-audience.js';
+import { framedPageOf, xDoorHeaders } from '../x-door/headers.js';
+import { xPages, type XPageWords } from '../x-door/page.js';
+import { sameSite } from '../x-door/same-site.js';
+import { strangerDoor } from '../x-door/stranger.js';
+
+export const PIN_PATH = '/x/pin';
+/** Wrong pairing codes everybody together may type in ten minutes. */
+const PAIR_WRONG = 100;
+const PAIR_WINDOW = 10 * 60_000;
+/** The most presses in one sending. */
+export const PIN_QUEUE_MAX = 25;
+
+const PAGE_WORDS: XPageWords = {
+  live: { key: 'x:pages.noScript', fallback: 'This page needs JavaScript.' },
+  closed: { key: 'x:pages.noScript', fallback: 'This page needs JavaScript.' },
+  unavailable: { key: 'x:pages.noScript', fallback: 'This page needs JavaScript.' },
+};
+
+const token = z.string().max(64);
+const person = z.string().min(1).max(200);
+const digits = z.string().regex(/^\d{4,6}$/);
+const press = z.string().regex(/^[A-Za-z0-9-]{16,64}$/);
+const actId = z.string().max(40);
+const moment = z.string().datetime({ offset: false }).max(40);
+const language = z.string().max(35).optional();
+
+const pairBody = z.object({ code: z.string().regex(/^\d{6}$/), language }).strict();
+const namesBody = z.object({ device: token, language, kept: z.number().int().min(0).max(100_000).default(0) }).strict();
+const openBody = z.object({ device: token, person, pin: digits }).strict();
+const actBody = z.object({ device: token, ticket: z.string().max(2_000), act: actId, key: press, saidAt: moment }).strict();
+const setupBody = z.object({ device: token, person, code: z.string().regex(/^\d{6}$/), pin: digits.optional() }).strict();
+const queueBody = z
+  .object({
+    device: token,
+    items: z.array(z.object({ person, by: z.enum(['row', 'number']), act: actId, key: press, saidAt: moment, sealed: z.string().max(400).nullable() }).strict()).max(PIN_QUEUE_MAX),
+    more: z.boolean(),
+  })
+  .strict();
+
+const unconnected = (reply: FastifyReply) => reply.status(404).send({ error: 'unconnected' });
+
+export interface PinDoorRouteDeps {
+  meta: MetaDb;
+  door: PinDoorService;
+  caps: Pick<FormCaps, 'once'>;
+  /** Whether strangers reach this server, and at which address: the page asks from there. */
+  reach: MailDoorReachFacts;
+}
+
+export function pinDoorRoutes(deps: PinDoorRouteDeps): FastifyPluginAsync {
+  const { meta, door } = deps;
+  /** Whether the door's own page asks. A tablet in the house may use this server where nobody outside reaches it. */
+  const asked = async (request: FastifyRequest): Promise<boolean> => sameSite(request, (await mailDoorReach(meta, deps.reach)).origin);
+
+  /** A connected tablet is counted by itself, anything else by its network. */
+  const subject = async (request: FastifyRequest): Promise<string> => {
+    const given = (request.body as { device?: unknown } | null | undefined)?.device;
+    const known = typeof given === 'string' && given.length <= 64 ? await door.device(given) : null;
+    return known === null ? `net:${rateAddress(request.ip)}` : `tablet:${known}`;
+  };
+
+  const routes: FastifyPluginAsyncZod = async (app) => {
+    tagRoutes(app, 'public');
+    strangerDoor(app);
+    xDoorHeaders(app, { framed: framedPageOf([]), websites: () => Promise.resolve([]), previewing: () => false });
+    const { page } = xPages(app, meta, PAGE_WORDS);
+    const read = auditExempt('a shared tablet’s read, which changes nothing of the business');
+    const pressed = auditExempt('a press on a shared tablet: the row it makes has its own audit entry, and a wrong PIN is a note for the lead');
+    const by = (rateLimitBucket: string, audit: typeof read) => ({ rateLimitBucket, rateLimitSubject: subject, rateLimitHook: 'preHandler' as const, csrf: 'exempt' as const, audit });
+
+    const offered = async (request: FastifyRequest, wish: string | undefined): Promise<string> => pickOffered(await offeredLanguages(meta), [...(wish === undefined ? [] : [wish]), ...(request.headers['accept-language'] ?? '').split(',').map((one) => one.split(';')[0]!.trim()).filter((one) => one !== '')]);
+    const tablet = async (request: FastifyRequest, given: string, wish?: string): Promise<PinTablet | null> => ((await asked(request)) ? door.tablet(given, await offered(request, wish)) : null);
+
+    app.get(PIN_PATH, { config: { rateLimitBucket: 'pin-door', audit: read }, schema: { hide: true } }, async (request, reply) => page(request, reply, 'live'));
+
+    app.post(`${PIN_PATH}/api/pair`, { config: { rateLimitBucket: 'pin-pair', csrf: 'exempt', audit: pressed }, schema: { hide: true, body: pairBody } }, async (request, reply) => {
+      if (!(await asked(request))) return unconnected(reply);
+      const { code, language: wish } = request.body;
+      const out = await door.pair(code, wish === undefined ? undefined : await offered(request, wish));
+      if ('token' in out) return out;
+      // Six digits are few: guesses from many networks at once are stopped as one.
+      if (out.state === 'wrong' && !(await deps.caps.once('pin-pair:all', 'pin-pair', PAIR_WRONG, PAIR_WINDOW, door.now()))) return reply.status(429).send({ error: 'wait' });
+      return reply.status(404).send({ error: out.state });
+    });
+
+    app.post(`${PIN_PATH}/api/names`, { config: by('pin-read', read), schema: { hide: true, body: namesBody } }, async (request, reply) => {
+      const found = await tablet(request, request.body.device, request.body.language);
+      if (found === null) return unconnected(reply);
+      return { ...(await strangerBusiness(meta)), language: found.language, ...(await door.names(found, request.body.kept)), ...(await publicI18n(meta, found.language, ['x', 'xPin'])) };
+    });
+
+    app.post(`${PIN_PATH}/api/open`, { config: by('pin-press', pressed), schema: { hide: true, body: openBody } }, async (request, reply) => {
+      const found = await tablet(request, request.body.device);
+      return found === null ? unconnected(reply) : door.open(found, request.body.person, request.body.pin);
+    });
+
+    app.post(`${PIN_PATH}/api/act`, { config: by('pin-press', pressed), schema: { hide: true, body: actBody } }, async (request, reply) => {
+      const found = await tablet(request, request.body.device);
+      return found === null ? unconnected(reply) : door.act(found, request.body);
+    });
+
+    app.post(`${PIN_PATH}/api/setup`, { config: by('pin-press', pressed), schema: { hide: true, body: setupBody } }, async (request, reply) => {
+      const found = await tablet(request, request.body.device);
+      return found === null ? unconnected(reply) : door.setup(found, request.body.person, request.body.code, request.body.pin ?? null);
+    });
+
+    app.post(`${PIN_PATH}/api/queue`, { config: by('pin-queue', pressed), schema: { hide: true, body: queueBody } }, async (request, reply) => {
+      const found = await tablet(request, request.body.device);
+      return found === null ? unconnected(reply) : door.queue(found, request.body.items, request.body.more);
+    });
+  };
+  return routes as unknown as FastifyPluginAsync;
+}

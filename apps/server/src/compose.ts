@@ -668,6 +668,11 @@ import { statusAnswerStaffRoutes } from './routes/status-answers/index.js';
 import { statusLinkRoutes } from './routes/status-links/index.js';
 import { registerAnswerToldHandler, type AnswerDeps } from './status/answer.js';
 import { answerKey } from './status/cards.js';
+import { createPinDoor } from './pin/door.js';
+import { createPinKeys } from './pin/keys.js';
+import { PIN_TIDY_CRON, PIN_TIDY_NAME, tidyPinDoors } from './pin/tidy.js';
+import { pinDoorRoutes } from './routes/pin-door/index.js';
+import { pinStaffRoutes } from './routes/pin-door/staff.js';
 import { createStatusErasure } from './status/erased.js';
 import type { StatusReadDeps } from './status/live.js';
 import type { LiveStatusPage } from './status/pages.js';
@@ -2605,6 +2610,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const statusAnswers: AnswerDeps = { meta, sources: paymentSources, writes: () => recordWrites, app };
   const statusDoorKey = answerKey(env.ADMINIUM_SECRET);
   const statusCaps = createFormCaps(meta, capKey(env.ADMINIUM_SECRET));
+  // A shared tablet people use with a PIN (`pin/`): its door at `/x/pin`, and what the leads of a place do.
+  const pinReads = { meta, viewFor: (connectionId: string, locale?: string) => factsViewFor(meta, connectionId, locale), data: (connectionId: string) => manager.data(connectionId) };
+  const pinDoor = createPinDoor({ ...pinReads, sources: paymentSources, writes: () => recordWrites, app, secret: env.ADMINIUM_SECRET, keys: createPinKeys(env.ADMINIUM_SECRET), hub: jobs.hub, logger: app.log });
   // How an install's own settings are read live for its business name: the pay page and the payment mails read it alike.
   const installIdentity = { dataFor: async (connectionId: string) => (await manager.data(connectionId)).db };
   // A coming-soon page names the business as its install's own settings do (`surfaces/coming-soon.ts`).
@@ -3088,6 +3096,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   jobs.scheduler.registerSchedule(STATUS_LINKS_TIDY_NAME, STATUS_LINKS_TIDY_CRON, async () => {
     const gone = await tidyStatusLinks(statusReads, (error, connectionId) => app.log.warn({ err: error, connectionId }, 'status links: a database did not answer'));
     if (gone > 0) app.log.info({ gone }, 'status links tidied');
+  }, { jitterMs: 60_000 });
+  // A PIN door's notes past their fortnight, and the PINs of people who are gone.
+  jobs.scheduler.registerSchedule(PIN_TIDY_NAME, PIN_TIDY_CRON, async () => {
+    const gone = await tidyPinDoors(pinReads, (error, connectionId) => app.log.warn({ err: error, connectionId }, 'PIN doors: a database did not answer'));
+    if (gone.notes > 0 || gone.people > 0) app.log.info(gone, 'PIN doors tidied');
   }, { jitterMs: 60_000 });
   // A forms add-on's answers past the time its settings keep them: deleted by the engine, the add-on runs no timer.
   jobs.scheduler.registerSchedule(FORM_ANSWERS_SWEEP_NAME, FORM_ANSWERS_SWEEP_CRON, async () => {
@@ -3983,6 +3996,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(statusLinkRoutes({ ...statusReads, secret: env.ADMINIUM_SECRET, reach: mailDoorFacts, caps: statusCaps }));
       await api.register(statusAnswerStaffRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers }));
+      await api.register(pinStaffRoutes({ ...pinReads, door: pinDoor }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), deskExport }));
       await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc, confirmAsk: deskConfirmAsk }));
@@ -6002,6 +6016,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // How far one row has come, for whoever holds its private link (`/x/status`).
   const statusPictures = { storage, kept: createPictureStore(storage), cache: createPictureCache() };
   await app.register(statusDoorRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers, caps: statusCaps, nudge: () => jobs.nudge(), pictures: statusPictures, startPay: statusStartPay, reach: mailDoorFacts }));
+  // A shared tablet people use with a PIN (`/x/pin`).
+  await app.register(pinDoorRoutes({ meta, door: pinDoor, caps: statusCaps, reach: mailDoorFacts }));
   // The visitor banner's "Yes" and "Cookie choice" (`/x/consent/visit`).
   await app.register(
     xConsentRoutes({
