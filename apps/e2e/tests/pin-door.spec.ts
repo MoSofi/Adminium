@@ -247,6 +247,14 @@ test('says "one moment" while the add-on is updated, and loses nothing', async (
   await look('wait-noted');
   await home();
   await look('wait-names');
+  // After ten minutes it says so. Its clock is moved on; the server's stays.
+  await page.evaluate(() => {
+    const was = Date.now;
+    Date.now = () => was() + 11 * 60_000;
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect(page.getByText('This tablet is not working just now. Tell your lead.')).toBeVisible();
+  await look('stuck-names');
   await world.addOnIs('installed');
   await expect.poll(() => world.taps().slice(before).map((tap) => [tap['kind'], tap['late']]), { timeout: 20_000 }).toEqual([['out', 1]]);
   await expect(page.getByText('One moment.')).toBeHidden();
@@ -257,6 +265,30 @@ test('says "one moment" while the add-on is updated, and loses nothing', async (
   await look('switched-off');
   world.sql('UPDATE rota_settings SET tablet = 1');
   await page.reload();
+  await home();
+});
+
+test('goes on with everybody while one press has to stay on it', async () => {
+  const before = world.taps().length;
+  await who('Olga').click();
+  await type('2580');
+  const full = '**/x/pin/api/{act,queue}';
+  await page.route(full, (route) => (route.request().url().endsWith('act') ? route.fulfill({ status: 503, json: { error: 'full' } }) : route.fulfill({ json: { taken: [] } })));
+  await page.getByRole('button', { name: 'In', exact: true }).click();
+  await expect(page.getByText('It stays on this tablet and goes later by itself. Tell your lead.')).toBeVisible();
+  await look('left-noted');
+  // Loaded anew it opens, says what it keeps, and asks for a PIN.
+  await page.reload();
+  await home();
+  await expect(page.getByText('Some taps could not be handed in yet. They go later by themselves.')).toBeVisible();
+  await look('left-names');
+  await who('Olga').click();
+  await type('2580');
+  await expect(page.getByRole('heading', { name: /Olga\.$/ })).toBeVisible();
+  await page.unroute(full);
+  await page.reload();
+  await expect.poll(() => world.taps().slice(before).map((tap) => [tap['kind'], tap['late']]), { timeout: 20_000 }).toEqual([['in', 1]]);
+  await expect(page.getByText(/could not be handed in yet/)).toBeHidden();
   await home();
 });
 

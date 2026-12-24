@@ -165,7 +165,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/permissions` | 1 | The permission catalog every role is built from |
 | `/api/v1/pin-codes/*` | 4 | Who has a PIN at such a door, a new start code for somebody of your place (shown once), and setting your own PIN |
 | `/api/v1/pin-devices/*` | 4 | The shared tablets of an add-on that puts a PIN at the door: the places you look after and their tablets, six digits that connect a new one, ending one, and saying one is fine again. For a signed-in lead of the place; no API key |
-| `/api/v1/pin-noted/*` | 2 | Taps at such a door that were noted and not written: the list for your places, and counting or closing one |
+| `/api/v1/pin-noted/*` | 3 | Taps at such a door that were noted and not written: the list for your places, counting or closing one, and closing all that a tablet handed in between two moments |
 | `/api/v1/points/*` | 4 | What an app or an add-on decided and a lawyer or a tax adviser looks at for a business’s country: every install’s points you look after with their marks, how many are open, marking one as checked at the revision you read, and opening it again |
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
 | `/api/v1/privacy/*` | 48 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
@@ -1307,6 +1307,7 @@ POST /api/v1/pin-devices/{id}/fine
 ```http
 GET /api/v1/pin-noted
 POST /api/v1/pin-noted/{id}/settle
+POST /api/v1/pin-noted/close
 ```
 
 ### `/points`
