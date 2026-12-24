@@ -272,6 +272,9 @@ one more column, say) lists each such endpoint on the check, and the update wait
 **Allow it**. Through the API, send `"publicWider": true`; without it the update is refused with
 `PUBLIC_WIDER` before anything moves.
 
+A version that keeps a table from roles that read it today lists the table and those roles, and what each loses. See
+[A table only named roles read](#a-table-only-named-roles-read).
+
 What you changed is kept: a page you edited, a rule you changed, a role you narrowed.
 
 ## Removing
@@ -422,8 +425,29 @@ search, dashboards, exports, files, live updates and the assistant.
 - **Say it from the first release that has the table.** A later release that names more people to a row, or drops
   `belongs`, changes what apps' roles hold: the first asks the owner before it is given, the second takes those
   roles' hold of the table away.
-- `private`, `access` and `readLog` are not taken on an add-on's table.
+- `private` and `readLog` are not taken on an add-on's table.
 - Needs Adminium 0.4.14.
+
+## A table only named roles read
+
+A role that may use every table reads your add-on's tables too: Viewer, Editor, Admin, and any role an owner made like
+them. For a table such as working hours or absences that is too many people. Give it `access`:
+
+```json
+{ "ref": "hours", "access": "named", "columns": [ … ] }
+```
+
+Only a role that names the table then reaches it: one of your own (`"table:@hours:read"` in its `permissions`), an app's
+role through its [`tables`](/reference/manifest/#a-role-on-an-add-ons-tables), or one the owner gives the table under
+**Roles & permissions**. That holds for lists, search, exports, the activity log, the generic record pages and the
+assistant. A Super Admin still reads it. The mark stays when the add-on is uninstalled and its tables are kept.
+
+- **Say it from the first release that has the table.** When a later release adds it to a table that is in use, the
+  update's check lists the table with every role in use that loses it, and what it loses. Pressing **Update** goes on.
+  Through the API, send `"tablesClosed": true`; without it the update is refused with `TABLES_CLOSED` before anything
+  moves. The same holds for an app's install or update that brings the add-on along.
+- **Give your own roles the table in the same release**, or nobody but a Super Admin reads it.
+- Needs Adminium 0.4.17.
 
 What an app asks for past it is left out and named. As the owner, you see each role's hold with its
 columns on the install check, under the add-on's row ("…'s roles get 6 of its tables"). An app

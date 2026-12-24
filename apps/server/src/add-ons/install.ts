@@ -46,6 +46,7 @@ import { SERVER_SCOPE, appTablesRepo, auditRepo, inIdOrder, manifestsRepo, readJ
 import { addOnGrantsWider, widerWords, type AddOnGrantWider } from './grants-wider.js';
 import { personalStatusPages } from '../status/personal.js';
 import { refusePublicWider, type PublicWidening } from './public-wider.js';
+import { refuseTablesClosed, tablesClosedBy, type TableClosed } from './tables-closed.js';
 import { refuseUnbuiltManifest } from '../crud/unbuilt-rules.js';
 import { refuseMissingPointPlaces } from '../points/places.js';
 import { packageReader } from '../translations/packages.js';
@@ -1086,6 +1087,12 @@ export interface UpdateAddOnInput {
    * `PUBLIC_WIDER`) before anything moves.
    */
   publicWider?: boolean | undefined;
+  /**
+   * The operator was shown the tables the version keeps from roles that reach
+   * them today (`access: 'named'`): without `true` such an update is refused
+   * (422 `TABLES_CLOSED`) before anything moves.
+   */
+  tablesClosed?: boolean | undefined;
 }
 
 export interface UpdateAddOnResult {
@@ -1201,6 +1208,8 @@ export async function planAddOnUpdate(
   roleTables: ReturnType<typeof widerEntry>[];
   /** What the version would widen for the keys already using its endpoints: the update gives it only when allowed. */
   publicWider: PublicWidening[];
+  /** The tables the version keeps from roles that reach them today: the update goes on only when that was seen. */
+  tablesClosed: TableClosed[];
 }> {
   const target = await updateTarget(deps, input);
   const { manifest, attachedTo, hosts, installed } = target;
@@ -1214,8 +1223,9 @@ export async function planAddOnUpdate(
       connectionId: installed.row.connectionId,
       manifest,
       roleTables,
-      // A version that keeps no tables has no public side.
+      // A version that keeps no tables has no public side, and closes none.
       publicWider: [],
+      tablesClosed: [],
     };
   }
   const connectionId = installed.row.connectionId ?? (await deps.schemaTarget?.resolve?.({ ownsTables: true, attachTo: attachedTo })) ?? null;
@@ -1226,7 +1236,8 @@ export async function planAddOnUpdate(
   const core = deps.core?.() ?? null;
   const names = { ...(planned.dto.names ?? {}), ...(await appTablesRepo(deps.meta).realNames(connectionId, input.key)) };
   const publicWider = core === null ? [] : await core.publicWiderOf({ manifest, connectionId, names });
-  return { plan: planned.dto, from: target.from, to: target.to, connectionId, checksum: planned.checksum, manifest, roleTables, publicWider };
+  const tablesClosed = await tablesClosedBy(deps.meta, { before: installed.document as Manifest | null, after: manifest, connectionId });
+  return { plan: planned.dto, from: target.from, to: target.to, connectionId, checksum: planned.checksum, manifest, roleTables, publicWider, tablesClosed };
 }
 
 /**
@@ -1257,6 +1268,8 @@ export async function updateAddOn(deps: AddOnInstallerDeps, input: UpdateAddOnIn
   // An add-on installed before its tables were recorded: where it lives is found out now, before the version moves.
   const adopted = await adoptAddOnTables(deps, { installed: target.installed, manifest, prefer: hosts.map((host) => host.connectionId ?? null), connectionId: input.connectionId, actor: input.actor });
   const installed = adopted === target.installed.row.connectionId ? target.installed : { ...target.installed, row: { ...target.installed.row, connectionId: adopted } };
+  // …and the tables it would take from roles that reach them today: nobody loses one without the owner being told.
+  refuseTablesClosed(`"${key}" ${to}`, await tablesClosedBy(deps.meta, { before: installed.document as Manifest | null, after: manifest, connectionId: installed.row.connectionId }), input.tablesClosed);
 
   if (!likeApp || input.schema === 'refuse') {
     const { dto: upgradePlan } = likeApp

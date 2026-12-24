@@ -36,6 +36,7 @@ import { t } from '../../i18n/t.js';
 import { addOnCatalogQuery, downloadAddOn, getAddOnJob } from '../add-ons/addOnsApi.js';
 import { AddOnsInstallCard, addOnBlock, addOnChoicesOf, type AddOnPicks } from './AddOnsInstallCard.js';
 import { PublicWiderCard, publicWiderHold } from './PublicWiderCard.js';
+import { TablesClosedCard } from './TablesClosedCard.js';
 import {
   planApp,
   type AppAddOnRow,
@@ -102,7 +103,7 @@ export function updateAddOnRows(plan: AppInstallPlan): AppAddOnRow[] {
 
 /** Whether a new version's check has anything to show or ask about its add-ons, or the endpoints it widens. */
 export function asksAddOnsOrWider(plan: AppInstallPlan): boolean {
-  return updateAddOnRows(plan).length > 0 || (plan.publicWider ?? []).length > 0;
+  return updateAddOnRows(plan).length > 0 || (plan.publicWider ?? []).length > 0 || (plan.tablesClosed ?? []).length > 0;
 }
 
 /**
@@ -362,6 +363,8 @@ export function UpdateReviewDialog(props: UpdateReviewProps) {
     ...(addOnRows.length === 0 ? {} : { addOns: addOnChoicesOf(addOnRows, addOnPicks) }),
     // Ticked on the card: the endpoints it widens show visitors more.
     ...(wideningRows.length === 0 ? {} : { publicWider: allowWider }),
+    // Listed above the button: pressing it says the list was seen.
+    ...((plan.tablesClosed ?? []).length === 0 ? {} : { tablesClosed: true }),
   });
 
   const answerPage = (page: string, answer: PageAnswer | undefined) => {
@@ -545,6 +548,7 @@ export function UpdateReviewDialog(props: UpdateReviewProps) {
             />
           )}
           <EveryCopyFirst rows={addOnRows} />
+          <TablesClosedCard rows={plan.tablesClosed ?? []} />
           <PublicWiderCard rows={wideningRows} checked={allowWider} onChange={setAllowWider} disabled={busy || plan.publicAccess?.canGrant === false} />
         </div>
       </ModalBody>

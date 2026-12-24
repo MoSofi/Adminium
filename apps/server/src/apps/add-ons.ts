@@ -676,6 +676,8 @@ export async function runAddOnSteps(
     maps?: boolean | undefined;
     /** …and what an add-on it updates widens for the keys already using its endpoints (`PUBLIC_WIDER`). */
     publicWider?: boolean | undefined;
+    /** …and the owner was shown the tables it keeps from roles that reach them today (`TABLES_CLOSED`). */
+    tablesClosed?: boolean | undefined;
   },
 ): Promise<AddOnsDone> {
   const done: AddOnsDone = { installed: [], updated: [], attached: [] };
@@ -724,6 +726,7 @@ export async function runAddOnSteps(
         settle: 'caller',
         roleTables: input.roleTables,
         publicWider: input.publicWider,
+        tablesClosed: input.tablesClosed,
       });
       await attachAddOn(deps.installer, { key: step.key, host: input.host.key, hostApp: input.host, actor: input.actor, via, settle: 'caller', ...named });
       done.updated.push({ key: step.key, name: step.name, from: step.from ?? '', to: step.version });

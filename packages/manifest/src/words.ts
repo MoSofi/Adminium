@@ -232,7 +232,7 @@ export const ANSWERS_FLOOR = '0.4.15';
 /** The first Adminium that gives back a part of a payment after a move (`refundOn.amount`). */
 export const REFUND_PART_FLOOR = '0.4.16';
 
-/** The first Adminium that counts wrong proofs of who somebody is, and that lets a person's letters go elsewhere than their sign-in. The release round sets the real version here, in this one edit. */
+/** The first Adminium that counts wrong proofs of who somebody is, that lets a person's letters go elsewhere than their sign-in, and that keeps an add-on's table from every role not naming it. The release round sets the real version here, in this one edit. */
 export const PEOPLE_DATA_FLOOR = '0.4.17';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
@@ -1089,6 +1089,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.proof',
   // A person's sign-in address kept apart from the one their letters go to (PEOPLE_DATA_FLOOR).
   'people.signIn',
+  // An add-on's table only a role naming it reaches (PEOPLE_DATA_FLOOR).
+  'addOn.access',
   'posting.hears',
   // The enrol door's way in by a membership whose plan opens the course (LEARNING_042_FLOOR).
   'publicAccess.enrol.membership',
@@ -1667,6 +1669,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'ledger.tells': ANSWERS_FLOOR,
   'ledger.proof': PEOPLE_DATA_FLOOR,
   'people.signIn': PEOPLE_DATA_FLOOR,
+  'addOn.access': PEOPLE_DATA_FLOOR,
   'posting.hears': ANSWERS_FLOOR,
   'publicAccess.enrol.membership': LEARNING_042_FLOOR,
   'outbox.settingInPart': LEARNING_043_FLOOR,
@@ -2476,6 +2479,7 @@ function addOnRowWords(document: Doc, out: ManifestWord[]): void {
     if (document['maps'] !== undefined) out.push({ word: 'addOn.maps', path: 'maps' });
     list(schema['tables']).forEach((table, t) => {
       if (!isDoc(table)) return;
+      if (table['access'] !== undefined) out.push({ word: 'addOn.access', path: `requiredSchema.tables.${String(t)}.access` });
       if (table['belongs'] !== undefined) out.push({ word: 'addOn.belongs', path: `requiredSchema.tables.${String(t)}.belongs` });
       list(table['columns']).forEach((column, c) => {
         if (isDoc(column) && isDoc(column['rules']) && column['rules']['staff'] !== undefined) out.push({ word: 'addOn.belongs', path: `requiredSchema.tables.${String(t)}.columns.${String(c)}.rules.staff` });

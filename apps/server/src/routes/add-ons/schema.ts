@@ -811,8 +811,8 @@ export const discardStagedReply = z.object({
  */
 const roleTablesConsent = z.boolean().optional();
 
-/** The old upgrade door takes one say, and no body at all as before. */
-export const upgradeAddOnBody = z.object({ roleTables: roleTablesConsent }).nullish();
+/** The old upgrade door takes what was seen of roles, and no body at all as before. */
+export const upgradeAddOnBody = z.object({ roleTables: roleTablesConsent, tablesClosed: z.boolean().optional() }).nullish();
 
 /** One public endpoint a new version would widen for the keys that already use it. */
 export const publicWidening = z.object({
@@ -827,6 +827,25 @@ export const publicWidening = z.object({
   rows: z.boolean(),
   /** Each widening in words. */
   reasons: z.array(z.string()),
+});
+
+/** One table a new version keeps from roles that reach it today (`access: 'named'`), and what each loses. */
+export const tableClosed = z.object({
+  addOn: z.string(),
+  addOnName: z.string(),
+  /** The table's short name in the add-on, and its name in the database. */
+  table: z.string(),
+  name: z.string(),
+  roles: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      actions: z.array(z.string()),
+      /** How many people, and how many API keys, hold the role. */
+      people: z.number().int(),
+      keys: z.number().int(),
+    }),
+  ),
 });
 
 /** One role of an attached app that the new version lets do more with one of the add-on's tables. */
@@ -874,6 +893,12 @@ export const updateAddOnBody = z
      * such an update is refused (422 `PUBLIC_WIDER`) before anything moves.
      */
     publicWider: z.boolean().optional(),
+    /**
+     * The check's list of tables the version keeps from roles that reach them
+     * today (`tablesClosed`) was seen. Without `true` such an update is
+     * refused (422 `TABLES_CLOSED`) before anything moves.
+     */
+    tablesClosed: z.boolean().optional(),
   })
   .default({});
 
@@ -889,6 +914,8 @@ export const updateAddOnPlanReply = z.object({
   roleTables: z.array(widerRoleTable).optional(),
   /** What the version would widen for the keys already using its public endpoints: the update gives it only with `"publicWider": true`. Absent when nothing widens. */
   publicWider: z.array(publicWidening).optional(),
+  /** The tables the version keeps from roles that reach them today: the update goes on only with `"tablesClosed": true`. Absent when it closes none. */
+  tablesClosed: z.array(tableClosed).optional(),
 });
 
 /** An update's reply: the upgrade's, and — for an add-on that keeps tables of its own — what the update made and wrote. */

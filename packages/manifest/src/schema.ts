@@ -3733,11 +3733,11 @@ export function appReferenceIssues(
   out.push(...specialIssues(m as unknown as Record<string, unknown>, m.requiredSchema.tables as never, (m.roles ?? []) as never, index));
   // A count of a read-logged table told to its holders: judged against the whole manifest, never an add-on's shape.
   if (shapeOf === undefined) out.push(...expiryNoticeIssues({ ...m, staffAccounts: (m as { staffAccounts?: { table: string } }).staffAccounts }));
-  // An add-on says whose its rows are as an app does (`belongs`, a staff column). A table sealed to its people, or read
-  // by name, is an app's to say: an add-on's tables are shared by every app that names it.
+  // An add-on says whose its rows are, and which table only a role naming it reads, as an app does (`belongs`, a staff
+  // column, `access`). A table sealed to its people, or logged, is an app's to say: every app that names it shares it.
   if (m.kind === 'add-on') {
     m.requiredSchema.tables.forEach((table, t) => {
-      for (const key of ['private', 'access', 'readLog'] as const) {
+      for (const key of ['private', 'readLog'] as const) {
         if (table[key] !== undefined) out.push({ path: ['requiredSchema', 'tables', t, key], message: `"${key}" is not read on an add-on's table yet` });
       }
     });
@@ -4857,6 +4857,7 @@ export function installsLikeAnApp(m: Manifest): boolean {
       table.occupies !== undefined ||
       table.leave !== undefined ||
       table.desk !== undefined ||
+      table.access !== undefined ||
       table.unique !== undefined ||
       table.indexes !== undefined ||
       table.postings !== undefined ||

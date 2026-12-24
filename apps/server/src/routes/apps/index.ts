@@ -1313,6 +1313,8 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
         );
         // An update's check: what it would widen for the keys already using its endpoints (and its add-ons').
         const publicWider = await service.publicWiderOf({ manifest, connectionId, names: dto.names ?? {}, bringing: addOns });
+        // What an add-on it moves would take from roles that reach its tables today.
+        const tablesClosed = await service.tablesClosedOf(manifest, addOns, connectionId);
         // What the add-ons refuse whatever the install says, so `installable` is the install's answer too.
         const addOnProblems = addOnPlanProblems(manifest.name, addOns);
         // An update to a version without the server-wide part puts back what the copy here wrote over the server.
@@ -1327,6 +1329,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             ...(addOnProblems.length === 0 ? {} : { installable: false, problems: [...dto.problems, ...addOnProblems] }),
             ...(publicAccess === undefined ? {} : { publicAccess }),
             ...(publicWider.length === 0 ? {} : { publicWider }),
+            ...(tablesClosed.length === 0 ? {} : { tablesClosed }),
             ...(addOns.length === 0 ? {} : { addOns }),
             ...(declared.kind !== 'app' || declared.modules === undefined ? {} : { modules: planModulesOf(declared, leftOut, installed === undefined ? null : readAppModules(installed.row.modules)), whole: planWholeOf(declared) }),
           },

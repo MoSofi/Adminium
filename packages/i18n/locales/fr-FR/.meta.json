@@ -33827,6 +33827,10 @@
     "status": "mt",
     "srcHash": "7213b72e0bb6"
   },
+  "studio.addOns.confirm.updateClosedBody": {
+    "status": "mt",
+    "srcHash": "8f45a63101f8"
+  },
   "studio.addOns.confirm.updateCopyOf": {
     "status": "mt",
     "srcHash": "31b80812fa19"
@@ -59422,6 +59426,34 @@
   "studio.tables.title": {
     "srcHash": "ebf976e3314f",
     "status": "mt"
+  },
+  "studio.tablesClosed.both": {
+    "status": "mt",
+    "srcHash": "b71efe1e5373"
+  },
+  "studio.tablesClosed.intro": {
+    "status": "mt",
+    "srcHash": "8340af950bc4"
+  },
+  "studio.tablesClosed.keys": {
+    "status": "mt",
+    "srcHash": "157226361a59"
+  },
+  "studio.tablesClosed.people": {
+    "status": "mt",
+    "srcHash": "82b265c87785"
+  },
+  "studio.tablesClosed.reads": {
+    "status": "mt",
+    "srcHash": "300127eac8fd"
+  },
+  "studio.tablesClosed.title": {
+    "status": "mt",
+    "srcHash": "f7327c3d144a"
+  },
+  "studio.tablesClosed.writes": {
+    "status": "mt",
+    "srcHash": "9349fc7c52de"
   },
   "studio.templates.bundled": {
     "status": "mt",

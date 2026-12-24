@@ -826,6 +826,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'ledger.proof',
   // Two addresses for a person: the search, the export and the erasure find them by either (privacy/whose).
   'people.signIn',
+  // An add-on's table no wildcard reaches: the same rule as an app's (rbac/permissions grantApplies), told on an update (add-ons/tables-closed).
+  'addOn.access',
   'posting.hears',
   // The enrol door's way in by a membership whose plan opens the course (routes/public/index.ts, the enrol door).
   'publicAccess.enrol.membership',

@@ -63,6 +63,7 @@
       "update": "Update",
       "updatePublicBody": "This version would open more of the add-on to the public. Update without ticking the box and nothing new is opened.",
       "updateRolesBody": "This version lets apps’ roles do more with the add-on’s tables. Check what each gets before you update.",
+      "updateClosedBody": "This version keeps some of its tables from roles that read them today. Check who that is before you update.",
       "updateCopyTitle": "Update {addOn} on {database} to {version}",
       "updateCopyOf": "Copy {n} of {total}. Every copy runs one version, so each is updated in turn.",
       "updateWiderBody": "This version shows visitors more through endpoints they already use. Check what each shows before you update."
@@ -7599,6 +7600,15 @@
     "allow": "Allow it",
     "hold": "Tick “Allow it” to let visitors see more, or keep the running version.",
     "notYours": "Only someone who may manage API keys can allow this."
+  },
+  "tablesClosed": {
+    "title": "Fewer roles read these tables",
+    "intro": "From this version on, only a role that names a table below reaches it. A role that may use every table no longer does. If its people still need one, give it to a role of theirs under Roles & permissions.",
+    "reads": "no longer reads it",
+    "writes": "no longer changes it",
+    "both": "no longer reads or changes it",
+    "people": "{count, plural, one {# person} other {# people}}",
+    "keys": "{count, plural, one {# API key} other {# API keys}}"
   },
   "exportEverything": {
     "title": "Export everything",

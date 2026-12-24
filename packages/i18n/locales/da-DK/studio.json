@@ -63,6 +63,7 @@
       "update": "Opdater",
       "updatePublicBody": "Denne version ville åbne mere af tilføjelsen for offentligheden. Opdater uden at sætte flueben, så åbnes intet nyt.",
       "updateRolesBody": "Denne version lader roller i apps gøre mere med tilføjelsens tabeller. Tjek, hvad hver enkelt får, før du opdaterer.",
+      "updateClosedBody": "Denne version holder nogle af sine tabeller væk fra roller, der læser dem i dag. Tjek hvilke, før du opdaterer.",
       "updateCopyTitle": "Opdater {addOn} på {database} til {version}",
       "updateCopyOf": "Kopi {n} af {total}. Hver kopi kører samme version, så de opdateres én ad gangen.",
       "updateWiderBody": "Denne version viser besøgende mere gennem endpoints, de allerede bruger. Tjek, hvad hvert enkelt viser, før du opdaterer."
@@ -7599,6 +7600,15 @@
     "allow": "Tillad det",
     "hold": "Sæt flueben ved “Tillad det” for at lade besøgende se mere, eller behold den kørende version.",
     "notYours": "Kun en, der må administrere API-nøgler, kan tillade dette."
+  },
+  "tablesClosed": {
+    "title": "Færre roller læser disse tabeller",
+    "intro": "Fra denne version er det kun en rolle, der nævner en af tabellerne nedenfor, som har adgang til den. En rolle, der må bruge alle tabeller, har det ikke længere. Har dens personer stadig brug for en af dem, så giv den til en af deres roller under Roller og rettigheder.",
+    "reads": "læser den ikke længere",
+    "writes": "ændrer den ikke længere",
+    "both": "læser og ændrer den ikke længere",
+    "people": "{count, plural, one {# person} other {# personer}}",
+    "keys": "{count, plural, one {# API-nøgle} other {# API-nøgler}}"
   },
   "exportEverything": {
     "title": "Eksportér alt",

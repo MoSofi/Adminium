@@ -73,6 +73,7 @@ export default {
       "update": "Mettre à jour",
       "updatePublicBody": "Cette version ouvrirait davantage le module au public. Mettez à jour sans cocher la case et rien de nouveau n’est ouvert.",
       "updateRolesBody": "Cette version permet à des rôles d’applications d’en faire plus avec les tables du module. Vérifiez ce que chacun obtient avant de mettre à jour.",
+      "updateClosedBody": "Cette version réserve certaines de ses tables et les retire à des rôles qui les lisent aujourd’hui. Vérifiez lesquels avant de mettre à jour.",
       "updateCopyTitle": "Mettre à jour {addOn} sur {database} vers {version}",
       "updateCopyOf": "Copie {n} sur {total}. Chaque copie tourne avec la même version, elles sont donc mises à jour l’une après l’autre.",
       "updateWiderBody": "Cette version montre davantage aux visiteurs via des points d’accès qu’ils utilisent déjà. Vérifiez ce que chacun montre avant de mettre à jour."
@@ -7609,6 +7610,15 @@ export default {
     "allow": "L’autoriser",
     "hold": "Cochez « L’autoriser » pour que les visiteurs voient davantage, ou gardez la version en cours.",
     "notYours": "Seule une personne autorisée à gérer les clés d’API peut l’autoriser."
+  },
+  "tablesClosed": {
+    "title": "Moins de rôles lisent ces tables",
+    "intro": "À partir de cette version, seul un rôle qui nomme une table ci-dessous y accède. Un rôle autorisé sur toutes les tables n’y accède plus. Si ses membres en ont encore besoin, donnez-la à l’un de leurs rôles sous Rôles et permissions.",
+    "reads": "ne la lit plus",
+    "writes": "ne la modifie plus",
+    "both": "ne la lit plus et ne la modifie plus",
+    "people": "{count, plural, one {# personne} other {# personnes}}",
+    "keys": "{count, plural, one {# clé API} other {# clés API}}"
   },
   "exportEverything": {
     "title": "Tout exporter",

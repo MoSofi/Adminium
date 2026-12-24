@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { WORD_FLOORS, installFloorWords, validateManifest } from '../src/index.js';
+import { WORD_FLOORS, installFloorWords, installsLikeAnApp, validateManifest } from '../src/index.js';
 import { KIT } from './add-on-kit-fixture.js';
 
 type Doc = Record<string, unknown>;
@@ -83,14 +83,33 @@ describe('named access and the read log, as words', () => {
     expect(named).toContain('"letters" is read-logged');
   });
 
-  it('keeps the words off an add-on table', () => {
+  it("takes the word on an add-on's table, from the release that reads it", () => {
+    const addOn = (floor: string): Doc => ({
+      ...(structuredClone(KIT) as unknown as Doc),
+      compatibility: { minAdminiumVersion: floor },
+      requiredSchema: { prefixed: true, tables: [...KIT.requiredSchema.tables, { ref: 'notes', access: 'named', columns: [id, title] }] },
+    });
+    expect(messages(addOn(WORD_FLOORS['addOn.access']))).toEqual([]);
+    expect(installFloorWords(addOn(WORD_FLOORS['addOn.access'])).map((found) => found.word)).toContain('addOn.access');
+    expect(messages(addOn('0.4.16')).join('\n')).toContain(`"addOn.access" is read by Adminium ${WORD_FLOORS['addOn.access']}`);
+    // An app's own table is read from the release that brought the word there.
+    expect(installFloorWords(manifest()).map((found) => found.word)).not.toContain('addOn.access');
+  });
+
+  it('installs an add-on whose one table is named as an app does, so the word is written', () => {
+    const plain = validateManifest({ ...(structuredClone(KIT) as unknown as Doc), key: 'plain', compatibility: { minAdminiumVersion: WORD_FLOORS['addOn.access'] }, requiredSchema: { tables: [{ ref: 'notes', access: 'named', columns: [id, title] }] }, addOn: { attaches: [{ app: '*' }], connect: { kind: 'none' } }, roles: undefined, publicAccess: undefined, pages: undefined, automations: undefined, emailTemplates: undefined, seeds: undefined });
+    expect(plain.ok, JSON.stringify(plain)).toBe(true);
+    if (plain.ok) expect(installsLikeAnApp(plain.manifest)).toBe(true);
+  });
+
+  it('keeps a private table and a read log off an add-on table', () => {
     const kit = structuredClone(KIT) as unknown as Doc;
     const said = messages({
       ...kit,
-      compatibility: { minAdminiumVersion: WORD_FLOORS['table.readLog'] },
+      compatibility: { minAdminiumVersion: WORD_FLOORS['addOn.access'] },
       requiredSchema: { prefixed: true, tables: [...KIT.requiredSchema.tables, { ref: 'notes', access: 'named', readLog: { subject: 'title' }, columns: [id, title] }] },
     });
-    expect(said).toContain('requiredSchema.tables.1.access: "access" is not read on an add-on\'s table yet');
+    expect(said.join('\n')).not.toContain('tables.1.access:');
     expect(said).toContain('requiredSchema.tables.1.readLog: "readLog" is not read on an add-on\'s table yet');
   });
 });
