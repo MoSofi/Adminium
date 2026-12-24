@@ -20,7 +20,8 @@ nothing else: no joins, no codes, no columns of a row it links to. A mail holds 
 - **Who reads.** The person whose own row holds the address, in the table the key signs people in by an emailed link. A
   message to staff, to an address of a setting or of the row, or to a guest with no row, is refused at install or not sent.
 - **When it is not sent.** The row reads `skipped`, "They may no longer read this", once a membership has ended, the
-  person was put out, or the row was hidden or removed; `failed` when the entry is not there any more. When the database
+  person was put out, or the row was hidden or removed; "Only a test membership opens this, and those get no news"
+  (from 0.4.16) for somebody who joined in test mode, whose own rehearsal mails still go; `failed` when the entry is not there any more. When the database
   cannot be asked the message waits: it never goes unjudged.
 - A mail with `readsAs` carries no `attach`, keeps no `was`, and lists only the reader's own rows.
 - **Only the row it is about is judged, so only that row is printed.** A template that names another row, by another

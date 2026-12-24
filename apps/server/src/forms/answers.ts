@@ -76,9 +76,10 @@ export async function deleteFormAnswers(target: AnswersTarget, keys: readonly un
   for (const group of batches(keys)) {
     // Their files first: the store's bytes and rows, then the add-on's rows that name these answers.
     if (target.removeFiles !== undefined) files += await target.removeFiles(target.connectionId, target.addOn, group.map(String));
-    if (target.files !== null && target.files.columns.has('answer_id')) {
+    const { files: theirs } = target;
+    if (theirs !== null && theirs.columns.has('answer_id')) {
       await again(() => target.db
-        .deleteFrom(target.files.id as never)
+        .deleteFrom(theirs.id as never)
         .where(sql.ref('answer_id'), 'in', group as never)
         .execute(), target.db);
     }

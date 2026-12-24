@@ -16,6 +16,7 @@ import { jobsRepo } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { again } from '../src/privacy/again.js';
 import { loseRaceAt } from './lose-race.helpers.js';
 import { LEGS, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
@@ -95,12 +96,13 @@ for (const [dialect, reachable] of LEGS) {
           return true;
         },
       } as unknown as RegExp;
-      const restore = loseRaceAt(dialect, onceEach, 'race', 0, true);
+      // The rows are on this engine, Adminium's own store is on SQLite: both lose.
+      const restores = [...new Set([dialect, 'sqlite'])].map((one) => loseRaceAt(one, onceEach, 'race', 0, true));
       let done;
       try {
         done = await erase('marta');
       } finally {
-        restore();
+        for (const restore of restores) restore();
       }
       expect(done.statusCode, done.body).toBe(200);
       expect(done.json().data.counts).toEqual(peace);
@@ -157,3 +159,17 @@ for (const [dialect, reachable] of LEGS) {
     }, 60_000);
   });
 }
+
+it('sends a statement again on its own, and never one inside a transaction', async () => {
+  let tries = 0;
+  const lost = async (): Promise<number> => {
+    tries += 1;
+    if (tries === 1) throw Object.assign(new Error('Deadlock found when trying to get lock'), { code: 'ER_LOCK_DEADLOCK', errno: 1213 });
+    return tries;
+  };
+  expect(await again(lost, { isTransaction: false })).toBe(2);
+  // The database undid everything before it as well: only the whole may be sent again.
+  tries = 0;
+  await expect(again(lost, { isTransaction: true })).rejects.toThrow('Deadlock');
+  expect(tries).toBe(1);
+});

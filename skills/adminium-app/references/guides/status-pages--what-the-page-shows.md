@@ -39,7 +39,8 @@ shows. This is a repair:
 
 The page shows the business's name and logo, the title, the steps with the one it stands at, the
 values, and the lines. A value that is empty is left out. A state no step names (a draft) shows no
-step as reached. A choice is shown by its label in the reader's language, on the row and in a line
+step as reached. A step that says when it was reached (`at`) and has no time was passed over, and is
+left out: a repair that never waited for parts doesn't show that it did. A choice is shown by its label in the reader's language, on the row and in a line
 alike.
 
 ### Several things under one link

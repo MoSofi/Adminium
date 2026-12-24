@@ -17,6 +17,11 @@ The rules above hold, but two: the entry is one people sign in to, and a column 
 with a file rule that takes only pictures (`"maxCount"` says how many). `pictureUrl` answers null for
 these columns.
 
+`/public/config` leaves out every entry with `holds`, and with it the `memberPictures` of the doors a
+member's pictures mostly come from: it is read by anybody, and says nothing of what a membership
+opens. Keep the list of those entries and their picture columns in your page. You wrote them in the
+manifest, so you know them.
+
 An `<img>` sends no session, so the page asks for addresses first, once for a whole page of rows:
 
 ```ts

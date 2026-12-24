@@ -13,7 +13,7 @@ with the links. It needs `"compatibility": { "minAdminiumVersion": "0.4.14" }`.
 | `table` | The table one row of which a link opens. Not one that is private, read by the people it names, read-logged or special |
 | `title` | The page's heading, one text a language |
 | `steps.column` | The choice column that says how far the row is. `steps` may be left out where `lines.steps` says it |
-| `steps.path` | One to ten steps in order: `in` (the values that mean this step), `label`, and `at` (a day or a moment column: when it was reached) |
+| `steps.path` | One to ten steps in order: `in` (the values that mean this step), `label`, and `at` (a day or a moment column: when it was reached). From 0.4.16 a step that was passed and has no time in its `at` is left out: nobody reached it. One without `at` is ticked |
 | `steps.stopped` | Up to six ways it ends otherwise, spelled the same: cancelled, not delivered |
 | `show` | Up to 16 values: `column`, `label`, `to` (the end of a window that starts in `column`), and `personal: true` for a column that holds personal data |
 | `lines` | Rows of a child table under it: `table`, `via` (its link to the page's table), and `show`, up to five columns. `steps`, spelled as the page's own on columns of that table, says how far each line is. At most 100 rows are drawn |
