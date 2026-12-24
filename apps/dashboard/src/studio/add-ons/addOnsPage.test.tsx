@@ -1141,6 +1141,45 @@ describe('AddOnsPage', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    const FETCHED_FIRST = { ...NEWER, upgradeStaged: false };
+    const asked = (calls: { method: string; url: string }[]) => calls.filter((c) => c.method === 'POST').map((c) => c.url);
+
+    it('an update whose package is not here yet is downloaded first, by the same press', async () => {
+      const user = userEvent.setup();
+      const { calls } = await renderPage({ installed: [KIT], entries: [FETCHED_FIRST], onlineEnabled: true, respond: updating(false) });
+      await user.click(await screen.findByRole('button', { name: 'Update' }));
+      await waitFor(() => expect(update(calls)).toBeTruthy());
+      expect(asked(calls).filter((url) => url.includes('/stock-kit/') || url.endsWith('/download'))).toEqual(['/api/v1/add-ons/download', '/api/v1/add-ons/stock-kit/update/plan', '/api/v1/add-ons/stock-kit/update']);
+      expect(calls.find((c) => c.url === '/api/v1/add-ons/download')?.body).toEqual({ key: 'stock-kit', version: '1.0.1' });
+    });
+
+    it('one that is here is not downloaded again', async () => {
+      const user = userEvent.setup();
+      const { calls } = await renderPage({ installed: [KIT], entries: [{ ...NEWER, upgradeStaged: true }], respond: updating(false) });
+      await user.click(await screen.findByRole('button', { name: 'Update' }));
+      await waitFor(() => expect(update(calls)).toBeTruthy());
+      expect(asked(calls)).not.toContain('/api/v1/add-ons/download');
+    });
+
+    it('one that cannot be downloaded says so and what to do, and updates nothing', async () => {
+      const user = userEvent.setup();
+      jobSteps = [{ status: 'failed', progress: null, lastError: 'fetch failed' }];
+      const { calls } = await renderPage({ installed: [KIT], entries: [FETCHED_FIRST], onlineEnabled: true, respond: updating(false) });
+      await user.click(await screen.findByRole('button', { name: 'Update' }));
+      expect(await screen.findByText('Stock kit 1.0.1 could not be downloaded, so nothing was updated. Check that this server can reach the internet and press Update again, or upload the package as a file. The server said: fetch failed')).toBeTruthy();
+      expect(asked(calls).some((url) => url.includes('/stock-kit/update'))).toBe(false);
+    });
+
+    it('one the catalog does not offer any more says so and what to do', async () => {
+      const user = userEvent.setup();
+      const gone: NonNullable<StubOptions['respond']> = (method, url) =>
+        method === 'POST' && url === '/api/v1/add-ons/download' ? { status: 422, body: { error: { code: 'VALIDATION_FAILED', message: 'the catalog does not offer stock-kit@1.0.1', details: { code: 'UNKNOWN_ADD_ON' } } } } : undefined;
+      const { calls } = await renderPage({ installed: [KIT], entries: [FETCHED_FIRST], onlineEnabled: true, respond: gone });
+      await user.click(await screen.findByRole('button', { name: 'Update' }));
+      expect(await screen.findByText('Stock kit 1.0.1 is not in the catalog now, so nothing was updated. Press “Check for newer” and try again, or upload the package as a file.')).toBeTruthy();
+      expect(asked(calls).some((url) => url.includes('/stock-kit/update'))).toBe(false);
+    });
+
     it('an update that adds to its tables shows what it adds first, and runs only when confirmed', async () => {
       const user = userEvent.setup();
       const { calls } = await renderPage({ installed: [KIT], entries: [NEWER], respond: updating(true) });

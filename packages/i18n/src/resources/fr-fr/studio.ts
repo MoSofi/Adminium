@@ -286,6 +286,10 @@ export default {
       "usedOn": "{name} est sur {shops}",
       "updateConfirm": "Mettre à jour",
       "useOnConfirm": "Installer et utiliser"
+    },
+    "update": {
+      "notFetched": "{name} {version} n’a pas pu être téléchargé : rien n’a été mis à jour. Vérifiez que ce serveur a accès à Internet et cliquez de nouveau sur « Mettre à jour », ou importez le paquet sous forme de fichier. Réponse du serveur : {reason}",
+      "notOffered": "{name} {version} ne figure pas dans le catalogue pour l’instant : rien n’a été mis à jour. Cliquez sur « Rechercher des nouveautés » et réessayez, ou importez le paquet sous forme de fichier."
     }
   },
   "capability": {

@@ -286,6 +286,10 @@ export default {
       "usedOn": "{name} er på {shops}",
       "updateConfirm": "Opdater",
       "useOnConfirm": "Installer og brug"
+    },
+    "update": {
+      "notFetched": "{name} {version} kunne ikke hentes, så intet blev opdateret. Tjek, at denne server har adgang til internettet, og tryk på »Opdater« igen, eller upload pakken som en fil. Serveren svarede: {reason}",
+      "notOffered": "{name} {version} er ikke i kataloget lige nu, så intet blev opdateret. Tryk på »Check for newer«, og prøv igen, eller upload pakken som en fil."
     }
   },
   "capability": {

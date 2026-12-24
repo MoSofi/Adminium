@@ -1438,7 +1438,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
 
         entries.sort((a, b) => (a.key < b.key ? -1 : 1));
         return {
-          addOns: entries,
+          // The Update button downloads first what only the catalog has.
+          addOns: entries.map((entry) => ({ ...entry, upgradeStaged: entry.upgradeTo !== null && (onDisk.get(entry.key) ?? []).includes(entry.upgradeTo) })),
           catalogFetchedAt: parsedCatalog?.success === true ? (cached?.fetchedAt ?? null) : null,
           onlineEnabled: online,
           // The list is being asked for now (the server just started, or someone pressed "Check for newer"): the page reads again.

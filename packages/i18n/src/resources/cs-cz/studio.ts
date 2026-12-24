@@ -286,6 +286,10 @@ export default {
       "usedOn": "{name} je na {shops}",
       "updateConfirm": "Aktualizovat",
       "useOnConfirm": "Nainstalovat a použít"
+    },
+    "update": {
+      "notFetched": "{name} {version} se nepodařilo stáhnout, takže se nic neaktualizovalo. Ověřte, že se tento server dostane na internet, a klikněte znovu na „Aktualizovat“, nebo nahrajte balíček jako soubor. Server odpověděl: {reason}",
+      "notOffered": "{name} {version} teď není v katalogu, takže se nic neaktualizovalo. Klikněte na „Check for newer“ a zkuste to znovu, nebo nahrajte balíček jako soubor."
     }
   },
   "capability": {

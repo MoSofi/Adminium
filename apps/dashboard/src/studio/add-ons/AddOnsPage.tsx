@@ -829,6 +829,18 @@ function isSourcesAddOn(addOn: { provides: { contract: string }[] }): boolean {
   return addOn.provides.some((entry) => entry.contract === 'lead-source');
 }
 
+const messageOf = (caught: unknown): string => (caught instanceof Error ? caught.message : String(caught));
+
+/** Why the package of an update could not be downloaded, and what to do about it. */
+function notFetchedWords(name: string, version: string, caught: unknown): string {
+  const code = caught instanceof ApiError ? (caught.details as { code?: string } | undefined)?.code : undefined;
+  if (code === 'UNKNOWN_ADD_ON')
+    return t('studio:addOns.update.notOffered', '{name} {version} is not in the catalog now, so nothing was updated. Press “Check for newer” and try again, or upload the package as a file.', { name, version });
+  // The server's own sentence says what to do: the catalog is off, or this Adminium is too old.
+  if (code !== undefined) return messageOf(caught);
+  return t('studio:addOns.update.notFetched', '{name} {version} could not be downloaded, so nothing was updated. Check that this server can reach the internet and press Update again, or upload the package as a file. The server said: {reason}', { name, version, reason: messageOf(caught) });
+}
+
 export function AddOnsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -991,7 +1003,17 @@ export function AddOnsPage() {
           ? [{ installId: '', connectionName: null, n: 1, total: 1, several: false }]
           : copies.map((addOn, index) => ({ installId: addOn.installId ?? '', connectionName: addOn.connectionName ?? null, n: index + 1, total: copies.length, several: every.length > 1 })),
     };
-    void updateNext();
+    void (async () => {
+      // The catalog knows it and this server has not fetched it yet: the same press does both.
+      if (entry.upgradeStaged === false && entry.upgradeTo !== null) {
+        const version = entry.upgradeTo;
+        if (!(await runJob(() => downloadAddOn(entry.key, version), (caught) => notFetchedWords(entry.name, version, caught)))) {
+          updateQueue.current = null;
+          return;
+        }
+      }
+      await updateNext();
+    })();
   };
 
   /** Switching it off for one app: refused when that app requires it, warned when a feature of it stops. */
@@ -1040,7 +1062,7 @@ export function AddOnsPage() {
    * down when the page unmounts mid-download, and it keeps this surface
    * testable without a socket.
    */
-  const runJob = async (start: () => Promise<{ jobId: string }>): Promise<boolean> => {
+  const runJob = async (start: () => Promise<{ jobId: string }>, failed: (caught: unknown) => string = messageOf): Promise<boolean> => {
     setBusy(true);
     setError(null);
     setProgress({ pct: 0, message: null });
@@ -1061,7 +1083,7 @@ export function AddOnsPage() {
       await refresh();
       return true;
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(failed(caught));
       return false;
     } finally {
       setProgress(null);

@@ -90,7 +90,7 @@ describe.each(LEGS)('an add-on with a copy on each of two databases — %s', (di
       if (install === studio) {
         expect((await copyOn(kiln)).version).toBe('1.0.0');
         const shelf = (await h.inject({ method: 'GET', url: '/add-ons/catalog' })).json().addOns as { key: string; version: string; upgradeTo: string | null }[];
-        expect(shelf.find((row) => row.key === CARDS_KIT)).toMatchObject({ version: '1.0.0', upgradeTo: '1.0.1' });
+        expect(shelf.find((row) => row.key === CARDS_KIT)).toMatchObject({ version: '1.0.0', upgradeTo: '1.0.1', upgradeStaged: true });
       }
     }
 

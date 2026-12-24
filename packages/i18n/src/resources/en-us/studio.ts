@@ -286,6 +286,10 @@ export default {
       "usedOn": "{name} is on {shops}",
       "updateConfirm": "Update",
       "useOnConfirm": "Install and use"
+    },
+    "update": {
+      "notFetched": "{name} {version} could not be downloaded, so nothing was updated. Check that this server can reach the internet and press Update again, or upload the package as a file. The server said: {reason}",
+      "notOffered": "{name} {version} is not in the catalog now, so nothing was updated. Press “Check for newer” and try again, or upload the package as a file."
     }
   },
   "capability": {

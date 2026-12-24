@@ -34535,6 +34535,14 @@
     "status": "mt",
     "srcHash": "08226d13c13d"
   },
+  "studio.addOns.update.notFetched": {
+    "status": "mt",
+    "srcHash": "abff82fbc9dc"
+  },
+  "studio.addOns.update.notOffered": {
+    "status": "mt",
+    "srcHash": "ea9dc180ec0e"
+  },
   "studio.addOns.upgradeNote": {
     "status": "mt",
     "srcHash": "2f257be957b2"

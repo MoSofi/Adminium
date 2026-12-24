@@ -163,6 +163,8 @@ export interface CatalogEntry {
   state: 'installed' | 'staged' | 'available' | 'missing';
   /** Never a release the server is too old for — see `needsNewerAdminium`. */
   upgradeTo: string | null;
+  /** False: the package of `upgradeTo` is not on the server yet, so an update downloads it first. Absent from older servers. */
+  upgradeStaged?: boolean | undefined;
   /**
    * A catalogue release this server cannot take, and the version it needs.
    * The row is still listed: an add-on that simply vanished would leave an

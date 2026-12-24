@@ -606,6 +606,8 @@ export const catalogEntryDto = z.object({
    * action that cannot succeed. That case is `needsNewerAdminium` instead.
    */
   upgradeTo: z.string().nullable(),
+  /** Whether the package of `upgradeTo` is on this server; false: it is downloaded before the update. */
+  upgradeStaged: z.boolean(),
   /**
    * A catalogue release this server cannot take, and the version it needs.
    *

@@ -1431,13 +1431,15 @@ describe('acquisition routes', () => {
       );
 
       const body = (await app.inject({ method: 'GET', url: '/api/v1/add-ons/catalog' })).json() as {
-        addOns: Array<{ key: string; state: string; source: string; upgradeTo: string | null }>;
+        addOns: Array<{ key: string; state: string; source: string; upgradeTo: string | null; upgradeStaged: boolean }>;
         catalogFetchedAt: number | null;
       };
       expect(body.catalogFetchedAt).toBe(1_700_000_000_000);
       const hc = body.addOns.find((a) => a.key === 'holiday-calendars');
       expect(hc?.state).toBe('installed');
       expect(hc?.upgradeTo).toBe('1.2.0');
+      // Only the catalog has it so far.
+      expect(hc?.upgradeStaged).toBe(false);
       // Never downloaded, so it needs the network — labelled honestly.
       const dhl = body.addOns.find((a) => a.key === 'shipping-dhl');
       expect(dhl).toMatchObject({ state: 'available', source: 'catalog' });

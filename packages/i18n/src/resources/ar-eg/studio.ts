@@ -286,6 +286,10 @@ export default {
       "usedOn": "{name} على {shops}",
       "updateConfirm": "تحديث",
       "useOnConfirm": "تثبيت واستخدام"
+    },
+    "update": {
+      "notFetched": "تعذّر تنزيل {name} {version}، لذلك لم يُحدَّث أي شيء. تأكد من أن هذا الخادم متصل بالإنترنت ثم اضغط «تحديث» مجددًا، أو ارفع الحزمة كملف. رد الخادم: {reason}",
+      "notOffered": "{name} {version} غير موجود في الكتالوج الآن، لذلك لم يُحدَّث أي شيء. اضغط «Check for newer» وحاول مجددًا، أو ارفع الحزمة كملف."
     }
   },
   "capability": {

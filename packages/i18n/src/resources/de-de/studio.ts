@@ -286,6 +286,10 @@ export default {
       "usedOn": "{name} ist auf {shops}",
       "updateConfirm": "Aktualisieren",
       "useOnConfirm": "Installieren und verwenden"
+    },
+    "update": {
+      "notFetched": "{name} {version} konnte nicht heruntergeladen werden, deshalb wurde nichts aktualisiert. Prüfen Sie, ob dieser Server das Internet erreicht, und klicken Sie erneut auf „Aktualisieren“, oder laden Sie das Paket als Datei hoch. Der Server meldete: {reason}",
+      "notOffered": "{name} {version} ist gerade nicht im Katalog, deshalb wurde nichts aktualisiert. Klicken Sie auf „Nach Neuerem suchen“ und versuchen Sie es erneut, oder laden Sie das Paket als Datei hoch."
     }
   },
   "capability": {

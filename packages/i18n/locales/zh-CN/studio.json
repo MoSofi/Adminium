@@ -276,6 +276,10 @@
       "usedOn": "{name} 已用于 {shops}",
       "updateConfirm": "更新",
       "useOnConfirm": "安装并使用"
+    },
+    "update": {
+      "notFetched": "无法下载 {name} {version}，因此未更新任何内容。请确认此服务器可以访问互联网，然后再次点击“更新”，或以文件形式上传该软件包。服务器返回：{reason}",
+      "notOffered": "{name} {version} 目前不在目录中，因此未更新任何内容。请点击“Check for newer”后重试，或以文件形式上传该软件包。"
     }
   },
   "capability": {
