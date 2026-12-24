@@ -8,6 +8,7 @@
  * Requires `system:audit:read` (meta closed-set key `audit.read`).
  */
 import { workspaceScope } from '../../workspaces/list-filter.js';
+import { escapeLikeBang } from '../../crud/filters.js';
 import { throughLoggedDoor } from '../../crud/read-log-door.js';
 import type { RowLimitContext } from '../../crud/row-limit.js';
 import { rowTestOf } from '../../crud/row-limit-context.js';
@@ -15,6 +16,7 @@ import { reachOfRequest } from '../../crud/row-reach-request.js';
 import { auditEntityKeyPart, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { sql, type SqlBool } from 'kysely';
 
 import { NotFoundError, ValidationFailedError } from '../../errors.js';
 import type { SnapshotView } from '../../crud/identifiers.js';
@@ -238,11 +240,6 @@ function decodeCursor(raw: string): Cursor {
   return { createdAt, id };
 }
 
-/** Escape LIKE wildcards in the user-supplied resource filter. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
-
 export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
   const { meta } = app.rbac;
 
@@ -277,9 +274,9 @@ export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
         if (to !== undefined) q = q.where('createdAt', '<=', to);
         if (resource !== undefined && resource.length > 0) {
           // Dotted-verb prefix: resource=role matches role.create, role.delete, …
-          const prefix = escapeLike(resource);
+          const prefix = escapeLikeBang(resource);
           q = q.where((eb) =>
-            eb.or([eb('action', '=', resource), eb('action', 'like', `${prefix}.%`)]),
+            eb.or([eb('action', '=', resource), sql<SqlBool>`${eb.ref('action')} like ${`${prefix}.%`} escape '!'`]),
           );
         }
         // A record's entries of a table the reader reaches only in part: not in the answer, the count of a page or a cursor.

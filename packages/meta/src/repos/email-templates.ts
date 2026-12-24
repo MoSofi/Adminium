@@ -46,6 +46,7 @@ import {
   type EmailMirrorOp,
 } from '../schema/json-payloads.js';
 import type { AdminiumEmailTemplatesTable } from '../schema/tables.js';
+import { like, likeLiteral } from './like.js';
 import { affected, packJson, readBool, readJson, readJsonOrNull, writeBool } from './util.js';
 
 export interface EmailTemplate {
@@ -292,11 +293,6 @@ function decode(row: Selectable<AdminiumEmailTemplatesTable>): EmailTemplate {
   };
 }
 
-/** Escape LIKE wildcards in the user-supplied search term (usersRepo's rule). */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
-
 /**
  * `en_US` first — ALWAYS, it is the source language every family starts in
  * and the fallback every send resolves to — then the caller's order when one
@@ -414,13 +410,13 @@ export function emailTemplatesRepo(meta: MetaDb) {
       if (filter.kind !== undefined) q = q.where('kind', '=', emailDocumentKindSchema.parse(filter.kind));
       const term = filter.q?.trim() ?? '';
       if (term.length > 0) {
-        const like = `%${escapeLike(term.toLowerCase())}%`;
+        const needle = `%${likeLiteral(term.toLowerCase())}%`;
         q = q.where((eb) =>
           eb.or([
-            eb(eb.fn<string>('lower', ['name']), 'like', like),
-            eb(eb.fn<string>('lower', ['subject']), 'like', like),
-            eb('category', 'like', like),
-            eb('key', 'like', like),
+            like(eb.fn<string>('lower', ['name']), needle),
+            like(eb.fn<string>('lower', ['subject']), needle),
+            like(eb.ref('category'), needle),
+            like(eb.ref('key'), needle),
           ]),
         );
       }
@@ -478,7 +474,7 @@ export function emailTemplatesRepo(meta: MetaDb) {
         .selectFrom('adminium_email_templates')
         .select('key')
         .distinct()
-        .where((eb) => eb.or([eb('key', '=', base), eb('key', 'like', `${escapeLike(base)}-%`)]))
+        .where((eb) => eb.or([eb('key', '=', base), like(eb.ref('key'), `${likeLiteral(base)}-%`)]))
         .execute();
       return rows.map((row) => row.key);
     },

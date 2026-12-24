@@ -19,7 +19,7 @@
  * how it is FOUND.
  */
 
-import { sql, type Selectable } from 'kysely';
+import { type Selectable } from 'kysely';
 import type { z } from 'zod';
 
 import type { MetaDb } from '../connect.js';
@@ -31,6 +31,7 @@ import {
   type RecordRef,
 } from '../schema/json-payloads.js';
 import type { AdminiumFilesTable } from '../schema/tables.js';
+import { like, likeLiteral } from './like.js';
 import { affected, packJson, readJsonOrNull } from './util.js';
 
 /**
@@ -693,13 +694,9 @@ export function filesRepo(meta: MetaDb) {
         // A LIKE on the display name. Deliberately not a full-text index: the
         // corpus is filenames, and every dialect spells FTS differently.
         //
-        // The ESCAPE clause is NOT optional and is why this is raw SQL.
-        // PostgreSQL and MySQL treat backslash as the default LIKE escape;
-        // SQLite has NO default, so `\%` there matches a literal backslash and
-        // a search for `50%.pdf` would silently return every file. Naming the
-        // escape character explicitly is the one spelling all three agree on.
-        const escaped = input.q.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
-        q = q.where(sql<boolean>`${sql.ref('filename')} like ${`%${escaped}%`} escape '\\'`);
+        // The escape is named (`repos/like.ts`): without it a search for
+        // `50%.pdf` finds every file on one engine and nothing on another.
+        q = q.where((eb) => like(eb.ref('filename'), `%${likeLiteral(input.q ?? '')}%`));
       }
       if (input.entityConnectionId !== undefined) q = q.where('entityConnectionId', '=', input.entityConnectionId);
       if (input.entityConnectionIds !== undefined) {

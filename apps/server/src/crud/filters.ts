@@ -235,6 +235,22 @@ type Eb = ExpressionBuilder<Record<string, Record<string, unknown>>, string>;
 type Ref = ReferenceExpression<Record<string, Record<string, unknown>>, string>;
 
 /**
+ * A caller's LIKE pattern, in which a backslash takes the next letter as it
+ * is, written with `!` as the escape. Postgres reads the backslash that way by
+ * itself; SQLite has no escape unless it is told one, so `in\_house` found
+ * nothing there, and MySQL has none under NO_BACKSLASH_ESCAPES.
+ */
+function bangPattern(pattern: string): string {
+  return pattern.replace(/\\([\s\S])|!/g, (whole, letter: string | undefined) => (letter === undefined ? '!!' : /[!%_]/.test(letter) ? `!${letter}` : letter));
+}
+
+/** `LIKE`, its pattern read alike on every engine ({@link bangPattern}). */
+function compileLike(eb: Eb, dialect: Dialect, ref: Ref, pattern: string): Expression<SqlBool> {
+  if (dialect === 'postgres') return eb(ref, 'like', pattern);
+  return sql<SqlBool>`${ref} like ${bangPattern(pattern)} escape '!'`;
+}
+
+/**
  * Case-insensitive substring match, compiled per dialect. Postgres has a
  * native `ILIKE`; MySQL and SQLite have neither (`ILIKE` is a syntax error on
  * both), so both operands are folded with `LOWER()`. Folding — rather than a
@@ -245,7 +261,7 @@ type Ref = ReferenceExpression<Record<string, Record<string, unknown>>, string>;
  */
 function compileILike(eb: Eb, dialect: Dialect, ref: Ref, pattern: string): Expression<SqlBool> {
   if (dialect === 'postgres') return eb(ref, 'ilike', pattern);
-  return eb(eb.fn('lower', [ref]), 'like', eb.fn<string>('lower', [eb.val(pattern)]));
+  return sql<SqlBool>`${eb.fn('lower', [ref])} like ${eb.fn<string>('lower', [eb.val(bangPattern(pattern))])} escape '!'`;
 }
 
 /**
@@ -303,7 +319,7 @@ function compileCondition(eb: Eb, ctx: CompileFilterContext, condition: FilterCo
       return eb(ref, 'in', value);
     }
     case 'like':
-      return eb(ref, 'like', String(requireValue(condition)));
+      return compileLike(eb, ctx.dialect, ref, String(requireValue(condition)));
     case 'ilike':
       return compileILike(eb, ctx.dialect, ref, String(requireValue(condition)));
     case 'is_null':
@@ -333,7 +349,7 @@ export function compileFilter(eb: Eb, ctx: CompileFilterContext, filter: RecordF
   return compileCondition(eb, ctx, filter);
 }
 
-/** Escape LIKE wildcards in user text with a backslash (an automation's `ilike` value, read as each engine reads it). */
+/** Escape LIKE wildcards in user text with a backslash (an automation's `ilike` value; {@link compileILike} reads it on every engine). */
 export function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
