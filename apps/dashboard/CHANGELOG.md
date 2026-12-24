@@ -1,5 +1,26 @@
 # @adminium/dashboard
 
+## 0.4.15
+
+### Patch Changes
+
+- 584a225: "Delete my details" now waits while you keep a person's records on hold, as erasing them from Studio already did. Nothing is changed, and the person reads that it can't be done right now and that their request has reached the team (`409` `PUBLIC_FORGET_LATER`), never why. The request stands under **Record keeping → Holds**, with the day they asked. Whoever may open that page gets a notification, and another once the hold is lifted and the deletion is due.
+- f896129: Right after somebody answers on a status page, the page shows where the row stands now. It said "Thank you" while the step below still waited for the answer, because the app's rules that move the row on had not run yet. The page now waits a moment for them, and for the rows an answer issues that its sums are added up from, and reads again by itself where they take longer. It waits for what this answer set off alone, never for another customer's. Whoever answers late, from a page that was open since before, is told what was answered already and sees the same page.
+- a8c8c93: "Remove sample data" leaves more of your own work alone after you tried an app's payments out. Since 0.4.11 what you type on an app's staff screens meanwhile is yours, but a record that named the person you had tried it as went with that person: your own entry in the team, a note about them. Now it stays, and the person with it. So does what somebody with a real account wrote on the customer screens in those hours, unless it is part of what was tried out. Both are named before you remove, and this holds for sample data already in your app. The preview also says by name what goes because it was made trying payments out.
+- Updated dependencies [3094b5d]
+- Updated dependencies [584a225]
+- Updated dependencies [d5f413e]
+- Updated dependencies [a8c8c93]
+  - @adminium/i18n@0.4.15
+  - @adminium/legal-kit@0.4.15
+  - @adminium/widgets@0.4.15
+  - @adminium/charts@0.4.15
+  - @adminium/engine@0.4.15
+  - @adminium/add-on-contracts@0.4.15
+  - @adminium/site@0.4.15
+  - @adminium/tokens@0.4.15
+  - @adminium/ui@0.4.15
+
 ## 0.4.14
 
 ### Patch Changes

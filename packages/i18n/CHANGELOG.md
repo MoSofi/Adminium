@@ -1,5 +1,14 @@
 # @adminium/i18n
 
+## 0.4.15
+
+### Patch Changes
+
+- 3094b5d: An add-on answers the row that posted into it. A ledger's action says what may be told of its row (`tells`), and an app's posting says which of its own columns hear it (`hears`), with one more that keeps the posting's receipt (`receipt`), so an answer reaches the row that asked and never another under the same key: a part set aside is "on order until Friday" on the repair that asked for it, whoever changed it in the add-on. Written by Adminium alone, a moment after the add-on's save, through a queue that outlives a restart; rows are brought up to date when an add-on comes back or an update tells more. A row that refuses the answer is reported to the owner. A secret or personal data of the add-on is never told, and what a deletion of a person's details emptied is not filled again. The receipt a ledger's row was made under is now shown and written by Adminium alone, in every add-on with a ledger.
+- 584a225: "Delete my details" now waits while you keep a person's records on hold, as erasing them from Studio already did. Nothing is changed, and the person reads that it can't be done right now and that their request has reached the team (`409` `PUBLIC_FORGET_LATER`), never why. The request stands under **Record keeping → Holds**, with the day they asked. Whoever may open that page gets a notification, and another once the hold is lifted and the deletion is due.
+- d5f413e: An app no longer says "look in your mail" when no sign-in link can be sent. Where an app has no public address yet, asking for a link was answered as if one had gone. It now answers `503` `PUBLIC_CODE_UNAVAILABLE`, as it did with no mail service set up, and the same for every address, so it says nothing of who has an account. Super Admins get a notification that says what is missing, at most once a day for each app.
+- a8c8c93: "Remove sample data" leaves more of your own work alone after you tried an app's payments out. Since 0.4.11 what you type on an app's staff screens meanwhile is yours, but a record that named the person you had tried it as went with that person: your own entry in the team, a note about them. Now it stays, and the person with it. So does what somebody with a real account wrote on the customer screens in those hours, unless it is part of what was tried out. Both are named before you remove, and this holds for sample data already in your app. The preview also says by name what goes because it was made trying payments out.
+
 ## 0.4.14
 
 ### Patch Changes
