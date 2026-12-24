@@ -93,6 +93,8 @@ async function openAndKeep(page: Page, address: string, rowText: string): Promis
     .toBe(true);
   return onPhone(page);
 }
+/** In the dashboard's own shell, and never on a kept page. */
+const accountMenu = (page: Page) => page.getByRole('banner').getByRole('button', { name: /Ava Reyes|Dana Whitlock|account/i });
 const stops = (page: Page) => page.getByTestId('stop');
 const signalBack = (page: Page) => page.evaluate(() => void window.dispatchEvent(new Event('online')));
 const EMPTY = { caches: [], people: [], rows: [], frames: [], workers: [] };
@@ -132,7 +134,7 @@ test('opens again with the line cut, as of a time, in its own cut-down frame; wh
   await expect(page.getByTestId('kept-away')).toContainText(/No signal\. This page opened from your phone, as of \d/);
   await expect(stops(page)).toHaveCount(3);
   await expect(page.getByTestId('live')).toHaveText('kept');
-  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await expect(accountMenu(page)).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('Office');
 
   await page.getByRole('button', { name: 'Deliver 1' }).click();
@@ -207,7 +209,7 @@ test('a neighbour in the same folder that does not say offline stays a page of t
   expect(held.files.some((one) => one.includes('rounds-office'))).toBe(false);
   await page.goto(`${SERVER}${OFFICE_PAGE}`);
   await expect(page.getByTestId('office')).toHaveText('Office: 3 stops');
-  await expect(page.getByRole('navigation').first()).toBeAttached();
+  await expect(accountMenu(page)).toBeVisible();
   await world.cut();
   await expect(page.goto(`${SERVER}${OFFICE_PAGE}`)).rejects.toThrow();
 });
@@ -215,7 +217,7 @@ test('a neighbour in the same folder that does not say offline stays a page of t
 test('signed out: rows, frame, files and worker go, and without a signal nothing opens', async ({ page, context }) => {
   await signIn(context, 'ava');
   await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
-  await page.getByRole('button', { name: /Ava Reyes|account/i }).first().click();
+  await accountMenu(page).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).or(page.getByRole('button', { name: 'Sign out' })).first().click();
   await expect(page).toHaveURL(/\/login/);
   await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, files: [], waiting: 0 });
