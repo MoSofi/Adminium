@@ -41,6 +41,8 @@ const distUrl = (rel: string): string => pathToFileURL(join(repoRoot, 'apps', 's
 
 export const PORT = Number(process.env['E2E_PORT'] ?? 4940);
 export const SERVER = `http://localhost:${String(PORT)}`;
+/** The server itself, behind the relay: reached while the line is cut. The browser's cookies are the same: they do not know ports. */
+export const BEHIND = `http://localhost:${String(PORT + 1)}`;
 export const STOPS_PAGE = '/add-ons/rounds/rounds-mine';
 export const OFFICE_PAGE = '/add-ons/rounds/rounds-office';
 export const STAFF = '/apps/tours/staff/';

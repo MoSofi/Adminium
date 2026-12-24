@@ -15,7 +15,7 @@
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
-import { OFFICE_PAGE, SERVER, signInBody, STAFF, startOfflineWorld, STOPS_PAGE, type OfflineWorld, type Person } from './offlineWorld.js';
+import { BEHIND, OFFICE_PAGE, SERVER, signInBody, STAFF, startOfflineWorld, STOPS_PAGE, type OfflineWorld, type Person } from './offlineWorld.js';
 
 let world: OfflineWorld;
 
@@ -27,8 +27,8 @@ test.afterEach(async () => {
   await world?.close();
 });
 
-async function signIn(context: BrowserContext, person: Person, more: Record<string, unknown> = {}): Promise<void> {
-  const reply = await context.request.post(`${SERVER}/api/v1/auth/login`, { data: signInBody(person, more) });
+async function signIn(context: BrowserContext, person: Person, more: Record<string, unknown> = {}, at = SERVER): Promise<void> {
+  const reply = await context.request.post(`${at}/api/v1/auth/login`, { data: signInBody(person, more) });
   expect(reply.status(), await reply.text()).toBe(200);
 }
 
@@ -494,13 +494,14 @@ test('on a slow line a waiting save is not sent with the sign-in of somebody who
   await changeLine(page, { op: { type: 'create', table: 'stops', values: { name: 'Made by Ava' }, key: 'A'.repeat(32) } });
   await page.goto(`${SERVER}${STOPS_PAGE}`);
   await expect(page.getByTestId('kept-shell')).toBeVisible();
-  await world.join();
-  await signIn(context, 'owner');
+  // Before the line is back: the page asks by itself the moment it is, and would find Ava still signed in.
+  await signIn(context, 'owner', {}, BEHIND);
   world.forget();
   world.slow(2_500);
   // At a cellar's door: the signal comes, goes, and comes again.
   const heard = page.waitForResponse((response) => response.url().endsWith('/api/v1/bootstrap'));
-  await signalBack(page);
+  await world.join();
+  await signalBack(page).catch(() => undefined);
   await heard;
   await page.waitForTimeout(300);
   // By now the page may be on its way to being loaded as the other person's.
