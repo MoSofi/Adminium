@@ -55,6 +55,7 @@ describe.each(LEGS)('a tablet with many wrong PINs — %s', (dialect, available)
 
     const said: { member: number; act: string; at: string }[] = [];
     const answers: unknown[] = [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- an answer of the door, read freely by a test
     const shape = (value: any) => ({ ...value, ticket: typeof value.ticket, at: undefined });
     for (const act of ['in', 'out']) {
       for (const [who, pin] of Object.entries(PINS)) {

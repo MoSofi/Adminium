@@ -51,7 +51,7 @@ export function DigitEntry({
     last.current = busy;
   }, [busy]);
   return (
-    <main className="x-pin-type" aria-busy={busy}>
+    <main className="x-pin-type" data-asks={title === null ? undefined : ''} aria-busy={busy}>
       <div className="x-pin-left">
         {who === null ? null : (
           <div className="x-pin-id" data-small={title === null ? undefined : ''}>

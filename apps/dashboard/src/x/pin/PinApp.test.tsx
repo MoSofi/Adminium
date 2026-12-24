@@ -106,6 +106,12 @@ describe('the tablet at the door', () => {
     expect(pressesKept()).toEqual([]);
   });
 
+  it('is not held up by an entry that is none', async () => {
+    window.localStorage.setItem('adminium-pin-kept', JSON.stringify([null, 'x', { key: 'key-000000000009' }, press('key-000000000001', '2027-06-09T06:00:00.000Z')]));
+    await draw();
+    await waitFor(() => expect(of('queue')[0]?.body['items']).toEqual([press('key-000000000001', '2027-06-09T06:00:00.000Z')]));
+  });
+
   it('keeps what the server did not take', async () => {
     keepPress(press('key-000000000001', '2027-06-09T06:00:00.000Z'));
     answer = (path) => (path === 'queue' ? { status: 503, body: { error: 'busy' } } : null);

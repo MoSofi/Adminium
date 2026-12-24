@@ -30,6 +30,7 @@ export const DAY = 86_400_000;
 
 export const STAFF = { lena: 'rota-worker', pat: 'rota-worker', zoe: 'rota-worker', will: 'rota-worker', boss: 'rota-planner' } as const;
 export type Staff = keyof typeof STAFF | 'owner';
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- an answer of the door, read freely by a test
 type Reply = { statusCode: number; body: string; json: () => any; headers: Record<string, unknown> };
 
 export interface PinWorld {
@@ -45,8 +46,10 @@ export interface PinWorld {
   tablet: (label: string, place?: number, by?: Staff) => Promise<{ token: string; id: string }>;
   /** Gives somebody a PIN through a start code. */
   pinFor: (token: string, member: number, pin: string, by?: Staff) => Promise<void>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- an answer of the door, read freely by a test
   open: (token: string, person: number | string, pin: string) => Promise<any>;
   /** Types a PIN and presses a button. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- an answer of the door, read freely by a test
   press: (token: string, person: number | string, pin: string, act: string, over?: Doc) => Promise<any>;
   taps: () => Promise<Doc[]>;
   noted: (who?: Staff) => Promise<Doc[]>;

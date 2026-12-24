@@ -35,7 +35,8 @@ export const keepToken = (token: string): void => write(TOKEN, token);
 export function pressesKept(): KeptPress[] {
   try {
     const kept = JSON.parse(read(KEPT) ?? '[]') as unknown;
-    return Array.isArray(kept) ? (kept as KeptPress[]) : [];
+    // One bent entry would hold back every other: the door takes all of a sending or nothing.
+    return Array.isArray(kept) ? (kept as Partial<KeptPress>[]).filter((one): one is KeptPress => [one?.person, one?.act, one?.key, one?.saidAt].every((said) => typeof said === 'string') && !Number.isNaN(Date.parse(one.saidAt!))) : [];
   } catch {
     return [];
   }

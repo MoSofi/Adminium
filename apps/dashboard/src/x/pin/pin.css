@@ -615,6 +615,16 @@
   font-size: 28px;
 }
 
+/* Arrows point the way the page is read. */
+[dir="rtl"] .x-pin .lucide-arrow-left,
+[dir="rtl"] .x-pin .lucide-arrow-right,
+[dir="rtl"] .x-pin .lucide-corner-down-left,
+[dir="rtl"] .x-pin .lucide-delete,
+[dir="rtl"] .x-pin .lucide-log-in,
+[dir="rtl"] .x-pin .lucide-log-out {
+  transform: scaleX(-1);
+}
+
 /* ── What was done ── */
 .x-pin-said {
   flex: 1;
@@ -698,6 +708,19 @@
     min-block-size: 112px;
   }
 
+  /* A name, a question and a hint above the digits: they move together, so the last row stays on the screen. */
+  .x-pin-type[data-asks] {
+    gap: 28px;
+  }
+
+  .x-pin-type[data-asks] .x-pin-left {
+    gap: 16px;
+  }
+
+  .x-pin-type[data-asks] .x-pin-digit {
+    min-block-size: 96px;
+  }
+
   .x-pin-acts {
     gap: 36px;
     padding-block: 56px 32px;
@@ -706,6 +729,11 @@
   .x-pin-big[data-count="2"],
   .x-pin-big[data-count="3"] {
     grid-template-columns: 1fr;
+  }
+
+  /* Three of them leave room for the others: none is ever below the edge. */
+  .x-pin-big[data-count="3"] .x-pin-button {
+    min-block-size: 116px;
   }
 }
 

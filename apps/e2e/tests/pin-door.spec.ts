@@ -55,6 +55,8 @@ async function look(name: string): Promise<void> {
           if (Math.max(across, down) < 15.5) out.push(`${String(boxes[i]!.name)} and ${String(other.name)} are ${String(Math.round(Math.max(across, down)))} apart`);
         }
       if (document.documentElement.scrollWidth > window.innerWidth) out.push('the page is wider than the tablet');
+      // The list of names is read by moving it; every other screen shows all of itself.
+      if (document.querySelector('.x-pin-names') === null && document.documentElement.scrollHeight > window.innerHeight) out.push('the page is longer than the tablet');
       return out;
     });
     expect(wrong, `${name}, ${way}`).toEqual([]);
