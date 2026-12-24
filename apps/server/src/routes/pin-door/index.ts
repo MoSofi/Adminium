@@ -104,7 +104,7 @@ export function pinDoorRoutes(deps: PinDoorRouteDeps): FastifyPluginAsync {
     const { page } = xPages(app, meta, PAGE_WORDS);
     const read = auditExempt('a shared tablet’s read, which changes nothing of the business');
     const pressed = auditExempt('a press on a shared tablet: the row it makes has its own audit entry, and a wrong PIN is a note for the lead');
-    const by = (rateLimitBucket: string, audit: typeof read) => ({ rateLimitBucket, rateLimitSubject: subject, rateLimitHook: 'preHandler' as const, csrf: 'exempt' as const, audit });
+    const by = (rateLimitBucket: 'pin-read' | 'pin-press' | 'pin-queue', audit: typeof read) => ({ rateLimitBucket, rateLimitSubject: subject, rateLimitHook: 'preHandler' as const, csrf: 'exempt' as const, audit });
 
     const offered = async (request: FastifyRequest, wish: string | undefined): Promise<string> => pickOffered(await offeredLanguages(meta), [...(wish === undefined ? [] : [wish]), ...(request.headers['accept-language'] ?? '').split(',').map((one) => one.split(';')[0]!.trim()).filter((one) => one !== '')]);
     const tablet = async (request: FastifyRequest, given: string, wish?: string): Promise<PinTablet | null> => ((await asked(request)) ? door.tablet(given, await offered(request, wish)) : null);

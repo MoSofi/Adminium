@@ -17,7 +17,7 @@ import type { LivePinDoor, PinDoorsDeps } from './doors.js';
 export const PIN_NAMES_MAX = 400;
 const HOUR = 3_600_000;
 /** The largest key a whole-number column of each kind holds. */
-const KEY_MOST: Partial<Record<LogicalType, number>> = { smallint: 32_767, integer: 2_147_483_647, bigint: Number.MAX_SAFE_INTEGER };
+const KEY_MOST: Partial<Record<LogicalType, number>> = { integer: 2_147_483_647, bigint: Number.MAX_SAFE_INTEGER };
 /** Whether a column could hold a key somebody sent. */
 function couldBe(kind: LogicalType, key: string): boolean {
   const most = KEY_MOST[kind];
@@ -221,7 +221,7 @@ export function pinReads(deps: PinDoorsDeps) {
       const { acts, sortedUntil } = live.door;
       const until = person === null || sortedUntil === undefined ? null : readInstant(person.row[sortedUntil]);
       const sorted = person !== null && (until === null || until.getTime() > now);
-      return acts.flatMap((act) => {
+      return acts.flatMap((act): PinAct[] => {
         const said = { id: act.id, label: say(act.label, language), hint: act.hint === undefined ? null : say(act.hint, language), icon: act.icon ?? null, done: act.done === undefined ? null : say(act.done, language) };
         if (act.only !== undefined) {
           const since = person === null ? null : readInstant(person.row[act.only.column]);
