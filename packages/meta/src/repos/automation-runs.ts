@@ -46,6 +46,7 @@ import {
   type AutomationRunStatus,
   type AutomationTrace,
   type AutomationTriggerEvent,
+  type RecordRef,
 } from '../schema/json-payloads.js';
 import type { AdminiumAutomationRunsTable } from '../schema/tables.js';
 import { holdsNothing, refIsHeld, sweepKeeping } from './held-sweep.js';
@@ -352,6 +353,27 @@ export function automationRunsRepo(meta: MetaDb) {
           .execute(),
       );
       return rows.map(decode);
+    },
+
+    /**
+     * The rows of one database that runs begun since then are for, where the
+     * run still has its work before it. One inside its undo window and one in a wait
+     * step hold a time to wake at: neither is waited for.
+     */
+    async underWaySince(connectionId: string, since: number): Promise<RecordRef[]> {
+      const rows = await db
+        .selectFrom('adminium_automation_runs')
+        .innerJoin('adminium_automations', 'adminium_automations.id', 'adminium_automation_runs.automationId')
+        .select('adminium_automation_runs.triggerEvent as triggerEvent')
+        .where('adminium_automation_runs.status', 'in', ['pending', 'running'])
+        .where('adminium_automation_runs.startedAt', '>=', since)
+        .where('adminium_automation_runs.wakeAt', 'is', null)
+        .where((eb) => eb.or([eb('adminium_automations.connectionId', '=', connectionId), eb('adminium_automations.connectionId', 'is', null)]))
+        .execute();
+      return rows.flatMap((row) => {
+        const { record } = automationTriggerEventSchema.parse(readJson(row.triggerEvent));
+        return record === null || record.connectionId !== connectionId ? [] : [record];
+      });
     },
 
     /** pending → skipped, guarded: a run that already started keeps running. */

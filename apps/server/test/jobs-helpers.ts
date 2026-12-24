@@ -67,6 +67,7 @@ export interface MakeJobsContextOptions {
   /** Custom registry; default: fresh registry with `noop-progress`. */
   registry?: JobRegistry;
   concurrency?: number;
+  pollIntervalMs?: number;
   workerId?: string;
   backoffBaseMs?: number;
   backoffMaxMs?: number;
@@ -93,6 +94,7 @@ export async function makeJobsContext(opts: MakeJobsContextOptions = {}): Promis
     now: clock.now,
     workerId: opts.workerId ?? 'test-host:1',
     concurrency: opts.concurrency,
+    pollIntervalMs: opts.pollIntervalMs,
     backoffBaseMs: opts.backoffBaseMs,
     backoffMaxMs: opts.backoffMaxMs,
     lockRefreshMs: opts.lockRefreshMs,

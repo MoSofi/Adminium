@@ -152,6 +152,13 @@ export class JobWorker {
     this.schedulePoll(0);
   }
 
+  /** Looks at the queue now instead of at the next poll: somebody waits for what was just queued. Nothing where the loop does not run. */
+  nudge(): void {
+    if (this.stopped || this.pollTimer === null) return;
+    clearTimeout(this.pollTimer);
+    void this.poll();
+  }
+
   /**
    * Graceful drain: stop claiming, wait up to `drainTimeoutMs` for in-flight
    * jobs, then abort stragglers and wait for them to settle.
@@ -210,6 +217,8 @@ export class JobWorker {
   }
 
   private async poll(): Promise<void> {
+    // Under way: a nudge meanwhile starts no second loop.
+    this.pollTimer = null;
     if (this.stopped) return;
     try {
       while (!this.stopped && this.running.size < this.concurrency) {

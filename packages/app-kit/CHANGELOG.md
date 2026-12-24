@@ -1,5 +1,12 @@
 # @adminium/app-kit
 
+## 0.4.14
+
+### Patch Changes
+
+- 74c5e11: `@adminiumjs/app-kit/offline` keeps a save a phone makes with no signal, with its files, and sends it once and in order when the signal is back. A page that is opened again finds what it had kept. The queue has no framework in it and takes any session of the documented shape.
+- ce4257c: `adminium-app publish` checks an app’s points to check: each word a point names must be in the app’s `translations/`, and a point that changed since the newest release must have a higher `rev`, in every language both releases have.
+
 ## 0.4.13
 
 No changes in this release.

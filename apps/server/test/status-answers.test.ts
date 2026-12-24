@@ -18,6 +18,8 @@ import { settledWriter } from './invoicing-writes.helpers.js';
 import { pictureFor, workshopVisits, type Card } from './status-answers.helpers.js';
 import { PUBLIC, statusWorld, tokenIn, type Answer, type Staff, type StatusWorld } from './status-page.helpers.js';
 
+// The queue stands still here but where a case runs it: what waits for it is `status-answers-rules.test.ts`.
+vi.mock('../src/status/settled.js', () => ({ createFollowUp: () => () => Promise.resolve(true) }));
 vi.mock('../src/version.js', async (original) => ({ ...(await original<typeof import('../src/version.js')>()), APP_VERSION: STATUS_PAGES_FLOOR }));
 
 const DAY = 86_400_000;

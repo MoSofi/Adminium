@@ -265,6 +265,31 @@ for (const dialect of TEST_DIALECTS) {
       expect((await runs.findById(undoable.id))?.status).toBe('skipped');
     });
 
+    it('names the rows of the runs that still have their work before them', async () => {
+      const rule = await makeRule({ enabled: true });
+      const record = { ...EVENT.record!, connectionId };
+      const begin = async (key: string, more: { at?: number; wakeAt?: number } = {}) => {
+        const run = await runs.begin({ automationId: rule.id, dedupeKey: key, origin: 'public', triggerEvent: { ...EVENT, record }, wakeAt: more.wakeAt ?? null }, more.at ?? T0 + 1);
+        if (!run) throw new Error('expected a run');
+        return run;
+      };
+      // An older one, one inside its undo window and one in a wait step are waited for by nobody.
+      await begin('older', { at: T0 - 1 });
+      await begin('undoable', { wakeAt: T0 + 60_000 });
+      const waits = await begin('waits');
+      await runs.start(waits.id);
+      await runs.wait(waits.id, { wakeAt: T0 + DAY, trace: TRACE });
+      expect(await runs.underWaySince(connectionId, T0)).toEqual([]);
+
+      const run = await begin('now');
+      expect(await runs.underWaySince(connectionId, T0)).toEqual([record]);
+      expect(await runs.underWaySince('cnx_other', T0)).toEqual([]);
+      await runs.start(run.id);
+      expect(await runs.underWaySince(connectionId, T0)).toEqual([record]);
+      await runs.finish(run.id, { status: 'succeeded', trace: TRACE, durationMs: 5 });
+      expect(await runs.underWaySince(connectionId, T0)).toEqual([]);
+    });
+
     it('lists newest first through a keyset cursor and counts the comp’s three filters', async () => {
       const rule = await makeRule({ enabled: true });
       const statuses = ['succeeded', 'failed', 'succeeded', 'waiting', 'pending'] as const;

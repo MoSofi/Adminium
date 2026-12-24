@@ -67,6 +67,33 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.14',
+    date: '2026-12-23',
+    title: 'Status pages, points to check, and what is still owed',
+    summary:
+      'A customer can follow a repair, an order or a delivery on a page of their own, with a private link and no account, and say yes or no to an estimate there. Refunds that are owed are worked out in one place, told once and given once. Records whose time is over are now really deleted.',
+    notice: {
+      title: 'Before you upgrade',
+      items: [
+        'Records past their time are now really deleted, also when an e-mail or another record still points at them. What should have gone earlier is counted first: a notice says a week ahead how many go on which day. Until then you can keep them longer or place a hold, under Record keeping.',
+        'A refund that Adminium would start more than ten minutes after it became owed, for example because the server was stopped, is not sent by itself until your payment add-on can say what went back already. The payment managers are told the sum and give it back in Payments.',
+        'If a membership ended with a refund while your server was stopped, on 0.4.11, 0.4.12 or 0.4.13, look once in Payments whether that refund went out. Those versions kept no note of it.',
+        'If you use Inventory and switched on “Send an order 15 minutes after its last line”, look at that rule once: it now also hears lines that another rule added.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'Status pages: an app can give each repair, order or delivery a page its customer opens with a private link. It can ask for an answer, line by line, and keeps a record of what was agreed to.' },
+      { tag: 'New', text: 'Points to check: an app names what a lawyer or a tax adviser should look at in your country. You mark each one as checked, with a name and a day.' },
+      { tag: 'New', text: 'The English words of an app or an add-on can be changed in Translations, as in every other language.' },
+      { tag: 'New', text: 'For apps with members: lists they can filter and search, pictures only they see, a month’s notice, a limit per person, and a choice of what stays when they delete their details.' },
+      { tag: 'Fixed', text: 'A refund that is owed is given once, also when two people press at the same moment, and it waits while the bank holds a dispute on the payment.' },
+      { tag: 'Fixed', text: 'A withdrawal made online is always finished, also when the server stopped in the middle, and a withdrawal that staff refused stays refused.' },
+      { tag: 'Fixed', text: 'Buyers get one receipt per payment. Where an app sends its own, Adminium leaves its receipt out.' },
+      { tag: 'Fixed', text: 'A show with more than 500 orders or tickets can be moved again, and its reminders move with it.' },
+      { tag: 'Improved', text: 'Staff can change the plan of a member whom a payment service bills, and a refund the service refuses names the reason.' },
+    ],
+  },
+  {
     version: '0.4.13',
     date: '2026-12-23',
     title: 'An edit saves only what you changed',

@@ -69,7 +69,8 @@ interface AnswersProps {
   say: Say;
   notice: Notice | null;
   onNotice: (notice: Notice | null) => void;
-  onRead: (next: StatusOpened) => void;
+  /** The page as it stands after a press, with what to say of it; resolves once it is drawn. */
+  onRead: (next: StatusOpened, notice: Notice, settled: boolean) => Promise<void>;
   onDead: () => void;
 }
 
@@ -96,8 +97,7 @@ export function Answers({ read, say, notice, onNotice, onRead, onDead }: Answers
     if (reply.kind !== 'read') return onNotice({ kind: reply.kind }), false;
     // The fresh page says it itself; what the reader had before is told once.
     seen.current = new Map();
-    onNotice(reply.why === null ? { kind: 'thanks' } : { kind: reply.why, before: card });
-    onRead(reply.page);
+    await onRead(reply.page, reply.why === null ? { kind: 'thanks' } : { kind: reply.why, before: card }, reply.settled);
     return true;
   };
   return (

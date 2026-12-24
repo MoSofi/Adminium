@@ -6001,7 +6001,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   await app.register(connectDoorRoutes({ meta, accounts: connectedAccounts }));
   // How far one row has come, for whoever holds its private link (`/x/status`).
   const statusPictures = { storage, kept: createPictureStore(storage), cache: createPictureCache() };
-  await app.register(statusDoorRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers, caps: statusCaps, pictures: statusPictures, startPay: statusStartPay, reach: mailDoorFacts }));
+  await app.register(statusDoorRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers, caps: statusCaps, nudge: () => jobs.nudge(), pictures: statusPictures, startPay: statusStartPay, reach: mailDoorFacts }));
   // The visitor banner's "Yes" and "Cookie choice" (`/x/consent/visit`).
   await app.register(
     xConsentRoutes({

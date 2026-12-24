@@ -21,13 +21,21 @@ import { verifyPassword } from '../src/auth/passwords.js';
 import { runStart } from '../src/cli/commands/start.js';
 import { designCommand, freePort } from '../src/cli/commands/design.js';
 import { runCli } from '../src/cli/run.js';
+import { runChild } from '../src/designer/child.js';
 import { openMetaStore } from '../src/meta/store.js';
+import { PUBLIC_CLIENT_PACKAGE } from '../src/project/apps/scaffold-app.js';
+import { APP_VERSION } from '../src/version.js';
 import { fakeDeps, fakeIo, TEST_SECRET } from './cli-helpers.js';
 
 // The server itself is not started here: what `design` does before it is.
 vi.mock('../src/cli/commands/start.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/cli/commands/start.js')>()),
   runStart: vi.fn(async () => Promise.resolve(0)),
+}));
+// Nor are the screens' packages fetched: a test that installs from npm waits on the network.
+vi.mock('../src/designer/child.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/designer/child.js')>()),
+  runChild: vi.fn(async () => Promise.resolve({ code: 0, output: '', timedOut: false, stopped: false })),
 }));
 
 let root: string;
@@ -131,6 +139,11 @@ describe('adminium design', () => {
         expect.objectContaining({ deps: expect.objectContaining({ cwd: made }), argv: expect.arrayContaining(['--port', '4793']) }),
         expect.anything(),
       );
+      // What the app's own screens are built with is asked for once, in the new project.
+      expect(vi.mocked(runChild)).toHaveBeenCalledTimes(1);
+      const [, asked, how] = vi.mocked(runChild).mock.calls[0]!;
+      expect(asked).toEqual(expect.arrayContaining([expect.stringMatching(/^react@/), expect.stringMatching(/^react-dom@/), `${PUBLIC_CLIENT_PACKAGE}@${APP_VERSION}`]));
+      expect(how).toMatchObject({ cwd: made });
     } finally {
       rmSync(outside, { recursive: true, force: true });
     }

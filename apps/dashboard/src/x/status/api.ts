@@ -91,7 +91,8 @@ export interface StatusAsks {
 /** Why an answer was not taken. `tries` and `offline` are this page's own. */
 export type AnswerRefusal = 'answered' | 'changed' | 'newer' | 'expired' | 'gone' | 'call';
 
-export type AnswerReply = { kind: 'read'; why: AnswerRefusal | null; page: StatusOpened } | { kind: 'tries' | 'offline' | 'dead' };
+/** `settled` is false while the business's own rules still work on what the answer set off: the page has more to say soon. */
+export type AnswerReply = { kind: 'read'; why: AnswerRefusal | null; settled: boolean; page: StatusOpened } | { kind: 'tries' | 'offline' | 'dead' };
 
 export const tokenOf = (hash: string): string | null => /^#([A-Za-z0-9_-]{32})$/.exec(hash)?.[1] ?? null;
 
@@ -122,8 +123,8 @@ export async function sendAnswer(token: string, body: { language: string; proof:
     if (response.status === 404) return { kind: 'dead' };
     if (response.status === 429) return { kind: 'tries' };
     if (!response.ok) return { kind: 'offline' };
-    const read = (await response.json()) as { why: AnswerRefusal | null; page: StatusOpened };
-    return { kind: 'read', why: read.why, page: read.page };
+    const read = (await response.json()) as { why: AnswerRefusal | null; settled: boolean; page: StatusOpened };
+    return { kind: 'read', why: read.why, settled: read.settled, page: read.page };
   } catch {
     return { kind: 'offline' };
   }

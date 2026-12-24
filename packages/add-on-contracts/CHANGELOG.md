@@ -1,5 +1,26 @@
 # @adminium/add-on-contracts
 
+## 0.4.14
+
+### Patch Changes
+
+- 43b869f: New contract `accounting-provider@1` for add-ons that reach a bookkeeping service, with a demo company and a conformance suite.
+- ba2ca2e: What is still owed back of a payment is worked out in one place: what is due, less every refund made or on its way since then, less what was marked as paid another way, less what the bank took with a dispute. It is asked for again right before money is sent and before anybody is told.
+  
+  - What a person marks as paid another way stays counted. Should more become owed later, only the rest is asked of the payment service.
+  - Before Adminium sends money back by itself, it asks the payment service what it gave back of that payment. Where the service cannot say and the money became owed a while ago, nothing is sent: the payment managers are told the sum, and to look at the payment service first.
+  - Every refund since the money became owed counts, whoever made it: also one made by hand while Adminium's own is still on its way, and one made by hand after staff ended a membership with a refund and before that end was on record.
+  - Where the payment service names money it gave back that Adminium has not heard of, nothing says what it was for. Nothing is sent by itself then: a person is told what is owed. Once that refund is heard of, or fails, the sum is worked out again.
+  - A purchase paid with more than one online payment is never marked "Refund owed" for more than is owed in all.
+  - A cancelled order's refund and a pause fee are owed again, and told again, where a lost dispute is won after all or a refund of them fails later.
+  - The hourly run also finds what goes back by hand after a withdrawal, the fee of a pause that was dropped, and what is missing of a refund promised for a later day, and tells the payment managers once.
+  - A payment service may answer `refundedOf`, what it gave back of a payment so far (`payment-provider@1`, `subscription-provider@1`). It is optional.
+- f204fa9: An add-on's console pages can draw a map with a route and pins to move (`MapView`), take a signature (`SignaturePad`) and photos (`PhotoInput`), and send an offline queue's saves (`useQueueSession`). Signing out asks first while such a page still holds saves that were never sent. An add-on whose pages show maps says `"maps": true`, and its install asks whether maps are shown, as an app's does.
+- ae8fc77: Staff can change the plan of a member whom a payment service bills: the change is booked at the service for the next renewal, as the member's own change is. Before, it was always refused as if the service were away. Where the member must approve the change at the service (PayPal), nothing is booked and staff are told to ask them. A change taken back leaves the member at the price they pay, not at the plan's price of today, and previewing an upgrade no longer makes a price at the service.
+  
+  A member moved to a plan's new price is charged it from the day they were told, at a bank-debit service too. A payment add-on may say how many days before a renewal it makes its charge (`priceChangeLeadDays`, 3 to 28, else 3), and the new price reaches it that early, but never so early that a renewal before that day takes it. The member's price on record stays the old one until a period at the new one is paid. If a charge was already made at the old price, the day moves on to the next renewal, and the membership is no longer marked for a person to look at.
+- @adminium/site@0.4.14
+
 ## 0.4.13
 
 ### Patch Changes
