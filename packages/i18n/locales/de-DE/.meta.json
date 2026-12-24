@@ -57255,6 +57255,14 @@
     "srcHash": "f25ce1b8a399",
     "status": "mt"
   },
+  "studio.settingsHub.security.offline.label": {
+    "status": "mt",
+    "srcHash": "4d501d9cfdb9"
+  },
+  "studio.settingsHub.security.offline.note": {
+    "status": "mt",
+    "srcHash": "852d934d0b4e"
+  },
   "studio.settingsHub.security.passwordMin.error": {
     "srcHash": "26f39029824e",
     "status": "mt"
@@ -59134,6 +59142,18 @@
   "studio.surfacePages.notFound.title": {
     "status": "mt",
     "srcHash": "bc3023b36063"
+  },
+  "studio.surfacePages.offline.body": {
+    "status": "mt",
+    "srcHash": "4a4bc5d8e52f"
+  },
+  "studio.surfacePages.offline.open": {
+    "status": "mt",
+    "srcHash": "00a7dbf85ebc"
+  },
+  "studio.surfacePages.offline.title": {
+    "status": "mt",
+    "srcHash": "7388387c75a5"
   },
   "studio.surfacePages.staff.advice": {
     "status": "mt",

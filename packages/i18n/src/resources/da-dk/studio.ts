@@ -3061,6 +3061,10 @@ export default {
       "sessionTtl": {
         "error": "Mellem {min, number} og {max, number} timer.",
         "label": "Sessionslevetid (timer)"
+      },
+      "offline": {
+        "label": "Sider, der åbner uden forbindelse",
+        "note": "Nogle apps og tilføjelser gemmer en persons egen liste på telefonen i op til 36 timer, så den åbner uden forbindelse. Bed alle, der bruger dem, om at låse telefonens skærm. Slået fra sletter hver telefon det gemte, næste gang den er online; det, der stadig venter på at blive sendt, bliver."
       }
     },
     "storageCard": {
@@ -4347,6 +4351,11 @@ export default {
       "barTitle": "Forhåndsvisning – endnu ikke åben.",
       "barOrders": "Ordrer afgivet her er rigtige.",
       "barEnd": "Afslut forhåndsvisning"
+    },
+    "offline": {
+      "title": "Denne side kræver forbindelse",
+      "body": "Der er ingen forbindelse lige nu. Det, der er gemt på denne telefon, åbner uden.",
+      "open": "Åbn det gemte"
     }
   },
   "surfacesCard": {

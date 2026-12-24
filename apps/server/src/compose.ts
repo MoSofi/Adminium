@@ -472,6 +472,7 @@ import { rowKeyOf } from './payments/payables.js';
 import { tableIdOrNull } from './installs/table-id.js';
 import { reachability } from './payments/reachability.js';
 import { mailDoorReach, storedPublicOrigin, type MailDoorReachFacts } from './email/door-reach.js';
+import { offlineRoutes } from './routes/offline/index.js';
 import { addOnKitRoutes } from './routes/add-ons/kit.js';
 import { formSummaryRoutes } from './routes/add-ons/form-summary.js';
 import { addOnCodesRoutes } from './routes/add-ons/codes.js';
@@ -4099,6 +4100,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(wordsRoutes({ manager, meta, ledgers }));
       // What an add-on's own page may read and write: its tables, the reader's grants on each, the tables that hand it rows.
       await api.register(addOnKitRoutes({ meta }));
+      // The files a page that opens without a signal may leave on a phone, for whoever asks.
+      await api.register(offlineRoutes({ meta, store: addOnStore }));
       // A forms add-on's results, counted over every answer, under its read grant on the answers.
       await api.register(formSummaryRoutes({ meta, manager }));
       await api.register(

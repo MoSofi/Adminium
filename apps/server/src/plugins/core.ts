@@ -815,7 +815,8 @@ export const corePlugin = fp<CorePluginOptions>(
     app.decorate('maps', maps);
     app.addHook('onSend', async (_request, reply, payload) => {
       const policy = reply.getHeader('content-security-policy');
-      if (typeof policy !== 'string') return payload;
+      // A policy that shows no picture draws no map: a page's worker, a sandboxed document.
+      if (typeof policy !== 'string' || !policy.includes('img-src')) return payload;
       const state = await maps.read().catch(() => MAPS_OFF);
       if (state.server !== null) reply.header('content-security-policy', withMapServer(policy, state.server));
       return payload;

@@ -275,12 +275,13 @@ export function settingsRoutes(deps: SettingsRoutesDeps): FastifyPluginAsyncZod 
 
   /** The enforced `auth.*` policy (see schema.ts for what reads each key). */
   async function securityReply(): Promise<SettingsSecurityReply> {
-    const [sessionTtlHours, require2fa, passwordMinLength] = await Promise.all([
+    const [sessionTtlHours, require2fa, passwordMinLength, offlinePages] = await Promise.all([
       settings.get('auth.sessionTtlHours'),
       settings.get('auth.require2fa'),
       settings.get('auth.passwordMinLength'),
+      settings.get('offline.pages'),
     ]);
-    return { data: { sessionTtlHours, require2fa, passwordMinLength } };
+    return { data: { sessionTtlHours, require2fa, passwordMinLength, offlinePages } };
   }
 
   const policy = deps.policy ?? ORDINARY_POLICY;
@@ -416,10 +417,11 @@ export function settingsRoutes(deps: SettingsRoutesDeps): FastifyPluginAsyncZod 
     );
 
     // --- security (auth.*) ---------------------------------------------------
-    // Same shape as the sections above. Nothing here needs a realtime
-    // broadcast: `sessionTtlHours` binds the next mint, `passwordMinLength`
-    // the next password write, and `require2fa` is re-read on every login and
-    // /auth/session — no client holds a stale copy to invalidate.
+    // Same shape as the sections above. `sessionTtlHours` binds the next mint,
+    // `passwordMinLength` the next password write, and `require2fa` is re-read
+    // on every login and /auth/session: no client holds a stale copy to
+    // invalidate. `offlinePages` is in every open dashboard's bootstrap, so a
+    // change of it is told to them, and their phones empty at once.
 
     app.get(
       '/settings/security',
@@ -459,6 +461,11 @@ export function settingsRoutes(deps: SettingsRoutesDeps): FastifyPluginAsyncZod 
             updatedBy: actingUserId,
             at,
           });
+        }
+
+        if (next.offlinePages !== undefined && before.offlinePages !== next.offlinePages) {
+          await settings.set('offline.pages', next.offlinePages, { updatedBy: actingUserId, at });
+          publishBrandingChanged(at);
         }
 
         await app.rbac.audit(request, {

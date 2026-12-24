@@ -156,6 +156,7 @@ interface FormValues {
   sessionTtlHours: string;
   passwordMinLength: string;
   require2fa: boolean;
+  offlinePages: boolean;
   /**
    * SMTP, held as typed text for the same reason as the two numbers above. The
    * password is the odd one: it starts empty on EVERY load, because the server
@@ -255,6 +256,8 @@ function toValues(
     sessionTtlHours: String(security.sessionTtlHours),
     passwordMinLength: String(security.passwordMinLength),
     require2fa: security.require2fa,
+    // A server from before the switch says nothing of it, and keeps no page either.
+    offlinePages: security.offlinePages ?? false,
     smtpHost: email.host ?? '',
     smtpPort: email.port === null ? SMTP_DEFAULT_PORT : String(email.port),
     smtpUser: email.user ?? '',
@@ -548,7 +551,8 @@ function WorkspaceForm({
   const ttlDirty = values.sessionTtlHours !== before.sessionTtlHours;
   const passwordMinDirty = values.passwordMinLength !== before.passwordMinLength;
   const require2faDirty = values.require2fa !== before.require2fa;
-  const securityDirty = ttlDirty || passwordMinDirty || require2faDirty;
+  const offlineDirty = values.offlinePages !== before.offlinePages;
+  const securityDirty = ttlDirty || passwordMinDirty || require2faDirty || offlineDirty;
 
   // --- smtp ------------------------------------------------------------------
   const smtpHost = values.smtpHost.trim();
@@ -732,6 +736,12 @@ function WorkspaceForm({
       value: change(before.passwordMinLength, values.passwordMinLength.trim()),
     });
   }
+  if (offlineDirty) {
+    changes.push({
+      label: t('studio:settingsHub.security.offline.label', 'Pages that open without a signal'),
+      value: change(onOffState(before.offlinePages), onOffState(values.offlinePages)),
+    });
+  }
   if (values.smtpRemove) {
     changes.push({
       label: t('studio:settingsHub.email.heading', 'Email (SMTP)'),
@@ -843,6 +853,7 @@ function WorkspaceForm({
             sessionTtlHours: sessionTtl,
             require2fa: values.require2fa,
             passwordMinLength: passwordMin,
+            ...(offlineDirty ? { offlinePages: values.offlinePages } : {}),
           });
           queryClient.setQueryData(SECURITY_SETTINGS_QUERY_KEY, security);
         }
@@ -1064,6 +1075,27 @@ function WorkspaceForm({
               />
             </FormField>
           </div>
+
+          {security.offlinePages === undefined ? null : (
+            <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
+              <div className="min-w-0 flex-1">
+                <div className="text-body-sm font-bold text-fg">
+                  {t('studio:settingsHub.security.offline.label', 'Pages that open without a signal')}
+                </div>
+                <p className="mt-0.5 text-caption text-fg-muted">
+                  {t(
+                    'studio:settingsHub.security.offline.note',
+                    'Some apps and add-ons keep a person’s own list on their phone for up to 36 hours, so it opens where there is no signal. Ask everyone who uses them to lock their phone’s screen. Switched off, each phone deletes what it kept the next time it is online; what still waits to be sent stays.',
+                  )}
+                </p>
+              </div>
+              <Switch
+                checked={values.offlinePages}
+                onCheckedChange={(checked) => set('offlinePages', checked)}
+                aria-label={t('studio:settingsHub.security.offline.label', 'Pages that open without a signal')}
+              />
+            </div>
+          )}
         </CardBody>
       </Card>
 
@@ -1489,6 +1521,7 @@ function WorkspaceFormLoader(): ReactNode {
     String(data.branding.showVersion),
     String(security.sessionTtlHours),
     String(security.require2fa),
+    String(security.offlinePages ?? ''),
     String(security.passwordMinLength),
     String(email.configured),
     email.host ?? '',

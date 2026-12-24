@@ -177,6 +177,12 @@ export const bootstrapAddOnPage = z.object({
   connectionId: z.string().nullable().optional(),
   /** That database's name, so two rows of one page can be told apart; null for a copy kept once per server. */
   connectionName: z.string().nullable().optional(),
+  /**
+   * The page opens again without a signal: the tables whose rows it keeps, for
+   * how long and how many. Absent while the switch (`offline.pages`) is off, and
+   * for a sign-in that is not kept on its device.
+   */
+  offline: z.object({ reads: z.array(z.string()), hours: z.number(), rows: z.number() }).optional(),
 });
 export type BootstrapAddOnPage = z.infer<typeof bootstrapAddOnPage>;
 

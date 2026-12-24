@@ -91,7 +91,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { installReachOf } from '../../installs/reach.js';
 import { rememberInstall, rememberedInstall, requireInstall, resolveInstall, selectorOf } from '../../installs/resolve.js';
 
-import { addOnPagePermission, appsSwitchedOn, pagesAreGated, pagesOnDashboard } from '../../add-ons/page-gate.js';
+import { addOnPagePermission, appsSwitchedOn, pageFileType, pageFolderOf, pagesAreGated, pagesOnDashboard } from '../../add-ons/page-gate.js';
 import { panelOpen, panelsOn } from '../../add-ons/record-panels.js';
 import type { TabInstalls } from '../../add-ons/record-tabs.js';
 import { factsViewFor } from '../pages/column-facts.js';
@@ -226,20 +226,6 @@ import {
 
 /** Sideload cap: the largest first-party dist is ~300 KB (own sizing). */
 export const UPLOAD_BODY_LIMIT = 32 * 1024 * 1024;
-
-/** The kinds of file a page may fetch from beside its code, by extension: fonts, pictures, and the licences that come with them. */
-const PAGE_FILE_TYPES: Readonly<Record<string, string>> = {
-  woff2: 'font/woff2',
-  woff: 'font/woff',
-  ttf: 'font/ttf',
-  otf: 'font/otf',
-  svg: 'image/svg+xml',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  txt: 'text/plain; charset=utf-8',
-};
 
 export interface AddOnRoutesDeps {
   meta: MetaDb;
@@ -2300,8 +2286,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (pagesAreGated(manifest) && typeof request.can === 'function' && !(await request.can(addOnPagePermission(ref)))) {
           throw new ForbiddenError(`You may not open the page "${ref}".`, 'FORBIDDEN', { page: ref });
         }
-        const folder = page.client.includes('/') ? page.client.slice(0, page.client.lastIndexOf('/') + 1) : '';
-        const type = PAGE_FILE_TYPES[(/\.([a-z0-9]+)$/i.exec(asked)?.[1] ?? '').toLowerCase()];
+        const folder = pageFolderOf(page.client);
+        const type = pageFileType(asked);
         // A plain path below the page's folder: no step up, no empty or dot step, no back-slash; and a kind a page draws with.
         const plain = asked.split('/').every((step) => step !== '' && step !== '.' && step !== '..' && !step.includes('\\'));
         if (!plain || type === undefined) throw new NotFoundError(`"${key}" ships no file "${asked}" for the page "${ref}".`);

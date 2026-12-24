@@ -56,6 +56,8 @@ export interface SecuritySettings {
   sessionTtlHours: number;
   require2fa: boolean;
   passwordMinLength: number;
+  /** Whether pages that say so open again without a signal. Absent from an older server. */
+  offlinePages?: boolean;
 }
 
 export const SECURITY_SETTINGS_QUERY_KEY = ['settings', 'security'] as const;

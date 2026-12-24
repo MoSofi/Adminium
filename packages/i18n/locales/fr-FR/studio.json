@@ -3051,6 +3051,10 @@
       "sessionTtl": {
         "error": "Entre {min, number} et {max, number} heures.",
         "label": "Durée de session (heures)"
+      },
+      "offline": {
+        "label": "Pages qui s’ouvrent sans réseau",
+        "note": "Certaines applications et extensions gardent la liste d’une personne sur son téléphone jusqu’à 36 heures, pour qu’elle s’ouvre sans réseau. Demandez à tous ceux qui les utilisent de verrouiller l’écran de leur téléphone. Désactivé, chaque téléphone supprime ce qu’il a gardé dès qu’il est de nouveau en ligne ; ce qui attend encore d’être envoyé reste."
       }
     },
     "storageCard": {
@@ -4337,6 +4341,11 @@
       "barTitle": "Aperçu — pas encore en ligne.",
       "barOrders": "Les commandes passées ici sont réelles.",
       "barEnd": "Quitter l’aperçu"
+    },
+    "offline": {
+      "title": "Cette page a besoin d’une connexion",
+      "body": "Il n’y a pas de réseau pour le moment. Ce qui a été gardé sur ce téléphone s’ouvre sans.",
+      "open": "Ouvrir ce qui a été gardé"
     }
   },
   "surfacesCard": {

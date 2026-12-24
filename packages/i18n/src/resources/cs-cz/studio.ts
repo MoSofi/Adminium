@@ -3061,6 +3061,10 @@ export default {
       "sessionTtl": {
         "error": "Mezi {min, number} a {max, number} hodinami.",
         "label": "Životnost relace (hodiny)"
+      },
+      "offline": {
+        "label": "Stránky, které se otevřou bez signálu",
+        "note": "Některé aplikace a doplňky uchovávají vlastní seznam člověka v jeho telefonu až 36 hodin, aby se otevřel i bez signálu. Požádejte všechny, kdo je používají, aby měli zamčenou obrazovku telefonu. Po vypnutí každý telefon smaže, co si uchoval, jakmile je zase online; co ještě čeká na odeslání, zůstane."
       }
     },
     "storageCard": {
@@ -4347,6 +4351,11 @@ export default {
       "barTitle": "Náhled – zatím není spuštěno.",
       "barOrders": "Objednávky zde jsou skutečné.",
       "barEnd": "Ukončit náhled"
+    },
+    "offline": {
+      "title": "Tato stránka potřebuje připojení",
+      "body": "Právě není signál. Co je uchované v tomto telefonu, se otevře i bez něj.",
+      "open": "Otevřít uchované"
     }
   },
   "surfacesCard": {

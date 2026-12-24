@@ -3061,6 +3061,10 @@ export default {
       "sessionTtl": {
         "error": "介於 {min, number} 到 {max, number} 小時之間。",
         "label": "工作階段有效期（小時）"
+      },
+      "offline": {
+        "label": "沒有訊號也能開啟的頁面",
+        "note": "部分應用程式與擴充功能會將個人自己的清單保存在手機上，最長 36 小時，這樣沒有訊號時也能開啟。請讓所有使用者為手機設定螢幕鎖定。關閉後，每支手機下次連線時會刪除已保存的內容；仍在等待傳送的內容會保留。"
       }
     },
     "storageCard": {
@@ -4347,6 +4351,11 @@ export default {
       "barTitle": "預覽——尚未上線。",
       "barOrders": "在此下的訂單是真實的。",
       "barEnd": "結束預覽"
+    },
+    "offline": {
+      "title": "此頁面需要網路連線",
+      "body": "目前沒有訊號。這支手機上保存的內容不需訊號也能開啟。",
+      "open": "開啟已保存的內容"
     }
   },
   "surfacesCard": {

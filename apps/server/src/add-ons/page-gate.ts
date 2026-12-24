@@ -55,3 +55,23 @@ export async function appsSwitchedOn(meta: MetaDb): Promise<Set<string>> {
   const rows = await meta.db.selectFrom('adminium_manifests').select('manifestKey').where('kind', '=', 'app').where('status', '=', 'installed').execute();
   return new Set(rows.map((row) => row.manifestKey));
 }
+
+/** The kinds of file a page may fetch from beside its code, by extension: fonts, pictures, and the licences that come with them. */
+export const PAGE_FILE_TYPES: Readonly<Record<string, string>> = {
+  woff2: 'font/woff2',
+  woff: 'font/woff',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  txt: 'text/plain; charset=utf-8',
+};
+
+/** The folder a page's code is in, `''` at the package's root: the files it may fetch lie in it or below. */
+export const pageFolderOf = (client: string): string => (client.includes('/') ? client.slice(0, client.lastIndexOf('/') + 1) : '');
+
+/** The type a file shipped beside a page's code is served as; undefined for a kind no page draws with. */
+export const pageFileType = (file: string): string | undefined => PAGE_FILE_TYPES[(/\.([a-z0-9]+)$/i.exec(file)?.[1] ?? '').toLowerCase()];

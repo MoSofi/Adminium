@@ -3051,6 +3051,10 @@
       "sessionTtl": {
         "error": "Zwischen {min, number} und {max, number} Stunden.",
         "label": "Sitzungsdauer (Stunden)"
+      },
+      "offline": {
+        "label": "Seiten, die ohne Empfang aufgehen",
+        "note": "Manche Apps und Add-ons behalten die eigene Liste einer Person bis zu 36 Stunden auf ihrem Handy, damit sie auch ohne Empfang aufgeht. Bitten Sie alle, die sie nutzen, ihr Handy mit einer Bildschirmsperre zu sichern. Ausgeschaltet löscht jedes Handy das Behaltene, sobald es wieder online ist; was noch gesendet werden muss, bleibt."
       }
     },
     "storageCard": {
@@ -4337,6 +4341,11 @@
       "barTitle": "Vorschau – noch nicht online.",
       "barOrders": "Bestellungen hier sind echt.",
       "barEnd": "Vorschau beenden"
+    },
+    "offline": {
+      "title": "Diese Seite braucht eine Verbindung",
+      "body": "Gerade gibt es keinen Empfang. Was auf diesem Handy behalten wurde, geht auch ohne auf.",
+      "open": "Behaltenes öffnen"
     }
   },
   "surfacesCard": {
