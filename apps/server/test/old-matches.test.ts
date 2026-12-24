@@ -8,8 +8,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { automationsRepo, settingsRepo } from '@adminium/meta';
+import BetterSqlite3 from 'better-sqlite3';
+import { Kysely, SqliteDialect } from 'kysely';
 
 import { noteOldMatches, takeOldMatches } from '../src/automations/old-matches.js';
+import { readPage } from '../src/automations/rule-scan.js';
 import { LEGS, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };
@@ -49,6 +52,21 @@ function shop(): Record<string, unknown> {
     frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
   };
 }
+
+it('reads a table with a key of two columns page by page, each row once', async () => {
+  const db = new Kysely<never>({ dialect: new SqliteDialect({ database: new BetterSqlite3(':memory:') }) });
+  await db.schema.createTable('seats').addColumn('hall', 'integer').addColumn('seat', 'integer').execute();
+  for (const [hall, seat] of [[1, 1], [1, 2], [2, 1], [2, 3], [3, 1]]) await db.insertInto('seats' as never).values({ hall, seat } as never).execute();
+  const read: unknown[] = [];
+  for (let after: Record<string, unknown> | null = null; read.length < 20; ) {
+    const rows = await readPage({ db, view: {}, table: { id: 'seats', primaryKey: ['hall', 'seat'] }, dialect: 'sqlite', filter: null, page: 2, after } as never);
+    read.push(...rows.map((row) => [row['hall'], row['seat']]));
+    if (rows.length < 2) break;
+    after = rows.at(-1)!;
+  }
+  expect(read).toEqual([[1, 1], [1, 2], [2, 1], [2, 3], [3, 1]]);
+  await db.destroy();
+});
 
 for (const [dialect, reachable] of LEGS) {
   describe.skipIf(!reachable)(`old rows a rule on the clock finds since an update, on ${dialect}`, () => {

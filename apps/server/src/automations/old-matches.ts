@@ -23,7 +23,7 @@ import { automationSpellsRepo, automationsRepo, settingsRepo, type AutomationCon
 import type { Row } from '../crud/mask.js';
 import { spellRowKey } from './events.js';
 import { AUTOMATION_SCAN_PAGE } from './kinds.js';
-import { readPage, ruleScan, type ScheduleScanDeps } from './schedule.js';
+import { readPage, ruleScan, type ScheduleScanDeps } from './rule-scan.js';
 
 const SETTING = 'automations.oldMatches';
 
@@ -42,8 +42,10 @@ export async function noteOldMatches(meta: MetaDb): Promise<void> {
 /** Takes the rows those rules match now as seen. The rules whose rows could not be read yet: they wait. */
 export async function takeOldMatches(deps: ScheduleScanDeps, now: number): Promise<ReadonlySet<string>> {
   const settings = settingsRepo(deps.meta);
-  const noted = await settings.get(SETTING);
-  if (noted === null || noted.length === 0) return new Set();
+  // Not noted at the start, since the server's own data could not be read then: now, before any rule runs.
+  if ((await settings.get(SETTING)) === null) await noteOldMatches(deps.meta);
+  const noted = (await settings.get(SETTING)) ?? [];
+  if (noted.length === 0) return new Set();
   const left: string[] = [];
   for (const id of noted) {
     try {
@@ -62,7 +64,10 @@ export async function takeOldMatches(deps: ScheduleScanDeps, now: number): Promi
       const seen: string[] = [];
       for (let after: Row | null = null; ; ) {
         const rows: Row[] = await readPage({ ...scan, page, after });
-        for (const row of rows) seen.push(spellRowKey(table, Object.fromEntries(table.primaryKey.map((name) => [name, row[name]]))));
+        const keys = rows.map((row) => spellRowKey(table, row));
+        // A page that came again would come for ever.
+        if (keys.length === 0 || keys.at(-1) === seen.at(-1)) break;
+        for (const key of keys) seen.push(key);
         if (rows.length < page) break;
         after = rows.at(-1)!;
       }

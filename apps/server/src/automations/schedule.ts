@@ -40,9 +40,7 @@
  * against the cap either, so old rows never keep a new one from its turn.
  */
 
-import { closedToOthers } from '../connections/closed-to-others.js';
 import { rulePartOff } from '../rbac/app-parts.js';
-import type { Kysely } from 'kysely';
 import {
   auditRepo,
   automationRunsRepo,
@@ -50,18 +48,13 @@ import {
   automationsRepo,
   type Automation,
   type AutomationSchedule,
-  type EnqueueJobInput,
-  type Job,
   type AutomationTrigger,
   type MetaDb,
 } from '@adminium/meta';
 
-import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
-import { compileFilter } from '../crud/filters.js';
-import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
+import type { ResolvedTable } from '../crud/identifiers.js';
 import { keptRow, type Row } from '../crud/mask.js';
 import { pkLabel } from '../crud/records.js';
-import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { nextRunAtOf } from '../schedule/next-run.js';
 import { scheduleOccurrenceKey, spellRowKey } from './events.js';
 import {
@@ -70,8 +63,7 @@ import {
   AUTOMATION_SCAN_PAGE,
 } from './kinds.js';
 import { takeOldMatches } from './old-matches.js';
-import { toRecordFilterAll } from './relative-time.js';
-import { readsSettings, ruleSettingReader, withSettingAmounts } from './setting-operands.js';
+import { readPage, ruleScan, type ScheduleScanDeps } from './rule-scan.js';
 
 const MINUTE_MS = 60_000;
 
@@ -94,17 +86,6 @@ export function nextTickFor(schedule: AutomationSchedule, from: number): number 
     },
     from,
   );
-}
-
-export interface ScheduleScanDeps {
-  meta: MetaDb;
-  manager: ConnectionManager;
-  enqueue(input: EnqueueJobInput): Promise<Job>;
-  now?: (() => number) | undefined;
-  log?: { warn(data: unknown, message: string): void } | undefined;
-  /** Rows per page; the scan reads until the cap or the end. */
-  page?: number | undefined;
-  cap?: number | undefined;
 }
 
 export interface ScheduleTickResult {
@@ -144,26 +125,6 @@ export async function scanDueSchedules(deps: ScheduleScanDeps): Promise<Schedule
     }
   }
   return result;
-}
-
-/** What a rule's scan asks, and where. Null for a rule that asks nothing it may read. */
-export async function ruleScan(deps: Pick<ScheduleScanDeps, 'meta' | 'manager'>, rule: Automation, now: number) {
-  if (rule.trigger.kind !== 'schedule' || rule.trigger.forEach === undefined || rule.trigger.connectionId === null) return null;
-  const { forEach, connectionId } = rule.trigger;
-  // As a rule reads: a private table is not in its view, and a rule over one starts nothing.
-  const view = await loadSnapshotView(deps.meta, connectionId, { forOthers: true });
-  const { db, dialect } = await deps.manager.data(connectionId);
-  let table: ResolvedTable;
-  try {
-    table = view.table(forEach.table);
-  } catch (error) {
-    // Only a private table is passed over; a table that is not there at all fails the tick, as it always did.
-    if (closedToOthers((await loadSnapshotView(deps.meta, connectionId)).linkTable(forEach.table)?.table)) return null;
-    throw error;
-  }
-  // An amount a setting holds (`nudge_quiet_days`) is read once for this tick.
-  const where = readsSettings(forEach.where) ? await withSettingAmounts(forEach.where, ruleSettingReader(deps.meta, db as never, view)) : forEach.where;
-  return { connectionId, view, db, dialect, table, filter: toRecordFilterAll(where, { table, dialect, now }) };
 }
 
 async function runOneSchedule(input: {
@@ -250,7 +211,10 @@ async function runOneSchedule(input: {
       }
     }
     if (capped || rows.length < page) break;
-    after = rows[rows.length - 1] ?? null;
+    const last: Row = rows[rows.length - 1]!;
+    // A page that came again would come for ever.
+    if (after !== null && spellRowKey(table, last) === spellRowKey(table, after)) break;
+    after = last;
   }
 
   // A row taken as seen that matches no longer is let go: when it matches again, that is new.
@@ -282,45 +246,6 @@ async function runOneSchedule(input: {
     });
   }
   return { runsStarted, capped };
-}
-
-/** Keyset page over the primary key — a scan must not depend on OFFSET. */
-export async function readPage(input: {
-  db: Kysely<SourceDatabase>;
-  view: SnapshotView;
-  table: ResolvedTable;
-  dialect: Parameters<typeof compileFilter>[1]['dialect'];
-  filter: ReturnType<typeof toRecordFilterAll>;
-  page: number;
-  after: Row | null;
-}): Promise<Row[]> {
-  const { db, table } = input;
-  let query = db.selectFrom(table.id).selectAll().limit(input.page);
-  for (const column of table.primaryKey) query = query.orderBy(db.dynamic.ref(column), 'asc');
-  if (input.filter !== null) {
-    const filter = input.filter;
-    query = query.where((eb) =>
-      compileFilter(
-        eb as never,
-        {
-          view: input.view,
-          table,
-          // The scan reads rows the RUN will act on, so it must see the real
-          // values; masking happens where the trace is written.
-          canReadPii: true,
-          dynamic: db.dynamic,
-          dialect: input.dialect,
-        },
-        filter,
-      ),
-    );
-  }
-  const after = input.after;
-  if (after !== null && table.primaryKey.length === 1) {
-    const key = table.primaryKey[0] as string;
-    query = query.where(db.dynamic.ref(key), '>', after[key] as never);
-  }
-  return (await query.execute()) as Row[];
 }
 
 async function claim(input: {

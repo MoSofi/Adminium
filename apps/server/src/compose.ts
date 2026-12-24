@@ -6720,7 +6720,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     return null;
   });
   // …and the rules on the clock an update shows old rows to (`automations/old-matches.ts`): before anything makes a new one.
-  await noteOldMatches(meta);
+  // Where it can't be read now, the first tick does it before any rule runs.
+  await noteOldMatches(meta).catch((err: unknown) => app.log.warn({ err }, 'could not note yet which rules find old rows only since this version'));
   // `/readyz` answers 503 until both seeds have settled (`routes/system`).
   let packagesSeeding = true;
   void Promise.all([appSeed, addOnSeed]).finally(() => {
