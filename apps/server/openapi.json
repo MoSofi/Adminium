@@ -26690,6 +26690,9 @@
                         "left": {
                           "type": "number"
                         },
+                        "rights": {
+                          "type": "string"
+                        },
                         "words": {
                           "type": "object",
                           "properties": {
