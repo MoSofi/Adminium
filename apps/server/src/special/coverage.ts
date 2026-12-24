@@ -13,6 +13,8 @@ export const SPECIAL_AT_LOGGED_ROUTES: Readonly<Record<string, string>> = {
   'POST /api/v1/leave/:connectionId/accountant-report': 'Reads the tables a leave word names, and no word of another table may name a special one.',
   'GET /api/v1/leave/:connectionId/accountant-report/:id/download': 'Sends the file made of the leave tables.',
   'GET /api/v1/privacy/records/log': "Says who opened whose and when: a special row's title is never read, and whose it is comes from the people's own table.",
+  'GET /api/v1/privacy/records/files-left': "A file kept with a row of a special table is never listed: the look leaves it out and says that the table is kept apart (`files/left/look.ts`).",
+  'GET /api/v1/privacy/records/files-left/:id/picture': 'Sends only a logo or a page\'s picture that is on that list, so never a file of a special row.',
   'POST /api/v1/export/zip': 'The special tables of a copied database are emptied and their files left out before the file is packed (`special/archive.ts`).',
   'GET /api/v1/export/zip/:id': 'Sends the file the start made, with no special row in it.',
   'POST /api/v1/privacy/find': 'Searches the view without special tables.',

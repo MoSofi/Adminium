@@ -8,7 +8,7 @@
  * record carries beside its columns (the attachments panel) stays theirs.
  */
 import type { FastifyRequest } from 'fastify';
-import { isId, publicScopesRepo, type MetaDb, type StoredFile } from '@adminium/meta';
+import { auditEntityKeyPart, isId, publicScopesRepo, type MetaDb, type StoredFile } from '@adminium/meta';
 
 import type { ConnectionManager } from '../connections/manager.js';
 import { labelColumnFor } from '../crud/labels.js';
@@ -126,6 +126,22 @@ export function loggedFileCheck(meta: MetaDb, manager: ConnectionManager): (file
     const value = row?.[subject];
     return { ...open, subjectKey: value === null || value === undefined ? null : String(value) };
   };
+}
+
+/**
+ * Of these files, those kept with a record of a read-logged table, each as the
+ * open it is: a file's name and its record's say something of that record,
+ * though the record itself is gone. Told by the marks alone, so it also holds
+ * where the table is gone; whose record it was, nothing says any more.
+ */
+export async function loggedOpensOf(meta: MetaDb, files: readonly Pick<StoredFile, 'id' | 'entityConnectionId' | 'entityTable' | 'entityId'>[], door: LoggedOpen['door']): Promise<LoggedOpen[]> {
+  if (!files.some((file) => file.entityConnectionId !== null && file.entityTable !== null)) return [];
+  const marks = await meta.db.selectFrom('adminium_schema_overrides').select(['connectionId', 'tableName']).where('op', '=', 'table.readLog' as never).where('status', '=', 'active').execute();
+  return files.flatMap((file) => {
+    // A file keeps its table by its id or by its bare name.
+    const mark = marks.find((one) => one.connectionId === file.entityConnectionId && [one.tableName, one.tableName.slice(one.tableName.lastIndexOf('.') + 1)].some((name) => auditEntityKeyPart(name) === file.entityTable));
+    return mark === undefined ? [] : [{ connectionId: mark.connectionId, tableRef: mark.tableName, rowKey: file.entityId ?? file.id, subjectKey: null, door }];
+  });
 }
 
 /**

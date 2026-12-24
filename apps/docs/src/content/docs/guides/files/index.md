@@ -339,7 +339,8 @@ before anybody uses it.
 
 From Adminium 0.4.16, **Record keeping → Files left behind** lists the files nothing uses any more: how
 many, how large, the oldest, and each with its name, the record it belonged to where that is known and, for
-a picture, a look at it. Only a Super Admin sees it. A file is on the list when it is at least 30 days old and no row, setting, page, waiting message,
+a picture, a look at it. Only a Super Admin sees it, and each file that belonged to a record of a read-logged table
+is written to the read log before its name is shown. A file is on the list when it is at least 30 days old and no row, setting, page, waiting message,
 hold or kept copy names it, and when the record it was attached to is gone. Adminium looks once a week, or when you press **Look now**, and
 **never deletes them by itself**: you press **Delete these files**. That can't be undone, so each file is
 checked once more first, and one that is used again by then stays. Any row may use a file, so while one database or

@@ -59,6 +59,10 @@ export interface LeftFile {
   createdAt: number;
   /** The record it was attached to, as the file's own row keeps it. */
   record: { connectionId: string; table: string; label: string } | null;
+  /** The same record as a file is found by: its database, its table and its key, each as kept with the file. */
+  entityConnectionId: string | null;
+  entityTable: string | null;
+  entityId: string | null;
 }
 
 const lookOf = (row: Selectable<AdminiumLeftLooksTable>): LeftLook => ({
@@ -135,7 +139,7 @@ export function leftFilesRepo(meta: MetaDb) {
       let q = db
         .selectFrom('adminium_left_files')
         .innerJoin('adminium_files', 'adminium_files.id', 'adminium_left_files.fileId')
-        .select(['adminium_files.id', 'adminium_files.filename', 'adminium_files.mime', 'adminium_files.sizeBytes', 'adminium_files.kind', 'adminium_files.createdAt', 'adminium_files.entity'])
+        .select(['adminium_files.id', 'adminium_files.filename', 'adminium_files.mime', 'adminium_files.sizeBytes', 'adminium_files.kind', 'adminium_files.createdAt', 'adminium_files.entity', 'adminium_files.entityConnectionId', 'adminium_files.entityTable', 'adminium_files.entityId'])
         .where('adminium_left_files.lookId', '=', lookId)
         .where('adminium_files.deletedAt', 'is', null);
       if (afterId !== null) q = q.where('adminium_files.id', '>', afterId);

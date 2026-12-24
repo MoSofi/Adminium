@@ -23,8 +23,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { connectionsRepo, destinationsRepo, filesRepo, holdsRepo, newId, overridesRepo, pagesRepo, removedRowsRepo, type FileKind, type StoredFile } from '@adminium/meta';
+import { connectionsRepo, destinationsRepo, filesRepo, holdsRepo, newId, overridesRepo, pagesRepo, readLogRepo, removedRowsRepo, type FileKind, type StoredFile } from '@adminium/meta';
 import { WORD_FLOORS } from '@adminium/manifest';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { encryptSecret } from '../src/config/secrets.js';
@@ -283,6 +284,42 @@ describe.each(LEGS)('files left behind — %s', (dialect, reachable) => {
     expect(listed.list.find((one) => one.name === 'left: an old logo.png')!.record).toBeNull();
     expect(listed.list.find((one) => one.name === 'left: an old logo.png')!.picture).toBe(`${URL_OF}/${files['left: an old logo']!.id}/picture`);
     expect(listed.list.find((one) => one.name === 'left: its row is gone.png')!.picture).toBe(`/api/v1/files/${files['left: its row is gone']!.id}/content?inline=true`);
+  });
+
+  it.skipIf(!reachable)('writes a file of a read-logged record to the read log before it shows it, though the record or its table is gone', async () => {
+    const opens = async () => (await readLogRepo(s.meta).list({ connectionId: s.connectionId, limit: 100 })).map((one) => ({ actor: one.actorId, table: one.tableRef, row: one.rowKey, whose: one.subjectKey, door: one.door }));
+    const logo = files['left: an old logo']!;
+    const picture = `${URL_OF}/${logo.id}/picture`;
+    // No record of a logged table: nothing to write down.
+    expect((await s.get('owner', URL_OF)).statusCode).toBe(200);
+    expect(await opens()).toEqual([]);
+    const marks = overridesRepo(s.meta);
+    const made = [];
+    for (const name of [s.t('items'), table('dropped')]) made.push(await marks.create({ connectionId: s.connectionId, op: 'table.readLog', tableName: name, value: { subject: 'name' }, origin: 'user' } as never));
+    await s.meta.db.updateTable('adminium_files').set({ entityConnectionId: s.connectionId, entityTable: s.t('items'), entityId: '901' }).where('id', '=', logo.id).execute();
+    try {
+      expect(dataOf<Listed>(await s.get('owner', URL_OF)).list).toHaveLength(4);
+      const by = { actor: s.ids['owner'], whose: null };
+      const listed = await opens();
+      expect(listed).toHaveLength(3);
+      expect(listed).toEqual(expect.arrayContaining([{ ...by, table: s.t('items'), row: '900', door: 'list' }, { ...by, table: s.t('items'), row: '901', door: 'list' }, { ...by, table: table('dropped'), row: '900', door: 'list' }]));
+      await s.get('owner', picture);
+      expect(await opens()).toContainEqual({ ...by, table: s.t('items'), row: '901', door: 'file' });
+      // A log that cannot be written shows nothing.
+      await sql`alter table adminium_read_log rename to adminium_read_log_away`.execute(s.meta.db);
+      try {
+        for (const url of [URL_OF, picture]) {
+          const shut = await s.get('owner', url);
+          expect(said(shut), url).toBe('503 READ_LOG_UNAVAILABLE');
+          expect(shut.body).not.toContain('left:');
+        }
+      } finally {
+        await sql`alter table adminium_read_log_away rename to adminium_read_log`.execute(s.meta.db);
+      }
+    } finally {
+      for (const one of made) await marks.delete(one.id);
+      await s.meta.db.updateTable('adminium_files').set({ entityConnectionId: null, entityTable: null, entityId: null }).where('id', '=', logo.id).execute();
+    }
   });
 
   it.skipIf(!reachable)('deletes them when told to, but for one named meanwhile, with one line in the log', async () => {

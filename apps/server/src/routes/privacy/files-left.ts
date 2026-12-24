@@ -9,7 +9,9 @@
  *   GET  /privacy/records/files-left/:id/picture   a logo or a page's picture, to look at; an upload is read by its own route
  *
  * A Super Admin's alone, signed in: a file's name may be a person's, and a
- * deletion cannot be undone.
+ * deletion cannot be undone. A file kept with a record of a read-logged table
+ * is written to the read log first, on the list as at its picture: what it and
+ * its record are called says something of that record.
  */
 import { filesRepo, leftFilesRepo, usersRepo, LEFT_IN_THE_WAY, LEFT_LOOK_STATES, LEFT_UNREAD_KINDS, type EnqueueJobInput, type LeftFile, type MetaDb } from '@adminium/meta';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -18,8 +20,10 @@ import { z } from 'zod';
 
 import { auditExempt } from '../../audit/coverage.js';
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../errors.js';
+import { logOpens } from '../../crud/read-log-door.js';
 import { FileNotFoundError } from '../../files/drivers/driver.js';
 import { askForDeletion, askForLook } from '../../files/left/jobs.js';
+import { loggedOpensOf } from '../../files/read-limited.js';
 import type { FileStore } from '../../files/store.js';
 
 const PAGE = 50;
@@ -83,7 +87,9 @@ export function registerFilesLeft(instance: FastifyInstance, deps: FilesLeftDeps
         const database = record === null ? undefined : names.get(record.connectionId);
         return record === null || database === undefined ? null : { database, table: record.table.slice(record.table.lastIndexOf('.') + 1), label: record.label };
       };
-      const list = page.slice(0, PAGE).map((file) => ({ id: file.id, name: file.filename, mime: file.mime, bytes: file.sizeBytes, at: file.createdAt, picture: pictureOf(file), record: recordOf(file) }));
+      const shown = page.slice(0, PAGE);
+      await logOpens(meta, request, await loggedOpensOf(meta, shown, 'list'));
+      const list = shown.map((file) => ({ id: file.id, name: file.filename, mime: file.mime, bytes: file.sizeBytes, at: file.createdAt, picture: pictureOf(file), record: recordOf(file) }));
       return {
         data: {
           look: look.id,
@@ -127,6 +133,7 @@ export function registerFilesLeft(instance: FastifyInstance, deps: FilesLeftDeps
       const missing = (): NotFoundError => new NotFoundError(`File ${request.params.id} not found.`);
       const file = await filesRepo(meta).findById(request.params.id);
       if (file === null || file.deletedAt !== null || !OWN_ROUTE.has(file.kind) || !SHOWN.has(file.mime) || !(await repo.lists(file.id))) throw missing();
+      await logOpens(meta, request, await loggedOpensOf(meta, [file], 'file'));
       const opened = await deps.storage.open(file).catch((error: unknown) => {
         if (error instanceof FileNotFoundError) throw missing();
         throw error;

@@ -46,6 +46,8 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'GET /api/v1/privacy/records/holds': readsNone('A held person\'s name, and from a read-logged table only for its very reader.'),
   'GET /api/v1/privacy/records/people': readsNone('A read-logged table gives no names to this list.'),
   'POST /api/v1/privacy/records/holds': readsNone('Asks whether the held person\'s row exists, and answers nothing of it.'),
+  'GET /api/v1/privacy/records/files-left': logs('Each file on the page that was kept with a logged record is written to the log before its name is sent.'),
+  'GET /api/v1/privacy/records/files-left/:id/picture': logs('A picture kept with a logged record is written to the log before a byte leaves.'),
   'POST /api/v1/leave/:connectionId/accountant-report': logs('The job writes each person in the file to the log before the file exists.'),
   'GET /api/v1/leave/:connectionId/absence-by-team': readsNone('Counts annual leave days and people by team: no value of a row, only a department\'s name beside its counts.'),
   'GET /api/v1/leave/:connectionId/accountant-report/:id': readsNone('The state of the caller\'s own report: no row.'),
