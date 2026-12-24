@@ -250,6 +250,21 @@ describe.each(CASES)('a move that gives back a part — %s, the %s model', (dial
     expect(await told(key)).toHaveLength(2);
   });
 
+  it.skipIf(!available || model === 'rows')('given back by staff on one payment, and that fails: both owe their part again', async () => {
+    const { trip: key, ids } = await trip(['100.00', '30.00'], '80.00');
+    await cancel(key, 'staff');
+    given = state('pending');
+    expect(await requestRefund(deps, { attemptId: ids[0]!, amount: '50.00', reason: 'requested_by_customer', note: null, key: `staff-all-${ids[0]!}`, requestedBy: manager })).toMatchObject({ ok: true });
+    given = state('succeeded');
+    await jobs();
+    expect([(await byId(ids[0]!)).problem, (await byId(ids[1]!)).problem]).toEqual([null, null]);
+    const [row] = await refundsRepo(h.meta).forAttempt(ids[0]!);
+    later = (ref) => ({ ok: true, ref, paymentRef: row!.paymentRef, status: 'failed', amount: '50.00', currency: 'EUR', failureMessage: 'The card was closed.' }) as RefundState;
+    await settleRefund(deps, row!.id);
+    await jobs();
+    expect([(await byId(ids[0]!)).problem, (await byId(ids[1]!)).problem]).toEqual([expect.objectContaining({ amount: '20.00' }), expect.objectContaining({ amount: '30.00' })]);
+  });
+
   it.skipIf(!available)('moved back, and cancelled again: a second sum counts what went back since, and is a person\'s', async () => {
     const { trip: key, ids } = await trip(['200.00'], '160.00');
     await cancel(key);
@@ -267,12 +282,13 @@ describe.each(CASES)('a move that gives back a part — %s, the %s model', (dial
     const { trip: key, ids } = await trip(['50.00'], '10.00', ['80.00']);
     // One transfer was a mistake, and is void: nothing of it was paid.
     await h.rows(`insert into ${h.real('trip_payments')} (id, trip_id, amount, method, voided) values (${String(key * 10 + 9)}, ${String(key)}, 500, 'transfer', ${dialect === 'postgres' ? 'true' : '1'})`);
+    await h.rows(`update ${h.real('trips')} set paid = 630 where id = ${String(key)}`);
     await cancel(key);
     await jobs();
     expect(await refunds(ids[0]!)).toEqual(['auto 50.00 succeeded']);
-    expect(attemptFlag(await byId(ids[0]!))).toMatchObject({ code: 'refund-owed', byHand: '70.00' });
+    expect(attemptFlag(await byId(ids[0]!))).toMatchObject({ code: 'refund-owed', byHand: '80.00' });
     expect(attemptFlag(await byId(ids[0]!))).not.toHaveProperty('owed');
-    expect((await told(key)).filter((one) => one.startsWith('A refund is owed'))).toEqual([expect.stringMatching(/€70 .*not paid online/)]);
+    expect((await told(key)).filter((one) => one.startsWith('A refund is owed'))).toEqual([expect.stringMatching(/€80 .*not paid online/)]);
     // Seen to by a person: it stays seen to.
     await paymentAttemptsRepo(h.meta).check(ids[0]!, manager, 'sent by transfer', Date.now());
     await jobs();
