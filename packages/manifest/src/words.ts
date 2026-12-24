@@ -231,6 +231,8 @@ const SIGNED_IN_KEYS = ['claim', 'identity', 'claimedBy', 'visibleWith', 'level'
 export const ANSWERS_FLOOR = '0.4.15';
 /** The first Adminium that gives back a part of a payment after a move (`refundOn.amount`). */
 export const REFUND_PART_FLOOR = '0.4.16';
+/** The first Adminium whose pages open again without a signal (`offline`). The release round sets the real version here, in this one edit. */
+export const OFFLINE_FLOOR = '0.4.17';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -831,6 +833,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'payments.refundOnStaff',
   // A move that gives back a sum the app worked out, instead of everything.
   'payments.refundOnAmount',
+  'frontend.offline',
+  'addOn.pages.offline',
   // A public tick that counts only once the person confirms it by a click in a mail (double opt-in).
   'publicAccess.consent.confirm',
   // Bookings out to, and busy times in from, each person's connected calendar.
@@ -1499,6 +1503,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.consent.no': '0.3.71',
   'payments.refundOnStaff': '0.3.71',
   'payments.refundOnAmount': REFUND_PART_FLOOR,
+  'frontend.offline': OFFLINE_FLOOR,
+  'addOn.pages.offline': OFFLINE_FLOOR,
   'publicAccess.consent.confirm': CONSENT_CONFIRM_FLOOR,
   'table.booking.sync': '0.3.71',
   // A column that says who a row is about: a hand-over leaves it alone.
@@ -1718,6 +1724,9 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     }
     if (block['checker'] !== undefined) out.push({ word: 'addOn.checker', path: 'addOn.checker' });
     if (block['panels'] !== undefined) out.push({ word: 'addOn.panels', path: 'addOn.panels' });
+    list(block['pages']).forEach((page, p) => {
+      if (isDoc(page) && page['offline'] !== undefined) out.push({ word: 'addOn.pages.offline', path: `addOn.pages.${String(p)}.offline` });
+    });
     if (block['words'] !== undefined) out.push({ word: 'addOn.words', path: 'addOn.words' });
     if (block['recordTabs'] !== undefined) out.push({ word: 'addOn.recordTabs', path: 'addOn.recordTabs' });
     if (Array.isArray(block['recordTabs'])) {
@@ -1811,6 +1820,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       // A side that serves every install of its app.
       if (isDoc(frontend) && frontend['instances'] !== undefined) out.push({ word: 'frontend.instances', path: `frontends.${String(f)}.instances` });
       if (isDoc(frontend) && frontend['embed'] !== undefined) out.push({ word: 'frontend.embed', path: `frontends.${String(f)}.embed` });
+      if (isDoc(frontend) && frontend['offline'] !== undefined) out.push({ word: 'frontend.offline', path: `frontends.${String(f)}.offline` });
     });
     // An entry of the app's section that is not a page.
     if (document['navLinks'] !== undefined) out.push({ word: 'navLinks', path: 'navLinks' });
