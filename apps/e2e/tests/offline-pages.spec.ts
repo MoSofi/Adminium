@@ -448,12 +448,17 @@ test('an app\'s staff side: its named route opens without a signal, its other pa
   await expect.poll(() => onPhone(page)).toMatchObject({ ...EMPTY, files: [] });
 });
 
+/** An app's own sign-out: the call every app makes, and no page after it. */
+const signOutByTheApp = async (context: BrowserContext, page: Page): Promise<number> => {
+  const { csrfToken } = ((await (await context.request.get(`${SERVER}/api/v1/bootstrap`)).json()) as { data: { csrfToken: string } }).data;
+  return page.evaluate(async (token) => (await fetch('/api/v1/auth/logout', { method: 'POST', headers: { 'x-adminium-csrf': token } })).status, csrfToken);
+};
+
 test('signed out by a button that knows nothing of kept pages: nothing opens any more, and nothing is left', async ({ page, context }) => {
   await signIn(context, 'ava');
   await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
   // An app's own sign-out, with the call every app makes. No page of the dashboard is opened after it.
-  const { csrfToken } = ((await (await context.request.get(`${SERVER}/api/v1/bootstrap`)).json()) as { data: { csrfToken: string } }).data;
-  expect(await page.evaluate(async (token) => (await fetch('/api/v1/auth/logout', { method: 'POST', headers: { 'x-adminium-csrf': token } })).status, csrfToken)).toBeLessThan(300);
+  expect(await signOutByTheApp(context, page)).toBeLessThan(300);
   expect(await withoutSignal(context, STOPS_PAGE)).not.toContain('Harbour Cafe');
   await world.join();
 
@@ -565,5 +570,100 @@ test('a refused save holds no new version back, and a page the server drew never
   }
   await expect(page.getByTestId('kit-offline-toggle')).toContainText('1 was not accepted');
   await expect(page.getByTestId('kit-offline-newer')).toHaveCount(0);
+  expect(await withoutSignal(context, STOPS_PAGE)).toContain('1.1.0');
+});
+
+/** Somebody comes back to an open page, with a signal: it looks for its files, and what it keeps is written. */
+async function lookedAtAgain(page: Page): Promise<void> {
+  await page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+  await signalBack(page);
+}
+const nameHere = async (context: BrowserContext): Promise<string | undefined> => (await context.cookies(SERVER)).find((one) => one.name === 'adminium_kept_for')?.value;
+
+test('the sign-in page in a second tab: a bookmark takes nothing from who is signed in, and out and in again keeps the open page anew', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  const second = await context.newPage();
+  await second.goto(`${SERVER}/login`);
+  await second.waitForTimeout(3_000);
+  expect((await onPhone(page)).rows).not.toEqual([]);
+
+  expect(await signOutByTheApp(context, second)).toBeLessThan(300);
+  await second.goto(`${SERVER}/login`);
+  await expect.poll(() => onPhone(second)).toMatchObject({ ...EMPTY, files: [] });
+  await signIn(context, 'ava');
+  await second.close();
+  await lookedAtAgain(page);
+  await expect.poll(async () => { const held = await onPhone(page); return [held.rows.length > 0, held.frames.length]; }, { timeout: 20_000 }).toEqual([true, 1]);
+  await expect(page.getByTestId('kit-offline-nothing')).toHaveCount(0);
+  expect(await withoutSignal(context, STOPS_PAGE)).toContain('Harbour Cafe');
+});
+
+test('a list of files answered after the sign-out names nobody', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  const { csrfToken } = ((await (await context.request.get(`${SERVER}/api/v1/bootstrap`)).json()) as { data: { csrfToken: string } }).data;
+  await page.evaluate(async (token) => {
+    const list = fetch('/api/v1/offline/files?for=/add-ons/');
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    await Promise.all([list, fetch('/api/v1/auth/logout', { method: 'POST', headers: { 'x-adminium-csrf': token } })]);
+  }, csrfToken);
+  await page.goto(`${SERVER}/health`).catch(() => undefined);
+  expect(await nameHere(context)).toBeUndefined();
+  expect(await withoutSignal(context, STOPS_PAGE)).not.toContain('Harbour Cafe');
+});
+
+test('an old tab of the first person beside the second one\'s: it sends nothing, and takes nothing of theirs away', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  await signIn(context, 'ben');
+  const bens = await context.newPage();
+  await openAndKeep(bens, STOPS_PAGE, 'Harbour Cafe');
+  const ben = await nameHere(context);
+  await page.bringToFront();
+  await lookedAtAgain(page);
+  await page.getByRole('button', { name: 'Deliver 1' }).click({ timeout: 5_000 }).catch(() => undefined);
+  await page.waitForTimeout(6_000);
+  expect(world.stops()[0]!.state).toBe('planned');
+  const held = await onPhone(bens);
+  expect([held.people, held.frames.length, await nameHere(context)]).toEqual([[ben], 1, ben]);
+  expect(await withoutSignal(context, STOPS_PAGE)).toContain('Harbour Cafe');
+});
+
+test('a call with a wrong key beside a good sign-in costs the person nothing', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  expect(await page.evaluate(async () => (await fetch('/api/v1/bootstrap', { headers: { authorization: 'Bearer adm_sk_not_a_key' } })).status)).toBe(401);
+  expect(await withoutSignal(context, STOPS_PAGE)).toContain('Harbour Cafe');
+});
+
+test('a save left by an add-on that is gone holds no new version back, and the person is told once', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  await page.evaluate(async (person) => {
+    await new Promise<void>((done) => {
+      const opening = indexedDB.open(`adminium-queue:add-on.checks.mft_gone:conn_x:${person}`, 1);
+      opening.onupgradeneeded = () => void opening.result.createObjectStore('lines', { keyPath: 'key' });
+      opening.onsuccess = () => {
+        const tx = opening.result.transaction('lines', 'readwrite');
+        tx.objectStore('lines').put({ key: 'one', state: 'waiting' });
+        tx.oncomplete = () => {
+          opening.result.close();
+          done();
+        };
+      };
+    });
+  }, (await nameHere(context))!);
+  await page.goto('about:blank');
+  await world.update('1.1.0');
+  const told = page.getByText('Some saves can’t be sent any more');
+  await page.goto(`${SERVER}${STOPS_PAGE}`);
+  await expect(page.getByTestId('build')).toHaveText('1.1.0');
+  await expect(told).toBeVisible();
+  await page.waitForTimeout(5_000);
+  await page.goto(`${SERVER}${STOPS_PAGE}`);
+  await expect(page.getByTestId('build')).toHaveText('1.1.0');
+  await page.waitForTimeout(5_000);
+  await expect(told).toHaveCount(0);
   expect(await withoutSignal(context, STOPS_PAGE)).toContain('1.1.0');
 });
