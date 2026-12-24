@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: MIT
 /**
  * Whose deciding code this server may run, as it is kept: the packages the
- * build bundles (`bundled-pins.ts`), the ones recorded when the bundled seed
+ * build bundles (`bundled-pins.ts`), the ones earlier releases bundled
+ * (`released-pins.ts`), the ones recorded when the bundled seed
  * staged them or a catalogue download verified them (the meta setting
  * `addOns.deciderTrust`), the copies kept of those (`addOns.keptCopyTrust`),
  * and a developer's list from the environment.
  * A package uploaded by hand is recorded nowhere, so its deciding code does
- * not load. The judgement itself is `deciderTrusted` (`decide.ts`).
+ * not load unless its bytes are on one of the two lists. The judgement itself is `deciderTrusted` (`decide.ts`).
  */
 import { settingsRepo, type MetaDb } from '@adminium/meta';
 
 import { BUNDLED_PINS } from './bundled-pins.js';
 import { runTrustedKeys } from './dev-trust.js';
 import { deciderTrusted, type TrustSources, type TrustedPackage } from './decide.js';
+import { RELEASED_PINS } from './released-pins.js';
 import { AddOnStoreError, type AddOnStore } from './store.js';
 
 /** Records that a package's bytes were vouched for: by the build's own bundle, or by the catalogue's feed. */
@@ -32,6 +34,7 @@ export async function recordDeciderTrust(meta: MetaDb, pkg: TrustedPackage): Pro
 export async function trustSources(meta: MetaDb, env: Readonly<Record<string, string | undefined>> = process.env): Promise<TrustSources> {
   return {
     bundled: BUNDLED_PINS,
+    released: RELEASED_PINS,
     recorded: await settingsRepo(meta).get('addOns.deciderTrust'),
     devKeys: env['ADMINIUM_ADD_ON_DEV_TRUST'],
     nodeEnv: env['NODE_ENV'],

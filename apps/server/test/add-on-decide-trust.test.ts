@@ -5,6 +5,7 @@
  * build bundles, the ones recorded when the seed staged them or the catalogue
  * verified them, and (outside production) a developer's own.
  */
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,7 +16,8 @@ import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { BUNDLED_PINS } from '../src/add-ons/bundled-pins.js';
-import { callDecider, type TrustSources } from '../src/add-ons/decide.js';
+import { RELEASED_PINS } from '../src/add-ons/released-pins.js';
+import { callDecider, deciderTrusted, type TrustSources } from '../src/add-ons/decide.js';
 import { recordDeciderTrust, trustSources } from '../src/add-ons/decider-trust.js';
 import { buildAddOnRuntime, deciderFor, isLoadable } from '../src/add-ons/runtime.js';
 import { createAddOnStore, seedBundledPackages, sha512Integrity, type AddOnStore } from '../src/add-ons/store.js';
@@ -57,14 +59,52 @@ async function stage(key: string, files: Record<string, string>, provides: { con
   await store.stage({ key, version: '1.0.0', tarball, expectedIntegrity: integrity });
   return { manifest, integrity, installed: [{ manifest, version: '1.0.0' }] };
 }
+const RELEASE = join(import.meta.dirname, '..', '..', '..', 'scripts', 'release');
 const NOBODY: TrustSources = { bundled: [], recorded: {} };
 const POSTS = [{ contract: 'posting-rows', version: 1, server: 'dist/server.js' }];
 
 describe('the packages this build bundles', () => {
   it('are the release\'s own list, entry for entry', async () => {
-    const bundle = JSON.parse(await readFile(join(import.meta.dirname, '..', '..', '..', 'scripts', 'release', 'add-ons-bundle.json'), 'utf8')) as { addOns: unknown[] };
+    const bundle = JSON.parse(await readFile(join(RELEASE, 'add-ons-bundle.json'), 'utf8')) as { addOns: unknown[] };
     expect(BUNDLED_PINS).toEqual(bundle.addOns);
     expect(BUNDLED_PINS.length).toBeGreaterThan(0);
+  });
+
+  it('stay listed once a later release bundles newer ones: every pin so far, by its bytes, each once', async () => {
+    const released = JSON.parse(await readFile(join(RELEASE, 'add-ons-released.json'), 'utf8')) as { addOns: { key: string; version: string; integrity: string }[] };
+    expect(RELEASED_PINS).toEqual(released.addOns);
+    expect(new Set(released.addOns.map((pin) => `${pin.key}@${pin.version}`)).size).toBe(released.addOns.length);
+    for (const pin of released.addOns) expect(pin.integrity).toMatch(/^sha512-[A-Za-z0-9+/]{86}==$/);
+    // A bundle whose pins are not added here is refused: the release after it would take their trust away.
+    for (const pin of BUNDLED_PINS) expect(RELEASED_PINS).toContainEqual(pin);
+    for (const version of ['1.0.48', '1.0.54', '1.0.55', '1.0.56']) expect(released.addOns.filter((pin) => pin.version === version)).toHaveLength(16);
+  });
+
+  it('are written by the release script, which keeps the earlier ones and refuses other bytes for a version', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'add-on-pins-'));
+    try {
+      const sri = (letter: string) => `sha512-${letter.repeat(86)}==`;
+      const file = (name: string) => join(dir, name);
+      const row = (key: string, version: string, letter: string) => ({ key, version, integrity: sri(letter) });
+      await writeFile(file('bundle.json'), JSON.stringify({ schemaVersion: 1, addOns: [row('kit', '1.0.9', 'A')] }));
+      await writeFile(file('released.json'), JSON.stringify({ schemaVersion: 1, addOns: [row('kit', '1.0.8', 'C'), row('kit', '1.0.9', 'A')] }));
+      const run = async (releases: unknown[], ...more: string[]) => {
+        await writeFile(file('ledger.json'), JSON.stringify({ schemaVersion: 1, releases }));
+        return spawnSync(process.execPath, [join(RELEASE, 'update-add-ons-pins.mjs'), '--releases', file('ledger.json'), '--bundle', file('bundle.json'), '--released', file('released.json'), '--bundled-module', file('bundled.ts'), '--released-module', file('released.ts'), ...more], { encoding: 'utf8' });
+      };
+      const read = async (name: string) => (JSON.parse(await readFile(file(name), 'utf8')) as { addOns: unknown[] }).addOns;
+      const newer = [row('kit', '1.0.10', 'B'), row('kit', '1.0.9', 'A'), row('other', '1.0.10', 'D')];
+      const wrong = await run([row('kit', '1.0.9', 'Z')]);
+      expect([wrong.status, wrong.stderr]).toEqual([1, 'update-add-ons-pins: kit@1.0.9: other bytes were released under this version already\n']);
+      expect(await read('released.json')).toHaveLength(2);
+      const done = await run(newer, '--add', 'other');
+      expect(done.status, done.stderr).toBe(0);
+      expect(await read('bundle.json')).toEqual([row('kit', '1.0.10', 'B'), row('other', '1.0.10', 'D')]);
+      expect(await read('released.json')).toEqual([row('kit', '1.0.8', 'C'), row('kit', '1.0.9', 'A'), row('kit', '1.0.10', 'B'), row('other', '1.0.10', 'D')]);
+      expect(await readFile(file('released.ts'), 'utf8')).toContain(`{ key: 'kit', version: '1.0.8', integrity: '${sri('C')}' },`);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -120,6 +160,26 @@ describe('an add-on\'s deciding file, at load', () => {
     expect(callDecider('check', decider!, { lines: [{ key: '1' }] })).toEqual({ lines: [{ key: '1', ok: true, used: [], refusals: [] }] });
     // The same file answers no other question.
     expect(deciderFor(vouched, 'kit', 'adjust')).toBeNull();
+  });
+
+  it('uploaded by hand, still runs once a newer Adminium bundles another version, by its bytes alone', async () => {
+    const { installed, integrity } = await stage('kit', { 'dist/server.js': ROWS }, POSTS);
+    const mine = { key: 'kit', version: '1.0.0', integrity };
+    const newer = { key: 'kit', version: '1.0.1', integrity: 'sha512-newer' };
+    const answers = async (trust: TrustSources) => deciderFor(await buildAddOnRuntime({ store, installed, trust }), 'kit', 'rows') !== null;
+    // The Adminium it was uploaded to bundles it; the next one bundles a newer one, and still names it.
+    expect(await answers({ ...NOBODY, bundled: [mine] })).toBe(true);
+    expect(await answers({ ...NOBODY, bundled: [newer], released: [mine, newer] })).toBe(true);
+    // Not by its name or its version: other bytes, another key, another version.
+    for (const other of [{ ...mine, integrity: 'sha512-other' }, { ...mine, key: 'other' }, { ...mine, version: '1.0.2' }]) expect(await answers({ ...NOBODY, bundled: [newer], released: [other, newer] })).toBe(false);
+  });
+
+  it('every official package an earlier Adminium bundled is trusted by this one, and not with other bytes', async () => {
+    const sources: TrustSources = { ...NOBODY, bundled: BUNDLED_PINS, released: RELEASED_PINS };
+    const inventory = RELEASED_PINS.find((pin) => pin.key === 'inventory' && pin.version === '1.0.56')!;
+    expect(deciderTrusted(inventory, sources)).toBe(true);
+    expect(deciderTrusted({ ...inventory, integrity: RELEASED_PINS.find((pin) => pin.key === 'offers')!.integrity }, sources)).toBe(false);
+    expect(deciderTrusted({ ...inventory, version: '1.0.53' }, sources)).toBe(false);
   });
 
   it('is left out when the runtime is told of nobody at all', async () => {
@@ -193,6 +253,7 @@ describe('what vouches for a package, as this server keeps it', () => {
   it('starts with the build\'s own bundle and nothing recorded', async () => {
     const sources = await trustSources(meta, {});
     expect(sources.bundled).toBe(BUNDLED_PINS);
+    expect(sources.released).toBe(RELEASED_PINS);
     expect(sources.recorded).toEqual({});
     expect(sources.devKeys).toBeUndefined();
   });

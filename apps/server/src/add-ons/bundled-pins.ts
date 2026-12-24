@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
  * The add-on packages this build bundles, by key, version and the hash of
- * each tarball: a copy of `scripts/release/add-ons-bundle.json`, held equal
- * to it by a test (`add-on-decide-trust.test.ts`). A package whose bytes are
- * listed here may run code that decides inside a save (`decide.ts`).
+ * each tarball: a copy of `scripts/release/add-ons-bundle.json`, written with
+ * it by `scripts/release/update-add-ons-pins.mjs` and held equal to it by a
+ * test (`add-on-decide-trust.test.ts`). A package whose bytes are listed here
+ * may run code that decides inside a save (`decide.ts`).
  *
  * It is a module, not a read of that file, because the server that runs is
  * built and packed without the repository's `scripts/` folder.

@@ -259,6 +259,8 @@ export interface TrustedPackage {
 export interface TrustSources {
   /** The packages this build bundles (`bundled-pins.ts`). */
   bundled: readonly TrustedPackage[];
+  /** The official packages that releases of Adminium have bundled, by their bytes (`released-pins.ts`): one put here by hand stays trusted after an update. */
+  released?: readonly TrustedPackage[] | undefined;
   /** The packages the bundled seed and the catalogue's downloads recorded, by `<key>@<version>`. */
   recorded: Readonly<Record<string, string>>;
   /** `ADMINIUM_ADD_ON_DEV_TRUST`: keys a developer's own server runs whatever their bytes. */
@@ -278,13 +280,14 @@ export function devTrustedKeys(devKeys: string | undefined, nodeEnv: string | un
 
 /**
  * Whether a package's deciding code may run here: its tarball is the one this
- * build bundles, or the one the catalogue named when it was downloaded, or
+ * build bundles, or one an earlier release bundled, or the one the catalogue named when it was downloaded, or
  * the copy kept of one of those (put back after a redeploy emptied the disk),
  * or its key is on a developer's list on a test or development server, or a
  * try run trusts it for itself outside production.
  */
 export function deciderTrusted(pkg: TrustedPackage, sources: TrustSources): boolean {
-  if (sources.bundled.some((pin) => pin.key === pkg.key && pin.version === pkg.version && pin.integrity === pkg.integrity)) return true;
+  const named = (pin: TrustedPackage): boolean => pin.key === pkg.key && pin.version === pkg.version && pin.integrity === pkg.integrity;
+  if (sources.bundled.some(named) || sources.released?.some(named) === true) return true;
   if (sources.recorded[`${pkg.key}@${pkg.version}`] === pkg.integrity) return true;
   if (sources.kept?.[`${pkg.key}@${pkg.version}`] === pkg.integrity) return true;
   if (sources.runKeys?.includes(pkg.key) === true && (sources.nodeEnv ?? '').trim().toLowerCase() !== 'production') return true;
