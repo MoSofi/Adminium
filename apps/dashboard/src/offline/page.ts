@@ -64,6 +64,7 @@ export async function keepAddOnPage(client: QueryClient, asked: AddOnPageAsked):
     },
     now: () => new Date(),
     held: () => waiting,
+    fromPhone: signalNow() !== 'live',
   });
 
   const look = async (): Promise<void> => {

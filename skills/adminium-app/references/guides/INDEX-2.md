@@ -4,6 +4,8 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/timed-moves--a-timed-move.md` | A timed move | 1877 |
+| `references/guides/timed-moves--moments.md` | Moments | 3425 |
 | `references/guides/timed-moves--the-venue-s-clock.md` | The venue's clock | 560 |
 | `references/guides/timed-moves--the-job-that-makes-the-moves.md` | The job that makes the moves | 2092 |
 | `references/guides/timed-moves--rows-the-job-sets-aside.md` | Rows the job sets aside | 1431 |
@@ -89,6 +91,5 @@
 | `references/guides/public-access--guests-finding-their-own-booking.md` | Guests finding their own booking | 1498 |
 | `references/guides/public-access--a-person-s-own-rows.md` | A person's own rows | 3259 |
 | `references/guides/public-access--the-emailed-code.md` | The emailed code | 4456 |
-| `references/guides/public-access--signing-in-with-an-emailed-link.md` | Signing in with an emailed link | 1993 |
 
 More: `references/guides/INDEX-3.md`

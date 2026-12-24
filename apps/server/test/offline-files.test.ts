@@ -188,7 +188,6 @@ describe.each(META_ENGINES.filter((engine) => engine.available).map((engine) => 
     const driver = await t.person('driver', ['page:rounds-mine:view']);
     expect((await t.get(`${FILES}/add-ons/`, driver.cookie)).json().data.opens).toHaveLength(1);
     await t.meta.db.deleteFrom('adminium_user_roles').where('userId', '=', driver.id).execute();
-    t.app.rbac.invalidateAll?.();
     expect((await t.get(`${FILES}/add-ons/`, driver.cookie)).json().data).toMatchObject({ opens: [], why: 'nothing' });
   });
 

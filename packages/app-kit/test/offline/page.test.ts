@@ -93,6 +93,18 @@ describe('one page that opens without a signal', () => {
     expect(p.renew).toHaveBeenLastCalledWith('/add-ons/', { held: false });
   });
 
+  it('a page drawn from the phone offers what its first look brings; one the server drew is the newest already', async () => {
+    const drawn = page([here({ version: 'b' })], { fromPhone: true });
+    await drawn.made.renew();
+    expect(drawn.made.newer()).toBe(true);
+    const same = page([here({ changed: false })], { fromPhone: true });
+    await same.made.renew();
+    expect(same.made.newer()).toBe(false);
+    const served = page([here({ version: 'b' })]);
+    await served.made.renew();
+    expect(served.made.newer()).toBe(false);
+  });
+
   it('asks the worker once at a time, and tells who listens', async () => {
     const p = page([here()]);
     const heard = vi.fn();

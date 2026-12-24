@@ -210,6 +210,20 @@ describe('at a sign-out', () => {
     expect(localStorage.getItem('adminium-queues')).toBeNull();
   });
 
+  it('takes the mark of a page kept for use without a signal with it, and its workers, but nobody else\'s', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    localStorage.setItem('adminium-offline', 'usr_dana');
+    const [ours, theirs] = [
+      { scope: `${location.origin}/add-ons/`, active: { scriptURL: `${location.origin}/add-ons/sw.js`, postMessage: vi.fn((_said: unknown, ports: MessagePort[]) => ports[0]?.postMessage({ state: 'left' })) }, unregister: vi.fn(() => Promise.resolve(true)) },
+      { scope: `${location.origin}/other/`, active: { scriptURL: `${location.origin}/other/worker.js`, postMessage: vi.fn() }, unregister: vi.fn(() => Promise.resolve(true)) },
+    ];
+    vi.stubGlobal('navigator', { ...navigator, serviceWorker: { getRegistrations: () => Promise.resolve([ours, theirs]) } });
+    await clearSaves('usr_dana');
+    expect(localStorage.getItem('adminium-offline')).toBeNull();
+    expect(ours.unregister).toHaveBeenCalled();
+    expect(theirs.unregister).not.toHaveBeenCalled();
+  });
+
   it('is asked nothing in a browser that keeps none', async () => {
     vi.stubGlobal('indexedDB', undefined);
     expect(await unsentSaves('usr_dana')).toBe(0);

@@ -274,7 +274,9 @@ async function answer(request, known, address) {
     var at = await kept(known, address);
     if (at) return at;
   }
-  var asked = fetch(request);
+  /* A page's own request is sent as it is; any other can be let go of, so that a line that never answers does not hold every connection. */
+  var stop = request.mode === 'navigate' ? null : new AbortController();
+  var asked = stop ? fetch(request, { signal: stop.signal }) : fetch(request);
   try {
     var heard = await within(WAIT, asked);
     goneUntil = 0;
@@ -283,6 +285,7 @@ async function answer(request, known, address) {
     var held = await kept(known, address);
     if (!held) return asked;
     asked.catch(function () {});
+    if (stop) stop.abort();
     goneUntil = Date.now() + QUIET;
     return held;
   }

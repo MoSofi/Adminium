@@ -24,4 +24,8 @@ useEffect(() => queue.watch(), [queue]);
 - **What is kept belongs to one person.** When somebody else signs in on the same phone, nothing is
   sent as them. Signing out asks first while something was not sent, and then deletes it.
 - **A photo or a signature waits too**: hand `queue.fetchFor(…)` to the part as its `fetch`.
-- A page that opens again finds what it had kept. Opening the page itself still needs a signal.
+- A page that opens again finds what it had kept. Opening the page itself needs a signal, unless the
+  page says [`offline`](https://docs.adminium.dev/guides/apps/without-a-signal/).
+- **`OfflineBar`** draws the line above the page: since when the rows are, how many saves wait, and
+  the list of them with a way to take one off. Hand it `queue`, `asOf` and `describe`. From Adminium
+  0.4.17.

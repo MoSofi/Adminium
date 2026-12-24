@@ -93,6 +93,19 @@ export async function renewOffline(folder: string, more: { held?: boolean } = {}
   }
 }
 
+/** The worker of one folder told to empty itself and leave, where there is one: none is registered to say so. */
+export async function leaveOffline(folder: string): Promise<void> {
+  try {
+    const registration = await workers()?.getRegistration(folder);
+    const script = registration?.active ?? registration?.waiting ?? registration?.installing;
+    if (registration === undefined || script == null || new URL(script.scriptURL).pathname !== `${folder}sw.js`) return;
+    await tell(script, { act: 'leave' }, 10_000);
+    await registration.unregister();
+  } catch {
+    // A browser that lists none keeps none.
+  }
+}
+
 /** Every worker of ours on this origin unregistered and all its files thrown away: with `forgetKept`, the sign-out. */
 export async function dropOffline(): Promise<void> {
   const at = workers();

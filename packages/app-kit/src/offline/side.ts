@@ -14,7 +14,7 @@
  */
 import { endsKept, keepWhere, openFrame, phoneKept, type KeptStore } from './kept.js';
 import { openOfflinePage, type OfflinePage } from './page.js';
-import type { renewOffline } from './worker.js';
+import { leaveOffline, type renewOffline } from './worker.js';
 import { configBase, parseStaffConfig } from '../staff/config.js';
 import { isSameOriginPath } from '../staff/session.js';
 
@@ -75,7 +75,7 @@ export async function openStaff(options: OpenStaffOptions): Promise<StaffOpening
   if (!isSameOriginPath(folder)) return { state: 'none', folder };
   const send = options.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
 
-  const pageOf = (doc: Doc): OfflinePage | null => {
+  const pageOf = (doc: Doc, fromPhone = false): OfflinePage | null => {
     const config = parseStaffConfig(doc);
     if (config === null || config.offline === null || config.user === null || config.connectionId === null) return null;
     const at = options.now();
@@ -85,6 +85,7 @@ export async function openStaff(options: OpenStaffOptions): Promise<StaffOpening
       frame: () => frameOf(doc, options.settings ?? [], at),
       now: options.now,
       store,
+      fromPhone,
       ...(options.held === undefined ? {} : { held: options.held }),
       ...(options.renew === undefined ? {} : { renew: options.renew }),
       ...(options.wait === undefined ? {} : { wait: options.wait }),
@@ -95,12 +96,13 @@ export async function openStaff(options: OpenStaffOptions): Promise<StaffOpening
     const held = frame?.data as KeptDocument | undefined;
     if (frame === null || held === undefined) return { state: 'none', folder };
     const document = { ...held.document, now: new Date(options.now().getTime() + held.ahead).toISOString() };
-    const page = pageOf(document);
+    const page = pageOf(document, true);
     return page === null ? { state: 'none', folder } : { state: 'kept', document, folder, page, asOf: new Date(frame.at) };
   };
-  /** This side's rows and frame gone, whoever they were for; what waits to be sent is another store. */
+  /** This side's rows, frame and files gone, whoever they were for; what waits to be sent is another store. */
   const refused = async (status: number): Promise<StaffOpening> => {
     await keepWhere((one) => one.scope !== folder, store);
+    void leaveOffline(folder);
     return { state: 'refused', folder, status };
   };
 

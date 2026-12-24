@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { indexedKept, openKept, phoneKept } from '../../src/offline/kept.js';
-import { dropOffline, renewOffline } from '../../src/offline/worker.js';
+import { dropOffline, leaveOffline, renewOffline } from '../../src/offline/worker.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -93,7 +93,7 @@ describe('the worker, from the page', () => {
   function container(answer: unknown, script = 'https://a.example/add-ons/sw.js') {
     const active = { state: 'activated', scriptURL: script, postMessage: vi.fn((_message: unknown, [port]: MessagePort[]) => port!.postMessage(answer)) };
     const registration = { active, waiting: null, installing: null, update: vi.fn(async () => undefined), unregister: vi.fn(async () => true) };
-    const at = { register: vi.fn(async () => registration), getRegistrations: vi.fn(async () => [registration]) };
+    const at = { register: vi.fn(async () => registration), getRegistrations: vi.fn(async () => [registration]), getRegistration: vi.fn(async () => registration) };
     vi.stubGlobal('navigator', { serviceWorker: at });
     return { at, registration, active };
   }
@@ -128,6 +128,22 @@ describe('the worker, from the page', () => {
     const c = container({ state: 'kept' });
     expect(await renewOffline('//elsewhere.example/')).toEqual({ state: 'none' });
     expect(c.at.register).not.toHaveBeenCalled();
+  });
+
+  it('is told to leave where the server said no, and none is registered to be told', async () => {
+    const c = container({ state: 'left' }, 'https://a.example/apps/tours/staff/sw.js');
+    await leaveOffline('/apps/tours/staff/');
+    expect(c.active.postMessage.mock.calls[0]![0]).toEqual({ type: 'adminium-offline', act: 'leave' });
+    expect(c.registration.unregister).toHaveBeenCalled();
+    expect(c.at.register).not.toHaveBeenCalled();
+    // A worker of another folder that only covers this one is not it.
+    const wider = container({ state: 'left' }, 'https://a.example/sw.js');
+    await leaveOffline('/apps/tours/staff/');
+    expect(wider.active.postMessage).not.toHaveBeenCalled();
+    vi.stubGlobal('navigator', {});
+    await leaveOffline('/apps/tours/staff/');
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: () => Promise.reject(new Error('no')) } });
+    await leaveOffline('/apps/tours/staff/');
   });
 
   it('goes at a sign-out with its files, and nobody else\'s worker or cache does', async () => {

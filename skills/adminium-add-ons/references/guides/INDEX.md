@@ -25,12 +25,12 @@
 | `references/guides/add-ons-with-tables--one-database.md` | One database | 515 |
 | `references/guides/add-ons-with-tables--the-check-before-anything-is-made.md` | The check, before anything is made | 718 |
 | `references/guides/add-ons-with-tables--its-pages-are-a-screen-not-a-wall.md` | Its pages are a screen, not a wall | 1283 |
-| `references/guides/add-ons-with-tables--the-data-kit.md` | The data kit | 7558 |
+| `references/guides/add-ons-with-tables--the-data-kit.md` | The data kit | 7784 |
 | `references/guides/add-ons-with-tables--the-data-kit-2.md` | The data kit (part 2) | 1268 |
 | `references/guides/add-ons-with-tables--the-data-kit--printing-from-a-page.md` | The data kit — Printing from a page | 886 |
 | `references/guides/add-ons-with-tables--the-data-kit--files-in-its-own-columns.md` | The data kit — Files in its own columns | 1902 |
 | `references/guides/add-ons-with-tables--the-data-kit--on-a-phone.md` | The data kit — On a phone | 1971 |
-| `references/guides/add-ons-with-tables--the-data-kit--saves-made-with-no-signal.md` | The data kit — Saves made with no signal | 1526 |
+| `references/guides/add-ons-with-tables--the-data-kit--saves-made-with-no-signal.md` | The data kit — Saves made with no signal | 1824 |
 | `references/guides/add-ons-with-tables--the-data-kit--reading-an-app-s-prices.md` | The data kit — Reading an app's prices | 1845 |
 | `references/guides/add-ons-with-tables--starting-rows.md` | Starting rows | 525 |
 | `references/guides/add-ons-with-tables--updating.md` | Updating | 1144 |

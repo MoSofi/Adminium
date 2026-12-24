@@ -83,7 +83,10 @@ const OFFLINE_ROOTS = [
   '/src/add-ons/deviceSaves.ts',
   '/src/pages/toastStack.ts',
   '/src/app/refusalWords.ts',
+  '/src/i18n/overrides.ts',
 ] as const;
+/** The English that comes after the first load: what an English reader sees, and what stands behind every other language. */
+const OFFLINE_ENGLISH = /\/packages\/i18n\/(?:src|dist)\/resources\/en-us\/(ui|common|errors)-deferred\.[jt]s$/;
 /** The parts a phone's page is built of; the rest of the kit works on the server's rows and is of no use without it. */
 const OFFLINE_PARTS = ['mentions', 'signature', 'photos', 'offline'].map((part) => `/src/kit-host/parts/${part}.tsx`);
 /** The words those pages and parts read: the namespaces fetched per language, and the kit's own file of each. */
@@ -135,7 +138,9 @@ function offlineManifest(): Plugin {
         return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)).map(([locale, names]) => [locale, [...names].sort()]));
       };
       const entry = (name: string): Chunk => chunks.find((chunk) => chunk.isEntry && chunk.name === name) ?? this.error(`offline.json: the build has no entry "${name}".`);
-      const page = closure([entry('index'), ...roots([...OFFLINE_ROOTS, ...OFFLINE_PARTS])]);
+      const english = holding((module) => OFFLINE_ENGLISH.test(module));
+      if (english.length === 0) this.error('offline.json: the English that comes after the first load is in no chunk of the build.');
+      const page = closure([entry('index'), ...roots([...OFFLINE_ROOTS, ...OFFLINE_PARTS]), ...english]);
       const kit = closure([entry('kit'), ...roots(OFFLINE_PARTS)]);
       const merged = (...all: Record<string, string[]>[]): Record<string, string[]> => {
         const out: Record<string, string[]> = {};

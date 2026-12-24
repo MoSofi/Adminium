@@ -20,6 +20,8 @@ export interface OfflinePageOptions {
   now: () => Date;
   /** Whether saves still wait to be sent: a newer version of the page waits for them. */
   held?: () => boolean;
+  /** This page was drawn from the phone, so the first files heard of may already be newer than it. One the server drew is the newest there is. */
+  fromPhone?: boolean;
   store?: KeptStore;
   /** Asks the worker; its own way in a test. */
   renew?: typeof renewOffline;
@@ -60,7 +62,7 @@ export function openOfflinePage(options: OfflinePageOptions): OfflinePage {
     const answer: OfflineAnswer = (heard.state === 'kept' || heard.state === 'held') && heard.person !== options.owner.person ? { state: 'refused', why: 'another person' } : heard;
     if (answer.state === 'kept' || answer.state === 'held') {
       ready = { left: answer.left ?? 0 };
-      newer = answer.state === 'held' || (state !== 'starting' && answer.changed === true) || newer;
+      newer = answer.state === 'held' || ((state !== 'starting' || options.fromPhone === true) && answer.changed === true) || newer;
       await keepFrame(options.owner, answer.state === 'held' ? undefined : options.frame(), options.limits, ready.left, options.now(), store);
       await kept.flush();
     } else if (answer.state !== 'unheard') {
