@@ -13,7 +13,7 @@
 | `references/manifest/requiredschema.md` | requiredSchema | 720 |
 | `references/manifest/requiredschema--table-names-and-prefixed.md` | requiredSchema — Table names and `prefixed` | 1246 |
 | `references/manifest/requiredschema--what-the-plan-does-with-each-table.md` | requiredSchema — What the plan does with each table | 3104 |
-| `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 6303 |
+| `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 6543 |
 | `references/manifest/requiredschema--columns.md` | requiredSchema — Columns | 7388 |
 | `references/manifest/requiredschema--columns-2.md` | requiredSchema — Columns (part 2) | 3978 |
 | `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7662 |
@@ -66,7 +66,7 @@
 | `references/manifest/pages--a-page-kept-off-the-sidebar.md` | Pages — A page kept off the sidebar | 1236 |
 | `references/manifest/pages--navlinks.md` | Pages — navLinks | 2645 |
 | `references/manifest/frontends.md` | Frontends | 6600 |
-| `references/manifest/whose-a-row-is.md` | Whose a row is | 7187 |
+| `references/manifest/whose-a-row-is.md` | Whose a row is | 7743 |
 | `references/manifest/whose-a-row-is-2.md` | Whose a row is (part 2) | 7789 |
 | `references/manifest/whose-a-row-is-3.md` | Whose a row is (part 3) | 6299 |
 | `references/manifest/whose-a-row-is--special-data.md` | Whose a row is — Special data | 3943 |

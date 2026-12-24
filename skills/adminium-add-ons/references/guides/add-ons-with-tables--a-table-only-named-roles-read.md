@@ -1,0 +1,30 @@
+<!-- produced from apps/docs/src/content/docs/guides/add-ons-with-tables.md § A table only named roles read; do not edit -->
+
+# Add-ons that keep tables of their own: A table only named roles read
+
+A role that may use every table reads your add-on's tables too: Viewer, Editor, Admin, and any role an owner made like
+them. For a table such as working hours or absences that is too many people. Give it `access`:
+
+```json
+{ "ref": "hours", "access": "named", "columns": [ … ] }
+```
+
+Only a role that names the table then reaches it: one of your own (`"table:@hours:read"` in its `permissions`), an app's
+role through its [`tables`](https://docs.adminium.dev/reference/manifest/#a-role-on-an-add-ons-tables), or one the owner gives the table under
+**Roles & permissions**. That holds for lists, search, exports, the activity log, the generic record pages and the
+assistant. A Super Admin still reads it. The mark stays when the add-on is uninstalled and its tables are kept.
+
+- **Say it from the first release that has the table.** When a later release adds it to a table that is in use, the
+  update's check lists the table with every role in use that loses it, and what it loses. Pressing **Update** goes on.
+  Through the API, send `"tablesClosed": true`; without it the update is refused with `TABLES_CLOSED` before anything
+  moves. The same holds for an app's install or update that brings the add-on along.
+- **Give your own roles the table in the same release**, or nobody but a Super Admin reads it.
+- Needs Adminium 0.4.17.
+
+What an app asks for past it is left out and named. As the owner, you see each role's hold with its
+columns on the install check, under the add-on's row ("…'s roles get 6 of its tables"). An app
+update that would let its roles do more with an add-on's tables shows what is new and asks before
+it is given. An add-on update that narrows its `appGrants` narrows what the apps' roles hold at
+once; one that widens them lists each app's role that would get more, and asks before it is given
+(Admin's **Update** button allows it; through the API, `"roleTables": true`, or the update is
+refused with `ROLE_TABLES_WIDER`).

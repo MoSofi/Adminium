@@ -57,8 +57,14 @@ several times slower without it.
 
 **On an add-on's table** the same words are read from Adminium 0.4.14 (`compatibility.minAdminiumVersion`):
 a staff column, `belongs` with every way above, and `rows` in the add-on's own roles. A way names the
-add-on's own tables and nothing of an app's; `private`, `access` and `readLog` stay an app's. See
+add-on's own tables and nothing of an app's; `private` and `readLog` stay an app's. See
 [Rows that are somebody's](https://docs.adminium.dev/guides/add-ons-with-tables/#rows-that-are-somebodys).
+
+**`access`**, on a table, with the one value `"named"`: only a role that names the table reaches it. A role that
+may use every table (Viewer, Editor and Admin among them) reads nothing of it, in lists, search, exports, the
+activity log or the assistant, and lifts no limit another role sets on it. A Super Admin still does. The mark stays
+when the package is uninstalled and its table is kept. An add-on's table takes it from Adminium 0.4.17: see
+[A table only named roles read](https://docs.adminium.dev/guides/add-ons-with-tables/#a-table-only-named-roles-read).
 
 **`private`**, on a table, with a `belongs` of plain staff columns only (no `via`, `through` or
 `person`): its rows are read by their own people and by nothing else. No other table's rows are

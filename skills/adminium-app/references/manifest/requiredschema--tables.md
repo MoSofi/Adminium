@@ -20,6 +20,7 @@
 | `occupies` | no | Rows that take a resource for a time (a room for an hour, a van for a day), never overlapping; see [A resource and a time](https://docs.adminium.dev/reference/manifest/#a-resource-and-a-time). A table has one of `capacity`, `booking` and `occupies`. Needs Adminium 0.3.28. |
 | `timetable` | no | Dated rows Adminium makes from a weekly timetable and keeps in step with it (the classes of a studio); see [A weekly timetable](https://docs.adminium.dev/reference/manifest/#a-weekly-timetable). |
 | `book` | no | Places in a class (a course, a tour), booked by what a person holds: a membership, a pack, a price of its own, or nothing; see [A place booked by what a person holds](https://docs.adminium.dev/reference/manifest/#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.9. |
+| `access` | no | `"named"`: only a role that names the table reaches it, never one that may use every table. See [Whose a row is](https://docs.adminium.dev/reference/manifest/#whose-a-row-is). On an add-on's table needs Adminium 0.4.17. |
 | `states` | no | The states a row moves through, what is locked in each, and the child tables tied to them; see [States](https://docs.adminium.dev/reference/manifest/#states). |
 | `unique` | no | 1–8 sets of 2–4 columns no two rows may hold the same values in together; see [Columns unique together](https://docs.adminium.dev/reference/manifest/#columns-unique-together). |
 | `module` | no | The [part](https://docs.adminium.dev/reference/manifest/#parts) of the app the table belongs to. Needs Adminium 0.3.28. |

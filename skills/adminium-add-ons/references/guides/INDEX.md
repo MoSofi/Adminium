@@ -33,12 +33,13 @@
 | `references/guides/add-ons-with-tables--the-data-kit--saves-made-with-no-signal.md` | The data kit — Saves made with no signal | 1526 |
 | `references/guides/add-ons-with-tables--the-data-kit--reading-an-app-s-prices.md` | The data kit — Reading an app's prices | 1845 |
 | `references/guides/add-ons-with-tables--starting-rows.md` | Starting rows | 525 |
-| `references/guides/add-ons-with-tables--updating.md` | Updating | 1144 |
+| `references/guides/add-ons-with-tables--updating.md` | Updating | 1380 |
 | `references/guides/add-ons-with-tables--removing.md` | Removing | 691 |
 | `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 3171 |
 | `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2313 |
 | `references/guides/add-ons-with-tables--a-panel-on-another-table-s-record.md` | A panel on another table's record | 775 |
-| `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 4242 |
+| `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 3613 |
+| `references/guides/add-ons-with-tables--a-table-only-named-roles-read.md` | A table only named roles read | 2154 |
 | `references/guides/add-ons-with-tables--rules-tabs-and-stock-words.md` | Rules, tabs and stock words | 1200 |
 | `references/guides/add-ons-with-tables--what-it-opens-to-the-public.md` | What it opens to the public | 1195 |
 | `references/guides/emails--overview.md` | An app's emails | 914 |
@@ -85,6 +86,5 @@
 | `references/guides/inventory--the-four-automations.md` | The four automations | 911 |
 | `references/guides/inventory--stock-rules.md` | Stock rules | 714 |
 | `references/guides/inventory--the-stock-tab.md` | The Stock tab | 431 |
-| `references/guides/inventory--roles.md` | Roles | 700 |
 
 More: `references/guides/INDEX-2.md`

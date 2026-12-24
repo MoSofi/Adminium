@@ -204506,6 +204506,9 @@
                             "publicWider": {
                               "type": "boolean"
                             },
+                            "tablesClosed": {
+                              "type": "boolean"
+                            },
                             "modules": {
                               "type": "object",
                               "propertyNames": {
@@ -204949,6 +204952,9 @@
                                 },
                                 "publicWider": {
                                   "type": "boolean"
+                                },
+                                "tablesClosed": {
+                                  "type": "boolean"
                                 }
                               }
                             },
@@ -205198,6 +205204,9 @@
                                     "type": "boolean"
                                   },
                                   "publicWider": {
+                                    "type": "boolean"
+                                  },
+                                  "tablesClosed": {
                                     "type": "boolean"
                                   }
                                 }
@@ -209044,6 +209053,72 @@
                             "additionalProperties": false
                           }
                         },
+                        "tablesClosed": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "addOn": {
+                                "type": "string"
+                              },
+                              "addOnName": {
+                                "type": "string"
+                              },
+                              "table": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "roles": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "actions": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "people": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "keys": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "actions",
+                                    "people",
+                                    "keys"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "addOn",
+                              "addOnName",
+                              "table",
+                              "name",
+                              "roles"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "publicAccess": {
                           "type": "object",
                           "properties": {
@@ -209864,6 +209939,9 @@
                     "type": "boolean"
                   },
                   "publicWider": {
+                    "type": "boolean"
+                  },
+                  "tablesClosed": {
                     "type": "boolean"
                   },
                   "modules": {
@@ -212237,6 +212315,9 @@
                         "type": "boolean"
                       },
                       "publicWider": {
+                        "type": "boolean"
+                      },
+                      "tablesClosed": {
                         "type": "boolean"
                       }
                     }
@@ -222867,6 +222948,9 @@
                     "properties": {
                       "roleTables": {
                         "type": "boolean"
+                      },
+                      "tablesClosed": {
+                        "type": "boolean"
                       }
                     }
                   },
@@ -223837,6 +223921,72 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "tablesClosed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "addOn": {
+                            "type": "string"
+                          },
+                          "addOnName": {
+                            "type": "string"
+                          },
+                          "table": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "roles": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "actions": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "people": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "keys": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "actions",
+                                "people",
+                                "keys"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "addOn",
+                          "addOnName",
+                          "table",
+                          "name",
+                          "roles"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -223885,6 +224035,9 @@
                     "type": "boolean"
                   },
                   "publicWider": {
+                    "type": "boolean"
+                  },
+                  "tablesClosed": {
                     "type": "boolean"
                   }
                 }
