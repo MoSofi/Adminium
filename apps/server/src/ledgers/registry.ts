@@ -29,13 +29,10 @@ import { deciderGate, type DeciderGate, type InstalledDecider } from '../add-ons
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { DeclaredPosting } from '../crud/ledger-points.js';
-import { storedAdjustIssue, storedPostingIssue } from './rules.js';
+import { ledgersOf, storedAdjustIssue, storedPostingIssue } from './rules.js';
 
 export type { LedgerAction };
 export type WriteScope = Ledger['writes'][string];
-
-/** The ledgers an add-on declares: checked whole by the validator when it was installed, kept loosely typed on the manifest. */
-const ledgersOf = (manifest: AddOnManifest): readonly Ledger[] => (manifest.addOn.ledgers ?? []) as unknown as readonly Ledger[];
 
 /** A ledger of an installed add-on, with its tables as they are in this database. */
 export interface ResolvedLedger {
