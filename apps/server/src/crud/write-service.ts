@@ -141,6 +141,7 @@ import { inTransaction, withNamedLock } from './capacity-guard.js';
 import { evaluateAll, placesFor, touchedFormulas, workOut } from './formulas.js';
 import { refuseSecondFactorWrite, withSecondFactors, type SecondFactorOf } from './second-factor.js';
 import { bandsAfterFormulas, settleBands } from './band.js';
+import { byTheirKeys } from './by-their-keys.js';
 import { withoutMatched } from './link-by.js';
 import { claimsNumbers, insertNumbered, numberLockName, prepareNumbers, seriesOf, withSeriesLocks } from './gapless.js';
 import { defaultOfColumn, fillFromElsewhere, fillLinksFromElsewhere, settingsReaderOn, type RuleSettingsStore } from './rule-settings.js';
@@ -744,18 +745,23 @@ interface SettledRow {
 /**
  * The places each scale means for one stored row. A `currency` scale reads
  * the row's own currency column, so a document keeps the places of the
- * currency it was written in, whatever the connection says later.
+ * currency it was written in, whatever the connection says later. Null when
+ * there is no such row: nothing of it to round, and never a reason to round by
+ * the connection's currency instead.
  */
-async function placesOf(db: Db, row: SettledRow, key: unknown, scales: readonly Scale[], currency: CurrencyOf): Promise<(scale: Scale) => number> {
+async function placesOf(db: Db, dialect: Dialect, row: SettledRow, key: unknown, scales: readonly Scale[], currency: CurrencyOf): Promise<((scale: Scale) => number) | null> {
   if (!scales.includes('currency')) return (scale) => (typeof scale === 'number' ? scale : 2);
   let own: unknown = null;
   if (row.currencyColumn !== undefined) {
-    const found = (await db
+    let query = db
       .selectFrom(row.table)
       .select(sql<unknown>`${sql.ref(row.currencyColumn)}`.as('currency'))
-      .where((eb) => eb(db.dynamic.ref(row.keyColumn), '=', key))
-      .executeTakeFirst()) as { currency?: unknown } | undefined;
-    own = found?.currency ?? null;
+      .where((eb) => eb(db.dynamic.ref(row.keyColumn), '=', key));
+    // MySQL's plain read shows the row as it was when the transaction began, or none at all: held, it is read as it is now.
+    if (dialect === 'mysql') query = query.forUpdate();
+    const found = (await query.executeTakeFirst()) as { currency?: unknown } | undefined;
+    if (found === undefined) return null;
+    own = found.currency;
   }
   const connection = typeof own === 'string' && own.trim() !== '' ? null : await currency();
   return (scale) => placesFor(scale, { currency: own }, 'currency', connection);
@@ -1044,7 +1050,8 @@ export async function settleParent(
   const row: SettledRow = { table: first.parent, keyColumn: first.parentKey, currencyColumn: first.currencyColumn };
   const derived = new Set(rollups.flatMap((rollup) => rollup.derived));
   const formulas = first.formulas.filter((formula) => derived.has(formula.column));
-  const places = await placesOf(db, row, parentKey, [...rollups.map((r) => r.scale), ...balances.map((b) => b.scale)], currency);
+  const places = await placesOf(db, dialect, row, parentKey, [...rollups.map((r) => r.scale), ...balances.map((b) => b.scale)], currency);
+  if (places === null) return;
   for (const rollup of rollups) await rollupStatement(db, dialect, rollup, parentKey, places(rollup.scale), read, overlay);
   await formulaStatement(db, dialect, row, formulas, parentKey, currency);
   const bands = [...new Set(rollups.flatMap((rollup) => rollup.bands ?? []))];
@@ -1078,7 +1085,8 @@ export async function settleBalances(
   opts: { currencyColumn?: string | undefined; currency?: CurrencyOf; formulas?: RollupInto['formulas'] | undefined } = {},
 ): Promise<void> {
   if (balances.length === 0) return;
-  const places = await placesOf(db, { table, keyColumn, currencyColumn: opts.currencyColumn }, key, balances.map((b) => b.scale), opts.currency ?? NO_CURRENCY);
+  const places = await placesOf(db, dialect, { table, keyColumn, currencyColumn: opts.currencyColumn }, key, balances.map((b) => b.scale), opts.currency ?? NO_CURRENCY);
+  if (places === null) return;
   await balanceStatement(db, dialect, table, keyColumn, balances, key, places);
   const again = overBalances(opts.formulas ?? [], balances);
   if (again.length > 0) await formulaStatement(db, dialect, { table, keyColumn, currencyColumn: opts.currencyColumn }, again, key, opts.currency ?? NO_CURRENCY);
@@ -1126,7 +1134,7 @@ export async function holdBalances(
     .select([keyColumn, ...balances.map((balance) => balance.column)] as never)
     .where((eb) => eb(db.dynamic.ref(keyColumn), 'in', [...unique.values()] as never))
     .orderBy(keyColumn as never);
-  if (dialect !== 'sqlite') query = dialect === 'postgres' ? query.forNoKeyUpdate() : query.forUpdate();
+  if (dialect !== 'sqlite') query = dialect === 'postgres' ? query.forNoKeyUpdate() : byTheirKeys(query, dialect, table).forUpdate();
   const rows = (await query.execute()) as Row[];
   return new Map(rows.map((row) => [String(row[keyColumn]), row]));
 }
@@ -1321,7 +1329,7 @@ async function rowsByKey(db: Db, dialect: Dialect, table: string, keyColumn: str
    * at it go in — a quote's order for a customer a save is settling never
    * waits on the save, nor the save on it.
    */
-  if (hold && dialect !== 'sqlite') query = dialect === 'postgres' ? query.forNoKeyUpdate() : query.forUpdate();
+  if (hold && dialect !== 'sqlite') query = dialect === 'postgres' ? query.forNoKeyUpdate() : byTheirKeys(query, dialect, table).forUpdate();
   const rows = (await query.execute()) as Row[];
   return new Map(rows.map((row) => [String(row[keyColumn]), row]));
 }
@@ -1711,11 +1719,15 @@ async function holdKeys(db: Db, dialect: Dialect, table: string, keyColumn: stri
   const unique = new Map<string, unknown>();
   for (const key of keys) if (key !== null && key !== undefined) unique.set(String(key), key);
   if (unique.size === 0) return;
-  const query = db
-    .selectFrom(table)
-    .select(sql<number>`1`.as('adm_one'))
-    .where((eb) => eb(db.dynamic.ref(keyColumn), 'in', [...unique.values()] as never))
-    .orderBy(keyColumn as never);
+  const query = byTheirKeys(
+    db
+      .selectFrom(table)
+      .select(sql<number>`1`.as('adm_one'))
+      .where((eb) => eb(db.dynamic.ref(keyColumn), 'in', [...unique.values()] as never))
+      .orderBy(keyColumn as never),
+    dialect,
+    table,
+  );
   // A parent held as the states guard holds one (FOR NO KEY UPDATE on Postgres: see `rowsByKey`).
   await (share ? query.forShare() : dialect === 'postgres' ? query.forNoKeyUpdate() : query.forUpdate()).execute();
 }
