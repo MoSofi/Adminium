@@ -311,10 +311,12 @@ export interface HeldCount {
   table: string;
   addOn: string;
   label: string;
+  /** Whether opening its rows is written to the read log: a name on it is not said to whoever did not ask for it. */
+  readLogged: boolean;
   kept: number;
   emptied: number;
   /** Each row, and which of its people they are. */
-  rows: { key: string; people: { as: string; address: string | null; name: string | null }[] }[];
+  rows: { key: string; people: { as: string; address: string | null; number: string | null; name: string | null }[] }[];
 }
 
 /** What the staff erasure would keep for this person, and what it would empty, table by table. Writes nothing. */
@@ -331,9 +333,10 @@ export async function countHeldOf(deps: { meta: MetaDb; manager: Pick<Connection
         table: held.table.id,
         addOn: held.addOn,
         label: held.table.table.label ?? held.table.name,
+        readLogged: held.table.table.readLog !== undefined,
         kept,
         emptied: found.length - kept,
-        rows: found.map(({ row, theirs }) => ({ key: rowKeyOf(held.table, row), people: theirs.map((holder) => ({ as: holder.forgotten, address: typeof row[holder.email] === 'string' ? (row[holder.email] as string) : null, name: nameOnRow(holder, row) })) })),
+        rows: found.map(({ row, theirs }) => ({ key: rowKeyOf(held.table, row), people: theirs.map((holder) => ({ as: holder.forgotten, address: typeof row[holder.email] === 'string' ? (row[holder.email] as string) : null, number: holder.phone === undefined || !set(row[holder.phone]) ? null : String(row[holder.phone]), name: nameOnRow(holder, row) })) })),
       });
     }
   }

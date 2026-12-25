@@ -21,6 +21,7 @@ import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { rowKeyOf } from '../payments/payables.js';
+import { phoneDigits, samePhone } from './copy-rows.js';
 import { addressIs, rowsByKey, type RowTarget } from './reading.js';
 import { isAddress } from './values.js';
 import type { Person } from './whose.js';
@@ -30,9 +31,15 @@ export type HolderPerson = Holders['people'][number];
 /** Who is looked for: by an address, by the rows named, or both. */
 export type HeldPerson = Pick<Person, 'address' | 'known'> & Partial<Pick<Person, 'except'>> & { rows?: readonly HeldTarget[] | undefined };
 
-/** A row named with its person. `holds`: the address it had for them when it was written down; one with another by now is somebody else's. */
+/**
+ * A row named with its person, as it was when it was written down: `holds`,
+ * the address it had for them, or, where it had none, `number` and `name`.
+ * One with another by now is somebody else's.
+ */
 export interface HeldTarget extends RowTarget {
   holds?: string | undefined;
+  number?: string | undefined;
+  name?: string | undefined;
 }
 
 interface HeldOn {
@@ -45,6 +52,16 @@ const BATCH = 500;
 
 const filled = (value: unknown): boolean => value !== null && value !== undefined && value !== '';
 
+const sameWords = (a: unknown, b: string): boolean => String(a).trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Whether a row with no address to go by says another number or another name by now. */
+function saysAnother(one: HolderPerson, row: Row, { number = '', name = '' }: HeldTarget): boolean {
+  const now = one.phone === undefined ? null : row[one.phone];
+  const [was, is] = [phoneDigits(number), phoneDigits(now)];
+  if (number !== '' && filled(now) && !(was !== null && is !== null ? samePhone(was, is) : sameWords(now, number))) return true;
+  return name !== '' && one.name !== undefined && filled(row[one.name]) && !sameWords(row[one.name], name);
+}
+
 /** The entries of a row that are this person. `connectionId`: where the row is, for the rows named. */
 export function whoOnRow(held: HeldOn, connectionId: string, row: Row, who: HeldPerson): HolderPerson[] {
   const { people } = held.holders;
@@ -54,7 +71,8 @@ export function whoOnRow(held: HeldOn, connectionId: string, row: Row, who: Held
   const isNamed = (one: HolderPerson): boolean => {
     const target = named(who.rows, one);
     const holds = target?.holds ?? who.known ?? '';
-    return target !== undefined && (holds === '' || !filled(row[one.email]) || isAddress(row[one.email], holds));
+    if (target === undefined) return false;
+    return holds === '' ? !saysAnother(one, row, target) : !filled(row[one.email]) || isAddress(row[one.email], holds);
   };
   const found = new Set(people.filter((one) => (isAddress(row[one.email], who.address) && named(who.except, one) === undefined) || isNamed(one)));
   const marks = new Set([...found].map((one) => one.forgotten));

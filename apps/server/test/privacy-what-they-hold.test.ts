@@ -130,6 +130,15 @@ describe.each(LEGS)('what a person holds — %s', (dialect, available) => {
     expect(await said('50')).not.toMatch(/Ole|4531/);
   });
 
+  it.skipIf(!available)('is found by a mobile alone, and what of it stays is said', async () => {
+    await w.h.rows(`insert into wallet_members (id, status, uses_left, name, mobile) values (70, 'issued', 60, 'Kai Berg', '+4531555070')`);
+    const found = await w.post('find', { phone: '+4531555070' });
+    expect((found.data['people'] as { name: string }[]).map((one) => one.name), found.raw).toEqual(['Kai Berg']);
+    expect(found.raw).toContain('wallet_members');
+    // Sixty points still to spend.
+    expect((await w.post('erase/preview', { phone: '+4531555070' })).data['stays']).toContainEqual(expect.objectContaining({ kind: 'held-values', reason: 'live-balance', count: 1 }));
+  });
+
   it.skipIf(!available)('is found by a number an app keeps under a name of its own', async () => {
     await w.h.rows(`insert into shop_customers (id, name, reach_at) values (80, 'Una', '+4531555080')`);
     expect((await w.files('exports', { phone: '+4531555080' }))['people-shop-customers.json']).toContain('Una');

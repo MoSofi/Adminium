@@ -59,13 +59,13 @@ import { rowKeyOf } from '../payments/payables.js';
 import type { DeclaredPeopleTable } from '../people/declared.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { forgetOf, forgetsOn, type TableForgets } from '../public-api/forgets-on.js';
-import { chainedGroups, chainOf, chainParentKeys, inList, linkColumnsOf, phoneColumnsOf, theirCopyRows } from './copy-rows.js';
+import { chainedGroups, chainOf, chainParentKeys, inList, linkColumnsOf, phoneColumnsOf, phoneDigits, samePhone, theirCopyRows } from './copy-rows.js';
 import type { CopyLink } from './erase-meta.js';
 import { TEXT_NO_NUMBER } from '../outbox/text-words.js';
 import { alreadyBlank, blankValue, columnFacts, erasedColumns, isErasedAddress, type ErasedRole } from './erase-values.js';
 import type { PlannedRow } from './erase-plan.js';
 import { gatherOthers, Others } from './others.js';
-import { addressIs, NO_SECRETS, PRESENT, rowsByKey, tableOf, type RowTarget } from './reading.js';
+import { addressIs, NO_SECRETS, PRESENT, rowsByKey, sameRow, tableOf, targetOf, type RowTarget } from './reading.js';
 import { keptTablesOf, namedOn, ownRowsOf, textsTo, type AppOnDatabase } from './sources.js';
 import { inScope, type AppScope } from './scope.js';
 import { again } from './again.js';
@@ -295,8 +295,8 @@ async function appsByDatabase(meta: MetaDb, scope: AppScope | undefined): Promis
   return new Map([...out].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-/** Everything of a person in the apps' own databases, with what each row gets (nothing is written). */
-export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?: AppScope): Promise<PersonRows> {
+/** Everything of a person in the apps' own databases, with what each row gets (nothing is written). `linksOnly`: beside the rows named, only what links to them. */
+export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?: AppScope, linksOnly?: true): Promise<PersonRows> {
   const { meta } = deps;
   const { address, rows: named, except, known, phone } = person;
   const out: PersonRows = { address, databases: [], left: [] };
@@ -334,7 +334,7 @@ export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?
       const owner = tableOf(view, entry.table);
       const pks = owner === null ? [] : (keysOf.get(owner.id) ?? []);
       const ownRows = owner === null ? [] : (rowsOf.get(owner.id) ?? []);
-      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, ownPhone: entry.phone, tableOf: (id) => tableOf(view, id), named: namedOn(view, connectionId, named), known });
+      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, ownPhone: entry.phone, tableOf: (id) => tableOf(view, id), ...(linksOnly === true ? { linksOnly } : { named: namedOn(view, connectionId, named), known }) });
       for (const { table, copies: found, rows: all } of copyTables) {
         // On somebody else's row the address is for letters: only a link to one of theirs makes it theirs too.
         const rows = all.filter((theirs) => theirs.links.length > 0 || !others.has(connectionId, table.id, theirs.key));
@@ -378,12 +378,12 @@ export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?
   return out;
 }
 
-/** The rows found, as the plan keeps them: the names and addresses on each, and nothing else of it. */
+/** The rows found, as the plan keeps them: the names, addresses and numbers on each, and nothing else of it. */
 export const plannedRows = (rows: PersonRows): PlannedRow[] =>
   rows.databases.flatMap((database) =>
     database.sources.flatMap((source) =>
       source.rows.map((row): PlannedRow => {
-        const said = ['name', 'email', ...[...row.roles].flatMap(([column, role]) => (role === 'name' || role === 'email' ? [column] : []))];
+        const said = ['name', 'email', ...[...row.roles].flatMap(([column, role]) => (role === 'name' || role === 'email' ? [column] : [])), ...phoneColumnsOf(source.table, source.entry?.phone).filter((column) => row.roles.has(column))];
         return {
           connectionId: source.connectionId,
           table: source.table.id,
@@ -406,23 +406,36 @@ export interface GivenRow extends RowTarget {
   name: string | null;
 }
 
-/** Whether a row on the list is somebody else's by now: an address on it is another one, or it had none and now goes by another name. */
-function isGiven(listed: PlannedRow, row: Row): boolean {
+/**
+ * Whether a row on the list is somebody else's by now: an address on it is
+ * another one; or it had none, and its number or its name is another one.
+ * `tied`: it still links to a row of theirs, so it is theirs whatever it says.
+ */
+function isGiven(listed: PlannedRow, row: Row, { table, phones, erasedName, tied }: { table: ResolvedTable; phones: readonly string[]; erasedName: string; tied: boolean }): boolean {
   const now = (column: string): string => (typeof row[column] === 'string' && !isErasedAddress(row[column] as string) ? (row[column] as string).trim().toLowerCase() : '');
   const was = (column: string): string => (listed.before[column] ?? '').trim().toLowerCase();
   const columns = (role: ErasedRole): string[] => Object.entries(listed.columns).flatMap(([column, is]) => (is === role ? [column] : []));
   const addresses = columns('email').filter((column) => now(column) !== '' && now(column) !== was(column));
   if (addresses.some((column) => was(column) !== '')) return true;
-  return addresses.length > 0 && columns('name').some((column) => was(column) !== '' && now(column) !== '' && now(column) !== was(column));
+  if (columns('email').some((column) => was(column) !== '') || (tied && addresses.length === 0)) return false;
+  const isBlank = (column: string): boolean => {
+    const facts = columnFacts(table, column);
+    return facts === null || alreadyBlank(row[column], facts, 'name', erasedName);
+  };
+  if (columns('name').some((column) => was(column) !== '' && now(column) !== '' && now(column) !== was(column) && !isBlank(column))) return true;
+  const digits = (values: readonly unknown[]): string[] => values.map(phoneDigits).filter((one): one is string => one !== null);
+  const [had, has] = [digits(phones.map((column) => listed.before[column])), digits(phones.map((column) => row[column]))];
+  return had.length > 0 && has.length > 0 && !has.some((one) => had.some((other) => samePhone(one, other)));
 }
 
 /**
  * THE ROWS AN ERASURE WROTE DOWN BEFORE ITS FIRST CHANGE, read again by their
  * keys: what an erasure gone on with works through. Nothing is looked for by
  * an address, so a row that came since is not among them; one given to
- * somebody else since is named, and left.
+ * somebody else since is named, and left. `tied`: the ones that still link to
+ * a row of theirs.
  */
-export async function rowsOnList(deps: EraseRowsDeps, list: readonly PlannedRow[], scope?: AppScope): Promise<PersonRows & { given: GivenRow[] }> {
+export async function rowsOnList(deps: EraseRowsDeps, list: readonly PlannedRow[], scope?: AppScope, tied: readonly RowTarget[] = []): Promise<PersonRows & { given: GivenRow[] }> {
   const out: PersonRows & { given: GivenRow[] } = { address: '', databases: [], left: [], others: new Others(), given: [] };
   for (const [connectionId, apps] of await appsByDatabase(deps.meta, scope)) {
     const listed = list.filter((row) => row.connectionId === connectionId);
@@ -440,7 +453,7 @@ export async function rowsOnList(deps: EraseRowsDeps, list: readonly PlannedRow[
       const row = (await rowsByKey(db, table, one.key))[0];
       if (row === undefined) continue;
       const label = table.table.label ?? table.name;
-      if (one.kind !== 'outbox' && isGiven(one, row)) {
+      if (one.kind !== 'outbox' && isGiven(one, row, { table, phones: phoneColumnsOf(table, entry?.phone), erasedName: deps.erasedName, tied: tied.some((other) => sameRow(other, targetOf(one))) })) {
         const name = Object.entries(one.columns).find(([, role]) => role === 'name')?.[0];
         out.given.push({ connectionId, table: table.id, key: one.key, app: one.app, label, name: name === undefined || typeof row[name] !== 'string' || table.table.readLog !== undefined ? null : (row[name] as string) });
         continue;

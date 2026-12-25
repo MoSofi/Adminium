@@ -105,7 +105,7 @@ describe.each(LEGS)('an erasure cut short — %s', (dialect, available) => {
     const done = await finishErasure({ ...w.deps, desk: desk as never, texts: texts as never }, { address: 'tel:+4531555032' }, null);
     expect(done?.done).toBe(true);
     // The step that failed reads the name their row had.
-    expect(tickets).toContainEqual(['32', { name: 'Ole' }]);
+    expect(tickets).toContainEqual(['32', { name: 'Ole', phone: '+4531555032' }]);
     expect(await plans()).toEqual([]);
   });
 

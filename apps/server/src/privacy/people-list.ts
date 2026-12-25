@@ -11,11 +11,12 @@
  *
  * BY AN ADDRESS. What says who somebody is: a row of an app's people whose own
  * address it is, a row of value that names them (`holders`), a copy with no
- * link back (a booking of a guest). They are put together by name. With one
- * name, everything kept under the address is that person's. With several, or
- * with somebody who gave none, each is known by their rows alone, and what is
- * kept under the address itself (a mail, an answer to a form, the row with no
- * name) is a line of its own: nobody can say whose it is. Beside them:
+ * link back (a booking of a guest). They are put together by name; an empty
+ * one, or the address written where a name goes, is no name and makes nobody
+ * of its own. With one name, everything kept under the address is that
+ * person's. With several, each is known by their rows alone, and what is kept
+ * under the address itself (a mail, an answer to a form, the row with no name)
+ * is a line of its own: nobody can say whose it is. Beside them:
  *
  *  - each row the address stands on for letters (`whose.ts`): the person of
  *    that row, with what is kept under the address they sign in with;
@@ -106,6 +107,9 @@ const NOBODY: Person = { address: '', rows: [], except: [] };
 /** A name as two are compared: the same letters, whatever the case and the spaces. */
 export const sameName = (name: string | null): string => (name ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
+/** The name a row gives somebody: the address itself, written where a name goes, is none. */
+const calledOn = (name: string | null, address: string | null): string | null => (name === null || sameName(name) === '' || (address !== null && address !== '' && isAddress(name, address)) ? null : name);
+
 const isSet = (value: unknown): boolean => value !== null && value !== undefined && String(value).trim() !== '';
 const textOn = (row: Row, column: string | null | undefined): string | null => (column !== null && column !== undefined && typeof row[column] === 'string' && (row[column] as string).trim() !== '' ? (row[column] as string).trim() : null);
 
@@ -156,11 +160,9 @@ class Reading {
     const letters: RowTarget[] = [];
     /** What names nobody: a company at the address, a row with no name. */
     const loose: Identity[] = [];
-    /** Whether one of those is somebody: a member who gave no name may be another person. A list that has no place for a name says nothing of it. */
-    let unnamed = false;
-    const add = (one: Identity, somebody = true): void => {
-      (one.name === null ? loose : said).push(one);
-      if (one.name === null && somebody) unnamed = true;
+    const add = (one: Identity): void => {
+      const name = calledOn(one.name, address);
+      (name === null ? loose : said).push({ ...one, name });
     };
     for (const one of await this.tables()) {
       const own = await rowsWith(one, keyColumnOf(one.entry), address);
@@ -168,12 +170,12 @@ class Reading {
         this.open(one.connectionId, one.table, row);
         const { name, app, label, ...target } = holderOf(one, row, true);
         if (one.entry.kind === 'people') add({ row: targetOf(target), name, app, label });
-        else loose.push({ row: targetOf(target), name, app, label });
+        else loose.push({ row: targetOf(target), name: calledOn(name, address), app, label });
       }
       if (one.entry.signIn !== undefined) letters.push(...(await rowsWith(one, one.entry.email, address)).map((row): RowTarget => ({ connectionId: one.connectionId, table: one.table.id, key: rowKeyOf(one.table, row) })).filter((row) => !own.some((theirs) => rowKeyOf(one.table, theirs) === row.key)));
       for (const { table, row, name } of await copiesUnder(one, address)) {
         this.open(one.connectionId, table, row);
-        add({ row: { connectionId: one.connectionId, table: table.id, key: rowKeyOf(table, row) }, name, app: one.entry.appKey, label: table.table.label ?? table.name }, false);
+        add({ row: { connectionId: one.connectionId, table: table.id, key: rowKeyOf(table, row) }, name, app: one.entry.appKey, label: table.table.label ?? table.name });
       }
     }
     for (const one of await heldDatabases(deps, scope)) {
@@ -186,7 +188,7 @@ class Reading {
             // Entries under one mark are one person: named once, by whichever has a name.
             const same = theirs.filter((other) => other.forgotten === holder.forgotten);
             if (same.find((other) => isAddress(row[other.email], address)) !== holder) continue;
-            add({ row: { connectionId: one.connectionId, table: held.table.id, key: rowKeyOf(held.table, row), as: holder.forgotten }, name: nameOf(same, row), app: held.addOn, label: held.table.table.label ?? held.table.name }, same.some((other) => other.name !== undefined));
+            add({ row: { connectionId: one.connectionId, table: held.table.id, key: rowKeyOf(held.table, row), as: holder.forgotten }, name: nameOf(same, row), app: held.addOn, label: held.table.table.label ?? held.table.name });
           }
         }
       }
@@ -195,7 +197,7 @@ class Reading {
     for (const one of said) people.set(sameName(one.name), [...(people.get(sameName(one.name)) ?? []), one]);
     const whole: Person = { address, rows: [], except: letters };
     const rowsIn = (list: readonly Identity[]): RowTarget[] => list.map((one) => one.row).filter((row, at, all) => all.findIndex((other) => sameRow(row, other)) === at);
-    if (people.size > 1 || (people.size === 1 && unnamed)) {
+    if (people.size > 1) {
       const lines = [...people.values()].map((rows) => this.line('own', rows[0]!.name, rows, { ...NOBODY, known: address, rows: rowsIn(rows) }, rowsIn(rows))).sort(byName);
       const rest: Person = { address, rows: rowsIn(loose), except: [...letters, ...rowsIn(said)] };
       if (await this.holds(rest)) lines.push(this.line('address', null, loose, rest, rowsIn(loose)));
@@ -215,7 +217,8 @@ class Reading {
   }
 
   /** The person a row is about: whoever has the address on it, else whoever the row alone names. */
-  async of(address: string | null, identity: Identity, by: PersonLine['by']): Promise<PersonLine> {
+  async of(address: string | null, said: Identity, by: PersonLine['by']): Promise<PersonLine> {
+    const identity = { ...said, name: calledOn(said.name, address) };
     const own = address === null ? [] : (await this.own(normaliseAddress(address))).lines;
     const found = own.find((line) => line.rows.some((row) => sameRow(row, identity.row))) ?? own.find((line) => line.by === 'address') ?? (own.length === 1 ? own[0] : undefined);
     if (found === undefined) return this.line(by, identity.name, [identity], { ...NOBODY, rows: [identity.row] }, [identity.row]);
@@ -268,7 +271,7 @@ export async function peopleAt(deps: PeopleListDeps, address: string, scope: App
       if (signIn !== null && isAddress(signIn, address)) continue;
       reading.open(one.connectionId, one.table, row);
       const { name, app, label, ...target } = holderOf(one, row, true);
-      letters.push(await reading.of(signIn, { row: targetOf(target), name, app, label }, 'letters'));
+      letters.push(await reading.of(signIn, { row: targetOf(target), name: calledOn(name, address), app, label }, 'letters'));
     }
   }
   for (const line of letters.sort(byName)) put(out, line);
@@ -354,7 +357,8 @@ async function withTexts(reading: Reading, out: PersonLine[], phone: NonNullable
 /** The children with no address whom one of these people follows, or followed. */
 async function withChildren(reading: Reading, out: PersonLine[]): Promise<void> {
   for (const one of [...out]) {
-    if (one.by === 'address' || one.by === 'number') continue;
+    // Whoever gave no name may follow somebody all the same; what is kept under an address alone follows nobody.
+    if (one.rows.length === 0) continue;
     for (const { name, app, label, link, ...target } of await childrenOf(reading.deps, one.person, reading.scope)) {
       const row = targetOf(target);
       put(out, reading.line('child', name, [{ app, label }], { ...NOBODY, rows: [row] }, [row], { link }));
@@ -369,6 +373,20 @@ function put(out: PersonLine[], line: PersonLine): void {
   // Certain by one row is certain.
   else if (same.maybe && !line.maybe) same.maybe = false;
 }
+
+/** Where a member of staff ticks who is meant. */
+const PERSON_PAGE = '/studio/privacy?tab=person';
+
+/**
+ * Several are meant and nobody was ticked. An app that sends an address alone
+ * shows this sentence as it is, so it says what a person can do about it.
+ */
+const choosePeople = (people: number, by: 'address' | 'number'): ConflictError =>
+  new ConflictError(
+    `${people > 1 ? `Several people share this ${by}` : `This ${by} may be somebody else's`}, so nothing was done. Choose who is meant in Adminium: Studio, Privacy & public pages, A person's data (${PERSON_PAGE}).`,
+    'CONFLICT',
+    { reason: 'choose-people', people, page: PERSON_PAGE },
+  );
 
 /** Who was meant, as the erasure takes them. */
 export interface Picked {
@@ -389,7 +407,7 @@ export function pickedOf(list: PeopleList, ids: readonly string[] | undefined, n
   const own = list.people.filter((one) => one.by !== 'child');
   if (ids === undefined || ids.length === 0) {
     if (own.length === 0) return [{ name: null, person: nobody }];
-    if (own.length > 1 || own[0]!.maybe) throw new ConflictError('Several people may be meant. Tick who is.', 'CONFLICT', { reason: 'choose-people', people: own.length });
+    if (own.length > 1 || own[0]!.maybe) throw choosePeople(own.length, nobody.address === '' ? 'number' : 'address');
     return [asPicked(own[0]!)];
   }
   const ticked = [...new Set(ids)].map((id) => list.people.find((one) => one.id === id));

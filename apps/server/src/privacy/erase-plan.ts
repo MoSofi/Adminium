@@ -49,14 +49,16 @@ const planSchema = z
     started: z.number(),
     /** What came after this is somebody new's. */
     until: z.number(),
-    /** Every row found in the apps' tables: the source it was found as, what each column of theirs is to them, and the names and addresses on it. */
+    /** Whoever else was at the address or the number, and what else stood on it: there all along, so nobody who came since. */
+    beside: z.array(rowSchema),
+    /** Every row found in the apps' tables: the source it was found as, what each column of theirs is to them, and the names, addresses and numbers on it. */
     found: z.array(
       rowSchema
         .extend({ kind: z.enum(['people', 'copy', 'outbox']), source: z.string(), app: z.string(), ref: z.string(), columns: z.record(z.string(), z.enum(['email', 'name', 'other', 'json'])), before: z.record(z.string(), z.string()) })
         .strict(),
     ),
-    /** What they hold on the add-ons' tables, and the address each row had for them. */
-    held: z.array(rowSchema.extend({ holds: z.string() }).strict()),
+    /** What they hold on the add-ons' tables, and the address, number and name each row had for them. */
+    held: z.array(rowSchema.extend({ holds: z.string(), number: z.string(), name: z.string() }).strict()),
     /** The rows found in the stores of the add-ons: answers, chats, found people. */
     stores: z.array(rowSchema),
     /** Rows that stay and are about them (an order the law keeps): their labels and links go. */

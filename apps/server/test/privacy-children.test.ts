@@ -74,6 +74,12 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
     expect(await childrenOf('stranger@example.com')).toEqual([]);
   });
 
+  it.skipIf(!available)('lists them though the guardian gave no name', async () => {
+    await f.h.rows('update customers set name = null where id = 1');
+    expect((await childrenOf('gus@example.com')).map((one) => one.name)).toEqual(['Lea Berg', 'Tim Berg']);
+    await f.h.rows(`update customers set name = 'Gus Berg' where id = 1`);
+  });
+
   it.skipIf(!available)('reaches a child of that person and no other row', async () => {
     const [lea] = await childrenOf('gus@example.com');
     const people = [lea!.id];

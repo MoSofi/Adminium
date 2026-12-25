@@ -299,6 +299,16 @@ describe.each(LEGS)('a till that guesses — %s', (dialect, available) => {
     expect((await ask('max', 201, '777')).statusCode).toBe(201);
   }, 120_000);
 
+  it.skipIf(!available)('asks everybody once the column the proof is compared with is a secret: nobody ever sees it', async () => {
+    const accounts = w.t('ledger_kit_accounts');
+    expect((await ask('eve', 2, 'no')).statusCode).toBe(201);
+    await overridesRepo(w.h.meta).create({ connectionId: w.h.connectionId, op: 'column.secret', tableName: accounts, columnName: 'name', value: { secret: true }, origin: 'user' } as never);
+    await w.restart();
+    expect((await w.send('eve', 'GET', `/api/v1/data/${w.h.connectionId}/${accounts}/2`)).body).not.toContain('902');
+    expect((await ask('eve', 2, 'no')).statusCode).not.toBe(201);
+    expect((await lift('eve', { account: 2 })).statusCode).toBe(403);
+  }, 60_000);
+
   it.skipIf(!available)('the owner sees in Activity that somebody was stopped', async () => {
     const rows = await w.h.meta.db.selectFrom('adminium_audit_log').select(['action', 'changes']).execute();
     expect(rows.some((row) => JSON.stringify(row).includes('too-many-tries'))).toBe(true);

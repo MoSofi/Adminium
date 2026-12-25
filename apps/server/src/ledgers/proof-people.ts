@@ -14,7 +14,8 @@
  * must be shown to them (every column, where none is marked personal). A role
  * that reads the table for the name alone knows nobody: it is asked for the
  * proof and counted like anybody else. A role held to some of the rows knows
- * the people on those, and nobody besides.
+ * the people on those, and nobody besides. A table with a secret column is
+ * read whole by nobody, so everybody is asked.
  */
 import { linkInputTable, type LedgerAction } from '@adminium/manifest';
 import type { FastifyRequest } from 'fastify';
@@ -54,7 +55,9 @@ type Asking = { connectionId: string; action: Pick<LedgerAction, 'inputs' | 'rea
 /** Whether they are shown every column of a table a proof could be compared with; and of which rows: null is all of them. */
 async function shownTo(request: FastifyRequest, connectionId: string, table: ResolvedTable): Promise<{ rows: RowTest | null } | null> {
   if (!(await request.can(`table:${connectionId}:${table.id}:read`))) return null;
-  const personal = table.table === undefined ? new Set<string>() : columnPolicyFor(table.table).masked;
+  const { masked: personal, secret } = table.table === undefined ? { masked: new Set<string>(), secret: new Set<string>() } : columnPolicyFor(table.table);
+  // A secret column is shown to nobody, and may be the very one (a PIN).
+  if (secret.size > 0) return null;
   if (personal.size > 0 && !(await canReadPii(request, connectionId, table.id))) return null;
   const readable = readLimitOf(await request.server.rbac.resolve(request), connectionId, table.id);
   if (readable !== null && [...(personal.size > 0 ? personal : table.columns.keys())].some((column) => !readable.has(column) && !table.primaryKey.includes(column))) return null;

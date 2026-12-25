@@ -875,6 +875,10 @@ interface Work {
   held: ErasePlan['held'];
   /** Rows on the list somebody else was given since. */
   given: readonly GivenRow[];
+  /** Rows that link to theirs by now and were not on the list. */
+  more: PlannedRow[];
+  /** Every row that links to theirs now. */
+  tied: readonly PlannedRow[];
 }
 
 /** Everything of them, found by who they are. */
@@ -895,13 +899,20 @@ async function workFound(deps: EraseDeps, person: Person, scope: EraseScope | un
   const rows = await withSoleTraders(deps, narrowed, foundPeople, erasedName);
   // A narrowed erasure takes only the rows it was given.
   const linked = only !== undefined ? [] : rowsInSources(await findPerson(deps, person, apps, { rowsOnly: true })).map(targetOf);
-  const held = only !== undefined ? [] : (await countHeldOf({ meta: deps.meta, manager: deps.manager, now: deps.now ?? Date.now }, person, apps)).flatMap((one) => one.rows.flatMap(({ key, people }) => people.map(({ as, address }) => ({ connectionId: one.connectionId, table: one.table, key, as, holds: address ?? '' }))));
-  return { rows, others, forms: whole ? await findFormRows(deps, person.address) : [], chats, foundPeople, linked, held, given: [] };
+  const held = only !== undefined ? [] : (await countHeldOf({ meta: deps.meta, manager: deps.manager, now: deps.now ?? Date.now }, person, apps)).flatMap((one) => one.rows.flatMap(({ key, people }) => people.map(({ as, address, number, name }) => ({ connectionId: one.connectionId, table: one.table, key, as, holds: address ?? '', number: number ?? '', name: name ?? '' }))));
+  return { rows, others, forms: whole ? await findFormRows(deps, person.address) : [], chats, foundPeople, linked, held, given: [], more: [], tied: [] };
 }
 
 /** What is left of a list: its rows as they are now, and of what the stores hold only what is on it. */
 async function workLeft(deps: EraseDeps, plan: ErasePlan, apps: AppScope, erasedName: string, kept: readonly TheirRow[]): Promise<Work> {
-  const { given, ...found } = await rowsOnList(rowsDeps(deps, erasedName), plan.found, apps);
+  const reading = rowsDeps(deps, erasedName);
+  const changed = (await rowsOnList(reading, plan.found.filter((row) => row.kind === 'people'), apps)).given;
+  // A row somebody linked to theirs meanwhile (a bill of the monthly run) is theirs too, and says so by its link alone.
+  const roots = plan.rows.filter((row) => !changed.some((one) => sameRow(targetOf(one), row)));
+  const tied = roots.length === 0 ? [] : plannedRows(withoutRows(await findPersonRows(reading, { address: '', rows: roots, except: plan.except }, apps, true), kept)).filter((row) => row.kind !== 'people');
+  const more = tied.filter((row) => !plan.found.some((one) => sameRow(targetOf(one), targetOf(row))));
+  const { given: givenRows, ...found } = await rowsOnList(reading, [...plan.found, ...more], apps, tied.map(targetOf));
+  const given = [...givenRows, ...(await heldGiven(deps, plan.held, apps))];
   const rows = withoutRows(found, kept);
   const { stores } = plan;
   const whole = apps === null && plan.address !== '';
@@ -912,7 +923,22 @@ async function workLeft(deps: EraseDeps, plan: ErasePlan, apps: AppScope, erased
     return conversations.length === one.conversations.length ? [one] : conversations.length === 0 ? [] : [chatRowsOnly(one, conversations)];
   });
   const foundPeople = (await findFoundPeopleRows(deps, whole ? plan.address : '', theirs)).map((one) => foundRowsOnly(one, onList(stores, one.connectionId, one.addOn.foundPeople, one.found)));
-  return { rows, others: rows.others, forms, chats, foundPeople, linked: plan.linked, held: plan.held, given };
+  return { rows, others: rows.others, forms, chats, foundPeople, linked: plan.linked, held: plan.held, given, more, tied };
+}
+
+/** What stood on the list as held by them, and says somebody else by now (`held-who.ts`). */
+async function heldGiven(deps: EraseDeps, held: ErasePlan['held'], apps: AppScope): Promise<GivenRow[]> {
+  if (held.length === 0) return [];
+  const reading = { meta: deps.meta, manager: deps.manager, now: deps.now ?? Date.now };
+  const still = await countHeldOf(reading, { address: '', rows: held }, apps);
+  const now = await countHeldOf(reading, { address: '', rows: held.map(({ connectionId, table, key, as }) => ({ connectionId, table, key, ...(as === undefined ? {} : { as }) })) }, apps);
+  return now.flatMap((one) =>
+    one.rows.flatMap(({ key, people }) =>
+      still.some((other) => other.connectionId === one.connectionId && other.table === one.table && other.rows.some((row) => row.key === key && people.every((person) => row.people.some((theirs) => theirs.as === person.as))))
+        ? []
+        : [{ connectionId: one.connectionId, table: one.table, key, app: one.addOn, label: one.label, name: one.readLogged ? null : (people.find((person) => person.name !== null)?.name ?? null) }],
+    ),
+  );
 }
 
 /** What of the stores is on the list, by the key of each row. */
@@ -931,20 +957,47 @@ function storesOf(work: Pick<Work, 'forms' | 'chats' | 'foundPeople'>): RowTarge
   return out;
 }
 
-/** Who has the address or the number now and is not on the list: somebody new, untouched, and named to whoever asked. */
-async function cameSince(deps: EraseDeps, plan: ErasePlan, apps: AppScope, given: readonly GivenRow[]): Promise<Newcomer[]> {
-  const listed = [...plan.found, ...plan.held, ...plan.rows, ...plan.except, ...plan.linked].map(targetOf);
+/** Everybody at an address or a number now. */
+async function everybodyAt(deps: EraseDeps, { address, known, phone }: Pick<Person, 'address' | 'known' | 'phone'>, apps: AppScope): Promise<PeopleList[]> {
   const lists: PeopleList[] = [];
-  for (const address of new Set([plan.address, plan.known].filter((one) => one !== ''))) lists.push(await peopleAt(deps, address, apps));
-  const number = plan.phone === null ? null : searchedNumber(plan.phone.e164, plan.phone.country);
+  for (const one of new Set([address, known ?? ''].filter((each) => each !== ''))) lists.push(await peopleAt(deps, one, apps));
+  const number = phone === undefined ? null : searchedNumber(phone.e164, phone.country);
   if (number !== null) lists.push(await peopleWith({ ...deps, texts: undefined }, number, apps));
+  return lists;
+}
+
+/** The rows of the apps that are somebody's on such a list, by where they are. */
+const rowsOfLine = async (deps: EraseDeps, line: PeopleList['people'][number], apps: AppScope): Promise<{ app: string | null; label: string | null; rows: RowTarget[] }[]> =>
+  (await findPerson(deps, line.person, apps, { rowsOnly: true })).sources.flatMap(({ kind, connectionId, table, keys, app, label }) => ((kind === 'people' || kind === 'copy') && connectionId !== null && table !== null ? [{ app, label, rows: keys.map((key) => ({ connectionId, table, key })) }] : []));
+
+/** What stands at their address or number as the erasure begins, everybody's: none of it came since. */
+async function besideThem(deps: EraseDeps, person: Person, apps: AppScope): Promise<RowTarget[]> {
+  const out: RowTarget[] = [];
+  for (const line of (await everybodyAt(deps, person, apps)).flatMap((list) => list.people)) {
+    if (line.by !== 'child') out.push(...line.rows.map(targetOf), ...(await rowsOfLine(deps, line, apps)).flatMap((one) => one.rows));
+  }
+  return joinedRows(out, []);
+}
+
+/** Who has the address or the number now and is not on the list: somebody new, untouched, and named to whoever asked. A row with nobody's name is said by where it is. */
+async function cameSince(deps: EraseDeps, plan: ErasePlan, apps: AppScope, given: readonly GivenRow[]): Promise<Newcomer[]> {
+  const listed = [...plan.found, ...plan.held, ...plan.rows, ...plan.except, ...plan.linked, ...plan.beside];
+  const isListed = (row: RowTarget): boolean => listed.some((one) => one.connectionId === row.connectionId && one.table === row.table && one.key === row.key);
+  const lists = await everybodyAt(deps, personOfPlan(plan), apps);
   const out: Newcomer[] = given.map(({ name, app, label }) => ({ name, app, label }));
   for (const line of lists.flatMap((list) => list.people)) {
-    if (line.by === 'child' || line.maybe || line.rows.length === 0 || line.rows.every((row) => listed.some((one) => sameRow(one, row)))) continue;
+    if (line.by === 'child' || line.maybe) continue;
+    const add = (one: Newcomer): void => {
+      if (!out.some((other) => other.name === one.name && other.app === one.app && other.label === one.label)) out.push(one);
+    };
+    if (line.rows.every(isListed)) {
+      for (const { app, label, rows } of await rowsOfLine(deps, line, apps)) if (!rows.every(isListed)) add({ name: null, app, label });
+      continue;
+    }
     const at = line.places[0];
     // A name on a read-logged table is not said: nobody asked to open it.
     const name = line.rows.some((row) => lists.some((list) => list.logged.some((one) => one.connectionId === row.connectionId && one.tableRef === row.table && one.rowKey === row.key))) ? null : line.name;
-    if (!out.some((one) => one.name === name && one.app === (at?.app ?? null) && one.label === (at?.label ?? null))) out.push({ name, app: at?.app ?? null, label: at?.label ?? null });
+    add({ name, app: at?.app ?? null, label: at?.label ?? null });
   }
   return out;
 }
@@ -990,7 +1043,7 @@ async function eraseTarget(deps: EraseDeps, person: Person, scope?: EraseScope, 
     only !== undefined || staff !== undefined
       ? null
       : open !== undefined
-        ? { ...open.plan, files: [...new Set([...open.plan.files, ...theirFiles.going])] }
+        ? { ...open.plan, found: [...open.plan.found, ...work.more], files: [...new Set([...open.plan.files, ...theirFiles.going])] }
         : {
             asked: scope?.asked?.address ?? '',
             name: scope?.asked?.name ?? null,
@@ -1002,6 +1055,7 @@ async function eraseTarget(deps: EraseDeps, person: Person, scope?: EraseScope, 
             except: person.except.map(targetOf),
             started,
             until: started,
+            beside: await besideThem(deps, person, apps),
             found: plannedRows(rows),
             held: work.held,
             stores: storesOf(work),
@@ -1233,7 +1287,7 @@ async function eraseTarget(deps: EraseDeps, person: Person, scope?: EraseScope, 
     if (ended > 0) counts['guardian-links'] = ended;
   }
   // The list, read once more: done is when nothing on it holds anything of them.
-  const rest = plan === null ? 0 : restOf(withoutRows(await rowsOnList(rowsDeps(deps, erasedName), plan.found, open?.apps ?? apps), kept));
+  const rest = plan === null ? 0 : restOf(withoutRows(await rowsOnList(rowsDeps(deps, erasedName), plan.found, open?.apps ?? apps, work.tied.map(targetOf)), kept));
   const done = rest === 0 && filesFailed === 0;
   if (planId !== null && plan !== null && done) {
     // A support desk writes all the time: its second run is still to come, and knows them by the same list. What reached the desk while this ran, or a moment later, is still theirs.
