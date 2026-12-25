@@ -110,6 +110,13 @@ export default {
   },
   "rowsLeft": {
     "title": "{name} efterlod noget ugjort",
-    "body": "Rækker gemt uden dens svar venter stadig, og Adminium spørger ikke længere selv: {rows}. Åbn Tilføjelser for at se dem og spørge igen."
+    "body": "Rækker gemt uden dens svar venter stadig, og Adminium spørger ikke længere selv: {rows}. Åbn Tilføjelser for at se dem og få dem bogført eller lukke dem."
+  },
+  "ruleStops": {
+    "title": "{name} kan ikke spørges om {table}",
+    "switchedOff": "Den er slået fra for den app, der fører {table}. Rækker gemt der venter: {rows}. Slå den til for appen, så bliver de bogført, eller luk dem under Tilføjelser.",
+    "notConnected": "Den er ikke længere forbundet med den app, der fører {table}. Rækker gemt der venter: {rows}. Forbind den igen, så bliver de bogført, eller luk dem under Tilføjelser.",
+    "ruleOff": "Dens regel for {table} er slået fra. Rækker gemt der før venter: {rows}. Slå reglen til, så bliver de bogført, eller luk dem under Tilføjelser.",
+    "invalid": "Dens regel for {table} nævner noget, tilføjelsen ikke har. Rækker gemt der venter: {rows}. Opdater appen eller tilføjelsen, eller ret reglen, så bliver de bogført. Du kan også lukke dem under Tilføjelser."
   }
 } as const;

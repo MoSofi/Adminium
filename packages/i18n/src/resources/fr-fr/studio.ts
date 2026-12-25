@@ -304,7 +304,18 @@ export default {
       "left": "Laissées à vos soins, car Adminium ne redemande plus : {left}.",
       "which": "Quelles lignes",
       "ask": "Redemander maintenant",
-      "failed": "La nouvelle demande n’a pas abouti. Réessayez dans un instant."
+      "failed": "La nouvelle demande n’a pas abouti. Réessayez dans un instant.",
+      "switchedOff": "Le module est désactivé pour l’application de cette ligne. Activez-le là et la ligne sera calculée.",
+      "notConnected": "Le module n’est plus relié à l’application de cette ligne. Reliez-le de nouveau et la ligne sera calculée.",
+      "ruleOff": "La règle qui transmet cette ligne est désactivée. Activez-la et la ligne sera calculée.",
+      "ruleInvalid": "La règle qui transmet cette ligne nomme quelque chose que le module n’a pas. Mettez à jour l’application ou le module, ou modifiez la règle.",
+      "countedSince": "Un comptage a eu lieu après elle, donc Adminium ne la calcule pas de lui-même.",
+      "explain": "Regardez chaque ligne laissée à vos soins. Si un comptage fait depuis, ou une saisie de votre part, la contient déjà, fermez-la : rien de plus ne sera écrit pour elle. Sinon, faites-la calculer.",
+      "work": "Calculer",
+      "close": "Fermer",
+      "workAll": "Calculer toutes celles affichées",
+      "closeAll": "Fermer toutes celles affichées",
+      "closed": "Fermées : {closed}. Encore en attente : {left}."
     }
   },
   "capability": {

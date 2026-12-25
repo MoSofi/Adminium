@@ -266,12 +266,12 @@ describe('AddOnsPage', () => {
 
   it('says what waits for an add-on\'s answer, why and when it is asked for again, and asks at once when told to', async () => {
     let waits = true;
-    const row = { table: 'Bills', row: '41', phase: 'post', since: '2026-12-24T09:00:00.000Z', tries: 2, next: '2026-12-24T09:07:00.000Z', left: false, reason: 'planner-failed' };
+    const row = { table: 'Bills', row: '41', phase: 'post', since: '2026-12-24T09:00:00.000Z', tries: 2, next: '2026-12-24T09:07:00.000Z', left: false, closes: false, receipt: '7', reason: 'planner-failed' };
     const { calls } = await renderPage({
       installed: [makeAddOn({ key: 'inventory', name: 'Inventory', connectionId: 'conn_1' }), makeAddOn({ key: 'offers', name: 'Offers', connectionId: 'conn_1' })],
       respond: (method, url) => {
         if (method === 'GET' && url === '/api/v1/ledgers/waiting?connectionId=conn_1') {
-          return { status: 200, body: { ledgers: waits ? [{ addOn: 'inventory', ledger: 'stock', waiting: 2, rows: [row, { ...row, row: undefined, next: null, left: true, reason: 'too-old' }] }] : [] } };
+          return { status: 200, body: { ledgers: waits ? [{ addOn: 'inventory', ledger: 'stock', waiting: 2, rows: [row, { ...row, row: undefined, next: null, left: true, closes: true, receipt: '8', reason: 'too-old' }] }] : [] } };
         }
         if (method === 'POST' && url === '/api/v1/ledgers/inventory/stock/catch-up') {
           waits = false;
@@ -291,6 +291,40 @@ describe('AddOnsPage', () => {
     expect(await screen.findByText('Worked out: 2. Still waiting: 0.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId('add-on-inventory-kept')).toBeNull());
     expect(calls.filter((call) => call.url.endsWith('/catch-up'))).toHaveLength(1);
+  });
+
+  it('a row left to somebody is worked out or closed by its name, and one Adminium still asks for offers neither', async () => {
+    const row = { table: 'Sales', phase: 'post', since: '2026-12-24T09:00:00.000Z', tries: 6, next: null, left: true, closes: true };
+    let rows = [
+      { ...row, receipt: '1', row: '41', reason: 'counted-since' },
+      { ...row, receipt: '2', row: '42', reason: 'counted-since' },
+      { ...row, receipt: '3', row: '43', reason: 'switched-off-for-app', left: false, next: '2026-12-24T09:07:00.000Z' },
+      { ...row, receipt: '4', row: '44', reason: 'planner-failed', left: false, closes: false, next: '2026-12-24T09:07:00.000Z' },
+    ];
+    const sent: unknown[] = [];
+    await renderPage({
+      installed: [makeAddOn({ key: 'inventory', name: 'Inventory', connectionId: 'conn_1' })],
+      respond: (method, url, body) => {
+        if (method === 'GET' && url === '/api/v1/ledgers/waiting?connectionId=conn_1') return { status: 200, body: { ledgers: rows.length === 0 ? [] : [{ addOn: 'inventory', ledger: 'stock', waiting: rows.length, rows }] } };
+        const how = /^\/api\/v1\/ledgers\/inventory\/stock\/(catch-up|close)$/.exec(url)?.[1];
+        if (method !== 'POST' || how === undefined) return undefined;
+        const { receipts } = body as { receipts: string[] };
+        sent.push([how, receipts]);
+        rows = rows.filter((one) => !receipts.includes(one.receipt));
+        return { status: 200, body: how === 'close' ? { closed: receipts.length, left: rows.length } : { planned: receipts.length, refused: [], left: rows.length } };
+      },
+    });
+    const line = await screen.findByTestId('add-on-inventory-kept');
+    expect(line.textContent).toContain('A count was made after it, so Adminium does not work it out by itself.');
+    expect(line.textContent).toContain('Switch it on there and the row is worked out.');
+    expect(screen.queryByRole('button', { name: 'Work it out: Sales · 43' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Close it: Sales · 44' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close it: Sales · 41' }));
+    expect(await screen.findByText('Closed: 1. Still waiting: 3.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Close it: Sales · 41' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Work it out: Sales · 42' }));
+    expect(await screen.findByText('Worked out: 1. Still waiting: 2.')).toBeTruthy();
+    expect(sent).toEqual([['close', ['1']], ['catch-up', ['2']]]);
   });
 
   it('shows who is connected for an add-on each person connects to, and opens its page: no Connected badge, no Disconnect', async () => {

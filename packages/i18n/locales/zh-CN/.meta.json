@@ -267,6 +267,26 @@
     "status": "mt",
     "srcHash": "f26ed4278868"
   },
+  "addOns.ruleStops.invalid": {
+    "status": "mt",
+    "srcHash": "aad43a8220e1"
+  },
+  "addOns.ruleStops.notConnected": {
+    "status": "mt",
+    "srcHash": "4e2e80a9e90b"
+  },
+  "addOns.ruleStops.ruleOff": {
+    "status": "mt",
+    "srcHash": "1f71a95adf0e"
+  },
+  "addOns.ruleStops.switchedOff": {
+    "status": "mt",
+    "srcHash": "538c8c66607b"
+  },
+  "addOns.ruleStops.title": {
+    "status": "mt",
+    "srcHash": "dd2d0185c2be"
+  },
   "addOns.tooOld.body": {
     "status": "mt",
     "srcHash": "aef4a74b5624"
@@ -28127,9 +28147,17 @@
     "status": "mt",
     "srcHash": "7d15bd1cd744"
   },
+  "errors.POSTING_REASON.rows-waiting": {
+    "status": "mt",
+    "srcHash": "a91ee11d4d68"
+  },
   "errors.POSTING_REASON.too-large": {
     "status": "mt",
     "srcHash": "baa0b56487e2"
+  },
+  "errors.POSTING_REASON.too-much": {
+    "status": "mt",
+    "srcHash": "36d2d39d3082"
   },
   "errors.POSTING_REASON.used-up": {
     "status": "mt",
@@ -34091,13 +34119,33 @@
     "status": "mt",
     "srcHash": "73cd8e3b7411"
   },
+  "studio.addOns.kept.close": {
+    "status": "mt",
+    "srcHash": "beeba84e2125"
+  },
+  "studio.addOns.kept.closeAll": {
+    "status": "mt",
+    "srcHash": "7aae6abcb230"
+  },
+  "studio.addOns.kept.closed": {
+    "status": "mt",
+    "srcHash": "435abc5135ad"
+  },
   "studio.addOns.kept.count": {
     "status": "mt",
     "srcHash": "73e553d4570d"
   },
+  "studio.addOns.kept.countedSince": {
+    "status": "mt",
+    "srcHash": "beacbe4bb410"
+  },
   "studio.addOns.kept.done": {
     "status": "mt",
     "srcHash": "765af51112de"
+  },
+  "studio.addOns.kept.explain": {
+    "status": "mt",
+    "srcHash": "a1f1f2cfba14"
   },
   "studio.addOns.kept.failed": {
     "status": "mt",
@@ -34119,6 +34167,10 @@
     "status": "mt",
     "srcHash": "3f60965a8db3"
   },
+  "studio.addOns.kept.notConnected": {
+    "status": "mt",
+    "srcHash": "0ed256fa0d1d"
+  },
   "studio.addOns.kept.notYet": {
     "status": "mt",
     "srcHash": "13ddfca458ba"
@@ -34131,9 +34183,29 @@
     "status": "mt",
     "srcHash": "d8a72ff796ff"
   },
+  "studio.addOns.kept.ruleInvalid": {
+    "status": "mt",
+    "srcHash": "d4540d4dd9d4"
+  },
+  "studio.addOns.kept.ruleOff": {
+    "status": "mt",
+    "srcHash": "bc77a285614a"
+  },
+  "studio.addOns.kept.switchedOff": {
+    "status": "mt",
+    "srcHash": "e42310d74824"
+  },
   "studio.addOns.kept.which": {
     "status": "mt",
     "srcHash": "d9d0465e25b6"
+  },
+  "studio.addOns.kept.work": {
+    "status": "mt",
+    "srcHash": "3eb3156be28a"
+  },
+  "studio.addOns.kept.workAll": {
+    "status": "mt",
+    "srcHash": "b1bf08f46a09"
   },
   "studio.addOns.plan.blocked": {
     "status": "src",

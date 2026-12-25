@@ -304,7 +304,18 @@ export default {
       "left": "Overladt til dig, fordi Adminium er holdt op med at spørge: {left}.",
       "which": "Hvilke rækker",
       "ask": "Spørg igen nu",
-      "failed": "Det lykkedes ikke at spørge igen. Prøv igen om et øjeblik."
+      "failed": "Det lykkedes ikke at spørge igen. Prøv igen om et øjeblik.",
+      "switchedOff": "Tilføjelsen er slået fra for den app, rækken hører til. Slå den til dér, så bliver rækken bogført.",
+      "notConnected": "Tilføjelsen er ikke længere forbundet med den app, rækken hører til. Forbind den igen, så bliver rækken bogført.",
+      "ruleOff": "Reglen, der sender rækken videre, er slået fra. Slå den til, så bliver rækken bogført.",
+      "ruleInvalid": "Reglen, der sender rækken videre, nævner noget, tilføjelsen ikke har. Opdater appen eller tilføjelsen, eller ret reglen.",
+      "countedSince": "Der er talt op efter den, så Adminium bogfører den ikke af sig selv.",
+      "explain": "Se på hver række, der er overladt til dig. Er den allerede med i en optælling siden da, eller i noget du selv har tastet, så luk den: der skrives ikke mere for den. Hvis ikke, så få den bogført.",
+      "work": "Bogfør",
+      "close": "Luk",
+      "workAll": "Bogfør alle viste",
+      "closeAll": "Luk alle viste",
+      "closed": "Lukket: {closed}. Venter stadig: {left}."
     }
   },
   "capability": {

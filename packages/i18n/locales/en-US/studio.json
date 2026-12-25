@@ -294,7 +294,18 @@
       "left": "Left to you, because Adminium stopped asking: {left}.",
       "which": "Which rows",
       "ask": "Ask again now",
-      "failed": "Asking again did not work. Try once more in a moment."
+      "failed": "Asking again did not work. Try once more in a moment.",
+      "switchedOff": "The add-on is switched off for the app this row belongs to. Switch it on there and the row is worked out.",
+      "notConnected": "The add-on is not connected any more to the app this row belongs to. Connect it again and the row is worked out.",
+      "ruleOff": "The rule that hands this row over is switched off. Switch it on and the row is worked out.",
+      "ruleInvalid": "The rule that hands this row over names something the add-on does not have. Update the app or the add-on, or change the rule.",
+      "countedSince": "A count was made after it, so Adminium does not work it out by itself.",
+      "explain": "Look at each row left to you. If a count since then, or something you typed in, already has it in it, close it: nothing more is written for it. If not, have it worked out.",
+      "work": "Work it out",
+      "close": "Close it",
+      "workAll": "Work out all shown",
+      "closeAll": "Close all shown",
+      "closed": "Closed: {closed}. Still waiting: {left}."
     }
   },
   "capability": {

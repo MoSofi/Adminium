@@ -304,7 +304,18 @@ export default {
       "left": "Von Hand zu klären, weil Adminium nicht mehr fragt: {left}.",
       "which": "Welche Zeilen",
       "ask": "Jetzt noch einmal fragen",
-      "failed": "Das erneute Fragen hat nicht geklappt. Bitte gleich noch einmal versuchen."
+      "failed": "Das erneute Fragen hat nicht geklappt. Bitte gleich noch einmal versuchen.",
+      "switchedOff": "Das Add-on ist für die App dieser Zeile ausgeschaltet. Schalten Sie es dort ein, dann wird die Zeile verbucht.",
+      "notConnected": "Das Add-on ist nicht mehr mit der App dieser Zeile verbunden. Verbinden Sie es wieder, dann wird die Zeile verbucht.",
+      "ruleOff": "Die Regel, die diese Zeile weitergibt, ist ausgeschaltet. Schalten Sie sie ein, dann wird die Zeile verbucht.",
+      "ruleInvalid": "Die Regel, die diese Zeile weitergibt, nennt etwas, das das Add-on nicht hat. Aktualisieren Sie die App oder das Add-on, oder ändern Sie die Regel.",
+      "countedSince": "Danach wurde gezählt, deshalb verbucht Adminium sie nicht von selbst.",
+      "explain": "Sehen Sie sich jede Zeile an, die Ihnen überlassen ist. Ist sie in einer Zählung seither oder in etwas, das Sie eingetragen haben, schon enthalten, schließen Sie sie: Für sie wird nichts mehr geschrieben. Wenn nicht, lassen Sie sie verbuchen.",
+      "work": "Verbuchen",
+      "close": "Schließen",
+      "workAll": "Alle gezeigten verbuchen",
+      "closeAll": "Alle gezeigten schließen",
+      "closed": "Geschlossen: {closed}. Es warten noch: {left}."
     }
   },
   "capability": {

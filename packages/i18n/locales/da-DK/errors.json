@@ -54,6 +54,8 @@
     "add-on-unavailable": "Tilføjelsen, som dette afhænger af, kan ikke spørges lige nu, så dette kan ikke gemmes.",
     "planner-failed": "Tilføjelsen, som dette afhænger af, svarede ikke, som den skulle, så intet blev gemt.",
     "too-large": "Dette er mere, end der kan gemmes på én gang.",
+    "too-much": "Det er mere, end der kan tages imod på én gang. Gør det mindre, eller send det i to dele.",
+    "rows-waiting": "Rækker gemt før denne er stadig ved at blive bogført: {waiting}. De skal være færdige først, så dette blev ikke gemt. Prøv igen om lidt. Venter de stadig, viser Tilføjelser i Studio, hvilke det er, og hvad du kan gøre.",
     "hooked": "Projektkode ændrer en tabel, som tilføjelsen fører, så intet kan registreres der under en lagring.",
     "guarded": "En tabel, som tilføjelsen fører, har sin egen lås, så intet kan registreres der under en lagring.",
     "card-pays-card": "Dette kan ikke betales på denne måde."
