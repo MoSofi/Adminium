@@ -391,6 +391,7 @@ import { createPayableSources, resolvePayable } from './payments/payables.js';
 import { consentTableSource, createConsentService } from './consent/index.js';
 import { createIssueWatch, registerIssueHandler } from './issues/watch.js';
 import { giveBackHeld } from './ledgers/give-back.js';
+import { forgetNotesOnTables } from './ledgers/shared-notes.js';
 import { createOldReceiptLooks, dropReceiptsOf } from './ledgers/old-receipts.js';
 import { createAnswerChecks, createAnswerWatch, registerAnswerHandlers } from './answers/watch.js';
 import { createLinkFillWatch, registerLinkFillHandler } from './link-fill/watch.js';
@@ -4773,7 +4774,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       const appDeps: AppRoutesDeps = {
         meta,
         packageReviews: app.packageReviews,
-        retireShippingTables: (connectionId, tableNames) => retireDroppedTables({ meta, storage }, connectionId, tableNames, Date.now()),
+        retireShippingTables: async (connectionId, tableNames) => {
+          await forgetNotesOnTables({ meta, manager, viewFor: (id) => factsViewFor(meta, id), warn: (fields, message) => app.log.warn(fields, message) }, connectionId, tableNames);
+          await retireDroppedTables({ meta, storage }, connectionId, tableNames, Date.now());
+        },
         giveBackHeld: (connectionId, tableRefs) =>
           giveBackHeld(
             {

@@ -5686,9 +5686,11 @@ The add-on says, on the [action](#ledgers), which of its rows hold them:
   her columns, or holds her address, is Lea's. Ben's name, door and photos stay, and Lea's download
   holds none of them. Where the order is gone and the name on the row is not hers, an erasure empties
   the row, and a download holds only what is surely hers.
-- A row that holds people belongs to the source that made it. An add-on may put a second customer's
-  order into a row it already has: the row is then let go of with the last of its orders. But that
-  customer is found on it by their address alone, so a row for each is better.
+- An add-on may put a second customer's order into a row it already has. The row is found for both,
+  and let go of with the last of its orders. While the other order is there, an erasure takes only the
+  person's own name, address and number off the row, and the door stays for the other delivery. What
+  else the add-on wrote on it about them, in words of its own, stays until the last order goes, so a
+  row for each is better.
 - A search and a download hold those rows; an erasure empties the columns and leaves the rest of the
   row, or deletes the row where the table says `"delete"`. It does so while the add-on is switched
   off for the app too, and when the law keeps the app's own row.

@@ -96,7 +96,7 @@ export interface RemovalDeps {
   names?: (() => Promise<Map<string, string>>) | undefined;
   /** Endpoints about to go: every live key that grants one loses the grant (`endpoint-service.ts` `dropEndpointGrants`). */
   dropEndpointGrants?: ((connectionId: string, endpointIds: readonly string[]) => Promise<unknown>) | undefined;
-  /** Tables about to be deleted: their shipping labels let go of them, as a reinstall restarts their ids. */
+  /** Tables about to be deleted: their shipping labels, and the notes of who else is on a row, let go of them, as a reinstall restarts their ids. */
   retireShippingTables?: ((connectionId: string, tableNames: readonly string[]) => Promise<unknown>) | undefined;
   /** Tables about to be dropped, by their stored names: what their rows still hold of an add-on is given back, while they are there (`ledgers/give-back.ts`). */
   giveBackHeld?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;

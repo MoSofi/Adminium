@@ -2,7 +2,8 @@
 /**
  * sharedRowsRepo — adminium_shared_rows (0288): which rows of an app, beside
  * the one that made it, are on a row of an add-on. Written after a posting
- * changed a row another source had made; read by the nightly deletion.
+ * changed a row another source had made; read by the nightly deletion and by
+ * a search or an erasure of a person, and gone with the row.
  */
 import { createHash } from 'node:crypto';
 
@@ -55,6 +56,24 @@ export function sharedRowsRepo(meta: MetaDb) {
         }
       }
       return out;
+    },
+
+    /** The rows any of these sources is on beside the one that made them, as a test of a row: which they are is kept as a hash alone. Null: on none. */
+    async where(sources: readonly { table: string; key: string }[]): Promise<((row: SharedRowRef) => boolean) | null> {
+      const ids = new Set<string>();
+      for (const table of new Set(sources.map((one) => one.table))) {
+        const keys = [...new Set(sources.flatMap((one) => (one.table === table ? [one.key] : [])))];
+        for (let from = 0; from < keys.length; from += AT_ONCE) {
+          const rows = await db.selectFrom('adminium_shared_rows').select('rowId').where('sourceTable', '=', table).where('sourceKey', 'in', keys.slice(from, from + AT_ONCE)).execute();
+          for (const row of rows) ids.add(row.rowId);
+        }
+      }
+      return ids.size === 0 ? null : (row) => ids.has(rowId(row));
+    },
+
+    /** Whether anything is written down at all. */
+    async any(): Promise<boolean> {
+      return (await db.selectFrom('adminium_shared_rows').select('id').limit(1).executeTakeFirst()) !== undefined;
     },
 
     /** Rows that were let go of: nobody asks for them again. */

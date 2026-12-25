@@ -27,14 +27,24 @@
  * say any more whose the rest is: an erasure empties it, a download does not
  * hand it over (`unsure`).
  *
+ * AND ANOTHER ORDER MAY BE ON IT: a stop for two orders of one door carries the
+ * receipt of the first alone, and who came later is kept beside it
+ * (`adminium_shared_rows`). So a row is found by the later order too, and as
+ * long as another order on it is there, only what is surely the person's is
+ * theirs: their name, address and number, where the other order does not say
+ * the same. The door is needed for the other one, and goes with the last.
+ *
  * Reads only.
  */
 import { HOLDS_PEOPLE_DELETE, isPostedCopy, postedCopyTables, type HoldsPeople, type PeopleEntry, type PostedCopy } from '@adminium/manifest';
 import { sql, type Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
+import type { SharedRowsRepo } from '@adminium/meta';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { pkLabel } from '../crud/records.js';
+import { keysOf } from './shared-notes.js';
 import type { ErasedRole } from '../privacy/erase-values.js';
 import { foreignKeyOf } from '../public-api/tree-checks.js';
 
@@ -188,6 +198,12 @@ export interface PostedRowsInput {
   address: string;
   pks: readonly unknown[];
   known: ReadonlySet<string>;
+  /** Of that, the name, the address and the number alone. */
+  own: ReadonlySet<string>;
+  /** Who else is on an add-on's row, by the note kept of it. */
+  shared: { of: SharedRowsRepo['of']; where: SharedRowsRepo['where']; connectionId: string };
+  /** What a row of one of the app's tables says of its person: the name, the address and the number on it. */
+  detailsOf: (tableId: string, row: Row) => readonly unknown[];
   limit?: number | undefined;
 }
 
@@ -261,18 +277,26 @@ export async function postedRows(input: PostedRowsInput): Promise<PostedRows[]> 
 
   // The person's rows of the posted table: found already, or by its link to one of theirs.
   const sources = new Map<string, Part | null>();
+  const details = new Set<string>(input.own);
+  const theirs = (row: Row, part: Part | null): void => {
+    sources.set(String(row[key]), part);
+    for (const value of input.detailsOf(source.id, row)) if (isSet(value) && (part === null || part.values.has(said(value)))) details.add(said(value));
+  };
   const up = posted.up === null ? null : input.tableOf(posted.up.to);
   const link = posted.up === null ? null : foreignKeyOf(view, source.id, posted.up.column);
   if (posted.up !== null && (up === null || link === null || link.table.id !== up.id)) return [];
-  if (posted.up === null) for (const one of input.theirRowsOf(posted.source)) sources.set(String(one.row[key]), partOf(one));
+  if (posted.up === null) for (const one of input.theirRowsOf(posted.source)) theirs(one.row, partOf(one));
   else {
     const above = new Map(input.theirRowsOf(up!.id).filter((one) => isSet(one.row[link!.key])).map((one) => [String(one.row[link!.key]), one]));
-    for (const row of await rowsIn(db, source, posted.up.column, [...above.values()].map((one) => one.row[link!.key]), undefined)) sources.set(String(row[key]), partOf(above.get(String(row[posted.up.column]))!, true));
+    for (const row of await rowsIn(db, source, posted.up.column, [...above.values()].map((one) => one.row[link!.key]), undefined)) theirs(row, partOf(above.get(String(row[posted.up.column]))!, true));
   }
 
   // Every receipt of the posting that names one of them, whatever its phase and round: a row posted again keeps its first.
   const { row, mine } = receiptsOf(posted);
   const sourceOf = new Map((await rowsIn(db, receipts, row, [...sources.keys()], undefined, mine)).map((one) => [String(one[receiptKey]), { id: one[receiptKey], source: String(one[row]) }]));
+
+  const isOn = await input.shared.where([...sources.keys()].map((id) => ({ table: source.id, key: id })));
+  const made = madeOf(db, receipts, posted, source);
 
   const found: Found = new Map();
   for (const held of posted.tables) {
@@ -292,27 +316,79 @@ export async function postedRows(input: PostedRowsInput): Promise<PostedRows[]> 
       ...mails.map((column) => sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}`),
       ...(input.pks.length === 0 || posted.personRef === '' ? [] : held.names.map((pair) => sql<boolean>`(${sql.ref(pair.table)} = ${posted.personRef} and ${sql.ref(pair.row)} in (${sql.join([...pks].map((pk) => sql`${pk}`))}))`)),
     ];
-    if (standsIn.length === 0 || (limit !== undefined && rows.size >= limit)) continue;
+    for (const one of isOn === null ? [] : await rowsNoted(db, resolved, (id) => isOn({ connectionId: input.shared.connectionId, table: resolved.id, key: id }), limit)) if (!rows.has(idOf(one))) rows.set(idOf(one), { row: one, part: null, unsure: true });
+    const sharedHere = () => judgeShared({ db, posted, source, resolved, rows, sources, details, made, input });
+    if (standsIn.length === 0 || (limit !== undefined && rows.size >= limit)) {
+      await sharedHere();
+      continue;
+    }
     let query = db.selectFrom(resolved.id as never).selectAll().where(sql<boolean>`(${sql.join(standsIn, sql` or `)}) and ${sql.ref('receipt_id')} in (select ${sql.ref(receiptKey)} from ${sql.table(receipts.id)} where ${mine})`);
     if (limit !== undefined) query = query.limit(limit);
     // Judged once more here: a database may take an accent for none.
     const more = ((await query.execute()) as Row[]).filter((one) => !rows.has(idOf(one)) && (mails.some((column) => isSet(one[column]) && said(one[column]) === address) || held.names.some((pair) => names(one, pair) && pks.has(String(one[pair.row])))));
-    if (more.length === 0) continue;
-    const madeOf = new Map((await rowsIn(db, receipts, receiptKey, more.map((one) => one['receipt_id']), undefined)).map((one) => [String(one[receiptKey]), String(one[row])]));
-    const there = new Map((await rowsIn(db, source, key, [...new Set(madeOf.values())], undefined)).map((one) => [String(one[key]), one]));
+    if (more.length === 0) {
+      await sharedHere();
+      continue;
+    }
+    const orderOf = new Map((await rowsIn(db, receipts, receiptKey, more.map((one) => one['receipt_id']), undefined)).map((one) => [String(one[receiptKey]), String(one[row])]));
+    const there = new Map((await rowsIn(db, source, key, [...new Set(orderOf.values())], undefined)).map((one) => [String(one[key]), one]));
     const parents = up === null ? null : new Map((await rowsIn(db, up, link!.key, [...there.values()].map((one) => one[posted.up!.column]).filter(isSet), undefined)).map((one) => [String(one[link!.key]), one]));
     for (const one of more) {
-      const made = there.get(madeOf.get(String(one['receipt_id'])) ?? '');
-      const above = made === undefined || parents === null ? made : parents.get(String(made[posted.up!.column]));
+      const of = there.get(orderOf.get(String(one['receipt_id'])) ?? '');
+      const above = of === undefined || parents === null ? of : parents.get(String(of[posted.up!.column]));
       const others = held.names.some((pair) => names(one, pair) && !pks.has(String(one[pair.row]))) || (above !== undefined && input.othersOn(up === null ? source.id : up.id, above));
-      const strange = made === undefined && listed.some((column) => postedRole(resolved, column) === 'name' && isSet(one[column]) && !input.known.has(said(one[column])));
+      const strange = of === undefined && listed.some((column) => postedRole(resolved, column) === 'name' && isSet(one[column]) && !input.known.has(said(one[column])));
       rows.set(idOf(one), { row: one, part: others ? { columns: null, values: new Set(), address } : null, ...(strange ? { unsure: true as const } : {}) });
     }
+    await sharedHere();
   }
   // One made of a row of somebody else that is still there stays that row's, whatever it links to.
-  const made = madeOf(db, receipts, posted, source);
   await followLinks(db, view, found, limit, { made, takes: (own) => !own.there });
   return [...found.values()].map((one) => ({ table: one.table, held: one.held, rows: [...one.rows.values()] }));
+}
+
+/** The rows of a table a note names, found by reading its keys: the note itself keeps only their hash. */
+async function rowsNoted(db: Kysely<SourceDatabase>, table: ResolvedTable, noted: (key: string) => boolean, limit: number | undefined): Promise<Row[]> {
+  const keys: unknown[] = [];
+  for await (const page of keysOf(db, table)) keys.push(...page.filter((one) => noted(String(one))));
+  return await rowsIn(db, table, table.primaryKey[0]!, keys, limit);
+}
+
+/** Of the rows found, those another order is on as well, by the notes: while that one is there, only what is surely the person's is theirs. */
+async function judgeShared(at: { db: Kysely<SourceDatabase>; posted: PostedPeople; source: ResolvedTable; resolved: ResolvedTable; rows: Map<string, PostedRow>; sources: ReadonlyMap<string, Part | null>; details: ReadonlySet<string>; made: MadeOfRows; input: PostedRowsInput }): Promise<void> {
+  const { db, posted, source, resolved, rows, input } = at;
+  const notes = await input.shared.of(input.shared.connectionId, resolved.id, [...rows.values()].map((one) => pkLabel(resolved, one.row)));
+  if (notes.size === 0) return;
+  const noted = [...rows.values()].filter((one) => notes.has(pkLabel(resolved, one.row)));
+  const made = await at.made(noted.map((one) => one.row));
+  const mine = `${posted.sourceRef} `;
+  /** The orders on a row that are not the person's: by their table and key; one of another app's table is only known to be there. */
+  const strangers = (one: PostedRow): { table: string; key: string }[] => {
+    const by = made.get(one.row);
+    const maker = by === undefined ? [] : by.id.startsWith(mine) ? [{ table: source.id, key: by.id.slice(mine.length) }] : [{ table: '', key: by.id }];
+    return [...maker, ...notes.get(pkLabel(resolved, one.row))!].filter((other) => other.table !== source.id || !at.sources.has(other.key));
+  };
+  const there = new Map<string, Row | null>();
+  const asked = noted.flatMap(strangers);
+  for (const id of new Set(asked.map((one) => one.table))) {
+    const keys = [...new Set(asked.flatMap((one) => (one.table === id ? [one.key] : [])))];
+    const table = id === '' ? null : input.tableOf(id);
+    // One that cannot be read counts as there, with nothing known of it.
+    if (table === null || table.primaryKey.length !== 1) for (const key of keys) there.set(`${id} ${key}`, null);
+    else for (const row of await rowsIn(db, table, table.primaryKey[0]!, keys, undefined)) there.set(`${id} ${String(row[table.primaryKey[0]!])}`, row);
+  }
+  for (const one of noted) {
+    const others = strangers(one);
+    // Its own receipt is gone: nobody can say who made it.
+    const unknown = made.get(one.row) === undefined;
+    const living = others.map((other) => `${other.table} ${other.key}`).filter((id) => there.has(id));
+    if (living.length > 0) {
+      const theirs = new Set(living.flatMap((id) => Object.values(there.get(id) ?? {})).filter(isSet).map(said));
+      one.part = { columns: null, values: new Set([...at.details].filter((value) => !theirs.has(value))), address: input.address };
+      delete one.unsure;
+    } else if (others.length === 0 && !unknown) delete one.unsure;
+    else if (one.part === null) one.unsure = true;
+  }
 }
 
 type Found = Map<string, { table: ResolvedTable; held: PostedTable; rows: Map<string, PostedRow> }>;

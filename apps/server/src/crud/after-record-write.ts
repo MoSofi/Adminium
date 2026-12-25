@@ -57,6 +57,7 @@ import {
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from './identifiers.js';
 import { keptImages, type Row } from './mask.js';
+import { forgetNotesOf } from '../ledgers/shared-notes.js';
 import { actorOfRequest, keepRemoved, reasonEntry, type RemovalActor } from './removals.js';
 import { occurredAtOf } from './occurred-at.js';
 import { pkLabel } from './records.js';
@@ -306,6 +307,8 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
   if (event.action !== 'update' && app.hasDecorator('statusLinks')) {
     await app.statusLinks.endForKey(event.connectionId, event.table.id, rowKeyOf(event.table, event.entity.pk as Row));
   }
+  // …and so are the notes of who else was on it. Never throws.
+  if (event.action === 'delete' && app.hasDecorator('rbac')) await forgetNotesOf(app.rbac.meta, event.connectionId, [{ table: event.table, row: event.entity.pk as Row }], (fields, message) => app.log.warn(fields, message));
   // An app's emails are queued whether or not any rule exists; the producers never throw.
   if (app.hasDecorator('outbox')) await app.outbox.onRecordEvent(event);
   // A person's sign-in address changed by the desk: their sessions and links end. Never throws.

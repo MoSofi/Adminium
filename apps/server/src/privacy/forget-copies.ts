@@ -147,7 +147,7 @@ export async function handedOverRows(input: { meta: MetaDb; connectionId: string
   const out: HandedOverRow[] = [];
   for (const entry of entries) {
     const added = new Set(entry.posted!.flatMap((posted) => posted.tables.map((held) => held.table)));
-    const found = await theirCopyRows({ db, view, copies: entry.copies, posted: entry.posted, address: '', pks: [input.row[person.primaryKey[0]!]], ownRows: [input.row], ownTable: person, tableOf: (id) => tableOf(view, id) });
+    const found = await theirCopyRows({ db, view, shared: { meta, connectionId }, copies: entry.copies, posted: entry.posted, address: '', pks: [input.row[person.primaryKey[0]!]], ownRows: [input.row], ownTable: person, tableOf: (id) => tableOf(view, id) });
     for (const { table, rows, whole } of found) {
       if (!added.has(table.id) || kept.has(table.id)) continue;
       for (const theirs of rows) {

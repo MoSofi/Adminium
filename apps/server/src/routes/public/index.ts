@@ -136,6 +136,7 @@ import { publicWindows, withPublicWindows } from '../../public-api/moment-window
 import { timedRefusal } from '../../public-api/timed-refusals.js';
 import { announceEffects, effectsOf } from '../../states/effects.js';
 import { tellPostings } from '../../ledgers/announce.js';
+import { forgetNotesOf } from '../../ledgers/shared-notes.js';
 import { publicLedgerRefusal, publicPostings, cardMiss } from './ledger-refusals.js';
 import { askedFor, prepareValues } from '../../public-api/values.js';
 import { publishPublicWrite } from '../../public-api/publish.js';
@@ -9262,6 +9263,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (noted.length > 0) await coming(noted);
         let blanked: ForgottenRow[] = [];
         let left: ForgottenRow[] = [];
+        let gone: { table: ResolvedTable; row: Row }[] = [];
         try {
           await writes.update({
             target: { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone },
@@ -9273,6 +9275,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
                   inside: async (db: Kysely<SourceDatabase>) => {
                     // Read before their own copies are emptied, which say whose each row is.
                     const handed = await handedOver(db);
+                    gone = handed.flatMap((one) => (one.whole ? [{ table: one.table, row: one.before }] : []));
                     blanked = [...(await blankOwnCopies(db, found.dialect, ownCopies, personKey, erasedName)), ...(await clearHandedOver(db, handed))];
                     if (chosen !== null) left = await chosen.inside(db);
                     if (heldAddress !== null && heldNames !== null) {
@@ -9308,6 +9311,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
          */
         await sessions.endBySubject(person.subject, 'forgotten', now);
         await letGo(left);
+        await forgetNotesOf(meta, ok.key.connectionId, gone, (fields, message) => request.log.warn(fields, message));
         // The files alone: the calendars and the log hear of these rows below.
         const filed = rowsWithFiles([own, ...blanked]);
         await letGoOf({ ...letGone, calendars: undefined }, ok.key.connectionId, filed, await filesOf(meta, ok.key.connectionId, filed));

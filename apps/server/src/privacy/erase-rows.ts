@@ -349,7 +349,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
       const owner = tableOf(view, entry.table);
       const pks = owner === null ? [] : (keysOf.get(owner.id) ?? []);
       const ownRows = owner === null ? [] : (rowsOf.get(owner.id) ?? []);
-      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, posted: entry.posted, address, pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), phone: phone?.e164, removed: (link) => chainLinks.push({ connectionId, ...link }) });
+      const copyTables = await theirCopyRows({ db, view, shared: { meta: deps.meta, connectionId }, copies: entry.copies, posted: entry.posted, address, pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), phone: phone?.e164, removed: (link) => chainLinks.push({ connectionId, ...link }) });
       for (const { table, copies: found, rows, whole } of copyTables) {
         // A table the law keeps stays whole, their copies on it included, but for a copy the record does not need.
         const onKept = kept.has(table.id);

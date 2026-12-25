@@ -256,3 +256,56 @@ describe.each(LEGS)('while somebody is on hold, and a row two orders are on — 
     expect([await lines(), await names()]).toEqual([[null, null], ['Ada', 'Ada']]);
   });
 });
+
+describe.each(LEGS)('a stop two orders are on, and whoever is erased — %s', (dialect, available) => {
+  let s: LedgerApp;
+  const order = (customerId: number, name: string, line1: string) => s.made(s.make('boss', 'shop_orders', { customer_id: customerId, ship_name: name, email: `${name.toLowerCase()}@example.com`, line1, placed_on: '2999-01-01' }));
+  const erase = async (address: string) => {
+    const res = await s.send('boss', 'POST', '/api/v1/privacy/erase', { address, confirm: address });
+    expect(res.statusCode, res.body).toBe(200);
+  };
+  /** Two orders for one door: the first makes the stop, the second is put into it, with the name on it as a note. */
+  const shared = async (line1: string, first: [number, string], second: [number, string]) => {
+    const maker = await order(...first, line1);
+    await order(...second, line1);
+    const rows = await s.rows(`SELECT id FROM van_kit_stops WHERE source_row = '${String(maker)}'`);
+    expect(rows).toHaveLength(1);
+    return Number(rows[0]!['id']);
+  };
+  const stop = async (id: number) => (await s.rows(`SELECT name, email, note, line1 FROM van_kit_stops WHERE id = ${String(id)}`))[0];
+  const on = async (ids: readonly number[]) => [...(await sharedRowsRepo(s.h.meta).of(s.h.connectionId, s.t('van_kit_stops'), ids.map(String))).values()].flat().length;
+
+  beforeAll(async () => {
+    if (!available) return;
+    const { kit, files } = sharing();
+    s = await ledgerApp(dialect, shop(), { kit, files, attach: true });
+    await s.rows(`INSERT INTO shop_customers (id, name, email) VALUES (1, 'Lea', 'lea@example.com'), (2, 'Ben', 'ben@example.com'), (3, 'Ada', 'ada@example.com'), (4, 'Kim', 'kim@example.com')`);
+  }, 240_000);
+  afterAll(async () => {
+    await s?.close();
+  });
+
+  it.skipIf(!available)('hers goes, the other one keeps the delivery; the door goes with the last of them', async () => {
+    const made = await shared('Door 1', [1, 'Lea'], [3, 'Ada']);
+    const joined = await shared('Door 2', [2, 'Ben'], [1, 'Lea']);
+    await erase('lea@example.com');
+    expect(await stop(made)).toEqual({ name: 'Erased person', email: null, note: 'Ada', line1: 'Door 1' });
+    expect(await stop(joined)).toEqual({ name: 'Ben', email: 'ben@example.com', note: null, line1: 'Door 2' });
+    await erase('ada@example.com');
+    expect(await stop(made)).toMatchObject({ note: null });
+    expect(await stop(joined)).toEqual({ name: 'Ben', email: 'ben@example.com', note: null, line1: 'Door 2' });
+  });
+
+  it.skipIf(!available)('the notes of it go with it: when it is deleted, and when its table is dropped', async () => {
+    const [deleted, dropped] = [await shared('Door 3', [2, 'Ben'], [4, 'Kim']), await shared('Door 4', [2, 'Ben'], [4, 'Kim'])];
+    expect(await on([deleted, dropped])).toBe(2);
+    const res = await s.remove('boss', 'van_kit_stops', deleted);
+    expect(res.statusCode, res.body).toBeLessThan(300);
+    expect([await on([deleted]), await on([dropped])]).toEqual([0, 1]);
+    for (const [path, payload] of [['apps/shop', { confirmKey: 'shop' }], ['add-ons/van-kit', { dropTables: true, confirmKey: 'van-kit' }]] as const) {
+      const gone = await s.send('boss', 'DELETE', `/api/v1/${path}`, payload);
+      expect(gone.statusCode, gone.body).toBe(200);
+    }
+    expect(await on([dropped])).toBe(0);
+  });
+});

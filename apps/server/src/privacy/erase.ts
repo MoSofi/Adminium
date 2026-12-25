@@ -85,6 +85,7 @@ import type { ConsentService } from '../consent/index.js';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { RecordWriteEvent } from '../crud/after-record-write.js';
 import { pkLabel } from '../crud/records.js';
+import { forgetNotesOf } from '../ledgers/shared-notes.js';
 import { ValidationFailedError } from '../errors.js';
 import { filesStillNamed, type LettingGo } from '../files/named-still.js';
 import type { FileStore } from '../files/store.js';
@@ -851,6 +852,7 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
 
   // 6. Their rows.
   Object.assign(counts, await writePersonRows(rows));
+  for (const { connectionId, sources } of rows.databases) await forgetNotesOf(meta, connectionId, sources.flatMap((source) => (source.whole === true ? source.rows.map((row) => ({ table: source.table, row: row.pk })) : [])), () => undefined);
   // A support desk's tickets of theirs, read by what their rows were: their words, the name in staff's, their addresses and held mail.
   const deskTickets: { connectionId: string; table: string; key: string }[] = [];
   if (deps.desk !== undefined && staff === undefined) {

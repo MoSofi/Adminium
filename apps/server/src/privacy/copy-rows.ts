@@ -54,12 +54,13 @@
  * Never a key, never a link, never a column another table's link points at,
  * never a secret. Reads only.
  */
+import { sharedRowsRepo, type MetaDb } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { postedColumns, postedRows, theirsOf, type PostedPeople, type TheirSource } from '../ledgers/copies-by-receipt.js';
+import { postedColumns, postedRole, postedRows, theirsOf, type PostedPeople, type TheirSource } from '../ledgers/copies-by-receipt.js';
 import type { DeclaredCopy } from '../people/declared.js';
 import { foreignKeyOf } from '../public-api/tree-checks.js';
 import { rowKeyOf } from '../payments/payables.js';
@@ -110,6 +111,8 @@ export interface CopyRowsInput {
   limit?: number;
   /** Told each link of an add-on's table to a row of theirs: a row removed while it linked there is theirs in the removed-row history. */
   removed?: ((link: { copyTable: string; via: string; columns: string[]; parentTable: string; parentKeys: string[] }) => void) | undefined;
+  /** Where it is noted who else is on an add-on's row (`adminium_shared_rows`), and this database's connection. */
+  shared: { meta: MetaDb; connectionId: string };
   /** An erasure by phone: the number itself, for a person with no row of their own to read it from. */
   phone?: string | undefined;
 }
@@ -453,8 +456,14 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
     return input.copies.some((copy) => copy.table === tableId && copy.through === undefined && (copy.path !== undefined || (copy.via !== null && isSet(row[copy.via]) && !pkSet.has(String(row[copy.via]))) || (copy.holds === 'email' && isSet(row[copy.column]) && !isAddress(row[copy.column], address))));
   };
   const known = new Set(input.ownRows.flatMap((row) => Object.values(row)).filter((value): value is string => typeof value === 'string').map((value) => value.trim().toLowerCase()));
+  const { ownTable } = input;
+  const ownDetails = ownTable === null ? [] : [...[...ownTable.columns.keys()].filter((name) => ['name', 'email'].includes(postedRole(ownTable, name))), ...phoneColumnsOf(ownTable)];
+  const own = new Set(input.ownRows.flatMap((row) => ownDetails.map((name) => row[name])).filter(isSet).map((value) => String(value).trim().toLowerCase()));
+  const notes = sharedRowsRepo(input.shared.meta);
+  const shared = { of: notes.of.bind(notes), where: notes.where.bind(notes), connectionId: input.shared.connectionId };
+  const detailsOf = (tableId: string, row: Row): unknown[] => input.copies.flatMap((copy) => (copy.table === tableId && copy.through === undefined && ['name', 'email', 'phone'].includes(copy.holds) ? [row[copy.column]] : []));
   for (const posted of input.posted ?? []) {
-    const reached = await postedRows({ db, view, posted, theirRowsOf: followed, othersOn, tableOf: input.tableOf, address, pks, known, limit });
+    const reached = await postedRows({ db, view, posted, theirRowsOf: followed, othersOn, tableOf: input.tableOf, address, pks, known, own, shared, detailsOf, limit });
     for (const { table, held, rows: found } of reached) {
       const ref = `${posted.addOn}-${held.ref}-${posted.posting}`;
       const columns = postedColumns(table, held, linkColumnsOf(view, table.id));
