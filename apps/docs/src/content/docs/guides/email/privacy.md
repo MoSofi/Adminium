@@ -83,6 +83,10 @@ still hold the permission. It is deleted after `retention.exportsDays` (30 days 
 A copy of a person on another table is downloaded as the columns that hold
 them (and the row's key), not the rest of the row.
 
+Every row is counted. A file holds the first 2,000 rows of a source; when there are
+more, `not-in-this-file.json` says of which source, how many were found and how many
+are left out.
+
 Form answers are downloaded whole as JSON, and as CSV with each question a
 column of its own under its label in the language the answer was given in (a
 choice by its label). An invitation is downloaded without its token's code.

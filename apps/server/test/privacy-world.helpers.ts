@@ -85,6 +85,8 @@ export interface World {
   post(url: string, payload: Doc): Promise<{ status: number; raw: string; data: Doc; why: string | null }>;
   /** Every file of the download asked for, as one text. */
   download(url: string, body: Doc): Promise<string>;
+  /** The same, file by file. */
+  files(url: string, body: Doc): Promise<Record<string, string>>;
   close(): Promise<void>;
 }
 
@@ -113,6 +115,14 @@ export async function privacyWorld(dialect: Parameters<typeof addOnHarness>[0], 
     const body = res.json() as { data?: Doc; error?: { details?: { reason?: string } } };
     return { status: res.statusCode, raw: res.body, data: body.data ?? {}, why: body.error?.details?.reason ?? null };
   };
+  const files: World['files'] = async (url, body) => {
+    const asked = await post(url, body);
+    expect(asked.status, asked.raw).toBe(202);
+    while ((await served.composed.jobs.worker.runOnce()) > 0);
+    const file = await served.composed.app.inject({ method: 'GET', url: `/api/v1/privacy/exports/${String(asked.data['id'])}/download`, headers: { cookie } });
+    expect(file.statusCode, file.body.slice(0, 300)).toBe(200);
+    return Object.fromEntries(Object.entries(unzipSync(new Uint8Array(file.rawPayload))).map(([name, bytes]) => [name, strFromU8(bytes)]));
+  };
   return {
     h,
     served,
@@ -120,14 +130,8 @@ export async function privacyWorld(dialect: Parameters<typeof addOnHarness>[0], 
     deps: { meta: h.meta, manager: h.manager, consent, storage: createTestFileStore({ dataDir: h.dataDir, meta: h.meta }), secret: TEST_SECRET },
     cookie,
     post,
-    async download(url, body) {
-      const asked = await post(url, body);
-      expect(asked.status, asked.raw).toBe(202);
-      while ((await served.composed.jobs.worker.runOnce()) > 0);
-      const file = await served.composed.app.inject({ method: 'GET', url: `/api/v1/privacy/exports/${String(asked.data['id'])}/download`, headers: { cookie } });
-      expect(file.statusCode, file.body.slice(0, 300)).toBe(200);
-      return Object.values(unzipSync(new Uint8Array(file.rawPayload))).map((one) => strFromU8(one)).join('\n');
-    },
+    files,
+    download: async (url, body) => Object.values(await files(url, body)).join('\n'),
     async close() {
       delete process.env['ADMINIUM_ADD_ON_DEV_TRUST'];
       await served.close();

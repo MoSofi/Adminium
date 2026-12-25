@@ -83,7 +83,7 @@ import { gatherOthers, Others } from './others.js';
 import { reviewSources } from './reviews.js';
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import { findFoundPeopleRows, foundPeopleSources } from './found-people.js';
-import { findInMeta, ROWS_MAX, type FoundRow } from './meta-sources.js';
+import { addFound, findInMeta, ROWS_MAX, type FoundRow } from './meta-sources.js';
 import { customerActivitySources, findCustomerActivity } from './customer-activity.js';
 import { findPageVisits, pageVisitSources } from './page-visits.js';
 import type { ChatForget } from '../chat/transcripts.js';
@@ -108,8 +108,8 @@ export interface LawLinkedRows {
   keys: string[];
 }
 
-/** How many rows of one table an erasure reads when it looks for what hangs on them. */
-const ERASURE_ROWS_MAX = 1_000_000;
+/** How many rows of one table are read: every row of theirs is counted, though the download keeps {@link ROWS_MAX}. */
+const TABLE_ROWS_MAX = 1_000_000;
 
 export interface FindOptions {
   /** Only their rows in the apps' tables, past the download's cap: what an erasure needs to find their labels. */
@@ -159,7 +159,7 @@ export function searchAddress(raw: string): string {
   return normaliseAddress(raw);
 }
 
-async function rowsWhere(db: Kysely<SourceDatabase>, table: ResolvedTable, conditions: ReturnType<typeof sql<boolean>>[], limit: number | null = ROWS_MAX): Promise<Row[]> {
+async function rowsWhere(db: Kysely<SourceDatabase>, table: ResolvedTable, conditions: ReturnType<typeof sql<boolean>>[], limit: number | null = TABLE_ROWS_MAX): Promise<Row[]> {
   if (conditions.length === 0) return [];
   const query = db
     .selectFrom(table.id as never)
@@ -283,9 +283,9 @@ export async function removedAtRequestOf(meta: MetaDb): Promise<string> {
  * of staff who may mean somebody else has picked them first (`whom.ts`).
  */
 export async function findPerson(deps: PrivacyFindDeps, who: string | Person, apps?: AppScope, options: FindOptions = {}): Promise<PersonFound> {
-  const rowLimit = options.rowsOnly === true ? ERASURE_ROWS_MAX : ROWS_MAX;
   const { address, rows: named, except } = typeof who === 'string' ? await personAt(deps, searchAddress(who), apps) : who;
   const others = new Others();
+  const most = options.rowsOnly === true ? TABLE_ROWS_MAX : ROWS_MAX;
   // What is found by an address alone: the whole workspace's, and nobody's without one.
   const everyApp = apps === undefined || apps === null;
   const whole = everyApp && address !== '';
@@ -340,13 +340,11 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
     for (const entry of declared) {
       const table = tableOf(view, entry.table);
       if (table === null) continue;
-      const rows = await ownRowsOf(db, { connectionId, entry, table, address, named }, rowLimit);
+      const rows = await ownRowsOf(db, { connectionId, entry, table, address, named }, TABLE_ROWS_MAX);
       if (rows.length === 0) continue;
       const found = appSource('people', `people-${entry.appKey}-${entry.ref}`, connectionId, table, entry.appKey, entry.ref, kept.get(table.id)?.reason ?? null);
       for (const row of rows) {
-        found.count += 1;
-        found.keys.push(rowKeyOf(table, row));
-        found.rows.push(exported(table, row));
+        addFound(found, rowKeyOf(table, row), () => exported(table, row), most);
         peopleRows.push({ connectionId, table: table.id, key: rowKeyOf(table, row) });
       }
       note(table, rows);
@@ -361,7 +359,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
       const owner = tableOf(view, entry.table);
       const pks = owner === null ? [] : (keysOf.get(owner.id) ?? []);
       const ownRows = owner === null ? [] : (rowsOf.get(owner.id) ?? []);
-      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), limit: rowLimit });
+      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), limit: TABLE_ROWS_MAX });
       for (const { table, copies, rows: all } of copyTables) {
         // On somebody else's row the address is for letters: only a link to one of theirs makes it theirs too.
         const rows = all.filter((theirs) => theirs.links.length > 0 || !others.has(connectionId, table.id, theirs.key));
@@ -370,10 +368,8 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
         for (const theirs of rows) {
           // Only what is theirs: their copies, their words, and the links to them (the rest of a quote is the business's).
           // A row matched by a link alone, whose copies hold nobody (blank), is still the person's.
-          found.count += 1;
-          found.keys.push(theirs.key);
           const json = new Set([...theirs.columns].flatMap(([column, role]) => (role === 'json' ? [column] : [])));
-          found.rows.push(exported(table, theirs.row, new Set([...theirs.columns.keys(), ...theirs.links]), json));
+          addFound(found, theirs.key, () => exported(table, theirs.row, new Set([...theirs.columns.keys(), ...theirs.links]), json), most);
         }
         // A table the law keeps stays whole, as the erasure leaves it: every file on its rows is listed, as on a kept row.
         const erased = !kept.has(table.id);
@@ -409,9 +405,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
       if (rows.length === 0) continue;
       const found = appSource('outbox', `outbox-${one.appKey}`, connectionId, table, one.appKey, 'outbox', null);
       for (const row of rows) {
-        found.count += 1;
-        found.keys.push(rowKeyOf(table, row));
-        found.rows.push(exported(table, row));
+        addFound(found, rowKeyOf(table, row), () => exported(table, row), most);
       }
       note(table, rows);
       sources.push(found);
@@ -427,7 +421,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
         db,
         table,
         links.map((relation) => sql<boolean>`${sql.ref(relation.from.columns[0]!)} in (${sql.join(keysOf.get(relation.to.tableId)!.map((pk) => sql`${pk as never}`))})`),
-        rowLimit,
+        TABLE_ROWS_MAX,
       );
       if (rows.length === 0) continue;
       lawLinked.push({ connectionId, table: table.id, app: law.app, label: table.table.label ?? table.name, reason: law.reason, count: rows.length, keys: rows.map((row) => rowKeyOf(table, row)) });
@@ -447,7 +441,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
         db,
         table,
         links.map((relation) => sql<boolean>`${sql.ref(relation.from.columns[0]!)} in (${sql.join(keysOf.get(relation.to.tableId)!.map((pk) => sql`${pk as never}`))})`),
-        rowLimit,
+        TABLE_ROWS_MAX,
       );
       for (const row of rows) parcelRows.push({ connectionId, table: table.id, tableName: table.name, key: rowKeyOf(table, row) });
     }

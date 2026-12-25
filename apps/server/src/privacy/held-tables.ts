@@ -7,7 +7,10 @@
  *
  * WHICH ROWS. By the address in one of the columns `holders.people` names, as
  * the staff erasure finds them, so nothing is erased that was not shown. One
- * row counts once, though two of its columns name the same person.
+ * row counts once, though two of its columns name the same person. The database
+ * finds them and the code compares each again: MySQL reads `jose@` and `josé@`
+ * as one. Every row is counted; the file holds the first 2,000, and
+ * says how many are left out (`export.ts`).
  *
  * WHICH ADD-ONS. The whole workspace: every one. A request narrowed to some
  * apps: only an add-on whose every host is one of them. An add-on two shops
@@ -35,7 +38,7 @@ import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { tableOfReal } from '../installs/table-id.js';
 import { rowKeyOf } from '../payments/payables.js';
-import { ROWS_MAX, type FoundRow } from './meta-sources.js';
+import { addFound, type FoundRow } from './meta-sources.js';
 import { addressIs, exported, NO_SECRETS, PRESENT } from './reading.js';
 import type { AppScope } from './scope.js';
 import type { FoundSource } from './types.js';
@@ -43,7 +46,7 @@ import { isAddress } from './values.js';
 
 type HolderPerson = Holders['people'][number];
 
-/** How many keys one `in` list carries. */
+/** How many keys one `in` list carries, and how many rows are read at a time. */
 const CHUNK = 500;
 
 /** A column as the add-on's manifest declares it: its type, and the rules that say what it holds. */
@@ -185,6 +188,7 @@ export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionMan
     const { db } = await deps.manager.data(one.connectionId);
     /** The mail of each add-on, one message once: a voucher's mail may name its owner too. */
     const mails = new Map<string, FoundSource>();
+    const told = new Map<string, Set<string>>();
     for (const held of one.tables) {
       const rows = await rowsOfAddress(db, held, address);
       if (rows.length === 0) continue;
@@ -192,9 +196,7 @@ export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionMan
       for (const row of rows) {
         const key = rowKeyOf(held.table, row);
         const { columns, someoneElse } = theirPartOf(held, row, address);
-        source.count += 1;
-        source.keys.push(key);
-        source.rows.push(exported(held.table, row, columns));
+        addFound(source, key, () => exported(held.table, row, columns));
         if (!someoneElse) out.rows.push({ connectionId: one.connectionId, table: held.table.id, tableName: held.table.name, key, copy: true });
         const subject = held.table.table.readLog?.subject;
         if (subject !== undefined) out.logged.push({ connectionId: one.connectionId, tableRef: held.table.id, rowKey: key, subjectKey: filled(row[subject]) ? String(row[subject]) : null });
@@ -210,10 +212,10 @@ export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionMan
         const box = mails.get(mail.table.id) ?? sourceOf('outbox', `held-${held.addOn}-mail`, one.connectionId, mail.table, held.addOn, 'outbox');
         for (const message of await mailAbout(db, mail, rows.map((row) => row[pk]), address)) {
           const key = rowKeyOf(mail.table, message);
-          if (box.keys.includes(key) || box.keys.length >= ROWS_MAX) continue;
-          box.count += 1;
-          box.keys.push(key);
-          box.rows.push(exported(mail.table, message));
+          const seen = told.get(mail.table.id) ?? new Set<string>();
+          if (seen.has(key)) continue;
+          told.set(mail.table.id, seen.add(key));
+          addFound(box, key, () => exported(mail.table, message));
         }
         if (box.count > 0) mails.set(mail.table.id, box);
       }
@@ -240,25 +242,33 @@ const sourceOf = (kind: 'copy' | 'outbox', id: string, connectionId: string, tab
   rows: [],
 });
 
-/** The rows with the address in any of the columns that name a person, each once. */
-async function rowsOfAddress(db: Kysely<SourceDatabase>, held: HolderTable, address: string): Promise<Row[]> {
-  const conditions = held.holders.people.filter((one) => held.table.columns.has(one.email)).map((one) => addressIs(one.email, address));
-  if (conditions.length === 0) return [];
-  return (await db
-    .selectFrom(held.table.id as never)
-    .selectAll()
-    .where(sql<boolean>`(${sql.join(conditions, sql` or `)})`)
-    .orderBy(sql.ref(held.table.primaryKey[0]!) as never)
-    .limit(ROWS_MAX)
-    .execute()) as Row[];
+/** The rows with the address in any of the columns that name a person, each once: all of them, read a part at a time. */
+export async function rowsOfAddress(db: Kysely<SourceDatabase>, held: Pick<HolderTable, 'holders' | 'table'>, address: string): Promise<Row[]> {
+  const naming = held.holders.people.map((one) => one.email).filter((column) => held.table.columns.has(column));
+  if (naming.length === 0 || address === '') return [];
+  const pk = held.table.primaryKey[0]!;
+  const out: Row[] = [];
+  let last: Row | undefined;
+  for (;;) {
+    let query = db
+      .selectFrom(held.table.id as never)
+      .selectAll()
+      .where(sql<boolean>`(${sql.join(naming.map((column) => addressIs(column, address)), sql` or `)})`);
+    if (last !== undefined) query = query.where(sql.ref(pk), '>', last[pk] as never);
+    const rows = (await query.orderBy(sql.ref(pk) as never).limit(CHUNK).execute()) as Row[];
+    out.push(...rows.filter((row) => naming.some((column) => isAddress(row[column], address))));
+    if (rows.length < CHUNK) return out;
+    last = rows[rows.length - 1]!;
+  }
 }
 
 /** The add-on's mail to the address about these rows. */
 async function mailAbout(db: Kysely<SourceDatabase>, mail: HeldMail, keys: readonly unknown[], address: string): Promise<Row[]> {
   const out: Row[] = [];
-  for (let at = 0; at < keys.length && out.length < ROWS_MAX; at += CHUNK) {
+  for (let at = 0; at < keys.length; at += CHUNK) {
     const part = keys.slice(at, at + CHUNK);
-    out.push(...((await db.selectFrom(mail.table.id as never).selectAll().where(sql.ref(mail.link), 'in', part as never).where(addressIs(mail.to, address)).limit(ROWS_MAX).execute()) as Row[]));
+    const rows = (await db.selectFrom(mail.table.id as never).selectAll().where(sql.ref(mail.link), 'in', part as never).where(addressIs(mail.to, address)).execute()) as Row[];
+    out.push(...rows.filter((row) => isAddress(row[mail.to], address)));
   }
   return out;
 }

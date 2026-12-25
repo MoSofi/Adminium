@@ -142,6 +142,12 @@ export async function writePersonZip(found: PersonFound, at: number, extra: read
   await drain();
 }
 
+/** Where there was more than the file holds: which source, how many were found and how many are in it. */
+export function leftOutOf(found: Pick<PersonFound, 'sources'>): ExtraFile[] {
+  const rows = found.sources.filter((source) => source.rows.length > 0 && source.count > source.rows.length).map((source) => ({ file: source.id, found: source.count, inThisFile: source.rows.length, leftOut: source.count - source.rows.length }));
+  return rows.length === 0 ? [] : [{ id: 'not-in-this-file', rows }];
+}
+
 /** What a request by phone carries in place of an address. */
 export const PHONE_SUBJECT = 'tel:';
 
@@ -291,6 +297,7 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       const targets = [...(phone === null ? [] : [{ phone, person: null }]), ...textTargets(rows)];
       extra.push(...(await deps.texts.recordsFor({ targets, country, apps: scope.apps })));
     }
+    extra.push(...leftOutOf(found));
     const at = now();
     // Logged before the file exists: a log that cannot be written fails the job, and there is no file.
     if (found.loggedRows.length > 0) {

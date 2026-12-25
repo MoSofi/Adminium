@@ -59,6 +59,14 @@ const BATCH = 500;
 /** The most rows one source keeps for the download; the count goes on past it. */
 export const ROWS_MAX = 2_000;
 
+/** One row more of a source: counted whatever happens, kept for the download while there is room. */
+export function addFound(source: Pick<FoundSource, 'count' | 'keys' | 'rows'>, key: string, row: () => Record<string, unknown>, most: number = ROWS_MAX): void {
+  source.count += 1;
+  if (source.keys.length >= most) return;
+  source.keys.push(key);
+  source.rows.push(row());
+}
+
 /** LIKE's wildcards escaped with `!`, named in the query's ESCAPE clause (the one spelling all three engines read alike). */
 function likeOf(text: string): string {
   return `%${text.replace(/[!%_]/g, (ch) => `!${ch}`)}%`;

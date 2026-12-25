@@ -39,6 +39,7 @@ import { heldDatabases, holderTablesOn, type HolderTable } from './held-tables.j
 import { addressIs } from './reading.js';
 import type { AppScope } from './scope.js';
 import { again } from './again.js';
+import { isAddress } from './values.js';
 
 export { holderTablesOn, type HolderTable } from './held-tables.js';
 
@@ -134,7 +135,8 @@ async function rowsOf(db: Kysely<SourceDatabase>, view: SnapshotView, index: Tab
   };
   const from = () => db.selectFrom(held.table.id as never).selectAll();
   if (holder.key !== undefined && asker.key !== null) keep((await from().where(sql.ref(holder.key), '=', asker.key as never).execute()) as Row[]);
-  if (asker.byAddress === true) keep((await from().where(addressIs(holder.email, address)).execute()) as Row[]);
+  // Compared again in code: the database may read two spellings as one address.
+  if (asker.byAddress === true) keep((await from().where(addressIs(holder.email, address)).execute() as Row[]).filter((row) => isAddress(row[holder.email], address)));
   if (holder.sale !== undefined && asker.person !== undefined) {
     const sale = holder.sale;
     const named = (await db.selectFrom(held.table.id as never).select(sql.ref(sale.table).as('t') as never).distinct().execute()) as { t: unknown }[];
@@ -174,7 +176,7 @@ async function writeRow(db: Kysely<SourceDatabase>, dialect: Dialect, held: Hold
   const key = row[table.primaryKey[0]!];
   for (const mail of held.mail) {
     const sent = (await db.selectFrom(mail.table.id as never).selectAll().where(sql.ref(mail.link), '=', key as never).where(addressIs(mail.to, normal(address))).execute()) as Row[];
-    for (const message of sent) {
+    for (const message of sent.filter((one) => isAddress(one[mail.to], normal(address)))) {
       const blank = blankRow(mail.table, message, new Map<string, ErasedRole>([[mail.to, 'email']]), dialect, '', new Map()).values;
       const waiting = message[mail.status] === 'queued';
       if (waiting) {
