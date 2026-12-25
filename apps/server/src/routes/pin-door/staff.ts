@@ -90,6 +90,7 @@ const notedOut = z.object({
   act: z.string().nullable(),
   saidAt: z.string(),
   receivedAt: z.string(),
+  /** `inactive`: the PIN was right, and the person was taken off the list before they pressed. */
   why: z.enum(['wrong', 'locked', 'code', 'unknown', 'inactive', 'unchecked', 'date', 'refused', 'held']),
   doubt: z.enum(PIN_DOUBTS).nullable(),
   late: z.boolean(),

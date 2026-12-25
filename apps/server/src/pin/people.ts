@@ -155,6 +155,13 @@ export function pinReads(deps: PinDoorsDeps) {
       return rows.length === 1 ? personOf(live, rows[0]!) : null;
     },
 
+    /** Whose row it is, on a list or on none any more. Only for somebody whose PIN was right a moment ago: a tablet's word alone names nobody who left. */
+    async former(live: LivePinDoor, rowKey: string): Promise<PinPerson | null> {
+      const { people } = live.door;
+      const row = await rowBy(live, people.table, rowKey);
+      return row === null || row[people.who] === null || row[people.who] === undefined ? null : personOf(live, row);
+    },
+
     isHere(live: LivePinDoor, row: Row): boolean {
       const { here } = live.door.people;
       return live.settings.here && here !== undefined && here.in.includes(String(row[here.column]));

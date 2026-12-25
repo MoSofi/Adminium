@@ -112,6 +112,34 @@ describe.each(LEGS)('presses that wait — %s', (dialect, available) => {
     expect((await w.open(shelf.token, 2, '8026')).newCode).toMatchObject({ by: 'Lena' });
   });
 
+  test('somebody ended while their name is open: the press counts for nothing, and the lead reads whose it was', async () => {
+    const no = dialect === 'postgres' ? 'false' : '0';
+    const yes = dialect === 'postgres' ? 'true' : '1';
+    const door = await w.tablet('Back door');
+    await w.pinFor(door.token, 2, '3691');
+    const opened = await w.open(door.token, 2, '3691');
+    const before = (await w.taps()).length;
+    await w.sql(`UPDATE rota_members SET active = ${no} WHERE id = 2`);
+    try {
+      const press = { device: door.token, ticket: opened.ticket, act: 'out', key: pressId(), saidAt: new Date().toISOString() };
+      // Once more with the same key, as after an answer that got lost: still one.
+      for (let i = 0; i < 2; i += 1) expect((await w.door('act', press)).json()).toEqual({ state: 'noted', at: press.saidAt });
+      const mine = async () => (await w.noted('lena')).filter((one) => (one['device'] as { id: string }).id === door.id);
+      const [one, ...others] = await mine();
+      expect(others).toEqual([]);
+      expect(one).toMatchObject({ person: { row: '2', name: 'Ali D.' }, act: 'out', why: 'inactive', saidAt: press.saidAt, late: false });
+      expect(await w.taps()).toHaveLength(before);
+      // Typed anew it is nobody's PIN any more, and the tablet's word names nobody.
+      expect(await w.open(door.token, 2, '3691')).toMatchObject({ state: 'noted' });
+      expect((await mine()).filter((each) => each['person'] !== null)).toHaveLength(1);
+      // The lead may count it by hand.
+      expect((await w.staff('lena', 'POST', `pin-noted/${String(one!['id'])}/settle`, { count: true })).json().data).toEqual({ outcome: 'written' });
+      expect((await w.taps()).slice(before)).toMatchObject([{ kind: 'out' }]);
+    } finally {
+      await w.sql(`UPDATE rota_members SET active = ${yes} WHERE id = 2`);
+    }
+  });
+
   test('somebody erased has no PIN left, and nothing is noted of them', async () => {
     await w.open(shelf.token, 7, '0000');
     await w.h.meta.db.updateTable('adminium_users').set({ status: 'suspended' }).where('id', '=', w.people.zoe).execute();

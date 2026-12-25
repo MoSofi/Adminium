@@ -630,13 +630,21 @@ export function createPinDoor(deps: PinDoorDeps) {
 
         const listed = ticket.row === null ? null : await reads.person(live, place.key, ticket.row, 'row');
         const person = listed !== null && (await settleOwn(tablet, listed)) ? await reads.person(live, place.key, listed.rowKey, 'row') : listed;
-        if (person === null) return { state: 'over' };
+        // Ended, or moved elsewhere, while their name stood open here: the PIN was right, so the lead is told who it was.
+        const left = person === null && ticket.row !== null ? await reads.former(live, ticket.row) : null;
+        const who = person ?? (left !== null && (await pins.code(whoOf(live, left)))?.hash != null ? left : null);
+        if (who === null) return { state: 'over' };
         const done = (when: number): PinActed => ({ state: 'done', act: input.act, at: iso(when) });
         const before = await presses.madeByAny(live, device.id, input.key);
-        if (before !== null) return String(before[live.door.writes.row]) === person.rowKey ? done(saidAt) : { state: 'over' };
+        if (before !== null) return String(before[live.door.writes.row]) === who.rowKey ? done(saidAt) : { state: 'over' };
         // Of a press that is somebody else's nothing is said.
         const noted = await pins.noteByPress(device.id, input.key);
-        if (noted !== null) return noted.whoKey === person.whoKey ? { state: 'noted', at: iso(saidAt) } : { state: 'over' };
+        if (noted !== null) return noted.whoKey === who.whoKey ? { state: 'noted', at: iso(saidAt) } : { state: 'over' };
+        if (person === null)
+          return once(ticket, at, { state: 'over' }, async () => {
+            await write(tablet, who, { why: 'inactive', act: input.act, press: input.key, saidAt, doubt });
+            return { state: 'noted', at: iso(saidAt) };
+          });
         if (!reads.acts(live, person, at, language).some((one) => one.id === input.act)) return { state: 'over' };
         return once(ticket, at, { state: 'over' }, async () => {
           const code = await pins.code(whoOf(live, person));

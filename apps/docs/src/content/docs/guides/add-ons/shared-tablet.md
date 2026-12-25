@@ -151,6 +151,10 @@ Taps with a wrong PIN, of somebody not on the list, of a tablet that was ended, 
 add-on refused wait for the lead. The lead counts one, with its own time and by their own name, or closes it. Both are in the
 audit log. Noted taps are kept for 14 days.
 
+Somebody can be taken off the list while their name is open on the tablet. If they tap after it, the
+tap writes no row. The lead finds it with the person's name and `why` is `inactive`: the PIN was right,
+and they were no longer active.
+
 Somebody who had a tablet for an evening may leave hundreds. **None of these count** closes what one
 tablet handed in between two moments, also of a tablet that was ended:
 
