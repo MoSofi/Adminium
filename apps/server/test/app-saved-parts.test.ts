@@ -191,6 +191,7 @@ for (const [dialect, available] of ENGINES) {
 
       // A version that carries no schedule and no payable: the unchanged schedule goes even though it is switched on, and so does the payable table.
       const fewer = shop('1.0.2');
+      fewer['publicAccess'][0].rateLimit = { requests: 20, window: '1h' };
       delete fewer['scheduledReports'];
       fewer['payments'] = { ways: fewer['payments'].ways };
       fewer['reports'] = [fewer['reports'][0]];
