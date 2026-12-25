@@ -14,7 +14,7 @@
 | `references/manifest/requiredschema--table-names-and-prefixed.md` | requiredSchema — Table names and `prefixed` | 1246 |
 | `references/manifest/requiredschema--what-the-plan-does-with-each-table.md` | requiredSchema — What the plan does with each table | 3104 |
 | `references/manifest/requiredschema--tables.md` | requiredSchema — Tables | 6321 |
-| `references/manifest/requiredschema--columns.md` | requiredSchema — Columns | 7388 |
+| `references/manifest/requiredschema--columns.md` | requiredSchema — Columns | 7529 |
 | `references/manifest/requiredschema--columns-2.md` | requiredSchema — Columns (part 2) | 3978 |
 | `references/manifest/requiredschema--column-rules.md` | requiredSchema — Column rules | 7662 |
 | `references/manifest/requiredschema--column-rules-2.md` | requiredSchema — Column rules (part 2) | 7723 |
@@ -22,8 +22,8 @@
 | `references/manifest/requiredschema--column-rules-4.md` | requiredSchema — Column rules (part 4) | 7650 |
 | `references/manifest/requiredschema--column-rules-5.md` | requiredSchema — Column rules (part 5) | 7545 |
 | `references/manifest/requiredschema--column-rules-6.md` | requiredSchema — Column rules (part 6) | 7463 |
-| `references/manifest/requiredschema--column-rules-7.md` | requiredSchema — Column rules (part 7) | 7834 |
-| `references/manifest/requiredschema--column-rules-8.md` | requiredSchema — Column rules (part 8) | 6324 |
+| `references/manifest/requiredschema--column-rules-7.md` | requiredSchema — Column rules (part 7) | 7529 |
+| `references/manifest/requiredschema--column-rules-8.md` | requiredSchema — Column rules (part 8) | 7284 |
 | `references/manifest/requiredschema--column-rules-9.md` | requiredSchema — Column rules (part 9) | 7422 |
 | `references/manifest/requiredschema--column-rules-10.md` | requiredSchema — Column rules (part 10) | 7779 |
 | `references/manifest/requiredschema--column-rules-11.md` | requiredSchema — Column rules (part 11) | 7316 |

@@ -56,6 +56,14 @@ settled but not capped: they record what already happened.
 A total or a balance a writer sends is dropped, not refused, so a form that sends the whole row
 still saves.
 
+**Each link a total goes over has an index** (Adminium 0.4.17). Adminium makes it with the table at
+the install. A table that is there already gets it in the background, soon after an install or an
+update and otherwise at night, and nobody waits for it: PostgreSQL builds it without stopping saves,
+and SQLite only makes it for tables of up to 300,000 rows. MySQL makes one for every foreign key by
+itself. Adminium never adds an index to a table it did not make. The totals over a link without one
+are added up one row at a time, which is slow when many rows are saved at once; the server's log and
+the app check (`adminium app check`) name such links.
+
 #### Totals that count and climb
 
 A total may count its child rows instead of adding a column up: how many tickets an order holds,
@@ -84,20 +92,3 @@ crosswise; a line moved to another order while a write was reading it is refused
 
 Sums are exact on every engine, SQLite included: a total is added up from each row's decimal text,
 never through a floating-point number.
-
-A capped balance whose `of` is a [formula](https://docs.adminium.dev/reference/manifest/#formulas) (a total of subtotal and tax) is judged
-against the cap one row at a time; a bulk edit or an import settles it afterwards, without the
-cap. So `validateManifest` [warns](https://docs.adminium.dev/reference/manifest/#validation) when the formula reads a column that stays
-writable while the capped rows can exist: lock those columns with the table's
-[states](https://docs.adminium.dev/reference/manifest/#states) (and the lines they add up with `lock: true`) in every state a capped row can be
-written in or reached from.
-
-#### Formulas
-
-A `formula` works a number out from the other columns of the same row: a line's amount, a
-document's tax and total.
-
-```json
-{ "ref": "amount", "type": "decimal", "scale": "currency", "nullable": true,
-  "rules": { "formula": { "max": [0, { "sub": [{ "mul": ["qty", "rate"] }, { "coalesce": ["discount", 0] }] }] } } }
-```
