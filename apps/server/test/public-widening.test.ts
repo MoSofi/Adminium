@@ -318,7 +318,6 @@ const UNASKED_OF_A_CHILD: Unasked = {
   select: ['gone'],
   writableValues: ['new'],
   requires: ['new', 'more'],
-  position: ['new'],
   min: ['new', 'more'],
   max: ['new', 'less'],
   agrees: ['new', 'more'],
@@ -467,6 +466,65 @@ describe('an update asks its owner about every word it cannot call narrower', ()
   });
 });
 
+/*
+ * The four words that say what a column of a new row holds lean on each other, so they are judged together: every two
+ * versions of one column, against what a row could hold under each. Changed one at a time, a value moved from one word to
+ * another looks like a choice taken away.
+ */
+describe('what a column of a new row may hold', () => {
+  const OTHER = 'anything else';
+  interface Column { fill: boolean; must: boolean; only?: string[]; set?: string | null }
+  const COLUMNS: Column[] = [undefined, 'asked', 'paid', null].flatMap((set) => [
+    { fill: false, must: false, set },
+    ...[undefined, ['asked'], ['asked', 'paid']].flatMap((only) => [false, true].map((must) => ({ fill: true, must, only, set }))),
+  ]) as Column[];
+  /** What the row holds, sent or set, as the write path puts it together. */
+  const holds = ({ fill, must, only, set }: Column): string[] =>
+    set !== undefined ? [set ?? 'empty'] : fill ? [...(only ?? ['asked', 'paid', OTHER]), ...(must ? [] : ['empty'])] : ['empty'];
+  const words = ({ fill, must, only, set }: Column): Doc => ({
+    writable: ['name', ...(fill ? ['status'] : [])],
+    ...(must ? { requires: ['status'] } : {}),
+    ...(only === undefined ? {} : { writableValues: { status: only } }),
+    ...(set === undefined ? {} : { defaults: { status: set } }),
+  });
+  const PLACES: [string, (one: Doc) => Doc][] = [
+    ['an entry', (one) => ({ ref: 'orders', table: 'orders', actions: ['create'], expose: ['id'], ...one })],
+    ['a row it carries', (one) => ({ ref: 'orders', table: 'orders', actions: ['create'], expose: ['id'], children: { lines: { table: 'lines', via: 'o', max: 5, ...one } } })],
+  ];
+  it.each(PLACES)('%s: whatever a new version makes possible is asked, and next to nothing else', (_, inPlace) => {
+    const wrong: unknown[] = [];
+    let asked = 0;
+    for (const before of COLUMNS) {
+      for (const after of COLUMNS) {
+        const said = gained(document(inPlace(words(before))), document(inPlace(words(after)))).length > 0;
+        const more = holds(after).some((value) => !holds(before).includes(value));
+        // Told of though the row can hold nothing new: a field newly offered, a value the server newly sets or sets no more.
+        const moved = (after.fill && !before.fill) || (after.set === null && before.set === undefined) || (before.set !== undefined && after.set === undefined);
+        if (more ? !said : said && !moved) wrong.push({ before, after, said });
+        asked += said ? 1 : 0;
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(asked).toBeGreaterThan(100);
+  });
+
+  const of = (before: Doc, after: Doc) =>
+    gained(document({ ref: 'orders', table: 'orders', actions: ['create'], expose: ['id'], ...before }), document({ ref: 'orders', table: 'orders', actions: ['create'], expose: ['id'], ...after })).flatMap((one) => (one.changes ?? []).map(changeInWords));
+  it.each([
+    ['the server sets what a visitor could not send', { writable: ['note', 'status'], writableValues: { status: ['asked'] } }, { writable: ['note'], defaults: { status: 'paid' } }, ['get another starting value for status: paid']],
+    ['it sets the one value they could', { writable: ['note', 'status'], writableValues: { status: ['asked'] } }, { writable: ['note'], defaults: { status: 'asked' } }, []],
+    ['it sets a time of its own', { writable: ['note', 'at'] , writableValues: { at: ['soon'] } }, { writable: ['note'], defaults: { at: { $generate: 'now' } } }, ['get another starting value for at: now']],
+    ['the terms had to be agreed to, and are not asked for any more', { writable: ['note', 'terms'], requires: ['terms'] }, { writable: ['note'] }, ['leave terms empty']],
+    ['a name was asked for with a yes, and the yes is written without it', { writable: ['name', 'status'], writableValues: { status: ['yes'] }, requiresWhen: { name: { status: ['yes'] } } }, { writable: ['name'], defaults: { status: 'yes' } }, ['send entries that a check refused before']],
+    ['neither the name nor the yes is there any more', { writable: ['note', 'name', 'status'], writableValues: { status: ['yes'] }, requiresWhen: { name: { status: ['yes'] } } }, { writable: ['note'] }, []],
+    ['the name asked for with a yes is written always', { writable: ['name', 'status'], writableValues: { status: ['yes'] }, requiresWhen: { name: { status: ['yes'] } } }, { writable: ['status'], writableValues: { status: ['yes'] }, defaults: { name: 'x' } }, ['get another starting value for name: x', 'send entries that a check refused before']],
+    ['somebody signed in leaves out what the server set', { defaults: { check: 'yes' }, onClaim: { clear: ['a'] } }, { defaults: { check: 'yes' }, onClaim: { clear: ['a', 'check'] } }, ['get no starting value for check any more']],
+    ['and what had to be filled', { writable: ['name'], requires: ['name'] }, { writable: ['name'], requires: ['name'], onClaim: { clear: ['name'] } }, ['leave name empty']],
+    ['a line is numbered in a column of its own', { children: { lines: { table: 'lines', via: 'o', writable: ['qty', 'place'], max: 5 } } }, { children: { lines: { table: 'lines', via: 'o', writable: ['qty'], max: 5, position: 'place' } } }, []],
+    ['a line is numbered in its price', { children: { lines: { table: 'lines', via: 'o', writable: ['qty'], max: 5 } } }, { children: { lines: { table: 'lines', via: 'o', writable: ['qty'], max: 5, position: 'price' } } }, ['get another starting value for price: 1, 2, 3 … (in lines)']],
+  ] as [string, Doc, Doc, string[]][])('%s', (_, before, after, words) => expect(of(before, after)).toEqual(words));
+});
+
 describe('what an update opens, in words', () => {
   const base = { ref: 'orders', table: 'orders', actions: ['create', 'read'], expose: ['id', 'name', 'code'], writable: ['name', 'status'] };
   const lines = (more: Doc = {}) => ({ children: { lines: { table: 'lines', via: 'o', writable: ['price'], max: 5, ...more } } });
@@ -480,7 +538,8 @@ describe('what an update opens, in words', () => {
     ['any', { writableValues: { status: ['asked'] } }, {}, 'set status to any value'],
     ['when', { writableWhen: { status: ['asked'] } }, { writableWhen: { status: ['asked', 'paid'] } }, 'change entries in more cases'],
     ['empty', { requires: ['name'] }, {}, 'leave name empty'],
-    ['given', { defaults: { state: 'asked' } }, { defaults: { state: 'paid' } }, 'get another starting value for state'],
+    ['given', { defaults: { state: 'asked' } }, { defaults: { state: 'paid' } }, 'get another starting value for state: paid'],
+    ['unset', { defaults: { state: 'asked' } }, {}, 'get no starting value for state any more'],
     ['limits', { anonymous: { perKeyHour: 5 } }, { anonymous: { perKeyHour: 50 } }, 'do this more often, or with more at once'],
     ['signin', { level: 'verified' }, { level: 'lookup' }, 'do this with another or a weaker sign-in, or without one'],
     ['robots', { humanCheck: true }, {}, 'do this without the check against robots'],

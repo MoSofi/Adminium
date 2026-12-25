@@ -66,7 +66,9 @@ function changed(kind: string, columns: string, values: string): string {
     case 'empty':
       return t('studio:publicWider.doesEmpty', 'leave {columns} empty', { columns });
     case 'given':
-      return t('studio:publicWider.doesGiven', 'get another starting value for {columns}', { columns });
+      return t('studio:publicWider.doesGiven', 'get another starting value for {columns}: {values}', { columns, values });
+    case 'unset':
+      return t('studio:publicWider.doesUnset', 'get no starting value for {columns} any more', { columns });
     case 'limits':
       return t('studio:publicWider.doesLimits', 'do this more often, or with more at once');
     case 'signin':
@@ -130,7 +132,7 @@ function changed(kind: string, columns: string, values: string): string {
 function doingMore(changes: readonly PublicWideningChange[], names: (columns: readonly string[]) => string): string[] {
   const kinds = new Map<string, { kind: string; columns: Set<string>; values: Set<string> }>();
   for (const change of changes) {
-    const key = change.kind === 'set' ? `set:${(change.columns ?? []).join()}` : change.kind;
+    const key = change.kind === 'set' || change.kind === 'given' ? `${change.kind}:${(change.columns ?? []).join()}` : change.kind;
     const one = kinds.get(key) ?? { kind: change.kind, columns: new Set(), values: new Set() };
     // A word nobody here knows is named by itself.
     for (const column of change.columns ?? [change.word]) one.columns.add(column);

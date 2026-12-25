@@ -32,7 +32,8 @@ export const CHANGE_WORDS = {
   any: 'set {columns} to any value',
   when: 'change entries in more cases',
   empty: 'leave {columns} empty',
-  given: 'get another starting value for {columns}',
+  given: 'get another starting value for {columns}: {values}',
+  unset: 'get no starting value for {columns} any more',
   limits: 'do this more often, or with more at once',
   signin: 'do this with another or a weaker sign-in, or without one',
   robots: 'do this without the check against robots',
@@ -186,37 +187,75 @@ const finds = (columns: readonly string[], at: At): WideningChange[] => {
 };
 const findable: Rule = (was, now, at) => finds(names(without(list(now), list(was))), at);
 
+/** What a column holds when nobody fills it: a value a caller sends by leaving it out. */
+const empty = (value: unknown): boolean => value === undefined || value === null || value === '';
+
+/** Whether the row could hold `value` in the column before because the caller sent it: a value the server sets then takes a choice from them, and gives them nothing. */
+function sendable(one: Doc, column: string, value: unknown): boolean {
+  if (!fillable(one).includes(column) || Object.hasOwn(doc(one['requiresWhen']), column)) return false;
+  const only = doc(one['writableValues'])[column];
+  return empty(value) ? !names(one['requires']).includes(column) : only === undefined || without([value], list(only)).length === 0;
+}
+
+/** A value the server sets, in words: `now` for one it makes itself. */
+const setTo = (value: unknown): string => (typeof doc(value)['$generate'] === 'string' ? String(doc(value)['$generate']) : said(value));
+
+/*
+ * A column of a new row holds what the server sets, else what the caller sends, else nothing. The four words that say so
+ * (`defaults`, `writable`, `writableValues`, `requires`) are judged by what the row could hold before, each looking at
+ * the others: a value moved from one word to another is as new as one put there.
+ */
 const defaults: Rule = (was, now, at) => {
   const [before, after] = [doc(was), doc(now)];
   const [could, can] = [fillable(at.was), fillable(at.now)];
-  const other = [
-    // What the server sets is another value, or is not set any more. (Newly filled in by the caller: said as that.)
-    ...Object.keys(before).filter((column) => !same(before[column], after[column]) && !(after[column] === undefined && can.includes(column) && !could.includes(column))),
-    // Newly set on a column the caller could not fill. On one they could, it is a choice taken from them.
-    ...Object.keys(after).filter((column) => before[column] === undefined && after[column] !== undefined && !could.includes(column)),
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].flatMap((column): WideningChange[] => {
+    const [from, to] = [before[column], after[column]];
+    if (same(from, to)) return [];
+    // Not set any more. (Newly filled in by the caller: said as that.)
+    if (to === undefined) return can.includes(column) && !could.includes(column) ? [] : [change('unset', at, { columns: [column] })];
+    if (from === undefined && sendable(at.was, column, to)) return [];
+    return [empty(to) ? change('empty', at, { columns: [column] }) : change('given', at, { columns: [column], values: [setTo(to)] })];
+  });
+};
+
+/** The place of each row, which the server numbers: a value it sets like any other. */
+const position: Rule = (was, now, at) => {
+  if (typeof now !== 'string') return held('checks')(was, now, at);
+  return [...held('checks')(was, now, at), ...(sendable(at.was, now, 1) ? [] : [change('given', at, { columns: [now], values: ['1, 2, 3 …'] })])];
+};
+
+/** Columns a create by somebody signed in leaves empty: one that had to be filled, or that the server set, is empty now. */
+const cleared: Rule = (was, now, at) => {
+  const more = names(without(list(now), list(was)));
+  const [must, set] = [names(at.was['requires']), doc(at.was['defaults'])];
+  return [
+    ...keeps('checks')(was, now, at),
+    ...more.flatMap((column): WideningChange[] => (set[column] !== undefined && !empty(set[column]) ? [change('unset', at, { columns: [column] })] : must.includes(column) ? [change('empty', at, { columns: [column] })] : [])),
   ];
-  return other.length === 0 ? [] : [change('given', at, { columns: other })];
 };
 
 const values: Rule = (was, now, at) => {
   const [before, after] = [doc(was), doc(now)];
   return Object.keys(before).flatMap((column): WideningChange[] => {
-    if (!fillable(at.now).includes(column)) return [];
+    // Set by the server now, whatever is sent: judged with what it sets.
+    if (!fillable(at.now).includes(column) || doc(at.now['defaults'])[column] !== undefined) return [];
     if (after[column] === undefined) return [change('any', at, { columns: [column] })];
     const more = without(list(after[column]), list(before[column]));
     return more.length === 0 ? [] : [change('set', at, { columns: [column], values: more.map(said) })];
   });
 };
 
-/** Columns that must be filled; one the caller may not fill any more asks nothing of them. */
+/** Columns that must be filled. One the form does not ask for any more is empty too, unless the server sets it. */
 const required: Rule = (was, now, at) => {
-  const loose = names(without(list(was), list(now))).filter((column) => fillable(at.now).includes(column));
+  const loose = names(without(list(was), list(now))).filter((column) => doc(at.now['defaults'])[column] === undefined);
   return loose.length === 0 ? [] : [change('empty', at, { columns: loose })];
 };
 
+/** A column that must be filled with some values of another: let go while either is still written. */
 const requiredWhen: Rule = (was, now, at) => {
   const [before, after] = [doc(was), doc(now)];
-  return Object.keys(before).some((column) => fillable(at.now).includes(column) && !same(before[column], after[column])) ? [change('checks', at)] : [];
+  const written = (column: string) => fillable(at.now).includes(column) || doc(at.now['defaults'])[column] !== undefined;
+  return Object.keys(before).some((column) => !same(before[column], after[column]) && [column, ...Object.keys(doc(before[column]))].some(written)) ? [change('checks', at)] : [];
 };
 
 /** The state a row must be in before it changes: a list of values may get shorter, anything else must stay. */
@@ -349,8 +388,7 @@ const CHILD = {
   defaults,
   writableValues: values,
   requires: required,
-  // The place of each row, which the server numbers.
-  position: held('checks'),
+  position,
   min: (was, now, at) => (Number(now ?? 0) >= Number(was ?? 0) ? [] : [change('checks', at)]),
   max: most('limits'),
   agrees: keeps('checks'),
@@ -401,7 +439,7 @@ const RESOURCE = {
   uploads: grows('upload'),
   writableWhen: states,
   level,
-  onClaim: (was, now, at) => within({ clear: keeps('checks') }, was, now, at),
+  onClaim: (was, now, at) => within({ clear: (from, to, here) => cleared(from, to, { ...at, word: here.word }) }, was, now, at),
   maxOpen,
   rank: door('count'),
   humanCheck: held('robots'),
