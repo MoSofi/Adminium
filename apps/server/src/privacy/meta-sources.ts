@@ -37,7 +37,7 @@
  * workspace.
  */
 import { sql, type RawBuilder } from 'kysely';
-import { SHIPPING_LABEL_FILE_KIND, readJson, type MetaDb } from '@adminium/meta';
+import { SHIPPING_LABEL_FILE_KIND, escapeLikeBang, readJson, type MetaDb } from '@adminium/meta';
 
 import type { FoundSource } from './types.js';
 import { holdsAddress, isAddress, jsonHoldsAddress, plainRow, plainValue } from './values.js';
@@ -58,9 +58,9 @@ const BATCH = 500;
 /** The most rows one source keeps for the download; the count goes on past it. */
 export const ROWS_MAX = 2_000;
 
-/** LIKE's wildcards escaped with `!`, named in the query's ESCAPE clause (the one spelling all three engines read alike). */
+/** `%…%` with the pattern's own wildcards taken literally; the query says `escape '!'`. */
 function likeOf(text: string): string {
-  return `%${text.replace(/[!%_]/g, (ch) => `!${ch}`)}%`;
+  return `%${escapeLikeBang(text)}%`;
 }
 
 /** A JSON (or text) column as lower-case text, as each engine spells the cast. */

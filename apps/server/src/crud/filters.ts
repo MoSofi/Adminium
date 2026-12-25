@@ -10,6 +10,7 @@ import { sql, type DynamicModule, type Expression, type ExpressionBuilder, type 
 import { z } from 'zod';
 
 import type { Dialect } from '@adminium/engine';
+import { escapeLikeBang } from '@adminium/meta';
 
 import { ForbiddenError, ValidationFailedError } from '../errors.js';
 import type { SourceDatabase } from '../connections/manager.js';
@@ -235,7 +236,24 @@ type Eb = ExpressionBuilder<Record<string, Record<string, unknown>>, string>;
 type Ref = ReferenceExpression<Record<string, Record<string, unknown>>, string>;
 
 /**
- * Case-insensitive substring match, compiled per dialect. Postgres has a
+ * A filter's `like` or `ilike` pattern. In a filter a backslash makes the next
+ * character plain (`100\%`, `awaiting\_transfer`), as Postgres and MySQL read
+ * one by themselves; SQLite's LIKE has no escape character unless it is told
+ * one, and found nothing. So a pattern that holds a backslash is spelled with
+ * `!` and the query names it: one reading on all three, under MySQL's
+ * NO_BACKSLASH_ESCAPES too. A backslash at the very end is itself. A pattern
+ * with none is sent as it is.
+ */
+export function spelledPattern(pattern: string): { pattern: string; escaped: boolean } {
+  if (!pattern.includes('\\')) return { pattern, escaped: false };
+  return {
+    pattern: pattern.replace(/\\([\s\S])|[\\!]/g, (hit: string, plain: string | undefined) => (plain === undefined ? (hit === '!' ? '!!' : hit) : escapeLikeBang(plain))),
+    escaped: true,
+  };
+}
+
+/**
+ * Case-insensitive pattern match, compiled per dialect. Postgres has a
  * native `ILIKE`; MySQL and SQLite have neither (`ILIKE` is a syntax error on
  * both), so both operands are folded with `LOWER()`. Folding — rather than a
  * bare `LIKE` — keeps the match case-insensitive regardless of the column's
@@ -243,9 +261,17 @@ type Ref = ReferenceExpression<Record<string, Record<string, unknown>>, string>;
  * MySQL column would otherwise compare case-sensitively. The value still binds
  * as a parameter; `LOWER()` wraps the placeholder, not an inlined literal.
  */
-function compileILike(eb: Eb, dialect: Dialect, ref: Ref, pattern: string): Expression<SqlBool> {
+function compileILike(eb: Eb, dialect: Dialect, ref: Ref, written: string): Expression<SqlBool> {
+  const { pattern, escaped } = spelledPattern(written);
+  if (escaped) return compileILikeEscaped(dialect, ref as unknown as Expression<unknown>, pattern);
   if (dialect === 'postgres') return eb(ref, 'ilike', pattern);
   return eb(eb.fn('lower', [ref]), 'like', eb.fn<string>('lower', [eb.val(pattern)]));
+}
+
+/** The same match where case counts as the column's own collation has it. */
+function compileLike(eb: Eb, ref: Ref, written: string): Expression<SqlBool> {
+  const { pattern, escaped } = spelledPattern(written);
+  return escaped ? sql<SqlBool>`${ref as unknown as Expression<unknown>} like ${pattern} escape '!'` : eb(ref, 'like', pattern);
 }
 
 /**
@@ -303,7 +329,7 @@ function compileCondition(eb: Eb, ctx: CompileFilterContext, condition: FilterCo
       return eb(ref, 'in', value);
     }
     case 'like':
-      return eb(ref, 'like', String(requireValue(condition)));
+      return compileLike(eb, ref, String(requireValue(condition)));
     case 'ilike':
       return compileILike(eb, ctx.dialect, ref, String(requireValue(condition)));
     case 'is_null':
@@ -333,22 +359,18 @@ export function compileFilter(eb: Eb, ctx: CompileFilterContext, filter: RecordF
   return compileCondition(eb, ctx, filter);
 }
 
-/** Escape LIKE wildcards in user text with a backslash (an automation's `ilike` value, read as each engine reads it). */
+/**
+ * Typed text as a filter's `like`/`ilike` value reads it: `%`, `_` and the
+ * backslash made plain characters with a backslash ({@link spelledPattern}).
+ * For a filter only: a query of its own takes `escapeLikeBang` of @adminium/meta
+ * and says `escape '!'`.
+ */
 export function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
-/**
- * Escape LIKE wildcards with `!`, for a pattern written with `escape '!'`:
- * the one spelling all three engines read alike. A backslash is no escape on
- * SQLite (its LIKE has none unless told), nor on MySQL under
- * NO_BACKSLASH_ESCAPES, so `100%` searched with one matched any row holding
- * "100\" and more; and a backslash cannot even be written as the escape in a
- * MySQL literal both ways. `!` needs no escaping anywhere.
- */
-export function escapeLikeBang(text: string): string {
-  return text.replace(/[!%_]/g, (ch) => `!${ch}`);
-}
+/** For a query of its own: `!` marks, and the query says `escape '!'`. */
+export { escapeLikeBang };
 
 /** A case-insensitive substring match of a `!`-escaped pattern, as {@link compileILike} folds case, with the escape said. */
 function compileILikeEscaped(dialect: Dialect, target: Expression<unknown>, pattern: string): Expression<SqlBool> {

@@ -46,7 +46,7 @@ import {
   type EmailMirrorOp,
 } from '../schema/json-payloads.js';
 import type { AdminiumEmailTemplatesTable } from '../schema/tables.js';
-import { affected, packJson, readBool, readJson, readJsonOrNull, rowsInOrder, writeBool } from './util.js';
+import { affected, escapeLikeBang, packJson, readBool, readJson, readJsonOrNull, rowsInOrder, writeBool } from './util.js';
 
 export interface EmailTemplate {
   id: string;
@@ -292,11 +292,6 @@ function decode(row: Selectable<AdminiumEmailTemplatesTable>): EmailTemplate {
   };
 }
 
-/** Escape LIKE wildcards in the user-supplied search term (usersRepo's rule). */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
-
 /**
  * `en_US` first — ALWAYS, it is the source language every family starts in
  * and the fallback every send resolves to — then the caller's order when one
@@ -414,15 +409,9 @@ export function emailTemplatesRepo(meta: MetaDb) {
       if (filter.kind !== undefined) q = q.where('kind', '=', emailDocumentKindSchema.parse(filter.kind));
       const term = filter.q?.trim() ?? '';
       if (term.length > 0) {
-        const like = `%${escapeLike(term.toLowerCase())}%`;
-        q = q.where((eb) =>
-          eb.or([
-            eb(eb.fn<string>('lower', ['name']), 'like', like),
-            eb(eb.fn<string>('lower', ['subject']), 'like', like),
-            eb('category', 'like', like),
-            eb('key', 'like', like),
-          ]),
-        );
+        const like = `%${escapeLikeBang(term.toLowerCase())}%`;
+        const holds = (column: 'name' | 'subject' | 'category' | 'key') => sql<boolean>`lower(${sql.ref(column)}) like ${like} escape '!'`;
+        q = q.where((eb) => eb.or([holds('name'), holds('subject'), holds('category'), holds('key')]));
       }
       const rows = await rowsInOrder(
         db,
@@ -481,7 +470,7 @@ export function emailTemplatesRepo(meta: MetaDb) {
         .selectFrom('adminium_email_templates')
         .select('key')
         .distinct()
-        .where((eb) => eb.or([eb('key', '=', base), eb('key', 'like', `${escapeLike(base)}-%`)]))
+        .where((eb) => eb.or([eb('key', '=', base), sql<boolean>`${sql.ref('key')} like ${`${escapeLikeBang(base)}-%`} escape '!'`]))
         .execute();
       return rows.map((row) => row.key);
     },

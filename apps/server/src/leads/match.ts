@@ -30,6 +30,7 @@
 import { sql, type Expression, type Kysely, type SqlBool } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
+import { escapeLikeBang } from '../crud/filters.js';
 import type { Row } from '../crud/mask.js';
 import { rowKeyOf } from '../payments/payables.js';
 import type { CompaniesTable } from './companies.js';
@@ -104,9 +105,6 @@ export function townKey(value: string | null | undefined): string {
   return typeof value === 'string' ? folded(value).replace(/[^a-z0-9]+/g, ' ').trim() : '';
 }
 
-/** `%`, `_` and the escape mark itself, made literal in a LIKE pattern (`!` escapes: a backslash means something else in MySQL's strings). */
-const likeLiteral = (value: string): string => value.replace(/[!%_]/g, (mark) => `!${mark}`);
-
 /**
  * The word of a name to ask the database for rows that may be it: the longest
  * one written as it is folded (no accent, no capital the database could read
@@ -160,7 +158,7 @@ export async function alreadyHere(db: Kysely<SourceDatabase>, companies: Compani
   // 2. Each domain still unmatched, anywhere in the website column.
   if (websiteColumn !== null) {
     for (const domain of [...new Set(open().map(({ one }) => one.domain).filter((one) => one !== ''))]) {
-      const read = await ask(sql<SqlBool>`lower(${sql.ref(websiteColumn)}) like ${`%${likeLiteral(domain)}%`} escape '!'`);
+      const read = await ask(sql<SqlBool>`lower(${sql.ref(websiteColumn)}) like ${`%${escapeLikeBang(domain)}%`} escape '!'`);
       for (const { one, at } of open()) {
         if (one.domain !== domain) continue;
         const hit = read.find((row) => row.domain === one.domain);
@@ -175,7 +173,7 @@ export async function alreadyHere(db: Kysely<SourceDatabase>, companies: Compani
     const same = (row: Read) => row.name === one.name && (one.town === '' || row.town === '' || row.town === one.town);
     let hit: Read | undefined;
     if (word !== '') {
-      const named = sql<SqlBool>`lower(${sql.ref(nameColumn)}) like ${`%${likeLiteral(word)}%`} escape '!'`;
+      const named = sql<SqlBool>`lower(${sql.ref(nameColumn)}) like ${`%${escapeLikeBang(word)}%`} escape '!'`;
       const where =
         townColumn === null || one.townAsked === ''
           ? named

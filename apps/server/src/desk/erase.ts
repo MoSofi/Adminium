@@ -41,7 +41,7 @@
  *
  * Written as the system, past the desk's own gate, as the rest of the erase.
  */
-import { auditEntityKeyPart, filesRepo } from '@adminium/meta';
+import { auditEntityKeyPart, escapeLikeBang, filesRepo } from '@adminium/meta';
 import { sql } from 'kysely';
 
 import type { Row } from '../crud/mask.js';
@@ -158,12 +158,11 @@ async function quoting(place: DeskPlace, name: DeskTableName, column: string, ad
   const { db } = place.target;
   const found = new Map<string, Row>();
   for (const address of addresses) {
-    const like = `%${address.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    const escape = place.target.dialect === 'mysql' ? sql`` : sql` escape '\\'`;
+    const like = `%${escapeLikeBang(address.toLowerCase())}%`;
     const rows = (await db
       .selectFrom(id as never)
       .selectAll()
-      .where(sql<boolean>`lower(${db.dynamic.ref(column)}) like ${like}${escape}` as never)
+      .where(sql<boolean>`lower(${db.dynamic.ref(column)}) like ${like} escape '!'` as never)
       .execute()) as Row[];
     for (const row of rows) found.set(String(row['id']), row);
   }

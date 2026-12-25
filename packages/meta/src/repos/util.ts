@@ -105,6 +105,17 @@ export function writeBool(meta: MetaDb, value: boolean): boolean | 0 | 1 {
 }
 
 /**
+ * Typed text as a LIKE pattern reads it: `%`, `_` and the mark itself made
+ * plain characters with `!`. The query has to name the mark (`escape '!'`).
+ * A backslash is no mark here: SQLite has none unless told, so a pattern
+ * escaped with one finds nothing there, or everything; and MySQL reads
+ * `escape '\'` as a string with no end.
+ */
+export function escapeLikeBang(text: string): string {
+  return text.replace(/[!%_]/g, (mark) => `!${mark}`);
+}
+
+/**
  * Rows read by id, put back in the order of `ids`; an id with no row (gone
  * between the two reads) is left out.
  *
