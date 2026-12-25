@@ -117,7 +117,7 @@ describe('a scope written by hand', () => {
       [{ maxOpen: { column: 'kind', values: ['join'], n: 1 } }, { maxOpen: { column: 'kind', values: ['join'], n: 9 } }, 'limits'],
       [{ limits: { perValue: { columns: ['kind'], n: 1 } } }, {}, 'limits'],
       [{ defaults: { state: 'asked' } }, { defaults: { state: 'done' } }, 'given'],
-      [{ defaults: { state: 'asked' } }, {}, 'given'],
+      [{ defaults: { state: 'asked' } }, {}, 'unset'],
       [{}, { defaults: { state: 'done' } }, 'given'],
       [{}, { newLink: { column: 'token', kind: 'k' } }, 'link'],
       [{}, { files: ['paper'] }, 'open'],
