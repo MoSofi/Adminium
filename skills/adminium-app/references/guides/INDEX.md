@@ -29,6 +29,7 @@
 | `references/guides/manifest-by-task--things-a-manifest-cannot-do.md` | Things a manifest cannot do | 1146 |
 | `references/guides/sample-data--overview.md` | Sample data | 414 |
 | `references/guides/sample-data--adding-it.md` | Adding it | 4035 |
+| `references/guides/sample-data--rows-that-name-each-other.md` | Rows that name each other | 521 |
 | `references/guides/sample-data--sample-times-that-follow-the-calendar.md` | Sample times that follow the calendar | 2543 |
 | `references/guides/sample-data--rows-for-an-add-on-the-app-names.md` | Rows for an add-on the app names | 6385 |
 | `references/guides/sample-data--sample-people.md` | Sample people | 1893 |
@@ -85,6 +86,5 @@
 | `references/guides/booking-rules--when-a-limit-refuses-a-write.md` | When a limit refuses a write | 1929 |
 | `references/guides/timed-moves--overview.md` | Timed moves on the venue's clock | 853 |
 | `references/guides/timed-moves--a-timed-move.md` | A timed move | 1877 |
-| `references/guides/timed-moves--moments.md` | Moments | 3425 |
 
 More: `references/guides/INDEX-2.md`
