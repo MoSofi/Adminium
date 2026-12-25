@@ -385,7 +385,7 @@ describe.skipIf(!engine.available)(`saving an endpoint [${engine.name}]`, () => 
     await derivedKey({ [ep.id]: ['GET'] }, { kind: 'server' });
     const out = await service().saveEndpoint({ connectionId, ref: 'orders', definition: orders() });
     expect(out.widened).toEqual([
-      expect.objectContaining({ id: browser.id, gains: [{ ref: 'orders', methods: [], columns: ['total'], writes: ['status', 'total'], rows: true }] }),
+      expect.objectContaining({ id: browser.id, gains: [{ ref: 'orders', methods: [], columns: ['total'], writes: ['status', 'total'], rows: true, changes: [{ kind: 'reach', word: 'where' }] }] }),
     ]);
   });
 
