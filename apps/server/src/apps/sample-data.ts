@@ -19,7 +19,9 @@
  * bin if anything later fails); then every row is written in ONE transaction,
  * parents first, through the same column rules a person's write goes through
  * but with no hooks and no automations — a demo booking must not send email.
- * A failure anywhere rolls the whole add back.
+ * A failure anywhere rolls the whole add back. Two rows may name each other (a
+ * member and their mandate): the first is written with that link empty, and
+ * takes it, held to the same checks, as soon as the second is in.
  *
  * A row the last removal kept is not written twice: a bundle row with the
  * same identity (its `@label`, or the key it names itself) takes the kept row
@@ -38,7 +40,8 @@
  * the operator changed since (kept when they ask; what Adminium itself did as
  * time passed is no change of theirs, `sample-ledger.ts`). Then, in ONE
  * transaction, the rest are deleted, whatever state they are in, each before
- * the rows it names, then their ledger entries: a row
+ * the rows it names (of two that name each other, one lets go of the other
+ * first), then their ledger entries: a row
  * that stays is the operator's from then on — their records use it, or they
  * changed it — so the app reads "not loaded". Its entry stays as `@kept:`, the
  * one thing that lets the next add take it back rather than copy it. A
@@ -206,6 +209,17 @@ export interface RemoveResult {
 
 /** How many of a rehearsal's rows a preview names. */
 const TRIED_NAMED = 100;
+
+/** A link of a row an add wrote that names a row further down the file. */
+interface WaitingLink {
+  column: string;
+  /** Shared by every waiting link of the row: `good` as it was judged, `stored` as it stands, `given` the columns the file gives it. */
+  row: { good: Row; stored: Row; key: Row; given: ReadonlySet<string> };
+  ref: string;
+  target: WriteTarget;
+  /** Its entry in the list. */
+  seq: number;
+}
 
 /** One look of a removal at a list and at every row on it. */
 interface RemovalLook {
@@ -409,6 +423,8 @@ export interface ResolveContext {
    * asked (`slotKey`): each row takes the next one.
    */
   slotTimes?: ReadonlyMap<string, (Date | null)[]> | undefined;
+  /** Asked of a link whose row is not in: whether it waits for it (a row further down the file). It is then left out of the row. */
+  waits?: ((column: string, label: string) => boolean) | undefined;
 }
 
 /** What `ResolveContext.slotTimes` is keyed by: the table and the earliest instant asked. */
@@ -546,6 +562,7 @@ function resolveValues(row: Readonly<Record<string, unknown>>, ctx: ResolveConte
         out[column] = personOf(found.key, ctx);
         break;
       case 'ref': {
+        if (!ctx.labels.has(found.label) && ctx.waits?.(column, found.label) === true) break;
         if (!ctx.labels.has(found.label)) throw new ValidationFailedError(`The sample row "${found.label}" was not written.`);
         out[column] = ctx.labels.get(found.label);
         break;
@@ -1943,6 +1960,62 @@ export function createSampleDataService(deps: SampleDataDeps) {
           }
           return null;
         };
+        /** The labels of the file's rows whose turn has not come. */
+        const ahead = new Set(bundle.tables.flatMap((table) => table.rows.flatMap((row) => (typeof row['@label'] === 'string' ? [row['@label']] : []))));
+        /** The links that wait for a row further down, by its label. A row left out leaves them empty. */
+        const waiting = new Map<string, WaitingLink[]>();
+        /** The labels of the rows this add wrote itself. */
+        const written = new Set<string>();
+        /*
+         * A row that waited for the one just put in takes its link now, before
+         * anything after it reads it. It is judged as a new row is, whole, with
+         * the link: the same conditions, and what follows from it (a formula, a
+         * copy) worked out again. A row the operator had kept may no longer
+         * suit it (their mandate, of another member): then the link stays empty.
+         */
+        const takeLinks = async (label: string): Promise<void> => {
+          const links = waiting.get(label);
+          waiting.delete(label);
+          if (links === undefined || !labels.has(label)) return;
+          for (const { column, row, ref, target: at, seq: entry } of links) {
+            const { table: resolved } = at;
+            const given = Object.fromEntries(Object.entries(row.good).filter(([name, value]) => value !== null || row.given.has(name)));
+            const asked = keysAsText({ ...given, [column]: labels.get(label) }, { [column]: { '@ref': label } }, resolved);
+            const checked = await writes.check('create', at, context, [asked], { capacity: 'unchecked', quote: true, stored: [row.stored], fillsHeldRow: true });
+            const good = checked.rows[0] as Row | null | undefined;
+            if (good === null || good === undefined) {
+              if (!written.has(label)) {
+                deps.warn?.({ app: app.key, connectionId, table: ref, column }, `sample data: "${ref}.${column}" stays empty, since the row already there does not suit it`);
+                continue;
+              }
+              throw new ValidationFailedError(`A sample row for "${ref}" was refused.`, { reason: 'SAMPLE_ROW_REFUSED', table: ref, issues: checked.issues[0] });
+            }
+            const moved = Object.entries(good).filter(([name, value]) => {
+              if (resolved.primaryKey.includes(name)) return false;
+              const logicalType = resolved.columns.get(name)?.logicalType;
+              return logicalType !== undefined && (name === column || normaliseValue(value, logicalType) !== normaliseValue(row.good[name] ?? null, logicalType));
+            });
+            const before = (await fetchByPk(db, resolved, row.key)) ?? row.stored;
+            try {
+              await updateRows(db, handle.dialect, resolved, Object.fromEntries(moved) as never, row.key);
+            } catch (error) {
+              if (isUniqueViolation(error)) throw sampleClash(ref, [{ column, value: asked[column] }]);
+              throw error;
+            }
+            Object.assign(row.good, Object.fromEntries(moved));
+            // The same object the totals are settled from: a total that is added up through this link counts the row now.
+            Object.assign(row.stored, (await fetchByPk(db, resolved, row.key)) ?? {});
+            await writes.settle('update', at, [{ record: row.stored, before }], { judged: true });
+            Object.assign(row.stored, (await fetchByPk(db, resolved, row.key)) ?? {});
+            markStale(resolved, ref);
+            const { rowHash, colHashes } = hashRow(row.stored, resolved);
+            await db
+              .updateTable(ledger as never)
+              .set({ row_hash: rowHash, col_hashes: JSON.stringify({ ...colHashes, [LEDGER_DATES_AS_DAYS]: '1' }) } as never)
+              .where('seq' as never, '=', entry as never)
+              .execute();
+          }
+        };
         let done = 0;
         /**
          * The tables whose totals have moved since they were last settled: one just written, and each one a table just
@@ -2022,8 +2095,27 @@ export function createSampleDataService(deps: SampleDataDeps) {
            */
           const feeds = pass.section === undefined ? [] : (tableRulesFor({ view, table: resolved })?.rollupsInto ?? []);
           const keepsTotals = (tableRulesFor({ view, table: resolved })?.ownRollups?.length ?? 0) > 0 || feeds.length > 0;
+          /** The label of the row before this one: whatever became of it, the links that wait for it are seen to before the next. */
+          let before: string | null = null;
           for (const row of table.rows) {
-            const ctx: ResolveContext = { now, timeZone, locale: opts.locale, labels, assets: fileIds, weekAnchor: bundle.weekAnchor, slotTimes, tableRef, people: staff.ids, rules: shippedRules, noRule };
+            if (before !== null) await takeLinks(before);
+            before = typeof row['@label'] === 'string' ? row['@label'] : null;
+            if (before !== null) ahead.delete(before);
+            const waits: { column: string; label: string }[] = [];
+            const ctx: ResolveContext = {
+              now,
+              timeZone,
+              locale: opts.locale,
+              labels,
+              assets: fileIds,
+              weekAnchor: bundle.weekAnchor,
+              slotTimes,
+              tableRef,
+              people: staff.ids,
+              rules: shippedRules,
+              noRule,
+              waits: (column, named) => ahead.has(named) && resolved.columns.get(column)?.nullable === true && waits.push({ column, label: named }) > 0,
+            };
             const chosen = chooseSampleRow(row, ctx);
             // Its `@byClock` set left it out: a payment for a visit that has not happened yet.
             if (chosen === null) {
@@ -2254,6 +2346,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
             await setAsideForNew(db, handle.dialect, view, { ref: storedTableRef(refIndex, resolved.id), keys: madeKeys(resolved, [good], [stored]), receipts: posts !== null, lines: (posts?.asLine.length ?? 0) > 0, except: filled });
             if (label !== null) {
               labels.set(label, resolved.primaryKey.length === 1 ? stored[resolved.primaryKey[0]!] : key);
+              written.add(label);
             }
             // A picture the row names is the row's own from here on: only a file attached to its row is shown to visitors.
             for (const value of Object.values(good)) {
@@ -2281,6 +2374,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
               } as never)
               .execute();
             counts[table.ref] = (counts[table.ref] ?? 0) + 1;
+            const waiter = { good: { ...(good as Row) }, stored, key, given: new Set(Object.keys(values)) };
+            for (const link of waits) waiting.set(link.label, [...(waiting.get(link.label) ?? []), { column: link.column, row: waiter, ref: table.ref, target, seq }]);
             // A move names a row this add wrote; so does a sample quiz's key (its form).
             // A section's rows are kept by number too: a posting refused after them takes them out again.
             if (moves.length > 0 || quizKeysFile !== undefined || pass.section !== undefined) wrote.push({ ref: table.ref, label, table: resolved, key, seq });
@@ -2289,6 +2384,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
             await giveWay();
             if (done % 25 === 0) opts.progress?.(20 + Math.round((done / total) * 70), `Wrote ${String(done)} of ${String(total)}`);
           }
+          if (before !== null) await takeLinks(before);
         }
         /*
          * Totals last, from every child row: the rows went in one at a time
@@ -2947,7 +3043,9 @@ export function createSampleDataService(deps: SampleDataDeps) {
       await handle.db.transaction().execute(async (trx) => {
         const db = asDb(trx);
         if (listPrint(await ledgerRows({ ...handle, db: trx } as DataHandle, list)) !== look.print) throw new ListMovedError();
-        for (const row of childrenFirst(view, names, rows, analysis.current)) {
+        const order = childrenFirst(view, names, rows, analysis.current);
+        const letGo = ringLinks(view, names, order.filter((row) => !analysis.keep.has(row.seq) && !analysis.gone.has(row.seq)), analysis.current);
+        for (const row of order) {
           // Kept: the operator's now, remembered below so the next add takes it back.
           if (analysis.keep.has(row.seq)) {
             kept.push(row);
@@ -2957,6 +3055,8 @@ export function createSampleDataService(deps: SampleDataDeps) {
           if (!analysis.gone.has(row.seq)) {
             const table = view.table(names[row.table_ref] ?? row.table_ref);
             const pk = JSON.parse(row.pk) as Row;
+            // The rows that name this one and go after it: their link to it is emptied first, or no order would do.
+            for (const { table: naming, key, column } of letGo.get(row.seq) ?? []) await updateRows(db, handle.dialect, naming, { [column]: null } as never, key);
             try {
               // Unjudged, one the operator changed included: they said not to keep it, and none of it was ever a real
               // record — a class they marked taught, a sample invoice they moved on. What is real keeps what it names.
@@ -3360,41 +3460,86 @@ function decidedByAdminium(view: SnapshotView, table: ResolvedTable): ReadonlySe
 
 /**
  * The rows, each before the rows it names: a class before its room, whichever
- * was written first (a rule may have linked a row to one made after it). Rows
- * that name each other in a ring go newest first, as all of them did.
+ * was written first (a rule may have linked a row to one made after it). The
+ * newest goes first where there is a choice. In a ring of rows that name each
+ * other, one goes first that is named only by links that may be empty: those
+ * are emptied as it goes (`ringLinks`).
  */
 function childrenFirst(view: SnapshotView, names: Readonly<Record<string, string>>, rows: readonly LedgerRow[], current: ReadonlyMap<number, Row | null>): LedgerRow[] {
-  const at = new Map<string, LedgerRow>();
   const tableOf = (row: LedgerRow): ResolvedTable => view.table(names[row.table_ref] ?? row.table_ref);
+  const at = new Map<string, number>();
   for (const row of rows) {
     const table = tableOf(row);
-    if (table.primaryKey.length === 1) at.set(`${table.id}\u0000${String((JSON.parse(row.pk) as Row)[table.primaryKey[0]!])}`, row);
+    if (table.primaryKey.length === 1) at.set(`${table.id}\u0000${String((JSON.parse(row.pk) as Row)[table.primaryKey[0]!])}`, row.seq);
   }
+  /** Whom each row names, and how many rows still here name it: by any link, and by one that needs a value. */
+  const parents = new Map<number, { seq: number; needed: boolean }[]>();
+  const named = new Map(rows.map((row) => [row.seq, { any: 0, needed: 0 }]));
+  for (const row of rows) {
+    const values = current.get(row.seq) ?? {};
+    const mine = tableOf(row).table.columns.flatMap((column) => {
+      const seq = column.references === null || values[column.name] === null || values[column.name] === undefined ? undefined : at.get(`${column.references.tableId}\u0000${String(values[column.name])}`);
+      return seq === undefined || seq === row.seq ? [] : [{ seq, needed: column.nullable !== true }];
+    });
+    parents.set(row.seq, mine);
+    for (const parent of mine) {
+      const count = named.get(parent.seq)!;
+      count.any += 1;
+      if (parent.needed) count.needed += 1;
+    }
+  }
+  const left = new Map([...rows].sort((x, y) => y.seq - x.seq).map((row) => [row.seq, row]));
   const out: LedgerRow[] = [];
-  const seen = new Set<number>();
-  // Parents first by a walk up from the oldest row, then the whole turned round.
-  const visit = (start: LedgerRow): void => {
-    const stack: { row: LedgerRow; parents: LedgerRow[] }[] = [];
-    const enter = (row: LedgerRow): void => {
-      if (seen.has(row.seq)) return;
-      seen.add(row.seq);
-      const values = current.get(row.seq) ?? null;
-      const parents = values === null ? [] : tableOf(row).table.columns.flatMap((column) => (column.references === null || values[column.name] === null ? [] : (at.get(`${column.references.tableId}\u0000${String(values[column.name])}`) ?? [])));
-      stack.push({ row, parents });
-    };
-    enter(start);
-    while (stack.length > 0) {
-      const top = stack[stack.length - 1]!;
-      const next = top.parents.pop();
-      if (next !== undefined) enter(next);
-      else {
-        out.push(top.row);
-        stack.pop();
-      }
+  const free = [...left.keys()].filter((seq) => named.get(seq)!.any === 0).reverse();
+  const go = (seq: number): void => {
+    out.push(left.get(seq)!);
+    left.delete(seq);
+    for (const parent of parents.get(seq)!) {
+      const count = named.get(parent.seq)!;
+      count.any -= 1;
+      if (parent.needed) count.needed -= 1;
+      if (count.any > 0 || !left.has(parent.seq)) continue;
+      // Kept oldest to newest: the newest is taken off the end.
+      let place = free.length;
+      while (place > 0 && free[place - 1]! > parent.seq) place -= 1;
+      free.splice(place, 0, parent.seq);
     }
   };
-  for (const row of [...rows].sort((a, b) => a.seq - b.seq)) visit(row);
-  return out.reverse();
+  const inPair = (seq: number): boolean => parents.get(seq)!.some((parent) => left.has(parent.seq) && parents.get(parent.seq)!.some((back) => back.seq === seq));
+  while (left.size > 0) {
+    const next = free.pop();
+    if (next !== undefined) {
+      go(next);
+      continue;
+    }
+    // Everything left is in a ring, or named from one: two rows that name each other are parted before a row beside them.
+    const loose = [...left.keys()].filter((seq) => named.get(seq)!.needed === 0);
+    go(loose.find(inPair) ?? loose[0] ?? [...left.keys()][0]!);
+  }
+  return out;
+}
+
+/**
+ * The links that keep a ring of rows from going one by one: of a row to one
+ * that goes BEFORE it, by the entry of the row that goes first. A link that may
+ * not be empty is not among them: such a ring could never have been written.
+ */
+function ringLinks(view: SnapshotView, names: Readonly<Record<string, string>>, order: readonly LedgerRow[], current: ReadonlyMap<number, Row | null>): Map<number, { table: ResolvedTable; key: Row; column: string }[]> {
+  const out = new Map<number, { table: ResolvedTable; key: Row; column: string }[]>();
+  /** The rows that go before the one looked at, by `<table id>\u0000<key>`. */
+  const earlier = new Map<string, number>();
+  for (const row of order) {
+    const table = view.table(names[row.table_ref] ?? row.table_ref);
+    const key = JSON.parse(row.pk) as Row;
+    const values = current.get(row.seq) ?? {};
+    for (const column of table.table.columns) {
+      if (column.references === null || column.nullable !== true || values[column.name] === null || values[column.name] === undefined) continue;
+      const first = earlier.get(`${column.references.tableId}\u0000${String(values[column.name])}`);
+      if (first !== undefined) out.set(first, [...(out.get(first) ?? []), { table, key, column: column.name }]);
+    }
+    if (table.primaryKey.length === 1) earlier.set(`${table.id}\u0000${String(key[table.primaryKey[0]!])}`, row.seq);
+  }
+  return out;
 }
 
 /** Whether a column added after the row was written still holds what it was added with: nothing, or its default. */
