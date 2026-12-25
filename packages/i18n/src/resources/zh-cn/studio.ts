@@ -7600,6 +7600,7 @@ export default {
     "intro": "{count, plural, other {此版本会更改访客已经在用的公开端点，他们将能看到或做更多：}}",
     "columns": "显示 {columns}",
     "methods": "接受 {methods}",
+    "writes": "让访客写入 {columns}",
     "rows": "放行更多的行",
     "more": "可触及更多",
     "allow": "允许",

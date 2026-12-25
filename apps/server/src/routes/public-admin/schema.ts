@@ -326,7 +326,7 @@ const keyRefDto = z.object({ id: z.string(), name: z.string(), prefix: z.string(
 
 const wideningDto = keyRefDto.extend({
   gains: z.array(
-    z.object({ ref: z.string(), methods: z.array(z.string()), columns: z.array(z.string()), rows: z.boolean() }),
+    z.object({ ref: z.string(), methods: z.array(z.string()), columns: z.array(z.string()), rows: z.boolean(), writes: z.array(z.string()).optional(), freer: z.literal(true).optional() }),
   ),
 });
 

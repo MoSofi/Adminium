@@ -7600,6 +7600,7 @@ export default {
     "intro": "Tato verze mění {count, plural, one {veřejný endpoint} few {veřejné endpointy} many {veřejné endpointy} other {veřejné endpointy}}, které návštěvníci už používají, takže by viděli nebo mohli víc:",
     "columns": "ukazuje {columns}",
     "methods": "přijímá {methods}",
+    "writes": "nechá návštěvníky zapisovat {columns}",
     "rows": "propustí víc řádků",
     "more": "dosáhne na víc",
     "allow": "Povolit",

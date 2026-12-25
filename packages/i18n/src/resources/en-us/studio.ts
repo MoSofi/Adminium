@@ -7600,6 +7600,7 @@ export default {
     "intro": "This version changes {count, plural, one {a public endpoint} other {public endpoints}} that visitors already use, so they would see or do more:",
     "columns": "shows {columns}",
     "methods": "takes {methods}",
+    "writes": "lets visitors write {columns}",
     "rows": "lets more rows through",
     "more": "reaches more",
     "allow": "Allow it",

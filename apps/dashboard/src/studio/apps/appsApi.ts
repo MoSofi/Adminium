@@ -465,7 +465,9 @@ export interface PublicWideningRow {
   columns: string[];
   /** Methods it would newly take. */
   methods: string[];
-  /** A filter, or a limit on what may be written, loosened. */
+  /** Columns visitors could newly fill or change. Absent: none, and from an older server. */
+  writes?: string[];
+  /** A filter, a check, or a limit on what may be written, loosened. */
   rows: boolean;
   /** Each widening in words. */
   reasons: string[];

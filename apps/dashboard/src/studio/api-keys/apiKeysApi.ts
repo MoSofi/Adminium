@@ -125,7 +125,7 @@ export interface KeyRef {
 }
 
 export interface Widening extends KeyRef {
-  gains: { ref: string; methods: string[]; columns: string[]; rows: boolean }[];
+  gains: { ref: string; methods: string[]; columns: string[]; rows: boolean; writes?: string[]; freer?: true }[];
 }
 
 export interface CheckReply {

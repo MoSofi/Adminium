@@ -7600,6 +7600,7 @@ export default {
     "intro": "Denne version ændrer {count, plural, one {et offentligt endpoint} other {offentlige endpoints}}, som besøgende allerede bruger, så de ville kunne se eller gøre mere:",
     "columns": "viser {columns}",
     "methods": "tager imod {methods}",
+    "writes": "lader besøgende skrive {columns}",
     "rows": "lukker flere rækker igennem",
     "more": "når mere",
     "allow": "Tillad det",

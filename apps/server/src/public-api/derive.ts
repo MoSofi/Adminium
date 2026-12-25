@@ -310,6 +310,27 @@ export interface Widening {
    * before it changes, or the limits on a stranger's create.
    */
   rows: boolean;
+  /** Columns a caller may newly fill or change. Absent: none. */
+  writes?: string[];
+  /** A check a caller had to pass is gone or another one, or a door is new that hands out or makes more. Absent: neither. */
+  freer?: true;
+}
+
+/** What a caller has to pass, or is held to: gone, or another, is more than was allowed. A list may grow, which only asks more. */
+const HELD_TO = ['claim', 'level', 'holds', 'family', 'ofStaff', 'requireSetting', 'requirePayments', 'sessionCode', 'humanCheck', 'maxOpen', 'agrees', 'withhold'] as const;
+/** What lets a caller do or have something of its own: new, or another, is more than was allowed. */
+const DOORS = ['guardian', 'guardians', 'seats', 'enrol', 'book', 'findOrCreate', 'shareLink', 'newLink', 'download'] as const;
+
+function freed(before: Partial<PublicScopeResource>, after: Partial<PublicScopeResource>): boolean {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const stillHeld = (was: unknown, now: unknown): boolean => was === undefined || (Array.isArray(was) && Array.isArray(now) ? was.every((one) => now.some((other) => same(one, other))) : same(was, now));
+  if (HELD_TO.some((word) => !stillHeld(before[word], after[word]))) return true;
+  if (DOORS.some((word) => after[word] !== undefined && !same(before[word], after[word]))) return true;
+  if ((after.files ?? []).some((column) => !(before.files ?? []).includes(column))) return true;
+  if (capsLoosened(before.limits, after.limits)) return true;
+  // What the server itself writes on a create: gone, another, or newly there on a column the caller could not fill.
+  const [was, now] = [before.defaults ?? {}, after.defaults ?? {}];
+  return Object.keys(was).some((column) => !same(was[column], now[column])) || Object.keys(now).some((column) => !(column in was) && !(before.writable ?? []).includes(column));
 }
 
 /** Each limit on a write as one comparable string: `values|status|["cancelled"]`. */
@@ -396,7 +417,12 @@ export function wideningOf(before: unknown, after: PublicScopeDocument): Widenin
     const rows =
       prior !== undefined &&
       ([...oldWhere].some((w) => !newWhere.has(w)) || [...writeLimits(prior)].some((l) => !limits.has(l)) || capsLoosened(prior.anonymous, r.anonymous) || personLoosened(prior.perPerson, r.perPerson) || parentChanged || unlockChanged || uploadsGrew || wordsChanged || treeLoosened(prior, r));
-    if (methods.length > 0 || columns.length > 0 || rows) out.push({ ref: r.ref, methods, columns, rows });
+    const fills = (one: Partial<PublicScopeResource> | undefined): readonly string[] => one?.writable ?? [];
+    const writes = prior === undefined ? [] : fills(r).filter((column) => !fills(prior).includes(column));
+    const freer = prior !== undefined && freed(prior, r);
+    if (methods.length > 0 || columns.length > 0 || rows || writes.length > 0 || freer) {
+      out.push({ ref: r.ref, methods, columns, rows, ...(writes.length === 0 ? {} : { writes }), ...(freer ? { freer } : {}) });
+    }
   }
   return out;
 }

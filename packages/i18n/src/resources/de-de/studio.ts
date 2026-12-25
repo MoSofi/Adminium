@@ -7600,6 +7600,7 @@ export default {
     "intro": "Diese Version ändert {count, plural, one {einen öffentlichen Endpunkt} other {öffentliche Endpunkte}}, die Besucher schon nutzen, sodass sie mehr sehen oder tun könnten:",
     "columns": "zeigt {columns}",
     "methods": "nimmt {methods} an",
+    "writes": "lässt Besucher {columns} schreiben",
     "rows": "lässt mehr Zeilen durch",
     "more": "erreicht mehr",
     "allow": "Erlauben",

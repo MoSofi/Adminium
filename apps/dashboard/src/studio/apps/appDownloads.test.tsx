@@ -1117,7 +1117,7 @@ describe('checking a new version and renaming to the prefix', () => {
       checksum: 'w'.repeat(64),
       installable: true,
       problems: [],
-      publicWider: [{ ref: 'clinic_faqs', owner: 'clinic', columns: ['audience'], methods: [], rows: false, reasons: ['an app’s own key would see more of "clinic_faqs": audience'] }],
+      publicWider: [{ ref: 'clinic_faqs', owner: 'clinic', columns: ['audience'], methods: [], writes: ['question'], rows: false, reasons: ['an app’s own key would see more of "clinic_faqs": audience'] }],
     };
     await renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Update' }));
@@ -1125,7 +1125,7 @@ describe('checking a new version and renaming to the prefix', () => {
     expect(within(dialog).getByText('Check what this version shows visitors.')).toBeTruthy();
     const card = within(dialog).getByTestId('update-public-wider');
     expect(within(card).getByText('clinic_faqs')).toBeTruthy();
-    expect(within(card).getByText('shows audience')).toBeTruthy();
+    expect(within(card).getByText('shows audience · lets visitors write question')).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: 'Update' }).hasAttribute('disabled')).toBe(true);
     expect(within(dialog).getByText('Tick “Allow it” to let visitors see more, or keep the running version.')).toBeTruthy();
     await userEvent.click(within(card).getByRole('checkbox', { name: 'Allow it' }));

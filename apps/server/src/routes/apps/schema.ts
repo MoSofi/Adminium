@@ -732,7 +732,9 @@ export const appInstallPlanDto = z.object({
         columns: z.array(z.string()),
         /** Methods it would newly take. */
         methods: z.array(z.string()),
-        /** A filter, or a limit on what may be written, loosened. */
+        /** Columns visitors could newly fill or change. Absent: none. */
+        writes: z.array(z.string()).optional(),
+        /** A filter, a check, or a limit on what may be written, loosened. */
         rows: z.boolean(),
         /** Each widening in words. */
         reasons: z.array(z.string()),

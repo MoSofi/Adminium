@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
  * AN UPDATE THAT WOULD WIDEN A PUBLIC ENDPOINT A KEY ALREADY USES — show a
- * column visitors did not see, take a method, let more rows through — asks
+ * column visitors did not see, let them fill one they could not, take a
+ * method, let more rows through — asks
  * the operator first, the way a wider role grant does (`roleTables`): the
  * check lists each such endpoint (`publicWider`), and the update is refused
  * before anything moves unless the call allows it (`"publicWider": true`).
@@ -20,7 +21,9 @@ export interface PublicWidening {
   columns: string[];
   /** Methods it would newly take. */
   methods: string[];
-  /** A filter, or a limit on what may be written, loosened. */
+  /** Columns visitors could newly fill or change. Absent: none. */
+  writes?: string[];
+  /** A filter, a check, or a limit on what may be written, loosened. */
   rows: boolean;
   /** Each widening in words. */
   reasons: string[];
@@ -31,6 +34,7 @@ function wideningWords(entry: PublicWidening): string {
   const parts = [
     ...(entry.columns.length === 0 ? [] : [`show ${entry.columns.join(', ')}`]),
     ...(entry.methods.length === 0 ? [] : [`take ${entry.methods.join(', ')}`]),
+    ...((entry.writes ?? []).length === 0 ? [] : [`let visitors write ${entry.writes!.join(', ')}`]),
     ...(entry.rows ? ['let more rows through'] : []),
   ];
   return `"${entry.ref}" would ${parts.length === 0 ? 'reach more' : parts.join(' and ')}`;

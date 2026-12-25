@@ -7600,6 +7600,7 @@ export default {
     "intro": "Cette version modifie {count, plural, one {un point d’accès public} other {des points d’accès publics}} que les visiteurs utilisent déjà : ils pourraient voir ou faire davantage :",
     "columns": "montre {columns}",
     "methods": "accepte {methods}",
+    "writes": "laisse les visiteurs écrire {columns}",
     "rows": "laisse passer plus de lignes",
     "more": "atteint davantage",
     "allow": "L’autoriser",

@@ -1275,7 +1275,8 @@ export async function installPublicAccess(input: {
               widened: {
                 columns: [...new Set(gains.flatMap((g) => g.columns))],
                 methods: [...new Set(gains.flatMap((g) => g.methods))],
-                rows: gains.some((g) => g.rows),
+                ...(gains.some((g) => g.writes !== undefined) ? { writes: [...new Set(gains.flatMap((g) => g.writes ?? []))] } : {}),
+                rows: gains.some((g) => g.rows || g.freer === true),
                 reasons: [...(input.wider?.get(entry.ref) ?? [])],
               },
             }
@@ -1467,7 +1468,7 @@ export async function installPublicAccess(input: {
 /** One change to the app's public access, told as it is written. */
 export type PublicAccessCommit =
   /** `widened`: the operator allowed it to show the keys that use it more, and this is what they gained. */
-  | { kind: 'endpoint'; ref: string; widened?: { columns: string[]; methods: string[]; rows: boolean; reasons: string[] } }
+  | { kind: 'endpoint'; ref: string; widened?: { columns: string[]; methods: string[]; writes?: string[]; rows: boolean; reasons: string[] } }
   | { kind: 'key'; purpose: string; keyId: string; access: string[] }
   | { kind: 'grant'; keyId: string; purpose: string; gained: string[]; lost: string[] }
   | { kind: 'withdraw'; keyId: string; purpose: string; lost: string[] }

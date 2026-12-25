@@ -7,7 +7,7 @@
  * browser sends it, chooses it or reads it. Everybody else gets the answer of an entry that is not there. Their points
  * by the month hang on their own row, and are read through it and through nothing else.
  */
-import { publicEndpointsRepo, publicKeysRepo } from '@adminium/meta';
+import { publicEndpointsRepo, publicKeysRepo, publicScopesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { compileScope } from '../src/public-api/scope.js';
@@ -46,7 +46,7 @@ function kit(version: string, entries: Doc[]): Doc {
         { ref: 'lots', columns: [pk, { ref: 'member_id', type: 'fk', references: 'members' }, text('month', 7), { ref: 'points', type: 'int', default: 0 }] },
         {
           ref: 'asks',
-          columns: [pk, text('app', 60), text('email', 200, { rules: email }), { ref: 'kind', type: 'enum', enum: ['join', 'leave', 'merge'], default: 'join' }, { ref: 'lot_id', type: 'fk', references: 'lots', nullable: true }, text('name', 80, { nullable: true })],
+          columns: [pk, text('app', 60), text('email', 200, { rules: email }), { ref: 'kind', type: 'enum', enum: ['join', 'leave', 'merge'], default: 'join' }, { ref: 'lot_id', type: 'fk', references: 'lots', nullable: true }, text('name', 80, { nullable: true }), text('note', 80, { nullable: true })],
         },
         { ref: 'swaps', columns: [pk, text('email', 200, { rules: email }), { ref: 'lot_id', type: 'fk', references: 'lots' }, text('client_key', 64, { nullable: true, unique: true })] },
       ],
@@ -103,6 +103,30 @@ describe('a scope written by hand', () => {
     const before = document(members());
     expect(wideningOf(before, document(members(), asks()) as never)).toEqual([expect.objectContaining({ ref: 'asks', methods: ['create'] })]);
     expect(wideningOf(document(asks()), document(asks({ heldBy: undefined })) as never)).toEqual([expect.objectContaining({ ref: 'asks', rows: true })]);
+  });
+
+  it('is wider where a person may fill more, or a check, a set value or a door is not what it was', () => {
+    const gained = (was: Doc, now: Doc) => wideningOf(document(asks(was)), document(asks({ defaults: {}, ...now })) as never);
+    expect(gained({}, { writable: ['kind', 'note'] })).toEqual([{ ref: 'asks', methods: [], columns: [], rows: false, writes: ['note'] }]);
+    const freer = [{ ref: 'asks', methods: [], columns: [], rows: false, freer: true }];
+    const one = { requireSetting: [{ table: 's', column: 'open' }] };
+    const cases: [Doc, Doc][] = [
+      [{ humanCheck: true }, {}],
+      [{ level: 'verified' }, { level: undefined }],
+      [one, {}],
+      [{ maxOpen: { column: 'kind', values: ['join'], n: 1 } }, { maxOpen: { column: 'kind', values: ['join'], n: 9 } }],
+      [{ limits: { perValue: { columns: ['kind'], n: 1 } } }, {}],
+      [{ defaults: { state: 'asked' } }, { defaults: { state: 'done' } }],
+      [{ defaults: { state: 'asked' } }, {}],
+      [{}, { defaults: { state: 'done' } }],
+      [{}, { newLink: { column: 'token', kind: 'k' } }],
+      [{}, { files: ['paper'] }],
+    ];
+    for (const [was, now] of cases) expect(gained(was, now), JSON.stringify([was, now])).toEqual(freer);
+    // Held to more, or to the same: nothing to ask.
+    for (const [was, now] of [[{}, one], [one, { requireSetting: [...one.requireSetting, { table: 's', column: 'shop' }] }], [{ writable: ['kind', 'note'] }, { defaults: { note: 'x' } }], [{ humanCheck: true }, { humanCheck: true }]] as [Doc, Doc][]) {
+      expect(gained(was, now), JSON.stringify([was, now])).toEqual([]);
+    }
   });
 
   it('reaches no row below a held one unless the proved address is asked first', () => {
@@ -297,5 +321,28 @@ describe.each(LEGS)('a row added for a proved address, and rows seen with a held
     await h.rows(`update shop_people set email = 'ben.new@lumen.example' where id = 2`);
     expect((await add(g, R.asks, { kind: 'join' }, ben)).statusCode).toBeGreaterThanOrEqual(400);
     expect((await rows('asks')).some((row) => String(row['email']).startsWith('ben'))).toBe(false);
+  });
+
+  it.skipIf(!available)('asks the owner before a new version lets people fill more, and goes on as it was until the answer', async () => {
+    const wider = { ...ASKS, writable: [...ASKS.writable, 'note'] };
+    const writable = async () => {
+      const key = (await publicKeysRepo(h.meta).findById(keyId))!;
+      const scope = (await publicScopesRepo(h.meta).findById(key.scopeId))!;
+      const document = (typeof scope.document === 'string' ? JSON.parse(scope.document) : scope.document) as { resources: { ref: string; writable: string[] }[] };
+      return document.resources.find((one) => one.ref === R.asks)!.writable;
+    };
+    await h.stageAddOn(kit('1.2.0', [MEMBERS, LOTS, wider, SWAPS]));
+    const plan = await h.inject({ method: 'POST', url: `/add-ons/${KIT}/update/plan`, payload: { to: '1.2.0' } });
+    expect(plan.json().publicWider).toEqual([expect.objectContaining({ ref: R.asks, owner: KIT, columns: [], methods: [], rows: false, writes: ['note'] })]);
+    for (const payload of [{ to: '1.2.0' }, { to: '1.2.0', publicAccess: true }]) {
+      const refused = await h.inject({ method: 'POST', url: `/add-ons/${KIT}/update`, payload });
+      expect(refused.statusCode, refused.body).toBe(422);
+      expect(refused.json().error).toMatchObject({ message: expect.stringContaining(`"${R.asks}" would let visitors write note`), details: { reason: 'PUBLIC_WIDER' } });
+    }
+    expect(await writable()).toEqual(ASKS.writable);
+    expect((await add(g, R.asks, { kind: 'join', note: 'x' }, ava)).statusCode).toBeGreaterThanOrEqual(400);
+    const allowed = await h.inject({ method: 'POST', url: `/add-ons/${KIT}/update`, payload: { to: '1.2.0', publicWider: true } });
+    expect(allowed.statusCode, allowed.body).toBe(200);
+    expect(await writable()).toEqual(wider.writable);
   });
 });

@@ -23,6 +23,7 @@ export function gainOf(row: PublicWideningRow): string {
   const parts = [
     ...(row.columns.length === 0 ? [] : [t('studio:publicWider.columns', 'shows {columns}', { columns: row.columns.join(', ') })]),
     ...(row.methods.length === 0 ? [] : [t('studio:publicWider.methods', 'takes {methods}', { methods: row.methods.join(', ') })]),
+    ...((row.writes ?? []).length === 0 ? [] : [t('studio:publicWider.writes', 'lets visitors write {columns}', { columns: row.writes!.join(', ') })]),
     ...(row.rows ? [t('studio:publicWider.rows', 'lets more rows through')] : []),
   ];
   return parts.length === 0 ? t('studio:publicWider.more', 'reaches more') : parts.join(' · ');

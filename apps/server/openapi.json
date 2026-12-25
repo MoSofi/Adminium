@@ -201085,6 +201085,18 @@
                                 },
                                 "rows": {
                                   "type": "boolean"
+                                },
+                                "writes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "freer": {
+                                  "type": "boolean",
+                                  "enum": [
+                                    true
+                                  ]
                                 }
                               },
                               "required": [
@@ -201325,6 +201337,18 @@
                                 },
                                 "rows": {
                                   "type": "boolean"
+                                },
+                                "writes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "freer": {
+                                  "type": "boolean",
+                                  "enum": [
+                                    true
+                                  ]
                                 }
                               },
                               "required": [
@@ -201619,6 +201643,18 @@
                                 },
                                 "rows": {
                                   "type": "boolean"
+                                },
+                                "writes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "freer": {
+                                  "type": "boolean",
+                                  "enum": [
+                                    true
+                                  ]
                                 }
                               },
                               "required": [
@@ -209092,6 +209128,12 @@
                                   "type": "string"
                                 }
                               },
+                              "writes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
                               "rows": {
                                 "type": "boolean"
                               },
@@ -213607,6 +213649,12 @@
                                       "type": "string"
                                     }
                                   },
+                                  "writes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
                                   "rows": {
                                     "type": "boolean"
                                   },
@@ -213925,6 +213973,12 @@
                                     }
                                   },
                                   "methods": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "writes": {
                                     "type": "array",
                                     "items": {
                                       "type": "string"
@@ -223881,6 +223935,12 @@
                             }
                           },
                           "methods": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "writes": {
                             "type": "array",
                             "items": {
                               "type": "string"

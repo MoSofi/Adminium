@@ -134,6 +134,8 @@ export function managedEditIssues(
       out.push(unsafe(gain.ref, `an app’s own key would see more of "${gain.ref}": ${gain.columns.join(', ')}`));
     }
     if (gain.rows) out.push(unsafe(gain.ref, `an app’s own key would reach more rows of "${gain.ref}"`));
+    if (gain.writes !== undefined) out.push(unsafe(gain.ref, `an app’s own key would write more of "${gain.ref}": ${gain.writes.join(', ')}`));
+    if (gain.freer === true) out.push(unsafe(gain.ref, `an app’s own key would do more on "${gain.ref}" than was allowed: a check or a set value is gone or another, or a new door is open`));
     if (gain.methods.length > 0) {
       out.push(unsafe(gain.ref, `an app’s own key would gain ${gain.methods.join(', ')} on "${gain.ref}"`));
     }

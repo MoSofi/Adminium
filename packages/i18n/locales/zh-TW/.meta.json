@@ -53399,6 +53399,10 @@
     "status": "mt",
     "srcHash": "d19d46a8d3f9"
   },
+  "studio.publicWider.writes": {
+    "status": "mt",
+    "srcHash": "51b4fe9694fd"
+  },
   "studio.remap.badge.fk": {
     "status": "src",
     "srcHash": "03f7d5a32f20"
