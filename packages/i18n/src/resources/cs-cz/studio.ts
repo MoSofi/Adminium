@@ -5914,6 +5914,7 @@ export default {
       "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}}",
       "signsInAs": "Přihlašuje se jako {address}. Co je uloženo pod touto adresou, je zahrnuto.",
       "heldOf": "{label} (co osoba má)",
+      "trailOf": "{label} (co se s tím dělo)",
       "notDone": "Smazáno, až na malý zbytek. Adminium bude pokračovat do čtvrt hodiny.",
       "unfinished": "Mazání pro tuto adresu bylo přerušeno",
       "unfinishedSub": "Část uložených údajů tu ještě je. Adminium bude pokračovat do čtvrt hodiny, nebo hned.",

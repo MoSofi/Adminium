@@ -111,7 +111,7 @@ export interface FoundSource {
   label: string | null;
   keptByLaw: KeptByLawReason | null;
   /** Something they hold (a card, a pass), not a copy of their details. */
-  held?: true | undefined;
+  held?: 'row' | 'trail' | undefined;
   count: number;
   keys: string[];
 }

@@ -85,7 +85,7 @@ const sourceView = z.object({
   label: z.string().nullable(),
   keptByLaw: z.enum(KEPT_BY_LAW_REASONS).nullable(),
   /** Something they hold on an add-on's table (a card, a pass), not a copy of their details. */
-  held: z.literal(true).optional(),
+  held: z.enum(['row', 'trail']).optional(),
   count: z.number(),
   /** The rows' keys (record keys for an app table; ids for Adminium's own stores), at most 2,000. */
   keys: z.array(z.string()),

@@ -87,6 +87,14 @@ Every row is counted. A file holds the first 2,000 rows of a source; when there 
 more, `not-in-this-file.json` says of which source, how many were found and how many
 are left out.
 
+What a person holds on an add-on's tables (a card, a pass, a membership) comes with
+what happened to it: the add-on's rows that link to it, up to three links away, each
+table a source of its own (`held: "trail"` in the search). While another person is on
+the card, or a row links to another person's, the words on it are left out. Never in the
+file: a code that spends the card, which member of staff did it, and data a till sent
+(JSON). An erasure leaves these rows; they say nothing of the person once the card names
+nobody.
+
 Form answers are downloaded whole as JSON, and as CSV with each question a
 column of its own under its label in the language the answer was given in (a
 choice by its label). An invitation is downloaded without its token's code.

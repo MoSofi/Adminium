@@ -28,7 +28,7 @@
  *    out: a code (whoever has it can spend it), a keyed hash, a secret, words
  *    a stranger typed (who sent the card), and which member of staff did it.
  */
-import type { AddOnManifest, Holders, Outbox } from '@adminium/manifest';
+import { KEPT_BY_LAW_REASONS, type AddOnManifest, type Holders, type KeptByLawReason, type Outbox } from '@adminium/manifest';
 import { appTablesRepo, manifestsRepo, realTableOf, type MetaDb } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
@@ -38,6 +38,8 @@ import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { tableOfReal } from '../installs/table-id.js';
 import { rowKeyOf } from '../payments/payables.js';
+import { isWordless, keptBack, type DeclaredColumn } from './held-columns.js';
+import { findTrail, type HeldKeys, type TrailCandidate } from './held-trail.js';
 import { addFound, type FoundRow } from './meta-sources.js';
 import { addressIs, exported, NO_SECRETS, PRESENT } from './reading.js';
 import type { AppScope } from './scope.js';
@@ -48,13 +50,6 @@ type HolderPerson = Holders['people'][number];
 
 /** How many keys one `in` list carries, and how many rows are read at a time. */
 const CHUNK = 500;
-
-/** A column as the add-on's manifest declares it: its type, and the rules that say what it holds. */
-interface DeclaredColumn {
-  ref: string;
-  type: string;
-  rules?: Readonly<Record<string, unknown>> | undefined;
-}
 
 /** The add-on's mail about a row: its address goes when the row's does. */
 interface HeldMail {
@@ -73,6 +68,8 @@ export interface HolderTable {
   holders: Holders;
   columns: readonly DeclaredColumn[];
   mail: HeldMail[];
+  /** Every table of the add-on's there is: what happened to a row hangs off it on some of them. */
+  all: readonly TrailCandidate[];
 }
 
 /** Whether an add-on's rows are within a request narrowed to some apps: every app it is attached to is one of them. */
@@ -94,6 +91,12 @@ export async function holderTablesOn(meta: MetaDb, connectionId: string, view: S
       return model === undefined ? null : view.table(model.id);
     };
     const outbox = (manifest as { outbox?: Outbox } | null)?.outbox;
+    const all = (manifest?.requiredSchema?.tables ?? []).flatMap((one): TrailCandidate[] => {
+      const table = tableOfRef(one.ref);
+      if (table === null) return [];
+      const law = (one.keep as { law?: unknown } | undefined)?.law;
+      return [{ ref: one.ref, table, columns: one.columns as readonly DeclaredColumn[], apart: one.holders !== undefined || one.ref === outbox?.table, law: (KEPT_BY_LAW_REASONS as readonly unknown[]).includes(law) ? (law as KeptByLawReason) : null }];
+    });
     for (const one of declared) {
       const table = tableOfRef(one.ref);
       if (table === null || table.primaryKey.length !== 1) continue;
@@ -107,7 +110,7 @@ export async function holderTablesOn(meta: MetaDb, connectionId: string, view: S
           mail.push({ table: box, link, to: outbox.columns.to, status: outbox.columns.status, error: outbox.columns.error, skipReason: outbox.columns.skipReason });
         }
       }
-      out.push({ addOn, ref: one.ref, table, holders: one.holders!, columns: one.columns as readonly DeclaredColumn[], mail });
+      out.push({ addOn, ref: one.ref, table, holders: one.holders!, columns: one.columns as readonly DeclaredColumn[], mail, all });
     }
   }
   return out;
@@ -131,19 +134,7 @@ export async function heldDatabases(deps: { meta: MetaDb }, apps: AppScope = nul
   return out;
 }
 
-/** Column types that hold no words: an amount, a day, a state, a link. */
-const WORDLESS = new Set(['id', 'int', 'bigint', 'decimal', 'money', 'float', 'bool', 'enum', 'date', 'timestamptz', 'time', 'uuid', 'fk']);
-/** A column that says which member of staff did something (`issued_by`). */
-const DONE_BY = /(^|_)by$/;
-
 const filled = (value: unknown): boolean => value !== null && value !== undefined && value !== '';
-
-/** Never handed out, whoever holds the row. */
-function keptBack(column: DeclaredColumn): boolean {
-  const rules = column.rules ?? {};
-  const stamp = (rules['stamp'] as { set?: unknown } | undefined)?.set;
-  return rules['code'] !== undefined || rules['customerKey'] !== undefined || (typeof stamp === 'string' && stamp.startsWith('user')) || (!WORDLESS.has(column.type) && DONE_BY.test(column.ref));
-}
 
 /** What of a held row is this person's to read, and whether somebody else is on it. */
 export function theirPartOf(held: Pick<HolderTable, 'holders' | 'columns' | 'table'>, row: Row, address: string): { columns: Set<string>; someoneElse: boolean } {
@@ -162,7 +153,7 @@ export function theirPartOf(held: Pick<HolderTable, 'holders' | 'columns' | 'tab
   for (const column of held.columns) {
     if (keptBack(column) || notTheirs.has(column.ref)) continue;
     if (!own.has(column.ref)) {
-      const words = !WORDLESS.has(column.type);
+      const words = !isWordless(column);
       if (words && someoneElse && column.rules?.['codeLast4'] === undefined) continue;
       if (words && (column.rules?.['plainText'] !== undefined || column.rules?.['personal'] === true || held.table.columns.get(column.ref)?.masked === true)) continue;
     }
@@ -184,22 +175,34 @@ export interface HeldFound {
 /** What a person holds on the add-ons' tables, by their address, and the add-on's mail to them about it. */
 export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, address: string, apps: AppScope): Promise<HeldFound> {
   const out: HeldFound = { sources: [], rows: [], logged: [], name: null };
+  const note = (connectionId: string, table: ResolvedTable, key: string, row: Row): void => {
+    const subject = table.table.readLog?.subject;
+    if (subject !== undefined) out.logged.push({ connectionId, tableRef: table.id, rowKey: key, subjectKey: filled(row[subject]) ? String(row[subject]) : null });
+  };
   for (const one of await heldDatabases(deps, apps)) {
     const { db } = await deps.manager.data(one.connectionId);
     /** The mail of each add-on, one message once: a voucher's mail may name its owner too. */
     const mails = new Map<string, FoundSource>();
     const told = new Map<string, Set<string>>();
+    /** What is theirs on each add-on's tables: what happened to it hangs off these. */
+    const holding = new Map<string, { all: readonly TrailCandidate[]; keys: Map<string, HeldKeys> }>();
     for (const held of one.tables) {
       const rows = await rowsOfAddress(db, held, address);
       if (rows.length === 0) continue;
       const source = sourceOf('copy', `held-${held.addOn}-${held.ref}`, one.connectionId, held.table, held.addOn, held.ref);
+      const theirs: HeldKeys = { keys: new Map(), shared: new Set() };
+      const ofAddOn = holding.get(held.addOn) ?? { all: held.all, keys: new Map<string, HeldKeys>() };
+      holding.set(held.addOn, ofAddOn);
+      ofAddOn.keys.set(held.ref, theirs);
       for (const row of rows) {
         const key = rowKeyOf(held.table, row);
         const { columns, someoneElse } = theirPartOf(held, row, address);
         addFound(source, key, () => exported(held.table, row, columns));
+        const own = row[held.table.primaryKey[0]!];
+        theirs.keys.set(String(own), own);
+        if (someoneElse) theirs.shared.add(String(own));
         if (!someoneElse) out.rows.push({ connectionId: one.connectionId, table: held.table.id, tableName: held.table.name, key, copy: true });
-        const subject = held.table.table.readLog?.subject;
-        if (subject !== undefined) out.logged.push({ connectionId: one.connectionId, tableRef: held.table.id, rowKey: key, subjectKey: filled(row[subject]) ? String(row[subject]) : null });
+        note(one.connectionId, held.table, key, row);
         for (const holder of held.holders.people) {
           const name = holder.name === undefined || !isAddress(row[holder.email], address) ? null : row[holder.name];
           // A number kept in the place of a name is no name.
@@ -220,6 +223,17 @@ export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionMan
         if (box.count > 0) mails.set(mail.table.id, box);
       }
     }
+    for (const [addOn, { all, keys }] of holding) {
+      const trail = await findTrail(
+        db,
+        all,
+        keys,
+        address,
+        (table) => ({ ...sourceOf('copy', `held-${addOn}-${table.ref}`, one.connectionId, table.table, addOn, table.ref), held: 'trail', keptByLaw: table.law }),
+        (table, key, row) => note(one.connectionId, table.table, key, row),
+      );
+      out.sources.push(...trail);
+    }
     out.sources.push(...mails.values());
   }
   return out;
@@ -230,7 +244,7 @@ const sourceOf = (kind: 'copy' | 'outbox', id: string, connectionId: string, tab
   kind,
   group: 'held',
   // A card or a pass is theirs, and no copy of their details.
-  ...(kind === 'copy' ? { held: true as const } : {}),
+  ...(kind === 'copy' ? { held: 'row' as const } : {}),
   connectionId,
   table: table.id,
   app: addOn,

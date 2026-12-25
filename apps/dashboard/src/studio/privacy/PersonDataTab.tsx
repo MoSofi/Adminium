@@ -108,7 +108,7 @@ const ICONS: Record<SourceKind, LucideIcon> = {
 /** What a source is called: an app table's own label (and its app), else Adminium's store by its kind. */
 function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app' | 'held'>): string {
   if (source.label !== null) {
-    const label = source.held === true ? t('studio:privacy.person.heldOf', '{label} (what they hold)', { label: source.label }) : source.kind === 'copy' ? t('studio:privacy.person.copyOf', '{label} (copies of them)', { label: source.label }) : source.label;
+    const label = source.held === 'row' ? t('studio:privacy.person.heldOf', '{label} (what they hold)', { label: source.label }) : source.held === 'trail' ? t('studio:privacy.person.trailOf', '{label} (what happened to what they hold)', { label: source.label }) : source.kind === 'copy' ? t('studio:privacy.person.copyOf', '{label} (copies of them)', { label: source.label }) : source.label;
     return source.app === null || source.app === '' ? label : t('studio:privacy.person.inApp', '{label} — {app}', { label, app: source.app });
   }
   switch (source.kind) {

@@ -5904,6 +5904,7 @@
       "reviews": "{count, plural, other {# 則評價}}",
       "signsInAs": "此人使用 {address} 登入。保存在該地址下的內容也包括在內。",
       "heldOf": "{label}（此人持有的）",
+      "trailOf": "{label}（所持物的使用紀錄）",
       "notDone": "已刪除，僅剩少量內容。Adminium 會在一刻鐘內繼續處理。",
       "unfinished": "針對此地址的刪除被中斷",
       "unfinishedSub": "部分保存的內容仍在。Adminium 會在一刻鐘內繼續，也可以現在繼續。",

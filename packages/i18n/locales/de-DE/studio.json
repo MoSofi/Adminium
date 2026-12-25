@@ -5904,6 +5904,7 @@
       "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
       "signsInAs": "Meldet sich mit {address} an. Was unter dieser Adresse gespeichert ist, gehört dazu.",
       "heldOf": "{label} (was die Person hat)",
+      "trailOf": "{label} (was damit geschehen ist)",
       "notDone": "Gelöscht, bis auf einen kleinen Rest. Adminium macht innerhalb einer Viertelstunde damit weiter.",
       "unfinished": "Eine Löschung zu dieser Adresse wurde unterbrochen",
       "unfinishedSub": "Ein Teil der Daten ist noch da. Adminium macht innerhalb einer Viertelstunde weiter, oder jetzt.",

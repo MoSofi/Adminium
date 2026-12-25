@@ -5904,6 +5904,7 @@
       "reviews": "{count, plural, one {# avis} other {# avis}}",
       "signsInAs": "Cette personne se connecte avec {address}. Ce qui est conservé sous cette adresse est compris.",
       "heldOf": "{label} (ce que la personne détient)",
+      "trailOf": "{label} (ce qu’il en est advenu)",
       "notDone": "Effacé, à un petit reste près. Adminium continue d’ici un quart d’heure.",
       "unfinished": "Un effacement pour cette adresse a été interrompu",
       "unfinishedSub": "Une partie des données est encore là. Adminium continue d’ici un quart d’heure, ou maintenant.",

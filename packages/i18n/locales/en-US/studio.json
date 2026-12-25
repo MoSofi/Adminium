@@ -5904,6 +5904,7 @@
       "reviews": "{count, plural, one {# review} other {# reviews}}",
       "signsInAs": "They sign in as {address}. What is kept under that address is included.",
       "heldOf": "{label} (what they hold)",
+      "trailOf": "{label} (what happened to what they hold)",
       "notDone": "Erased, but for a little that is still left. Adminium goes on with it within a quarter of an hour.",
       "unfinished": "An erasure of this address was cut short",
       "unfinishedSub": "Some of what was kept is still here. Adminium goes on with it within a quarter of an hour, or now.",

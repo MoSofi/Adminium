@@ -66,10 +66,11 @@ const wallet = (more: { minimum?: string; members?: Doc } = {}): Doc =>
         {
           ref: 'passes',
           holders: { live: { status: 'status', open: ['issued'], left: 'uses_left' }, people: [{ email: 'holder_email', name: 'holder_name', key: 'holder_key', forgotten: 'holder_forgotten' }] },
-          columns: [pk, status, left, email('holder_email'), text('holder_key', 64, { rules: { customerKey: { of: 'holder_email' } } }), text('holder_name', 80), mark('holder_forgotten'), text('note', 200)],
+          columns: [pk, status, left, text('code', 32, { unique: true, rules: { normalize: 'code' } }), email('holder_email'), text('holder_key', 64, { rules: { customerKey: { of: 'holder_email' } } }), text('holder_name', 80), mark('holder_forgotten'), text('note', 200)],
         },
         // What happened to a pass: when, where, what for.
-        { ref: 'moves', columns: [pk, { ref: 'pass_id', type: 'fk', references: 'passes' }, text('what_for', 80), text('served_by', 80)] },
+        { ref: 'moves', columns: [pk, { ref: 'pass_id', type: 'fk', references: 'passes' }, { ref: 'to_pass_id', type: 'fk', references: 'passes', nullable: true }, { ref: 'found_id', type: 'fk', references: 'passes', nullable: true, rules: { lookup: { from: 'typed_code', table: 'passes', column: 'code' } } }, text('what_for', 80), text('typed_code', 32, { rules: { normalize: 'code' } }), text('served_by', 80), { ref: 'raw', type: 'json', nullable: true }] },
+        { ref: 'move_notes', columns: [pk, { ref: 'move_id', type: 'fk', references: 'moves' }, text('words', 80)] },
         ...(more.members === undefined ? [] : [more.members]),
       ],
     },

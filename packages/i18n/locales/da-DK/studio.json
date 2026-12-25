@@ -5904,6 +5904,7 @@
       "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}}",
       "signsInAs": "Personen logger ind med {address}. Det, der er gemt under den adresse, er med.",
       "heldOf": "{label} (det, personen har)",
+      "trailOf": "{label} (hvad der er sket med det)",
       "notDone": "Slettet, bortset fra en smule, der er tilbage. Adminium fortsætter inden for et kvarter.",
       "unfinished": "En sletning for denne adresse blev afbrudt",
       "unfinishedSub": "Noget af det gemte er her stadig. Adminium fortsætter inden for et kvarter, eller nu.",
