@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 
-import { packageReviewDto, tableClosed } from '../add-ons/schema.js';
+import { packageReviewDto, tableClosed, tablesClosedSeen } from '../add-ons/schema.js';
 import { publicApiMissing } from '../public-admin/schema.js';
 import { planReply } from '../schema-ddl/schema.js';
 
@@ -741,10 +741,12 @@ export const appInstallPlanDto = z.object({
     .optional(),
   /**
    * Each table that an add-on moved with the app would keep from roles that
-   * reach it today (`access: 'named'`), with what each role loses. The install
-   * or update goes on only with `"tablesClosed": true`. Absent when none.
+   * reach it today (`access: 'named'`), with what each role loses, or open to
+   * them (`opens`). The install or update goes on only with this list's mark
+   * as `tablesClosed`. Both absent when there are none.
    */
   tablesClosed: z.array(tableClosed).optional(),
+  tablesClosedMark: z.string().optional(),
   /**
    * What the app's guests could do through the public API, as it asks, for
    * the check step to show and the installer to allow or not. Absent for an
@@ -905,11 +907,11 @@ export const installAppBody = z.object({
   publicWider: z.boolean().optional(),
   /**
    * The check's list of tables an add-on this install updates would keep from
-   * roles that reach them today (`tablesClosed[]`) was seen. Without `true`
-   * such an install is refused (422 `TABLES_CLOSED`) before anything is
-   * written.
+   * roles that reach them today, or open to them (`tablesClosed[]`), was seen:
+   * its mark. Without it, or once the list is another, such an install is
+   * refused (422 `TABLES_CLOSED`) before anything is written.
    */
-  tablesClosed: z.boolean().optional(),
+  tablesClosed: tablesClosedSeen,
   /**
    * The parts of the app to start with, by id: `true` on, `false` off. A part
    * left out starts as its manifest says. A part that is `always` on, or one
@@ -1441,10 +1443,11 @@ export const updateAppBody = z
     publicWider: z.boolean().optional(),
     /**
      * The check's list of tables an add-on this update moves would keep from
-     * roles that reach them today (`tablesClosed[]`) was seen. Without `true`
-     * such an update is refused (422 `TABLES_CLOSED`) before anything moves.
+     * roles that reach them today, or open to them (`tablesClosed[]`), was
+     * seen: its mark. Without it, or once the list is another, such an update
+     * is refused (422 `TABLES_CLOSED`) before anything moves.
      */
-    tablesClosed: z.boolean().optional(),
+    tablesClosed: tablesClosedSeen,
   })
   // A POST with no body at all arrives as null.
   .nullish();

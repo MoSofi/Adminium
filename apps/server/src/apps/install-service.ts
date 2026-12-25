@@ -2917,7 +2917,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       if (!input.unattended.installAddOns) refuseAddOnMoves(manifest, addOnSteps);
       // Nobody is here to be told of a table an add-on's new version takes from roles in use: that add-on is updated on the Add-ons page first.
       const moving = new Set(addOnSteps.filter((step) => step.action === 'update').map((step) => step.key));
-      refuseTablesClosed(`"${key}"`, await tablesClosedOf(manifest, addOnRows.filter((row) => moving.has(row.key)), connectionId), false);
+      refuseTablesClosed(`"${key}"`, await tablesClosedOf(manifest, addOnRows.filter((row) => moving.has(row.key)), connectionId), undefined);
       manifest = asInstalledHere(manifest, addOnsHereFor(addOnRows, addOnSteps.map((step) => step.key)), await tablesMadeFor(key, connectionId));
       if ((manifest.requiredSchema?.tables ?? []).length > 0 && connectionId === null) {
         throw new ValidationFailedError(`"${key}" needs tables, and it was installed without a database.`, { reason: 'NO_CONNECTION' });
@@ -3583,7 +3583,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       const publicWider = await publicWiderOf({ manifest, connectionId, names: {}, bringing: addOnRows.filter((row) => updatingAddOns.has(row.key)) });
       refusePublicWider(`Installing "${key}"`, publicWider, input.publicWider, await actor.can(PERMISSIONS.apiKeysManage));
     }
-    refuseTablesClosed(`Installing "${key}"`, await tablesClosedOf(manifest, addOnRows.filter((row) => updatingAddOns.has(row.key)), connectionId ?? null), input.tablesClosed);
+    const tablesClosed = await tablesClosedOf(manifest, addOnRows.filter((row) => updatingAddOns.has(row.key)), connectionId ?? null);
+    refuseTablesClosed(`Installing "${key}"`, tablesClosed, input.tablesClosed);
     const strangers = unknownPicks(manifest, input.modules);
     if (strangers.length > 0) {
       throw new ValidationFailedError(`"${key}" has no part to switch called ${strangers.map((id) => `"${id}"`).join(', ')}.`, { reason: 'NO_SUCH_PART', modules: strangers });
@@ -3694,7 +3695,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           maps: input.maps,
           roleTables: input.roleTables === true,
           publicWider: input.publicWider === true,
-          tablesClosed: input.tablesClosed === true,
+          tablesClosed,
         });
         // Their tables exist now: the app's plan is read again from the
         // database, so a foreign key into one is made with its real type.
@@ -4149,7 +4150,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           });
     refusePublicWider(`"${key}" ${to}`, publicWider, input.body?.publicWider, canGrantKeys);
     // …and an add-on it updates may take a table from roles that reach it today: gone on with only when that was seen.
-    refuseTablesClosed(`"${key}" ${to}`, await tablesClosedOf(manifest, addOnRows.filter((row) => updating.has(row.key)), installed.row.connectionId), input.body?.tablesClosed);
+    const tablesClosed = await tablesClosedOf(manifest, addOnRows.filter((row) => updating.has(row.key)), installed.row.connectionId);
+    refuseTablesClosed(`"${key}" ${to}`, tablesClosed, input.body?.tablesClosed);
 
     /*
      * Tables against the connection the installed row ALREADY has, never a
@@ -4220,7 +4222,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         roleTables: input.body?.roleTables === true,
         // Asked on the check above and refused there unless allowed.
         publicWider: input.body?.publicWider === true,
-        tablesClosed: input.body?.tablesClosed === true,
+        tablesClosed,
       });
       addOnsDone = {
         installed: [...(addOnsDone?.installed ?? []), ...done.installed],

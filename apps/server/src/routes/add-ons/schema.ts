@@ -812,7 +812,10 @@ export const discardStagedReply = z.object({
 const roleTablesConsent = z.boolean().optional();
 
 /** The old upgrade door takes what was seen of roles, and no body at all as before. */
-export const upgradeAddOnBody = z.object({ roleTables: roleTablesConsent, tablesClosed: z.boolean().optional() }).nullish();
+/** The mark of the list the check showed (`tablesClosedMark`): a yes to that list and to no other. */
+export const tablesClosedSeen = z.string().min(1).max(64).optional();
+
+export const upgradeAddOnBody = z.object({ roleTables: roleTablesConsent, tablesClosed: tablesClosedSeen }).nullish();
 
 /** One public endpoint a new version would widen for the keys that already use it. */
 export const publicWidening = z.object({
@@ -829,13 +832,14 @@ export const publicWidening = z.object({
   reasons: z.array(z.string()),
 });
 
-/** One table a new version keeps from roles that reach it today (`access: 'named'`), and what each loses. */
+/** One table a new version keeps from roles that reach it today (`access: 'named'`), and what each loses; with `opens`, one it no longer keeps, and what each gains. */
 export const tableClosed = z.object({
   addOn: z.string(),
   addOnName: z.string(),
   /** The table's short name in the add-on, and its name in the database. */
   table: z.string(),
   name: z.string(),
+  opens: z.literal(true).optional(),
   roles: z.array(
     z.object({
       id: z.string(),
@@ -895,10 +899,11 @@ export const updateAddOnBody = z
     publicWider: z.boolean().optional(),
     /**
      * The check's list of tables the version keeps from roles that reach them
-     * today (`tablesClosed`) was seen. Without `true` such an update is
-     * refused (422 `TABLES_CLOSED`) before anything moves.
+     * today, or opens to them (`tablesClosed`), was seen: its mark
+     * (`tablesClosedMark`). Without it, or once the list is another, such an
+     * update is refused (422 `TABLES_CLOSED`) before anything moves.
      */
-    tablesClosed: z.boolean().optional(),
+    tablesClosed: tablesClosedSeen,
   })
   .default({});
 
@@ -914,8 +919,9 @@ export const updateAddOnPlanReply = z.object({
   roleTables: z.array(widerRoleTable).optional(),
   /** What the version would widen for the keys already using its public endpoints: the update gives it only with `"publicWider": true`. Absent when nothing widens. */
   publicWider: z.array(publicWidening).optional(),
-  /** The tables the version keeps from roles that reach them today: the update goes on only with `"tablesClosed": true`. Absent when it closes none. */
+  /** The tables the version keeps from roles that reach them today, or opens to them: the update goes on only with this list's mark as `tablesClosed`. Both absent when there are none. */
   tablesClosed: z.array(tableClosed).optional(),
+  tablesClosedMark: z.string().optional(),
 });
 
 /** An update's reply: the upgrade's, and — for an add-on that keeps tables of its own — what the update made and wrote. */

@@ -489,7 +489,7 @@ export function InstallAppWizard({ onClose, preselected, quick = false, onMoreCh
         // Shown on the check: what an add-on it updates gives other apps' roles more of its tables. The Install button is the say.
         ...((plan?.roleTables ?? []).some((entry) => entry.app !== undefined && entry.wider !== undefined) ? { roleTables: true } : {}),
         // …and the tables an add-on it updates keeps from roles that reach them today.
-        ...((plan?.tablesClosed ?? []).length > 0 ? { tablesClosed: true } : {}),
+        ...(plan?.tablesClosedMark === undefined ? {} : { tablesClosed: plan.tablesClosedMark }),
         ...checked,
         // The look and languages: only when ticked, and only the link hosts ticked one by one.
         ...instanceAnswersOf(plan?.instance, instanceAnswers),

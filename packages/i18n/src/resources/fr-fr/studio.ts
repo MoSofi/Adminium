@@ -73,7 +73,7 @@ export default {
       "update": "Mettre à jour",
       "updatePublicBody": "Cette version ouvrirait davantage le module au public. Mettez à jour sans cocher la case et rien de nouveau n’est ouvert.",
       "updateRolesBody": "Cette version permet à des rôles d’applications d’en faire plus avec les tables du module. Vérifiez ce que chacun obtient avant de mettre à jour.",
-      "updateClosedBody": "Cette version réserve certaines de ses tables et les retire à des rôles qui les lisent aujourd’hui. Vérifiez lesquels avant de mettre à jour.",
+      "updateClosedBody": "Cette version change les rôles qui accèdent à certaines de ses tables. Vérifiez lesquels avant de mettre à jour.",
       "updateCopyTitle": "Mettre à jour {addOn} sur {database} vers {version}",
       "updateCopyOf": "Copie {n} sur {total}. Chaque copie tourne avec la même version, elles sont donc mises à jour l’une après l’autre.",
       "updateWiderBody": "Cette version montre davantage aux visiteurs via des points d’accès qu’ils utilisent déjà. Vérifiez ce que chacun montre avant de mettre à jour."
@@ -7618,7 +7618,11 @@ export default {
     "writes": "ne la modifie plus",
     "both": "ne la lit plus et ne la modifie plus",
     "people": "{count, plural, one {# personne} other {# personnes}}",
-    "keys": "{count, plural, one {# clé API} other {# clés API}}"
+    "keys": "{count, plural, one {# clé API} other {# clés API}}",
+    "openTitle": "Plus de rôles lisent ces tables",
+    "openIntro": "Jusqu’ici, seul un rôle qui nomme une table ci-dessous y accédait. À partir de cette version, tout rôle autorisé sur toutes les tables y accède.",
+    "gainsReads": "la lit",
+    "gainsBoth": "la lit et la modifie"
   },
   "exportEverything": {
     "title": "Tout exporter",

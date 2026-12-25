@@ -1335,21 +1335,24 @@ describe('AddOnsPage', () => {
 
     it('a version that keeps a table from roles in use lists them first, and Update says it was seen', async () => {
       const user = userEvent.setup();
-      const tablesClosed = [{ addOn: 'stock-kit', addOnName: 'Stock kit', table: 'hours', name: 'stock_kit_hours', roles: [{ id: 'rol_1', name: 'Viewer', actions: ['read', 'export'], people: 3, keys: 0 }, { id: 'rol_2', name: 'Office', actions: ['read', 'update'], people: 1, keys: 1 }] }];
-      const { calls } = await renderPage({ installed: [COPIES[0]!], entries: [NEWER], respond: plans(() => false, { tablesClosed }) });
+      const opened = { addOn: 'stock-kit', addOnName: 'Stock kit', table: 'racks', name: 'stock_kit_racks', opens: true as const, roles: [{ id: 'rol_1', name: 'Viewer', actions: ['read'], people: 3, keys: 0 }] };
+      const tablesClosed = [opened, { addOn: 'stock-kit', addOnName: 'Stock kit', table: 'hours', name: 'stock_kit_hours', roles: [{ id: 'rol_1', name: 'Viewer', actions: ['read', 'export'], people: 3, keys: 0 }, { id: 'rol_2', name: 'Office', actions: ['read', 'update'], people: 1, keys: 1 }] }];
+      const { calls } = await renderPage({ installed: [COPIES[0]!], entries: [NEWER], respond: plans(() => false, { tablesClosed, tablesClosedMark: 'list-1' }) });
       await user.click(await screen.findByRole('button', { name: 'Update' }));
       const dialog = await screen.findByRole('dialog');
       expect(updates(calls)).toHaveLength(0);
       const card = within(dialog).getByTestId('update-tables-closed');
       expect(card.textContent).toContain('stock_kit_hours');
+      expect(card.textContent).not.toContain('stock_kit_racks');
+      expect(within(dialog).getByTestId('update-tables-opened').textContent).toMatch(/stock_kit_racks.*Viewer.*reads it/);
       expect(card.textContent).toContain('no longer reads it');
       expect(card.textContent).toContain('3 people');
       expect(card.textContent).toContain('no longer reads or changes it');
       expect(card.textContent).toContain('1 person · 1 API key');
-      expect(within(dialog).getByText(/keeps some of its tables from roles that read them today/)).toBeTruthy();
+      expect(within(dialog).getByText(/changes which roles reach some of its tables/)).toBeTruthy();
       await user.click(within(dialog).getByRole('button', { name: 'Update' }));
       await waitFor(() => expect(updates(calls)).toHaveLength(1));
-      expect(updates(calls)[0]).toEqual({ method: 'POST', url: '/api/v1/add-ons/stock-kit/update', body: { planChecksum: 'sum-ins_studio', tablesClosed: true } });
+      expect(updates(calls)[0]).toEqual({ method: 'POST', url: '/api/v1/add-ons/stock-kit/update', body: { planChecksum: 'sum-ins_studio', tablesClosed: 'list-1' } });
     });
   });
 

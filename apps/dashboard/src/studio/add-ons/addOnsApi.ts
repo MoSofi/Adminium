@@ -399,8 +399,9 @@ export interface UpdatePlan {
   roleTables?: (PlanRoleTable & { app: string; appName: string; wider: { actions: string[]; columns: string[] } })[];
   /** The public endpoints the version would widen for the keys already using them. The update saves them only when allowed. */
   publicWider?: PublicWidening[];
-  /** The tables the version keeps from roles that reach them today. The update goes on only when that was seen. */
+  /** The tables the version keeps from roles that reach them today, or opens to them. The update goes on only with this list's mark. */
   tablesClosed?: TableClosedRow[];
+  tablesClosedMark?: string;
 }
 
 /** One public endpoint an update would widen for the keys already using it. */
@@ -427,8 +428,8 @@ export async function updateAddOn(
   more: {
     /** The person ticked that the endpoints the version widens may show more to the visitors already using them. */
     publicWider?: boolean;
-    /** The person saw which roles the version keeps from its tables, and goes ahead. */
-    tablesClosed?: boolean;
+    /** The person saw which roles the version keeps from its tables, or lets in, and goes ahead: the mark of that list. */
+    tablesClosed?: string | undefined;
     /** The copy to update, when the key has several. */
     installId?: string;
   } = {},
@@ -440,7 +441,7 @@ export async function updateAddOn(
       ...(publicAccess === true ? { publicAccess: true } : {}),
       ...(roleTables === true ? { roleTables: true } : {}),
       ...(more.publicWider === true ? { publicWider: true } : {}),
-      ...(more.tablesClosed === true ? { tablesClosed: true } : {}),
+      ...(more.tablesClosed === undefined ? {} : { tablesClosed: more.tablesClosed }),
     },
     installOptions(more.installId),
   );

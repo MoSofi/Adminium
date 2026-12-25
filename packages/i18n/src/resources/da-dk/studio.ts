@@ -73,7 +73,7 @@ export default {
       "update": "Opdater",
       "updatePublicBody": "Denne version ville åbne mere af tilføjelsen for offentligheden. Opdater uden at sætte flueben, så åbnes intet nyt.",
       "updateRolesBody": "Denne version lader roller i apps gøre mere med tilføjelsens tabeller. Tjek, hvad hver enkelt får, før du opdaterer.",
-      "updateClosedBody": "Denne version holder nogle af sine tabeller væk fra roller, der læser dem i dag. Tjek hvilke, før du opdaterer.",
+      "updateClosedBody": "Denne version ændrer, hvilke roller der har adgang til nogle af dens tabeller. Tjek hvilke, før du opdaterer.",
       "updateCopyTitle": "Opdater {addOn} på {database} til {version}",
       "updateCopyOf": "Kopi {n} af {total}. Hver kopi kører samme version, så de opdateres én ad gangen.",
       "updateWiderBody": "Denne version viser besøgende mere gennem endpoints, de allerede bruger. Tjek, hvad hvert enkelt viser, før du opdaterer."
@@ -7618,7 +7618,11 @@ export default {
     "writes": "ændrer den ikke længere",
     "both": "læser og ændrer den ikke længere",
     "people": "{count, plural, one {# person} other {# personer}}",
-    "keys": "{count, plural, one {# API-nøgle} other {# API-nøgler}}"
+    "keys": "{count, plural, one {# API-nøgle} other {# API-nøgler}}",
+    "openTitle": "Flere roller læser disse tabeller",
+    "openIntro": "Indtil nu var det kun en rolle, der nævner en af tabellerne nedenfor, som havde adgang til den. Fra denne version har alle roller, der må bruge alle tabeller, det.",
+    "gainsReads": "læser den",
+    "gainsBoth": "læser og ændrer den"
   },
   "exportEverything": {
     "title": "Eksportér alt",

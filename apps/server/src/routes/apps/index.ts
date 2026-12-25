@@ -104,6 +104,7 @@ import { afterInstallView, rightOf as afterInstallRightOf } from '../../apps/aft
 import { INSTANCE_EVENTS, carriesInstance, instanceValuesNow, undoInstance } from '../../apps/manifest-instance.js';
 import { workspaceFileRefusal } from '../../apps/workspace-files.js';
 import { workspaceFileRoutes } from './workspace-files.js';
+import { tablesClosedMark } from '../../add-ons/tables-closed.js';
 import { refusalReason, uploadRefusalMessage } from '../../add-ons/upload-refusal.js';
 import { audited, auditExempt } from '../../audit/coverage.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
@@ -1329,7 +1330,7 @@ export function appRoutes(deps: AppRoutesDeps): FastifyPluginAsyncZod {
             ...(addOnProblems.length === 0 ? {} : { installable: false, problems: [...dto.problems, ...addOnProblems] }),
             ...(publicAccess === undefined ? {} : { publicAccess }),
             ...(publicWider.length === 0 ? {} : { publicWider }),
-            ...(tablesClosed.length === 0 ? {} : { tablesClosed }),
+            ...(tablesClosed.length === 0 ? {} : { tablesClosed, tablesClosedMark: tablesClosedMark(tablesClosed) }),
             ...(addOns.length === 0 ? {} : { addOns }),
             ...(declared.kind !== 'app' || declared.modules === undefined ? {} : { modules: planModulesOf(declared, leftOut, installed === undefined ? null : readAppModules(installed.row.modules)), whole: planWholeOf(declared) }),
           },

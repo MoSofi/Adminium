@@ -1616,7 +1616,7 @@ export function AddOnsPage() {
                               : (pending.plan.publicWider ?? []).length > 0
                                 ? t('studio:addOns.confirm.updateWiderBody', 'This version shows visitors more through endpoints they already use. Check what each shows before you update.')
                                 : (pending.plan.roleTables ?? []).length === 0
-                                  ? t('studio:addOns.confirm.updateClosedBody', 'This version keeps some of its tables from roles that read them today. Check who that is before you update.')
+                                  ? t('studio:addOns.confirm.updateClosedBody', 'This version changes which roles reach some of its tables. Check who that is before you update.')
                                   : t('studio:addOns.confirm.updateRolesBody', 'This version lets apps’ roles do more with the add-on’s tables. Check what each gets before you update.')}
                         </p>
                         <PlanSummary plan={pending.plan.plan} />
@@ -1680,7 +1680,7 @@ export function AddOnsPage() {
                           updateAddOn(current.entry.key, current.plan.checksum, current.publicAccess, (current.plan.roleTables ?? []).length > 0, {
                             publicWider: current.publicWider,
                             // Listed above the button too.
-                            tablesClosed: (current.plan.tablesClosed ?? []).length > 0,
+                            tablesClosed: current.plan.tablesClosedMark,
                             ...(current.copy === undefined ? {} : { installId: current.copy.installId }),
                           }),
                         );

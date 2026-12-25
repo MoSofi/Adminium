@@ -1088,11 +1088,12 @@ export interface UpdateAddOnInput {
    */
   publicWider?: boolean | undefined;
   /**
-   * The operator was shown the tables the version keeps from roles that reach
-   * them today (`access: 'named'`): without `true` such an update is refused
+   * The mark of the list of tables the operator was shown (`tablesClosedMark`):
+   * those the version keeps from roles that reach them today, or opens to
+   * them. Without it, or with another list's, such an update is refused
    * (422 `TABLES_CLOSED`) before anything moves.
    */
-  tablesClosed?: boolean | undefined;
+  tablesClosed?: string | undefined;
 }
 
 export interface UpdateAddOnResult {

@@ -271,8 +271,10 @@ first if it has to, then checks the tables again:
   the new version narrows, or does not change, is saved without a question.
 - **Roles that lose an add-on's table are shown first.** When the update brings a newer add-on that keeps a table
   from every role not naming it, the check lists the table, the roles in use that reach it today and what each loses.
-  Pressing **Update** goes on. Through the API, send `"tablesClosed": true` with the update; without it the update is
-  refused with `TABLES_CLOSED` and nothing runs.
+  A version that no longer keeps such a table is listed too, with the roles that reach it from then on. Pressing
+  **Update** goes on. Through the API, send the check's `tablesClosedMark` as `tablesClosed` with the update; without
+  it, or once the list is another (a newer version, a role given to somebody since), the update is refused with
+  `TABLES_CLOSED` and nothing runs.
 - **Roles that get more of an add-on's tables are shown first.** When the new version's roles
   would read or change more of an add-on's tables than the running version's (a new action, a new
   column, or every column where before it was some), the check lists what is new, and pressing

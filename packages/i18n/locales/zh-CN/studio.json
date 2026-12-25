@@ -63,7 +63,7 @@
       "update": "更新",
       "updatePublicBody": "此版本会向公众开放该附加组件的更多内容。不勾选直接更新，则不会开放任何新内容。",
       "updateRolesBody": "此版本让应用的角色可以对该附加组件的表做更多操作。更新前请查看每个角色获得的权限。",
-      "updateClosedBody": "此版本不再让目前可读取的某些角色访问它的部分表。更新前请查看涉及哪些角色。",
+      "updateClosedBody": "此版本会改变哪些角色能访问它的部分表。更新前请查看涉及哪些角色。",
       "updateCopyTitle": "将 {database} 上的 {addOn} 更新到 {version}",
       "updateCopyOf": "第 {n} 个副本，共 {total} 个。每个副本运行同一个版本，因此会依次更新。",
       "updateWiderBody": "此版本通过访客已在使用的端点向他们显示更多内容。更新前请检查每个端点显示的内容。"
@@ -7608,7 +7608,11 @@
     "writes": "不再能更改",
     "both": "不再能读取或更改",
     "people": "{count, plural, other {# 人}}",
-    "keys": "{count, plural, other {# 个 API 密钥}}"
+    "keys": "{count, plural, other {# 个 API 密钥}}",
+    "openTitle": "能读取这些表的角色变多",
+    "openIntro": "此前，只有明确指定了下列某个表的角色才能访问该表。从此版本起，可使用所有表的每个角色都能访问。",
+    "gainsReads": "能读取",
+    "gainsBoth": "能读取和更改"
   },
   "exportEverything": {
     "title": "导出全部",

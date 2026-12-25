@@ -73,7 +73,7 @@ export default {
       "update": "Aktualisieren",
       "updatePublicBody": "Diese Version würde mehr vom Add-on öffentlich öffnen. Aktualisieren Sie ohne Häkchen, und nichts Neues wird geöffnet.",
       "updateRolesBody": "Diese Version erlaubt Rollen von Apps mehr bei den Tabellen des Add-ons. Prüfen Sie vor dem Update, was jede erhält.",
-      "updateClosedBody": "Diese Version hält einige ihrer Tabellen von Rollen fern, die sie heute lesen. Prüfen Sie vor dem Update, welche das sind.",
+      "updateClosedBody": "Diese Version ändert, welche Rollen einige ihrer Tabellen erreichen. Prüfen Sie vor dem Update, welche das sind.",
       "updateCopyTitle": "{addOn} auf {database} auf {version} aktualisieren",
       "updateCopyOf": "Kopie {n} von {total}. Jede Kopie läuft mit derselben Version, daher wird eine nach der anderen aktualisiert.",
       "updateWiderBody": "Diese Version zeigt Besuchern über Endpunkte, die sie schon nutzen, mehr. Prüfen Sie vor dem Aktualisieren, was jeder zeigt."
@@ -7618,7 +7618,11 @@ export default {
     "writes": "ändert sie nicht mehr",
     "both": "liest und ändert sie nicht mehr",
     "people": "{count, plural, one {# Person} other {# Personen}}",
-    "keys": "{count, plural, one {# API-Schlüssel} other {# API-Schlüssel}}"
+    "keys": "{count, plural, one {# API-Schlüssel} other {# API-Schlüssel}}",
+    "openTitle": "Mehr Rollen lesen diese Tabellen",
+    "openIntro": "Bisher erreichte nur eine Rolle, die eine der Tabellen unten nennt, diese Tabelle. Ab dieser Version erreicht sie jede Rolle, die alle Tabellen nutzen darf.",
+    "gainsReads": "liest sie",
+    "gainsBoth": "liest und ändert sie"
   },
   "exportEverything": {
     "title": "Alles exportieren",

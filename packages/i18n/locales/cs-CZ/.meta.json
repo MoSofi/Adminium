@@ -59431,6 +59431,14 @@
     "status": "mt",
     "srcHash": "b71efe1e5373"
   },
+  "studio.tablesClosed.gainsBoth": {
+    "status": "mt",
+    "srcHash": "273aed781e80"
+  },
+  "studio.tablesClosed.gainsReads": {
+    "status": "mt",
+    "srcHash": "e6bcc5cec921"
+  },
   "studio.tablesClosed.intro": {
     "status": "mt",
     "srcHash": "8340af950bc4"
@@ -59438,6 +59446,14 @@
   "studio.tablesClosed.keys": {
     "status": "mt",
     "srcHash": "157226361a59"
+  },
+  "studio.tablesClosed.openIntro": {
+    "status": "mt",
+    "srcHash": "7e60a848a385"
+  },
+  "studio.tablesClosed.openTitle": {
+    "status": "mt",
+    "srcHash": "a05976255913"
   },
   "studio.tablesClosed.people": {
     "status": "mt",

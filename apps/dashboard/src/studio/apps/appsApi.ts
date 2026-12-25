@@ -292,8 +292,8 @@ export interface UpdateAnswers {
   addOns?: AddOnChoice[];
   /** The check's "Allow it" on the endpoints the version would widen for the visitors already using them. */
   publicWider?: boolean;
-  /** The check's list of tables an add-on's new version keeps from roles that reach them today was seen. */
-  tablesClosed?: boolean;
+  /** The check's list of tables an add-on's new version keeps from roles that reach them today, or opens to them, was seen: its mark. */
+  tablesClosed?: string;
 }
 
 /**
@@ -465,6 +465,8 @@ export interface TableClosedRow {
   /** Its short name in the add-on, and its name in the database. */
   table: string;
   name: string;
+  /** The version no longer keeps it: these roles reach it from then on. */
+  opens?: true;
   roles: { id: string; name: string; actions: string[]; people: number; keys: number }[];
 }
 
@@ -1028,8 +1030,9 @@ export interface AppInstallPlan {
    * when none would widen, and from an older server.
    */
   publicWider?: PublicWideningRow[];
-  /** The tables an add-on moved with the app keeps from roles that reach them today. Absent when none, and from an older server. */
+  /** The tables an add-on moved with the app keeps from roles that reach them today, or opens to them, and the mark a yes to this list carries. Absent when none, and from an older server. */
   tablesClosed?: TableClosedRow[];
+  tablesClosedMark?: string;
   /**
    * The add-on settings the app's roles would be given (`addOn:<key>:settings`),
    * shown before anyone agrees: those settings are shared by every app the

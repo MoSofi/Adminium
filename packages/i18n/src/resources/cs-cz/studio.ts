@@ -73,7 +73,7 @@ export default {
       "update": "Aktualizovat",
       "updatePublicBody": "Tato verze by veřejnosti otevřela z doplňku víc. Aktualizujte bez zaškrtnutí a nic nového se neotevře.",
       "updateRolesBody": "Tato verze umožní rolím aplikací víc s tabulkami doplňku. Před aktualizací zkontrolujte, co která získá.",
-      "updateClosedBody": "Tato verze uzavírá některé své tabulky rolím, které je dnes čtou. Před aktualizací zkontrolujte, které to jsou.",
+      "updateClosedBody": "Tato verze mění, které role se dostanou k některým jejím tabulkám. Před aktualizací zkontrolujte, které to jsou.",
       "updateCopyTitle": "Aktualizovat {addOn} na {database} na {version}",
       "updateCopyOf": "Kopie {n} z {total}. Každá kopie běží ve stejné verzi, proto se aktualizují jedna po druhé.",
       "updateWiderBody": "Tato verze ukazuje návštěvníkům víc přes endpointy, které už používají. Před aktualizací zkontrolujte, co každý ukazuje."
@@ -7618,7 +7618,11 @@ export default {
     "writes": "už ji nemění",
     "both": "už ji nečte ani nemění",
     "people": "{count, plural, one {# osoba} few {# osoby} many {# osoby} other {# osob}}",
-    "keys": "{count, plural, one {# klíč API} few {# klíče API} many {# klíče API} other {# klíčů API}}"
+    "keys": "{count, plural, one {# klíč API} few {# klíče API} many {# klíče API} other {# klíčů API}}",
+    "openTitle": "Tyto tabulky čte více rolí",
+    "openIntro": "Dosud se k tabulce níže dostala jen role, která ji jmenuje. Od této verze se k ní dostane každá role, která smí používat všechny tabulky.",
+    "gainsReads": "čte ji",
+    "gainsBoth": "čte ji a mění"
   },
   "exportEverything": {
     "title": "Exportovat vše",

@@ -73,7 +73,7 @@ export default {
       "update": "更新",
       "updatePublicBody": "此版本會向公眾開放該附加元件的更多內容。不勾選直接更新，則不會開放任何新內容。",
       "updateRolesBody": "此版本讓應用程式的角色可以對該附加元件的資料表做更多操作。更新前請查看每個角色取得的權限。",
-      "updateClosedBody": "此版本不再讓目前可讀取的某些角色存取它的部分資料表。更新前請查看涉及哪些角色。",
+      "updateClosedBody": "此版本會改變哪些角色能存取它的部分資料表。更新前請查看涉及哪些角色。",
       "updateCopyTitle": "將 {database} 上的 {addOn} 更新到 {version}",
       "updateCopyOf": "第 {n} 個副本，共 {total} 個。每個副本執行同一個版本，因此會依序更新。",
       "updateWiderBody": "此版本透過訪客已在使用的端點向他們顯示更多內容。更新前請檢查每個端點顯示的內容。"
@@ -7618,7 +7618,11 @@ export default {
     "writes": "不再能變更",
     "both": "不再能讀取或變更",
     "people": "{count, plural, other {# 人}}",
-    "keys": "{count, plural, other {# 個 API 金鑰}}"
+    "keys": "{count, plural, other {# 個 API 金鑰}}",
+    "openTitle": "能讀取這些資料表的角色變多",
+    "openIntro": "此前，只有明確指定了下列某個資料表的角色才能存取該資料表。從此版本起，可使用所有資料表的每個角色都能存取。",
+    "gainsReads": "能讀取",
+    "gainsBoth": "能讀取和變更"
   },
   "exportEverything": {
     "title": "匯出全部",

@@ -26,8 +26,10 @@ type Doc = Record<string, unknown>;
 type Closed = { addOn: string; table: string; name: string; roles: { name: string; actions: string[]; people: number; keys: number }[] };
 
 const NAMED = { access: 'named' } as const;
-const next = (version: string, tables: readonly string[]): Doc =>
-  deliveriesManifest(Object.fromEntries(tables.map((table) => [table, NAMED])), { version, compatibility: { minAdminiumVersion: WORD_FLOORS['addOn.access'] } });
+const next = (version: string, tables: readonly string[]): Doc => {
+  const doc = deliveriesManifest({}, { version, compatibility: { minAdminiumVersion: WORD_FLOORS['addOn.access'] } }) as Doc & { requiredSchema: { tables: Doc[] } };
+  return { ...doc, requiredSchema: { ...doc.requiredSchema, tables: doc.requiredSchema.tables.map((table) => (tables.includes(String(table['ref'])) ? { ...table, ...NAMED } : table)) } };
+};
 const CLOSES = ['people', 'shifts', 'stops'];
 
 describe.each(LEGS)('an add-on\'s tables only named roles read — %s', (dialect, available) => {
@@ -71,8 +73,9 @@ describe.each(LEGS)('an add-on\'s tables only named roles read — %s', (dialect
     expect(stops.roles.find((role) => role.name === 'Viewer')!.actions).not.toContain('update');
     expect(stops.roles.find((role) => role.name === 'Admin')!.actions).toEqual(expect.arrayContaining(['read', 'update', 'delete']));
 
-    for (const door of ['update', 'upgrade']) {
-      const refused = await post(`/add-ons/${ADD_ON}/${door}`, {});
+    // Unasked, or with the yes to some other list.
+    for (const [door, body] of [['update', {}], ['upgrade', {}], ['update', { tablesClosed: 'another-list' }]] as const) {
+      const refused = await post(`/add-ons/${ADD_ON}/${door}`, body);
       expect(refused.statusCode, `${door} ${refused.body}`).toBe(422);
       expect(refused.json().error.details).toMatchObject({ reason: 'TABLES_CLOSED' });
       expect((refused.json().error.details.tablesClosed as Closed[]).map((entry) => entry.table).sort()).toEqual(CLOSES);
@@ -93,7 +96,7 @@ describe.each(LEGS)('an add-on\'s tables only named roles read — %s', (dialect
     expect(refused.json().error.details).toMatchObject({ reason: 'TABLES_CLOSED' });
     expect(await running()).toBe('1.0.0');
 
-    const done = await post('/apps/shop/update', { addOns: [{ key: ADD_ON, version: '1.1.0', update: true }], tablesClosed: true });
+    const done = await post('/apps/shop/update', { addOns: [{ key: ADD_ON, version: '1.1.0', update: true }], tablesClosed: plan.json().plan.tablesClosedMark });
     expect(done.statusCode, done.body).toBe(200);
     expect(await running()).toBe('1.1.0');
     expect(await marks()).toEqual(CLOSES);
@@ -168,6 +171,52 @@ describe.each(LEGS)('an add-on\'s tables only named roles read — %s', (dialect
     expect(await marks()).toEqual(['people', 'proofs', 'shifts', 'stops']);
   });
 
+  it.skipIf(!available)('a yes is for the list it was given for: a newer version, or a role given since, is asked about anew', async () => {
+    const seen = async () => (await post(`/add-ons/${ADD_ON}/update/plan`, {})).json() as { tablesClosed?: Closed[]; tablesClosedMark?: string };
+    await give('mara', 'admin');
+    await w.h.stageAddOn(next('1.4.0', [...CLOSES, 'proofs', 'tips']));
+    const first = await seen();
+    expect(first.tablesClosed!.map((entry) => entry.table)).toEqual(['tips']);
+    // While the owner reads it, a newer version arrives that closes another table, and somebody is made a Viewer.
+    await w.h.stageAddOn(next('1.5.0', [...CLOSES, 'proofs', 'runs', 'tips']));
+    const newer = await post(`/add-ons/${ADD_ON}/update`, { tablesClosed: first.tablesClosedMark });
+    expect(newer.statusCode, newer.body).toBe(422);
+    expect((newer.json().error.details.tablesClosed as Closed[]).map((entry) => entry.table).sort()).toEqual(['runs', 'tips']);
+    const second = await seen();
+    expect(newer.json().error.details.tablesClosedMark).toBe(second.tablesClosedMark);
+    await give('omar', 'viewer');
+    expect((await post(`/add-ons/${ADD_ON}/update`, { tablesClosed: second.tablesClosedMark })).statusCode).toBe(422);
+    expect(await marks()).toEqual(['people', 'proofs', 'shifts', 'stops']);
+    const done = await post(`/add-ons/${ADD_ON}/update`, { tablesClosed: (await seen()).tablesClosedMark });
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await marks()).toEqual(['people', 'proofs', 'runs', 'shifts', 'stops', 'tips']);
+  });
+
+  it.skipIf(!available)('a version that drops the word opens the table only once that was seen; what the owner closed stays closed', async () => {
+    await w.h.stageAddOn(next('1.6.0', ['people', 'proofs', 'runs', 'stops']));
+    const plan = (await post(`/add-ons/${ADD_ON}/update/plan`, {})).json() as { tablesClosed: (Closed & { opens?: true })[]; tablesClosedMark: string };
+    expect(plan.tablesClosed.map((entry) => [entry.table, entry.opens]).sort()).toEqual([['shifts', true], ['tips', true]]);
+    expect(plan.tablesClosed[0]!.roles.map((role) => role.name).sort()).toEqual(['Admin', 'Viewer']);
+    const refused = await post(`/add-ons/${ADD_ON}/update`, {});
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json().error.message).toMatch(/opens these to every role on all tables: "deliveries_/);
+    expect((await w.data('mara', 'GET', 'shifts')).statusCode).toBe(403);
+    // The owner closes one of them: it is no longer the version's to open.
+    const rule = (await overridesRepo(w.h.meta).listForConnection(w.h.connectionId, { status: 'active' })).find((one) => one.op === 'table.access' && one.tableName.endsWith('deliveries_tips'))!;
+    await overridesRepo(w.h.meta).delete(rule.id);
+    await overridesRepo(w.h.meta).create({ connectionId: w.h.connectionId, op: 'table.access', tableName: rule.tableName, columnName: null, value: rule.value, origin: 'user' } as never);
+    const own = (await post(`/add-ons/${ADD_ON}/update/plan`, {})).json() as { tablesClosed: Closed[]; tablesClosedMark: string };
+    expect(own.tablesClosed.map((entry) => entry.table)).toEqual(['shifts']);
+    const done = await post(`/add-ons/${ADD_ON}/update`, { tablesClosed: own.tablesClosedMark });
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await marks()).toEqual(['people', 'proofs', 'runs', 'stops', 'tips']);
+    expect(ids(await w.data('mara', 'GET', 'shifts'))).toEqual([1, 2, 3, 4, 5]);
+    await w.h.stageAddOn(next('1.7.0', ['people', 'proofs', 'shifts', 'stops']));
+    const last = (await post(`/add-ons/${ADD_ON}/update/plan`, {})).json() as { tablesClosedMark: string };
+    expect((await post(`/add-ons/${ADD_ON}/update`, { tablesClosed: last.tablesClosedMark })).statusCode).toBe(200);
+    expect(await marks()).toEqual(['people', 'proofs', 'shifts', 'stops', 'tips']);
+  });
+
   it.skipIf(!available)('the mark stays with the tables the add-on leaves behind', async () => {
     await give('mara', 'admin');
     // The shop needs the add-on by now: it goes first.
@@ -175,7 +224,7 @@ describe.each(LEGS)('an add-on\'s tables only named roles read — %s', (dialect
     expect(shopGone.statusCode, shopGone.body).toBe(200);
     const gone = await w.h.inject({ method: 'DELETE', url: `/add-ons/${ADD_ON}`, payload: {} });
     expect(gone.statusCode, gone.body).toBeLessThan(300);
-    expect(await marks()).toEqual(['people', 'proofs', 'shifts', 'stops']);
+    expect(await marks()).toEqual(['people', 'proofs', 'shifts', 'stops', 'tips']);
     expect((await w.data('mara', 'GET', 'shifts')).statusCode).toBe(403);
     expect(ids(await w.data('owner', 'GET', 'shifts'))).toEqual([1, 2, 3, 4, 5]);
   });

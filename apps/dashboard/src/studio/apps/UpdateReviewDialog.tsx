@@ -364,7 +364,7 @@ export function UpdateReviewDialog(props: UpdateReviewProps) {
     // Ticked on the card: the endpoints it widens show visitors more.
     ...(wideningRows.length === 0 ? {} : { publicWider: allowWider }),
     // Listed above the button: pressing it says the list was seen.
-    ...((plan.tablesClosed ?? []).length === 0 ? {} : { tablesClosed: true }),
+    ...(plan.tablesClosedMark === undefined ? {} : { tablesClosed: plan.tablesClosedMark }),
   });
 
   const answerPage = (page: string, answer: PageAnswer | undefined) => {
