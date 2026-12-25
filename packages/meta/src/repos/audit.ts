@@ -14,9 +14,11 @@ import {
   actorKindSchema,
   auditCategorySchema,
   auditEntityKeyOf,
+  auditEntityKeyPart,
   recordRefSchema,
   type ActorKind,
   type AuditCategory,
+  type AuditChanges,
   type RecordRef,
 } from '../schema/json-payloads.js';
 import type { AdminiumAuditLogTable } from '../schema/tables.js';
@@ -135,6 +137,20 @@ export function auditRepo(meta: MetaDb) {
         .limit(filter.limit ?? 100)
         .execute();
       return rows.map(mapEntry);
+    },
+
+    /** What the log holds of these rows of one table, as each entry had them: the images before and after a write. `made`: the row began with it. */
+    async imagesOf(connectionId: string, entityTable: string, entityIds: readonly string[]): Promise<{ entityId: string; image: Record<string, unknown>; made: boolean }[]> {
+      const out: { entityId: string; image: Record<string, unknown>; made: boolean }[] = [];
+      const keys = entityIds.map(auditEntityKeyPart);
+      for (let from = 0; from < keys.length; from += 200) {
+        const rows = await db.selectFrom('adminium_audit_log').select(['entityId', 'changes']).where('connectionId', '=', connectionId).where('entityTable', '=', auditEntityKeyPart(entityTable)).where('entityId', 'in', keys.slice(from, from + 200)).execute();
+        for (const row of rows) {
+          const changes = readJsonOrNull<AuditChanges>(row.changes);
+          for (const image of [changes?.before, changes?.after]) if (image !== null && image !== undefined) out.push({ entityId: row.entityId ?? '', image, made: (changes?.before ?? null) === null });
+        }
+      }
+      return out;
     },
 
     /** Every entry of some actions, oldest first, read a page at a time: `categories` are the ones they are logged under. */

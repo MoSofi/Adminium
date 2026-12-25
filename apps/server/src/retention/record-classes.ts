@@ -77,7 +77,7 @@ import { clearLeftBehind } from './left-behind.js';
 import { indexLinks } from './link-indexes.js';
 import { NIGHT_MS, paceUntil, shareOf, type Pace } from './pace.js';
 import { addPeriod, cutoffDay, periodInForce, type Period } from './period.js';
-import { sayStays } from './stays.js';
+import { sayCopiesStay, sayStays } from './stays.js';
 import { totalsOf, type Totals } from './totals.js';
 
 export interface BundleInput {
@@ -509,10 +509,13 @@ async function sweepOne(deps: ClassSweepDeps, one: OneClass, at: number, held: H
     /** What the rows of the class that are gone left at an add-on goes by the same period (`left-behind.ts`). */
     const clearCopies = async (): Promise<void> => {
       if (entry.then === 'empty' || !look.free || pace.late()) return;
-      const people = (await peopleTablesOf(deps.meta).all(connectionId, view.model)).filter((one) => one.appKey === app && one.posted !== undefined);
+      const everybody = await peopleTablesOf(deps.meta).all(connectionId, view.model);
+      const people = everybody.filter((one) => one.appKey === app && one.posted !== undefined);
       if (people.length === 0) return;
-      const copies = await clearLeftBehind({ meta: deps.meta, manager: deps.manager, db, dialect: dialect as Dialect, view, connectionId, people, tables: own, cutoff, pace, at, failed: (error, what) => deps.log?.warn({ err: error, class: name, what }, 'retention sweep: what an add-on held of rows that are gone could not all be let go of') });
+      const { gone: copies, doubt, whole } = await clearLeftBehind({ meta: deps.meta, manager: deps.manager, db, dialect: dialect as Dialect, view, connectionId, people, everybody, tables: own, cutoff, pace, at, failed: (error, what) => deps.log?.warn({ err: error, class: name, what }, 'retention sweep: what an add-on held of rows that are gone could not all be let go of') });
       if (copies.size > 0) await auditSweep(deps.meta, { connectionId, app, entry, rows: 0, copies: countsOf(copies) }, at);
+      // Only a night that looked at all of them knows how many stay.
+      if (whole) await sayCopiesStay(deps.meta, { name, print, rows: [...doubt.values()].reduce((sum, rows) => sum + rows, 0), by: [...doubt.keys()] }, at);
     };
 
     if (entry.then === 'bundle') {

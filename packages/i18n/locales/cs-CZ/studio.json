@@ -6299,6 +6299,7 @@
       "goesTogether": "{count, plural, one {# řádek je po době uchování a smaže} few {# řádky jsou po době uchování a smažou} many {# řádku je po době uchování a smaže} other {# řádků je po době uchování a smaže}} se spolu s jinými záznamy, až uplyne jejich doba: {tables}.",
       "countedOnlyOf": "K {day} uplyne doba: {count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}} ({tables}). Do té doby se v nich nic nezmění. Pokud to není správně, nastavte delší dobu nebo nastavte blokaci.",
       "filesLeft": "Soubory řádků, které už neexistují: {count}. Samy se nesmažou.",
+      "copiesHeld": "{count, plural, one {# řádek u add-onu zůstává} few {# řádky u add-onů zůstávají} many {# řádku u add-onů zůstává} other {# řádků u add-onů zůstává}} po době uchování, protože někdo je blokován a může se ho to týkat: {tables}. Po zrušení blokace se smažou.",
       "belowLaw": "Zákon vyžaduje, aby se tyto záznamy uchovávaly {period}. Déle je to možné, kratší dobu ne.",
       "shorterWarnClass": "Vše starší než nová lhůta se při dalším čištění, {when}, spočítá. Dozvíte se, kolik řádků to je, a o týden později se smažou. Nelze je vrátit.",
       "lawKept": "Zákon vyžaduje uchování některých z těchto záznamů a {app} neuvádí, jak dlouho. Než dobu zkrátíte, ověřte si to.",

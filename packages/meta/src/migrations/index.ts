@@ -218,6 +218,7 @@ import { up as up0282 } from './0282_nightly_deletion.js';
 import { up as up0283 } from './0283_receipts_looked_at.js';
 import { up as up0284 } from './0284_forget_asked.js';
 import { up as up0285 } from './0285_left_files.js';
+import { up as up0288 } from './0288_shared_rows.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -423,4 +424,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0283_receipts_looked_at', up: up0283 },
   { name: '0284_forget_asked', up: up0284 },
   { name: '0285_left_files', up: up0285 },
+  { name: '0288_shared_rows', up: up0288 },
 ];

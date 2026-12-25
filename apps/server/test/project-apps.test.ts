@@ -328,7 +328,7 @@ for (const [dialect, available] of ENGINES) {
       return Object.fromEntries(
         (await publicEndpointsRepo(h.harness.meta).listByConnection(h.harness.connectionId))
           .filter((one) => held?.has(one.ref) === true)
-          .map((one) => [one.ref, JSON.parse(one.definition) as { select: string[]; writable?: string[] }])
+          .map((one) => [one.ref, JSON.parse(one.definition) as { select: string[]; writable?: string[] }] as const)
           .map(([ref, one]) => [ref, { select: one.select, writable: one.writable ?? [] }] as const),
       );
     };

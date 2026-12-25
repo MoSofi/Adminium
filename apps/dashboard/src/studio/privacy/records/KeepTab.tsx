@@ -139,6 +139,14 @@ function ClassRow({ app, entry, nextAt, manages, onChange }: { app: RecordApp; e
             </span>
           </p>
         ) : null}
+        {entry.copiesHeld != null ? (
+          <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-subtle [text-wrap:pretty]" data-testid="record-class-copies-held">
+            <Info aria-hidden className="mt-px size-[13px] shrink-0" />
+            <span>
+              {t('studio:privacy.records.copiesHeld', '{count, plural, one {# row at an add-on stays} other {# rows at add-ons stay}} past the time because somebody is on hold and it may be about them: {tables}. {count, plural, one {It goes} other {They go}} once the hold is lifted.', { count: entry.copiesHeld.rows, tables: entry.copiesHeld.by.join(', ') })}
+            </span>
+          </p>
+        ) : null}
         {entry.then === 'bundle' ? (
           <p className="mt-[5px] flex items-start gap-1.5 text-[11.5px] leading-[1.45] text-fg-subtle [text-wrap:pretty]">
             <Info aria-hidden className="mt-px size-[13px] shrink-0" />

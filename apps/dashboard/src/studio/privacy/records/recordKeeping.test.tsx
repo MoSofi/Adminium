@@ -239,6 +239,16 @@ describe('the sweep', () => {
     expect(lines[0]!.textContent).toBe('3 rows are past their time but can’t be deleted: other records still need them (Order lines, Refunds).');
   });
 
+  it('says how many rows at add-ons stay because they may be of somebody on hold', async () => {
+    actions = ['privacy.records'];
+    classes = base();
+    classes.apps[0]!.classes = [{ ...letters, copiesHeld: { rows: 2, by: ['Stops'] } }, { ...letters, key: 'other', copiesHeld: null }];
+    await renderPage();
+    const lines = await screen.findAllByTestId('record-class-copies-held');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toBe('2 rows at add-ons stay past the time because somebody is on hold and it may be about them: Stops. They go once the hold is lifted.');
+  });
+
   it('says which rows only wait for other records to be due, apart from those that stay', async () => {
     actions = ['privacy.records'];
     classes = base();

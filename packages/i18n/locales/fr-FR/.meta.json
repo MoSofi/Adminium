@@ -51715,6 +51715,10 @@
     "status": "mt",
     "srcHash": "441d7f77d783"
   },
+  "studio.privacy.records.copiesHeld": {
+    "status": "mt",
+    "srcHash": "3fbb5920a455"
+  },
   "studio.privacy.records.countedOnly": {
     "status": "mt",
     "srcHash": "7c0e8844c042"

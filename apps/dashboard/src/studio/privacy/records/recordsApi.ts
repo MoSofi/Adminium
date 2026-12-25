@@ -42,6 +42,8 @@ export interface RecordClassRow {
   together?: { rows: number; by: string[] } | null;
   /** Files of rows an earlier version deleted without them. */
   filesLeft?: number;
+  /** Rows at add-ons, of rows that are gone, that may be somebody's who is on hold; and their tables. */
+  copiesHeld?: { rows: number; by: string[] } | null;
   /** Some of its tables are kept by law, and the app names no period the law asks for. */
   lawKept?: boolean;
 }

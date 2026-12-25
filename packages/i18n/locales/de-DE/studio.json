@@ -6299,6 +6299,7 @@
       "goesTogether": "Für {count, plural, one {# Zeile} other {# Zeilen}} ist die Frist abgelaufen. Gelöscht wird zusammen mit anderen Datensätzen, sobald deren Frist abläuft: {tables}.",
       "countedOnlyOf": "{count, plural, one {# Zeile ist} other {# Zeilen sind}} am {day} fällig ({tables}). Bis dahin bleibt alles davon, wie es ist. Wenn das nicht stimmt, länger aufbewahren oder eine Sperre setzen.",
       "filesLeft": "Dateien von Zeilen, die es nicht mehr gibt: {count}. Von selbst werden sie nicht gelöscht.",
+      "copiesHeld": "{count, plural, one {# Zeile bei einem Add-on bleibt} other {# Zeilen bei Add-ons bleiben}} über die Frist hinaus, weil jemand gesperrt ist und sie diese Person betreffen {count, plural, one {könnte} other {könnten}}: {tables}. Ist die Sperre aufgehoben, {count, plural, one {wird sie} other {werden sie}} gelöscht.",
       "belowLaw": "Das Gesetz verlangt, dass diese Daten {period} aufbewahrt werden. Länger geht, kürzer nicht.",
       "shorterWarnClass": "Alles, was älter als die neue Frist ist, wird bei der nächsten Bereinigung am {when} gezählt. Sie erfahren, wie viele Zeilen es sind, und eine Woche später werden sie gelöscht. Zurückholen lassen sie sich nicht.",
       "lawKept": "Das Gesetz verlangt, dass einige dieser Daten aufbewahrt werden, und {app} sagt nicht, wie lange. Prüfen Sie das, bevor Sie die Frist verkürzen.",

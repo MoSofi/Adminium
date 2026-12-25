@@ -145,6 +145,15 @@ export function removedRowsRepo(meta: MetaDb) {
       return row === undefined ? null : decode(row as AdminiumRemovedRowsTable);
     },
 
+    /** Whom removed rows of one table named: each link kept of any of their removals. */
+    async linksOf(connectionId: string, entityTable: string, entityIds: readonly string[]): Promise<(RemovedRowLink & { entityId: string })[]> {
+      const out: (RemovedRowLink & { entityId: string })[] = [];
+      for (let from = 0; from < entityIds.length; from += 200) {
+        out.push(...(await db.selectFrom('adminium_removed_rows').select(['entityId', 'via', 'parentTable', 'parentValue']).where('connectionId', '=', connectionId).where('entityTable', '=', part(entityTable)).where('entityId', 'in', entityIds.slice(from, from + 200).map(part)).execute()));
+      }
+      return out;
+    },
+
     /** Rows brought back (an undo): off the list, under every parent. */
     async forget(connectionId: string, entityTable: string, entityIds: readonly string[]): Promise<number> {
       if (entityIds.length === 0) return 0;

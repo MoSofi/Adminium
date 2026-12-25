@@ -6299,6 +6299,7 @@
       "goesTogether": "有 {count, plural, other {# 列}}已過期限，將在其他紀錄到期時一併刪除：{tables}。",
       "countedOnlyOf": "{day}將有 {count, plural, other {# 列}}到期（{tables}）。在那之前它們不會有任何變化。如果不對，請延長保留期限或設定保留。",
       "filesLeft": "所屬列已不存在的檔案：{count}。它們不會自動刪除。",
+      "copiesHeld": "附加元件中有 {count, plural, other {# 列}}已過期限但仍保留，因為有人處於保留狀態，這些內容可能與其有關：{tables}。解除保留後會被刪除。",
       "belowLaw": "法律要求這些紀錄保留 {period}。可以保留更久，但不能更短。",
       "shorterWarnClass": "超過新期限的內容會在下次清理（{when}）時計數。系統會告訴您有多少列，一週後才刪除，且無法復原。",
       "lawKept": "法律要求保留其中一些紀錄，而 {app} 沒有說明要保留多久。縮短期限前請先確認。",

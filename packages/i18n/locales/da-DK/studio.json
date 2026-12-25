@@ -6299,6 +6299,7 @@
       "goesTogether": "{count, plural, one {# række har overskredet tiden og slettes} other {# rækker har overskredet tiden og slettes}} sammen med andre poster, når deres tid er gået: {tables}.",
       "countedOnlyOf": "{count, plural, one {# række} other {# rækker}} forfalder {day} ({tables}). Indtil da ændres intet i dem. Gem dem længere, eller sæt en tilbageholdelse, hvis det er forkert.",
       "filesLeft": "Filer fra rækker, der ikke længere findes: {count}. De bliver ikke slettet af sig selv.",
+      "copiesHeld": "{count, plural, one {# række hos et add-on bliver} other {# rækker hos add-ons bliver}} efter tiden, fordi nogen er tilbageholdt, og det kan handle om vedkommende: {tables}. {count, plural, one {Den} other {De}} slettes, når tilbageholdelsen er ophævet.",
       "belowLaw": "Loven kræver, at disse gemmes i {period}. De kan gemmes længere, ikke kortere.",
       "shorterWarnClass": "Alt ældre end den nye periode tælles ved næste oprydning, {when}. Du får at vide, hvor mange rækker det er, og de slettes en uge senere. De kan ikke hentes tilbage.",
       "lawKept": "Loven kræver, at nogle af disse poster gemmes, og {app} siger ikke, hvor længe. Undersøg det, før du gemmer dem i kortere tid.",

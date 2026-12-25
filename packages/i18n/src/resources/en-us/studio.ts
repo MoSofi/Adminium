@@ -6309,6 +6309,7 @@ export default {
       "goesTogether": "{count, plural, one {# row is past its time and goes} other {# rows are past their time and go}} together with other records, once those are due: {tables}.",
       "countedOnlyOf": "{count, plural, one {# row is} other {# rows are}} due on {day} ({tables}) and {count, plural, one {stays as it is} other {stay as they are}} until then. Keep them longer, or place a hold, if that is wrong.",
       "filesLeft": "Files of rows that are no longer there: {count}. Nothing deletes them by itself.",
+      "copiesHeld": "{count, plural, one {# row at an add-on stays} other {# rows at add-ons stay}} past the time because somebody is on hold and it may be about them: {tables}. {count, plural, one {It goes} other {They go}} once the hold is lifted.",
       "belowLaw": "The law asks that these are kept for {period}. They can be kept longer, not shorter.",
       "shorterWarnClass": "Anything older than the new period is counted in the next sweep, {when}. You are told how many rows, and they go a week later. They can’t be brought back.",
       "lawKept": "The law asks that some of these records are kept, and {app} doesn’t say for how long. Check that before you keep them for less.",

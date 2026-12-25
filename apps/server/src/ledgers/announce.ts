@@ -20,7 +20,7 @@
  * Never throws for what comes after the commit: the save stands.
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { auditRepo, type AutomationOrigin, type MetaDb } from '@adminium/meta';
+import { auditRepo, sharedRowsRepo, type AutomationOrigin, type MetaDb } from '@adminium/meta';
 
 import type { ConnectionManager } from '../connections/manager.js';
 import { emitRecordEvent, invalidateWidgetData, publishChildWrite } from '../crud/after-record-write.js';
@@ -79,6 +79,11 @@ export async function announcePostings(app: FastifyInstance, input: PostingsAnno
       if (input.request) await app.rbac.audit(input.request, entry);
       else await auditRepo(input.meta).append({ ...entry, actorKind: input.actor?.kind ?? 'automation', actorId: input.actor?.id ?? null, actorLabel: input.actor?.label ?? 'Automation' });
     });
+  }
+
+  // A row that holds people and that another source made has this one on it now: what it holds goes with the last of them.
+  for (const call of told) for (const { table, row, also } of call.written) {
+    if (also !== undefined) await safely('keeping who is on a row of it', () => sharedRowsRepo(input.meta).add({ connectionId, table: table.id, key: pkLabel(table, row) }, also, Date.now()));
   }
 
   // Every row the save's calls wrote or moved, once, in the order first met.

@@ -198,6 +198,8 @@ export interface PostedRow {
   part: Part | null;
   /** Nobody can say whose all of it is, for what it was made of is gone and the name on it is not theirs. */
   unsure?: true;
+  /** What it was made of, by its receipt or, without one, by that of the row it links to. */
+  from?: string | undefined;
 }
 
 export interface PostedRows {
@@ -307,15 +309,53 @@ export async function postedRows(input: PostedRowsInput): Promise<PostedRows[]> 
       rows.set(idOf(one), { row: one, part: others ? { columns: null, values: new Set(), address } : null, ...(strange ? { unsure: true as const } : {}) });
     }
   }
-  await followLinks(db, view, found, limit);
+  // One made of a row of somebody else that is still there stays that row's, whatever it links to.
+  const made = madeOf(db, receipts, posted, source);
+  await followLinks(db, view, found, limit, { made, takes: (own) => !own.there });
   return [...found.values()].map((one) => ({ table: one.table, held: one.held, rows: [...one.rows.values()] }));
 }
 
 type Found = Map<string, { table: ResolvedTable; held: PostedTable; rows: Map<string, PostedRow> }>;
 
+/** What a row was made of, by its receipt, and whether that is there still. */
+interface MadeOf {
+  id: string;
+  there: boolean;
+}
+type MadeOfRows = (rows: readonly Row[]) => Promise<Map<Row, MadeOf>>;
+
+/** Reads what rows were made of; one without a receipt is not in the answer. A source of another table is taken for there: what the posting carries says nothing of it. */
+function madeOf(db: Kysely<SourceDatabase>, receipts: ResolvedTable, posted: PostedPeople, source: ResolvedTable): MadeOfRows {
+  const known = new Map<string, MadeOf>();
+  const key = receipts.primaryKey[0]!;
+  return async (rows) => {
+    const ask = [...new Set(rows.map((row) => row['receipt_id']).filter((id) => isSet(id) && !known.has(String(id))))];
+    const mine = new Map<string, string>();
+    for (const one of await rowsIn(db, receipts, key, ask, undefined)) {
+      const [table, row] = posted.lines && isSet(one['line_table']) ? [one['line_table'], one['source_line']] : [one['source_table'], one['source_row']];
+      known.set(String(one[key]), { id: `${String(table)} ${String(row)}`, there: true });
+      if (table === posted.sourceRef) mine.set(String(one[key]), String(row));
+    }
+    const there = new Set((await rowsIn(db, source, source.primaryKey[0]!, [...new Set(mine.values())], undefined)).map((one) => String(one[source.primaryKey[0]!])));
+    for (const [id, row] of mine) if (!there.has(row)) known.set(id, { ...known.get(id)!, there: false });
+    return new Map(rows.flatMap((row) => (known.has(String(row['receipt_id'])) ? [[row, known.get(String(row['receipt_id']))!] as const] : [])));
+  };
+}
+
+interface Follow {
+  made: MadeOfRows;
+  /** Of a linked row made of another source than the row it links to: whether it goes along. */
+  takes: (own: MadeOf) => boolean;
+  /** Of the rows that would go along, those that may. */
+  mayGo?: ((table: PostedTable, rows: readonly Row[]) => Promise<ReadonlySet<Row>>) | undefined;
+}
+
 /** Adds what is linked to the rows found, and to these in turn, until nothing new is found: each as much the person's as the row it links to. */
-async function followLinks(db: Kysely<SourceDatabase>, view: SnapshotView, found: Found, limit: number | undefined): Promise<void> {
+async function followLinks(db: Kysely<SourceDatabase>, view: SnapshotView, found: Found, limit: number | undefined, follow: Follow): Promise<void> {
   const asked = new Set<string>();
+  const first = [...found.values()].flatMap((one) => [...one.rows.values()]);
+  const from = await follow.made(first.map((one) => one.row));
+  for (const one of first) one.from = from.get(one.row)?.id;
   for (let grew = true; grew; ) {
     grew = false;
     for (const one of found.values()) {
@@ -327,11 +367,18 @@ async function followLinks(db: Kysely<SourceDatabase>, view: SnapshotView, found
         if (fresh.length === 0) continue;
         for (const [id] of fresh) asked.add(`${one.table.id} ${link.column} ${id}`);
         const parents = new Map(fresh.map(([, parent]) => [String(parent.row[points.key]), parent]));
-        for (const linked of await rowsIn(db, one.table, link.column, fresh.map(([, value]) => value.row[points.key]), limit)) {
-          const id = String(linked[one.table.primaryKey[0]!]);
-          if (one.rows.has(id) || (limit !== undefined && one.rows.size >= limit)) continue;
-          const { part, unsure } = parents.get(String(linked[link.column]))!;
-          one.rows.set(id, { row: linked, part, ...(unsure === true ? { unsure } : {}) });
+        const linked = (await rowsIn(db, one.table, link.column, fresh.map(([, value]) => value.row[points.key]), limit)).filter((row) => !one.rows.has(String(row[one.table.primaryKey[0]!])));
+        const own = await follow.made(linked);
+        const along = linked.filter((row) => {
+          const made = own.get(row);
+          return made === undefined || made.id === parents.get(String(row[link.column]))!.from || follow.takes(made);
+        });
+        const may = follow.mayGo === undefined ? null : await follow.mayGo(one.held, along);
+        for (const row of along) {
+          const id = String(row[one.table.primaryKey[0]!]);
+          if (one.rows.has(id) || (limit !== undefined && one.rows.size >= limit) || may?.has(row) === false) continue;
+          const { part, unsure, from: above } = parents.get(String(row[link.column]))!;
+          one.rows.set(id, { row, part, ...(unsure === true ? { unsure } : {}), from: own.get(row)?.id ?? above });
           grew = true;
         }
       }
@@ -350,8 +397,10 @@ export interface LeftBehindInput {
   before: string;
   after: unknown;
   limit: number;
-  /** Of rows whose source is gone, those that may go. */
-  mayGo: (table: ResolvedTable, rows: readonly Row[]) => Promise<readonly Row[]>;
+  /** Of rows whose source (its key, by row) is gone, those that may go. */
+  mayGo: (rows: ReadonlyMap<Row, string>) => Promise<ReadonlySet<Row>>;
+  /** Of the rows linked to those, the ones that may go along. */
+  mayGoAlong: (table: PostedTable, rows: readonly Row[]) => Promise<ReadonlySet<Row>>;
 }
 
 /**
@@ -381,14 +430,15 @@ export async function leftBehind(input: LeftBehindInput): Promise<{ rows: Posted
   // Handed over again since: its time has not come.
   for (const one of await rowsIn(db, receipts, row, sources, undefined, sql<boolean>`${mine} and ${sql.ref('at')} >= ${before}`)) stays.add(String(one[row]));
   const gone = page.filter((one) => !stays.has(sourceOf.get(String(one['receipt_id'])) ?? ''));
-  const going = gone.length === 0 ? [] : await input.mayGo(table, gone);
-  if (going.length === 0) return { rows: [], next };
+  const going = gone.length === 0 ? new Set<Row>() : await input.mayGo(new Map(gone.map((one) => [one, sourceOf.get(String(one['receipt_id'])) ?? ''])));
+  if (going.size === 0) return { rows: [], next };
   const found: Found = new Map();
   for (const one of posted.tables) {
     const resolved = input.tableOf(one.table);
     if (resolved === null || resolved.primaryKey.length !== 1) continue;
-    found.set(one.table, { table: resolved, held: one, rows: new Map(one.table === held.table ? going.map((row) => [String(row[pk]), { row, part: null }]) : []) });
+    found.set(one.table, { table: resolved, held: one, rows: new Map(one.table === held.table ? [...going].map((row) => [String(row[pk]), { row, part: null }]) : []) });
   }
-  await followLinks(db, view, found, undefined);
+  // A linked row of another source has a turn of its own, by the time and the holds of that one.
+  await followLinks(db, view, found, undefined, { made: madeOf(db, receipts, posted, source), takes: () => false, mayGo: input.mayGoAlong });
   return { rows: [...found.values()].map((one) => ({ table: one.table, held: one.held, rows: [...one.rows.values()] })), next };
 }

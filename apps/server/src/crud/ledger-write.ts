@@ -390,7 +390,8 @@ export interface PostedOutcome {
   /** The lines this call wrote a receipt for (`''`: the source row itself). */
   lines: string[];
   notes: { line: string; note: string; item?: string | undefined }[];
-  written: { table: ResolvedTable; row: Row; before: Row | null }[];
+  /** `also`: the row holds people, another source made it, and this one is on it from now on. */
+  written: { table: ResolvedTable; row: Row; before: Row | null; also?: { table: string; key: string } }[];
   /** The receipts this call wrote. */
   receipts?: { table: ResolvedTable; pk: Row }[] | undefined;
   /** Each amount Adminium decided, and the column of the source row it was written to. */
@@ -1484,7 +1485,8 @@ export function createLedgerWriter(kit: LedgerKit) {
       // The plan's rows, written as Adminium's own: the tables' own defaults, formulas and checks apply.
       const labels = new Map<string, unknown>();
       const inserts: { target: WriteTarget; rules: TableRules | null; values: Row; label: string | undefined }[] = [];
-      const updates: { target: WriteTarget; rules: TableRules | null; key: Row; set: Row; before: Row }[] = [];
+      const updates: { target: WriteTarget; rules: TableRules | null; key: Row; set: Row; before: Row; also?: { table: string; key: string } }[] = [];
+      const ownReceipts = new Set([...receipts.map((receipt) => receipt.id), ...receiptIds.values()].map(String));
       for (const planRow of plan.rows) {
         const table = ledger.table(planRow.table)!;
         // As the peek resolved it: nothing waits on the pool from inside the transaction.
@@ -1495,7 +1497,10 @@ export function createLedgerWriter(kit: LedgerKit) {
         }
         const before = (await kit.fetchHeld(rowTarget, planRow.key)) ?? null;
         if (before === null) throw new PlanFailed(call, 'scope-row', `a row of "${planRow.table}" the plan changes is not there`);
-        updates.push({ target: rowTarget, rules: kit.rulesOf(rowTarget), key: planRow.key, set: planRow.set, before });
+        // A row that holds people and that another source made: whose it is as well is kept beside it (`retention/left-behind.ts`).
+        const others = call.action.holdsPeople?.[planRow.table] !== undefined && before[RECEIPT_LINK] != null && !ownReceipts.has(String(before[RECEIPT_LINK]));
+        const by = byLine.get(planRow.line)!.line;
+        updates.push({ target: rowTarget, rules: kit.rulesOf(rowTarget), key: planRow.key, set: planRow.set, before, ...(others ? { also: { table: by.table.id, key: keyText(by.table, by.row) } } : {}) });
       }
       // Every total the plan's rows climb into, held top-down before any of them is written.
       // The saving call's actor stamps a planned row — but a guest is nobody: no row of a ledger is ever signed with a browser key's name.
@@ -1520,7 +1525,7 @@ export function createLedgerWriter(kit: LedgerKit) {
           writing = item.target.table;
           const after = (await kit.change(item.target, item.set, item.key, item.before, ledgerContext, clock)) ?? { ...item.before, ...item.set };
           writtenRows.push({ rules: item.rules, record: after, before: item.before });
-          outcome.written.push({ table: item.target.table, row: after, before: item.before });
+          outcome.written.push({ table: item.target.table, row: after, before: item.before, ...(item.also === undefined ? {} : { also: item.also }) });
           await kit.follow(item.target, item.rules, item.before, after);
         }
       } catch (error) {
