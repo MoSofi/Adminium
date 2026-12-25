@@ -158,6 +158,10 @@ describe.each(LEGS)('what a posting reads — %s', (dialect, available) => {
     expect(shaped['theirs']!.map((row) => row['name'])).toEqual(['Sugar']);
     expect(shaped['byRow']!.map((row) => Number(row['id']))).toEqual([1]);
 
+    // Text is found letter for letter: no other name that only looks like it, whatever the database takes for the same.
+    const named = async (name: string) => (await runReads(db, { ...context, action: { reads: [{ as: 'named', table: 'accounts', by: [{ column: 'name', from: 'input.name' }] }] }, lines: [{ line: '', inputs: { name } }] }))['named']!.map((row) => row['name']);
+    expect([await named('Sugar'), await named('sugar'), await named('Sugár')]).toEqual([['Sugar'], [], []]);
+
     // A condition on a yes/no reads the same on every engine: which of the two accounts with a hold may go below.
     const flagged = (where: { column: string; eq?: boolean; in?: boolean[] }) =>
       runReads(db, {

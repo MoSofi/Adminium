@@ -314,17 +314,25 @@ export async function runReads(db: Db, context: ReadContext): Promise<Record<str
     const limit = read.limit ?? LEDGER_READ_ROWS;
     let query = db.selectFrom(table.id as never).selectAll();
     let nothing = false;
+    // Text is the same only letter for letter. MySQL's own rules take an accent or a capital for the same: whoever else they found is left out.
+    const same: ((row: Row) => boolean)[] = [];
     for (const by of read.by) {
       const values = [...new Set((Array.isArray(by.from) ? by.from : [by.from]).flatMap((from) => sourceValues(from, context, out)).filter((value) => !empty(value)))];
       if (values.length === 0) nothing = true;
-      else query = query.where(sql.ref(by.column), 'in', values.map((value) => keptAs(table.columns.get(by.column), value)) as never);
+      else {
+        const column = table.columns.get(by.column);
+        const kept = values.map((value) => keptAs(column, value));
+        query = query.where(sql.ref(by.column), 'in', kept as never);
+        if (column?.logicalType === 'text' || column?.logicalType === 'varchar') same.push((row) => kept.some((value) => String(value) === String(row[by.column])));
+      }
     }
     for (const where of read.where ?? []) {
       query = where.eq !== undefined ? query.where(sql.ref(where.column), '=', asked(where.eq) as never) : query.where(sql.ref(where.column), 'in', (where.in ?? []).map(asked) as never);
     }
     for (const column of table.primaryKey) query = query.orderBy(sql.ref(column));
-    const rows = nothing ? [] : ((await query.limit(limit + 1).execute()) as Row[]);
-    if (rows.length > limit) throw new LedgerTooLarge(read.as);
+    const found = nothing ? [] : ((await query.limit(limit + 1).execute()) as Row[]);
+    if (found.length > limit) throw new LedgerTooLarge(read.as);
+    const rows = found.filter((row) => same.every((one) => one(row)));
     total += rows.length;
     if (total > LEDGER_READ_ROWS_ALL) throw new LedgerTooLarge('reads');
     const declared = context.ledger.typesOf?.(table.id);
