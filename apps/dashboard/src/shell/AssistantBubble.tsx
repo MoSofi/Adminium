@@ -8,9 +8,10 @@
  * while the panel is open.
  */
 import { Sparkles } from 'lucide-react';
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 
 import { assistantAllowed, assistantName, type BootstrapData } from '../app/bootstrap.js';
+import { watchFoot } from '../assistant/barAtFoot.js';
 import { initDock, setDockAvailable, setDockOpen, useDockOpen, useDockSignal, type DockSignal } from '../assistant/dock/dockStore.js';
 import { t } from '../i18n/t.js';
 import { useShortcut } from './ShortcutsProvider.js';
@@ -18,7 +19,7 @@ import { useShortcut } from './ShortcutsProvider.js';
 const AssistantDock = lazy(async () => ({ default: (await import('../assistant/dock/AssistantDock.js')).AssistantDock }));
 
 /** How far the toast stack rises to clear the bubble: its 48 px and a 12 px gap. */
-const TOAST_LIFT = '60px';
+const TOAST_LIFT = 60;
 
 export function AssistantBubble({ bootstrap }: { bootstrap: BootstrapData }) {
   const allowed = assistantAllowed(bootstrap);
@@ -31,19 +32,29 @@ export function AssistantBubble({ bootstrap }: { bootstrap: BootstrapData }) {
   const open = useDockOpen();
   const signal = useDockSignal();
   const shown = allowed && !open;
+  // How far it stands above its corner: an app's own bar is at the foot of the page.
+  const [lift, setLift] = useState(0);
 
   // Both want the same corner: the toasts stand above the bubble while it is there. And a bar stuck
   // to the page's foot (`data-sticky-footer`) keeps the corner free, by the stylesheet's rule on this mark.
   useEffect(() => {
     if (!shown) return;
     const root = document.documentElement;
-    root.style.setProperty('--toast-lift', TOAST_LIFT);
     root.setAttribute('data-assistant-bubble', '');
     return () => {
-      root.style.removeProperty('--toast-lift');
       root.removeAttribute('data-assistant-bubble');
     };
   }, [shown]);
+  useEffect(() => {
+    if (!shown) return;
+    const root = document.documentElement;
+    root.style.setProperty('--toast-lift', `${String(TOAST_LIFT + lift)}px`);
+    root.style.setProperty('--assistant-lift', `${String(lift)}px`);
+    return () => {
+      root.style.removeProperty('--toast-lift');
+      root.style.removeProperty('--assistant-lift');
+    };
+  }, [shown, lift]);
 
   // Loaded on the first open and kept: closed, it draws nothing and still follows a question
   // that is being answered, which is what the bubble's ring and dot are told by.
@@ -74,21 +85,32 @@ export function AssistantBubble({ bootstrap }: { bootstrap: BootstrapData }) {
   return (
     <>
       {dock}
-      <AssistantBubbleButton name={name} signal={signal} />
+      <AssistantBubbleButton name={name} signal={signal} onLift={setLift} />
     </>
   );
 }
 
-function AssistantBubbleButton({ name, signal }: { name: string; signal: DockSignal }) {
+function AssistantBubbleButton({ name, signal, onLift }: { name: string; signal: DockSignal; onLift: (lift: number) => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const own = button.current;
+    if (own === null) return;
+    const end = watchFoot(own, (element) => own.contains(element), onLift);
+    return () => {
+      end();
+      onLift(0);
+    };
+  }, [onLift]);
   return (
     <button
+      ref={button}
       type="button"
       data-testid="assistant-bubble"
       data-signal={signal}
       onClick={() => setDockOpen(true)}
       aria-label={t('shell.assistant.open', 'Ask {name}', { name })}
       title={t('shell.assistant.open', 'Ask {name}', { name })}
-      className="nb-press fixed bottom-4 end-4 z-[25] flex size-12 items-center justify-center rounded-full bg-accent text-accent-fg shadow-[0_8px_22px_color-mix(in_srgb,var(--accent)_36%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="nb-press fixed bottom-4 end-4 mb-[calc(var(--assistant-lift,0px)+env(safe-area-inset-bottom,0px))] z-[25] flex size-12 items-center justify-center rounded-full bg-accent text-accent-fg shadow-[0_8px_22px_color-mix(in_srgb,var(--accent)_36%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       {signal === 'working' ? (
         <span aria-hidden="true" className="absolute inset-[-5px] animate-[spin_2.4s_linear_infinite] rounded-full border-2 border-transparent border-t-accent motion-reduce:animate-none" />
