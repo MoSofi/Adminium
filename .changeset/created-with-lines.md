@@ -1,0 +1,5 @@
+---
+"@adminium/server": patch
+---
+
+A figure an app announces, moved by a record that is created together with its lines, is now told. When an order came in with its lines in one save, the rules, emails and open screens that wait for a figure those lines move (places booked on a day, an item that is to be reordered, an invoice paid in full) heard nothing until the next save or the next look by the clock. Now they hear it once, after the save, with the figure as it stands at the end; the same holds for many rows changed or sent at once, and a date an app works out from such a figure is filled in too. A figure that ends where it began tells nobody, and neither does a price that is only asked for. A file you bring in stays history: open screens show the new figures, but no rule runs and no email goes out for them. Two things may start in apps you have: with the Inventory add-on, an order to a supplier made by hand together with its lines now sends itself if you switched on "send when drafted", and in Fitness Studio a member whose payment came back is mailed when several such payments are saved at once.
