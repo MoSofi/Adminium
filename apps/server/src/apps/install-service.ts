@@ -38,6 +38,7 @@ import {
   type Manifest,
   installsLikeAnApp,
   ledgerIndexes,
+  totalLinksWithoutIndex,
   prefixFor,
   realTableName,
   satisfiesSemverRange,
@@ -264,6 +265,8 @@ export interface AppRoutesDeps {
    * that does is refused with a reason rather than half-applied.
    */
   schemaTarget?: AppSchemaTarget | undefined;
+  /** Asks, once an app's tables stand, for an index on each link its totals go over (`retention/total-links.ts`): made afterwards, nobody waits for it. */
+  indexTotalLinks?: ((connectionId: string) => Promise<unknown>) | undefined;
   /** Tables an uninstall is about to delete: their shipping labels let go of them. */
   retireShippingTables?: ((connectionId: string, tableNames: readonly string[]) => Promise<unknown>) | undefined;
   /** Tables about to be dropped, by their stored names: what their rows hold is given back (`ledgers/give-back.ts`). */
@@ -2638,7 +2641,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const names = plan.names ?? {};
     const refOf = new Map(Object.entries(names).map(([ref, real]) => [real, ref]));
     // What a ledger needs of its tables — the receipt key, the indexes its rows are read by — is made as a declared set is.
-    const derived = ledgerIndexes(manifest);
+    // So is an index on each link a total goes over, on the tables made here; one that is there already gets it afterwards (`indexTotalLinks`).
+    const derived = [...ledgerIndexes(manifest), ...totalLinksWithoutIndex(manifest).map((link) => ({ table: link.table, columns: [link.column], unique: false }))];
     const setsOf = (ref: string, unique: boolean) => derived.filter((index) => index.table === ref && index.unique === unique).map((index) => index.columns);
     const realTables = (manifest.requiredSchema?.tables ?? []).map((table) => ({
       ...table,
@@ -2693,6 +2697,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     if (extended.length > 0) {
       await target.edit(connectionId, (model) => editBodyFor(extended, manifest, model, idOf, plan.names ?? {}), opts);
     }
+    if (reused.length > 0) await deps.indexTotalLinks?.(connectionId);
     return applied;
   }
 

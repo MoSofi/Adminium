@@ -600,6 +600,7 @@ import { sweepDocuments, type DocumentsSwept } from './retention/documents.js';
 import { effectiveDays } from './retention/floors.js';
 import { heldExportHashes, refreshHoldKeys } from './retention/holds.js';
 import { sweepRecordClasses } from './retention/record-classes.js';
+import { registerTotalLinksHandler, TOTAL_LINKS_CRON, TOTAL_LINKS_SCHEDULE, totalLinksJob } from './retention/total-links.js';
 import { moveHeldToAddress, sweepKeptHolders } from './privacy/held-values.js';
 import { installedCustomerKey } from './public-api/customer-key.js';
 import { sweepFormAnswers } from './forms/answers.js';
@@ -2596,6 +2597,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // The dated rows of a weekly timetable: asked for by what is written, and looked for once a minute, one job per connection at a time.
   const timetables = { meta, manager, app, writes: recordWrites, log: app.log, viewFor: (connectionId: string) => publicViews.viewFor(connectionId) };
   registerTimetableHandler(jobs.registry, timetables);
+  // An index on each link a total goes over: after an app's tables changed, and once a night.
+  registerTotalLinksHandler(jobs.registry, { meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), log: app.log });
+  jobs.scheduler.registerSchedule(
+    TOTAL_LINKS_SCHEDULE,
+    TOTAL_LINKS_CRON,
+    async () => {
+      for (const connection of await manager.connections.list()) if (!connection.disabled) await jobs.enqueue(totalLinksJob(connection.id));
+    },
+    { jitterMs: 60_000 },
+  );
   app.decorate('timetableRows', createTimetableWatch({ meta, manager, viewFor: timetables.viewFor, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
   jobs.scheduler.registerSchedule(
     TIMETABLE_SCHEDULE_NAME,
@@ -4805,6 +4816,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         // The same shared core the add-on target runs, given the connection
         // the operator picked instead of one inferred from a host.
         schemaTarget: createAppSchemaTarget({ meta, manager, crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET) }),
+        indexTotalLinks: (connectionId) => jobs.enqueue(totalLinksJob(connectionId)).catch((error: unknown) => app.log.warn({ err: error, connectionId }, 'totals: the links they go over could not be looked at now; the nightly look does')),
         catalog: appCatalog,
         addOns: { installer: addOnInstaller, catalog: addOnCatalog, bundledDir: resolve(BUNDLED_ADD_ONS_DIR), seeded: Promise.all([appSeed, addOnSeed]) },
         // Which add-ons are loaded now: an app's documents are on only while theirs is.
