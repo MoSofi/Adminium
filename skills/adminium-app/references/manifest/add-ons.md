@@ -19,7 +19,7 @@ without one.
 | Field | Required | Rule |
 |---|---|---|
 | `requires` | no | 1–8 add-ons the app cannot run without: `{ "key", "range", "reason" }`. |
-| `suggests` | no | 1–8 add-ons offered with the app: the same, plus `checked`, whether the offer starts ticked. |
+| `suggests` | no | 1–16 add-ons offered with the app: the same, plus `checked`, whether the offer starts ticked. More than 8 needs Adminium 0.4.17. |
 | `features` | no | 1–16 `{ "id", "label", "requires" }`: a part of the app that works only with some add-ons. `id` is kebab-case, up to 40 characters; `requires` lists 1–4 add-on keys, each one the app requires or suggests. |
 
 `key` is an add-on's key. `range` is a semver range over its version (`>=1.1.0`, `^1.1.0`), up to

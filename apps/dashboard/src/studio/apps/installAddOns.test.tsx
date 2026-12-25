@@ -213,6 +213,18 @@ const installButton = () => screen.getByRole('button', { name: 'Install' });
 const hint = () => document.querySelector('[data-part="add-on-hint"]')?.textContent ?? null;
 
 describe('the Add-ons card', () => {
+  it('shows sixteen suggested add-ons beside the required one, and sends every one that was ticked', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 16 }, (_, i) => row({ key: `extra-${String(i + 1)}`, name: `Extra ${String(i + 1)}`, checked: true }));
+    plans = [planWith([INVOICES, ...many])];
+    const card = await reachCheck(user);
+    expect(card.querySelectorAll('[data-need="suggests"]')).toHaveLength(16);
+    await user.click(within(rowOf(card, 'extra-16')).getByRole('checkbox'));
+    await user.click(installButton());
+    await waitFor(() => expect(calls.some((call) => call.url === '/api/v1/apps/install')).toBe(true));
+    expect((sentAddOns() as { key: string }[]).map((one) => one.key)).toEqual(['invoices', ...many.slice(0, 15).map((one) => one['key'])]);
+  });
+
   it('draws a required add-on ticked and locked, a suggestion as the manifest says, and sends both', async () => {
     const user = userEvent.setup();
     const card = await reachCheck(user);

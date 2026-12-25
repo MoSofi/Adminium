@@ -76,7 +76,7 @@
 | `references/manifest/roles--a-role-that-needs-a-second-factor.md` | Roles — A role that needs a second factor | 1517 |
 | `references/manifest/roles--a-role-on-an-add-on-s-tables.md` | Roles — A role on an add-on's tables | 5508 |
 | `references/manifest/settings.md` | Settings | 1211 |
-| `references/manifest/add-ons.md` | Add-ons | 5863 |
+| `references/manifest/add-ons.md` | Add-ons | 5899 |
 | `references/manifest/documents.md` | Documents | 7662 |
 | `references/manifest/documents-2.md` | Documents (part 2) | 2774 |
 | `references/manifest/documents--a-picture-in-a-document.md` | Documents — A picture in a document | 2690 |

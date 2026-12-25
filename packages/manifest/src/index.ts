@@ -697,7 +697,7 @@ export {
   type TimedMove,
 } from './states.js';
 
-export { addOnsSchema, namedAddOns, requiresAddOn, type AddOnNeeds } from './add-ons.js';
+export { addOnsSchema, addOnSuggestsSchema, SUGGESTS_MAX, namedAddOns, requiresAddOn, type AddOnNeeds } from './add-ons.js';
 
 export { appDocumentSchema, pairSourceSchema, slotMappingSchema, type AppDocument, type PairSource, type SlotMapping } from './documents.js';
 
@@ -852,7 +852,7 @@ export {
   type PointPlace,
   type Points,
 } from './points.js';
-export { ADD_ON_ROWS_FLOOR, STATUS_PAGES_FLOOR, ADD_ON_INSTALL_BLOCKS, ANSWERS_FLOOR, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, MEDIA_LARGE_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, NAMES_SHOWN_FLOOR, namesOnlyShown, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REFUND_PART_FLOOR, REVIEW_MODERATION_FLOOR, ROW_HISTORY_FLOOR, SAMPLE_AHEAD_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { ADD_ON_ROWS_FLOOR, STATUS_PAGES_FLOOR, ADD_ON_INSTALL_BLOCKS, ANSWERS_FLOOR, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, MEDIA_LARGE_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, NAMES_SHOWN_FLOOR, namesOnlyShown, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REFUND_PART_FLOOR, REVIEW_MODERATION_FLOOR, MANY_SUGGESTED_FLOOR, ROW_HISTORY_FLOOR, SAMPLE_AHEAD_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
 export { HEARS_MAX, TELLS_MAX, heardColumns, hearingIssues, hearsSchema, tellsSchema, type AnswerSide, type Hears, type Tells } from './answers.js';
 export {
   LEDGERS_MAX,

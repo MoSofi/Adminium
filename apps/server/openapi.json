@@ -204440,7 +204440,7 @@
                               }
                             },
                             "addOns": {
-                              "maxItems": 16,
+                              "maxItems": 24,
                               "type": "array",
                               "items": {
                                 "type": "object",
@@ -204881,7 +204881,7 @@
                                   "type": "boolean"
                                 },
                                 "addOns": {
-                                  "maxItems": 16,
+                                  "maxItems": 24,
                                   "type": "array",
                                   "items": {
                                     "type": "object",
@@ -205131,7 +205131,7 @@
                                     "type": "boolean"
                                   },
                                   "addOns": {
-                                    "maxItems": 16,
+                                    "maxItems": 24,
                                     "type": "array",
                                     "items": {
                                       "type": "object",
@@ -207321,7 +207321,7 @@
                     "minLength": 1
                   },
                   "addOns": {
-                    "maxItems": 16,
+                    "maxItems": 24,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -209800,7 +209800,7 @@
                     }
                   },
                   "addOns": {
-                    "maxItems": 16,
+                    "maxItems": 24,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -212170,7 +212170,7 @@
                         "type": "boolean"
                       },
                       "addOns": {
-                        "maxItems": 16,
+                        "maxItems": 24,
                         "type": "array",
                         "items": {
                           "type": "object",

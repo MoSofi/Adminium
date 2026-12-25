@@ -23,7 +23,7 @@
  * NEVER. An add-on's credentials and its settings' values: after installing,
  * the owner gives them again (named in Check, never with a value).
  */
-import type { AddOnNeeds, AppsBlock } from '@adminium/manifest';
+import { SUGGESTS_MAX, type AddOnNeeds, type AppsBlock } from '@adminium/manifest';
 import { automationsRepo, documentProfilesRepo, permissionsRepo, type InstalledManifest } from '@adminium/meta';
 
 import { installsOf } from '../../installs/resolve.js';
@@ -156,8 +156,9 @@ export const convertAddOns: ConvertPart = async (ctx) => {
       ctx.check.add({ group: 'info', code: 'ADD_ON_NOT_HERE', kind: 'add-on', item: key, message: 'It is named by what is saved but is not installed here, so any version of it is asked for.' });
     }
     const list = optional ? needs.suggests : needs.requires;
-    if (list.length >= NEEDS_MAX) {
-      ctx.check.add({ group: 'info', code: 'ADD_ONS_TOO_MANY', kind: 'add-on', item: key, message: `A file names at most ${String(NEEDS_MAX)} add-ons in each list: install it on the target by hand.` });
+    const most = optional ? SUGGESTS_MAX : NEEDS_MAX;
+    if (list.length >= most) {
+      ctx.check.add({ group: 'info', code: 'ADD_ONS_TOO_MANY', kind: 'add-on', item: key, message: `A file names at most ${String(most)} add-ons it ${optional ? 'works with' : 'needs'}: install it on the target by hand.` });
       continue;
     }
     const reason = { 'en-US': `Used because ${what}.`.slice(0, 120) };

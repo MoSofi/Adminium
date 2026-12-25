@@ -296,6 +296,9 @@ export const appPlanWhole = z.object({
   rules: z.number().int(),
 });
 
+/** Every add-on an app may name: eight it requires and sixteen it suggests. */
+const NAMED_ADD_ONS_MAX = 24;
+
 export const planAppBody = z.object({
   key: appKey,
   version: z.string().min(1).max(64),
@@ -305,7 +308,7 @@ export const planAppBody = z.object({
    * would stand with them (a part built on one that is not there is left
    * out). Absent, the ones the check step shows ticked.
    */
-  addOns: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,79}$/)).max(16).optional(),
+  addOns: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,79}$/)).max(NAMED_ADD_ONS_MAX).optional(),
   ...installAnswers,
 });
 
@@ -881,7 +884,7 @@ export const installAppBody = z.object({
    * that needs only installing or connecting is done without being listed; a
    * suggested one only when listed; an update only with `update: true`.
    */
-  addOns: z.array(appAddOnChoice).max(16).optional(),
+  addOns: z.array(appAddOnChoice).max(NAMED_ADD_ONS_MAX).optional(),
   /**
    * The check's say on what an add-on this install updates gives OTHER apps'
    * roles more of its tables (`roleTables[].wider`, each with its `app`).
@@ -1399,7 +1402,7 @@ export const updateAppBody = z
      */
     publicAccess: z.boolean().optional(),
     /** As the install's: the add-ons the new version needs, installed, connected or updated first. */
-    addOns: z.array(appAddOnChoice).max(16).optional(),
+    addOns: z.array(appAddOnChoice).max(NAMED_ADD_ONS_MAX).optional(),
     /**
      * The check's say on what the new version's roles hold MORE of an
      * add-on's tables (`roleTables[].wider`): an action, or a column, the

@@ -23,7 +23,7 @@ import {
 import type { AddOnStep } from '@adminium/add-on-contracts';
 import { z } from 'zod';
 
-import { addOnNeedsIssues, addOnsSchema, namedAddOns, requiresAddOn, type AddOnNeeds } from './add-ons.js';
+import { addOnNeedsIssues, addOnsSchema, addOnSuggestsSchema, namedAddOns, requiresAddOn, type AddOnNeeds } from './add-ons.js';
 import { publicReadIssues, publicReadSchema, publicReadsIssues, publicReadsSchema } from './public-reads.js';
 import { NAV_LINK_SCREENS, RECORD_ADDRESS_MESSAGE, SIDE_PATH_MESSAGE, isRecordAddress, isSidePath, railIssues } from './rail.js';
 import { addOnModuleIssues, moduleIdSchema, moduleIssues, modulesSchema, optionalShapeAddOns, roleNamesSchema, shapeIsOptional, withoutModules } from './modules.js';
@@ -4722,7 +4722,7 @@ export const addOnManifestSchema = z
     /** The add-on's pages show maps: its install asks for them as an app's does (see the app's `maps`). */
     maps: z.literal(true).optional(),
     /** Other add-ons this one works with when they are there. Never one it needs. */
-    addOns: addOnsSchema.pick({ suggests: true }).strict().optional(),
+    addOns: addOnSuggestsSchema.optional(),
   })
   .strict()
   .refine(capabilitiesNotContradictory, { ...CAPS_MESSAGE, path: [...CAPS_MESSAGE.path] })

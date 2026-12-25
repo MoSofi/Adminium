@@ -18,6 +18,7 @@ import { POINTS_FLOOR } from './points.js';
 import { LEAVE_MIN, LEAVE_TEAM_MIN } from './leave-shape.js';
 import { DESK_MIN } from './desk-shape.js';
 import { MEMBERSHIPS_MIN, MEMBERSHIP_PEOPLE_FLOOR } from './memberships.js';
+import { SUGGESTS_EARLIER_MAX } from './add-ons.js';
 import { BEFORE_LEAD_MAX_EARLIER, OUTBOX_PRODUCERS_BEFORE, OUTBOX_PRODUCERS_EARLIER, OUTBOX_PRODUCERS_LATER } from './outbox.js';
 import { placeholdersIn } from './placeholders.js';
 import { compareSemver } from './semver.js';
@@ -234,6 +235,9 @@ export const REFUND_PART_FLOOR = '0.4.16';
 
 /** The first Adminium whose sample rows may point at a row further down the file. The release round sets the real version here, in this one edit. */
 export const SAMPLE_AHEAD_FLOOR = '0.4.17';
+
+/** The first Adminium that takes more than eight suggested add-ons. The release round sets the real version here, in this one edit. */
+export const MANY_SUGGESTED_FLOOR = '0.4.17';
 
 /** The first Adminium where a table says who reads its rows' history. The release round sets the real version here, in this one edit. */
 export const ROW_HISTORY_FLOOR = '0.4.17';
@@ -638,6 +642,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'publicAccess.consent',
   // More rules than a manifest could ship before (twenty-four).
   'automations.more',
+  // More suggested add-ons than an app could name before (eight).
+  'addOns.manySuggested',
   // An add-on's forms: the tables that hold its forms, answers, invitations and files.
   'addOn.forms',
   // A table an app opens to forms, through an entry under the reserved key `forms`.
@@ -1310,6 +1316,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'publicAccess.consent': '0.3.38',
   // More rules than a manifest could ship before (twenty-four, now thirty-two).
   'automations.more': '0.3.38',
+  // A release before refuses the manifest: eight was the most.
+  'addOns.manySuggested': MANY_SUGGESTED_FLOOR,
   // An add-on's forms, which the engine draws and takes answers for, and a table an app opens to them.
   'addOn.forms': '0.3.40',
   'publicAccess.forms': '0.3.40',
@@ -2337,6 +2345,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   // More rules than a manifest could ship before.
   if (list(document['automations']).length > 12) out.push({ word: 'automations.many', path: 'automations' });
   if (list(document['automations']).length > 24) out.push({ word: 'automations.more', path: 'automations' });
+  if (isDoc(document['addOns']) && list(document['addOns']['suggests']).length > SUGGESTS_EARLIER_MAX) out.push({ word: 'addOns.manySuggested', path: 'addOns.suggests' });
   // A rule that uses a step an add-on gives.
   list(document['automations']).forEach((rule, r) => {
     const steps = (nodes: unknown, at: string): void => {

@@ -216,7 +216,7 @@ export const designerRemixAnswerBody = z.discriminatedUnion('accept', [
       accept: z.literal(true),
       name: z.string().min(1).max(80).optional(),
       appKey: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/).optional(),
-      addOns: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,79}$/)).max(20).optional(),
+      addOns: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,79}$/)).max(24).optional(),
     })
     .strict(),
 ]);
