@@ -848,6 +848,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'ledger.again',
   // A save from outside kept though the code failed; a save that needs every row before it worked out (crud/ledger-write, ledgers/catch-up).
   'ledger.unavailable.public',
+  'ledger.unavailable.unless',
   'ledger.settledFirst',
   'people.copies.posting',
   // Rows working-time law keeps (privacy/what-stays, privacy/records-statement).

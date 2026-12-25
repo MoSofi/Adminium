@@ -117,9 +117,11 @@ export const ledgerActionSchema = z
     /**
      * While the add-on cannot answer: a yes/no column of a read that lets the save through unplanned. `public`: a
      * save from outside (a guest, a customer, a browser's key) stands as well when the code was asked and failed;
-     * without it such a save is refused, or an order made too large to be answered would pass every check.
+     * without it such a save is refused, or an order made too large to be answered would pass every check. `unless`: a
+     * setting of the add-on's under which its code would refuse what the column allows (for the rows whose `rows`
+     * column says so, or for every row): what is newly taken does not stand under it when the code was asked and failed.
      */
-    unavailable: z.object({ allow: z.object({ read: readName, column: refSchema }).strict(), public: z.literal(true).optional() }).strict().optional(),
+    unavailable: z.object({ allow: z.object({ read: readName, column: refSchema, unless: z.object({ setting: refSchema, is: z.string().min(1).max(64), rows: z.object({ column: refSchema, is: z.string().min(1).max(64) }).strict().optional() }).strict().optional() }).strict(), public: z.literal(true).optional() }).strict().optional(),
     /**
      * A save into this action needs every row before it worked out (a stock count: what was sold must be in the books
      * it is laid beside). What waits is worked out at once; a save that would come before it is refused.
@@ -853,6 +855,13 @@ export function ledgerIssues(m: { tables: readonly LedgerScopeTable[]; ledgers: 
         if (!readTables.has(allow.read)) out.push({ code: 'LEDGER_READ_CHAIN', path: here('unavailable', 'allow', 'read'), message: `the action "${name}" has no read "${allow.read}"` });
         else if (read !== undefined && (flag === undefined || !(flag.type === 'bool' || flag.type === 'int') || flag.nullable === true)) {
           out.push({ code: 'LEDGER_READ_CHAIN', path: here('unavailable', 'allow', 'column'), message: `"${read.ref}.${allow.column}" says yes or no for every row: a bool, or a whole number 0 or 1, that is not nullable` });
+        }
+        const { unless } = allow;
+        if (unless !== undefined && (settings === undefined || column(settings, unless.setting) === undefined)) {
+          out.push({ code: 'LEDGER_READ_CHAIN', path: here('unavailable', 'allow', 'unless', 'setting'), message: settings === undefined ? `"${unless.setting}": this add-on declares no settings table (addOn.settingsTable)` : `"${settings.ref}" has no column "${unless.setting}"` });
+        }
+        if (unless?.rows !== undefined && read !== undefined && column(read, unless.rows.column) === undefined) {
+          out.push({ code: 'LEDGER_READ_CHAIN', path: here('unavailable', 'allow', 'unless', 'rows', 'column'), message: `"${read.ref}" has no column "${unless.rows.column}"` });
         }
       }
 

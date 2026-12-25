@@ -1153,6 +1153,7 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.again',
   // A save from outside that stands though the code failed, and one that needs every row before it worked out (KEPT_ROWS_FLOOR).
   'ledger.unavailable.public',
+  'ledger.unavailable.unless',
   'ledger.settledFirst',
   'people.copies.posting',
   // Rows kept because working-time law needs them, on a table and on a record class.
@@ -1733,6 +1734,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'ledger.holdsPeople': POSTING_PEOPLE_FLOOR,
   'ledger.again': WORKED_OUT_AGAIN_FLOOR,
   'ledger.unavailable.public': KEPT_ROWS_FLOOR,
+  'ledger.unavailable.unless': KEPT_ROWS_FLOOR,
   'ledger.settledFirst': KEPT_ROWS_FLOOR,
   'people.copies.posting': POSTING_PEOPLE_FLOOR,
   'table.keep.workingTime': POSTING_PEOPLE_FLOOR,
@@ -1854,6 +1856,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(action) && action['holdsPeople'] !== undefined) out.push({ word: 'ledger.holdsPeople', path: `addOn.ledgers.${String(l)}.actions.${name}.holdsPeople` });
         if (isDoc(action) && action['again'] !== undefined) out.push({ word: 'ledger.again', path: `addOn.ledgers.${String(l)}.actions.${name}.again` });
         if (isDoc(action) && isDoc(action['unavailable']) && action['unavailable']['public'] !== undefined) out.push({ word: 'ledger.unavailable.public', path: `addOn.ledgers.${String(l)}.actions.${name}.unavailable.public` });
+        if (isDoc(action) && isDoc(action['unavailable']) && isDoc(action['unavailable']['allow']) && action['unavailable']['allow']['unless'] !== undefined) out.push({ word: 'ledger.unavailable.unless', path: `addOn.ledgers.${String(l)}.actions.${name}.unavailable.allow.unless` });
         if (isDoc(action) && action['settledFirst'] !== undefined) out.push({ word: 'ledger.settledFirst', path: `addOn.ledgers.${String(l)}.actions.${name}.settledFirst` });
         if (isDoc(action) && action['tells'] !== undefined) out.push({ word: 'ledger.tells', path: `addOn.ledgers.${String(l)}.actions.${name}.tells` });
       }
