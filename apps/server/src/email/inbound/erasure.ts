@@ -23,21 +23,21 @@ const ERASE_FILES_BATCH = 500;
 export interface MailErasure {
   /** How many stored mails still hold something of theirs. Writes nothing. */
   count(address: string): Promise<number>;
-  /** Empties them; returns how many. */
-  erase(address: string): Promise<number>;
+  /** Empties them, but for what came after `until`; returns how many. */
+  erase(address: string, until?: number): Promise<number>;
 }
 
 export function createMailErasure(inbound: Pick<InboundCore, 'erase' | 'countFrom' | 'idsFrom'>, files?: Pick<MailFiles, 'eraseEvents'>): MailErasure {
   return {
     count: (address) => inbound.countFrom(mailSubject(address)),
-    erase: async (address) => {
+    erase: async (address, until) => {
       const subject = mailSubject(address);
       // The files first: once the mails are emptied, nothing says these were theirs.
       if (files !== undefined) {
-        const ids = await inbound.idsFrom(subject, Number.MAX_SAFE_INTEGER);
+        const ids = await inbound.idsFrom(subject, Number.MAX_SAFE_INTEGER, until);
         for (let at = 0; at < ids.length; at += ERASE_FILES_BATCH) await files.eraseEvents(ids.slice(at, at + ERASE_FILES_BATCH));
       }
-      return (await inbound.erase({ subject })).events;
+      return (await inbound.erase({ subject, until })).events;
     },
   };
 }

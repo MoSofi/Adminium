@@ -22,7 +22,7 @@ const BATCH = 500;
 type Row = Record<string, unknown>;
 
 /** Past this row in key order: `(a > x) or (a = x and b > y)`. */
-function pastKey(primaryKey: readonly string[], last: Row): RawBuilder<SqlBool> {
+export function pastKey(primaryKey: readonly string[], last: Row): RawBuilder<SqlBool> {
   const branches = primaryKey.map((column, index) => {
     const equal = primaryKey.slice(0, index).map((before) => sql<SqlBool>`${sql.ref(before)} = ${last[before]}`);
     return sql<SqlBool>`(${sql.join([...equal, sql<SqlBool>`${sql.ref(column)} > ${last[column]}`], sql` and `)})`;

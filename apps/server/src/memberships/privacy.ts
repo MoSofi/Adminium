@@ -82,6 +82,8 @@ interface Held {
 export interface MembersOf {
   rows: readonly PersonRow[];
   except: readonly PersonRow[];
+  /** An erasure gone on with: no membership made after it. */
+  until?: number | undefined;
 }
 
 /** Every membership whose member row holds this address, on every member table of the apps in scope (null: all), and those of the rows named. */
@@ -105,7 +107,7 @@ async function heldBy(deps: MembershipPrivacyDeps, address: string, apps: AppSco
       const found = new Map<string, Membership>();
       for (const key of keys) for (const membership of await repo.forMember(settings, key)) if (!others.has(membership.customerKey)) found.set(membership.id, membership);
       for (const key of keysIn(who.rows)) for (const membership of await repo.forCustomer(settings, key)) if (membership.payerKey === null) found.set(membership.id, membership);
-      for (const membership of found.values()) out.push({ membership, settings, entry });
+      for (const membership of found.values()) if (membership.createdAt <= (who.until ?? Number.MAX_SAFE_INTEGER)) out.push({ membership, settings, entry });
     }
   }
   return out;

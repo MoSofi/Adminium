@@ -19,8 +19,8 @@
  *    they bought for somebody else stays that person's, whole. A card somebody
  *    else bought for them names them by a typed address alone, so the door
  *    cannot reach it;
- *  - in the staff erasure, by the address, or by the number of somebody known
- *    by that alone (`held-who.ts`), as that erasure finds everything.
+ *  - in the staff erasure, by the address, or by the rows that are theirs
+ *    (`held-who.ts`), as that erasure finds everything.
  *
  * The writes are direct, as the erasure's are (`erase-rows.ts`): no save, no
  * rule, no mail. A table the law keeps is never touched.
@@ -38,7 +38,7 @@ import { rowKeyOf } from '../payments/payables.js';
 import { scrubAuditImages, type ImageTarget } from './erase-meta.js';
 import { blankRow, pkOf } from './erase-rows.js';
 import type { ErasedRole } from './erase-values.js';
-import { heldDatabases, holderTablesOn, type HolderTable } from './held-tables.js';
+import { heldDatabases, holderTablesOn, nameOnRow, type HolderTable } from './held-tables.js';
 import { rowsNaming, whoOnRow, type HeldPerson, type HolderPerson } from './held-who.js';
 import { addressIs } from './reading.js';
 import type { AppScope } from './scope.js';
@@ -61,11 +61,10 @@ export interface HeldOutcome {
   emptied: number;
 }
 
-/** What the staff erasure does to one row: whose details go or stay, and a number alone that goes from somebody else's. */
+/** What the staff erasure does to one row: whose details go or stay. */
 interface TheirRow {
   row: Row;
   theirs: HolderPerson[];
-  numberOnly: HolderPerson[];
 }
 
 /** How many keys one `in` list carries. */
@@ -266,45 +265,34 @@ export async function forgetHeld(db: Kysely<SourceDatabase>, dialect: Dialect, v
 }
 
 /** The rows of one table the staff erasure finds, with what of each is this person. */
-const theirRowsOn = async (db: Kysely<SourceDatabase>, held: HolderTable, who: HeldPerson): Promise<TheirRow[]> => (await rowsNaming(db, held, who)).map((row) => ({ row, ...whoOnRow(held.holders.people, row, who) }));
+const theirRowsOn = async (db: Kysely<SourceDatabase>, connectionId: string, held: HolderTable, who: HeldPerson): Promise<TheirRow[]> => (await rowsNaming(db, connectionId, held, who)).map((row) => ({ row, theirs: whoOnRow(held, connectionId, row, who) }));
 
 /** What the audit log says of these people on this row goes with it: their columns, in every entry about the row. */
-const imageOf = (connectionId: string, held: HolderTable, row: Row, theirs: readonly HolderPerson[], numberOnly: readonly HolderPerson[] = []): ImageTarget => {
+const imageOf = (connectionId: string, held: HolderTable, row: Row, theirs: readonly HolderPerson[]): ImageTarget => {
   const key = rowKeyOf(held.table, row);
-  const columns = [...theirs.flatMap((one) => [one.email, one.name, one.key, one.phone]), ...numberOnly.map((one) => one.phone)].filter((one): one is string => one !== undefined);
+  const columns = theirs.flatMap((one) => [one.email, one.name, one.key, one.phone]).filter((one): one is string => one !== undefined);
   return { connectionId, table: held.table.id, keys: [key], columns: new Map([[key, columns]]), own: false };
 };
 
-/** Takes a number off a row that names somebody else by their address: the row is theirs, and stays. */
-async function dropNumber(db: Kysely<SourceDatabase>, dialect: Dialect, held: HolderTable, { row, numberOnly }: TheirRow): Promise<void> {
-  const { values } = blankRow(held.table, row, new Map(numberOnly.map((one): [string, ErasedRole] => [one.phone!, 'other'])), dialect, '', new Map());
-  if (Object.keys(values).length === 0) return;
-  let update = db.updateTable(held.table.id as never).set(values as never);
-  for (const [column, value] of Object.entries(pkOf(held.table, row))) update = update.where(sql.ref(column), '=', value as never);
-  await update.execute();
-}
-
 /**
  * The staff erasure's half: every database that has such a table (`apps`: only
- * the add-ons of these apps alone), each in its own transaction. `numbers`:
- * rows of somebody else's the number alone went from; `images`: what the
- * audit log says of them on the rows that were emptied.
+ * the add-ons of these apps alone), each in its own transaction. `images`:
+ * what the audit log says of them on the rows that were emptied.
  */
-export async function forgetHeldOf(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'>; now: () => number }, who: HeldPerson, apps: AppScope = null): Promise<HeldOutcome & { numbers: number; images: ImageTarget[] }> {
-  const out = { kept: 0, emptied: 0, numbers: 0, images: [] as ImageTarget[] };
+export async function forgetHeldOf(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'>; now: () => number }, who: HeldPerson, apps: AppScope = null): Promise<HeldOutcome & { images: ImageTarget[] }> {
+  const out = { kept: 0, emptied: 0, images: [] as ImageTarget[] };
   for (const one of await heldDatabases(deps, apps)) {
     const { db, dialect } = await deps.manager.data(one.connectionId);
     const done = await again(() =>
       db.transaction().execute(async (trx) => {
         const now = deps.now();
-        const count = { kept: 0, emptied: 0, numbers: 0, images: [] as ImageTarget[] };
+        const count = { kept: 0, emptied: 0, images: [] as ImageTarget[] };
         for (const held of one.tables) {
-          for (const found of await theirRowsOn(trx, held, who)) {
+          for (const found of await theirRowsOn(trx, one.connectionId, held, who)) {
             const live = isLive(held.holders.live, found.row, now);
             for (const holder of found.theirs) await writeRow(trx, dialect, held, holder, found.row, !live);
-            if (found.numberOnly.length > 0) await dropNumber(trx, dialect, held, found);
-            count[found.theirs.length === 0 ? 'numbers' : live ? 'kept' : 'emptied'] += 1;
-            count.images.push(imageOf(one.connectionId, held, found.row, live ? [] : found.theirs, found.numberOnly));
+            count[live ? 'kept' : 'emptied'] += 1;
+            if (!live) count.images.push(imageOf(one.connectionId, held, found.row, found.theirs));
           }
         }
         return count;
@@ -312,21 +300,41 @@ export async function forgetHeldOf(deps: { meta: MetaDb; manager: Pick<Connectio
     );
     out.kept += done.kept;
     out.emptied += done.emptied;
-    out.numbers += done.numbers;
-    out.images.push(...done.images.filter((image) => [...image.columns.values()].some((columns) => columns.length > 0)));
+    out.images.push(...done.images);
   }
   return out;
 }
 
+/** What somebody holds on one add-on's table. */
+export interface HeldCount {
+  connectionId: string;
+  table: string;
+  addOn: string;
+  label: string;
+  kept: number;
+  emptied: number;
+  /** Each row, and which of its people they are. */
+  rows: { key: string; people: { as: string; address: string | null; name: string | null }[] }[];
+}
+
 /** What the staff erasure would keep for this person, and what it would empty, table by table. Writes nothing. */
-export async function countHeldOf(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'>; now: () => number }, who: HeldPerson, apps: AppScope = null): Promise<{ connectionId: string; table: string; addOn: string; label: string; kept: number; emptied: number; numbers: number }[]> {
-  const out: { connectionId: string; table: string; addOn: string; label: string; kept: number; emptied: number; numbers: number }[] = [];
+export async function countHeldOf(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'>; now: () => number }, who: HeldPerson, apps: AppScope = null): Promise<HeldCount[]> {
+  const out: HeldCount[] = [];
   for (const one of await heldDatabases(deps, apps)) {
     const { db } = await deps.manager.data(one.connectionId);
     for (const held of one.tables) {
-      const count = { kept: 0, emptied: 0, numbers: 0 };
-      for (const { row, theirs } of await theirRowsOn(db, held, who)) count[theirs.length === 0 ? 'numbers' : isLive(held.holders.live, row, deps.now()) ? 'kept' : 'emptied'] += 1;
-      if (count.kept + count.emptied + count.numbers > 0) out.push({ connectionId: one.connectionId, table: held.table.id, addOn: held.addOn, label: held.table.table.label ?? held.table.name, ...count });
+      const found = await theirRowsOn(db, one.connectionId, held, who);
+      if (found.length === 0) continue;
+      const kept = found.filter(({ row }) => isLive(held.holders.live, row, deps.now())).length;
+      out.push({
+        connectionId: one.connectionId,
+        table: held.table.id,
+        addOn: held.addOn,
+        label: held.table.table.label ?? held.table.name,
+        kept,
+        emptied: found.length - kept,
+        rows: found.map(({ row, theirs }) => ({ key: rowKeyOf(held.table, row), people: theirs.map((holder) => ({ as: holder.forgotten, address: typeof row[holder.email] === 'string' ? (row[holder.email] as string) : null, name: nameOnRow(holder, row) })) })),
+      });
     }
   }
   return out;
@@ -358,6 +366,16 @@ export async function sweepKeptHolders(deps: { meta: MetaDb; manager: Pick<Conne
               const name = `${held.addOn}:${held.ref}`;
               out[name] = (out[name] ?? 0) + 1;
             }
+            if (rows.length < BATCH) break;
+            after = rows[rows.length - 1]![pk];
+          }
+          // Emptied before the log's images went with it, or in the log since: a marked row that is empty has nobody's name in its entries.
+          for (after = undefined; ; ) {
+            let query = db.selectFrom(held.table.id as never).selectAll().where(sql.ref(holder.forgotten), '=', marked as never).where(sql.ref(holder.email), 'is', null);
+            if (after !== undefined) query = query.where(sql.ref(pk), '>', after as never);
+            const rows = (await query.orderBy(sql.ref(pk) as never).limit(BATCH).execute()) as Row[];
+            const images = rows.map((row) => imageOf(one.connectionId, held, row, withSamePerson(held, holder, row).filter((person) => !set(row[person.email]))));
+            if (images.length > 0) await scrubAuditImages(deps.meta, [{ ...images[0]!, keys: images.flatMap((image) => image.keys), columns: new Map(images.flatMap((image) => [...image.columns])) }]);
             if (rows.length < BATCH) break;
             after = rows[rows.length - 1]![pk];
           }

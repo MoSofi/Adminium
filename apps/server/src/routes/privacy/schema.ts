@@ -15,15 +15,13 @@ import { SOURCE_KINDS } from '../../privacy/sources.js';
 /** An address as typed into the search; checked as an address by the route. */
 const addressField = z.string().trim().min(3).max(320);
 
-/** `itself`: where the address also stands on other people's rows for letters, the person whose own address it is (`privacy/whom.ts`). */
-const itselfField = z.boolean().optional();
-export const privacyAddressBody = z.object({ address: addressField, itself: itselfField });
-
-/** A number as typed; read as one exact number by the erasure. */
-const phoneField = z.string().trim().min(3).max(64);
-export const phoneEraseBody = z.object({ phone: phoneField }).strict();
-/** The erasure by phone, confirmed by the number typed again. */
-export const phoneEraseConfirmBody = z.object({ phone: phoneField, confirm: phoneField }).strict();
+/** Whom it is about: an address or a phone number as typed, and who of the people it may mean (their ids on the list the search answers). */
+export const askedBody = z.object({
+  address: addressField.optional(),
+  phone: z.string().trim().min(3).max(64).optional(),
+  /** Left out, the only person there is, where that is certain; with several the request is refused (409, `choose-people`). */
+  people: z.array(z.string().min(1).max(64)).min(1).max(100).optional(),
+});
 
 /** Each field is cleared by null or an empty text; the route checks what is left (an address must be https). */
 export const privacyNoticeBody = z.object({
@@ -66,8 +64,8 @@ export const publicNoticeReply = z.object({
   }),
 });
 
-/** "Download everything" for an address; a desk's notes the person who asked read and held back. */
-export const privacyExportBody = privacyAddressBody.extend({
+/** "Download everything" for one person; a desk's notes the person who asked read and held back. */
+export const privacyExportBody = askedBody.extend({
   withhold: z.array(z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(64) }).strict()).max(DESK_WITHHOLD_MAX).optional(),
 });
 
@@ -91,47 +89,49 @@ const sourceView = z.object({
   keys: z.array(z.string()),
 });
 
-const rowField = z.object({ connectionId: z.string(), table: z.string(), key: z.string() });
-
 export const privacyFindReply = z.object({
   data: z.object({
     address: z.string(),
     found: z.boolean(),
     person: z.object({ name: z.string().nullable(), company: z.string().nullable() }).nullable(),
-    /** The address they sign in with, masked, where that is not the one searched by: what is kept under it is found too. */
-    signsInAs: z.string().optional(),
+    /** Of the person meant: the one ticked, or the only one there is. Empty while several may be. */
     sources: z.array(sourceView),
-    /** The children with no address of their own whom this person follows, or followed: each is downloaded and erased by itself. */
-    children: z.array(z.object({ connectionId: z.string(), table: z.string(), key: z.string(), app: z.string(), label: z.string(), name: z.string().nullable(), link: z.enum(['active', 'waiting', 'ended']) })),
-    /** An erasure about this address was cut short, and is not finished yet: `POST /privacy/erase` with `finish: true` goes on with it. */
-    unfinished: z.boolean(),
     /**
-     * The people this address may mean, when it stands for several: nothing is
-     * found until one is picked. `itself`: the person whose own address it is
-     * (asked for with `itself: true`; `row` is null when only what is kept
-     * under the address is left); the others by their row, as a child is.
+     * Everybody the address or the number may mean. Two rows are one person
+     * only when one links to the other, or both hold the same address and the
+     * same name.
      */
-    sharing: z.array(
+    people: z.array(
       z.object({
-        itself: z.literal(true).optional(),
-        row: rowField.nullable(),
-        app: z.string().nullable(),
-        /** The list the row is on: the table's label. */
-        label: z.string().nullable(),
+        /** Names them in `people` of the next request; another one once what is known of them has changed. */
+        id: z.string(),
+        /** `own`: it is theirs; `letters`: only their letters go there; `child`: one of these people follows them; `address`, `number`: what is kept under it with nobody's name. */
+        by: z.enum(['own', 'letters', 'child', 'address', 'number']),
+        /** Found by a number whose country is not known: it may be another one, and is only taken when ticked. */
+        maybe: z.boolean(),
         name: z.string().nullable(),
-        /** Other rows of the same person. */
-        also: z.array(z.object({ app: z.string(), label: z.string(), name: z.string().nullable() })).optional(),
+        places: z.array(z.object({ app: z.string(), label: z.string() })),
+        /** A child's: how the one who follows them stands to them. */
+        link: z.enum(['active', 'waiting', 'ended']).optional(),
+        /** What hangs on them, by kind and place; null past the first twenty-five. */
+        holds: z.array(z.object({ kind: z.enum(SOURCE_KINDS), app: z.string().nullable(), label: z.string().nullable(), held: z.enum(['row', 'trail']).optional(), count: z.number() })).nullable(),
       }),
     ),
-    /** With somebody found: the others whose row names this address for letters. They stay untouched. */
-    others: z.array(z.object({ connectionId: z.string(), table: z.string(), key: z.string(), app: z.string(), label: z.string(), name: z.string().nullable() })),
+    /** How many more there are than the list names. */
+    more: z.number(),
+    /** A number nobody has: the forms of it that were looked for. */
+    looked: z.array(z.string()),
+    /** An erasure about this address was cut short, and is not finished yet: `POST /privacy/erase` with `finish: true` goes on with it. */
+    unfinished: z.boolean(),
+    /** …and has stopped trying by itself: it goes on only when somebody asks. */
+    stuck: z.boolean(),
   }),
 });
 
 /** One thing an erasure leaves, and why (`privacy/what-stays.ts`). */
 const staysItem = z.object({
-  kind: z.enum(['app-rows', 'documents', 'invoices', 'payments', 'payment-events', 'shipping-bookings', 'automation-runs', 'notifications', 'campaign-failures', 'exports', 'do-not-email', 'held-values', 'memberships']),
-  reason: z.enum([...KEPT_BY_LAW_REASONS, 'issued-document', 'payment-records', 'carrier-records', 'kept-a-while', 'objection', 'live-balance', 'live-membership']),
+  kind: z.enum(['app-rows', 'documents', 'invoices', 'payments', 'payment-events', 'shipping-bookings', 'automation-runs', 'notifications', 'campaign-failures', 'exports', 'do-not-email', 'held-values', 'memberships', 'other-address', 'other-number']),
+  reason: z.enum([...KEPT_BY_LAW_REASONS, 'issued-document', 'payment-records', 'carrier-records', 'kept-a-while', 'objection', 'live-balance', 'live-membership', 'not-proved']),
   count: z.number().nullable(),
   keptDays: z.number().nullable(),
   forever: z.boolean(),
@@ -139,22 +139,18 @@ const staysItem = z.object({
   table: z.string().optional(),
   app: z.string().optional(),
   label: z.string().optional(),
+  /** For `other-address` and `other-number`: what stands there. */
+  source: z.enum(SOURCE_KINDS).optional(),
 });
 
 export const whatStaysReply = z.object({ data: z.object({ items: z.array(staysItem) }) });
 
-/** The erasure, confirmed by the address typed again (any case, spaces around it or not). */
-export const eraseBody = z.object({
-  address: addressField,
-  confirm: addressField,
-  itself: itselfField,
-  /** Go on with the erasure about this address that was cut short (`unfinished` in the search), and with nothing else. */
+/** The erasure, confirmed by what the preview's `confirm` says, typed again (any case, spaces around it or not). */
+export const eraseBody = askedBody.extend({
+  confirm: z.string().trim().min(1).max(320),
+  /** Go on with the erasure about this address that was cut short (`unfinished` in the search), and with nothing else: confirmed by the address or the number. */
   finish: z.boolean().optional(),
 });
-/** A child with no address, named by the guardian's and by what the search answered of them; or one of the people who share the address. */
-export const childBody = z.object({ address: addressField, child: z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(200) }).strict() }).strict();
-/** Confirmed by the child's name typed again (their key, for one with no name). */
-export const childEraseBody = childBody.extend({ confirm: z.string().trim().min(1).max(320) }).strict();
 
 /** A column of theirs that cannot be emptied (not null, and neither text nor yes/no): left as it is. */
 const leftColumn = z.object({ connectionId: z.string(), table: z.string(), column: z.string(), rows: z.number() });
@@ -169,8 +165,7 @@ const deskErasePart = z.object({
   mailboxCopies: z.array(z.object({ mailbox: z.string(), count: z.number() })),
 });
 
-export const erasePreviewReply = z.object({
-  data: z.object({
+const erasePreview = z.object({
     address: z.string(),
     found: z.boolean(),
     /** What goes: their rows, copies of them, their mail, consent entries, campaign sends, files on their rows. */
@@ -192,8 +187,14 @@ export const erasePreviewReply = z.object({
     sharedNumbers: z.array(z.string()),
     /** What a support desk loses of them, as its own screens show it; null when no desk is in scope. */
     desk: deskErasePart.nullable().optional(),
-    /** The address they sign in with, masked, where that is not the one they were asked for by: what is kept under it goes too. */
-    signsInAs: z.string().optional(),
+});
+
+export const erasePreviewReply = z.object({
+  data: erasePreview.extend({
+    /** The names of those it is about, as the list shows them. */
+    names: z.array(z.string()),
+    /** What is typed again to confirm it: the name of the one ticked among several, else the address or the number. */
+    confirm: z.enum(['name', 'address', 'phone']),
   }),
 });
 
@@ -210,7 +211,7 @@ export const staffFindReply = z.object({
 });
 
 export const staffErasePreviewReply = z.object({
-  data: erasePreviewReply.shape.data.extend({
+  data: erasePreview.extend({
     /** Who they will read as in the logs. */
     pseudonym: z.string(),
   }),
@@ -229,6 +230,10 @@ export const eraseReply = z.object({
     filesFailed: z.number(),
     /** Whether nothing is left to do. When false the erasure goes on by itself within a quarter of an hour; asked for again, it goes on at once. */
     done: z.boolean(),
+    /** What was kept, and why, by kind and number. */
+    kept: z.array(staysItem.omit({ connectionId: true })),
+    /** One gone on with: who has come to the address, or to a row of theirs, since it began. They were not touched. */
+    since: z.array(z.object({ name: z.string().nullable(), app: z.string().nullable(), label: z.string().nullable() })),
   }),
 });
 

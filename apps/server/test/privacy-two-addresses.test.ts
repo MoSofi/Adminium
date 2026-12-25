@@ -10,7 +10,9 @@
  *  - the address for letters finds the row it stands on and nothing else:
  *    not in the shop, not under the address itself;
  *  - an address that stands for several people names them, each with their
- *    app; one is picked, and the others stay untouched and are named;
+ *    app and what hangs on them; only the ticked are taken;
+ *  - two rows are one person only when the same address is proved on both AND
+ *    they carry the same name;
  *  - what somebody types for letters opens nobody's data to them, and takes
  *    nothing from the person whose address it is;
  *  - someone who objects through a mail's link takes the mailbox's own data
@@ -24,7 +26,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { addOnCredentialCryptoFromSecret } from '../src/add-ons/credential-crypto.js';
 import { createConsentService, type ConsentService } from '../src/consent/index.js';
 import { erasePerson, type EraseDeps } from '../src/privacy/erase.js';
-import { holdersOf, personOfRow } from '../src/privacy/whose.js';
+import { holdersOf } from '../src/privacy/whose.js';
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
 import { TEST_SECRET } from './helpers.js';
@@ -82,10 +84,8 @@ const club = (): Doc =>
   });
 const shop = (): Doc => app('shop', 'customers', { requiredSchema: { prefixed: true, tables: [{ ref: 'customers', keyField: 'name', columns: [pk, text('name', 80), email('email')] }] }, people: [{ table: 'customers', kind: 'people', email: 'email', name: 'name' }] });
 
-type Ref = { connectionId: string; table: string; key: string };
-type Person = Ref & { app: string; name: string | null };
-type Picked = { itself?: true; row: Ref | null; app: string | null; name: string | null };
-type Found = { address: string; found: boolean; person: { name: string | null } | null; sources: { id: string; kind: string; app: string | null; count: number; keys: string[] }[]; sharing: Picked[]; others: Person[]; children: Person[]; signsInAs?: string };
+type Line = { id: string; by: string; maybe: boolean; name: string | null; places: { app: string; label: string }[]; holds: { kind: string; app: string | null; count: number }[] | null };
+type Found = { address: string; found: boolean; person: { name: string | null } | null; sources: { id: string; kind: string; app: string | null; count: number; keys: string[] }[]; people: Line[] };
 
 describe.each(LEGS)('two addresses for a person — %s', (dialect, available) => {
   let h: Harness;
@@ -101,18 +101,20 @@ describe.each(LEGS)('two addresses for a person — %s', (dialect, available) =>
     const body = res.json() as { data?: Doc; error?: { details?: { reason?: string } } };
     return { status: res.statusCode, raw: res.body, data: body.data ?? {}, why: body.error?.details?.reason ?? null };
   };
-  const find = async (address: string, more: Doc = {}) => {
-    const res = await post('find', { address, ...more });
+  const find = async (address: string) => {
+    const res = await post('find', { address });
     expect(res.status, res.raw).toBe(200);
     return res.data as unknown as Found;
   };
   const keysOf = (found: Found) => Object.fromEntries(found.sources.filter((one) => one.kind === 'people' || one.kind === 'copy').map((one) => [`${String(one.app)}-${one.kind}`, one.keys.map(Number).sort()]));
   const countOf = (found: Found, kind: string) => found.sources.filter((one) => one.kind === kind).reduce((sum, one) => sum + one.count, 0);
-  const shown = (found: Found) => found.sharing.map((one) => [one.itself ?? false, one.app, one.name, one.row?.key ?? null]);
-  const rowNamed = (found: Found, name: string): Ref => found.sharing.find((one) => one.name === name)!.row!;
+  const shown = (found: Found) => found.people.map((one) => [one.by, one.places[0]?.app ?? null, one.name]);
+  /** The ids of the lines of these names, as somebody ticks them (null: what has nobody's name). */
+  const ticked = (found: Found, ...names: (string | null)[]): string[] => names.map((name) => found.people.find((one) => one.name === name)!.id);
+  const heldBy = (found: Found, name: string | null) => Object.fromEntries((found.people.find((one) => one.name === name)!.holds ?? []).map((one) => [`${String(one.app)}-${one.kind}`, one.count]));
   const textOf = (bytes: Uint8Array) => Object.values(unzipSync(new Uint8Array(bytes))).map((one) => strFromU8(one)).join('\n');
-  const download = async (url: string, body: Doc) => {
-    const asked = await post(url, body);
+  const download = async (body: Doc) => {
+    const asked = await post('exports', body);
     expect(asked.status, asked.raw).toBe(202);
     while ((await served.composed.jobs.worker.runOnce()) > 0);
     const file = await served.composed.app.inject({ method: 'GET', url: `/api/v1/privacy/exports/${String(asked.data['id'])}/download`, headers: { cookie } });
@@ -120,6 +122,7 @@ describe.each(LEGS)('two addresses for a person — %s', (dialect, available) =>
     return textOf(file.rawPayload);
   };
   const people = async () => (await h.rows('select id, name, email, sign_in_email from club_people order by id')).map((row) => [Number(row['id']), row['name'], row['email'], row['sign_in_email']]);
+  const clubPeople = async () => String(((await post('find', { address: UTE })).data['sources'] as Doc[]).find((one) => one['kind'] === 'people')!['table']);
   const said = async (address: string) => (await consent.history({ address }, { limit: 10 })).length;
 
   beforeAll(async () => {
@@ -158,31 +161,31 @@ describe.each(LEGS)('two addresses for a person — %s', (dialect, available) =>
   it.skipIf(!available)('finds a person by the address they sign in with, everywhere, and by their letters address on their row alone', async () => {
     const signIn = await find(` ${SAM_IN.toUpperCase()} `);
     expect(signIn.address).toBe(SAM_IN);
-    expect(keysOf(signIn)).toEqual({ 'club-people': [4], 'club-copy': [3], 'shop-people': [2] });
-    expect(countOf(signIn, 'consent')).toBe(1);
-    expect([signIn.sharing, signIn.others]).toEqual([[], []]);
-    const file = await download('exports', { address: SAM_IN });
-    for (const word of ['Sam Holt', 'Sam H.', 'Fee for chess', SAM]) expect(file, word).toContain(word);
+    // The shop calls him by another name: the same address, and still two until somebody says it is one.
+    expect(shown(signIn)).toEqual([['own', 'shop', 'Sam H.'], ['own', 'club', 'Sam Holt'], ['address', null, null]]);
+    expect([heldBy(signIn, 'Sam Holt'), heldBy(signIn, 'Sam H.'), heldBy(signIn, null)]).toEqual([{ 'club-people': 1, 'club-copy': 1 }, { 'shop-people': 1 }, { 'null-consent': 1 }]);
+    const club = await download({ address: SAM_IN, people: ticked(signIn, 'Sam Holt') });
+    for (const word of ['Sam Holt', 'Fee for chess', SAM]) expect(club, word).toContain(word);
+    expect(club).not.toMatch(/Sam H\.|Sam work form/);
     // A yes given under the letters address proves nothing about who gave it.
-    expect(file).not.toMatch(/Berg|rowing|judo|Sam form/);
+    expect(club).not.toMatch(/Berg|rowing|judo|Sam form/);
+    expect(await post('exports', { address: SAM_IN, people: ticked(signIn, 'Sam Holt', 'Sam H.') })).toMatchObject({ status: 422, why: 'one-person-a-file' });
     // Nothing else is kept under this one: it can only mean the person on the row.
     const letters = await find(UTE);
     expect(keysOf(letters)).toEqual({ 'club-people': [6], 'club-copy': [6] });
-    // That more goes with it is said, with the address they sign in with masked.
-    expect([letters.person?.name, letters.signsInAs, signIn.signsInAs]).toEqual(['Ute Falk', 'u•••@w•••.example', undefined]);
-    expect(await download('exports', { address: UTE })).toContain('Fee for fencing');
-    // Something is, by somebody: one of the two is picked.
+    expect(shown(letters)).toEqual([['letters', 'club', 'Ute Falk']]);
+    expect(await download({ address: UTE })).toContain('Fee for fencing');
+    // Something is, by somebody: one of the two is ticked.
     const either = await find(SAM);
-    expect([either.found, shown(either)]).toEqual([false, [[true, null, null, null], [false, 'club', 'Sam Holt', '4']]]);
-    const itself = await find(SAM, { itself: true });
-    expect([keysOf(itself), countOf(itself, 'consent'), itself.others.map((one) => one.name)]).toEqual([{}, 1, ['Sam Holt']]);
+    expect([either.found, either.sources, shown(either)]).toEqual([true, [], [['address', null, null], ['letters', 'club', 'Sam Holt']]]);
+    expect(heldBy(either, null)).toEqual({ 'null-consent': 1 });
   });
 
   it.skipIf(!available)('finds somebody who signs in with their own address by it, without the family', async () => {
     const found = await find(GUS);
     expect(keysOf(found)).toEqual({ 'club-people': [1], 'club-copy': [1] });
     expect(countOf(found, 'consent')).toBe(1);
-    const file = await download('exports', { address: GUS });
+    const file = await download({ address: GUS });
     expect(file).toContain('Fee for rowing');
     // The letters address is on their own row; nothing kept under it alone, and nobody else who has it.
     expect(file).not.toMatch(/Mia|Lea|judo|The Bergs|Family form/);
@@ -190,36 +193,36 @@ describe.each(LEGS)('two addresses for a person — %s', (dialect, available) =>
 
   it.skipIf(!available)('asks whom an address means when it stands for several, and names each with their app', async () => {
     const found = await find(FAMILY);
-    expect(found).toMatchObject({ address: FAMILY, found: false, person: null, sources: [], others: [] });
-    expect(shown(found)).toEqual([[true, 'shop', 'The Bergs', '1'], [false, 'club', 'Gus Berg', '1'], [false, 'club', 'Lea Berg', '3'], [false, 'club', 'Mia Berg', '2']]);
-    for (const [url, body] of [['exports', {}], ['erase/preview', {}], ['erase', { confirm: FAMILY }], ['what-stays', {}]] as const) expect(await post(url, { address: FAMILY, ...body }), url).toMatchObject({ status: 409, why: 'address-shared' });
+    expect(found).toMatchObject({ address: FAMILY, found: true, person: null, sources: [] });
+    expect(shown(found)).toEqual([['own', 'shop', 'The Bergs'], ['letters', 'club', 'Gus Berg'], ['letters', 'club', 'Lea Berg'], ['letters', 'club', 'Mia Berg']]);
+    expect(heldBy(found, 'Mia Berg')).toEqual({ 'club-people': 1, 'club-copy': 1 });
+    for (const [url, body] of [['exports', {}], ['erase/preview', {}], ['erase', { confirm: FAMILY }], ['what-stays', {}]] as const) expect(await post(url, { address: FAMILY, ...body }), url).toMatchObject({ status: 409, why: 'choose-people' });
     expect((await people()).map((row) => row[1]).slice(0, 4)).toEqual(['Gus Berg', 'Mia Berg', 'Lea Berg', 'Sam Holt']);
   });
 
   it.skipIf(!available)('hands out what is the address’s own, without the people it only writes to', async () => {
-    const found = await find(FAMILY, { itself: true });
-    expect([keysOf(found), countOf(found, 'consent')]).toEqual([{ 'shop-people': [1] }, 1]);
-    expect(found.others.map((one) => [one.app, one.name])).toEqual([['club', 'Gus Berg'], ['club', 'Lea Berg'], ['club', 'Mia Berg']]);
-    const file = await download('exports', { address: FAMILY, itself: true });
+    const found = await find(FAMILY);
+    const own = ticked(found, 'The Bergs');
+    expect(heldBy(found, 'The Bergs')).toEqual({ 'shop-people': 1, 'null-consent': 1 });
+    const file = await download({ address: FAMILY, people: own });
     for (const word of ['The Bergs', 'Family form']) expect(file, word).toContain(word);
     expect(file).not.toMatch(/Gus|Mia|Lea|rowing|judo/);
-    const preview = await post('erase/preview', { address: FAMILY, itself: true });
+    const preview = await post('erase/preview', { address: FAMILY, people: own });
     expect((preview.data['goes'] as Doc[]).filter((one) => one['kind'] === 'people' || one['kind'] === 'copy').map((one) => [one['app'], one['count']])).toEqual([['shop', 1]]);
+    expect([preview.data['names'], preview.data['confirm']]).toEqual([['The Bergs'], 'name']);
   });
 
   it.skipIf(!available)('hands out one of them alone', async () => {
     const asked = await find(FAMILY);
-    const of = (name: string) => rowNamed(asked, name);
-    const mia = await download('child/exports', { address: FAMILY, child: of('Mia Berg') });
+    const mia = await download({ address: FAMILY, people: ticked(asked, 'Mia Berg') });
     for (const word of ['Mia Berg', 'Fee for judo', MIA]) expect(mia, word).toContain(word);
     expect(mia).not.toMatch(/Gus|Lea|rowing|The Bergs|Family form/);
     // A child of the family with no sign-in of their own.
-    const lea = await download('child/exports', { address: FAMILY, child: of('Lea Berg') });
+    const lea = await download({ address: FAMILY, people: ticked(asked, 'Lea Berg') });
     expect(lea).toContain('Lea Berg');
     expect(lea).not.toMatch(/Gus|Mia|judo|rowing|The Bergs|Family form/);
-    // Only whom the address names: another's row, or the right row under another address.
-    expect((await post('child/exports', { address: FAMILY, child: { ...of('Lea Berg'), key: '4' } })).status).toBe(404);
-    expect((await post('child/exports', { address: SAM, child: of('Lea Berg') })).status).toBe(404);
+    // Only whom the address names: a tick from another search is nobody's.
+    expect(await post('exports', { address: SAM, people: ticked(asked, 'Lea Berg') })).toMatchObject({ status: 409, why: 'people-changed' });
   });
 
   it.skipIf(!available)('gives a signed-in person their own data, and never the family’s', async () => {
@@ -251,35 +254,37 @@ describe.each(LEGS)('two addresses for a person — %s', (dialect, available) =>
     expect(after).toContain('Vic pays for skates');
     expect(after).not.toContain('Eve');
     expect(await mine(eve)).not.toMatch(/Vic Moe|skates/);
-    expect(shown(await find(VIC))).toEqual([[true, 'club', 'Vic Moe', '7'], [false, 'club', 'Eve Rask', '8']]);
+    expect(shown(await find(VIC))).toEqual([['own', 'club', 'Vic Moe'], ['letters', 'club', 'Eve Rask']]);
   });
 
   it.skipIf(!available)('erases one of them alone, by name', async () => {
     const asked = await find(FAMILY);
-    const body = { address: FAMILY, child: rowNamed(asked, 'Lea Berg') };
-    const preview = await post('child/erase/preview', body);
+    const body = { address: FAMILY, people: ticked(asked, 'Lea Berg') };
+    const preview = await post('erase/preview', body);
     expect(preview.status, preview.raw).toBe(200);
     expect((preview.data['goes'] as Doc[]).map((one) => [one['kind'], one['count']])).toEqual([['people', 1]]);
     // She has no address of her own: nothing is promised about the do-not-email list, on which nothing goes.
     const listed = (one: Doc) => (one['stays'] as Doc[]).some((item) => item['kind'] === 'do-not-email');
-    expect([listed(preview.data), preview.data['signsInAs']]).toEqual([false, undefined]);
-    const gusPreview = await post('child/erase/preview', { address: FAMILY, child: rowNamed(asked, 'Gus Berg') });
-    expect([listed(gusPreview.data), gusPreview.data['signsInAs'], gusPreview.raw.includes(GUS)]).toEqual([true, 'g•••@w•••.example', false]);
-    expect(await post('child/erase', { ...body, confirm: FAMILY })).toMatchObject({ status: 409, why: 'confirm-mismatch' });
-    expect((await post('child/erase', { ...body, confirm: 'lea berg' })).status).toBe(200);
+    expect([listed(preview.data), preview.data['names']]).toEqual([false, ['Lea Berg']]);
+    const gusPreview = await post('erase/preview', { address: FAMILY, people: ticked(asked, 'Gus Berg') });
+    expect([listed(gusPreview.data), gusPreview.raw.includes(GUS)]).toEqual([true, false]);
+    expect(await post('erase', { ...body, confirm: FAMILY })).toMatchObject({ status: 409, why: 'confirm-mismatch' });
+    expect((await post('erase', { ...body, confirm: 'lea berg' })).status).toBe(200);
     const after = await people();
     expect(after.map((row) => row[2]).slice(0, 5)).toEqual([FAMILY, FAMILY, null, SAM, 'kai@home.example']);
     expect(after[2]![1]).not.toBe('Lea Berg');
     // One with a sign-in of their own: what is kept under it goes too, and the family's stays.
-    const gus = { address: FAMILY, child: rowNamed(asked, 'Gus Berg') };
-    expect((await post('child/erase', { ...gus, confirm: 'Gus Berg' })).status).toBe(200);
+    const gus = { address: FAMILY, people: ticked(asked, 'Gus Berg') };
+    expect((await post('erase', { ...gus, confirm: 'Gus Berg' })).status).toBe(200);
     expect([await said(GUS), await said(FAMILY)]).toEqual([0, 1]);
     expect((await h.rows('select payer_email, about from club_bills where id < 4 order by id')).map((row) => [row['payer_email'], row['about']])).toEqual([[null, null], [FAMILY, 'Fee for judo'], [SAM, 'Fee for chess']]);
     expect((await h.rows('select name from shop_customers order by id')).map((row) => row['name'])).toEqual(['The Bergs', 'Sam H.', 'Kai L.']);
   });
 
   it.skipIf(!available)('erases a person by the address they sign in with, and nothing kept under the other', async () => {
-    expect((await post('erase', { address: SAM_IN, confirm: SAM_IN })).status).toBe(200);
+    // All of them ticked: who the address stands for is meant whole.
+    const all = (await find(SAM_IN)).people.map((one) => one.id);
+    expect((await post('erase', { address: SAM_IN, people: all, confirm: SAM_IN })).status).toBe(200);
     const row = (await people())[3]!;
     expect([row[2], row[3]]).toEqual([null, null]);
     expect([await said(SAM), await said(SAM_IN)]).toEqual([1, 0]);
@@ -292,7 +297,7 @@ describe.each(LEGS)('two addresses for a person — %s', (dialect, available) =>
 
   it.skipIf(!available)('erases what is the address’s own, and leaves the people it only writes to as they were', async () => {
     // What Mia herself agreed to, and what was changed on her row, name the family's address too.
-    const mia = { connectionId: h.connectionId, table: rowNamed(await find(FAMILY), 'Mia Berg').table, key: '2' };
+    const mia = { connectionId: h.connectionId, table: await clubPeople(), key: '2' };
     await consent.record({ person: mia, address: FAMILY, purpose: 'newsletter', state: 'yes', source: 'form', detail: 'Mia form' });
     await auditRepo(h.meta).append({ actorKind: 'system', actorId: null, actorLabel: 'test', category: 'data', action: 'record.update', entity: { connectionId: mia.connectionId, table: mia.table, pk: { id: 2 }, label: '2' }, changes: { after: { email: FAMILY } } });
     const before = await people();
@@ -314,12 +319,10 @@ describe.each(LEGS)('two addresses for a person — %s', (dialect, available) =>
 
   it.skipIf(!available)('an app with one address for a person is read as before', async () => {
     const found = await find('kai@home.example');
-    expect(shown(found)).toEqual([[true, 'shop', 'Kai L.', '3'], [false, 'club', 'Kai Lund', '5']]);
+    expect(shown(found)).toEqual([['own', 'shop', 'Kai L.'], ['letters', 'club', 'Kai Lund']]);
     // Within the shop's own reach nothing asks whose an address is, however many rows hold it.
     await h.rows(`insert into shop_customers (id, name, email) values (4, 'Kai again', 'kai@home.example')`);
     const shopApp = (await manifestsRepo(h.meta, addOnCredentialCryptoFromSecret(TEST_SECRET)).list('app')).find((one) => one.row.manifestKey === 'shop')!;
     expect(await holdersOf(h, 'kai@home.example', new Set([shopApp.row.id]))).toEqual({ own: [], letters: [] });
-    const nowhere = { connectionId: h.connectionId, table: 'nowhere', key: '1' };
-    expect(await personOfRow(h, nowhere)).toEqual({ address: '', rows: [nowhere], except: [] });
   });
 });

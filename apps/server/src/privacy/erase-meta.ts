@@ -37,7 +37,7 @@ import { removeCleanedPicture } from '../public-api/picture-store.js';
 import { holdsAny } from './meta-sources.js';
 import { addressIs } from './reading.js';
 import type { Others } from './others.js';
-import { holdsAddress } from './values.js';
+import { holdsAddress, isAddress } from './values.js';
 import { again } from './again.js';
 
 /** How many entries are read at a time, and how many keys go in one `in (…)`. */
@@ -113,6 +113,20 @@ const chunks = <T>(items: readonly T[]): T[][] => {
   for (let at = 0; at < items.length; at += BATCH) out.push(items.slice(at, at + BATCH));
   return out;
 };
+
+/** On a table that says who somebody is: the column of their address, and what else of them stands beside it (their name, their number). */
+export interface BesideAddress {
+  address: string;
+  beside: readonly string[];
+}
+
+/** An entry or an image that names them by the address loses their name and number with it: a row that is another person's by now was theirs then. */
+function nullBeside(value: unknown, address: string, places: readonly BesideAddress[]): void {
+  if (value === null || typeof value !== 'object' || Array.isArray(value) || places.length === 0) return;
+  const image = value as Record<string, unknown>;
+  for (const place of places) if (typeof image[place.address] === 'string' && isAddress(image[place.address], address)) for (const column of place.beside) if (image[column] !== undefined) image[column] = null;
+  for (const side of ['before', 'after']) nullBeside(image[side], address, places);
+}
 
 /** The audit entries about these rows lose their columns. `since`: only entries written from then on. Answers the entries changed. */
 export async function scrubAuditImages(meta: MetaDb, targets: readonly ImageTarget[], since?: number): Promise<number> {
@@ -211,22 +225,25 @@ export async function scrubRemovedRows(meta: MetaDb, targets: readonly ImageTarg
   return { changed, copies: [...copies.values()].map((one) => ({ connectionId: one.connectionId, table: one.table, keys: [...one.keys], columns: one.columns, own: false })) };
 }
 
-/** Every audit entry and removed-row image that still holds the address in a text: that text nulled (but for the entries about the rows of `others`). Answers the entries and rows changed. */
-export async function sweepAddress(meta: MetaDb, address: string, others?: Others): Promise<{ audit: number; removedRows: number; rows: { connectionId: string; table: string; key: string }[] }> {
+/** Every audit entry and removed-row image that still holds the address in a text: that text nulled (but for the entries about the rows of `others`). `until`: nothing written after it. Answers the entries and rows changed. */
+export async function sweepAddress(meta: MetaDb, address: string, others?: Others, until = Number.MAX_SAFE_INTEGER, placesOf: (connectionId: unknown, table: unknown) => readonly BesideAddress[] = () => []): Promise<{ audit: number; removedRows: number; rows: { connectionId: string; table: string; key: string }[] }> {
   const { db } = meta;
   // An account's pending move to this address: it holds the address in clear, and opening its link would bring it back.
-  await again(() => db.deleteFrom('adminium_email_changes').where('newEmail', '=', address.trim().toLowerCase()).execute(), db);
+  await again(() => db.deleteFrom('adminium_email_changes').where('newEmail', '=', address.trim().toLowerCase()).where('createdAt', '<=', until).execute(), db);
   let changed = 0;
   let audit = 0;
   let after: string | null = null;
   for (;;) {
-    let query = db.selectFrom('adminium_audit_log').select(['id', 'changes', 'entity', 'entityTable', 'entityId']).where((eb) => eb.or([holdsAny(meta, 'changes', [address]), holdsAny(meta, 'entity', [address])]));
+    let query = db.selectFrom('adminium_audit_log').select(['id', 'connectionId', 'changes', 'entity', 'entityTable', 'entityId']).where((eb) => eb.or([holdsAny(meta, 'changes', [address]), holdsAny(meta, 'entity', [address])])).where('createdAt', '<=', until);
     if (after !== null) query = query.where('id', '>', after);
     const rows = await query.orderBy('id', 'asc').limit(BATCH).execute();
     for (const row of rows) {
       // About somebody else's row, which the address only stands on: it says what was changed there.
-      if (others?.has(readJson<{ connectionId?: unknown } | null>(row.entity)?.connectionId, row.entityTable, row.entityId) === true) continue;
-      const changes = nullAddress(readJson<unknown>(row.changes), address);
+      const connectionId = readJson<{ connectionId?: unknown } | null>(row.entity)?.connectionId ?? row.connectionId;
+      if (others?.has(connectionId, row.entityTable, row.entityId) === true) continue;
+      const said = readJson<unknown>(row.changes);
+      nullBeside(said, address, placesOf(connectionId, row.entityTable));
+      const changes = nullAddress(said, address);
       const entity = nullAddress(readJson<unknown>(row.entity), address);
       if (!changes.changed && !entity.changed) continue;
       await again(() => db
@@ -245,11 +262,13 @@ export async function sweepAddress(meta: MetaDb, address: string, others?: Other
   /** The removed rows that held the address: a label printed for one of them goes too. */
   const held: { connectionId: string; table: string; key: string }[] = [];
   for (;;) {
-    let query = db.selectFrom('adminium_removed_rows').select(['id', 'image', 'connectionId', 'entityTable', 'entityId']).where(holdsAny(meta, 'image', [address]));
+    let query = db.selectFrom('adminium_removed_rows').select(['id', 'image', 'connectionId', 'entityTable', 'entityId']).where(holdsAny(meta, 'image', [address])).where('removedAt', '<=', until);
     if (after !== null) query = query.where('id', '>', after);
     const rows = await query.orderBy('id', 'asc').limit(BATCH).execute();
     for (const row of rows) {
-      const image = nullAddress(readJson<unknown>(row.image), address);
+      const was = readJson<unknown>(row.image);
+      nullBeside(was, address, placesOf(row.connectionId, row.entityTable));
+      const image = nullAddress(was, address);
       if (!image.changed) continue;
       await again(() => db.updateTable('adminium_removed_rows').set({ image: packJson(image.value ?? {}) }).where('id', '=', row.id).execute(), db);
       changed += 1;
@@ -270,11 +289,11 @@ export interface PersonRowRef {
 }
 
 /** Their campaign sends: to the address, or to one of their rows (whatever address it went to). */
-export async function campaignSendIds(meta: MetaDb, address: string, people: readonly PersonRowRef[], byAddress = true, others?: Others): Promise<string[]> {
+export async function campaignSendIds(meta: MetaDb, address: string, people: readonly PersonRowRef[], byAddress = true, others?: Others, until = Number.MAX_SAFE_INTEGER): Promise<string[]> {
   const { db } = meta;
   const ids = new Set<string>();
   // By the address alone only for the whole workspace: a send to it that names no row of theirs is no app's.
-  if (byAddress && address !== '') for (const row of await db.selectFrom('adminium_email_sends').select(['id', 'connectionId', 'personTable', 'personKey']).where(addressIs('address', address)).execute()) if (others?.has(row.connectionId, row.personTable, row.personKey) !== true) ids.add(row.id);
+  if (byAddress && address !== '') for (const row of await db.selectFrom('adminium_email_sends').select(['id', 'connectionId', 'personTable', 'personKey']).where(addressIs('address', address)).where('createdAt', '<=', until).execute()) if (others?.has(row.connectionId, row.personTable, row.personKey) !== true) ids.add(row.id);
   const tables = [...new Set(people.flatMap((row) => [row.table, row.tableName]))];
   for (const connectionId of new Set(people.map((row) => row.connectionId))) {
     const keys = [...new Set(people.filter((row) => row.connectionId === connectionId).map((row) => row.key))];
@@ -311,12 +330,12 @@ export async function blankCampaignSends(meta: MetaDb, ids: readonly string[], a
  * error of any job that holds it (the mail queue's `email.send` keeps the
  * relay's answer there). Answers the runs, sends and jobs changed.
  */
-export async function sweepMailAddress(meta: MetaDb, address: string, at: number): Promise<{ runs: number; sends: number; jobs: number }> {
+export async function sweepMailAddress(meta: MetaDb, address: string, at: number, until = Number.MAX_SAFE_INTEGER): Promise<{ runs: number; sends: number; jobs: number }> {
   const { db } = meta;
   let runs = 0;
   let after: string | null = null;
   for (;;) {
-    let query = db.selectFrom('adminium_email_runs').select(['id', 'failures']).where(holdsAny(meta, 'failures', [address]));
+    let query = db.selectFrom('adminium_email_runs').select(['id', 'failures']).where(holdsAny(meta, 'failures', [address])).where('createdAt', '<=', until);
     if (after !== null) query = query.where('id', '>', after);
     const rows = await query.orderBy('id', 'asc').limit(BATCH).execute();
     for (const row of rows) {
@@ -348,7 +367,7 @@ export async function sweepMailAddress(meta: MetaDb, address: string, at: number
     let changed = 0;
     let from: string | null = null;
     for (;;) {
-      let query = db.selectFrom(table).select(['id', `${column} as text`] as never).where(holdsAny(meta, column, [address]));
+      let query = db.selectFrom(table).select(['id', `${column} as text`] as never).where(holdsAny(meta, column, [address])).where('createdAt', '<=', until);
       if (from !== null) query = query.where('id', '>', from);
       const rows = (await query.orderBy('id', 'asc').limit(BATCH).execute()) as unknown as { id: string; text: string | null }[];
       const hit = rows.filter((row) => typeof row.text === 'string' && holdsAddress(row.text, address)).map((row) => row.id);

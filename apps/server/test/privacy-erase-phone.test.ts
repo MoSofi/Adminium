@@ -116,13 +116,22 @@ for (const [dialect, reachable] of LEGS) {
     const replies: string[] = [];
 
     const member = async (key: number) => (await s.rows(`SELECT * FROM shop_members WHERE id = ${String(key)}`))[0]!;
-    const preview = async (who: string, phone: string) => {
-      const res = await s.send(who, 'POST', '/api/v1/privacy/phone/erase/preview', { phone });
+    /** The people a number may mean: a name (or how they stand there) → the id to tick. */
+    const peopleAt = async (phone: string): Promise<Record<string, string>> => {
+      const res = await s.send('pia', 'POST', '/api/v1/privacy/find', { phone });
+      expect(res.statusCode, res.body).toBe(200);
+      replies.push(res.body);
+      return Object.fromEntries((res.json() as { data: { people: { id: string; name: string | null; by: string }[] } }).data.people.map((one) => [one.name ?? one.by, one.id]));
+    };
+    /** Sam on both cards, and the rows with the number and no name: everybody but Ben. */
+    const allOfSam = async (phone: string): Promise<string[]> => Object.entries(await peopleAt(phone)).filter(([name]) => name !== 'Ben Shared').map(([, id]) => id);
+    const preview = async (who: string, phone: string, people?: string[]) => {
+      const res = await s.send(who, 'POST', '/api/v1/privacy/erase/preview', { phone, ...(people === undefined ? {} : { people }) });
       replies.push(res.body);
       return res;
     };
-    const erase = async (who: string, phone: string, confirm = phone) => {
-      const res = await s.send(who, 'POST', '/api/v1/privacy/phone/erase', { phone, confirm });
+    const erase = async (who: string, phone: string, confirm = phone, people?: string[]) => {
+      const res = await s.send(who, 'POST', '/api/v1/privacy/erase', { phone, confirm, ...(people === undefined ? {} : { people }) });
       replies.push(res.body);
       return res;
     };
@@ -198,30 +207,39 @@ for (const [dialect, reachable] of LEGS) {
     it('is refused to a role without the privacy action, and to an API key', async () => {
       expect(said(await preview('rita', SAM))).toBe('403 FORBIDDEN');
       expect(said(await erase('rita', SAM))).toBe('403 FORBIDDEN');
-      const res = await s.app.inject({ method: 'POST', url: '/api/v1/privacy/phone/erase', headers: bearer, payload: { phone: SAM, confirm: SAM } });
+      const res = await s.app.inject({ method: 'POST', url: '/api/v1/privacy/erase', headers: bearer, payload: { phone: SAM, confirm: SAM } });
       expect(res.statusCode).toBe(403);
       expect((await member(1))['name']).toBe('Sam Walkin');
     });
 
     it('refuses what is not a number, and a confirmation of another number', async () => {
       expect((await preview('pia', 'not a number')).statusCode).toBe(422);
-      expect((await erase('pia', SAM, NEAR)).statusCode).toBe(409);
+      expect((await erase('pia', SAM, NEAR, await allOfSam(SAM))).statusCode).toBe(409);
+      expect((await member(1))['name']).toBe('Sam Walkin');
+    });
+
+    it('names everybody the number may mean, and takes nobody who is not ticked', async () => {
+      expect(Object.keys(await peopleAt(SAM_TYPED)).sort()).toEqual(['Ben Shared', 'R-1', 'S. Walkin', 'Sam Walkin', 'number']);
+      for (const res of [await preview('pia', SAM), await erase('pia', SAM), await s.send('pia', 'POST', '/api/v1/privacy/exports', { phone: SAM })]) {
+        expect(res.statusCode, res.body).toBe(409);
+        expect(res.body).toContain('choose-people');
+      }
       expect((await member(1))['name']).toBe('Sam Walkin');
     });
 
     it('previews what goes and what stays, with the number masked', async () => {
-      const res = await preview('pia', SAM_TYPED);
+      const res = await preview('pia', SAM_TYPED, await allOfSam(SAM_TYPED));
       expect(res.statusCode).toBe(200);
       const data = (res.json() as { data: { address: string; found: boolean; goes: { kind: string; count: number }[]; stays: { kind: string; reason: string; count: number | null }[] } }).data;
       expect(data.address).toBe('+49 ••• 789');
       expect(data.found).toBe(true);
       expect(data.goes.find((item) => item.kind === 'people')?.count).toBe(2);
-      expect(data.goes.filter((item) => item.kind === 'copy').reduce((sum, item) => sum + item.count, 0)).toBe(3);
+      expect(data.goes.filter((item) => item.kind === 'copy').reduce((sum, item) => sum + item.count, 0)).toBe(2);
       expect(data.goes.find((item) => item.kind === 'consent')?.count).toBe(1);
       // The number is also on Ben's row: a shared line. Its delivery and its stored event are not Sam's alone, so they stay.
       expect(data.goes.find((item) => item.kind === 'text-records')).toBeUndefined();
       expect((data as unknown as { sharedNumbers: string[] }).sharedNumbers).toEqual(['+49 ••• 789']);
-      expect(data.stays).toEqual([expect.objectContaining({ kind: 'app-rows', reason: 'tax', count: 1 })]);
+      expect(data.stays.filter((item) => item.count !== null)).toEqual([expect.objectContaining({ kind: 'app-rows', reason: 'tax', count: 1 })]);
       expect((await member(1))['name']).toBe('Sam Walkin');
     });
 
@@ -252,7 +270,7 @@ for (const [dialect, reachable] of LEGS) {
         return Object.fromEntries(Object.entries(unzipSync(new Uint8Array(file.rawPayload))).map(([name, bytes]) => [name, strFromU8(bytes)]));
       };
 
-      const byPhone = await download('/api/v1/privacy/phone/exports', { phone: SAM_TYPED });
+      const byPhone = await download('/api/v1/privacy/exports', { phone: SAM_TYPED, people: [(await peopleAt(SAM_TYPED))['Sam Walkin']!] });
       expect(Object.keys(byPhone).filter((name) => name.endsWith('.json')).sort()).toEqual(expect.arrayContaining(['texts-consent.json', 'texts-deliveries.json', 'texts-messages.json', 'texts-stop-list.json']));
       expect(byPhone['texts-consent.json']).toContain('Text me about my order');
       // Ben's yes on the shared line is Ben's.
@@ -269,12 +287,12 @@ for (const [dialect, reachable] of LEGS) {
       expect(Object.values(byAddress).join('\n')).not.toContain(SAM);
 
       // A request by phone is refused to a role without the privacy action, and keeps no number in its audit row.
-      expect(said(await s.send('rita', 'POST', '/api/v1/privacy/phone/exports', { phone: SAM }))).toBe('403 FORBIDDEN');
+      expect(said(await s.send('rita', 'POST', '/api/v1/privacy/exports', { phone: SAM }))).toBe('403 FORBIDDEN');
       expect(JSON.stringify(await auditRepo(s.meta).list({ limit: 50 }))).not.toContain('15123456789');
     });
 
     it('erases them, and takes their text records', async () => {
-      const res = await erase('pia', SAM_TYPED, SAM);
+      const res = await erase('pia', SAM_TYPED, SAM, await allOfSam(SAM_TYPED));
       expect(res.statusCode, res.body).toBe(200);
       const counts = (res.json() as { data: { counts: Record<string, number> } }).data.counts;
       // The consent rows: the form's yes, and the two noes the stop request the download test recorded wrote. A shared
@@ -292,15 +310,15 @@ for (const [dialect, reachable] of LEGS) {
         expect(row['notes']).toBeNull();
         expect(row['reference']).toBe(`M-${String(key)}`);
       }
-      // A shared line: the number goes and nothing else.
-      expect(await member(3)).toMatchObject({ name: 'Ben Shared', email: 'ben@household.example', phone: null, notes: 'Keep me' });
+      // Ben was not ticked: he keeps every word, his number too.
+      expect(await member(3)).toMatchObject({ name: 'Ben Shared', email: 'ben@household.example', phone: SAM, notes: 'Keep me' });
       // A near number is somebody else's.
       expect(await member(4)).toMatchObject({ name: 'Nora Near', phone: NEAR, notes: 'A near number' });
-      // Their copies: an empty address matches nobody, a number alone takes only the number, a link takes the row's words.
+      // Their copies: an empty address matches nobody, and a row ticked or linked loses the words on it too.
       const bookings = await s.rows(`SELECT id, guest_phone, notes FROM shop_bookings ORDER BY id`);
       expect(bookings.map((row) => [Number(row['id']), row['guest_phone'], row['notes']])).toEqual([
         [1, '+4917699999999', 'Another guest'],
-        [2, null, 'Table for two'],
+        [2, null, null],
         [3, null, null],
       ]);
       // The outbox: an empty address waits on, and the row holding the number loses it and is skipped.
@@ -341,8 +359,9 @@ for (const [dialect, reachable] of LEGS) {
     });
 
     it('can run again and changes nothing', async () => {
-      const res = await erase('pia', SAM);
-      expect(res.statusCode).toBe(200);
+      const again = await allOfSam(SAM);
+      const res = await erase('pia', SAM, SAM, again);
+      expect(res.statusCode, res.body).toBe(200);
       expect((res.json() as { data: { counts: Record<string, number> } }).data.counts['text-consent']).toBeUndefined();
       expect((await s.meta.db.selectFrom('adminium_text_stop_list').select('id').where('phoneHash', 'in', (await hashesOf(SAM)).map((one) => one.hash)).execute())).toHaveLength(1);
     });

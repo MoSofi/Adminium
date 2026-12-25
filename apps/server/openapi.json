@@ -178092,13 +178092,22 @@
                     "minLength": 3,
                     "maxLength": 320
                   },
-                  "itself": {
-                    "type": "boolean"
+                  "phone": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 64
+                  },
+                  "people": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
                   }
-                },
-                "required": [
-                  "address"
-                ]
+                }
               }
             }
           }
@@ -178148,9 +178157,6 @@
                               "type": "null"
                             }
                           ]
-                        },
-                        "signsInAs": {
-                          "type": "string"
                         },
                         "sources": {
                           "type": "array",
@@ -178280,105 +178286,26 @@
                             "additionalProperties": false
                           }
                         },
-                        "children": {
+                        "people": {
                           "type": "array",
                           "items": {
                             "type": "object",
                             "properties": {
-                              "connectionId": {
+                              "id": {
                                 "type": "string"
                               },
-                              "table": {
-                                "type": "string"
-                              },
-                              "key": {
-                                "type": "string"
-                              },
-                              "app": {
-                                "type": "string"
-                              },
-                              "label": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "link": {
+                              "by": {
                                 "type": "string",
                                 "enum": [
-                                  "active",
-                                  "waiting",
-                                  "ended"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "connectionId",
-                              "table",
-                              "key",
-                              "app",
-                              "label",
-                              "name",
-                              "link"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "unfinished": {
-                          "type": "boolean"
-                        },
-                        "sharing": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "itself": {
-                                "type": "boolean",
-                                "enum": [
-                                  true
+                                  "own",
+                                  "letters",
+                                  "child",
+                                  "address",
+                                  "number"
                                 ]
                               },
-                              "row": {
-                                "anyOf": [
-                                  {
-                                    "type": "object",
-                                    "properties": {
-                                      "connectionId": {
-                                        "type": "string"
-                                      },
-                                      "table": {
-                                        "type": "string"
-                                      },
-                                      "key": {
-                                        "type": "string"
-                                      }
-                                    },
-                                    "required": [
-                                      "connectionId",
-                                      "table",
-                                      "key"
-                                    ],
-                                    "additionalProperties": false
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "app": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "label": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
+                              "maybe": {
+                                "type": "boolean"
                               },
                               "name": {
                                 "type": [
@@ -178386,7 +178313,7 @@
                                   "null"
                                 ]
                               },
-                              "also": {
+                              "places": {
                                 "type": "array",
                                 "items": {
                                   "type": "object",
@@ -178396,69 +178323,126 @@
                                     },
                                     "label": {
                                       "type": "string"
-                                    },
-                                    "name": {
-                                      "type": [
-                                        "string",
-                                        "null"
-                                      ]
                                     }
                                   },
                                   "required": [
                                     "app",
-                                    "label",
-                                    "name"
+                                    "label"
                                   ],
                                   "additionalProperties": false
                                 }
-                              }
-                            },
-                            "required": [
-                              "row",
-                              "app",
-                              "label",
-                              "name"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "others": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "connectionId": {
-                                "type": "string"
                               },
-                              "table": {
-                                "type": "string"
+                              "link": {
+                                "type": "string",
+                                "enum": [
+                                  "active",
+                                  "waiting",
+                                  "ended"
+                                ]
                               },
-                              "key": {
-                                "type": "string"
-                              },
-                              "app": {
-                                "type": "string"
-                              },
-                              "label": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": [
-                                  "string",
-                                  "null"
+                              "holds": {
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "people",
+                                            "copy",
+                                            "outbox",
+                                            "consent",
+                                            "consent-confirmations",
+                                            "stop-list",
+                                            "campaign-mail",
+                                            "campaign-failures",
+                                            "documents",
+                                            "invoices",
+                                            "payments",
+                                            "payment-events",
+                                            "automation-runs",
+                                            "notifications",
+                                            "files",
+                                            "shipping-labels",
+                                            "form-answers",
+                                            "form-invitations",
+                                            "form-files",
+                                            "chat-conversations",
+                                            "chat-messages",
+                                            "chat-choices",
+                                            "page-visits",
+                                            "found-people",
+                                            "found-people-mail",
+                                            "found-people-fields",
+                                            "reviews",
+                                            "surface-invites"
+                                          ]
+                                        },
+                                        "app": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "label": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "held": {
+                                          "type": "string",
+                                          "enum": [
+                                            "row",
+                                            "trail"
+                                          ]
+                                        },
+                                        "count": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "app",
+                                        "label",
+                                        "count"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
                                 ]
                               }
                             },
                             "required": [
-                              "connectionId",
-                              "table",
-                              "key",
-                              "app",
-                              "label",
-                              "name"
+                              "id",
+                              "by",
+                              "maybe",
+                              "name",
+                              "places",
+                              "holds"
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "more": {
+                          "type": "number"
+                        },
+                        "looked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "unfinished": {
+                          "type": "boolean"
+                        },
+                        "stuck": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -178466,10 +178450,11 @@
                         "found",
                         "person",
                         "sources",
-                        "children",
+                        "people",
+                        "more",
+                        "looked",
                         "unfinished",
-                        "sharing",
-                        "others"
+                        "stuck"
                       ],
                       "additionalProperties": false
                     }
@@ -178499,13 +178484,22 @@
                     "minLength": 3,
                     "maxLength": 320
                   },
-                  "itself": {
-                    "type": "boolean"
+                  "phone": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 64
+                  },
+                  "people": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
                   }
-                },
-                "required": [
-                  "address"
-                ]
+                }
               }
             }
           }
@@ -178541,7 +178535,9 @@
                                   "exports",
                                   "do-not-email",
                                   "held-values",
-                                  "memberships"
+                                  "memberships",
+                                  "other-address",
+                                  "other-number"
                                 ]
                               },
                               "reason": {
@@ -178557,7 +178553,8 @@
                                   "kept-a-while",
                                   "objection",
                                   "live-balance",
-                                  "live-membership"
+                                  "live-membership",
+                                  "not-proved"
                                 ]
                               },
                               "count": {
@@ -178586,6 +178583,39 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "people",
+                                  "copy",
+                                  "outbox",
+                                  "consent",
+                                  "consent-confirmations",
+                                  "stop-list",
+                                  "campaign-mail",
+                                  "campaign-failures",
+                                  "documents",
+                                  "invoices",
+                                  "payments",
+                                  "payment-events",
+                                  "automation-runs",
+                                  "notifications",
+                                  "files",
+                                  "shipping-labels",
+                                  "form-answers",
+                                  "form-invitations",
+                                  "form-files",
+                                  "chat-conversations",
+                                  "chat-messages",
+                                  "chat-choices",
+                                  "page-visits",
+                                  "found-people",
+                                  "found-people-mail",
+                                  "found-people-fields",
+                                  "reviews",
+                                  "surface-invites"
+                                ]
                               }
                             },
                             "required": [
@@ -179337,8 +179367,20 @@
                     "minLength": 3,
                     "maxLength": 320
                   },
-                  "itself": {
-                    "type": "boolean"
+                  "phone": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 64
+                  },
+                  "people": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
                   },
                   "withhold": {
                     "maxItems": 2000,
@@ -179370,10 +179412,7 @@
                       "additionalProperties": false
                     }
                   }
-                },
-                "required": [
-                  "address"
-                ]
+                }
               }
             }
           }
@@ -179665,13 +179704,22 @@
                     "minLength": 3,
                     "maxLength": 320
                   },
-                  "itself": {
-                    "type": "boolean"
+                  "phone": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 64
+                  },
+                  "people": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
                   }
-                },
-                "required": [
-                  "address"
-                ]
+                }
               }
             }
           }
@@ -179773,7 +179821,9 @@
                                   "exports",
                                   "do-not-email",
                                   "held-values",
-                                  "memberships"
+                                  "memberships",
+                                  "other-address",
+                                  "other-number"
                                 ]
                               },
                               "reason": {
@@ -179789,7 +179839,8 @@
                                   "kept-a-while",
                                   "objection",
                                   "live-balance",
-                                  "live-membership"
+                                  "live-membership",
+                                  "not-proved"
                                 ]
                               },
                               "count": {
@@ -179818,6 +179869,39 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "people",
+                                  "copy",
+                                  "outbox",
+                                  "consent",
+                                  "consent-confirmations",
+                                  "stop-list",
+                                  "campaign-mail",
+                                  "campaign-failures",
+                                  "documents",
+                                  "invoices",
+                                  "payments",
+                                  "payment-events",
+                                  "automation-runs",
+                                  "notifications",
+                                  "files",
+                                  "shipping-labels",
+                                  "form-answers",
+                                  "form-invitations",
+                                  "form-files",
+                                  "chat-conversations",
+                                  "chat-messages",
+                                  "chat-choices",
+                                  "page-visits",
+                                  "found-people",
+                                  "found-people-mail",
+                                  "found-people-fields",
+                                  "reviews",
+                                  "surface-invites"
+                                ]
                               }
                             },
                             "required": [
@@ -179949,8 +180033,19 @@
                             }
                           ]
                         },
-                        "signsInAs": {
-                          "type": "string"
+                        "names": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "confirm": {
+                          "type": "string",
+                          "enum": [
+                            "name",
+                            "address",
+                            "phone"
+                          ]
                         }
                       },
                       "required": [
@@ -179959,7 +180054,9 @@
                         "goes",
                         "stays",
                         "left",
-                        "sharedNumbers"
+                        "sharedNumbers",
+                        "names",
+                        "confirm"
                       ],
                       "additionalProperties": false
                     }
@@ -179989,20 +180086,31 @@
                     "minLength": 3,
                     "maxLength": 320
                   },
-                  "confirm": {
+                  "phone": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 320
+                    "maxLength": 64
                   },
-                  "itself": {
-                    "type": "boolean"
+                  "people": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "confirm": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 320
                   },
                   "finish": {
                     "type": "boolean"
                   }
                 },
                 "required": [
-                  "address",
                   "confirm"
                 ]
               }
@@ -180061,156 +180169,8 @@
                         },
                         "done": {
                           "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "counts",
-                        "left",
-                        "filesFailed",
-                        "done"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/privacy/child/erase/preview": {
-      "post": {
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "address": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 320
-                  },
-                  "child": {
-                    "type": "object",
-                    "properties": {
-                      "connectionId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64
-                      },
-                      "table": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      },
-                      "key": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      }
-                    },
-                    "required": [
-                      "connectionId",
-                      "table",
-                      "key"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "address",
-                  "child"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "address": {
-                          "type": "string"
                         },
-                        "found": {
-                          "type": "boolean"
-                        },
-                        "goes": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "people",
-                                  "special",
-                                  "copy",
-                                  "outbox",
-                                  "consent",
-                                  "consent-confirmations",
-                                  "campaign-mail",
-                                  "files",
-                                  "shipping-labels",
-                                  "form-answers",
-                                  "form-invitations",
-                                  "form-files",
-                                  "chat-conversations",
-                                  "page-visits",
-                                  "found-people",
-                                  "reviews",
-                                  "text-records",
-                                  "surface-invites",
-                                  "received-mail",
-                                  "status-links",
-                                  "desk"
-                                ]
-                              },
-                              "count": {
-                                "type": "number"
-                              },
-                              "connectionId": {
-                                "type": "string"
-                              },
-                              "table": {
-                                "type": "string"
-                              },
-                              "app": {
-                                "type": "string"
-                              },
-                              "label": {
-                                "type": "string"
-                              },
-                              "held": {
-                                "type": "boolean",
-                                "enum": [
-                                  true
-                                ]
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "count"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "stays": {
+                        "kept": {
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -180230,7 +180190,9 @@
                                   "exports",
                                   "do-not-email",
                                   "held-values",
-                                  "memberships"
+                                  "memberships",
+                                  "other-address",
+                                  "other-number"
                                 ]
                               },
                               "reason": {
@@ -180246,7 +180208,8 @@
                                   "kept-a-while",
                                   "objection",
                                   "live-balance",
-                                  "live-membership"
+                                  "live-membership",
+                                  "not-proved"
                                 ]
                               },
                               "count": {
@@ -180264,9 +180227,6 @@
                               "forever": {
                                 "type": "boolean"
                               },
-                              "connectionId": {
-                                "type": "string"
-                              },
                               "table": {
                                 "type": "string"
                               },
@@ -180275,589 +180235,39 @@
                               },
                               "label": {
                                 "type": "string"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "reason",
-                              "count",
-                              "keptDays",
-                              "forever"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "left": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "connectionId": {
-                                "type": "string"
                               },
-                              "table": {
-                                "type": "string"
-                              },
-                              "column": {
-                                "type": "string"
-                              },
-                              "rows": {
-                                "type": "number"
-                              }
-                            },
-                            "required": [
-                              "connectionId",
-                              "table",
-                              "column",
-                              "rows"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "sharedNumbers": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "desk": {
-                          "anyOf": [
-                            {
-                              "type": "object",
-                              "properties": {
-                                "tickets": {
-                                  "type": "number"
-                                },
-                                "agentReplies": {
-                                  "type": "number"
-                                },
-                                "notesToCheck": {
-                                  "type": "number"
-                                },
-                                "openTickets": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "string"
-                                  }
-                                },
-                                "items": {
-                                  "type": "object",
-                                  "propertyNames": {
-                                    "type": "string",
-                                    "enum": [
-                                      "addresses",
-                                      "files",
-                                      "subjects",
-                                      "customerMessages",
-                                      "chatLines",
-                                      "cc",
-                                      "held",
-                                      "ratingComments",
-                                      "noteFiles"
-                                    ]
-                                  },
-                                  "additionalProperties": {
-                                    "type": "number"
-                                  },
-                                  "required": [
-                                    "addresses",
-                                    "files",
-                                    "subjects",
-                                    "customerMessages",
-                                    "chatLines",
-                                    "cc",
-                                    "held",
-                                    "ratingComments",
-                                    "noteFiles"
-                                  ]
-                                },
-                                "mailboxCopies": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "mailbox": {
-                                        "type": "string"
-                                      },
-                                      "count": {
-                                        "type": "number"
-                                      }
-                                    },
-                                    "required": [
-                                      "mailbox",
-                                      "count"
-                                    ],
-                                    "additionalProperties": false
-                                  }
-                                }
-                              },
-                              "required": [
-                                "tickets",
-                                "agentReplies",
-                                "notesToCheck",
-                                "openTickets",
-                                "items",
-                                "mailboxCopies"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "signsInAs": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "address",
-                        "found",
-                        "goes",
-                        "stays",
-                        "left",
-                        "sharedNumbers"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/privacy/child/erase": {
-      "post": {
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "address": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 320
-                  },
-                  "child": {
-                    "type": "object",
-                    "properties": {
-                      "connectionId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64
-                      },
-                      "table": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      },
-                      "key": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      }
-                    },
-                    "required": [
-                      "connectionId",
-                      "table",
-                      "key"
-                    ],
-                    "additionalProperties": false
-                  },
-                  "confirm": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 320
-                  }
-                },
-                "required": [
-                  "address",
-                  "child",
-                  "confirm"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "counts": {
-                          "type": "object",
-                          "propertyNames": {
-                            "type": "string"
-                          },
-                          "additionalProperties": {
-                            "type": "number"
-                          }
-                        },
-                        "left": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "connectionId": {
-                                "type": "string"
-                              },
-                              "table": {
-                                "type": "string"
-                              },
-                              "column": {
-                                "type": "string"
-                              },
-                              "rows": {
-                                "type": "number"
-                              }
-                            },
-                            "required": [
-                              "connectionId",
-                              "table",
-                              "column",
-                              "rows"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "filesFailed": {
-                          "type": "number"
-                        },
-                        "done": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "counts",
-                        "left",
-                        "filesFailed",
-                        "done"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/privacy/child/exports": {
-      "post": {
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "address": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 320
-                  },
-                  "child": {
-                    "type": "object",
-                    "properties": {
-                      "connectionId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64
-                      },
-                      "table": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      },
-                      "key": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
-                      }
-                    },
-                    "required": [
-                      "connectionId",
-                      "table",
-                      "key"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "address",
-                  "child"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "processing",
-                            "ready",
-                            "failed",
-                            "expired"
-                          ]
-                        },
-                        "counts": {
-                          "anyOf": [
-                            {
-                              "type": "object",
-                              "propertyNames": {
-                                "type": "string"
-                              },
-                              "additionalProperties": {
-                                "type": "number"
-                              }
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "createdAt": {
-                          "type": "number"
-                        },
-                        "completedAt": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "expiresAt": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "jobId": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "status",
-                        "counts",
-                        "createdAt",
-                        "completedAt",
-                        "expiresAt",
-                        "jobId"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/privacy/phone/erase/preview": {
-      "post": {
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "phone": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 64
-                  }
-                },
-                "required": [
-                  "phone"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "address": {
-                          "type": "string"
-                        },
-                        "found": {
-                          "type": "boolean"
-                        },
-                        "goes": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
+                              "source": {
                                 "type": "string",
                                 "enum": [
                                   "people",
-                                  "special",
                                   "copy",
                                   "outbox",
                                   "consent",
                                   "consent-confirmations",
+                                  "stop-list",
                                   "campaign-mail",
+                                  "campaign-failures",
+                                  "documents",
+                                  "invoices",
+                                  "payments",
+                                  "payment-events",
+                                  "automation-runs",
+                                  "notifications",
                                   "files",
                                   "shipping-labels",
                                   "form-answers",
                                   "form-invitations",
                                   "form-files",
                                   "chat-conversations",
+                                  "chat-messages",
+                                  "chat-choices",
                                   "page-visits",
                                   "found-people",
+                                  "found-people-mail",
+                                  "found-people-fields",
                                   "reviews",
-                                  "text-records",
-                                  "surface-invites",
-                                  "received-mail",
-                                  "status-links",
-                                  "desk"
+                                  "surface-invites"
                                 ]
-                              },
-                              "count": {
-                                "type": "number"
-                              },
-                              "connectionId": {
-                                "type": "string"
-                              },
-                              "table": {
-                                "type": "string"
-                              },
-                              "app": {
-                                "type": "string"
-                              },
-                              "label": {
-                                "type": "string"
-                              },
-                              "held": {
-                                "type": "boolean",
-                                "enum": [
-                                  true
-                                ]
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "count"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "stays": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "app-rows",
-                                  "documents",
-                                  "invoices",
-                                  "payments",
-                                  "payment-events",
-                                  "shipping-bookings",
-                                  "automation-runs",
-                                  "notifications",
-                                  "campaign-failures",
-                                  "exports",
-                                  "do-not-email",
-                                  "held-values",
-                                  "memberships"
-                                ]
-                              },
-                              "reason": {
-                                "type": "string",
-                                "enum": [
-                                  "tax",
-                                  "health",
-                                  "contract",
-                                  "safety",
-                                  "issued-document",
-                                  "payment-records",
-                                  "carrier-records",
-                                  "kept-a-while",
-                                  "objection",
-                                  "live-balance",
-                                  "live-membership"
-                                ]
-                              },
-                              "count": {
-                                "type": [
-                                  "number",
-                                  "null"
-                                ]
-                              },
-                              "keptDays": {
-                                "type": [
-                                  "number",
-                                  "null"
-                                ]
-                              },
-                              "forever": {
-                                "type": "boolean"
-                              },
-                              "connectionId": {
-                                "type": "string"
-                              },
-                              "table": {
-                                "type": "string"
-                              },
-                              "app": {
-                                "type": "string"
-                              },
-                              "label": {
-                                "type": "string"
                               }
                             },
                             "required": [
@@ -180870,343 +180280,46 @@
                             "additionalProperties": false
                           }
                         },
-                        "left": {
+                        "since": {
                           "type": "array",
                           "items": {
                             "type": "object",
                             "properties": {
-                              "connectionId": {
-                                "type": "string"
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
-                              "table": {
-                                "type": "string"
+                              "app": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
-                              "column": {
-                                "type": "string"
-                              },
-                              "rows": {
-                                "type": "number"
+                              "label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
-                              "connectionId",
-                              "table",
-                              "column",
-                              "rows"
+                              "name",
+                              "app",
+                              "label"
                             ],
                             "additionalProperties": false
                           }
-                        },
-                        "sharedNumbers": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "desk": {
-                          "anyOf": [
-                            {
-                              "type": "object",
-                              "properties": {
-                                "tickets": {
-                                  "type": "number"
-                                },
-                                "agentReplies": {
-                                  "type": "number"
-                                },
-                                "notesToCheck": {
-                                  "type": "number"
-                                },
-                                "openTickets": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "string"
-                                  }
-                                },
-                                "items": {
-                                  "type": "object",
-                                  "propertyNames": {
-                                    "type": "string",
-                                    "enum": [
-                                      "addresses",
-                                      "files",
-                                      "subjects",
-                                      "customerMessages",
-                                      "chatLines",
-                                      "cc",
-                                      "held",
-                                      "ratingComments",
-                                      "noteFiles"
-                                    ]
-                                  },
-                                  "additionalProperties": {
-                                    "type": "number"
-                                  },
-                                  "required": [
-                                    "addresses",
-                                    "files",
-                                    "subjects",
-                                    "customerMessages",
-                                    "chatLines",
-                                    "cc",
-                                    "held",
-                                    "ratingComments",
-                                    "noteFiles"
-                                  ]
-                                },
-                                "mailboxCopies": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "mailbox": {
-                                        "type": "string"
-                                      },
-                                      "count": {
-                                        "type": "number"
-                                      }
-                                    },
-                                    "required": [
-                                      "mailbox",
-                                      "count"
-                                    ],
-                                    "additionalProperties": false
-                                  }
-                                }
-                              },
-                              "required": [
-                                "tickets",
-                                "agentReplies",
-                                "notesToCheck",
-                                "openTickets",
-                                "items",
-                                "mailboxCopies"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "signsInAs": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "address",
-                        "found",
-                        "goes",
-                        "stays",
-                        "left",
-                        "sharedNumbers"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/privacy/phone/exports": {
-      "post": {
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "phone": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 64
-                  }
-                },
-                "required": [
-                  "phone"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "processing",
-                            "ready",
-                            "failed",
-                            "expired"
-                          ]
-                        },
-                        "counts": {
-                          "anyOf": [
-                            {
-                              "type": "object",
-                              "propertyNames": {
-                                "type": "string"
-                              },
-                              "additionalProperties": {
-                                "type": "number"
-                              }
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "createdAt": {
-                          "type": "number"
-                        },
-                        "completedAt": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "expiresAt": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "jobId": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "status",
-                        "counts",
-                        "createdAt",
-                        "completedAt",
-                        "expiresAt",
-                        "jobId"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/privacy/phone/erase": {
-      "post": {
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "phone": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 64
-                  },
-                  "confirm": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 64
-                  }
-                },
-                "required": [
-                  "phone",
-                  "confirm"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "counts": {
-                          "type": "object",
-                          "propertyNames": {
-                            "type": "string"
-                          },
-                          "additionalProperties": {
-                            "type": "number"
-                          }
-                        },
-                        "left": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "connectionId": {
-                                "type": "string"
-                              },
-                              "table": {
-                                "type": "string"
-                              },
-                              "column": {
-                                "type": "string"
-                              },
-                              "rows": {
-                                "type": "number"
-                              }
-                            },
-                            "required": [
-                              "connectionId",
-                              "table",
-                              "column",
-                              "rows"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "filesFailed": {
-                          "type": "number"
-                        },
-                        "done": {
-                          "type": "boolean"
                         }
                       },
                       "required": [
                         "counts",
                         "left",
                         "filesFailed",
-                        "done"
+                        "done",
+                        "kept",
+                        "since"
                       ],
                       "additionalProperties": false
                     }
@@ -181417,7 +180530,9 @@
                                   "exports",
                                   "do-not-email",
                                   "held-values",
-                                  "memberships"
+                                  "memberships",
+                                  "other-address",
+                                  "other-number"
                                 ]
                               },
                               "reason": {
@@ -181433,7 +180548,8 @@
                                   "kept-a-while",
                                   "objection",
                                   "live-balance",
-                                  "live-membership"
+                                  "live-membership",
+                                  "not-proved"
                                 ]
                               },
                               "count": {
@@ -181462,6 +180578,39 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "people",
+                                  "copy",
+                                  "outbox",
+                                  "consent",
+                                  "consent-confirmations",
+                                  "stop-list",
+                                  "campaign-mail",
+                                  "campaign-failures",
+                                  "documents",
+                                  "invoices",
+                                  "payments",
+                                  "payment-events",
+                                  "automation-runs",
+                                  "notifications",
+                                  "files",
+                                  "shipping-labels",
+                                  "form-answers",
+                                  "form-invitations",
+                                  "form-files",
+                                  "chat-conversations",
+                                  "chat-messages",
+                                  "chat-choices",
+                                  "page-visits",
+                                  "found-people",
+                                  "found-people-mail",
+                                  "found-people-fields",
+                                  "reviews",
+                                  "surface-invites"
+                                ]
                               }
                             },
                             "required": [
@@ -181592,9 +180741,6 @@
                               "type": "null"
                             }
                           ]
-                        },
-                        "signsInAs": {
-                          "type": "string"
                         },
                         "pseudonym": {
                           "type": "string"

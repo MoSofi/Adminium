@@ -50779,33 +50779,9 @@
     "status": "mt",
     "srcHash": "de6cac9eb60f"
   },
-  "studio.privacy.children.download": {
-    "status": "mt",
-    "srcHash": "a479c9c34e87"
-  },
-  "studio.privacy.children.downloadLabel": {
-    "status": "mt",
-    "srcHash": "a0c7eb53fe0f"
-  },
   "studio.privacy.children.ended": {
     "status": "mt",
     "srcHash": "5982133cf892"
-  },
-  "studio.privacy.children.eraseLabel": {
-    "status": "mt",
-    "srcHash": "3bb2bf1ba750"
-  },
-  "studio.privacy.children.heading": {
-    "status": "mt",
-    "srcHash": "cd08a9ac869a"
-  },
-  "studio.privacy.children.noName": {
-    "status": "mt",
-    "srcHash": "f922925cb2f3"
-  },
-  "studio.privacy.children.sub": {
-    "status": "mt",
-    "srcHash": "ada2a6b90f98"
   },
   "studio.privacy.children.waiting": {
     "status": "mt",
@@ -50859,10 +50835,6 @@
     "status": "mt",
     "srcHash": "ef8073be8df3"
   },
-  "studio.privacy.erase.confirmName": {
-    "status": "mt",
-    "srcHash": "6e124f17d6d3"
-  },
   "studio.privacy.erase.confirmPersonName": {
     "status": "mt",
     "srcHash": "24a62aee6407"
@@ -50870,10 +50842,6 @@
   "studio.privacy.erase.confirmPhone": {
     "status": "mt",
     "srcHash": "8531085713a2"
-  },
-  "studio.privacy.erase.confirmRecord": {
-    "status": "mt",
-    "srcHash": "3b16021eb6af"
   },
   "studio.privacy.erase.eraseForGood": {
     "status": "mt",
@@ -51099,6 +51067,14 @@
     "status": "mt",
     "srcHash": "e3928b3d8bc2"
   },
+  "studio.privacy.erase.stays.otherAddress": {
+    "status": "mt",
+    "srcHash": "a0de56ed6956"
+  },
+  "studio.privacy.erase.stays.otherNumber": {
+    "status": "mt",
+    "srcHash": "81d088214709"
+  },
   "studio.privacy.erase.stays.paymentEvents": {
     "status": "mt",
     "srcHash": "e6d54cb1855c"
@@ -51118,6 +51094,10 @@
   "studio.privacy.erase.title": {
     "status": "mt",
     "srcHash": "698e1a96809e"
+  },
+  "studio.privacy.erase.titleMany": {
+    "status": "mt",
+    "srcHash": "7fc50a0b4c74"
   },
   "studio.privacy.erasedPerson": {
     "status": "mt",
@@ -51343,6 +51323,66 @@
     "status": "mt",
     "srcHash": "f5b371e12110"
   },
+  "studio.privacy.people.changed": {
+    "status": "mt",
+    "srcHash": "ff60814d2d98"
+  },
+  "studio.privacy.people.child": {
+    "status": "mt",
+    "srcHash": "dded75bbfed9"
+  },
+  "studio.privacy.people.files": {
+    "status": "mt",
+    "srcHash": "f577c5e40522"
+  },
+  "studio.privacy.people.heading": {
+    "status": "mt",
+    "srcHash": "e49a7cae4f8a"
+  },
+  "studio.privacy.people.looked": {
+    "status": "mt",
+    "srcHash": "14680cc82279"
+  },
+  "studio.privacy.people.maybe": {
+    "status": "mt",
+    "srcHash": "56dd8d0bbe9d"
+  },
+  "studio.privacy.people.maybeSub": {
+    "status": "mt",
+    "srcHash": "1ee6e1db7f64"
+  },
+  "studio.privacy.people.more": {
+    "status": "mt",
+    "srcHash": "550b65e296bf"
+  },
+  "studio.privacy.people.nobody": {
+    "status": "mt",
+    "srcHash": "571c83993d4a"
+  },
+  "studio.privacy.people.noneNumber": {
+    "status": "mt",
+    "srcHash": "f29ab4ab2412"
+  },
+  "studio.privacy.people.notCounted": {
+    "status": "mt",
+    "srcHash": "e149ccb6065d"
+  },
+  "studio.privacy.people.number": {
+    "status": "mt",
+    "srcHash": "9f7056786085"
+  },
+  "studio.privacy.people.sub": {
+    "status": "mt",
+    "srcHash": "183154c3e49c"
+  },
+  "studio.privacy.people.tick": {
+    "status": "mt",
+    "srcHash": "739e7da1dd94"
+  },
+  "studio.privacy.people.unnamed": {
+    "status": "mt",
+    "srcHash": "b78fd2509b9c"
+  },
   "studio.privacy.person.answers": {
     "status": "mt",
     "srcHash": "c7cebab057e5"
@@ -51410,18 +51450,6 @@
   "studio.privacy.person.finish": {
     "status": "mt",
     "srcHash": "62adaef38e1a"
-  },
-  "studio.privacy.person.group.agreed": {
-    "status": "mt",
-    "srcHash": "26ab3d5cc97b"
-  },
-  "studio.privacy.person.group.gave": {
-    "status": "mt",
-    "srcHash": "69a82dbfe5ab"
-  },
-  "studio.privacy.person.group.held": {
-    "status": "mt",
-    "srcHash": "b2eb14d67812"
   },
   "studio.privacy.person.heldOf": {
     "status": "mt",
@@ -51515,10 +51543,6 @@
     "status": "mt",
     "srcHash": "93b7a4349d49"
   },
-  "studio.privacy.person.nameAt": {
-    "status": "src",
-    "srcHash": "46e14ea175bd"
-  },
   "studio.privacy.person.none": {
     "status": "mt",
     "srcHash": "99e5dcde3353"
@@ -51547,10 +51571,6 @@
     "status": "mt",
     "srcHash": "5ffa9785bc18"
   },
-  "studio.privacy.person.q": {
-    "status": "mt",
-    "srcHash": "394c80265735"
-  },
   "studio.privacy.person.reviews": {
     "status": "mt",
     "srcHash": "1686d1f354ec"
@@ -51559,13 +51579,21 @@
     "status": "mt",
     "srcHash": "c1d7737f9e08"
   },
-  "studio.privacy.person.signsInAs": {
+  "studio.privacy.person.since": {
     "status": "mt",
-    "srcHash": "b44dea901263"
+    "srcHash": "009a2b4989d7"
   },
   "studio.privacy.person.staffAddress": {
     "status": "mt",
     "srcHash": "88a157878715"
+  },
+  "studio.privacy.person.stuck": {
+    "status": "mt",
+    "srcHash": "0e75415562e8"
+  },
+  "studio.privacy.person.stuckSub": {
+    "status": "mt",
+    "srcHash": "be55cafe2dc4"
   },
   "studio.privacy.person.trailOf": {
     "status": "mt",
@@ -51579,33 +51607,17 @@
     "status": "mt",
     "srcHash": "cf2e007e8a6c"
   },
-  "studio.privacy.phone.downloadLabel": {
+  "studio.privacy.person.who": {
     "status": "mt",
-    "srcHash": "c299dd257105"
+    "srcHash": "23b998b9dec0"
   },
-  "studio.privacy.phone.eraseLabel": {
+  "studio.privacy.person.whoSub": {
     "status": "mt",
-    "srcHash": "05a7acde6cac"
-  },
-  "studio.privacy.phone.eraseUnavailable": {
-    "status": "mt",
-    "srcHash": "20f05fa4c784"
+    "srcHash": "c3abb968b68b"
   },
   "studio.privacy.phone.notNumber": {
     "status": "mt",
     "srcHash": "f69d37a139a1"
-  },
-  "studio.privacy.phone.q": {
-    "status": "mt",
-    "srcHash": "8961d3bf56ef"
-  },
-  "studio.privacy.phone.sub": {
-    "status": "mt",
-    "srcHash": "e3e14eceb2cf"
-  },
-  "studio.privacy.phone.unavailable": {
-    "status": "mt",
-    "srcHash": "6944d0343cb3"
   },
   "studio.privacy.reach.proxyUnchecked": {
     "status": "mt",
@@ -52459,33 +52471,13 @@
     "status": "mt",
     "srcHash": "16e8383107a3"
   },
-  "studio.privacy.sharing.heading": {
-    "status": "mt",
-    "srcHash": "a9e4a930cd1b"
-  },
   "studio.privacy.sharing.itself": {
     "status": "mt",
     "srcHash": "03d713637ab0"
   },
-  "studio.privacy.sharing.itselfSub": {
-    "status": "mt",
-    "srcHash": "7206eca19875"
-  },
   "studio.privacy.sharing.letters": {
     "status": "mt",
     "srcHash": "0d70674f99d1"
-  },
-  "studio.privacy.sharing.others": {
-    "status": "mt",
-    "srcHash": "de5c4e4e6d35"
-  },
-  "studio.privacy.sharing.show": {
-    "status": "mt",
-    "srcHash": "d97d1ee339e4"
-  },
-  "studio.privacy.sharing.sub": {
-    "status": "mt",
-    "srcHash": "7f978551d08b"
   },
   "studio.privacy.sources.visits": {
     "status": "mt",

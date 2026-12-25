@@ -76,8 +76,9 @@ export function registerEraseAgainJob(
       const result = open === null ? await deps.erase(address, { apps, by: payload.by }) : await deps.goOn({ ...open, apps });
       // What the second run found, by count: what the first left behind, if anything.
       const counts = Object.fromEntries(Object.entries(result.counts).filter(([, count]) => count > 0));
+      const after = { address: result.address, by: payload.by, counts, ...(result.kept.length > 0 ? { kept: result.kept } : {}), ...(result.since.length > 0 ? { since: result.since.length } : {}) };
       await auditRepo(deps.meta).append(
-        { actorKind: 'system', actorId: null, actorLabel: 'privacy', category: 'data', action: 'privacy.erase.again', changes: { after: { address: result.address, by: payload.by, counts } } },
+        { actorKind: 'system', actorId: null, actorLabel: 'privacy', category: 'data', action: 'privacy.erase.again', changes: { after } },
         (deps.now ?? Date.now)(),
       );
       // Files the store would not give up, or a row written this moment: tried again, as any job is.

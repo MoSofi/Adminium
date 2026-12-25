@@ -165,7 +165,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/permissions` | 1 | The permission catalog every role is built from |
 | `/api/v1/points/*` | 4 | What an app or an add-on decided and a lawyer or a tax adviser looks at for a business’s country: every install’s points you look after with their marks, how many are open, marking one as checked at the revision you read, and opening it again |
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
-| `/api/v1/privacy/*` | 48 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
+| `/api/v1/privacy/*` | 42 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Admin shows about the project |
 | `/api/v1/public/*` | 131 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
@@ -1338,12 +1338,6 @@ GET /api/v1/privacy/exports/{id}
 GET /api/v1/privacy/exports/{id}/download
 POST /api/v1/privacy/erase/preview
 POST /api/v1/privacy/erase
-POST /api/v1/privacy/child/erase/preview
-POST /api/v1/privacy/child/erase
-POST /api/v1/privacy/child/exports
-POST /api/v1/privacy/phone/erase/preview
-POST /api/v1/privacy/phone/exports
-POST /api/v1/privacy/phone/erase
 GET /api/v1/privacy/staff
 POST /api/v1/privacy/staff/erase/preview
 POST /api/v1/privacy/staff/erase

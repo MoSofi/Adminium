@@ -102,9 +102,11 @@ export function surfaceMembersRepo(meta: MetaDb) {
       return Number(res.numDeletedRows);
     },
 
-    /** A privacy erase of an address: off every surface of every install. */
-    async eraseAddress(addressHash: string): Promise<number> {
-      const res = await db.deleteFrom('adminium_surface_members').where('addressHash', '=', addressHash).executeTakeFirst();
+    /** A privacy erase of an address: off every surface of every install (`until`: but for an invitation made after it). */
+    async eraseAddress(addressHash: string, until?: number): Promise<number> {
+      let gone = db.deleteFrom('adminium_surface_members').where('addressHash', '=', addressHash);
+      if (until !== undefined) gone = gone.where('invitedAt', '<=', until);
+      const res = await gone.executeTakeFirst();
       return Number(res.numDeletedRows);
     },
 

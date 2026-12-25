@@ -142,7 +142,7 @@ for (const [dialect, reachable] of LEGS) {
 
       await s.rows(`INSERT INTO crm_companies (id, name) VALUES (1, 'Cobalt Legal'), (2, 'Other Ltd')`);
       await s.rows(`INSERT INTO crm_contacts (id, name, email, company_id) VALUES (1, 'Marta Kovac', '${MARTA}', 1), (2, 'Ben Other', 'ben@other.example', 2), (3, 'Xavier Near', 'x${MARTA}', 2)`);
-      await s.rows(`INSERT INTO crm_enquiries (id, name, email, message) VALUES (1, 'Marta K', ' Marta.Kovac@CobaltLegal.example ', 'Showroom visit'), (2, 'Ben Other', 'ben@other.example', 'Desks')`);
+      await s.rows(`INSERT INTO crm_enquiries (id, name, email, message) VALUES (1, 'marta  kovac', ' Marta.Kovac@CobaltLegal.example ', 'Showroom visit'), (2, 'Ben Other', 'ben@other.example', 'Desks')`);
       // Quote 1 carries her address in capitals, quote 3 only her name and the link to her; quote 2 is Ben's.
       await s.rows(
         `INSERT INTO crm_quotes (id, number, to_email, to_name, sent_to_contact_id, total) VALUES (1, 'Q-1', '${MARTA.toUpperCase()}', 'Marta Kovac', 1, 1200), (2, 'Q-2', 'ben@other.example', 'Ben Other', 2, 800), (3, 'Q-3', NULL, 'Marta Kovac', 1, 300)`,
@@ -195,7 +195,7 @@ for (const [dialect, reachable] of LEGS) {
 
     it('answers nothing found for an address nobody has, and refuses what is no address', async () => {
       const none = await find('owner', 'tomas.reidy@nordwind.example');
-      expect(dataOf<FoundView>(none)).toEqual({ address: 'tomas.reidy@nordwind.example', found: false, person: null, sources: [], children: [], sharing: [], others: [], unfinished: false });
+      expect(dataOf<FoundView>(none)).toEqual({ address: 'tomas.reidy@nordwind.example', found: false, person: null, sources: [], people: [], more: 0, looked: [], unfinished: false, stuck: false });
       expect(said(await find('owner', 'not an address'))).toBe('422 VALIDATION_FAILED');
     });
 

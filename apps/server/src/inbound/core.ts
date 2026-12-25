@@ -189,12 +189,12 @@ export interface InboundCore {
   waitingFrom(subject: string, kinds: readonly string[]): Promise<boolean>;
   /** Whether an older event from this event's sender, on its channel, is still to be acted on. */
   earlierWaiting(eventId: string): Promise<boolean>;
-  /** `subject` as the channel wrote it (`tel:+49…`, `mailto:a@b`). */
-  erase(input: { subject: string }): Promise<{ events: number }>;
+  /** `subject` as the channel wrote it (`tel:+49…`, `mailto:a@b`). `until`: nothing received after it. */
+  erase(input: { subject: string; until?: number | undefined }): Promise<{ events: number }>;
   /** How many events {@link InboundCore.erase} would empty for this subject. Writes nothing. */
   countFrom(subject: string): Promise<number>;
   /** The ids of those events, at most `limit`, for what a channel keeps beside them (a mail's files). Writes nothing. */
-  idsFrom(subject: string, limit: number): Promise<string[]>;
+  idsFrom(subject: string, limit: number, until?: number): Promise<string[]>;
 }
 
 function cursorOf(event: { receivedAt: number; id: string }): string {
@@ -596,7 +596,7 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
     async erase(input) {
       const at = now();
       const hashes: AddressHash[] = await ring.hashesOf(input.subject);
-      const events = await store.eraseSubject(hashes, at, at + INBOUND_ERASED_MARK_MS);
+      const events = await store.eraseSubject(hashes, at, at + INBOUND_ERASED_MARK_MS, input.until);
       // Their large bodies too, now rather than at the next sweep.
       if (events > 0) await afterDrop('bytes-file');
       return { events };
@@ -606,8 +606,8 @@ export function createInboundCore(deps: InboundCoreDeps): InboundCore {
       return store.countSubject(await ring.hashesOf(subject));
     },
 
-    async idsFrom(subject, limit) {
-      return store.idsOfSubject(await ring.hashesOf(subject), limit);
+    async idsFrom(subject, limit, until) {
+      return store.idsOfSubject(await ring.hashesOf(subject), limit, until);
     },
   };
 }

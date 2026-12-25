@@ -56,7 +56,7 @@ import { realOfTableId, tableIdOrNull } from '../installs/table-id.js';
 const INTEGER_TYPES = new Set(['integer', 'bigint', 'int', 'smallint', 'serial']);
 
 /** A row's primary key in canonical text: the value of a one-column key, or a JSON list for several. */
-export function rowKeyOf(table: Pick<ResolvedTable, 'primaryKey'>, row: Row): string {
+export function rowKeyOf(table: { readonly primaryKey: readonly string[] }, row: Row): string {
   if (table.primaryKey.length === 1) return String(row[table.primaryKey[0]!]);
   return JSON.stringify(table.primaryKey.map((column) => row[column] ?? null));
 }

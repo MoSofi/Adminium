@@ -2,9 +2,10 @@
 /**
  * THE ROWS THAT ARE SOMEBODY ELSE'S, though the address looked up stands on
  * them: a child's row that names the parent's mailbox for letters
- * (`whose.ts`), and what is linked to that row (the child's bills, which name
- * the mailbox too). A search or an erasure by the address leaves them, and
- * what Adminium keeps about them, as they are.
+ * (`whose.ts`), a row of somebody of another name under the same address
+ * (`people-list.ts`), and what is linked to such a row (the child's bills,
+ * which name the mailbox too). A search or an erasure by the address leaves
+ * them, and what Adminium keeps about them, as they are.
  */
 import type { Kysely } from 'kysely';
 
@@ -49,16 +50,18 @@ export async function gatherOthers(others: Others, input: { connectionId: string
   const here = input.except.filter((one) => one.connectionId === connectionId);
   if (here.length === 0) return;
   const add = (table: ResolvedTable, key: string) => others.add({ connectionId, table: table.id, tableName: table.name, key });
+  // A row two people may be on (`as`) is asked about by the person on it (`held-who.ts`), never as a whole.
+  for (const one of here) {
+    const table = one.as === undefined ? tableOf(view, one.table) : null;
+    if (table !== null) add(table, one.key);
+  }
   for (const entry of input.declared) {
     const owner = tableOf(view, entry.table);
     if (owner === null) continue;
     const named = here.filter((one) => one.table === owner.id);
     if (named.length === 0) continue;
     const ownRows: Row[] = [];
-    for (const one of named) {
-      add(owner, one.key);
-      ownRows.push(...(await rowsByKey(db, owner, one.key)));
-    }
+    for (const one of named) ownRows.push(...(await rowsByKey(db, owner, one.key)));
     const pks = owner.primaryKey.length === 1 ? ownRows.map((row) => row[owner.primaryKey[0]!]) : [];
     for (const { table, rows } of await theirCopyRows({ db, view, copies: entry.copies, address: '', pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), linksOnly: true })) {
       for (const row of rows) add(table, row.key);

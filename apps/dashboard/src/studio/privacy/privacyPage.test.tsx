@@ -16,12 +16,16 @@
  *    removal, and the loader line on the public address to copy;
  *  - Privacy notice: the empty state, `http://` refused in the field (Save
  *    off) and on save (the server's 422 shown), an https address saved;
- *  - A person's data: find → the result card grouped with its counts;
- *    nothing found; "Download everything" asks for a .zip and the ready one
- *    is a link to its own id; the erase dialog shows the server's What goes
- *    / What stays / Left, keeps "Erase for good" off until the address is
- *    typed again (any case), sends it as `confirm`, and ends on "Erased";
- *    a 409 never repeats the address; the address never rides a URL;
+ *  - A person's data: one field for an address or a number; one list of
+ *    people with tick boxes answers it, each with their name, their lists
+ *    and the counts of what hangs on them; the only one there is comes
+ *    ticked, a "maybe" and a child never do; a download is one .zip for each
+ *    ticked person and an erasure takes the ticked alone; nothing found says
+ *    which forms of a number were looked for; the erase dialog names them,
+ *    shows the server's What goes / What stays / Left, keeps "Erase for good"
+ *    off until what it asks for is typed again, and ends on "Erased" with
+ *    what was kept and who came since; a 409 never repeats the address;
+ *    neither address nor number ever rides a URL;
  *  - How long we keep things: the two fixed rows in their words, and a row
  *    per forms add-on saying how long its own setting keeps the answers;
  *    the counting rows pointing to Tracking › Keeping, with no Save;
@@ -39,7 +43,7 @@ import { createAppRouter } from '../../app/router.js';
 import { installTestI18n } from '../../i18n/testing.js';
 import { jsonResponse, makeBootstrap } from '../../test/fixtures.js';
 import { sampleCustom } from '../../tracking/trackingSamples.js';
-import type { EmbedApp, ErasePreview, GuardedChild, NamedPerson, KeepingRow, ListedWebsite, PersonFound, PickedPerson, PrivacyExport, PrivacyNotice, PublicReach } from './privacyApi.js';
+import type { EmbedApp, EraseResult, KeepingRow, ListedWebsite, PeopleErasePreview, PersonLine, PrivacyExport, PrivacyNotice, PublicReach } from './privacyApi.js';
 
 class FakeWebSocket {
   onopen: (() => void) | null = null;
@@ -69,13 +73,12 @@ let eraseReply: { status: number; body: unknown };
 const STAFF_ADDRESS = 'olga@shop.dev';
 /** The erase preview never answers (the dialog stays on its loading state). */
 let previewHangs = false;
-/** The children found under the address. */
-let foundChildren: GuardedChild[] = [];
-/** The people an address may mean, when several have it. */
-let foundSharing: PickedPerson[] = [];
-/** Those who only get letters at the address of the person found. */
-let foundOthers: NamedPerson[] = [];
-/** An erasure of the address was cut short. */
+/** The people an address or a number may mean, and how many more there are. */
+let people: PersonLine[] = [];
+let more = 0;
+/** What an erasure's preview asks to be typed, and whom it names. */
+let previewAsks: Partial<PeopleErasePreview> = {};
+/** An erasure about it was cut short. */
 let foundUnfinished = false;
 let reach: PublicReach;
 let websites: ListedWebsite[];
@@ -88,36 +91,30 @@ let keepingRows: KeepingRow[] | null = null;
 const TESSA = { id: 'usr_tessa', name: 'Tessa Marlow' };
 const JULY_2 = Date.UTC(2026, 6, 2, 12);
 
-const FOUND: PersonFound = {
-  address: MARTA,
-  found: true,
-  person: { name: 'Marta Kovac', company: 'Cobalt Legal' },
-  sources: [
-    { id: 'people-crm-contacts', kind: 'people', group: 'gave', connectionId: 'con_1', table: 'contacts', app: 'sales-crm', ref: 'contacts', label: 'Contacts', keptByLaw: null, count: 1, keys: ['7'] },
-    { id: 'consent', kind: 'consent', group: 'agreed', connectionId: null, table: null, app: null, ref: null, label: null, keptByLaw: null, count: 4, keys: ['a', 'b', 'c', 'd'] },
-    { id: 'stop-list', kind: 'stop-list', group: 'agreed', connectionId: null, table: null, app: null, ref: null, label: null, keptByLaw: null, count: 1, keys: ['s'] },
-    { id: 'campaign-mail', kind: 'campaign-mail', group: 'held', connectionId: null, table: null, app: null, ref: null, label: null, keptByLaw: null, count: 3, keys: ['x', 'y', 'z'] },
-    { id: 'form-answers-forms', kind: 'form-answers', group: 'gave', connectionId: 'con_1', table: 'forms_answers', app: 'forms', ref: 'answers', label: 'Answers', keptByLaw: null, count: 2, keys: ['a1', 'a2'] },
-    { id: 'form-invitations-forms', kind: 'form-invitations', group: 'held', connectionId: 'con_1', table: 'forms_invitations', app: 'forms', ref: 'invitations', label: null, keptByLaw: null, count: 1, keys: ['i1'] },
-    { id: 'form-files-forms', kind: 'form-files', group: 'gave', connectionId: 'con_1', table: 'forms_answer_files', app: 'forms', ref: 'answer_files', label: null, keptByLaw: null, count: 2, keys: ['f1', 'f2'] },
-  ],
-};
+const line = (id: string, more: Partial<PersonLine> = {}): PersonLine => ({ id, by: 'own', maybe: false, name: null, places: [], holds: [], ...more });
 
-/** A walk-in known only by their mobile, whose line is also on another guest's row. The server answers with the mask. */
-const PHONE_PREVIEW: ErasePreview = {
-  address: '+44 ••• 123',
-  found: true,
-  sharedNumbers: ['+44 ••• 123'],
-  goes: [
-    { kind: 'people', count: 1, connectionId: 'con_1', table: 'guests', app: 'hotel', label: 'Guests' },
-    { kind: 'consent', count: 2 },
+const MARTA_LINE = line('p_marta', {
+  name: 'Marta Kovac',
+  places: [{ app: 'sales-crm', label: 'Contacts' }],
+  holds: [
+    { kind: 'people', app: 'sales-crm', label: 'Contacts', count: 1 },
+    { kind: 'consent', app: null, label: null, count: 4 },
+    { kind: 'stop-list', app: null, label: null, count: 1 },
+    { kind: 'campaign-mail', app: null, label: null, count: 3 },
+    { kind: 'form-answers', app: 'forms', label: 'Answers', count: 2 },
+    { kind: 'form-invitations', app: 'forms', label: null, count: 1 },
+    { kind: 'form-files', app: 'forms', label: null, count: 2 },
   ],
-  stays: [{ kind: 'exports', reason: 'kept-a-while', count: null, keptDays: 30, forever: false }],
-  left: [],
-};
+});
 
-const PREVIEW: ErasePreview = {
+const FAMILY = 'berg@family.example';
+const mia = line('p_mia', { by: 'letters', name: 'Mia Berg', places: [{ app: 'club', label: 'Members' }], holds: [{ kind: 'people', app: 'club', label: 'Members', count: 1 }] });
+const lea = line('p_lea', { by: 'child', name: 'Lea Berg', link: 'waiting', places: [{ app: 'club', label: 'Members' }] });
+
+const PREVIEW: PeopleErasePreview = {
   address: MARTA,
+  names: ['Marta Kovac'],
+  confirm: 'address',
   found: true,
   sharedNumbers: ['+49 ••• 789'],
   goes: [
@@ -179,23 +176,17 @@ function stub(): Call[] {
         });
       }
       if (url === '/api/v1/privacy/find') {
-        const address = (body as { address: string }).address.toLowerCase();
-        if (address === STAFF_ADDRESS) return ok({ error: { code: 'STAFF_ADDRESS', message: 'This address belongs to a member of staff here.' } }, 403);
-        if (foundSharing.length > 0 && (body as { itself?: boolean }).itself !== true) return ok({ data: { address, found: false, person: null, sources: [], children: foundChildren, sharing: foundSharing } });
-        return ok({ data: address === MARTA ? { ...FOUND, children: foundChildren, others: foundOthers } : { address, found: false, person: null, sources: [], unfinished: foundUnfinished } });
+        const asked = body as { address?: string; phone?: string };
+        if (asked.address === STAFF_ADDRESS) return ok({ error: { code: 'STAFF_ADDRESS', message: 'This address belongs to a member of staff here.' } }, 403);
+        if (asked.phone === '12') return ok({ error: { code: 'VALIDATION_FAILED', message: 'That is not a phone number that can be read.', details: { field: 'phone' } } }, 422);
+        const looked = people.length === 0 && asked.phone !== undefined ? ['+4366012345', '66012345'] : [];
+        return ok({ data: { address: asked.address ?? '+44 ••• 123', found: people.length > 0, person: null, sources: [], people, more, looked, unfinished: foundUnfinished, stuck: false } });
       }
       if (url === '/api/v1/privacy/exports' && method === 'GET') return ok({ data: exportsList });
       if (url === '/api/v1/privacy/exports' && method === 'POST') {
         const made: PrivacyExport = { id: 'pex_2', status: 'ready', counts: { consent: 4 }, createdAt: Date.now(), completedAt: Date.now(), expiresAt: Date.now() + 24 * HOUR };
         exportsList = [made, ...exportsList];
         return ok({ data: { ...made, jobId: 'job_1' } }, 202);
-      }
-      if (url === '/api/v1/privacy/phone/exports' && method === 'POST') {
-        // The server reads a number only with its country code here; anything else is refused as the route refuses it.
-        if (!(body as { phone: string }).phone.startsWith('+')) return ok({ error: { code: 'VALIDATION_FAILED', message: 'That is not a phone number that can be read.', details: { field: 'phone' } } }, 422);
-        const made: PrivacyExport = { id: 'pex_phone', status: 'ready', counts: { 'texts-messages': 2 }, createdAt: Date.now(), completedAt: Date.now(), expiresAt: Date.now() + 24 * HOUR };
-        exportsList = [made, ...exportsList];
-        return ok({ data: { ...made, jobId: 'job_2' } }, 202);
       }
       if (url === '/api/v1/privacy/reach') return ok({ data: reach });
       if (url === '/api/v1/privacy/embeds') return ok({ data: { apps: embedApps } });
@@ -216,16 +207,8 @@ function stub(): Call[] {
         websites = websites.filter((site) => site.origin !== (body as { origin: string }).origin);
         return ok({ data: { websites, max: 50 } });
       }
-      if (url === '/api/v1/privacy/erase/preview') return previewHangs ? new Promise(() => undefined) : ok({ data: PREVIEW });
+      if (url === '/api/v1/privacy/erase/preview') return previewHangs ? new Promise(() => undefined) : ok({ data: { ...PREVIEW, ...previewAsks } });
       if (url === '/api/v1/privacy/erase') return ok(eraseReply.body, eraseReply.status);
-      if (url === '/api/v1/privacy/child/erase/preview') return ok({ data: { ...PREVIEW, address: '' } });
-      if (url === '/api/v1/privacy/child/erase') return ok(eraseReply.body, eraseReply.status);
-      if (url === '/api/v1/privacy/child/exports') return ok({ data: { id: 'pex_child', status: 'processing', counts: null, createdAt: Date.now(), completedAt: null, expiresAt: null, jobId: 'job_3' } }, 202);
-      if (url === '/api/v1/privacy/phone/erase/preview') {
-        if (!(body as { phone: string }).phone.startsWith('+')) return ok({ error: { code: 'VALIDATION_FAILED', message: 'That is not a phone number that can be read.', details: { field: 'phone' } } }, 422);
-        return ok({ data: PHONE_PREVIEW });
-      }
-      if (url === '/api/v1/privacy/phone/erase') return ok(eraseReply.body, eraseReply.status);
       return Promise.resolve(jsonResponse(404, { error: { code: 'NOT_FOUND', message: `no route: ${method} ${url}` } }));
     }),
   );
@@ -263,11 +246,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
   notice = { businessName: 'Meridian Workplace Ltd', noticeUrl: 'https://www.meridian.example/privacy', ready: true, shownName: 'Meridian Workplace Ltd', dpoContact: null, peopleFound: [] };
   exportsList = [];
-  eraseReply = { status: 200, body: { data: { counts: { 'people-crm-contacts': 1, consent: 4 }, left: [], filesFailed: 0, done: true } } };
+  eraseReply = { status: 200, body: { data: { counts: { 'people-crm-contacts': 1, consent: 4 }, left: [], filesFailed: 0, done: true, kept: [], since: [] } satisfies EraseResult } };
   previewHangs = false;
-  foundChildren = [];
-  foundSharing = [];
-  foundOthers = [];
+  people = [MARTA_LINE];
+  more = 0;
+  previewAsks = {};
   foundUnfinished = false;
   reach = { state: 'reachable', origin: 'https://crm.meridian.example', checkedAt: Date.now(), proxyUnchecked: false };
   websites = [];
@@ -279,7 +262,8 @@ reach = { state: 'reachable', origin: 'https://crm.meridian.example', checkedAt:
 websites = [];
 notice = { businessName: 'Meridian Workplace Ltd', noticeUrl: 'https://www.meridian.example/privacy', ready: true, shownName: 'Meridian Workplace Ltd', dpoContact: null, peopleFound: [] };
 exportsList = [];
-eraseReply = { status: 200, body: { data: { counts: {}, left: [], filesFailed: 0 } } };
+eraseReply = { status: 200, body: { data: { counts: {}, left: [], filesFailed: 0, done: true, kept: [], since: [] } } };
+people = [MARTA_LINE];
 
 describe('who opens the privacy page', () => {
   it.each([
@@ -299,7 +283,7 @@ describe('who opens the privacy page', () => {
     roles = ['dpo'];
     systemActions = ['privacy.manage'];
     await renderAt('/studio/privacy?tab=person');
-    await userEvent.type(await screen.findByLabelText('E-mail address'), MARTA);
+    await userEvent.type(await screen.findByLabelText('E-mail address or phone number'), MARTA);
     await userEvent.click(screen.getByTestId('privacy-person-find'));
     const card = await screen.findByTestId('privacy-result');
     expect(within(card).getByText('Do-not-email list')).toBeDefined();
@@ -320,7 +304,7 @@ describe('who opens the privacy page', () => {
     const tabs = await screen.findAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual(['A person’s data']);
     expect(tabs[0]!.getAttribute('aria-selected')).toBe('true');
-    await userEvent.type(await screen.findByLabelText('E-mail address'), MARTA);
+    await userEvent.type(await screen.findByLabelText('E-mail address or phone number'), MARTA);
     await userEvent.click(screen.getByTestId('privacy-person-find'));
     await screen.findByTestId('privacy-result');
     await userEvent.click(screen.getByTestId('privacy-erase'));
@@ -337,7 +321,7 @@ describe('who opens the privacy page', () => {
     roles = ['shop-owner'];
     systemActions = ['privacy.people'];
     await renderAt('/studio/privacy?tab=person');
-    await userEvent.type(await screen.findByLabelText('E-mail address'), STAFF_ADDRESS);
+    await userEvent.type(await screen.findByLabelText('E-mail address or phone number'), STAFF_ADDRESS);
     await userEvent.click(screen.getByTestId('privacy-person-find'));
     expect(await screen.findByText('This address belongs to a member of staff here. Only someone who manages privacy for the whole server can look it up or erase it.')).toBeDefined();
     expect(screen.queryByTestId('privacy-result')).toBeNull();
@@ -446,240 +430,177 @@ describe('the privacy notice', () => {
 });
 
 describe('a person’s data', () => {
-  async function findMarta(card = 'privacy-result') {
+  async function findBy(typed: string, card = 'privacy-result') {
     asSuperAdmin();
     const rendered = await renderAt('/studio/privacy?tab=person');
-    await userEvent.type(await screen.findByLabelText('E-mail address'), MARTA);
+    await userEvent.type(await screen.findByLabelText('E-mail address or phone number'), typed);
     await userEvent.click(screen.getByTestId('privacy-person-find'));
     await screen.findByTestId(card);
     return rendered;
   }
+  const findMarta = () => findBy(MARTA);
+  const rows = () => screen.getAllByTestId('privacy-person');
+  const tick = (row: HTMLElement) => within(row).getByRole('checkbox');
+  const on = () => rows().map((row) => tick(row).getAttribute('aria-checked'));
+  const off = (id: string) => (screen.getByTestId(id) as HTMLButtonElement).disabled;
+  const asked = (calls: Call[], path: string) => calls.filter((call) => call.method === 'POST' && call.url === `/api/v1/privacy/${path}`).map((call) => call.body);
 
-  it('finds the person and lists each place, grouped, with its count', async () => {
+  it('names the person with their lists and what hangs on them, and has the only one ticked', async () => {
     const { calls } = await findMarta();
-    const card = screen.getByTestId('privacy-result');
-    expect(within(card).getByRole('heading', { name: 'Marta Kovac · Cobalt Legal' })).toBeDefined();
-    expect(within(card).getByText('What they gave you')).toBeDefined();
-    expect(within(card).getByText('What they agreed to or asked')).toBeDefined();
-    expect(within(card).getByText('What the business keeps about them')).toBeDefined();
-    const rows = within(card).getAllByTestId('privacy-source').map((row) => row.textContent);
-    expect(rows).toEqual(['Contacts — sales-crm1 row', 'Answers — forms2 answers', 'Files sent with form answers2 files', 'Consent history4 entries', 'Do-not-email listyesOpen', 'Campaign e-mails3', 'Survey invitations1 invitation']);
-    expect(calls.find((call) => call.url === '/api/v1/privacy/find')!.body).toEqual({ address: MARTA });
+    const [row] = rows();
+    expect(tick(row!)).toBe(within(row!).getByLabelText('Marta Kovac'));
+    expect([on(), off('privacy-download'), off('privacy-erase')]).toEqual([['true'], false, false]);
+    expect(row!.textContent).toContain('Contacts — sales-crm');
+    expect(within(row!).getAllByTestId('privacy-source').map((one) => one.textContent)).toEqual(['Contacts — sales-crm1 row', 'Consent history4 entries', 'Do-not-email listyesOpen', 'Campaign e-mails3', 'Answers — forms2 answers', 'Survey invitations1 invitation', 'Files sent with form answers2 files']);
+    expect(asked(calls, 'find')).toEqual([{ address: MARTA }]);
+    await userEvent.click(tick(row!));
+    expect([off('privacy-download'), off('privacy-erase'), screen.getByText('Tick who is meant first.') !== null]).toEqual([true, true, true]);
   });
 
-  it('says nothing was found for an address with nothing kept', async () => {
-    asSuperAdmin();
-    await renderAt('/studio/privacy?tab=person');
-    await userEvent.type(await screen.findByLabelText('E-mail address'), 'tomas.reidy@nordwind.example');
-    await userEvent.click(screen.getByTestId('privacy-person-find'));
-    expect(await screen.findByText('Nothing here for that address.')).toBeDefined();
+  it('says nothing was found for an address with nothing kept, and for a number in which form it looked', async () => {
+    people = [];
+    await findBy('tomas.reidy@nordwind.example', 'privacy-none');
+    expect(screen.getByText('Nothing here for that address.')).toBeDefined();
+    expect(screen.queryByTestId('privacy-looked')).toBeNull();
     expect(screen.getByText('Check the spelling, or try another address this person used.')).toBeDefined();
+    const field = screen.getByLabelText('E-mail address or phone number');
+    await userEvent.clear(field);
+    await userEvent.type(field, '0660 12345{Enter}');
+    expect((await screen.findByTestId('privacy-looked')).textContent?.replace(/[\u2066\u2069]/g, '')).toBe('Looked for +4366012345, 66012345, however it was written.');
+    expect(screen.getByText('Nothing here for that number.')).toBeDefined();
   });
 
   it('"Download everything" asks for the .zip, and the ready one links to its id alone', async () => {
     const { calls } = await findMarta();
     await userEvent.click(screen.getByTestId('privacy-download'));
-    await waitFor(() => expect(calls.some((call) => call.url === '/api/v1/privacy/exports' && call.method === 'POST')).toBe(true));
-    expect(calls.find((call) => call.method === 'POST' && call.url === '/api/v1/privacy/exports')!.body).toEqual({ address: MARTA });
     const link = await screen.findByTestId('privacy-download-get');
+    expect(asked(calls, 'exports')).toEqual([{ address: MARTA, people: ['p_marta'] }]);
     expect(link.getAttribute('href')).toBe('/api/v1/privacy/exports/pex_2/download');
     expect(screen.getByTestId('privacy-download-status').textContent).toBe('Ready');
   });
 
-  it('lists a guardian’s children with no address, and downloads and erases each by themself', async () => {
-    const child = { connectionId: 'con_1', table: 'people', key: '12', app: 'studio', label: 'People', name: 'Lea Berg', link: 'active' as const };
-    foundChildren = [child, { ...child, key: '13', name: null, link: 'waiting' }];
-    const { calls } = await findMarta();
+  it('names everybody an address may mean and ticks nobody; takes the ticked alone, a file for each', async () => {
+    people = [line('p_shop', { name: 'The Bergs', places: [{ app: 'shop', label: 'Customers' }] }), mia, lea, line('p_rest', { by: 'address', holds: [{ kind: 'consent', app: null, label: null, count: 1 }] })];
+    more = 2;
+    previewAsks = { names: ['Mia Berg', 'Lea Berg'] };
+    const { calls } = await findBy(FAMILY);
     const user = userEvent.setup();
-    const rows = within(await screen.findByTestId('privacy-children')).getAllByTestId('privacy-child');
-    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('Lea BergPeople — studio · Linked now'), expect.stringContaining('No name (record 13)People — studio · Not confirmed yet')]);
-    await user.click(within(rows[0]!).getByRole('button', { name: 'Download everything about Lea Berg' }));
-    const ref = { connectionId: 'con_1', table: 'people', key: '12' };
-    await waitFor(() => expect(calls.find((call) => call.url === '/api/v1/privacy/child/exports')?.body).toEqual({ address: MARTA, child: ref }));
-    await user.click(within(rows[0]!).getByTestId('privacy-child-erase'));
+    expect([on(), off('privacy-download'), off('privacy-erase')]).toEqual([['false', 'false', 'false', 'false'], true, true]);
+    expect(rows().map((row) => row.textContent)).toEqual([
+      'The BergsCustomers — shop',
+      'Mia BergGets letters at this address · Members — clubMembers — club1 row',
+      'Lea BergA child with no address · Not confirmed yet · Members — club',
+      'The address itselfWith nobody’s name: it may be anyone’s hereConsent history1 entry',
+    ]);
+    expect(screen.getByTestId('privacy-more').textContent).toBe('2 more are not shown. Search by the address of the one you mean.');
+    await user.click(tick(rows()[1]!));
+    await user.click(tick(rows()[2]!));
+    expect(screen.getByText('2 .zip files, one for each person')).toBeDefined();
+    await user.click(screen.getByTestId('privacy-download'));
+    await waitFor(() => expect(asked(calls, 'exports')).toEqual([{ address: FAMILY, people: ['p_mia'] }, { address: FAMILY, people: ['p_lea'] }]));
+    await user.click(screen.getByTestId('privacy-erase'));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain('Lea Berg');
-    const confirm = await within(dialog).findByLabelText('Type the child’s name to confirm');
-    const erase = within(dialog).getByTestId('erase-for-good');
-    // The guardian's address is not whose this is.
-    await user.type(confirm, MARTA);
-    expect((erase as HTMLButtonElement).disabled).toBe(true);
-    await user.clear(confirm);
-    await user.type(confirm, 'lea berg');
-    await waitFor(() => expect((erase as HTMLButtonElement).disabled).toBe(false));
-    await user.click(erase);
-    await screen.findByTestId('privacy-erased');
-    expect(calls.find((call) => call.url === '/api/v1/privacy/child/erase')!.body).toEqual({ address: MARTA, child: ref, confirm: 'lea berg' });
-    expect(calls.some((call) => call.url === '/api/v1/privacy/erase' || call.url === '/api/v1/privacy/erase/preview')).toBe(false);
-  });
-
-  it('asks whose data when an address stands for several people, and downloads and erases one of them by name', async () => {
-    const row = { connectionId: 'con_1', table: 'people', key: '2' };
-    foundSharing = [
-      { itself: true, row: { connectionId: 'con_1', table: 'customers', key: '1' }, app: 'shop', label: 'Customers', name: 'The Bergs' },
-      { row, app: 'club', label: 'Members', name: 'Mia Berg' },
-      { row: { ...row, key: '3' }, app: 'club', label: 'Members', name: null },
-    ];
-    asSuperAdmin();
-    const { calls } = await renderAt('/studio/privacy?tab=person');
-    const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('E-mail address'), 'berg@family.example');
-    await user.click(screen.getByTestId('privacy-person-find'));
-    const card = await screen.findByTestId('privacy-sharing');
-    expect(within(card).getByRole('heading', { name: 'This address stands for several people' })).toBeTruthy();
-    // Nobody is guessed: no result, and no "nothing here".
-    for (const other of ['privacy-result', 'privacy-none', 'privacy-children']) expect(screen.queryByTestId(other), other).toBeNull();
-    expect(within(card).getByTestId('privacy-sharing-itself').textContent).toContain('The BergsWhose address it is, with what is kept under it · Customers — shop');
-    const rows = within(card).getAllByTestId('privacy-sharing-person');
-    expect(rows.map((one) => one.textContent)).toEqual([expect.stringContaining('Mia BergGets letters at this address · Members — club'), expect.stringContaining('No name (record 3)Gets letters at this address · Members — club')]);
-    await user.click(within(rows[0]!).getByRole('button', { name: 'Download everything about Mia Berg' }));
-    await waitFor(() => expect(calls.find((call) => call.url === '/api/v1/privacy/child/exports')?.body).toEqual({ address: 'berg@family.example', child: row }));
-    // One with no name is called the same in the dialog, and what to type is said.
-    await user.click(within(rows[1]!).getByTestId('privacy-sharing-person-erase'));
-    let dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain('No name (record 3)');
-    expect(within(dialog).getByLabelText('Type 3 to confirm: the number of their record')).toBeTruthy();
-    await user.click(within(dialog).getAllByRole('button', { name: 'Cancel' })[0]!);
-    await user.click(within(rows[0]!).getByTestId('privacy-sharing-person-erase'));
-    dialog = await screen.findByRole('dialog');
-    await user.type(await within(dialog).findByLabelText('Type the name to confirm'), 'Mia Berg');
-    const erase = within(dialog).getByTestId('erase-for-good');
-    await waitFor(() => expect((erase as HTMLButtonElement).disabled).toBe(false));
-    await user.click(erase);
-    await screen.findByTestId('privacy-erased');
-    expect(calls.find((call) => call.url === '/api/v1/privacy/child/erase')!.body).toEqual({ address: 'berg@family.example', child: row, confirm: 'Mia Berg' });
-  });
-
-  it('opens the person whose own address it is, names who only gets letters there, and says so again before erasing', async () => {
-    const mia = { connectionId: 'con_1', table: 'people', key: '2', app: 'club', label: 'Members', name: 'Mia Berg' };
-    foundSharing = [{ itself: true, row: null, app: null, label: null, name: null }, { row: { connectionId: 'con_1', table: 'people', key: '2' }, app: 'club', label: 'Members', name: 'Mia Berg' }];
-    foundOthers = [mia];
-    const { calls } = await findMarta('privacy-sharing');
-    const user = userEvent.setup();
-    expect(screen.getByTestId('privacy-sharing-itself').textContent).toContain('The address itself');
-    await user.click(screen.getByTestId('privacy-sharing-itself-open'));
-    const card = await screen.findByTestId('privacy-result');
-    expect(calls.filter((call) => call.url === '/api/v1/privacy/find').map((call) => call.body)).toEqual([{ address: MARTA }, { address: MARTA, itself: true }]);
-    const words = 'Also gets letters at this address, and stays as it is: Mia Berg (Members — club).';
-    expect(within(card).getByTestId('privacy-others').textContent).toBe(words);
-    await user.click(within(card).getByTestId('privacy-download'));
-    await waitFor(() => expect(calls.find((call) => call.url === '/api/v1/privacy/exports' && call.method === 'POST')?.body).toEqual({ address: MARTA, itself: true }));
-    await user.click(within(card).getByTestId('privacy-erase'));
-    const dialog = await screen.findByRole('dialog');
-    expect((await within(dialog).findByTestId('erase-others')).textContent).toBe(words);
-    await user.type(within(dialog).getByTestId('erase-confirm'), MARTA);
-    await waitFor(() => expect((within(dialog).getByTestId('erase-for-good') as HTMLButtonElement).disabled).toBe(false));
+    await within(dialog).findByText('Mia Berg, Lea Berg');
+    expect(within(dialog).getByRole('heading', { name: 'Erase everything about these 2 people?' })).toBeDefined();
+    await user.type(within(dialog).getByLabelText('Type the address to confirm'), FAMILY);
     await user.click(within(dialog).getByTestId('erase-for-good'));
     await screen.findByTestId('privacy-erased');
-    expect(calls.find((call) => call.url === '/api/v1/privacy/erase')!.body).toEqual({ address: MARTA, itself: true, confirm: MARTA });
+    expect([asked(calls, 'erase/preview'), asked(calls, 'erase')]).toEqual([[{ address: FAMILY, people: ['p_mia', 'p_lea'] }], [{ address: FAMILY, people: ['p_mia', 'p_lea'], confirm: FAMILY }]]);
   });
 
-  it('says that an erasure was cut short, never that nothing is there, and finishes it', async () => {
-    foundUnfinished = true;
-    eraseReply = { status: 200, body: { data: { counts: {}, left: [], filesFailed: 0, done: false } } };
-    asSuperAdmin();
-    const { calls } = await renderAt('/studio/privacy?tab=person');
-    const user = userEvent.setup();
-    await user.type(await screen.findByLabelText('E-mail address'), 'gone@family.example');
-    await user.click(screen.getByTestId('privacy-person-find'));
-    expect((await screen.findByTestId('privacy-unfinished')).textContent).toContain('An erasure of this address was cut short');
-    expect(screen.queryByTestId('privacy-none')).toBeNull();
-    await user.click(screen.getByTestId('privacy-finish'));
-    // Still a little left: never called done.
-    expect((await screen.findByTestId('privacy-erased')).textContent).toContain('Erased, but for a little that is still left.');
-    expect(calls.find((call) => call.url === '/api/v1/privacy/erase')!.body).toEqual({ address: 'gone@family.example', confirm: 'gone@family.example', finish: true });
-  });
-
-  it('"Download everything" by phone asks for the .zip of a person known only by their number, beside the search by address', async () => {
-    roles = ['shop-owner'];
-    systemActions = ['privacy.people'];
-    const { calls, router } = await renderAt('/studio/privacy?tab=person');
-    const field = await screen.findByLabelText('Phone number');
-    expect(screen.getByTestId('privacy-phone-download').hasAttribute('disabled')).toBe(true);
-    await userEvent.type(field, '+44 7700 900123');
-    await userEvent.click(screen.getByTestId('privacy-phone-download'));
-    await waitFor(() => expect(calls.some((call) => call.url === '/api/v1/privacy/phone/exports' && call.method === 'POST')).toBe(true));
-    expect(calls.find((call) => call.url === '/api/v1/privacy/phone/exports')!.body).toEqual({ phone: '+44 7700 900123' });
-    expect((await screen.findByTestId('privacy-download-get')).getAttribute('href')).toBe('/api/v1/privacy/exports/pex_phone/download');
-    expect((screen.getByLabelText('Phone number') as HTMLInputElement).value).toBe('');
-    // The number goes in the body alone: never in the page's address or any other request.
-    expect(router.state.location.href).not.toContain('7700');
-    expect(calls.filter((call) => call.url.includes('7700'))).toHaveLength(0);
-    // The search by address is untouched.
-    expect(calls.some((call) => call.url === '/api/v1/privacy/find' || (call.url === '/api/v1/privacy/exports' && call.method === 'POST'))).toBe(false);
-  });
-
-  it('says plainly when a number can’t be read, and queues nothing', async () => {
-    asSuperAdmin();
-    await renderAt('/studio/privacy?tab=person');
-    await userEvent.type(await screen.findByLabelText('Phone number'), '07700 900123');
-    await userEvent.click(screen.getByTestId('privacy-phone-download'));
-    expect((await screen.findByTestId('privacy-phone-error')).textContent).toBe('That isn’t a phone number that can be read. Write it with its country code.');
-    expect(screen.getByLabelText('Phone number').getAttribute('aria-invalid')).toBe('true');
-    expect(screen.queryByTestId('privacy-download-row')).toBeNull();
-  });
-
-  it('erases a person known only by phone: the server’s lists, the shared-line warning, then the number typed again', async () => {
-    roles = ['shop-owner'];
-    systemActions = ['privacy.people'];
-    const { calls, router } = await renderAt('/studio/privacy?tab=person');
-    const field = await screen.findByLabelText('Phone number');
-    expect((screen.getByTestId('privacy-phone-erase') as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.type(field, '+44 7700 900123');
-    await userEvent.click(screen.getByTestId('privacy-phone-erase'));
+  it('asks for the name of the one ticked among several, and not the address they share', async () => {
+    people = [mia, lea];
+    previewAsks = { names: ['Mia Berg'], confirm: 'name' };
+    // One who only gets letters there, and a child of somebody: the child is never ticked by itself.
+    const { calls } = await findBy(FAMILY);
+    expect(on()).toEqual(['true', 'false']);
+    await userEvent.click(screen.getByTestId('privacy-erase'));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: 'Erase everything about this person?' })).toBeDefined();
-    expect(within(dialog).getByText('+44 7700 900123')).toBeDefined();
-    expect((await within(dialog).findByTestId('erase-goes')).textContent).toBe('What goes1 row in Guests, 2 consent entries');
-    expect(within(dialog).getByTestId('erase-stays').textContent).toContain('Data exports staff made of a table may hold them');
-    const shared = within(dialog).getByTestId('erase-shared-numbers');
-    expect(shared.textContent).toContain('A number of theirs is also on someone else’s row');
-    expect(shared.textContent).toContain('+44 ••• 123: a shared or passed-on line. Only their own text records go.');
-    const confirm = within(dialog).getByLabelText('Type the number to confirm');
-    expect(document.activeElement).toBe(confirm);
-    const eraseButton = within(dialog).getByTestId('erase-for-good') as HTMLButtonElement;
-    await userEvent.type(confirm, '+44 7700 90012');
-    expect(eraseButton.disabled).toBe(true);
-    // The same digits, written another way, confirm it: the server compares them as numbers again.
+    const confirm = await within(dialog).findByLabelText('Type the name to confirm');
+    const erase = within(dialog).getByTestId('erase-for-good') as HTMLButtonElement;
+    await userEvent.type(confirm, FAMILY);
+    expect(erase.disabled).toBe(true);
     await userEvent.clear(confirm);
-    await userEvent.type(confirm, '+447700900123');
-    expect(eraseButton.disabled).toBe(false);
-    await userEvent.click(eraseButton);
-    expect(await screen.findByText('Erased. Saved in the audit log.')).toBeDefined();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect((screen.getByLabelText('Phone number') as HTMLInputElement).value).toBe('');
-    expect(calls.find((call) => call.url === '/api/v1/privacy/phone/erase/preview')!.body).toEqual({ phone: '+44 7700 900123' });
-    expect(calls.find((call) => call.url === '/api/v1/privacy/phone/erase')!.body).toEqual({ phone: '+44 7700 900123', confirm: '+447700900123' });
-    // Nothing by address was asked, and the number went in bodies only.
-    expect(calls.some((call) => call.url === '/api/v1/privacy/erase' || call.url === '/api/v1/privacy/erase/preview')).toBe(false);
-    expect(calls.filter((call) => call.url.includes('7700'))).toHaveLength(0);
-    expect(router.state.location.href).not.toContain('7700');
+    await userEvent.type(confirm, 'mia berg');
+    expect(erase.disabled).toBe(false);
+    await userEvent.click(erase);
+    await screen.findByTestId('privacy-erased');
+    expect(asked(calls, 'erase')).toEqual([{ address: FAMILY, people: ['p_mia'], confirm: 'mia berg' }]);
   });
 
-  it('says plainly when the number to erase can’t be read, and never offers "Erase for good"', async () => {
-    asSuperAdmin();
-    const { calls } = await renderAt('/studio/privacy?tab=person');
-    await userEvent.type(await screen.findByLabelText('Phone number'), '07700 900123');
-    await userEvent.click(screen.getByTestId('privacy-phone-erase'));
-    const dialog = await screen.findByRole('dialog');
-    expect((await within(dialog).findByTestId('erase-preview-failed')).textContent).toBe('That isn’t a phone number that can be read. Write it with its country code.');
-    await userEvent.type(within(dialog).getByLabelText('Type the number to confirm'), '07700 900123');
-    expect((within(dialog).getByTestId('erase-for-good') as HTMLButtonElement).disabled).toBe(true);
-    expect(calls.some((call) => call.url === '/api/v1/privacy/phone/erase')).toBe(false);
-  });
-
-  it('a refused number confirm says so without repeating the number, and nothing is shown as erased', async () => {
-    eraseReply = { status: 409, body: { error: { code: 'CONFLICT', message: 'Type the number again to confirm the erasure.', details: { reason: 'confirm-mismatch' } } } };
-    asSuperAdmin();
-    await renderAt('/studio/privacy?tab=person');
-    await userEvent.type(await screen.findByLabelText('Phone number'), '+44 7700 900123');
-    await userEvent.click(screen.getByTestId('privacy-phone-erase'));
+  it('says that the people changed since they were listed, and erases nobody', async () => {
+    eraseReply = { status: 409, body: { error: { code: 'CONFLICT', message: 'x', details: { reason: 'people-changed' } } } };
+    await findMarta();
+    await userEvent.click(screen.getByTestId('privacy-erase'));
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByTestId('erase-goes');
-    await userEvent.type(within(dialog).getByLabelText('Type the number to confirm'), '+44 7700 900123');
+    await userEvent.type(within(dialog).getByTestId('erase-confirm'), MARTA);
     await userEvent.click(within(dialog).getByTestId('erase-for-good'));
-    const refusal = await within(dialog).findByText('That isn’t the same number. Type it again.');
-    expect(refusal.textContent).not.toContain('7700');
+    expect(await within(dialog).findByText('What is known of these people has changed. Search again.')).toBeDefined();
+    expect(screen.queryByTestId('privacy-erased')).toBeNull();
+  });
+
+  it('says that an erasure was cut short, never that nothing is there, and finishes it: what was kept, and who came since', async () => {
+    foundUnfinished = true;
+    people = [];
+    eraseReply = {
+      status: 200,
+      body: { data: { counts: {}, left: [], filesFailed: 0, done: false, kept: [{ kind: 'held-values', reason: 'live-balance', count: 2, keptDays: null, forever: false, label: 'Cards' }], since: [{ name: 'Noa Lind', app: 'club', label: 'Members' }] } satisfies EraseResult },
+    };
+    const { calls } = await findBy('gone@family.example', 'privacy-unfinished');
+    expect(screen.getByTestId('privacy-unfinished').textContent).toContain('An erasure here was cut short');
+    expect(screen.queryByTestId('privacy-none')).toBeNull();
+    await userEvent.click(screen.getByTestId('privacy-finish'));
+    // Still a little left: never called done.
+    expect((await screen.findByTestId('privacy-erased')).textContent).toContain('Erased, but for a little that is still left.');
+    expect(screen.getByTestId('privacy-since').textContent).toBe('Came to this address since, and was not touched: Noa Lind (Members — club).');
+    expect(screen.getByTestId('privacy-kept').textContent).toContain('2 packs, gift cards or credits in Cards still with a balance');
+    expect(asked(calls, 'erase')).toEqual([{ address: 'gone@family.example', confirm: 'gone@family.example', finish: true }]);
+  });
+
+  it('finds people by a number in the same field: a "maybe" is never ticked by itself', async () => {
+    people = [line('p_ole', { name: 'Ole Berg', maybe: true, places: [{ app: 'hotel', label: 'Guests' }] })];
+    previewAsks = { address: '+44 ••• 123', names: ['Ole Berg'], confirm: 'phone' };
+    const { calls, router } = await findBy('07700 900123');
+    expect(on()).toEqual(['false']);
+    expect(rows()[0]!.textContent).toBe('Ole BergMaybeThe number is written without its country: it may be another one · Guests — hotel');
+    await userEvent.click(tick(rows()[0]!));
+    await userEvent.click(screen.getByTestId('privacy-erase'));
+    const dialog = await screen.findByRole('dialog');
+    const confirm = await within(dialog).findByLabelText('Type the number to confirm');
+    const erase = within(dialog).getByTestId('erase-for-good') as HTMLButtonElement;
+    await userEvent.type(confirm, '07700 90012');
+    expect(erase.disabled).toBe(true);
+    // The same digits, written another way.
+    await userEvent.clear(confirm);
+    await userEvent.type(confirm, '07700900123');
+    expect(erase.disabled).toBe(false);
+    await userEvent.click(erase);
+    await screen.findByTestId('privacy-erased');
+    expect([asked(calls, 'find'), asked(calls, 'erase')]).toEqual([[{ phone: '07700 900123' }], [{ phone: '07700 900123', people: ['p_ole'], confirm: '07700900123' }]]);
+    // The number goes in bodies alone.
+    expect(calls.filter((call) => call.url.includes('7700'))).toHaveLength(0);
+    expect(router.state.location.href).not.toContain('7700');
+  });
+
+  it('says plainly when a number can’t be read', async () => {
+    asSuperAdmin();
+    await renderAt('/studio/privacy?tab=person');
+    await userEvent.type(await screen.findByLabelText('E-mail address or phone number'), '12');
+    await userEvent.click(screen.getByTestId('privacy-person-find'));
+    expect(await screen.findByText('That isn’t a phone number that can be read. Write it with its country code.')).toBeDefined();
+    expect(screen.queryByTestId('privacy-result')).toBeNull();
+  });
+
+  it('a refused number confirm says so without repeating the number', async () => {
+    eraseReply = { status: 409, body: { error: { code: 'CONFLICT', message: 'x', details: { reason: 'confirm-mismatch' } } } };
+    previewAsks = { confirm: 'phone' };
+    await findBy('+44 7700 900123');
+    await userEvent.click(screen.getByTestId('privacy-erase'));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(await within(dialog).findByLabelText('Type the number to confirm'), '+44 7700 900123');
+    await userEvent.click(within(dialog).getByTestId('erase-for-good'));
+    expect((await within(dialog).findByText('That isn’t the same number. Type it again.')).textContent).not.toContain('7700');
     expect(screen.queryByText('Erased. Saved in the audit log.')).toBeNull();
   });
 
@@ -709,7 +630,7 @@ describe('a person’s data', () => {
     expect(await screen.findByText('Erased. Saved in the audit log.')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Open the audit log' })).toBeDefined();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(calls.find((call) => call.url === '/api/v1/privacy/erase')!.body).toEqual({ address: MARTA, confirm: 'marta.kovac@cobaltlegal.examplE' });
+    expect(calls.find((call) => call.url === '/api/v1/privacy/erase')!.body).toEqual({ address: MARTA, people: ['p_marta'], confirm: 'marta.kovac@cobaltlegal.examplE' });
     // The address went in bodies only, never in an address.
     expect(calls.every((call) => !call.url.toLowerCase().includes('marta'))).toBe(true);
   });

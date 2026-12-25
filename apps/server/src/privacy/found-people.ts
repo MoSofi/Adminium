@@ -367,6 +367,23 @@ export function foundPeopleSources(found: readonly FoundPersonRows[]): FoundSour
   return out;
 }
 
+/** Of what was found, these found people alone, without the mails to the others and the sources of their fields. */
+export function foundRowsOnly(one: FoundPersonRows, found: Row[]): FoundPersonRows {
+  const people = one.addOn.foundPeople;
+  if (people === null || found.length === one.found.length) return one;
+  const ids = new Set(found.map((row) => rowKeyOf(people, row)));
+  const others = one.found.filter((row) => !ids.has(rowKeyOf(people, row))).map((row) => foundRowOf(people, row)).filter((row): row is FoundRow => row !== null);
+  const tell = one.addOn.tell;
+  const isOthers = (field: Row): boolean => others.some((row) => (field['table_ref'] === row.personTable && String(field['row_key']) === row.personKey) || (row.companyTable !== null && field['table_ref'] === row.companyTable && String(field['row_key']) === row.companyKey));
+  return {
+    ...one,
+    found,
+    mails: tell === null ? [] : one.mails.filter((row) => !others.some((other) => other.id === String(row[tell.link]))),
+    fields: one.fields.filter((field) => !isOthers(field)),
+    companies: one.companies.filter((company) => !others.some((row) => row.id === company.found)),
+  };
+}
+
 /** Deletes rows of a table by their single key, in batches; answers how many went. */
 async function deleteRows(db: Kysely<SourceDatabase>, table: ResolvedTable, rows: readonly Row[]): Promise<number> {
   const key = table.primaryKey[0];

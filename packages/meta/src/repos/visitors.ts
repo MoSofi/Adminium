@@ -197,8 +197,8 @@ export function visitorsRepo(meta: MetaDb) {
     },
 
     /** An erasure: every visitor any of these hashes names, and their visits. */
-    async eraseByAddress(hashes: readonly AddressHash[]): Promise<VisitorsGone> {
-      const found = await this.byAddress(hashes);
+    async eraseByAddress(hashes: readonly AddressHash[], until = Number.MAX_SAFE_INTEGER): Promise<VisitorsGone> {
+      const found = (await this.byAddress(hashes)).filter((one) => one.saidYesAt <= until);
       return remove(found.map((one) => one.id));
     },
 

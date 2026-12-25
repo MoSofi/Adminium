@@ -135,7 +135,7 @@ export async function findPersonRowsByUser(meta: MetaDb, manager: Pick<Connectio
     const columns = law === undefined ? theirColumns(one, staffAddress.get(`${one.connectionId}\u0000${one.table.id}`)) : new Map<string, ErasedRole>();
     const left = new Map<string, number>();
     const source: ErasedSource = { id: `staff-${one.appKey}-${one.ref}`, kind: 'people', connectionId: one.connectionId, table: one.table, app: one.appKey, ref: one.ref, label, rows: [] };
-    for (const row of found) source.rows.push({ key: rowKeyOf(one.table, row), pk: pkOf(one.table, row), before: row, ...blankRow(one.table, row, columns, dialect, erasedName, left) });
+    for (const row of found) source.rows.push({ key: rowKeyOf(one.table, row), pk: pkOf(one.table, row), before: row, roles: columns, ...blankRow(one.table, row, columns, dialect, erasedName, left) });
     for (const [column, count] of left) rows.left.push({ connectionId: one.connectionId, table: one.table.id, column, rows: count });
     let database = rows.databases.find((held) => held.connectionId === one.connectionId);
     if (database === undefined) rows.databases.push((database = { connectionId: one.connectionId, db, dialect, view: one.view, sources: [] }));

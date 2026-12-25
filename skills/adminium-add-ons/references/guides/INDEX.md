@@ -78,7 +78,7 @@
 | `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 1366 |
 | `references/guides/postings--what-the-owner-can-change.md` | What the owner can change | 747 |
 | `references/guides/postings--asking-who-somebody-is.md` | Asking who somebody is | 1875 |
-| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1853 |
+| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1881 |
 | `references/guides/inventory--overview.md` | The Inventory add-on | 667 |
 | `references/guides/inventory--places-stock-and-batches.md` | Places, stock and batches | 1160 |
 | `references/guides/inventory--receiving.md` | Receiving | 1102 |

@@ -4,8 +4,9 @@
  * notice's address, what an erasure's "What goes" and "What stays" say, and
  * the refusal when the server's address keys cannot be read.
  */
+import { ApiError } from '../../app/api.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
-import { isHttpsAddress, type GoesItem, type StaysItem } from './privacyApi.js';
+import { isHttpsAddress, type FoundSource, type GoesItem, type StaysItem } from './privacyApi.js';
 
 /** The https check the notice's address field shows as it is typed: blank is not refused here (Save stays off instead). */
 export function noticeUrlError(value: string): string | null {
@@ -48,17 +49,85 @@ export function phoneConfirmMatches(typed: string, phone: string): boolean {
   return /\d{3}/u.test(want) && digits(typed) === want;
 }
 
-/** What somebody is called in a list or a dialog: their name, else the record they are. */
-export const nameOf = (person: { name: string | null; key: string }): string => person.name ?? t('studio:privacy.children.noName', 'No name (record {key})', { key: person.key });
+/** A name typed again: any case, spaces around it or not, as the server compares it. */
+export function nameMatches(typed: string, name: string): boolean {
+  const plain = (value: string): string => value.normalize('NFC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase();
+  return plain(name) !== '' && plain(typed) === plain(name);
+}
+
+/** 409 `people-changed`: somebody ticked is known by other rows, or another name, since the list was made. */
+export function peopleChanged(failure: unknown): boolean {
+  return failure instanceof ApiError && failure.status === 409 && (failure.details as { reason?: unknown } | undefined)?.reason === 'people-changed';
+}
+export const peopleChangedWords = (): string => t('studio:privacy.people.changed', 'What is known of these people has changed. Search again.');
+
+/** What somebody with no name on file is called, in a list or a dialog. */
+export const noName = (): string => t('studio:privacy.people.unnamed', 'No name');
 
 /** The list somebody is on, and its app: two people of one name are told apart by it. */
 export const listOf = (person: { label: string; app: string }): string => t('studio:privacy.person.inApp', '{label} — {app}', { label: person.label, app: person.app });
 
-/** Who else the address stands for, and that nothing of theirs is touched. */
-export const othersWords = (others: readonly { name: string | null; key: string; label: string; app: string }[]): string =>
-  t('studio:privacy.sharing.others', 'Also gets letters at this address, and stays as it is: {people}.', {
-    people: new Intl.ListFormat(getI18nInstance()?.language ?? 'en-US', { style: 'long', type: 'unit' }).format(others.map((one) => `${nameOf(one)} (${listOf(one)})`)),
-  });
+/** Several things as the reader's language lists them. */
+export const listed = (items: readonly string[]): string => new Intl.ListFormat(getI18nInstance()?.language ?? 'en-US', { style: 'long', type: 'unit' }).format(items);
+
+/** What a source is called: an app table's own label (and its app), else Adminium's store by its kind. */
+export function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app' | 'held'>): string {
+  if (source.label !== null) {
+    const label = source.held === 'row' ? t('studio:privacy.person.heldOf', '{label} (what they hold)', { label: source.label }) : source.held === 'trail' ? t('studio:privacy.person.trailOf', '{label} (what happened to what they hold)', { label: source.label }) : source.kind === 'copy' ? t('studio:privacy.person.copyOf', '{label} (copies of them)', { label: source.label }) : source.label;
+    return source.app === null || source.app === '' ? label : t('studio:privacy.person.inApp', '{label} — {app}', { label, app: source.app });
+  }
+  switch (source.kind) {
+    case 'consent':
+      return t('studio:privacy.person.kind.consent', 'Consent history');
+    case 'consent-confirmations':
+      return t('studio:privacy.person.kind.consentConfirmations', 'Sign-ups confirmed by e-mail, or waiting for it');
+    case 'stop-list':
+      return t('studio:privacy.person.kind.stopList', 'Do-not-email list');
+    case 'campaign-mail':
+      return t('studio:privacy.person.kind.campaignMail', 'Campaign e-mails');
+    case 'campaign-failures':
+      return t('studio:privacy.person.kind.campaignFailures', 'Campaign sends that failed');
+    case 'documents':
+      return t('studio:privacy.person.kind.documents', 'Documents');
+    case 'invoices':
+      return t('studio:privacy.person.kind.invoices', 'Invoices');
+    case 'payments':
+      return t('studio:privacy.person.kind.payments', 'Payments');
+    case 'payment-events':
+      return t('studio:privacy.person.kind.paymentEvents', 'Messages from the payment services');
+    case 'automation-runs':
+      return t('studio:privacy.person.kind.automationRuns', 'Rule runs');
+    case 'notifications':
+      return t('studio:privacy.person.kind.notifications', 'Notifications to staff');
+    case 'files':
+      return t('studio:privacy.person.kind.files', 'Files on their rows');
+    case 'shipping-labels':
+      return t('studio:privacy.person.kind.shippingLabels', 'Parcels and labels');
+    case 'form-answers':
+      return t('studio:privacy.person.kind.answers', 'Form answers');
+    case 'form-invitations':
+      return t('studio:privacy.person.kind.invitations', 'Survey invitations');
+    case 'form-files':
+      return t('studio:privacy.person.kind.answerFiles', 'Files sent with form answers');
+    case 'page-visits':
+      return t('studio:privacy.sources.visits', 'Pages they saw');
+    case 'reviews':
+      return t('studio:privacy.person.kind.reviews', 'Reviews');
+    case 'surface-invites':
+      return t('studio:privacy.person.kind.surfaceInvites', 'Invitations to customer surfaces');
+    // A chat's tables always come with their own label: their words here are a floor, never met.
+    case 'people':
+    case 'copy':
+    case 'outbox':
+    case 'chat-conversations':
+    case 'chat-messages':
+    case 'chat-choices':
+    case 'found-people':
+    case 'found-people-mail':
+    case 'found-people-fields':
+      return t('studio:privacy.person.kind.appRows', 'Rows in an app');
+  }
+}
 
 /** One "What goes" item, its count first so the number can be set in mono. */
 export function goesWords(item: GoesItem): string {
@@ -113,11 +182,21 @@ export function goesWords(item: GoesItem): string {
 export function heldStayWords(stays: readonly StaysItem[]): { line: string; kept: string } | null {
   const held = stays.filter((item) => item.kind === 'held-values');
   if (held.length < 2) return null;
-  const list = new Intl.ListFormat(getI18nInstance()?.language ?? 'en-US', { style: 'long', type: 'unit' }).format(held.map((item) => t('studio:privacy.erase.stays.heldIn', '{count} in {label}', { count: item.count ?? 0, label: item.label ?? item.table ?? '' })));
+  const list = listed(held.map((item) => t('studio:privacy.erase.stays.heldIn', '{count} in {label}', { count: item.count ?? 0, label: item.label ?? item.table ?? '' })));
   return {
     line: t('studio:privacy.erase.stays.heldMany', 'Packs, cards or credits still with a balance, so the holder can use them: {list}.', { list }),
     kept: t('studio:privacy.erase.stays.heldManyKept', 'Their name and address go once each is used up or expires.'),
   };
+}
+
+/** What stands under the address their letters go to, as one sentence (null: nothing). */
+export function elsewhereWords(stays: readonly StaysItem[], kind: 'other-address' | 'other-number'): string | null {
+  const items = stays.filter((item) => item.kind === kind);
+  if (items.length === 0) return null;
+  // A table by its name and app alone: what it is to the person is just what nobody knows here.
+  const list = listed(items.map((item) => t('studio:privacy.erase.stays.heldIn', '{count} in {label}', { count: item.count ?? 0, label: sourceLabel({ kind: item.label === undefined ? (item.source ?? 'people') : 'people', label: item.label ?? null, app: item.app ?? null }) })));
+  if (kind === 'other-number') return t('studio:privacy.erase.stays.otherNumber', 'With a number of theirs and no address: {list}. It may be somebody else, so it isn’t taken. Search for that number too.', { list });
+  return t('studio:privacy.erase.stays.otherAddress', 'Under the address their letters go to: {list}. They never signed in with it, so it isn’t taken. Search for that address too.', { list });
 }
 
 /** One "What stays" item, and how long it stays (null: as long as its app keeps it). */
@@ -130,6 +209,9 @@ export function staysWords(item: StaysItem): { line: string; kept: string | null
       ? null
       : t('studio:privacy.erase.stays.days', '{count, plural, one {Kept for # day.} other {Kept for # days.}}', { count: item.keptDays });
   switch (item.kind) {
+    case 'other-address':
+    case 'other-number':
+      return { line: elsewhereWords([item], item.kind) ?? '', kept: null };
     case 'held-values':
       return {
         line: t('studio:privacy.erase.stays.heldValues', '{count, plural, one {# pack, gift card or credit} other {# packs, gift cards or credits}} in {label} still with a balance, so the holder can use it.', { count, label }),

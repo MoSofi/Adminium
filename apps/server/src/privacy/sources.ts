@@ -48,9 +48,8 @@
  * answers or a chat's conversations.
  *
  * An app may keep two addresses for a person, one for letters and one to sign
- * in with (`whose.ts`): both are searched when both are theirs alone, and an
- * address several people have finds nobody by itself: they are named, to be
- * asked for one by one.
+ * in with (`whose.ts`). Everybody an address is on is found and named
+ * (`people-list.ts`), and what is read is the rows of the people meant.
  *
  * The address is compared as `normaliseAddress` spells it, trimmed and in
  * lower case on both sides; nothing else is folded.
@@ -87,9 +86,10 @@ import { addFound, findInMeta, ROWS_MAX, type FoundRow } from './meta-sources.js
 import { customerActivitySources, findCustomerActivity } from './customer-activity.js';
 import { findPageVisits, pageVisitSources } from './page-visits.js';
 import type { ChatForget } from '../chat/transcripts.js';
-import { addressIs, exported, NO_SECRETS, PRESENT, rowsByKey, tableOf, type RowTarget } from './reading.js';
+import { addressIs, exported, NO_SECRETS, PRESENT, rowsByKey, sameRow, tableOf, type PhoneTarget, type RowTarget } from './reading.js';
 import { inScope, type AppScope } from './scope.js';
-import { personAt, sameRow, type Person } from './whose.js';
+import { findRowsByPhone } from '../sms/consent/find-rows.js';
+import { personAt, type Person } from './whose.js';
 import type { FoundSource } from './types.js';
 import { isAddress, plainRow } from './values.js';
 
@@ -280,10 +280,11 @@ export async function removedAtRequestOf(meta: MetaDb): Promise<string> {
  * Everything the install keeps about one person (see the header), within
  * `apps` (none: the whole workspace). By a typed address it is the person
  * whose address it is (`whose.ts`), refused when it is no address; a member
- * of staff who may mean somebody else has picked them first (`whom.ts`).
+ * of staff who may mean somebody else has ticked them first (`people-list.ts`).
  */
 export async function findPerson(deps: PrivacyFindDeps, who: string | Person, apps?: AppScope, options: FindOptions = {}): Promise<PersonFound> {
-  const { address, rows: named, except } = typeof who === 'string' ? await personAt(deps, searchAddress(who), apps) : who;
+  const asked = typeof who === 'string' ? await personAt(deps, searchAddress(who), apps) : who;
+  const { address, rows: named, except, known, phone } = asked;
   const others = new Others();
   const most = options.rowsOnly === true ? TABLE_ROWS_MAX : ROWS_MAX;
   // What is found by an address alone: the whole workspace's, and nobody's without one.
@@ -307,7 +308,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
   const erasedName = await erasedNameOf(meta);
 
   for (const connectionId of connections) {
-    if (address === '' && !named.some((one) => one.connectionId === connectionId)) continue;
+    if (address === '' && phone === undefined && !named.some((one) => one.connectionId === connectionId)) continue;
     let view: SnapshotView;
     try {
       view = await loadSnapshotView(meta, connectionId, { forPrivacy: true });
@@ -340,7 +341,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
     for (const entry of declared) {
       const table = tableOf(view, entry.table);
       if (table === null) continue;
-      const rows = await ownRowsOf(db, { connectionId, entry, table, address, named }, TABLE_ROWS_MAX);
+      const rows = await ownRowsOf(db, { connectionId, entry, table, address, named, except }, TABLE_ROWS_MAX);
       if (rows.length === 0) continue;
       const found = appSource('people', `people-${entry.appKey}-${entry.ref}`, connectionId, table, entry.appKey, entry.ref, kept.get(table.id)?.reason ?? null);
       for (const row of rows) {
@@ -359,7 +360,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
       const owner = tableOf(view, entry.table);
       const pks = owner === null ? [] : (keysOf.get(owner.id) ?? []);
       const ownRows = owner === null ? [] : (rowsOf.get(owner.id) ?? []);
-      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, ownPhone: entry.phone, tableOf: (id) => tableOf(view, id), limit: TABLE_ROWS_MAX });
+      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, ownPhone: entry.phone, tableOf: (id) => tableOf(view, id), limit: TABLE_ROWS_MAX, named: namedOn(view, connectionId, named), known });
       for (const { table, copies, rows: all } of copyTables) {
         // On somebody else's row the address is for letters: only a link to one of theirs makes it theirs too.
         const rows = all.filter((theirs) => theirs.links.length > 0 || !others.has(connectionId, table.id, theirs.key));
@@ -402,6 +403,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
       ];
       const linked = new Set(pks.map(String));
       const rows = (await rowsWhere(db, table, conditions)).filter((row) => linked.has(String(row[definition.recipient.via])) || (isAddress(row[definition.columns.to], address) && !others.has(connectionId, recipients?.id, row[definition.recipient.via])));
+      rows.push(...(await textsTo(db, table, definition, phone, rows, (row) => others.has(connectionId, recipients?.id, row[definition.recipient.via]))));
       if (rows.length === 0) continue;
       const found = appSource('outbox', `outbox-${one.appKey}`, connectionId, table, one.appKey, 'outbox', null);
       for (const row of rows) {
@@ -487,8 +489,8 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
   if (options.rowsOnly === true) return { address, person, sources, lawLinked, loggedRows, parcelRows };
 
   // ── what they hold on an add-on's table ──────────────────────────────────
-  if (address !== '') {
-    const holds = await findHeld(deps, { address }, apps ?? null);
+  if (address !== '' || named.some((one) => one.as !== undefined)) {
+    const holds = await findHeld(deps, asked, apps ?? null);
     sources.push(...holds.sources);
     appRows.push(...holds.rows);
     loggedRows.push(...holds.logged);
@@ -532,12 +534,28 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
   return { address, person, sources, lawLinked, loggedRows, parcelRows };
 }
 
+/** The rows named on this database, by their table's id, but for those two people may be on (`held-who.ts`). */
+export const namedOn = (view: SnapshotView, connectionId: string, named: readonly RowTarget[]): { table: string; key: string }[] =>
+  named.flatMap((one) => (one.connectionId !== connectionId || one.as !== undefined ? [] : [{ table: tableOf(view, one.table)?.id ?? one.table, key: one.key }]));
+
+/** The texts an app's outbox sent to a number, less those found already and those to somebody else's row. */
+export async function textsTo(db: Kysely<SourceDatabase>, table: ResolvedTable, definition: Outbox, phone: PhoneTarget | undefined, found: readonly Row[], elses: (row: Row) => boolean): Promise<Row[]> {
+  if (phone === undefined || !table.columns.has(definition.columns.to)) return [];
+  const seen = new Set(found.map((row) => rowKeyOf(table, row)));
+  const out: Row[] = [];
+  for (const pk of await findRowsByPhone({ db, table, column: definition.columns.to, ...phone })) {
+    const key = rowKeyOf(table, pk);
+    if (!seen.has(key)) out.push(...(await rowsByKey(db, table, key)).filter((row) => !elses(row)));
+  }
+  return out;
+}
+
 /** A person's own rows of one people table: those known by the address, and those named by key. Each once, compared again as the address is kept. */
-export async function ownRowsOf(db: Kysely<SourceDatabase>, input: { connectionId: string; entry: DeclaredPeopleTable; table: ResolvedTable; address: string; named: readonly RowTarget[] }, limit: number | null = null): Promise<Row[]> {
+export async function ownRowsOf(db: Kysely<SourceDatabase>, input: { connectionId: string; entry: DeclaredPeopleTable; table: ResolvedTable; address: string; named: readonly RowTarget[]; except: readonly RowTarget[] }, limit: number | null = null): Promise<Row[]> {
   const { connectionId, entry, table, address } = input;
   const column = keyColumnOf(entry);
-  const out = address === '' || column === null || !table.columns.has(column) ? [] : (await rowsWhere(db, table, [addressIs(column, address)], limit)).filter((row) => isAddress(row[column], address));
-  if (entry.kind !== 'people') return out;
+  const somebodyElses = (row: Row): boolean => input.except.some((one) => sameRow(one, { connectionId, table: table.id, key: rowKeyOf(table, row) }));
+  const out = address === '' || column === null || !table.columns.has(column) ? [] : (await rowsWhere(db, table, [addressIs(column, address)], limit)).filter((row) => isAddress(row[column], address) && !somebodyElses(row));
   const seen = new Set(out.map((row) => rowKeyOf(table, row)));
   for (const one of input.named) {
     if (!sameRow(one, { connectionId, table: table.id, key: one.key }) || seen.has(one.key)) continue;

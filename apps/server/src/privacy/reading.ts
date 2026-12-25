@@ -56,16 +56,29 @@ export function tableOf(view: SnapshotView, name: string): ResolvedTable | null 
   }
 }
 
-/** One row of the people of an app, named by its key: somebody with no address or number to be found by (`children.ts`). */
+/** One row that says who somebody is, named by its key. */
 export interface RowTarget {
   connectionId: string;
   table: string;
   key: string;
+  /** On a row that names two people (`holders`: who paid for a card, who it is for), which of them: the entry's `forgotten` mark. */
+  as?: string | undefined;
+}
+
+/** A row's name alone, whatever else is known of it. */
+export const targetOf = ({ connectionId, table, key, as }: RowTarget): RowTarget => ({ connectionId, table, key, ...(as === undefined ? {} : { as }) });
+
+export const sameRow = (a: RowTarget, b: RowTarget): boolean => a.connectionId === b.connectionId && a.table === b.table && a.key === b.key && a.as === b.as;
+
+/** One exact number, and the country its local spellings are read in. */
+export interface PhoneTarget {
+  e164: string;
+  country: string | null;
 }
 
 /** What the keyed hash of somebody with no address is made from: their one row (`children.ts`). */
 export const ROW_SUBJECT = 'row:';
-export const rowSubject = (one: RowTarget): string => `${ROW_SUBJECT}${JSON.stringify([one.connectionId, one.table, one.key])}`;
+export const rowSubject = (one: RowTarget): string => `${ROW_SUBJECT}${JSON.stringify([one.connectionId, one.table, one.key, ...(one.as === undefined ? [] : [one.as])])}`;
 
 /** The row of a table with this key, as `rowKeyOf` spells it. */
 export async function rowsByKey(db: Kysely<SourceDatabase>, table: ResolvedTable, key: string): Promise<Row[]> {

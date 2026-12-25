@@ -7,11 +7,13 @@
  * A row is theirs when one of the person's copies on it is:
  *  - a copy whose link names one of their rows;
  *  - an address copy that holds their address;
- *  - a phone copy that holds one of their phone numbers (a booking taken by
- *    phone, with no address and no link back). Their numbers are the phone
+ *  - a phone copy that holds one of their phone numbers, on a row that names
+ *    nobody. Their numbers are the phone
  *    columns of their own rows and the phone copies already found by a link
  *    or the address. Two numbers are the same when their digits are, or when
  *    one ends with the other's eight or more (a leading 0 or a country code).
+ *
+ * Or it was ticked by the name on it, by a member of staff (`people-list.ts`).
  *
  * On such a row the columns that are theirs:
  *  - each copy found as above;
@@ -19,6 +21,10 @@
  *    else is named by it (an unlinked enquiry's name, a booking's mobile);
  *  - when nobody else is on the row, every column marked (or guessed)
  *    personal: their own words on it (a stay's note, an enquiry's message).
+ *
+ * A row that holds nothing of theirs but a number, and names somebody by a
+ * link, an address or a name, is that person's alone. Whoever searches by
+ * the number finds it, and ticks who is meant (`people-list.ts`).
  *
  * Somebody else is on the row when one of the person's copies links to
  * another row of the people table (a quote sent to Ben and accepted by
@@ -57,7 +63,7 @@ import { foreignKeyOf } from '../public-api/tree-checks.js';
 import { rowKeyOf } from '../payments/payables.js';
 import type { ErasedRole } from './erase-values.js';
 import { isAddress } from './values.js';
-import { addressIs } from './reading.js';
+import { addressIs, rowsByKey } from './reading.js';
 
 /** One row of a copy table that is the person's, with the columns of it that are theirs. */
 export interface TheirCopyRow {
@@ -93,8 +99,10 @@ export interface CopyRowsInput {
   tableOf: (id: string) => ResolvedTable | null;
   /** The most rows a table gives (the search's cap); none for the erasure. */
   limit?: number;
-  /** An erasure by phone: the number itself, for a person with no row of their own to read it from. */
-  phone?: string | undefined;
+  /** Rows of a copy table that are theirs by name (`people-list.ts`), by the table's id: a booking with no link back, ticked by the name on it. */
+  named?: readonly { table: string; key: string }[] | undefined;
+  /** The address those rows hold, which another's row may hold too. */
+  known?: string | undefined;
   /** Only what a link leads to: nothing is found by a number their own rows hold. */
   linksOnly?: true;
 }
@@ -232,10 +240,10 @@ export function phoneColumnsOf(table: ResolvedTable, named?: string | undefined)
 const roleOf = (copy: DeclaredCopy): ErasedRole => (copy.json === true ? 'json' : copy.holds === 'email' ? 'email' : copy.holds === 'name' ? 'name' : 'other');
 
 /** What of one row is theirs (see the header); null when nothing on it is. */
-function judge(table: ResolvedTable, row: Row, copies: readonly DeclaredCopy[], pkSet: ReadonlySet<string>, address: string, phones: readonly string[], links: ReadonlySet<string>): TheirCopyRow | null {
-  let matched = false;
-  // Found by a link or the address: a shared number alone does not make a row theirs to empty.
-  let surely = false;
+function judge(table: ResolvedTable, row: Row, copies: readonly DeclaredCopy[], pkSet: ReadonlySet<string>, address: string, phones: readonly string[], links: ReadonlySet<string>, named = false): TheirCopyRow | null {
+  let matched = named;
+  // Found by a link, the address or its name: a shared number alone does not make a row theirs to empty.
+  let surely = named;
   let someoneElse = false;
   const direct = new Set<string>();
   const linkedTo = new Set<string>();
@@ -257,8 +265,12 @@ function judge(table: ResolvedTable, row: Row, copies: readonly DeclaredCopy[], 
     }
   }
   if (!matched) return null;
-  // Matched by the number alone (a household's or a switchboard's may be shared): the number goes, nothing else.
-  if (!surely) someoneElse = true;
+  if (!surely) {
+    // Matched by the number alone, and somebody is named on it by a link, an address or a name: in doubt, it is their number on their row.
+    if (someoneElse || copies.some((copy) => copy.holds === 'name' && isSet(row[copy.column]))) return null;
+    // Nobody is (a household's or a switchboard's number may be shared): the number goes, nothing else.
+    someoneElse = true;
+  }
   const columns = new Map<string, ErasedRole>();
   const take = (column: string, role: ErasedRole) => {
     const resolved = table.columns.get(column);
@@ -290,7 +302,6 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
     const digits = phoneDigits(value);
     if (digits !== null && !phones.includes(digits)) phones.push(digits);
   };
-  if (input.phone !== undefined) addPhone(input.phone);
   if (input.ownTable !== null && input.linksOnly !== true) for (const row of input.ownRows) for (const column of phoneColumnsOf(input.ownTable, input.ownPhone)) addPhone(row[column]);
 
   const out: TheirCopyTable[] = [];
@@ -331,6 +342,17 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
       const found = await rowsWhere(db, held.table, inList(pk, fresh), limit === undefined ? undefined : Math.max(0, limit - held.rows.size));
       for (const row of found) {
         const theirs = judge(held.table, row, held.copies, pkSet, address, phones, held.links);
+        if (theirs !== null) held.rows.set(theirs.key, theirs);
+      }
+    }
+  }
+
+  // Rows that are theirs by name.
+  for (const held of input.linksOnly === true ? [] : tables) {
+    for (const one of input.named ?? []) {
+      if (one.table !== held.table.id || held.rows.has(one.key)) continue;
+      for (const row of await rowsByKey(db, held.table, one.key)) {
+        const theirs = judge(held.table, row, held.copies, pkSet, input.known ?? '', phones, held.links, true);
         if (theirs !== null) held.rows.set(theirs.key, theirs);
       }
     }

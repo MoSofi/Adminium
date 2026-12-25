@@ -46,7 +46,7 @@ describe.each(LEGS)('what a person holds — %s', (dialect, available) => {
     for (let at = 0; at < values.length; at += 401) await w.h.rows(`insert into wallet_passes (id, status, uses_left, holder_email, holder_name) values ${values.slice(at, at + 401).join(', ')}`);
     expect((await sources('big@home.example')).find((one) => one.id === 'held-wallet-passes')).toMatchObject({ count: 2_005 });
     const file = JSON.parse((await w.files('exports', { address: 'big@home.example' }))['not-in-this-file.json']!) as unknown;
-    expect(file).toEqual([{ file: 'held-wallet-passes', found: 2_005, inThisFile: 2_000, leftOut: 5 }]);
+    expect(file).toEqual([{ file: 'held-wallet-passes', found: 2_005, inThisFile: 2_000, leftOut: 5, why: 'more than one file holds' }]);
     // A file that holds everything says nothing.
     await w.h.rows(`insert into wallet_passes (id, status, uses_left, holder_email, holder_name) values (60, 'issued', 1, 'small@home.example', 'Small')`);
     expect(Object.keys(await w.files('exports', { address: 'small@home.example' }))).not.toContain('not-in-this-file.json');
@@ -89,31 +89,39 @@ describe.each(LEGS)('what a person holds — %s', (dialect, available) => {
     for (const [key, name] of [['50', 'Ole Berg'], ['51', 'Ole Berg'], ['52', 'Ida Berg']]) {
       await audit.append({ actorKind: 'system', actorLabel: 'x', category: 'data', action: 'record.create', connectionId: w.h.connectionId, entity: { connectionId: w.h.connectionId, table: id, pk: { id: Number(key) }, label: key! }, changes: { after: { name, mobile: '+4531555050' } } });
     }
-    const preview = await w.post('phone/erase/preview', { phone: '+4531555050' });
+    // Two cards of one name and no address are not known to be one person's: both are named, and ticked.
+    const people = (await w.post('find', { phone: '+4531555050' })).data['people'] as { id: string; name: string }[];
+    expect(people.map((one) => one.name)).toEqual(['Ida Berg', 'Ole Berg', 'Ole Berg']);
+    const ole = people.filter((one) => one.name === 'Ole Berg').map((one) => one.id);
+    const preview = await w.post('erase/preview', { phone: '+4531555050', people: ole });
     expect(preview.status, preview.raw).toBe(200);
     const of = (items: unknown) => (items as { table?: string; kind: string; count: number; held?: true }[]).filter((one) => one.table === id).map((one) => [one.kind, one.count, one.held ?? false]);
-    expect([of(preview.data['goes']), of(preview.data['stays'])]).toEqual([[['copy', 1, true], ['copy', 1, false]], [['held-values', 1, false]]]);
+    expect([of(preview.data['goes']), of(preview.data['stays'])]).toEqual([[['copy', 1, true]], [['held-values', 1, false]]]);
 
-    const files = await w.files('phone/exports', { phone: '+4531555050' });
-    const members = JSON.parse(files['held-wallet-members.json']!) as Record<string, unknown>[];
-    expect(members.map((row) => [Number(row['id']), row['name'] ?? null, row['mobile'] ?? null])).toEqual([[50, 'Ole Berg', '+45 31 55 50 50'], [51, 'Ole Berg', '+4531555050'], [52, null, '+4531555050']]);
-    expect(files['held-wallet-points.json']).toContain('Two coffees');
-    expect(Object.values(files).join('\n')).not.toMatch(/Ida|ida@|cake|Somebody|Tea/);
+    const both = [await w.files('exports', { phone: '+4531555050', people: [ole[0]] }), await w.files('exports', { phone: '+4531555050', people: [ole[1]] })];
+    const members = both.flatMap((files) => JSON.parse(files['held-wallet-members.json']!) as Record<string, unknown>[]);
+    expect(members.map((row) => [Number(row['id']), row['name'] ?? null, row['mobile'] ?? null]).sort((a, b) => Number(a[0]) - Number(b[0]))).toEqual([[50, 'Ole Berg', '+45 31 55 50 50'], [51, 'Ole Berg', '+4531555050']]);
+    const files = both.map((one) => Object.values(one).join('\n')).join('\n');
+    expect(files).toContain('Two coffees');
+    expect(files).not.toMatch(/Ida|ida@|cake|Somebody|Tea/);
 
-    const erased = await w.post('phone/erase', { phone: '+4531555050', confirm: '+45 31555050' });
+    const erased = await w.post('erase', { phone: '+4531555050', people: ole, confirm: '+45 31555050' });
     expect([erased.status, erased.data['done']], erased.raw).toEqual([200, true]);
-    expect(erased.data['counts']).toMatchObject({ 'held-emptied': 1, 'held-kept': 1, 'held-numbers': 1 });
+    expect(erased.data['counts']).toMatchObject({ 'held-emptied': 1, 'held-kept': 1 });
+    // Why the card is still there, by kind and number.
+    expect(erased.data['kept']).toContainEqual(expect.objectContaining({ kind: 'held-values', reason: 'live-balance', count: 1 }));
     const now = async () => (await w.h.rows('select id, email, name, mobile, forgotten from wallet_members order by id')).map((row) => [Number(row['id']), row['email'], row['name'], row['mobile'], [true, 1].includes(row['forgotten'] as never)]);
     expect(await now()).toEqual([
       // Sixty points still to spend: kept until they are, and marked.
       [50, null, 'Ole Berg', '+45 31 55 50 50', true],
       [51, null, null, null, true],
-      [52, 'ida@home.example', 'Ida Berg', null, false],
+      // Not ticked: every word of hers stays.
+      [52, 'ida@home.example', 'Ida Berg', '+4531555050', false],
       [53, null, 'Somebody', '+4531555051', false],
     ]);
     const said = async (key: string) => JSON.stringify(await w.h.meta.db.selectFrom('adminium_audit_log').select('changes').where('entityTable', '=', auditEntityKeyPart(id)).where('entityId', '=', key).execute());
     expect([await said('51'), await said('52')]).toEqual([expect.not.stringMatching(/Ole|4531/), expect.stringMatching(/Ida Berg/)]);
-    expect(await said('52')).not.toContain('4531');
+    expect(await said('52')).toContain('4531');
 
     // Spent since: the daily sweep keeps the promise, though the row never had an address.
     await w.h.rows('update wallet_members set uses_left = 0 where id = 50');
@@ -124,8 +132,8 @@ describe.each(LEGS)('what a person holds — %s', (dialect, available) => {
 
   it.skipIf(!available)('is found by a number an app keeps under a name of its own', async () => {
     await w.h.rows(`insert into shop_customers (id, name, reach_at) values (80, 'Una', '+4531555080')`);
-    expect((await w.files('phone/exports', { phone: '+4531555080' }))['people-shop-customers.json']).toContain('Una');
-    const erased = await w.post('phone/erase', { phone: '+4531555080', confirm: '+4531555080' });
+    expect((await w.files('exports', { phone: '+4531555080' }))['people-shop-customers.json']).toContain('Una');
+    const erased = await w.post('erase', { phone: '+4531555080', confirm: '+4531555080' });
     expect(erased.status, erased.raw).toBe(200);
     expect((await w.h.rows('select name, reach_at from shop_customers where id = 80'))[0]).toMatchObject({ name: null, reach_at: null });
   });

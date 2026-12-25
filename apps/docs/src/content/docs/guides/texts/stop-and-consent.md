@@ -123,10 +123,8 @@ numbers: the text consent log, the delivery records, the conversations and their
 marketing run's record of them, and any stored reply. Their numbers stay on the do-not-text list
 as a hash only, so they are never texted again. See [A person's data](/guides/email/privacy/).
 
-A person known **only by phone** is erased by their number, with the
-[REST API](/reference/rest-api/)'s `POST /privacy/phone/erase`. A preview comes first
-(`/privacy/phone/erase/preview`), and the number must be typed twice. Your provider keeps its own
-records of the texts; ask it to delete them where you need to.
+A person known **only by phone** is found, downloaded and erased on the same page: search for their
+number. Your provider keeps its own records of the texts; ask it to delete them where you need to.
 
 ## What is kept
 

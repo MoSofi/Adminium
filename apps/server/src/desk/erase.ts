@@ -323,9 +323,9 @@ export function createDeskErasure(deps: DeskErasureDeps): DeskErasure {
     if (write !== null) for (const row of ratings) await rows.update('ratings', String(row['id']), { comment: null });
 
     // Their address on anyone's ticket, and the mail held from it.
-    const cc = await byAddress(place, 'people', person.addresses, found.addressKeys);
+    const cc = await byAddress(place, 'people', person.addresses, found.addressKeys, found.until);
     counts.cc = cc.length;
-    const held = await byAddress(place, 'held', person.addresses, found.addressKeys);
+    const held = await byAddress(place, 'held', person.addresses, found.addressKeys, found.until);
     counts.held = held.length;
     if (write !== null) {
       for (const row of cc) await rows.remove('people', { id: String(row['id']) });

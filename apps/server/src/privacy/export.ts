@@ -25,9 +25,14 @@
  * TEXTS. The person's text records go too (`sms/export.ts`): their yes and no
  * to texts with the words they were shown, the stop entry, their
  * conversations in clear and the texts sent to them, found by every number on
- * their rows. A person known only by phone is asked for by the number
- * (`POST /privacy/phone/exports`): the job then finds the rows that hold it,
- * and the same text records.
+ * their rows, and by the number they were asked for with when it is theirs.
+ *
+ * WHO. One person to a file, as they were ticked on the list
+ * (`people-list.ts`): the job's payload names them sealed.
+ *
+ * WHAT IS NOT IN IT is in it by kind and number (`not-in-this-file`): a source
+ * with more rows than a file holds, and what stands under the address their
+ * letters go to, which they never proved (`kept.ts`).
  *
  * STAFF. A person who has a staff account is asked for by the account
  * (`POST /privacy/staff/exports`, the privacy manager's alone): the job then
@@ -40,7 +45,7 @@ import { DAY_MS, READ_LOG_BATCH_MAX, auditRepo, filesRepo, newId, privacyExports
 import { strToU8, Zip, ZipDeflate, ZipPassThrough, zipSync, type Zippable } from 'fflate';
 import { z } from 'zod';
 
-import { addressKeyRing, openAddress } from '../consent/keys.js';
+import { addressKeyRing, openAddress, sealText } from '../consent/keys.js';
 import { PRIVACY_EXPORT_REF } from '../crud/read-log-door.js';
 import { serializeCsvRow, EXPORT_BOM } from '../data-io/csv.js';
 import type { FileStore, StoreWriter } from '../files/store.js';
@@ -51,10 +56,12 @@ import type { DeskPersonRow } from '../desk/person.js';
 import { findPersonRows, textTargets, type PersonRows } from './erase-rows.js';
 import { findPersonRowsByUser, STAFF_SUBJECT } from './staff-rows.js';
 import { privacyScopeOf, refuseStaffAddress, type AppScope } from './scope.js';
-import { findHeld } from './held-tables.js';
-import { erasedNameOf, findPerson, ROW_SUBJECT, rowSubject, searchAddress, type FoundSource, type PersonFound, type PrivacyFindDeps, type RowTarget } from './sources.js';
+import { elsewhere } from './kept.js';
+import type { StaysItem } from './what-stays.js';
+import { rowSubject, type RowTarget } from './reading.js';
+import { erasedNameOf, findPerson, searchAddress, type FoundSource, type PersonFound, type PrivacyFindDeps } from './sources.js';
 import { plainValue } from './values.js';
-import { personAt, personOfRow, type Person } from './whose.js';
+import { personAt, subjectOf, type Person } from './whose.js';
 
 export const PRIVACY_EXPORT_KIND = 'privacy.export';
 /** The most notes one download may hold back. */
@@ -68,12 +75,20 @@ export const privacyExportPayloadSchema = z.object({
   address: z.string().min(1),
   /** A staff person asked for by their account: its id, as kept (the sealed subject is read in lower case). */
   user: z.string().min(1).max(64).optional(),
-  /** Somebody with no address: their one row (`children.ts`); the sealed subject says the same. */
+  /** Who was ticked (`people-list.ts`), sealed ({@link sealPerson}); without it, whoever the address is of. */
+  person: z.string().min(1).optional(),
+  /** As a server before 0.4.17 named somebody with no address: their one row. */
   row: z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(200) }).strict().optional(),
   /** A support desk's notes on their tickets a person read and held back (`desk/export.ts`). */
   withhold: z.array(z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(64) }).strict()).max(DESK_WITHHOLD_MAX).optional(),
 });
 export type PrivacyExportPayload = z.infer<typeof privacyExportPayloadSchema>;
+
+const rowSchema = z.object({ connectionId: z.string(), table: z.string(), key: z.string(), as: z.string().optional() }).strict();
+const personSchema = z
+  .object({ address: z.string(), rows: z.array(rowSchema), except: z.array(rowSchema), known: z.string().optional(), phone: z.object({ e164: z.string(), country: z.string().nullable() }).strict().optional() })
+  .strict();
+export const sealPerson = (secret: string, person: Person): string => sealText(secret, JSON.stringify(personSchema.parse(person)));
 
 /** A cell a spreadsheet would read as a formula starts with a quote instead. */
 function safeCell(value: unknown): unknown {
@@ -145,14 +160,14 @@ export async function writePersonZip(found: PersonFound, at: number, extra: read
 
 /** Where there was more than the file holds: which source, how many were found and how many are in it. */
 export function leftOutOf(found: Pick<PersonFound, 'sources'>): ExtraFile[] {
-  const rows = found.sources.filter((source) => source.rows.length > 0 && source.count > source.rows.length).map((source) => ({ file: source.id, found: source.count, inThisFile: source.rows.length, leftOut: source.count - source.rows.length }));
+  const rows = found.sources.filter((source) => source.rows.length > 0 && source.count > source.rows.length).map((source) => ({ file: source.id, found: source.count, inThisFile: source.rows.length, leftOut: source.count - source.rows.length, why: 'more than one file holds' }));
   return rows.length === 0 ? [] : [{ id: 'not-in-this-file', rows }];
 }
 
-/** What a request by phone carries in place of an address. */
-export const PHONE_SUBJECT = 'tel:';
+/** What may be theirs and is not proved to be, as the same file says it. */
+const notProved = (items: readonly StaysItem[]): Record<string, unknown>[] => items.map((item) => ({ file: item.source ?? item.kind, app: item.app ?? null, list: item.label ?? null, found: item.count, inThisFile: 0, leftOut: item.count, why: item.kind === 'other-number' ? 'with a number of theirs and no address: it may be somebody else' : 'under the address their letters go to, which they never signed in with' }));
 
-/** The rows a number was found on, as the download writes them. */
+/** The rows found by a staff account, as the download writes them. */
 function rowsFoundBy(rows: PersonRows): ExtraFile[] {
   return rows.databases.flatMap((database) =>
     database.sources
@@ -165,7 +180,7 @@ function rowsFoundBy(rows: PersonRows): ExtraFile[] {
 export const foundRowsOf = (rows: PersonRows): DeskPersonRow[] =>
   rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key, before: row.before }))));
 
-/** The rows of read-logged tables among those a number was found on: written to the read log before the file exists, as an address's are. */
+/** The rows of read-logged tables among those a staff account was found on: written to the read log before the file exists, as an address's are. */
 function loggedRowsBy(rows: PersonRows): PersonFound['loggedRows'] {
   return rows.databases.flatMap((database) =>
     database.sources.flatMap((source) => {
@@ -244,18 +259,18 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
     const subject = openAddress(deps.secret, payload.address);
     const staffId = subject.startsWith(STAFF_SUBJECT) ? (payload.user ?? null) : null;
     if (subject.startsWith(STAFF_SUBJECT) && (staffId === null || subject.toLowerCase() !== `${STAFF_SUBJECT}${staffId}`.toLowerCase())) return await refuse();
-    const phone = staffId === null && subject.startsWith(PHONE_SUBJECT) ? subject.slice(PHONE_SUBJECT.length) : null;
     // A staff person is the privacy manager's alone to download.
     if (staffId !== null && !scope.manage) return await refuse();
-    // A staff account's address, for one who holds `privacy.people` alone: nothing is written.
-    // Somebody named by their one row, through their guardian's address or one they share (`children.ts`).
-    const row1 = staffId === null && phone === null && payload.row !== undefined ? payload.row : null;
-    if (row1 === null ? subject.startsWith(ROW_SUBJECT) : subject.toLowerCase() !== rowSubject(row1).toLowerCase()) return await refuse();
-    // Who it is: the person whose address it is, or the one picked by their row (`whose.ts`). Nobody, for one found another way.
-    const nobody: Person = { address: '', rows: [], except: [] };
-    const person = staffId !== null || phone !== null ? nobody : row1 !== null ? await personOfRow(deps, row1, scope.apps) : await personAt(deps, searchAddress(subject), scope.apps);
-    // A staff account's address, for one who holds `privacy.people` alone: nothing is written.
-    if (person.address !== '' && !(await refuseStaffAddress(meta, scope, person.address).then(() => true, () => false))) return await refuse();
+    // Who it is: the one ticked, or the person whose address it is. Nobody, for a staff account.
+    let person: Person = { address: '', rows: [], except: [] };
+    if (staffId === null) {
+      if (payload.person !== undefined) person = personSchema.parse(JSON.parse(openAddress(deps.secret, payload.person)));
+      else if (payload.row !== undefined) person = { address: '', rows: [payload.row], except: [] };
+      else person = await personAt(deps, searchAddress(subject), scope.apps);
+      if (subjectOf(person).toLowerCase() !== subject.toLowerCase()) return await refuse();
+      // A staff account's address, for one who holds `privacy.people` alone: nothing is written.
+      for (const one of [person.address, person.known ?? '']) if (one !== '' && !(await refuseStaffAddress(meta, scope, one).then(() => true, () => false))) return await refuse();
+    }
     const theirs = async () => findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, person, scope.apps);
     const country = deps.texts === undefined ? null : await deps.texts.country();
     const extra: ExtraFile[] = [];
@@ -266,25 +281,18 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
       found = staff.found;
       rows = staff.rows;
       extra.push(...staff.extra);
-    } else if (phone === null) {
-      found = await findPerson(deps, person, scope.apps);
     } else {
-      // By the number: the rows that hold it, as the erasure by phone finds them.
-      rows = await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, nobody, scope.apps, { e164: phone, country });
-      // …and what they hold on an add-on's table, known by the number alone.
-      const held = await findHeld(deps, { address: '', phone: { e164: phone, country } }, scope.apps);
-      found = { address: '', person: null, sources: held.sources, lawLinked: [], loggedRows: [...loggedRowsBy(rows), ...held.logged], parcelRows: [] };
-      extra.push(...rowsFoundBy(rows));
+      found = await findPerson(deps, person, scope.apps);
     }
     // Their support requests: found by their rows and their address, less the notes held back.
     const attachments: DeskExportAttachment[] = [];
-    if (deps.desk !== undefined && staffId === null && phone === null) {
+    if (deps.desk !== undefined && staffId === null) {
       rows ??= await theirs();
       const desk = await deps.desk.filesFor({ address: person.address, byAddress: person.address !== '', apps: scope.apps, rows: foundRowsOf(rows), others: rows.others }, payload.withhold ?? []);
       extra.push(...desk.extra);
       attachments.push(...desk.attachments);
     }
-    if (deps.memberships !== undefined && staffId === null && phone === null) {
+    if (deps.memberships !== undefined && staffId === null) {
       rows ??= await theirs();
       const memberships = await deps.memberships.exportOf(person.address, scope.apps, foundRowsOf(rows), person);
       if (memberships.length > 0) extra.push({ id: 'memberships', rows: memberships });
@@ -297,10 +305,12 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
     }
     if (deps.texts !== undefined) {
       rows ??= await theirs();
-      const targets = [...(phone === null ? [] : [{ phone, person: null }]), ...textTargets(rows)];
+      const targets = [...(person.phone === undefined ? [] : [{ phone: person.phone.e164, person: null }]), ...textTargets(rows)];
       extra.push(...(await deps.texts.recordsFor({ targets, country, apps: scope.apps })));
     }
-    extra.push(...leftOutOf(found));
+    // What is not in it, and why, by kind and number.
+    const missing = [...(leftOutOf(found)[0]?.rows ?? []), ...(staffId === null ? notProved(await elsewhere({ ...deps, texts: undefined }, person, scope.apps)) : [])];
+    if (missing.length > 0) extra.push({ id: 'not-in-this-file', rows: missing });
     const at = now();
     // Logged before the file exists: a log that cannot be written fails the job, and there is no file.
     if (found.loggedRows.length > 0) {

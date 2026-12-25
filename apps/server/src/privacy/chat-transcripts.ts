@@ -188,6 +188,14 @@ export function chatSources(found: readonly ChatPersonRows[]): FoundSource[] {
   return out;
 }
 
+/** Of what was found, these conversations alone, with their messages and choices. */
+export function chatRowsOnly(one: ChatPersonRows, conversations: Row[]): ChatPersonRows {
+  const key = one.addOn.conversations!.primaryKey[0]!;
+  const ids = new Set(conversations.map((row) => String(row[key])));
+  const on = (rows: Row[]): Row[] => rows.filter((row) => ids.has(String(row['conversation_id'])));
+  return { ...one, conversations, messages: on(one.messages), choices: on(one.choices) };
+}
+
 /** Erases their conversations with their messages and choices. Answers the rows removed, per source id. */
 export async function eraseChatRows(found: readonly ChatPersonRows[], forget?: ChatForget): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};

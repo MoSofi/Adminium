@@ -5874,23 +5874,16 @@
       "onList": "ja",
       "rows": "{count, plural, one {# Zeile} other {# Zeilen}}",
       "entries": "{count, plural, one {# Eintrag} other {# Einträge}}",
-      "group": {
-        "gave": "Was sie Ihnen gegeben haben",
-        "agreed": "Wozu sie zugestimmt oder worum sie gebeten haben",
-        "held": "Was das Unternehmen über sie aufbewahrt"
-      },
       "notAddress": "Das ist keine E-Mail-Adresse. Geben Sie eine wie name@firma.com ein.",
       "findFailed": "Die Suche wurde nicht beendet. Versuchen Sie es erneut.",
       "downloadQueued": "Der Download wird erstellt. Er erscheint unter „Downloads“, sobald er bereit ist.",
       "downloadFailed": "Der Download konnte nicht angefordert werden. Versuchen Sie es erneut.",
-      "q": "E-Mail-Adresse",
       "find": "Suchen",
       "done": "Gelöscht. Im Audit-Log gespeichert.",
       "filesFailed": "{count, plural, one {# Datei konnte nicht aus dem Speicher gelöscht werden. Löschen Sie erneut, um es noch einmal zu versuchen.} other {# Dateien konnten nicht aus dem Speicher gelöscht werden. Löschen Sie erneut, um es noch einmal zu versuchen.}}",
       "none": "Zu dieser Adresse gibt es hier nichts.",
       "noneSub": "Prüfen Sie die Schreibweise oder versuchen Sie eine andere Adresse, die diese Person verwendet hat.",
       "audit": "Audit-Log öffnen",
-      "nameAt": "{name} · {company}",
       "openLabel": "{what} öffnen",
       "open": "Öffnen",
       "download": "Alles herunterladen",
@@ -5902,13 +5895,17 @@
       "chats": "{count, plural, one {# Unterhaltung} other {# Unterhaltungen}}",
       "chatMessages": "{count, plural, one {# Nachricht} other {# Nachrichten}}",
       "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
-      "signsInAs": "Meldet sich mit {address} an. Was unter dieser Adresse gespeichert ist, gehört dazu.",
       "heldOf": "{label} (was die Person hat)",
       "trailOf": "{label} (was damit geschehen ist)",
       "notDone": "Gelöscht, bis auf einen kleinen Rest. Adminium macht innerhalb einer Viertelstunde damit weiter.",
-      "unfinished": "Eine Löschung zu dieser Adresse wurde unterbrochen",
+      "unfinished": "Eine Löschung hier wurde unterbrochen",
       "unfinishedSub": "Ein Teil der Daten ist noch da. Adminium macht innerhalb einer Viertelstunde weiter, oder jetzt.",
-      "finish": "Jetzt abschließen"
+      "finish": "Jetzt abschließen",
+      "stuck": "Eine Löschung hier ließ sich nicht abschließen",
+      "stuckSub": "Ein Teil der Daten ist noch da, und Adminium versucht es nicht mehr von selbst. Versuchen Sie es jetzt erneut. Bricht es wieder ab, prüfen Sie, ob der Dateispeicher erreichbar ist.",
+      "who": "E-Mail-Adresse oder Telefonnummer",
+      "whoSub": "Geben Sie eine Nummer mit Ländervorwahl ein, etwa +43 660 1234567.",
+      "since": "Seitdem zu dieser Adresse dazugekommen und unverändert: {people}."
     },
     "erase": {
       "goes": {
@@ -5957,7 +5954,9 @@
         "membershipsKept": "Name und Adresse werden entfernt, sobald die Mitgliedschaft beendet ist.",
         "heldIn": "{count} in {label}",
         "heldMany": "Pakete, Karten oder Guthaben mit Restguthaben, damit die Person sie nutzen kann: {list}.",
-        "heldManyKept": "Name und Adresse werden entfernt, sobald alles jeweils aufgebraucht oder abgelaufen ist."
+        "heldManyKept": "Name und Adresse werden entfernt, sobald alles jeweils aufgebraucht oder abgelaufen ist.",
+        "otherAddress": "Unter der Adresse, an die ihre Post geht: {list}. Damit hat sich diese Person nie angemeldet, darum bleibt es. Suchen Sie auch nach dieser Adresse.",
+        "otherNumber": "Mit einer ihrer Nummern und ohne Adresse: {list}. Das kann jemand anderes sein, darum bleibt es. Suchen Sie auch nach dieser Nummer."
       },
       "mismatch": "Das ist nicht dieselbe Adresse. Geben Sie sie erneut ein.",
       "nameMismatch": "Das ist nicht derselbe Name. Geben Sie ihn noch einmal ein.",
@@ -5977,11 +5976,10 @@
       "sharedTitle": "Eine ihrer Nummern steht auch bei jemand anderem",
       "sharedBody": "{numbers}: eine geteilte oder weitergegebene Nummer. Nur ihre eigenen SMS-Daten werden gelöscht. Die SMS und Unterhaltungen der Nummer mit der anderen Person bleiben.",
       "confirmPhone": "Geben Sie zur Bestätigung die Nummer ein",
-      "confirmName": "Zur Bestätigung den Namen des Kindes eingeben",
       "confirmPersonName": "Zur Bestätigung den Namen eingeben",
       "phoneMismatch": "Das ist nicht dieselbe Nummer. Geben Sie sie erneut ein.",
-      "confirmRecord": "Zur Bestätigung {key} eingeben: die Nummer des Datensatzes",
-      "failedGoesOn": "Die Löschung wurde nicht abgeschlossen. Löschen Sie erneut, um sie zu beenden: Was schon erledigt ist, bleibt erledigt, und Adminium macht innerhalb einer Viertelstunde von selbst weiter."
+      "failedGoesOn": "Die Löschung wurde nicht abgeschlossen. Löschen Sie erneut, um sie zu beenden: Was schon erledigt ist, bleibt erledigt, und Adminium macht innerhalb einer Viertelstunde von selbst weiter.",
+      "titleMany": "{count, plural, one {Alles über # Person löschen?} other {Alles über diese # Personen löschen?}}"
     },
     "title": "Datenschutz & öffentliche Seiten",
     "tab": {
@@ -6356,13 +6354,7 @@
       "leftRecord": "Gehörte zum Datensatz {record} in {table}, {database}"
     },
     "phone": {
-      "q": "Telefonnummer",
-      "sub": "Für jemanden, den Sie nur über die Telefonnummer kennen: alles herunterladen oder löschen, was zu der Nummer gespeichert ist, ihre SMS und die SMS-Einwilligung. Geben Sie sie mit Ländervorwahl ein.",
-      "notNumber": "Das ist keine lesbare Telefonnummer. Geben Sie sie mit Ländervorwahl ein.",
-      "unavailable": "Downloads nach Telefonnummer sind auf diesem Server nicht verfügbar.",
-      "eraseUnavailable": "Löschen nach Telefonnummer ist auf diesem Server nicht verfügbar.",
-      "downloadLabel": "Alles herunterladen, was zu dieser Nummer gespeichert ist",
-      "eraseLabel": "Löschen… alles, was zu dieser Nummer gespeichert ist"
+      "notNumber": "Das ist keine lesbare Telefonnummer. Geben Sie sie mit Ländervorwahl ein."
     },
     "staff": {
       "refuse": {
@@ -6420,24 +6412,30 @@
       "tab": "Tracking"
     },
     "children": {
-      "heading": "Kinder ohne eigene Adresse",
-      "sub": "Jedes wird einzeln heruntergeladen und gelöscht. Wird diese Person gelöscht, bleiben sie.",
       "active": "Derzeit verknüpft",
       "waiting": "Noch nicht bestätigt",
-      "ended": "Nicht mehr verknüpft",
-      "noName": "Kein Name (Datensatz {key})",
-      "download": "Herunterladen",
-      "downloadLabel": "Alles über {name} herunterladen",
-      "eraseLabel": "Löschen… alles über {name}"
+      "ended": "Nicht mehr verknüpft"
     },
     "sharing": {
-      "heading": "Diese Adresse steht für mehrere Personen",
-      "sub": "Wessen Daten brauchen Sie? Jede Person wird einzeln heruntergeladen und gelöscht, die anderen bleiben, wie sie sind.",
       "itself": "Die Adresse selbst",
-      "itselfSub": "Wem die Adresse gehört, mit allem, was darunter gespeichert ist",
-      "show": "Anzeigen",
-      "letters": "Bekommt Post an diese Adresse",
-      "others": "Bekommt ebenfalls Post an diese Adresse und bleibt unverändert: {people}."
+      "letters": "Bekommt Post an diese Adresse"
+    },
+    "people": {
+      "heading": "Wer ist gemeint?",
+      "sub": "Herunterladen und Löschen betreffen nur die Angekreuzten. Alle anderen bleiben, wie sie sind.",
+      "tick": "Kreuzen Sie zuerst an, wer gemeint ist.",
+      "files": "{count, plural, one {# .zip-Datei} other {# .zip-Dateien, eine für jede Person}}",
+      "more": "{count, plural, one {# weitere Person wird nicht gezeigt.} other {# weitere werden nicht gezeigt.}} Suchen Sie nach der Adresse der Person, die Sie meinen.",
+      "maybe": "Vielleicht",
+      "maybeSub": "Die Nummer steht ohne Ländervorwahl da: Es kann eine andere sein",
+      "child": "Ein Kind ohne eigene Adresse",
+      "nobody": "Ohne Namen: Es kann von jedem hier sein",
+      "number": "Die Nummer selbst",
+      "unnamed": "Kein Name",
+      "notCounted": "Kreuzen Sie an und wählen Sie Löschen…, um zu sehen, was daran hängt. Vor Ihrer Bestätigung geht nichts verloren.",
+      "noneNumber": "Zu dieser Nummer gibt es hier nichts.",
+      "looked": "Gesucht nach {forms}, in jeder Schreibweise.",
+      "changed": "Was über diese Personen bekannt ist, hat sich geändert. Suchen Sie erneut."
     }
   },
   "marketingMail": {

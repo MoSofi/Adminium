@@ -2,6 +2,16 @@
 
 # Manifest spec: Add-on manifests — Ledgers
 
+One row a phase, written by Adminium: `id`, `source_table` and `line_table` (text, with
+`"rules": { "tableRef": true }`), `source_row`, `source_line`, `ledger`, `action`, `posting` (text),
+`phase` (`reserve`, `post`, `reverse`), `round` (a whole number), `state` (`planned`, `unplanned`),
+`rows` (a whole number), `add_on_version`, `origin` (`staff`, `public`, `system`), `by` (text), `at`
+(a date and time) and `held_until` (a date and time that may be empty). Adminium makes its unique
+key and its indexes itself.
+
+
+#### An add-on's own page in a sandbox (`addOn.framedPage`)
+
 Some services can only be used by loading their script in the visitor's browser. Such a script must
 never run in an app's page, which holds a guest's session and whose policy allows its own host alone.
 The add-on names one script of its package, and the outside hosts that page may reach:

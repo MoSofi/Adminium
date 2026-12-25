@@ -18,6 +18,7 @@ import { sql } from 'kysely';
 
 import type { SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import { readInstant } from '../crud/moments.js';
 import { appKeyOfTable } from '../leave/runtime.js';
 import type { Others } from '../privacy/others.js';
 import { inScope, type AppScope } from '../privacy/scope.js';
@@ -41,6 +42,8 @@ export interface DeskPersonInput {
   address: string;
   /** Whether tickets, Cc rows and held mail are found by the address too, not by their customer rows alone. */
   byAddress: boolean;
+  /** An erasure gone on with: what came by the address after this is somebody new's. */
+  until?: number | undefined;
   apps: AppScope;
   rows: readonly DeskPersonRow[];
   /** Rows of somebody else's that only name the address for letters (`privacy/others.ts`): a ticket of such a customer is theirs. */
@@ -55,6 +58,11 @@ export interface DeskPersonDeps {
 }
 
 const BATCH = 500;
+/** Whether a desk's row was there by then. One that keeps no time was. */
+function cameBy(row: Row, until: number | undefined): boolean {
+  const at = until === undefined ? null : readInstant(row['created_at'] ?? row['received_at'] ?? row['added_at']);
+  return at === null || at.getTime() <= until!;
+}
 const chunks = <T>(list: readonly T[]): T[][] => {
   const out: T[][] = [];
   for (let at = 0; at < list.length; at += BATCH) out.push(list.slice(at, at + BATCH));
@@ -74,6 +82,7 @@ export interface DeskPerson {
   tickets: Row[];
   person: { names: string[]; addresses: string[] };
   addressKeys: string[];
+  until?: number | undefined;
 }
 
 export interface DeskPersonFinder {
@@ -88,7 +97,7 @@ export interface DeskPersonFinder {
   /** Rows of a desk table whose column is one of the values; at most `cap` when given (one past it says there were more). */
   rowsIn(place: DeskPlace, name: DeskTableName, column: string, values: readonly string[], cap?: number): Promise<Row[]>;
   /** Rows of a desk table holding one of these addresses (any case) or address keys. */
-  byAddress(place: DeskPlace, name: DeskTableName, addresses: readonly string[], keys: readonly string[]): Promise<Row[]>;
+  byAddress(place: DeskPlace, name: DeskTableName, addresses: readonly string[], keys: readonly string[], until?: number): Promise<Row[]>;
   /**
    * The person's words in a table that keeps whose they are (see the
    * header): `own`, on their tickets and naming no other sender (staff's
@@ -170,13 +179,13 @@ export function createDeskPersonFinder(deps: DeskPersonDeps): DeskPersonFinder {
     const on = await rowsIn(place, name, 'ticket_id', [...ids], cap);
     const own = on.filter((row) => !otherSender(person, row));
     const others = on.filter((row) => otherSender(person, row));
-    const named = person.person.addresses.length > 0 || person.addressKeys.length > 0 ? await byAddress(place, name, person.person.addresses, person.addressKeys) : [];
+    const named = person.person.addresses.length > 0 || person.addressKeys.length > 0 ? await byAddress(place, name, person.person.addresses, person.addressKeys, person.until) : [];
     const elsewhere = named.filter((row) => !ids.has(String(row['ticket_id'])));
     return { own, elsewhere: cap === undefined ? elsewhere : elsewhere.slice(0, cap + 1), others };
   }
 
   /** Rows of a desk table whose text column is one of these addresses (any case), or whose key column is one of these keys. */
-  async function byAddress(place: DeskPlace, name: DeskTableName, addresses: readonly string[], keys: readonly string[]): Promise<Row[]> {
+  async function byAddress(place: DeskPlace, name: DeskTableName, addresses: readonly string[], keys: readonly string[], until?: number): Promise<Row[]> {
     const id = place.table(name);
     if (id === null) return [];
     const found = new Map<string, Row>();
@@ -191,7 +200,7 @@ export function createDeskPersonFinder(deps: DeskPersonDeps): DeskPersonFinder {
       }
     }
     for (const row of await rowsIn(place, name, 'address_key', keys)) found.set(String(row['id']), row);
-    return [...found.values()];
+    return [...found.values()].filter((row) => cameBy(row, until));
   }
 
   async function findOn(place: DeskPlace, input: DeskPersonInput): Promise<DeskPerson> {
@@ -226,7 +235,7 @@ export function createDeskPersonFinder(deps: DeskPersonDeps): DeskPersonFinder {
             .selectAll()
             .where(sql`lower(${ref(place, 'email')})`, 'in', batch as never)
             .execute()) as Row[];
-          for (const row of rows) if (input.others?.has(target.connectionId, customersId, row['customer_id']) !== true) tickets.set(String(row['id']), row);
+          for (const row of rows.filter((one) => cameBy(one, input.until))) if (input.others?.has(target.connectionId, customersId, row['customer_id']) !== true) tickets.set(String(row['id']), row);
         }
       }
       for (const row of tickets.values()) {
@@ -234,7 +243,7 @@ export function createDeskPersonFinder(deps: DeskPersonDeps): DeskPersonFinder {
         if (name !== null) names.add(name);
       }
       const addressKeys = (await Promise.all([...addresses].map((address) => deps.keys.addressKeys(address)))).flat();
-      return { place, customers, tickets: [...tickets.values()], person: { names: [...names], addresses: [...addresses] }, addressKeys };
+      return { place, customers, tickets: [...tickets.values()], person: { names: [...names], addresses: [...addresses] }, addressKeys, until: input.until };
     }
   }
 

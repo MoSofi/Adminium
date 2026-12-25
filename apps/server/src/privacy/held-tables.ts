@@ -6,7 +6,7 @@
  * `held-values.ts`.
  *
  * WHICH ROWS. By the address in one of the columns `holders.people` names (or,
- * for somebody known by a number alone, by that: `held-who.ts`), as
+ * for somebody ticked by name, by the row itself: `held-who.ts`), as
  * the staff erasure finds them, so nothing is erased that was not shown. One
  * row counts once, though two of its columns name the same person. The database
  * finds them and the code compares each again: MySQL reads `jose@` and `josé@`
@@ -39,6 +39,7 @@ import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { tableOfReal } from '../installs/table-id.js';
 import { rowKeyOf } from '../payments/payables.js';
+import { normaliseAddress } from '../public-api/claim-code.js';
 import { rowsNaming, whoOnRow, type HeldPerson, type HolderPerson } from './held-who.js';
 import { isWordless, keptBack, type DeclaredColumn } from './held-columns.js';
 import { findTrail, type HeldKeys, type TrailCandidate } from './held-trail.js';
@@ -136,14 +137,20 @@ export async function heldDatabases(deps: { meta: MetaDb }, apps: AppScope = nul
 
 const filled = (value: unknown): boolean => value !== null && value !== undefined && value !== '';
 
+/** The name a row gives one of its people; a number kept in the place of a name is none. */
+export function nameOnRow(holder: HolderPerson, row: Row): string | null {
+  const name = holder.name === undefined ? null : row[holder.name];
+  return typeof name === 'string' && /\p{L}/u.test(name) ? name.trim() : null;
+}
+
 /** What of a held row is this person's to read, and whether somebody else is on it. */
-export function theirPartOf(held: Pick<HolderTable, 'holders' | 'columns' | 'table'>, row: Row, who: string | HeldPerson): { columns: Set<string>; someoneElse: boolean } {
+export function theirPartOf(held: Pick<HolderTable, 'holders' | 'columns' | 'table'>, row: Row, who: string | HeldPerson, connectionId = ''): { columns: Set<string>; someoneElse: boolean } {
   const { people } = held.holders;
-  const { theirs, numberOnly } = whoOnRow(people, row, typeof who === 'string' ? { address: who } : who);
+  const theirs = whoOnRow(held, connectionId, row, typeof who === 'string' ? { address: who } : who);
   const others = people.filter((one) => !theirs.includes(one));
   const someoneElse = others.some((one) => filled(row[one.email]) || (one.name !== undefined && filled(row[one.name])));
   const named = (list: readonly HolderPerson[]): string[] => list.flatMap((one) => [one.email, ...(one.name === undefined ? [] : [one.name]), ...(one.phone === undefined ? [] : [one.phone])]);
-  const own = new Set([...named(theirs), ...numberOnly.map((one) => one.phone!)]);
+  const own = new Set(named(theirs));
   const notTheirs = new Set(named(others).filter((column) => !own.has(column)));
   const columns = new Set<string>();
   for (const column of held.columns) {
@@ -168,9 +175,9 @@ export interface HeldFound {
   name: string | null;
 }
 
-/** What a person holds on the add-ons' tables, by their address (or the number they are known by), and the add-on's mail to them about it. */
+/** What a person holds on the add-ons' tables, by their address or by the rows that are theirs, and the add-on's mail to them about it. */
 export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, who: HeldPerson, apps: AppScope): Promise<HeldFound> {
-  const { address } = who;
+  const address = who.address !== '' ? who.address : (who.known ?? '');
   const out: HeldFound = { sources: [], rows: [], logged: [], name: null };
   const note = (connectionId: string, table: ResolvedTable, key: string, row: Row): void => {
     const subject = table.table.readLog?.subject;
@@ -184,33 +191,32 @@ export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionMan
     /** What is theirs on each add-on's tables: what happened to it hangs off these. */
     const holding = new Map<string, { all: readonly TrailCandidate[]; keys: Map<string, HeldKeys> }>();
     for (const held of one.tables) {
-      const rows = await rowsNaming(db, held, who);
+      const rows = await rowsNaming(db, one.connectionId, held, who);
       if (rows.length === 0) continue;
       const source = sourceOf('copy', `held-${held.addOn}-${held.ref}`, one.connectionId, held.table, held.addOn, held.ref);
       const theirs: HeldKeys = { keys: new Map(), shared: new Set() };
       const ofAddOn = holding.get(held.addOn) ?? { all: held.all, keys: new Map<string, HeldKeys>() };
       holding.set(held.addOn, ofAddOn);
       ofAddOn.keys.set(held.ref, theirs);
+      /** Their rows with the addresses of theirs on each: the mail about it went to one of them. */
+      const about: { key: unknown; addresses: string[] }[] = [];
       for (const row of rows) {
         const key = rowKeyOf(held.table, row);
-        const { columns, someoneElse } = theirPartOf(held, row, who);
+        const { columns, someoneElse } = theirPartOf(held, row, who, one.connectionId);
         addFound(source, key, () => exported(held.table, row, columns));
         const own = row[held.table.primaryKey[0]!];
         theirs.keys.set(String(own), own);
         if (someoneElse) theirs.shared.add(String(own));
         if (!someoneElse) out.rows.push({ connectionId: one.connectionId, table: held.table.id, tableName: held.table.name, key, copy: true });
         note(one.connectionId, held.table, key, row);
-        for (const holder of whoOnRow(held.holders.people, row, who).theirs) {
-          const name = holder.name === undefined ? null : row[holder.name];
-          // A number kept in the place of a name is no name.
-          if (out.name === null && typeof name === 'string' && /\p{L}/u.test(name)) out.name = name.trim();
-        }
+        const people = whoOnRow(held, one.connectionId, row, who);
+        out.name ??= people.map((holder) => nameOnRow(holder, row)).find((name) => name !== null) ?? null;
+        about.push({ key: own, addresses: [...new Set(people.map((holder) => row[holder.email]).filter((value): value is string => typeof value === 'string' && value !== '').map(normaliseAddress))] });
       }
       out.sources.push(source);
-      const pk = held.table.primaryKey[0]!;
       for (const mail of held.mail) {
         const box = mails.get(mail.table.id) ?? sourceOf('outbox', `held-${held.addOn}-mail`, one.connectionId, mail.table, held.addOn, 'outbox');
-        for (const message of await mailAbout(db, mail, rows.map((row) => row[pk]), address)) {
+        for (const message of await mailAbout(db, mail, about)) {
           const key = rowKeyOf(mail.table, message);
           const seen = told.get(mail.table.id) ?? new Set<string>();
           if (seen.has(key)) continue;
@@ -253,14 +259,16 @@ const sourceOf = (kind: 'copy' | 'outbox', id: string, connectionId: string, tab
   rows: [],
 });
 
-/** The add-on's mail to the address about these rows. */
-async function mailAbout(db: Kysely<SourceDatabase>, mail: HeldMail, keys: readonly unknown[], address: string): Promise<Row[]> {
+/** The add-on's mail about these rows, to an address of theirs on each. */
+async function mailAbout(db: Kysely<SourceDatabase>, mail: HeldMail, about: readonly { key: unknown; addresses: readonly string[] }[]): Promise<Row[]> {
   const out: Row[] = [];
-  if (address === '') return out;
-  for (let at = 0; at < keys.length; at += CHUNK) {
-    const part = keys.slice(at, at + CHUNK);
-    const rows = (await db.selectFrom(mail.table.id as never).selectAll().where(sql.ref(mail.link), 'in', part as never).where(addressIs(mail.to, address)).execute()) as Row[];
-    out.push(...rows.filter((row) => isAddress(row[mail.to], address)));
+  for (const address of new Set(about.flatMap((one) => one.addresses))) {
+    const keys = about.filter((one) => one.addresses.includes(address)).map((one) => one.key);
+    for (let at = 0; at < keys.length; at += CHUNK) {
+      const part = keys.slice(at, at + CHUNK);
+      const rows = (await db.selectFrom(mail.table.id as never).selectAll().where(sql.ref(mail.link), 'in', part as never).where(addressIs(mail.to, address)).execute()) as Row[];
+      out.push(...rows.filter((row) => isAddress(row[mail.to], address)));
+    }
   }
   return out;
 }

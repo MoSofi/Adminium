@@ -14,7 +14,7 @@ import { filesRepo, jobsRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { PRIVACY_ERASE_AGAIN_JOB } from '../src/privacy/erase-plan.js';
-import { eraseRowPerson, erasePerson, erasePhonePerson, type EraseDeps } from '../src/privacy/erase.js';
+import { erasePeople, erasePerson, finishErasure, type EraseDeps } from '../src/privacy/erase.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { privacyWorld, type World } from './privacy-world.helpers.js';
 
@@ -24,6 +24,8 @@ const ALL = { apps: null, by: '' };
 
 describe.each(LEGS)('an erasure cut short — %s', (dialect, available) => {
   let w: World;
+  /** The club's list, as the server names the table. */
+  let clubTable = '';
   /** The deps with a step after their rows are emptied that fails: a desk that cannot be reached. */
   const cut = (): EraseDeps => ({
     ...w.deps,
@@ -39,6 +41,7 @@ describe.each(LEGS)('an erasure cut short — %s', (dialect, available) => {
     const found = await w.post('find', { address });
     expect(found.status, found.raw).toBe(200);
     const { table } = (found.data['sources'] as { kind: string; table: string }[]).find((source) => source.kind === 'people')!;
+    clubTable = table;
     return { connectionId: w.h.connectionId, table, key };
   };
   const plans = async () => (await jobsRepo(w.h.meta).keptOfKind(PRIVACY_ERASE_AGAIN_JOB)).filter((job) => 'plan' in (job.payload as object));
@@ -58,9 +61,10 @@ describe.each(LEGS)('an erasure cut short — %s', (dialect, available) => {
 
   it.skipIf(!available)('goes on by the address it was asked for by, though the row no longer says whose it is', async () => {
     await member(30, 'Sam');
-    const person = await rowOf('sam@home.example', '30');
-    const asked = { address: 'sam@home.example', name: 'Sam', child: person };
-    await expect(eraseRowPerson(cut(), person, { ...ALL, asked })).rejects.toThrow('the connection was lost');
+    const row = await rowOf('sam@home.example', '30');
+    // As he was ticked on the list: by his row, and by the address he proved.
+    const person = { address: 'sam@work.example', rows: [row], except: [] };
+    await expect(erasePeople(cut(), [{ person, name: 'Sam', child: row }], { ...ALL, asked: { address: 'sam@home.example' } })).rejects.toThrow('the connection was lost');
     expect(await one('select email, sign_in_email from club_people where id = 30')).toMatchObject({ email: null, sign_in_email: null });
     expect(await one('select holder_name from wallet_passes where id = 30')).toMatchObject({ holder_name: 'Sam' });
     // Nothing of them is readable in what was written down.
@@ -70,8 +74,8 @@ describe.each(LEGS)('an erasure cut short — %s', (dialect, available) => {
     // The page says that one is unfinished, by either address.
     for (const address of ['sam@home.example', 'sam@work.example']) expect((await w.post('find', { address })).data['unfinished'], address).toBe(true);
     expect((await w.post('find', { address: 'nobody@home.example' })).data['unfinished']).toBe(false);
-    // By the same words again, as the dialog still has them.
-    const again = await w.post('child/erase', { address: 'sam@home.example', child: person, confirm: 'Sam' });
+    // By the same words again, with nobody left to tick.
+    const again = await w.post('erase', { address: 'sam@home.example', confirm: 'sam@home.example', finish: true });
     expect([again.status, again.data['done']], again.raw).toEqual([200, true]);
     expect(await one('select holder_email, holder_name from wallet_passes where id = 30')).toMatchObject({ holder_email: null, holder_name: null });
     expect(await plans()).toEqual([]);
@@ -93,12 +97,13 @@ describe.each(LEGS)('an erasure cut short — %s', (dialect, available) => {
     await w.h.rows(`insert into club_people (id, name, phone) values (32, 'Ole', '+4531555032')`);
     await w.h.rows(`insert into club_bills (id, payer_id, about) values (32, 32, 'Fee of Ole')`);
     const texts = { exact: (raw: unknown) => (typeof raw === 'string' && raw.startsWith('+') ? raw : null), country: async () => null, erase: async () => ({ stopEntry: 0, consentRows: 0, inboundEvents: 0, deliveries: 0, marketing: 0, conversations: 0 }), clearQuotedErrors: async () => 0 };
-    await expect(erasePhonePerson({ ...cut(), texts: texts as never }, '+4531555032', ALL)).rejects.toThrow('the connection was lost');
+    const person = { address: '', rows: [{ connectionId: w.h.connectionId, table: clubTable, key: '32' }], except: [], phone: { e164: '+4531555032', country: null } };
+    await expect(erasePeople({ ...cut(), texts: texts as never }, [{ person, name: 'Ole' }], { ...ALL, asked: { address: 'tel:+4531555032' } })).rejects.toThrow('the connection was lost');
     expect(await one('select phone from club_people where id = 32')).toMatchObject({ phone: null });
     const tickets: unknown[] = [];
     const desk = { preview: async () => ({ desk: null, goes: [] }), erase: async (input: { rows: { key: string; before: unknown }[] }) => (tickets.push(...input.rows.map((row) => [row.key, row.before])), { counts: null, tickets: [], fileIds: [] }) };
-    const done = await erasePhonePerson({ ...w.deps, desk: desk as never, texts: texts as never }, '+4531555032', ALL);
-    expect(done.done).toBe(true);
+    const done = await finishErasure({ ...w.deps, desk: desk as never, texts: texts as never }, { address: 'tel:+4531555032' }, null);
+    expect(done?.done).toBe(true);
     // The step that failed reads the name their row had.
     expect(tickets).toContainEqual(['32', { name: 'Ole' }]);
     expect(await plans()).toEqual([]);

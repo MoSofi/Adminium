@@ -3050,7 +3050,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     memberships: membershipErasure,
     special: specialErasure,
   });
-  registerEraseAgainJob(jobs.registry, { meta, secret: env.ADMINIUM_SECRET, erase: (address, scope) => erasePerson(engineErase(), address, scope), goOn: (open) => goOn(engineErase(), open, undefined, true) });
+  registerEraseAgainJob(jobs.registry, { meta, secret: env.ADMINIUM_SECRET, erase: (address, scope) => erasePerson(engineErase(), address, scope), goOn: (open) => goOn(engineErase(), open, true) });
   registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps, rows, who) => exportMemberships(membershipPrivacy, address, apps, rows, who) }, special: specialErasure });
   // Files strangers sent that no write took: gone once their time is up. First, a guest's file a write held and did
   // not adopt (the process stopped between): made its row's own where the row names it, let go where none does.

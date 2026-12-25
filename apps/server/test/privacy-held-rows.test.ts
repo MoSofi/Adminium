@@ -171,7 +171,7 @@ type Source = { id: string; kind: string; group: string; app: string | null; cou
 
 describe('what of a row is theirs', () => {
   const held = {
-    table: { columns: new Map() } as never,
+    table: { id: 'wallet_passes', primaryKey: ['id'], columns: new Map() } as never,
     columns: [
       { ref: 'id', type: 'int' },
       { ref: 'a', type: 'text' },

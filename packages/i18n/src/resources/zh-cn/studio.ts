@@ -5884,23 +5884,16 @@ export default {
       "onList": "是",
       "rows": "{count, plural, other {# 行}}",
       "entries": "{count, plural, other {# 条}}",
-      "group": {
-        "gave": "他们提供给你的",
-        "agreed": "他们同意或要求的",
-        "held": "企业保留的有关他们的内容"
-      },
       "notAddress": "这不是电子邮件地址。请输入类似 name@company.com 的地址。",
       "findFailed": "搜索未完成。请重试。",
       "downloadQueued": "正在生成下载。准备好后会显示在“下载”下。",
       "downloadFailed": "无法请求下载。请重试。",
-      "q": "电子邮件地址",
       "find": "查找",
       "done": "已删除。已记入审计日志。",
       "filesFailed": "{count, plural, other {有 # 个文件无法从存储中删除。再次删除即可重试。}}",
       "none": "此地址没有任何内容。",
       "noneSub": "请检查拼写，或尝试此人使用过的其他地址。",
       "audit": "打开审计日志",
-      "nameAt": "{name} · {company}",
       "openLabel": "打开{what}",
       "open": "打开",
       "download": "全部下载",
@@ -5912,13 +5905,17 @@ export default {
       "chats": "{count, plural, other {# 个对话}}",
       "chatMessages": "{count, plural, other {# 条消息}}",
       "reviews": "{count, plural, other {# 条评价}}",
-      "signsInAs": "此人使用 {address} 登录。保存在该地址下的内容也包括在内。",
       "heldOf": "{label}（此人持有的）",
       "trailOf": "{label}（所持物的使用记录）",
       "notDone": "已删除，仅剩少量内容。Adminium 会在一刻钟内继续处理。",
-      "unfinished": "针对此地址的删除被中断",
+      "unfinished": "这里有一次删除被中断",
       "unfinishedSub": "部分保存的内容仍在。Adminium 会在一刻钟内继续，也可以现在继续。",
-      "finish": "立即完成"
+      "finish": "立即完成",
+      "stuck": "这里有一次删除未能完成",
+      "stuckSub": "部分保存的内容仍在，Adminium 已不再自动重试。请现在重试。如果再次中断，请检查文件存储是否可以访问。",
+      "who": "电子邮件地址或电话号码",
+      "whoSub": "填写号码时请带上国家代码，例如 +43 660 1234567。",
+      "since": "此后才出现在此地址下、未受影响：{people}。"
     },
     "erase": {
       "goes": {
@@ -5967,7 +5964,9 @@ export default {
         "membershipsKept": "会员资格结束后，其姓名和地址将被删除。",
         "heldIn": "{label} 中 {count} 项",
         "heldMany": "仍有余额的套餐、卡或储值，以便持有人使用：{list}。",
-        "heldManyKept": "每一项用完或过期后，姓名和地址即被移除。"
+        "heldManyKept": "每一项用完或过期后，姓名和地址即被移除。",
+        "otherAddress": "在其收信地址下：{list}。此人从未用该地址登录，因此不包括在内。请也搜索该地址。",
+        "otherNumber": "带有此人的号码但没有地址：{list}。可能是其他人，因此不包括在内。请也搜索该号码。"
       },
       "mismatch": "地址不一致。请重新输入。",
       "nameMismatch": "姓名不一致。请重新输入。",
@@ -5987,11 +5986,10 @@ export default {
       "sharedTitle": "其某个号码也在他人的记录中",
       "sharedBody": "{numbers}：共用或已转给他人的号码。只删除其本人的短信记录。该号码与另一人的短信和对话会保留。",
       "confirmPhone": "输入号码以确认",
-      "confirmName": "输入孩子的姓名以确认",
       "confirmPersonName": "输入姓名以确认",
       "phoneMismatch": "号码不一致。请重新输入。",
-      "confirmRecord": "输入 {key} 以确认：此人记录的编号",
-      "failedGoesOn": "删除未完成。再次删除即可完成：已完成的部分保持不变，Adminium 也会在一刻钟内自动继续。"
+      "failedGoesOn": "删除未完成。再次删除即可完成：已完成的部分保持不变，Adminium 也会在一刻钟内自动继续。",
+      "titleMany": "{count, plural, other {删除有关这 # 个人的所有内容？}}"
     },
     "title": "隐私与公开页面",
     "tab": {
@@ -6366,13 +6364,7 @@ export default {
       "leftRecord": "曾属于 {database} 的 {table} 中的记录 {record}"
     },
     "phone": {
-      "q": "电话号码",
-      "sub": "适用于只知道电话号码的人：下载或删除与该号码一起保存的所有内容、其短信及短信同意记录。请连同国家代码一起填写。",
-      "notNumber": "这不是可识别的电话号码。请连同国家代码一起填写。",
-      "unavailable": "此服务器不支持按电话号码下载。",
-      "eraseUnavailable": "此服务器不支持按电话号码删除。",
-      "downloadLabel": "全部下载与此号码一起保存的内容",
-      "eraseLabel": "删除… 与此号码一起保存的所有内容"
+      "notNumber": "这不是可识别的电话号码。请连同国家代码一起填写。"
     },
     "staff": {
       "refuse": {
@@ -6430,24 +6422,30 @@ export default {
       "tab": "Tracking"
     },
     "children": {
-      "heading": "没有自己邮箱地址的孩子",
-      "sub": "每个孩子单独下载和清除。清除此人不会影响他们。",
       "active": "目前已关联",
       "waiting": "尚未确认",
-      "ended": "已不再关联",
-      "noName": "无姓名（记录 {key}）",
-      "download": "下载",
-      "downloadLabel": "下载关于 {name} 的全部内容",
-      "eraseLabel": "清除……关于 {name} 的全部内容"
+      "ended": "已不再关联"
     },
     "sharing": {
-      "heading": "此地址对应多个人",
-      "sub": "您需要谁的数据？每个人单独下载和删除，其他人保持不变。",
       "itself": "地址本身",
-      "itselfSub": "此地址的所有者，以及保存在此地址下的内容",
-      "show": "显示",
-      "letters": "在此地址接收信件",
-      "others": "同样在此地址接收信件，保持不变：{people}。"
+      "letters": "在此地址接收信件"
+    },
+    "people": {
+      "heading": "您指的是谁？",
+      "sub": "下载或删除只针对勾选的人。其他人保持不变。",
+      "tick": "请先勾选所指的人。",
+      "files": "{count, plural, other {# 个 .zip 文件，每人一个}}",
+      "more": "{count, plural, other {还有 # 人未显示。}}请用您所指的人的地址搜索。",
+      "maybe": "可能",
+      "maybeSub": "号码没有写国家代码：可能是另一个号码",
+      "child": "没有自己地址的孩子",
+      "nobody": "没有姓名：可能属于这里的任何人",
+      "number": "号码本身",
+      "unnamed": "无姓名",
+      "notCounted": "勾选后点“删除…”即可查看相关内容。确认之前不会删除任何内容。",
+      "noneNumber": "此号码没有任何内容。",
+      "looked": "已查找 {forms}，不论写法。",
+      "changed": "关于这些人的信息已有变化。请重新搜索。"
     }
   },
   "marketingMail": {

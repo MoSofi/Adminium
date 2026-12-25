@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: MIT
 /**
  * WHICH OF THE PEOPLE A ROW OF VALUE NAMES IS THE ONE LOOKED FOR (`holders`):
- * by their address, or, for somebody known by a number alone, by that.
  *
- *  - By the address: the entries whose address it is.
- *  - By the number, read as everywhere else (`parsePhone`, exact): the entries
- *    that hold it, on a row that names no address for them. A row with an
- *    address belongs to whoever has the address; the number may be one a
- *    family shares, so there only the number itself is theirs.
- *  - Entries that share one `forgotten` mark are one person: what stands
- *    beside the entry found is theirs too, unless it has an address of its
- *    own that is another one.
+ *  - by their address: the entries whose address it is;
+ *  - by the row itself, named with the entry that is theirs (`RowTarget.as`):
+ *    somebody known by a number alone, or one of several who have an address,
+ *    whom a member of staff ticked by name (`people-list.ts`).
+ *
+ * Entries that share one `forgotten` mark are one person: what stands beside
+ * the entry found is theirs too, unless it has an address of its own that is
+ * another one.
  *
  * The search, the preview, the download and the erasure all ask here, so
  * nothing is erased that was not shown.
@@ -21,17 +20,19 @@ import { sql, type Kysely } from 'kysely';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { parsePhone } from '../phone/index.js';
-import { findRowsByPhone } from '../sms/consent/find-rows.js';
-import { addressIs } from './reading.js';
+import { rowKeyOf } from '../payments/payables.js';
+import { addressIs, rowsByKey, type RowTarget } from './reading.js';
 import { isAddress } from './values.js';
+import type { Person } from './whose.js';
 
 export type HolderPerson = Holders['people'][number];
 
-/** Who is looked for: by an address, or (with an empty one) by a number. */
-export interface HeldPerson {
-  address: string;
-  phone?: { e164: string; country: string | null } | undefined;
+/** Who is looked for: by an address, by the rows named, or both. */
+export type HeldPerson = Pick<Person, 'address' | 'known'> & Partial<Pick<Person, 'except'>> & { rows?: readonly HeldTarget[] | undefined };
+
+/** A row named with its person. `holds`: the address it had for them when it was written down; one with another by now is somebody else's. */
+export interface HeldTarget extends RowTarget {
+  holds?: string | undefined;
 }
 
 interface HeldOn {
@@ -44,33 +45,30 @@ const BATCH = 500;
 
 const filled = (value: unknown): boolean => value !== null && value !== undefined && value !== '';
 
-/** The entries of a row that are this person, and those that hold only their number. */
-export function whoOnRow(people: readonly HolderPerson[], row: Row, who: HeldPerson): { theirs: HolderPerson[]; numberOnly: HolderPerson[] } {
-  const holdsNumber = (one: HolderPerson): boolean => {
-    if (who.phone === undefined || one.phone === undefined) return false;
-    const read = parsePhone(row[one.phone], who.phone.country);
-    return read.ok && read.e164 === who.phone.e164;
+/** The entries of a row that are this person. `connectionId`: where the row is, for the rows named. */
+export function whoOnRow(held: HeldOn, connectionId: string, row: Row, who: HeldPerson): HolderPerson[] {
+  const { people } = held.holders;
+  const key = rowKeyOf(held.table, row);
+  const named = (rows: readonly HeldTarget[] | undefined, one: HolderPerson): HeldTarget | undefined => (rows ?? []).find((target) => target.connectionId === connectionId && target.table === held.table.id && target.key === key && target.as === one.forgotten);
+  /** Theirs by the row, unless it has an address for them that is not the one they are known by. */
+  const isNamed = (one: HolderPerson): boolean => {
+    const target = named(who.rows, one);
+    const holds = target?.holds ?? who.known ?? '';
+    return target !== undefined && (holds === '' || !filled(row[one.email]) || isAddress(row[one.email], holds));
   };
-  const addressed = (one: HolderPerson): boolean => people.some((other) => other.forgotten === one.forgotten && filled(row[other.email]));
-  const byNumber = people.filter(holdsNumber);
-  const found = new Set([...people.filter((one) => isAddress(row[one.email], who.address)), ...byNumber.filter((one) => !addressed(one))]);
+  const found = new Set(people.filter((one) => (isAddress(row[one.email], who.address) && named(who.except, one) === undefined) || isNamed(one)));
   const marks = new Set([...found].map((one) => one.forgotten));
-  const theirs = people.filter((one) => found.has(one) || (marks.has(one.forgotten) && !filled(row[one.email])));
-  return { theirs, numberOnly: byNumber.filter((one) => !theirs.includes(one)) };
+  return people.filter((one) => found.has(one) || (marks.has(one.forgotten) && !filled(row[one.email])));
 }
 
 /** Every row of a table that names this person, each once, in the order of its key. */
-export async function rowsNaming(db: Kysely<SourceDatabase>, held: HeldOn, who: HeldPerson): Promise<Row[]> {
-  const { people } = held.holders;
+export async function rowsNaming(db: Kysely<SourceDatabase>, connectionId: string, held: HeldOn, who: HeldPerson): Promise<Row[]> {
   const pk = held.table.primaryKey[0]!;
   const out = new Map<string, Row>();
   const keep = (rows: readonly Row[]): void => {
-    for (const row of rows) {
-      const { theirs, numberOnly } = whoOnRow(people, row, who);
-      if (theirs.length + numberOnly.length > 0) out.set(String(row[pk]), row);
-    }
+    for (const row of rows) if (whoOnRow(held, connectionId, row, who).length > 0) out.set(String(row[pk]), row);
   };
-  const naming = [...new Set(people.map((one) => one.email))].filter((column) => held.table.columns.has(column));
+  const naming = [...new Set(held.holders.people.map((one) => one.email))].filter((column) => held.table.columns.has(column));
   if (who.address !== '' && naming.length > 0) {
     let last: Row | undefined;
     for (;;) {
@@ -85,15 +83,6 @@ export async function rowsNaming(db: Kysely<SourceDatabase>, held: HeldOn, who: 
       last = rows[rows.length - 1]!;
     }
   }
-  if (who.phone !== undefined) {
-    const keys = new Set<unknown>();
-    for (const column of new Set(people.flatMap((one) => (one.phone === undefined || !held.table.columns.has(one.phone) ? [] : [one.phone])))) {
-      for (const found of await findRowsByPhone({ db, table: held.table, column, ...who.phone })) keys.add(found[pk]);
-    }
-    const wanted = [...keys];
-    for (let at = 0; at < wanted.length; at += BATCH) {
-      keep((await db.selectFrom(held.table.id as never).selectAll().where(sql.ref(pk), 'in', wanted.slice(at, at + BATCH) as never).orderBy(sql.ref(pk) as never).execute()) as Row[]);
-    }
-  }
+  for (const key of new Set((who.rows ?? []).filter((one) => one.as !== undefined && one.connectionId === connectionId && one.table === held.table.id).map((one) => one.key))) keep(await rowsByKey(db, held.table, key));
   return [...out.values()];
 }
