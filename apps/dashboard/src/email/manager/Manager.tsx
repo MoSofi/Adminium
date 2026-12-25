@@ -350,8 +350,8 @@ export function EmailManager({ initialTab = 'template', initialArchived = false,
       >
         <AskAssistant host={assistantHost} slot="manager" />
         {tab === 'template' && !archived ? (
-          <Button size="topbar" variant="outline" className="max-sm:pe-2.5" iconLeft={<Languages />} onClick={() => setLanguagesOpen(true)} data-testid="email-languages">
-            <span className="max-sm:sr-only">{t('email:actions.languages', 'Languages')}</span>
+          <Button size="topbar" variant="outline" className="max-sm:hidden" iconLeft={<Languages />} onClick={() => setLanguagesOpen(true)} data-testid="email-languages">
+            {t('email:actions.languages', 'Languages')}
           </Button>
         ) : null}
         <DropdownMenu>
@@ -362,6 +362,12 @@ export function EmailManager({ initialTab = 'template', initialArchived = false,
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56 rounded-[14px] p-[7px]">
             <DropdownMenuLabel>{t('email:actions.eyebrow', 'Actions')}</DropdownMenuLabel>
+            {/* On a phone the bar has no room for the button above, so the menu carries it. */}
+            {tab === 'template' && !archived ? (
+              <DropdownMenuItem className="sm:hidden" icon={<Languages />} onSelect={() => setLanguagesOpen(true)}>
+                {t('email:actions.languages', 'Languages')}
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem icon={<Upload />} onSelect={() => setImportOpen(true)}>
               {t('email:actions.import', 'Import template')}
             </DropdownMenuItem>
