@@ -84,6 +84,8 @@ const sourceView = z.object({
   ref: z.string().nullable(),
   label: z.string().nullable(),
   keptByLaw: z.enum(KEPT_BY_LAW_REASONS).nullable(),
+  /** Something they hold on an add-on's table (a card, a pass), not a copy of their details. */
+  held: z.literal(true).optional(),
   count: z.number(),
   /** The rows' keys (record keys for an app table; ids for Adminium's own stores), at most 2,000. */
   keys: z.array(z.string()),
@@ -96,6 +98,8 @@ export const privacyFindReply = z.object({
     address: z.string(),
     found: z.boolean(),
     person: z.object({ name: z.string().nullable(), company: z.string().nullable() }).nullable(),
+    /** The address they sign in with, masked, where that is not the one searched by: what is kept under it is found too. */
+    signsInAs: z.string().optional(),
     sources: z.array(sourceView),
     /** The children with no address of their own whom this person follows, or followed: each is downloaded and erased by itself. */
     children: z.array(z.object({ connectionId: z.string(), table: z.string(), key: z.string(), app: z.string(), label: z.string(), name: z.string().nullable(), link: z.enum(['active', 'waiting', 'ended']) })),
@@ -170,6 +174,8 @@ export const erasePreviewReply = z.object({
         table: z.string().optional(),
         app: z.string().optional(),
         label: z.string().optional(),
+        /** Something they hold (a card, a pass), not a copy of their details. */
+        held: z.literal(true).optional(),
       }),
     ),
     stays: z.array(staysItem),
@@ -178,6 +184,8 @@ export const erasePreviewReply = z.object({
     sharedNumbers: z.array(z.string()),
     /** What a support desk loses of them, as its own screens show it; null when no desk is in scope. */
     desk: deskErasePart.nullable().optional(),
+    /** The address they sign in with, masked, where that is not the one they were asked for by: what is kept under it goes too. */
+    signsInAs: z.string().optional(),
   }),
 });
 

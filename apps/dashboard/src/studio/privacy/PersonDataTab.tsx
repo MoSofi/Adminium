@@ -71,7 +71,7 @@ import { getI18nInstance, t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { AuditLink } from './AuditLink.js';
 import { EraseDialog, type EraseSubject } from './EraseDialog.js';
-import { isStaffAddress, lockedWords, staffAddressWords } from './privacyWords.js';
+import { isStaffAddress, listOf, lockedWords, nameOf, othersWords, staffAddressWords } from './privacyWords.js';
 import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPerson, privacyExportsQuery, requestChildExport, requestExport, requestPhoneExport, type FoundSource, type GuardedChild, type NamedPerson, type PersonFound, type PrivacyExport, type SourceKind } from './privacyApi.js';
 
 const ICONS: Record<SourceKind, LucideIcon> = {
@@ -106,9 +106,9 @@ const ICONS: Record<SourceKind, LucideIcon> = {
 };
 
 /** What a source is called: an app table's own label (and its app), else Adminium's store by its kind. */
-function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app'>): string {
+function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app' | 'held'>): string {
   if (source.label !== null) {
-    const label = source.kind === 'copy' ? t('studio:privacy.person.copyOf', '{label} (copies of them)', { label: source.label }) : source.label;
+    const label = source.held === true ? t('studio:privacy.person.heldOf', '{label} (what they hold)', { label: source.label }) : source.kind === 'copy' ? t('studio:privacy.person.copyOf', '{label} (copies of them)', { label: source.label }) : source.label;
     return source.app === null || source.app === '' ? label : t('studio:privacy.person.inApp', '{label} — {app}', { label, app: source.app });
   }
   switch (source.kind) {
@@ -233,6 +233,8 @@ export function PersonDataTab(): ReactNode {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<PersonFound | null>(null);
+  /** Picked among several: the person whose own address it is. */
+  const [itself, setItself] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [erasing, setErasing] = useState<EraseSubject | null>(null);
   const [phone, setPhone] = useState('');
@@ -240,13 +242,14 @@ export function PersonDataTab(): ReactNode {
   const [asking, setAsking] = useState(false);
   const doneRef = useRef<HTMLElement>(null);
 
-  async function find(): Promise<void> {
-    if (typed.trim() === '') return;
+  async function find(address: string, picked = false): Promise<void> {
+    if (address === '') return;
     setBusy(true);
     setError(null);
     setDone(null);
     try {
-      setFound(await findPerson(typed.trim()));
+      setFound(await findPerson(address, picked));
+      setItself(picked);
     } catch (failure) {
       setFound(null);
       setError(
@@ -266,7 +269,7 @@ export function PersonDataTab(): ReactNode {
   async function download(address: string, child?: NamedPerson): Promise<void> {
     setAsking(true);
     try {
-      await (child === undefined ? requestExport(address) : requestChildExport(address, child));
+      await (child === undefined ? requestExport(address, itself) : requestChildExport(address, child));
       await queryClient.invalidateQueries({ queryKey: PRIVACY_EXPORTS_QUERY_KEY });
       toasts.push({ variant: 'success', title: t('studio:privacy.person.downloadQueued', 'The download is being made. It shows under Downloads when it’s ready.') });
     } catch (failure) {
@@ -284,7 +287,7 @@ export function PersonDataTab(): ReactNode {
           className="flex flex-col gap-1.5"
           onSubmit={(event) => {
             event.preventDefault();
-            void find();
+            void find(typed.trim());
           }}
         >
           <label htmlFor="privacy-person-q" className="text-body-sm font-bold text-fg">
@@ -328,9 +331,9 @@ export function PersonDataTab(): ReactNode {
       )}
 
       {found === null || done !== null ? null : (found.sharing ?? []).length > 0 ? (
-        <SharingCard found={found} asking={asking} onDownload={(person) => void download(found.address, person)} onErase={(child) => setErasing({ kind: 'sharing', address: found.address, child })} onChildErase={(child) => setErasing({ kind: 'child', address: found.address, child })} />
+        <SharingCard found={found} busy={busy} onOpen={() => void find(found.address, true)} asking={asking} onDownload={(person) => void download(found.address, person)} onErase={(child) => setErasing({ kind: 'sharing', address: found.address, child })} onChildErase={(child) => setErasing({ kind: 'child', address: found.address, child })} />
       ) : found.found ? (
-        <ResultCard found={found} asking={asking} onDownload={() => void download(found.address)} onErase={() => setErasing({ kind: 'address', address: found.address })} onChildDownload={(child) => void download(found.address, child)} onChildErase={(child) => setErasing({ kind: 'child', address: found.address, child })} />
+        <ResultCard found={found} asking={asking} onDownload={() => void download(found.address)} onErase={() => setErasing({ kind: 'address', address: found.address, itself, others: found.others ?? [] })} onChildDownload={(child) => void download(found.address, child)} onChildErase={(child) => setErasing({ kind: 'child', address: found.address, child })} />
       ) : (
         <section role="status" className="flex flex-col items-center gap-2.5 rounded-lg border border-border bg-surface px-[var(--card-pad)] py-10 text-center shadow-card" data-testid="privacy-none">
           <div className="flex size-14 items-center justify-center rounded-lg bg-surface-3 text-fg-muted">
@@ -487,7 +490,7 @@ function PeopleRows<Person extends NamedPerson>({ people, sub, testId, asking, o
   return (
     <ul>
       {people.map((person) => {
-        const name = person.name ?? t('studio:privacy.children.noName', 'No name (record {key})', { key: person.key });
+        const name = nameOf(person);
         return (
           <li key={`${person.connectionId}-${person.table}-${person.key}`} className="flex min-h-[var(--hit,34px)] flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-[var(--card-pad)] py-[var(--row-py,13px)] text-[length:var(--cell-fs,13px)] last:border-b-0" data-testid={testId}>
             <Contact aria-hidden className="size-4 shrink-0 text-fg-muted" />
@@ -524,28 +527,44 @@ function Children({ found, asking, onDownload, onErase }: ChildrenProps): ReactN
         <h3 className="text-micro uppercase text-fg-subtle">{t('studio:privacy.children.heading', 'Children with no address of their own')}</h3>
         <p className="text-caption text-fg-subtle">{t('studio:privacy.children.sub', 'Each is downloaded and erased separately. Erasing this person leaves them.')}</p>
       </div>
-      <PeopleRows people={children} sub={(child) => linkWords(child.link)} testId="privacy-child" asking={asking} onDownload={onDownload} onErase={onErase} />
+      <PeopleRows people={children} sub={(child) => `${listOf(child)} · ${linkWords(child.link)}`} testId="privacy-child" asking={asking} onDownload={onDownload} onErase={onErase} />
     </div>
   );
 }
 
-/** An address several people have: whose data is asked for is chosen here, never guessed. */
-function SharingCard({ found, asking, onDownload, onErase, onChildErase }: Omit<ChildrenProps, 'onDownload' | 'onErase'> & { onDownload: (person: NamedPerson) => void; onErase: (person: NamedPerson) => void; onChildErase: (child: GuardedChild) => void }): ReactNode {
+/** An address that stands for several people: whose data is asked for is chosen here, never guessed. */
+function SharingCard({ found, busy, onOpen, asking, onDownload, onErase, onChildErase }: Omit<ChildrenProps, 'onDownload' | 'onErase'> & { busy: boolean; onOpen: () => void; onDownload: (person: NamedPerson) => void; onErase: (person: NamedPerson) => void; onChildErase: (child: GuardedChild) => void }): ReactNode {
+  const sharing = found.sharing ?? [];
+  const own = sharing.find((person) => person.itself === true);
+  const others = sharing.flatMap((person): NamedPerson[] => (person.itself === true || person.row === null ? [] : [{ ...person.row, app: person.app ?? '', label: person.label ?? person.row.table, name: person.name }]));
+  const lists = own === undefined ? [] : [...(own.app === null || own.label === null ? [] : [{ app: own.app, label: own.label }]), ...(own.also ?? [])].map(listOf);
   return (
     <Card padded={false} className="overflow-hidden" data-testid="privacy-sharing">
       <section aria-labelledby="privacy-sharing-h">
         <div className="border-b border-border p-[var(--card-pad)]">
           <h2 id="privacy-sharing-h" className="text-section text-fg">
-            {t('studio:privacy.sharing.heading', 'Several people have this address')}
+            {t('studio:privacy.sharing.heading', 'This address stands for several people')}
           </h2>
           <p className="mt-0.5">
             <span dir="ltr" className="font-mono text-[12px] text-fg-muted [overflow-wrap:anywhere]">
               {found.address}
             </span>
           </p>
-          <p className="mt-1.5 text-body-sm text-fg-muted">{t('studio:privacy.sharing.sub', 'Whose data do you need? Each person is downloaded and erased separately. What is kept under the address alone, such as consent, is in nobody’s download and stays until one person has the address.')}</p>
+          <p className="mt-1.5 text-body-sm text-fg-muted">{t('studio:privacy.sharing.sub', 'Whose data do you need? Each person is downloaded and erased separately, and the others stay as they are.')}</p>
         </div>
-        <PeopleRows people={found.sharing ?? []} testId="privacy-sharing-person" asking={asking} onDownload={onDownload} onErase={onErase} />
+        {own === undefined ? null : (
+          <div className="flex min-h-[var(--hit,34px)] flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-[var(--card-pad)] py-[var(--row-py,13px)] text-[length:var(--cell-fs,13px)]" data-testid="privacy-sharing-itself">
+            <Mail aria-hidden className="size-4 shrink-0 text-fg-muted" />
+            <span className="min-w-[140px] flex-1">
+              <span className="font-semibold [overflow-wrap:anywhere]">{own.name === null ? t('studio:privacy.sharing.itself', 'The address itself') : <bdi>{own.name}</bdi>}</span>
+              <span className="block text-caption text-fg-subtle">{[t('studio:privacy.sharing.itselfSub', 'Whose address it is, with what is kept under it'), ...lists].join(' · ')}</span>
+            </span>
+            <Button variant="secondary" size="sm" loading={busy} onClick={onOpen} className="font-bold max-sm:min-h-11" data-testid="privacy-sharing-itself-open">
+              {t('studio:privacy.sharing.show', 'Show')}
+            </Button>
+          </div>
+        )}
+        <PeopleRows people={others} sub={(person) => `${t('studio:privacy.sharing.letters', 'Gets letters at this address')} · ${listOf(person)}`} testId="privacy-sharing-person" asking={asking} onDownload={onDownload} onErase={onErase} />
         <Children found={found} asking={asking} onDownload={onDownload} onErase={onChildErase} />
       </section>
     </Card>
@@ -589,6 +608,16 @@ function ResultCard({ found, asking, onDownload, onErase, onChildDownload, onChi
             )}
           </div>
         </div>
+        {found.signsInAs === undefined ? null : (
+          <p className="border-b border-border px-[var(--card-pad)] py-2.5 text-body-sm text-fg-muted" data-testid="privacy-signs-in-as">
+            {t('studio:privacy.person.signsInAs', 'They sign in as {address}. What is kept under that address is included.', { address: `\u2068${found.signsInAs}\u2069` })}
+          </p>
+        )}
+        {(found.others ?? []).length === 0 ? null : (
+          <p className="border-b border-border px-[var(--card-pad)] py-2.5 text-body-sm text-fg-muted" data-testid="privacy-others">
+            {othersWords(found.others ?? [])}
+          </p>
+        )}
         {GROUPS.map((group) => {
           const items = found.sources.filter((one) => one.group === group);
           if (items.length === 0) return null;

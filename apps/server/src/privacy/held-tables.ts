@@ -226,7 +226,9 @@ export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionMan
 const sourceOf = (kind: 'copy' | 'outbox', id: string, connectionId: string, table: ResolvedTable, addOn: string, ref: string): FoundSource => ({
   id,
   kind,
-  group: kind === 'outbox' ? 'held' : 'gave',
+  group: 'held',
+  // A card or a pass is theirs, and no copy of their details.
+  ...(kind === 'copy' ? { held: true as const } : {}),
   connectionId,
   table: table.id,
   app: addOn,

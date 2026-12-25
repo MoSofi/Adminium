@@ -5911,7 +5911,9 @@ export default {
       "files": "{count, plural, other {# 个文件}}",
       "chats": "{count, plural, other {# 个对话}}",
       "chatMessages": "{count, plural, other {# 条消息}}",
-      "reviews": "{count, plural, other {# 条评价}}"
+      "reviews": "{count, plural, other {# 条评价}}",
+      "signsInAs": "此人使用 {address} 登录。保存在该地址下的内容也包括在内。",
+      "heldOf": "{label}（此人持有的）"
     },
     "erase": {
       "goes": {
@@ -5933,7 +5935,8 @@ export default {
         "shippingLabels": "{count, plural, other {# 个运单面单文件}}",
         "surfaceInvites": "{count, plural, other {# 个客户界面邀请}}",
         "special": "{count, plural, other {# 条单独保存的记录及其文件}}：健康回答、证明",
-        "statusLinks": "{count, plural, other {# 个状态页面的私密链接}}"
+        "statusLinks": "{count, plural, other {# 个状态页面的私密链接}}",
+        "held": "{label} 中的 {count, plural, other {# 项持有物}}"
       },
       "stays": {
         "forGood": "永久保留。",
@@ -5956,7 +5959,10 @@ export default {
         "heldValues": "{label} 中有 {count, plural, other {# 个套餐、礼品卡或储值}}仍有余额，持有人可继续使用。",
         "heldValuesKept": "用完或过期后，其姓名和地址将被删除。",
         "memberships": "{label} 中有 {count, plural, other {# 个进行中的会员资格}}，连同会员所在行一并保留，直到已付费周期结束。届时将取消，并通知会员。",
-        "membershipsKept": "会员资格结束后，其姓名和地址将被删除。"
+        "membershipsKept": "会员资格结束后，其姓名和地址将被删除。",
+        "heldIn": "{label} 中 {count} 项",
+        "heldMany": "仍有余额的套餐、卡或储值，以便持有人使用：{list}。",
+        "heldManyKept": "每一项用完或过期后，姓名和地址即被移除。"
       },
       "mismatch": "地址不一致。请重新输入。",
       "nameMismatch": "姓名不一致。请重新输入。",
@@ -5978,7 +5984,8 @@ export default {
       "confirmPhone": "输入号码以确认",
       "confirmName": "输入孩子的姓名以确认",
       "confirmPersonName": "输入姓名以确认",
-      "phoneMismatch": "号码不一致。请重新输入。"
+      "phoneMismatch": "号码不一致。请重新输入。",
+      "confirmRecord": "输入 {key} 以确认：此人记录的编号"
     },
     "title": "隐私与公开页面",
     "tab": {
@@ -6428,8 +6435,13 @@ export default {
       "eraseLabel": "清除……关于 {name} 的全部内容"
     },
     "sharing": {
-      "heading": "多人使用此地址",
-      "sub": "您需要谁的数据？每个人的数据单独下载、单独删除。仅按该地址保存的内容（例如同意记录）不会出现在任何人的下载中，并会保留到只有一个人使用该地址为止。"
+      "heading": "此地址对应多个人",
+      "sub": "您需要谁的数据？每个人单独下载和清除，其他人保持不变。",
+      "itself": "地址本身",
+      "itselfSub": "此地址的所有者，以及保存在此地址下的内容",
+      "show": "显示",
+      "letters": "在此地址接收信件",
+      "others": "同样在此地址接收信件，保持不变：{people}。"
     }
   },
   "marketingMail": {

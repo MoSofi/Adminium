@@ -5911,7 +5911,9 @@ export default {
       "files": "{count, plural, one {# Datei} other {# Dateien}}",
       "chats": "{count, plural, one {# Unterhaltung} other {# Unterhaltungen}}",
       "chatMessages": "{count, plural, one {# Nachricht} other {# Nachrichten}}",
-      "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}}"
+      "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
+      "signsInAs": "Meldet sich mit {address} an. Was unter dieser Adresse gespeichert ist, gehört dazu.",
+      "heldOf": "{label} (was die Person hat)"
     },
     "erase": {
       "goes": {
@@ -5933,7 +5935,8 @@ export default {
         "shippingLabels": "{count, plural, one {# Versandetikett-Datei} other {# Versandetikett-Dateien}}",
         "surfaceInvites": "{count, plural, one {# Einladung zu einer Kundenseite} other {# Einladungen zu Kundenseiten}}",
         "special": "{count, plural, one {# getrennt aufbewahrter Eintrag samt Datei} other {# getrennt aufbewahrte Einträge samt Dateien}}: Gesundheitsangaben, Nachweise",
-        "statusLinks": "{count, plural, one {# privater Link zu einer Statusseite} other {# private Links zu Statusseiten}}"
+        "statusLinks": "{count, plural, one {# privater Link zu einer Statusseite} other {# private Links zu Statusseiten}}",
+        "held": "{count, plural, one {# Sache, die die Person hat,} other {# Sachen, die die Person hat,}} in {label}"
       },
       "stays": {
         "forGood": "Dauerhaft aufbewahrt.",
@@ -5956,7 +5959,10 @@ export default {
         "heldValues": "{count, plural, one {# Paket, Geschenkkarte oder Guthaben} other {# Pakete, Geschenkkarten oder Guthaben}} in {label} mit Restguthaben, damit die Person es nutzen kann.",
         "heldValuesKept": "Name und Adresse werden entfernt, sobald es aufgebraucht oder abgelaufen ist.",
         "memberships": "{count, plural, one {# laufende Mitgliedschaft} other {# laufende Mitgliedschaften}} in {label}, samt der Zeile des Mitglieds, damit sie bis zum Ende des bezahlten Zeitraums läuft. Dort wird sie gekündigt, und das Mitglied wird informiert.",
-        "membershipsKept": "Name und Adresse werden entfernt, sobald die Mitgliedschaft beendet ist."
+        "membershipsKept": "Name und Adresse werden entfernt, sobald die Mitgliedschaft beendet ist.",
+        "heldIn": "{count} in {label}",
+        "heldMany": "Pakete, Karten oder Guthaben mit Restguthaben, damit die Person sie nutzen kann: {list}.",
+        "heldManyKept": "Name und Adresse werden entfernt, sobald alles jeweils aufgebraucht oder abgelaufen ist."
       },
       "mismatch": "Das ist nicht dieselbe Adresse. Geben Sie sie erneut ein.",
       "nameMismatch": "Das ist nicht derselbe Name. Geben Sie ihn noch einmal ein.",
@@ -5978,7 +5984,8 @@ export default {
       "confirmPhone": "Geben Sie zur Bestätigung die Nummer ein",
       "confirmName": "Zur Bestätigung den Namen des Kindes eingeben",
       "confirmPersonName": "Zur Bestätigung den Namen eingeben",
-      "phoneMismatch": "Das ist nicht dieselbe Nummer. Geben Sie sie erneut ein."
+      "phoneMismatch": "Das ist nicht dieselbe Nummer. Geben Sie sie erneut ein.",
+      "confirmRecord": "Zur Bestätigung {key} eingeben: die Nummer des Datensatzes"
     },
     "title": "Datenschutz & öffentliche Seiten",
     "tab": {
@@ -6428,8 +6435,13 @@ export default {
       "eraseLabel": "Löschen… alles über {name}"
     },
     "sharing": {
-      "heading": "Diese Adresse haben mehrere Personen",
-      "sub": "Um wessen Daten geht es? Jede Person wird einzeln heruntergeladen und gelöscht. Was nur unter der Adresse gespeichert ist, zum Beispiel Einwilligungen, steht in keinem Download und bleibt, bis nur noch eine Person die Adresse hat."
+      "heading": "Diese Adresse steht für mehrere Personen",
+      "sub": "Wessen Daten brauchen Sie? Jede Person wird einzeln heruntergeladen und gelöscht, die anderen bleiben, wie sie sind.",
+      "itself": "Die Adresse selbst",
+      "itselfSub": "Wem die Adresse gehört, mit allem, was darunter gespeichert ist",
+      "show": "Anzeigen",
+      "letters": "Bekommt Post an diese Adresse",
+      "others": "Bekommt ebenfalls Post an diese Adresse und bleibt unverändert: {people}."
     }
   },
   "marketingMail": {

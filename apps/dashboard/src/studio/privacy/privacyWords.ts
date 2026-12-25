@@ -4,7 +4,7 @@
  * notice's address, what an erasure's "What goes" and "What stays" say, and
  * the refusal when the server's address keys cannot be read.
  */
-import { t } from '../../i18n/t.js';
+import { getI18nInstance, t } from '../../i18n/t.js';
 import { isHttpsAddress, type GoesItem, type StaysItem } from './privacyApi.js';
 
 /** The https check the notice's address field shows as it is typed: blank is not refused here (Save stays off instead). */
@@ -48,6 +48,18 @@ export function phoneConfirmMatches(typed: string, phone: string): boolean {
   return /\d{3}/u.test(want) && digits(typed) === want;
 }
 
+/** What somebody is called in a list or a dialog: their name, else the record they are. */
+export const nameOf = (person: { name: string | null; key: string }): string => person.name ?? t('studio:privacy.children.noName', 'No name (record {key})', { key: person.key });
+
+/** The list somebody is on, and its app: two people of one name are told apart by it. */
+export const listOf = (person: { label: string; app: string }): string => t('studio:privacy.person.inApp', '{label} — {app}', { label: person.label, app: person.app });
+
+/** Who else the address stands for, and that nothing of theirs is touched. */
+export const othersWords = (others: readonly { name: string | null; key: string; label: string; app: string }[]): string =>
+  t('studio:privacy.sharing.others', 'Also gets letters at this address, and stays as it is: {people}.', {
+    people: new Intl.ListFormat(getI18nInstance()?.language ?? 'en-US', { style: 'long', type: 'unit' }).format(others.map((one) => `${nameOf(one)} (${listOf(one)})`)),
+  });
+
 /** One "What goes" item, its count first so the number can be set in mono. */
 export function goesWords(item: GoesItem): string {
   const label = item.label ?? item.table ?? '';
@@ -56,6 +68,7 @@ export function goesWords(item: GoesItem): string {
     case 'people':
       return t('studio:privacy.erase.goes.people', '{count, plural, one {# row} other {# rows}} in {label}', { count, label });
     case 'copy':
+      if (item.held === true) return t('studio:privacy.erase.goes.held', '{count, plural, one {# thing they hold} other {# things they hold}} in {label}', { count, label });
       return t('studio:privacy.erase.goes.copy', '{count, plural, one {# copy} other {# copies}} in {label}', { count, label });
     case 'outbox':
       return t('studio:privacy.erase.goes.outbox', '{count, plural, one {# e-mail} other {# e-mails}} in {label}', { count, label });
@@ -94,6 +107,17 @@ export function goesWords(item: GoesItem): string {
     case 'found-people':
       return t('studio:privacy.erase.goes.foundPeople', '{count, plural, one {# record} other {# records}} of where they were found in {label}, with the mails that told them', { count, label });
   }
+}
+
+/** Several lists with a balance left are one sentence, not one each (null: at most one of them, worded as itself). */
+export function heldStayWords(stays: readonly StaysItem[]): { line: string; kept: string } | null {
+  const held = stays.filter((item) => item.kind === 'held-values');
+  if (held.length < 2) return null;
+  const list = new Intl.ListFormat(getI18nInstance()?.language ?? 'en-US', { style: 'long', type: 'unit' }).format(held.map((item) => t('studio:privacy.erase.stays.heldIn', '{count} in {label}', { count: item.count ?? 0, label: item.label ?? item.table ?? '' })));
+  return {
+    line: t('studio:privacy.erase.stays.heldMany', 'Packs, cards or credits still with a balance, so the holder can use them: {list}.', { list }),
+    kept: t('studio:privacy.erase.stays.heldManyKept', 'Their name and address go once each is used up or expires.'),
+  };
 }
 
 /** One "What stays" item, and how long it stays (null: as long as its app keeps it). */

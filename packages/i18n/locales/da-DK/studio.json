@@ -5901,7 +5901,9 @@
       "files": "{count, plural, one {# fil} other {# filer}}",
       "chats": "{count, plural, one {# samtale} other {# samtaler}}",
       "chatMessages": "{count, plural, one {# besked} other {# beskeder}}",
-      "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}}"
+      "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}}",
+      "signsInAs": "Personen logger ind med {address}. Det, der er gemt under den adresse, er med.",
+      "heldOf": "{label} (det, personen har)"
     },
     "erase": {
       "goes": {
@@ -5923,7 +5925,8 @@
         "shippingLabels": "{count, plural, one {# fil med forsendelseslabel} other {# filer med forsendelseslabels}}",
         "surfaceInvites": "{count, plural, one {# invitation til en kundeflade} other {# invitationer til kundeflader}}",
         "special": "{count, plural, one {# post opbevaret for sig, med sin fil} other {# poster opbevaret for sig, med deres filer}}: helbredssvar, dokumentation",
-        "statusLinks": "{count, plural, one {# privat link til en statusside} other {# private links til statussider}}"
+        "statusLinks": "{count, plural, one {# privat link til en statusside} other {# private links til statussider}}",
+        "held": "{count, plural, one {# ting, personen har,} other {# ting, personen har,}} i {label}"
       },
       "stays": {
         "forGood": "Gemmes for altid.",
@@ -5946,7 +5949,10 @@
         "heldValues": "{count, plural, one {# pakke, gavekort eller tilgodehavende} other {# pakker, gavekort eller tilgodehavender}} i {label} med en saldo, så indehaveren kan bruge det.",
         "heldValuesKept": "Navn og adresse fjernes, når det er brugt op eller udløbet.",
         "memberships": "{count, plural, one {# aktivt medlemskab} other {# aktive medlemskaber}} i {label} med medlemmets række, så det løber til slutningen af den betalte periode. Det opsiges dér, og medlemmet får besked.",
-        "membershipsKept": "Navn og adresse fjernes, når medlemskabet er slut."
+        "membershipsKept": "Navn og adresse fjernes, når medlemskabet er slut.",
+        "heldIn": "{count} i {label}",
+        "heldMany": "Pakker, kort eller tilgodehavender med en saldo, så indehaveren kan bruge dem: {list}.",
+        "heldManyKept": "Navn og adresse fjernes, når hver enkelt er brugt op eller udløbet."
       },
       "mismatch": "Det er ikke den samme adresse. Skriv den igen.",
       "nameMismatch": "Det er ikke det samme navn. Skriv det igen.",
@@ -5968,7 +5974,8 @@
       "confirmPhone": "Skriv nummeret for at bekræfte",
       "confirmName": "Skriv barnets navn for at bekræfte",
       "confirmPersonName": "Skriv navnet for at bekræfte",
-      "phoneMismatch": "Det er ikke det samme nummer. Skriv det igen."
+      "phoneMismatch": "Det er ikke det samme nummer. Skriv det igen.",
+      "confirmRecord": "Skriv {key} for at bekræfte: nummeret på posten"
     },
     "title": "Privatliv & offentlige sider",
     "tab": {
@@ -6418,8 +6425,13 @@
       "eraseLabel": "Slet… alt om {name}"
     },
     "sharing": {
-      "heading": "Flere personer har denne adresse",
-      "sub": "Hvis data har du brug for? Hver person hentes og slettes for sig. Det, der kun er gemt under adressen, for eksempel samtykke, er ikke med i nogens download og bliver, indtil kun én person har adressen."
+      "heading": "Denne adresse står for flere personer",
+      "sub": "Hvis data skal du bruge? Hver person hentes og slettes for sig, og de andre bliver, som de er.",
+      "itself": "Selve adressen",
+      "itselfSub": "Den, adressen tilhører, med det, der er gemt under den",
+      "show": "Vis",
+      "letters": "Får post på denne adresse",
+      "others": "Får også post på denne adresse og bliver, som de er: {people}."
     }
   },
   "marketingMail": {

@@ -110,7 +110,7 @@ import { privacyScopeOf, refuseStaffAddress, STAFF_ADDRESS_REFUSAL, type Privacy
 import { eraseStaffPerson, isErasedAccount, previewStaffErasure, STAFF_SUBJECT, staffAccountOf } from '../../privacy/staff-person.js';
 import { findPersonRows } from '../../privacy/erase-rows.js';
 import { erasedNameOf, findPerson, rowSubject, searchAddress } from '../../privacy/sources.js';
-import { normaliseAddress } from '../../public-api/claim-code.js';
+import { maskAddress, normaliseAddress } from '../../public-api/claim-code.js';
 import { whatStays } from '../../privacy/what-stays.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { maskPhone } from '../../sms/consent/redact.js';
@@ -242,6 +242,9 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     await refuseStaffAddress(meta, scope, address);
     return scope;
   }
+
+  /** The address somebody signs in with, masked, where it is not the one they were asked for by: the page says that what is kept under it is part of this too. */
+  const signsInAs = (asked: string, person: { address: string } | null): { signsInAs?: string } => (person === null || person.address === '' || person.address === asked ? {} : { signsInAs: maskAddress(person.address) });
 
   /** Whom the address means, as far as the asker reaches (`privacy/whom.ts`); a staff account behind it is refused as the address itself is. */
   async function whomFor(request: FastifyRequest, address: string, itself?: boolean): Promise<{ scope: PrivacyScope; whom: Whom }> {
@@ -465,6 +468,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
             address,
             found: (found?.sources.length ?? 0) > 0,
             person: found?.person ?? null,
+            ...signsInAs(address, person),
             sources: (found?.sources ?? []).map(({ rows: _rows, csvRows: _csv, ...view }) => view),
             children,
             sharing: whom.sharing,
@@ -481,7 +485,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const address = searchAddress(request.body.address);
         const { scope, whom } = await whomFor(request, address, request.body.itself);
         const person = meant(whom);
-        const items = await whatStays(meta, await unlocked(() => findPerson(deps, person, scope.apps)));
+        const items = await whatStays(meta, await unlocked(() => findPerson(deps, person, scope.apps)), scope.apps === null && person.address !== '');
         await app.rbac.audit(request, { category: 'data', action: 'privacy.what-stays', changes: { after: { address: await hashOf(address), items: items.length } } });
         return { data: { items } };
       },
@@ -622,7 +626,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const address = searchAddress(request.body.address);
         const { scope, whom } = await whomFor(request, address, request.body.itself);
         const person = meant(whom);
-        const preview = { ...(await unlocked(() => previewPersonErasure(eraseDeps, person, { apps: scope.apps, by: userId }))), address };
+        const preview = { ...(await unlocked(() => previewPersonErasure(eraseDeps, person, { apps: scope.apps, by: userId }))), address, ...signsInAs(address, person) };
         await app.rbac.audit(request, {
           category: 'data',
           action: 'privacy.erase.preview',
@@ -670,10 +674,11 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
       '/privacy/child/erase/preview',
       { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { body: childBody, response: { 200: erasePreviewReply } } },
       async (request) => {
-        const { child, scope } = await childOf(request, request.body);
+        const { child, own, scope } = await childOf(request, request.body);
         const preview = await unlocked(() => previewChildErasure(eraseDeps, child, scope));
         await app.rbac.audit(request, { category: 'data', action: 'privacy.erase.preview', changes: { after: { address: await hashOf(rowSubject(child)), goes: Object.fromEntries(preview.goes.map((item) => [item.table ?? item.kind, item.count])) } } });
-        return { data: preview };
+        // Their own address is shown masked, and nowhere in full: they were asked for by another.
+        return { data: { ...preview, address: '', ...signsInAs('', { address: own }) } };
       },
     );
 

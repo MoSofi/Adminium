@@ -70,8 +70,8 @@ export interface StaysItem {
   label?: string;
 }
 
-/** What stays of a person once erased (see the header). */
-export async function whatStays(meta: MetaDb, found: PersonFound): Promise<StaysItem[]> {
+/** What stays of a person once erased (see the header). `listed`: whether an erasure puts their address on the do-not-email list. */
+export async function whatStays(meta: MetaDb, found: PersonFound, listed: boolean): Promise<StaysItem[]> {
   const settings = settingsRepo(meta);
   const [documentsDays, paymentEventsDays, automationRunsDays, notificationsDays, exportsDays] = await Promise.all([
     settings.get('retention.documentsDays'),
@@ -115,7 +115,7 @@ export async function whatStays(meta: MetaDb, found: PersonFound): Promise<Stays
   if (notifications > 0) items.push({ kind: 'notifications', reason: 'kept-a-while', count: notifications, keptDays: notificationsDays, forever: false });
   // Exports staff made of a table are files: not searched, so said of everyone, with no count.
   items.push({ kind: 'exports', reason: 'kept-a-while', count: null, keptDays: exportsDays, forever: false });
-  // Their objection outlives them: the address stays on the list as a code (never the address).
-  items.push({ kind: 'do-not-email', reason: 'objection', count: null, keptDays: null, forever: true });
+  // Their objection outlives them: the address stays on the list as a code (never the address). Nothing is said of it where no address of theirs goes on it: a child, or somebody who only gets letters at a family's.
+  if (listed) items.push({ kind: 'do-not-email', reason: 'objection', count: null, keptDays: null, forever: true });
   return items;
 }

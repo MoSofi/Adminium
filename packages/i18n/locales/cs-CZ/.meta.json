@@ -50871,6 +50871,10 @@
     "status": "mt",
     "srcHash": "8531085713a2"
   },
+  "studio.privacy.erase.confirmRecord": {
+    "status": "mt",
+    "srcHash": "3b16021eb6af"
+  },
   "studio.privacy.erase.eraseForGood": {
     "status": "mt",
     "srcHash": "78a21a4e7930"
@@ -50914,6 +50918,10 @@
   "studio.privacy.erase.goes.foundPeople": {
     "status": "mt",
     "srcHash": "685f413356d1"
+  },
+  "studio.privacy.erase.goes.held": {
+    "status": "mt",
+    "srcHash": "7563b6a646a5"
   },
   "studio.privacy.erase.goes.invitations": {
     "status": "mt",
@@ -51034,6 +51042,18 @@
   "studio.privacy.erase.stays.forGood": {
     "status": "mt",
     "srcHash": "c3c1736d44e8"
+  },
+  "studio.privacy.erase.stays.heldIn": {
+    "status": "mt",
+    "srcHash": "6fe374faf61e"
+  },
+  "studio.privacy.erase.stays.heldMany": {
+    "status": "mt",
+    "srcHash": "0392467dee47"
+  },
+  "studio.privacy.erase.stays.heldManyKept": {
+    "status": "mt",
+    "srcHash": "cbaf8f461a8d"
   },
   "studio.privacy.erase.stays.heldValues": {
     "status": "mt",
@@ -51395,6 +51415,10 @@
     "status": "mt",
     "srcHash": "b2eb14d67812"
   },
+  "studio.privacy.person.heldOf": {
+    "status": "mt",
+    "srcHash": "e9844879e0de"
+  },
   "studio.privacy.person.inApp": {
     "status": "src",
     "srcHash": "d742aed12715"
@@ -51522,6 +51546,10 @@
   "studio.privacy.person.rows": {
     "status": "mt",
     "srcHash": "c1d7737f9e08"
+  },
+  "studio.privacy.person.signsInAs": {
+    "status": "mt",
+    "srcHash": "b44dea901263"
   },
   "studio.privacy.person.staffAddress": {
     "status": "mt",
@@ -52410,6 +52438,26 @@
   "studio.privacy.sharing.heading": {
     "status": "mt",
     "srcHash": "a9e4a930cd1b"
+  },
+  "studio.privacy.sharing.itself": {
+    "status": "mt",
+    "srcHash": "03d713637ab0"
+  },
+  "studio.privacy.sharing.itselfSub": {
+    "status": "mt",
+    "srcHash": "7206eca19875"
+  },
+  "studio.privacy.sharing.letters": {
+    "status": "mt",
+    "srcHash": "0d70674f99d1"
+  },
+  "studio.privacy.sharing.others": {
+    "status": "mt",
+    "srcHash": "de5c4e4e6d35"
+  },
+  "studio.privacy.sharing.show": {
+    "status": "mt",
+    "srcHash": "d97d1ee339e4"
   },
   "studio.privacy.sharing.sub": {
     "status": "mt",

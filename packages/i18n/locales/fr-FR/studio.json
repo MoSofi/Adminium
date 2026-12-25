@@ -5901,7 +5901,9 @@
       "files": "{count, plural, one {# fichier} other {# fichiers}}",
       "chats": "{count, plural, one {# conversation} other {# conversations}}",
       "chatMessages": "{count, plural, one {# message} other {# messages}}",
-      "reviews": "{count, plural, one {# avis} other {# avis}}"
+      "reviews": "{count, plural, one {# avis} other {# avis}}",
+      "signsInAs": "Cette personne se connecte avec {address}. Ce qui est conservé sous cette adresse est compris.",
+      "heldOf": "{label} (ce que la personne détient)"
     },
     "erase": {
       "goes": {
@@ -5923,7 +5925,8 @@
         "shippingLabels": "{count, plural, one {# fichier d’étiquette d’expédition} other {# fichiers d’étiquette d’expédition}}",
         "surfaceInvites": "{count, plural, one {# invitation à un espace client} other {# invitations à des espaces clients}}",
         "special": "{count, plural, one {# enregistrement conservé à part, avec son fichier} other {# enregistrements conservés à part, avec leurs fichiers}} : réponses de santé, justificatifs",
-        "statusLinks": "{count, plural, one {# lien privé vers une page de suivi} other {# liens privés vers des pages de suivi}}"
+        "statusLinks": "{count, plural, one {# lien privé vers une page de suivi} other {# liens privés vers des pages de suivi}}",
+        "held": "{count, plural, one {# élément détenu} other {# éléments détenus}} dans {label}"
       },
       "stays": {
         "forGood": "Conservé pour toujours.",
@@ -5946,7 +5949,10 @@
         "heldValues": "{count, plural, one {# forfait, carte cadeau ou avoir} other {# forfaits, cartes cadeaux ou avoirs}} dans {label} avec un solde restant, pour que son titulaire puisse l’utiliser.",
         "heldValuesKept": "Son nom et son adresse sont retirés une fois le solde épuisé ou expiré.",
         "memberships": "{count, plural, one {# adhésion en cours} other {# adhésions en cours}} dans {label}, avec la ligne du membre, pour qu’elle aille jusqu’à la fin de la période payée. Elle est résiliée à ce moment-là, et le membre en est informé.",
-        "membershipsKept": "Son nom et son adresse sont retirés une fois l’adhésion terminée."
+        "membershipsKept": "Son nom et son adresse sont retirés une fois l’adhésion terminée.",
+        "heldIn": "{count} dans {label}",
+        "heldMany": "Forfaits, cartes ou avoirs avec un solde restant, pour que leur titulaire puisse les utiliser : {list}.",
+        "heldManyKept": "Le nom et l’adresse sont retirés une fois chacun épuisé ou expiré."
       },
       "mismatch": "Ce n’est pas la même adresse. Saisissez-la à nouveau.",
       "nameMismatch": "Ce n’est pas le même nom. Saisissez-le à nouveau.",
@@ -5968,7 +5974,8 @@
       "confirmPhone": "Saisissez le numéro pour confirmer",
       "confirmName": "Saisissez le nom de l’enfant pour confirmer",
       "confirmPersonName": "Saisissez le nom pour confirmer",
-      "phoneMismatch": "Ce n’est pas le même numéro. Saisissez-le à nouveau."
+      "phoneMismatch": "Ce n’est pas le même numéro. Saisissez-le à nouveau.",
+      "confirmRecord": "Saisissez {key} pour confirmer : le numéro de sa fiche"
     },
     "title": "Confidentialité et pages publiques",
     "tab": {
@@ -6418,8 +6425,13 @@
       "eraseLabel": "Effacer… tout sur {name}"
     },
     "sharing": {
-      "heading": "Plusieurs personnes ont cette adresse",
-      "sub": "De qui avez-vous besoin des données ? Chaque personne est téléchargée et effacée séparément. Ce qui est conservé sous l’adresse seule, comme les consentements, ne figure dans aucun téléchargement et reste jusqu’à ce qu’une seule personne ait l’adresse."
+      "heading": "Cette adresse désigne plusieurs personnes",
+      "sub": "De qui voulez-vous les données ? Chaque personne est téléchargée et effacée séparément, et les autres restent telles quelles.",
+      "itself": "L’adresse elle-même",
+      "itselfSub": "La personne à qui est l’adresse, avec ce qui est conservé sous celle-ci",
+      "show": "Afficher",
+      "letters": "Reçoit du courrier à cette adresse",
+      "others": "Reçoit aussi du courrier à cette adresse et reste inchangé : {people}."
     }
   },
   "marketingMail": {

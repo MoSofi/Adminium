@@ -5901,7 +5901,9 @@
       "files": "{count, plural, one {# soubor} few {# soubory} many {# souboru} other {# souborů}}",
       "chats": "{count, plural, one {# konverzace} few {# konverzace} many {# konverzace} other {# konverzací}}",
       "chatMessages": "{count, plural, one {# zpráva} few {# zprávy} many {# zprávy} other {# zpráv}}",
-      "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}}"
+      "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}}",
+      "signsInAs": "Přihlašuje se jako {address}. Co je uloženo pod touto adresou, je zahrnuto.",
+      "heldOf": "{label} (co osoba má)"
     },
     "erase": {
       "goes": {
@@ -5923,7 +5925,8 @@
         "shippingLabels": "{count, plural, one {# soubor přepravního štítku} few {# soubory přepravních štítků} many {# souboru přepravních štítků} other {# souborů přepravních štítků}}",
         "surfaceInvites": "{count, plural, one {# pozvánka do zákaznického prostoru} few {# pozvánky do zákaznických prostorů} many {# pozvánky do zákaznických prostorů} other {# pozvánek do zákaznických prostorů}}",
         "special": "{count, plural, one {# odděleně uložený záznam i se souborem} few {# odděleně uložené záznamy i se soubory} many {# odděleně uloženého záznamu i se soubory} other {# odděleně uložených záznamů i se soubory}}: údaje o zdraví, doklady",
-        "statusLinks": "{count, plural, one {# soukromý odkaz na stránku stavu} few {# soukromé odkazy na stránky stavu} many {# soukromého odkazu na stránky stavu} other {# soukromých odkazů na stránky stavu}}"
+        "statusLinks": "{count, plural, one {# soukromý odkaz na stránku stavu} few {# soukromé odkazy na stránky stavu} many {# soukromého odkazu na stránky stavu} other {# soukromých odkazů na stránky stavu}}",
+        "held": "{count, plural, one {# věc, kterou osoba má,} few {# věci, které osoba má,} many {# věci, kterou osoba má,} other {# věcí, které osoba má,}} v {label}"
       },
       "stays": {
         "forGood": "Uchováno natrvalo.",
@@ -5946,7 +5949,10 @@
         "heldValues": "{count, plural, one {# balíček, dárková karta nebo kredit} few {# balíčky, dárkové karty nebo kredity} many {# balíčku, dárkové karty nebo kreditu} other {# balíčků, dárkových karet nebo kreditů}} v {label} se zůstatkem, aby je držitel mohl použít.",
         "heldValuesKept": "Jméno a adresa zmizí, jakmile bude vyčerpán nebo mu skončí platnost.",
         "memberships": "{count, plural, one {# běžící členství} few {# běžící členství} many {# běžícího členství} other {# běžících členství}} v {label} i s řádkem člena, aby trvalo do konce zaplaceného období. Tam se zruší a člen dostane zprávu.",
-        "membershipsKept": "Jméno a adresa zmizí, jakmile členství skončí."
+        "membershipsKept": "Jméno a adresa zmizí, jakmile členství skončí.",
+        "heldIn": "{count} v {label}",
+        "heldMany": "Balíčky, karty nebo kredity se zůstatkem, aby je držitel mohl použít: {list}.",
+        "heldManyKept": "Jméno a adresa zmizí, jakmile bude každý vyčerpán nebo mu skončí platnost."
       },
       "mismatch": "To není stejná adresa. Zadejte ji znovu.",
       "nameMismatch": "To není stejné jméno. Napište ho znovu.",
@@ -5968,7 +5974,8 @@
       "confirmPhone": "Pro potvrzení zadejte číslo",
       "confirmName": "Pro potvrzení napište jméno dítěte",
       "confirmPersonName": "Pro potvrzení napište jméno",
-      "phoneMismatch": "To není stejné číslo. Zadejte ho znovu."
+      "phoneMismatch": "To není stejné číslo. Zadejte ho znovu.",
+      "confirmRecord": "Pro potvrzení napište {key}: číslo záznamu"
     },
     "title": "Soukromí a veřejné stránky",
     "tab": {
@@ -6418,8 +6425,13 @@
       "eraseLabel": "Smazat… vše o osobě {name}"
     },
     "sharing": {
-      "heading": "Tuto adresu má více lidí",
-      "sub": "Čí údaje potřebujete? Každý člověk se stahuje a maže zvlášť. Co je uloženo jen pod adresou, například souhlasy, není v žádném stažení a zůstane, dokud adresu nebude mít jediný člověk."
+      "heading": "Tato adresa patří k více lidem",
+      "sub": "Čí údaje potřebujete? Každý člověk se stahuje a maže zvlášť a ostatní zůstanou, jak jsou.",
+      "itself": "Samotná adresa",
+      "itselfSub": "Komu adresa patří, s tím, co je pod ní uloženo",
+      "show": "Zobrazit",
+      "letters": "Na tuto adresu dostává poštu",
+      "others": "Na tuto adresu dostávají poštu i další a zůstanou beze změny: {people}."
     }
   },
   "marketingMail": {

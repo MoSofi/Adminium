@@ -5911,7 +5911,9 @@ export default {
       "files": "{count, plural, one {# file} other {# files}}",
       "chats": "{count, plural, one {# conversation} other {# conversations}}",
       "chatMessages": "{count, plural, one {# message} other {# messages}}",
-      "reviews": "{count, plural, one {# review} other {# reviews}}"
+      "reviews": "{count, plural, one {# review} other {# reviews}}",
+      "signsInAs": "They sign in as {address}. What is kept under that address is included.",
+      "heldOf": "{label} (what they hold)"
     },
     "erase": {
       "goes": {
@@ -5933,7 +5935,8 @@ export default {
         "shippingLabels": "{count, plural, one {# shipping label file} other {# shipping label files}}",
         "surfaceInvites": "{count, plural, one {# invitation to a customer surface} other {# invitations to customer surfaces}}",
         "special": "{count, plural, one {# record kept apart, with its file} other {# records kept apart, with their files}}: health answers, proofs",
-        "statusLinks": "{count, plural, one {# private link to a status page} other {# private links to status pages}}"
+        "statusLinks": "{count, plural, one {# private link to a status page} other {# private links to status pages}}",
+        "held": "{count, plural, one {# thing they hold} other {# things they hold}} in {label}"
       },
       "stays": {
         "forGood": "Kept for good.",
@@ -5956,7 +5959,10 @@ export default {
         "heldValues": "{count, plural, one {# pack, gift card or credit} other {# packs, gift cards or credits}} in {label} still with a balance, so the holder can use it.",
         "heldValuesKept": "Their name and address go once it is used up or expires.",
         "memberships": "{count, plural, one {# live membership} other {# live memberships}} in {label}, with the member’s row, so it runs to the end of the period paid for. It is cancelled there, and the member is told.",
-        "membershipsKept": "Their name and address go once the membership has ended."
+        "membershipsKept": "Their name and address go once the membership has ended.",
+        "heldIn": "{count} in {label}",
+        "heldMany": "Packs, cards or credits still with a balance, so the holder can use them: {list}.",
+        "heldManyKept": "Their name and address go once each is used up or expires."
       },
       "mismatch": "That isn’t the same address. Type it again.",
       "nameMismatch": "That isn’t the same name. Type it again.",
@@ -5978,7 +5984,8 @@ export default {
       "confirmPhone": "Type the number to confirm",
       "confirmName": "Type the child’s name to confirm",
       "confirmPersonName": "Type the name to confirm",
-      "phoneMismatch": "That isn’t the same number. Type it again."
+      "phoneMismatch": "That isn’t the same number. Type it again.",
+      "confirmRecord": "Type {key} to confirm: the number of their record"
     },
     "title": "Privacy & public pages",
     "tab": {
@@ -6428,8 +6435,13 @@ export default {
       "eraseLabel": "Erase… everything about {name}"
     },
     "sharing": {
-      "heading": "Several people have this address",
-      "sub": "Whose data do you need? Each person is downloaded and erased separately. What is kept under the address alone, such as consent, is in nobody’s download and stays until one person has the address."
+      "heading": "This address stands for several people",
+      "sub": "Whose data do you need? Each person is downloaded and erased separately, and the others stay as they are.",
+      "itself": "The address itself",
+      "itselfSub": "Whose address it is, with what is kept under it",
+      "show": "Show",
+      "letters": "Gets letters at this address",
+      "others": "Also gets letters at this address, and stays as it is: {people}."
     }
   },
   "marketingMail": {

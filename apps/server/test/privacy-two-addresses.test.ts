@@ -85,7 +85,7 @@ const shop = (): Doc => app('shop', 'customers', { requiredSchema: { prefixed: t
 type Ref = { connectionId: string; table: string; key: string };
 type Person = Ref & { app: string; name: string | null };
 type Picked = { itself?: true; row: Ref | null; app: string | null; name: string | null };
-type Found = { address: string; found: boolean; person: { name: string | null } | null; sources: { id: string; kind: string; app: string | null; count: number; keys: string[] }[]; sharing: Picked[]; others: Person[]; children: Person[] };
+type Found = { address: string; found: boolean; person: { name: string | null } | null; sources: { id: string; kind: string; app: string | null; count: number; keys: string[] }[]; sharing: Picked[]; others: Person[]; children: Person[]; signsInAs?: string };
 
 describe.each(LEGS)('two addresses for a person — %s', (dialect, available) => {
   let h: Harness;
@@ -168,7 +168,8 @@ describe.each(LEGS)('two addresses for a person — %s', (dialect, available) =>
     // Nothing else is kept under this one: it can only mean the person on the row.
     const letters = await find(UTE);
     expect(keysOf(letters)).toEqual({ 'club-people': [6], 'club-copy': [6] });
-    expect(letters.person?.name).toBe('Ute Falk');
+    // That more goes with it is said, with the address they sign in with masked.
+    expect([letters.person?.name, letters.signsInAs, signIn.signsInAs]).toEqual(['Ute Falk', 'u•••@w•••.example', undefined]);
     expect(await download('exports', { address: UTE })).toContain('Fee for fencing');
     // Something is, by somebody: one of the two is picked.
     const either = await find(SAM);
@@ -259,6 +260,11 @@ describe.each(LEGS)('two addresses for a person — %s', (dialect, available) =>
     const preview = await post('child/erase/preview', body);
     expect(preview.status, preview.raw).toBe(200);
     expect((preview.data['goes'] as Doc[]).map((one) => [one['kind'], one['count']])).toEqual([['people', 1]]);
+    // She has no address of her own: nothing is promised about the do-not-email list, on which nothing goes.
+    const listed = (one: Doc) => (one['stays'] as Doc[]).some((item) => item['kind'] === 'do-not-email');
+    expect([listed(preview.data), preview.data['signsInAs']]).toEqual([false, undefined]);
+    const gusPreview = await post('child/erase/preview', { address: FAMILY, child: rowNamed(asked, 'Gus Berg') });
+    expect([listed(gusPreview.data), gusPreview.data['signsInAs'], gusPreview.raw.includes(GUS)]).toEqual([true, 'g•••@w•••.example', false]);
     expect(await post('child/erase', { ...body, confirm: FAMILY })).toMatchObject({ status: 409, why: 'confirm-mismatch' });
     expect((await post('child/erase', { ...body, confirm: 'lea berg' })).status).toBe(200);
     const after = await people();

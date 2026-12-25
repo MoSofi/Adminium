@@ -26,7 +26,7 @@ import { Alert, Button, Input, Modal, ModalBody, ModalFooter, ModalHeader, Skele
 import { ApiError } from '../../app/api.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
 import { eraseChild, erasePerson, erasePhonePerson, previewChildErasure, previewErasure, previewPhoneErasure, type EraseResult, type GuardedChild, type NamedPerson } from './privacyApi.js';
-import { confirmMatches, goesWords, isStaffAddress, lockedWords, phoneConfirmMatches, staffAddressWords, staysWords } from './privacyWords.js';
+import { confirmMatches, goesWords, heldStayWords, isStaffAddress, lockedWords, nameOf, othersWords, phoneConfirmMatches, staffAddressWords, staysWords } from './privacyWords.js';
 
 /** Digits in mono, the words around them as they are (the comp's counts). */
 function Numbered({ text }: { text: string }): ReactNode {
@@ -63,7 +63,7 @@ function JoinedList({ items }: { items: string[] }): ReactNode {
 const MICRO = 'text-micro uppercase';
 
 /** Who is erased: the person found by their address, someone known only by a phone number, a child found under their guardian's address, or one of several who share an address. */
-export type EraseSubject = { kind: 'address'; address: string } | { kind: 'phone'; phone: string } | { kind: 'child'; address: string; child: GuardedChild } | { kind: 'sharing'; address: string; child: NamedPerson };
+export type EraseSubject = { kind: 'address'; address: string; itself?: boolean; others?: NamedPerson[] } | { kind: 'phone'; phone: string } | { kind: 'child'; address: string; child: GuardedChild } | { kind: 'sharing'; address: string; child: NamedPerson };
 
 /** Why the preview could not be had, in words of its own. */
 function previewFailureWords(failure: unknown, byPhone: boolean): string {
@@ -87,7 +87,7 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
   // Not cached: each opening asks again (an erasure in another tab changes the answer).
   const preview = useQuery({
     queryKey: ['privacy', 'erase-preview', previewKey],
-    queryFn: () => (subject.kind === 'phone' ? previewPhoneErasure(subject.phone) : subject.kind === 'address' ? previewErasure(subject.address) : previewChildErasure(subject.address, subject.child)),
+    queryFn: () => (subject.kind === 'phone' ? previewPhoneErasure(subject.phone) : subject.kind === 'address' ? previewErasure(subject.address, subject.itself) : previewChildErasure(subject.address, subject.child)),
     gcTime: 0,
     retry: false,
   });
@@ -99,7 +99,7 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
     setBusy(true);
     setError(null);
     try {
-      await onErased(subject.kind === 'phone' ? await erasePhonePerson(subject.phone, typed) : subject.kind === 'address' ? await erasePerson(subject.address, typed) : await eraseChild(subject.address, subject.child, typed));
+      await onErased(subject.kind === 'phone' ? await erasePhonePerson(subject.phone, typed) : subject.kind === 'address' ? await erasePerson(subject.address, typed, subject.itself) : await eraseChild(subject.address, subject.child, typed));
     } catch (failure) {
       setBusy(false);
       setError(
@@ -117,7 +117,11 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
   }
 
   const goes = preview.data?.goes ?? [];
-  const stays = preview.data?.stays ?? [];
+  const held = heldStayWords(preview.data?.stays ?? []);
+  const stays = (preview.data?.stays ?? []).filter((item) => held === null || item.kind !== 'held-values');
+  const others = subject.kind === 'address' ? (subject.others ?? []) : [];
+  // Nobody can type a name that isn’t there: the record's number, and the label says so.
+  const unnamed = (subject.kind === 'child' || subject.kind === 'sharing') && subject.child.name === null;
   const left = preview.data?.left ?? [];
 
   return (
@@ -135,7 +139,7 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
         title={t('studio:privacy.erase.title', 'Erase everything about this person?')}
         subtitle={
           byName ? (
-            <bdi className="text-body-sm font-semibold text-fg [overflow-wrap:anywhere]">{shown}</bdi>
+            <bdi className="text-body-sm font-semibold text-fg [overflow-wrap:anywhere]">{subject.kind === 'child' || subject.kind === 'sharing' ? nameOf(subject.child) : shown}</bdi>
           ) : (
             <span dir="ltr" className="font-mono text-[12px] text-fg-muted [overflow-wrap:anywhere]">
               {shown}
@@ -163,10 +167,22 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
               <p className="text-body">
                 {goes.length === 0 ? t('studio:privacy.erase.nothingGoes', 'Nothing in the apps’ tables or the mail: only what is listed under What stays.') : <JoinedList items={goes.map(goesWords)} />}
               </p>
+              {preview.data.signsInAs === undefined ? null : (
+                <p className="text-body-sm text-fg-muted" data-testid="erase-signs-in-as">
+                  {t('studio:privacy.person.signsInAs', 'They sign in as {address}. What is kept under that address is included.', { address: `\u2068${preview.data.signsInAs}\u2069` })}
+                </p>
+              )}
             </div>
             <div className="flex flex-col gap-1" data-testid="erase-stays">
               <span className={`${MICRO} text-fg-subtle`}>{t('studio:privacy.erase.staysLabel', 'What stays')}</span>
               <ul className="flex flex-col gap-1.5 text-body text-fg-muted">
+                {others.length === 0 ? null : <li data-testid="erase-others">{othersWords(others)}</li>}
+                {held === null ? null : (
+                  <li>
+                    <Numbered text={held.line} />
+                    <span className="text-fg-subtle"> {held.kept}</span>
+                  </li>
+                )}
                 {stays.map((item, index) => {
                   const words = staysWords(item);
                   return (
@@ -208,7 +224,7 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
         )}
         <div className="flex flex-col gap-1.5">
           <label htmlFor={confirmId} className="text-body-sm font-bold text-fg">
-            {byPhone ? t('studio:privacy.erase.confirmPhone', 'Type the number to confirm') : subject.kind === 'sharing' ? t('studio:privacy.erase.confirmPersonName', 'Type the name to confirm') : byName ? t('studio:privacy.erase.confirmName', 'Type the child’s name to confirm') : t('studio:privacy.erase.confirm', 'Type the address to confirm')}
+            {byPhone ? t('studio:privacy.erase.confirmPhone', 'Type the number to confirm') : unnamed ? t('studio:privacy.erase.confirmRecord', 'Type {key} to confirm: the number of their record', { key: shown }) : subject.kind === 'sharing' ? t('studio:privacy.erase.confirmPersonName', 'Type the name to confirm') : byName ? t('studio:privacy.erase.confirmName', 'Type the child’s name to confirm') : t('studio:privacy.erase.confirm', 'Type the address to confirm')}
           </label>
           <Input
             id={confirmId}

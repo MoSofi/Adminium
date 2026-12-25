@@ -303,6 +303,8 @@ export interface GoesItem {
   table?: string;
   app?: string;
   label?: string;
+  /** Something they hold on an add-on's table (a card, a pass), not a copy of their details. */
+  held?: true;
 }
 
 export interface ErasePreview {
@@ -319,6 +321,8 @@ export interface ErasePreview {
   sharedNumbers: string[];
   /** What a support desk loses of them, as its own screens show it; null when no desk is in scope (`desk/erase.ts`). */
   desk?: DeskErasePart | null;
+  /** The address they sign in with, masked, where that is not the one they were asked for by: what is kept under it goes too. */
+  signsInAs?: string;
 }
 
 export interface EraseResult {
@@ -665,12 +669,12 @@ async function previewTarget(deps: EraseDeps, person: Person, phone: PhoneTarget
   const stays: StaysItem[] =
     address === '' && person.rows.length === 0
       ? (rows.keptByPhone ?? []).map((one) => ({ kind: 'app-rows', reason: one.reason, count: one.count, keptDays: null, forever: true, connectionId: one.connectionId, table: one.table, app: one.app, label: one.label }))
-      : await whatStays(deps.meta, await findPerson(deps, person, apps));
+      : await whatStays(deps.meta, await findPerson(deps, person, apps), byAddress);
   if (staff !== undefined) stays.push(...staff.kept);
   // What they still hold with a balance keeps them until the balance ends (`held-values.ts`).
   for (const one of memberships === null ? [] : await memberships.preview(address, apps, person.rows.length === 0 ? [] : theirRows(rows), person)) stays.push({ kind: 'memberships', reason: 'live-membership', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table });
   for (const one of address === '' ? [] : await countHeldByAddress({ meta: deps.meta, manager: deps.manager, now }, address, apps)) {
-    if (one.emptied > 0) goes.push({ kind: 'copy', count: one.emptied, connectionId: one.connectionId, table: one.table, app: one.addOn, label: one.label });
+    if (one.emptied > 0) goes.push({ kind: 'copy', held: true, count: one.emptied, connectionId: one.connectionId, table: one.table, app: one.addOn, label: one.label });
     if (one.kept > 0) stays.push({ kind: 'held-values', reason: 'live-balance', count: one.kept, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table, label: one.label });
   }
   // A support desk's tickets of theirs, and their address wherever the desk keeps it: a staff person's are not these.
