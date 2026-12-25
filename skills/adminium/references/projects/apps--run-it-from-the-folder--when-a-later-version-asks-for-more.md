@@ -10,6 +10,17 @@ check or adds a new entry is put in **without the more**: the entries that were 
 working as they were, narrower than the new `access.json` asks. What an app stops asking for is
 taken off at once, with nobody asked.
 
+Entries are compared by what they say, not by their place in the file: a new entry put in before the
+others asks for itself alone. Where a new entry takes the place of an old one:
+
+- **It shows no more, and asks a stronger sign-in** (a proved mailbox in place of a code and a
+  number): it takes effect at once, and nobody is asked.
+- **It would let visitors do more**: it waits for the yes, and the old one goes on under its old
+  terms until then. The yes puts the new one in its place. To close the old one at once, take it out
+  of `access.json` without putting another in its place.
+- **The new version no longer has the sign-in the old one was opened through**: the old one cannot go
+  on. It is closed until the yes, and the start log and the app's page list it as closed.
+
 What waits stands in the start log, a line for each entry, at every start until somebody says yes:
 
 ```
@@ -17,6 +28,15 @@ App "repairs" asks for more public access than was allowed, and it is NOT open. 
   - new: GET notices (shows id, body)
   - more: "repairs_requests" would let visitors write handled
   To allow exactly this: on the app's page (Admin → Apps → Public access), or with apps.repairs.publicAccessCode: 'k7mw-3hd9-qx2p' in adminium.config.ts and a restart.
+```
+
+When another entry waits to take the place of an old one, the log goes on with what holds until then:
+
+```
+Until then these go on as before, and a yes puts the new ones in their place:
+  - …
+These are CLOSED until then, because this version no longer has the sign-in or the list they were opened through:
+  - …
 ```
 
 There are two ways to allow it:
