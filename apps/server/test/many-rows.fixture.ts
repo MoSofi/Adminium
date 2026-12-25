@@ -20,7 +20,8 @@ const count = (from: string, via: string, more: Record<string, unknown> = {}) =>
 export function manyRowsTables(): Record<string, unknown>[] {
   return [
     { ref: 'settings', columns: [id, text('title', 40), text('currency', 3)] },
-    { ref: 'people', columns: [id, text('name', 80), text('email', 254), text('currency', 3)] },
+    { ref: 'people', columns: [id, text('name', 80), text('email', 254), text('currency', 3), { ref: 'from_on', type: 'date', nullable: true }, { ref: 'until_on', type: 'date', nullable: true }, money('in_time', total('dues', 'payer_id', 'amount', { within: { column: 'on_day', from: 'from_on', to: 'until_on' } }))] },
+    // `in_time` is added up between two dates of the row itself: rows with such a total are settled apart, the bills beside them together.
     { ref: 'years', columns: [id, text('name', 40), whole('rounds', count('rounds', 'year_id')), money('total', total('rounds', 'year_id', 'total'), 2), money('open', total('rounds', 'year_id', 'open'), 2)] },
     {
       ref: 'rounds',
@@ -48,11 +49,8 @@ export function manyRowsTables(): Record<string, unknown>[] {
         text('currency', 3, { rules: { copy: { via: 'payer_id', from: 'currency', mode: 'default' } } }),
         { ref: 'state', type: 'enum', enum: ['draft', 'announced'], default: 'draft' },
         { ref: 'announced_at', type: 'timestamptz', nullable: true, rules: { stamp: { set: 'now', on: { column: 'state', values: ['announced'] } } } },
-        { ref: 'from_on', type: 'date', nullable: true },
-        { ref: 'until_on', type: 'date', nullable: true },
         money('total', total('dues', 'bill_id', 'amount', { unlessSet: 'left_out' })),
         whole('lines', count('dues', 'bill_id')),
-        money('in_time', total('dues', 'bill_id', 'amount', { within: { column: 'on_day', from: 'from_on', to: 'until_on' } })),
         money('fee'),
         money('owed', { formula: { add: [{ coalesce: ['total', 0] }, { coalesce: ['fee', 0] }] } }),
         money('debited', total('payments', 'bill_id', 'amount', { where: { column: 'way', eq: 'debit' } })),

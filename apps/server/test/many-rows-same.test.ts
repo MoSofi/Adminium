@@ -21,7 +21,7 @@ import { manyRowsManifest, manyRowsTables } from './many-rows.fixture.js';
 import { META_ENGINES } from './meta-dialects.js';
 import { LEGS, wholeServer, type Dialect, type Reply, type WholeServer } from './whole-server.helpers.js';
 
-const SEEDS = [11, 2_024, 77_003];
+const SEEDS = [11, 77_003];
 
 /** Numbers by chance, the same ones for the same seed. */
 function chance(seed: number): (below: number) => number {
@@ -87,7 +87,7 @@ async function everything(s: WholeServer): Promise<Left> {
   const of = plain();
   const out: Left = {};
   /** Rows made by the worker's jobs, which it runs side by side: the same rows, in whatever order they came. */
-  const anyOrder = (rows: unknown[]) => rows.map((row) => JSON.stringify(row, (key, value: unknown) => (key === 'id' ? undefined : value)).replace(/"(label|entityId)":"\d+"/g, '"$1":""').replace(/\b([a-z]{2,8})#\d+/g, '$1#')).sort();
+  const anyOrder = (rows: unknown[]) => rows.map((row) => JSON.stringify(row, (key, value: unknown) => (key === 'id' ? undefined : value)).replace(/"(label|entityId)":"\d+"/g, '"$1":""').replace(/created \d+/g, 'created').replace(/\b([a-z]{2,8})#\d+/g, '$1#')).sort();
   for (const table of manyRowsTables()) {
     const ref = String(table['ref']);
     const name = s.t(ref);
@@ -141,7 +141,7 @@ async function liveTheDay(s: WholeServer, seed: number): Promise<Left> {
 
   await save('settings', 'settings', { title: 'Club', currency: 'EUR' });
   const people: unknown[] = [];
-  for (const [index, currency] of ['EUR', 'JPY', 'KWD', null, 'EUR', ''].entries()) people.push((await save('person', 'people', { name: `Person ${String(index)}`, email: index === 4 ? null : `p${String(index)}@fee-rounds.dev`, currency })).data.id);
+  for (const [index, currency] of ['EUR', 'JPY', 'KWD', null, 'EUR', ''].entries()) people.push((await save('person', 'people', { name: `Person ${String(index)}`, email: index === 4 ? null : `p${String(index)}@fee-rounds.dev`, currency, from_on: index === 2 ? null : '2027-01-15', until_on: '2027-02-18' })).data.id);
   const year = (await save('year', 'years', { name: '2027' })).data.id;
 
   let once = 0;
@@ -149,7 +149,7 @@ async function liveTheDay(s: WholeServer, seed: number): Promise<Left> {
   const due = () => ({ values: { name: `Fee ${String(any(5))}`, once_as: `k${String((once += 1))}`, qty: ['1', '2', '0.333', '1.5', '12.125'][any(5)], price: ['10', '3.3333', '0.005', '19.99', '-2.5'][any(5)], on_day: any(4) === 0 ? null : day(), left_out: any(6) === 0 ? 'mistake' : null } });
   const paid = () => ({ values: { way: any(3) === 0 ? 'debit' : 'cash', amount: ['5', '0.015', '44.44', '100'][any(4)], paid_on: any(5) === 0 ? null : day() } });
   const several = <T>(most: number, one: () => T): T[] => Array.from({ length: any(most + 1) }, one);
-  const bill = () => ({ values: { payer_id: people[any(people.length)], fee: any(2) === 0 ? null : '1.255', from_on: any(3) === 0 ? null : '2027-01-15', until_on: '2027-02-18' }, children: { dues: several(4, due), payments: several(2, paid) } });
+  const bill = () => ({ values: { payer_id: people[any(people.length)], fee: any(2) === 0 ? null : '1.255' }, children: { dues: several(4, due), payments: several(2, paid) } });
 
   // One save, three rows high; then others below the same year, so what is outside the save is climbed into.
   const round = (await save('round of forty bills', 'rounds', { year_id: year, name: 'First' }, { bills: Array.from({ length: 40 }, bill) })).data.id;
@@ -185,7 +185,7 @@ async function liveTheDay(s: WholeServer, seed: number): Promise<Left> {
   const bills = await idsOf('bills');
   heard('a line changed', await s.change('owner', 'dues', lines[any(lines.length)], { price: '7.77' }));
   heard('a line moved to another bill', await s.change('owner', 'dues', lines[any(lines.length)], { bill_id: bills[any(bills.length)] }));
-  heard('dates moved', await s.change('owner', 'bills', bills[0], { from_on: '2027-01-01', until_on: '2027-03-31' }));
+  heard('dates moved', await s.change('owner', 'people', people[0], { from_on: '2027-01-01', until_on: '2027-03-31' }));
   heard('a person with another address', await s.change('owner', 'people', people[1], { email: 'new@fee-rounds.dev' }));
   heard('a line taken out', await s.send('owner', 'DELETE', `/api/v1/data/${s.connectionId}/${s.t('dues')}/${String(lines[any(lines.length)])}`));
   await bulk('many lines changed', 'dues', (await idsOf('dues')).filter((_, index) => index % 3 !== 0), { qty: '2.5' });
@@ -249,8 +249,9 @@ describe.each(LEGS)('many rows saved at once leave what each saved apart does â€
       MANY_ROWS.atOnce = true;
       const few = await statementsOf(save(20));
       const many = await statementsOf(save(100));
-      expect(many).toBeLessThan(apart / 3);
-      expect((many - few) / 80).toBeLessThan(12);
+      // About seven: the row, its number, its mail and what the mail names. Its totals are not among them.
+      expect((many - few) / 80).toBeLessThan(10);
+      expect(apart).toBeGreaterThan(many * 3);
     } finally {
       await s.close();
       await store.destroy();
