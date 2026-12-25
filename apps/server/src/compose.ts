@@ -248,9 +248,9 @@ import { landingStaffRoutes } from './routes/landing/index.js';
 import { chatStaffRoutes } from './routes/chat/index.js';
 import { landingDraftAndReadsRoutes } from './routes/landing/draft-and-reads.js';
 import { landingVisitsRoutes } from './routes/landing/visits.js';
-import { createLedgerRuntime } from './ledgers/registry.js';
-import { CATCH_UP_JITTER_MS, CATCH_UP_SCHEDULE, createCatchUpWatch, registerCatchUpHandler, type CatchUpDeps, type CatchUpWatch } from './ledgers/catch-up.js';
-import { tellRowsLeft } from './ledgers/notices.js';
+import { createLedgerRuntime, type LedgerRuntime } from './ledgers/registry.js';
+import { CATCH_UP_JITTER_MS, CATCH_UP_SCHEDULE, createCatchUpWatch, registerCatchUpHandler, settleFirst, type CatchUpDeps, type CatchUpWatch } from './ledgers/catch-up.js';
+import { tellRowsLeft, tellRuleStops } from './ledgers/notices.js';
 import { announcePostings, tellPostings, type PostingsTold } from './ledgers/announce.js';
 import { createDocumentPipeline } from './documents/compose.js';
 import { onMappingRulesChanged, syncTriggersForAddOn } from './documents/trigger-sync.js';
@@ -1866,7 +1866,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   // Who hears what an add-on's rows say (`answers/`): made with the jobs below, asked by the ledgers.
   const answerWatch: { current: ReturnType<typeof createAnswerWatch> | null } = { current: null };
+  /** Works out what waits in a ledger for a save that needs it first; known once the catch-up is set up, below. */
+  let settleLedger: LedgerRuntime['settle'];
   const ledgers = createLedgerRuntime({
+    settle: async (view, ledger, options) => (await settleLedger?.(view, ledger, options)) ?? 0,
     installs: () => addOnInstalls.current(),
     refresh: () => addOnInstalls.fresh(),
     decider: (addOnKey) => deciderFor(addOnRuntime, addOnKey, 'rows'),
@@ -2608,10 +2611,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     log: app.log,
     viewFor: (connectionId) => publicViews.viewFor(connectionId),
     leftToThem: ({ connectionId, addOn, rows }) => tellRowsLeft({ meta, secret: env.ADMINIUM_SECRET, hub: jobs.hub, logger: app.log }, { name: ledgers.manifestOf(connectionId, addOn)?.name ?? addOn, rows }),
+    cannotAsk: ({ connectionId, addOn, ...about }) => tellRuleStops({ meta, secret: env.ADMINIUM_SECRET, hub: jobs.hub, logger: app.log }, { name: ledgers.manifestOf(connectionId, addOn)?.name ?? addOn, ...about }),
   };
   registerCatchUpHandler(jobs.registry, catchUp);
   const catchUpWatch = createCatchUpWatch({ ...catchUp, enqueue: (input) => jobs.enqueue(input) });
   keptRows = catchUpWatch;
+  settleLedger = async (view, ledger, options) => {
+    const waiting = await settleFirst(catchUp, view, ledger, options);
+    if (waiting > 0) await catchUpWatch.kept(view.connectionId);
+    return waiting;
+  };
   jobs.scheduler.registerSchedule(CATCH_UP_SCHEDULE, AUTOMATION_POLL_CRON, async () => void (await catchUpWatch.tick()), { jitterMs: CATCH_UP_JITTER_MS });
   // The dated rows of a weekly timetable: asked for by what is written, and looked for once a minute, one job per connection at a time.
   const timetables = { meta, manager, app, writes: recordWrites, log: app.log, viewFor: (connectionId: string) => publicViews.viewFor(connectionId) };

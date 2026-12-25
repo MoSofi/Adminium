@@ -13,11 +13,22 @@
  *    holds the later ones back for its first {@link HOLDS_TRIES} tries, so that
  *    a slow minute changes no order; after that the others go on without it.
  *    The later receipts of the SAME row always wait for its earlier ones.
- *  - AN ADD-ON THAT IS AWAY, by a fault or by the owner's switch, is no failed
- *    try: its ledger waits as a whole, and the days it is away are not counted.
+ *  - AN ADD-ON THAT IS AWAY as a whole is no failed try: its ledger waits, and
+ *    the days it is away are not counted.
+ *  - A RULE THAT CANNOT BE ASKED (its app is switched off for the add-on, it
+ *    names something the add-on does not have any more) holds back its own rows
+ *    and nobody else's. Those who keep the add-ons are told at once why, and
+ *    what to do; its days are not counted either.
  *  - IT ENDS. After {@link MOST_TRIES} tries, or for a receipt older than
  *    {@link OWN_DAYS} days, it is left to an operator, who is told. (Rows this
  *    old have often been put right by hand already.)
+ *  - NOT PAST A SAVE THAT NEEDED IT FIRST. An action may say that everything
+ *    before it is worked out first (`settledFirst`, a stock count): such a save
+ *    has what waits worked out at once ({@link settleFirst}) and is refused
+ *    while some is left. What could not be had by then does not hold it back
+ *    for ever; the save goes past it, and from then on the row is never worked
+ *    out by itself: the count may have it in it already, and it would be taken
+ *    off twice. Somebody says whether it is, by asking for it or closing it.
  *
  * What was tried, and when to try again, is handed from job to job in its
  * payload; what waits is always read from the receipts. A lost payload costs
@@ -34,12 +45,14 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import { receiptOf, type Receipt } from '../crud/ledger-receipts.js';
 import type { PostedOutcome } from '../crud/ledger-write.js';
 import type { Row } from '../crud/mask.js';
+import type { DeclaredPosting } from '../crud/ledger-points.js';
 import type { RecordWriteService, WriteContext } from '../crud/write-service.js';
 import { normalizeWriteValue } from '../crud/write-values.js';
 import { AppError, isConnectionWideError } from '../errors.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { tellPostings } from './announce.js';
 import type { LedgerRuntime, ResolvedLedger } from './registry.js';
+import { ledgersOf } from './rules.js';
 
 export const CATCH_UP_SCHEDULE = 'ledger-catch-up';
 export const CATCH_UP_JOB = 'ledger.catch-up';
@@ -60,10 +73,23 @@ const RUN_MS = 25_000;
 /** This many receipts of a ledger without an answer end its part of a run: its code is not kept busy with what it cannot do. */
 const FAILS_A_RUN = 3;
 const PER_RUN = 500;
+/** How soon a rule that cannot be asked is looked at again. */
+const STUCK_MS = 600_000;
+/** How long a save that needs what waits worked out first waits for that. */
+export const SETTLE_MS = 4_000;
+/** How many rows are written down with what was tried of them. */
+const REMEMBERED = 1_000;
 const ACTOR = { kind: 'system' as const, id: null, label: 'Catch-up' };
 
-/** The add-on is not there to be asked: `add-on-off` is the owner's own switch. */
-const AWAY = new Set(['add-on-unavailable', 'add-on-off']);
+/** The add-on is not there to be asked, for any rule. */
+const AWAY = new Set(['add-on-unavailable']);
+/**
+ * Only this rule cannot be asked, whatever becomes of the others: its app is
+ * switched off for the add-on (or a part of it), the add-on is not connected
+ * to that app any more, the owner switched the rule off, or it names what the
+ * add-on does not have.
+ */
+export const RULE_STOPS: ReadonlySet<string> = new Set(['switched-off-for-app', 'not-connected', 'rule-off', 'rule-invalid', 'no-such-action']);
 /** Refusals that pass by themselves: asked again in a minute, and no try counted. */
 const TRANSIENT = new Set(['WRITE_CONFLICT', 'CAPACITY_BUSY', 'NUMBER_BUSY', 'BOOKING_BUSY']);
 
@@ -77,6 +103,8 @@ const waitSchema = z.object({
   /** When it is tried again; null: not by itself any more. */
   next: z.number().nullable(),
   reason: z.string(),
+  /** Since when its rule could not be asked: those days are not counted. */
+  since: z.number().optional(),
 });
 /** One receipt that was asked for and is waiting still. */
 export type Wait = z.infer<typeof waitSchema>;
@@ -98,11 +126,13 @@ export interface CatchUpDeps {
   app?: FastifyInstance | undefined;
   /** Tells the operators of rows that are left to them now. */
   leftToThem?: ((input: { connectionId: string; addOn: string; rows: number }) => Promise<void>) | undefined;
+  /** Tells them that a rule cannot be asked, and which: `table` is the one whose rows wait, by its name on screen. */
+  cannotAsk?: ((input: { connectionId: string; addOn: string; table: string; reason: string; rows: number }) => Promise<void>) | undefined;
   log?: { info(data: Record<string, unknown>, message: string): void; warn(data: Record<string, unknown>, message: string): void } | undefined;
 }
 
 /** A ledger's receipts nobody planned, oldest first. */
-export async function waitingReceipts(db: Db, ledger: Pick<ResolvedLedger, 'id' | 'receipts'>, options: { limit: number; after?: string | undefined }): Promise<(Receipt & { at: Date | null })[]> {
+export async function waitingReceipts(db: Db, ledger: Pick<ResolvedLedger, 'id' | 'receipts'>, options: { limit: number; after?: string | undefined; only?: readonly string[] | undefined }): Promise<(Receipt & { at: Date | null })[]> {
   const key = ledger.receipts.primaryKey[0] ?? 'id';
   let query = db
     .selectFrom(ledger.receipts.id as never)
@@ -111,7 +141,9 @@ export async function waitingReceipts(db: Db, ledger: Pick<ResolvedLedger, 'id' 
     .where(sql.ref('ledger'), '=', ledger.id as never)
     .orderBy(sql.ref(key))
     .limit(options.limit);
-  if (options.after !== undefined) query = query.where(sql.ref(key), '>', normalizeWriteValue(ledger.receipts.columns.get(key)!, options.after) as never);
+  const column = ledger.receipts.columns.get(key)!;
+  if (options.after !== undefined) query = query.where(sql.ref(key), '>', normalizeWriteValue(column, options.after) as never);
+  if (options.only !== undefined) query = query.where(sql.ref(key), 'in', options.only.map((id) => normalizeWriteValue(column, id)) as never);
   return ((await query.execute()) as Row[]).map((row) => ({ ...receiptOf(row), at: instantOf(row['at']) }));
 }
 
@@ -145,6 +177,53 @@ function sourceOf(ledgers: LedgerRuntime, view: SnapshotView, receipt: Receipt):
   }
 }
 
+/** The table whose rule left a receipt, and the rule as it is now; null when either is not there any more. */
+function ruleOf(ledgers: LedgerRuntime, view: SnapshotView, receipt: Receipt): { table: ResolvedTable; posting: DeclaredPosting } | null {
+  const id = ledgers.tableOfRef?.(view.connectionId, receipt.lineTable === '' ? receipt.sourceTable : receipt.lineTable) ?? null;
+  if (id === null) return null;
+  try {
+    const table = view.table(id);
+    const posting = table.table?.postings?.find((one) => one.id === receipt.posting);
+    return posting === undefined ? null : { table, posting: posting as DeclaredPosting };
+  } catch {
+    return null;
+  }
+}
+
+/** Why a receipt's own rule cannot be asked now, though its add-on can; null when it can, when it is gone, and when the add-on is away as a whole. */
+export function ruleStops(ledgers: LedgerRuntime, view: SnapshotView, receipt: Receipt): string | null {
+  const rule = ruleOf(ledgers, view, receipt);
+  if (rule === null) return null;
+  const now = ledgers.resolve(view, rule.table, rule.posting);
+  if (now.state === 'idle') return 'not-connected';
+  // (What was taken is given back though the rule is off.)
+  if (now.state === 'off') return receipt.phase === 'reverse' ? null : 'rule-off';
+  return now.state === 'unavailable' && RULE_STOPS.has(now.cause) ? now.cause : null;
+}
+
+/** The last receipt after `from` of an action that needs everything before it worked out: what waits from before it may be in it already. Null: none. */
+export async function lastPast(db: Db, ledgers: LedgerRuntime, connectionId: string, ledger: ResolvedLedger, from: Receipt): Promise<number | null> {
+  const manifest = ledgers.manifestOf(connectionId, ledger.addOn);
+  const actions = manifest === null ? [] : Object.entries(ledgersOf(manifest).find((one) => one.id === ledger.id)?.actions ?? {}).flatMap(([name, action]) => (action.settledFirst === true ? [name] : []));
+  if (actions.length === 0) return null;
+  const key = ledger.receipts.primaryKey[0] ?? 'id';
+  const row = (await db
+    .selectFrom(ledger.receipts.id as never)
+    .select(sql<unknown>`max(${sql.ref(key)})`.as('last'))
+    .where(sql.ref(key), '>', from.id as never)
+    .where(sql.ref('ledger'), '=', ledger.id as never)
+    .where(sql.ref('action'), 'in', actions as never)
+    .where(sql.ref('phase'), '<>', 'reverse' as never)
+    .executeTakeFirst()) as { last: unknown } | undefined;
+  return row === undefined || row.last === null ? null : Number(row.last);
+}
+
+/** Why a receipt is never asked for by itself again, as far as its place and its age say it; null when they don't. */
+export function givenUp(receipt: Receipt & { at: Date | null }, about: { past: number | null; from: number }): 'counted-since' | 'too-old' | null {
+  if (about.past !== null && Number(receipt.id) < about.past) return 'counted-since';
+  return receipt.at !== null && about.from - receipt.at.getTime() > OWN_DAYS * 86_400_000 ? 'too-old' : null;
+}
+
 /** `answered`: by this call. `elsewhere`: somebody had it first. Else why it waits still. */
 export type CaughtUp = { state: 'answered'; planned: number } | { state: 'elsewhere' } | { state: 'waits'; reason: string; passing?: true };
 
@@ -161,6 +240,8 @@ export async function catchUpOne(
   if (!(await waitsStill(db, ledger, receipt))) return { state: 'elsewhere' };
   const source = sourceOf(deps.ledgers, view, receipt);
   if (source === null) return { state: 'waits', reason: 'source-gone' };
+  const stops = ruleStops(deps.ledgers, view, receipt);
+  if (stops !== null) return { state: 'waits', reason: stops };
   const key = source.primaryKey[0]!;
   try {
     const posted = await deps.writes.post({
@@ -186,6 +267,26 @@ export async function catchUpOne(
   return (await waitsStill(db, ledger, receipt)) ? { state: 'waits', reason: 'nothing-to-plan' } : { state: 'elsewhere' };
 }
 
+/** The same, asked by Adminium itself; an error that is no refusal is one more reason to wait. */
+async function catchUpAsSystem(deps: CatchUpDeps, view: SnapshotView, ledger: ResolvedLedger, receipt: Receipt): Promise<CaughtUp> {
+  const { connectionId } = view;
+  try {
+    return await catchUpOne(deps, {
+      view,
+      ledger,
+      receipt,
+      context: { origin: 'automation', hops: 0, actor: ACTOR, request: null },
+      tell: async (postings) => {
+        if (deps.app !== undefined) await tellPostings(deps.app, { connectionId, view, postings, origin: 'automation', actor: ACTOR });
+      },
+    });
+  } catch (error) {
+    if (isConnectionWideError(error)) throw error;
+    deps.log?.warn({ err: error, connectionId, addOn: ledger.addOn, ledger: ledger.id, source: receipt.sourceTable, row: receipt.sourceRow, posting: receipt.posting }, 'a row kept without the add-on could not be worked out');
+    return { state: 'waits', reason: 'error' };
+  }
+}
+
 export interface CatchUpRun {
   planned: number;
   waits: Wait[];
@@ -209,6 +310,10 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
   const late = () => Date.now() - started > (options.runMs ?? RUN_MS);
   const known = new Map(before.map((wait) => [waitKey(wait.addOn, wait.ledger, wait.receipt), wait]));
   const { db } = await deps.manager.data(connectionId);
+  const nameOf = (receipt: Receipt): string => {
+    const table = ruleOf(deps.ledgers, view, receipt)?.table.table;
+    return table?.label ?? table?.name ?? receipt.sourceTable;
+  };
   for (const ledger of deps.ledgers.ledgersHere?.(view) ?? []) {
     const { addOn, id } = ledger;
     let after: string | undefined;
@@ -220,19 +325,42 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
     let failed = 0;
     /** Rows an earlier receipt of which waits still. */
     const behind = new Set<string>();
+    /** The rules that cannot be asked, and how many of their rows wait: told once. */
+    const stuck = new Map<string, { table: string; reason: string; rows: number }>();
+    let past: number | null | undefined;
     for (;;) {
       const page = await waitingReceipts(db, ledger, { limit: 200, after });
+      if (page.length > 0 && past === undefined) past = await lastPast(db, deps.ledgers, connectionId, ledger, page[0]!);
       for (const receipt of page) {
         after = String(receipt.id);
         const was = known.get(waitKey(addOn, id, receipt.id));
         const wait = (more: Omit<Wait, 'addOn' | 'ledger' | 'receipt'>): void => {
-          out.waits.push({ addOn, ledger: id, receipt: String(receipt.id), ...more });
+          out.waits.push({ addOn, ledger: id, receipt: String(receipt.id), ...(was?.since === undefined ? {} : { since: was.since }), ...more });
         };
         known.delete(waitKey(addOn, id, receipt.id));
         const row = `${receipt.sourceTable}\u0000${receipt.sourceRow}`;
+        const gone = givenUp(receipt, { past: past ?? null, from: was?.since ?? since ?? now() });
+        if (gone === 'counted-since' && was?.next !== null) {
+          behind.add(row);
+          wait({ tries: was?.tries ?? 0, next: null, reason: gone });
+          given += 1;
+          continue;
+        }
+        // Asked of the rules in memory each time: it costs nothing, and one that can be asked again is heard of at once.
+        const stops = was?.next === null ? null : ruleStops(deps.ledgers, view, receipt);
+        if (stops !== null) {
+          behind.add(row);
+          const table = nameOf(receipt);
+          const one = stuck.get(`${table}\u0000${stops}`) ?? { table, reason: stops, rows: 0 };
+          one.rows += 1;
+          stuck.set(`${table}\u0000${stops}`, one);
+          wait({ tries: was?.tries ?? 0, since: was?.since ?? now(), next: now() + STUCK_MS, reason: stops });
+          continue;
+        }
         const full = asked >= (options.perRun ?? PER_RUN) || late();
         if (full) out.more = true;
-        const waiting = was !== undefined && (was.next === null || was.next > now());
+        // (One whose rule can be asked again has nothing to wait for.)
+        const waiting = was !== undefined && !RULE_STOPS.has(was.reason) && (was.next === null || was.next > now());
         if (full || away || held || behind.has(row) || waiting) {
           behind.add(row);
           if (was !== undefined) wait(was);
@@ -240,29 +368,21 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
           if (waiting && was.next !== null && was.tries <= HOLDS_TRIES && !OWN_FAULT.has(was.reason)) held = true;
           continue;
         }
-        if (receipt.at !== null && (since ?? now()) - receipt.at.getTime() > OWN_DAYS * 86_400_000) {
+        if (gone !== null) {
           behind.add(row);
-          wait({ tries: was?.tries ?? 0, next: null, reason: was?.reason ?? 'too-old' });
+          wait({ tries: was?.tries ?? 0, next: null, reason: was === undefined || RULE_STOPS.has(was.reason) ? gone : was.reason });
+          given += 1;
+          continue;
+        }
+        // (Looked at again just before: a count may have gone past it since this run began.)
+        if (was !== undefined && (await lastPast(db, deps.ledgers, connectionId, ledger, receipt)) !== null) {
+          behind.add(row);
+          wait({ tries: was.tries, next: null, reason: 'counted-since' });
           given += 1;
           continue;
         }
         asked += 1;
-        let answer: CaughtUp;
-        try {
-          answer = await catchUpOne(deps, {
-            view,
-            ledger,
-            receipt,
-            context: { origin: 'automation', hops: 0, actor: ACTOR, request: null },
-            tell: async (postings) => {
-              if (deps.app !== undefined) await tellPostings(deps.app, { connectionId, view, postings, origin: 'automation', actor: ACTOR });
-            },
-          });
-        } catch (error) {
-          if (isConnectionWideError(error)) throw error;
-          deps.log?.warn({ err: error, connectionId, addOn, ledger: id, source: receipt.sourceTable, row: receipt.sourceRow, posting: receipt.posting }, 'a row kept without the add-on could not be worked out');
-          answer = { state: 'waits', reason: 'error' };
-        }
+        const answer = await catchUpAsSystem(deps, view, ledger, receipt);
         if (answer.state === 'answered') out.planned += answer.planned;
         if (answer.state !== 'waits') continue;
         behind.add(row);
@@ -285,6 +405,11 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
       }
       if (page.length < 200 || (out.more && page.length > 0)) break;
     }
+    for (const one of stuck.values()) {
+      if (before.some((wait) => wait.addOn === addOn && wait.ledger === id && wait.reason === one.reason)) continue;
+      deps.log?.warn({ connectionId, addOn, ledger: id, ...one }, 'rows kept without the add-on wait for a rule that cannot be asked');
+      await deps.cannotAsk?.({ connectionId, addOn, ...one }).catch(() => undefined);
+    }
     if (since !== undefined && (behind.size > 0 || out.more)) out.away.push({ addOn, ledger: id, since });
     if (given > 0) {
       deps.log?.warn({ connectionId, addOn, ledger: id, rows: given }, 'rows kept without the add-on are left to an operator: it gave no answer for them');
@@ -298,15 +423,88 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
   return out;
 }
 
+/**
+ * Works out at once what waits in a ledger, for a save that needs it first,
+ * and answers how many rows still hold that save back. Those that nobody can
+ * say when, or whether, they are worked out do not: a rule that cannot be
+ * asked, a row that had its first tries, one left to somebody already.
+ * `work: false`: only counts.
+ */
+export async function settleFirst(deps: CatchUpDeps, view: SnapshotView, ledger: ResolvedLedger, options: { work: boolean; ms?: number | undefined }): Promise<number> {
+  const { connectionId } = view;
+  const { db } = await deps.manager.data(connectionId);
+  let page = await waitingReceipts(db, ledger, { limit: 200 });
+  if (page.length === 0) return 0;
+  const last = await lastCatchUp(deps.meta, connectionId);
+  const known = new Map((last?.waits ?? []).filter((wait) => wait.addOn === ledger.addOn && wait.ledger === ledger.id).map((wait) => [wait.receipt, wait]));
+  const past = await lastPast(db, deps.ledgers, connectionId, ledger, page[0]!);
+  const since = last?.away?.find((one) => one.addOn === ledger.addOn && one.ledger === ledger.id)?.since;
+  const end = Date.now() + (options.ms ?? SETTLE_MS);
+  const passed = new Set<string>();
+  let waiting = 0;
+  while (page.length > 0) {
+    for (const receipt of page) {
+      const row = `${receipt.sourceTable}\u0000${receipt.sourceRow}`;
+      const was = known.get(String(receipt.id));
+      const over =
+        passed.has(row) ||
+        was?.next === null ||
+        (was !== undefined && (was.tries >= HOLDS_TRIES || OWN_FAULT.has(was.reason))) ||
+        ruleStops(deps.ledgers, view, receipt) !== null ||
+        givenUp(receipt, { past, from: was?.since ?? since ?? Date.now() }) !== null;
+      if (over) {
+        passed.add(row);
+        continue;
+      }
+      // In order: once one is not answered, the later ones wait behind it.
+      if (!options.work || waiting > 0) {
+        waiting += 1;
+        continue;
+      }
+      let answer: CaughtUp;
+      do {
+        answer = await catchUpAsSystem(deps, view, ledger, receipt);
+        if (answer.state !== 'waits' || answer.passing !== true) break;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      } while (Date.now() < end);
+      if (answer.state === 'waits') {
+        if (RULE_STOPS.has(answer.reason) || OWN_FAULT.has(answer.reason)) passed.add(row);
+        else waiting += 1;
+      } else if (Date.now() >= end) {
+        // No more time: whatever is left is counted, and worked out by the next one.
+        options = { ...options, work: false };
+      }
+    }
+    if (page.length < 200) break;
+    page = await waitingReceipts(db, ledger, { limit: 200, after: String(page[page.length - 1]!.id) });
+  }
+  return waiting;
+}
+
 export function catchUpJob(connectionId: string, state: Omit<Payload, 'connectionId'> = {}, runAt?: number): EnqueueJobInput {
   return { kind: CATCH_UP_JOB, payload: { connectionId, ...state }, dedupeKey: `${CATCH_UP_JOB}:${connectionId}`, maxAttempts: 1, ...(runAt === undefined ? {} : { runAt }) };
 }
 
 /** What the last run of a connection wrote down, or null. */
 export async function lastCatchUp(meta: MetaDb, connectionId: string, now: number = Date.now()): Promise<Payload | null> {
-  const recent = await jobsRepo(meta).recentPayloads(CATCH_UP_JOB, now - 3 * LOOK_MS);
-  const found = recent.map((payload) => payloadSchema.safeParse(payload)).find((payload) => payload.success && payload.data.connectionId === connectionId && payload.data.looked !== undefined);
-  return found?.success === true ? found.data : null;
+  // (A server that was off for days still knows what it had given up on.)
+  for (const back of [3 * LOOK_MS, OWN_DAYS * 86_400_000]) {
+    const recent = await jobsRepo(meta).recentPayloads(CATCH_UP_JOB, now - back);
+    const found = recent.map((payload) => payloadSchema.safeParse(payload)).find((payload) => payload.success && payload.data.connectionId === connectionId && payload.data.looked !== undefined);
+    if (found?.success === true) return found.data;
+  }
+  return null;
+}
+
+/**
+ * What a run writes down of the rows that wait, when they are more than fit:
+ * first those with tries behind them, whose number nothing else keeps; then
+ * those of a rule that cannot be asked; last those their place or their age
+ * gives up on, which is read off them again each time.
+ */
+export function remembered(waits: readonly Wait[]): Wait[] {
+  const rank = (wait: Wait): number => (wait.reason === 'too-old' || wait.reason === 'counted-since' ? 2 : RULE_STOPS.has(wait.reason) ? 1 : 0);
+  return [0, 1, 2].flatMap((at) => waits.filter((wait) => rank(wait) === at)).slice(0, REMEMBERED);
 }
 
 export function registerCatchUpHandler(registry: JobRegistry, deps: CatchUpDeps): void {
@@ -318,7 +516,7 @@ export function registerCatchUpHandler(registry: JobRegistry, deps: CatchUpDeps)
       const last = await lastCatchUp(deps.meta, connectionId);
       const looked = Date.now();
       const run = await runCatchUp(deps, connectionId, last?.waits, { away: last?.away });
-      await jobsRepo(deps.meta).setPayload(ctx.jobId, { connectionId, looked, ...(run.more ? { more: true } : {}), ...(run.waits.length === 0 ? {} : { waits: run.waits.slice(0, 1_000) }), ...(run.away.length === 0 ? {} : { away: run.away }) });
+      await jobsRepo(deps.meta).setPayload(ctx.jobId, { connectionId, looked, ...(run.more ? { more: true } : {}), ...(run.waits.length === 0 ? {} : { waits: remembered(run.waits) }), ...(run.away.length === 0 ? {} : { away: run.away }) });
       return { planned: run.planned, waiting: run.waits.length };
     },
     { internal: true },

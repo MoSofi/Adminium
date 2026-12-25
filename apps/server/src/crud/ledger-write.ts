@@ -30,7 +30,7 @@ import { sql, type Kysely } from 'kysely';
 
 import { callDecider, DeciderFailed, withDeciders, type InstalledDecider } from '../add-ons/decide.js';
 import type { SourceDatabase } from '../connections/manager.js';
-import { ConflictError, PostingRefusedError, ValidationFailedError } from '../errors.js';
+import { ConflictError, PostingRefusedError, TOO_MUCH_WORDS, ValidationFailedError } from '../errors.js';
 import type { LedgerRuntime, ResolvedLedger } from '../ledgers/registry.js';
 import { heldNames, LockMoved, type NamedLock } from './capacity/locks.js';
 import { bindWriteValue } from './write-values.js';
@@ -536,6 +536,8 @@ const REFUSAL_WORDS: Readonly<Record<string, string>> = {
   'add-on-unavailable': 'The add-on this depends on cannot be asked right now, so this cannot be saved.',
   'planner-failed': 'The add-on this depends on did not answer as it should, so nothing was saved.',
   'too-large': 'This is more than can be posted in one save.',
+  'too-much': TOO_MUCH_WORDS,
+  'rows-waiting': 'Rows saved before this are still being worked out, and this needs them first, so it was not saved. Try again in a moment. If they go on waiting, Studio → Add-ons shows which they are and what to do.',
   'mapped-changed': 'What this row handed to the add-on is still open: put it back first, then change it.',
   'receipt-open': 'What this row handed to the add-on is still open: put it back first.',
   'card-pays-card': 'This cannot be paid for this way.',
@@ -601,6 +603,12 @@ function instantText(value: unknown): string | null {
 
 /** Names the savepoints a plan is written under: no two open at once share one. */
 let plans = 0;
+
+/** What a save from outside handed to add-ons' code so far; undefined for a save of the business's own. */
+type Outside = { bytes: number } | undefined;
+const outsideOf = (origin: 'staff' | 'public' | 'system'): Outside => (origin === 'public' ? { bytes: 0 } : undefined);
+/** Where code that used up its time rests: this question of this ledger, in this database. */
+const decidedAt = (connectionId: string, ledger: string, action: string): string => `${connectionId}\u0000${ledger}\u0000${action}`;
 
 export function createLedgerWriter(kit: LedgerKit) {
   /**
@@ -943,6 +951,7 @@ export function createLedgerWriter(kit: LedgerKit) {
 
   async function namesFor(jobs: readonly Job[], target: WriteTarget, context: WriteContext, tables: ReadonlyMap<string, WriteTarget>, usesFor?: readonly UsesFor[]): Promise<NamedLock[]> {
     const out = new Map<string, NamedLock>();
+    const outside = outsideOf(postingOrigin(context));
     for (const job of jobs) {
       const { call } = job;
       // Asked of nobody, it writes no row of the add-on's: there is nothing of it to stand on.
@@ -978,7 +987,7 @@ export function createLedgerWriter(kit: LedgerKit) {
       let plan: PostingOutput;
       try {
         const written = call.phase === 'reverse' || (call.phase === 'post' && due.some((entry) => entry.round.reserved !== null)) ? await roundRows(target.db, call.ledger, roundIds) : {};
-        plan = askPlanner(call, 'peek', { target, context, at: new Date(), source, lines, reads, settings, written, uses: uses ?? undefined });
+        plan = askPlanner(call, 'peek', { target, context, at: new Date(), source, lines, reads, settings, written, uses: uses ?? undefined, outside });
       } catch (error) {
         // Not a refusal yet: the save judges the plan under its locks, and fails there.
         if (error instanceof PlanFailed || error instanceof PostingRefusedError) continue;
@@ -1017,6 +1026,48 @@ export function createLedgerWriter(kit: LedgerKit) {
     };
   }
 
+  /** Whether a change of this table's rows may post into an action that needs what waits worked out first. Reads nothing. */
+  function needsSettled(target: WriteTarget, rules: TableRules | null): boolean {
+    const scope = postingScope(rules);
+    const ledgers = kit.ledgers;
+    if (scope === null || ledgers?.settle === undefined) return false;
+    const says = (table: ResolvedTable, posting: DeclaredPosting): boolean => {
+      const now = ledgers.resolve(target.view, table, posting);
+      return now.state !== 'idle' && 'action' in now && now.action?.settledFirst === true;
+    };
+    return (
+      [...scope.postings, ...scope.asLine].some((posting) => says(target.table, posting)) ||
+      scope.linePostings.some((line) => {
+        try {
+          return says(target.view.table(line.child), line.posting);
+        } catch {
+          return false;
+        }
+      })
+    );
+  }
+  /**
+   * An action may need everything before it worked out (`settledFirst`: a
+   * stock count reads what the books say). What was kept without its add-on's
+   * answer is then worked out here, before the save holds a lock or asks for
+   * one, and the save is refused while some of it still waits. For somebody
+   * outside nothing is worked out: they are only told that it cannot be now.
+   */
+  async function settleBefore(rows: readonly { target: WriteTarget; rules: TableRules | null; action: 'create' | 'update'; before: Row | null; after: Row }[], context: WriteContext): Promise<void> {
+    const posting = rows.filter((row) => needsSettled(row.target, row.rules));
+    if (posting.length === 0 || kit.ledgers?.settle === undefined) return;
+    const needing = new Map<string, { target: WriteTarget; call: PostingCall }>();
+    for (const row of posting) {
+      for (const call of callsFor(row)) {
+        if (call.action.settledFirst === true && call.phase !== 'reverse' && call.decider !== null) needing.set(`${call.ledger.addOn}\u0000${call.ledger.id}`, { target: row.target, call });
+      }
+    }
+    for (const { target, call } of needing.values()) {
+      const waiting = await kit.ledgers.settle(target.view, call.ledger, { work: postingOrigin(context) !== 'public' });
+      if (waiting > 0) throw refused('rows-waiting', call, { waiting });
+    }
+  }
+
   /**
    * Whether a row just made hands anything over, read from the row AS STORED.
    * A create looks before its locks, at the row as prepared; what the insert
@@ -1032,7 +1083,7 @@ export function createLedgerWriter(kit: LedgerKit) {
   function askPlanner(
     call: PostingCall,
     mode: 'peek' | 'save' | 'dry',
-    input: { target: WriteTarget; context: WriteContext; at: Date; source: { table: string; row: string }; lines: readonly unknown[]; reads: Record<string, ScalarRow[]>; settings: ScalarRow; written: Record<string, ScalarRow[]>; uses?: readonly PostingUse[] | undefined },
+    input: { target: WriteTarget; context: WriteContext; at: Date; source: { table: string; row: string }; lines: readonly unknown[]; reads: Record<string, ScalarRow[]>; settings: ScalarRow; written: Record<string, ScalarRow[]>; uses?: readonly PostingUse[] | undefined; outside: Outside },
   ): PostingOutput {
     const planInput = {
       contract: 'posting-rows@1' as const,
@@ -1054,8 +1105,9 @@ export function createLedgerWriter(kit: LedgerKit) {
       version: call.ledger.version,
     };
     try {
-      return callDecider('rows', call.decider!, planInput, { shape: postingOutputSchema }) as PostingOutput;
+      return callDecider('rows', call.decider!, planInput, { shape: postingOutputSchema, scope: decidedAt(input.target.view.connectionId, call.ledger.id, call.posting.into.action), outside: input.outside }) as PostingOutput;
     } catch (error) {
+      if (error instanceof DeciderFailed && error.cause === 'too-much') throw refused('too-much', call);
       if (error instanceof DeciderFailed) throw new PlanFailed(call, error.cause, error.detail);
       throw error;
     }
@@ -1159,6 +1211,7 @@ export function createLedgerWriter(kit: LedgerKit) {
     const ledgers = kit.ledgers!;
     const within: WriteTarget = { ...target, db: trx };
     const held = heldNames(trx);
+    const outside = outsideOf(postingOrigin(context));
     const settingsOf = new Map<string, ScalarRow>();
     const outcomes: PostedOutcome[] = [];
     const writtenRows: { rules: TableRules | null; record: Row; before: Row | null }[] = [];
@@ -1421,7 +1474,7 @@ export function createLedgerWriter(kit: LedgerKit) {
 
       /** The add-on's answer, checked and written. `toWrite`: told once, before the first row of it is written. */
       const planAndWrite = async (toWrite?: () => Promise<void>): Promise<PostedOutcome> => {
-        const plan = askPlanner(call, dry ? 'dry' : 'save', { target, context, at, source, lines, reads, settings, written, uses: uses ?? undefined });
+        const plan = askPlanner(call, dry ? 'dry' : 'save', { target, context, at, source, lines, reads, settings, written, uses: uses ?? undefined, outside });
         // A refusal fails the save — but never a giving back: what was written is always given back.
         const first = phase === 'reverse' ? undefined : plan.refusals?.[0];
         if (first !== undefined) {
@@ -1632,8 +1685,14 @@ export function createLedgerWriter(kit: LedgerKit) {
        * unasked, that is no worse than not being asked, so the row stands as it
        * would then. A round given back to be posted again is planned on what it
        * read or not at all, and a phase that waited already goes on waiting.
+       *
+       * A save from outside is another matter. Whether an answer can be had
+       * lies partly with who orders: forty lines of a gift box are more than
+       * any answer may hold. Were it kept, the order nobody could judge would
+       * be the one that is always taken. So it is refused as before, but for
+       * an action that says such a save may stand as well.
        */
-      const mayStand = call.catchUp !== true && call.again !== true && call.repost === undefined && call.action.unavailable !== undefined && (phase === 'reverse' || allowed(reads));
+      const mayStand = (outside === undefined || call.action.unavailable?.public === true) && call.catchUp !== true && call.again !== true && call.repost === undefined && call.action.unavailable !== undefined && (phase === 'reverse' || allowed(reads));
       if (!mayStand) return await planAndWrite();
       const stood = asked.map((entry) => ({ entry, row: entry.line.row }));
       const before = { lines: [...outcome.lines], receipts: outcome.receipts };
@@ -2069,7 +2128,7 @@ export function createLedgerWriter(kit: LedgerKit) {
     }
   }
 
-  return { watched, refuseBatch, peek, firesAsStored, postStep, closeHeld, holdEndMoved, quoteStep, treePeek, treeStep, treeQuote, guard, holdParents, audited };
+  return { watched, refuseBatch, peek, firesAsStored, needsSettled, settleBefore, postStep, closeHeld, holdEndMoved, quoteStep, treePeek, treeStep, treeQuote, guard, holdParents, audited };
 }
 
 /** Whether a rule is posted again on a change of what it reads: a row's own rule only. */
@@ -2158,7 +2217,7 @@ export async function planWords(
         'rows',
         decider,
         { contract: 'posting-rows@1', ledger: ledger.id, action: words.action, posting: words.id, phase: 'post', mode: 'words', origin: input.origin, ...plannerClock(input.now, input.timezone), currency: null, source, lines, reads, settings, written: {}, version: ledger.version },
-        { shape: postingOutputSchema },
+        { shape: postingOutputSchema, scope: decidedAt(input.view.connectionId, ledger.id, words.action), outside: outsideOf(input.origin) },
       ) as PostingOutput;
     } catch (error) {
       if (error instanceof DeciderFailed || error instanceof LedgerTooLarge) throw new WordsUnavailable(`"${input.addOn}" did not say what is left`);

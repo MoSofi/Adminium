@@ -95,8 +95,13 @@ export const catchUpBody = z
     limit: z.number().int().min(1).max(200).optional(),
     /** The receipt the last call stopped at: the next one starts after it, past whatever could not be worked out. */
     after: z.string().max(64).optional(),
+    /** Only these: asked for by name, also one that a count since may have in it. */
+    receipts: z.array(z.string().min(1).max(64)).min(1).max(200).optional(),
   })
   .strict();
+/** Receipts nobody is to work out any more: nothing is written for their rows. */
+export const closeBody = z.object({ connectionId: z.string().min(1).max(64), receipts: z.array(z.string().min(1).max(64)).min(1).max(200) }).strict();
+export const closeReply = z.object({ closed: z.number().int(), left: z.number().int() });
 export const catchUpReply = z.object({ planned: z.number().int(), refused: z.array(z.object({ receipt: z.string(), reason: z.string() })), left: z.number().int(), next: z.string().optional() });
 
 /** What was kept without the add-on's answer and waits for it still, by ledger (`ledgers/catch-up.ts`). */
@@ -109,6 +114,8 @@ export const waitingReply = z.object({
       /** The oldest first, fifty at most. */
       rows: z.array(
         z.object({
+          /** What it is asked for, or closed, by. */
+          receipt: z.string(),
           table: z.string(),
           /** Its key: only for somebody who reads every row of the table. */
           row: z.string().optional(),
@@ -119,6 +126,8 @@ export const waitingReply = z.object({
           next: z.string().nullable(),
           /** Adminium does not ask again by itself: somebody has to. */
           left: z.boolean(),
+          /** It may be closed as it is: Adminium does not ask for it now. */
+          closes: z.boolean(),
           reason: z.string().nullable(),
         }),
       ),

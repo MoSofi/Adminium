@@ -142,6 +142,7 @@ export const READ_LOG_COVERAGE: Readonly<Record<string, ReadLogMark>> = {
   'GET /api/v1/leads/:key/notes': readsNone('Reads through the view without logged tables.'),
   'GET /api/v1/leads/:key/tell-preview': readsNone('Reads through the view without logged tables.'),
   'POST /api/v1/ledgers/:addOn/:ledger/catch-up': refused('A logged table is refused by name: no ledger takes its rows.'),
+  'POST /api/v1/ledgers/:addOn/:ledger/close': refused('A logged table is refused by name: no ledger takes its rows.'),
   'POST /api/v1/ledgers/:addOn/:ledger/make-items': refused('A logged table is refused by name: no ledger takes its rows.'),
   'GET /api/v1/ledgers/:addOn/:ledger/postings': refused('A logged table is refused by name: no ledger takes its rows.'),
   'GET /api/v1/ledgers/waiting': refused('A logged table is refused by name: no ledger takes its rows.'),

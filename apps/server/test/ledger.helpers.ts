@@ -18,6 +18,7 @@ import type { WriteContext, WriteTarget } from '../src/crud/write-context.js';
 import { createWriteService, type RecordWriteService, type WriteServiceOptions } from '../src/crud/write-service.js';
 import { writeStores } from '../src/crud/write-stores.js';
 import { normalizeWriteValue } from '../src/crud/write-values.js';
+import { settleFirst } from '../src/ledgers/catch-up.js';
 import { createLedgerRuntime, type LedgerRuntime, type LedgerRuntimeDeps } from '../src/ledgers/registry.js';
 import { addOnHarness, type Dialect, type Harness } from './app-add-ons.helpers.js';
 import { LEDGER_KIT_SERVER, ledgerKitFiles, ledgerKitManifest } from './fixtures/ledger-kit/index.js';
@@ -98,6 +99,7 @@ export async function ledgerWorld(
   const installs = keepAddOnInstalls(h.meta, async () => model);
   const decider = loadDecider({ key: 'ledger-kit', version: '1.0.0', path: 'dist/server.js', bytes: LEDGER_KIT_SERVER });
   const deps: LedgerRuntimeDeps = {
+    settle: (view, ledger, options) => settleFirst({ meta: h.meta, manager: h.manager, viewFor: async () => view, ledgers: runtime, writes }, view, ledger, options),
     installs: () => installs.current(),
     refresh: () => installs.fresh(),
     decider: (key) => (key === 'ledger-kit' ? decider : null),

@@ -100,6 +100,7 @@ describe.each(LEGS)('an owner\'s rule on a table, through the routes — %s', (d
       ['PATCH', `${rule('tallies', 'tally')}/switch`, { enabled: false }],
       ['POST', '/ledgers/ledger-kit/units/make-items', { connectionId: w.h.connectionId, table: id('goods'), label: 'title' }],
       ['POST', '/ledgers/ledger-kit/units/catch-up', { connectionId: w.h.connectionId }],
+      ['POST', '/ledgers/ledger-kit/units/close', { connectionId: w.h.connectionId, receipts: ['1'] }],
     ];
     for (const [method, url, payload] of writes) {
       expect((await api(method, url, payload, 'keeper')).statusCode, `${method} ${url}`).toBe(403);

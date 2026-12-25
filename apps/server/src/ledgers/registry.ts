@@ -161,6 +161,12 @@ export interface LedgerRuntime {
   ledgerOf?(view: SnapshotView, addOnKey: string, ledgerId: string): ResolvedLedger | null;
   /** Whose rule a posting is: the app whose manifest stored it (`app` when it cannot be told which), or null for one the owner drew. */
   ownerOf?(view: SnapshotView, table: ResolvedTable, posting: DeclaredPosting): string | null;
+  /**
+   * Has what waits in a ledger for its add-on's answer worked out now, for a
+   * save that needs it first, and answers how many rows still hold that save
+   * back (`work: false` only counts). Never asked with a lock held.
+   */
+  settle?(view: SnapshotView, ledger: ResolvedLedger, options: { work: boolean }): Promise<number>;
   /** Records a refusal an operator can act on (a plan that failed, a table that cannot be written): one audit row, after the save is gone. */
   refused?(event: LedgerRefusal): Promise<void>;
 }
@@ -195,6 +201,7 @@ export interface LedgerRuntimeDeps {
   /** Reads what is installed again when it moved (the kept instance's `fresh`). */
   refresh?: (() => Promise<unknown>) | undefined;
   refused?: ((event: LedgerRefusal) => Promise<void>) | undefined;
+  settle?: LedgerRuntime['settle'] | undefined;
 }
 
 /**
@@ -553,5 +560,6 @@ export function createLedgerRuntime(deps: LedgerRuntimeDeps): LedgerRuntime {
       return { ledger, action, decider };
     },
     ...(deps.refused === undefined ? {} : { refused: deps.refused }),
+    ...(deps.settle === undefined ? {} : { settle: deps.settle }),
   };
 }

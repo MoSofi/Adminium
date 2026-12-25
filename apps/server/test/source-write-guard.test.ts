@@ -26,6 +26,8 @@ const ALLOWED: Record<string, string> = {
     "a received mail's files, one row each in Adminium's own meta table `adminium_mail_files` (named through a constant, so this guard cannot tell it from a source table): never a person's record, and no hook, rule or live frame is owed for it. The row a file is kept on is written by the desk door through the write service",
   'ledgers/old-receipts.ts':
     "the receipts of rows that are gone, set aside by a mark behind the table they name, so a new row under the same number is not taken for the old one: an add-on's table no person writes, only the names of tables in it change, and no receipt is deleted. It runs inside the write that makes the new row, once an app's tables are dropped, or at a start of the server that follows up an uninstall by an older version, which the audit log says",
+  'ledgers/close-receipts.ts':
+    "a receipt nobody will work out any more, marked as done with no row behind it because a person who keeps the add-ons said so: an add-on's receipt table no person, hook or rule writes, and only its state moves; the route writes the audit entry",
   'ledgers/old-links.ts':
     "the add-ons' own rows that name a row that is gone, set aside by the same mark, and named again when a deletion is undone: only the stored name of the table changes, and a text that must be unique and begins with that name, so no value a rule of the table may refuse or decide. It runs beside the receipts, in the same write, and the audit log says how many rows of which table were set aside",
   'reviews/take.ts':

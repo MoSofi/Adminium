@@ -5,7 +5,7 @@
  * Once each, whoever asks and however many do; the oldest first, and a row's
  * own steps always in their order; again after a restart; and not for ever.
  */
-import { jobsRepo } from '@adminium/meta';
+import { jobsRepo, overridesRepo } from '@adminium/meta';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadDecider, type InstalledDecider } from '../src/add-ons/decide.js';
@@ -52,6 +52,13 @@ describe.each(LEGS)('what was kept without an answer — %s', (dialect, availabl
     return { meta: w.h.meta, manager: w.h.manager, viewFor: async () => w.target('tallies').view, ledgers: runtime, writes: w.service({ decider: (key) => (key === 'ledger-kit' ? decider : null) }), leftToThem: async (input) => void left.push({ addOn: input.addOn, rows: input.rows }), ...more };
   };
   const run = (decider?: InstalledDecider | null, before: readonly Wait[] = [], now?: number) => runCatchUp(deps(decider), w.h.connectionId, before, now === undefined ? {} : { now: () => now });
+
+  const setRule = async (posting: Record<string, unknown>) => {
+    const repo = overridesRepo(w.h.meta);
+    const found = (await repo.listForConnection(w.h.connectionId, { status: 'active' })).find((one) => one.op === 'table.postings' && String(one.tableName) === w.target('asks').table.id)!;
+    await w.h.meta.db.updateTable('adminium_schema_overrides' as never).set({ value: JSON.stringify({ postings: [posting] }) } as never).where('id' as never, '=', found.id as never).execute();
+    await w.reload();
+  };
 
   beforeAll(async () => {
     if (!available) return;
@@ -234,4 +241,74 @@ describe.each(LEGS)('what was kept without an answer — %s', (dialect, availabl
     expect(await two.watch.tick()).toBe(1);
     expect(await two.watch.tick()).toBe(0);
   });
+
+  it.skipIf(!available)("one table's rule that cannot be asked stops nobody else's rows, is told at once, and costs its own no day", async () => {
+    const id = Number((await w.create('asks', { account_id: 1, qty: '1', status: 'draft' }))['id']);
+    await w.update('asks', id, { status: 'sent' }, DESK, deaf);
+    for (let at = 0; at < 3; at += 1) await take('1');
+    // The first table's rule names an input the add-on does not have (any more): 'rule-invalid'.
+    await setRule({ ...ASK, map: { ...ASK.map, colour: 'status' } });
+    let state: { waits: Wait[]; away: Away[] } = { waits: [], away: [] };
+    const days = 30;
+    let planned = 0;
+    const told: { table: string; reason: string; rows: number }[] = [];
+    const mine = () => deps(w.decider, { cannotAsk: async ({ table, reason, rows }) => void told.push({ table, reason, rows }) });
+    for (let day = 0; day < days; day += 1) {
+      const out = await runCatchUp(mine(), w.h.connectionId, state.waits, { away: state.away, now: () => Date.now() + day * 24 * 60 * MINUTE });
+      planned += out.planned;
+      state = out;
+      if (day === 0) expect(told).toEqual([{ table: expect.stringMatching(/asks/i) as string, reason: 'rule-invalid', rows: 1 }]);
+    }
+    expect(planned).toBe(3);
+    expect(told).toHaveLength(1);
+    expect(left).toEqual([]);
+    expect(state.waits).toMatchObject([{ tries: 0, reason: 'rule-invalid' }]);
+    // Its rule mended, it is worked out after all.
+    await setRule(ASK);
+    expect(await runCatchUp(mine(), w.h.connectionId, state.waits, { away: state.away, now: () => Date.now() + 31 * 24 * 60 * MINUTE })).toMatchObject({ planned: 1, waits: [] });
+  }, 120_000);
+
+  it.skipIf(!available).each([[0], [1_001]])('%i old rows left to an operator: one that fails holds the others back for five tries, not longer', async (old) => {
+    await take('1');
+    const [like] = await w.h.rows('SELECT * FROM ledger_kit_postings');
+    const names = Object.keys(like!).filter((name) => name !== 'id');
+    const text = (name: string, n: number): string => {
+      if (name === 'source_row') return `'9${String(100_000 + n)}'`;
+      if (name === 'at') return `'2026-11-01 10:00:00'`;
+      const value = like![name];
+      return value === null || value === undefined ? 'NULL' : typeof value === 'number' ? String(value) : `'${String(value)}'`;
+    };
+    await w.h.rows('DELETE FROM ledger_kit_postings');
+    for (let from = 0; from < old; from += 200) await w.h.rows(`INSERT INTO ledger_kit_postings (${names.map(w.q).join(', ')}) VALUES ${Array.from({ length: Math.min(200, old - from) }, (_, n) => `(${names.map((name) => text(name, from + n)).join(', ')})`).join(', ')}`);
+    await take('7');
+    const good = await take('2');
+    const registry = createJobRegistry();
+    registerCatchUpHandler(registry, deps(CANNOT_SEVEN));
+    let runs = 0;
+    for (; runs < 12 && !(await w.receiptsOf('take', good)).some((one) => one.includes(':planned')); runs += 1) {
+      await jobsRepo(w.h.meta).enqueue({ kind: CATCH_UP_JOB, payload: { connectionId: w.h.connectionId }, dedupeKey: `${CATCH_UP_JOB}:${w.h.connectionId}`, maxAttempts: 1 });
+      const job = (await w.h.meta.db.selectFrom('adminium_jobs').select(['id', 'payload']).where('kind', '=', CATCH_UP_JOB).where('status', '=', 'pending').executeTakeFirst())!;
+      // Every wait of the run before is over.
+      for (const one of await w.h.meta.db.selectFrom('adminium_jobs').select(['id', 'payload']).where('kind', '=', CATCH_UP_JOB).where('status', '=', 'succeeded').execute()) {
+        const payload = (typeof one.payload === 'string' ? JSON.parse(one.payload) : one.payload) as { waits?: Wait[] };
+        if (payload.waits !== undefined) await w.h.meta.db.updateTable('adminium_jobs').set({ payload: JSON.stringify({ ...payload, waits: payload.waits.map((wait) => (wait.next === null ? wait : { ...wait, next: 1 })) }) as never }).where('id', '=', one.id).execute();
+      }
+      await registry.get(CATCH_UP_JOB)!.handler((typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload) as never, { jobId: job.id } as never);
+      await w.h.meta.db.updateTable('adminium_jobs').set({ status: 'succeeded', finishedAt: Date.now() + runs, dedupeKey: null }).where('id', '=', job.id).execute();
+    }
+    expect(runs).toBeLessThanOrEqual(6);
+  }, 240_000);
+
+  it.skipIf(!available)('a kept row undone, changed or deleted before it is worked out', async () => {
+    const undone = await take('5');
+    await w.update('tallies', undone, { status: 'undone' });
+    const changed = await take('5');
+    // Refused or not: what is worked out is what the row says in the end.
+    await w.update('tallies', changed, { qty: '9' }).catch(() => undefined);
+    await w.writes.delete({ target: w.target('tallies'), pk: { id: changed }, context: DESK, announce: async () => undefined } as never).catch(() => undefined);
+    await runCatchUp(deps(), w.h.connectionId);
+    const third = (await w.h.rows('SELECT qty FROM tallies WHERE id = ' + String(changed)))[0];
+    expect(await balance()).toBe(1000 - (third === undefined ? 0 : Number(third['qty'])));
+    expect(await w.count('ledger_kit_postings', `state = 'unplanned'`)).toBe(0);
+  }, 60_000);
 });
