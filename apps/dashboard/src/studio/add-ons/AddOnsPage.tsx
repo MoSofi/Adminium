@@ -114,6 +114,7 @@ import {
   type StagedPackage,
 } from './addOnsApi.js';
 import { AccountsLine } from './AccountsLine.js';
+import { KeptRowsLine } from './KeptRowsLine.js';
 
 /** What a pending confirm is about; each has its own words. */
 type Pending =
@@ -1351,6 +1352,8 @@ export function AddOnsPage() {
                       )}
                     </p>
                   )}
+
+                  <KeptRowsLine addOn={addOn} />
 
                   <EgressLines addOn={addOn} />
 

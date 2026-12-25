@@ -107,5 +107,9 @@ export default {
   },
   "dataKit": {
     "partFailed": "Tuto část stránky se nepodařilo načíst. Zkuste stránku načíst znovu."
+  },
+  "rowsLeft": {
+    "title": "{name}: něco zůstalo nedokončené",
+    "body": "Řádky uložené bez jeho odpovědi stále čekají a Adminium se už samo neptá: {rows}. Otevřete Doplňky, abyste je viděli a zeptali se znovu."
   }
 } as const;

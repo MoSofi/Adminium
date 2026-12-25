@@ -280,6 +280,21 @@
     "update": {
       "notFetched": "無法下載 {name} {version}，因此未更新任何內容。請確認此伺服器可以連線到網際網路，然後再次按「更新」，或以檔案形式上傳該套件。伺服器回應：{reason}",
       "notOffered": "{name} {version} 目前不在目錄中，因此未更新任何內容。請按「Check for newer」後重試，或以檔案形式上傳該套件。"
+    },
+    "kept": {
+      "notYet": "Adminium 稍後會再次詢問。",
+      "noAnswer": "已詢問該附加元件，但沒有得到可用的答覆。",
+      "away": "目前無法詢問該附加元件。",
+      "gone": "該列或其規則已不存在。",
+      "old": "已等待超過一週。",
+      "refused": "該附加元件拒絕了。",
+      "done": "已處理：{planned}。仍在等待：{left}。",
+      "count": "未得到此附加元件答覆就已儲存的列：{count}。在它答覆之前，它為這些列寫入的內容會缺少。",
+      "next": "Adminium 會自動再次詢問，下次時間：{time}。",
+      "left": "Adminium 已停止詢問，需由您處理：{left}。",
+      "which": "哪些列",
+      "ask": "立即再次詢問",
+      "failed": "再次詢問未成功。請稍後再試。"
     }
   },
   "capability": {

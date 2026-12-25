@@ -107,5 +107,9 @@ export default {
   },
   "dataKit": {
     "partFailed": "This part of the page could not be loaded. Reload the page to try again."
+  },
+  "rowsLeft": {
+    "title": "{name} left something undone",
+    "body": "Rows saved without its answer still wait for it, and Adminium no longer asks by itself: {rows}. Open Add-ons to see them and to ask again."
   }
 } as const;

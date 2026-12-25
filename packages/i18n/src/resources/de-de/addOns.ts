@@ -107,5 +107,9 @@ export default {
   },
   "dataKit": {
     "partFailed": "Dieser Teil der Seite konnte nicht geladen werden. Laden Sie die Seite neu, um es erneut zu versuchen."
+  },
+  "rowsLeft": {
+    "title": "{name} hat etwas offen gelassen",
+    "body": "Zeilen, die ohne seine Antwort gespeichert wurden, warten noch, und Adminium fragt nicht mehr von selbst: {rows}. Öffnen Sie Add-ons, um sie zu sehen und noch einmal zu fragen."
   }
 } as const;

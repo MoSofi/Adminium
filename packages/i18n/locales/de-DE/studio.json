@@ -280,6 +280,21 @@
     "update": {
       "notFetched": "{name} {version} konnte nicht heruntergeladen werden, deshalb wurde nichts aktualisiert. Prüfen Sie, ob dieser Server das Internet erreicht, und klicken Sie erneut auf „Aktualisieren“, oder laden Sie das Paket als Datei hoch. Der Server meldete: {reason}",
       "notOffered": "{name} {version} ist gerade nicht im Katalog, deshalb wurde nichts aktualisiert. Klicken Sie auf „Nach Neuerem suchen“ und versuchen Sie es erneut, oder laden Sie das Paket als Datei hoch."
+    },
+    "kept": {
+      "notYet": "Adminium fragt gleich noch einmal.",
+      "noAnswer": "Das Add-on wurde gefragt und gab keine brauchbare Antwort.",
+      "away": "Das Add-on kann gerade nicht gefragt werden.",
+      "gone": "Die Zeile oder ihre Regel gibt es nicht mehr.",
+      "old": "Sie wartet seit mehr als einer Woche.",
+      "refused": "Das Add-on hat abgelehnt.",
+      "done": "Nachgeholt: {planned}. Warten noch: {left}.",
+      "count": "Zeilen, die ohne die Antwort dieses Add-ons gespeichert wurden: {count}. Was es für sie schreibt, fehlt, bis es antwortet.",
+      "next": "Adminium fragt von selbst wieder, das nächste Mal um {time}.",
+      "left": "Von Hand zu klären, weil Adminium nicht mehr fragt: {left}.",
+      "which": "Welche Zeilen",
+      "ask": "Jetzt noch einmal fragen",
+      "failed": "Das erneute Fragen hat nicht geklappt. Bitte gleich noch einmal versuchen."
     }
   },
   "capability": {

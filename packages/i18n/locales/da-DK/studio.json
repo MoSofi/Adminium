@@ -280,6 +280,21 @@
     "update": {
       "notFetched": "{name} {version} kunne ikke hentes, så intet blev opdateret. Tjek, at denne server har adgang til internettet, og tryk på »Opdater« igen, eller upload pakken som en fil. Serveren svarede: {reason}",
       "notOffered": "{name} {version} er ikke i kataloget lige nu, så intet blev opdateret. Tryk på »Check for newer«, og prøv igen, eller upload pakken som en fil."
+    },
+    "kept": {
+      "notYet": "Adminium spørger igen om et øjeblik.",
+      "noAnswer": "Tilføjelsen blev spurgt og gav intet svar, der kunne bruges.",
+      "away": "Tilføjelsen kan ikke spørges lige nu.",
+      "gone": "Rækken eller dens regel findes ikke længere.",
+      "old": "Den har ventet i mere end en uge.",
+      "refused": "Tilføjelsen sagde nej.",
+      "done": "Klaret: {planned}. Venter stadig: {left}.",
+      "count": "Rækker gemt uden svar fra denne tilføjelse: {count}. Det, den skriver for dem, mangler, indtil den svarer.",
+      "next": "Adminium spørger selv igen, næste gang kl. {time}.",
+      "left": "Overladt til dig, fordi Adminium er holdt op med at spørge: {left}.",
+      "which": "Hvilke rækker",
+      "ask": "Spørg igen nu",
+      "failed": "Det lykkedes ikke at spørge igen. Prøv igen om et øjeblik."
     }
   },
   "capability": {

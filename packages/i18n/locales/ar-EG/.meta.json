@@ -259,6 +259,14 @@
     "status": "mt",
     "srcHash": "042c862e4467"
   },
+  "addOns.rowsLeft.body": {
+    "status": "mt",
+    "srcHash": "84e093f0ba27"
+  },
+  "addOns.rowsLeft.title": {
+    "status": "mt",
+    "srcHash": "f26ed4278868"
+  },
   "addOns.tooOld.body": {
     "status": "mt",
     "srcHash": "aef4a74b5624"
@@ -34074,6 +34082,58 @@
   "studio.addOns.job.title": {
     "status": "src",
     "srcHash": "9b4592f9ae45"
+  },
+  "studio.addOns.kept.ask": {
+    "status": "mt",
+    "srcHash": "64a52c7ca795"
+  },
+  "studio.addOns.kept.away": {
+    "status": "mt",
+    "srcHash": "73cd8e3b7411"
+  },
+  "studio.addOns.kept.count": {
+    "status": "mt",
+    "srcHash": "73e553d4570d"
+  },
+  "studio.addOns.kept.done": {
+    "status": "mt",
+    "srcHash": "765af51112de"
+  },
+  "studio.addOns.kept.failed": {
+    "status": "mt",
+    "srcHash": "3ccc3ea4f9cf"
+  },
+  "studio.addOns.kept.gone": {
+    "status": "mt",
+    "srcHash": "2f19b0761ee5"
+  },
+  "studio.addOns.kept.left": {
+    "status": "mt",
+    "srcHash": "022adfc0316d"
+  },
+  "studio.addOns.kept.next": {
+    "status": "mt",
+    "srcHash": "ac9f0b6db20f"
+  },
+  "studio.addOns.kept.noAnswer": {
+    "status": "mt",
+    "srcHash": "3f60965a8db3"
+  },
+  "studio.addOns.kept.notYet": {
+    "status": "mt",
+    "srcHash": "13ddfca458ba"
+  },
+  "studio.addOns.kept.old": {
+    "status": "mt",
+    "srcHash": "7b665ea5f288"
+  },
+  "studio.addOns.kept.refused": {
+    "status": "mt",
+    "srcHash": "d8a72ff796ff"
+  },
+  "studio.addOns.kept.which": {
+    "status": "mt",
+    "srcHash": "d9d0465e25b6"
   },
   "studio.addOns.plan.blocked": {
     "status": "src",

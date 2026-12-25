@@ -290,6 +290,21 @@ export default {
     "update": {
       "notFetched": "{name} {version} se nepodařilo stáhnout, takže se nic neaktualizovalo. Ověřte, že se tento server dostane na internet, a klikněte znovu na „Aktualizovat“, nebo nahrajte balíček jako soubor. Server odpověděl: {reason}",
       "notOffered": "{name} {version} teď není v katalogu, takže se nic neaktualizovalo. Klikněte na „Check for newer“ a zkuste to znovu, nebo nahrajte balíček jako soubor."
+    },
+    "kept": {
+      "notYet": "Adminium se za okamžik zeptá znovu.",
+      "noAnswer": "Doplněk byl dotázán a nedal použitelnou odpověď.",
+      "away": "Doplňku se teď nelze zeptat.",
+      "gone": "Řádek nebo jeho pravidlo už neexistuje.",
+      "old": "Čeká déle než týden.",
+      "refused": "Doplněk odmítl.",
+      "done": "Vyřízeno: {planned}. Stále čeká: {left}.",
+      "count": "Řádky uložené bez odpovědi tohoto doplňku: {count}. Co pro ně zapisuje, chybí, dokud neodpoví.",
+      "next": "Adminium se samo zeptá znovu, příště v {time}.",
+      "left": "Ponecháno na vás, protože Adminium se přestalo ptát: {left}.",
+      "which": "Které řádky",
+      "ask": "Zeptat se znovu",
+      "failed": "Nový dotaz se nezdařil. Zkuste to za okamžik znovu."
     }
   },
   "capability": {

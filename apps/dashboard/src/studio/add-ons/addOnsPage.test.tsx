@@ -264,6 +264,35 @@ describe('AddOnsPage', () => {
     expect(screen.getByText(/May contact: status\.example$/)).toBeTruthy();
   });
 
+  it('says what waits for an add-on\'s answer, why and when it is asked for again, and asks at once when told to', async () => {
+    let waits = true;
+    const row = { table: 'Bills', row: '41', phase: 'post', since: '2026-12-24T09:00:00.000Z', tries: 2, next: '2026-12-24T09:07:00.000Z', left: false, reason: 'planner-failed' };
+    const { calls } = await renderPage({
+      installed: [makeAddOn({ key: 'inventory', name: 'Inventory', connectionId: 'conn_1' }), makeAddOn({ key: 'offers', name: 'Offers', connectionId: 'conn_1' })],
+      respond: (method, url) => {
+        if (method === 'GET' && url === '/api/v1/ledgers/waiting?connectionId=conn_1') {
+          return { status: 200, body: { ledgers: waits ? [{ addOn: 'inventory', ledger: 'stock', waiting: 2, rows: [row, { ...row, row: undefined, next: null, left: true, reason: 'too-old' }] }] : [] } };
+        }
+        if (method === 'POST' && url === '/api/v1/ledgers/inventory/stock/catch-up') {
+          waits = false;
+          return { status: 200, body: { planned: 2, refused: [], left: 0 } };
+        }
+        return undefined;
+      },
+    });
+    const line = await screen.findByTestId('add-on-inventory-kept');
+    expect(line.textContent).toContain('Rows saved without this add-on’s answer: 2.');
+    expect(line.textContent).toContain('Adminium asks again by itself, next at');
+    expect(line.textContent).toContain('Left to you, because Adminium stopped asking: 1.');
+    expect(line.textContent).toContain('Bills · 41');
+    expect(line.textContent).toContain('It has waited for more than a week.');
+    expect(screen.queryByTestId('add-on-offers-kept')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask again now' }));
+    expect(await screen.findByText('Worked out: 2. Still waiting: 0.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('add-on-inventory-kept')).toBeNull());
+    expect(calls.filter((call) => call.url.endsWith('/catch-up'))).toHaveLength(1);
+  });
+
   it('shows who is connected for an add-on each person connects to, and opens its page: no Connected badge, no Disconnect', async () => {
     await renderPage({
       installed: [makeAddOn({ key: 'calendar-google', name: 'Google Calendar', connected: true, connectKind: 'oauth2', connectAccounts: true })],

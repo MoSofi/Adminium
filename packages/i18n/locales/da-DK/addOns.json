@@ -97,5 +97,9 @@
   },
   "dataKit": {
     "partFailed": "Denne del af siden kunne ikke indlæses. Genindlæs siden for at prøve igen."
+  },
+  "rowsLeft": {
+    "title": "{name} efterlod noget ugjort",
+    "body": "Rækker gemt uden dens svar venter stadig, og Adminium spørger ikke længere selv: {rows}. Åbn Tilføjelser for at se dem og spørge igen."
   }
 }

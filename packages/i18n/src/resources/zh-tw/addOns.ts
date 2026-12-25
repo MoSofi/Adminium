@@ -107,5 +107,9 @@ export default {
   },
   "dataKit": {
     "partFailed": "頁面的這個部分無法載入。請重新載入頁面後再試。"
+  },
+  "rowsLeft": {
+    "title": "{name} 有未完成的事項",
+    "body": "未得到其答覆就已儲存的列仍在等待，Adminium 不再自動詢問：{rows}。請開啟「附加元件」頁面查看並再次詢問。"
   }
 } as const;

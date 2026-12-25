@@ -290,6 +290,21 @@ export default {
     "update": {
       "notFetched": "无法下载 {name} {version}，因此未更新任何内容。请确认此服务器可以访问互联网，然后再次点击“更新”，或以文件形式上传该软件包。服务器返回：{reason}",
       "notOffered": "{name} {version} 目前不在目录中，因此未更新任何内容。请点击“Check for newer”后重试，或以文件形式上传该软件包。"
+    },
+    "kept": {
+      "notYet": "Adminium 稍后会再次询问。",
+      "noAnswer": "已询问该附加组件，但没有得到可用的答复。",
+      "away": "目前无法询问该附加组件。",
+      "gone": "该行或其规则已不存在。",
+      "old": "已等待超过一周。",
+      "refused": "该附加组件拒绝了。",
+      "done": "已处理：{planned}。仍在等待：{left}。",
+      "count": "未得到此附加组件答复就已保存的行：{count}。在它答复之前，它为这些行写入的内容会缺失。",
+      "next": "Adminium 会自动再次询问，下次时间：{time}。",
+      "left": "Adminium 已停止询问，需由您处理：{left}。",
+      "which": "哪些行",
+      "ask": "立即再次询问",
+      "failed": "再次询问未成功。请稍后再试。"
     }
   },
   "capability": {
