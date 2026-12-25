@@ -56,7 +56,7 @@ import type { DeclaredCopy } from '../people/declared.js';
 import { foreignKeyOf } from '../public-api/tree-checks.js';
 import { rowKeyOf } from '../payments/payables.js';
 import type { ErasedRole } from './erase-values.js';
-import { isAddress, type Addresses } from './values.js';
+import { isAddress } from './values.js';
 import { addressIs } from './reading.js';
 
 /** One row of a copy table that is the person's, with the columns of it that are theirs. */
@@ -81,8 +81,7 @@ export interface CopyRowsInput {
   view: SnapshotView;
   /** The people entry's copies, by the copy table's id (as declared). */
   copies: readonly DeclaredCopy[];
-  /** Theirs: one, both of somebody who has two, or empty. */
-  address: Addresses;
+  address: string;
   /** Their rows' key values on the people table: what a copy's link points at. */
   pks: readonly unknown[];
   /** Their own rows on the people table, as found: their phone columns give their numbers. */
@@ -94,6 +93,8 @@ export interface CopyRowsInput {
   limit?: number;
   /** An erasure by phone: the number itself, for a person with no row of their own to read it from. */
   phone?: string | undefined;
+  /** Only what a link leads to: nothing is found by a number their own rows hold. */
+  linksOnly?: true;
 }
 
 /** The fewest digits a number has to share at its end to be the same number written another way. */
@@ -229,7 +230,7 @@ export function phoneColumnsOf(table: ResolvedTable): string[] {
 const roleOf = (copy: DeclaredCopy): ErasedRole => (copy.json === true ? 'json' : copy.holds === 'email' ? 'email' : copy.holds === 'name' ? 'name' : 'other');
 
 /** What of one row is theirs (see the header); null when nothing on it is. */
-function judge(table: ResolvedTable, row: Row, copies: readonly DeclaredCopy[], pkSet: ReadonlySet<string>, address: Addresses, phones: readonly string[], links: ReadonlySet<string>): TheirCopyRow | null {
+function judge(table: ResolvedTable, row: Row, copies: readonly DeclaredCopy[], pkSet: ReadonlySet<string>, address: string, phones: readonly string[], links: ReadonlySet<string>): TheirCopyRow | null {
   let matched = false;
   // Found by a link or the address: a shared number alone does not make a row theirs to empty.
   let surely = false;
@@ -288,7 +289,7 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
     if (digits !== null && !phones.includes(digits)) phones.push(digits);
   };
   if (input.phone !== undefined) addPhone(input.phone);
-  if (input.ownTable !== null) for (const row of input.ownRows) for (const column of phoneColumnsOf(input.ownTable)) addPhone(row[column]);
+  if (input.ownTable !== null && input.linksOnly !== true) for (const row of input.ownRows) for (const column of phoneColumnsOf(input.ownTable)) addPhone(row[column]);
 
   const out: TheirCopyTable[] = [];
   const tables: { table: ResolvedTable; copies: DeclaredCopy[]; links: Set<string>; rows: Map<string, TheirCopyRow> }[] = [];
@@ -309,7 +310,7 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
   }
 
   // Rows found by their number alone: a booking with no address and no link back.
-  if (phones.length > 0) {
+  if (phones.length > 0 && input.linksOnly !== true) {
     for (const held of tables) {
       const phoneCopies = held.copies.filter((copy) => copy.holds === 'phone');
       if (phoneCopies.length === 0 || held.table.primaryKey.length !== 1) continue;

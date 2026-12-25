@@ -13,7 +13,7 @@ import type { Row } from '../crud/mask.js';
 import { parseRecordId } from '../crud/records.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { parsedJson } from './erase-values.js';
-import { plainValue, type Addresses } from './values.js';
+import { plainValue } from './values.js';
 
 /** A manifest reader that never touches a credential (finding and erasing read stored manifests only). */
 export const NO_SECRETS = {
@@ -28,9 +28,8 @@ export const NO_SECRETS = {
 /** Apps whose tables are still there. */
 export const PRESENT = new Set(['installed', 'disabled']);
 
-/** `lower(trim(column)) = address`: the address as stored, in either case, spaces around it or not; or one of theirs. */
-export const addressIs = (column: string, address: Addresses) =>
-  typeof address === 'string' ? sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}` : sql<boolean>`lower(trim(${sql.ref(column)})) in (${sql.join(address.map((one) => sql`${one}`))})`;
+/** `lower(trim(column)) = address`: the address as stored, in either case, spaces around it or not. */
+export const addressIs = (column: string, address: string) => sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}`;
 
 /**
  * A row as the download writes it: every column but the secret ones. `json`

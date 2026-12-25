@@ -127,6 +127,9 @@ export interface DeclaredPeopleTable {
 /** The columns of a people table that hold an address of the person: where their letters go, and what they sign in with. */
 export const addressColumnsOf = (entry: Pick<DeclaredPeopleTable, 'email' | 'signIn'>): string[] => [...new Set([entry.email, entry.signIn ?? null])].filter((column): column is string => column !== null);
 
+/** The column a person of this table is known by: the address they sign in with where the app keeps one, else the only one there is. Never an address for letters beside it. */
+export const keyColumnOf = (entry: Pick<DeclaredPeopleTable, 'email' | 'signIn'>): string | null => entry.signIn ?? entry.email;
+
 /** A companies table's `lead` word, resolved: only the keys whose column the table has. */
 export type DeclaredLead = PeopleLead;
 

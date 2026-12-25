@@ -19,9 +19,9 @@ import { sql } from 'kysely';
 import type { SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { appKeyOfTable } from '../leave/runtime.js';
+import type { Others } from '../privacy/others.js';
 import { inScope, type AppScope } from '../privacy/scope.js';
 import { NO_SECRETS, PRESENT } from '../privacy/sources.js';
-import { eachAddress, type Addresses } from '../privacy/values.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { deskDoorRows, textOf, type DeskDoorRows, type DeskTableName } from './door-rows.js';
 import { deskReaderKey } from './mail/inbound.js';
@@ -37,12 +37,14 @@ export interface DeskPersonRow {
 }
 
 export interface DeskPersonInput {
-  /** Their address (or both, of somebody with two), or `''` when none is known (by phone). */
-  address: Addresses;
+  /** Their address, or `''` when none is known (by phone). */
+  address: string;
   /** Whether tickets, Cc rows and held mail are found by the address too, not by their customer rows alone. */
   byAddress: boolean;
   apps: AppScope;
   rows: readonly DeskPersonRow[];
+  /** Rows of somebody else's that only name the address for letters (`privacy/others.ts`): a ticket of such a customer is theirs. */
+  others?: Others | undefined;
 }
 
 export interface DeskPersonDeps {
@@ -199,7 +201,7 @@ export function createDeskPersonFinder(deps: DeskPersonDeps): DeskPersonFinder {
       const here = input.rows.filter((row) => row.connectionId === target.connectionId);
       const customers = customersId === null ? [] : [...new Set(here.filter((row) => row.table === customersId).map((row) => row.key))];
       const names = new Set<string>();
-      const addresses = new Set<string>(eachAddress(input.address));
+      const addresses = new Set<string>(input.address === '' ? [] : [input.address]);
       for (const row of here.filter((one) => one.table === customersId || one.table === target.tickets.id)) {
         const name = textOf(row.before['name']);
         if (name !== null) names.add(name);
@@ -224,7 +226,7 @@ export function createDeskPersonFinder(deps: DeskPersonDeps): DeskPersonFinder {
             .selectAll()
             .where(sql`lower(${ref(place, 'email')})`, 'in', batch as never)
             .execute()) as Row[];
-          for (const row of rows) tickets.set(String(row['id']), row);
+          for (const row of rows) if (input.others?.has(target.connectionId, customersId, row['customer_id']) !== true) tickets.set(String(row['id']), row);
         }
       }
       for (const row of tickets.values()) {

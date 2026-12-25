@@ -32,25 +32,25 @@ import type { Row } from '../crud/mask.js';
 import { bindWriteValue } from '../crud/write-values.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { NotFoundError } from '../errors.js';
+import { parseRecordId } from '../crud/records.js';
 import { rowKeyOf } from '../payments/payables.js';
-import { addressColumnsOf } from '../people/declared.js';
+import { addressColumnsOf, keyColumnOf } from '../people/declared.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { eraseRowPerson, previewRowErasure, type EraseDeps, type ErasePreview, type EraseResult, type EraseScope } from './erase.js';
 import { inScope, type AppScope } from './scope.js';
 import { addressIs, NO_SECRETS, PRESENT, searchAddress, tableOf, type RowTarget } from './sources.js';
 import { again } from './again.js';
-import { whoseAddress, type SharingPerson } from './whose.js';
+import { isAddress } from './values.js';
+import { holdersOf, personAt, personOfRow, sameRow, type AddressHolder, type Person } from './whose.js';
 
 /** A child somebody follows, or followed: what the page shows, and what names them in the next request. */
-export interface GuardedChild extends RowTarget {
-  app: string;
-  name: string | null;
+export interface GuardedChild extends AddressHolder {
   /** `waiting`: the link was never confirmed; `ended`: it reached them once. */
   link: 'active' | 'waiting' | 'ended';
 }
 
 /** Somebody chosen by name under an address: one who shares it, or a child found through it. */
-export type NamedPerson = SharingPerson;
+export type NamedPerson = AddressHolder;
 
 interface Links {
   connectionId: string;
@@ -59,8 +59,9 @@ interface Links {
   app: string;
   spec: Guardians;
   people: ResolvedTable;
-  /** The columns that hold an address of a person (`people/declared.ts`). */
+  /** The columns that hold an address of a person, and the one they are known by (`people/declared.ts`). */
   emails: string[];
+  known: string | null;
   name: string | null;
   links: ResolvedTable;
 }
@@ -87,7 +88,7 @@ async function linksOf(meta: MetaDb, manager: Pick<ConnectionManager, 'data'>, s
       const people = real(identity);
       const said = people === null ? undefined : (await peopleTablesOf(meta).all(connectionId, view.model)).find((one) => one.appKey === entry.row.manifestKey && one.kind === 'people' && tableOf(view, one.table)?.id === people.id);
       if (links === null || people === null || said === undefined || addressColumnsOf(said).length === 0 || people.primaryKey.length !== 1 || links.primaryKey.length !== 1) continue;
-      out.push({ connectionId, db, view, app: entry.row.manifestKey, spec: guardians, people, emails: addressColumnsOf(said), name: typeof said.name === 'string' ? said.name : null, links });
+      out.push({ connectionId, db, view, app: entry.row.manifestKey, spec: guardians, people, emails: addressColumnsOf(said), known: keyColumnOf(said), name: typeof said.name === 'string' ? said.name : null, links });
     }
   }
   return out;
@@ -95,14 +96,16 @@ async function linksOf(meta: MetaDb, manager: Pick<ConnectionManager, 'data'>, s
 
 const blank = (value: unknown): boolean => value === null || value === undefined || String(value).trim() === '';
 
-/** The children with no address of their own whom the person with this address follows, or followed. */
-export async function childrenOf(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, rawAddress: string, scope?: AppScope): Promise<GuardedChild[]> {
-  const address = searchAddress(rawAddress);
-  if (address === '') return [];
+/** The children with no address of their own whom this person follows, or followed. */
+export async function childrenOf(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, person: Person, scope?: AppScope): Promise<GuardedChild[]> {
+  const { address } = person;
+  if (address === '' && person.rows.length === 0) return [];
   const out = new Map<string, GuardedChild>();
   for (const one of await linksOf(deps.meta, deps.manager, scope)) {
     const id = one.people.primaryKey[0]!;
-    const guardians = ((await one.db.selectFrom(one.people.id as never).select(sql.ref(id).as('key') as never).where(sql<boolean>`(${sql.join(one.emails.map((column) => addressIs(column, address)), sql` or `)})`).execute()) as { key: unknown }[]).map((row) => row.key);
+    const { known } = one;
+    const byAddress = address === '' || known === null ? [] : ((await one.db.selectFrom(one.people.id as never).select([sql.ref(id).as('key'), sql.ref(known).as('address')] as never).where(addressIs(known, address)).execute()) as { key: unknown; address: unknown }[]).filter((row) => isAddress(row.address, address)).map((row) => row.key);
+    const guardians = [...new Set([...byAddress, ...person.rows.filter((row) => sameRow(row, { connectionId: one.connectionId, table: one.people.id, key: row.key })).map((row) => parseRecordId(one.people, row.key)[id])])];
     if (guardians.length === 0) continue;
     const links = (await one.db.selectFrom(one.links.id as never).selectAll().where(sql.ref(one.spec.guardian), 'in', guardians as never).execute()) as Row[];
     for (const link of links) {
@@ -114,6 +117,7 @@ export async function childrenOf(deps: { meta: MetaDb; manager: Pick<ConnectionM
         table: one.people.id,
         key: rowKeyOf(one.people, child),
         app: one.app,
+        label: one.people.table.label ?? one.people.name,
         // A people table whose reading is logged shows no name here: the download, which logs it, does.
         name: one.name === null || one.people.table.readLog !== undefined || blank(child[one.name]) ? null : String(child[one.name]),
         link: state === one.spec.state.active ? 'active' : state === one.spec.state.ended ? 'ended' : 'waiting',
@@ -127,9 +131,12 @@ export async function childrenOf(deps: { meta: MetaDb; manager: Pick<ConnectionM
 }
 
 /** The child, or the one of several who share it, a request names: still found through that address; 404 for any other row. */
-export async function childThrough(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, address: string, target: RowTarget, scope?: AppScope): Promise<NamedPerson> {
-  const isIt = (one: RowTarget): boolean => one.connectionId === target.connectionId && one.table === target.table && one.key === target.key;
-  const found: NamedPerson | undefined = (await whoseAddress(deps, searchAddress(address), scope)).sharing.find(isIt) ?? (await childrenOf(deps, address, scope)).find(isIt);
+export async function childThrough(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, rawAddress: string, target: RowTarget, scope?: AppScope): Promise<NamedPerson> {
+  const address = searchAddress(rawAddress);
+  const { letters } = await holdersOf(deps, address, scope);
+  let found: NamedPerson | undefined = letters.find((one) => sameRow(one, target)) ?? (await childrenOf(deps, await personAt(deps, address, scope), scope)).find((one) => sameRow(one, target));
+  // A child of somebody the address stands for by letters alone, who was found by it.
+  for (const one of letters) found ??= (await childrenOf(deps, await personOfRow(deps, one, scope), scope)).find((child) => sameRow(child, target));
   if (found === undefined) throw new NotFoundError('There is no such child of this person.');
   return found;
 }

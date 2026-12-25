@@ -158,8 +158,8 @@ export interface ConsentConfirmations {
   sweep(before: number): Promise<number>;
   /** A person's held ticks, any state, by their row or their address (under every key version): their data's download and the erasure's preview. */
   listFor(who: ConsentWho): Promise<ConsentConfirmation[]>;
-  /** The erasure: a person's held ticks, by their row or their address. Answers how many went. */
-  deleteFor(who: ConsentWho): Promise<number>;
+  /** The erasure: a person's held ticks, by their row or their address. Answers how many went. `except`: rows of somebody else's that name the same address for letters: theirs stay. */
+  deleteFor(who: ConsentWho, except?: readonly ConsentPerson[]): Promise<number>;
 }
 
 /** What `applyToColumn` did: wrote the column and its stamps, found it already so, or found no row. */
@@ -184,8 +184,8 @@ export interface ConsentService {
   markReplied(who: ConsentWho & { staff: StaffMember; at?: number | undefined }): Promise<ConsentEvent>;
   /** When they last replied; null when never. A sequence step re-checks it at its own send time. */
   lastReplied(who: ConsentWho): Promise<number | null>;
-  /** The erasure: every event of the row, and of its address when given, and every tick of theirs held for its confirmation. */
-  deleteForPerson(who: ConsentWho): Promise<number>;
+  /** The erasure: every event of the row, and of its address when given, and every tick of theirs held for its confirmation. `except`: as in `confirmations.deleteFor`. */
+  deleteForPerson(who: ConsentWho, except?: readonly ConsentPerson[]): Promise<number>;
   /** The ticks held for their confirmation. */
   confirmations: ConsentConfirmations;
   /**

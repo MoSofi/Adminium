@@ -1,67 +1,75 @@
 // SPDX-License-Identifier: MIT
 /**
- * WHOSE AN ADDRESS IS, where an app keeps two for a person: the one their
- * letters go to, which a family may share, and the one they sign in with
- * (`people.signIn`).
+ * WHO A PERSON IS, WHEN THEIR DATA IS LOOKED UP BY AN ADDRESS.
  *
- * Such an app says by the word that an address of its people may be several
- * people's. So before anything is searched by an address:
+ * An app may keep two addresses for a person (`people.signIn`): the one they
+ * sign in with, which they proved, and the one their letters go to, which
+ * anybody may have typed and a family may share. Only the first is a key:
  *
- *  - held by one person there (in either column), it is theirs, and so is
- *    their other address when nobody else there holds it: both are searched,
- *    whichever was typed;
- *  - held by several, it is nobody's to search by. The people it may mean are
- *    named instead (`sharing`), and each is asked for by their own row. What
- *    is kept under such an address alone is nobody's until one is left.
+ *  - THE ADDRESS THEY SIGN IN WITH opens what is theirs, wherever it is kept.
+ *    In an app that keeps one address for a person, that one is it;
+ *  - THE ADDRESS FOR LETTERS says where to write, and stands on one row. It
+ *    finds nothing beyond that row, hands nothing out and erases nothing, in
+ *    this app or another, and it never stands in the way of the person whose
+ *    address it is: their search leaves the row, and what hangs on it, alone.
  *
- * One person's data must never stand in another's copy, so what cannot be
- * told apart is asked, never guessed. An address that no such app holds is
- * searched as it always was.
+ * So an address leads to a {@link Person}: the one whose address it is
+ * ({@link personAt}), less the rows it stands on for letters only; or one of
+ * the people of those rows, named by their row ({@link personOfRow}): that
+ * row, what is linked to it, and what is kept under the address they sign in
+ * with. Which of them a member of staff means is asked (`whom.ts`).
  *
- * Reads only.
+ * Where no app in scope keeps two addresses there is nothing to tell apart,
+ * and nothing is read here. Reads only.
  */
 import { manifestsRepo, type MetaDb } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
-import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
+import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
-import { ConflictError } from '../errors.js';
 import { rowKeyOf } from '../payments/payables.js';
-import { addressColumnsOf, type DeclaredPeopleTable } from '../people/declared.js';
+import { keyColumnOf, type DeclaredPeopleTable } from '../people/declared.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { addressIs, NO_SECRETS, PRESENT, rowsByKey, tableOf, type RowTarget } from './reading.js';
 import { inScope, type AppScope } from './scope.js';
+import { isAddress } from './values.js';
 
 export interface WhoseDeps {
   meta: MetaDb;
   manager: Pick<ConnectionManager, 'data'>;
 }
 
-/** One of the people an address may mean: what the page shows, and what names them in the next request. */
-export interface SharingPerson extends RowTarget {
+/** Whose data is looked up, downloaded or erased. */
+export interface Person {
+  /** The address that is theirs (normalised), or empty: they have none of their own. */
+  address: string;
+  /** Rows of theirs, named by key: found whatever address they hold. */
+  rows: readonly RowTarget[];
+  /** Rows the address stands on for letters only: somebody else's, left alone with what hangs on them. */
+  except: readonly RowTarget[];
+}
+
+/** Somebody an address stands for: what the page shows of them, and what names them in the next request. */
+export interface AddressHolder extends RowTarget {
   app: string;
+  /** The list the row is on: the table's label. */
+  label: string;
   name: string | null;
 }
 
-export interface Whose {
-  /** The addresses to search by, the one asked for first: theirs alone. Empty when it is shared. */
-  addresses: string[];
-  /** Their rows that say so, on the tables that keep two. */
-  rows: RowTarget[];
-  /** The people it may mean, when there are several. */
-  sharing: SharingPerson[];
+export interface AddressHolders {
+  /** The rows whose own address it is. */
+  own: AddressHolder[];
+  /** The rows it stands on for letters only. */
+  letters: AddressHolder[];
 }
-
-/** The most people one address is read for. */
-const SHARING_MAX = 200;
 
 interface PeopleTable {
   connectionId: string;
   db: Kysely<SourceDatabase>;
-  view: SnapshotView;
   entry: DeclaredPeopleTable;
   table: ResolvedTable;
 }
@@ -81,82 +89,67 @@ async function tablesOf(deps: WhoseDeps, scope: AppScope | undefined): Promise<P
     const keys = new Set(installed.filter((entry) => entry.row.connectionId === connectionId).map((entry) => entry.row.manifestKey));
     const { db } = await deps.manager.data(connectionId);
     for (const entry of await peopleTablesOf(deps.meta).all(connectionId, view.model)) {
-      const table = keys.has(entry.appKey) && entry.kind === 'people' ? tableOf(view, entry.table) : null;
-      if (table !== null && table.primaryKey.length > 0 && addressColumnsOf(entry).length > 0) out.push({ connectionId, db, view, entry, table });
+      const table = keys.has(entry.appKey) ? tableOf(view, entry.table) : null;
+      if (table !== null && table.primaryKey.length > 0) out.push({ connectionId, db, entry, table });
     }
   }
   return out;
 }
 
-const rowsWith = async (one: PeopleTable, address: string): Promise<Row[]> =>
-  (await one.db
-    .selectFrom(one.table.id as never)
-    .selectAll()
-    .where(sql<boolean>`(${sql.join(addressColumnsOf(one.entry).map((column) => addressIs(column, address)), sql` or `)})`)
-    .limit(SHARING_MAX)
-    .execute()) as Row[];
+/** The rows holding the address in one column. The database's own comparison may read an accent away: each is compared again here. */
+async function rowsWith(one: PeopleTable, column: string | null | undefined, address: string): Promise<Row[]> {
+  if (column === null || column === undefined || !one.table.columns.has(column)) return [];
+  const rows = (await one.db.selectFrom(one.table.id as never).selectAll().where(addressIs(column, address)).execute()) as Row[];
+  return rows.filter((row) => isAddress(row[column], address));
+}
 
-/** The addresses of one row that no other row of its table holds. */
-async function ownAddresses(one: PeopleTable, row: Row): Promise<string[]> {
-  const key = rowKeyOf(one.table, row);
-  const out: string[] = [];
-  for (const column of addressColumnsOf(one.entry)) {
-    const address = typeof row[column] === 'string' ? normaliseAddress(row[column]) : '';
-    if (address === '' || out.includes(address)) continue;
-    if ((await rowsWith(one, address)).every((other) => rowKeyOf(one.table, other) === key)) out.push(address);
+function holderOf(one: PeopleTable, row: Row): AddressHolder {
+  const name = one.entry.name === null ? null : row[one.entry.name];
+  return {
+    connectionId: one.connectionId,
+    table: one.table.id,
+    key: rowKeyOf(one.table, row),
+    app: one.entry.appKey,
+    label: one.table.table.label ?? one.table.name,
+    // A people table whose reading is logged shows no name here: the download, which logs it, does.
+    name: one.table.table.readLog !== undefined || typeof name !== 'string' || name.trim() === '' ? null : name.trim(),
+  };
+}
+
+const byName = (a: AddressHolder, b: AddressHolder): number => (a.name ?? '').localeCompare(b.name ?? '') || a.key.localeCompare(b.key);
+
+/** Everybody this address (normalised) stands for, within the scope; nobody while no app in scope keeps two for a person. */
+export async function holdersOf(deps: WhoseDeps, address: string, scope?: AppScope): Promise<AddressHolders> {
+  const out: AddressHolders = { own: [], letters: [] };
+  if (address === '') return out;
+  for (const one of await tablesOf(deps, scope)) {
+    const own = await rowsWith(one, keyColumnOf(one.entry), address);
+    out.own.push(...own.map((row) => holderOf(one, row)));
+    if (one.entry.signIn === undefined) continue;
+    const theirs = new Set(own.map((row) => rowKeyOf(one.table, row)));
+    out.letters.push(...(await rowsWith(one, one.entry.email, address)).filter((row) => !theirs.has(rowKeyOf(one.table, row))).map((row) => holderOf(one, row)));
   }
+  out.own.sort(byName);
+  out.letters.sort(byName);
   return out;
 }
 
-const targetOf = (one: PeopleTable, row: Row): RowTarget => ({ connectionId: one.connectionId, table: one.table.id, key: rowKeyOf(one.table, row) });
+const targetOf = ({ connectionId, table, key }: RowTarget): RowTarget => ({ connectionId, table, key });
 
-/** Whose this address (normalised) is, within the scope (see the header). */
-export async function whoseAddress(deps: WhoseDeps, address: string, scope?: AppScope): Promise<Whose> {
-  if (address === '') return { addresses: [], rows: [], sharing: [] };
-  const found: { one: PeopleTable; rows: Row[] }[] = [];
-  for (const one of await tablesOf(deps, scope)) found.push({ one, rows: await rowsWith(one, address) });
-  const twos = found.filter(({ one }) => one.entry.signIn !== undefined);
-  if (twos.some(({ rows }) => rows.length > 1)) {
-    // Every row it is on, of any app: a customer of the shop under a shared address may be any of them.
-    const sharing = found.flatMap(({ one, rows }) =>
-      rows.map((row): SharingPerson => {
-        const name = one.entry.name === null ? null : row[one.entry.name];
-        // A people table whose reading is logged shows no name here: the download, which logs it, does.
-        return { ...targetOf(one, row), app: one.entry.appKey, name: one.table.table.readLog !== undefined || typeof name !== 'string' || name.trim() === '' ? null : name.trim() };
-      }),
-    );
-    return { addresses: [], rows: [], sharing: sharing.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '') || a.key.localeCompare(b.key)) };
-  }
-  const addresses = [address];
-  const rows: RowTarget[] = [];
-  for (const { one, rows: theirs } of twos) {
-    for (const row of theirs) {
-      rows.push(targetOf(one, row));
-      for (const own of await ownAddresses(one, row)) if (!addresses.includes(own)) addresses.push(own);
-    }
-  }
-  return { addresses, rows, sharing: [] };
+export const sameRow = (a: RowTarget, b: RowTarget): boolean => a.connectionId === b.connectionId && a.table === b.table && a.key === b.key;
+
+/** The person whose address this is: everything of it, but for the rows it stands on for letters only (`theirs`: rows known to be this person's all the same). */
+export async function personAt(deps: WhoseDeps, address: string, scope?: AppScope, theirs: readonly RowTarget[] = []): Promise<Person> {
+  const { letters } = await holdersOf(deps, address, scope);
+  return { address, rows: theirs.map(targetOf), except: letters.filter((one) => !theirs.some((row) => sameRow(row, one))).map(targetOf) };
 }
 
-/**
- * The addresses that are this one person's alone, for a person named by their
- * row. None: they have none of their own, and are found by the row alone.
- */
-export async function addressesOfRow(deps: WhoseDeps, target: RowTarget, scope?: AppScope): Promise<string[]> {
+/** The person of one row: the row, and what is kept under the address they sign in with, when the app keeps one. Never by the address for letters. */
+export async function personOfRow(deps: WhoseDeps, target: RowTarget, scope?: AppScope): Promise<Person> {
   for (const one of await tablesOf(deps, scope)) {
     if (one.connectionId !== target.connectionId || one.table.id !== target.table || one.entry.signIn === undefined) continue;
-    const row = (await rowsByKey(one.db, one.table, target.key))[0];
-    if (row !== undefined) return ownAddresses(one, row);
+    const signIn = (await rowsByKey(one.db, one.table, target.key))[0]?.[one.entry.signIn];
+    if (typeof signIn === 'string' && signIn.trim() !== '') return personAt(deps, normaliseAddress(signIn), scope, [target]);
   }
-  return [];
-}
-
-/** Whether this is a table whose app keeps two addresses for a person. */
-export async function keepsTwoAddresses(deps: WhoseDeps, connectionId: string, tableId: string, scope?: AppScope): Promise<boolean> {
-  return (await tablesOf(deps, scope)).some((one) => one.connectionId === connectionId && one.table.id === tableId && one.entry.signIn !== undefined);
-}
-
-/** Refuses what is asked for by an address several people have: one of them is named first. */
-export function refuseShared(whose: Whose): void {
-  if (whose.sharing.length > 0) throw new ConflictError('This address belongs to several people. Choose one of them.', 'CONFLICT', { reason: 'address-shared', people: whose.sharing.length });
+  return { address: '', rows: [targetOf(target)], except: [] };
 }

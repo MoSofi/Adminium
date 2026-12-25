@@ -3040,7 +3040,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         scope,
       ),
   });
-  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps, rows) => exportMemberships(membershipPrivacy, address, apps, rows) }, special: specialErasure });
+  registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps, rows, who) => exportMemberships(membershipPrivacy, address, apps, rows, who) }, special: specialErasure });
   // Files strangers sent that no write took: gone once their time is up. First, a guest's file a write held and did
   // not adopt (the process stopped between): made its row's own where the row names it, let go where none does.
   jobs.scheduler.registerSchedule(PUBLIC_UPLOADS_SWEEP_NAME, PUBLIC_UPLOADS_SWEEP_CRON, async () => {
@@ -3284,9 +3284,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // An erasure's and a download's half of a person's memberships, by their address.
   const membershipPrivacy = { ...membershipDeps, manager };
   const membershipErasure: MembershipErasure = {
-    preview: (address, apps, rows) => liveMembershipsOf(membershipPrivacy, address, apps, rows),
-    keepRows: (address, apps) => liveMemberRowsOf(membershipPrivacy, address, apps),
-    forget: (address, apps, rows) => forgetMemberships(membershipPrivacy, address, apps, rows),
+    preview: (address, apps, rows, who) => liveMembershipsOf(membershipPrivacy, address, apps, rows, who),
+    keepRows: (address, apps, who) => liveMemberRowsOf(membershipPrivacy, address, apps, who),
+    forget: (address, apps, rows, who) => forgetMemberships(membershipPrivacy, address, apps, rows, who),
   };
   // The fee of a pause that never began.
   const refundPauseFee = async (attemptId: string, amount: string, key: string, still?: StillToGive) => await membershipRefund(paymentRefundDeps, { attemptId, amount, key, still, note: 'The fee of a pause that did not begin.', requestedBy: null, byMember: false });

@@ -39,7 +39,7 @@ import { ROWS_MAX, type FoundRow } from './meta-sources.js';
 import { addressIs, exported, NO_SECRETS, PRESENT } from './reading.js';
 import type { AppScope } from './scope.js';
 import type { FoundSource } from './types.js';
-import { isAddress, type Addresses } from './values.js';
+import { isAddress } from './values.js';
 
 type HolderPerson = Holders['people'][number];
 
@@ -143,7 +143,7 @@ function keptBack(column: DeclaredColumn): boolean {
 }
 
 /** What of a held row is this person's to read, and whether somebody else is on it. */
-export function theirPartOf(held: Pick<HolderTable, 'holders' | 'columns' | 'table'>, row: Row, address: Addresses): { columns: Set<string>; someoneElse: boolean } {
+export function theirPartOf(held: Pick<HolderTable, 'holders' | 'columns' | 'table'>, row: Row, address: string): { columns: Set<string>; someoneElse: boolean } {
   const { people } = held.holders;
   const byAddress = people.filter((one) => isAddress(row[one.email], address));
   const marks = new Set(byAddress.map((one) => one.forgotten));
@@ -179,7 +179,7 @@ export interface HeldFound {
 }
 
 /** What a person holds on the add-ons' tables, by their address, and the add-on's mail to them about it. */
-export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, address: Addresses, apps: AppScope): Promise<HeldFound> {
+export async function findHeld(deps: { meta: MetaDb; manager: Pick<ConnectionManager, 'data'> }, address: string, apps: AppScope): Promise<HeldFound> {
   const out: HeldFound = { sources: [], rows: [], logged: [], name: null };
   for (const one of await heldDatabases(deps, apps)) {
     const { db } = await deps.manager.data(one.connectionId);
@@ -239,7 +239,7 @@ const sourceOf = (kind: 'copy' | 'outbox', id: string, connectionId: string, tab
 });
 
 /** The rows with the address in any of the columns that name a person, each once. */
-async function rowsOfAddress(db: Kysely<SourceDatabase>, held: HolderTable, address: Addresses): Promise<Row[]> {
+async function rowsOfAddress(db: Kysely<SourceDatabase>, held: HolderTable, address: string): Promise<Row[]> {
   const conditions = held.holders.people.filter((one) => held.table.columns.has(one.email)).map((one) => addressIs(one.email, address));
   if (conditions.length === 0) return [];
   return (await db
@@ -252,7 +252,7 @@ async function rowsOfAddress(db: Kysely<SourceDatabase>, held: HolderTable, addr
 }
 
 /** The add-on's mail to the address about these rows. */
-async function mailAbout(db: Kysely<SourceDatabase>, mail: HeldMail, keys: readonly unknown[], address: Addresses): Promise<Row[]> {
+async function mailAbout(db: Kysely<SourceDatabase>, mail: HeldMail, keys: readonly unknown[], address: string): Promise<Row[]> {
   const out: Row[] = [];
   for (let at = 0; at < keys.length && out.length < ROWS_MAX; at += CHUNK) {
     const part = keys.slice(at, at + CHUNK);

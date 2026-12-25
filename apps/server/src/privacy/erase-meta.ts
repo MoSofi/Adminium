@@ -36,7 +36,8 @@ import type { FileStore } from '../files/store.js';
 import { removeCleanedPicture } from '../public-api/picture-store.js';
 import { holdsAny } from './meta-sources.js';
 import { addressIs } from './reading.js';
-import { holdsAddress, type Addresses } from './values.js';
+import type { Others } from './others.js';
+import { holdsAddress } from './values.js';
 import { again } from './again.js';
 
 /** How many entries are read at a time, and how many keys go in one `in (…)`. */
@@ -210,8 +211,8 @@ export async function scrubRemovedRows(meta: MetaDb, targets: readonly ImageTarg
   return { changed, copies: [...copies.values()].map((one) => ({ connectionId: one.connectionId, table: one.table, keys: [...one.keys], columns: one.columns, own: false })) };
 }
 
-/** Every audit entry and removed-row image that still holds the address in a text: that text nulled. Answers the entries and rows changed. */
-export async function sweepAddress(meta: MetaDb, address: string): Promise<{ audit: number; removedRows: number; rows: { connectionId: string; table: string; key: string }[] }> {
+/** Every audit entry and removed-row image that still holds the address in a text: that text nulled (but for the entries about the rows of `others`). Answers the entries and rows changed. */
+export async function sweepAddress(meta: MetaDb, address: string, others?: Others): Promise<{ audit: number; removedRows: number; rows: { connectionId: string; table: string; key: string }[] }> {
   const { db } = meta;
   // An account's pending move to this address: it holds the address in clear, and opening its link would bring it back.
   await again(() => db.deleteFrom('adminium_email_changes').where('newEmail', '=', address.trim().toLowerCase()).execute(), db);
@@ -219,10 +220,12 @@ export async function sweepAddress(meta: MetaDb, address: string): Promise<{ aud
   let audit = 0;
   let after: string | null = null;
   for (;;) {
-    let query = db.selectFrom('adminium_audit_log').select(['id', 'changes', 'entity']).where((eb) => eb.or([holdsAny(meta, 'changes', [address]), holdsAny(meta, 'entity', [address])]));
+    let query = db.selectFrom('adminium_audit_log').select(['id', 'changes', 'entity', 'entityTable', 'entityId']).where((eb) => eb.or([holdsAny(meta, 'changes', [address]), holdsAny(meta, 'entity', [address])]));
     if (after !== null) query = query.where('id', '>', after);
     const rows = await query.orderBy('id', 'asc').limit(BATCH).execute();
     for (const row of rows) {
+      // About somebody else's row, which the address only stands on: it says what was changed there.
+      if (others?.has(readJson<{ connectionId?: unknown } | null>(row.entity)?.connectionId, row.entityTable, row.entityId) === true) continue;
       const changes = nullAddress(readJson<unknown>(row.changes), address);
       const entity = nullAddress(readJson<unknown>(row.entity), address);
       if (!changes.changed && !entity.changed) continue;
@@ -267,11 +270,11 @@ export interface PersonRowRef {
 }
 
 /** Their campaign sends: to the address, or to one of their rows (whatever address it went to). */
-export async function campaignSendIds(meta: MetaDb, address: Addresses, people: readonly PersonRowRef[], byAddress = true): Promise<string[]> {
+export async function campaignSendIds(meta: MetaDb, address: string, people: readonly PersonRowRef[], byAddress = true, others?: Others): Promise<string[]> {
   const { db } = meta;
   const ids = new Set<string>();
   // By the address alone only for the whole workspace: a send to it that names no row of theirs is no app's.
-  if (byAddress && address !== '') for (const row of await db.selectFrom('adminium_email_sends').select(['id']).where(addressIs('address', address)).execute()) ids.add(row.id);
+  if (byAddress && address !== '') for (const row of await db.selectFrom('adminium_email_sends').select(['id', 'connectionId', 'personTable', 'personKey']).where(addressIs('address', address)).execute()) if (others?.has(row.connectionId, row.personTable, row.personKey) !== true) ids.add(row.id);
   const tables = [...new Set(people.flatMap((row) => [row.table, row.tableName]))];
   for (const connectionId of new Set(people.map((row) => row.connectionId))) {
     const keys = [...new Set(people.filter((row) => row.connectionId === connectionId).map((row) => row.key))];

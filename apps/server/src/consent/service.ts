@@ -187,11 +187,11 @@ export function createConsentService(deps: ConsentServiceDeps): ConsentService {
       return log.lastReplied(await subjectOf(who));
     },
 
-    async deleteForPerson(who) {
+    async deleteForPerson(who, except) {
       const subject = await subjectOf(who);
       // A tick waiting for its click is theirs too: it goes with their log.
-      await held.deleteForPerson(subject);
-      return log.deleteForPerson(subject);
+      await held.deleteForPerson(subject, except);
+      return log.deleteForPerson(subject, except);
     },
 
     confirmations: {
@@ -214,7 +214,7 @@ export function createConsentService(deps: ConsentServiceDeps): ConsentService {
       voidOthers: (keep) => held.voidOthers(keep),
       sweep: (before) => held.sweep(before),
       listFor: async (who) => held.listFor(await subjectOf(who)),
-      deleteFor: async (who) => held.deleteForPerson(await subjectOf(who)),
+      deleteFor: async (who, except) => held.deleteForPerson(await subjectOf(who), except),
     },
 
     async eraseDisplay(address, opts = {}) {

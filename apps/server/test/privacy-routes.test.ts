@@ -195,7 +195,7 @@ for (const [dialect, reachable] of LEGS) {
 
     it('answers nothing found for an address nobody has, and refuses what is no address', async () => {
       const none = await find('owner', 'tomas.reidy@nordwind.example');
-      expect(dataOf<FoundView>(none)).toEqual({ address: 'tomas.reidy@nordwind.example', found: false, person: null, sources: [], children: [], sharing: [] });
+      expect(dataOf<FoundView>(none)).toEqual({ address: 'tomas.reidy@nordwind.example', found: false, person: null, sources: [], children: [], sharing: [], others: [] });
       expect(said(await find('owner', 'not an address'))).toBe('422 VALIDATION_FAILED');
     });
 

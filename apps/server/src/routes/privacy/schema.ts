@@ -15,7 +15,9 @@ import { SOURCE_KINDS } from '../../privacy/sources.js';
 /** An address as typed into the search; checked as an address by the route. */
 const addressField = z.string().trim().min(3).max(320);
 
-export const privacyAddressBody = z.object({ address: addressField });
+/** `itself`: where the address also stands on other people's rows for letters, the person whose own address it is (`privacy/whom.ts`). */
+const itselfField = z.boolean().optional();
+export const privacyAddressBody = z.object({ address: addressField, itself: itselfField });
 
 /** A number as typed; read as one exact number by the erasure. */
 const phoneField = z.string().trim().min(3).max(64);
@@ -87,6 +89,8 @@ const sourceView = z.object({
   keys: z.array(z.string()),
 });
 
+const rowField = z.object({ connectionId: z.string(), table: z.string(), key: z.string() });
+
 export const privacyFindReply = z.object({
   data: z.object({
     address: z.string(),
@@ -94,9 +98,27 @@ export const privacyFindReply = z.object({
     person: z.object({ name: z.string().nullable(), company: z.string().nullable() }).nullable(),
     sources: z.array(sourceView),
     /** The children with no address of their own whom this person follows, or followed: each is downloaded and erased by itself. */
-    children: z.array(z.object({ connectionId: z.string(), table: z.string(), key: z.string(), app: z.string(), name: z.string().nullable(), link: z.enum(['active', 'waiting', 'ended']) })),
-    /** The people this address may mean, when several have it: nothing else is found by it, and each is asked for by itself. */
-    sharing: z.array(z.object({ connectionId: z.string(), table: z.string(), key: z.string(), app: z.string(), name: z.string().nullable() })),
+    children: z.array(z.object({ connectionId: z.string(), table: z.string(), key: z.string(), app: z.string(), label: z.string(), name: z.string().nullable(), link: z.enum(['active', 'waiting', 'ended']) })),
+    /**
+     * The people this address may mean, when it stands for several: nothing is
+     * found until one is picked. `itself`: the person whose own address it is
+     * (asked for with `itself: true`; `row` is null when only what is kept
+     * under the address is left); the others by their row, as a child is.
+     */
+    sharing: z.array(
+      z.object({
+        itself: z.literal(true).optional(),
+        row: rowField.nullable(),
+        app: z.string().nullable(),
+        /** The list the row is on: the table's label. */
+        label: z.string().nullable(),
+        name: z.string().nullable(),
+        /** Other rows of the same person. */
+        also: z.array(z.object({ app: z.string(), label: z.string(), name: z.string().nullable() })).optional(),
+      }),
+    ),
+    /** With somebody found: the others whose row names this address for letters. They stay untouched. */
+    others: z.array(z.object({ connectionId: z.string(), table: z.string(), key: z.string(), app: z.string(), label: z.string(), name: z.string().nullable() })),
   }),
 });
 
@@ -116,7 +138,7 @@ const staysItem = z.object({
 export const whatStaysReply = z.object({ data: z.object({ items: z.array(staysItem) }) });
 
 /** The erasure, confirmed by the address typed again (any case, spaces around it or not). */
-export const eraseBody = z.object({ address: addressField, confirm: addressField });
+export const eraseBody = z.object({ address: addressField, confirm: addressField, itself: itselfField });
 /** A child with no address, named by the guardian's and by what the search answered of them; or one of the people who share the address. */
 export const childBody = z.object({ address: addressField, child: z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(200) }).strict() }).strict();
 /** Confirmed by the child's name typed again (their key, for one with no name). */

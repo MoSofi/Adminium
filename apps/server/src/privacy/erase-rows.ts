@@ -63,10 +63,12 @@ import { chainedGroups, chainOf, chainParentKeys, inList, linkColumnsOf, phoneCo
 import type { CopyLink } from './erase-meta.js';
 import { TEXT_NO_NUMBER } from '../outbox/text-words.js';
 import { alreadyBlank, blankValue, columnFacts, erasedColumns, type ErasedRole } from './erase-values.js';
-import { addressIs, keptTablesOf, NO_SECRETS, PRESENT, rowsByKey, tableOf, type AppOnDatabase, type RowTarget } from './sources.js';
+import { gatherOthers, Others } from './others.js';
+import { addressIs, keptTablesOf, NO_SECRETS, ownRowsOf, PRESENT, tableOf, type AppOnDatabase } from './sources.js';
 import { inScope, type AppScope } from './scope.js';
 import { again } from './again.js';
-import type { Addresses } from './values.js';
+import { isAddress } from './values.js';
+import type { Person } from './whose.js';
 
 /** What the erasure does to one row. */
 export interface ErasedRow {
@@ -131,7 +133,9 @@ export interface KeptPhoneRows {
 }
 
 export interface PersonRows {
-  address: Addresses;
+  /** The rows that are somebody else's though the address stands on them (`others.ts`). */
+  others?: Others;
+  address: string;
   databases: {
     connectionId: string;
     db: Kysely<SourceDatabase>;
@@ -259,17 +263,18 @@ export function blankRow(table: ResolvedTable, row: Row, columns: ReadonlyMap<st
 }
 
 /** Everything of a person in the apps' own databases, with what each row gets (nothing is written). */
-export async function findPersonRows(deps: EraseRowsDeps, address: Addresses, scope?: AppScope, phone?: PhoneTarget, one?: RowTarget): Promise<PersonRows> {
+export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?: AppScope, phone?: PhoneTarget): Promise<PersonRows> {
   const { meta } = deps;
+  const { address, rows: named, except } = person;
   const out: PersonRows = { address, databases: [], left: [], ...(phone === undefined ? {} : { keptByPhone: [] }) };
-  const oneKey = one?.key;
+  const others = new Others();
   // Only the apps of the scope (`scope.ts`), as the search reads them.
   const installed = (await manifestsRepo(meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status) && inScope(scope, entry.row.id));
   const outboxes = await appOutboxesRepo(meta).list();
   const connections = [...new Set(installed.map((entry) => entry.row.connectionId as string))].sort();
 
   for (const connectionId of connections) {
-    if (one !== undefined && one.connectionId !== connectionId) continue;
+    if (address === '' && phone === undefined && !named.some((one) => one.connectionId === connectionId)) continue;
     let view: SnapshotView;
     try {
       view = await loadSnapshotView(meta, connectionId, { forPrivacy: true });
@@ -283,6 +288,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: Addresses, sc
     const { db, dialect } = await deps.manager.data(connectionId);
     const kept = await keptTablesOf(meta, connectionId, apps, view);
     const forgets = await forgetsOn(meta, connectionId);
+    await gatherOthers(others, { connectionId, db, view, declared, except });
     const sources: ErasedSource[] = [];
     const chainLinks: CopyLink[] = [];
     const left = new Map<string, Map<string, number>>();
@@ -302,7 +308,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: Addresses, sc
       if (table === null || table.primaryKey.length === 0) continue;
       // By the address; by phone, a person's row is one that holds the number and names no address.
       const theirAddress = addressColumnsOf(entry);
-      const byAddress = address === '' ? [] : await rowsWhere(db, table, theirAddress.map((column) => addressIs(column, address)));
+      const byAddress = await ownRowsOf(db, { connectionId, entry, table, address, named });
       const byNumber = phone === undefined ? [] : await rowsHoldingNumber(db, table, phoneColumnsOf(table), phone);
       const namesAddress = (row: Row): boolean => theirAddress.some((column) => isFilled(row[column]));
       const soleRows = entry.kind === 'people' ? byNumber.filter((one) => !namesAddress(one.row)) : [];
@@ -320,8 +326,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: Addresses, sc
         }
         if (source.rows.length > 0) sources.push(source);
       }
-      const named = oneKey === undefined || one?.table !== table.id || entry.kind !== 'people' ? [] : await rowsByKey(db, table, oneKey);
-      const rows = [...byAddress, ...soleRows.map((one) => one.row), ...named];
+      const rows = [...byAddress, ...soleRows.map((one) => one.row)];
       if (rows.length === 0) continue;
       const numberColumns = new Map<Row, string[]>(soleRows.map((one): [Row, string[]] => [one.row, one.columns]));
       if (table.primaryKey.length === 1) keysOf.set(table.id, [...(keysOf.get(table.id) ?? []), ...rows.map((row) => row[table.primaryKey[0]!])]);
@@ -350,7 +355,9 @@ export async function findPersonRows(deps: EraseRowsDeps, address: Addresses, sc
       const pks = owner === null ? [] : (keysOf.get(owner.id) ?? []);
       const ownRows = owner === null ? [] : (rowsOf.get(owner.id) ?? []);
       const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), phone: phone?.e164 });
-      for (const { table, copies: found, rows } of copyTables) {
+      for (const { table, copies: found, rows: all } of copyTables) {
+        // On somebody else's row the address is for letters: only a link to one of theirs makes it theirs too.
+        const rows = all.filter((theirs) => theirs.links.length > 0 || !others.has(connectionId, table.id, theirs.key));
         // A table the law keeps stays whole, their copies on it included, but for a copy the record does not need.
         const onKept = kept.has(table.id);
         const copies = onKept ? found.filter((copy) => copy.evenIfKept === true) : found;
@@ -395,7 +402,8 @@ export async function findPersonRows(deps: EraseRowsDeps, address: Addresses, sc
       if (table === null || table.primaryKey.length === 0 || kept.has(table.id)) continue;
       const recipients = tableOf(view, definition.recipient.table);
       const pks = recipients === null ? [] : (keysOf.get(recipients.id) ?? []);
-      const matched = await rowsWhere(db, table, [...(address === '' ? [] : [addressIs(definition.columns.to, address)]), ...(pks.length > 0 ? inList(definition.recipient.via, pks) : [])]);
+      const linked = new Set(pks.map(String));
+      const matched = (await rowsWhere(db, table, [...(address === '' ? [] : [addressIs(definition.columns.to, address)]), ...(pks.length > 0 ? inList(definition.recipient.via, pks) : [])])).filter((row) => linked.has(String(row[definition.recipient.via])) || (isAddress(row[definition.columns.to], address) && !others.has(connectionId, recipients?.id, row[definition.recipient.via])));
       // A text's row holds the number in `to`.
       const toNumber = phone === undefined || !table.columns.has(definition.columns.to) ? [] : await rowsHoldingNumber(db, table, [definition.columns.to], phone);
       const seen = new Set(matched.map((row) => rowKeyOf(table, row)));
@@ -424,6 +432,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: Addresses, sc
     for (const [tableId, columns] of left) for (const [column, rows] of columns) out.left.push({ connectionId, table: tableId, column, rows });
     if (sources.length > 0) out.databases.push({ connectionId, db, dialect, view, sources, chainLinks });
   }
+  out.others = others;
   return out;
 }
 

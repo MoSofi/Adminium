@@ -185,11 +185,12 @@ export function consentConfirmationsRepo(meta: MetaDb) {
     },
 
     /** The erasure: every row of the person, and of their address under the versions given. */
-    async deleteForPerson(subject: ConsentSubject): Promise<number> {
+    async deleteForPerson(subject: ConsentSubject, except: readonly ConsentPerson[] = []): Promise<number> {
       if (!namesSomeone(subject)) return 0;
       const res = await db
         .deleteFrom(table)
         .where((eb) => subjectWhere(eb, subject))
+        .where((eb) => eb.and(except.map((row) => eb.or([eb('connectionId', '!=', row.connectionId), eb('personTable', '!=', row.table), eb('personKey', '!=', row.key)]))))
         .executeTakeFirst();
       return Number(res.numDeletedRows);
     },

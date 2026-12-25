@@ -51,14 +51,24 @@ It looks in:
   and those the bin still keeps of them: the same files an erasure takes).
 
 An app may keep [two addresses for a person](/reference/manifest/#people): one for
-letters, which a family may share, and one to sign in with. Then either address finds
-them, with what is kept under both. An address several people have finds nobody by
-itself: the answer names them in `sharing`, and you choose whose data you need. Each is
-downloaded and erased by themself, through `POST /api/v1/privacy/child/exports` and
-`POST /api/v1/privacy/child/erase` with `child` as `sharing` names them, confirmed by
-their name. Asking for a download or an erasure by the shared address itself is
-`409` with `reason: "address-shared"`. What is kept under that address alone (a consent
-given with it, mail sent to it) is in nobody's download and stays until one person has it.
+letters, which a family may share, and one to sign in with. Only the address they sign in
+with opens anything: what is kept under it, in every app, is theirs. The address for letters
+was only typed in, so it finds the row it is written on and nothing else.
+
+An address may stand for several people: for the one whose own it is, and for others who
+only get letters at it. Then `sharing` names each of them, with their app and their list,
+and you pick one:
+
+- the one with `itself: true` is asked for with the address and `itself: true`, on every route
+  below. `others` names the people who only get letters there: nothing of theirs is taken;
+- each of the others is downloaded and erased through `POST /api/v1/privacy/child/exports` and
+  `POST /api/v1/privacy/child/erase`, with their `row` as `child`, confirmed by their name.
+
+Until one is picked, a download or an erasure by that address is `409` with
+`reason: "address-shared"`.
+
+"Download my data" on a customer page goes by the address the person signed in with and
+their own row, never by an address they typed for their letters.
 
 The answer lists each source with how many rows it holds and their keys. A
 private table is not read. Secret columns are never read out.
