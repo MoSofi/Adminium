@@ -8768,6 +8768,8 @@
     "widerIntro": "And where they already can, they would see or do more:",
     "untilThen": "Until then these go on as before, and what is allowed takes their place:",
     "closedUntil": "These are closed until someone allows the new ones, because the app no longer has the sign-in or the list they were opened through:",
+    "closedDoubt": "These are closed. The app no longer asks for them, and it cannot be told which new one takes their place:",
+    "closedTakenOut": "These are closed, because the app no longer asks for them:",
     "failed": "Public access was not changed",
     "leftOut": "Allowed, with this left out:",
     "takeBack": "Take it back",

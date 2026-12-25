@@ -8768,6 +8768,8 @@
     "widerIntro": "A tam, kde už mohou, by viděly nebo mohly víc:",
     "untilThen": "Do té doby tyto fungují jako dřív, poté je nahradí to, co bude povoleno:",
     "closedUntil": "Tyto jsou zavřené, dokud někdo nepovolí nové, protože aplikace už nemá přihlášení nebo seznam, přes který se otevíraly:",
+    "closedDoubt": "Tyto jsou zavřené. Aplikace o ně už nežádá a nelze určit, který nový přístup je nahrazuje:",
+    "closedTakenOut": "Tyto jsou zavřené, protože o ně aplikace už nežádá:",
     "failed": "Veřejný přístup se nezměnil",
     "leftOut": "Povoleno, kromě tohoto:",
     "takeBack": "Odebrat",

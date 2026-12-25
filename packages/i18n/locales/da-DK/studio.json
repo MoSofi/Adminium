@@ -8768,6 +8768,8 @@
     "widerIntro": "Og hvor de allerede kan, ville de se eller gøre mere:",
     "untilThen": "Indtil da fortsætter disse som før, og derefter træder det tilladte i stedet:",
     "closedUntil": "Disse er lukket, indtil nogen tillader de nye, fordi appen ikke længere har det login eller den liste, de blev åbnet gennem:",
+    "closedDoubt": "Disse er lukket. Appen beder ikke længere om dem, og det kan ikke afgøres, hvilken ny der træder i stedet:",
+    "closedTakenOut": "Disse er lukket, fordi appen ikke længere beder om dem:",
     "failed": "Den offentlige adgang blev ikke ændret",
     "leftOut": "Tilladt, bortset fra dette:",
     "takeBack": "Tag den tilbage",

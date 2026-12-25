@@ -8768,6 +8768,8 @@
     "widerIntro": "Et là où ils le peuvent déjà, ils verraient ou feraient davantage :",
     "untilThen": "D’ici là, ceci continue comme avant, puis ce qui est autorisé le remplace :",
     "closedUntil": "Ceci est fermé jusqu’à ce que quelqu’un autorise les nouveaux accès, car l’application n’a plus la connexion ou la liste par laquelle on y accédait :",
+    "closedDoubt": "Ceci est fermé. L’application ne le demande plus, et on ne peut pas savoir quel nouvel accès le remplace :",
+    "closedTakenOut": "Ceci est fermé, car l’application ne le demande plus :",
     "failed": "L’accès public n’a pas été modifié",
     "leftOut": "Autorisé, sauf ceci :",
     "takeBack": "Le retirer",

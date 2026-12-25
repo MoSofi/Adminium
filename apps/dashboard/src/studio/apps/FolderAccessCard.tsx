@@ -78,13 +78,19 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
   // Somewhere a person does not decide, or an app that asks for nothing: no card.
   if (data === undefined || view === null) return null;
   // Where the config decides, its yes was for the app's first version: only what a later one adds is asked here, and nothing is taken back.
-  const later = data.decides === 'config' && data.mayAllow === true && view.waiting > 0;
+  const closed = view.replaced?.closed ?? [];
+  const later = data.decides === 'config' && data.mayAllow === true && (view.waiting > 0 || closed.length > 0);
   if (data.decides !== 'person' && !later) return null;
 
   const { open, waiting } = splitAccess(view);
   const asksMore = view.waiting > 0;
   const blocked = publicAccessBlocked(waiting);
   const busy = answer.isPending;
+  const closedLists = [
+    { why: 'sign-in' as const, intro: t('studio:folderAccess.closedUntil', 'These are closed until someone allows the new ones, because the app no longer has the sign-in or the list they were opened through:') },
+    { why: 'doubt' as const, intro: t('studio:folderAccess.closedDoubt', 'These are closed. The app no longer asks for them, and it cannot be told which new one takes their place:') },
+    { why: 'taken-out' as const, intro: t('studio:folderAccess.closedTakenOut', 'These are closed, because the app no longer asks for them:') },
+  ].filter(({ why }) => closed.some((entry) => entry.why === why));
 
   return (
     <section className={CARD} aria-labelledby="app-folder-access-title" data-testid="app-folder-access" data-state={view.open ? (asksMore ? 'more' : 'open') : 'closed'}>
@@ -125,16 +131,15 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
               <PublicAccessAsks access={{ ...view.access, endpoints: view.replaced?.open ?? [], opensWithoutStaff: [], phoneKey: 'held' }} />
             </div>
           ) : null}
-          {(view.replaced?.closed ?? []).length > 0 ? (
-            <div data-role="folder-access-closed-until">
-              <p className="mb-2.5 text-[12.5px] leading-[1.5] text-warn">
-                {t('studio:folderAccess.closedUntil', 'These are closed until someone allows the new ones, because the app no longer has the sign-in or the list they were opened through:')}
-              </p>
-              <PublicAccessAsks access={{ ...view.access, endpoints: view.replaced?.closed ?? [], opensWithoutStaff: [], phoneKey: 'held' }} />
-            </div>
-          ) : null}
         </div>
       ) : null}
+
+      {closedLists.map(({ why, intro }) => (
+        <div key={why} data-role="folder-access-closed" data-why={why}>
+          <p className="mb-2.5 text-[12.5px] leading-[1.5] text-warn">{intro}</p>
+          <PublicAccessAsks access={{ ...view.access, endpoints: closed.filter((entry) => entry.why === why), opensWithoutStaff: [], phoneKey: 'held' }} />
+        </div>
+      ))}
 
       {error === null ? null : (
         <div className="mb-3">
@@ -169,7 +174,7 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
           </Button>
         ) : null}
       </div>
-      <p className="mt-[9px] text-[11.5px] leading-[1.45] text-fg-subtle">
+      {later && !asksMore ? null : <p className="mt-[9px] text-[11.5px] leading-[1.45] text-fg-subtle">
         {!view.access.canGrant
           ? t('studio:publicWider.notYours', 'Only someone who may manage API keys can allow this.')
           : later
@@ -177,7 +182,7 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
           : view.open
             ? t('studio:folderAccess.takeBackHelp', 'Taking it back closes the app’s customer screens to everyone at once. You can allow it again here.')
             : t('studio:folderAccess.allowHelp', 'Anyone who can open the app’s customer screens can then do this, with no sign-in. You can take it back here.')}
-      </p>
+      </p>}
       <PublicAccessWarnings access={view.access} />
     </section>
   );

@@ -8768,6 +8768,8 @@
     "widerIntro": "Und wo sie es schon können, würden sie mehr sehen oder tun:",
     "untilThen": "Bis dahin laufen diese weiter wie bisher, danach tritt das Erlaubte an ihre Stelle:",
     "closedUntil": "Diese sind geschlossen, bis jemand die neuen erlaubt, weil die App die Anmeldung oder die Liste nicht mehr hat, über die sie geöffnet wurden:",
+    "closedDoubt": "Diese sind geschlossen. Die App fragt nicht mehr danach, und es lässt sich nicht sagen, welcher neue Zugang an ihre Stelle tritt:",
+    "closedTakenOut": "Diese sind geschlossen, weil die App nicht mehr danach fragt:",
     "failed": "Der öffentliche Zugriff wurde nicht geändert",
     "leftOut": "Erlaubt, mit Ausnahme von:",
     "takeBack": "Zurücknehmen",

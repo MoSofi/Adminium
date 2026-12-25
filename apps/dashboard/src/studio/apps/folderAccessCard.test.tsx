@@ -152,15 +152,27 @@ describe('a folder app’s public access, where a person allows it', () => {
   });
 
   it('names what goes on until the yes, and what is closed until then', async () => {
-    reads = [viewOf({ open: true, waiting: 1, endpoints: [{ ...REQUESTS, onUpdate: 'granted' }], replaced: { open: [ITEMS], closed: [endpoint({ ref: 'repairs_visits', table: 'visits', methods: ['GET'] })] } })];
+    reads = [viewOf({ open: true, waiting: 1, endpoints: [{ ...REQUESTS, onUpdate: 'granted' }], replaced: { open: [ITEMS], closed: [{ ...endpoint({ ref: 'repairs_visits', table: 'visits', methods: ['GET'] }), why: 'sign-in' }, { ...endpoint({ ref: 'repairs_notes', table: 'notes', methods: ['GET'] }), why: 'doubt' }] } })];
     const card = await renderCard();
     const until = card.querySelector<HTMLElement>('[data-role="folder-access-until-then"]');
-    const closed = card.querySelector<HTMLElement>('[data-role="folder-access-closed-until"]');
+    const closed = card.querySelector<HTMLElement>('[data-role="folder-access-closed"][data-why="sign-in"]');
     if (until === null || closed === null) throw new Error('both lists should be on the card');
     expect(within(until).getByText(/go on as before/)).toBeTruthy();
     expect(within(until).getByText('Read items')).toBeTruthy();
     expect(within(closed).getByText(/closed until someone allows the new ones/)).toBeTruthy();
     expect(within(closed).getByText('Read visits')).toBeTruthy();
+    const doubt = card.querySelector<HTMLElement>('[data-role="folder-access-closed"][data-why="doubt"]');
+    expect(within(doubt!).getByText(/cannot be told which new one/)).toBeTruthy();
+    expect(within(doubt!).getByText('Read notes')).toBeTruthy();
+  });
+
+  it('names a list that was taken out though nothing waits, also where the config decides', async () => {
+    reads = [{ ...viewOf({ open: true, waiting: 0, endpoints: [{ ...ITEMS, onUpdate: 'held' }], replaced: { open: [], closed: [{ ...endpoint({ ref: 'repairs_visits', table: 'visits', methods: ['GET'] }), why: 'taken-out' }] } }), decides: 'config', mayAllow: true }];
+    const card = await renderCard();
+    const closed = card.querySelector<HTMLElement>('[data-role="folder-access-closed"][data-why="taken-out"]');
+    expect(within(closed!).getByText('These are closed, because the app no longer asks for them:')).toBeTruthy();
+    expect(within(closed!).getByText('Read visits')).toBeTruthy();
+    expect(within(card).queryByRole('button')).toBeNull();
   });
 
   it('shows the new list, and allows nothing, when the app changed after the list was read', async () => {

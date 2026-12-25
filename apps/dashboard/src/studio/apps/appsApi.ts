@@ -78,8 +78,11 @@ export interface FolderAccessView {
     access: NonNullable<AppInstallPlan['publicAccess']>;
     /** Entries open now that the app would show or take more through. */
     wider: PublicWideningRow[];
-    /** Entries of an earlier version that what waits takes the place of: open until the yes as they were, or closed until then. Absent from an older server. */
-    replaced?: Record<'open' | 'closed', NonNullable<AppInstallPlan['publicAccess']>['endpoints']>;
+    /** Entries of an earlier version that this one has no more: open as they were until the yes, or closed, with why. Absent from an older server. */
+    replaced?: {
+      open: NonNullable<AppInstallPlan['publicAccess']>['endpoints'];
+      closed: (NonNullable<AppInstallPlan['publicAccess']>['endpoints'][number] & { why: 'sign-in' | 'doubt' | 'taken-out' })[];
+    };
     /** Names this list: sent back with the yes. */
     checksum: string;
     /** After a yes: what the server still left out, each with why. */

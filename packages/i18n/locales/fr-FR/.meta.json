@@ -39079,9 +39079,17 @@
     "status": "mt",
     "srcHash": "fc20c68fcb08"
   },
+  "studio.folderAccess.closedDoubt": {
+    "status": "mt",
+    "srcHash": "10f4740c24a0"
+  },
   "studio.folderAccess.closedIntro": {
     "status": "mt",
     "srcHash": "6463638216df"
+  },
+  "studio.folderAccess.closedTakenOut": {
+    "status": "mt",
+    "srcHash": "eaec60ff0cf7"
   },
   "studio.folderAccess.closedUntil": {
     "status": "mt",
