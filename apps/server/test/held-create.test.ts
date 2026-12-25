@@ -108,21 +108,21 @@ describe('a scope written by hand', () => {
   it('is wider where a person may fill more, or a check, a set value or a door is not what it was', () => {
     const gained = (was: Doc, now: Doc) => wideningOf(document(asks(was)), document(asks({ defaults: {}, ...now })) as never);
     expect(gained({}, { writable: ['kind', 'note'] })).toEqual([{ ref: 'asks', methods: [], columns: [], rows: false, writes: ['note'] }]);
-    const freer = [{ ref: 'asks', methods: [], columns: [], rows: false, freer: true }];
+    const more = (kind: string) => [{ ref: 'asks', methods: [], columns: [], rows: false, changes: [expect.objectContaining({ kind })] }];
     const one = { requireSetting: [{ table: 's', column: 'open' }] };
-    const cases: [Doc, Doc][] = [
-      [{ humanCheck: true }, {}],
-      [{ level: 'verified' }, { level: undefined }],
-      [one, {}],
-      [{ maxOpen: { column: 'kind', values: ['join'], n: 1 } }, { maxOpen: { column: 'kind', values: ['join'], n: 9 } }],
-      [{ limits: { perValue: { columns: ['kind'], n: 1 } } }, {}],
-      [{ defaults: { state: 'asked' } }, { defaults: { state: 'done' } }],
-      [{ defaults: { state: 'asked' } }, {}],
-      [{}, { defaults: { state: 'done' } }],
-      [{}, { newLink: { column: 'token', kind: 'k' } }],
-      [{}, { files: ['paper'] }],
+    const cases: [Doc, Doc, string][] = [
+      [{ humanCheck: true }, {}, 'robots'],
+      [{ level: 'verified' }, { level: undefined }, 'signin'],
+      [one, {}, 'closed'],
+      [{ maxOpen: { column: 'kind', values: ['join'], n: 1 } }, { maxOpen: { column: 'kind', values: ['join'], n: 9 } }, 'limits'],
+      [{ limits: { perValue: { columns: ['kind'], n: 1 } } }, {}, 'limits'],
+      [{ defaults: { state: 'asked' } }, { defaults: { state: 'done' } }, 'given'],
+      [{ defaults: { state: 'asked' } }, {}, 'given'],
+      [{}, { defaults: { state: 'done' } }, 'given'],
+      [{}, { newLink: { column: 'token', kind: 'k' } }, 'link'],
+      [{}, { files: ['paper'] }, 'open'],
     ];
-    for (const [was, now] of cases) expect(gained(was, now), JSON.stringify([was, now])).toEqual(freer);
+    for (const [was, now, kind] of cases) expect(gained(was, now), JSON.stringify([was, now])).toEqual(more(kind));
     // Held to more, or to the same: nothing to ask.
     for (const [was, now] of [[{}, one], [one, { requireSetting: [...one.requireSetting, { table: 's', column: 'shop' }] }], [{ writable: ['kind', 'note'] }, { defaults: { note: 'x' } }], [{ humanCheck: true }, { humanCheck: true }]] as [Doc, Doc][]) {
       expect(gained(was, now), JSON.stringify([was, now])).toEqual([]);

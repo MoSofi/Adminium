@@ -11,6 +11,7 @@
  * list itself is worked out where endpoints are planned (`apps/`).
  */
 import { ForbiddenError, ValidationFailedError } from '../errors.js';
+import { changeInWords, type WideningChange } from '../public-api/widening.js';
 
 /** An endpoint an update would widen for the keys that already use it: what it would show and take more, and why that is asked. */
 export interface PublicWidening {
@@ -27,20 +28,19 @@ export interface PublicWidening {
   writes?: string[];
   /** A filter, or a limit on what may be written, loosened. */
   rows: boolean;
-  /** A check visitors had to pass is gone or another, a value Adminium set for them is another, or a new door is open. */
-  freer?: true;
+  /** Everything else that would be wider: a value they may set, a check that is gone, a new door. Absent: nothing. */
+  changes?: WideningChange[];
   /** Each widening in words. */
   reasons: string[];
 }
 
 /** One widening in words: `"customiser_ready_designs" would show app`. */
-function wideningWords(entry: PublicWidening): string {
+export function wideningWords(entry: PublicWidening): string {
   const parts = [
     ...(entry.columns.length === 0 ? [] : [`show ${entry.columns.join(', ')}`]),
     ...(entry.methods.length === 0 ? [] : [`take ${entry.methods.join(', ')}`]),
     ...((entry.writes ?? []).length === 0 ? [] : [`let visitors write ${entry.writes!.join(', ')}`]),
-    ...(entry.rows ? ['let more rows through'] : []),
-    ...(entry.freer === true ? ['ask visitors for other or fewer checks'] : []),
+    ...(entry.changes ?? []).map((change) => `let visitors ${changeInWords(change)}`),
   ];
   return `"${entry.ref}" would ${parts.length === 0 ? 'reach more' : parts.join(' and ')}`;
 }

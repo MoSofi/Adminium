@@ -19,8 +19,6 @@
 import type { PublicEndpoint } from '@adminium/meta';
 
 import type { SnapshotView } from '../crud/identifiers.js';
-import { plainTextLoosened } from './anonymous-caps.js';
-import { personLoosened } from './person-caps.js';
 import {
   canonicalMethods,
   parseDefinition,
@@ -45,6 +43,7 @@ import {
 import { hasVisitorReach, type PublicKeyKind } from './keys.js';
 
 export type { PublicKeyKind } from './keys.js';
+export { wideningOf, type Widening } from './widening.js';
 
 /** A key's grant: `{ endpointId: methods }`. */
 export type AccessMap = Readonly<Record<string, readonly PublicMethod[]>>;
@@ -297,134 +296,6 @@ const issueKey = (i: ScopeIssue): string => `${i.code}|${i.ref ?? ''}|${i.column
 export function introducedIssues(before: readonly ScopeIssue[], after: readonly ScopeIssue[]): ScopeIssue[] {
   const seen = new Set(before.map(issueKey));
   return after.filter((i) => !seen.has(issueKey(i)));
-}
-
-/** What a key would gain from a save, per ref — the warning before Save. */
-export interface Widening {
-  ref: string;
-  methods: string[];
-  columns: string[];
-  /**
-   * True when the save removes or changes a mandatory filter — or loosens
-   * what a caller may write: a value it may set, the state a row must be in
-   * before it changes, or the limits on a stranger's create.
-   */
-  rows: boolean;
-  /** Columns a caller may newly fill or change. Absent: none. */
-  writes?: string[];
-  /** A check a caller had to pass is gone or another one, or a door is new that hands out or makes more. Absent: neither. */
-  freer?: true;
-}
-
-/** What a caller has to pass, or is held to: gone, or another, is more than was allowed. A list may grow, which only asks more. */
-const HELD_TO = ['claim', 'level', 'holds', 'family', 'ofStaff', 'requireSetting', 'requirePayments', 'sessionCode', 'humanCheck', 'maxOpen', 'agrees', 'withhold'] as const;
-/** What lets a caller do or have something of its own: new, or another, is more than was allowed. */
-const DOORS = ['guardian', 'guardians', 'seats', 'enrol', 'book', 'findOrCreate', 'shareLink', 'newLink', 'download'] as const;
-
-function freed(before: Partial<PublicScopeResource>, after: Partial<PublicScopeResource>): boolean {
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  const stillHeld = (was: unknown, now: unknown): boolean => was === undefined || (Array.isArray(was) && Array.isArray(now) ? was.every((one) => now.some((other) => same(one, other))) : same(was, now));
-  if (HELD_TO.some((word) => !stillHeld(before[word], after[word]))) return true;
-  if (DOORS.some((word) => after[word] !== undefined && !same(before[word], after[word]))) return true;
-  if ((after.files ?? []).some((column) => !(before.files ?? []).includes(column))) return true;
-  if (capsLoosened(before.limits, after.limits)) return true;
-  // What the server itself writes on a create: gone, another, or newly there on a column the caller could not fill.
-  const [was, now] = [before.defaults ?? {}, after.defaults ?? {}];
-  return Object.keys(was).some((column) => !same(was[column], now[column])) || Object.keys(now).some((column) => !(column in was) && !(before.writable ?? []).includes(column));
-}
-
-/** Each limit on a write as one comparable string: `values|status|["cancelled"]`. */
-function writeLimits(r: PublicScopeResource | undefined): Set<string> {
-  const out = new Set<string>();
-  for (const [column, values] of Object.entries(r?.writableValues ?? {})) out.add(`values|${column}|${JSON.stringify(values)}`);
-  for (const [column, when] of Object.entries(r?.writableWhen ?? {})) out.add(`when|${column}|${JSON.stringify(when)}`);
-  for (const [column, when] of Object.entries(r?.requiresWhen ?? {})) out.add(`asked|${column}|${JSON.stringify(when)}`);
-  return out;
-}
-
-/**
- * Whether a save loosens the limits on a create nobody signed in for: a cap
- * dropped or raised, a column no longer counted or no longer held to plain
- * text. A tighter cap is not a widening.
- */
-function capsLoosened(before: PublicScopeResource['anonymous'], after: PublicScopeResource['anonymous']): boolean {
-  if (before === undefined) return false;
-  if (after === undefined) return true;
-  if (before.perKeyHour !== undefined && (after.perKeyHour === undefined || after.perKeyHour > before.perKeyHour)) return true;
-  if (before.perIpHour !== undefined && (after.perIpHour === undefined || after.perIpHour > before.perIpHour)) return true;
-  const was = before.perValue;
-  const now = after.perValue;
-  if (was !== undefined && (now === undefined || now.n > was.n || was.columns.some((column) => !now.columns.includes(column)))) return true;
-  return plainTextLoosened(before.plainText, after.plainText);
-}
-
-/**
- * Whether a save lets a create carry more: a child table it did not, a child
- * writing or showing more columns, or more rows of one — or a read that was
- * for a session's holder alone no longer is, or "delete my details" now
- * empties more.
- */
-function treeLoosened(before: PublicScopeResource, after: PublicScopeResource): boolean {
-  type Child = NonNullable<PublicScopeResource['children']>[string];
-  const grew = (was: Readonly<Record<string, Child>> | undefined, now: Readonly<Record<string, Child>> | undefined): boolean =>
-    Object.entries(now ?? {}).some(([name, child]) => {
-      const prior = was?.[name];
-      if (prior === undefined) return true;
-      const more = (a: readonly string[] | undefined, b: readonly string[] | undefined) => (b ?? []).some((c) => !(a ?? []).includes(c));
-      return more(prior.writable, child.writable) || more(prior.select, child.select) || more(prior.uploads, child.uploads) || child.max > prior.max || grew(prior.children, child.children);
-    });
-  if (grew(before.children, after.children)) return true;
-  if (before.sessionOnly === true && after.sessionOnly !== true) return true;
-  // Held to another column, or to none: other people's rows.
-  if (before.heldBy !== undefined && before.heldBy !== after.heldBy) return true;
-  // Rows it may not see, named again.
-  if (before.namesShown === true && after.namesShown !== true) return true;
-  // A row that waited for its day shown sooner.
-  if (before.heldFrom !== undefined && before.heldFrom !== after.heldFrom) return true;
-  return (after.forget?.columns ?? []).some((c) => !(before.forget?.columns ?? []).includes(c));
-}
-
-export function wideningOf(before: unknown, after: PublicScopeDocument): Widening[] {
-  const old = new Map<string, PublicScopeResource>();
-  if (typeof before === 'object' && before !== null && Array.isArray((before as { resources?: unknown }).resources)) {
-    for (const r of (before as { resources: PublicScopeResource[] }).resources) old.set(r.ref, r);
-  }
-  const out: Widening[] = [];
-  for (const r of after.resources) {
-    const prior = old.get(r.ref);
-    const had = new Set(prior?.actions ?? []);
-    const shown = new Set(prior?.expose ?? []);
-    const oldWhere = new Set((prior?.where ?? []).map((w) => JSON.stringify(w)));
-    const newWhere = new Set(r.where.map((w) => JSON.stringify(w)));
-    const methods = r.actions.filter((a) => !had.has(a));
-    const columns = r.expose.filter((c) => !shown.has(c));
-    // Rows widen when a condition that held before no longer does — on reads, or on writes.
-    const limits = writeLimits(r);
-    // A parent it was visible with, dropped or changed, lets its rows out from under the parent's scope.
-    const parentChanged = prior?.visibleWith !== undefined && JSON.stringify(prior.visibleWith) !== JSON.stringify(r.visibleWith);
-    // A code's unlock dropped or changed lets rows out that a code kept; a picture, an asset or media newly shown lets its file out.
-    const unlockChanged =
-      prior !== undefined &&
-      (JSON.stringify(prior.unlockBy) !== JSON.stringify(r.unlockBy) ||
-        (r.pictures ?? []).some((c) => !(prior.pictures ?? []).includes(c)) ||
-        (r.assets ?? []).some((c) => !(prior.assets ?? []).includes(c)) ||
-        // A column newly played by a signed link lets its file out to whoever the entry opens to.
-        (r.media ?? []).some((c) => !(prior.media ?? []).includes(c)));
-    // A column a guest may now upload into takes files from strangers it did not take before.
-    const uploadsGrew = prior !== undefined && (r.uploads ?? []).some((c) => !(prior.uploads ?? []).includes(c));
-    // An entry newly answered by an add-on's stock words (or by other words) tells what it did not tell before.
-    const wordsChanged = prior !== undefined && r.words !== undefined && JSON.stringify(prior.words) !== JSON.stringify(r.words);
-    const rows =
-      prior !== undefined &&
-      ([...oldWhere].some((w) => !newWhere.has(w)) || [...writeLimits(prior)].some((l) => !limits.has(l)) || capsLoosened(prior.anonymous, r.anonymous) || personLoosened(prior.perPerson, r.perPerson) || parentChanged || unlockChanged || uploadsGrew || wordsChanged || treeLoosened(prior, r));
-    const fills = (one: Partial<PublicScopeResource> | undefined): readonly string[] => one?.writable ?? [];
-    const writes = prior === undefined ? [] : fills(r).filter((column) => !fills(prior).includes(column));
-    const freer = prior !== undefined && freed(prior, r);
-    if (methods.length > 0 || columns.length > 0 || rows || writes.length > 0 || freer) {
-      out.push({ ref: r.ref, methods, columns, rows, ...(writes.length === 0 ? {} : { writes }), ...(freer ? { freer } : {}) });
-    }
-  }
-  return out;
 }
 
 /** Does a stored document name `ref` anywhere — a resource, the claim, a `via` hop, or a parent? */

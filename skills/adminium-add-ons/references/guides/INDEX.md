@@ -34,7 +34,7 @@
 | `references/guides/add-ons-with-tables--the-data-kit--saves-made-with-no-signal.md` | The data kit — Saves made with no signal | 1526 |
 | `references/guides/add-ons-with-tables--the-data-kit--reading-an-app-s-prices.md` | The data kit — Reading an app's prices | 1845 |
 | `references/guides/add-ons-with-tables--starting-rows.md` | Starting rows | 525 |
-| `references/guides/add-ons-with-tables--updating.md` | Updating | 1188 |
+| `references/guides/add-ons-with-tables--updating.md` | Updating | 1233 |
 | `references/guides/add-ons-with-tables--removing.md` | Removing | 691 |
 | `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 3757 |
 | `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2313 |

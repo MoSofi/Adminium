@@ -262,7 +262,8 @@ first if it has to, then checks the tables again:
   longer declares is revoked.
 - **Endpoints that would show visitors more are shown first.** When the new version changes a
   public endpoint the app's key already uses so that visitors would see or do more (a new column,
-  a column they could not fill before, a new method, a filter loosened, a check dropped), whether that key is the
+  a column they could not fill before, a new method, a filter loosened, a check, a limit or a sign-in
+  dropped, and anything else that is not known to be narrower), whether that key is the
   app's guest key or a shared link's own key, the check says so on the **Lets visitors see or do
   more** card, in one sentence for each table (“In “orders”, visitors could also fill in legal
   version”), for the app's own endpoints and those of an add-on it updates or serves. **Update**

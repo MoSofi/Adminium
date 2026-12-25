@@ -22,7 +22,7 @@
  * or a filter loosened. Keys have no route that edits their access, so this
  * is the one way such a key could widen. Hand-made keys are not limited here.
  */
-import type { Widening } from './derive.js';
+import { changeInWords, type Widening } from './widening.js';
 import type { PublicEndpointDefinition, PublicMethod } from './endpoint.js';
 import type { ScopeIssue } from './scope.js';
 
@@ -133,9 +133,9 @@ export function managedEditIssues(
     if (gain.columns.length > 0) {
       out.push(unsafe(gain.ref, `an app’s own key would see more of "${gain.ref}": ${gain.columns.join(', ')}`));
     }
-    if (gain.rows) out.push(unsafe(gain.ref, `an app’s own key would reach more rows of "${gain.ref}"`));
+    if (gain.changes === undefined ? gain.rows : gain.changes.some((change) => change.kind === 'reach')) out.push(unsafe(gain.ref, `an app’s own key would reach more rows of "${gain.ref}"`));
     if (gain.writes !== undefined) out.push(unsafe(gain.ref, `an app’s own key would write more of "${gain.ref}": ${gain.writes.join(', ')}`));
-    if (gain.freer === true) out.push(unsafe(gain.ref, `an app’s own key would do more on "${gain.ref}" than was allowed: a check or a set value is gone or another, or a new door is open`));
+for (const change of gain.changes ?? []) if (change.kind !== 'reach') out.push(unsafe(gain.ref, `through "${gain.ref}" visitors could also ${changeInWords(change)}`));
     if (gain.methods.length > 0) {
       out.push(unsafe(gain.ref, `an app’s own key would gain ${gain.methods.join(', ')} on "${gain.ref}"`));
     }

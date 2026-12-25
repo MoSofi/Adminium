@@ -51,6 +51,7 @@ import { copyPlainText } from '../public-api/anonymous-caps.js';
 import { ENDPOINT_REF_PATTERN, endpointIssues, type PublicEndpointDefinition, type PublicMethod } from '../public-api/endpoint.js';
 import { tableIdIn, tableOfReal } from '../installs/table-id.js';
 import { EndpointSaveRefused, KeyCreateRefused, type EndpointService } from '../public-api/endpoint-service.js';
+import { eachOnce, type WideningChange } from '../public-api/widening.js';
 import { generatePublishableKey, isPhoneAppKey, managedKeyKind, sealPublishableKey } from '../public-api/keys.js';
 import { managedGrantIssues } from '../public-api/managed-key.js';
 import { guestBase, hasPublicOrigin, installSlugOn } from '../public-api/guest-base.js';
@@ -1175,8 +1176,6 @@ export async function installPublicAccess(input: {
    * more or be reached another way. Never set for a published app's update.
    */
   ownFolder?: boolean | undefined;
-  /** A server runs the operator's own folder, and its config allows this app's public access (`configAllowed` on a save). */
-  configAllowed?: boolean | undefined;
   /**
    * The endpoints the operator allowed this update to widen for the keys
    * that already use them (`publicWider`), by ref: each is saved as the
@@ -1204,8 +1203,6 @@ export async function installPublicAccess(input: {
   keyId: string | null;
   keys: Record<string, string>;
   skipped: { ref: string; reason: string }[];
-  /** What visitors may newly fill because the project's config says so (`configAllowed`): for the start log. Absent when nothing. */
-  byConfig?: { ref: string; writes: string[]; freer: boolean }[];
   /** What the live keys gained, by purpose (an update the operator allowed). Absent when none did. */
   granted?: Record<string, string[]>;
   /**
@@ -1223,7 +1220,6 @@ export async function installPublicAccess(input: {
   }
   const saved: string[] = [];
   const skipped: { ref: string; reason: string }[] = [];
-  const configured: { ref: string; writes: string[]; freer: boolean }[] = [];
   // An add-on's entry that cannot be made never stops its app: it is left out, and said.
   for (const entry of every.filter(unsound)) skipped.push({ ref: entry.ref, reason: entry.issues.join('; ') });
   /*
@@ -1257,8 +1253,6 @@ export async function installPublicAccess(input: {
   for (const entry of planned) {
     // The operator allowed this one to show more to the keys that use it (an update's `publicWider`).
     const allowedWider = input.wider?.has(entry.ref) === true;
-    // …or their own config did, for what visitors may fill through an entry of the folder's own.
-    const byConfig = input.configAllowed === true && input.grant !== false && !guest(entry);
     try {
       const result = await input.service.saveEndpoint({
         connectionId: input.connectionId,
@@ -1270,24 +1264,22 @@ export async function installPublicAccess(input: {
         ...(entry.owner === input.manifest.key ? { installId: input.install.id } : {}),
         // The operator's own folder, being edited: the endpoint changes with the manifest.
         ...((input.ownFolder === true && input.grant !== false) || allowedWider ? { operatorAllowed: true } : {}),
-        ...(byConfig ? { configAllowed: true } : {}),
       });
       saved.push(entry.ref);
       // Allowed to widen: said in the audit whatever it gained (a sign-in dropped gains no column), with why it was asked.
-      const gains = allowedWider || byConfig ? result.widened.flatMap((key) => key.gains).filter((gain) => gain.ref === entry.ref) : [];
-      if (byConfig && gains.length > 0) configured.push({ ref: entry.ref, writes: [...new Set(gains.flatMap((g) => g.writes ?? []))], freer: gains.some((g) => g.freer === true) });
+      const gains = allowedWider ? result.widened.flatMap((key) => key.gains).filter((gain) => gain.ref === entry.ref) : [];
       await input.onCommitted?.({
         kind: 'endpoint',
         ref: entry.ref,
-        ...(allowedWider || gains.length > 0
+        ...(allowedWider
           ? {
               widened: {
                 columns: [...new Set(gains.flatMap((g) => g.columns))],
                 methods: [...new Set(gains.flatMap((g) => g.methods))],
                 ...(gains.some((g) => g.writes !== undefined) ? { writes: [...new Set(gains.flatMap((g) => g.writes ?? []))] } : {}),
                 rows: gains.some((g) => g.rows),
-                ...(gains.some((g) => g.freer === true) ? { freer: true as const } : {}),
-                reasons: [...(input.wider?.get(entry.ref) ?? (byConfig ? ["the project's config allows this app's public access"] : []))],
+                ...(gains.some((g) => g.changes !== undefined) ? { changes: eachOnce(gains.flatMap((g) => g.changes ?? [])) } : {}),
+                reasons: [...(input.wider?.get(entry.ref) ?? [])],
               },
             }
           : {}),
@@ -1470,7 +1462,6 @@ export async function installPublicAccess(input: {
     keyId: keys[CUSTOMER_KEY_PURPOSE] ?? null,
     keys,
     skipped,
-    ...(configured.length === 0 ? {} : { byConfig: configured }),
     ...(Object.keys(granted).length === 0 ? {} : { granted }),
     changedKeys,
   };
@@ -1479,7 +1470,7 @@ export async function installPublicAccess(input: {
 /** One change to the app's public access, told as it is written. */
 export type PublicAccessCommit =
   /** `widened`: the operator allowed it to show the keys that use it more, and this is what they gained. */
-  | { kind: 'endpoint'; ref: string; widened?: { columns: string[]; methods: string[]; writes?: string[]; rows: boolean; freer?: true; reasons: string[] } }
+  | { kind: 'endpoint'; ref: string; widened?: { columns: string[]; methods: string[]; writes?: string[]; rows: boolean; changes?: WideningChange[]; reasons: string[] } }
   | { kind: 'key'; purpose: string; keyId: string; access: string[] }
   | { kind: 'grant'; keyId: string; purpose: string; gained: string[]; lost: string[] }
   | { kind: 'withdraw'; keyId: string; purpose: string; lost: string[] }

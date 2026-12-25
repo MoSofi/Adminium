@@ -66,6 +66,8 @@ export function answerAppRemoval(key: string, accept: boolean) {
 export interface FolderAccessView {
   key: string;
   decides: 'person' | 'config' | 'dev';
+  /** Whether what waits may be allowed here: where a person decides, and where the config said yes to an earlier version. Absent from an older server. */
+  mayAllow?: boolean;
   /** Null for an app that asks the public API for nothing. */
   publicAccess: {
     /** A live key of the app's own serves it now. */
@@ -456,6 +458,18 @@ export interface DocumentsWaiting {
 }
 
 /** What the install body says about one add-on: install or connect it at `version`, and update it when ticked. */
+/** One thing an entry would newly let a visitor do, beside columns and methods. Mirrors the server's `changes[]`. */
+export interface PublicWideningChange {
+  /** `set`, `signin`, `limits`, `open`…: a kind this dashboard does not know is said as something new. */
+  kind: string;
+  /** The word of the entry that changed. */
+  word: string;
+  columns?: string[];
+  values?: string[];
+  /** Where it changed, when not on the entry itself. */
+  in?: string;
+}
+
 /** One public endpoint an update would widen for the visitors already using it. Mirrors the server's `publicWider[]`. */
 export interface PublicWideningRow {
   ref: string;
@@ -469,8 +483,8 @@ export interface PublicWideningRow {
   writes?: string[];
   /** A filter, or a limit on what may be written, loosened. */
   rows: boolean;
-  /** A check visitors had to pass is gone or another, or a new door is open. */
-  freer?: true;
+  /** Everything else that would be wider, a change at a time. Absent: nothing, and from an older server. */
+  changes?: PublicWideningChange[];
   /** The table it serves, by its manifest's short name. Absent for a status page, and from an older server. */
   table?: string;
   /** Each widening in words. */

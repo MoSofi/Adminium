@@ -14,6 +14,19 @@ import { z } from 'zod';
 import { classroomsSchema } from '../../public-api/classrooms.js';
 import { workspaceIdQuery } from '../../workspaces/list-filter.js';
 
+/** One thing a new version of an entry would let a visitor do, beside columns and methods. */
+export const publicWideningChange = z.object({
+  /** What it is: `set` (a value they may set), `signin`, `limits`, `open` (files)… */
+  kind: z.string(),
+  /** The word of the entry that changed: `requires`, `children.agrees`. */
+  word: z.string(),
+  columns: z.array(z.string()).optional(),
+  /** The values a column may newly take. */
+  values: z.array(z.string()).optional(),
+  /** Where it changed, when not on the entry itself: the rows a create carries, or another entry. */
+  in: z.string().optional(),
+});
+
 export const publicScopeDto = z.object({
   id: z.string(),
   connectionId: z.string(),
@@ -326,7 +339,7 @@ const keyRefDto = z.object({ id: z.string(), name: z.string(), prefix: z.string(
 
 const wideningDto = keyRefDto.extend({
   gains: z.array(
-    z.object({ ref: z.string(), methods: z.array(z.string()), columns: z.array(z.string()), rows: z.boolean(), writes: z.array(z.string()).optional(), freer: z.literal(true).optional() }),
+    z.object({ ref: z.string(), methods: z.array(z.string()), columns: z.array(z.string()), rows: z.boolean(), writes: z.array(z.string()).optional(), changes: z.array(publicWideningChange).optional() }),
   ),
 });
 

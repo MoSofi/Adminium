@@ -39087,6 +39087,10 @@
     "status": "mt",
     "srcHash": "c091706626a5"
   },
+  "studio.folderAccess.laterHelp": {
+    "status": "mt",
+    "srcHash": "e2221441583f"
+  },
   "studio.folderAccess.leftOut": {
     "status": "mt",
     "srcHash": "c5514ea7409a"
@@ -53371,21 +53375,113 @@
     "status": "mt",
     "srcHash": "9038ffdff8c0"
   },
+  "studio.publicWider.doesAlong": {
+    "status": "mt",
+    "srcHash": "dd41636f5a5d"
+  },
+  "studio.publicWider.doesAny": {
+    "status": "mt",
+    "srcHash": "148f413da6c3"
+  },
+  "studio.publicWider.doesBook": {
+    "status": "mt",
+    "srcHash": "b41420e9a9ee"
+  },
+  "studio.publicWider.doesCascade": {
+    "status": "mt",
+    "srcHash": "6d11d30dd78b"
+  },
   "studio.publicWider.doesChange": {
     "status": "mt",
     "srcHash": "faec8e13108b"
+  },
+  "studio.publicWider.doesChecks": {
+    "status": "mt",
+    "srcHash": "0644736fff11"
+  },
+  "studio.publicWider.doesClosed": {
+    "status": "mt",
+    "srcHash": "da789f8760cc"
+  },
+  "studio.publicWider.doesCount": {
+    "status": "mt",
+    "srcHash": "7c11a2f2c251"
+  },
+  "studio.publicWider.doesDownload": {
+    "status": "mt",
+    "srcHash": "8b5a5da0a53c"
+  },
+  "studio.publicWider.doesEmpty": {
+    "status": "mt",
+    "srcHash": "c9243e269b8c"
+  },
+  "studio.publicWider.doesEnded": {
+    "status": "mt",
+    "srcHash": "825134892e8c"
+  },
+  "studio.publicWider.doesEnter": {
+    "status": "mt",
+    "srcHash": "eae0aab69914"
   },
   "studio.publicWider.doesFill": {
     "status": "mt",
     "srcHash": "83c00c20d500"
   },
-  "studio.publicWider.doesFreer": {
+  "studio.publicWider.doesFind": {
     "status": "mt",
-    "srcHash": "81bf13dcee2d"
+    "srcHash": "1a993a5a9353"
+  },
+  "studio.publicWider.doesForget": {
+    "status": "mt",
+    "srcHash": "33891b3771f8"
+  },
+  "studio.publicWider.doesGiven": {
+    "status": "mt",
+    "srcHash": "c7583a92706d"
+  },
+  "studio.publicWider.doesLeft": {
+    "status": "mt",
+    "srcHash": "40189d201e47"
+  },
+  "studio.publicWider.doesLimits": {
+    "status": "mt",
+    "srcHash": "698a812bfde4"
+  },
+  "studio.publicWider.doesLink": {
+    "status": "mt",
+    "srcHash": "e2595965e648"
+  },
+  "studio.publicWider.doesMail": {
+    "status": "mt",
+    "srcHash": "959b487bf334"
   },
   "studio.publicWider.doesMore": {
     "status": "mt",
     "srcHash": "f4751361ac90"
+  },
+  "studio.publicWider.doesNames": {
+    "status": "mt",
+    "srcHash": "322be194ec0c"
+  },
+  "studio.publicWider.doesOpen": {
+    "status": "mt",
+    "srcHash": "7f766b245499"
+  },
+  "studio.publicWider.doesOther": {
+    "status": "mt",
+    "srcHash": "796548c9a838"
+  },
+  "studio.publicWider.doesOthers": {
+    "status": "mt",
+    "srcHash": "63f408020fb6"
+  },
+  "studio.publicWider.doesPay": {
+    "status": "mt",
+    "srcHash": "4f9e10d9bb0c"
+  },
+  "studio.publicWider.doesPerson": {
+    "status": "mt",
+    "srcHash": "ea0669daecf5"
   },
   "studio.publicWider.doesReach": {
     "status": "mt",
@@ -53399,9 +53495,49 @@
     "status": "mt",
     "srcHash": "6bcabf5201f0"
   },
+  "studio.publicWider.doesRobots": {
+    "status": "mt",
+    "srcHash": "d574a71c7b80"
+  },
   "studio.publicWider.doesSee": {
     "status": "mt",
     "srcHash": "ac36ec169e5b"
+  },
+  "studio.publicWider.doesSet": {
+    "status": "mt",
+    "srcHash": "2d8533d0bc4d"
+  },
+  "studio.publicWider.doesSignin": {
+    "status": "mt",
+    "srcHash": "4667572f1db6"
+  },
+  "studio.publicWider.doesStay": {
+    "status": "mt",
+    "srcHash": "5f87ec6f92fa"
+  },
+  "studio.publicWider.doesText": {
+    "status": "mt",
+    "srcHash": "33498f6a952e"
+  },
+  "studio.publicWider.doesTry": {
+    "status": "mt",
+    "srcHash": "5c42de789f5b"
+  },
+  "studio.publicWider.doesTwice": {
+    "status": "mt",
+    "srcHash": "785250c0f5ef"
+  },
+  "studio.publicWider.doesUpload": {
+    "status": "mt",
+    "srcHash": "3eb0fc5742e6"
+  },
+  "studio.publicWider.doesWhen": {
+    "status": "mt",
+    "srcHash": "ca104ef29d63"
+  },
+  "studio.publicWider.doesWho": {
+    "status": "mt",
+    "srcHash": "7836d44e0094"
   },
   "studio.publicWider.hold": {
     "status": "mt",

@@ -204,7 +204,7 @@ describe.each(LEGS)('an update that widens a public endpoint a key uses — %s',
     const updated = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { publicWider: true } });
     expect(updated.statusCode, updated.body).toBe(200);
     expect(await audited('public-endpoint.widen')).toEqual([
-      { connectionId: h.connectionId, ref: 'shop_products', app: 'shop', columns: [], methods: [], rows: true, reasons: [expect.stringContaining('would reach more rows of "shop_products"')] },
+      { connectionId: h.connectionId, ref: 'shop_products', app: 'shop', columns: [], methods: [], rows: true, changes: [{ kind: 'reach', word: 'where' }], reasons: [expect.stringContaining('would reach more rows of "shop_products"')] },
     ]);
   }, 120_000);
 
@@ -214,7 +214,7 @@ describe.each(LEGS)('an update that widens a public endpoint a key uses — %s',
     await h.stageApp(asks('1.0.0', {}));
     const installed = await h.install('shop', '1.0.0');
     expect(installed.statusCode, installed.body).toBe(200);
-    for (const [version, more, said] of [['1.0.1', { writable: ['name', 'price'] }, { writes: ['price'], rows: false }], ['1.0.2', { writable: ['name', 'price'], humanCheck: undefined }, { rows: false, freer: true }]] as const) {
+    for (const [version, more, said] of [['1.0.1', { writable: ['name', 'price'] }, { writes: ['price'], rows: false }], ['1.0.2', { writable: ['name', 'price'], humanCheck: undefined }, { rows: false, changes: [{ kind: 'robots', word: 'humanCheck' }] }]] as const) {
       await h.stageApp(asks(version, more));
       const refused = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { publicAccess: true } });
       expect(refused.statusCode, refused.body).toBe(422);
@@ -223,7 +223,7 @@ describe.each(LEGS)('an update that widens a public endpoint a key uses — %s',
       expect(updated.statusCode, updated.body).toBe(200);
       expect(await versionOf('shop')).toBe(version);
     }
-    expect((await audited('public-endpoint.widen')).map((after) => [after?.['writes'], after?.['freer']])).toEqual(expect.arrayContaining([[['price'], undefined], [undefined, true]]));
+    expect((await audited('public-endpoint.widen')).map((after) => [after?.['writes'], after?.['changes']])).toEqual(expect.arrayContaining([[['price'], undefined], [undefined, [{ kind: 'robots', word: 'humanCheck' }]]]));
   }, 120_000);
 
   it.skipIf(!available)('an update that stopped after its version moved asks again when it is finished', async () => {

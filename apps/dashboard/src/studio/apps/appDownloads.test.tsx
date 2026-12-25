@@ -1119,7 +1119,7 @@ describe('checking a new version and renaming to the prefix', () => {
       problems: [],
       publicWider: [
         // Two entries on one table that ask the same: one sentence.
-        { ref: 'clinic_faqs_2', owner: 'clinic', table: 'faqs', columns: [], methods: ['POST'], writes: ['question'], rows: false, freer: true, reasons: [] },
+        { ref: 'clinic_faqs_2', owner: 'clinic', table: 'faqs', columns: [], methods: ['POST'], writes: ['question'], rows: false, changes: [{ kind: 'set', word: 'writableValues', columns: ['status'], values: ['asked', 'paid'] }, { kind: 'see', word: 'withhold', columns: ['last_seen'] }], reasons: [] },
         { ref: 'clinic_faqs', owner: 'clinic', table: 'faqs', columns: ['audience', 'last_seen'], methods: [], writes: ['question'], rows: false, reasons: ['an app’s own key would see more of "clinic_faqs": audience'] },
       ],
     };
@@ -1128,7 +1128,7 @@ describe('checking a new version and renaming to the prefix', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Check what this version shows visitors.')).toBeTruthy();
     const card = within(dialog).getByTestId('update-public-wider');
-    expect(within(card).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['In “faqs”, visitors could also see audience, last seen, fill in question, add entries and do this with other or fewer checks than before.']);
+    expect(within(card).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['In “faqs”, visitors could also see audience, last seen, fill in question, add entries and set status to asked, paid.']);
     expect(within(dialog).getByRole('button', { name: 'Update' }).hasAttribute('disabled')).toBe(true);
     expect(within(dialog).getByText('Tick “Allow it” to let visitors see or do more, or keep the running version.')).toBeTruthy();
     await userEvent.click(within(card).getByRole('checkbox', { name: 'Allow it' }));

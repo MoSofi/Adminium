@@ -16,6 +16,7 @@
 import { z } from 'zod';
 
 import { skinEntrySchema } from '../../skins/catalog.js';
+import { publicWideningChange } from '../public-admin/schema.js';
 
 /** The manifest key grammar, restated for the wire (`@adminium/manifest`). */
 const addOnKey = z.string().regex(/^[a-z][a-z0-9-]{1,79}$/);
@@ -827,8 +828,8 @@ export const publicWidening = z.object({
   writes: z.array(z.string()).optional(),
   /** A filter, or a limit on what may be written, loosened. */
   rows: z.boolean(),
-  /** A check visitors had to pass is gone or another, or a new door is open. Absent: neither. */
-  freer: z.literal(true).optional(),
+  /** Everything else that would be wider, a change at a time. Absent: nothing. */
+  changes: z.array(publicWideningChange).optional(),
   /** The table it serves, by its manifest's short name. Absent for a status page. */
   table: z.string().optional(),
   /** Each widening in words. */

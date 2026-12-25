@@ -59,11 +59,10 @@ import {
   introducedIssues,
   keyApp,
   parseAccess,
-  wideningOf,
   type DeriveEndpoint,
   type PublicKeyKind,
-  type Widening,
 } from './derive.js';
+import { countsAsRows, eachOnce, elsewhere, wideningOf, withDefinition, type Widening, type WideningChange } from './widening.js';
 import {
   canonicalMethods,
   effectiveEndpoints,
@@ -241,12 +240,6 @@ export interface SaveEndpointInput {
    * update of a published app never sets this.
    */
   operatorAllowed?: boolean;
-  /**
-   * A server runs the operator's own project folder, and its committed config gives this app the public access its manifest
-   * declares: what visitors may fill, and under which check, is said by the two together, as by a save by hand. What an entry
-   * would newly SHOW is held to what was allowed all the same.
-   */
-  configAllowed?: boolean;
 }
 
 /**
@@ -254,9 +247,8 @@ export interface SaveEndpointInput {
  * own key that holds it: the edits a save refuses unless the operator
  * allows them (`operatorAllowed`). `columns` and `methods` are what the
  * endpoint itself would newly show and take; `writes` those a caller may newly
- * fill; `rows` says a filter or a limit on writes was loosened; `freer`, that
- * a check is gone or another, or a new door is open; `reasons` says each in
- * words.
+ * fill; `rows` says a filter or a limit on writes was loosened; `changes`,
+ * every other thing that would be wider; `reasons` says each in words.
  */
 export interface ManagedWidening {
   ref: string;
@@ -264,7 +256,7 @@ export interface ManagedWidening {
   methods: string[];
   writes?: string[];
   rows: boolean;
-  freer?: true;
+  changes?: WideningChange[];
   reasons: string[];
 }
 
@@ -488,8 +480,9 @@ export function createEndpointService(deps: EndpointServiceDeps) {
     const widened: (KeyRef & { gains: Widening[] })[] = [];
     const writes: { key: AffectedKey; document: PublicScopeDocument }[] = [];
 
-    // Edited by hand, or in the operator's own folder, and not by a new version of somebody's: what may be filled, and under which check, is the operator's own say.
-    const byHand = input.managedBy === undefined || input.managedBy === null || input.configAllowed === true;
+    // Edited by hand, and not by a new version of somebody's: what may be filled, and under which check, is the operator's own say.
+    const byHand = input.managedBy === undefined || input.managedBy === null;
+    const heldByHand = ({ writes: _, changes, ...gain }: Widening): Widening => ({ ...gain, ...(changes === undefined ? {} : { changes: changes.filter(countsAsRows) }) });
 
     for (const key of affected) {
       const old = deriveScopeDocument({ kind: key.kind, access: key.access, app: key.app }, before, view);
@@ -503,13 +496,13 @@ export function createEndpointService(deps: EndpointServiceDeps) {
         continue;
       }
       if (newIssues.length > 0) stillBroken.push(key.ref);
-      const gains = hasVisitorReach(key.kind) ? wideningOf(key.storedDocument, next.document) : [];
+      const gains = hasVisitorReach(key.kind) ? wideningOf(key.storedDocument, next.document, old.document) : [];
       if (gains.length > 0) widened.push({ ...key.ref, gains });
       if (managed.includes(key)) {
         const held = (key.access[endpointId] ?? []).filter((m) => definition.methods.includes(m));
         const unsafe = [
           ...managedGrantIssues(ref, definition, held, decided, { wider: await widerFor(key.managedBy) }),
-          ...(input.operatorAllowed === true ? [] : managedEditIssues(ref, priorDefinition?.ok === true ? priorDefinition.definition : null, definition, byHand ? gains.map(({ writes: _, freer: __, ...gain }) => gain) : gains)),
+          ...(input.operatorAllowed === true ? [] : managedEditIssues(ref, priorDefinition?.ok === true ? priorDefinition.definition : null, definition, byHand ? gains.map(heldByHand) : hasVisitorReach(key.kind) ? withDefinition(gains, ref, priorDefinition?.ok === true ? priorDefinition.definition : null, definition) : [])),
         ];
         if (unsafe.length > 0) {
           introduced.push(...unsafe);
@@ -569,32 +562,40 @@ export function createEndpointService(deps: EndpointServiceDeps) {
     const columns = new Set<string>();
     const written = new Set<string>();
     const methods = new Set<string>(before === null ? [] : input.definition.methods.filter((m) => !before.methods.includes(m)));
+    const changes: WideningChange[] = [];
     let rows = false;
-    let freer = false;
-    let heldByApp = false;
     for (const key of await affectedKeys(input.connectionId, existing.id, input.ref, now())) {
       if (key.managedBy === null || !hasOwn(key.access, existing.id)) continue;
-      heldByApp = heldByApp || hasVisitorReach(key.kind);
-      const next = deriveScopeDocument({ kind: key.kind, access: key.access, app: key.app }, after, view);
+      const grant = { kind: key.kind, access: key.access, app: key.app };
       // Against the document the key serves now, as a save compares them.
-      const gains = hasVisitorReach(key.kind) ? wideningOf(key.storedDocument, next.document) : [];
+      const gains = hasVisitorReach(key.kind) 
+        ? withDefinition(wideningOf(key.storedDocument, deriveScopeDocument(grant, after, view).document, deriveScopeDocument(grant, endpointMap(stored), view).document), input.ref, before, input.definition)
+        : [];
       const issues = managedEditIssues(input.ref, before, input.definition, gains);
       if (issues.length === 0) continue;
       reasons.push(...issues);
-      for (const gain of gains.filter((g) => g.ref === input.ref)) {
+      for (const gain of gains) {
+        if (gain.ref !== input.ref) {
+          changes.push(...elsewhere(gain));
+          continue;
+        }
         for (const column of gain.columns) columns.add(column);
         for (const method of gain.methods) methods.add(method);
         for (const column of gain.writes ?? []) written.add(column);
+        changes.push(...(gain.changes ?? []));
         rows = rows || gain.rows;
-        freer = freer || gain.freer === true;
       }
     }
-    // An entry that newly answers a pay link lets a stranger reach a checkout: a widening, asked like the others.
-    const payGained = heldByApp && before !== null && before.pay !== true && input.definition.pay === true;
-    if (reasons.length === 0 && !payGained) return null;
-    const words = [...new Set(dedupeIssues(reasons).map((issue) => issue.message))];
-    if (payGained) words.push(`"${input.ref}" now answers a pay link: a visitor who makes a row here is sent to pay for it.`);
-    return { ref: input.ref, columns: [...columns], methods: [...methods].filter((m) => before === null || !before.methods.includes(m as PublicMethod)), ...(written.size === 0 ? {} : { writes: [...written] }), rows, ...(freer ? { freer: true as const } : {}), reasons: words };
+    if (reasons.length === 0) return null;
+    return {
+      ref: input.ref,
+      columns: [...columns],
+      methods: [...methods].filter((m) => before === null || !before.methods.includes(m as PublicMethod)),
+      ...(written.size === 0 ? {} : { writes: [...written] }),
+      rows,
+      ...(changes.length === 0 ? {} : { changes: eachOnce(changes) }),
+      reasons: [...new Set(reasons.map((issue) => issue.message))],
+    };
   }
 
   /** The builder's Apply and Save: what a save would refuse, break and widen (the `/check` route). */
