@@ -1042,7 +1042,9 @@ export function createEndpointService(deps: EndpointServiceDeps) {
   async function namesFor(input: Parameters<typeof movesFor>[0]): Promise<Map<string, string>> {
     const { connectionId } = input;
     const signsIn = (definition: PublicEndpointDefinition) => definition.identity !== undefined;
-    const wanted = input.planned.filter((one): one is WantedEntry => one.definition !== null && !signsIn(one.definition));
+    // An add-on updated with its app is planned twice, as it is here and as it is brought: the last one counts, once.
+    const last = new Map(input.planned.map((one) => [one.ref, one]));
+    const wanted = [...last.values()].filter((one): one is WantedEntry => one.definition !== null && !signsIn(one.definition));
     const owners = new Set(wanted.map((one) => one.owner));
     const rows = await endpoints.listByConnection(connectionId);
     if (!rows.some((row) => row.managedBy !== null && owners.has(row.managedBy))) return new Map();
