@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, expect, it } from 'vitest';
 
-import { JOB_BACKOFF_BASE_MS, JOB_LOCK_REFRESH_MS, JOB_STALE_LOCK_MS, jobsRepo } from '../src/index.js';
+import { JOB_BACKOFF_BASE_MS, JOB_LOCK_REFRESH_MS, JOB_STALE_LOCK_MS, jobWorkerName, jobsRepo } from '../src/index.js';
 import { TEST_DIALECTS, migrateOnly, useMetaDb } from './helpers/db.js';
 
 const T0 = 1_750_000_000_000;
@@ -37,6 +37,76 @@ for (const dialect of TEST_DIALECTS) {
       await jobs.complete(a.id, T0 + 3);
       const c = await jobs.enqueue({ kind: 'retention.gc', payload: {}, dedupeKey: 'gc:sessions' }, T0 + 4);
       expect(c.id).not.toBe(a.id);
+    });
+
+    it('takes a key of any length: the same key is one job, another is another, and it is given back when the job ends', async () => {
+      const jobs = jobsRepo(meta());
+      const long = `row:${'t'.repeat(128)}:${'k'.repeat(400)}`;
+      const enqueue = (dedupeKey: string) => jobs.enqueue({ kind: 'x', payload: {}, dedupeKey }, T0);
+      const a = await enqueue(long);
+      expect(a.dedupeKey).toMatch(/^row:t{75}~[0-9a-f]{40}$/);
+      expect((await enqueue(long)).id).toBe(a.id);
+      expect((await jobs.active(long))?.id).toBe(a.id);
+      expect(await jobs.anyDue([long], T0)).toBe(true);
+      // One character away, past everything the column could show.
+      const b = await enqueue(`${long.slice(0, -1)}j`);
+      expect(b.id).not.toBe(a.id);
+      expect(await jobs.active(`${long}k`)).toBeNull();
+      expect(await jobs.anyDue([`${long}k`], T0)).toBe(false);
+      // The widest that fits is kept as it is; so is one that ends in half of a wide character once it is cut.
+      expect((await enqueue('w'.repeat(120))).dedupeKey).toBe('w'.repeat(120));
+      const wide = `${'x'.repeat(78)}${'\u{1F600}'.repeat(60)}`;
+      const w = await enqueue(wide);
+      expect((await jobs.findById(w.id))?.dedupeKey).toBe(w.dedupeKey);
+      expect((await enqueue(wide)).id).toBe(w.id);
+
+      await jobs.cancel(a.id, T0);
+      expect(await jobs.active(long)).toBeNull();
+      expect((await enqueue(long)).id).not.toBe(a.id);
+    });
+
+    it.skipIf(dialect.name !== 'sqlite')('still knows a long key an earlier version queued whole', async () => {
+      const jobs = jobsRepo(meta());
+      const long = `row:${'k'.repeat(400)}`;
+      const old = await jobs.enqueue({ kind: 'x', payload: {} }, T0);
+      await meta().db.updateTable('adminium_jobs').set({ dedupeKey: long }).where('id', '=', old.id).execute();
+      expect((await jobs.enqueue({ kind: 'x', payload: {}, dedupeKey: long }, T0)).id).toBe(old.id);
+      expect((await jobs.active(long))?.id).toBe(old.id);
+      expect(await jobs.anyDue([long], T0)).toBe(true);
+    });
+
+    it('keys that differ by capitals or accents alone are two, though MySQL compares them as one', async () => {
+      const jobs = jobsRepo(meta());
+      const enqueue = (dedupeKey: string) => jobs.enqueue({ kind: 'x', payload: {}, dedupeKey }, T0);
+      const keys = ['row:SKU-a', 'row:SKU-A', 'row:SKU-ä'];
+      const ids: string[] = [];
+      for (const key of keys) {
+        expect(await jobs.active(key), key).toBeNull();
+        expect(await jobs.anyDue([key], T0), key).toBe(false);
+        ids.push((await enqueue(key)).id);
+      }
+      expect(new Set(ids).size).toBe(3);
+      for (const [at, key] of keys.entries()) {
+        expect((await enqueue(key)).id, key).toBe(ids[at]);
+        expect((await jobs.active(key))?.id, key).toBe(ids[at]);
+      }
+      // The first one ends; the others are still theirs.
+      await jobs.cancel(ids[0]!, T0);
+      expect(await jobs.active(keys[0]!)).toBeNull();
+      expect((await enqueue(keys[1]!)).id).toBe(ids[1]);
+    });
+
+    it('a worker on a host with a long name claims, refreshes and is told from its neighbour', async () => {
+      const jobs = jobsRepo(meta());
+      const name = (pid: number) => `${'adminium-server-in-a-long-cluster'.padEnd(63, 'x')}:${String(pid)}`;
+      const job = await jobs.enqueue({ kind: 'x', payload: {} }, T0);
+      const claimed = await jobs.claim(name(1), T0);
+      expect(claimed?.id).toBe(job.id);
+      expect(claimed?.lockedBy).toBe(jobWorkerName(name(1)));
+      expect(claimed!.lockedBy!.length).toBeLessThanOrEqual(60);
+      expect(await jobs.refreshLock(job.id, name(2), T0 + 1)).toBe(false);
+      expect(await jobs.refreshLock(job.id, name(1), T0 + 1)).toBe(true);
+      expect(jobWorkerName('host:12')).toBe('host:12');
     });
 
     it('claims by priority desc, then run_at asc, then id asc', async () => {

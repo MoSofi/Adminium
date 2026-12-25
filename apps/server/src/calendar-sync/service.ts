@@ -543,7 +543,7 @@ export function createCalendarSync(deps: CalendarSyncDeps) {
   };
 
   async function queueRow(ref: CalendarRowRef): Promise<void> {
-    await deps.enqueue({ kind: CALENDAR_SYNC_ROW_JOB, payload: { ...ref }, dedupeKey: `calendar-row:${ref.connectionId}:${ref.tableName}:${ref.rowKey}`.slice(0, 255), maxAttempts: 1, priority: CALENDAR_JOB_PRIORITY });
+    await deps.enqueue({ kind: CALENDAR_SYNC_ROW_JOB, payload: { ...ref }, dedupeKey: `calendar-row:${ref.connectionId}:${ref.tableName}:${ref.rowKey}`, maxAttempts: 1, priority: CALENDAR_JOB_PRIORITY });
   }
 
   async function markAndQueue(ref: CalendarRowRef): Promise<void> {

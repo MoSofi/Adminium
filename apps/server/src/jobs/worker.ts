@@ -23,7 +23,7 @@
 
 import { hostname } from 'node:os';
 
-import { jobsRepo, JOB_BACKOFF_BASE_MS, JOB_LOCK_REFRESH_MS, type Job, type JobsRepo, type MetaDb } from '@adminium/meta';
+import { jobWorkerName, jobsRepo, JOB_BACKOFF_BASE_MS, JOB_LOCK_REFRESH_MS, type Job, type JobsRepo, type MetaDb } from '@adminium/meta';
 
 import { VisitorMap } from '../demo/per-visitor.js';
 import type { RealtimeHub } from '../realtime/hub.js';
@@ -121,7 +121,7 @@ export class JobWorker {
     this.now = opts.now ?? Date.now;
     this.logger = opts.logger ?? noopLogger;
     this.held = opts.held ?? (() => null);
-    this.workerId = opts.workerId ?? `${hostname()}:${process.pid}`;
+    this.workerId = jobWorkerName(opts.workerId ?? `${hostname()}:${process.pid}`);
   }
 
   /** Jobs currently executing in this worker. */
