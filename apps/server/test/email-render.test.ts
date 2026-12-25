@@ -156,6 +156,39 @@ describe('renderEmail — direction', () => {
   });
 });
 
+describe('renderEmail — a foot with a street or a phone that nobody gave', () => {
+  const FOOTS = [
+    '{{appName}} · {{street|}} · {{town|}} · {{phone|}}',
+    '{{appName}} · {{street|}}, {{town|}} · {{phone|}}. You are getting this because you booked with us.',
+    '{{appName}} · {{street|}} · {{town|}} · {{phone|}}. تصلك هذه الرسالة لأنك حجزت لدينا.',
+    '{{appName}} · {{street|}}\n{{phone|}} · {{town|}}\n{{hours|}}\n您收到这封邮件，是因为您下了订单。',
+  ];
+  const mail = (foot: string, vars: Record<string, string>, dir: 'ltr' | 'rtl', legacy: boolean) =>
+    renderEmail({
+      document: { subject: 'Booked', preheader: '', blocks: [{ block: 'email.text', id: 'a', data: { text: 'See you soon.' } }, ...(legacy ? [{ block: 'email.footer', id: 'f', data: { text: foot } }] : [])], footer: legacy ? '' : foot },
+      locale: dir === 'rtl' ? 'ar_EG' : 'en_US',
+      vars,
+      dir,
+    });
+
+  it.each(['ltr', 'rtl'] as const)('leaves no joint behind in the page or in the text (%s), written as the foot or as an older foot block', (dir) => {
+    for (const foot of FOOTS) {
+      for (const legacy of [false, true]) {
+        for (const vars of [{ town: 'Sitges' }, { phone: '555 0100' }, { street: 'Quay 4', town: '' }, {}] as Record<string, string>[]) {
+          const sent = mail(foot, { appName: 'Bay Tours', ...vars }, dir, legacy);
+          const shown = [sent.text, sent.html.slice(sent.html.lastIndexOf('<p style=')).replaceAll('<br>', '\n').replaceAll(/<[^>]*>/g, '')];
+          for (const text of shown) {
+            const read = text.replaceAll(/[\u2066-\u2069]/g, '');
+            expect(read).toContain('Bay Tours');
+            for (const value of Object.values(vars)) expect(read).toContain(value);
+            expect(read).not.toMatch(/·\s*[·,.\n]|·\s*$|,\s*[·,.]|\{\{/);
+          }
+        }
+      }
+    }
+  });
+});
+
 describe('renderEmail — a value in a right-to-left mail', () => {
   const VARS = { phone: '+49 341 0000 990', number: '2026-0042-R', plain: 'R1042', name: 'جوليا سومر', url: 'https://bikes.example/s/AbC/', address: 'desk@bikes.example', lines: 'شارع النيل 4\n+20 2 5550 101' };
   const document = {

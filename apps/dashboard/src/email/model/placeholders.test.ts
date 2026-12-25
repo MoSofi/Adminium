@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { answeredNames, asMissing, blocksShownFor, fillPlaceholders, placeholderNames, placeholdersIn, requiredPlaceholderNames, showWhenNames, showWhenOf, spokenName, withBackup, writePlaceholder } from './placeholders.js';
+import { answeredNames, asMissing, blocksShownFor, fillPlaceholders, footWithoutGaps, placeholderNames, placeholdersIn, requiredPlaceholderNames, showWhenNames, showWhenOf, spokenName, withBackup, writePlaceholder } from './placeholders.js';
 
 describe('a placeholder, and its backup (the cases the server holds too)', () => {
   it('reads the name, and the words after a bar', () => {
@@ -83,5 +83,57 @@ describe('what only the editor needs', () => {
     expect(spokenName('first_name')).toBe('first name');
     expect(spokenName('customer_id.first-name')).toBe('first name');
     expect(answeredNames({ subject: '{{a|x}} {{b}}', preheader: '', footer: '{{f|}}', blocks: [{ showWhen: { var: 'c' }, data: { text: '{{d}} {{e|y}}' } }] })).toEqual(['a', 'e', 'f', 'c']);
+  });
+});
+
+describe('the foot of an email, with a value that is not there (the cases the server holds too)', () => {
+  const FOOT = '{{appName}} · {{street|}} · {{town|}} · {{phone|}}';
+  const read = (text: string, vars: Record<string, string>) => fillPlaceholders(footWithoutGaps(text, vars), vars);
+
+  it('leaves no dot behind, whichever part is missing', () => {
+    const all = { appName: 'Bay Tours', street: 'Quay 4', town: 'Sitges', phone: '555 0100' };
+    expect(read(FOOT, all)).toBe('Bay Tours · Quay 4 · Sitges · 555 0100');
+    expect(read(FOOT, { ...all, street: '' })).toBe('Bay Tours · Sitges · 555 0100');
+    expect(read(FOOT, { ...all, phone: ' ' })).toBe('Bay Tours · Quay 4 · Sitges');
+    expect(read(FOOT, { appName: 'Bay Tours', town: 'Sitges' })).toBe('Bay Tours · Sitges');
+    expect(read(FOOT, { appName: 'Bay Tours' })).toBe('Bay Tours');
+    expect(read(FOOT, { ...all, appName: '' })).toBe('Quay 4 · Sitges · 555 0100');
+  });
+
+  it('nor a comma or a space of an address', () => {
+    const foot = '{{appName}} · {{street}}, {{city}}, {{region}} {{zip}}';
+    const all = { appName: 'Salon', street: '1 High St', city: 'Austin', region: 'TX', zip: '78701' };
+    expect(read(foot, all)).toBe('Salon · 1 High St, Austin, TX 78701');
+    expect(read(foot, { ...all, street: '' })).toBe('Salon · Austin, TX 78701');
+    expect(read(foot, { ...all, city: '' })).toBe('Salon · 1 High St, TX 78701');
+    expect(read(foot, { ...all, region: '' })).toBe('Salon · 1 High St, Austin, 78701');
+    expect(read(foot, { ...all, zip: '' })).toBe('Salon · 1 High St, Austin, TX');
+    expect(read(foot, { ...all, region: '', zip: '' })).toBe('Salon · 1 High St, Austin');
+    expect(read(foot, { appName: 'Salon', street: '', city: '', region: '', zip: '' })).toBe('Salon');
+  });
+
+  it('keeps the sentence after it, in every language it is written in', () => {
+    const none = { appName: 'Bistro' };
+    for (const [end, said] of [
+      ['. You ordered from us.', '. You ordered from us.'],
+      ['. Du hast bei uns bestellt.', '. Du hast bei uns bestellt.'],
+      ['. تصلك هذه الرسالة لأنك طلبت منا.', '. تصلك هذه الرسالة لأنك طلبت منا.'],
+      ['。你在我们这里下了单。', '。你在我们这里下了单。'],
+    ] as const) {
+      expect(read(`{{appName}} · {{address|}} · {{phone|}}${end}`, none)).toBe(`Bistro${said}`);
+      expect(read(`{{appName}} · {{address|}} · {{phone|}}${end}`, { ...none, phone: '555' })).toBe(`Bistro · 555${said}`);
+    }
+    // Parts kept in their own direction, and the commas of other scripts.
+    expect(read('\u2068{{appName}}\u2069 · \u2068{{address|}}\u2069 · \u2068{{mail|}}\u2069', { ...none, mail: 'a@b.example' })).toBe('\u2068Bistro\u2069 · \u2068a@b.example\u2069');
+    expect(read('{{appName}}، {{street|}}، {{town|}}', { ...none, town: 'القاهرة' })).toBe('Bistro، القاهرة');
+    expect(read('{{appName}}，{{street|}}，{{town|}}', { ...none, town: '上海' })).toBe('Bistro，上海');
+  });
+
+  it('takes a line that held nothing else, and leaves every other text as it is written', () => {
+    expect(read('{{appName}} · {{address|}}\n{{phone|}} · {{mail|}}\n{{hours|}}\nYou ordered.', { appName: 'Print' })).toBe('Print\nYou ordered.');
+    expect(read('{{appName}} · {{address|}}\n{{phone|}} · {{mail|}}', { appName: 'Print', mail: 'a@b.example' })).toBe('Print\na@b.example');
+    // A dot somebody wrote, an empty line, a name nobody knows.
+    expect(footWithoutGaps('A ·  · B\n\n{{unknown}} · {{appName}}', { appName: 'x' })).toBe('A ·  · B\n\n{{unknown}} · {{appName}}');
+    expect(read('Order {{number}} ({{city|}}) · {{appName}}', { number: '7', appName: 'Print' })).toBe('Order 7 · Print');
   });
 });

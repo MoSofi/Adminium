@@ -59,7 +59,7 @@
  */
 
 import { tagFromLocaleId } from '@adminium/i18n';
-import { blocksShownFor, fillPlaceholders, ROW_PICTURE_MAX_BYTES, rowPictureName } from '@adminium/manifest';
+import { blocksShownFor, fillPlaceholders, footWithoutGaps, ROW_PICTURE_MAX_BYTES, rowPictureName } from '@adminium/manifest';
 import type { EmailBlockStyle, EmailBrand } from '@adminium/meta';
 
 import { withoutBlanksAtLineEnds } from '../security/linear-text.js';
@@ -532,8 +532,9 @@ function renderSpacer(data: Record<string, unknown>): BlockOut {
 
 /** The legacy footer BLOCK — still rendered for rows never re-saved. */
 function renderFooterBlock(data: Record<string, unknown>, ctx: RenderCtx): BlockOut | null {
-  const text = filledOr(data['text'], ctx);
-  if (text === null) return null;
+  const written = filledOr(data['text'], ctx);
+  if (written === null) return null;
+  const text = footWithoutGaps(written, ctx.vars);
   return { html: footerHtml(text, ctx), text: `${textOf(text, ctx)}\n\n` };
 }
 
@@ -1310,11 +1311,13 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
         `<table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr>${markHtml}` +
         `<td style="font-family:${FONT};font-size:15px;font-weight:800;letter-spacing:-.01em;color:${PALETTE.onAccent};">${escapeHtml(brandName)}</td></tr></table></td></tr>`;
 
-  const footerText = textOf(document.footer ?? '', input).trim();
+  // A street or a phone nobody gave leaves no dots or commas behind.
+  const foot = footWithoutGaps(document.footer ?? '', input.vars);
+  const footerText = textOf(foot, input).trim();
   const footer =
     footerText === ''
       ? `<tr><td style="padding:0 0 26px;font-size:0;line-height:0;">&nbsp;</td></tr>`
-      : `<tr><td style="padding:24px ${String(CARD_X)}px 26px;"><div style="padding-top:18px;border-top:1px solid ${PALETTE.rule};">${footerHtml(document.footer ?? '', ctx)}</div></td></tr>`;
+      : `<tr><td style="padding:24px ${String(CARD_X)}px 26px;"><div style="padding-top:18px;border-top:1px solid ${PALETTE.rule};">${footerHtml(foot, ctx)}</div></td></tr>`;
   const locked = input.locked === undefined ? null : lockedFooterOf(input.locked, ctx);
 
   const preheaderHtml =

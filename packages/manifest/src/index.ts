@@ -328,6 +328,7 @@ export {
   OTHERWISE_BLOCKS,
   blocksShownFor,
   fillPlaceholders,
+  footWithoutGaps,
   otherwiseOf,
   placeholderNames,
   placeholderPattern,

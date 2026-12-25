@@ -25,7 +25,7 @@ import { SegmentedControl, Switch, cn } from '@adminium/ui';
 import { t } from '../../../i18n/t.js';
 import type { FileDto } from '../../../files/api.js';
 import type { EmailAttachmentResolved, EmailBlockRecord, EmailDocument } from '../../api.js';
-import { OTHERWISE_BLOCKS, answeredNames, asMissing, blocksShownFor, fillPlaceholders, showWhenOf, spokenName } from '../../model/placeholders.js';
+import { OTHERWISE_BLOCKS, answeredNames, asMissing, blocksShownFor, fillPlaceholders, footWithoutGaps, showWhenOf, spokenName } from '../../model/placeholders.js';
 import { blockLabel } from '../blockText.js';
 import { blockDef } from './blocks/index.js';
 import { AttachmentsCard, BrandBanner, ClientChrome, FixedSection, FooterText, VariablesRow, effectiveBrand } from './MailShell.js';
@@ -262,7 +262,7 @@ export function EmailCanvas({
                 onSelect={() => onSelect?.({ kind: 'footer' })}
                 testId="email-section-footer"
               >
-                <FooterText text={asReader ? fillPlaceholders(document.footer, {}) : document.footer} />
+                <FooterText text={asReader ? fillPlaceholders(footWithoutGaps(document.footer, {}), {}) : document.footer} />
                 {lockedFooter ?? null}
               </FixedSection>
             </div>
