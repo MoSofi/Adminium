@@ -42,7 +42,7 @@
  *    value any writer sends for them is dropped.
  *  - History (an app's sample rows, an undo) keeps what it carries.
  */
-import { appTablesRepo, legalTextsRepo, type LegalVersion, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, keptRead, legalTextsRepo, type LegalSource, type LegalVersion, type MetaDb } from '@adminium/meta';
 
 import type { EffectiveTable } from '../connections/effective-schema.js';
 import type { BeforeWriteEvent, HookTiming, RecordHooks, WriteAction, WriteContext, WriteTarget } from '../crud/write-service.js';
@@ -86,8 +86,15 @@ function namedIn(value: unknown): Named {
   return null;
 }
 
-/** The install whose table this is, on this database; null for a table no installed app made. */
-async function installOfTable(meta: MetaDb, connectionId: string, tableId: string): Promise<string | null> {
+/** The install whose table this is, on this database; null for a table no installed app made. Asked once for the rows of one save. */
+const installOfTable = (meta: MetaDb, connectionId: string, tableId: string): Promise<string | null> =>
+  keptRead(meta, ['adminium_app_tables', 'adminium_manifests', 'adminium_manifest_attachments'], `install-of-table:${connectionId}:${tableId}`, () => findInstallOfTable(meta, connectionId, tableId));
+
+/** The scope whose texts an install's orders are placed under. */
+const sourceOf = (meta: MetaDb, installId: string | null): Promise<LegalSource | null> =>
+  installId === null ? Promise.resolve(null) : keptRead(meta, ['adminium_legal_sources'], `legal-source:${installId}`, () => legalTextsRepo(meta).sourceOfInstall(installId));
+
+async function findInstallOfTable(meta: MetaDb, connectionId: string, tableId: string): Promise<string | null> {
   const name = tableId.slice(tableId.lastIndexOf('.') + 1);
   const record = (await appTablesRepo(meta).forConnection(connectionId)).find((one) => one.role === 'app' && one.state !== 'dropped' && one.tableName === name);
   if (record === undefined) return null;
@@ -111,7 +118,7 @@ async function repeatsNumber(meta: MetaDb, event: Pick<BeforeWriteEvent, 'target
   const named = namedIn(sent);
   if (named === null || !('number' in named) || typeof stored !== 'string' || stored === '') return false;
   const installId = await installOfTable(meta, event.target.connectionId, event.target.table.id);
-  const scope = installId === null ? null : await legalTextsRepo(meta).sourceOfInstall(installId);
+  const scope = await sourceOf(meta, installId);
   if (scope === null) return false;
   const version = await legalTextsRepo(meta).version(scope.scope, named.number);
   return version !== null && version.id.toLowerCase() === stored.toLowerCase();
@@ -168,7 +175,7 @@ export async function judgeLegalVersion(deps: LegalVersionDeps, event: Pick<Befo
 
   const now = deps.now?.() ?? Date.now();
   const installId = await installOfTable(deps.meta, event.target.connectionId, event.target.table.id);
-  const scope = installId === null ? null : await legalTextsRepo(deps.meta).sourceOfInstall(installId);
+  const scope = await sourceOf(deps.meta, installId);
   const taken = scope === null ? [] : await takenVersions(deps.meta, scope.scope, now);
   const newest = taken[0] ?? null;
   const customer = customers(event.context);
