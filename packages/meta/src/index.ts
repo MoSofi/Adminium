@@ -16,6 +16,7 @@ export * from './view-sketch.js';
 export * from './prefix.js';
 export * from './columns.js';
 export * from './connect.js';
+export { KEPT_READS_MS, keptRead, withKeptReads, withPlainReads } from './kept-reads.js';
 export * from './schema/index.js';
 export * from './migrations/index.js';
 export * from './migrate-lock.js';

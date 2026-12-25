@@ -25,6 +25,7 @@
 import type { Selectable } from 'kysely';
 
 import { newId } from '../ids.js';
+import { keptRead } from '../kept-reads.js';
 import type { MetaDb } from '../connect.js';
 import type { AdminiumAppTablesTable } from '../schema/tables.js';
 import { packJson, readBool, readJson, writeBool } from './util.js';
@@ -207,14 +208,17 @@ export function appTablesRepo(meta: MetaDb) {
 
     /** Every record on one connection, of every app. */
     async forConnection(connectionId: string): Promise<AppTableRecord[]> {
-      const rows = await db
-        .selectFrom('adminium_app_tables')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .orderBy('createdAt', 'asc')
-        .orderBy('id', 'asc')
-        .execute();
-      return rows.map(toRecord);
+      const records = await keptRead(meta, ['adminium_app_tables'], `app-tables:${connectionId}`, async () => {
+        const rows = await db
+          .selectFrom('adminium_app_tables')
+          .selectAll()
+          .where('connectionId', '=', connectionId)
+          .orderBy('createdAt', 'asc')
+          .orderBy('id', 'asc')
+          .execute();
+        return rows.map(toRecord);
+      });
+      return [...records];
     },
 
     /**
@@ -227,14 +231,17 @@ export function appTablesRepo(meta: MetaDb) {
       const dot = real.indexOf('.');
       const schemaName = dot < 0 ? null : real.slice(0, dot);
       const tableName = dot < 0 ? real : real.slice(dot + 1);
-      const rows = await db
-        .selectFrom('adminium_app_tables')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .where('tableName', '=', tableName)
-        .where((eb) => (schemaName === null ? eb('schemaName', 'is', null) : eb('schemaName', '=', schemaName)))
-        .execute();
-      return rows.map(toRecord);
+      const records = await keptRead(meta, ['adminium_app_tables'], `app-tables:${connectionId}:${real}`, async () => {
+        const rows = await db
+          .selectFrom('adminium_app_tables')
+          .selectAll()
+          .where('connectionId', '=', connectionId)
+          .where('tableName', '=', tableName)
+          .where((eb) => (schemaName === null ? eb('schemaName', 'is', null) : eb('schemaName', '=', schemaName)))
+          .execute();
+        return rows.map(toRecord);
+      });
+      return [...records];
     },
 
     /**

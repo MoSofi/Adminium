@@ -29,6 +29,7 @@ import { z } from 'zod';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
+import { keptRead } from '../kept-reads.js';
 import type { AdminiumPayableProfilesTable, AdminiumPaymentLinksTable, AdminiumPaymentMethodsTable } from '../schema/tables.js';
 import { payableKeyOf, type PayableKind, type PayableRef } from './payments.js';
 import { affected, isDuplicateKeyError, packJson, readBool, readJson, readJsonOrNull, writeBool } from './util.js';
@@ -548,9 +549,14 @@ export function payableProfilesRepo(meta: MetaDb) {
 
     /** One database's, or any of a list (a workspace's databases; empty matches nothing), or every one. */
     async list(connectionId?: string | readonly string[]): Promise<PayableProfile[]> {
+      if (typeof connectionId === 'string') {
+        const profiles = await keptRead(meta, ['adminium_payable_profiles'], `payable-profiles:${connectionId}`, async () =>
+          (await db.selectFrom('adminium_payable_profiles').selectAll().where('connectionId', '=', connectionId).orderBy('tableName', 'asc').execute()).map(decodeProfile),
+        );
+        return [...profiles];
+      }
       let query = db.selectFrom('adminium_payable_profiles').selectAll();
-      if (typeof connectionId === 'string') query = query.where('connectionId', '=', connectionId);
-      else if (connectionId !== undefined) {
+      if (connectionId !== undefined) {
         if (connectionId.length === 0) return [];
         query = query.where('connectionId', 'in', [...connectionId]);
       }
