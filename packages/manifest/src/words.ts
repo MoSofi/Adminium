@@ -244,6 +244,12 @@ export const POSTING_PEOPLE_FLOOR = '0.4.17';
 /** The first Adminium that works a ledger's row out again when a person asks. The release round sets the real version here, in this one edit. */
 export const WORKED_OUT_AGAIN_FLOOR = '0.4.17';
 
+/**
+ * The first Adminium that works out by itself what was saved without an add-on's answer, keeps such a save from outside only
+ * where the add-on says so, and holds a save back that needs those rows first. The release round sets the real version here.
+ */
+export const KEPT_ROWS_FLOOR = '0.4.17';
+
 /** The first Adminium whose move hands a value over to other rows, or has two of them exchange theirs. The release round sets the real version here, in this one edit. */
 export const EXCHANGE_FLOOR = '0.4.17';
 
@@ -1145,6 +1151,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.holdsPeople',
   // An action whose rows a person may have worked out again (WORKED_OUT_AGAIN_FLOOR).
   'ledger.again',
+  // A save from outside that stands though the code failed, and one that needs every row before it worked out (KEPT_ROWS_FLOOR).
+  'ledger.unavailable.public',
+  'ledger.settledFirst',
   'people.copies.posting',
   // Rows kept because working-time law needs them, on a table and on a record class.
   'table.keep.workingTime',
@@ -1723,6 +1732,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'ledger.timestampInput': POSTING_PEOPLE_FLOOR,
   'ledger.holdsPeople': POSTING_PEOPLE_FLOOR,
   'ledger.again': WORKED_OUT_AGAIN_FLOOR,
+  'ledger.unavailable.public': KEPT_ROWS_FLOOR,
+  'ledger.settledFirst': KEPT_ROWS_FLOOR,
   'people.copies.posting': POSTING_PEOPLE_FLOOR,
   'table.keep.workingTime': POSTING_PEOPLE_FLOOR,
   'recordClasses.workingTime': POSTING_PEOPLE_FLOOR,
@@ -1842,6 +1853,8 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(action) && isDoc(action['inputs']) && Object.values(action['inputs']).includes('timestamp?')) out.push({ word: 'ledger.timestampInput', path: `addOn.ledgers.${String(l)}.actions.${name}.inputs` });
         if (isDoc(action) && action['holdsPeople'] !== undefined) out.push({ word: 'ledger.holdsPeople', path: `addOn.ledgers.${String(l)}.actions.${name}.holdsPeople` });
         if (isDoc(action) && action['again'] !== undefined) out.push({ word: 'ledger.again', path: `addOn.ledgers.${String(l)}.actions.${name}.again` });
+        if (isDoc(action) && isDoc(action['unavailable']) && action['unavailable']['public'] !== undefined) out.push({ word: 'ledger.unavailable.public', path: `addOn.ledgers.${String(l)}.actions.${name}.unavailable.public` });
+        if (isDoc(action) && action['settledFirst'] !== undefined) out.push({ word: 'ledger.settledFirst', path: `addOn.ledgers.${String(l)}.actions.${name}.settledFirst` });
         if (isDoc(action) && action['tells'] !== undefined) out.push({ word: 'ledger.tells', path: `addOn.ledgers.${String(l)}.actions.${name}.tells` });
       }
     });

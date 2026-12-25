@@ -114,8 +114,17 @@ export const ledgerActionSchema = z
     decides: z.array(decidesSchema).min(1).max(4).optional(),
     /** A reserve writes rows that expire: a posting into this action says until when. */
     holds: z.literal(true).optional(),
-    /** While the add-on cannot answer: a yes/no column of a read that lets the save through unplanned. */
-    unavailable: z.object({ allow: z.object({ read: readName, column: refSchema }).strict() }).strict().optional(),
+    /**
+     * While the add-on cannot answer: a yes/no column of a read that lets the save through unplanned. `public`: a
+     * save from outside (a guest, a customer, a browser's key) stands as well when the code was asked and failed;
+     * without it such a save is refused, or an order made too large to be answered would pass every check.
+     */
+    unavailable: z.object({ allow: z.object({ read: readName, column: refSchema }).strict(), public: z.literal(true).optional() }).strict().optional(),
+    /**
+     * A save into this action needs every row before it worked out (a stock count: what was sold must be in the books
+     * it is laid beside). What waits is worked out at once; a save that would come before it is refused.
+     */
+    settledFirst: z.literal(true).optional(),
     /** The tables of the ledger's `writes` this action writes; absent, all of them. */
     writes: z.array(refSchema).min(1).max(LEDGER_WRITES_MAX).optional(),
     /**
@@ -677,6 +686,7 @@ export const LEDGER_ISSUE_CODES = [
   'LEDGER_TELLS',
   'LEDGER_HOLDS_PEOPLE',
   'LEDGER_AGAIN',
+  'LEDGER_SETTLED',
 ] as const;
 export type LedgerIssueCode = (typeof LEDGER_ISSUE_CODES)[number];
 
@@ -832,6 +842,10 @@ export function ledgerIssues(m: { tables: readonly LedgerScopeTable[]; ledgers: 
         readTables.set(read.as, table);
         depth.set(read.as, deepest + 1);
       });
+      if (action.settledFirst === true) {
+        if (action.unavailable !== undefined) out.push({ code: 'LEDGER_SETTLED', path: here('settledFirst'), message: `the action "${name}" may stand without an answer (\`unavailable\`), so it cannot need every row before it to have one` });
+        if (!action.phases.some((phase) => phase !== 'reverse')) out.push({ code: 'LEDGER_SETTLED', path: here('settledFirst'), message: `the action "${name}" only gives back: a giving back waits for nothing` });
+      }
       const allow = action.unavailable?.allow;
       if (allow !== undefined) {
         const read = readTables.get(allow.read);
