@@ -11,7 +11,7 @@ import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import type { RecordRef } from '../schema/json-payloads.js';
 import type { AdminiumLeftLooksTable } from '../schema/tables.js';
-import { packJson, readJson, readJsonOrNull } from './util.js';
+import { packJson, readJson, readJsonOrNull, rowsInOrder } from './util.js';
 
 /** `looking`, then `looked` or `failed`; `deleting` while a person's deletion runs, then `looked` again. */
 export const LEFT_LOOK_STATES = ['looking', 'looked', 'failed', 'deleting'] as const;
@@ -91,7 +91,7 @@ export function leftFilesRepo(meta: MetaDb) {
 
     /** The newest look, or null before the first. */
     async latest(): Promise<LeftLook | null> {
-      const row = await db.selectFrom('adminium_left_looks').selectAll().orderBy('startedAt', 'desc').orderBy('id', 'desc').limit(1).executeTakeFirst();
+      const row = (await rowsInOrder(db, 'adminium_left_looks', db.selectFrom('adminium_left_looks').select('id').orderBy('startedAt', 'desc').orderBy('id', 'desc').limit(1)))[0];
       return row === undefined ? null : lookOf(row);
     },
 

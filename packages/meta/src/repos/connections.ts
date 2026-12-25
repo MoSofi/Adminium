@@ -22,7 +22,7 @@ import {
 } from '../schema/json-payloads.js';
 import type { AdminiumConnectionsTable } from '../schema/tables.js';
 import { clearInertPublicKeys } from './public-api.js';
-import { MetaValidationError, packJson, readBool, readJson, readJsonOrNull, writeBool } from './util.js';
+import { MetaValidationError, packJson, readBool, readJson, readJsonOrNull, rowsInOrder, writeBool } from './util.js';
 
 /** Caller-provided AES closures — meta never touches key material. */
 export interface DsnCrypto {
@@ -342,7 +342,7 @@ export function connectionsRepo(meta: MetaDb, crypto: DsnCrypto) {
     },
 
     async list(): Promise<Connection[]> {
-      const rows = await db.selectFrom('adminium_connections').selectAll().orderBy('createdAt', 'asc').execute();
+      const rows = await rowsInOrder(db, 'adminium_connections', db.selectFrom('adminium_connections').select('id').orderBy('createdAt', 'asc'));
       return rows.map(decode);
     },
 

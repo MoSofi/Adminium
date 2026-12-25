@@ -196,20 +196,26 @@ export function createLandingCatalog(deps: LandingCatalogDeps) {
     let row: Record<string, unknown> | undefined;
     try {
       const { db } = await deps.data(addOn.connectionId);
-      let query = db.selectFrom(addOn.pagesTable).select([db.dynamic.ref(addOn.pk), db.dynamic.ref('slug'), db.dynamic.ref('state'), db.dynamic.ref('language'), db.dynamic.ref('draft'), db.dynamic.ref('published')] as never);
+      // Its key first, the row after: MySQL cannot sort a row that holds a large document (`inIdOrder` in the store).
+      let query = db.selectFrom(addOn.pagesTable).select(db.dynamic.ref(addOn.pk) as never);
       if (by.slug !== undefined) query = query.where(db.dynamic.ref('slug'), '=', by.slug);
       if (by.key !== undefined) query = query.where(db.dynamic.ref(addOn.pk), '=', by.key);
       if (by.live === true) query = query.where(db.dynamic.ref('state'), '=', 'live');
       const state = sql.ref('state');
       const publishedAt = sql.ref('published_at');
-      const rows = (await query
+      const [first] = (await query
         .orderBy(sql`case when ${state} = 'live' then 0 else 1 end` as never)
         .orderBy(sql`case when ${publishedAt} is null then 1 else 0 end` as never)
         .orderBy(publishedAt as never)
         .orderBy(sql.ref(addOn.pk) as never)
         .limit(1)
         .execute()) as Record<string, unknown>[];
-      row = rows[0];
+      if (first === undefined) return null;
+      row = (await db
+        .selectFrom(addOn.pagesTable)
+        .select([db.dynamic.ref(addOn.pk), db.dynamic.ref('slug'), db.dynamic.ref('state'), db.dynamic.ref('language'), db.dynamic.ref('draft'), db.dynamic.ref('published')] as never)
+        .where(db.dynamic.ref(addOn.pk), '=', first[addOn.pk] as string)
+        .executeTakeFirst()) as Record<string, unknown> | undefined;
     } catch {
       // A connection switched off, a table that cannot be read, a key of the wrong type: as a page that is not there.
       return null;

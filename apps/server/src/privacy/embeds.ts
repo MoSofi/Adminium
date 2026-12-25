@@ -10,7 +10,7 @@
  * choice: the maker still makes a snippet for it.
  */
 import { embedOfDocument, type EmbedMode, type EmbedScreen } from '@adminium/manifest';
-import { appTablesRepo, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, rowsInOrder, type MetaDb } from '@adminium/meta';
 import { sql } from 'kysely';
 
 import { closedToOthers } from '../connections/closed-to-others.js';
@@ -75,14 +75,11 @@ async function valuesOf(deps: EmbedsDeps, connectionId: string, appKey: string, 
 
 /** The installed apps a website may show, by key and copy. */
 export async function embeddableApps(deps: EmbedsDeps): Promise<EmbedApp[]> {
-  const rows = await deps.meta.db
-    .selectFrom('adminium_manifests')
-    .select(['manifestKey', 'instanceSlug', 'connectionId', 'manifest'])
-    .where('kind', '=', 'app')
-    .where('status', '=', 'installed')
-    .orderBy('manifestKey', 'asc')
-    .orderBy('instanceSlug', 'asc')
-    .execute();
+  const rows = await rowsInOrder(
+    deps.meta.db,
+    'adminium_manifests',
+    deps.meta.db.selectFrom('adminium_manifests').select('id').where('kind', '=', 'app').where('status', '=', 'installed').orderBy('manifestKey', 'asc').orderBy('instanceSlug', 'asc'),
+  );
   const out: EmbedApp[] = [];
   for (const row of rows) {
     let document: unknown;

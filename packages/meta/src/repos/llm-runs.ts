@@ -29,7 +29,7 @@ import {
   type LlmRunStatus,
 } from '../schema/json-payloads.js';
 import type { AdminiumLlmRunsTable } from '../schema/tables.js';
-import { MetaValidationError, packJson, readJsonOrNull } from './util.js';
+import { MetaValidationError, packJson, readJsonOrNull, rowsInOrder } from './util.js';
 
 export type LlmRunMode = 'provider' | 'byo';
 export type LlmValidationStatus = 'pending' | 'valid' | 'partial' | 'invalid';
@@ -215,13 +215,16 @@ export function llmRunsRepo(meta: MetaDb) {
 
     /** Run history for a connection, newest first. */
     async listForConnection(connectionId: string): Promise<LlmRun[]> {
-      const rows = await db
-        .selectFrom('adminium_llm_runs')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_llm_runs',
+        db
+          .selectFrom('adminium_llm_runs')
+          .select('id')
+          .where('connectionId', '=', connectionId)
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc'),
+      );
       return rows.map(decode);
     },
 

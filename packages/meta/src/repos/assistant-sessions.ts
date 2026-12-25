@@ -41,7 +41,7 @@ import {
   type AssistantTurnStatus,
 } from '../schema/json-payloads.js';
 import type { AdminiumAssistantSessionsTable, AdminiumAssistantTurnsTable } from '../schema/tables.js';
-import { inIdOrder, MetaValidationError, packJson, readJson, readJsonOrNull } from './util.js';
+import { inIdOrder, MetaValidationError, packJson, readJson, readJsonOrNull, rowsInOrder } from './util.js';
 
 export type {
   AssistantContextKey,
@@ -256,14 +256,17 @@ export function assistantSessionsRepo(meta: MetaDb) {
 
     /** A person's sessions, newest first — what the retention sweep and a support read ask for. */
     async listForUser(userId: string, limit = 50): Promise<AssistantSession[]> {
-      const rows = await db
-        .selectFrom('adminium_assistant_sessions')
-        .selectAll()
-        .where('createdBy', '=', userId)
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .limit(limit)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_assistant_sessions',
+        db
+          .selectFrom('adminium_assistant_sessions')
+          .select('id')
+          .where('createdBy', '=', userId)
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(limit),
+      );
       return rows.map(decodeSession);
     },
 
@@ -273,29 +276,37 @@ export function assistantSessionsRepo(meta: MetaDb) {
      * one each in the same instant agree on which it is.
      */
     async openPanelOf(userId: string): Promise<AssistantSession | null> {
-      const row = await db
-        .selectFrom('adminium_assistant_sessions')
-        .selectAll()
-        .where('createdBy', '=', userId)
-        .where('kind', '=', 'panel')
-        .where('status', '=', 'open')
-        .orderBy('createdAt', 'asc')
-        .orderBy('id', 'asc')
-        .executeTakeFirst();
+      const row = (await rowsInOrder(
+        db,
+        'adminium_assistant_sessions',
+        db
+          .selectFrom('adminium_assistant_sessions')
+          .select('id')
+          .where('createdBy', '=', userId)
+          .where('kind', '=', 'panel')
+          .where('status', '=', 'open')
+          .orderBy('createdAt', 'asc')
+          .orderBy('id', 'asc')
+          .limit(1),
+      ))[0];
       return row === undefined ? null : decodeSession(row);
     },
 
     /** The panel conversation of a person that was closed last, or null: read to say why the panel is empty. */
     async lastClosedPanelOf(userId: string): Promise<AssistantSession | null> {
-      const row = await db
-        .selectFrom('adminium_assistant_sessions')
-        .selectAll()
-        .where('createdBy', '=', userId)
-        .where('kind', '=', 'panel')
-        .where('status', '=', 'closed')
-        .orderBy('closedAt', 'desc')
-        .orderBy('id', 'desc')
-        .executeTakeFirst();
+      const row = (await rowsInOrder(
+        db,
+        'adminium_assistant_sessions',
+        db
+          .selectFrom('adminium_assistant_sessions')
+          .select('id')
+          .where('createdBy', '=', userId)
+          .where('kind', '=', 'panel')
+          .where('status', '=', 'closed')
+          .orderBy('closedAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(1),
+      ))[0];
       return row === undefined ? null : decodeSession(row);
     },
 
@@ -450,12 +461,15 @@ export function assistantSessionsRepo(meta: MetaDb) {
 
     /** The session's turns in order — the history the next turn replays. */
     async listTurns(sessionId: string): Promise<AssistantTurn[]> {
-      const rows = await db
-        .selectFrom('adminium_assistant_turns')
-        .selectAll()
-        .where('sessionId', '=', sessionId)
-        .orderBy('seq', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_assistant_turns',
+        db
+          .selectFrom('adminium_assistant_turns')
+          .select('id')
+          .where('sessionId', '=', sessionId)
+          .orderBy('seq', 'asc'),
+      );
       return rows.map(decodeTurn);
     },
 
@@ -635,15 +649,18 @@ export function assistantSessionsRepo(meta: MetaDb) {
      * a confirm that is still writing is younger than any confirm lasts.
      */
     async listUnfinishedProposals(claimedBefore: number, limit = 500): Promise<AssistantTurn[]> {
-      const rows = await db
-        .selectFrom('adminium_assistant_turns')
-        .selectAll()
-        .where('proposalClaimedAt', 'is not', null)
-        .where('proposalClaimedAt', '<', claimedBefore)
-        .where('proposalDoneAt', 'is', null)
-        .orderBy('createdAt', 'asc')
-        .limit(limit)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_assistant_turns',
+        db
+          .selectFrom('adminium_assistant_turns')
+          .select('id')
+          .where('proposalClaimedAt', 'is not', null)
+          .where('proposalClaimedAt', '<', claimedBefore)
+          .where('proposalDoneAt', 'is', null)
+          .orderBy('createdAt', 'asc')
+          .limit(limit),
+      );
       return rows.map(decodeTurn);
     },
 

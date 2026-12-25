@@ -27,7 +27,7 @@ import type { Selectable } from 'kysely';
 import { newId } from '../ids.js';
 import type { MetaDb } from '../connect.js';
 import type { AdminiumAppTablesTable } from '../schema/tables.js';
-import { packJson, readBool, readJson, writeBool } from './util.js';
+import { packJson, readBool, readJson, rowsInOrder, writeBool } from './util.js';
 
 export const APP_TABLE_STATES = ['pending', 'created', 'adopted', 'shared', 'released', 'dropped'] as const;
 export type AppTableState = (typeof APP_TABLE_STATES)[number];
@@ -194,26 +194,32 @@ export function appTablesRepo(meta: MetaDb) {
 
     /** Every record of one app on one connection, in the order they were made. */
     async forInstall(connectionId: string, appKey: string): Promise<AppTableRecord[]> {
-      const rows = await db
-        .selectFrom('adminium_app_tables')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .where('appKey', '=', appKey)
-        .orderBy('createdAt', 'asc')
-        .orderBy('id', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_app_tables',
+        db
+          .selectFrom('adminium_app_tables')
+          .select('id')
+          .where('connectionId', '=', connectionId)
+          .where('appKey', '=', appKey)
+          .orderBy('createdAt', 'asc')
+          .orderBy('id', 'asc'),
+      );
       return rows.map(toRecord);
     },
 
     /** Every record on one connection, of every app. */
     async forConnection(connectionId: string): Promise<AppTableRecord[]> {
-      const rows = await db
-        .selectFrom('adminium_app_tables')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .orderBy('createdAt', 'asc')
-        .orderBy('id', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_app_tables',
+        db
+          .selectFrom('adminium_app_tables')
+          .select('id')
+          .where('connectionId', '=', connectionId)
+          .orderBy('createdAt', 'asc')
+          .orderBy('id', 'asc'),
+      );
       return rows.map(toRecord);
     },
 

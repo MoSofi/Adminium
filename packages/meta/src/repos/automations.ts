@@ -35,7 +35,7 @@ import {
   type AutomationWatchCursor,
 } from '../schema/json-payloads.js';
 import type { AdminiumAutomationsTable } from '../schema/tables.js';
-import { affected, packJson, readBool, readJson, readJsonOrNull, writeBool } from './util.js';
+import { affected, packJson, readBool, readJson, readJsonOrNull, rowsInOrder, writeBool } from './util.js';
 
 export interface Automation {
   id: string;
@@ -171,13 +171,16 @@ export function automationsRepo(meta: MetaDb) {
   }
 
   async function listEnabled(): Promise<Automation[]> {
-    const rows = await db
-      .selectFrom('adminium_automations')
-      .selectAll()
-      .where('enabled', '=', writeBool(meta, true))
-      .orderBy('createdAt', 'asc')
-      .orderBy('id', 'asc')
-      .execute();
+    const rows = await rowsInOrder(
+      db,
+      'adminium_automations',
+      db
+        .selectFrom('adminium_automations')
+        .select('id')
+        .where('enabled', '=', writeBool(meta, true))
+        .orderBy('createdAt', 'asc')
+        .orderBy('id', 'asc'),
+    );
     return decodeAll(rows);
   }
 
@@ -219,14 +222,14 @@ export function automationsRepo(meta: MetaDb) {
 
     /** Newest first — the rule list's order (comp 217-233 is a recency list). */
     async list(opts: { connectionId?: string | null } = {}): Promise<Automation[]> {
-      let query = db.selectFrom('adminium_automations').selectAll();
+      let query = db.selectFrom('adminium_automations').select('id');
       if (opts.connectionId !== undefined) {
         query =
           opts.connectionId === null
             ? query.where('connectionId', 'is', null)
             : query.where('connectionId', '=', opts.connectionId);
       }
-      const rows = await query.orderBy('createdAt', 'desc').orderBy('id', 'desc').execute();
+      const rows = await rowsInOrder(db, 'adminium_automations', query.orderBy('createdAt', 'desc').orderBy('id', 'desc'));
       return decodeAll(rows);
     },
 
@@ -258,9 +261,9 @@ export function automationsRepo(meta: MetaDb) {
 
     /** The rules one manifest shipped onto one database, oldest first. */
     async listManagedBy(managedBy: string, connectionId: string | null): Promise<Automation[]> {
-      let query = db.selectFrom('adminium_automations').selectAll().where('managedBy', '=', managedBy);
+      let query = db.selectFrom('adminium_automations').select('id').where('managedBy', '=', managedBy);
       query = connectionId === null ? query.where('connectionId', 'is', null) : query.where('connectionId', '=', connectionId);
-      const rows = await query.orderBy('createdAt', 'asc').orderBy('id', 'asc').execute();
+      const rows = await rowsInOrder(db, 'adminium_automations', query.orderBy('createdAt', 'asc').orderBy('id', 'asc'));
       return decodeAll(rows);
     },
 
@@ -304,27 +307,33 @@ export function automationsRepo(meta: MetaDb) {
 
     /** Enabled schedule rules whose tick has passed — the scanner's worklist, every minute. */
     async listDue(at: number = Date.now()): Promise<Automation[]> {
-      const rows = await db
-        .selectFrom('adminium_automations')
-        .selectAll()
-        .where('enabled', '=', writeBool(meta, true))
-        .where('nextRunAt', 'is not', null)
-        .where('nextRunAt', '<=', at)
-        .orderBy('nextRunAt', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_automations',
+        db
+          .selectFrom('adminium_automations')
+          .select('id')
+          .where('enabled', '=', writeBool(meta, true))
+          .where('nextRunAt', 'is not', null)
+          .where('nextRunAt', '<=', at)
+          .orderBy('nextRunAt', 'asc'),
+      );
       return decodeAll(rows).filter((rule) => rule.trigger.kind === 'schedule');
     },
 
     /** Enabled figure rules whose check is due: the figure scanner's worklist, oldest due first. */
     async listDueFigures(at: number = Date.now()): Promise<Automation[]> {
-      const rows = await db
-        .selectFrom('adminium_automations')
-        .selectAll()
-        .where('enabled', '=', writeBool(meta, true))
-        .where('nextRunAt', 'is not', null)
-        .where('nextRunAt', '<=', at)
-        .orderBy('nextRunAt', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_automations',
+        db
+          .selectFrom('adminium_automations')
+          .select('id')
+          .where('enabled', '=', writeBool(meta, true))
+          .where('nextRunAt', 'is not', null)
+          .where('nextRunAt', '<=', at)
+          .orderBy('nextRunAt', 'asc'),
+      );
       return decodeAll(rows).filter((rule) => rule.trigger.kind === 'figure');
     },
 

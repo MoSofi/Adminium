@@ -33,6 +33,7 @@ import {
   customerSurfaceId,
   isCalendarDay,
   MAIN_SURFACE,
+  inIdOrder,
   manifestsRepo,
   publicKeysRepo,
   readJson,
@@ -523,16 +524,20 @@ export function surfacesAdminRoutes(deps: SurfacesAdminRoutesDeps): FastifyPlugi
 
     /** The skin packages attached to one install, first attached first: what a surface may wear. */
     const skinsOf = async (appKey: string, installId: string): Promise<{ key: string; name: string }[]> => {
-      const rows = await deps.meta.db
-        .selectFrom('adminium_manifest_attachments as a')
-        .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
-        .select(['m.manifestKey as key', 'm.manifest'])
-        .where('a.attachedTo', '=', appKey)
-        .where('a.hostInstall', '=', installId)
-        .where('m.kind', '=', 'add-on')
-        .orderBy('a.createdAt', 'asc')
-        .orderBy('m.manifestKey', 'asc')
-        .execute();
+      // Ids sorted, rows fetched after: a sort carrying the manifests fails on MySQL (`inIdOrder`).
+      const order = (
+        await deps.meta.db
+          .selectFrom('adminium_manifest_attachments as a')
+          .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
+          .select('m.id')
+          .where('a.attachedTo', '=', appKey)
+          .where('a.hostInstall', '=', installId)
+          .where('m.kind', '=', 'add-on')
+          .orderBy('a.createdAt', 'asc')
+          .orderBy('m.manifestKey', 'asc')
+          .execute()
+      ).map((row) => row.id);
+      const rows = order.length === 0 ? [] : inIdOrder(order, await deps.meta.db.selectFrom('adminium_manifests').select(['id', 'manifestKey as key', 'manifest']).where('id', 'in', order).execute());
       return rows.flatMap((row) => {
         const document = readJson<{ name?: unknown } | null>(row.manifest);
         if (skinBlockOf(document) === null) return [];

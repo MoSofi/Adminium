@@ -14,7 +14,7 @@ import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { jobPayloadSchema, jobStatusSchema, type JobStatus } from '../schema/json-payloads.js';
 import type { AdminiumJobsTable } from '../schema/tables.js';
-import { DAY_MS, packJson, readJson } from './util.js';
+import { DAY_MS, packJson, readJson, rowsInOrder } from './util.js';
 
 /** A running job whose lock is older than this is reclaimable. */
 export const JOB_STALE_LOCK_MS = 5 * 60_000;
@@ -294,15 +294,18 @@ export function jobsRepo(meta: MetaDb) {
      * since `since`, newest first.
      */
     async recentPayloads(kind: string, since: number, limit = 200): Promise<Record<string, unknown>[]> {
-      const rows = await db
-        .selectFrom('adminium_jobs')
-        .select(['payload'])
-        .where('status', 'in', ['succeeded', 'failed'])
-        .where('runAt', '>=', since)
-        .where('kind', '=', kind)
-        .orderBy('runAt', 'desc')
-        .limit(limit)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_jobs',
+        db
+          .selectFrom('adminium_jobs')
+          .select('id')
+          .where('status', 'in', ['succeeded', 'failed'])
+          .where('runAt', '>=', since)
+          .where('kind', '=', kind)
+          .orderBy('runAt', 'desc')
+          .limit(limit),
+      );
       return rows.map((row) => readJson<Record<string, unknown>>(row.payload));
     },
 
@@ -312,14 +315,17 @@ export function jobsRepo(meta: MetaDb) {
      * counts against its caps. Oldest first.
      */
     async ofKindSince(kind: string, since: number): Promise<Job[]> {
-      const rows = await db
-        .selectFrom('adminium_jobs')
-        .selectAll()
-        .where('kind', '=', kind)
-        .where('status', 'in', ['pending', 'running', 'succeeded'])
-        .where((eb) => eb.or([eb('runAt', '>=', since), eb('finishedAt', '>=', since)]))
-        .orderBy('runAt', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_jobs',
+        db
+          .selectFrom('adminium_jobs')
+          .select('id')
+          .where('kind', '=', kind)
+          .where('status', 'in', ['pending', 'running', 'succeeded'])
+          .where((eb) => eb.or([eb('runAt', '>=', since), eb('finishedAt', '>=', since)]))
+          .orderBy('runAt', 'asc'),
+      );
       return rows.map(mapJob);
     },
 

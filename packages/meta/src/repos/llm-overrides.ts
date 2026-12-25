@@ -29,7 +29,7 @@ import type { Selectable } from 'kysely';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import type { AdminiumSchemaOverridesTable } from '../schema/tables.js';
-import { MetaValidationError, packJson, readJson } from './util.js';
+import { MetaValidationError, packJson, readJson, rowsInOrder } from './util.js';
 
 /**
  * The apply-target fields the LLM path writes to `adminium_schema_overrides`.
@@ -267,14 +267,17 @@ export function llmOverridesRepo(meta: MetaDb) {
 
     /** All `origin: 'llm'` overrides for a connection, in application order. */
     async listForConnection(connectionId: string): Promise<LlmOverride[]> {
-      const rows = await db
-        .selectFrom('adminium_schema_overrides')
-        .selectAll()
-        .where('connectionId', '=', connectionId)
-        .where('origin', '=', 'llm')
-        .orderBy('createdAt', 'asc')
-        .orderBy('id', 'asc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_schema_overrides',
+        db
+          .selectFrom('adminium_schema_overrides')
+          .select('id')
+          .where('connectionId', '=', connectionId)
+          .where('origin', '=', 'llm')
+          .orderBy('createdAt', 'asc')
+          .orderBy('id', 'asc'),
+      );
       return rows.map(decode);
     },
   };

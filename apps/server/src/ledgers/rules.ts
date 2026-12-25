@@ -59,7 +59,7 @@ export async function changeTableRule<T extends object>(
     await (meta.dialect === 'sqlite' ? held : held.forUpdate()).execute();
     const rows = await trx
       .selectFrom('adminium_schema_overrides')
-      .select(['id', 'value', 'status'])
+      .select(['id', 'status'])
       .where('connectionId', '=', input.connectionId)
       .where('op', '=', input.op)
       .where('tableName', '=', input.table)

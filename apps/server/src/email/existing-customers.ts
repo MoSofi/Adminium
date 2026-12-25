@@ -16,7 +16,7 @@
  * mark (`outbox/marketing.ts` `existingCustomer`, the audience's breakdown).
  * Every send path reads the switch here (`email/marketing.ts`).
  */
-import { overridesRepo, type MetaDb } from '@adminium/meta';
+import { overridesRepo, rowsInOrder, type MetaDb } from '@adminium/meta';
 
 export const EXISTING_CUSTOMERS_OP = 'table.existingCustomers';
 
@@ -31,16 +31,20 @@ export interface ExistingCustomersSwitch {
 
 /** The table's switch as it stands (its newest active row), or null when nobody ever set it. */
 export async function existingCustomersSwitch(meta: MetaDb, connectionId: string, table: string): Promise<ExistingCustomersSwitch | null> {
-  const row = await meta.db
-    .selectFrom('adminium_schema_overrides')
-    .select(['value', 'createdAt', 'createdBy'])
-    .where('connectionId', '=', connectionId)
-    .where('op', '=', EXISTING_CUSTOMERS_OP)
-    .where('tableName', '=', table)
-    .where('status', '=', 'active')
-    .orderBy('createdAt', 'desc')
-    .orderBy('id', 'desc')
-    .executeTakeFirst();
+  const [row] = await rowsInOrder(
+    meta.db,
+    'adminium_schema_overrides',
+    meta.db
+      .selectFrom('adminium_schema_overrides')
+      .select('id')
+      .where('connectionId', '=', connectionId)
+      .where('op', '=', EXISTING_CUSTOMERS_OP)
+      .where('tableName', '=', table)
+      .where('status', '=', 'active')
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .limit(1),
+  );
   if (row === undefined) return null;
   const raw = typeof row.value === 'string' ? (JSON.parse(row.value) as unknown) : row.value;
   const value = (typeof raw === 'object' && raw !== null ? raw : {}) as { on?: unknown; optOutOffered?: unknown };

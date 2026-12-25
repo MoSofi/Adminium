@@ -15,7 +15,7 @@ import { z } from 'zod';
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { BOARD_CHANGE_TOOL_WIDTH } from '../migrations/0167_board_changes.js';
-import { DAY_MS, packJson, readJsonOrNull } from './util.js';
+import { DAY_MS, packJson, readJsonOrNull, rowsInOrder } from './util.js';
 
 /** A board keeps this many changes; the oldest goes when one more is written. */
 export const BOARD_HISTORY_MAX = 10;
@@ -157,7 +157,7 @@ export function boardChangesRepo(meta: MetaDb) {
 
     /** A board's history, newest first. */
     async list(pageId: string): Promise<BoardChange[]> {
-      const rows = await db.selectFrom('adminium_board_changes').select(columns).where('pageId', '=', pageId).orderBy('createdAt', 'desc').orderBy('id', 'desc').execute();
+      const rows = await rowsInOrder(db, 'adminium_board_changes', db.selectFrom('adminium_board_changes').select('id').where('pageId', '=', pageId).orderBy('createdAt', 'desc').orderBy('id', 'desc'));
       return rows.map(decode);
     },
 

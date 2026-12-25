@@ -27,7 +27,7 @@
  * its pages behind it. Otherwise `null`.
  */
 import { addOnManifestSchema } from '@adminium/manifest';
-import { BARE_SLUG, type MetaDb } from '@adminium/meta';
+import { BARE_SLUG, inIdOrder, type MetaDb } from '@adminium/meta';
 
 import { addOnPagePermission, pagesAreGated } from '../add-ons/page-gate.js';
 import type { AddOnInstalls } from '../apps/table-ref.js';
@@ -103,19 +103,24 @@ export async function installLandingPages(deps: InstallPagesDeps, install: Pages
   const pages: InstallPage[] = [];
   const connectionId = install.connectionId;
   if (connectionId === null) return { addOns, pages };
-  const attached = await deps.meta.db
-    .selectFrom('adminium_manifest_attachments as a')
-    .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
-    .select(['m.id', 'm.manifestKey', 'm.instanceSlug', 'm.manifest'])
-    .where('a.attachedTo', '=', install.appKey)
-    .where('a.hostInstall', '=', install.installId)
-    .where('a.disabledAt', 'is', null)
-    .where('m.kind', '=', 'add-on')
-    .where('m.status', '=', 'installed')
-    .where('m.connectionId', '=', connectionId)
-    .orderBy('m.installedAt')
-    .orderBy('m.manifestKey')
-    .execute();
+  // Ids sorted, rows fetched after: a sort carrying the manifests fails on MySQL (`inIdOrder`).
+  const order = (
+    await deps.meta.db
+      .selectFrom('adminium_manifest_attachments as a')
+      .innerJoin('adminium_manifests as m', 'm.id', 'a.manifestId')
+      .select('m.id')
+      .where('a.attachedTo', '=', install.appKey)
+      .where('a.hostInstall', '=', install.installId)
+      .where('a.disabledAt', 'is', null)
+      .where('m.kind', '=', 'add-on')
+      .where('m.status', '=', 'installed')
+      .where('m.connectionId', '=', connectionId)
+      .orderBy('m.installedAt')
+      .orderBy('m.manifestKey')
+      .execute()
+  ).map((row) => row.id);
+  if (order.length === 0) return { addOns, pages };
+  const attached = inIdOrder(order, await deps.meta.db.selectFrom('adminium_manifests').select(['id', 'manifestKey', 'instanceSlug', 'manifest']).where('id', 'in', order).execute());
   for (const row of attached) {
     const landing = landingAddOnOn(deps.installs, connectionId, row.manifestKey);
     if (landing === null || landing.pages === null || landing.pagesKey === null) continue;

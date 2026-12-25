@@ -22,7 +22,7 @@ import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { APP_INSTANCE_UNDO_ITEM_WIDTH, APP_INSTANCE_UNDO_KIND_WIDTH } from '../migrations/0079_app_instance_undo.js';
 import type { AdminiumAppInstanceUndoTable } from '../schema/tables.js';
-import { packJson, readJson, readJsonOrNull } from './util.js';
+import { packJson, readJson, readJsonOrNull, rowsInOrder } from './util.js';
 
 export const APP_INSTANCE_VALUE_KINDS = ['setting', 'word', 'email', 'locale'] as const;
 export type AppInstanceValueKind = (typeof APP_INSTANCE_VALUE_KINDS)[number];
@@ -68,7 +68,7 @@ export function appInstanceUndoRepo(meta: MetaDb) {
   return {
     /** Every value one install wrote, by kind and item. */
     async list(manifestId: string): Promise<AppInstanceValue[]> {
-      const rows = await db.selectFrom('adminium_app_instance_undo').selectAll().where('manifestId', '=', manifestId).orderBy('kind', 'asc').orderBy('item', 'asc').execute();
+      const rows = await rowsInOrder(db, 'adminium_app_instance_undo', db.selectFrom('adminium_app_instance_undo').select('id').where('manifestId', '=', manifestId).orderBy('kind', 'asc').orderBy('item', 'asc'));
       return rows.map(decode);
     },
 
@@ -107,7 +107,7 @@ export function appInstanceUndoRepo(meta: MetaDb) {
      * the same setting, and an undo of one asks what the other wrote after it.
      */
     async listForItem(kind: AppInstanceValueKind, item: string): Promise<AppInstanceValue[]> {
-      const rows = await db.selectFrom('adminium_app_instance_undo').selectAll().where('kind', '=', kind).where('item', '=', item).orderBy('createdAt', 'asc').orderBy('id', 'asc').execute();
+      const rows = await rowsInOrder(db, 'adminium_app_instance_undo', db.selectFrom('adminium_app_instance_undo').select('id').where('kind', '=', kind).where('item', '=', item).orderBy('createdAt', 'asc').orderBy('id', 'asc'));
       return rows.map(decode);
     },
 

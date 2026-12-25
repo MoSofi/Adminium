@@ -115,6 +115,12 @@ const STEPS = [
     tier: 'quick',
   },
   {
+    id: 'check-large-sorts',
+    cmd: 'pnpm run check-large-sorts',
+    why: "a sorted read of the server's own store that carries a large JSON column fails on MySQL alone, once one value passes 256 KB",
+    tier: 'quick',
+  },
+  {
     // In `quick` because it costs under a second and catches something no other
     // gate here can see: tsc and eslint do not read the inside of a string, so
     // an undefined Tailwind utility compiles to nothing and ships looking

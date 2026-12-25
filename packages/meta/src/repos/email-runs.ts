@@ -46,7 +46,7 @@ import {
   type EmailRunStatus,
 } from '../schema/json-payloads.js';
 import type { AdminiumEmailRunsTable } from '../schema/tables.js';
-import { affected, packJson, readBool, readJson, readJsonOrNull, writeBool } from './util.js';
+import { affected, packJson, readBool, readJson, readJsonOrNull, rowsInOrder, writeBool } from './util.js';
 
 export interface EmailRun {
   id: string;
@@ -219,14 +219,17 @@ export function emailRunsRepo(meta: MetaDb) {
 
     /** Newest first — the campaign's run history. */
     async listByTemplate(templateId: string, limit = 50): Promise<EmailRun[]> {
-      const rows = await db
-        .selectFrom('adminium_email_runs')
-        .selectAll()
-        .where('templateId', '=', templateId)
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .limit(limit)
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_email_runs',
+        db
+          .selectFrom('adminium_email_runs')
+          .select('id')
+          .where('templateId', '=', templateId)
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc')
+          .limit(limit),
+      );
       return rows.map(decode);
     },
 
@@ -238,13 +241,16 @@ export function emailRunsRepo(meta: MetaDb) {
     async latestByTemplates(templateIds: readonly string[]): Promise<Map<string, EmailRun>> {
       const out = new Map<string, EmailRun>();
       if (templateIds.length === 0) return out;
-      const rows = await db
-        .selectFrom('adminium_email_runs')
-        .selectAll()
-        .where('templateId', 'in', [...templateIds])
-        .orderBy('createdAt', 'desc')
-        .orderBy('id', 'desc')
-        .execute();
+      const rows = await rowsInOrder(
+        db,
+        'adminium_email_runs',
+        db
+          .selectFrom('adminium_email_runs')
+          .select('id')
+          .where('templateId', 'in', [...templateIds])
+          .orderBy('createdAt', 'desc')
+          .orderBy('id', 'desc'),
+      );
       for (const row of rows) {
         if (row.templateId !== null && !out.has(row.templateId)) out.set(row.templateId, decode(row));
       }
@@ -253,13 +259,17 @@ export function emailRunsRepo(meta: MetaDb) {
 
     /** The scheduled or running run of a campaign, if any — the reason a second Send is refused. */
     async active(templateId: string): Promise<EmailRun | null> {
-      const row = await db
-        .selectFrom('adminium_email_runs')
-        .selectAll()
-        .where('templateId', '=', templateId)
-        .where('status', 'in', [...EMAIL_RUN_ACTIVE_STATUSES])
-        .orderBy('createdAt', 'desc')
-        .executeTakeFirst();
+      const row = (await rowsInOrder(
+        db,
+        'adminium_email_runs',
+        db
+          .selectFrom('adminium_email_runs')
+          .select('id')
+          .where('templateId', '=', templateId)
+          .where('status', 'in', [...EMAIL_RUN_ACTIVE_STATUSES])
+          .orderBy('createdAt', 'desc')
+          .limit(1),
+      ))[0];
       return row ? decode(row) : null;
     },
 
