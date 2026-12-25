@@ -924,7 +924,7 @@ export function createLedgerWriter(kit: LedgerKit) {
       if (uses !== null && uses !== undefined && uses.length === 0 && call.phase === 'reserve') continue;
       const roundIds = due.flatMap((entry) => [entry.round.reserved?.id, entry.round.posted?.id]).filter((id): id is string | number => id !== undefined);
       const lines = due.map((entry) => ({ line: entry.line.key, lineTable: entry.line.ref, inputs: entry.mapped.inputs, multipliers: entry.mapped.multipliers, round: entry.round.round }));
-      await countProofs(call, target, context, lines);
+      await countProofs(target.db, call, target, context, lines);
       const reads = await readOrRefuse(target.db, call, { lines, source, settings, receiptIds: roundIds, ...usesRead(uses) });
       for (const name of lockNames(target.view.connectionId, call.ledger, call.action, reads)) out.set(name, { name, busy: 'CAPACITY_BUSY' });
       // A table it writes keeps a limit: the pools its rows will take from are named too — from the plan, asked once here with nothing held.
@@ -1037,18 +1037,18 @@ export function createLedgerWriter(kit: LedgerKit) {
   /**
    * Counts what was typed to prove who somebody is, before anything of them
    * is read; refused once too much of it was wrong. Whoever reads the
-   * person's details is asked for none: their lines say `known`, and nothing
-   * is counted.
+   * person's details is asked for none: the lines about somebody they know
+   * say `known`, and nothing is counted for those.
    */
-  async function countProofs(call: PostingCall, target: WriteTarget, context: WriteContext, lines: readonly { line: string; inputs: MappedLine['inputs']; known?: true }[]): Promise<readonly ProofTry[]> {
+  async function countProofs(db: Db, call: PostingCall, target: WriteTarget, context: WriteContext, lines: readonly { line: string; inputs: MappedLine['inputs']; known?: true }[]): Promise<readonly ProofTry[]> {
     // Giving back is never refused, and what waits for the add-on was judged when it was saved.
     if (call.action.proof === undefined || call.phase === 'reverse' || call.catchUp === true) return [];
-    if (postingOrigin(context) !== 'public' && (await knowsThePeople(context.request, target.view.connectionId, call.action, call.ledger))) {
-      for (const line of lines) line.known = true;
-      return [];
+    if (postingOrigin(context) !== 'public') {
+      const known = await knowsThePeople(context.request, { connectionId: target.view.connectionId, action: call.action, ledger: call.ledger, db });
+      for (const line of lines) if (await known(line.inputs)) line.known = true;
     }
     const { proof } = call.action;
-    const typed = lines.filter((line) => String(line.inputs[proof.input] ?? '').trim() !== '');
+    const typed = lines.filter((line) => line.known !== true && String(line.inputs[proof.input] ?? '').trim() !== '');
     const tries = proofTriesOf(call.action, typed.map((line) => line.inputs), {
       scope: [target.view.connectionId, call.ledger.addOn, postingOrigin(context) === 'public' ? 'public' : 'staff'],
       keyOf: (ref) => call.ledger.table(ref)?.primaryKey[0],
@@ -1378,7 +1378,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         return { ...outcome, state: 'unplanned' };
       }
 
-      const tries = await countProofs(call, target, context, lines);
+      const tries = await countProofs(trx, call, target, context, lines);
       const reads = await readOrRefuse(trx, call, { lines, source, settings, receiptIds: roundIds, ...usesRead(uses) });
       // What this call stands on must be what the save locked: a row that moved in between starts the save again. (A quote locks nothing.)
       if (!dry) {

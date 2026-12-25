@@ -12,10 +12,12 @@
  * Only the add-on's word that a proof was RIGHT takes a try off again: a call
  * that asks for no proof does not, and a right one refused for something else
  * does. Whoever reads the person's details is asked for none, and lets the
- * others try again.
+ * others try again. Reading them is reading the very column the proof is
+ * compared with, on that very row: a role that sees a part of the table, or
+ * some of its rows, knows no more than that.
  */
 import { validateManifest } from '@adminium/manifest';
-import { permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
+import { overridesRepo, permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createProofTries, PROOF_TRIES, proofTriesOf, type ProofTry } from '../src/ledgers/proof-tries.js';
@@ -159,7 +161,7 @@ describe.each(LEGS)('a till that guesses — %s', (dialect, available) => {
 
   beforeAll(async () => {
     if (!available) return;
-    w = await ledgerApp(dialect, app(), { kit: ledgerKitProofManifest(), people: { ina: ['tills-till'], ola: ['tills-till'], una: ['tills-till'], eli: ['tills-till'], lead: ['tills-till'] } });
+    w = await ledgerApp(dialect, app(), { kit: ledgerKitProofManifest(), people: { ina: ['tills-till'], ola: ['tills-till'], una: ['tills-till'], eli: ['tills-till'], lead: ['tills-till'], nia: ['tills-till'], cara: ['tills-till'], rob: ['tills-till'], eve: ['tills-till'], max: ['tills-till'] } });
     const roles = rolesRepo(w.h.meta);
     const leads = await roles.create({ slug: 'leads', name: 'Leads' });
     await permissionsRepo(w.h.meta).grant(leads.id, 'table', `${w.h.connectionId}/${w.t('ledger_kit_accounts')}`, { read: true, create: false, update: false, delete: false, export: false, import: false });
@@ -242,6 +244,60 @@ describe.each(LEGS)('a till that guesses — %s', (dialect, available) => {
     expect(JSON.stringify(entry)).not.toContain('ida');
     expect(entry).toBeDefined();
   }, 60_000);
+
+  it.skipIf(!available)('knows a person only by the very column the proof is compared with, on their very row', async () => {
+    const accounts = w.t('ledger_kit_accounts');
+    const overrides = overridesRepo(w.h.meta);
+    // The name is what the proof is compared with, and personal; so is the shelf it stands on. Whose a row is: its `keeper`.
+    for (const column of ['name', 'shelf']) await overrides.create({ connectionId: w.h.connectionId, op: 'column.pii', tableName: accounts, columnName: column, value: { masked: true }, origin: 'user' } as never);
+    await overrides.create({ connectionId: w.h.connectionId, op: 'table.belongs', tableName: accounts, value: { ways: [{ column: 'keeper' }] }, origin: 'user' } as never);
+    const users = usersRepo(w.h.meta);
+    const rob = (await users.findByEmail('rob@ledger-app.test'))!.id;
+    for (const [id, keeper] of [[201, null], [202, rob]] as const) await w.rows(`insert into {ledger_kit_accounts} (id, name, opening, balance, keeper) values (${String(id)}, 'pia ${String(id + 576)}', 1000, 1000, ${keeper === null ? 'null' : `'${keeper}'`})`);
+    const roles = rolesRepo(w.h.meta);
+    const grants: Record<string, Doc> = {
+      // A part of the table, as a desk that serves by name has it.
+      nia: { readLimit: { readable: ['id', 'shelf', 'balance'] } },
+      cara: { readLimit: { readable: ['id', 'name', 'shelf'] } },
+      rob: { rowLimit: { read: { reach: 'own' } } },
+      eve: {},
+      // Reads it all, its personal columns masked.
+      max: {},
+    };
+    for (const [who, limit] of Object.entries(grants)) {
+      const role = await roles.create({ slug: `knows-${who}`, name: who });
+      await permissionsRepo(w.h.meta).grant(role.id, 'table', `${w.h.connectionId}/${accounts}`, { read: true, create: false, update: false, delete: false, export: false, import: false, ...(who === 'max' ? {} : { read_pii: true }), ...limit } as never);
+      await roles.assignToUser((await users.findByEmail(`${who}@ledger-app.test`))!.id, role.id);
+    }
+    await w.restart();
+    const knows = async (who: string, account: number): Promise<boolean> => {
+      const wrong = await ask(who, account, 'no');
+      const lifts = (await lift(who, { account })).statusCode;
+      // Asked for no proof, and trusted to lift the count: both or neither.
+      // (A row out of their reach they cannot even name: 422.)
+      expect([wrong.statusCode, lifts], `${who} on ${String(account)}: ${wrong.body}`).toEqual(wrong.statusCode === 201 ? [201, 200] : [wrong.statusCode, 403]);
+      return wrong.statusCode === 201;
+    };
+    expect(await knows('nia', 201)).toBe(false);
+    expect(await knows('max', 201)).toBe(false);
+    expect(await knows('cara', 201)).toBe(true);
+    expect(await knows('eve', 201)).toBe(true);
+    expect([await knows('rob', 201), await knows('rob', 202)]).toEqual([false, true]);
+    // Named by what is typed too, in any spelling.
+    expect([(await lift('rob', { who: 'pia 777' })).statusCode, (await lift('rob', { who: ' PIA 778' })).statusCode, (await lift('rob', { who: 'nobody 1' })).statusCode]).toEqual([403, 200, 403]);
+    // Counted like anybody else's: ten for a person, and the right one with them.
+    const last = (await Promise.all(Array.from({ length: 12 }, (_none, i) => ask('nia', 201, `n${String(i)}`)))).map((reply) => reason(reply)?.reason);
+    expect(last.filter((why) => why === 'too-many-tries')).toHaveLength(2);
+    const right = await ask('max', 201, '777');
+    expect(reason(right)?.reason, right.body).toBe('too-many-tries');
+    expect((await lift('eve', { account: 201 })).json()).toEqual({ lifted: true });
+    expect((await ask('max', 201, '777')).statusCode).toBe(201);
+    // Lifted by what is typed, it is lifted for whoever names them by their row too.
+    await Promise.all(Array.from({ length: 12 }, (_none, i) => ask(i < 6 ? 'nia' : 'max', 201, `m${String(i)}`)));
+    expect(reason(await ask('max', 201, '777'))?.reason).toBe('too-many-tries');
+    expect((await lift('eve', { who: ' Pia 777' })).json()).toEqual({ lifted: true });
+    expect((await ask('max', 201, '777')).statusCode).toBe(201);
+  }, 120_000);
 
   it.skipIf(!available)('the owner sees in Activity that somebody was stopped', async () => {
     const rows = await w.h.meta.db.selectFrom('adminium_audit_log').select(['action', 'changes']).execute();

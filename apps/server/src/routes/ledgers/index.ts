@@ -102,6 +102,8 @@ const ADOPT = 'adopt';
 const ADOPT_RULE = '~adopt';
 /** Refusals told a call of "make items": past these the call answers, so a setting that refuses every row is said once and not five hundred times. */
 const REFUSALS_TOLD = 20;
+/** The most rows holding one address whose tries are lifted with it. */
+const LIFTED_ROWS_MAX = 100;
 
 export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
   const { manager, meta, ledgers, writes } = deps;
@@ -455,7 +457,8 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
         const { of } = action.proof;
         const strange = Object.keys(person).find((input) => !of.includes(input));
         if (strange !== undefined) throw new ValidationFailedError(`"${strange}" does not say who the person is: name them by ${of.map((input) => `"${input}"`).join(', ')}.`, { person: strange });
-        if (!(await knowsThePeople(request, connectionId, action, resolved))) throw new ForbiddenError('Only somebody who reads this person\'s details may let them try again.', 'TABLE_FORBIDDEN', { action: actionId });
+        const { db } = await manager.data(connectionId);
+        if (!(await (await knowsThePeople(request, { connectionId, action, ledger: resolved, db }))(person))) throw new ForbiddenError('Only somebody who reads this person\'s details may let them try again.', 'TABLE_FORBIDDEN', { action: actionId });
         // Named by their row alone, they are counted by the address in it as well: both are lifted.
         const said: Record<string, unknown> = { ...person };
         const places = proofPlaces(action, resolved);
@@ -463,11 +466,19 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
           if (!at.link || person[at.input] === undefined) continue;
           const others = places.filter((other) => !other.link && other.table.id === at.table.id && said[other.input] === undefined);
           if (others.length === 0) continue;
-          const { db } = await manager.data(connectionId);
           const row = (await db.selectFrom(at.table.id as never).select(others.map((other) => sql.ref(other.column).as(other.column)) as never).where(sql.ref(at.column), '=', normalizeWriteValue(at.table.columns.get(at.column)!, person[at.input]) as never).executeTakeFirst()) as Row | undefined;
           for (const other of others) said[other.input] = row?.[other.column] ?? undefined;
         }
-        const names = ['staff', 'public'].flatMap((side) => proofPeopleOf(action, said, { scope: [connectionId, addOn, side], keyOf: (ref) => resolved.table(ref)?.primaryKey[0] }));
+        // …and named by the address alone, by each row that holds it.
+        const people: Record<string, unknown>[] = [said];
+        for (const at of places) {
+          if (at.link || typeof person[at.input] !== 'string' || !at.table.columns.has(at.column)) continue;
+          for (const link of places.filter((other) => other.link && other.table.id === at.table.id && said[other.input] === undefined)) {
+            const rows = (await db.selectFrom(at.table.id as never).select(sql.ref(link.column).as('key') as never).where(sql<boolean>`lower(trim(${sql.ref(at.column)})) = ${(person[at.input] as string).trim().toLowerCase()}`).limit(LIFTED_ROWS_MAX).execute()) as { key: unknown }[];
+            for (const row of rows) people.push({ ...said, [link.input]: row.key });
+          }
+        }
+        const names = ['staff', 'public'].flatMap((side) => people.flatMap((said) => proofPeopleOf(action, said, { scope: [connectionId, addOn, side], keyOf: (ref) => resolved.table(ref)?.primaryKey[0] })));
         const lifted = ledgers.proofs?.lift(names) ?? false;
         if (lifted) await app.rbac.audit(request, { category: 'data', action: 'ledger.proofs-lifted', connectionId, changes: { after: { addOn, ledger: ledgerId, action: actionId } } });
         return { lifted };
