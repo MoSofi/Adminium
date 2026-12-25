@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { loadDecider, type InstalledDecider } from '../src/add-ons/decide.js';
 import type { RecordWriteService } from '../src/crud/write-service.js';
 import { createJobRegistry } from '../src/jobs/registry.js';
-import { CATCH_UP_JOB, HOLDS_TRIES, MOST_TRIES, createCatchUpWatch, registerCatchUpHandler, runCatchUp, type CatchUpDeps, type Away, type Wait } from '../src/ledgers/catch-up.js';
+import { CATCH_UP_JOB, HOLDS_MS, HOLDS_TRIES, MOST_TRIES, createCatchUpWatch, registerCatchUpHandler, runCatchUp, type CatchUpDeps, type Away, type Wait } from '../src/ledgers/catch-up.js';
 import { createLedgerRuntime, type LedgerRuntime } from '../src/ledgers/registry.js';
 import { LEDGER_KIT_SERVER } from './fixtures/ledger-kit/index.js';
 import { LEGS } from './invoicing-install.helpers.js';
@@ -119,11 +119,13 @@ describe.each(LEGS)('what was kept without an answer — %s', (dialect, availabl
     expect(await w.count('ledger_kit_postings', `state = 'unplanned'`)).toBe(0);
   });
 
-  it.skipIf(!available)('one without an answer holds the later ones back for its first tries, then no longer', async () => {
+  it.skipIf(!available)('one without an answer holds the later ones back for a quarter of an hour, then no longer', async () => {
     const ids = [await take('1'), await take('7'), await take('2')];
     let now = Date.now();
     let waits: Wait[] = [];
-    for (let tries = 1; tries <= HOLDS_TRIES; tries += 1) {
+    const saved = now;
+    let tries = 1;
+    for (; now - saved < HOLDS_MS - 1_000; tries += 1) {
       const out = await run(CANNOT_SEVEN, waits, now);
       waits = out.waits;
       expect(waits).toMatchObject([{ tries, reason: 'planner-failed' }]);
@@ -132,8 +134,10 @@ describe.each(LEGS)('what was kept without an answer — %s', (dialect, availabl
       expect(await order()).toEqual([ids[0]]);
       now = waits[0]!.next!;
     }
-    const out = await run(CANNOT_SEVEN, waits, now);
-    expect(out).toMatchObject({ planned: 1, waits: [{ tries: HOLDS_TRIES + 1 }] });
+    // (MySQL keeps a moment to the second.)
+    const out = await run(CANNOT_SEVEN, waits, now + 1_000);
+    expect(tries).toBeLessThanOrEqual(HOLDS_TRIES);
+    expect(out).toMatchObject({ planned: 1, waits: [{ tries }] });
     expect(await order()).toEqual([ids[0], ids[2]]);
     // Its code mended, it is written after all.
     expect(await run(w.decider, out.waits, out.waits[0]!.next!)).toMatchObject({ planned: 1, waits: [] });

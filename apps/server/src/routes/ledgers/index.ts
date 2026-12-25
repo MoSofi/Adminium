@@ -51,7 +51,7 @@ import { normalizeWriteValue } from '../../crud/write-values.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, PostingRefusedError, ValidationFailedError } from '../../errors.js';
 import { tellPostings } from '../../ledgers/announce.js';
-import { RULE_STOPS, catchUpOne, givenUp, lastCatchUp, lastPast, ruleStops, waitingReceipts, type Wait } from '../../ledgers/catch-up.js';
+import { RULE_STOPS, askedInVain, catchUpOne, givenUp, lastCatchUp, lastPast, ruleStops, waitingReceipts, type Wait } from '../../ledgers/catch-up.js';
 import { closeReceipts } from '../../ledgers/close-receipts.js';
 import type { LedgerRuntime, ResolvedLedger } from '../../ledgers/registry.js';
 import { changeTableRule, columnsHanded, holdingCount, holdsChanged, ledgersOf, ownerPostingIssue, ownTableRule, statesOf, unplannedCount, type RuleReceipts } from '../../ledgers/rules.js';
@@ -449,9 +449,12 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
       },
     );
 
-    /** Why each of these is not asked for now by Adminium itself, as it stands at this moment; not here: it is. */
-    async function notAsked(view: SnapshotView, ledger: ResolvedLedger, found: Awaited<ReturnType<typeof waitingReceipts>>, last: Awaited<ReturnType<typeof lastCatchUp>>): Promise<Map<string, { reason: string; left: boolean }>> {
-      const out = new Map<string, { reason: string; left: boolean }>();
+    /**
+     * Which of these a person may settle, and why: those Adminium does not ask for now, and those it goes on asking
+     * for in vain (`asks`), which may be closed all the same. Not here: it is Adminium's.
+     */
+    async function notAsked(view: SnapshotView, ledger: ResolvedLedger, found: Awaited<ReturnType<typeof waitingReceipts>>, last: Awaited<ReturnType<typeof lastCatchUp>>): Promise<Map<string, { reason: string; left: boolean; asks?: true }>> {
+      const out = new Map<string, { reason: string; left: boolean; asks?: true }>();
       if (found.length === 0) return out;
       const { db } = await manager.data(view.connectionId);
       const mine = (one: { addOn: string; ledger: string }): boolean => one.addOn === ledger.addOn && one.ledger === ledger.id;
@@ -465,6 +468,7 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
         if (gone === 'counted-since' || was?.next === null) out.set(String(receipt.id), { reason: gone ?? was?.reason ?? 'too-old', left: true });
         else if (stops !== null) out.set(String(receipt.id), { reason: stops, left: false });
         else if (gone !== null) out.set(String(receipt.id), { reason: gone, left: true });
+        else if (was !== undefined && askedInVain(receipt, was)) out.set(String(receipt.id), { reason: was.reason, left: false, asks: true });
       }
       return out;
     }
@@ -502,7 +506,7 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
               phase: receipt.phase,
               since: receipt.at?.toISOString() ?? null,
               tries: wait?.tries ?? 0,
-              next: not !== undefined || wait === undefined || wait.next === null ? null : new Date(wait.next).toISOString(),
+              next: (not !== undefined && not.asks !== true) || wait === undefined || wait.next === null ? null : new Date(wait.next).toISOString(),
               left: not?.left === true,
               closes: not !== undefined,
               // (What stopped its rule may be mended since: it is asked for in a moment.)
@@ -576,7 +580,7 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
         if (resolved === null) throw new NotFoundError("This ledger's tables are not on this connection.", { addOn, ledger: ledgerId });
         const { db } = await manager.data(connectionId);
         const found = await waitingReceipts(db, resolved, { limit: receipts.length, only: receipts });
-        // Only one that Adminium does not ask for now: another may be answered at this moment.
+        // Only one a person may settle: another may be answered at this moment. (One that is, meanwhile, is no longer waiting: it is not closed.)
         const stands = await notAsked(view, resolved, found, await lastCatchUp(meta, connectionId));
         const mine = found.filter((receipt) => stands.has(String(receipt.id)));
         const closed = await closeReceipts(db, resolved, mine.map((receipt) => receipt.id));

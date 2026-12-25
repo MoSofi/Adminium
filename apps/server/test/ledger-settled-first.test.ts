@@ -12,7 +12,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { CATCH_UP_JOB, HOLDS_TRIES } from '../src/ledgers/catch-up.js';
+import { CATCH_UP_JOB, HOLDS_MS, HOLDS_TRIES } from '../src/ledgers/catch-up.js';
 import { ledgerKitManifest } from './fixtures/ledger-kit/index.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { ledgerApp, type LedgerApp } from './ledger-app.helpers.js';
@@ -77,6 +77,12 @@ describe.each(LEGS)('rows that wait, and a count — %s', (dialect, available) =
     await w.h.meta.db.updateTable('adminium_jobs').set({ runAt: Date.now() - 1 }).where('status', '=', 'pending').where('kind', '=', CATCH_UP_JOB).execute();
     while ((await w.served.composed.jobs.worker.runOnce()) > 0);
   };
+  /** A moment as this engine keeps it: Postgres with its zone, the others on this server's clock. */
+  const stored = (at: number): string => {
+    if (dialect === 'postgres') return new Date(at).toISOString();
+    const here = new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString();
+    return here.slice(0, 23).replace('T', ' ');
+  };
   /** It has been tried more often than it may hold the others back. */
   const wornOut = async () => {
     await work();
@@ -118,6 +124,16 @@ describe.each(LEGS)('rows that wait, and a count — %s', (dialect, available) =
     await misbehave('throw');
     await sell(5);
     await sell(7);
+    // Asked for in vain a while ago: Adminium goes on asking, and a person may settle it now.
+    await work();
+    const at = async (id: string, to: string) => w.rows(`UPDATE {ledger_kit_postings} SET at = '${to}' WHERE id = ${id}`);
+    const first = (await waiting()).ledgers[0]!.rows[0]!;
+    expect(first).toMatchObject({ left: false, closes: false, reason: 'planner-failed' });
+    expect(first['next']).not.toBeNull();
+    const since = String(first['since']);
+    await at(String(first['receipt']), stored(Date.now() - HOLDS_MS - 60_000));
+    expect((await waiting()).ledgers[0]!.rows[0]).toMatchObject({ left: false, closes: true, next: first['next'], reason: 'planner-failed' });
+    await at(String(first['receipt']), stored(Date.parse(since)));
     // The first holds the second back until its first tries are over; then the second is tried as often.
     await wornOut();
     await wornOut();

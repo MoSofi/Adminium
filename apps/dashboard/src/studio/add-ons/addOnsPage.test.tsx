@@ -293,13 +293,14 @@ describe('AddOnsPage', () => {
     expect(calls.filter((call) => call.url.endsWith('/catch-up'))).toHaveLength(1);
   });
 
-  it('a row left to somebody is worked out or closed by its name, and one Adminium still asks for offers neither', async () => {
+  it('a row a person may settle is worked out or closed by its name, one asked for in vain too, and one that waits its turn offers neither', async () => {
     const row = { table: 'Sales', phase: 'post', since: '2026-12-24T09:00:00.000Z', tries: 6, next: null, left: true, closes: true };
     let rows = [
       { ...row, receipt: '1', row: '41', reason: 'counted-since' },
       { ...row, receipt: '2', row: '42', reason: 'counted-since' },
-      { ...row, receipt: '3', row: '43', reason: 'switched-off-for-app', left: false, next: '2026-12-24T09:07:00.000Z' },
+      { ...row, receipt: '3', row: '43', reason: 'switched-off-for-app', left: false },
       { ...row, receipt: '4', row: '44', reason: 'planner-failed', left: false, closes: false, next: '2026-12-24T09:07:00.000Z' },
+      { ...row, receipt: '5', row: '45', reason: 'planner-failed', left: false, next: '2026-12-24T09:07:00.000Z' },
     ];
     const sent: unknown[] = [];
     await renderPage({
@@ -319,12 +320,16 @@ describe('AddOnsPage', () => {
     expect(line.textContent).toContain('Switch it on there and the row is worked out.');
     expect(screen.queryByRole('button', { name: 'Work it out: Sales · 43' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Close it: Sales · 44' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Work it out: Sales · 44' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close it: Sales · 45' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close it: Sales · 41' }));
-    expect(await screen.findByText('Closed: 1. Still waiting: 3.')).toBeTruthy();
+    expect(await screen.findByText('Closed: 1. Still waiting: 4.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Close it: Sales · 41' })).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Work it out: Sales · 42' }));
+    expect(await screen.findByText('Worked out: 1. Still waiting: 3.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Work it out: Sales · 45' }));
     expect(await screen.findByText('Worked out: 1. Still waiting: 2.')).toBeTruthy();
-    expect(sent).toEqual([['close', ['1']], ['catch-up', ['2']]]);
+    expect(sent).toEqual([['close', ['1']], ['catch-up', ['2']], ['catch-up', ['5']]]);
   });
 
   it('shows who is connected for an add-on each person connects to, and opens its page: no Connected badge, no Disconnect', async () => {

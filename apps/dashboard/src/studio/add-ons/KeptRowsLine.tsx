@@ -146,6 +146,8 @@ export function KeptRowsLine({ addOn }: { addOn: AddOnDto }) {
   if (mine.length === 0) return done;
   const rows = mine.flatMap((ledger) => ledger.rows.map((row) => ({ ...row, ledger: ledger.ledger })));
   const yours = rows.filter((row) => row.left);
+  // One Adminium goes on asking for in vain may be settled now as well.
+  const workable = rows.filter((row) => row.left || (row.closes && row.next !== null));
   const closable = rows.filter((row) => row.closes);
   const busy = ask.isPending || settle.isPending;
   const count = mine.reduce((sum, ledger) => sum + ledger.waiting, 0);
@@ -180,7 +182,7 @@ export function KeptRowsLine({ addOn }: { addOn: AddOnDto }) {
                   <strong className="text-fg">{name}</strong>
                   {row.since === null ? '' : ` · ${formatStamp(Date.parse(row.since), localeTag) ?? ''}`} · {keptReason(row.reason)}
                 </span>
-                {row.left && (
+                {workable.includes(row) && (
                   <Button size="sm" variant="secondary" disabled={busy} aria-label={`${t('studio:addOns.kept.work', 'Work it out')}: ${name}`} onClick={() => settle.mutate({ how: 'work', rows: [row] })}>
                     {t('studio:addOns.kept.work', 'Work it out')}
                   </Button>
@@ -194,10 +196,10 @@ export function KeptRowsLine({ addOn }: { addOn: AddOnDto }) {
             );
           })}
         </ul>
-        {(yours.length > 1 || closable.length > 1) && (
+        {(workable.length > 1 || closable.length > 1) && (
           <div className="mt-2 flex flex-wrap gap-2">
-            {yours.length > 1 && (
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => settle.mutate({ how: 'work', rows: yours })}>
+            {workable.length > 1 && (
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => settle.mutate({ how: 'work', rows: workable })}>
                 {t('studio:addOns.kept.workAll', 'Work out all shown')}
               </Button>
             )}

@@ -10,8 +10,9 @@
  *    row's lock, and only for a receipt that is unplanned still. So two
  *    servers, or this and an operator's own run, never write one twice.
  *  - IN ORDER. The oldest receipt of a ledger first. One that gets no answer
- *    holds the later ones back for its first {@link HOLDS_TRIES} tries, so that
- *    a slow minute changes no order; after that the others go on without it.
+ *    holds the later ones back for its first {@link HOLDS_TRIES} tries and for
+ *    {@link HOLDS_MS} after it was saved at most, so that a slow minute changes
+ *    no order; after that the others go on without it.
  *    The later receipts of the SAME row always wait for its earlier ones.
  *  - AN ADD-ON THAT IS AWAY as a whole is no failed try: its ledger waits, and
  *    the days it is away are not counted.
@@ -42,6 +43,7 @@ import { z } from 'zod';
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import { isWriteConflict } from '../crud/db-errors.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
+import { readInstant } from '../crud/moments.js';
 import { receiptOf, type Receipt } from '../crud/ledger-receipts.js';
 import type { PostedOutcome } from '../crud/ledger-write.js';
 import type { Row } from '../crud/mask.js';
@@ -61,6 +63,11 @@ export const CATCH_UP_JITTER_MS = 5_000;
 export const SOON_MS = 15_000;
 /** How many tries of one receipt hold back the later ones of its ledger. */
 export const HOLDS_TRIES = 5;
+/**
+ * And how long after it was saved at most. While one is tried the next one is
+ * not, so without an end by the clock their waits would add up.
+ */
+export const HOLDS_MS = 15 * 60_000;
 export const MOST_TRIES = 20;
 export const OWN_DAYS = 7;
 /** Every receipt is looked for again at least this often, whatever is known of them. */
@@ -144,16 +151,13 @@ export async function waitingReceipts(db: Db, ledger: Pick<ResolvedLedger, 'id' 
   const column = ledger.receipts.columns.get(key)!;
   if (options.after !== undefined) query = query.where(sql.ref(key), '>', normalizeWriteValue(column, options.after) as never);
   if (options.only !== undefined) query = query.where(sql.ref(key), 'in', options.only.map((id) => normalizeWriteValue(column, id)) as never);
-  return ((await query.execute()) as Row[]).map((row) => ({ ...receiptOf(row), at: instantOf(row['at']) }));
+  return ((await query.execute()) as Row[]).map((row) => ({ ...receiptOf(row), at: readInstant(row['at']) }));
 }
 
-function instantOf(value: unknown): Date | null {
-  if (value === null || value === undefined) return null;
-  // (SQLite keeps an instant as text, in UTC, and may write no zone.)
-  const text = typeof value === 'string' && /^\d{4}-\d\d-\d\d[ T][\d:.]+$/.test(value) ? `${value.replace(' ', 'T')}Z` : value;
-  const at = text instanceof Date ? text : new Date(text as string | number);
-  return Number.isNaN(at.getTime()) ? null : at;
-}
+/** Whether a receipt was written so lately that others wait for it. */
+const lately = (receipt: { at: Date | null }, now: number): boolean => receipt.at === null || now - receipt.at.getTime() < HOLDS_MS;
+/** Asked for in vain and kept a while ago: whoever counts need not wait for it, and a person may settle it. Adminium goes on asking. */
+export const askedInVain = (receipt: { at: Date | null }, was: Wait | undefined, now: number = Date.now()): boolean => was !== undefined && was.tries > 0 && was.next !== null && !AWAY.has(was.reason) && !RULE_STOPS.has(was.reason) && !lately(receipt, now);
 
 /** Whether a receipt is waiting still: another server, or an operator, may have had its answer meanwhile. */
 async function waitsStill(db: Db, ledger: Pick<ResolvedLedger, 'receipts'>, receipt: Receipt): Promise<boolean> {
@@ -365,7 +369,7 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
           behind.add(row);
           if (was !== undefined) wait(was);
           // Told to wait in its first tries: the later ones wait with it.
-          if (waiting && was.next !== null && was.tries <= HOLDS_TRIES && !OWN_FAULT.has(was.reason)) held = true;
+          if (waiting && lately(receipt, now()) && was.next !== null && was.tries <= HOLDS_TRIES && !OWN_FAULT.has(was.reason)) held = true;
           continue;
         }
         if (gone !== null) {
@@ -400,7 +404,7 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
         const tries = (was?.tries ?? 0) + 1;
         const over = tries >= MOST_TRIES;
         if (over) given += 1;
-        if (!OWN_FAULT.has(answer.reason) && ((!over && tries <= HOLDS_TRIES) || (failed += 1) >= FAILS_A_RUN)) held = true;
+        if (!OWN_FAULT.has(answer.reason) && ((!over && tries <= HOLDS_TRIES && lately(receipt, now())) || (failed += 1) >= FAILS_A_RUN)) held = true;
         wait({ tries, next: over ? null : now() + Math.min(FIRST_GAP_MS * 2 ** (tries - 1), LONGEST_GAP_MS), reason: answer.reason });
       }
       if (page.length < 200 || (out.more && page.length > 0)) break;
@@ -427,7 +431,8 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
  * Works out at once what waits in a ledger, for a save that needs it first,
  * and answers how many rows still hold that save back. Those that nobody can
  * say when, or whether, they are worked out do not: a rule that cannot be
- * asked, a row that had its first tries, one left to somebody already.
+ * asked, a row that had its first tries, one left to somebody already, one
+ * kept {@link HOLDS_MS} ago that gives no answer now either.
  * `work: false`: only counts.
  */
 export async function settleFirst(deps: CatchUpDeps, view: SnapshotView, ledger: ResolvedLedger, options: { work: boolean; ms?: number | undefined }): Promise<number> {
@@ -458,6 +463,10 @@ export async function settleFirst(deps: CatchUpDeps, view: SnapshotView, ledger:
       }
       // In order: once one is not answered, the later ones wait behind it.
       if (!options.work || waiting > 0) {
+        if (askedInVain(receipt, was)) {
+          passed.add(row);
+          continue;
+        }
         waiting += 1;
         continue;
       }
@@ -468,12 +477,12 @@ export async function settleFirst(deps: CatchUpDeps, view: SnapshotView, ledger:
         await new Promise((resolve) => setTimeout(resolve, 200));
       } while (Date.now() < end);
       if (answer.state === 'waits') {
-        if (RULE_STOPS.has(answer.reason) || OWN_FAULT.has(answer.reason)) passed.add(row);
+        const unanswered = answer.passing !== true && !AWAY.has(answer.reason) && !lately(receipt, Date.now());
+        if (unanswered || RULE_STOPS.has(answer.reason) || OWN_FAULT.has(answer.reason)) passed.add(row);
         else waiting += 1;
-      } else if (Date.now() >= end) {
-        // No more time: whatever is left is counted, and worked out by the next one.
-        options = { ...options, work: false };
       }
+      // No more time: whatever is left is counted, and worked out by the next one.
+      if (Date.now() >= end) options = { ...options, work: false };
     }
     if (page.length < 200) break;
     page = await waitingReceipts(db, ledger, { limit: 200, after: String(page[page.length - 1]!.id) });
