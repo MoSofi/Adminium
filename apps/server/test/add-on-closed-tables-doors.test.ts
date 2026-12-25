@@ -120,7 +120,7 @@ describe.each(LEGS)('the other doors to a table only named roles reach — %s', 
       await w.jobs();
     }
     const run = json<{ runs: { id: string; ruleId?: string }[] }>(ok(await w.call('owner', 'GET', `automation-runs?limit=20&ruleId=${ruleId}`))).runs[0]!;
-    const read = async (who: Person) => ok(await w.call(who, 'GET', `automation-runs/${run.id}`)).body;
+    const read = async (who: Person | 'owner') => ok(await w.call(who, 'GET', `automation-runs/${run.id}`)).body;
     expect(await read('owner')).toContain('ZQTOLD');
     expect(await read('mara')).not.toContain('ZQTOLD');
     // She may change the rule: it reads the closed table no more, and the old run still did.
