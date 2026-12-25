@@ -20,7 +20,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Archive, AtSign, Download, Ellipsis, LayoutTemplate, MailX, Plus, Send, Settings, Upload } from 'lucide-react';
+import { Archive, AtSign, Download, Ellipsis, Languages, LayoutTemplate, MailX, Plus, Send, Settings, Upload } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { tagForLocale, type LocaleId } from '@adminium/i18n';
 import {
@@ -56,6 +56,7 @@ import { DeleteModal, type DeleteModalMode } from './DeleteModal.js';
 import { GalleryCard, type DocumentActions, type RenameState } from './GalleryCard.js';
 import { GroupHeader } from './GroupHeader.js';
 import { ImportModal } from './ImportModal.js';
+import { LanguagesModal } from './LanguagesModal.js';
 import { ListRow, ListTable } from './ListRow.js';
 import { NewDocumentModal } from './NewDocumentModal.js';
 import { Toolbar } from './Toolbar.js';
@@ -139,6 +140,7 @@ export function EmailManager({ initialTab = 'template', initialArchived = false,
   const [newOpen, setNewOpen] = useState(startLink !== undefined && initialTab === 'campaign');
   const [link, setLink] = useState(startLink);
   const [importOpen, setImportOpen] = useState(false);
+  const [languagesOpen, setLanguagesOpen] = useState(false);
 
   // Where the list is cut to: the tab's workspace (One at a time) or the Workspace filter (All in one menu).
   const shown = useShownInList();
@@ -347,6 +349,11 @@ export function EmailManager({ initialTab = 'template', initialArchived = false,
         subtitle={t('email:subtitle', 'Design reusable emails & the campaigns you send from them.')}
       >
         <AskAssistant host={assistantHost} slot="manager" />
+        {tab === 'template' && !archived ? (
+          <Button size="topbar" variant="outline" className="max-sm:pe-2.5" iconLeft={<Languages />} onClick={() => setLanguagesOpen(true)} data-testid="email-languages">
+            <span className="max-sm:sr-only">{t('email:actions.languages', 'Languages')}</span>
+          </Button>
+        ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <IconButton variant="bordered" size="lg" label={t('email:actions.menu', 'More actions')} data-testid="email-actions-menu">
@@ -530,6 +537,16 @@ export function EmailManager({ initialTab = 'template', initialArchived = false,
         />
       ) : null}
       {importOpen ? <ImportModal onClose={() => setImportOpen(false)} onImported={onImported} /> : null}
+      {languagesOpen ? (
+        <LanguagesModal
+          onClose={() => setLanguagesOpen(false)}
+          onSaved={() => {
+            setLanguagesOpen(false);
+            void invalidate();
+            toasts.push({ variant: 'success', title: t('email:languages.saved', 'Email languages saved') });
+          }}
+        />
+      ) : null}
     </>
   );
 }

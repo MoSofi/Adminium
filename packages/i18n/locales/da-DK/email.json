@@ -7,7 +7,8 @@
     "exportAll": "Eksportér alle",
     "settings": "E-mailindstillinger",
     "archived": "Arkiverede",
-    "doNotEmail": "Listen „Ingen e-mails“"
+    "doNotEmail": "Listen „Ingen e-mails“",
+    "languages": "Sprog"
   },
   "archivedChip": {
     "field": "Viser",
@@ -1648,5 +1649,17 @@
       "title": "En ønsket sletning skal udføres",
       "body": "{app}: Tilbageholdelsen af personen er ophævet. Hvem det er, står under Registrering, Tilbageholdelser. Slet personen under Privatliv."
     }
+  },
+  "languages": {
+    "title": "E-mailsprog",
+    "subtitle": "Vælg de sprog, du har e-mailskabeloner på.",
+    "note": "En person, der læser et andet sprog, får stadig Adminiums egen tekst på det sprog, så længe e-mailen er slået til.",
+    "all": "Vælg alle",
+    "default": "Din servers sprog",
+    "edited": "Skabeloner, du har redigeret på dette sprog, bliver, når du fjerner det.",
+    "one": "Behold mindst ét sprog.",
+    "save": "Gem sprog",
+    "saved": "E-mailsprog gemt",
+    "failed": "Sprogene kunne ikke gemmes"
   }
 }

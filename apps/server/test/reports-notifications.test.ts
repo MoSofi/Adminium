@@ -34,6 +34,7 @@ import {
   permissionsRepo,
   rolesRepo,
   scheduledReportsRepo,
+  settingsRepo,
   usersRepo,
   type Job,
   type JobsRepo,
@@ -682,7 +683,9 @@ describe('notifications + scheduled-reports + email-templates routes, report-run
   // --- /email-templates -------------------------------------------------------------------
 
   it('email documents: the 39 contract — un-enveloped list + counts, manage-guarded writes, the read alias', async () => {
-    // Empty list first — the client renders its empty state from `{ items: [] }`.
+    // Empty list first — the client renders its empty state from `{ items: [] }`. With the template
+    // languages decided, the first read has no built-ins to write.
+    await settingsRepo(t.meta).set('email.templateLanguages', ['en_US'], { updatedBy: null });
     const empty = await t.app.inject({
       method: 'GET',
       url: '/api/v1/email-templates',

@@ -7,7 +7,8 @@
     "exportAll": "Tout exporter",
     "settings": "Paramètres e-mail",
     "archived": "Archivés",
-    "doNotEmail": "Liste « Pas d’e-mail »"
+    "doNotEmail": "Liste « Pas d’e-mail »",
+    "languages": "Langues"
   },
   "archivedChip": {
     "field": "Affichage",
@@ -1648,5 +1649,17 @@
       "title": "Une suppression demandée est à faire",
       "body": "{app} : le gel est levé. Le nom de la personne figure dans Conservation des données, Gels. Effacez-la dans Confidentialité."
     }
+  },
+  "languages": {
+    "title": "Langues des e-mails",
+    "subtitle": "Choisissez les langues dans lesquelles vous gardez des modèles d’e-mail.",
+    "note": "Une personne qui lit une autre langue reçoit quand même le texte d’Adminium dans cette langue, tant que l’e-mail est activé.",
+    "all": "Tout sélectionner",
+    "default": "La langue de votre serveur",
+    "edited": "Les modèles que vous avez modifiés dans cette langue restent si vous la retirez.",
+    "one": "Gardez au moins une langue.",
+    "save": "Enregistrer les langues",
+    "saved": "Langues des e-mails enregistrées",
+    "failed": "Impossible d’enregistrer les langues"
   }
 }

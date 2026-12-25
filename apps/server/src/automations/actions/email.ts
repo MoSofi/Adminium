@@ -142,7 +142,7 @@ async function resolve(action: EmailAction, ctx: ActionContext) {
   if (template === null) {
     // Present but archived or switched off is an operator decision, and
     // falling back to another template would send the wrong mail.
-    const exists = await existsInAnyLocale(ctx.meta, action.templateKey, locale);
+    const exists = await existsInAnyLocale(ctx.meta, action.templateKey);
     throw new ActionFailure(
       exists
         ? `Template ${action.templateKey} is archived or switched off.`
@@ -168,10 +168,8 @@ function skippedForSample(ctx: ActionContext, recipients: readonly string[]): Ac
   return { log: ctx.text.emailSkipped('Not sent: this is a sample row', recipients.join(', ')), skipped: true };
 }
 
-async function existsInAnyLocale(meta: MetaDb, key: string, locale: string): Promise<boolean> {
-  const repo = emailTemplatesRepo(meta);
-  if ((await repo.findByKeyLocale(key, locale)) !== null) return true;
-  return (await repo.findByKeyLocale(key, 'en_US')) !== null;
+async function existsInAnyLocale(meta: MetaDb, key: string): Promise<boolean> {
+  return (await emailTemplatesRepo(meta).siblings(key)).length > 0;
 }
 
 // Where a template's placeholders are read: beside what a template key means, which this step also asks.
@@ -327,7 +325,7 @@ async function mailPerson(action: EmailAction, ctx: ActionContext, user: User, r
   const locale = await recipientLocale(ctx.meta, user.id);
   const found = await resolveRuleTemplate(ctx.meta, templateKey, locale);
   if (found === null) {
-    const exists = await existsInAnyLocale(ctx.meta, templateKey, locale);
+    const exists = await existsInAnyLocale(ctx.meta, templateKey);
     throw new ActionFailure(exists ? `Template ${templateKey} is archived or switched off.` : `Template ${templateKey} no longer exists.`);
   }
   const template = (await isSampleRun(ctx)) ? marked(found) : found;

@@ -17,7 +17,8 @@ export default {
     "exportAll": "全部匯出",
     "settings": "電子郵件設定",
     "archived": "已封存",
-    "doNotEmail": "禁止寄送郵件名單"
+    "doNotEmail": "禁止寄送郵件名單",
+    "languages": "語言"
   },
   "archivedChip": {
     "field": "顯示中",
@@ -1658,5 +1659,17 @@ export default {
       "title": "有一項刪除申請應當處理",
       "body": "{app}：對此人的保留已解除。對方是誰，請見「紀錄保管」中的「保留」。請在「隱私」中刪除此人。"
     }
+  },
+  "languages": {
+    "title": "郵件語言",
+    "subtitle": "選擇以哪些語言保存郵件範本。",
+    "note": "只要郵件處於開啟狀態，使用其他語言的人仍會收到 Adminium 內建的該語言文字。",
+    "all": "全選",
+    "default": "您的伺服器語言",
+    "edited": "移除該語言時，您在該語言中編輯過的範本會保留。",
+    "one": "請至少保留一種語言。",
+    "save": "儲存語言",
+    "saved": "郵件語言已儲存",
+    "failed": "無法儲存語言"
   }
 } as const;

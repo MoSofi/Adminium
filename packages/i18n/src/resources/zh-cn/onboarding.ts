@@ -214,5 +214,6 @@ export default {
     "submit": "继续",
     "title": "输入设置令牌",
     "wrong": "这不是此服务器的设置令牌。请从日志中重新复制。"
-  }
+  },
+  "language": "语言"
 } as const;

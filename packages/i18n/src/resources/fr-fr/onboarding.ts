@@ -214,5 +214,6 @@ export default {
     "submit": "Continuer",
     "title": "Saisissez votre jeton de configuration",
     "wrong": "Ce n’est pas le jeton de configuration de ce serveur. Copiez-le à nouveau depuis le journal."
-  }
+  },
+  "language": "Langue"
 } as const;

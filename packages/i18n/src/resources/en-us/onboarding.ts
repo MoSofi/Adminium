@@ -214,5 +214,6 @@ export default {
     "submit": "Continue",
     "title": "Enter your setup token",
     "wrong": "That is not this server’s setup token. Copy it again from the log."
-  }
+  },
+  "language": "Language"
 } as const;

@@ -41,6 +41,7 @@ import { createRunService, type RunService } from '../llm/run-service.js';
 import { createConnectionStatsCollector } from '../llm/stats-collector.js';
 import type { CollectRunStats } from '../llm/prompt-service.js';
 import type { OnMetaRelocated } from '../meta/relocate.js';
+import { placeStarterStore } from '../meta/starter.js';
 import { MetaUrlError, openControlPool, openMetaStore, sqlitePathFromUrl, type MetaStoreHandle, type ResolvedMetaUrl } from '../meta/store.js';
 import { guardTypedMetaDsn } from '../meta/typed-dsn.js';
 import { mayOpenBrowser } from '../project/programs.js';
@@ -232,6 +233,7 @@ export async function openRuntime(env: Env, opts: OpenRuntimeOptions = {}): Prom
     dataDir: env.ADMINIUM_DATA_DIR,
     secret: env.ADMINIUM_SECRET,
     poolSize: env.ADMINIUM_META_POOL_MAX,
+    placeStarter: placeStarterStore,
     // Every install refuses a meta store on a cloud metadata address (`guardBootMetaUrl`), and its driver dials the
     // addresses that check passed. Trial mode and the hosted profile, where the meta store is fixed by the operator,
     // hold it to the typed meta DSN's whole guard.

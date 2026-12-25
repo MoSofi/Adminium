@@ -17,7 +17,8 @@ export default {
     "exportAll": "Exportovat vše",
     "settings": "Nastavení e-mailu",
     "archived": "Archivované",
-    "doNotEmail": "Seznam „Neposílat e-maily“"
+    "doNotEmail": "Seznam „Neposílat e-maily“",
+    "languages": "Jazyky"
   },
   "archivedChip": {
     "field": "Zobrazeno",
@@ -1658,5 +1659,17 @@ export default {
       "title": "Je čas provést požadované smazání",
       "body": "{app}: blokace osoby je zrušená. O koho jde, najdete v části Vedení záznamů, Blokace. Osobu vymažte v části Soukromí."
     }
+  },
+  "languages": {
+    "title": "Jazyky e-mailů",
+    "subtitle": "Vyberte jazyky, ve kterých vedete šablony e-mailů.",
+    "note": "Kdo čte jiný jazyk, dostane i tak text Adminium v tomto jazyce, pokud je e-mail zapnutý.",
+    "all": "Vybrat vše",
+    "default": "Jazyk vašeho serveru",
+    "edited": "Šablony, které jste v tomto jazyce upravili, po odebrání jazyka zůstanou.",
+    "one": "Ponechte alespoň jeden jazyk.",
+    "save": "Uložit jazyky",
+    "saved": "Jazyky e-mailů uloženy",
+    "failed": "Jazyky se nepodařilo uložit"
   }
 } as const;

@@ -34,6 +34,13 @@ export function emailStartersQuery() {
   });
 }
 
+export function emailLanguagesQuery() {
+  return queryOptions({
+    queryKey: [...EMAIL_DOCUMENTS_KEY, 'languages'] as const,
+    queryFn: () => emailApi.languages(),
+  });
+}
+
 export function emailSavedBlocksQuery() {
   return queryOptions({
     queryKey: [...EMAIL_DOCUMENTS_KEY, 'blocks'] as const,

@@ -115,12 +115,12 @@ describe('the counts an email is given', () => {
     await meta.db.destroy();
   });
 
-  const reset = (locale: string) =>
+  const reset = (locale: string, templateKey: string = PASSWORD_RESET_TEMPLATE_KEY) =>
     enqueueEmail(
       { meta, secret: TEST_SECRET },
       {
         to: 'ava@example.com',
-        templateKey: PASSWORD_RESET_TEMPLATE_KEY,
+        templateKey,
         locale,
         vars: { appName: 'Adminium', name: 'Ava', email: 'ava@example.com', resetUrl: 'https://admin.test/reset/tok' },
         counts: { expiresInMinutes: 30 },
@@ -136,10 +136,24 @@ describe('the counts an email is given', () => {
     expect(english).toContain('expires in 30 minutes');
   });
 
-  it('are Latin in the US English sent when the recipient\'s language has no template', async () => {
+  it('are Arabic in the text Adminium ships when no Arabic template is kept', async () => {
     const arabicRow = await emailTemplatesRepo(meta).findByKeyLocale(PASSWORD_RESET_TEMPLATE_KEY, 'ar_EG');
     await meta.db.deleteFrom('adminium_email_templates').where('id', '=', arabicRow!.id).execute();
     await reset('ar_EG');
+    const [sent] = await sentTexts(meta);
+    expect(sent).toContain('٣٠');
+    expect(sent).not.toMatch(/\b30\b/);
+  });
+
+  it('are Latin in the US English sent when a template of your own has no Arabic', async () => {
+    const english = await emailTemplatesRepo(meta).findByKeyLocale(PASSWORD_RESET_TEMPLATE_KEY, 'en_US');
+    await emailTemplatesRepo(meta).upsert(
+      'our-own-reset',
+      'en_US',
+      { name: 'Our own', subject: english!.subject, blocks: english!.blocks, footer: '', category: 'transactional', attachments: [], enabled: true, isBuiltinCopy: false, updatedBy: null },
+      Date.now(),
+    );
+    await reset('ar_EG', 'our-own-reset');
     const [sent] = await sentTexts(meta);
     expect(sent).toContain('expires in 30 minutes');
     expect(sent).not.toMatch(ARABIC);

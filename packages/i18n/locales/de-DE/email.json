@@ -7,7 +7,8 @@
     "exportAll": "Alle herunterladen",
     "settings": "E-Mail-Einstellungen",
     "archived": "Archiviert",
-    "doNotEmail": "Liste „Keine E-Mails“"
+    "doNotEmail": "Liste „Keine E-Mails“",
+    "languages": "Sprachen"
   },
   "archivedChip": {
     "field": "Angezeigt",
@@ -1648,5 +1649,17 @@
       "title": "Eine gewünschte Löschung ist fällig",
       "body": "{app}: Die Sperre der Person ist aufgehoben. Wer es ist, steht unter Aufbewahrung, Sperren. Löschen Sie die Person unter Datenschutz."
     }
+  },
+  "languages": {
+    "title": "E-Mail-Sprachen",
+    "subtitle": "Wählen Sie, in welchen Sprachen Sie E-Mail-Vorlagen führen.",
+    "note": "Wer eine andere Sprache liest, bekommt trotzdem den Text von Adminium in dieser Sprache, solange die E-Mail eingeschaltet ist.",
+    "all": "Alle auswählen",
+    "default": "Die Sprache Ihres Servers",
+    "edited": "Vorlagen, die Sie in dieser Sprache bearbeitet haben, bleiben, wenn Sie sie entfernen.",
+    "one": "Behalten Sie mindestens eine Sprache.",
+    "save": "Sprachen speichern",
+    "saved": "E-Mail-Sprachen gespeichert",
+    "failed": "Die Sprachen konnten nicht gespeichert werden"
   }
 }

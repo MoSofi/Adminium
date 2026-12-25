@@ -23,7 +23,7 @@ import type { I18nInstance } from './create-i18n.js';
 import { createI18nWithOverrides, type OverrideMap } from './overrides.js';
 import { type LocaleId } from './locales.js';
 import { loadLocaleBundle } from './resources/lazy.js';
-import { DEFERRED_NAMESPACES } from './resources/namespaces.js';
+import { DEFERRED_NAMESPACES, type DeferredNamespace } from './resources/namespaces.js';
 import { wordsReady } from './ui-words.js';
 
 export interface CreateServerI18nOptions {
@@ -31,6 +31,14 @@ export interface CreateServerI18nOptions {
   locale: LocaleId;
   /** DB-sourced overrides keyed by BCP-47 tag; omit for compiled text only. */
   overrides?: OverrideMap | undefined;
+  /**
+   * Load these deferred namespaces and no other. For a caller that knows every
+   * key it reads (the built-in e-mail templates read `email` alone): a loaded
+   * bundle stays in memory for the life of the process, and the whole set is
+   * about 1 MB of text per language. A key outside them resolves to English
+   * without a word, so leave it out unless the keys are known.
+   */
+  namespaces?: readonly DeferredNamespace[] | undefined;
 }
 
 /**
@@ -50,11 +58,11 @@ export async function createServerI18n(opts: CreateServerI18nOptions): Promise<I
   // system email, invoices, campaign sends — and a namespace it has not loaded
   // resolves to the call site's defaultValue, i.e. silent English for every
   // non-English recipient rather than a missing-key error. Loading the whole
-  // deferred set costs nothing on a server (no chunk, no wire) and is done HERE
+  // deferred set costs a server no wire (only memory: see `namespaces`) and is done HERE
   // rather than in a caller because there are two wrappers — `translatorFor`
   // and the built-in template seeder `translatorForLocale` — and patching only
   // one seeds English rows into `adminium_email_templates` for 7 locales.
-  await instance.loadNamespaces([...DEFERRED_NAMESPACES]);
+  await instance.loadNamespaces([...(opts.namespaces ?? DEFERRED_NAMESPACES)]);
   // And the widget and template words en-US keeps out of its eager `ui` — for the same reason.
   await wordsReady(instance, 'ui');
   await wordsReady(instance, 'common');

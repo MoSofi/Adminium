@@ -24,10 +24,11 @@
  * there told a buyer to ask for a receipt already on its way.
  */
 import { isTextKind, type OutboxProducer } from '@adminium/manifest';
-import { emailTemplatesRepo, payableProfilesRepo, paymentAttemptsRepo, type EnqueueJobInput, type MetaDb, type PayableProfile, type PaymentAttempt } from '@adminium/meta';
+import { payableProfilesRepo, paymentAttemptsRepo, type EnqueueJobInput, type MetaDb, type PayableProfile, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import { instantOf } from '../crud/states.js';
+import { emailSwitchedOff } from '../email/builtins.js';
 import { isEmailConfigured, type EmailLogger } from '../email/send.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import type { LiveOutbox } from '../outbox/producers.js';
@@ -168,8 +169,7 @@ async function appMail(deps: ReceiptMailDeps, attempt: PaymentAttempt): Promise<
 
 /** Whether every copy of an email is switched off, in all its languages: a row that names it goes nowhere. */
 async function switchedOff(meta: MetaDb, templateKey: string | undefined): Promise<boolean> {
-  if (templateKey === undefined) return true;
-  return !(await emailTemplatesRepo(meta).siblings(templateKey)).some((copy) => copy.enabled && copy.archivedAt === null);
+  return templateKey === undefined || (await emailSwitchedOff(meta, templateKey));
 }
 
 /** Whether the paid row still stands where a later job moves it to paid from. */

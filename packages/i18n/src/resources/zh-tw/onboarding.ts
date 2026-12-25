@@ -214,5 +214,6 @@ export default {
     "submit": "繼續",
     "title": "輸入設定權杖",
     "wrong": "這不是此伺服器的設定權杖。請從記錄中重新複製。"
-  }
+  },
+  "language": "語言"
 } as const;

@@ -1054,10 +1054,11 @@ function namesShown(vars: Record<string, string>): Record<string, string> {
   return out;
 }
 
+/** Whether a mail has a template {@link resolveEmailTemplate} looks at: one of its rows, or the text Adminium ships. */
 async function templateExists(meta: MetaDb, key: string, locale: string): Promise<boolean> {
-  const repo = emailTemplatesRepo(meta);
-  if ((await repo.findByKeyLocale(key, locale)) !== null) return true;
-  return (await repo.findByKeyLocale(key, 'en_US')) !== null;
+  if ((BUILTIN_EMAIL_TEMPLATE_KEYS as readonly string[]).includes(key)) return true;
+  const own = await settingsRepo(meta).get('locale.default');
+  return (await emailTemplatesRepo(meta).siblings(key)).some((row) => row.locale === locale || row.locale === 'en_US' || row.locale === own);
 }
 
 /**

@@ -20,6 +20,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ApiError } from '../app/api.js';
 import { t } from '../i18n/t.js';
 import { AuthScreenLayout } from '../auth/AuthScreenLayout.js';
+import { SetupLanguage } from './SetupLanguage.js';
 import { checkSetupToken, takeFragmentSetupToken } from './setupApi.js';
 
 export interface SetupTokenScreenProps {
@@ -81,7 +82,7 @@ export function SetupTokenScreen({ onAccepted, onClosed }: SetupTokenScreenProps
   }
 
   return (
-    <AuthScreenLayout documentTitle={null}>
+    <AuthScreenLayout documentTitle={null} corner={<SetupLanguage />}>
       <form noValidate data-part="setup-token-form" className="flex w-full flex-col" onSubmit={onSubmit}>
         <IconTile tone="accent" size="lg" icon={<KeyRound />} />
         <h1 className="mt-4 text-[23px] font-extrabold tracking-[-0.02em] text-fg">

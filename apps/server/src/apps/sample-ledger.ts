@@ -41,24 +41,13 @@ import type { WriteContext, WriteOrigin } from '../crud/write-context.js';
 import { VisitorMap } from '../demo/per-visitor.js';
 import { defaultSchemaOf, recordIsTable } from '../installs/table-id.js';
 import { noteRehearsalRow, rehearsalNoteOf, rehearsalRowOwner, renewRehearsalRow, type RehearsalNote } from '../payments/rehearsal-state.js';
+import { canonicalJson } from './canonical-json.js';
 import { storedTableRef, tableRefIndex } from './table-ref.js';
+
+export { canonicalJson };
 
 /** The ledger's `table_ref` width. */
 export const REF_WIDTH = 64;
-
-/** JSON with every object's keys sorted: one spelling for one value. */
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
-  }
-  if (value instanceof Date) return JSON.stringify(value.toISOString());
-  if (typeof value === 'bigint') return JSON.stringify(value.toString());
-  return JSON.stringify(value ?? null);
-}
 
 /**
  * One value, spelled the same whatever the engine handed back: a decimal

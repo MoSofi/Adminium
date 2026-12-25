@@ -214,5 +214,6 @@ export default {
     "submit": "Pokračovat",
     "title": "Zadejte instalační token",
     "wrong": "To není instalační token tohoto serveru. Zkopírujte ho z logu znovu."
-  }
+  },
+  "language": "Jazyk"
 } as const;

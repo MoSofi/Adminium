@@ -24,9 +24,10 @@ is the primary button: a template is **saved**, a campaign is **sent**.
 
 ## The built-ins
 
-Three emails ship with the product and are seeded in every language the
-product speaks: **Notification**, **Password reset** and **Team invitation**.
-They are live from the first boot.
+The emails the product sends on its own (**Password reset**, **Team
+invitation**, **Notification** and others) ship with it. You find them here in
+one language: the one chosen when the server was set up. They are live from the
+first boot. To keep them in more languages, see [Languages](#languages).
 
 You can edit a built-in like any other template. Your edits are yours — a
 product update never overwrites them. Two things keep the built-ins safe:
@@ -113,6 +114,23 @@ order nobody was told about.
 
 ## Languages
 
+A new server keeps its templates in one language, so the list stays short.
+**Languages**, at the top of the page, opens the languages Adminium ships its
+emails in. Tick the ones you want to read or change and save:
+
+- A language you add brings every built-in email in the text Adminium ships.
+- A language you take off the list removes the built-ins nobody edited. The
+  ones you edited, switched to **Draft** or archived stay.
+
+Nobody loses their language by this. A person who reads French still gets a
+French password reset from a server that keeps only German templates: Adminium
+sends its own French text. An email you switch off stays off in every language.
+The emails an app brings in a language you do not keep are sent as the app
+wrote them, and stay out of the list until you keep that language.
+
+A server from before this choice keeps every language it had. Use
+**Languages** to shorten the list.
+
 A template can exist in several languages at once. **Add language** in the
 editor's language menu creates a linked copy: a starter's copy arrives already
 translated; a blank template's copy is a duplicate flagged *Needs translation*
@@ -121,7 +139,8 @@ topic in the manager, and the sender picks the variation that matches the
 recipient's language when it exists. A number the built-in emails say (how many
 minutes a sign-in link works, how many days an invitation does) is written in
 the digits of the variation sent: Arabic-Indic in Arabic, and in the Latin
-digits of US English when an Arabic recipient is sent the US English one. A code
+digits of US English when an Arabic recipient is sent a template of your own that
+has only US English. A code
 the reader types back stays in Latin digits.
 
 ### Mirroring a change

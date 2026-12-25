@@ -214,5 +214,6 @@ export default {
     "submit": "Weiter",
     "title": "Einrichtungstoken eingeben",
     "wrong": "Das ist nicht das Einrichtungstoken dieses Servers. Kopieren Sie es erneut aus dem Protokoll."
-  }
+  },
+  "language": "Sprache"
 } as const;

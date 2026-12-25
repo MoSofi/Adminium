@@ -8,6 +8,7 @@
  * deliberately narrow and `.strict()`: an unknown key is a rejection, not
  * something silently dropped near super-admin creation.
  */
+import { BUILTIN_LOCALE_IDS } from '@adminium/i18n';
 import { z } from 'zod';
 
 import { authUserView } from '../auth/schema.js';
@@ -70,6 +71,8 @@ export const setupSuperAdminBody = z
     name: z.string().trim().min(1).max(120).optional(),
     /** Omitted ⇒ registry defaults stand (telemetry + update check both off). */
     consent: setupConsentBody.optional(),
+    /** The language picked in the wizard, one Adminium ships: the workspace's default, and the one its e-mail templates start in. */
+    locale: z.enum(BUILTIN_LOCALE_IDS).optional(),
     setupToken: setupTokenField,
   })
   .strict();

@@ -48,6 +48,8 @@ export interface AuthScreenLayoutProps {
    * the tab is better off reading the product name alone.
    */
   documentTitle: string | null;
+  /** Beside the theme switch in the corner (the setup token screen's language). */
+  corner?: ReactNode;
   children: ReactNode;
 }
 
@@ -78,7 +80,7 @@ function StaffHeader({ surface }: { surface: NonNullable<ReturnType<typeof useBr
   );
 }
 
-export function AuthScreenLayout({ documentTitle, children }: AuthScreenLayoutProps) {
+export function AuthScreenLayout({ documentTitle, corner, children }: AuthScreenLayoutProps) {
   useDocumentPageTitle(documentTitle);
   const { surface } = useBranding();
   /*
@@ -110,7 +112,16 @@ export function AuthScreenLayout({ documentTitle, children }: AuthScreenLayoutPr
           'Connect PostgreSQL and Adminium generates a themeable, permission-aware admin app — no code required.',
         )}
         trustBadges={<span>{t('auth.trust', 'Open source · Self-hosted · Your data stays yours')}</span>}
-        corner={<ThemeToggleButton />}
+        corner={
+          corner === undefined ? (
+            <ThemeToggleButton />
+          ) : (
+            <div className="flex items-center gap-2">
+              {corner}
+              <ThemeToggleButton />
+            </div>
+          )
+        }
       >
         {children}
       </AuthLayout>

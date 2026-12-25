@@ -7,7 +7,8 @@
     "exportAll": "Export all",
     "settings": "Email settings",
     "archived": "Archived",
-    "doNotEmail": "Do-not-email list"
+    "doNotEmail": "Do-not-email list",
+    "languages": "Languages"
   },
   "archivedChip": {
     "field": "Showing",
@@ -1648,5 +1649,17 @@
       "title": "A deletion somebody asked for is due",
       "body": "{app}: the hold on them is lifted. Who it is stands under Record keeping, Holds. Erase them under Privacy."
     }
+  },
+  "languages": {
+    "title": "Email languages",
+    "subtitle": "Choose the languages you keep email templates in.",
+    "note": "A person who reads another language still gets Adminium’s own text in that language, as long as the email is switched on.",
+    "all": "Select all",
+    "default": "Your server’s language",
+    "edited": "Templates you edited in this language stay when you remove it.",
+    "one": "Keep at least one language.",
+    "save": "Save languages",
+    "saved": "Email languages saved",
+    "failed": "Could not save the languages"
   }
 }

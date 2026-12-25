@@ -28,6 +28,7 @@ import {
   type DsnPrivileges,
   type GenerateIntent,
 } from '../../studio/api.js';
+import type { BuiltinLocaleId } from '@adminium/i18n';
 import { engineForDsn } from '@adminium/widgets';
 
 import { createSuperAdmin, type SetupConsent } from '../setupApi.js';
@@ -108,6 +109,8 @@ export async function submitHeldAnswers(
     account: AccountValues;
     consent: SetupConsent;
     held: HeldAnswers;
+    /** The language on screen: the workspace's, from its first account. */
+    locale?: BuiltinLocaleId | undefined;
     /**
      * The account is already there — this is the RETRY after a
      * `connection-failed`, where the DSN was fixed and the account never was
@@ -126,6 +129,7 @@ export async function submitHeldAnswers(
         password: input.account.password,
         name: input.account.name.trim(),
         consent: input.consent,
+        ...(input.locale === undefined ? {} : { locale: input.locale }),
       });
     } catch (cause) {
       return { kind: 'account-failed', cause };

@@ -178,6 +178,24 @@ export const emailCreateBody = z.object({
   locale: z.string().min(2).max(35).optional(),
 });
 
+/** `GET|PUT /email-templates/languages`: every language Adminium ships its mails in, and which the templates are kept in. */
+export const emailTemplateLanguagesReply = z.object({
+  languages: z.array(
+    z.object({
+      locale: z.string(),
+      /** The templates are kept in it. */
+      kept: z.boolean(),
+      /** Built-in templates somebody edited in it: they stay when the language is taken off the list. */
+      edited: z.number().int(),
+    }),
+  ),
+  /** The workspace's default language (`locale.default`). */
+  defaultLocale: z.string(),
+});
+export type EmailTemplateLanguagesReply = z.infer<typeof emailTemplateLanguagesReply>;
+
+export const emailTemplateLanguagesBody = z.object({ locales: z.array(z.string().min(2).max(35)).min(1).max(100) }).strict();
+
 export const emailAddLanguageBody = z.object({ locale: z.string().min(2).max(35) });
 
 /** `:id` is the template; the campaign takes its name unless one is given. */
