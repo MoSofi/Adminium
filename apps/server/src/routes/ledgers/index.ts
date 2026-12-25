@@ -46,7 +46,6 @@ import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { requestReadsWhole, wholeTableReader } from '../../crud/row-reach-request.js';
 import { readReachedRow } from '../../crud/row-reached.js';
 import { receiptsOfSource } from '../../crud/ledger-receipts.js';
-import type { Row } from '../../crud/mask.js';
 import { requestWriteContext, type RecordWriteService, type WriteTarget } from '../../crud/write-service.js';
 import { normalizeWriteValue } from '../../crud/write-values.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
