@@ -276,13 +276,25 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
     ];
   }
 
-  /** What becomes, until the yes, of the entries of an earlier version that what waits takes the place of. */
+  /** What became of the entries of an earlier version that this one has no more, each closed one with why. */
   function replacedInWords({ open, closed }: FolderAccess['replaced']): string {
     const lines = (entries: typeof open) => entries.map((entry) => `\n  - ${entryInWords(entry)}`).join('');
     return (
       (open.length === 0 ? '' : `\nUntil then these go on as before, and a yes puts the new ones in their place:${lines(open)}`) +
-      (closed.length === 0 ? '' : `\nThese are CLOSED until then, because this version no longer has the sign-in or the list they were opened through:${lines(closed)}`)
+      closedInWords(closed)
     );
+  }
+
+  const CLOSED_WHY = {
+    'sign-in': 'These are CLOSED until then, because this version no longer has the sign-in or the list they were opened through:',
+    doubt: 'These are CLOSED, because this version has them no more and it cannot be told which new one takes their place:',
+    'taken-out': 'These are CLOSED, because this version has them no more:',
+  } as const;
+  function closedInWords(closed: FolderAccess['replaced']['closed']): string {
+    return (['sign-in', 'doubt', 'taken-out'] as const)
+      .map((why) => closed.filter((entry) => entry.why === why).map((entry) => `\n  - ${entryInWords(entry)}`))
+      .map((lines, i) => (lines.length === 0 ? '' : `\n${Object.values(CLOSED_WHY)[i]!}${lines.join('')}`))
+      .join('');
   }
 
   /**
@@ -294,7 +306,11 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
   async function settleLater(key: string): Promise<void> {
     if (!byConfig(key)) return;
     const view = await service.folderAccess.view(PROJECT_FOLDER_ACTOR, key).catch(() => null);
-    if (view === null || view.waiting === 0) return;
+    if (view === null) return;
+    if (view.waiting === 0) {
+      if (view.replaced.closed.length > 0) opts.log(`App "${key}":${closedInWords(view.replaced.closed)}`);
+      return;
+    }
     const given = opts.apps?.[key]?.publicAccessCode;
     const lines = waitingInWords(view);
     if (given === view.code) {

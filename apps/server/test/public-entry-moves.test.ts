@@ -35,8 +35,23 @@ describe('which entry is which', () => {
 
   it('one that changed is held against the entry of its own name', async () => {
     expect(await match([here('o', ['a'])], [next('o', ['a', 'b'])], { narrower: ['o'] })).toEqual({});
-    // Narrower than what is there under a name that goes on: a new entry, never the other's.
-    expect(await match([here('o', ['a', 'b'])], [next('o', ['a', 'b', 'c']), next('o_2', ['a'])], { narrower: ['o_2'] })).toEqual({});
+    // Two could be it, and one of them shows no more than it did: that one goes on, and the other asks.
+    expect(await match([here('o', ['a', 'b'])], [next('o', ['a', 'b', 'c']), next('o_2', ['a'])], { narrower: ['o_2'] })).toEqual({ o: 'o_2' });
+    // Two could be it, and neither is known to show no more: none is, and it leaves its name to the new one.
+    expect(await match([here('o', ['a'])], [next('o', ['a', 'b']), next('o_2', ['a', 'c'])])).toEqual({ o: 'o_3' });
+  });
+
+  it('by its rows, and by its number only where nothing else is left and the rows do not tell them apart', async () => {
+    const only = (state: string) => ({ filters: [{ column: 'state', op: 'eq', value: state }] });
+    // The first is taken out, and the second shows more: the second is held against itself.
+    expect(await match([here('o', ['a'], only('done')), here('o_2', ['b'], only('new'))], [next('o', ['b', 'c'], only('new'))])).toEqual({ o_2: 'o', o: 'o_3' });
+    // Other rows under the same number: another list.
+    expect(await match([here('o', ['a'], only('done'))], [next('o', ['a'], only('new'))])).toEqual({ o: 'o_2' });
+    // The same list held to more or to less.
+    expect(await match([here('o', ['a'], only('done'))], [next('o', ['a'])])).toEqual({});
+    // One that waits already takes nobody's name or place.
+    const waiting = [{ owner: 'shop', definition: says('o_2', ['a', 'b']) }];
+    expect(Object.fromEntries(await entryMoves({ stored: [here('o', ['a'])], wanted: [next('o', ['a', 'b'])], reserved: new Set(), idle: new Set(['o_2']), waiting, narrower: () => Promise.resolve(false) }))).toEqual({ o: 'o_3' });
   });
 
   it('one under another name takes the place of what is gone only where it opens nothing', async () => {
@@ -151,7 +166,10 @@ describe.each(ENGINES)('a deploy that moves the entries of a list [%s]', (dialec
     expect(await open()).toEqual({});
     expect(log).toContain('What was allowed goes on as it was, apart from what is listed as closed.');
     expect(log).toContain('These are CLOSED until then, because this version no longer has the sign-in or the list they were opened through:\n  - GET visits (shows id, note)\n');
-    expect((await view()).replaced).toMatchObject({ open: [], closed: [{ ref: 'repairs_visits_verified_2', table: 'visits' }] });
+    expect((await view()).replaced).toMatchObject({
+      open: [],
+      closed: [{ ref: 'repairs_people_claimed', why: 'taken-out' }, { ref: 'repairs_visits_verified_2', table: 'visits', why: 'sign-in' }],
+    });
     await allow(log);
     expect(await open()).toEqual({ members_claimed: 'id', visits_verified: 'id,note' });
   }, 180_000);
@@ -169,5 +187,50 @@ describe.each(ENGINES)('a deploy that moves the entries of a list [%s]', (dialec
     expect(log.split('\n').filter((line) => line.startsWith('  - '))).toEqual(['  - new: GET visits (shows id)']);
     await allow(log);
     expect(await open()).toEqual({ people_claimed: 'id', visits_verified: 'id', visits_verified_2: 'id,note', visits_verified_3: 'id,state' });
+  }, 180_000);
+
+  it.skipIf(!available)('each entry that closes is named in the log and on the page, with why', async () => {
+    const any = (select: string[], more: Doc = {}) => ({ table: 'visits', methods: ['GET'], select, ...more });
+    const only = (state: string) => ({ filters: [{ column: 'state', op: 'eq', value: state }] });
+    // Two new ones over the same rows for one that is gone: nobody can tell which it became.
+    await start([PEOPLE, any(['id', 'note'], only('done'))]);
+    const doubt = await deploy([PEOPLE, mine('verified', ['id', 'note'], only('new')), mine('verified', ['id', 'note', 'state'], only('new'))]);
+    expect(await open()).toEqual({ people_claimed: 'id' });
+    expect(doubt).toContain('These are CLOSED, because this version has them no more and it cannot be told which new one takes their place:\n  - GET visits (shows id, note)');
+    expect((await view()).replaced).toMatchObject({ open: [], closed: [{ table: 'visits', why: 'doubt' }] });
+    // Taken out, with nothing that waits.
+    await h.close();
+    await start([PEOPLE, any(['id', 'note'])]);
+    const out = await deploy([PEOPLE]);
+    expect(out).toContain('These are CLOSED, because this version has them no more:\n  - GET visits (shows id, note)');
+    expect((await view()).replaced).toMatchObject({ open: [], closed: [{ ref: 'repairs_visits', why: 'taken-out' }] });
+    // The next version says nothing of what the one before took out.
+    expect(await deploy([PEOPLE, { table: 'items', methods: ['GET'], select: ['id'] }])).not.toContain('CLOSED');
+  }, 180_000);
+
+  it.skipIf(!available)('one that waits takes the place only of what it came for', async () => {
+    const any = { table: 'visits', methods: ['GET'], select: ['id', 'note'] };
+    // It waited beside the list, and changes in the very version that takes the list out.
+    await start([PEOPLE, any]);
+    await deploy([PEOPLE, any, mine('verified', ['id', 'state'])]);
+    expect(await open()).toEqual({ people_claimed: 'id', visits: 'id,note' });
+    await deploy([PEOPLE, mine('verified', ['id', 'state', 'note'])]);
+    expect(await open()).toEqual({ people_claimed: 'id' });
+    // It came for the list; the list came back beside it, and is then taken out.
+    await h.close();
+    await start([PEOPLE, any]);
+    const next = mine('verified', ['id', 'state']);
+    await deploy([PEOPLE, next]);
+    expect(await open()).toEqual({ people_claimed: 'id', visits: 'id,note' });
+    await deploy([PEOPLE, any, next]);
+    expect(await open()).toEqual({ people_claimed: 'id', visits: 'id,note' });
+    await deploy([PEOPLE, next]);
+    expect(await open()).toEqual({ people_claimed: 'id' });
+    // It came for the list, and is taken out itself.
+    await h.close();
+    await start([PEOPLE, any]);
+    await deploy([PEOPLE, next]);
+    await deploy([PEOPLE]);
+    expect(await open()).toEqual({ people_claimed: 'id' });
   }, 180_000);
 });

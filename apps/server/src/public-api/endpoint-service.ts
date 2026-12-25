@@ -1035,7 +1035,11 @@ export function createEndpointService(deps: EndpointServiceDeps) {
    * open now were made under, and so does an endpoint a key the owner made by
    * hand holds, whose page calls it by that name.
    */
-  async function movesFor(input: { connectionId: string; planned: readonly { ref: string; owner: string; key: string; definition: PublicEndpointDefinition | null }[] }): Promise<Map<string, string>> {
+  async function movesFor(input: { connectionId: string; planned: readonly { ref: string; owner: string; key: string; definition: PublicEndpointDefinition | null }[] }): Promise<EntryMoves> {
+    return Object.assign(await namesFor(input), { again: () => namesFor(input) });
+  }
+
+  async function namesFor(input: Parameters<typeof movesFor>[0]): Promise<Map<string, string>> {
     const { connectionId } = input;
     const signsIn = (definition: PublicEndpointDefinition) => definition.identity !== undefined;
     const wanted = input.planned.filter((one): one is WantedEntry => one.definition !== null && !signsIn(one.definition));
@@ -1045,18 +1049,22 @@ export function createEndpointService(deps: EndpointServiceDeps) {
     const live = (await keys.listLiveDerived(connectionId, now())).map((key) => ({ managedBy: key.managedBy, purpose: key.purpose, access: parseAccess(key.access) }));
     const stored: StoredEntry[] = [];
     const [reserved, idle] = [new Set<string>(), new Set<string>()];
+    const waiting: { owner: string; definition: PublicEndpointDefinition }[] = [];
     for (const row of rows) {
       const holding = live.filter((key) => hasOwn(key.access, row.id));
       const parsed = parseDefinition(row.definition);
       if (row.managedBy === null || !owners.has(row.managedBy) || !parsed.ok || signsIn(parsed.definition) || holding.some((key) => key.managedBy === null)) reserved.add(row.ref.toLowerCase());
-      else if (holding.length === 0) idle.add(row.ref);
-      else stored.push({ ref: row.ref, owner: row.managedBy, definition: parsed.definition, purposes: new Set(holding.map((key) => key.purpose)) });
+      else if (holding.length === 0) {
+        idle.add(row.ref);
+        waiting.push({ owner: row.managedBy, definition: parsed.definition });
+      } else stored.push({ ref: row.ref, owner: row.managedBy, definition: parsed.definition, purposes: new Set(holding.map((key) => key.purpose)) });
     }
     return entryMoves({
       stored,
       wanted,
       reserved,
       idle,
+      waiting,
       narrower: async (one, moves) => (await managedWidening({ connectionId, ref: one.ref, definition: one.definition, moves })) === null,
     });
   }
@@ -1064,15 +1072,19 @@ export function createEndpointService(deps: EndpointServiceDeps) {
   /**
    * Call the endpoints as `moves` says, at once: in every definition and in
    * every key's document that names one. Only names change, so no key gains
-   * or loses anything by it.
+   * or loses anything by it. Names that were worked out before (`movesFor`)
+   * are worked out again from the rows changed here, under the one revision
+   * this commits by: two servers that start with one version change them once.
    */
   async function moveEndpoints(input: { connectionId: string; moves: EntryMoves }): Promise<void> {
-    const { connectionId, moves } = input;
-    if (moves.size === 0) return;
+    const { connectionId } = input;
+    if (input.moves.size === 0) return;
     await state.ensure(now());
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       const revision = await state.read();
       const at = now();
+      const moves = input.moves.again === undefined ? input.moves : await input.moves.again();
+      if (moves.size === 0) return;
       const rows = await endpoints.listByConnection(connectionId);
       const next = movedRows(rows, moves);
       const changed = next.filter((row, i) => row !== rows[i]);

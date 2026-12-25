@@ -214028,6 +214028,14 @@
                                           "kept",
                                           "withheld"
                                         ]
+                                      },
+                                      "why": {
+                                        "type": "string",
+                                        "enum": [
+                                          "sign-in",
+                                          "doubt",
+                                          "taken-out"
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -214040,7 +214048,8 @@
                                       "kind",
                                       "confirms",
                                       "pending",
-                                      "issues"
+                                      "issues",
+                                      "why"
                                     ],
                                     "additionalProperties": false
                                   }
@@ -214586,6 +214595,14 @@
                                           "kept",
                                           "withheld"
                                         ]
+                                      },
+                                      "why": {
+                                        "type": "string",
+                                        "enum": [
+                                          "sign-in",
+                                          "doubt",
+                                          "taken-out"
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -214598,7 +214615,8 @@
                                       "kind",
                                       "confirms",
                                       "pending",
-                                      "issues"
+                                      "issues",
+                                      "why"
                                     ],
                                     "additionalProperties": false
                                   }

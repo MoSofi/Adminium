@@ -176,6 +176,7 @@ import {
   replacedEntries,
   takeBackPublicAccess,
   type PublicAccessCommit,
+  type ClosedWhy,
   type PlannedPublicEndpoint,
 } from './manifest-public.js';
 import { personalStatusPages, statusWidenings } from '../status/personal.js';
@@ -828,10 +829,10 @@ export interface FolderAccess {
   /** Entries open now that the manifest would show or take more through. */
   wider: PublicWidening[];
   /**
-   * Entries of an earlier version that what waits takes the place of: `open` ones go on as they were until the yes;
-   * `closed` ones could not, because the app no longer has what they were opened through (the sign-in, say).
+   * Entries of an earlier version that this one has no more: `open` ones go on as they were until the yes for the one
+   * that takes their place; `closed` ones are closed, each with why (`public-api/entry-marks.ts`).
    */
-  replaced: { open: ReplacedEntry[]; closed: ReplacedEntry[] };
+  replaced: { open: ReplacedEntry[]; closed: (ReplacedEntry & { why: ClosedWhy })[] };
   /** Names the list: sent back with the yes, which is refused when the app changed in between. */
   checksum: string;
   /**
@@ -3015,7 +3016,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
             // An add-on this version still names, and that is here for it, keeps its entries on the key.
             addOns: await liveAddOnsFor(deps.meta, manifest, connectionId),
             // What it adds waits for a yes: what that takes the place of goes on until then.
-            untilAllowed: !input.publicAccess,
+            ...(input.publicAccess ? {} : { untilAllowed: { before: (installed.document as Manifest | null) ?? null } }),
           });
         } finally {
           access.onChange?.();
@@ -3208,8 +3209,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     // What the yes is for: every entry as the server would make it, not as it is listed. A change to any of it is another list.
     const view = deps.publicAccess === undefined ? null : await deps.publicAccess.viewFor(connectionId);
     const planned = plannedPublicEndpointsFor(manifest, names, view, { tablesMadeLater: true }, await liveAddOnsFor(deps.meta, manifest, connectionId));
-    const replaced = deps.publicAccess === undefined ? { open: [], closed: [] } : await replacedEntries({ service: deps.publicAccess.service, meta: deps.meta, connectionId, planned, keyIds: own.map((one) => one.id) });
-    const listed = (entries: readonly PlannedPublicEndpoint[]): ReplacedEntry[] => entries.map(({ definition: _definition, ...entry }) => entry);
+    const replaced = deps.publicAccess === undefined ? { open: [], closed: [] } : await replacedEntries({ service: deps.publicAccess.service, meta: deps.meta, connectionId, planned, keyIds: own.map((one) => one.id), names, view, owner: key });
+    const listed = <T extends PlannedPublicEndpoint>(entries: readonly T[]) => entries.map(({ definition: _definition, ...entry }) => entry);
     const checksum = createHash('sha256')
       .update(
         JSON.stringify({

@@ -59,7 +59,8 @@ function endpointToDto(e: EffectiveEndpoint) {
     id: e.id,
     ref: e.ref,
     path: `/${e.ref}`,
-    origin: e.origin,
+    // A folder app's entry may carry a mark of what became of it (`entry-marks.ts`): it is still one that was made.
+    origin: e.origin === 'generated' ? ('generated' as const) : ('custom' as const),
     stored: e.stored,
     definition: e.text,
     source: e.definition?.source ?? null,

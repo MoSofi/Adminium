@@ -33,7 +33,10 @@ export type PublicRequestStat = Selectable<AdminiumPublicRequestStatsTable>;
 export interface CreatePublicEndpointInput {
   connectionId: string;
   ref: string;
-  /** `generated` | `custom`. */
+  /**
+   * `generated` | `custom`; for an entry of a folder app that a later version
+   * has no more, a mark of what became of it (`public-api/entry-marks.ts`).
+   */
   origin: string;
   /** The definition exactly as it will be shown back — stored as text. */
   definition: string;
@@ -113,7 +116,7 @@ export function publicEndpointsRepo(meta: MetaDb) {
 
     async update(
       id: string,
-      patch: { ref?: string; definition?: string },
+      patch: { ref?: string; definition?: string; origin?: string },
       at: number = Date.now(),
       on: Executor = db,
     ): Promise<boolean> {

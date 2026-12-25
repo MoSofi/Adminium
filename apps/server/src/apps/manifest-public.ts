@@ -51,7 +51,8 @@ import { copyPlainText } from '../public-api/anonymous-caps.js';
 import { ENDPOINT_REF_PATTERN, endpointIssues, parseDefinition, type PublicEndpointDefinition, type PublicMethod } from '../public-api/endpoint.js';
 import { tableIdIn, tableOfReal } from '../installs/table-id.js';
 import { EndpointSaveRefused, KeyCreateRefused, type EndpointService } from '../public-api/endpoint-service.js';
-import { freeName, leansOn } from '../public-api/entry-moves.js';
+import { listMark, printMark, readMark, type ClosedWhy, type EntryMark } from '../public-api/entry-marks.js';
+import { freeName, leansOn, takesPlaceOf, wordsOf } from '../public-api/entry-moves.js';
 import { eachOnce, type WideningChange } from '../public-api/widening.js';
 import { generatePublishableKey, isPhoneAppKey, managedKeyKind, sealPublishableKey } from '../public-api/keys.js';
 import { managedGrantIssues } from '../public-api/managed-key.js';
@@ -60,6 +61,8 @@ import { addAndReadRefusal, anonymousAddAndRead } from './anonymous-access.js';
 import { installsOf, type InstallAddress } from '../installs/resolve.js';
 import { roleSlugFor } from './manifest-roles.js';
 import { mapTableRefs } from './real-refs.js';
+
+export type { ClosedWhy };
 
 export type PublicAccessEntry = NonNullable<Extract<Manifest, { kind: 'app' }>['publicAccess']>[number];
 
@@ -1489,16 +1492,27 @@ export type PublicAccessCommit =
   | { kind: 'revoke'; keyId: string; purpose: string }
   | { kind: 'rebind'; keyId: string; purpose: string; requiresStaff: KeyStaffBinding | null; enabledBy: KeyEnabledBy | null };
 
+/** An entry of an earlier version that is closed, and why. */
+export type ClosedEntry = PlannedPublicEndpoint & { why: ClosedWhy };
+
+/** The entries of the install's keys, by ref, with their methods. */
+async function heldBy(service: Pick<EndpointService, 'heldByKey'>, connectionId: string, keyIds: readonly string[]): Promise<Map<string, string[]>> {
+  const held = new Map<string, string[]>();
+  for (const id of keyIds) for (const [ref, methods] of await service.heldByKey(connectionId, id)) held.set(ref, [...new Set([...(held.get(ref) ?? []), ...methods])]);
+  return held;
+}
+
+/** The entries of a version that could be made and that no key holds yet. */
+const waitingOf = (planned: readonly PlannedPublicEndpoint[], held: ReadonlyMap<string, unknown>) =>
+  planned.flatMap((entry) => (entry.definition === null || entry.issues.length > 0 || held.has(entry.ref) ? [] : [{ ...entry, definition: entry.definition }]));
+
 /**
- * THE ENTRIES A NEW VERSION PUTS ANOTHER IN THE PLACE OF, while that other
- * waits for a yes: a list that is reached another way, say. An entry the
- * version has no more is replaced when one it adds does the same with the
- * same table.
+ * THE ENTRIES OF AN EARLIER VERSION THAT THIS ONE HAS NO MORE, as the start
+ * log and the app's page tell them:
  *
- *  - `open`: the key goes on serving it until the yes, as it was;
- *  - `closed`: it could not go on, because the version no longer has what it
- *    is opened through (the sign-in, or the list it hangs on). It opens
- *    again, in its new form, with the yes.
+ *  - `open`: a key goes on serving it, as it was, until the yes for the one
+ *    that takes its place;
+ *  - `closed`: with why (`entry-marks.ts`), as long as that is so.
  */
 export async function replacedEntries(input: {
   service: Pick<EndpointService, 'heldByKey'>;
@@ -1508,56 +1522,140 @@ export async function replacedEntries(input: {
   planned: readonly PlannedPublicEndpoint[];
   /** The live keys of the install it is served through. */
   keyIds: readonly string[];
-}): Promise<{ open: PlannedPublicEndpoint[]; closed: PlannedPublicEndpoint[] }> {
-  const held = new Map<string, string[]>();
-  for (const id of input.keyIds) for (const [ref, methods] of await input.service.heldByKey(input.connectionId, id)) held.set(ref, [...new Set([...(held.get(ref) ?? []), ...methods])]);
+  /** For the app's own name of a table. */
+  names: Readonly<Record<string, string>>;
+  view: SnapshotView | null;
+  owner: string;
+}): Promise<{ open: PlannedPublicEndpoint[]; closed: ClosedEntry[] }> {
+  if (input.keyIds.length === 0) return { open: [], closed: [] };
+  const held = await heldBy(input.service, input.connectionId, input.keyIds);
   const declared = new Set(input.planned.map((entry) => entry.ref));
-  const waiting = input.planned.filter((entry) => entry.definition !== null && entry.issues.length === 0 && !held.has(entry.ref));
-  if (input.keyIds.length === 0 || waiting.length === 0) return { open: [], closed: [] };
-  const old = (await publicEndpointsRepo(input.meta).listByConnection(input.connectionId)).flatMap((row) => {
-    const parsed = declared.has(row.ref) ? null : parseDefinition(row.definition);
-    if (parsed === null || !parsed.ok) return [];
+  const owners = new Set([input.owner, ...input.planned.map((entry) => entry.owner)]);
+  const waiting = new Map(waitingOf(input.planned, held).map((entry) => [wordsOf(entry), entry]));
+  const list = listMark(input.planned);
+  const tableOf = (source: string): string =>
+    input.planned.find((entry) => entry.definition?.source === source)?.table ?? Object.keys(input.names).find((short) => input.view !== null && idOfTable({ names: input.names, view: input.view }, short) === source) ?? source;
+  const open: PlannedPublicEndpoint[] = [];
+  const closed: ClosedEntry[] = [];
+  for (const row of await publicEndpointsRepo(input.meta).listByConnection(input.connectionId)) {
+    const parsed = row.managedBy === null || !owners.has(row.managedBy) || declared.has(row.ref) ? null : parseDefinition(row.definition);
+    if (parsed === null || !parsed.ok) continue;
     const { definition } = parsed;
-    const offers = held.get(row.ref) ?? definition.methods;
-    const by = waiting.find((entry) => entry.owner === row.managedBy && entry.definition!.source === definition.source && entry.definition!.kind === definition.kind && entry.methods.some((method) => offers.includes(method)));
-    if (by === undefined) return [];
-    const { addOn: _, ...like } = by;
-    const entry: PlannedPublicEndpoint = { ...like, ref: row.ref, methods: definition.methods.filter((method) => offers.includes(method)), select: [...definition.select], writable: [...(definition.writable ?? [])], claim: definition.identity === undefined ? null : [...definition.identity.match], confirms: definition.confirm !== undefined, definition };
-    return [entry];
-  });
-  let open = old.filter((entry) => held.has(entry.ref));
-  for (let before = -1; before !== open.length; ) {
-    before = open.length;
-    const there = new Set([...open.map((entry) => entry.ref), ...[...declared].filter((ref) => held.has(ref))]);
-    open = open.filter((entry) => leansOn(entry.definition!).every((ref) => there.has(ref)));
+    const offers = held.get(row.ref);
+    const mark = readMark(row.origin);
+    const by = mark === null ? undefined : waiting.get(mark.of);
+    const entry: PlannedPublicEndpoint = {
+      ref: row.ref,
+      owner: row.managedBy!,
+      table: tableOf(definition.source),
+      methods: definition.methods.filter((method) => offers === undefined || offers.includes(method)),
+      select: [...definition.select],
+      writable: [...(definition.writable ?? [])],
+      claim: definition.identity === undefined ? null : [...definition.identity.match],
+      kind: definition.kind === 'availability' ? 'availability' : 'records',
+      confirms: definition.confirm !== undefined,
+      key: by?.key ?? CUSTOMER_KEY_PURPOSE,
+      pending: false,
+      issues: [],
+      definition,
+    };
+    if (offers !== undefined) open.push(entry);
+    else if (mark !== null && mark.fate !== 'until' && (mark.fate === 'taken-out' ? mark.of === list : by !== undefined)) closed.push({ ...entry, why: mark.fate });
   }
-  const there = new Set([...open.map((entry) => entry.ref), ...[...declared].filter((ref) => held.has(ref))]);
-  return { open, closed: old.filter((entry) => !open.includes(entry) && leansOn(entry.definition!).some((ref) => !there.has(ref))) };
+  return { open, closed };
 }
 
 /**
- * An entry that keeps its name, and is opened through something this version
- * has no more, cannot go on until its new form is allowed: the sign-in goes
- * with the version. It is given another name, so that it leaves the key as an
- * entry the version has no more does, and is told of as `closed`
- * ({@link replacedEntries}); the new form waits like any new entry.
+ * What becomes of the entries a key holds and this version has no more, while
+ * what the version adds waits for a yes. One goes on under its old terms only
+ * as long as the very entry that takes its place waits: one that came in the
+ * deploy that took it out (`takesPlaceOf`), or the one it was marked with
+ * then. Everything else closes, and says why.
+ *
+ * An entry that keeps its name but is opened through something the version
+ * has no more cannot go on either: it is given another name, so that it
+ * leaves the key as one that is gone does.
  */
-async function setAsideWithoutSignIn(input: { service: EndpointService; meta: MetaDb; connectionId: string; planned: readonly PlannedPublicEndpoint[]; keyId: string }): Promise<void> {
+async function settleGone(input: {
+  service: EndpointService;
+  meta: MetaDb;
+  connectionId: string;
+  purpose: string;
+  planned: readonly PlannedPublicEndpoint[];
+  before: readonly PlannedPublicEndpoint[];
+  /** What the keys held before this version's names were given, by the names of the version before. */
+  heldBefore: ReadonlyMap<string, unknown>;
+  keyIds: readonly string[];
+}): Promise<{ stay: Map<string, PublicMethod[]>; marks: Map<string, EntryMark> }> {
   const { service, connectionId, planned } = input;
   const declared = new Set(planned.map((entry) => entry.ref));
-  // One at a time: what was read through it leans on it by its new name then, and follows.
-  for (let round = 0; round < 64; round += 1) {
-    const held = await service.heldByKey(connectionId, input.keyId);
-    const { open } = await replacedEntries({ service, meta: input.meta, connectionId, planned, keyIds: [input.keyId] });
-    const stays = new Set([...declared, ...open.map((entry) => entry.ref)]);
-    const rows = await publicEndpointsRepo(input.meta).listByConnection(connectionId);
-    const without = rows.find((row) => {
-      const parsed = held.has(row.ref) && declared.has(row.ref) ? parseDefinition(row.definition) : null;
-      return parsed?.ok === true && leansOn(parsed.definition).some((ref) => !stays.has(ref));
+  const known = new Set(input.before.flatMap((entry) => (entry.definition === null ? [] : [wordsOf({ ...entry, definition: entry.definition })])));
+  const setAside = new Map<string, EntryMark>();
+  // One entry is set aside at a time: what was read through it leans on it by its new name then, and follows.
+  for (let round = 0; ; round += 1) {
+    const held = await heldBy(service, connectionId, input.keyIds);
+    const rows = (await publicEndpointsRepo(input.meta).listByConnection(connectionId)).flatMap((row) => {
+      const parsed = held.has(row.ref) ? parseDefinition(row.definition) : null;
+      return parsed?.ok === true ? [{ ...row, definition: parsed.definition }] : [];
     });
-    const aside = without === undefined ? undefined : freeName(without.ref, new Set([...declared, ...rows.map((row) => row.ref.toLowerCase())]));
-    if (without === undefined || aside === undefined) return;
-    await service.moveEndpoints({ connectionId, moves: new Map([[without.ref, aside]]) });
+    const waiting = waitingOf(planned, held);
+    const gone = rows.filter((row) => !declared.has(row.ref));
+    const marks = new Map<string, EntryMark>();
+    // The one it was marked with still waits: nothing changed for it.
+    for (const row of gone) {
+      const mark = readMark(row.origin);
+      const by = mark?.fate === 'until' ? waiting.find((entry) => wordsOf(entry) === mark.of) : undefined;
+      if (by !== undefined) marks.set(row.ref, mark!);
+    }
+    const taken = new Set([...marks.values()].map((mark) => mark.of));
+    let added = waiting.filter((entry) => !known.has(wordsOf(entry)) && !taken.has(wordsOf(entry)));
+    // One that waited already and says something else now is that one still, and takes nobody else's place.
+    const says = new Set([...planned.flatMap((entry) => (entry.definition === null ? [] : [wordsOf({ ...entry, definition: entry.definition })])), ...rows.map((row) => wordsOf({ owner: row.managedBy ?? '', key: input.purpose, definition: row.definition }))]);
+    const waited = waitingOf(input.before, input.heldBefore).filter((entry) => !says.has(wordsOf(entry)));
+    const next = takesPlaceOf(waited, added, (was, entry) => was.owner === entry.owner && was.definition.source === entry.definition.source && was.definition.kind === entry.definition.kind && was.methods.some((method) => entry.methods.includes(method)));
+    for (const [was, entry] of next) {
+      for (const row of gone) {
+        const mark = readMark(row.origin);
+        if (!marks.has(row.ref) && mark?.fate === 'until' && mark.of === wordsOf(was)) marks.set(row.ref, { fate: 'until', of: wordsOf(entry) });
+      }
+    }
+    const later = new Set(next.values());
+    added = added.filter((entry) => !later.has(entry));
+    const left = gone.filter((row) => !marks.has(row.ref));
+    const beside = (row: (typeof rows)[number], entry: (typeof waiting)[number]) =>
+      row.managedBy === entry.owner && row.definition.source === entry.definition.source && row.definition.kind === entry.definition.kind && entry.methods.some((method) => held.get(row.ref)!.includes(method));
+    const places = takesPlaceOf(left, added, beside);
+    for (const row of left) {
+      const by = places.get(row);
+      const other = added.find((entry) => beside(row, entry));
+      marks.set(row.ref, by !== undefined ? { fate: 'until', of: wordsOf(by) } : other !== undefined ? { fate: 'doubt', of: wordsOf(other) } : { fate: 'taken-out', of: listMark(planned) });
+    }
+    for (const [ref, mark] of setAside) if (marks.has(ref)) marks.set(ref, mark);
+    // What an entry is opened through has to be there: the version's own, or one that goes on.
+    for (let again = true; again; ) {
+      again = false;
+      for (const row of gone) {
+        const mark = marks.get(row.ref)!;
+        if (mark.fate !== 'until' || leansOn(row.definition).every((ref) => declared.has(ref) || marks.get(ref)?.fate === 'until')) continue;
+        marks.set(row.ref, { fate: 'sign-in', of: mark.of });
+        again = true;
+      }
+    }
+    const stays = (ref: string) => declared.has(ref) || marks.get(ref)?.fate === 'until';
+    const without = round >= 64 ? undefined : rows.find((row) => declared.has(row.ref) && leansOn(row.definition).some((ref) => !stays(ref)));
+    const instead = without === undefined ? undefined : planned.find((entry) => entry.ref === without.ref);
+    const asideFor = async (): Promise<Map<string, string>> => {
+      const now = await publicEndpointsRepo(input.meta).listByConnection(connectionId);
+      const free = freeName(without!.ref, new Set([...declared, ...now.map((row) => row.ref.toLowerCase())]));
+      return free === undefined || now.find((row) => row.ref === without!.ref)?.id !== without!.id ? new Map() : new Map([[without!.ref, free]]);
+    };
+    const aside = without === undefined ? new Map<string, string>() : await asideFor();
+    if (aside.size === 0) {
+      const stay = new Map(gone.flatMap((row): [string, PublicMethod[]][] => (marks.get(row.ref)!.fate === 'until' ? [[row.ref, held.get(row.ref)! as PublicMethod[]]] : [])));
+      return { stay, marks };
+    }
+    await service.moveEndpoints({ connectionId, moves: Object.assign(aside, { again: asideFor }) });
+    if (instead !== undefined && instead.definition !== null) setAside.set(aside.get(without!.ref)!, { fate: 'sign-in', of: wordsOf({ ...instead, definition: instead.definition }) });
   }
 }
 
@@ -1592,9 +1690,11 @@ export async function takeBackPublicAccess(input: {
   addOns?: readonly AddOnEntries[] | undefined;
   /**
    * What this version adds is not allowed yet and waits for a yes: an entry
-   * another takes the place of goes on until then ({@link replacedEntries}).
+   * another takes the place of goes on until then ({@link settleGone}). With
+   * the version that was here before, to know what this one adds; null for
+   * one nobody knows, and then nothing is taken for new.
    */
-  untilAllowed?: boolean | undefined;
+  untilAllowed?: { before: Manifest | null } | undefined;
 }): Promise<void> {
   const { manifest, connectionId } = input;
   const keysRepo = publicKeysRepo(input.meta);
@@ -1611,8 +1711,21 @@ export async function takeBackPublicAccess(input: {
   const planned = plannedPublicEndpointsFor(manifest, input.names, null, {}, input.addOns ?? []).filter((entry) => !entry.pending && !(entry.addOn !== undefined && entry.issues.length > 0));
   const staffed = (purpose: string) => manifest.kind === 'app' && manifest.publicKeys?.[purpose]?.requiresStaff !== undefined;
   const defined = input.view === null ? [] : plannedPublicEndpointsFor(manifest, input.names, input.view, {}, input.addOns ?? []).filter((entry) => !entry.pending);
+  const heldBefore = input.untilAllowed === undefined ? new Map<string, string[]>() : await heldBy(input.service, connectionId, live.map((key) => key.id));
   // Called as this version calls them, so that one it only numbers anew, or asks a stronger sign-in for, is not taken for one that is gone.
   await input.service.moveEndpoints({ connectionId, moves: await input.service.movesFor({ connectionId, planned: defined }) });
+  const stay = new Map<string, Map<string, PublicMethod[]>>();
+  const marks = new Map<string, EntryMark>();
+  if (input.untilAllowed !== undefined) {
+    const was = input.untilAllowed.before;
+    const before = was === null || input.view === null ? defined : plannedPublicEndpointsFor(was, input.names, input.view, {}, input.addOns ?? []);
+    for (const purpose of new Set(live.map((key) => key.purpose))) {
+      const of = (entry: PlannedPublicEndpoint) => entry.key === purpose;
+      const done = await settleGone({ service: input.service, meta: input.meta, connectionId, purpose, heldBefore, planned: defined.filter(of), before: before.filter(of), keyIds: live.filter((key) => key.purpose === purpose).map((key) => key.id) });
+      stay.set(purpose, done.stay);
+      for (const [ref, mark] of done.marks) marks.set(ref, mark.fate === 'taken-out' ? { ...mark, of: listMark(defined) } : mark);
+    }
+  }
   for (const key of live) {
     const purpose = key.purpose;
     // The phone app's key goes with the phone side. Ended, not revoked: a later version that has the side again gets one.
@@ -1634,11 +1747,7 @@ export async function takeBackPublicAccess(input: {
     const peak = (manifest.kind === 'app' ? manifest.publicKeys?.[purpose]?.peak : undefined) ?? null;
     if ((key.peakReads ?? null) !== (peak?.reads ?? null) || (key.peakWrites ?? null) !== (peak?.writes ?? null)) await keysRepo.setPeak(key.id, peak);
     const declared = new Map(planned.filter((entry) => entry.key === purpose).map((entry) => [entry.ref, entry.methods] as const));
-    if (input.untilAllowed === true) {
-      await setAsideWithoutSignIn({ ...input, planned: defined.filter((entry) => entry.key === purpose), keyId: key.id });
-      const until = await replacedEntries({ service: input.service, meta: input.meta, connectionId, planned: defined.filter((entry) => entry.key === purpose), keyIds: [key.id] });
-      for (const entry of until.open) if (!declared.has(entry.ref)) declared.set(entry.ref, entry.methods);
-    }
+    for (const [ref, methods] of stay.get(purpose) ?? []) declared.set(ref, methods);
     const { lost } = await input.service.narrowManagedAccess({ connectionId, keyId: key.id, declared });
     if (lost.length > 0) await input.onCommitted({ kind: 'withdraw', keyId: key.id, purpose, lost });
     if (input.view === null) continue;
@@ -1648,6 +1757,14 @@ export async function takeBackPublicAccess(input: {
       await keysRepo.setBinding(key.id, binding);
       await input.onCommitted({ kind: 'rebind', keyId: key.id, purpose, ...binding });
     }
+  }
+  const stored = publicEndpointsRepo(input.meta);
+  const declaredNow = new Set(defined.map((entry) => entry.ref));
+  for (const row of input.untilAllowed === undefined ? [] : await stored.listByConnection(connectionId)) {
+    const mark = marks.get(row.ref);
+    if (mark !== undefined) await stored.update(row.id, { origin: printMark(mark) });
+    // The version has it again: whatever became of it before is over.
+    else if (declaredNow.has(row.ref) && readMark(row.origin) !== null) await stored.update(row.id, { origin: 'custom' });
   }
 }
 
