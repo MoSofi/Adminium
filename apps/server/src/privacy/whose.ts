@@ -23,7 +23,7 @@
  * and nothing is read here. Reads only.
  */
 import { manifestsRepo, type MetaDb } from '@adminium/meta';
-import { sql, type Kysely } from 'kysely';
+import type { Kysely } from 'kysely';
 
 import type { ConnectionManager, SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
