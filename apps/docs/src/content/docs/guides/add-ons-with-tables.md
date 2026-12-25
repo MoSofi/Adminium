@@ -308,13 +308,25 @@ text (`now`, `today`, `zone`). It answers the rows to insert or update, any refu
   `2026-05-01`. (Before Adminium 0.4.17, SQLite's moments came as the server's own clock time with no
   zone.) MySQL and SQLite keep a moment as the server's clock shows it, which says the hour from two
   to three twice on one night in autumn: a server whose clock is UTC has no such night.
-- **It is quick.** A call is stopped at 250 ms and the save refused; a call over 50 ms is logged.
-  The server waits on it, so a slow answer slows every request.
+- **It is quick.** A call has 250 ms of computing time; a call over 50 ms is logged. Only the time
+  your code computes counts, not the time a busy computer makes it wait. After two seconds by the
+  clock a call is stopped either way. A call that is stopped is made once more at once, and only
+  then has it failed. The server waits on it, so a slow answer slows every request; code that runs
+  out of its time three times in a row is left alone for ten seconds.
 - **It is checked.** Every row it answers must be for a table and column the ledger's `writes`
   list, must hang under a row one of its reads returned, and is prepared, capped and settled by
   Adminium like any row. An answer that fails a check fails the save
   (`POSTING_REFUSED {reason: "planner-failed"}`) and leaves one audit row, `ledger.refused`, that
-  says which check.
+  says which check. A call that threw or ran out of its time fails the same way.
+- **A row that may stand without it, does.** Where the action declares
+  [`unavailable`](/reference/manifest/#ledgers) and every row it asks about allows it, a save goes
+  through when your code cannot be asked, and also when it was asked and failed. The save leaves a
+  receipt with the state `unplanned` and none of your rows. The same goes for a giving back.
+  Adminium asks again by itself: about 15 seconds later, then after growing pauses, the oldest
+  receipt first, each answered once. A receipt without an answer holds the later ones back for its
+  first five tries; the later receipts of the same row always wait for it. After 20 tries, or a
+  week, Adminium stops asking and tells the Super Admins. **Studio → Add-ons** shows what waits,
+  why, and a button that asks at once.
 - **This is hardening, not a sandbox.** It stops mistakes, not an attacker. So the file runs only
   when its package is one this server can vouch for: bundled with this release or an earlier one
   (from add-ons 1.0.48 on, known by their exact bytes), downloaded from the catalogue, or put in
@@ -343,7 +355,7 @@ An add-on that keeps designs may answer the question an order line asks before i
 does this design stand, and which priced features does it use? It declares
 [`addOn.checker`](/reference/manifest/#the-design-question) and provides the contract
 `design-check`, version 1, as one more method of the same kind of file: `module.exports = { check }`,
-pure, at most 250 ms, run only from a package this server can vouch for. An app asks it with a
+pure, at most 250 ms of computing time, run only from a package this server can vouch for. An app asks it with a
 [`check`](/reference/manifest/#a-design-an-add-on-checks) rule on its order lines.
 
 `check(input)` is called once for the save's lines (and once for the dry run, the same way):

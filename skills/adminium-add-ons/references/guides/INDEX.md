@@ -36,8 +36,8 @@
 | `references/guides/add-ons-with-tables--starting-rows.md` | Starting rows | 525 |
 | `references/guides/add-ons-with-tables--updating.md` | Updating | 1233 |
 | `references/guides/add-ons-with-tables--removing.md` | Removing | 691 |
-| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 3757 |
-| `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2313 |
+| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 4934 |
+| `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2331 |
 | `references/guides/add-ons-with-tables--a-panel-on-another-table-s-record.md` | A panel on another table's record | 775 |
 | `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 4242 |
 | `references/guides/add-ons-with-tables--rules-tabs-and-stock-words.md` | Rules, tabs and stock words | 1200 |
