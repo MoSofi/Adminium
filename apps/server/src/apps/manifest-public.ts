@@ -48,9 +48,10 @@ import { confirmMailReason, type MailDoorReachFacts, type MailDoorShut } from '.
 import { isEmailConfigured } from '../email/send.js';
 import type { SnapshotView } from '../crud/identifiers.js';
 import { copyPlainText } from '../public-api/anonymous-caps.js';
-import { ENDPOINT_REF_PATTERN, endpointIssues, type PublicEndpointDefinition, type PublicMethod } from '../public-api/endpoint.js';
+import { ENDPOINT_REF_PATTERN, endpointIssues, parseDefinition, type PublicEndpointDefinition, type PublicMethod } from '../public-api/endpoint.js';
 import { tableIdIn, tableOfReal } from '../installs/table-id.js';
 import { EndpointSaveRefused, KeyCreateRefused, type EndpointService } from '../public-api/endpoint-service.js';
+import { freeName, leansOn } from '../public-api/entry-moves.js';
 import { eachOnce, type WideningChange } from '../public-api/widening.js';
 import { generatePublishableKey, isPhoneAppKey, managedKeyKind, sealPublishableKey } from '../public-api/keys.js';
 import { managedGrantIssues } from '../public-api/managed-key.js';
@@ -933,6 +934,12 @@ function plannedRead(
   return { ...out, definition };
 }
 
+/** What the endpoint a version calls `ref` is called here until its names are changed (`movesFor`); undefined for one whose name another has now. */
+export function nameBefore(moves: ReadonlyMap<string, string>, ref: string): string | undefined {
+  for (const [from, to] of moves) if (to === ref) return from;
+  return moves.has(ref) ? undefined : ref;
+}
+
 /**
  * Of the endpoints a version plans, each one stored here as its owner's whose
  * new definition would let a key that already uses it see or do more: an
@@ -941,16 +948,19 @@ function plannedRead(
  * access is.
  */
 export async function publicWideningsOf(
-  service: Pick<EndpointService, 'managedWidening'>,
+  service: Pick<EndpointService, 'managedWidening' | 'movesFor'>,
   meta: MetaDb,
   connectionId: string,
   planned: readonly PlannedPublicEndpoint[],
 ): Promise<PublicWidening[]> {
+  // Each against the entry it was, whatever that is called now.
+  const moves = await service.movesFor({ connectionId, planned });
   const owners = new Map((await publicEndpointsRepo(meta).listByConnection(connectionId)).map((endpoint) => [endpoint.ref, endpoint.managedBy]));
   const out: PublicWidening[] = [];
   for (const entry of planned) {
-    if (entry.pending || entry.definition === null || owners.get(entry.ref) !== entry.owner || out.some((other) => other.ref === entry.ref)) continue;
-    const found = await service.managedWidening({ connectionId, ref: entry.ref, definition: entry.definition });
+    const was = nameBefore(moves, entry.ref);
+    if (entry.pending || entry.definition === null || was === undefined || owners.get(was) !== entry.owner || out.some((other) => other.ref === entry.ref)) continue;
+    const found = await service.managedWidening({ connectionId, ref: entry.ref, definition: entry.definition, moves });
     if (found !== null) out.push({ ...found, owner: entry.owner, table: entry.table });
   }
   return out;
@@ -1218,6 +1228,8 @@ export async function installPublicAccess(input: {
   if (refused.length > 0) {
     throw new Error(`The public access this ${input.manifest.kind === 'app' ? 'app' : 'add-on'} asks for cannot be made: ${refused.flatMap((entry) => entry.issues).join('; ')}`);
   }
+  // Each endpoint here is called as this version calls it, before any is saved over another.
+  await input.service.moveEndpoints({ connectionId: input.connectionId, moves: await input.service.movesFor({ connectionId: input.connectionId, planned: every }) });
   const saved: string[] = [];
   const skipped: { ref: string; reason: string }[] = [];
   // An add-on's entry that cannot be made never stops its app: it is left out, and said.
@@ -1478,6 +1490,78 @@ export type PublicAccessCommit =
   | { kind: 'rebind'; keyId: string; purpose: string; requiresStaff: KeyStaffBinding | null; enabledBy: KeyEnabledBy | null };
 
 /**
+ * THE ENTRIES A NEW VERSION PUTS ANOTHER IN THE PLACE OF, while that other
+ * waits for a yes: a list that is reached another way, say. An entry the
+ * version has no more is replaced when one it adds does the same with the
+ * same table.
+ *
+ *  - `open`: the key goes on serving it until the yes, as it was;
+ *  - `closed`: it could not go on, because the version no longer has what it
+ *    is opened through (the sign-in, or the list it hangs on). It opens
+ *    again, in its new form, with the yes.
+ */
+export async function replacedEntries(input: {
+  service: Pick<EndpointService, 'heldByKey'>;
+  meta: MetaDb;
+  connectionId: string;
+  /** What the version declares, with definitions. */
+  planned: readonly PlannedPublicEndpoint[];
+  /** The live keys of the install it is served through. */
+  keyIds: readonly string[];
+}): Promise<{ open: PlannedPublicEndpoint[]; closed: PlannedPublicEndpoint[] }> {
+  const held = new Map<string, string[]>();
+  for (const id of input.keyIds) for (const [ref, methods] of await input.service.heldByKey(input.connectionId, id)) held.set(ref, [...new Set([...(held.get(ref) ?? []), ...methods])]);
+  const declared = new Set(input.planned.map((entry) => entry.ref));
+  const waiting = input.planned.filter((entry) => entry.definition !== null && entry.issues.length === 0 && !held.has(entry.ref));
+  if (input.keyIds.length === 0 || waiting.length === 0) return { open: [], closed: [] };
+  const old = (await publicEndpointsRepo(input.meta).listByConnection(input.connectionId)).flatMap((row) => {
+    const parsed = declared.has(row.ref) ? null : parseDefinition(row.definition);
+    if (parsed === null || !parsed.ok) return [];
+    const { definition } = parsed;
+    const offers = held.get(row.ref) ?? definition.methods;
+    const by = waiting.find((entry) => entry.owner === row.managedBy && entry.definition!.source === definition.source && entry.definition!.kind === definition.kind && entry.methods.some((method) => offers.includes(method)));
+    if (by === undefined) return [];
+    const { addOn: _, ...like } = by;
+    const entry: PlannedPublicEndpoint = { ...like, ref: row.ref, methods: definition.methods.filter((method) => offers.includes(method)), select: [...definition.select], writable: [...(definition.writable ?? [])], claim: definition.identity === undefined ? null : [...definition.identity.match], confirms: definition.confirm !== undefined, definition };
+    return [entry];
+  });
+  let open = old.filter((entry) => held.has(entry.ref));
+  for (let before = -1; before !== open.length; ) {
+    before = open.length;
+    const there = new Set([...open.map((entry) => entry.ref), ...[...declared].filter((ref) => held.has(ref))]);
+    open = open.filter((entry) => leansOn(entry.definition!).every((ref) => there.has(ref)));
+  }
+  const there = new Set([...open.map((entry) => entry.ref), ...[...declared].filter((ref) => held.has(ref))]);
+  return { open, closed: old.filter((entry) => !open.includes(entry) && leansOn(entry.definition!).some((ref) => !there.has(ref))) };
+}
+
+/**
+ * An entry that keeps its name, and is opened through something this version
+ * has no more, cannot go on until its new form is allowed: the sign-in goes
+ * with the version. It is given another name, so that it leaves the key as an
+ * entry the version has no more does, and is told of as `closed`
+ * ({@link replacedEntries}); the new form waits like any new entry.
+ */
+async function setAsideWithoutSignIn(input: { service: EndpointService; meta: MetaDb; connectionId: string; planned: readonly PlannedPublicEndpoint[]; keyId: string }): Promise<void> {
+  const { service, connectionId, planned } = input;
+  const declared = new Set(planned.map((entry) => entry.ref));
+  // One at a time: what was read through it leans on it by its new name then, and follows.
+  for (let round = 0; round < 64; round += 1) {
+    const held = await service.heldByKey(connectionId, input.keyId);
+    const { open } = await replacedEntries({ service, meta: input.meta, connectionId, planned, keyIds: [input.keyId] });
+    const stays = new Set([...declared, ...open.map((entry) => entry.ref)]);
+    const rows = await publicEndpointsRepo(input.meta).listByConnection(connectionId);
+    const without = rows.find((row) => {
+      const parsed = held.has(row.ref) && declared.has(row.ref) ? parseDefinition(row.definition) : null;
+      return parsed?.ok === true && leansOn(parsed.definition).some((ref) => !stays.has(ref));
+    });
+    const aside = without === undefined ? undefined : freeName(without.ref, new Set([...declared, ...rows.map((row) => row.ref.toLowerCase())]));
+    if (without === undefined || aside === undefined) return;
+    await service.moveEndpoints({ connectionId, moves: new Map([[without.ref, aside]]) });
+  }
+}
+
+/**
  * What an update takes back from the app's public access: run on EVERY
  * update of an app with keys of its own on the connection, before anything
  * that may fail and whatever the operator said about what the version adds —
@@ -1506,6 +1590,11 @@ export async function takeBackPublicAccess(input: {
   onCommitted: (change: PublicAccessCommit) => Promise<void>;
   /** For an app: the add-ons that are here for it NOW. An entry of one that is not stays on no key. */
   addOns?: readonly AddOnEntries[] | undefined;
+  /**
+   * What this version adds is not allowed yet and waits for a yes: an entry
+   * another takes the place of goes on until then ({@link replacedEntries}).
+   */
+  untilAllowed?: boolean | undefined;
 }): Promise<void> {
   const { manifest, connectionId } = input;
   const keysRepo = publicKeysRepo(input.meta);
@@ -1521,6 +1610,9 @@ export async function takeBackPublicAccess(input: {
   // A read of an add-on's table its add-on no longer lets be read so (or that is not here) is on no key either.
   const planned = plannedPublicEndpointsFor(manifest, input.names, null, {}, input.addOns ?? []).filter((entry) => !entry.pending && !(entry.addOn !== undefined && entry.issues.length > 0));
   const staffed = (purpose: string) => manifest.kind === 'app' && manifest.publicKeys?.[purpose]?.requiresStaff !== undefined;
+  const defined = input.view === null ? [] : plannedPublicEndpointsFor(manifest, input.names, input.view, {}, input.addOns ?? []).filter((entry) => !entry.pending);
+  // Called as this version calls them, so that one it only numbers anew, or asks a stronger sign-in for, is not taken for one that is gone.
+  await input.service.moveEndpoints({ connectionId, moves: await input.service.movesFor({ connectionId, planned: defined }) });
   for (const key of live) {
     const purpose = key.purpose;
     // The phone app's key goes with the phone side. Ended, not revoked: a later version that has the side again gets one.
@@ -1542,6 +1634,11 @@ export async function takeBackPublicAccess(input: {
     const peak = (manifest.kind === 'app' ? manifest.publicKeys?.[purpose]?.peak : undefined) ?? null;
     if ((key.peakReads ?? null) !== (peak?.reads ?? null) || (key.peakWrites ?? null) !== (peak?.writes ?? null)) await keysRepo.setPeak(key.id, peak);
     const declared = new Map(planned.filter((entry) => entry.key === purpose).map((entry) => [entry.ref, entry.methods] as const));
+    if (input.untilAllowed === true) {
+      await setAsideWithoutSignIn({ ...input, planned: defined.filter((entry) => entry.key === purpose), keyId: key.id });
+      const until = await replacedEntries({ service: input.service, meta: input.meta, connectionId, planned: defined.filter((entry) => entry.key === purpose), keyIds: [key.id] });
+      for (const entry of until.open) if (!declared.has(entry.ref)) declared.set(entry.ref, entry.methods);
+    }
     const { lost } = await input.service.narrowManagedAccess({ connectionId, keyId: key.id, declared });
     if (lost.length > 0) await input.onCommitted({ kind: 'withdraw', keyId: key.id, purpose, lost });
     if (input.view === null) continue;

@@ -151,6 +151,18 @@ describe('a folder app’s public access, where a person allows it', () => {
     expect(within(card).getByRole('button', { name: 'Take it back' })).toBeTruthy();
   });
 
+  it('names what goes on until the yes, and what is closed until then', async () => {
+    reads = [viewOf({ open: true, waiting: 1, endpoints: [{ ...REQUESTS, onUpdate: 'granted' }], replaced: { open: [ITEMS], closed: [endpoint({ ref: 'repairs_visits', table: 'visits', methods: ['GET'] })] } })];
+    const card = await renderCard();
+    const until = card.querySelector<HTMLElement>('[data-role="folder-access-until-then"]');
+    const closed = card.querySelector<HTMLElement>('[data-role="folder-access-closed-until"]');
+    if (until === null || closed === null) throw new Error('both lists should be on the card');
+    expect(within(until).getByText(/go on as before/)).toBeTruthy();
+    expect(within(until).getByText('Read items')).toBeTruthy();
+    expect(within(closed).getByText(/closed until someone allows the new ones/)).toBeTruthy();
+    expect(within(closed).getByText('Read visits')).toBeTruthy();
+  });
+
   it('shows the new list, and allows nothing, when the app changed after the list was read', async () => {
     const first = viewOf({ endpoints: [{ ...ITEMS, onUpdate: 'granted' }] });
     const second = viewOf({ endpoints: [{ ...ITEMS, onUpdate: 'granted' }, { ...REQUESTS, onUpdate: 'granted' }], checksum: 'sum-9' });

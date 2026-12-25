@@ -39083,6 +39083,10 @@
     "status": "mt",
     "srcHash": "6463638216df"
   },
+  "studio.folderAccess.closedUntil": {
+    "status": "mt",
+    "srcHash": "12455762be4b"
+  },
   "studio.folderAccess.failed": {
     "status": "mt",
     "srcHash": "c091706626a5"
@@ -39114,6 +39118,10 @@
   "studio.folderAccess.takenBack": {
     "status": "mt",
     "srcHash": "f344b3379bf6"
+  },
+  "studio.folderAccess.untilThen": {
+    "status": "mt",
+    "srcHash": "b92a37d5f169"
   },
   "studio.folderAccess.widerIntro": {
     "status": "mt",

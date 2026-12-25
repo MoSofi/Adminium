@@ -8766,6 +8766,8 @@
     "moreIntro": "Appen beder nu om mere. Indtil nogen tillader det, fortsætter dens kundeskærme med det, der var tilladt. De ville også kunne:",
     "closedIntro": "Ingen har tilladt dette endnu, så appens kundeskærme åbner, men kan hverken læse eller gemme noget. De skal kunne:",
     "widerIntro": "Og hvor de allerede kan, ville de se eller gøre mere:",
+    "untilThen": "Indtil da fortsætter disse som før, og derefter træder det tilladte i stedet:",
+    "closedUntil": "Disse er lukket, indtil nogen tillader de nye, fordi appen ikke længere har det login eller den liste, de blev åbnet gennem:",
     "failed": "Den offentlige adgang blev ikke ændret",
     "leftOut": "Tilladt, bortset fra dette:",
     "takeBack": "Tag den tilbage",

@@ -172,8 +172,11 @@ import {
   publicAccessWarnings,
   publicWideningsOf,
   signsInByLink,
+  nameBefore,
+  replacedEntries,
   takeBackPublicAccess,
   type PublicAccessCommit,
+  type PlannedPublicEndpoint,
 } from './manifest-public.js';
 import { personalStatusPages, statusWidenings } from '../status/personal.js';
 import { refusePublicWider, type PublicWidening } from '../add-ons/public-wider.js';
@@ -264,7 +267,7 @@ export interface AppRoutesDeps {
    * that does is refused with a reason rather than half-applied.
    */
   schemaTarget?: AppSchemaTarget | undefined;
-  /** Tables an uninstall is about to delete: their shipping labels let go of them. */
+  /** Tables an uninstall is about to delete: their shipping labels, and the notes of who else is on a row, let go of them. */
   retireShippingTables?: ((connectionId: string, tableNames: readonly string[]) => Promise<unknown>) | undefined;
   /** Tables about to be dropped, by their stored names: what their rows hold is given back (`ledgers/give-back.ts`). */
   giveBackHeld?: ((connectionId: string, tableRefs: readonly string[]) => Promise<unknown>) | undefined;
@@ -812,6 +815,7 @@ export interface ApplyInPlaceReply {
   addOns?: AddOnsDone | undefined;
 }
 export type InstalledAppReply = z.infer<typeof installedAppReply>;
+type ReplacedEntry = NonNullable<AppInstallPlanDto['publicAccess']>['endpoints'][number];
 /** A folder app's public access as its settings page shows it: what it asks for, what is open, what waits for a person's yes. */
 export interface FolderAccess {
   key: string;
@@ -823,6 +827,11 @@ export interface FolderAccess {
   access: NonNullable<AppInstallPlanDto['publicAccess']>;
   /** Entries open now that the manifest would show or take more through. */
   wider: PublicWidening[];
+  /**
+   * Entries of an earlier version that what waits takes the place of: `open` ones go on as they were until the yes;
+   * `closed` ones could not, because the app no longer has what they were opened through (the sign-in, say).
+   */
+  replaced: { open: ReplacedEntry[]; closed: ReplacedEntry[] };
   /** Names the list: sent back with the yes, which is refused when the app changed in between. */
   checksum: string;
   /**
@@ -1937,7 +1946,10 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         phoneKeyOnUpdate = phones.some((k) => here.has(k.id)) ? 'held' : phones.some((k) => k.revokedAt !== null) || customerWithheld ? 'withheld' : 'made';
       }
       const stored = new Set((await publicEndpointsRepo(deps.meta).listByConnection(connectionId)).map((e) => e.ref));
+      // Each entry is the one it was, whatever that is called until the update gives it its new name.
+      const moves = await deps.publicAccess.service.movesFor({ connectionId, planned });
       for (const entry of planned) {
+        const was = nameBefore(moves, entry.ref);
         // Every key of the purpose that stands for a visitor: the customer's, and a phone app's beside it.
         const live = own.filter((k) => k.purpose === entry.key && visitorKey(k.kind) && here.has(k.id));
         if (live.length === 0) {
@@ -1947,7 +1959,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         let holds = true;
         for (const k of live) {
           const held = await deps.publicAccess.service.heldByKey(connectionId, k.id);
-          if (!entry.methods.every((m) => (held.get(entry.ref) ?? []).includes(m))) holds = false;
+          if (was === undefined || !entry.methods.every((m) => (held.get(was) ?? []).includes(m))) holds = false;
         }
         if (holds) {
           onUpdate.set(entry.ref, 'held');
@@ -1955,6 +1967,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         }
         // A change to an entry its key holds that the key may not take: the entry stays as it is.
         const refused =
+          was === entry.ref &&
           stored.has(entry.ref) &&
           entry.definition !== null &&
           (await deps.publicAccess.service.checkEndpoint({ connectionId, ref: entry.ref, definition: entry.definition })).issues.length > 0;
@@ -3001,6 +3014,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
             onCommitted: publicAccessRecorder(actor, key, connectionId, userId),
             // An add-on this version still names, and that is here for it, keeps its entries on the key.
             addOns: await liveAddOnsFor(deps.meta, manifest, connectionId),
+            // What it adds waits for a yes: what that takes the place of goes on until then.
+            untilAllowed: !input.publicAccess,
           });
         } finally {
           access.onChange?.();
@@ -3181,6 +3196,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const access = await publicAccessOf(manifest, connectionId, names, actor, true);
     if (access === undefined || access.endpoints.length === 0) return null;
     const wider = await publicWiderOf({ manifest, connectionId, names });
+    const own = deps.publicAccess === undefined ? [] : await ownLiveKeys(key, installed.row.id, connectionId);
     const stateOf = (entry: object): string | undefined => ('onUpdate' in entry && typeof entry.onUpdate === 'string' ? entry.onUpdate : undefined);
     // A person's yes makes again a key that was taken back, the phone app's too: here it is not withheld, it waits.
     const phoneKey = access.phoneKey === 'withheld' ? ('made' as const) : access.phoneKey;
@@ -3192,6 +3208,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     // What the yes is for: every entry as the server would make it, not as it is listed. A change to any of it is another list.
     const view = deps.publicAccess === undefined ? null : await deps.publicAccess.viewFor(connectionId);
     const planned = plannedPublicEndpointsFor(manifest, names, view, { tablesMadeLater: true }, await liveAddOnsFor(deps.meta, manifest, connectionId));
+    const replaced = deps.publicAccess === undefined ? { open: [], closed: [] } : await replacedEntries({ service: deps.publicAccess.service, meta: deps.meta, connectionId, planned, keyIds: own.map((one) => one.id) });
+    const listed = (entries: readonly PlannedPublicEndpoint[]): ReplacedEntry[] => entries.map(({ definition: _definition, ...entry }) => entry);
     const checksum = createHash('sha256')
       .update(
         JSON.stringify({
@@ -3226,9 +3244,20 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       waiting,
       access: { ...access, ...(phoneKey === undefined ? {} : { phoneKey }) },
       wider,
+      replaced: { open: listed(replaced.open), closed: listed(replaced.closed) },
       checksum,
       code,
     };
+  }
+
+  /** The app's own keys that answer now, for one install. */
+  async function ownLiveKeys(key: string, installId: string, connectionId: string) {
+    const keys = publicKeysRepo(deps.meta);
+    const at = Date.now();
+    const here = new Set((await keys.listLiveDerived(connectionId, at)).map((one) => one.id));
+    return (await keys.listManagedBy(key)).filter(
+      (one) => here.has(one.id) && one.revokedAt === null && (one.expiresAt === null || one.expiresAt > at) && (one.installId === null || one.installId === installId),
+    );
   }
 
   const mayAllowAccess = async (actor: InstallActor): Promise<void> => {
@@ -3293,11 +3322,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     if (connectionId === null || access === undefined) return folderAccessOf(actor, key);
     const record = publicAccessRecorder(actor, key, connectionId, actor.id);
     const keys = publicKeysRepo(deps.meta);
-    const at = Date.now();
-    const here = new Set((await keys.listLiveDerived(connectionId, at)).map((one) => one.id));
-    const own = (await keys.listManagedBy(key)).filter(
-      (one) => here.has(one.id) && one.revokedAt === null && (one.expiresAt === null || one.expiresAt > at) && (one.installId === null || one.installId === installed.row.id),
-    );
+    const own = await ownLiveKeys(key, installed.row.id, connectionId);
     const removed: string[] = [];
     const kept: string[] = [];
     try {

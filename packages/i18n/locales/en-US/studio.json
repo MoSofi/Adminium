@@ -8766,6 +8766,8 @@
     "moreIntro": "The app now asks for more. Until someone allows it, its customer screens go on with what was allowed. They would also:",
     "closedIntro": "Nobody has allowed this yet, so the app’s customer screens open and can read or save nothing. They need to:",
     "widerIntro": "And where they already can, they would see or do more:",
+    "untilThen": "Until then these go on as before, and what is allowed takes their place:",
+    "closedUntil": "These are closed until someone allows the new ones, because the app no longer has the sign-in or the list they were opened through:",
     "failed": "Public access was not changed",
     "leftOut": "Allowed, with this left out:",
     "takeBack": "Take it back",

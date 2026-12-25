@@ -974,6 +974,11 @@ const folderAccess = z.object({
   access: appInstallPlanDto.shape.publicAccess.unwrap(),
   /** Entries open now that the app would show or take more through: part of what a yes allows. */
   wider: appInstallPlanDto.shape.publicWider.unwrap(),
+  /**
+   * Entries of an earlier version that what waits takes the place of: `open` ones go on as they were until the yes,
+   * `closed` ones are closed until then, because the app no longer has the sign-in or the list they were opened through.
+   */
+  replaced: z.object({ open: appInstallPlanDto.shape.publicAccess.unwrap().shape.endpoints, closed: appInstallPlanDto.shape.publicAccess.unwrap().shape.endpoints }).optional(),
   /** Names this list. Sent back with the yes, which is refused (409) when the app changed in between. */
   checksum: z.string(),
   /** After a yes: what the server still left out, each with why. */

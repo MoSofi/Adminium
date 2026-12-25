@@ -8776,6 +8776,8 @@ export default {
     "moreIntro": "L’application demande maintenant davantage. Tant que personne ne l’autorise, ses écrans clients continuent avec ce qui était autorisé. Ils pourraient aussi :",
     "closedIntro": "Personne ne l’a encore autorisé : les écrans clients de l’application s’ouvrent, mais ne peuvent rien lire ni enregistrer. Ils doivent pouvoir :",
     "widerIntro": "Et là où ils le peuvent déjà, ils verraient ou feraient davantage :",
+    "untilThen": "D’ici là, ceci continue comme avant, puis ce qui est autorisé le remplace :",
+    "closedUntil": "Ceci est fermé jusqu’à ce que quelqu’un autorise les nouveaux accès, car l’application n’a plus la connexion ou la liste par laquelle on y accédait :",
     "failed": "L’accès public n’a pas été modifié",
     "leftOut": "Autorisé, sauf ceci :",
     "takeBack": "Le retirer",

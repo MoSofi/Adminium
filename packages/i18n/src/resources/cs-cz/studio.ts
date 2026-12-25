@@ -8776,6 +8776,8 @@ export default {
     "moreIntro": "Aplikace teď žádá víc. Dokud to někdo nepovolí, její zákaznické obrazovky pracují dál s tím, co bylo povoleno. Navíc by mohly:",
     "closedIntro": "Zatím to nikdo nepovolil, takže se zákaznické obrazovky aplikace otevřou, ale nemohou nic číst ani ukládat. Potřebují:",
     "widerIntro": "A tam, kde už mohou, by viděly nebo mohly víc:",
+    "untilThen": "Do té doby tyto fungují jako dřív, poté je nahradí to, co bude povoleno:",
+    "closedUntil": "Tyto jsou zavřené, dokud někdo nepovolí nové, protože aplikace už nemá přihlášení nebo seznam, přes který se otevíraly:",
     "failed": "Veřejný přístup se nezměnil",
     "leftOut": "Povoleno, kromě tohoto:",
     "takeBack": "Odebrat",

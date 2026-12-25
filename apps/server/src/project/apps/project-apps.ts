@@ -276,6 +276,15 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
     ];
   }
 
+  /** What becomes, until the yes, of the entries of an earlier version that what waits takes the place of. */
+  function replacedInWords({ open, closed }: FolderAccess['replaced']): string {
+    const lines = (entries: typeof open) => entries.map((entry) => `\n  - ${entryInWords(entry)}`).join('');
+    return (
+      (open.length === 0 ? '' : `\nUntil then these go on as before, and a yes puts the new ones in their place:${lines(open)}`) +
+      (closed.length === 0 ? '' : `\nThese are CLOSED until then, because this version no longer has the sign-in or the list they were opened through:${lines(closed)}`)
+    );
+  }
+
   /**
    * What a later version asks for beyond the config's yes: opened when the
    * config carries the code for exactly this list, else listed with the code.
@@ -295,7 +304,7 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
       return;
     }
     opts.log(
-      `App "${key}" asks for more public access than was allowed, and it is NOT open. What was allowed goes on as it was. It waits for a yes:\n${lines.map((line) => `  - ${line}`).join('\n')}\n` +
+      `App "${key}" asks for more public access than was allowed, and it is NOT open. What was allowed goes on as it was${view.replaced.closed.length === 0 ? '' : ', apart from what is listed as closed'}. It waits for a yes:\n${lines.map((line) => `  - ${line}`).join('\n')}${replacedInWords(view.replaced)}\n` +
         `  To allow exactly this: on the app's page (Admin → Apps → Public access), or with apps.${key}.publicAccessCode: '${view.code}' in adminium.config.ts and a restart.` +
         (given === undefined ? '' : ` The code there now ('${given}') stands for another list.`),
     );

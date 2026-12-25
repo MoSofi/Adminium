@@ -10,7 +10,10 @@
  * same words the install check uses, and takes the yes: "Allow this public
  * access". Once it is open the card says what is allowed and can take it
  * back. When the app later asks for more, the more waits here for another
- * yes, and what was allowed goes on as it was.
+ * yes, and what was allowed goes on as it was. Where the more takes the place
+ * of an entry the app has no more, the card names the old one: it goes on
+ * until the yes, or is closed until then because the app no longer has the
+ * sign-in it was opened with.
  *
  * On a server whose config file allows the app's access, the config's yes is
  * for the app as it was first given access. What a later version adds waits
@@ -112,6 +115,22 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
                 {t('studio:folderAccess.widerIntro', 'And where they already can, they would see or do more:')}
               </p>
               <PublicWiderList rows={view.wider} />
+            </div>
+          ) : null}
+          {(view.replaced?.open ?? []).length > 0 ? (
+            <div data-role="folder-access-until-then">
+              <p className="mb-2.5 text-[12.5px] leading-[1.5] text-fg-muted">
+                {t('studio:folderAccess.untilThen', 'Until then these go on as before, and what is allowed takes their place:')}
+              </p>
+              <PublicAccessAsks access={{ ...view.access, endpoints: view.replaced?.open ?? [], opensWithoutStaff: [], phoneKey: 'held' }} />
+            </div>
+          ) : null}
+          {(view.replaced?.closed ?? []).length > 0 ? (
+            <div data-role="folder-access-closed-until">
+              <p className="mb-2.5 text-[12.5px] leading-[1.5] text-warn">
+                {t('studio:folderAccess.closedUntil', 'These are closed until someone allows the new ones, because the app no longer has the sign-in or the list they were opened through:')}
+              </p>
+              <PublicAccessAsks access={{ ...view.access, endpoints: view.replaced?.closed ?? [], opensWithoutStaff: [], phoneKey: 'held' }} />
             </div>
           ) : null}
         </div>

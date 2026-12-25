@@ -8766,6 +8766,8 @@
     "moreIntro": "Die App verlangt jetzt mehr. Bis jemand es erlaubt, arbeiten ihre Kundenseiten mit dem weiter, was erlaubt war. Zusätzlich würden sie:",
     "closedIntro": "Noch hat das niemand erlaubt, daher öffnen sich die Kundenseiten der App, können aber nichts lesen oder speichern. Sie müssen:",
     "widerIntro": "Und wo sie es schon können, würden sie mehr sehen oder tun:",
+    "untilThen": "Bis dahin laufen diese weiter wie bisher, danach tritt das Erlaubte an ihre Stelle:",
+    "closedUntil": "Diese sind geschlossen, bis jemand die neuen erlaubt, weil die App die Anmeldung oder die Liste nicht mehr hat, über die sie geöffnet wurden:",
     "failed": "Der öffentliche Zugriff wurde nicht geändert",
     "leftOut": "Erlaubt, mit Ausnahme von:",
     "takeBack": "Zurücknehmen",
