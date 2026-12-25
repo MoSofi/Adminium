@@ -52,6 +52,8 @@
     "receipt-open": "This still holds something: put it back first.",
     "one-at-a-time": "These rows are saved one at a time.",
     "add-on-unavailable": "The add-on this depends on cannot be asked right now, so this cannot be saved.",
+    "add-on-off": "The add-on behind this is switched off right now, so nothing new of it can be used here.",
+    "add-on-keeps": "This keeps what it has from an add-on that is switched off right now. It can still be paid or cancelled, but not changed like this until the add-on is on again.",
     "planner-failed": "The add-on this depends on did not answer as it should, so nothing was saved.",
     "too-large": "This is more than can be saved in one go.",
     "hooked": "Project code changes a table the add-on keeps, so nothing can be recorded there during a save.",

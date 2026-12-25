@@ -8,7 +8,8 @@ files are not there.
 | The rule's add-on is | A save that would fire the rule |
 |---|---|
 | not installed here, or not connected to the app | goes through. The rule reads as not there. |
-| installed, and cannot answer now | a `reverse` always goes through; a `reserve` or `post` is refused `409 POSTING_REFUSED {reason: "add-on-unavailable"}` — unless the action says which rows may be taken unasked (stock a shop sells whether or not the count is right), and every row it would take from says so |
+| one that lowers prices, switched off for the app by the owner | a row that has nothing of the add-on goes through with no receipt; one that has something already goes through and leaves a receipt that waits; one that would put something new on is refused, reason `add-on-off` ([more](https://docs.adminium.dev/guides/apps/discounts-and-codes/#switched-off-for-a-while)) |
+| installed, and cannot answer now (another add-on switched off for the app is one of these) | a `reverse` always goes through; a `reserve` or `post` is refused `409 POSTING_REFUSED {reason: "add-on-unavailable"}` — unless the action says which rows may be taken unasked (stock a shop sells whether or not the count is right), and every row it would take from says so |
 | switched off by the owner (the rule's own switch) | starts nothing; a round already open is still given back |
 
 A save let through unasked leaves a receipt marked as waiting. Nothing is taken off the ledger

@@ -136,7 +136,7 @@ import { publicWindows, withPublicWindows } from '../../public-api/moment-window
 import { timedRefusal } from '../../public-api/timed-refusals.js';
 import { announceEffects, effectsOf } from '../../states/effects.js';
 import { tellPostings } from '../../ledgers/announce.js';
-import { publicLedgerRefusal, publicPostings, cardMiss } from './ledger-refusals.js';
+import { publicLedgerRefusal, publicPostings, cardMiss, SWITCHED_OFF_WORDS } from './ledger-refusals.js';
 import { askedFor, prepareValues } from '../../public-api/values.js';
 import { publishPublicWrite } from '../../public-api/publish.js';
 import { createPublicRow } from '../../public-api/create-row.js';
@@ -542,7 +542,7 @@ class PublicWriteRefused extends Error {
     /** What refused it, for the operator's log alone (`logRefused`): the caller is told no more than `params`. */
     readonly why?: unknown,
   ) {
-    super('That write was refused.');
+    super(SWITCHED_OFF_WORDS[String(params?.['reason'])] ?? 'That write was refused.');
   }
 }
 
@@ -1031,7 +1031,7 @@ const refuseWrite = (error?: unknown, told?: Told): never => {
   if (error instanceof DesignRefused) throw new PublicWriteRefused({ ...error.refused });
   // A ledger's own no: out of stock, or a refused card — and nothing else of it. Any other refusal of a posting has no name here.
   const ledger = publicLedgerRefusal(error);
-  if (ledger !== null) throw ledger.code === null ? new PublicWriteRefused(undefined, error) : new PublicSlotRefused(ledger.code, ledger.params);
+  if (ledger !== null) throw ledger.code === null ? new PublicWriteRefused(ledger.params, error) : new PublicSlotRefused(ledger.code, ledger.params);
   const slot = error instanceof AppError ? SLOT_REFUSALS[error.code] : undefined;
   if (slot !== undefined) throw new PublicSlotRefused(slot);
   // A move or a change judged against the clock: told when it opens, or that it has closed.
@@ -4334,7 +4334,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (error instanceof PublicPriceChanged) return fail(reply, 409, 'PUBLIC_PRICE_CHANGED', error.message, error.params);
         if (error instanceof PublicWriteRefused) {
           logRefused(request, ref, error, [table, ...[...lists.values()].flatMap((child) => [child.table, ...Object.values(child.children ?? {}).map((grandchild) => grandchild.table)]).flatMap((name) => tableOf(name) ?? [])]);
-          return refused(error.params);
+          return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', error.message, error.params);
         }
         if (error instanceof PublicSlotRefused) return fail(reply, 409, error.code, error.message, error.params);
         if (error instanceof HookRejectedError) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', error.message);
@@ -4623,7 +4623,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           await held.release();
           if (error instanceof PublicWriteRefused) {
             logRefused(request, request.params.ref, error, [found.table]);
-            return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.', error.params);
+            return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', error.message, error.params);
           }
           if (error instanceof PublicSlotRefused) return fail(reply, 409, error.code, error.message, error.params);
           // A lock race lost where no mapping watched (the commit of a child's create): a moment's wait.
@@ -5045,7 +5045,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           if (error instanceof PublicPriceChanged) return fail(reply, 409, 'PUBLIC_PRICE_CHANGED', error.message, error.params);
           if (error instanceof PublicWriteRefused) {
             logRefused(request, request.params.ref, error, [found.table]);
-            return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.', error.params);
+            return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', error.message, error.params);
           }
           if (error instanceof PublicSlotRefused) return fail(reply, 409, error.code, error.message, error.params);
           if (lostRace(error)) return busy(reply);
@@ -5374,7 +5374,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         } catch (error) {
           if (error instanceof PublicWriteRefused) {
             logRefused(request, request.params.ref, error, [found.table]);
-            return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', 'That write was refused.', error.params);
+            return fail(reply, 400, 'PUBLIC_WRITE_REFUSED', error.message, error.params);
           }
           if (error instanceof PublicSlotRefused) return fail(reply, 409, error.code, error.message, error.params);
           if (error instanceof HookRejectedError) return fail(reply, 400, 'PUBLIC_WRITE_REJECTED', error.message);

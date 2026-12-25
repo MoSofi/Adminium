@@ -2,6 +2,41 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+```json
+  { "ref": "sheets", "type": "int", "nullable": true,
+    "rules": { "formula": { "ceil": { "div": ["qty", "per_sheet"] } } } }
+  ```
+- **Empty in, empty out.** An empty column makes the result empty unless `coalesce` says what to
+  read instead: a draft line with no rate yet has no amount, rather than an amount of 0 that looks
+  like a price.
+- **On every write.** A create works out every formula; an update works out the ones whose inputs
+  it changed, reading the stored row with the new values over it. A formula that reads another
+  formula column is worked out after it. A formula that reads a [rollup](https://docs.adminium.dev/reference/manifest/#totals-and-balances)
+  total is worked out again whenever the total moves.
+
+A formula fills a `decimal`, `money`, `int` or `bigint` column, never a `float` (a
+[`join`](https://docs.adminium.dev/reference/manifest/#joined-text) fills a `text` column). It reads only columns of its own table, and every
+column it counts with holds a number; `eq`, `neq`, `same` and `isNull` may name any column,
+`hoursBetween` names two different `timestamptz` columns and `daysBetween` two different `date`
+columns. It
+may not read itself, formulas may not read each other in a circle, and an expression nests at most
+8 deep. A value a writer sends to a formula column is dropped. Anything that reads another row is a
+`copy` or a `rollup`, which already keep in step when that other row changes.
+
+#### Hours between two moments
+
+`hoursBetween` works a time entry's hours out from its start and its stop:
+
+```json
+{ "ref": "hours", "type": "decimal", "scale": 2, "nullable": true,
+  "rules": { "formula": { "hoursBetween": ["started_at", "stopped_at"] } } }
+```
+
+09:15 → 11:45 is `2.50`; 22:30 → 01:15 the next day is `2.75`. The hours are exact and rounded
+once to the column's scale, like any formula, and they can be counted with further:
+`{ "mul": [{ "hoursBetween": ["started_at", "stopped_at"] }, "rate"] }` is the pay at a rate. An
+update that moves only the stop works the hours out again from the start as stored.
+
 - **The time that passed.** Hours are real elapsed time. A column that keeps a zone (Postgres
   `timestamptz`, MySQL `TIMESTAMP`) holds the moment itself. One that keeps none (MySQL `DATETIME`,
   which is what an app's `timestamptz` column becomes on MySQL, Postgres `timestamp`, and SQLite
@@ -92,31 +127,3 @@ showing "A. S.".
 { "ref": "short_name", "type": "text", "maxLength": 80, "nullable": true,
   "rules": { "formula": { "shortName": "name" } } }
 ```
-
-`shortName` keeps the first word and the first letter of the last ("Ana Maria Sousa" is "Ana S.";
-one word stays as it is); `initials` keeps each word's first letter ("A. M. S."). A letter is the
-first character as a person reads it, an accent kept with it, in upper case. Spaces count once;
-an empty name makes an empty column. Each reads one `text` column of the row and is the whole
-formula of its column, never a part of one. The shortened name is not personal data by itself: a
-role that may not read the name may read it, and a `copy` with `follow` puts it on the rows such a
-role reaches (a post's author), kept in step with the name and emptied when the name is erased.
-Needs Adminium 0.4.0-rc.19 (the word `formula.shortName`).
-
-An `if` between two texts chooses one, from Adminium 0.4.0-rc.20 (the word `formula.textIf`): each
-branch is a `text` column of the row, a `join`, a `shortName`, an `initials`, or another such `if`,
-and at least one is not a bare column (`{ "if": [c, "a", "b"] }` stays the number formula it is).
-A certificate's check shows a learner's initials, or their full name where they chose so:
-
-```json
-{ "ref": "shown_name", "type": "text", "maxLength": 120, "nullable": true,
-  "rules": { "formula": { "if": [{ "eq": ["full_name_shown", true] }, "name", { "initials": "name" }] } } }
-```
-
-The condition is any formula condition of the row; it counts with nothing the branches make. A
-branch that is a bare column gives it back as it is held, and an empty one makes an empty column.
-A `copy` of `shown_name` onto the certificate follows the person's choice and their name.
-
-#### Numbers without gaps
-
-A tax office expects an unbroken series of invoice numbers: none twice, none skipped. A
-`sequence` with `"gapless": true` numbers rows that way.

@@ -51,6 +51,10 @@ export function ledgerRefusalText(reason: unknown): string | null {
       return t('errors:POSTING_REASON.one-at-a-time', 'These rows are saved one at a time.');
     case 'add-on-unavailable':
       return t('errors:POSTING_REASON.add-on-unavailable', 'The add-on this depends on cannot be asked right now, so this cannot be saved.');
+    case 'add-on-off':
+      return t('errors:POSTING_REASON.add-on-off', 'The add-on behind this is switched off right now, so nothing new of it can be used here.');
+    case 'add-on-keeps':
+      return t('errors:POSTING_REASON.add-on-keeps', 'This keeps what it has from an add-on that is switched off right now. It can still be paid or cancelled, but not changed like this until the add-on is on again.');
     case 'planner-failed':
       return t('errors:POSTING_REASON.planner-failed', 'The add-on this depends on did not answer as it should, so nothing was saved.');
     case 'too-large':

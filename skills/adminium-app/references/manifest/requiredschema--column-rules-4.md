@@ -2,6 +2,22 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+| Rule | Shape | What it does |
+|---|---|---|
+| `secret` | `true` or `false` | Whether the column is a secret no response carries, to anyone, overriding the guess Adminium makes from the column's name (`api_token`, `password_hash`). An entry in [public access](https://docs.adminium.dev/reference/manifest/#public-access) that names no `select` leaves a `secret` column out, and a `code` column too. `false` is written only on a table the app's install made: on a table it reuses, a rule that would show a secret or take a personal column's mask off is skipped, the check step says so, and only an operator can show the column, in Admin, as Super Admin. A `secret` the operator set in Admin wins over the app's. On a column of an add-on's shape, only `true`. |
+
+Tones are the dashboard's badge colours: `neutral`, `accent`, `info`, `pos`, `warn` and `danger`.
+
+`copy`, `default`, `sequence`, `format`, `code`, `rollup`, `formula`, `stamp`, `lookup` and
+`perNight` are values **Adminium decides**: they are filled on the server, so a browser never
+picks a price, a number, a code or a time. So are a rollup's `balance` column, a booking's
+late-cancellation [`flag`](https://docs.adminium.dev/reference/manifest/#booking) and a [late move's](https://docs.adminium.dev/reference/manifest/#late-moves) flag. None of them can be listed as `writable` in [public access](https://docs.adminium.dev/reference/manifest/#public-access), and
+a primary key cannot take `sequence` or `code`.
+
+One rule decides a column. The one pair allowed is a `copy` with a `default` behind it: the copy
+comes first, and the default fills the column when the copy comes back empty (a client's own tax
+rate, else the business's). A stamped column takes none of the others.
+
 The [outbox's](https://docs.adminium.dev/reference/manifest/#outbox) own columns that Adminium writes (`status`, `sentAt`, `error`,
 `skipReason`, `approvedBy`, `effectAt` and `effectError`) take none of these rules, nor `options`,
 `validation`, `required`, `requiredWhen`, `notAfter` or `notBefore`: a stamp of who approved a
@@ -67,27 +83,3 @@ stored before the rule can still be edited. Empty means no value, or only spaces
 leaves `kind` out, `kind` is its database default: a trip that is away unless it says otherwise
 asks for a person. The record form marks the field required as soon as the other column holds one
 of the values, and asks nothing of an edit that changes neither.
-
-- **As the database compares.** A `bool` column's yes is a yes in any spelling (`true`, `on`, `y`,
-  `1`, ` TRUE`), and it is stored as the answer it names on every engine; a word that is no yes and
-  no no is refused. On MySQL a plain text column is compared as MySQL compares it, so `AWAY ` is
-  `away` there, and asks for a person; Postgres and SQLite keep `Away` apart from `away`.
-- **Two writers at once.** An update that moves `kind` to `away` over a person it did not send, or
-  empties `person_id` over a `kind` it did not send, asks the database, in the same statement, that
-  what it read is still so. Two people changing one event at the same moment cannot together leave
-  it away with nobody named: the second is refused as the first would have been.
-
-`column` is another column of the same table, and every value in `in` must fit it (a value of an
-enum, a number for a number column, `true` or `false` for a `bool`). The rule's own column must be
-`nullable`: one that is never empty is simply `required`. A column cannot take both `required` and
-`requiredWhen`, and a column Adminium fills (`copy`, `default`, `sequence`, `format`, `code`,
-`rollup`, `formula`) takes no `requiredWhen`, because nobody is asked for it. One exception is a
-`copy` that only fills what a write leaves out (`mode: "default"`, without `follow`): the copy runs
-first, and the column is asked for only when there was nothing to copy either (an order sent by
-email needs an address: its supplier's, or one typed on the order). The other is a `stamp`: it fills
-a person's own save, and never a write that brings history. A line of a brought file is judged as it
-was sent, before any stamp: a deal brought in as won with no `closed_at` (`closed_at` stamped when
-`state` becomes won or lost, and `requiredWhen` `state` is won or lost) is named in the import's
-preview, `closed_at` `required`, and not brought in, never dated by the day of the import; one that
-brings its date keeps it. Sample data is never stamped, so a sample's won deal carries its date too.
-A stamp beside `requiredWhen` needs Adminium 0.3.35.

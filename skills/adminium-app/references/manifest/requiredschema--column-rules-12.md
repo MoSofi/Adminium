@@ -2,6 +2,17 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+| Field | Rule |
+|---|---|
+| `from` | The nullable `text` column of this row the code is typed into, up to 64 characters, with no rule of its own that decides it. |
+| `table`, `column` | The codes table, and its `text` column the code is found by. The rule's own column is a nullable foreign key to `table`. `column` finds one row: it is `unique`, a [`code`](https://docs.adminium.dev/reference/manifest/#column-rules) column, or unique together with the `scope` columns in one of the table's [sets](https://docs.adminium.dev/reference/manifest/#columns-unique-together). It is compared as a code, so it has `normalize: "code"` unless it is a `code` column. Never the code a shared link opens its row with. |
+| `where` | Up to 4 conditions on the codes row: `{ "column", "eq" }`; `{ "column", "notBefore": "now" or "today", "orEmpty"? }`, a date or time not yet past (`valid_until`); `{ "column", "notAfter": "now" or "today", "orEmpty"? }`, one already reached (`valid_from`). `orEmpty` lets an empty column pass. |
+| `scope` | 1–2 `{ "column", "equals", "orEmpty"? }`: the codes row's `column` equals this row's `equals` column (this show's codes). With `orEmpty`, a codes row whose `column` is empty matches any (a code good for every show). |
+
+A typed code is read the way codes are kept: upper case, spaces and dashes left out. A column
+Adminium [makes codes in](https://docs.adminium.dev/reference/manifest/#column-rules) reads it as a claim does, its prefix put back, `O` as `0`,
+`I` and `L` as `1`. Two stored codes that fold alike are told apart by the exact spelling.
+
 Every miss is one answer: no such code, a code switched off, expired, another show's, or two that
 fold alike are all refused `422` `VALIDATION_FAILED` on the typed column with the code `unknown`
 (through the public API, `PUBLIC_WRITE_REFUSED` with `reason: "unknown"`), so a guesser learns no
@@ -83,34 +94,3 @@ its own link: the band would decide itself.
 hold: a lesson's progress names the learner's enrolment on its course, by the person and the
 course, so the enrolment's total of lessons done counts only what was done on it. Nobody names the
 row; Adminium matches it.
-
-```json
-{ "ref": "enrolment_id", "type": "fk", "references": "enrolments", "nullable": true,
-  "rules": { "linkBy": { "table": "enrolments",
-                         "on": [{ "column": "person_id", "equals": "person_id" },
-                                { "column": "course_id", "equals": "course_id" }] } } }
-```
-
-| Field | Rule |
-|---|---|
-| `table` | The table the link points at. The column is a nullable foreign key to it. |
-| `on` | One to three pairs: `column` of `table`, `equals` a column of this row holding the same kind of value. The `column`s are exactly a unique key of `table` (its `unique` set, or one column marked `unique`), so one row matches or none. |
-
-The link is picked on a create and on an update that sends an `equals` column, after the copies (a
-course copied in from the lesson is read the same write). A row with an empty `equals` column
-matches none. When a row of `table` is made later, or its `on` columns move, Adminium picks again,
-by a job, for the rows that name none and match it and for the rows that named it: at most 500 a
-run, each written through the write service, so totals over the link settle and rules hear it. A
-writer's own value for the link is dropped (an import and an undo keep theirs), no public entry may
-list it, and no `copy` reads through it. Needs Adminium 0.4.0-rc.19 (the word `rules.linkBy`).
-
-#### Codes that renew
-
-A ticket's code is the door's proof. When the ticket goes to somebody else, the old code must
-stop working at once, and the new holder gets one the old holder never saw. `code.renew` says
-what makes a new code:
-
-```json
-{ "ref": "code", "type": "text", "nullable": true,
-  "rules": { "code": { "length": 8, "renew": { "on": { "column": "holder_customer_id", "changed": true } } } } }
-```

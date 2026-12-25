@@ -62,6 +62,8 @@ export default {
     "receipt-open": "Ceci retient encore quelque chose : remettez-le d’abord.",
     "one-at-a-time": "Ces lignes s’enregistrent une par une.",
     "add-on-unavailable": "Le module dont cela dépend ne peut pas être interrogé pour l’instant ; l’enregistrement est impossible.",
+    "add-on-off": "Le module correspondant est désactivé pour l’instant ; rien de nouveau ne peut en être utilisé ici.",
+    "add-on-keeps": "Ce qui vient d’un module désactivé pour l’instant est conservé ici. Le paiement et l’annulation restent possibles, mais pas cette modification, tant que le module n’est pas réactivé.",
     "planner-failed": "Le module dont cela dépend n’a pas répondu comme il le devait ; rien n’a été enregistré.",
     "too-large": "C’est plus que ce qui peut être enregistré en une fois.",
     "hooked": "Du code du projet modifie une table tenue par le module ; rien ne peut y être inscrit pendant un enregistrement.",

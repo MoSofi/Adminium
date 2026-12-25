@@ -456,7 +456,9 @@ export function adjustRuleRoutes(deps: AdjustRuleDeps): FastifyPluginAsyncZod {
           }
           // (A rule a manifest stored is never read as the owner's own, even where who made the table can no longer be told.)
           const owner = table.managedAdjust === true ? (makerOf(view, table.id) ?? 'app') : null;
-          const state = ledgers.adjuster?.(view, at).state ?? 'unavailable';
+          // Switched off for the app reads as before here: nobody can be asked. The pages that show it know these four.
+          const said = ledgers.adjuster?.(view, at).state ?? 'unavailable';
+          const state = said === 'paused' ? 'unavailable' : said;
           const what = new Map<string, { table: string; ref: string; label: string; as: string }>();
           for (const part of adjust.lines) {
             const partTable = 'self' in part && part.self === true ? table : view.model.tables.find((candidate) => candidate.id === (part as { table?: string }).table);

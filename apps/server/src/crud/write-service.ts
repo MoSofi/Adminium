@@ -163,6 +163,7 @@ import { refusedAt } from './adjust/answers.js';
 import { frozenNow, isLine, moved as movedInputs, type AdjustParent } from './adjust/rule.js';
 import type { AppliedReply } from './adjust/replies.js';
 import { storedReductions } from './adjust/stored.js';
+import { addOnOff, type ChangedRow } from './adjust/paused.js';
 import { adjustOrigin, createAdjuster, usesRefusal, type AdjustedOrder, type AdjustFor, type AdjustPeek, type AdjustTried, type AdjustTry, type PackRow } from './adjust/step.js';
 import { checkedAt, createDesignCheck, type FileFact } from './check/step.js';
 import { venueClock } from './venue-time.js';
@@ -3311,16 +3312,21 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    */
   async function linkIssues(rules: TableRules | null, action: WriteAction, target: WriteTarget, context: WriteContext, values: Row, mapError?: ((error: unknown) => never) | undefined, stored?: Row | null): Promise<FieldIssues | null> {
     if (action === 'delete' || context.origin === 'import' || context.origin === 'undo') return null;
-    const inert = inertLinkWritten(rules, values);
+    const inert = inertLinkWritten(rules, values, stored);
     if (inert !== null) {
-      const error = new PostingRefusedError('The add-on this links to is not here for this table, so the link cannot be filled.', { reason: 'add-on-unavailable', column: inert.column });
+      const error =
+        opts.ledgers?.pausedFor?.(target.view, target.table, inert.addOn) === true
+          ? addOnOff({ column: inert.column })
+          : new PostingRefusedError('The add-on this links to is not here for this table, so the link cannot be filled.', { reason: 'add-on-unavailable', column: inert.column });
       if (mapError !== undefined) mapError(error);
       throw error;
     }
     // A code typed on an order nobody would price: refused, never taken in silence at the full price.
     const typed = adjuster.inertCode(target, rules, values, stored);
     if (typed !== null) {
-      const error = new PostingRefusedError('The add-on that reads this code is not here for this table, so the code cannot be taken.', { reason: 'add-on-unavailable', column: typed });
+      const error = typed.off
+        ? addOnOff({ column: typed.column })
+        : new PostingRefusedError('The add-on that reads this code is not here for this table, so the code cannot be taken.', { reason: 'add-on-unavailable', column: typed.column });
       if (mapError !== undefined) mapError(error);
       throw error;
     }
@@ -4789,6 +4795,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     changes?: 'uses' | 'lines' | undefined;
     /** The row is money given back from the order: its price is not moved — what the refund comes to is decided. */
     refund?: boolean | undefined;
+    /** The rows of the order this save changed or took away; none for rows it only added. Absent: the order's own row. */
+    changed?: readonly ChangedRow[] | undefined;
   }
 
   /**
@@ -4807,6 +4815,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       rows: readonly (Row | null | undefined)[];
       /** A change: what it sends, and the row read AGAIN once its orders are held — what it really moves is told from that, never from a look taken before. */
       change?: { sent: Row; again: () => Promise<Row | null> } | undefined;
+      /** The row is taken away by this save. */
+      gone?: boolean | undefined;
       quote?: boolean | undefined;
     },
   ): Promise<PricedOrder[]> {
@@ -4857,7 +4867,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const changes = (parents: readonly AdjustParent[]): 'uses' | 'lines' => (parents.some((parent) => parent.as === 'codes') ? 'uses' : 'lines');
     /** Money given back, and nothing else of the order. */
     const givesBack = (parents: readonly AdjustParent[]): boolean => parents.length > 0 && parents.every((parent) => parent.as === 'refund');
-    if (change === undefined) return held.map((one) => ({ for: one.order, key: one.key, stood: one.stood, touches: true, settled: one.settled, changes: changes(one.parents), refund: givesBack(one.parents) }));
+    const rowsOf = (parents: readonly AdjustParent[], before: Row | null | undefined, after: Row | null): ChangedRow[] => (before === null || before === undefined ? [] : parents.map((parent) => ({ as: parent.as, part: parent.part, before, after })));
+    if (change === undefined) return held.map((one) => ({ for: one.order, key: one.key, stood: one.stood, touches: true, settled: one.settled, changes: changes(one.parents), refund: givesBack(one.parents), changed: input.gone === true ? rowsOf(one.parents, input.rows[0], null) : [] }));
     // Every writer of the row takes its order first, so the row is now as this change will find it.
     const now = await change.again();
     const out: PricedOrder[] = [];
@@ -4869,7 +4880,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         if (input.quote !== true && key !== null && key !== undefined && !names.has(`${parent.order}|${String(key)}`)) throw new LockMoved('order');
       }
       // A change that repeats what the row holds moves no price: nobody is asked, and an order whose price stands refuses nothing.
-      if (moving.length > 0) out.push({ for: one.order, key: one.key, stood: one.stood, touches: true, settled: one.settled, changes: changes(moving), refund: givesBack(moving) });
+      if (moving.length > 0) out.push({ for: one.order, key: one.key, stood: one.stood, touches: true, settled: one.settled, changes: changes(moving), refund: givesBack(moving), changed: rowsOf(moving, now, { ...now, ...change.sent }) });
     }
     return out;
   }
@@ -4892,7 +4903,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const result =
         one.refund === true
           ? await adjuster.refund(db, { for: one.for, key: one.key, stood: one.stood, mode: input.mode, context: input.context, clock: input.clock, made: input.made ?? [] })
-          : await adjuster.run(db, { for: one.for, key: one.key, order: one.order, stood: one.stood, touches: one.touches, mode: input.mode, context: input.context, clock: input.clock, expects: input.expects, point: one.point, changes: one.changes });
+          : await adjuster.run(db, { for: one.for, key: one.key, order: one.order, stood: one.stood, touches: one.touches, mode: input.mode, context: input.context, clock: input.clock, expects: input.expects, point: one.point, changes: one.changes, changed: one.changed });
       if (result === null) continue;
       out.push({ ...result, table: one.for.target.table.id, key: one.key });
       if (one.settled || (Object.keys(result.wrote).length === 0 && result.changedLines === 0)) continue;
@@ -4954,7 +4965,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   /** A table's own price rule with the add-on that answers it, for a look at an order not made yet; null while it is not there or cannot be asked. */
   const priceOf = async (target: WriteTarget, context: WriteContext): Promise<AdjustFor | null> => {
     try {
-      return (await adjuster.peek({ target, rules: rulesOf(target), action: 'create', values: null, context }))?.orders.find((order) => order.target.table.id === target.table.id) ?? null;
+      return (await adjuster.peek({ target, rules: rulesOf(target), action: 'create', values: null, context }))?.orders.find((order) => order.target.table.id === target.table.id && order.decider !== null) ?? null;
     } catch (error) {
       if (error instanceof PostingRefusedError) return null;
       throw error;
@@ -5766,7 +5777,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 const pkOfOrder = { [order.adjust.key]: key };
                 const stood = (dry ? await fetchByPk(trx, order.target.table, pkOfOrder) : await fetchHeld(trx, { ...order.target, db: trx }, pkOfOrder, true)) ?? null;
                 const settled = (rulesOf(row.target)?.rollupsInto ?? []).some((rollup) => rollup.parent === tableId && rollup.via === parent.via);
-                if (stood !== null) priced.set(name, { for: order, key, stood, touches: true, settled, changes: parent.as === 'codes' ? 'uses' : 'lines', refund: parent.as === 'refund' });
+                if (stood !== null) priced.set(name, { for: order, key, stood, touches: true, settled, changes: parent.as === 'codes' ? 'uses' : 'lines', refund: parent.as === 'refund', changed: [] });
               }
             }
           }
@@ -6481,7 +6492,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             const within = { ...target, db };
             await holdFirst(rules, within, pk);
             // The order a line, a typed code or a refund is part of: before the row itself.
-            const orders = pricing === null ? [] : await holdOrders(db, pricing, { target: within, rules, rows: [(await fetchByPk(db, target.table, pk)) ?? null] });
+            const orders = pricing === null ? [] : await holdOrders(db, pricing, { target: within, rules, rows: [(await fetchByPk(db, target.table, pk)) ?? null], gone: true });
             if (posts !== null && (rules?.asLine?.length ?? 0) > 0) await ledgerWriter.holdParents(db, target, rules, [(await fetchByPk(db, target.table, pk)) ?? null]);
             const gone = (await fetchHeld(db, target, pk, false)) ?? null;
             if (posts !== null && gone !== null) await ledgerStep(() => ledgerWriter.guard(db, { target, rules, action: 'delete', stood: gone }), { target, context }, input.mapError);

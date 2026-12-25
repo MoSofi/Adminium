@@ -320,7 +320,10 @@ A guest's save that reaches a [posting](/guides/apps/postings/) hears two refusa
 | `PUBLIC_CARD_REFUSED` | a ledger of value refused: a gift card or voucher cannot pay this | `reason: "not-valid"`, always, and nothing else: whether the code is unknown, used up, expired or somebody else's is never said. A code typed where a card's goes that names no card is answered with this same code, not with `PUBLIC_WRITE_REFUSED` |
 
 A refused card counts as a wrong guess of a typed code, on a count of its own: a page that tries
-codes is slowed down like any other. Every other reason a ledger has (`one-at-a-time`,
+codes is slowed down like any other. While the owner has discounts, cards and packs switched off for
+the app, a guest who sends one hears `PUBLIC_WRITE_REFUSED` with `params: { "reason": "add-on-off" }`
+and a sentence that says so, the same whatever was typed; a change to an order that has something of
+them already hears `add-on-keeps`. Every other reason a ledger has (`one-at-a-time`,
 `add-on-unavailable`, a fault of the add-on) reaches a guest as the plain
 [refused write](#a-refused-write), with no reason. A dry run answers the same two in
 `postings[]`: `{ "ledger", "state": "refused", "reason": "out-of-stock" | "not-valid" }`.
@@ -544,6 +547,8 @@ or Adminium on its behalf, said no. Nothing was saved. `details.reason` says why
 | `receipt-open` | a row with an open round was deleted, or a rule rows hold under was changed or removed | `posting`, `rows`? |
 | `one-at-a-time` | a bulk edit, an undo, a form's child rows, a batch or an effect would have posted | `posting`?, `effect`? |
 | `add-on-unavailable` | the add-on cannot be asked now, or the rule names something it does not have | `ledger`?, `posting`? |
+| `add-on-off` | the add-on lowers prices and its owner switched it off for the app: this would put something new of it on the row | `column`?, `ledger`?, `posting`?, `line`?, `path`? |
+| `add-on-keeps` | the same, and the row has something of the add-on already that this change would need worked out again | `column`?, `posting`? |
 | `card-pays-card` | a line of the same order forbids it | `posting` |
 | `planner-failed`, `too-large`, `hooked`, `guarded` | a fault of the add-on's code or of the setup | `table`? — the cause is in the audit row `ledger.refused`, never in the reply |
 

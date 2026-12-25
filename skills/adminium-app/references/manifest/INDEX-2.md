@@ -4,6 +4,8 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/emails--outbox-4.md` | Emails — outbox (part 4) | 7756 |
+| `references/manifest/emails--outbox-5.md` | Emails — outbox (part 5) | 3750 |
 | `references/manifest/emails--a-reply-to-the-rep.md` | Emails — A reply to the rep | 1672 |
 | `references/manifest/emails--marketing-or-service.md` | Emails — Marketing or service | 1710 |
 | `references/manifest/emails--a-kind-s-purpose.md` | Emails — A kind's purpose | 1036 |
@@ -76,6 +78,5 @@
 | `references/manifest/automations--a-value-from-the-settings-row-and-a-day-so-many-days-on.md` | Automations — A value from the settings row, and a day so many days on | 3507 |
 | `references/manifest/automations--once-per-spell.md` | Automations — Once per spell | 691 |
 | `references/manifest/automations--quiet-hours-and-urgent.md` | Automations — Quiet hours and urgent | 1412 |
-| `references/manifest/automations--a-summary-for-each-person.md` | Automations — A summary for each person | 7417 |
 
 More: `references/manifest/INDEX-3.md`

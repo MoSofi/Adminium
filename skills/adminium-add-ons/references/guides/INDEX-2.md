@@ -16,7 +16,7 @@
 | `references/guides/discounts-and-codes--uses-are-recorded-once.md` | Uses are recorded once | 1003 |
 | `references/guides/discounts-and-codes--a-reduction-by-hand.md` | A reduction by hand | 596 |
 | `references/guides/discounts-and-codes--what-a-return-gives-back.md` | What a return gives back | 1136 |
-| `references/guides/discounts-and-codes--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 793 |
+| `references/guides/discounts-and-codes--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 2321 |
 | `references/guides/discounts-and-codes--what-the-owner-can-change.md` | What the owner can change | 809 |
 | `references/guides/discounts-and-codes--trying-an-offer-before-it-is-on.md` | Trying an offer before it is on | 586 |
 | `references/guides/offers--overview.md` | The Offers & gift cards add-on | 806 |

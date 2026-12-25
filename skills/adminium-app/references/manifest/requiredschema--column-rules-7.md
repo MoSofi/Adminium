@@ -2,7 +2,36 @@
 
 # Manifest spec: requiredSchema — Column rules
 
-```json
+- **The upload.** `POST /api/v1/files?connectionId=…&table=…&column=…&filename=…`, the body the file
+  itself, from a person who may create or change rows of the table. The column's kinds and size
+  narrow the server's own (`files.allowedTypes`, `files.maxBytes`), never widen them: a file of
+  another kind is refused `415`, a larger one `413`. A PNG, JPEG, WebP or GIF is kept without what a
+  camera writes beside it: the place it was taken, the device, comments, XMP. A picture that cannot be
+  read as one is refused `415`. The reply's `data.id` is what the column holds; for an SVG it also
+  carries `removed`, what was taken out of the drawing, by name (`<script>`, `onload`, `inkscape:*`
+  for all of an editor's notes), empty when nothing was (Adminium 0.3.43). Until a record names
+  it, the file is its uploader's alone: nobody else reads it, and the uploader may throw it away
+  (`DELETE /api/v1/files/{id}`). One no record names is thrown away after `files.unattachedHours`.
+- **The write.** A create or a change may name, beside what the column already held, only a file
+  **its writer uploaded and no record holds yet** (or one uploaded for this very record and in none of
+  its other columns), of this database, of a kind the column takes, no larger than it allows, and, a
+  picture, one cleaned as it was uploaded for a file column. A file named twice in one row is refused,
+  and so is a list longer than `maxCount`. Only a person names a new file, through a form, a bulk edit
+  or a record's button: an import, a rule, project code, sample data and the public API name none (they
+  may keep or empty what the column holds), but for a picture column's sample pictures (below). An undo puts back what was. A refusal is `422`
+  `VALIDATION_FAILED`, the field's code `file-not-here`, `file-type`, `file-too-large` or
+  `too-many-files`; whose a file is, whether it exists and which record holds it are all said alike, as
+  `file-not-here`.
+- **A picture column.** A `text` column with `"semantic": "image"` and a `file` rule whose `accept`
+  names only `png`, `jpeg`, `webp` and `gif` holds one picture: a public entry may show it to every
+  visitor ([`pictures`](https://docs.adminium.dev/reference/manifest/#pictures)), and a sample row may give it one of the bundle's pictures,
+  `{ "@asset": "<label>" }`, which the sample adds as that row's own file. An image column whose file
+  rule takes any other kind is refused. An image column with no `file` rule holds links, as before.
+  A column of one product asset (a `file` rule with no `maxCount` whose `accept` names only `svg`,
+  `glb`, `stl`, `3mf` or `woff2`) likewise takes one of the bundle's SVGs or models of a kind it accepts.
+  A sample ships no fonts: a column that takes only `woff2` is left empty by a sample row.
+
+  ```json
   { "ref": "photo", "type": "text", "nullable": true, "semantic": "image",
     "rules": { "file": { "accept": ["png", "jpeg", "webp", "gif"], "maxBytes": 5242880 } } }
   ```
@@ -48,56 +77,3 @@ change to the parent that lowers `of` under what is already paid. Only a write t
 balance below zero, or further below it, is refused: a row already negative from older data can
 still be edited or voided. Two payments at once are judged one after the other, so they cannot
 both pass.
-
-A write that touches several rows of a table feeding a capped total is refused with
-`BALANCE_ONE_AT_A_TIME`, because it cannot be judged row by row. Imports and sample data are
-settled but not capped: they record what already happened.
-
-A total or a balance a writer sends is dropped, not refused, so a form that sends the whole row
-still saves.
-
-#### Totals that count and climb
-
-A total may count its child rows instead of adding a column up: how many tickets an order holds,
-how many lines a kitchen ticket has.
-
-```json
-{ "ref": "ticket_count", "type": "int", "default": 0,
-  "rules": { "rollup": { "from": "tickets", "via": "order_id", "count": true,
-                         "unlessSet": "refunded_at" } } }
-```
-
-A rollup names `sum` or `"count": true`, never both. A count is kept in an `int` or `bigint`
-column, and takes no `times`, `balance` or `cap`; `where` and `unlessSet` leave rows out as they do
-for a sum.
-
-A total may also add up another table's totals: an option's price into its line, the line into
-its order, the order into the customer's lifetime total. Such totals **climb**, at most three
-tables high, and never in a circle (a table adding up its own rows, or two tables adding up each
-other). A write that moves a total at the bottom settles every total above it in the same
-transaction: each level adds up what the level below has just written, then works out its
-formulas and balances. Every door that moves a total does this: a create, a change, a delete, a
-create with child rows, a bulk edit, an import, an undo, a parent form and sample data. Two
-writers take the rows in one order (the highest parent first), so they never wait on each other
-crosswise; a line moved to another order while a write was reading it is refused `409`
-`WRITE_CONFLICT` with `details.retry: true`, and the same write a moment later goes through.
-
-Sums are exact on every engine, SQLite included: a total is added up from each row's decimal text,
-never through a floating-point number.
-
-A capped balance whose `of` is a [formula](https://docs.adminium.dev/reference/manifest/#formulas) (a total of subtotal and tax) is judged
-against the cap one row at a time; a bulk edit or an import settles it afterwards, without the
-cap. So `validateManifest` [warns](https://docs.adminium.dev/reference/manifest/#validation) when the formula reads a column that stays
-writable while the capped rows can exist: lock those columns with the table's
-[states](https://docs.adminium.dev/reference/manifest/#states) (and the lines they add up with `lock: true`) in every state a capped row can be
-written in or reached from.
-
-#### Formulas
-
-A `formula` works a number out from the other columns of the same row: a line's amount, a
-document's tax and total.
-
-```json
-{ "ref": "amount", "type": "decimal", "scale": "currency", "nullable": true,
-  "rules": { "formula": { "max": [0, { "sub": [{ "mul": ["qty", "rate"] }, { "coalesce": ["discount", 0] }] }] } } }
-```

@@ -55,8 +55,9 @@ import { adjustWords, publicReason, refusalOf, type RefusedCode } from './answer
 import { checkAdjust } from './check.js';
 import { orderFigures, type FiguredRow } from './figures.js';
 import { refundShares } from './refund.js';
+import { addOnKeeps, addOnOff, answerUnasked, onlyGrew, takesOff, typedOn, type ChangedRow } from './paused.js';
 import { AdjustTooLarge, CODE_ROWS_MAX, adjustCodeOf, adjustLineOf, findCodes, loadCodes, loadLines, loadOffers, loadOrder, loadPerson, type LoadedCode, type LoadedLine } from './load.js';
-import { frozenNow, moved, touched, type CompiledAdjust } from './rule.js';
+import { frozenNow, isLine, moved, touched, type CompiledAdjust } from './rule.js';
 
 type Db = Kysely<SourceDatabase>;
 
@@ -159,7 +160,8 @@ export interface AdjustFor {
   target: WriteTarget;
   adjust: CompiledAdjust;
   adjuster: ResolvedAdjuster;
-  decider: InstalledDecider;
+  /** The code that answers; null while the owner has the add-on switched off for the app: nobody is asked (`paused.ts`). */
+  decider: InstalledDecider | null;
   /** Where what was applied is kept, as the role may write it. */
   applied: WriteTarget;
 }
@@ -203,6 +205,8 @@ export interface AdjustRun {
    * the first is refused and the second priced under what was recorded.
    */
   changes?: 'uses' | 'lines' | undefined;
+  /** The rows of the order this save changed or took away; none for rows it only added. Absent: the save changed the order's own row. */
+  changed?: readonly ChangedRow[] | undefined;
 }
 
 export interface AdjustResult {
@@ -561,6 +565,11 @@ export function createAdjuster(kit: AdjustKit) {
       const appliedTable = state.adjuster.table(state.adjuster.declared.applied.table);
       if (appliedTable === null) throw unavailable();
       const applied = await kit.withRights({ ...target, table: appliedTable });
+      // Switched off for the app: nothing is written there, and nobody is asked.
+      if (state.state === 'paused') {
+        orders.push({ target: orderTarget, adjust, adjuster: state.adjuster, decider: null, applied });
+        continue;
+      }
       // Project code that changes a row before it is written cannot run inside this save.
       if ((await kit.hooked(applied, 'create', { ...input.context, origin: 'ledger' })) || (await kit.hooked(applied, 'update', { ...input.context, origin: 'ledger' }))) {
         throw new PostingRefusedError('Project code changes a table the add-on keeps, so nothing can be written to it inside a save.', { reason: 'hooked', table: appliedTable.name });
@@ -575,7 +584,7 @@ export function createAdjuster(kit: AdjustKit) {
    * holds, and whether it has posted. Null when the rule records none, or the
    * ledger is not there to be read.
    */
-  async function roundFor(db: Db, on: AdjustFor, order: Row): Promise<{ held: Record<string, ScalarRow[]> | undefined; closed: boolean; posting: string } | null> {
+  async function roundFor(db: Db, on: AdjustFor, order: Row): Promise<{ held: Record<string, ScalarRow[]> | undefined; closed: boolean; waits: boolean; posting: string } | null> {
     const { adjust } = on;
     const table = on.target.table;
     const recorder = adjust.uses === undefined ? undefined : (table.table?.postings ?? []).find((posting) => posting.id === adjust.uses);
@@ -587,7 +596,8 @@ export function createAdjuster(kit: AdjustKit) {
     const receipts = [round.reserved?.id, round.posted?.id].filter((id): id is string | number => id !== undefined);
     const held = receipts.length > 0 ? await roundRows(db, recording.ledger, receipts) : undefined;
     // (A record let through while the add-on could not be asked says nothing yet of what was used: it is not closed until it is worked out.)
-    return { held, closed: round.posted !== null && round.posted.state !== 'unplanned', posting: recorder.id };
+    const waits = round.posted?.state === 'unplanned';
+    return { held, closed: round.posted !== null && !waits, waits, posting: recorder.id };
   }
 
   /**
@@ -671,7 +681,7 @@ export function createAdjuster(kit: AdjustKit) {
     // The add-on's tables were read on this handle: inside a save, a change of them now waits for it. Asked about once more, an update
     // that began in another process before those reads is seen here.
     const installed = await kit.ledgers!.versionNow(adjuster.addOn, target.connectionId);
-    if (installed === null || installed.status !== 'installed' || installed.version !== decider.version) throw writeConflict();
+    if (decider !== null && (installed === null || installed.status !== 'installed' || installed.version !== decider.version)) throw writeConflict();
 
     const keyOf = kit.customerKey;
     const person =
@@ -737,6 +747,7 @@ export function createAdjuster(kit: AdjustKit) {
     const voucherKeys = new Map(codes.flatMap((code) => (code.kind === 'voucher' && code.id !== null ? [[code.id, rawKey(code)] as const] : [])));
     /** The add-on asked, and its answer checked before anything is read from it. */
     const ask = (asked: AdjustInput): AdjustOutput => {
+      if (decider === null) throw unavailable();
       let said: AdjustOutput;
       try {
         said = callDecider('adjust', decider, asked, { shape: adjustOutputSchema }) as AdjustOutput;
@@ -756,6 +767,7 @@ export function createAdjuster(kit: AdjustKit) {
    * nothing to price: the order is not there, or its price stands for good.
    */
   async function run(trx: Db, input: AdjustRun): Promise<AdjustResult | null> {
+    if (input.for.decider === null) return keep(trx, input);
     const { adjust, adjuster } = input.for;
     const target: WriteTarget = { ...input.for.target, db: trx };
     const rules = kit.rulesOf(target);
@@ -792,6 +804,8 @@ export function createAdjuster(kit: AdjustKit) {
     }
     // An order whose price stands is not asked again, even for what it used: that is read off what was applied to it, and nothing moves.
     if (stands) return await recordedOf(trx, input, order);
+    // …nor one that was paid while the add-on was switched off, when what it used is worked out at last: it used what it had then.
+    if (round?.waits === true && input.point === 'post' && !input.touches) return await recordedOf(trx, input, order);
     // Nor is one whose uses are recorded, where nothing its price rests on moved: it is only coming to stand, and what it used may be gone by
     // now (a pack taken back by its sale, a code switched off), which is no reason to keep the row where it is.
     if (closed && !input.touches) return input.point === 'post' ? await recordedOf(trx, input, order) : null;
@@ -989,6 +1003,104 @@ export function createAdjuster(kit: AdjustKit) {
   }
 
   /**
+   * AN ORDER SAVED WHILE ITS ADD-ON IS SWITCHED OFF FOR THE APP (`paused.ts`).
+   * Nobody is asked and no reduction moves. An order with nothing of the
+   * add-on is left as an order with no price rule is. One that has something
+   * keeps it: lines may be added at their own price, a line may become more
+   * of the same, and anything that would need the reduction worked out again
+   * is refused. Where the rule that records its uses fires, what was applied
+   * to the order is what it used: handed to that rule, which writes it down
+   * as waiting.
+   */
+  async function keep(trx: Db, input: AdjustRun): Promise<AdjustResult | null> {
+    const { adjust } = input.for;
+    const target: WriteTarget = { ...input.for.target, db: trx };
+    const rules = kit.rulesOf(target);
+    const order = input.order ?? (await loadOrder(trx, target.table, adjust, input.key));
+    if (order === undefined) return null;
+    const { stood } = input;
+    let rows: LoadedLine[];
+    try {
+      rows = await loadLines(trx, target.view, adjust, order);
+    } catch (error) {
+      if (error instanceof AdjustTooLarge) throw tooLarge();
+      throw error;
+    }
+    const byHand = adjust.rule.order.staff;
+    const customer = adjust.rule.order.customer;
+    const changed = input.changed ?? [];
+    // What the order had before this save: a reduction, on it, on a line of it, or on a line this save took away.
+    const reduced =
+      takesOff((stood ?? order)[adjust.rule.order.discount]) ||
+      rows.some((row) => takesOff(row.row[row.part.discount])) ||
+      changed.some((row) => row.as === 'line' && row.part !== undefined && takesOff(row.before[adjust.parts[row.part]?.discount ?? '']));
+
+    if (input.touches) {
+      // Its price stands for good, as it does while the add-on is on.
+      if (reduced && stood !== null && frozenNow(adjust, stood, rules?.states?.column)) throw new AdjustRefusedError(adjustWords('frozen'), { reason: 'frozen' });
+      // A reduction by hand is the add-on's to allow: none is given now, and none that was given is changed.
+      if (byHand !== undefined && (stood === null || moved([byHand.kind, byHand.value, byHand.reason], order, stood).length > 0)) {
+        if (stood !== null && storedStaff(adjust, stood, 2) !== null) throw addOnKeeps({ column: byHand.value });
+        if (storedStaff(adjust, order, 2) !== null) throw addOnOff({ column: byHand.value });
+      }
+      for (const row of changed) {
+        // A code put back on the order is a new one; one taken off would take its reduction with it.
+        if (row.as === 'codes' && adjust.codes !== undefined) {
+          const [was, is] = [typedOn(adjust.codes, row.before), typedOn(adjust.codes, row.after)];
+          if (is && !was) throw addOnOff({ column: adjust.codes.typed });
+          if (was && reduced) throw addOnKeeps({ column: adjust.codes.typed });
+        }
+        const part = row.as === 'line' && row.part !== undefined ? adjust.parts[row.part] : undefined;
+        if (part !== undefined && reduced && isLine(part, row.before) && (row.after === null || !onlyGrew(part, row.before, row.after))) throw addOnKeeps(row.after === null ? {} : { column: moved(part.inputs, row.after, row.before)[0] ?? part.price });
+      }
+      if (input.changed === undefined && stood !== null && reduced) {
+        // Who is buying decides which reductions there are; a customer named for the first time changes none that was given without one.
+        if (customer !== undefined && !empty(stood[customer.link]) && moved([customer.link], order, stood).length > 0) throw addOnKeeps({ column: customer.link });
+        const lines = moved(adjust.inputs.lines, order, stood);
+        const self = adjust.parts.filter((part) => part.self);
+        const other = moved(adjust.inputs.uses, order, stood).length === 0 && lines.length === 0;
+        // (Nothing of its own moved: the rows that follow it did, a stay's extras with its guests.)
+        if (other || (lines.length > 0 && !(self.length > 0 && self.every((part) => onlyGrew(part, stood, order)) && lines.every((column) => self.some((part) => part.inputs.includes(column)))))) throw addOnKeeps(lines[0] === undefined ? {} : { column: lines[0] });
+      }
+    }
+
+    // Whether the customer was proved is Adminium's to say, whoever is asked about the price: it is read when the add-on is on again.
+    const set: Row = {};
+    if (customer?.proved !== undefined) {
+      const link = order[customer.link];
+      const written = stood === null ? !empty(link) : !sameValue(link ?? null, stood[customer.link] ?? null);
+      const proved = provedFor(target.table.id, customer.link, link, input.context);
+      if (written && booleanOf(order[customer.proved]) !== proved) set[customer.proved] = proved;
+    }
+    const currency = await kit.currency(target);
+    const scale = (rules?.scales ?? []).find((entry) => entry.column === adjust.rule.order.discount)?.scale ?? 2;
+    const places = placesFor(scale, order, rules?.currencyColumn, currency);
+    /** The formulas that read a row's reduction, where they do not say yet what they work out to: a row just made had no reduction when they ran. */
+    const behind = (of: TableRules | null, reads: string[], row: Row): Row =>
+      Object.fromEntries(Object.entries(evaluateAll(touchedFormulas(of?.formulas ?? [], reads), row, of?.currencyColumn, currency)).filter(([column, value]) => !sameWorked(row[column], value)));
+    let changedLines = 0;
+    let wrote: Row = {};
+    if (input.touches) {
+      for (const row of rows) {
+        if (row.part.self) continue;
+        const lineTarget: WriteTarget = { ...target, table: row.table };
+        const stale = behind(kit.rulesOf(lineTarget), [row.part.discount], row.row);
+        if (Object.keys(stale).length === 0) continue;
+        changedLines += 1;
+        await kit.update(lineTarget, stale, pkOf(row.table, row.row));
+      }
+      const reads = [adjust.rule.order.discount, ...adjust.parts.filter((part) => part.self).map((part) => part.discount)];
+      wrote = { ...set, ...behind(rules, [...Object.keys(set), ...(stood === null ? reads : [])], { ...order, ...set }) };
+      if (Object.keys(wrote).length > 0) await kit.update(target, wrote, pkOf(target.table, order));
+    }
+    // What was applied to it is what it used, and a rule that fires with nothing used is asked of nobody.
+    const used = input.point === 'post' ? await recordedOf(trx, input, order) : null;
+    if (used !== null && used.uses.length > 0) return { ...used, changedLines, wrote };
+    if (changedLines === 0 && Object.keys(wrote).length === 0) return null;
+    return { applied: [], told: [], uses: [], discount: ratioText(toRatio(order[adjust.rule.order.discount]) ?? ZERO, places), lines: [], changedLines, codes: [], wrote, places };
+  }
+
+  /**
    * A PRICE TRIED, NOT SAVED. A stored order asked about as it stands — with
    * other codes in place of its own, a buyer supposed, an offer not saved yet
    * beside the stored ones — and its figures worked out in memory from the
@@ -1009,6 +1121,7 @@ export function createAdjuster(kit: AdjustKit) {
     await kit.ledgers.refresh?.();
     const state = kit.ledgers.adjuster(view, target.table);
     if (state.state === 'idle' || state.state === 'off') throw noRule();
+    if (state.state === 'paused') throw addOnOff();
     if (state.state === 'unavailable' || adjust === undefined) throw unavailable();
     const { adjuster, decider } = state;
     const appliedTable = adjuster.table(adjuster.declared.applied.table);
@@ -1197,9 +1310,19 @@ export function createAdjuster(kit: AdjustKit) {
         return kept;
       },
     });
-    const { question, rows, places, currency, ask } = asking;
+    const { question, rows, places, currency } = asking;
     // A thing given back that is no line of this order — another order's, a voided one — gives nothing back: refused, never a refund of nothing.
     if ([...back.keys()].some((line) => !taken.has(line))) throw new AdjustRefusedError(adjustWords('refund-over'), { reason: 'refund-over', max: '0' });
+    /** The add-on's answer; while it is switched off, the one nobody has to be asked for — or a refusal. */
+    const ask = (asked: AdjustInput): AdjustOutput => {
+      if (input.for.decider !== null) return asking.ask(asked);
+      const lines = rows.filter((row) => row.line);
+      const left = keeps.size === 0 ? 'all' : lines.every((line) => keeps.get(line.key)?.n === 0n) ? 'none' : 'some';
+      const text = (value: unknown): string => ratioText(toRatio(value) ?? ZERO, places);
+      const said = answerUnasked({ order: text(order[adjust.rule.order.discount]), lines: lines.map((line) => ({ key: line.key, discount: text(line.row[line.part.discount]) })), zero: text(0), left });
+      if (said === null) throw addOnKeeps({ table: target.table.id });
+      return said;
+    };
     // (Priced under what it had: a code that would not stand today is not asked about again.)
     let asked = question;
     let answer = ask(asked);
@@ -1365,15 +1488,15 @@ export function createAdjuster(kit: AdjustKit) {
     return { rows, columns: { line: declared.source.line, ...declared.columns }, codes, places, lineOf };
   }
 
-  /** An order table's own rule with its add-on as it stands now, when the rule is live; null otherwise. Refuses nothing. */
+  /** An order table's own rule with its add-on as it stands now, when the rule is live or its add-on is switched off for the app (nobody to ask, and what an order has is there); null otherwise. Refuses nothing. */
   async function live(target: WriteTarget): Promise<AdjustFor | null> {
     const adjust = kit.rulesOf(target)?.adjust;
     if (adjust === undefined || kit.ledgers?.adjuster === undefined) return null;
     await kit.ledgers.refresh?.();
     const state = kit.ledgers.adjuster(target.view, target.table);
-    if (state.state !== 'live') return null;
+    if (state.state !== 'live' && state.state !== 'paused') return null;
     const appliedTable = state.adjuster.table(state.adjuster.declared.applied.table);
-    return appliedTable === null ? null : { target, adjust, adjuster: state.adjuster, decider: state.decider, applied: await kit.withRights({ ...target, table: appliedTable }) };
+    return appliedTable === null ? null : { target, adjust, adjuster: state.adjuster, decider: state.state === 'live' ? state.decider : null, applied: await kit.withRights({ ...target, table: appliedTable }) };
   }
 
   /**
@@ -1465,10 +1588,11 @@ export function createAdjuster(kit: AdjustKit) {
    * A code typed on an order whose price rule reads as not there (its add-on
    * is not installed, or not connected to the app), or that the owner switched
    * off, is refused: taken in silence, the customer would be charged the full
-   * price with a code on the order. Null when nothing is typed, or the rule is
-   * there to judge it.
+   * price with a code on the order. So is one typed while the add-on is
+   * switched off for the app (`off`). Null when nothing is typed, or the rule
+   * is there to judge it.
    */
-  function inertCode(target: WriteTarget, rules: TableRules | null, values: Row, stored?: Row | null): string | null {
+  function inertCode(target: WriteTarget, rules: TableRules | null, values: Row, stored?: Row | null): { column: string; off: boolean } | null {
     for (const parent of rules?.adjustParents ?? []) {
       if (parent.typed === undefined || empty(values[parent.typed])) continue;
       // A code already on the order, sent back as it stands with something else of its row (taken off again, a note): nothing is typed.
@@ -1476,7 +1600,7 @@ export function createAdjuster(kit: AdjustKit) {
       try {
         // (Not there at all, or switched off by the owner: either way nobody would price the order the code is typed on.)
         const state = kit.ledgers?.adjuster?.(target.view, target.view.table(parent.order)).state;
-        if (state === 'idle' || state === 'off') return parent.typed;
+        if (state === 'idle' || state === 'off' || state === 'paused') return { column: parent.typed, off: state === 'paused' };
       } catch {
         // An order table the model no longer has takes no code.
       }
@@ -1662,6 +1786,8 @@ export function createAdjuster(kit: AdjustKit) {
    * held, and the save starts again from a new look.
    */
   async function candidates(db: Db, order: AdjustFor, input: { key?: unknown; typed?: readonly string[] | undefined; order?: { row: Row; context: WriteContext } | undefined }): Promise<PostingUse[]> {
+    // Asked of nobody, a use is written down as waiting: it stands on no row of the add-on's yet.
+    if (order.decider === null) return [];
     const { adjust, adjuster } = order;
     const view = order.target.view;
     let codes: LoadedCode[] = [];

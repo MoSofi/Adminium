@@ -384,8 +384,12 @@ export const POSTING_ENGINE_REASONS = [
   'planner-failed',
   // More rows read or written than one posting may.
   'too-large',
-  // The add-on is switched off, updating, without its files, or not one Adminium can vouch for.
+  // The add-on is updating, switched off (one that lowers no price), without its files, or not one Adminium can vouch for.
   'add-on-unavailable',
+  // The owner switched the add-on off for the app: nothing new of it is put on a row…
+  'add-on-off',
+  // …and a row that has something of it keeps it, so what only the add-on could work out again is not changed.
+  'add-on-keeps',
   // The row's posting is still open: put it back first.
   'receipt-open',
   // A door that writes many rows at once cannot post: change the rows one at a time.

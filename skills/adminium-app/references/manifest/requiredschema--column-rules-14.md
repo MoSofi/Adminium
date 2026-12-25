@@ -2,6 +2,36 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+| `set` | Writes | Column |
+|---|---|---|
+| `"now"` | The moment. | `timestamptz` |
+| `"today"` | Today's date on the venue's calendar. | `date` |
+| `"user-name"`, `"user-id"` | Who made the write. | `text` |
+| `{ "byOrigin": { "public", "staff"? } }` | One value for a write through the public API and another for everyone else. With no `staff`, a staff write keeps the value its writer chose (a desk records how a client approved; the portal always says "portal"). Each value must fit the column. | `text` or `enum` |
+| `{ "copy": column }` | Another column of the same row, as it stands at that moment: a client's first answer, kept when they edit it later. Both columns have the same type. | any |
+| `{ "claim": column, "staff"? }` | A column of the signed-in person's own row (their email, their name), on a public write. `column` is a column of a table the app's people sign in as (an entry with a [`claim`](https://docs.adminium.dev/reference/manifest/#a-persons-own-rows)). `staff` is `"user-name"` or `"user-id"`: what a staff write stamps instead. | `text` |
+| `{ "addDays": { "date", "days", "map"? } }` | A date so many days after `date`, a `date` or `timestamptz` column of the row: a due date from the issue date and the terms. `days` is a number (0–3650) or a column: an `int`, or an enum or text column with `map` giving each of its values its days. | `date` |
+| `{ "hashOf": { "columns", "children"?, "linked"? } }` | A fingerprint: SHA-256 over the named columns, child rows and linked rows, in a canonical form anyone can recompute. | `text` of at least 64 characters |
+| `{ "addMinutes": { "minutes" or "hours", "notAfter"? } }` | The moment so many minutes or hours from now: a hold for ten minutes, an offer open for a day. The amount is a number or a whole-number setting. `notAfter` is a [moment](https://docs.adminium.dev/reference/manifest/#moments) it never passes (an offer ends at the doors at the latest); a missing moment caps nothing. | `timestamptz` |
+| `{ "deadline": { "days", "time", "notAfter"? } }` | `days` after today on the venue's calendar, at `time` (`"HH:MM"` or a text setting), but never later than `notAfter`: a transfer due in five days at 18:00, or three days before the show. | `timestamptz` |
+| `{ "proved": column }` | Whether the person the row names was proved: yes when a signed-in customer's own write names themselves through `column` (their own row, by the entry's claim), and when staff make the write; no for a guest's typed address, an automation or an empty `column`. A brought file stamps nothing. `column` is a link of the table to the people's table. Needs Adminium 0.4.0-rc.5. | `bool` |
+| `{ "moment": <moment> }` | A [moment](https://docs.adminium.dev/reference/manifest/#moments) of the row or a linked row, worked out whenever the stamp fires: a stay's cancel-by, from its arrival. Read from other columns, never its own. A moment that cannot be found writes nothing. | `timestamptz` |
+| `{ "addWorkingDays": { "from", "days", "map"?, "weekdays", "cutoff"?, "closures"? } }` | A date so many working days after a moment, on the venue's calendar: a print job's ready-by. See [Working days](https://docs.adminium.dev/reference/manifest/#working-days). | `date` |
+
+`hashOf` takes 1–24 of the row's own `columns`; up to 4 `children`, each
+`{ "table", "via", "columns", "orderBy"? }`, a child table whose foreign key `via` points at this
+table, read in `orderBy` order and then by key; and up to 4 `linked`, each
+`{ "via", "table", "columns", "children"? }`, the row this table's foreign key `via` points at, with
+its own children.
+
+```json
+{ "ref": "due_on", "type": "date", "nullable": true,
+  "rules": { "stamp": {
+    "set": { "addDays": { "date": "issued_on", "days": "terms",
+                          "map": { "net7": 7, "net14": 14, "net30": 30, "on-receipt": 0 } } },
+    "on": { "column": "status", "values": ["sent"] } } } }
+```
+
 A change is judged against the stored row, so sending a status the row already holds stamps
 nothing again. A create that already holds one of the values (a walk-in written as checked in)
 is stamped too. A stamp wins over a value the writer sent. Between its moments a stamped column
@@ -54,57 +84,3 @@ An offer that lasts as many hours as the settings row says, but never past the s
 
 `addWorkingDays` writes the date so many working days after an order comes in: the shop's working
 week and its daily cut-off kept as its own settings, its closures kept in a table.
-
-```json
-{ "ref": "ready_by", "type": "date", "nullable": true,
-  "rules": { "stamp": {
-    "set": { "addWorkingDays": { "from": "received_at", "days": "service",
-                                 "map": { "standard": 3, "express": 1 },
-                                 "weekdays": "working_days", "cutoff": "cutoff",
-                                 "closures": { "table": "closures", "from": "starts_on",
-                                               "to": "ends_on", "active": "active" } } },
-    "on": { "columns": ["received_at", "service"] } } } }
-```
-
-| Field | Rule |
-|---|---|
-| `from` | `"now"`, or a `date` or `timestamptz` column of the row other than the stamp's own. |
-| `days` | A number (0–3650), or a column: an `int`, or an enum or text column with `map` giving each of its values its days. More than 400 working days is refused (`out-of-range`, on the days' column). |
-| `weekdays` | The working week: 1–7 of `"mon"` … `"sun"`, each once; or the key of a `string` [setting](https://docs.adminium.dev/reference/manifest/#settings) the app declares, holding the days as a comma list (`"mon,tue,wed,thu,fri"`), which the shop changes on its settings page. |
-| `cutoff` | Optional: the time of day after which an order counts from the next working day, `"HH:MM"` on a 24-hour clock, or the key of a `string` setting holding one. |
-| `closures` | Optional: a table of the app with a `date` column the closure starts on (`from`) and one it ends on (`to`), both included, and optionally a `bool` column (`active`) that switches a row off. |
-
-**The count.** The order is **received** on the venue's day of `from` when that day is a working day
-and `from` is before the cut-off (or `from` is a date with no time of day, or there is no cut-off);
-otherwise on the next working day. The date is the `days`-th working day **after** the received
-day; `0` is the received day itself. A working day is a day of the working week that no active
-closure covers. With a 14:00 cut-off and a Monday-to-Friday week, 3 days from a Friday at 13:59 is
-the Wednesday, from 14:01 the Thursday, and from a Saturday at 10:00 the Thursday; a bank holiday
-Monday in the closures pushes each a day. A print job received on Wednesday 5 August 2026 at 10:20
-is ready on Monday 10 August, or on Thursday 6 August as express.
-
-**Days a formula works out.** `days` (or `from`) may be a [formula](https://docs.adminium.dev/reference/manifest/#formulas) column of the row,
-and the stamp may fire when one changes (`"on": { "columns": ["turnaround_days"] }`): it is then
-worked out once the formulas are, on a create and on a change, so a job's standard or express days
-plus a day for each change asked count as the formula says. When the formula reads a total of
-child rows (a count of the proofs asked to change), adding, changing or removing one of those rows
-counts the date again, as the row's own change would; an import of history and an undo never do.
-Needs Adminium 0.3.44.
-
-**The venue's clock.** `from` is read on the venue's clock (the connection's time zone), so across a
-clock change the day an order lands on is the one on the shop's wall, whatever zone the server runs
-in.
-
-**Settings.** A setting the week or the cut-off names is read when the row is written: the value the
-shop saved, else the default the app declares. A saved value that is not a week or a time is read
-as the app's default for it; with no readable default the write is refused (`422` with the code
-`unreadable-setting` on the stamp's column), never counted in calendar days.
-
-**Closures.** The closures are read in the write itself, over 800 days from the day of `from`: a
-closure added a moment ago counts for the next order, and a quote reads the same rows the save
-reads. A date further than that is refused (`out-of-range`).
-
-It fires as any stamp does: on a create, when a column moves to a value (the ready-by counted again
-from `"now"` when the proof is approved), or whenever the columns it reads change. A writer's value
-for it is dropped for a guest; staff may still move the date by hand, as with `addDays`, until the
-stamp fires again.

@@ -309,7 +309,8 @@ files are not there.
 | The rule's add-on is | A save that would fire the rule |
 |---|---|
 | not installed here, or not connected to the app | goes through. The rule reads as not there. |
-| installed, and cannot answer now | a `reverse` always goes through; a `reserve` or `post` is refused `409 POSTING_REFUSED {reason: "add-on-unavailable"}` — unless the action says which rows may be taken unasked (stock a shop sells whether or not the count is right), and every row it would take from says so |
+| one that lowers prices, switched off for the app by the owner | a row that has nothing of the add-on goes through with no receipt; one that has something already goes through and leaves a receipt that waits; one that would put something new on is refused, reason `add-on-off` ([more](/guides/apps/discounts-and-codes/#switched-off-for-a-while)) |
+| installed, and cannot answer now (another add-on switched off for the app is one of these) | a `reverse` always goes through; a `reserve` or `post` is refused `409 POSTING_REFUSED {reason: "add-on-unavailable"}` — unless the action says which rows may be taken unasked (stock a shop sells whether or not the count is right), and every row it would take from says so |
 | switched off by the owner (the rule's own switch) | starts nothing; a round already open is still given back |
 
 A save let through unasked leaves a receipt marked as waiting. Nothing is taken off the ledger
@@ -340,6 +341,7 @@ and are untouched when a file is applied.
 | | `mapped-changed`, `receipt-open` | put it back first |
 | | `one-at-a-time` | this way of writing cannot post: save the row by itself |
 | | `add-on-unavailable` | the add-on cannot be asked now |
+| | `add-on-off`, `add-on-keeps` | the owner switched it off for the app: nothing new of it is put on, and what a row has of it stays |
 | | `planner-failed`, `too-large`, `hooked`, `guarded` | a fault of the add-on or of the setup: an audit row `ledger.refused` says which |
 | | `card-pays-card` | a line of the same order forbids it |
 | `WRITE_CONFLICT` | | something this save stood on moved while it waited: send it again |
