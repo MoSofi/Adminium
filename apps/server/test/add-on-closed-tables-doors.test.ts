@@ -105,6 +105,30 @@ describe.each(LEGS)('the other doors to a table only named roles reach — %s', 
     expect(ok(await w.call('owner', 'GET', `automation-runs/${run!.id}`)).body).toContain('ZQTOLD');
   });
 
+  it.skipIf(!available)('a run is told by what it read, whatever its rule reads by now', async () => {
+    const graph = (note: string) => ({ version: 1, nodes: [{ id: 'n1', kind: 'trigger', title: 'Trigger' }, { id: 'n2', kind: 'action', title: 'Write', onError: false, action: { kind: 'record.update', values: { note } } }] });
+    const made = ok(
+      await w.call('owner', 'POST', 'automations', {
+        name: 'Carry the stop', connectionId: w.h.connectionId, enabled: true,
+        trigger: { kind: 'record', connectionId: w.h.connectionId, table: await w.id('proofs'), event: 'updated', watch: false, when: [] }, graph: graph('{{stop_id.label}}'),
+      }),
+    );
+    const ruleId = /"id":"([^"]+)"/.exec(made.body)![1]!;
+    expect((await w.data('owner', 'PATCH', 'proofs/6', { values: { note: 'signed' } })).statusCode).toBe(200);
+    for (let i = 0; i < 3; i += 1) {
+      await w.h.meta.db.updateTable('adminium_jobs').set({ runAt: 0 } as never).where('status', '=', 'pending' as never).execute();
+      await w.jobs();
+    }
+    const run = json<{ runs: { id: string; ruleId?: string }[] }>(ok(await w.call('owner', 'GET', `automation-runs?limit=20&ruleId=${ruleId}`))).runs[0]!;
+    const read = async (who: Person) => ok(await w.call(who, 'GET', `automation-runs/${run.id}`)).body;
+    expect(await read('owner')).toContain('ZQTOLD');
+    expect(await read('mara')).not.toContain('ZQTOLD');
+    // She may change the rule: it reads the closed table no more, and the old run still did.
+    ok(await w.call('mara', 'PATCH', `automations/${ruleId}`, { graph: graph('seen') }));
+    expect(await read('mara')).not.toContain('ZQTOLD');
+    expect(await read('owner')).toContain('ZQTOLD');
+  });
+
   it.skipIf(!available)('nor does a count, a sum, a lookup or a filter through a link to one', async () => {
     const stops = await w.id('stops');
     const card = (descriptor: Doc) => (who: Person) => w.call(who, 'POST', 'widget-data/query', { descriptor: { connectionId: w.h.connectionId, ...descriptor } });
