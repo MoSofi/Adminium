@@ -28,6 +28,7 @@
  * work any more: the managers are told how many memberships are left, and staff
  * may ask for the same again, which goes on with the same list.
  */
+import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { membershipsRepo, paymentSettingsRepo, type Membership, type MemberTableName } from '@adminium/meta';
@@ -136,9 +137,12 @@ const payloadSchema = z
   .object({ connectionId: z.string().min(1).max(64), appKey: z.string().min(1).max(128), membersTable: z.string().min(1).max(128), undo: z.boolean(), by: z.string().max(64).nullable(), undoUntil: z.number().int().nullable().default(null), at: z.number().int().nullable().default(null) })
   .strict();
 
+/** The member table in a job's key, hashed: the column takes 120 characters, and an app's name and its table's are longer by themselves. */
+const tableInKey = (name: MemberTableName): string => createHash('sha256').update(JSON.stringify([name.connectionId, name.appKey, name.membersTable])).digest('hex').slice(0, 40);
+
 /** The job for one ask, with the moment it was asked: a try again after a later ask the other way does nothing. */
 export function endEveryJob(name: MemberTableName, undo: boolean, by: string | null, at: number, undoUntil: number | null = null): { kind: string; payload: Record<string, unknown>; dedupeKey: string; maxAttempts: number } {
-  return { kind: MEMBERSHIPS_END_EVERY_JOB, payload: { connectionId: name.connectionId, appKey: name.appKey, membersTable: name.membersTable, undo, by, undoUntil, at }, dedupeKey: `memberships-end-every:${keptName(name)}:${undo ? 'undo' : 'end'}:${String(at)}`, maxAttempts: 8 };
+  return { kind: MEMBERSHIPS_END_EVERY_JOB, payload: { connectionId: name.connectionId, appKey: name.appKey, membersTable: name.membersTable, undo, by, undoUntil, at }, dedupeKey: `memberships-end-every:${tableInKey(name)}:${undo ? 'undo' : 'end'}:${String(at)}`, maxAttempts: 8 };
 }
 
 /** What ending every membership did so far; null when it never ran. */
