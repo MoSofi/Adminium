@@ -130,6 +130,8 @@ describe.skipIf(!psqlAvailable)('enums, identity, checks, views (extras schema)'
        COMMENT ON TABLE extras.tickets IS 'Support tickets';
        COMMENT ON COLUMN extras.tickets.status IS 'Workflow state';
        CREATE INDEX tickets_created_at_idx ON extras.tickets (created_at);
+       CREATE INDEX tickets_score_idx ON extras.tickets (score);
+       UPDATE pg_index SET indisvalid = false WHERE indexrelid = 'extras.tickets_score_idx'::regclass;
        CREATE VIEW extras.open_tickets AS
          SELECT id, title FROM extras.tickets WHERE status = 'open';`,
       { db },
@@ -149,6 +151,12 @@ describe.skipIf(!psqlAvailable)('enums, identity, checks, views (extras schema)'
   it('honors the schema filter', () => {
     expect(model.schemas).toEqual(['extras']);
     expect(model.tables.map((t) => t.id)).toEqual(['extras.open_tickets', 'extras.tickets']);
+  });
+
+  it('leaves out an index whose building was cut short: the database answers nothing by it', () => {
+    const names = model.tables.find((t) => t.id === 'extras.tickets')?.indexes.map((index) => index.name);
+    expect(names).toContain('tickets_created_at_idx');
+    expect(names).not.toContain('tickets_score_idx');
   });
 
   it('maps native enum types with ordered values', () => {
