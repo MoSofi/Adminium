@@ -36,7 +36,7 @@
 | `references/guides/add-ons-with-tables--starting-rows.md` | Starting rows | 525 |
 | `references/guides/add-ons-with-tables--updating.md` | Updating | 1233 |
 | `references/guides/add-ons-with-tables--removing.md` | Removing | 691 |
-| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 4995 |
+| `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 6439 |
 | `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2331 |
 | `references/guides/add-ons-with-tables--a-panel-on-another-table-s-record.md` | A panel on another table's record | 775 |
 | `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 4242 |
@@ -79,7 +79,7 @@
 | `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 1366 |
 | `references/guides/postings--worked-out-again.md` | Worked out again | 2402 |
 | `references/guides/postings--what-the-owner-can-change.md` | What the owner can change | 747 |
-| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1569 |
+| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1816 |
 | `references/guides/inventory--overview.md` | The Inventory add-on | 667 |
 | `references/guides/inventory--places-stock-and-batches.md` | Places, stock and batches | 1160 |
 | `references/guides/inventory--receiving.md` | Receiving | 1102 |

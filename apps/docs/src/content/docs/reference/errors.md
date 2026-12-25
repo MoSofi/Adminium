@@ -320,10 +320,18 @@ A guest's save that reaches a [posting](/guides/apps/postings/) hears two refusa
 | `PUBLIC_CARD_REFUSED` | a ledger of value refused: a gift card or voucher cannot pay this | `reason: "not-valid"`, always, and nothing else: whether the code is unknown, used up, expired or somebody else's is never said. A code typed where a card's goes that names no card is answered with this same code, not with `PUBLIC_WRITE_REFUSED` |
 
 A refused card counts as a wrong guess of a typed code, on a count of its own: a page that tries
-codes is slowed down like any other. Every other reason a ledger has (`one-at-a-time`,
+codes is slowed down like any other.
+
+One more is said in words a page may show as they are: an order that would hand an add-on more than
+one save from outside may (384 KB, far above any order a person fills in) is `400`
+`PUBLIC_WRITE_REFUSED` with `reason: "too-much"` and the message "This is more than can be taken in
+one go. Make it smaller, or send it in two parts." (Adminium 0.4.17). A save that waits for rows
+before it (`rows-waiting`) is `PUBLIC_SLOT_BUSY`: the same save a moment later goes through.
+
+Every other reason a ledger has (`one-at-a-time`,
 `add-on-unavailable`, a fault of the add-on) reaches a guest as the plain
-[refused write](#a-refused-write), with no reason. A dry run answers the same two in
-`postings[]`: `{ "ledger", "state": "refused", "reason": "out-of-stock" | "not-valid" }`.
+[refused write](#a-refused-write), with no reason. A dry run answers the same in
+`postings[]`: `{ "ledger", "state": "refused", "reason": "out-of-stock" | "not-valid" | "too-much" }`.
 
 ## How a desk refusal reaches a guest
 
@@ -547,6 +555,8 @@ or Adminium on its behalf, said no. Nothing was saved. `details.reason` says why
 | `one-at-a-time` | a bulk edit, an undo, a form's child rows, a batch or an effect would have posted | `posting`?, `effect`? |
 | `add-on-unavailable` | the add-on cannot be asked now, or the rule names something it does not have | `ledger`?, `posting`? |
 | `card-pays-card` | a line of the same order forbids it | `posting` |
+| `rows-waiting` | a save that needs everything before it worked out first (a stock count, [`settledFirst`](/reference/manifest/#ledgers)) came while rows saved without the add-on's answer still wait. Try again in a moment; **Studio → Add-ons** shows what waits (Adminium 0.4.17) | `ledger`, `posting`, `waiting`: how many |
+| `too-much` | a save by a guest, a customer or a public key would hand an add-on's code more than 384 KB: refused before the code runs (Adminium 0.4.17) | `ledger`?, `posting`? |
 | `planner-failed`, `too-large`, `hooked`, `guarded` | a fault of the add-on's code or of the setup | `table`? — the cause is in the audit row `ledger.refused`, never in the reply |
 
 `line` is the line's place among the lines handed over, and `path` its place in a create with

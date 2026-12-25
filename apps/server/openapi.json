@@ -25035,6 +25035,9 @@
                             "items": {
                               "type": "object",
                               "properties": {
+                                "receipt": {
+                                  "type": "string"
+                                },
                                 "table": {
                                   "type": "string"
                                 },
@@ -25064,6 +25067,9 @@
                                 "left": {
                                   "type": "boolean"
                                 },
+                                "closes": {
+                                  "type": "boolean"
+                                },
                                 "reason": {
                                   "type": [
                                     "string",
@@ -25072,12 +25078,14 @@
                                 }
                               },
                               "required": [
+                                "receipt",
                                 "table",
                                 "phase",
                                 "since",
                                 "tries",
                                 "next",
                                 "left",
+                                "closes",
                                 "reason"
                               ],
                               "additionalProperties": false
@@ -25127,6 +25135,16 @@
                   "after": {
                     "type": "string",
                     "maxLength": 64
+                  },
+                  "receipts": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
                   }
                 },
                 "required": [
@@ -25201,6 +25219,91 @@
                   "required": [
                     "planned",
                     "refused",
+                    "left"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ledgers/{addOn}/{ledger}/close": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connectionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "receipts": {
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  }
+                },
+                "required": [
+                  "connectionId",
+                  "receipts"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,79}$"
+            },
+            "in": "path",
+            "name": "addOn",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,79}$"
+            },
+            "in": "path",
+            "name": "ledger",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "closed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "left": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "closed",
                     "left"
                   ],
                   "additionalProperties": false
@@ -270491,7 +270594,8 @@
                             "type": "string",
                             "enum": [
                               "out-of-stock",
-                              "not-valid"
+                              "not-valid",
+                              "too-much"
                             ]
                           },
                           "path": {
@@ -271079,7 +271183,8 @@
                             "type": "string",
                             "enum": [
                               "out-of-stock",
-                              "not-valid"
+                              "not-valid",
+                              "too-much"
                             ]
                           },
                           "path": {

@@ -310,9 +310,12 @@ text (`now`, `today`, `zone`). It answers the rows to insert or update, any refu
   to three twice on one night in autumn: a server whose clock is UTC has no such night.
 - **It is quick.** A call has 250 ms of computing time; a call over 50 ms is logged. Only the time
   your code computes counts, not the time a busy computer makes it wait. After two seconds by the
-  clock a call is stopped either way. A call that is stopped is made once more at once, and only
-  then has it failed. The server waits on it, so a slow answer slows every request; code that runs
-  out of its time three times in a row is left alone for ten seconds.
+  clock a call is stopped either way. A call the computer kept from computing is made again at once;
+  one that used up its own time has failed. The server waits on it, so a slow answer slows every
+  request; code that runs out of its time three times in a row is left alone for ten seconds, in
+  that database and for that question. Calls made for a guest, a customer or a public key never
+  count towards that, and one save of theirs may hand your code 384 KB at most, all its calls
+  together: more is refused (`too-much`) before your code runs.
 - **It is checked.** Every row it answers must be for a table and column the ledger's `writes`
   list, must hang under a row one of its reads returned, and is prepared, capped and settled by
   Adminium like any row. An answer that fails a check fails the save
@@ -322,11 +325,25 @@ text (`now`, `today`, `zone`). It answers the rows to insert or update, any refu
   [`unavailable`](/reference/manifest/#ledgers) and every row it asks about allows it, a save goes
   through when your code cannot be asked, and also when it was asked and failed. The save leaves a
   receipt with the state `unplanned` and none of your rows. The same goes for a giving back.
+  A save by a guest, a customer or a public key that your code failed to answer is refused all the
+  same, or an order too large to judge would be the one that always goes through. Say
+  `unavailable.public` where such a save may stand too.
   Adminium asks again by itself: about 15 seconds later, then after growing pauses, the oldest
   receipt first, each answered once. A receipt without an answer holds the later ones back for its
   first five tries; the later receipts of the same row always wait for it. After 20 tries, or a
-  week, Adminium stops asking and tells the Super Admins; the time your add-on is switched off or
-  away does not count. **Studio → Add-ons** shows what waits, why, and a button that asks at once.
+  week, Adminium stops asking and tells the Super Admins; the time your add-on is away, or
+  switched off, does not count. A rule that cannot be asked (your add-on is switched off for its
+  app, or the rule names something you do not have any more) holds back its own rows only, and the
+  Super Admins are told at once why. **Studio → Add-ons** shows what waits, why, and a button that
+  asks at once.
+- **A save that needs all of them first says so.** A stock count is laid beside what the books say,
+  so a sale still waiting would be taken off twice. An action with
+  [`settledFirst`](/reference/manifest/#ledgers) has what waits worked out at once, for up to four
+  seconds; while some is left it is refused (`POSTING_REFUSED {reason: "rows-waiting", waiting}`)
+  and may be tried again. A row that had its first five tries, or whose rule cannot be asked, does
+  not hold it back for ever: the save goes past it, and from then on Adminium does not work that row
+  out by itself. In **Studio → Add-ons** a person has it worked out, or closes it because the count
+  has it in it already.
 - **This is hardening, not a sandbox.** It stops mistakes, not an attacker. So the file runs only
   when its package is one this server can vouch for: bundled with this release or an earlier one
   (from add-ons 1.0.48 on, known by their exact bytes), downloaded from the catalogue, or put in
