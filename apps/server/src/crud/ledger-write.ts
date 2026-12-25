@@ -1716,9 +1716,10 @@ export function createLedgerWriter(kit: LedgerKit) {
        * be the one that is always taken. So it is refused as before, but for
        * an action that says such a save may stand as well. For the same reason
        * a setting that forbids it is heard here: one box more than there is is
-       * refused under it, so forty lines of it are no way round it.
+       * refused under it, so forty lines of it are no way round it. (What is
+       * given back takes nothing from anybody: that stands for them too.)
        */
-      const mayStand = (outside === undefined || call.action.unavailable?.public === true) && call.catchUp !== true && call.again !== true && call.repost === undefined && call.action.unavailable !== undefined && (phase === 'reverse' || (allowed(reads) && !settingForbids(reads)));
+      const mayStand = (outside === undefined || phase === 'reverse' || call.action.unavailable?.public === true) && call.catchUp !== true && call.again !== true && call.repost === undefined && call.action.unavailable !== undefined && (phase === 'reverse' || (allowed(reads) && !settingForbids(reads)));
       if (!mayStand) return await planAndWrite();
       const stood = asked.map((entry) => ({ entry, row: entry.line.row }));
       const before = { lines: [...outcome.lines], receipts: outcome.receipts };

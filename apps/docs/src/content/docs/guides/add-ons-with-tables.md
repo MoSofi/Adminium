@@ -329,7 +329,8 @@ text (`now`, `today`, `zone`). It answers the rows to insert or update, any refu
   receipt with the state `unplanned` and none of your rows. The same goes for a giving back.
   A save by a guest, a customer or a public key that your code failed to answer is refused all the
   same, or an order too large to judge would be the one that always goes through. Say
-  `unavailable.public` where such a save may stand too. If a setting of yours can forbid what the
+  `unavailable.public` where such a save may stand too. (What such a person gives back always
+  stands.) If a setting of yours can forbid what the
   column allows, name it in `unavailable.allow.unless`, and under it such a save is refused for
   staff as well.
   Adminium asks again by itself: about 15 seconds later, then after growing pauses, the oldest

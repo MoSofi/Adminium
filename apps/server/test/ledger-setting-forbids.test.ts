@@ -15,7 +15,7 @@ import type { RecordWriteService } from '../src/crud/write-service.js';
 import { ledgersOf } from '../src/ledgers/rules.js';
 import { ledgerKitManifest } from './fixtures/ledger-kit/index.js';
 import { LEGS } from './invoicing-install.helpers.js';
-import { DESK, ledgerWorld, refusal, type LedgerWorld } from './ledger.helpers.js';
+import { DESK, GUEST, ledgerWorld, refusal, type LedgerWorld } from './ledger.helpers.js';
 
 type Doc = Record<string, unknown>;
 const at = (...status: string[]) => ({ on: { column: 'status', in: status } });
@@ -67,13 +67,16 @@ describe.each(LEGS)('a setting that forbids what a row allows — %s', (dialect,
   it.skipIf(!available)('stops nothing that is held already, nothing given back, and nothing while the code cannot be asked at all', async () => {
     await w.misbehave(null);
     await forbid(true);
-    const [taken, back, away] = [await ask(FOLLOWS), await ask(FOLLOWS), await ask(FOLLOWS)];
-    for (const id of [taken, back]) await w.update('asks', id, { status: 'sent' });
+    const [taken, back, theirs, away] = [await ask(FOLLOWS), await ask(FOLLOWS), await ask(FOLLOWS), await ask(FOLLOWS)];
+    for (const id of [taken, back, theirs]) await w.update('asks', id, { status: 'sent' });
     await w.misbehave('throw');
     await w.update('asks', taken, { status: 'done' });
     expect(await last(taken)).toBe('post:1:unplanned:0');
     await w.update('asks', back, { status: 'cancelled' });
     expect(await last(back)).toBe('reverse:1:unplanned:0');
+    // A guest's order given back stands as well: it takes nothing from anybody.
+    await w.update('asks', theirs, { status: 'cancelled' }, GUEST);
+    expect(await last(theirs)).toBe('reverse:1:unplanned:0');
     await w.misbehave(null);
     await w.update('asks', away, { status: 'sent' }, DESK, deaf);
     expect(await last(away)).toBe('reserve:1:unplanned:0');
