@@ -24,6 +24,17 @@ for (const dialect of TEST_DIALECTS) {
       expect((await shared.of('conn_1', 'public.stops', [])).size).toBe(0);
     });
 
+    it('finds a row by any source on it, on its own connection alone', async () => {
+      const shared = sharedRowsRepo(meta());
+      expect(await shared.any()).toBe(false);
+      await shared.add(stop('6'), { table: 'public.orders', key: '7' }, 1);
+      expect(await shared.any()).toBe(true);
+      const on = await shared.where([{ table: 'public.orders', key: '7' }, { table: 'public.visits', key: '8' }]);
+      expect([on!(stop('6')), on!(stop('7')), on!(stop('6', 'conn_2'))]).toEqual([true, false, false]);
+      expect(await shared.where([{ table: 'public.visits', key: '7' }])).toBeNull();
+      expect(await shared.where([])).toBeNull();
+    });
+
     it('two writers of the same line leave one', async () => {
       const shared = sharedRowsRepo(meta());
       await Promise.all([1, 2, 3].map((at) => shared.add(stop('5'), { table: 'public.orders', key: '1' }, at)));
