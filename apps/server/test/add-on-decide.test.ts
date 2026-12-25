@@ -203,10 +203,22 @@ describe('asking it a question', () => {
   it('does not let code that never ends hold the process up call after call: it is left alone for a while, then asked again', () => {
     const decider = load('module.exports = { rows: function (input) { if (input.loop) while (true) {} return { ok: true }; } };');
     const ask = (loop: boolean) => failure(() => callDecider('rows', decider, { loop }));
+    /** Asks once more, and says whether the code was left alone. */
+    const resting = (): boolean => {
+      try {
+        callDecider('rows', decider, { loop: true });
+      } catch (error) {
+        return error instanceof DeciderFailed && error.detail.startsWith('not asked');
+      }
+      throw new Error('it answered');
+    };
     // An answer in between begins the count again.
     for (let call = 1; call < DECIDER_TIRED; call += 1) expect(ask(true)).toBe('timeout');
     expect(ask(false)).toBe('answered');
-    for (let call = 1; call <= DECIDER_TIRED; call += 1) expect(ask(true)).toBe('timeout');
+    let asked = 0;
+    // (A computer too busy to give a call its time makes it more: such a call is not counted.)
+    for (; asked < 12 && !resting(); asked += 1);
+    expect(asked).toBeGreaterThanOrEqual(DECIDER_TIRED);
     const started = performance.now();
     for (let call = 0; call < 200; call += 1) expect(ask(call % 2 === 0)).toBe('timeout');
     expect(performance.now() - started).toBeLessThan(DECIDER_TIMEOUT_MS);

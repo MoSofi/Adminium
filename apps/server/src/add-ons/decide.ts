@@ -188,12 +188,15 @@ const HAD_ITS_TIME = 0.9;
  * kept from computing is made again at once with twice the time, until
  * {@link DECIDER_WALL_MS} is gone; one that computed for all of it is made
  * once more, and that is the end. Trying again is safe: the code answers from
- * its input alone, in a context of its own. `usedUp` is told of the second
- * case: the code is what was slow, not the computer.
+ * its input alone, in a context of its own. `usedUp` is told when a call that
+ * fails computed for a whole try, in however many: the code is what was slow,
+ * not only the computer.
  */
 function withinItsTime<T>(work: (deadline: number) => T, usedUp?: () => void): T {
   const end = performance.now() + DECIDER_WALL_MS;
   let limit = DECIDER_TIMEOUT_MS;
+  const whole = DECIDER_TIMEOUT_MS * HAD_ITS_TIME;
+  const began = computedMs();
   let spent = false;
   for (;;) {
     const before = computedMs();
@@ -201,9 +204,11 @@ function withinItsTime<T>(work: (deadline: number) => T, usedUp?: () => void): T
       return work(Math.min(performance.now() + limit, end));
     } catch (error) {
       if (!timedOut(error)) throw error;
-      const computed = computedMs() - before >= DECIDER_TIMEOUT_MS * HAD_ITS_TIME;
-      if (computed && spent) usedUp?.();
-      if (spent || performance.now() >= end) throw error;
+      const computed = computedMs() - before >= whole;
+      if (spent || performance.now() >= end) {
+        if (computedMs() - began >= whole) usedUp?.();
+        throw error;
+      }
       spent = computed;
       limit = computed ? DECIDER_TIMEOUT_MS : limit * 2;
     }

@@ -12,8 +12,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { loadDecider } from '../../../src/add-ons/decide.js';
+import { normalizeWriteValue } from '../../../src/crud/write-values.js';
 import { LEGS } from '../../invoicing-install.helpers.js';
-import { builtAddOn, installBuilt, writing, type Writing } from '../harness.js';
+import { DESK, builtAddOn, installBuilt, writing, type Writing } from '../harness.js';
 
 const earnings = builtAddOn('earnings');
 type Doc = Record<string, unknown>;
@@ -138,6 +140,18 @@ describe.each(LEGS)('Earnings with a shop’s payments posting into it — %s', 
     expect(money(await lines(`kind = 'payout'`))).toEqual([['payout', Number(kofi['id']), '-17.25']]);
     expect(Number((await w.one('payees', kofi['id']))['owed']).toFixed(2)).toBe('0.00');
     await refusal(w.create('payouts', { payee_id: kofi['id'], statement_id: statement!['id'], amount: '1.00', paid_on: '2026-11-03', currency: 'EUR' }));
+  });
+
+  it.skipIf(!run)('refuses a payment it gives no answer for, and nothing of it stays', async () => {
+    const endless = loadDecider({ key: 'earnings', version: earnings!.version, path: 'dist/server.js', bytes: Buffer.from('module.exports = { rows: function () { for (;;) {} } };') });
+    const stood = async () => [(await lines()).length, (await w.rowsOf('postings')).length, (await w.h.rows('select id from payments')).length];
+    const before = await stood();
+    const at = w.target('payments');
+    const values = Object.fromEntries(Object.entries({ amount: '10.00', currency: 'EUR', paid_on: '2026-11-20', course_id: course['id'] }).map(([name, value]) => [name, normalizeWriteValue(at.table.columns.get(name)!, value)]));
+    for (const [code, reason] of [[endless, 'planner-failed'], [null, 'add-on-unavailable']] as const) {
+      expect(await refusal(w.answering(code).writes.create({ target: at, values, context: DESK, announce: async () => undefined }))).toMatchObject({ code: 'POSTING_REFUSED', details: { reason } });
+    }
+    expect(await stood()).toEqual(before);
   });
 
   it.skipIf(!run)('adds a correction as a line of its own', async () => {

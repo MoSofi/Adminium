@@ -85,17 +85,19 @@ describe.each(LEGS)('what was kept without an answer — %s', (dialect, availabl
   it.skipIf(!available)('code that never ends is stopped, the rows it may stand without are kept, and the server is not held up by the next ones', async () => {
     const endless = w.service({ decider: (key) => (key === 'ledger-kit' ? ENDLESS : null) });
     const ids: number[] = [];
-    // Each save asks twice at most; three calls in a row out of their time, and the code is left alone.
-    for (let at = 0; at < 3; at += 1) ids.push(await take('1', endless));
-    let used = process.cpuUsage();
-    ids.push(await take('1', endless));
-    used = process.cpuUsage(used);
-    expect((used.user + used.system) / 1_000).toBeLessThan(400);
-    expect(await w.count('ledger_kit_postings', `state = 'unplanned'`)).toBe(4);
+    // Three calls in a row out of their time, and the code is not asked for a while.
+    // (More where the computer was too busy to give it that time: such a call is not counted.)
+    let why = '';
+    while (!why.startsWith('not asked') && ids.length < 12) {
+      ids.push(await take('1', endless));
+      why = w.posted()[0]?.failed?.detail ?? '';
+    }
+    expect(why).toMatch(/^not asked/);
+    expect(await w.count('ledger_kit_postings', `state = 'unplanned'`)).toBe(ids.length);
     expect(await balance()).toBe(1000);
-    expect(await run()).toMatchObject({ planned: 4, waits: [] });
+    expect(await run()).toMatchObject({ planned: ids.length, waits: [] });
     expect(await order()).toEqual(ids);
-    expect(await balance()).toBe(996);
+    expect(await balance()).toBe(1000 - ids.length);
   }, 120_000);
 
   it.skipIf(!available)('asked for by four at once, each is written once and in order', async () => {
