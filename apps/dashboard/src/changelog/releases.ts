@@ -67,6 +67,32 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.16',
+    date: '2026-12-25',
+    title: 'Nobody is left out when you end every membership',
+    summary:
+      '“End every membership” now reaches every member, also when it is stopped halfway. Record keeping lists the files nothing uses any more, and you decide whether to delete them. An app can give back a part of a payment when something is cancelled, and an official add-on you uploaded by hand keeps working after an update.',
+    notice: {
+      title: 'If you have used “End every membership” before',
+      items: [
+        'Look once through your memberships for anybody whose membership should have ended and still renews. A run that was stopped, or two at the same time, could leave members out.',
+        'If you never pressed it, there is nothing to do.',
+      ],
+    },
+    changes: [
+      { tag: 'Fixed', text: '“End every membership” leaves nobody out. If it stops before the end, the card says how many are left and offers “Try again”. Taking it back goes through the same full list.' },
+      { tag: 'Fixed', text: 'Cancelling a membership, or erasing a member, could leave a renewal open to pay when somebody saved the same record at that moment. Adminium now tries again by itself, and cancelling or erasing once more finishes what was left.' },
+      { tag: 'New', text: 'Files left behind, under Record keeping: files whose record is gone and that nothing uses any more, with their size and age. A Super Admin can delete them. Adminium never deletes one by itself.' },
+      { tag: 'New', text: 'An app can give back a part of what was paid when something is cancelled, for example half the price. A part that was not paid online is marked as owed, for you to give back by hand.' },
+      { tag: 'Fixed', text: 'An official add-on you uploaded by hand keeps working after an update of Adminium (add-ons 1.0.48 and later).' },
+      { tag: 'Fixed', text: 'Update on the Add-ons page downloads the new version itself.' },
+      { tag: 'Improved', text: 'A class or a departure made by a weekly timetable can bring its own list of parts, together with its guide and its room.' },
+      { tag: 'Fixed', text: 'A status page no longer ticks a step that never happened, such as “Waiting for parts” on a repair that never waited.' },
+      { tag: 'Fixed', text: 'Phone numbers and order numbers read the right way round in Arabic e-mails, and the Arabic buttons for withdrawing from a contract say “withdraw”.' },
+      { tag: 'Improved', text: 'Public pages open a little faster.' },
+    ],
+  },
+  {
     version: '0.4.15',
     date: '2026-12-24',
     title: 'Look through your stock and gift-card links once',
