@@ -29,6 +29,9 @@ export const JOB_LOCK_REFRESH_MS = JOB_STALE_LOCK_MS / 5;
 /** First-retry delay; retry n waits `backoffBaseMs * 2^(n-1)` (server backoff spec). */
 export const JOB_BACKOFF_BASE_MS = 30_000;
 
+/** The job that goes on with an erasure (`privacy/erase-plan.ts` in the server). */
+const ERASE_AGAIN = 'privacy.erase.again';
+
 export interface Job {
   id: string;
   kind: string;
@@ -331,7 +334,9 @@ export function jobsRepo(meta: MetaDb) {
 
     /**
      * Retention `jobs` policy: succeeded/cancelled past `retentionDays`,
-     * failed kept twice as long.
+     * failed kept twice as long. A failed erasure that still has something to
+     * do (`privacy.erase.again`: its payload is emptied once nothing is left)
+     * is kept until somebody finishes it: it alone says that it is not.
      */
     async gc(at: number = Date.now(), retentionDays = 30): Promise<number> {
       const cutoff = at - retentionDays * DAY_MS;
@@ -341,11 +346,14 @@ export function jobsRepo(meta: MetaDb) {
         .where((eb) =>
           eb.or([
             eb.and([eb('status', 'in', ['succeeded', 'cancelled']), eb('finishedAt', '<', cutoff)]),
-            eb.and([eb('status', '=', 'failed'), eb('finishedAt', '<', failedCutoff)]),
+            eb.and([eb('status', '=', 'failed'), eb('finishedAt', '<', failedCutoff), eb('kind', '<>', ERASE_AGAIN)]),
           ]),
         )
         .executeTakeFirst();
-      return Number(res.numDeletedRows);
+      const erasures = await db.selectFrom('adminium_jobs').select(['id', 'payload']).where('kind', '=', ERASE_AGAIN).where('status', '=', 'failed').where('finishedAt', '<', failedCutoff).execute();
+      const over = erasures.filter((row) => Object.keys(readJson<object>(row.payload)).length === 0).map((row) => row.id);
+      if (over.length > 0) await db.deleteFrom('adminium_jobs').where('id', 'in', over).execute();
+      return Number(res.numDeletedRows) + over.length;
     },
   };
 }
