@@ -1515,7 +1515,7 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
 };
 
 /** Totals of one table's rows, each a row and a total of it: from here on they are settled together, where that comes out the same. */
-const SETTLED_TOGETHER_FROM = 4;
+const SETTLED_TOGETHER_FROM = 2;
 
 /**
  * Settle totals of one parent table: one at a time in the order given, or, for
@@ -4121,18 +4121,21 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
   /**
    * INSERT, trying again with fresh codes when a code this create generated
    * collided with one already stored. Returns the stored row and the values
-   * that were written.
+   * that were written. `ends`: a refusal ends the caller's transaction, so
+   * without a code to make again there is nothing to go back to.
    */
   async function insertWithCodes(
     target: WriteTarget,
     values: CheckedRow,
     codes: readonly ColumnCode[],
     mapError: ((error: unknown) => never) | undefined,
+    ends = false,
   ): Promise<{ row: Row; values: CheckedRow }> {
     let current = values;
+    const insert = (): Promise<Row> => insertRow(target.db, target.dialect, target.table, current);
     for (let attempt = 0; ; attempt += 1) {
       try {
-        const row = await underSavepoint(target, () => insertRow(target.db, target.dialect, target.table, current));
+        const row = ends && codes.length === 0 ? await insert() : await underSavepoint(target, insert);
         await startsNew(target, [current], [row]);
         return { row, values: current };
       } catch (error) {
@@ -5798,6 +5801,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         ? null
         : await at(rootRow.node, async () => {
             const looked: TreeRowIn[] = [];
+            // No row of it hands a ledger anything: there is nothing to look at them for.
+            if (everyRow.every((row) => postingScope(rulesOf(row.target)) === null)) return null;
             for (const row of everyRow) {
               const rules = rulesOf(row.target);
               looked.push({ target: { ...row.target, timezone: row.target.timezone ?? root.zone }, rules, row: row === rootRow ? (root.checked as Row) : await previewRow(row.target, peeked.get(row) ?? row.node.values, context, clock), parent: row.parent === null ? null : everyRow.indexOf(row.parent), path: row.node.at });
@@ -5937,7 +5942,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           const counted = dry ? current : brand(afterCounted(prepared.rules, 'create', context.origin, current, await claimSequences(prepared.rules, 'create', within, current, opts.sequences)));
           let out: { row: Row; values: CheckedRow };
           try {
-            out = await insertWithCodes(within, counted, prepared.codes, undefined);
+            out = await insertWithCodes(within, counted, prepared.codes, undefined, true);
           } catch (error) {
             // A twin with the same retry key committed first: its rows are answered once this transaction is gone.
             if (row === rootRow && input.replay !== undefined && !dry && isUniqueViolation(error)) throw new TreeSignal('twin', null, error);
