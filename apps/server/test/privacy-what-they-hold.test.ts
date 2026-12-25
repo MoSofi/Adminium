@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 /**
  * What a person holds on an add-on's tables, looked up, handed out and erased:
  *

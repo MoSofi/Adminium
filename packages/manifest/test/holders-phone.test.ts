@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 /** `holders.people[].phone`: somebody an add-on's row of value names by their number. */
 import { describe, expect, it } from 'vitest';
 

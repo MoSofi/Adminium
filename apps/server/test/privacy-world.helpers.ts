@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 /**
  * One business for the privacy tests: a club whose members get letters at one
  * address and sign in with another, a shop on the same database, and an

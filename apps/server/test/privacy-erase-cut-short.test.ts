@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 /**
  * An erasure that is cut short after a person's rows are emptied: nothing on
  * those rows says any more whose the rest is.
