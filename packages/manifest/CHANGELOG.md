@@ -1,5 +1,13 @@
 # @adminium/manifest
 
+## 0.4.16
+
+### Patch Changes
+
+- 7908ebf: A cancelled record can give back a part of its money. An app names the sum with `refundOn.amount`, a column that Adminium works out by a formula; without it, everything goes back as before. The newest online payment gives first, never more than it still holds, and nothing in the column gives nothing back. What was not paid online is marked "Refund owed" with its sum, for a person to give back by hand. Activity and the notice name what is still left to give. A table names a sum or a buyer's withdrawal (`withdraw`), not both.
+- 9e58329: A phone number or an order number filled into an Arabic mail reads the way it was written. Its parts stood in the wrong order, because the sentence around it runs from right to left. In the subject and the plain text this holds for phone numbers; an order number or a code stays there exactly as it is, so that it can be copied, and an address is never touched.
+- @adminium/add-on-contracts@0.4.16
+
 ## 0.4.15
 
 ### Patch Changes

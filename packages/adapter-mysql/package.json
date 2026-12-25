@@ -1,6 +1,6 @@
 {
   "name": "@adminium/adapter-mysql",
-  "version": "0.4.15",
+  "version": "0.4.16",
   "private": true,
   "license": "MIT",
   "repository": {

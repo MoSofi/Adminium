@@ -1,5 +1,11 @@
 # @adminium/legal-kit
 
+## 0.4.16
+
+### Patch Changes
+
+- 7d296a6: The Arabic buttons for withdrawing from a contract say "withdraw" now. They said "cancel the contract", which is another right with rules of its own.
+
 ## 0.4.15
 
 No changes in this release.
