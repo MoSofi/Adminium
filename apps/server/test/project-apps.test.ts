@@ -9,9 +9,10 @@
  * the refusals are all the database's to agree with.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { pagesRepo, publicEndpointsRepo } from '@adminium/meta';
+import { pagesRepo, publicEndpointsRepo, publicKeysRepo } from '@adminium/meta';
 
 import { ENGINES } from './app-install-harness.js';
+import type { InstallActor, InstallHost } from '../src/apps/install-service.js';
 import { findSampleApp } from '../src/apps/sample-data.js';
 import { folderHarness, type FolderHarness } from './folder-app-harness.js';
 
@@ -313,23 +314,120 @@ for (const [dialect, available] of ENGINES) {
       h.put('apps/repairs/manifest/access.json', { publicAccess: [{ ...ACCESS.publicAccess[0], select: ['id', 'title', 'status', 'notes'] }, { ...ACCESS.publicAccess[1], select: ['id', 'message'] }] });
       const kept = (await h.sync())[0];
       expect(kept).toMatchObject({ state: 'applied' });
-      expect(kept?.accessWarnings).toEqual([expect.stringMatching(/^The public access of "[a-z_]+" was left as it was: /)]);
-      expect(h.lines.warn.join('\n')).toContain('was left as it was');
+      // Not a fault of the folder: it waits, and the start log lists it.
+      expect(kept?.accessWarnings).toBeUndefined();
+      expect(kept?.accessWaits).toBe(true);
+      expect(h.lines.log.join('\n')).toContain('App "repairs" asks for more public access than was allowed, and it is NOT open.');
       expect(((await shown()) as [string, string[]][]).find(([, select]) => select.includes('title'))?.[1]).toEqual(['id', 'title', 'status']);
+    });
 
-      // What visitors may fill is the config's yes (`publicAccess: true`): a form with a new field works once it is deployed, and the audit log says so.
-      const fills = async (): Promise<unknown> =>
-        (JSON.parse((await publicEndpointsRepo(h.harness.meta).listByConnection(h.harness.connectionId)).find((endpoint) => endpoint.ref === requests)!.definition) as { writable: string[] }).writable;
-      expect(await fills()).toEqual(['message']);
-      h.lines.warn.length = 0;
-      h.put('apps/repairs/manifest/access.json', { publicAccess: [ACCESS.publicAccess[0], { ...ACCESS.publicAccess[1], select: ['id', 'message'], writable: ['message', 'handled'] }] });
-      const deployed = (await h.sync())[0];
-      expect(deployed).toMatchObject({ state: 'applied' });
-      expect(deployed?.accessWarnings).toBeUndefined();
-      expect(await fills()).toEqual(['message', 'handled']);
-      expect(h.lines.log.join('\n')).toContain('App "repairs": visitors may now fill in handled through');
+    /** What a stranger may do now, entry by entry. */
+    const served = async (): Promise<Record<string, { select: string[]; writable: string[] }>> => {
+      const [key] = (await publicKeysRepo(h.harness.meta).listManagedBy('repairs')).filter((one) => one.revokedAt === null);
+      const held = key === undefined ? new Map<string, string[]>() : await h.harness.deps.publicAccess!.service.heldByKey(h.harness.connectionId, key.id);
+      return Object.fromEntries(
+        (await publicEndpointsRepo(h.harness.meta).listByConnection(h.harness.connectionId))
+          .filter((one) => held?.has(one.ref) === true)
+          .map((one) => [one.ref, JSON.parse(one.definition) as { select: string[]; writable?: string[] }])
+          .map(([ref, one]) => [ref, { select: one.select, writable: one.writable ?? [] }] as const),
+      );
+    };
+    const codeIn = (lines: readonly string[]): string | undefined => /publicAccessCode: '([a-z2-9-]+)'/.exec(lines.join('\n'))?.[1];
+    const MORE = { publicAccess: [{ ...ACCESS.publicAccess[0], select: ['id', 'title', 'status', 'notes'] }, { ...ACCESS.publicAccess[1], writable: ['message', 'handled'] }, { table: 'notices', methods: ['GET'], select: ['id', 'body'] }] };
+    const putNotices = () =>
+      h.put('apps/repairs/manifest/tables/notices.json', { ref: 'notices', label: { 'en-US': 'Notices' }, columns: [{ ref: 'id', type: 'int', role: 'pk' }, ...['body', 'author'].map((ref) => ({ ref, type: 'text', maxLength: 80, nullable: true, label: { 'en-US': ref } }))] });
+
+    it('takes the config’s yes for the first install, lists what a later version adds, and opens it with the code for that list alone', async () => {
+      const allowed = { repairs: { publicAccess: true } };
+      h = await folderHarness(dialect, { mode: 'server', apps: allowed });
+      await h.newApp('repairs');
+      h.put('apps/repairs/manifest/access.json', ACCESS);
+      expect((await h.sync())[0]).toMatchObject({ state: 'installed' });
+      // Nobody was shown a list, so the log says what the yes opened.
+      expect(h.lines.log.join('\n')).toContain('App "repairs": open to visitors, as adminium.config.ts allows:\n  - GET items (shows id, title, status)\n  - POST requests (shows id; takes message)');
+      const first = await served();
+      expect(Object.keys(first)).toHaveLength(2);
+
+      // A later version shows more, takes more and asks for a list nobody saw.
+      h.lines.log.length = 0;
+      putNotices();
+      h.put('apps/repairs/manifest/access.json', MORE);
+      const later = (await h.sync())[0];
+      expect(later, JSON.stringify(later)).toMatchObject({ state: 'applied', accessWaits: true });
+      expect(later?.accessWarnings).toBeUndefined();
+      expect(await served()).toEqual(first);
+      const said = h.lines.log.join('\n');
+      expect(said).toContain('NOT open. What was allowed goes on as it was.');
+      expect(said).toContain('new: GET notices (shows id, body)');
+      expect(said).toMatch(/more: .*notes/);
+      expect(said).toMatch(/more: .*handled/);
+      const code = codeIn(h.lines.log)!;
+      expect(code).toMatch(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
+
+      // Said once by each start while it waits, with the same code.
+      h.lines.log.length = 0;
+      expect((await h.sync())[0]).toMatchObject({ state: 'unchanged' });
+      expect(codeIn(h.lines.log)).toBeUndefined();
+      h.restart({ apps: allowed });
+      await h.sync();
+      expect(codeIn(h.lines.log)).toBe(code);
+
+      // A code of another list opens nothing, and is said to be another's.
+      h.lines.log.length = 0;
+      h.restart({ apps: { repairs: { publicAccess: true, publicAccessCode: 'aaaa-bbbb-cccc' } } });
+      await h.sync();
+      expect(await served()).toEqual(first);
+      expect(h.lines.log.join('\n')).toContain("The code there now ('aaaa-bbbb-cccc') stands for another list.");
+
+      // The code of this list opens this list, whole, and the audit log says what grew.
+      h.lines.log.length = 0;
+      h.restart({ apps: { repairs: { publicAccess: true, publicAccessCode: code } } });
+      await h.sync();
+      const opened = await served();
+      expect(Object.keys(opened)).toHaveLength(3);
+      expect(Object.values(opened).flatMap((one) => one.select)).toContain('notes');
+      expect(Object.values(opened).flatMap((one) => one.writable)).toContain('handled');
+      expect(h.lines.log.join('\n')).toContain('opened what waited for a yes');
       const widened = await h.harness.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'public-endpoint.widen').execute();
-      expect(JSON.stringify(widened.at(-1))).toContain('handled');
+      expect(JSON.stringify(widened)).toContain('handled');
+
+      // The next version asks for something else: the code still in the file is no yes for it.
+      h.lines.log.length = 0;
+      h.put('apps/repairs/manifest/access.json', { publicAccess: [...MORE.publicAccess.slice(0, 2), { table: 'notices', methods: ['GET'], select: ['id', 'body', 'author'] }] });
+      expect((await h.sync())[0]).toMatchObject({ state: 'applied', accessWaits: true });
+      expect(await served()).toEqual(opened);
+      expect(codeIn(h.lines.log)).toMatch(/^[a-z2-9-]{14}$/);
+      expect(codeIn(h.lines.log)).not.toBe(code);
+    });
+
+    it('a person’s yes on the app’s page opens what waits too, and a code used before does not undo a take-back', async () => {
+      h = await folderHarness(dialect, { mode: 'server', apps: { repairs: { publicAccess: true } } });
+      await h.newApp('repairs');
+      h.put('apps/repairs/manifest/access.json', ACCESS);
+      await h.sync();
+      putNotices();
+      h.put('apps/repairs/manifest/access.json', MORE);
+      await h.sync();
+      const code = codeIn(h.lines.log)!;
+      const owner: InstallActor = { id: null, label: 'owner@example.com', superAdmin: async () => true, can: async () => true };
+      const host: InstallHost = { log: { info: () => undefined, warn: () => undefined } };
+      const view = (await h.service.folderAccess.view(owner, 'repairs'))!;
+      expect(view.code).toBe(code);
+      await h.apps().inTurn(() => h.service.folderAccess.allow(owner, host, { key: 'repairs', checksum: view.checksum }));
+      expect(Object.keys(await served())).toHaveLength(3);
+      h.lines.log.length = 0;
+      h.restart({ apps: { repairs: { publicAccess: true } } });
+      await h.sync();
+      expect(h.lines.log.join('\n')).not.toContain('NOT open');
+
+      // Taken back whole: neither `true` nor the code from before opens it again.
+      await h.apps().inTurn(() => h.service.folderAccess.takeBack(owner, host, { key: 'repairs' }));
+      h.lines.log.length = 0;
+      h.restart({ apps: { repairs: { publicAccess: true, publicAccessCode: code } } });
+      await h.sync();
+      expect(await served()).toEqual({});
+      expect(codeIn(h.lines.log)).toMatch(/^[a-z2-9-]{14}$/);
+      expect(codeIn(h.lines.log)).not.toBe(code);
     });
 
     it('leaves the public API alone for an app that grants nothing to the public', async () => {

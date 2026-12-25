@@ -315,6 +315,12 @@ export interface AppRoutesDeps {
          * `dev`: `adminium dev` gives it as the folder declares it.
          */
         decides: 'person' | 'config' | 'dev';
+        /**
+         * Under `config`: whether the config allows this app's public access.
+         * Its yes is for the first install; what a later version adds, a person
+         * may then allow on the app's page as well.
+         */
+        allowedByConfig?: ((key: string) => boolean) | undefined;
         /** Run a change to a folder app in turn with the folder's own applies. */
         inTurn<T>(work: () => Promise<T>): Promise<T>;
       }
@@ -802,7 +808,7 @@ export interface ApplyInPlaceReply {
   stillRequired?: { table: string; column: string }[] | undefined;
   names: Record<string, string>;
   pages?: MaterialiseResult | undefined;
-  publicAccess?: { endpoints: string[]; keyId: string | null; skipped: { ref: string; reason: string }[]; byConfig?: { ref: string; writes: string[]; freer: boolean }[] } | undefined;
+  publicAccess?: { endpoints: string[]; keyId: string | null; skipped: { ref: string; reason: string }[] } | undefined;
   addOns?: AddOnsDone | undefined;
 }
 export type InstalledAppReply = z.infer<typeof installedAppReply>;
@@ -819,6 +825,11 @@ export interface FolderAccess {
   wider: PublicWidening[];
   /** Names the list: sent back with the yes, which is refused when the app changed in between. */
   checksum: string;
+  /**
+   * Stands for exactly what waits here, in a form a person copies from the start log into `adminium.config.ts`
+   * (`apps.<key>.publicAccessCode`). Another list has another code, and so has the same list on another server.
+   */
+  code: string;
 }
 
 export interface UpdateInput {
@@ -831,6 +842,21 @@ export interface UpdateInput {
 export type UpdateAppReply = z.infer<typeof updateAppReply>;
 
 export type AppInstallService = ReturnType<typeof createAppInstallService>;
+
+/** Letters and digits nobody mistakes for one another. */
+const CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+/** `k7mw-3hd9-qx2p`: twelve characters that stand for `list`. */
+function listCode(list: readonly unknown[]): string {
+  let left = BigInt(`0x${createHash('sha256').update(JSON.stringify(list)).digest('hex')}`);
+  const base = BigInt(CODE_LETTERS.length);
+  const out: string[] = [];
+  for (let at = 0; at < 12; at += 1) {
+    out.push(CODE_LETTERS[Number(left % base)]!);
+    left /= base;
+  }
+  return [out.slice(0, 4), out.slice(4, 8), out.slice(8)].map((part) => part.join('')).join('-');
+}
 
 export function createAppInstallService(deps: AppRoutesDeps) {
   const manifests = manifestsRepo(deps.meta, deps.credentialCrypto);
@@ -2119,7 +2145,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     /** `true` when what the manifest adds was allowed, else why it is left out. */
     grant: true | { refusal: string };
     /** The operator's own folder: an entry its key holds may show more (see `writePages`). */
-    ownFolder: boolean | 'served';
+    ownFolder: boolean;
     wider?: ReadonlyMap<string, readonly string[]> | undefined;
   }): Promise<Omit<Awaited<ReturnType<typeof installPublicAccess>>, 'changedKeys'> | undefined> {
     const { actor, manifest, install, connectionId, userId, names, grant, ownFolder, wider } = input;
@@ -2172,8 +2198,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           phone,
           grant: grant === true,
           ...(grant === true ? {} : { refusal: grant.refusal }),
-          ...(ownFolder === true && grant === true ? { ownFolder: true } : {}),
-          ...(ownFolder === 'served' && grant === true ? { configAllowed: true } : {}),
+          ...(ownFolder && grant === true ? { ownFolder: true } : {}),
           ...(wider === undefined || wider.size === 0 ? {} : { wider }),
           onCommitted: record,
           // The add-ons that are here for the app: their entries go on its key under the same say.
@@ -2238,10 +2263,9 @@ export function createAppInstallService(deps: AppRoutesDeps) {
      * The manifest is the operator's own, edited in their project folder under
      * `adminium dev` or the Designer: an entry that now shows more, or is
      * reached another way, takes effect. An update of a published app never
-     * passes this: there a widening is not the operator's to allow. `served`:
-     * a server runs that folder, and its config allows the app's public access.
+     * passes this: there a widening is not the operator's to allow.
      */
-    ownFolder: boolean | 'served' = false,
+    ownFolder = false,
     /**
      * A part that cannot be written stops the caller instead of being logged:
      * an install (`strict`), and an update, whose unfinished work is then
@@ -3037,7 +3061,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       names,
       keepsPublicAccess || input.publicAccess,
       input.publicAccess ? true : { refusal: input.publicAccessRefusal ?? 'not allowed for this app' },
-      input.editing === true ? true : input.publicAccess ? 'served' : false,
+      input.editing === true,
     );
     if (written === undefined) {
       const failure = stopped(caught.error ?? new Error('its pages could not be written'));
@@ -3081,7 +3105,6 @@ export function createAppInstallService(deps: AppRoutesDeps) {
               endpoints: written.publicAccess.endpoints,
               keyId: written.publicAccess.keyId,
               skipped: written.publicAccess.skipped,
-              ...(written.publicAccess.byConfig === undefined ? {} : { byConfig: written.publicAccess.byConfig }),
             },
           }),
       ...(addOnsDone === undefined ? {} : { addOns: addOnsDone }),
@@ -3181,6 +3204,22 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         }),
       )
       .digest('base64url');
+    /*
+     * What waits, whole: each entry not open yet or opening more, as it would be made. With this install's own id, which
+     * nobody who writes an app's manifest knows, so no two lists can be made to share a code; and with the keys that were
+     * taken back, so that a code used before does not give again what a person took back since.
+     */
+    const waits = new Set([...access.endpoints.filter((entry) => !entry.pending && stateOf(entry) !== 'held').map((entry) => entry.ref), ...wider.map((entry) => entry.ref)]);
+    const takenBack = (await publicKeysRepo(deps.meta).listManagedBy(key)).filter((one) => one.revokedAt !== null).map((one) => one.id);
+    const code = listCode([
+      installed.row.id,
+      key,
+      planned.filter((entry) => waits.has(entry.ref)).map((entry) => [entry.ref, entry.owner, entry.key, entry.methods, entry.definition === null ? null : printDefinition(entry.definition)]),
+      wider,
+      access.opensWithoutStaff ?? [],
+      phoneKey === 'made',
+      takenBack.sort(),
+    ]);
     return {
       key,
       open: await holdsPublicAccess(key, installed.row.id, connectionId),
@@ -3188,6 +3227,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       access: { ...access, ...(phoneKey === undefined ? {} : { phoneKey }) },
       wider,
       checksum,
+      code,
     };
   }
 
@@ -3218,8 +3258,9 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         // A key taken back is made again: this is a person saying yes anew.
         afresh: true,
         grant: true,
-        // The list they allowed is the folder's own, entry by entry: one its key holds changes to it.
+        // The list they allowed is the folder's own, entry by entry: one its key holds changes to it, and is said in the audit log.
         ownFolder: true,
+        wider: new Map(shown.wider.map((entry) => [entry.ref, entry.reasons])),
       });
     } catch (error) {
       if (error instanceof AppError) throw error;

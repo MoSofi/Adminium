@@ -4837,6 +4837,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           : {
               folderAccess: {
                 decides: opts.project.mode === 'dev' ? ('dev' as const) : opts.project.operator === true ? ('person' as const) : ('config' as const),
+                allowedByConfig: (key) => opts.project?.apps?.[key]?.publicAccess === true,
                 inTurn: (work) => (projectApps === null ? work() : projectApps.inTurn(work)),
               },
             }),

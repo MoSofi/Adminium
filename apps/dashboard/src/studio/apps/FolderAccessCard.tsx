@@ -12,6 +12,10 @@
  * back. When the app later asks for more, the more waits here for another
  * yes, and what was allowed goes on as it was.
  *
+ * On a server whose config file allows the app's access, the config's yes is
+ * for the app as it was first given access. What a later version adds waits
+ * on the same card, and can be allowed there.
+ *
  * The list is the server's reading of the installed app, never the app's own
  * words for itself, and the yes is sent with the list's checksum: if the app
  * changed in between, the server refuses and the card shows the new list.
@@ -69,7 +73,10 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
 
   const view = data?.publicAccess ?? null;
   // Somewhere a person does not decide, or an app that asks for nothing: no card.
-  if (data === undefined || data.decides !== 'person' || view === null) return null;
+  if (data === undefined || view === null) return null;
+  // Where the config decides, its yes was for the app's first version: only what a later one adds is asked here, and nothing is taken back.
+  const later = data.decides === 'config' && data.mayAllow === true && view.waiting > 0;
+  if (data.decides !== 'person' && !later) return null;
 
   const { open, waiting } = splitAccess(view);
   const asksMore = view.waiting > 0;
@@ -137,7 +144,7 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
             {t('studio:appPublicAccess.allow', 'Allow this public access')}
           </Button>
         ) : null}
-        {view.open ? (
+        {view.open && !later ? (
           <Button variant="secondary" disabled={busy || !view.access.canGrant} onClick={() => answer.mutate(false)} data-role="folder-access-take-back">
             {t('studio:folderAccess.takeBack', 'Take it back')}
           </Button>
@@ -146,6 +153,8 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
       <p className="mt-[9px] text-[11.5px] leading-[1.45] text-fg-subtle">
         {!view.access.canGrant
           ? t('studio:publicWider.notYours', 'Only someone who may manage API keys can allow this.')
+          : later
+            ? t('studio:folderAccess.laterHelp', 'adminium.config.ts allowed what the app first asked for. A later version asks for more, and that waits here. Allowed now, it stays allowed.')
           : view.open
             ? t('studio:folderAccess.takeBackHelp', 'Taking it back closes the app’s customer screens to everyone at once. You can allow it again here.')
             : t('studio:folderAccess.allowHelp', 'Anyone who can open the app’s customer screens can then do this, with no sign-in. You can take it back here.')}
