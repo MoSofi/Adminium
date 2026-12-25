@@ -26,8 +26,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 import type { KyselyPlugin, OperationNode, RootOperationNode } from 'kysely';
 
-import type { MetaDb } from './connect.js';
-
 /** How long an answer is kept within one save. */
 export const KEPT_READS_MS = 1_000;
 
@@ -67,7 +65,7 @@ export function withPlainReads<T>(run: () => T): T {
  * answer is read from, `key` names the question (the function and what it was
  * asked). The answer is shared: a caller must not change it.
  */
-export function keptRead<T>(meta: Pick<MetaDb, 'db'>, tables: readonly string[], key: string, read: () => Promise<T>): Promise<T> {
+export function keptRead<T>(meta: { db: object }, tables: readonly string[], key: string, read: () => Promise<T>): Promise<T> {
   const save = saves.getStore();
   const written = save === undefined ? undefined : writesOf.get(meta.db);
   if (save === undefined || written === undefined) return read();
