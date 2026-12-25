@@ -388,11 +388,14 @@ key asks with `POST /api/v1/ledgers/{addOn}/{ledger}/again` and
   could not be asked is worked out by the same call.
 - **Never what was given back.** A sale that was cancelled takes nothing a second time, whatever state
   it is moved to later. The receipts say so, not the state.
+- **Keep a rule's `id`.** Receipts name the rule by it. A row that has a receipt of a rule that is not
+  there any more is not worked out again: that rule may be this one under its old id.
 - **Only where the rule takes.** The row must stand at the rule's `post` point now, and not at its
   `reverse` point. A draft is never posted this way.
 - **Only with the right, and only rows the person can see.** The person needs the right the action
-  names, and reads the row under their own role's limits. Someone who may correct only some rows, but
-  reads all of the rows asked about, is refused: which of them are theirs to correct cannot be told.
+  names, and reads the row under their own role's limits. Someone who may correct only some rows (or
+  adds corrections and reads only some of them), but reads all of the rows asked about, is refused:
+  which of them are theirs to correct cannot be told.
 - **As things are now.** The code is handed the row, its reads and the clock of this moment. A row
   from before the rule was there can be asked for too, and is then taken as the rule takes it.
 - An action without `again` is worked out again for nobody.

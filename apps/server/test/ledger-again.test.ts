@@ -30,11 +30,14 @@ const TALLY = { id: 'tally', into: INTO, map: MAP, post: { on: { column: 'status
 const MADE = { id: 'made', into: INTO, map: MAP, post: { on: { create: true } }, reverse: { on: { column: 'status', in: ['cancelled'] } } };
 /** The same rows, into an action that says nothing of being worked out again. */
 const USED = { id: 'used', into: { ...INTO, action: 'use' }, map: MAP, post: { on: { column: 'status', in: ['used'] } } };
+const RECOUNTED = { id: 'recounted', into: { ...INTO, action: 'recount' }, map: MAP, post: { on: { column: 'status', in: ['recounted'] } } };
 
 /** The kit, whose `count` is worked out again for whoever may change a request, and let through while it cannot be asked. */
 function manifest() {
   const kit = ledgerKitManifest() as Doc & { addOn: { ledgers: [{ actions: Record<string, Doc> }] } };
   Object.assign(kit.addOn.ledgers[0].actions['count']!, { again: { table: 'requests', may: 'update' }, unavailable: { allow: { read: 'accounts', column: 'allow_below' } } });
+  // The same counting, for whoever may add a request.
+  kit.addOn.ledgers[0].actions['recount'] = { ...structuredClone(kit.addOn.ledgers[0].actions['count']!), again: { table: 'requests', may: 'create' } };
   Object.assign(kit['compatibility'] as Doc, { minAdminiumVersion: '0.4.17' });
   return kit;
 }
@@ -78,7 +81,7 @@ describe.each(LEGS)('a row worked out again — %s', (dialect, available) => {
     w = await ledgerWorld(
       dialect,
       {
-        tallies: { columns, postings: [TALLY, USED] },
+        tallies: { columns, postings: [TALLY, USED, RECOUNTED] },
         sales: { columns, postings: [MADE] },
         sheets: { columns: 'status VARCHAR(20) NULL', postings: [] },
         sheet_rows: { columns: `account_id INT NULL, qty DECIMAL(12,3) NULL, sheet_id INT NULL, CONSTRAINT sheet_rows_sheet FOREIGN KEY (sheet_id) REFERENCES sheets (id)`, postings: [{ ...TALLY, id: 'lined', via: 'sheet_id' }] },
@@ -98,6 +101,9 @@ describe.each(LEGS)('a row worked out again — %s', (dialect, available) => {
     await person('blind', mayCorrect);
     // Puts only some right, and reads every row here.
     await person('partly', { [id('tallies')]: {}, [requests]: { update: true, rowLimit: { update: { reach: 'all', while: { column: 'status', in: ['sent'] } } } } });
+    // Adds requests: one reads all of them, the other those of one state alone.
+    await person('adder', { [id('tallies')]: {}, [requests]: { create: true } });
+    await person('some', { [id('tallies')]: {}, [requests]: { create: true, rowLimit: { read: { reach: 'all', while: { column: 'status', in: ['sent'] } } } } });
     // Held to some rows on both sides.
     await person('held', { [id('tallies')]: { rowLimit: { read: { reach: 'all', while: { column: 'qty', in: [2] } } } }, [requests]: { update: true, rowLimit: { update: { reach: 'all', while: { column: 'status', in: ['sent'] } } } } });
   }, 240_000);
@@ -234,6 +240,23 @@ describe.each(LEGS)('a row worked out again — %s', (dialect, available) => {
     expect((await again({ row: String(row) }, 'lead', 'ghost')).statusCode).toBe(404);
     expect(await entries()).toBe(before);
     expect(await answer(row, 'held')).toEqual({ state: 'made', rows: 1 });
+  });
+
+  it.skipIf(!available)('a right to add is held to the rows it reaches, as a right to change is', async () => {
+    const row = await lost(1, 'recounted');
+    const ask = { row: String(row), posting: 'recounted' };
+    expect((await again(ask, 'looker')).statusCode).toBe(403);
+    expect((await again(ask, 'some')).statusCode).toBe(403);
+    expect(await answer(row, 'adder', ask)).toEqual({ state: 'made', rows: 1 });
+  });
+
+  it.skipIf(!available)('a row an earlier rule took is not taken by the rule that has its place', async () => {
+    const row = (await w.create('tallies', { account_id: 1, qty: '2', status: 'counted' }))['id'];
+    // As an update leaves it that gave the rule another id.
+    await w.h.rows(`UPDATE ledger_kit_postings SET posting = 'before' WHERE posting = 'tally' AND source_row = '${String(row)}'`);
+    const before = await entries();
+    expect(await answer(row)).toEqual({ state: 'not-due', rows: 0 });
+    expect(await entries()).toBe(before);
   });
 
   it.skipIf(!available)('an action that says nothing of it is worked out again for nobody', async () => {

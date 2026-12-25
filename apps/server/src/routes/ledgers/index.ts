@@ -552,7 +552,10 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
         const denied = () => new ForbiddenError('Working a row out again takes the right to correct it.', 'TABLE_FORBIDDEN', { table: again.table, needs: again.may });
         if (right === null || !(await request.can(`table:${connectionId}:${right.id}:${again.may}`))) throw denied();
         // Somebody who corrects only some rows works out only what they are held to as well: never a row their correcting does not reach.
-        if (again.may === 'update' && !(await requestReadsWhole(meta, request, connectionId, right.id, 'update')) && (await requestReadsWhole(meta, request, connectionId, source.id))) throw denied();
+        // (A right to add has no limit of its own: how far they read or change those rows says it.)
+        let some = false;
+        for (const action of again.may === 'update' ? (['update'] as const) : (['read', 'update'] as const)) some ||= !(await requestReadsWhole(meta, request, connectionId, right.id, action));
+        if (some && (await requestReadsWhole(meta, request, connectionId, source.id))) throw denied();
         const stored = await readReachedRow({ meta, data: (id) => manager.data(id), resolve: (one) => app.rbac.resolve(one) }, request, connectionId, source.id, row);
         if (stored === undefined) throw missing();
 
@@ -560,11 +563,13 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
         const { db } = await manager.data(connectionId);
         const receipts = await receiptsOfSource(db, resolved, { table: ledgers.refOf(connectionId, source.id), row: String(stored[key]) });
         // What nobody planned yet comes first, in the order it came; only then what was planned and produced nothing.
-        const waits = [...new Set(receipts.filter((receipt) => receipt.posting === posting && receipt.ledger === ledgerId && receipt.state === 'unplanned').map((receipt) => receipt.phase))];
+        // A receipt of a rule that is not there any more may be this one's under its old id: what it did, it did.
+        const renamed = receipts.some((receipt) => receipt.ledger === ledgerId && receipt.posting !== posting && ruleOver(view, source, receipt.posting, { addOn, ledger: ledgerId }) === null);
+        const waits = renamed ? [] : [...new Set(receipts.filter((receipt) => receipt.posting === posting && receipt.ledger === ledgerId && receipt.state === 'unplanned').map((receipt) => receipt.phase))];
         const context = { ...requestWriteContext(request, 'dashboard'), origin: 'automation' as const };
         const answer: z.infer<typeof againReply> = { state: 'not-due', rows: 0 };
         try {
-          for (const run of waits.length > 0 ? waits.map((phase) => ({ phase, catchUp: true })) : [{ phase: 'post' as const, again: true }]) {
+          for (const run of renamed ? [] : waits.length > 0 ? waits.map((phase) => ({ phase, catchUp: true })) : [{ phase: 'post' as const, again: true }]) {
             const posted = await writes.post({
               target: await targetOf(view, source),
               pk: { [key]: stored[key] },
