@@ -16,8 +16,9 @@
  *  - Input crosses as JSON text and is parsed and frozen inside; the answer
  *    is turned to JSON text inside and parsed outside. No object of this
  *    process is ever handed in, and none of the context's comes out.
- *  - It answers at once (no promise) within {@link DECIDER_TIMEOUT_MS}, or
- *    the call fails and the save that asked is refused.
+ *  - It answers at once (no promise) within {@link DECIDER_TIMEOUT_MS} of
+ *    computing, or the call fails: the save that asked is refused, or kept
+ *    for later where the add-on says that it may be.
  *
  * This is hardening against mistakes, not a sandbox against hostile code.
  * What keeps hostile code out is trust: a deciding package loads only when
@@ -33,9 +34,19 @@ import type { z } from 'zod';
 import { ConflictError } from '../errors.js';
 import { devTrustHonoured, devTrustListKeys } from './dev-trust.js';
 
-/** The hard limit of one call, and when a slow one is worth a line in the log. */
+/** How long one call may COMPUTE: time this thread really worked, not time that went by. */
 export const DECIDER_TIMEOUT_MS = 250;
+/** The end of one call by the clock, every try of it together: a computer too busy to give the code its time is waited for no longer. */
+export const DECIDER_WALL_MS = 2_000;
+/** When a slow call is worth a line in the log. */
 export const DECIDER_WARN_MS = 50;
+/**
+ * Code that used up its time in this many calls in a row, with no answer in
+ * between, is not asked for a while: each such call stops everything else
+ * this process does. The first call after the rest is asked as any other.
+ */
+export const DECIDER_TIRED = 3;
+export const DECIDER_REST_MS = 10_000;
 /** The largest file that is run, and the largest answer that is read. */
 export const DECIDER_FILE_MAX = 512 * 1024;
 export const DECIDER_OUTPUT_MAX = 2 * 1024 * 1024;
@@ -155,17 +166,55 @@ function ownValue(thrown: unknown, name: string): unknown {
   return Object.getOwnPropertyDescriptor(thrown, name)?.value;
 }
 
-/** What is left of a call's time, as the whole milliseconds a script's limit takes; never none. */
+/** What is left of a try's time, as the whole milliseconds a script's limit takes; never none. */
 const msLeft = (deadline: number): number => Math.max(1, Math.ceil(deadline - performance.now()));
 
 const timedOut = (error: unknown): boolean => ownValue(error, 'code') === 'ERR_SCRIPT_EXECUTION_TIMEOUT';
 
+/** The milliseconds this thread has computed. An older Node counts the whole process: more than the thread's, so never a longer leash. */
+function computedMs(): number {
+  const own = (process as { threadCpuUsage?: () => NodeJS.CpuUsage }).threadCpuUsage;
+  const { user, system } = own === undefined ? process.cpuUsage() : own.call(process);
+  return (user + system) / 1000;
+}
+
+/** A try stopped by the clock had its whole time when it computed nearly all of it: a timer is never exact. */
+const HAD_ITS_TIME = 0.9;
+
+/**
+ * Runs `work` within its computing time. A script can only be stopped by the
+ * clock on the wall, and on a busy computer that runs while this process is
+ * not: so a try the clock stopped is judged by what it computed. One that was
+ * kept from computing is made again at once with twice the time, until
+ * {@link DECIDER_WALL_MS} is gone; one that computed for all of it is made
+ * once more, and that is the end. Trying again is safe: the code answers from
+ * its input alone, in a context of its own. `usedUp` is told of the second
+ * case: the code is what was slow, not the computer.
+ */
+function withinItsTime<T>(work: (deadline: number) => T, usedUp?: () => void): T {
+  const end = performance.now() + DECIDER_WALL_MS;
+  let limit = DECIDER_TIMEOUT_MS;
+  let spent = false;
+  for (;;) {
+    const before = computedMs();
+    try {
+      return work(Math.min(performance.now() + limit, end));
+    } catch (error) {
+      if (!timedOut(error)) throw error;
+      const computed = computedMs() - before >= DECIDER_TIMEOUT_MS * HAD_ITS_TIME;
+      if (computed && spent) usedUp?.();
+      if (spent || performance.now() >= end) throw error;
+      spent = computed;
+      limit = computed ? DECIDER_TIMEOUT_MS : limit * 2;
+    }
+  }
+}
+
 /** Runs the strip and the decider's file in a context, within what is left of the time. */
 function prepared(decider: Pick<InstalledDecider, 'script'>, deadline: number): vm.Context {
   const context = bareContext();
-  const left = (): number => msLeft(deadline);
-  STRIP.runInContext(context, { timeout: left() });
-  decider.script.runInContext(context, { timeout: left() });
+  STRIP.runInContext(context, { timeout: msLeft(deadline) });
+  decider.script.runInContext(context, { timeout: msLeft(deadline) });
   return context;
 }
 
@@ -189,8 +238,7 @@ export function loadDecider(input: { key: string; version: string; path: string;
   const decider = { key: input.key, version: input.version, sha256: createHash('sha256').update(input.bytes).digest('hex'), script, cached: undefined as Buffer | undefined };
   let kinds: DeciderKind[];
   try {
-    const context = prepared(decider, performance.now() + DECIDER_TIMEOUT_MS);
-    const named = JSON.parse(String(KINDS.runInContext(context, { timeout: DECIDER_TIMEOUT_MS }))) as string[];
+    const named = JSON.parse(withinItsTime((deadline) => String(KINDS.runInContext(prepared(decider, deadline), { timeout: msLeft(deadline) })))) as string[];
     kinds = DECIDER_KINDS.filter((kind) => named.includes(kind));
   } catch (error) {
     throw new Error(`"${input.key}" ships a deciding file that does not load: ${wordsOf(error)}`);
@@ -205,6 +253,9 @@ export interface CallOptions {
   log?: ((message: string, data?: Record<string, unknown>) => void) | undefined;
 }
 
+/** The calls in a row that used up their time, and until when the code is left alone; by its file's bytes. */
+const tired = new Map<string, { calls: number; until: number }>();
+
 /**
  * Asks an add-on's code one question and answers what it said, or throws
  * {@link DeciderFailed}. Synchronous: nothing else of this process runs
@@ -212,18 +263,28 @@ export interface CallOptions {
  */
 export function callDecider(kind: DeciderKind, decider: InstalledDecider, input: unknown, opts: CallOptions = {}): unknown {
   const started = performance.now();
-  const deadline = started + DECIDER_TIMEOUT_MS;
+  const worn = tired.get(decider.sha256);
+  if (worn !== undefined && worn.until > started) throw new DeciderFailed('timeout', `not asked: its last ${String(worn.calls)} calls used up their time`);
   let text: unknown;
+  let usedUp = false;
   try {
     const json = JSON.stringify(input);
-    const context = prepared(decider, deadline);
-    const sandbox = context as Record<string, unknown>;
-    sandbox['__kind'] = kind;
-    sandbox['__input'] = json;
-    text = ENTRY.runInContext(context, { timeout: msLeft(deadline) });
+    text = withinItsTime((deadline) => {
+      const context = prepared(decider, deadline);
+      const sandbox = context as Record<string, unknown>;
+      sandbox['__kind'] = kind;
+      sandbox['__input'] = json;
+      return ENTRY.runInContext(context, { timeout: msLeft(deadline) }) as unknown;
+    }, () => (usedUp = true));
   } catch (error) {
-    throw new DeciderFailed(timedOut(error) ? 'timeout' : 'threw', wordsOf(error));
+    if (!timedOut(error)) throw new DeciderFailed('threw', wordsOf(error));
+    if (usedUp) {
+      const calls = (worn?.calls ?? 0) + 1;
+      tired.set(decider.sha256, { calls, until: calls >= DECIDER_TIRED ? performance.now() + DECIDER_REST_MS : 0 });
+    }
+    throw new DeciderFailed('timeout', wordsOf(error));
   }
+  tired.delete(decider.sha256);
   const took = performance.now() - started;
   if (took > DECIDER_WARN_MS) opts.log?.('an add-on took long to decide', { key: decider.key, version: decider.version, kind, ms: Math.round(took) });
   // Only text ever crosses back; anything else is no answer.
