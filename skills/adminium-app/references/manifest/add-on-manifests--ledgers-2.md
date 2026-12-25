@@ -8,6 +8,11 @@
   change of that row — though no one saved the row. From Adminium 0.4.0-rc.16 an app's own totals
   are told the same way when a save of rows under it moves the figure (a course turning complete,
   see [Courses held by enrolments](https://docs.adminium.dev/guides/apps/course-gates/#completion-worked-out-on-the-server)).
+  A save tells each row once, with the figure as the save left it, however many rows moved it; a
+  figure that ends where it began is told to nobody. From 0.4.17 this holds for a record created
+  together with its rows (an order with its lines) and for many rows saved at once too: before, those
+  told nobody. A file brought in is history: open screens read the tables again, but no rule runs and no
+  email goes. An undo is shown on open screens and heard only by an outbox `onChange` with `columns`.
 - `"planned": true` on a [state move](https://docs.adminium.dev/reference/manifest/#states): only a row the add-on's own code writes makes it.
   It is not offered to any person, effect or timed move. A row that code **adds** may start in the
   state such a move reaches from the first state, where that move asks nothing (`requires`): adding
