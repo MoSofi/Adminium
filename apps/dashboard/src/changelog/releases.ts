@@ -75,12 +75,13 @@ const RAW: unknown = [
     notice: {
       title: 'If you have used “End every membership” before',
       items: [
-        'Look once through your memberships for anybody whose membership should have ended and still renews. A run that was stopped, or two at the same time, could leave members out.',
+        'Look once through your memberships for anybody whose membership should have ended and still renews. A run that was stopped, or two at the same time, could leave members out, and on PostgreSQL or MySQL it could end with an error and change nothing.',
         'If you never pressed it, there is nothing to do.',
       ],
     },
     changes: [
       { tag: 'Fixed', text: '“End every membership” leaves nobody out. If it stops before the end, the card says how many are left and offers “Try again”. Taking it back goes through the same full list.' },
+      { tag: 'Fixed', text: 'On PostgreSQL and MySQL, “End every membership” could answer with an error and end nobody. It works there now.' },
       { tag: 'Fixed', text: 'Cancelling a membership, or erasing a member, could leave a renewal open to pay when somebody saved the same record at that moment. Adminium now tries again by itself, and cancelling or erasing once more finishes what was left.' },
       { tag: 'New', text: 'Files left behind, under Record keeping: files whose record is gone and that nothing uses any more, with their size and age. A Super Admin can delete them. Adminium never deletes one by itself.' },
       { tag: 'New', text: 'An app can give back a part of what was paid when something is cancelled, for example half the price. A part that was not paid online is marked as owed, for you to give back by hand.' },
