@@ -396,6 +396,18 @@ describe('the six-step wizard, on the route', () => {
     // Still on the account step: there is nothing to advance to.
     expect(screen.getByRole('heading', { name: 'Create your account' })).toBeDefined();
   });
+
+  it('says to wait after too many tries, and does not blame the connection', async () => {
+    const user = userEvent.setup();
+    await renderAt('/setup', { required: true, postStatus: 429 });
+    await walkToAccount(user);
+    await createAccount(user);
+
+    expect(await screen.findByRole('alert')).toBeDefined();
+    expect(screen.getByRole('alert').textContent ?? '').toContain('Wait a minute');
+    // Still on the account step: there is nothing to advance to.
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeDefined();
+  });
 });
 
 /**

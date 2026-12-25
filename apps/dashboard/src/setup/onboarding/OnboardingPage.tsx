@@ -654,6 +654,9 @@ function accountErrorCopy(cause: unknown): string {
       'The server rejected those details. Check the email and password and try again.',
     );
   }
+  if (cause instanceof ApiError && cause.status === 429) {
+    return t('onboarding:token.rateLimited', 'Too many tries. Wait a minute, then try again.');
+  }
   return t(
     'onboarding:error.failed',
     'Setup failed. Check your connection and try again.',
