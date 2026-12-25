@@ -138,14 +138,23 @@ function pay(input, wrong) {
   return out;
 }
 
-/** One entry for each line whose proof is the last three letters of its account's name; any other is refused. */
+/** One entry for each line whose proof is the last three letters of its account's name; any other is refused, and one with nothing left. An `undo` asks for no proof. */
 function prove(input) {
-  var out = { rows: [], refusals: [] };
+  var out = { rows: [], refusals: [], proofs: [] };
   for (var i = 0; i < input.lines.length; i += 1) {
     var line = input.lines[i];
     var account = accountOf(input, line);
-    if (account === null || String(account.name).slice(-3) !== String(line.inputs.proof)) {
-      out.refusals.push({ line: line.line, reason: 'not-allowed' });
+    var undo = account !== null && line.inputs.kind === 'undo';
+    if (!undo && line.known !== true) {
+      var right = account !== null && String(account.name).slice(-3) === String(line.inputs.proof);
+      out.proofs.push({ line: line.line, right: right });
+      if (!right) {
+        out.refusals.push({ line: line.line, reason: 'not-allowed' });
+        continue;
+      }
+    }
+    if (!undo && (account === null || units(account.balance) < 1000n)) {
+      out.refusals.push({ line: line.line, reason: 'out-of-stock', left: '0' });
       continue;
     }
     out.rows.push({ op: 'insert', table: 'entries', line: line.line, values: { account_id: account.id, amount: '1.000', kind: 'use', note: null } });

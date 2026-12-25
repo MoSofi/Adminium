@@ -31,6 +31,7 @@ import type { Kysely } from 'kysely';
 import { callDecider, DeciderFailed, withDeciders, type InstalledDecider } from '../add-ons/decide.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { ConflictError, PostingRefusedError, ValidationFailedError } from '../errors.js';
+import { knowsThePeople } from '../ledgers/proof-people.js';
 import { proofTriesOf, type ProofTry } from '../ledgers/proof-tries.js';
 import type { LedgerRuntime, ResolvedLedger } from '../ledgers/registry.js';
 import { rateAddress } from '../public-api/limiter.js';
@@ -923,7 +924,7 @@ export function createLedgerWriter(kit: LedgerKit) {
       if (uses !== null && uses !== undefined && uses.length === 0 && call.phase === 'reserve') continue;
       const roundIds = due.flatMap((entry) => [entry.round.reserved?.id, entry.round.posted?.id]).filter((id): id is string | number => id !== undefined);
       const lines = due.map((entry) => ({ line: entry.line.key, lineTable: entry.line.ref, inputs: entry.mapped.inputs, multipliers: entry.mapped.multipliers, round: entry.round.round }));
-      countProofs(call, target, context, lines);
+      await countProofs(call, target, context, lines);
       const reads = await readOrRefuse(target.db, call, { lines, source, settings, receiptIds: roundIds, ...usesRead(uses) });
       for (const name of lockNames(target.view.connectionId, call.ledger, call.action, reads)) out.set(name, { name, busy: 'CAPACITY_BUSY' });
       // A table it writes keeps a limit: the pools its rows will take from are named too — from the plan, asked once here with nothing held.
@@ -1033,18 +1034,29 @@ export function createLedgerWriter(kit: LedgerKit) {
     return mapped;
   }
 
-  /** Counts what was typed to prove who somebody is, before anything of them is read; refused once too much of it was wrong. */
-  function countProofs(call: PostingCall, target: WriteTarget, context: WriteContext, lines: readonly { inputs: MappedLine['inputs'] }[]): readonly ProofTry[] {
+  /**
+   * Counts what was typed to prove who somebody is, before anything of them
+   * is read; refused once too much of it was wrong. Whoever reads the
+   * person's details is asked for none: their lines say `known`, and nothing
+   * is counted.
+   */
+  async function countProofs(call: PostingCall, target: WriteTarget, context: WriteContext, lines: readonly { line: string; inputs: MappedLine['inputs']; known?: true }[]): Promise<readonly ProofTry[]> {
     // Giving back is never refused, and what waits for the add-on was judged when it was saved.
     if (call.action.proof === undefined || call.phase === 'reverse' || call.catchUp === true) return [];
-    const tries = proofTriesOf(call.action, lines.map((line) => line.inputs), {
+    if (postingOrigin(context) !== 'public' && (await knowsThePeople(context.request, target.view.connectionId, call.action, call.ledger))) {
+      for (const line of lines) line.known = true;
+      return [];
+    }
+    const { proof } = call.action;
+    const typed = lines.filter((line) => String(line.inputs[proof.input] ?? '').trim() !== '');
+    const tries = proofTriesOf(call.action, typed.map((line) => line.inputs), {
       scope: [target.view.connectionId, call.ledger.addOn, postingOrigin(context) === 'public' ? 'public' : 'staff'],
       keyOf: (ref) => call.ledger.table(ref)?.primaryKey[0],
       user: postingOrigin(context) === 'public' ? (context.request === null ? null : `ip:${rateAddress(context.request.ip)}`) : context.actor === null ? null : `${context.actor.kind}:${context.actor.id ?? ''}`,
     });
     const wait = tries.length === 0 ? null : (kit.ledgers?.proofs?.take(tries) ?? null);
     if (wait !== null) throw refused('too-many-tries', call, { retryAfterSeconds: wait });
-    return tries;
+    return tries.length === typed.length ? tries.map((one, i) => ({ ...one, line: typed[i]!.line })) : tries;
   }
 
   async function readOrRefuse(db: Db, call: PostingCall, context: Omit<ReadContext, 'ledger' | 'action'>): Promise<Record<string, ScalarRow[]>> {
@@ -1366,7 +1378,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         return { ...outcome, state: 'unplanned' };
       }
 
-      const tries = countProofs(call, target, context, lines);
+      const tries = await countProofs(call, target, context, lines);
       const reads = await readOrRefuse(trx, call, { lines, source, settings, receiptIds: roundIds, ...usesRead(uses) });
       // What this call stands on must be what the save locked: a row that moved in between starts the save again. (A quote locks nothing.)
       if (!dry) {
@@ -1383,8 +1395,18 @@ export function createLedgerWriter(kit: LedgerKit) {
       const plan = askPlanner(call, dry ? 'dry' : 'save', { target, context, at, source, lines, reads, settings, written, uses: uses ?? undefined });
       // A refusal fails the save — but never a giving back: what was written is always given back.
       const first = phase === 'reverse' ? undefined : plan.refusals?.[0];
-      // Nothing refused: what was typed was no wrong proof. Any refusal keeps it counted, whatever word it gives.
-      if (first === undefined && tries.length > 0) ledgers.proofs?.giveBack(tries);
+      // What was typed is off the count again once the add-on says it was right, whatever else is refused. Nothing said keeps it counted.
+      const right = new Set((plan.proofs ?? []).filter((one) => one.right).map((one) => one.line));
+      const unproven = tries.find((one) => one.line === undefined || !right.has(one.line));
+      if (tries.length > 0) ledgers.proofs?.giveBack(tries.filter((one) => one.line !== undefined && right.has(one.line)));
+      // A refusal beside a proof that was not right is told as that and no more: what the add-on found out about the person is for
+      // whoever proved who they are. A customer is told no more of it even then, or a guess would be told right from wrong.
+      const guess = first === undefined || tries.length === 0 ? undefined : postingOrigin(context) === 'public' ? tries[0] : unproven;
+      if (guess !== undefined) {
+        const at = position(guess.line ?? first!.line);
+        const path = at < 0 ? undefined : env.pathOf?.(gathered.lines[at]!);
+        throw refused('not-allowed', call, { ...(call.role === 'source' || at < 0 ? {} : { line: at }), ...(path === undefined ? {} : { path: [...path] }) });
+      }
       if (first !== undefined) {
         throw toldLeft(first.left, settings, refused(first.reason, call, {
           ...(first.left === undefined ? {} : { left: first.left }),

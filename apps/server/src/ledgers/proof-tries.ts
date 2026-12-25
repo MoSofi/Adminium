@@ -12,15 +12,19 @@
  *    hour. A visitor counts by their address on the network.
  *
  * A value is counted BEFORE anything of the person is read, and taken off
- * again when the add-on's answer refuses nothing. So saves that arrive
- * together are held to the count as surely as one after another, and once it
- * is spent the right value is refused like any other: nothing is learnt from
- * it. A value tried again counts once, for it tells nobody anything new; that
+ * again only when the add-on's answer says of it that it was RIGHT
+ * (`proofs`), whether or not the save is then refused for something else. An
+ * answer that says nothing of it (the call asked for no proof) leaves it
+ * counted. So saves that arrive together are held to the count as surely as
+ * one after another, and once it is spent the right value is refused like any
+ * other: nothing is learnt from it. A value tried again counts once, for it tells nobody anything new; that
  * is also why a save that looks twice (before its locks and under them, or
  * started again) counts as one.
  *
  * Customers and staff are counted apart, so nobody outside can use up the
- * tries staff have for a person. Kept in this process's memory, as the public
+ * tries staff have for a person. Staff who read the person's details anyway
+ * are asked for no proof and counted for none (`proof-people.ts`), and lift
+ * the count for their colleagues ({@link ProofTries.lift}). Kept in this process's memory, as the public
  * API's counts of codes are: values as keyed hashes, gone with the process.
  */
 import { createHmac, randomBytes } from 'node:crypto';
@@ -39,18 +43,33 @@ export interface ProofTry {
   people: readonly string[];
   user: string | null;
   proof: string;
+  /** The line it was typed on, which the add-on's answer names. */
+  line?: string | undefined;
 }
 
 export interface ProofTries {
   /** Counts these tries, all or none: null once they are, or the seconds until the next one is taken. */
   take(tries: readonly ProofTry[]): number | null;
-  /** The add-on refused nothing: these were no wrong proofs. */
+  /** The add-on said that these were right: they were no tries. */
   giveBack(tries: readonly ProofTry[]): void;
+  /** Forgets what was tried on these people. True when something was counted. */
+  lift(people: readonly string[]): boolean;
 }
 
 /** The same name for the same person, however it is typed: a database compares some letters as one. */
 const personName = (value: string): string => value.normalize('NFKD').replace(/\p{M}/gu, '').trim().toLowerCase();
 const typed = (value: unknown): string => (value === null || value === undefined || typeof value === 'object' ? '' : String(value).trim());
+
+/** The names a line's person is counted under: one for each input that says who they are. */
+export function proofPeopleOf(action: Pick<LedgerAction, 'inputs' | 'reads' | 'proof'>, inputs: Readonly<Record<string, unknown>>, about: { scope: readonly string[]; keyOf: (table: string) => string | undefined }): string[] {
+  return (action.proof?.of ?? []).flatMap((input) => {
+    const who = typed(inputs[input]);
+    if (who === '') return [];
+    const linked = action.inputs[input]?.startsWith('link') === true;
+    const named = linked ? (linkInputTable(action, input, about.keyOf) ?? input) : input;
+    return [[...about.scope, named, linked ? who.replace(/^0+(?=\d)/, '') : personName(who)].join('\u0001')];
+  });
+}
 
 /**
  * What the lines of a call try: one for each line with something typed as its
@@ -67,13 +86,7 @@ export function proofTriesOf(
   return lines.flatMap((inputs) => {
     const value = typed(inputs[proof.input]);
     if (value === '') return [];
-    const people = proof.of.flatMap((input) => {
-      const who = typed(inputs[input]);
-      if (who === '') return [];
-      const linked = action.inputs[input]?.startsWith('link') === true;
-      const named = linked ? (linkInputTable(action, input, about.keyOf) ?? input) : input;
-      return [[...about.scope, named, linked ? who.replace(/^0+(?=\d)/, '') : personName(who)].join('\u0001')];
-    });
+    const people = proofPeopleOf(action, inputs, about);
     return [{ people, user: about.user === null ? null : [...about.scope, about.user].join('\u0001'), proof: value }];
   });
 }
@@ -102,6 +115,7 @@ export function createProofTries(now: () => number = Date.now): ProofTries {
   };
 
   return {
+    lift: (people) => people.map((person) => counters.delete(hashed(`person\u0000${person}`))).some(Boolean),
     take(tries) {
       const entries = entriesOf(tries);
       const added = new Map<string, Set<string>>();

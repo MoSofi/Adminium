@@ -8,8 +8,14 @@
  * letters of an account's name for a yes. After ten wrong ones for a person
  * nothing more is tried, the right one included; after twenty by one user,
  * for anybody. Another person and another user go on.
+ *
+ * Only the add-on's word that a proof was RIGHT takes a try off again: a call
+ * that asks for no proof does not, and a right one refused for something else
+ * does. Whoever reads the person's details is asked for none, and lets the
+ * others try again.
  */
 import { validateManifest } from '@adminium/manifest';
+import { permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createProofTries, PROOF_TRIES, proofTriesOf, type ProofTry } from '../src/ledgers/proof-tries.js';
@@ -61,6 +67,16 @@ describe('the count', () => {
     const all = Array.from({ length: 11 }, (_none, i) => tried('lea', null, String(i))[0]!);
     expect(tries.take(all)).not.toBeNull();
     expect(tries.take(all.slice(0, 10))).toBeNull();
+  });
+
+  it('forgets what was tried on a person when somebody lifts it, and no more', () => {
+    const tries = createProofTries(() => 0);
+    for (let i = 0; i < PROOF_TRIES.person.max; i += 1) for (const person of ['lea', 'max']) expect(tries.take(tried(person, null, String(i)))).toBeNull();
+    expect(tries.take(tried('lea', null, 'right'))).not.toBeNull();
+    expect(tries.lift(['lea'])).toBe(true);
+    expect(tries.lift(['lea'])).toBe(false);
+    expect(tries.take(tried('lea', null, 'right'))).toBeNull();
+    expect(tries.take(tried('max', null, 'right'))).not.toBeNull();
   });
 
   it('reads one person however they are named: a link by its row, an address in any spelling', () => {
@@ -119,12 +135,13 @@ const app = (): Doc => ({
     tables: [
       {
         ref: 'asks',
-        postings: [{ id: 'ask', into: { addOn: 'ledger-kit', ledger: 'units', action: 'prove' }, post: { on: { create: true } }, reverse: { on: { column: 'undone_at', set: true } }, map: { account: 'account_id', who: 'who', proof: 'proof' } }],
+        postings: [{ id: 'ask', into: { addOn: 'ledger-kit', ledger: 'units', action: 'prove' }, post: { on: { create: true } }, reverse: { on: { column: 'undone_at', set: true } }, map: { account: 'account_id', who: 'who', proof: 'proof', kind: 'kind' } }],
         columns: [
           { ref: 'id', type: 'int', role: 'pk' },
           { ref: 'account_id', type: 'int', nullable: true, rules: { addOnLink: { addOn: 'ledger-kit', table: 'accounts' } } },
           { ref: 'who', type: 'text', maxLength: 80, nullable: true },
           { ref: 'proof', type: 'text', maxLength: 80, nullable: true },
+          { ref: 'kind', type: 'text', maxLength: 20, nullable: true },
           { ref: 'undone_at', type: 'timestamptz', nullable: true },
         ],
       },
@@ -135,13 +152,21 @@ const app = (): Doc => ({
 describe.each(LEGS)('a till that guesses — %s', (dialect, available) => {
   let w: LedgerApp;
   const ask = (who: string, account: number, proof: string, more: Doc = {}) => w.make(who, 'tills_asks', { account_id: account, proof, ...more });
+  const quote = (who: string, account: number, proof: string, more: Doc = {}) => w.send(who, 'POST', `/api/v1/data/${w.h.connectionId}/${w.t('tills_asks')}/dry-run`, { values: { account_id: account, proof, ...more } });
+  const lift = (who: string, person: Doc) => w.send(who, 'POST', '/api/v1/ledgers/ledger-kit/units/proofs/lift', { connectionId: w.h.connectionId, action: 'prove', person });
   const reason = (reply: Reply) => (reply.json() as { error?: { details?: { reason?: string; retryAfterSeconds?: number } } }).error?.details;
   const asked = async () => Number((await w.rows('select count(*) as n from {tills_asks}'))[0]!['n']);
 
   beforeAll(async () => {
     if (!available) return;
-    w = await ledgerApp(dialect, app(), { kit: ledgerKitProofManifest(), people: { ina: ['tills-till'], ola: ['tills-till'], una: ['tills-till'] } });
-    for (const [id, name] of [[1, 'lea 471'], [2, 'max 902'], [3, 'eva 118'], [4, 'tom 555']] as const) await w.rows(`insert into {ledger_kit_accounts} (id, name, opening) values (${String(id)}, '${name}', 1000)`);
+    w = await ledgerApp(dialect, app(), { kit: ledgerKitProofManifest(), people: { ina: ['tills-till'], ola: ['tills-till'], una: ['tills-till'], eli: ['tills-till'], lead: ['tills-till'] } });
+    const roles = rolesRepo(w.h.meta);
+    const leads = await roles.create({ slug: 'leads', name: 'Leads' });
+    await permissionsRepo(w.h.meta).grant(leads.id, 'table', `${w.h.connectionId}/${w.t('ledger_kit_accounts')}`, { read: true, create: false, update: false, delete: false, export: false, import: false });
+    await roles.assignToUser((await usersRepo(w.h.meta).findByEmail('lead@ledger-app.test'))!.id, leads.id);
+    for (let i = 0; i < 24; i += 1) await w.rows(`insert into {ledger_kit_accounts} (id, name, opening, balance) values (${String(100 + i)}, 'guest ${String(i)} 555', 0, 0)`);
+    await w.rows(`insert into {ledger_kit_accounts} (id, name, opening, balance) values (5, 'ida 640', 1000, 1000)`);
+    for (const [id, name] of [[1, 'lea 471'], [2, 'max 902'], [3, 'eva 118'], [4, 'tom 555']] as const) await w.rows(`insert into {ledger_kit_accounts} (id, name, opening, balance) values (${String(id)}, '${name}', 1000, 1000)`);
   }, 300_000);
   afterAll(async () => {
     if (available) await w?.close();
@@ -181,6 +206,41 @@ describe.each(LEGS)('a till that guesses — %s', (dialect, available) => {
     expect((await ask('una', 2, '902')).statusCode).toBe(201);
     const undone = await w.change('ina', 'tills_asks', id, { undone_at: new Date().toISOString() });
     expect(undone.statusCode, undone.body).toBe(200);
+  }, 60_000);
+
+  it.skipIf(!available)('a call that asks for no proof takes no wrong one off, asked as a quote or saved', async () => {
+    let wrong = 0;
+    for (let i = 100; i < 120; i += 1) {
+      if (reason(await ask('eli', 5, String(i)))?.reason === 'not-allowed') wrong += 1;
+      const undo = await quote('eli', 5, String(i), { kind: 'undo' });
+      expect(undo.statusCode, undo.body).toBe(200);
+    }
+    expect(wrong).toBe(10);
+  }, 60_000);
+
+  it.skipIf(!available)('a right proof costs nothing, whatever else is refused; a wrong one is told nothing of that', async () => {
+    for (let i = 0; i < 24; i += 1) expect(reason(await ask('una', 100 + i, '555'))?.reason).toBe('out-of-stock');
+    const wrong = await ask('una', 100, '554');
+    expect(reason(wrong)).toMatchObject({ reason: 'not-allowed' });
+    expect(reason(wrong)).not.toHaveProperty('left');
+  }, 60_000);
+
+  it.skipIf(!available)('whoever reads the person\'s details needs no proof, and lets the others try again', async () => {
+    expect(reason(await ask('una', 5, '640'))?.reason).toBe('too-many-tries');
+    // With none typed, and with a wrong one: nothing is asked of them, and nothing counted.
+    expect((await w.make('lead', 'tills_asks', { account_id: 5 })).statusCode).toBe(201);
+    for (let i = 0; i < 25; i += 1) expect((await ask('lead', 5, `no${String(i)}`)).statusCode).toBe(201);
+    expect(reason(await ask('una', 5, '640'))?.reason).toBe('too-many-tries');
+    expect((await lift('una', { account: 5 })).statusCode).toBe(403);
+    expect((await lift('lead', { proof: '640' })).statusCode).toBe(422);
+    const lifted = await lift('lead', { account: 5 });
+    expect(lifted.statusCode, lifted.body).toBe(200);
+    expect(lifted.json()).toEqual({ lifted: true });
+    expect((await ask('una', 5, '640')).statusCode).toBe(201);
+    const [entry] = (await w.h.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'ledger.proofs-lifted').execute()) as unknown as Doc[];
+    // Said that it was done and by whom, never for whom.
+    expect(JSON.stringify(entry)).not.toContain('ida');
+    expect(entry).toBeDefined();
   }, 60_000);
 
   it.skipIf(!available)('the owner sees in Activity that somebody was stopped', async () => {

@@ -178,14 +178,14 @@ export function ledgerKitDecidesManifest(): Doc {
   return kit;
 }
 
-/** The same add-on with one more action, `prove`: it takes from an account for whoever types the end of the account's name. */
+/** The same add-on with one more action, `prove`: it takes from an account for whoever types the end of the account's name. An `undo` (`kind`) asks for nothing. */
 export function ledgerKitProofManifest(): Doc {
   const kit = ledgerKitManifest() as Doc & { compatibility: Doc; addOn: Doc & { ledgers: [Doc & { actions: Doc }] } };
   kit.compatibility = { ...kit.compatibility, minAdminiumVersion: PEOPLE_DATA_FLOOR };
   kit.addOn.ledgers[0].actions = {
     ...kit.addOn.ledgers[0].actions,
     prove: {
-      inputs: { account: 'link', who: 'text?', proof: 'text?' },
+      inputs: { account: 'link', who: 'text?', proof: 'text?', kind: 'text?' },
       phases: ['post', 'reverse'],
       reads: [{ as: 'accounts', table: 'accounts', by: [{ column: 'id', from: 'input.account' }] }],
       locks: [{ read: 'accounts', column: 'id', table: 'accounts' }],

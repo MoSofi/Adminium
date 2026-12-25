@@ -79,6 +79,16 @@ export const makeItemsReply = z.object({
   next: z.string().optional(),
 });
 
+/** Whose count of wrong proofs is lifted: the action that asks, and the inputs that say who (as its `proof.of` names them). */
+export const liftProofsBody = z
+  .object({
+    connectionId: z.string().min(1).max(64),
+    action: key,
+    person: z.record(name, z.union([z.string().max(400), z.number()])).refine((person) => Object.keys(person).length >= 1 && Object.keys(person).length <= 3, { message: 'name one person by 1 to 3 of the inputs' }),
+  })
+  .strict();
+export const liftProofsReply = z.object({ /** Whether anything was counted for them. */ lifted: z.boolean() });
+
 export const catchUpBody = z
   .object({
     connectionId: z.string().min(1).max(64),
