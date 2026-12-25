@@ -88,6 +88,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Served in its own sandbox (routes/add-on-frame).
   'addOn.framedPage',
   'adjuster.vouchers.held',
+  'adjuster.vouchers.unheld',
   // A column that keeps a table's name: a rename of that table rewrites its rows.
   'column.tableRef',
   // The rows an add-on's tables start with, its one settings row, and an index a table declares over a set of columns.

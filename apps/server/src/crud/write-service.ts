@@ -104,7 +104,7 @@ import { capacityLockNames, touchesCapacity } from './capacity/judge.js';
 import { batchNeedsGuard, judgeRows, withLimitLocks } from './capacity/door.js';
 import { isKeptBusyTable } from './booking-busy.js';
 import { ExchangeForbidden, givenChanges, givesFor, handsOver } from './exchange.js';
-import type { MoverMayChange } from './mover.js';
+import type { MoverMayChange, PersonReads } from './mover.js';
 import { bookingColumn, bookingCounts, isPlain, lockDays, bookingLockName, bookingLocks, bookingNeed, bookingRefusal, checkBooking, sameDays, touchesBooking, withBookingLock } from './booking-guard.js';
 import { mayRaiseRevision, raisedRevision } from './booking-revision.js';
 import { decideRow, hasStampsAfterFormulas, needsStored, stampFires, stampYields, stampsAfterFormulas, stampsAfterSettle, type DecideContext } from './decide.js';
@@ -2233,6 +2233,8 @@ export interface WriteServiceOptions {
    * such a move is refused: nobody can be shown to have the right.
    */
   moverMayChange?: MoverMayChange | undefined;
+  /** Whether a signed-in person may read a row (`mover.ts`): who may name a voucher that has no holder. Absent, nobody may. */
+  personReads?: PersonReads | undefined;
   /**
    * Whether something after the write compares a table's rows before and
    * after (an app's email queued when a column changes to a value): an
@@ -4911,6 +4913,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     zone: async (target) => target.timezone ?? (await opts.timezoneOf?.(target.connectionId)) ?? 'UTC',
     customerKey: opts.customerKey,
     rolesOf: opts.rolesOf,
+    personReads: opts.personReads,
   });
 
   /*

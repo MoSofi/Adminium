@@ -50,6 +50,7 @@ import { priceNights } from '../per-night.js';
 import { figureFrom, type RefusalSource } from '../refusal-table.js';
 import { venueClock } from '../venue-time.js';
 import type { WriteClock } from '../write-clock.js';
+import type { PersonReads } from '../mover.js';
 import type { WriteAction, WriteActor, WriteContext, WriteTarget } from '../write-context.js';
 import { bindWriteValue, booleanOf, sameValue } from '../write-values.js';
 import { adjustWords, publicReason, refusalOf, type RefusedCode } from './answers.js';
@@ -82,6 +83,8 @@ export interface AdjustKit {
   customerKey: CustomerKeyOf | undefined;
   /** The roles a writer holds, by slug; `any` for one no limit binds. Absent: nobody holds a role. */
   rolesOf: ((actor: WriteActor | null) => Promise<ReadonlySet<string> | 'any'>) | undefined;
+  /** Whether a signed-in person may read a row, asked on the save's own handle. Absent: nobody may. */
+  personReads: PersonReads | undefined;
 }
 
 /** What a user may take off by hand: the most their roles allow. `amount` null: no limit in money. */
@@ -282,6 +285,8 @@ interface AskInput {
   provedAddress?: string | null | undefined;
   /** Vouchers the door judged this order may name by their row, whoever holds them (`WriteContext.heldVouchers`). */
   heldVouchers?: ReadonlySet<string> | undefined;
+  /** The signed-in staff member saving now: who may name a voucher with no holder, where the add-on allows it. */
+  namer?: WriteActor | null | undefined;
   mode: AdjustInput['mode'];
   point: 'line' | 'post';
   /** The moment the question is judged at. */
@@ -655,6 +660,19 @@ export function createAdjuster(kit: AdjustKit) {
         return kept || (code.id !== null && input.heldVouchers?.has(code.id) === true) || (provedKey !== null && code.found[heldColumn] === provedKey) ? code : { ...code, kind: null, table: null, found: null, id: null };
       });
     }
+    /*
+     * A voucher with no holder, named by its key: nobody's address can be held against it, so it is for a signed-in member of staff
+     * who may read that very row, and for nobody else — a visitor, a server's key and a rule answered as for a code nobody knows, so
+     * a guessed key says and takes nothing. One this order already took stays its own, whoever saves the order next: its link is
+     * Adminium's to write, and an import may bring only the link of a voucher its person reads (`posedVouchers`).
+     */
+    for (const [index, code] of codes.entries()) {
+      if (code.unheld !== true || code.table === null || code.found === null) continue;
+      const kept = adjust.codes !== undefined && code.row !== null && String(code.row[adjust.codes.voucher] ?? '') === code.id;
+      const key = code.table.primaryKey[0]!;
+      if (kept || (origin === 'staff' && input.namer != null && (await kit.personReads?.({ ...target, table: code.table }, input.namer, { [key]: code.found[key] })) === true)) continue;
+      codes[index] = { typed: code.typed, kind: null, table: null, found: null, id: null, row: code.row };
+    }
     // A code typed longer than any code is: no code, said by Adminium — the add-on is never asked to say it back.
     const long = codes.filter((code) => code.typed.length > TYPED_MAX);
     if (long.length > 0 && adjust.codes !== undefined && input.mode !== 'try') throw refusalOf(origin, { typed: long[0]!.typed.slice(0, TYPED_MAX), reason: 'unknown' }, adjust.codes.typed, codeAt(view, adjust, long[0]!));
@@ -813,6 +831,7 @@ export function createAdjuster(kit: AdjustKit) {
       origin,
       provedAddress: input.context.provedAddress ?? null,
       heldVouchers: input.context.heldVouchers,
+      namer: giverOf(input.context),
       mode: input.mode,
       // (What an order used is recorded once: priced again after that, it is asked about as a line is.)
       point: closed ? 'line' : (input.point ?? 'line'),
@@ -1403,7 +1422,8 @@ export function createAdjuster(kit: AdjustKit) {
     const none = input.rows.map(() => null);
     const own = rules?.adjust;
     const parents = rules?.adjustParents ?? [];
-    if ((own === undefined && parents.length === 0) || (action === 'create' && input.history === true)) return none;
+    if (own === undefined && parents.length === 0) return none;
+    if (action === 'create' && input.history === true) return input.context.origin === 'import' ? posedVouchers(input) : none;
     /** The order tables a write of this row would ask about, with the column it turns on. */
     const asks = (values: Row): { table: string; column: string }[] => {
       const out: { table: string; column: string }[] = [];
@@ -1451,6 +1471,36 @@ export function createAdjuster(kit: AdjustKit) {
       if (input.context.origin === 'import') return { [found.column]: { code: 'one-at-a-time' } };
       throw new PostingRefusedError('This is saved one row at a time: it changes what an order costs.', { reason: 'one-at-a-time', column: found.column, ...(input.effect === undefined ? {} : { table: input.effect }) });
     });
+  }
+
+  /**
+   * Rows of a codes table an import brings in as history keep their links. Where the add-on lets staff name a voucher with no
+   * holder, a link is what says "this order has it already": so one is brought only by a person who reads that voucher, and any
+   * other is refused alike, whether or not there is such a voucher.
+   */
+  async function posedVouchers(input: { target: WriteTarget; rules: TableRules | null; context: WriteContext; rows: readonly { values: Row }[] }): Promise<(Record<string, { code: string }> | null)[]> {
+    const { target } = input;
+    const out: (Record<string, { code: string }> | null)[] = input.rows.map(() => null);
+    for (const parent of input.rules?.adjustParents ?? []) {
+      if (parent.as !== 'codes') continue;
+      const order = target.view.table(parent.order);
+      const column = order.table.adjust?.codes?.voucher;
+      if (column === undefined || input.rows.every((row) => empty(row.values[column]))) continue;
+      await kit.ledgers?.refresh?.();
+      const state = kit.ledgers?.adjuster?.(target.view, order);
+      // An add-on that cannot be asked right now may still say so: its links wait until it can.
+      if (state === undefined || state.state === 'idle' || state.state === 'off' || (state.state === 'live' && state.adjuster.declared.vouchers.unheld === undefined)) continue;
+      const vouchers = state.state === 'live' ? state.adjuster.table(state.adjuster.declared.vouchers.table) : null;
+      const actor = input.context.actor;
+      const known = new Map<string, boolean>();
+      for (const [index, { values }] of input.rows.entries()) {
+        if (empty(values[column])) continue;
+        const key = String(values[column]);
+        if (!known.has(key)) known.set(key, vouchers !== null && actor !== null && (await kit.personReads?.({ ...target, table: vouchers }, actor, { [vouchers.primaryKey[0]!]: values[column] })) === true);
+        if (known.get(key) !== true) out[index] = { [column]: { code: 'not-allowed' } };
+      }
+    }
+    return out;
   }
 
   /**
@@ -1549,6 +1599,7 @@ export function createAdjuster(kit: AdjustKit) {
       origin: input.buyer === undefined ? adjustOrigin(input.context) : 'staff',
       provedAddress: input.context.provedAddress ?? null,
       heldVouchers: input.context.heldVouchers,
+      namer: giverOf(input.context),
       mode: 'dry',
       point: 'post',
       now: new Date(),

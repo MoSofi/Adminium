@@ -168,14 +168,20 @@ export interface LoadedCode {
   id: string | null;
   /** The row of the order's codes table the value was typed into; null for a code only tried. */
   row: Row | null;
+  /** Named by its key though it has no holder, as the add-on allows for such a row: whether THIS writer may is the caller's to settle. */
+  unheld?: true;
 }
 
 type AdjustKind = CodeKind & { of: 'code' | 'voucher' | 'never' };
 
 /** Whether a found row meets the conditions that make it a code at all. */
-function meetsWhere(row: Row, where: readonly { column: string; eq?: unknown; in?: readonly unknown[] | undefined }[] | undefined): boolean {
+function meetsWhere(row: Row, where: readonly { column: string; eq?: unknown; in?: readonly unknown[] | undefined; set?: true | undefined }[] | undefined): boolean {
   for (const condition of where ?? []) {
     const value = row[condition.column];
+    if (condition.set === true) {
+      if (empty(value)) return false;
+      continue;
+    }
     const same = (wanted: unknown): boolean => sameValue(typeof wanted === 'boolean' ? booleanOf(value) : value, wanted);
     if (condition.eq !== undefined ? !same(condition.eq) : !(condition.in ?? []).some(same)) return false;
   }
@@ -209,12 +215,13 @@ export async function findCodes(db: Db, adjuster: ResolvedAdjuster, typed: reado
   const out: LoadedCode[] = [];
   for (const value of typed) {
     const none: LoadedCode = { typed: value, kind: null, table: null, found: null, id: null, row: null };
-    // A voucher named by the person who holds it. Only a row with a holder: the add-on then holds it to the proved customer, and answers anyone else as it answers a code nobody knows.
+    // A voucher named by the person who holds it: the add-on then holds it to the proved customer, and answers anyone else as it answers a code nobody knows. One with no holder only where the add-on says so of such a row, and marked.
     const heldKey = vouchers.held === undefined ? null : heldKeyOf(value);
     if (heldKey !== null) {
       const key = vouchersTable.table.primaryKey[0];
-      const found = key === undefined ? undefined : ((await db.selectFrom(vouchersTable.id as never).selectAll().where(sql.ref(key), '=', heldKey as never).where(sql.ref(vouchers.held!), 'is not', null).limit(1).executeTakeFirst()) as Row | undefined);
-      out.push(found === undefined ? none : { typed: value, kind: 'voucher', table: vouchersTable, found, id: keyOf(vouchersTable, found), row: null });
+      const found = key === undefined ? undefined : ((await db.selectFrom(vouchersTable.id as never).selectAll().where(sql.ref(key), '=', heldKey as never).limit(1).executeTakeFirst()) as Row | undefined);
+      const unheld = found !== undefined && (found[vouchers.held!] === null || found[vouchers.held!] === undefined);
+      out.push(found === undefined || (unheld && (vouchers.unheld === undefined || !meetsWhere(found, vouchers.unheld.where))) ? none : { typed: value, kind: 'voucher', table: vouchersTable, found, id: keyOf(vouchersTable, found), row: null, ...(unheld ? { unheld: true as const } : {}) });
       continue;
     }
     const canonical = canonicalCode(value);

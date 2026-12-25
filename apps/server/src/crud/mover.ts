@@ -30,6 +30,19 @@ export type MoverAnswer = { refused: 'no-update' | 'not-reached' } | { refused: 
 /** Asks whether `actor` may change the row at `pk` of `target`'s table to `values`; throws what names a column they may not write. */
 export type MoverMayChange = (target: WriteTarget, actor: WriteActor | null, change: { pk: Row; before: Row | null; values: Row }) => Promise<MoverAnswer>;
 
+/** Whether this signed-in person may read the row at `pk` of `target`'s table; on the handle of the save that asks. */
+export type PersonReads = (target: WriteTarget, actor: WriteActor, pk: Row) => Promise<boolean>;
+
+export function personReads(meta: MetaDb): PersonReads {
+  return async (target, actor, pk) => {
+    if (actor.kind !== 'user' || actor.id === null) return false;
+    const set = await resolvePermissionSet(meta, { kind: 'user', id: actor.id, label: actor.label });
+    if (set === null || !permissionSetAllows(set, `table:${target.connectionId}:${target.table.id}:read`)) return false;
+    const rows = await rowLimitContextOf(meta, set, target.connectionId, target.view.model);
+    return rows === null || (await fetchVisible(rows, target.db, target.table, pk, 'read')) !== undefined;
+  };
+}
+
 export function moverMayChange(meta: MetaDb): MoverMayChange {
   const setOf = async (actor: WriteActor): Promise<PermissionSet | null> => {
     if (actor.id === null) return null;
