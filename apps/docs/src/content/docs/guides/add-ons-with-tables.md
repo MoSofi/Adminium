@@ -325,8 +325,8 @@ text (`now`, `today`, `zone`). It answers the rows to insert or update, any refu
   Adminium asks again by itself: about 15 seconds later, then after growing pauses, the oldest
   receipt first, each answered once. A receipt without an answer holds the later ones back for its
   first five tries; the later receipts of the same row always wait for it. After 20 tries, or a
-  week, Adminium stops asking and tells the Super Admins. **Studio → Add-ons** shows what waits,
-  why, and a button that asks at once.
+  week, Adminium stops asking and tells the Super Admins; the time your add-on is switched off or
+  away does not count. **Studio → Add-ons** shows what waits, why, and a button that asks at once.
 - **This is hardening, not a sandbox.** It stops mistakes, not an attacker. So the file runs only
   when its package is one this server can vouch for: bundled with this release or an earlier one
   (from add-ons 1.0.48 on, known by their exact bytes), downloaded from the catalogue, or put in
