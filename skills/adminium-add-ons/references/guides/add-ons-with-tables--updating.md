@@ -11,8 +11,8 @@ everywhere: **Update** on the Add-ons page updates every copy in turn, each thro
 named by its database. An app whose new version needs a newer add-on is updated after every copy
 of that add-on is.
 
-A version that would let visitors see more through an endpoint they already use (its entry shows
-one more column, say) lists each such endpoint on the check, and the update waits until you tick
+A version that would let visitors see or do more through an endpoint they already use (its entry shows
+one more column, lets them fill one more, or drops a check) lists each such endpoint on the check, and the update waits until you tick
 **Allow it**. Through the API, send `"publicWider": true`; without it the update is refused with
 `PUBLIC_WIDER` before anything moves.
 

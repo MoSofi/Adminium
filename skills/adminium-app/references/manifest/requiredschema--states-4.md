@@ -95,7 +95,8 @@ approved, and in the same save the shifts change their people (Adminium 0.4.17).
 
 The other table may not be this one, nor one whose rows are changed through a page of their own
 (leave requests, tickets, booked places) or that books people, and it may not set off effects of its
-own from what it is given.
+own from what it is given. A value an add-on's [`check`](https://docs.adminium.dev/reference/manifest/#a-design-an-add-on-checks) stands on is not handed over
+either: the add-on could not be asked.
 
 #### A new child moves its parent
 

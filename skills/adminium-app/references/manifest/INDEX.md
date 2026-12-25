@@ -41,7 +41,7 @@
 | `references/manifest/requiredschema--states.md` | requiredSchema — States | 7754 |
 | `references/manifest/requiredschema--states-2.md` | requiredSchema — States (part 2) | 7486 |
 | `references/manifest/requiredschema--states-3.md` | requiredSchema — States (part 3) | 7516 |
-| `references/manifest/requiredschema--states-4.md` | requiredSchema — States (part 4) | 7662 |
+| `references/manifest/requiredschema--states-4.md` | requiredSchema — States (part 4) | 7833 |
 | `references/manifest/requiredschema--states-5.md` | requiredSchema — States (part 5) | 7729 |
 | `references/manifest/requiredschema--states-6.md` | requiredSchema — States (part 6) | 2076 |
 | `references/manifest/requiredschema--buttons-on-a-record.md` | requiredSchema — Buttons on a record | 3020 |

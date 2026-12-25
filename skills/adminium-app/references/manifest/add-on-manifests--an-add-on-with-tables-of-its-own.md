@@ -87,11 +87,3 @@ Needs 0.3.71.
 own with `POST` alone. Adminium writes the address the session proved into the column of every row the
 entry adds. A browser can neither send the address nor choose it, so what an add-on does with the row
 is done for that person: somebody joins a points programme, or swaps points for a voucher.
-
-```json
-{ "table": "requests", "methods": ["POST"], "level": "verified",
-  "heldBy": { "address": "email" },
-  "writable": ["kind", "reward_id", "client_key"],
-  "writableValues": { "kind": ["join", "swap", "leave"] },
-  "select": ["id", "kind"], "appColumn": "app", "clientKey": "client_key" }
-```

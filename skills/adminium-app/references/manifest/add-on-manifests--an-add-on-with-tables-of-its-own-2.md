@@ -2,17 +2,29 @@
 
 # Manifest spec: Add-on manifests — An add-on with tables of its own
 
+```json
+{ "table": "requests", "methods": ["POST"], "level": "verified",
+  "heldBy": { "address": "email" },
+  "writable": ["kind", "reward_id", "client_key"],
+  "writableValues": { "kind": ["join", "swap", "leave"] },
+  "select": ["id", "kind"], "appColumn": "app",
+  "clientKey": "client_key", "requires": ["client_key"], "perPerson": { "day": 20 } }
+```
+
 - The install refuses the address column in `writable`, `writableValues`, `defaults`, `requires` or
   `select`, a level other than `verified`, `from`, and every word that says in another way who the
   person is or makes more than the one row (`claimedBy`, `identity`, `shareLink`, `children`,
   `anonymous`, `humanCheck` and others). What may stand beside it: `writable`, `writableValues`,
   `defaults`, `requires`, `requiresWhen`, `select`, `agrees`, `appColumn`, `clientKey`, `perPerson`,
   `requireSetting`, `requirePayments` and `module`.
-- No other entry on the key reads the table without the same `heldBy`, and no other entry writes the
-  address column: nobody could tell a typed address from a proved one.
+- No other entry reads the table without the same `heldBy`, on whatever browser key (a screen a staff
+  member signs in and a row's own link may), and no other entry writes the address column: nobody
+  could tell a typed address from a proved one.
 - Somebody with no session, with a session that only found them, or with a row's own link gets the
   answer of an unknown ref. A body that names the address column is refused with `400`.
-- A retry key (`clientKey`) replays the row to the person who added it, and to nobody else.
+- A retry key (`clientKey`) replays the row to the person who added it, and to nobody else. Where the
+  table has `postings`, so that a row takes or gives something, the entry names one and asks for it in
+  `requires`: a press sent twice then counts once.
 - The server puts no limit on it by itself: say one with `perPerson`.
 - An owner who allowed the add-on's public entries before is asked again: until they say yes, no key
   gains the create.
@@ -116,11 +128,3 @@ A table of the add-on's own may let its rows go some days after a moment of thei
 | `after` | A `timestamptz` or `date` column of the table: the moment a row's age is counted from. |
 | `days` | 1–3650. |
 | `unless` | `{ "column", "equals" }`: a row whose column holds the value is kept, however old. An `enum` column's value is one of its values. |
-
-Once a day the server deletes each row whose `after` lies more than `days` days back, its files to
-the bin as any deleted row's (its own file columns too). It keeps a row with no `after`, a row an
-app's table still names through its link into this table, and a row another row of the database
-still points at (tried again the next day). A message about the row never keeps it: a design whose
-link was mailed goes on its day all the same, and the message lets go of it (see
-[A row that is removed](https://docs.adminium.dev/reference/manifest/#a-row-that-is-removed)). Only an add-on's table says it. Needs Adminium
-0.3.43.
