@@ -17,9 +17,8 @@
 | `references/manifest/texts--textreplies.md` | Texts — textReplies | 819 |
 | `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
 | `references/manifest/status-pages.md` | Status pages | 7230 |
-| `references/manifest/people.md` | People | 979 |
-| `references/manifest/people-2.md` | People (part 2) | 7716 |
-| `references/manifest/people-3.md` | People (part 3) | 2802 |
+| `references/manifest/people.md` | People | 4244 |
+| `references/manifest/people-2.md` | People (part 2) | 7381 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2533 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 4115 |
@@ -77,5 +76,6 @@
 | `references/manifest/automations--once-per-spell.md` | Automations — Once per spell | 691 |
 | `references/manifest/automations--quiet-hours-and-urgent.md` | Automations — Quiet hours and urgent | 1412 |
 | `references/manifest/automations--a-summary-for-each-person.md` | Automations — A summary for each person | 7417 |
+| `references/manifest/automations--a-summary-for-each-person-2.md` | Automations — A summary for each person (part 2) | 1837 |
 
 More: `references/manifest/INDEX-3.md`

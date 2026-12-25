@@ -24992,6 +24992,97 @@
         }
       }
     },
+    "/api/v1/ledgers/{addOn}/{ledger}/proofs/lift": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connectionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "action": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,79}$"
+                  },
+                  "person": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 400
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "connectionId",
+                  "action",
+                  "person"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,79}$"
+            },
+            "in": "path",
+            "name": "addOn",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,79}$"
+            },
+            "in": "path",
+            "name": "ledger",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lifted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "lifted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ledgers/{addOn}/{ledger}/catch-up": {
       "post": {
         "requestBody": {
@@ -178000,6 +178091,9 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 320
+                  },
+                  "itself": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -178054,6 +178148,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "signsInAs": {
+                          "type": "string"
                         },
                         "sources": {
                           "type": "array",
@@ -178150,6 +178247,13 @@
                                   }
                                 ]
                               },
+                              "held": {
+                                "type": "string",
+                                "enum": [
+                                  "row",
+                                  "trail"
+                                ]
+                              },
                               "count": {
                                 "type": "number"
                               },
@@ -178193,6 +178297,9 @@
                               "app": {
                                 "type": "string"
                               },
+                              "label": {
+                                "type": "string"
+                              },
                               "name": {
                                 "type": [
                                   "string",
@@ -178213,13 +178320,109 @@
                               "table",
                               "key",
                               "app",
+                              "label",
                               "name",
                               "link"
                             ],
                             "additionalProperties": false
                           }
                         },
+                        "unfinished": {
+                          "type": "boolean"
+                        },
                         "sharing": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "itself": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "row": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "connectionId": {
+                                        "type": "string"
+                                      },
+                                      "table": {
+                                        "type": "string"
+                                      },
+                                      "key": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "connectionId",
+                                      "table",
+                                      "key"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "app": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "also": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "app": {
+                                      "type": "string"
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "app",
+                                    "label",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "row",
+                              "app",
+                              "label",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "others": {
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -178236,6 +178439,9 @@
                               "app": {
                                 "type": "string"
                               },
+                              "label": {
+                                "type": "string"
+                              },
                               "name": {
                                 "type": [
                                   "string",
@@ -178248,6 +178454,7 @@
                               "table",
                               "key",
                               "app",
+                              "label",
                               "name"
                             ],
                             "additionalProperties": false
@@ -178260,7 +178467,9 @@
                         "person",
                         "sources",
                         "children",
-                        "sharing"
+                        "unfinished",
+                        "sharing",
+                        "others"
                       ],
                       "additionalProperties": false
                     }
@@ -178289,6 +178498,9 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 320
+                  },
+                  "itself": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -179125,6 +179337,9 @@
                     "minLength": 3,
                     "maxLength": 320
                   },
+                  "itself": {
+                    "type": "boolean"
+                  },
                   "withhold": {
                     "maxItems": 2000,
                     "type": "array",
@@ -179449,6 +179664,9 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 320
+                  },
+                  "itself": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -179520,6 +179738,12 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "held": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
                               }
                             },
                             "required": [
@@ -179724,6 +179948,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "signsInAs": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -179766,6 +179993,12 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 320
+                  },
+                  "itself": {
+                    "type": "boolean"
+                  },
+                  "finish": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -179825,12 +180058,16 @@
                         },
                         "filesFailed": {
                           "type": "number"
+                        },
+                        "done": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "counts",
                         "left",
-                        "filesFailed"
+                        "filesFailed",
+                        "done"
                       ],
                       "additionalProperties": false
                     }
@@ -179958,6 +180195,12 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "held": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
                               }
                             },
                             "required": [
@@ -180162,6 +180405,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "signsInAs": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -180291,12 +180537,16 @@
                         },
                         "filesFailed": {
                           "type": "number"
+                        },
+                        "done": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "counts",
                         "left",
-                        "filesFailed"
+                        "filesFailed",
+                        "done"
                       ],
                       "additionalProperties": false
                     }
@@ -180528,6 +180778,12 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "held": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
                               }
                             },
                             "required": [
@@ -180732,6 +180988,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "signsInAs": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -180938,12 +181197,16 @@
                         },
                         "filesFailed": {
                           "type": "number"
+                        },
+                        "done": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "counts",
                         "left",
-                        "filesFailed"
+                        "filesFailed",
+                        "done"
                       ],
                       "additionalProperties": false
                     }
@@ -181119,6 +181382,12 @@
                               },
                               "label": {
                                 "type": "string"
+                              },
+                              "held": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
                               }
                             },
                             "required": [
@@ -181323,6 +181592,9 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "signsInAs": {
+                          "type": "string"
                         },
                         "pseudonym": {
                           "type": "string"
@@ -204507,7 +204779,9 @@
                               "type": "boolean"
                             },
                             "tablesClosed": {
-                              "type": "boolean"
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
                             },
                             "modules": {
                               "type": "object",
@@ -204954,7 +205228,9 @@
                                   "type": "boolean"
                                 },
                                 "tablesClosed": {
-                                  "type": "boolean"
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
                                 }
                               }
                             },
@@ -205207,7 +205483,9 @@
                                     "type": "boolean"
                                   },
                                   "tablesClosed": {
-                                    "type": "boolean"
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
                                   }
                                 }
                               },
@@ -209070,6 +209348,12 @@
                               "name": {
                                 "type": "string"
                               },
+                              "opens": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
                               "roles": {
                                 "type": "array",
                                 "items": {
@@ -209118,6 +209402,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "tablesClosedMark": {
+                          "type": "string"
                         },
                         "publicAccess": {
                           "type": "object",
@@ -209942,7 +210229,9 @@
                     "type": "boolean"
                   },
                   "tablesClosed": {
-                    "type": "boolean"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
                   },
                   "modules": {
                     "type": "object",
@@ -212318,7 +212607,9 @@
                         "type": "boolean"
                       },
                       "tablesClosed": {
-                        "type": "boolean"
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
                       }
                     }
                   },
@@ -222950,7 +223241,9 @@
                         "type": "boolean"
                       },
                       "tablesClosed": {
-                        "type": "boolean"
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
                       }
                     }
                   },
@@ -223939,6 +224232,12 @@
                           "name": {
                             "type": "string"
                           },
+                          "opens": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
                           "roles": {
                             "type": "array",
                             "items": {
@@ -223987,6 +224286,9 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "tablesClosedMark": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -224038,7 +224340,9 @@
                     "type": "boolean"
                   },
                   "tablesClosed": {
-                    "type": "boolean"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
                   }
                 }
               }

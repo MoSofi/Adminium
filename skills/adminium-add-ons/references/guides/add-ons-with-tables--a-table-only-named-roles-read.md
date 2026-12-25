@@ -12,12 +12,19 @@ them. For a table such as working hours or absences that is too many people. Giv
 Only a role that names the table then reaches it: one of your own (`"table:@hours:read"` in its `permissions`), an app's
 role through its [`tables`](https://docs.adminium.dev/reference/manifest/#a-role-on-an-add-ons-tables), or one the owner gives the table under
 **Roles & permissions**. That holds for lists, search, exports, the activity log, the generic record pages and the
-assistant. A Super Admin still reads it. The mark stays when the add-on is uninstalled and its tables are kept.
+assistant, for live updates, imports and scheduled reports, and for what a role is told through a link: how many such rows
+hang off a record is said only to a role that reads the table. An endpoint, a scope or an API key over it is made only by
+somebody who reads it. A Super Admin still reads it. The mark stays when the add-on is uninstalled and its tables are kept.
 
 - **Say it from the first release that has the table.** When a later release adds it to a table that is in use, the
   update's check lists the table with every role in use that loses it, and what it loses. Pressing **Update** goes on.
-  Through the API, send `"tablesClosed": true`; without it the update is refused with `TABLES_CLOSED` before anything
-  moves. The same holds for an app's install or update that brings the add-on along.
+  Through the API, send the check's `tablesClosedMark` as `tablesClosed`; without it, or with another list's, the update
+  is refused with `TABLES_CLOSED` before anything moves. The same holds for an app's install or update that brings the
+  add-on along.
+- **Taking it off opens the table again** to every role that may use all tables. The check lists that the same way, and
+  the update waits for the same word. A table the owner closed stays closed.
+- **A public endpoint made before stays**, and goes on showing what it shows: whoever looks after the public API decides
+  about it.
 - **Give your own roles the table in the same release**, or nobody but a Super Admin reads it.
 - Needs Adminium 0.4.17.
 

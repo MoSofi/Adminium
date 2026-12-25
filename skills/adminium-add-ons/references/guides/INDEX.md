@@ -39,7 +39,8 @@
 | `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2313 |
 | `references/guides/add-ons-with-tables--a-panel-on-another-table-s-record.md` | A panel on another table's record | 775 |
 | `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 3613 |
-| `references/guides/add-ons-with-tables--a-table-only-named-roles-read.md` | A table only named roles read | 2154 |
+| `references/guides/add-ons-with-tables--a-table-only-named-roles-read.md` | A table only named roles read | 2794 |
+| `references/guides/add-ons-with-tables--rows-a-person-holds.md` | Rows a person holds | 1873 |
 | `references/guides/add-ons-with-tables--rules-tabs-and-stock-words.md` | Rules, tabs and stock words | 1200 |
 | `references/guides/add-ons-with-tables--what-it-opens-to-the-public.md` | What it opens to the public | 1195 |
 | `references/guides/emails--overview.md` | An app's emails | 914 |
@@ -76,15 +77,13 @@
 | `references/guides/postings--trying-a-save-first.md` | Trying a save first | 868 |
 | `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 1366 |
 | `references/guides/postings--what-the-owner-can-change.md` | What the owner can change | 747 |
-| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1758 |
+| `references/guides/postings--asking-who-somebody-is.md` | Asking who somebody is | 1875 |
+| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1853 |
 | `references/guides/inventory--overview.md` | The Inventory add-on | 667 |
 | `references/guides/inventory--places-stock-and-batches.md` | Places, stock and batches | 1160 |
 | `references/guides/inventory--receiving.md` | Receiving | 1102 |
 | `references/guides/inventory--counting.md` | Counting | 576 |
 | `references/guides/inventory--transfers.md` | Transfers | 318 |
 | `references/guides/inventory--purchase-orders.md` | Purchase orders | 970 |
-| `references/guides/inventory--the-four-automations.md` | The four automations | 911 |
-| `references/guides/inventory--stock-rules.md` | Stock rules | 714 |
-| `references/guides/inventory--the-stock-tab.md` | The Stock tab | 431 |
 
 More: `references/guides/INDEX-2.md`
