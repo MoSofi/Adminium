@@ -2055,7 +2055,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    */
   app.decorate(
     'publicIdentities',
-    createIdentityEmailWatch({ meta, manager, moveHeld: async (connectionId, view, from, to) => moveHeldToAddress({ meta, db: (await manager.data(connectionId)).db, keyOf: installedCustomerKey }, connectionId, view, from, to), views: { viewFor: (connectionId) => publicViews.viewFor(connectionId) }, addressSecret: addressKey(env.ADMINIUM_SECRET), logger: app.log }),
+    createIdentityEmailWatch({ meta, manager, moveHeld: async (connectionId, view, from, to) => moveHeldToAddress({ meta, db: (await manager.data(connectionId)).db, keyOf: installedCustomerKey, log: app.log }, connectionId, view, from, to), views: { viewFor: (connectionId) => publicViews.viewFor(connectionId) }, addressSecret: addressKey(env.ADMINIUM_SECRET), logger: app.log }),
   );
   let signInLinkMinter: ReturnType<typeof createSignInLinkMinter> | undefined;
   // A record's live pay link, for printed invoices and reminders; found once the payment parts exist (below).

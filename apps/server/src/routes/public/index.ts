@@ -6021,7 +6021,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         });
         // What they hold by their key goes with them: the old mailbox's next owner must not be able to spend it.
         if (typeof oldAddress === 'string') {
-          await moveHeldToAddress({ meta, db: found.db, keyOf: installedCustomerKey }, ok.key.connectionId, found.view, oldAddress, newAddress).catch((error: unknown) => {
+          await moveHeldToAddress({ meta, db: found.db, keyOf: installedCustomerKey, log: request.log }, ok.key.connectionId, found.view, oldAddress, newAddress).catch((error: unknown) => {
             request.log.warn({ err: error }, 'what a person holds could not follow their new address');
           });
         }
