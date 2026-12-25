@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { heardOrigin, type RecordWriteEvent } from '../src/crud/after-record-write.js';
 import { tellSettledMoves } from '../src/crud/settled-told.js';
-import type { SettledMove } from '../src/crud/write-service.js';
+import type { SettledMove } from '../src/crud/settled-moves.js';
 import { installInvoicing, invoicingManifest, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
 
 const id = { ref: 'id', type: 'int', role: 'pk' };

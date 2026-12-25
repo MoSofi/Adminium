@@ -24,7 +24,7 @@ import { applyOverrides } from '../../src/connections/effective-schema.js';
 import { SnapshotView } from '../../src/crud/identifiers.js';
 import type { PostedOutcome } from '../../src/crud/ledger-write.js';
 import type { WriteContext, WriteTarget } from '../../src/crud/write-context.js';
-import { createWriteService } from '../../src/crud/write-service.js';
+import { createWriteService, type WriteServiceOptions } from '../../src/crud/write-service.js';
 import { writeStores } from '../../src/crud/write-stores.js';
 import { normalizeWriteValue } from '../../src/crud/write-values.js';
 import { settleFirst } from '../../src/ledgers/catch-up.js';
@@ -151,7 +151,7 @@ export interface Writing extends Installed {
  * save on a server goes: the table's rules, the posting, the file run in its
  * bare context, the rows it answers checked and written, the totals settled.
  */
-export async function writing(installed: Installed): Promise<Writing> {
+export async function writing(installed: Installed, extra: Partial<WriteServiceOptions> = {}): Promise<Writing> {
   const { h, addOn } = installed;
   const model = parseDatabaseModel((await snapshotsRepo(h.meta).latest(h.connectionId))!.schema);
   const view = new SnapshotView(h.connectionId, applyOverrides(model, await overridesRepo(h.meta).listForConnection(h.connectionId, { status: 'active' })), new Map());
@@ -183,7 +183,7 @@ export async function writing(installed: Installed): Promise<Writing> {
   };
   // Who holds which role is the server's to read; here Ivy holds them all and nobody else holds any.
   const runtime = createLedgerRuntime(deps);
-  const writes = createWriteService({ ...writeStores(h.meta), ledgers: runtime, rolesOf: async (actor) => (actor?.kind === 'user' && actor.id === 'usr_ivy' ? 'any' : new Set<string>()) });
+  const writes = createWriteService({ ...writeStores(h.meta), ledgers: runtime, rolesOf: async (actor) => (actor?.kind === 'user' && actor.id === 'usr_ivy' ? 'any' : new Set<string>()), ...extra });
   const one = async (ref: string, id: unknown) => {
     const [row] = installed.hosts.includes(ref) ? await h.rows(`select * from ${ref} where id = ${String(id)}`) : await installed.rowsOf(ref, `id = ${String(id)}`);
     if (row === undefined) throw new Error(`no row ${String(id)} in ${ref}`);
