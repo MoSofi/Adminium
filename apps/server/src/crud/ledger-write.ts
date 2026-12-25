@@ -505,7 +505,7 @@ export interface LedgerKit {
   /** A row of a table read as it is, holding nothing; undefined when it is not there. */
   fetch(target: WriteTarget, key: Row): Promise<Row | undefined>;
   /** A row of the add-on's that only Adminium writes (a receipt), changed as given. */
-  updateRaw(target: WriteTarget, set: Row, key: Row): Promise<void>;
+  updateRaw(target: WriteTarget, set: Row, key: Row): Promise<number>;
   /** Whether project code changes a row of the table before it is written. */
   hooked(target: WriteTarget, action: 'create' | 'update', context: WriteContext): Promise<boolean>;
   /** Refuses when the connection's role may not write these columns, or the totals a row of the table climbs into. */
@@ -1331,14 +1331,8 @@ export function createLedgerWriter(kit: LedgerKit) {
       const record = async (entry: Due, state: 'planned' | 'unplanned', rows: number): Promise<unknown> => {
         if (entry.pending !== undefined) {
           // A person may have closed it a moment ago: then it is planned by nobody.
-          const mine = await trx
-            .updateTable(ledger.receipts.id as never)
-            .set({ state } as never)
-            .where(sql.ref(receiptKey(ledger)), '=', entry.pending.id as never)
-            .where(sql.ref('state'), '=', 'unplanned' as never)
-            .executeTakeFirst();
-          if (Number((mine as { numUpdatedRows?: bigint } | undefined)?.numUpdatedRows ?? 0) === 0) throw writeConflict();
-          await kit.updateRaw(receiptsTarget, { state, rows, add_on_version: ledger.version }, { [receiptKey(ledger)]: entry.pending.id });
+          const { id, state: was } = entry.pending;
+          if ((await kit.updateRaw(receiptsTarget, { state, rows, add_on_version: ledger.version }, { [receiptKey(ledger)]: id, state: was })) === 0) throw writeConflict();
           return entry.pending.id;
         }
         const key = (await writeReceipt(receiptsTarget, ledger, receiptFor(entry, state, rows)))[receiptKey(ledger)];

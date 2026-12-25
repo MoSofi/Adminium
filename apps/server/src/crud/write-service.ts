@@ -5020,9 +5020,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       await judgeCapacity(db, rows.map((row) => ({ target: row.target, pk: row.pk, row: row.row, before: row.before })), { clock, origin: context.origin, mode: 'save' });
     },
     fetch: (target, key) => fetchByPk(target.db, target.table, key),
-    updateRaw: async (target, set, key) => {
-      await updateRows(target.db, target.dialect, target.table, set as CheckedRow, key);
-    },
+    updateRaw: (target, set, key) => updateRows(target.db, target.dialect, target.table, set as CheckedRow, key),
     hooked: (target, action, context) => current().wants('before', action, target, context),
     refuseUngranted: async (target, action, columns) => {
       refuseUngrantedColumns(target.rights, target.table, action, [...columns]);
