@@ -30,7 +30,7 @@
  */
 import { createHash } from 'node:crypto';
 
-import { BARE_SLUG, SERVER_SCOPE, manifestsRepo, type InstalledManifest, type ManifestsRepo, type MetaDb } from '@adminium/meta';
+import { BARE_SLUG, SERVER_SCOPE, keptRead, manifestsRepo, type InstalledManifest, type ManifestsRepo, type MetaDb } from '@adminium/meta';
 
 import { ConflictError, NotFoundError, ValidationFailedError } from '../errors.js';
 
@@ -162,8 +162,10 @@ export function grantKeyOf(install: Pick<InstalledManifest['row'], 'manifestKey'
  */
 export async function grantKeyOn(meta: MetaDb, key: string, connectionId: string | null): Promise<string> {
   if (connectionId === null) return key;
-  const install = await installOnConnection(installsOf(meta), key, connectionId);
-  return install === null ? key : grantKeyOf(install.row);
+  return keptRead(meta, ['adminium_manifests'], `grant-key:${connectionId}:${key}`, async () => {
+    const install = await installOnConnection(installsOf(meta), key, connectionId);
+    return install === null ? key : grantKeyOf(install.row);
+  });
 }
 
 /** The grant key of an install, by its id; the bare key when it is gone or of another key. */

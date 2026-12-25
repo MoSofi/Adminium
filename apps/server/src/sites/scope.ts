@@ -33,7 +33,7 @@
  * door's scopes are; a read that failed is not kept.
  */
 import { formsEntriesOf, siteKeyReserved, SITE_KEY, validateStoredManifest, type FormsEntry, type Manifest } from '@adminium/manifest';
-import { appTablesRepo, manifestsRepo, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, manifestsRepo, withPlainReads, type MetaDb } from '@adminium/meta';
 
 import { addOnInstallsStamp } from '../apps/add-on-tables.js';
 import { looksLikeAddress } from '../consent/service.js';
@@ -287,7 +287,7 @@ export function createSiteScopes(deps: SiteScopesDeps) {
       if (kept?.stamp !== now) kept = { stamp: now, scopes: new Map() };
       let scope = kept.scopes.get(appKey);
       if (scope === undefined) {
-        scope = build(appKey);
+        scope = withPlainReads(() => build(appKey));
         const holder = kept;
         holder.scopes.set(appKey, scope);
         scope.catch(() => holder.scopes.delete(appKey));

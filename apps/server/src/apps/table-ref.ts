@@ -16,7 +16,7 @@
  * This is the ONE place that writes or reads the form. Nobody else splits it.
  */
 import { isAddOnManifest, oneRowTables, validateManifest, type AddOnManifest } from '@adminium/manifest';
-import { appTablesRepo, manifestsRepo, realTableOf, type AppTableRecord, type ManifestStatus, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, manifestsRepo, realTableOf, withPlainReads, type AppTableRecord, type ManifestStatus, type MetaDb } from '@adminium/meta';
 
 import { realOfTable, tableIdModelOf, tableIdOrNull, tableOfReal, type LooseTableIdModel, type TableIdEntry } from '../installs/table-id.js';
 import { addOnInstallsStamp } from './add-on-tables.js';
@@ -259,7 +259,7 @@ export function keepAddOnInstalls(meta: MetaDb, models: ModelOf, opts: KeepAddOn
     const asked = generation;
     const at = now();
     const stamp = await stampOf(meta);
-    if (kept?.stamp !== stamp) kept = { stamp, installs: await loadAddOnInstalls(meta, models) };
+    if (kept?.stamp !== stamp) kept = { stamp, installs: await withPlainReads(() => loadAddOnInstalls(meta, models)) };
     checkedAt = at;
     checkedGeneration = asked;
     return kept.installs;

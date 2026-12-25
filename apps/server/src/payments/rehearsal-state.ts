@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 
-import { paymentSettingsRepo, type MetaDb } from '@adminium/meta';
+import { keptRead, paymentSettingsRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
@@ -18,7 +18,7 @@ const stateSchema = z.object({ until: z.number() }).strict();
 
 /** Until when this person's rehearsal is on, or null when it is off. */
 export async function rehearsalUntil(meta: MetaDb, userId: string, at: number = Date.now()): Promise<number | null> {
-  const state = await paymentSettingsRepo(meta).get(docOf(userId), stateSchema).catch(() => null);
+  const state = await keptRead(meta, ['adminium_payment_settings'], `rehearsal:${userId}`, () => paymentSettingsRepo(meta).get(docOf(userId), stateSchema)).catch(() => null);
   return state !== null && state.until > at ? state.until : null;
 }
 

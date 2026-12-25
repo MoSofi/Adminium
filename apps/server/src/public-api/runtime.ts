@@ -16,24 +16,20 @@
  * Every cache here lives in this process. With several replicas, an
  * invalidation reaches the replica that served the admin request, and the
  * others catch up when their entries expire (≤ 30 s for keys). The revision
- * watch below bounds the key-cache lag with a shared counter; the view cache
- * above still relies on its own TTL, which is the documented cost
- * (the same one the rate limiter already carries).
+ * watch below bounds the key-cache lag with a shared counter; a view is asked
+ * for its version in the store on every read, so no replica answers from an
+ * older schema.
  */
 
 import {
   connectionTenantConfig,
-  overridesRepo,
   publicKeysRepo,
   publicScopesRepo,
-  snapshotsRepo,
   type MetaDb,
 } from '@adminium/meta';
-import type { DatabaseModel } from '@adminium/engine';
 
-import { addOnInstallsStamp, addOnTablesFor } from '../apps/add-on-tables.js';
-import { applyOverrides, withoutPrivateTables } from '../connections/effective-schema.js';
-import { SnapshotView } from '../crud/identifiers.js';
+import { keptView } from '../connections/kept-schema.js';
+import type { SnapshotView } from '../crud/identifiers.js';
 import { createPublicKeyResolver, type PublicKeyResolver, type ResolveFailure } from './resolve.js';
 
 export interface PublicViews {
@@ -42,38 +38,13 @@ export interface PublicViews {
 }
 
 /**
- * The view cache.
- *
- * The stamp is read from the snapshot's METADATA row, never the schema
- * payload. The whole model is fetched and decoded only when the stamp moves.
- * Before, every public request read and parsed the full snapshot just to learn
- * that nothing had changed.
+ * Without the private tables: a public door, a customer's key and a kiosk's
+ * key act for somebody who is not the person a private row belongs to. Kept in
+ * memory by the schema's version (`connections/kept-schema.ts`): a public
+ * request reads that, never the whole schema to learn that nothing changed.
  */
 export function createPublicViews(meta: MetaDb): PublicViews {
-  const snapshots = snapshotsRepo(meta);
-  const overrides = overridesRepo(meta);
-  const cache = new Map<string, { stamp: string; view: SnapshotView }>();
-
-  return {
-    async viewFor(connectionId) {
-      const head = await snapshots.latestMeta(connectionId);
-      if (head === null) return null;
-      const active = await overrides.listForConnection(connectionId, { status: 'active' });
-      const last = active.at(-1);
-      const stamp = `${head.id}:${String(active.length)}:${last?.id ?? ''}:${String(last?.updatedAt ?? 0)}:${await addOnInstallsStamp(meta)}`;
-      const cached = cache.get(connectionId);
-      if (cached !== undefined && cached.stamp === stamp) return cached.view;
-      const snapshot = await snapshots.findById(head.id);
-      // Deleted between the two reads: answer as if there were none, and let
-      // the next request stamp again.
-      if (snapshot === null) return null;
-      const model = snapshot.schema as DatabaseModel;
-      // Without the private tables: a public door, a customer's key and a kiosk's key act for somebody who is not the person a private row belongs to.
-      const view = new SnapshotView(connectionId, withoutPrivateTables(applyOverrides(model, active, { addOnTables: await addOnTablesFor(meta, connectionId, model) })));
-      cache.set(connectionId, { stamp, view });
-      return view;
-    },
-  };
+  return { viewFor: (connectionId) => keptView(meta, connectionId, { without: 'private' }) };
 }
 
 export interface PublicResolverOptions {

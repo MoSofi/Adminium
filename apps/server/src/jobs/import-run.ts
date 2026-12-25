@@ -28,6 +28,7 @@ import {
   importsRepo,
   newId,
   type DataImport,
+  withKeptReads,
   type MetaDb,
 } from '@adminium/meta';
 import type { Kysely } from 'kysely';
@@ -94,7 +95,8 @@ export interface ImportRunDeps {
 export function registerImportRunHandler(registry: JobRegistry, deps: ImportRunDeps): void {
   const now = deps.now ?? Date.now;
   registry.registerJobHandler(IMPORT_RUN_KIND, importRunPayloadSchema, async (payload, ctx) => {
-    await executeImportRun(payload, ctx, deps, now);
+    // One file is one save, however long it runs: what its lines ask of the store beside them is read once a second at most.
+    await withKeptReads(() => executeImportRun(payload, ctx, deps, now));
     return { importId: payload.importId };
   }, { internal: true });
 }

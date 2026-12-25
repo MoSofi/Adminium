@@ -24,7 +24,7 @@
  * scope, compiled the same way (`door: 'chat'`).
  */
 import { chatEntriesOf, formsEntriesOf, validateStoredManifest, type FormsEntry, type Manifest } from '@adminium/manifest';
-import { appTablesRepo, manifestsRepo, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, manifestsRepo, withPlainReads, type MetaDb } from '@adminium/meta';
 
 import { addOnInstallsStamp } from '../apps/add-on-tables.js';
 import type { CompiledResource } from '../public-api/scope.js';
@@ -176,7 +176,7 @@ export function createFormsScopes(deps: FormsScopesDeps) {
       const id = `${connectionId}\u0000${addOnKey}`;
       let scope = kept.scopes.get(id);
       if (scope === undefined) {
-        scope = build(connectionId, addOnKey);
+        scope = withPlainReads(() => build(connectionId, addOnKey));
         const holder = kept;
         holder.scopes.set(id, scope);
         // A read that failed is not kept: the next answer reads again.
