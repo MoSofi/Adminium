@@ -47,6 +47,7 @@ import {
   publicEndpointSaveReply,
   publicEndpointsQuery,
 } from './schema.js';
+import { assertReadsClosedTables } from './reads-closed.js';
 
 export interface EndpointRoutesDeps {
   service: EndpointService;
@@ -185,6 +186,7 @@ export function registerEndpointRoutes(app: ZodApp, deps: EndpointRoutesDeps): v
     async (request) => {
       const { connectionId, ref } = request.params;
       const definition = definitionOrThrow(request.body.definition);
+      await assertReadsClosedTables(request, connectionId, await viewFor(connectionId), [definition]);
       const before = await endpoints.findByRef(connectionId, ref);
       // A ref that is today a generated default is stored as `generated`, so
       // deleting it later switches it off rather than reviving the default.
