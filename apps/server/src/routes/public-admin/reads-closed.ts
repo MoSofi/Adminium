@@ -11,7 +11,7 @@
  */
 import type { FastifyRequest } from 'fastify';
 
-import type { SnapshotView } from '../../data-io/snapshot-view.js';
+import type { SnapshotView } from '../../crud/identifiers.js';
 import { ForbiddenError } from '../../errors.js';
 
 function* wordsIn(value: unknown): Generator<string> {
