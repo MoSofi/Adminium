@@ -32,7 +32,7 @@ import { sql } from 'kysely';
 
 import { callDecider, DeciderFailed, type InstalledDecider } from '../../add-ons/decide.js';
 import type { SourceDatabase } from '../../connections/manager.js';
-import { AdjustRefusedError, PostingRefusedError, ValidationFailedError } from '../../errors.js';
+import { AdjustRefusedError, PostingRefusedError, TOO_MUCH_WORDS, ValidationFailedError } from '../../errors.js';
 import type { LedgerRuntime, ResolvedAdjuster } from '../../ledgers/registry.js';
 import type { CustomerKeyOf } from '../../public-api/customer-key.js';
 import { heldKeyOf } from '../code-lookup.js';
@@ -751,12 +751,15 @@ export function createAdjuster(kit: AdjustKit) {
     const rawKey = (code: LoadedCode): unknown => code.found?.[code.table?.primaryKey[0] ?? 'id'];
     const codeKeys = new Map(codes.flatMap((code) => (code.kind === 'code' && code.id !== null ? [[code.id, rawKey(code)] as const] : [])));
     const voucherKeys = new Map(codes.flatMap((code) => (code.kind === 'voucher' && code.id !== null ? [[code.id, rawKey(code)] as const] : [])));
+    /** What a price asked for somebody outside handed over, every asking of it together. */
+    const outside = origin === 'public' ? { bytes: 0 } : undefined;
     /** The add-on asked, and its answer checked before anything is read from it. */
     const ask = (asked: AdjustInput): AdjustOutput => {
       let said: AdjustOutput;
       try {
-        said = callDecider('adjust', decider, asked, { shape: adjustOutputSchema }) as AdjustOutput;
+        said = callDecider('adjust', decider, asked, { shape: adjustOutputSchema, scope: view.connectionId, outside }) as AdjustOutput;
       } catch (error) {
+        if (error instanceof DeciderFailed && error.cause === 'too-much') throw new PostingRefusedError(TOO_MUCH_WORDS, { reason: 'too-much' });
         if (error instanceof DeciderFailed) throw new AdjustFailed(error.cause, error.detail);
         throw error;
       }

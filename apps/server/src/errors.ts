@@ -384,6 +384,10 @@ export const POSTING_ENGINE_REASONS = [
   'planner-failed',
   // More rows read or written than one posting may.
   'too-large',
+  // A save from outside that hands an add-on's code more than one save may: refused before the code is asked.
+  'too-much',
+  // Rows saved before this without their answer are still being worked out, and this needs them first.
+  'rows-waiting',
   // The add-on is switched off, updating, without its files, or not one Adminium can vouch for.
   'add-on-unavailable',
   // The row's posting is still open: put it back first.
@@ -400,6 +404,8 @@ export const POSTING_ENGINE_REASONS = [
   'card-pays-card',
 ] as const;
 export type PostingEngineReason = (typeof POSTING_ENGINE_REASONS)[number];
+/** What is said of a save from outside that hands over too much. */
+export const TOO_MUCH_WORDS = 'This is more than can be taken in one go. Make it smaller, or send it in two parts.';
 
 /**
  * 409 `POSTING_REFUSED`: a ledger refused what a row asked of it, or a
@@ -421,6 +427,8 @@ export class PostingRefusedError extends AppError {
       left?: string;
       item?: string;
       rows?: number;
+      /** How many receipts this waits for (`rows-waiting`). */
+      waiting?: number;
       table?: string;
       column?: string;
       phase?: 'reserve' | 'post' | 'reverse';

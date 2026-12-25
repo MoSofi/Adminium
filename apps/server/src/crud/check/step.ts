@@ -341,8 +341,9 @@ export function createDesignCheck(kit: CheckKit) {
         const input: CheckInput = { contract: 'design-check@1', mode: opts.mode, lines, settings: await ledgerSettings(checker, db), version: checker.version };
         let answer: CheckOutput;
         try {
-          answer = callDecider('check', decider, input, { shape: checkOutputSchema }) as CheckOutput;
+          answer = callDecider('check', decider, input, { shape: checkOutputSchema, scope: target.connectionId, ...(opts.context.origin === 'public' ? { outside: { bytes: 0 } } : {}) }) as CheckOutput;
         } catch (error) {
+          if (error instanceof DeciderFailed && error.cause === 'too-much') refuse(rows[0]!, { reason: 'design-too-large' });
           if (error instanceof DeciderFailed) refuse(rows[0]!, { reason: 'check-failed' });
           throw error;
         }

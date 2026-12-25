@@ -10,7 +10,7 @@ import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { DECIDER_FILE_MAX, DECIDER_OUTPUT_MAX, DECIDER_REST_MS, DECIDER_TIMEOUT_MS, DECIDER_TIRED, DECIDER_WALL_MS, DeciderFailed, callDecider, loadDecider, type DeciderFailure } from '../src/add-ons/decide.js';
+import { DECIDER_FILE_MAX, DECIDER_OUTPUT_MAX, DECIDER_OUTSIDE_MAX, DECIDER_REST_MS, DECIDER_TIMEOUT_MS, DECIDER_TIRED, DECIDER_WALL_MS, DeciderFailed, callDecider, loadDecider, type DeciderFailure, type InstalledDecider } from '../src/add-ons/decide.js';
 
 const load = (source: string) => loadDecider({ key: 'kit', version: '1.0.0', path: 'dist/server.js', bytes: Buffer.from(source, 'utf8') });
 const failure = (run: () => unknown): DeciderFailure | 'answered' => {
@@ -147,12 +147,13 @@ describe('asking it a question', () => {
     expect(callDecider('rows', decider, {})).toEqual({ n: 1 });
   });
 
-  it('gives no answer when the code runs on, and takes about twice the limit to say so: it is asked once more', () => {
+  it('gives no answer when the code runs on, once it had its time: it is not asked a second time', () => {
     const decider = load('module.exports = { rows: function () { while (true) {} } };');
     const started = performance.now();
     expect(failure(() => callDecider('rows', decider, {}))).toBe('timeout');
     const took = performance.now() - started;
-    expect(took).toBeGreaterThanOrEqual(2 * DECIDER_TIMEOUT_MS - 40);
+    expect(took).toBeGreaterThanOrEqual(DECIDER_TIMEOUT_MS - 20);
+    // (On a computer that gives it its time; a busy one may take until the end by the clock.)
     expect(took).toBeLessThan(DECIDER_WALL_MS + 500);
     // A chain of promises that feeds itself after the answer is stopped the same way.
     const chain = load('module.exports = { rows: function () { var again = function () { Promise.resolve().then(again); }; again(); return {}; } };');
@@ -231,6 +232,48 @@ describe('asking it a question', () => {
     }
     expect(ask(false)).toBe('answered');
   }, 30_000);
+
+  /** Whether a call was made at all: code left alone is not asked. */
+  const leftAlone = (decider: InstalledDecider, opts: Parameters<typeof callDecider>[3]): boolean => {
+    try {
+      callDecider('rows', decider, { loop: true }, opts);
+    } catch (error) {
+      return error instanceof DeciderFailed && error.detail.startsWith('not asked');
+    }
+    throw new Error('it answered');
+  };
+  const LOOPS = 'module.exports = { rows: function (input) { if (input.loop) while (true) {} return { ok: true }; } };';
+
+  it('is not left alone for calls made for somebody outside, however many run on, and their answers do not begin the count again', () => {
+    const decider = load(`${LOOPS} // outside`);
+    const outside = () => ({ scope: 'shop', outside: { bytes: 0 } });
+    for (let call = 0; call < DECIDER_TIRED + 1; call += 1) expect(leftAlone(decider, outside())).toBe(false);
+    expect(leftAlone(decider, { scope: 'shop' })).toBe(false);
+    expect(callDecider('rows', decider, {}, outside())).toEqual({ ok: true });
+    let asked = 1;
+    for (; asked < 12 && !leftAlone(decider, { scope: 'shop' }); asked += 1);
+    expect(asked).toBeGreaterThanOrEqual(DECIDER_TIRED);
+    // Left alone means nobody is waited for: somebody outside is refused as well.
+    expect(leftAlone(decider, outside())).toBe(true);
+  }, 30_000);
+
+  it('is left alone where it ran on, and asked as ever anywhere else', () => {
+    const decider = load(`${LOOPS} // places`);
+    for (let asked = 0; asked < 12 && !leftAlone(decider, { scope: 'one' }); asked += 1);
+    expect(leftAlone(decider, { scope: 'one' })).toBe(true);
+    expect(callDecider('rows', decider, {}, { scope: 'two' })).toEqual({ ok: true });
+  }, 30_000);
+
+  it('is not handed more than one save from outside may hand over, all its calls together', () => {
+    const decider = load('module.exports = { rows: function (input) { return { got: input.text.length }; } };');
+    const save = { bytes: 0 };
+    const half = 'x'.repeat(DECIDER_OUTSIDE_MAX / 2);
+    expect(callDecider('rows', decider, { text: half }, { outside: { bytes: 0 } })).toEqual({ got: half.length });
+    expect(failure(() => callDecider('rows', decider, { text: half }, { outside: save }))).toBe('answered');
+    expect(failure(() => callDecider('rows', decider, { text: half }, { outside: save }))).toBe('too-much');
+    // The business's own save has no such limit.
+    expect(callDecider('rows', decider, { text: half + half })).toEqual({ got: DECIDER_OUTSIDE_MAX });
+  });
 
   it('gives no answer for a promise, a throw, a value JSON cannot hold, too much, or the wrong question', () => {
     expect(failure(() => callDecider('rows', load('module.exports = { rows: async function () { return {}; } };'), {}))).toBe('thenable');
