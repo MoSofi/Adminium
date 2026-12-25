@@ -202,26 +202,29 @@ function tablesInPart(limited: Limited, named: ReadonlyMap<string, ReadonlySet<s
  * name a table only in what changed.
  */
 function withoutRowsOutOfReach(limited: Limited, named: ReadonlyMap<string, ReadonlySet<string>>, entries: AuditEntryDto[]): AuditEntryDto[] {
-  const tableOf = (value: unknown): string | null => (typeof value === 'object' && value !== null && typeof (value as { table?: unknown }).table === 'string' ? (value as { table: string }).table : null);
+  // Under whichever word the entry keeps it: a payment's says `tableName`, a payable's `tableId`.
+  const textIn = (value: unknown, words: readonly string[]): string[] => (typeof value !== 'object' || value === null ? [] : words.map((word) => (value as Record<string, unknown>)[word]).filter((one): one is string => typeof one === 'string'));
+  const everywhere = [...new Set([...named.keys(), ...[...limited].flatMap(([id, reach]) => (reach === null ? [] : [id]))])];
+  const readsAllOf = (connectionId: string, tables: readonly string[], sure: boolean): boolean => {
+    const hidden = named.get(connectionId);
+    if (hidden !== undefined && tables.some((table) => hidden.has(auditEntityKeyPart(table)))) return false;
+    const reach = limited.get(connectionId) ?? null;
+    if (reach === null) return true;
+    if (reach === 'unreadable') return false;
+    return tables.every((name) => {
+      const table = reach.view.linkTable(name) ?? reach.view.linkTable(reach.view.model.tables.find((one) => one.name === name)?.id ?? '');
+      return table === null ? !sure : !readInPart(reach.rows, { id: table.id, readLog: table.table.readLog, special: table.table.special });
+    });
+  };
   const out: AuditEntryDto[] = [];
   for (const entry of entries) {
     const entity = entry.entity as { connectionId?: unknown } | null;
     const changes = entry.changes as { before?: unknown; after?: unknown } | null;
-    const connectionId = typeof entity?.connectionId === 'string' ? entity.connectionId : entry.connectionId;
-    const tables = [tableOf(entity), tableOf(changes?.before), tableOf(changes?.after)].filter((table): table is string => table !== null);
-    const hidden = connectionId === null ? undefined : named.get(connectionId);
-    if (hidden !== undefined && tables.some((table) => hidden.has(auditEntityKeyPart(table)))) continue;
-    const reach = connectionId === null ? null : (limited.get(connectionId) ?? null);
-    if (tables.length === 0 || reach === null) {
-      out.push(entry);
-      continue;
-    }
-    if (reach === 'unreadable') continue;
-    const whole = tables.every((name) => {
-      const table = reach.view.linkTable(name) ?? reach.view.linkTable(reach.view.model.tables.find((one) => one.name === name)?.id ?? '');
-      return table !== null && !readInPart(reach.rows, { id: table.id, readLog: table.table.readLog, special: table.table.special });
-    });
-    if (whole) out.push(entry);
+    const about = [entity, changes?.before, changes?.after];
+    const tables = about.flatMap((value) => textIn(value, ['table', 'tableName', 'tableId']));
+    const connectionId = typeof entity?.connectionId === 'string' ? entity.connectionId : (entry.connectionId ?? about.flatMap((value) => textIn(value, ['connectionId', 'connection']))[0] ?? null);
+    // An entry that says no connection may be about any that has such a table.
+    if (tables.length === 0 || (connectionId === null ? everywhere.every((id) => readsAllOf(id, tables, false)) : readsAllOf(connectionId, tables, true))) out.push(entry);
   }
   return out;
 }

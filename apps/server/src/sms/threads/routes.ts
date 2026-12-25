@@ -395,7 +395,7 @@ export function textsRoutes(deps: TextsRoutesDeps): FastifyPluginAsyncZod {
       const found = await consentRecord(request, request.query);
       const data = await standingOut(request.query, found);
       // Whose standing was read, by its keys: never the number, never a word of an answer.
-      await app.rbac.audit(request, { category: 'data', action: 'texts.consent.read', changes: { after: { connection: data.connection, table: data.table, row: data.row, app: data.app } } });
+      await app.rbac.audit(request, { category: 'data', action: 'texts.consent.read', connectionId: data.connection, changes: { after: { connection: data.connection, table: data.table, row: data.row, app: data.app } } });
       return { data };
     });
 
@@ -428,6 +428,7 @@ export function textsRoutes(deps: TextsRoutesDeps): FastifyPluginAsyncZod {
       await app.rbac.audit(request, {
         category: 'data',
         action: 'texts.consent.recorded',
+        connectionId: data.connection,
         changes: { after: { connection: data.connection, table: data.table, row: data.row, app: data.app, purpose: 'text-service', state: body.state, how: body.how, version: body.wording?.version ?? null, phone: data.masked } },
       });
       return { data };
@@ -469,6 +470,7 @@ export function textsRoutes(deps: TextsRoutesDeps): FastifyPluginAsyncZod {
         await app.rbac.audit(request, {
           category: 'data',
           action: 'texts.record.texted',
+          connectionId: input.connection,
           changes: { after: { connection: input.connection, table: record.tableId, row: record.rowKey, app: record.app, thread: sent.threadId, phone: sent.masked ?? maskPhone(null), outcome: result.outcome, reason: result.reason, delivery: result.deliveryId } },
         });
         return { data: { threadId: sent.threadId, sentTo: record.mayReadNumber ? sent.masked : null, result } };
