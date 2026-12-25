@@ -36,7 +36,7 @@ import { AppError } from '../errors.js';
 import { say } from '../status/draw.js';
 import { easyPin, PIN_SHAPE, type PinKeys, type PinTicket } from './keys.js';
 import { actOf, pinReads, type PinAct, type PinPerson, type PinShown } from './people.js';
-import { dayAt, pinPresses, type PinPressDeps } from './press.js';
+import { dayAt, isAway, isNotNow, pinPresses, type PinPressDeps } from './press.js';
 import { pinTells, type PinTellDeps } from './tell.js';
 
 const MINUTE = 60_000;
@@ -74,6 +74,8 @@ export const PIN_PAIR_WRONG = 100;
 /** How long somebody waits for held presses to be judged; the rest goes on without them. */
 const WAIT_MS = 8_000;
 const OWN_WAIT_MS = 2_000;
+/** A held press that failed once is tried again this soon: sooner than the tablet asks again. */
+const TRY_AGAIN_MS = 2_000;
 /** Every judged answer takes this long, whatever was found: how long it took tells nothing. */
 export const PIN_ANSWER_MS = 400;
 
@@ -121,6 +123,13 @@ export type PinOpened =
 export type PinActed = { state: 'done'; act: string; at: string } | { state: 'noted'; at: string } | { state: 'over' };
 /** Why a tablet that is connected cannot be spoken to: in a moment again, or while the owner has the door switched off. */
 export type PinClosed = 'wait' | 'off';
+/** Something this person pressed before could not be written yet: the tablet keeps this one too, so theirs arrive in the order they were made. */
+export class PinDoorWait extends AppError {
+  constructor() {
+    super(503, 'PIN_DOOR_WAIT', 'This press waits for the one before it.');
+  }
+}
+
 /** A tablet handed in more of somebody than is kept a day: it keeps the press itself, and goes on with everybody else. */
 export class PinDoorFull extends AppError {
   constructor() {
@@ -357,12 +366,21 @@ export function createPinDoor(deps: PinDoorDeps) {
     return null;
   }
 
-  /** The held presses that could not be judged or written: how often, and when each is tried again. */
-  const failed = new Map<string, { times: number; next: number }>();
+  /** The held presses that could not be judged or written: how often, when each is tried again, and whether it was for the moment alone. */
+  const failed = new Map<string, { times: number; next: number; notNow: boolean }>();
+  /** About an hour. */
   const TRIES = 8;
-  /** One held press, in its turn. One that fails holds up none after it: it is tried again later and later, and in the end it is the lead's. */
-  async function settleNext(live: LivePinDoor, id: string, place: PinTablet['place']): Promise<'written' | 'stop' | null> {
-    if ((failed.get(id)?.next ?? 0) > now()) return null;
+  /** About a day: an add-on that is off or updated for so long. */
+  const TRIES_AWAY = 30;
+  /**
+   * One held press, in its turn. One that fails is tried again, at once
+   * almost and then later and later, and in the end it is the lead's. It
+   * holds up nobody else's. `later`: it failed for the moment alone, so what
+   * the same person pressed after it waits for it.
+   */
+  async function settleNext(live: LivePinDoor, id: string, place: PinTablet['place']): Promise<'written' | 'stop' | 'later' | null> {
+    const had = failed.get(id);
+    if (had !== undefined && had.next > now()) return had.notNow ? 'later' : null;
     try {
       const out = await inTurn(live, () => settleOne(live, id, place));
       failed.delete(id);
@@ -372,11 +390,13 @@ export function createPinDoor(deps: PinDoorDeps) {
       // The database itself does not answer: everything waits as it is.
       await reads.place(live, place.key);
       const times = (failed.get(id)?.times ?? 0) + 1;
-      if (times < TRIES) failed.set(id, { times, next: now() + Math.min(MINUTE * 2 ** (times - 1), HOUR) });
-      else {
-        failed.delete(id);
-        await pins.becomes(id, 'refused').catch(warn);
+      if (times < (isAway(error) ? TRIES_AWAY : TRIES)) {
+        const notNow = isNotNow(error);
+        failed.set(id, { times, next: now() + (times === 1 ? TRY_AGAIN_MS : Math.min(MINUTE * 2 ** (times - 2), HOUR)), notNow });
+        return notNow ? 'later' : null;
       }
+      failed.delete(id);
+      await pins.becomes(id, 'refused').catch(warn);
       return null;
     }
   }
@@ -400,10 +420,13 @@ export function createPinDoor(deps: PinDoorDeps) {
         const place = live === null || typeof live === 'string' ? null : await reads.place(live, device.placeKey);
         if (live === null || typeof live === 'string' || place === null) return;
         let again = false;
-        for (const { id } of await pins.waiting({ ...live.key, deviceIds: [deviceId] })) {
+        const later = new Set<string>();
+        for (const { id, whoKey } of await pins.waiting({ ...live.key, deviceIds: [deviceId] })) {
+          if (whoKey !== null && later.has(whoKey)) continue;
           const out = await settleNext(live, id, { key: device.placeKey, ...place });
           if (out === 'stop') break;
           if (out === 'written') run.counted += 1;
+          if (out === 'later' && whoKey !== null) later.add(whoKey);
           again ||= failed.has(id);
         }
         over = !again;
@@ -422,13 +445,16 @@ export function createPinDoor(deps: PinDoorDeps) {
     clearTimeout(timer);
   };
 
-  /** What this person made at this tablet before is written before what they press now. */
+  /** What this person made at this tablet before is written before what they press now: while it cannot be, this one waits too. */
   async function settleOwn(tablet: PinTablet, person: PinPerson): Promise<boolean> {
     const { live, device, place } = tablet;
     const own = device.alikeAt === null ? await pins.waiting({ ...live.key, deviceIds: [device.id], whoKey: person.whoKey }) : [];
     const until = performance.now() + OWN_WAIT_MS;
     for (const { id } of own) {
-      if (performance.now() > until || (await settleNext(live, id, place)) === 'stop') break;
+      if (performance.now() > until) break;
+      const out = await settleNext(live, id, place);
+      if (out === 'later') throw new PinDoorWait();
+      if (out === 'stop') break;
     }
     return own.length > 0;
   }

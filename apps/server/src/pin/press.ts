@@ -15,6 +15,7 @@ import type { MetaDb } from '@adminium/meta';
 import type { FastifyInstance } from 'fastify';
 
 import { afterRecordWrite, heardOrigin } from '../crud/after-record-write.js';
+import { isWriteConflict, ranOutOfTime } from '../crud/db-errors.js';
 import type { Row } from '../crud/mask.js';
 import { dayPlus } from '../crud/moments.js';
 import { pkLabel } from '../crud/records.js';
@@ -57,6 +58,18 @@ export const pressKey = (deviceId: string, press: string): string => createHash(
 /** The day of a moment on a place's clock. */
 export const dayAt = (at: number, zone: string): string => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at));
 
+const BUSY = new Set(['WRITE_CONFLICT', 'CAPACITY_BUSY', 'NUMBER_BUSY', 'BOOKING_BUSY']);
+const reasonOf = (error: unknown): unknown => (error instanceof AppError ? (error.details as { reason?: unknown } | null | undefined)?.reason : undefined);
+/** The add-on that has a say in a press cannot be asked at all: it is off, or being updated. */
+export const isAway = (error: unknown): boolean => reasonOf(error) === 'add-on-unavailable';
+/**
+ * Whether a press failed for the moment alone: the add-on did not answer in
+ * its time or cannot be asked, or somebody else held the rows. Nothing was
+ * saved and nothing is wrong with the press, so the same one goes again. Any
+ * other refusal is meant.
+ */
+export const isNotNow = (error: unknown): boolean => isAway(error) || reasonOf(error) === 'planner-failed' || isWriteConflict(error) || ranOutOfTime(error) || (error instanceof AppError && BUSY.has(error.code));
+
 export function pinPresses(deps: PinPressDeps) {
   /** The row a press made, when it made one. */
   async function made(live: LivePinDoor, act: string, deviceId: string, press: string): Promise<Row | null> {
@@ -78,7 +91,7 @@ export function pinPresses(deps: PinPressDeps) {
     return null;
   }
 
-  /** Writes a press. `refused`: a rule of the add-on's own tables does not take it. */
+  /** Writes a press. `refused`: a rule of the add-on's own tables does not take it. What fails for the moment alone is thrown (`isNotNow`). */
   async function write(live: LivePinDoor, input: PinPress): Promise<'written' | 'refused'> {
     const { door } = live;
     const { writes } = door;
@@ -125,7 +138,7 @@ export function pinPresses(deps: PinPressDeps) {
     } catch (error) {
       // The same press at the same moment, taken the other time; or saved, and only the telling failed.
       if ((await madeByAny(live, input.device.id, input.press)) !== null) return 'written';
-      if (error instanceof AppError && error.statusCode < 500) return 'refused';
+      if (error instanceof AppError && error.statusCode < 500 && !isNotNow(error)) return 'refused';
       throw error;
     }
   }

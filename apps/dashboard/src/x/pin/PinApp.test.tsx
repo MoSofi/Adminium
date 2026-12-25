@@ -213,6 +213,41 @@ describe('the tablet at the door', () => {
     expect(of('queue').at(-1)!.body['items']).toMatchObject([{ act: 'out' }]);
   });
 
+  it('sends a press again with its own key, before the next one, until a server that fails three times takes it', async () => {
+    const bad: ({ status: number; body: unknown } | null)[] = [{ status: 503, body: { error: 'wait' } }, { status: 500, body: { error: { code: 'INTERNAL' } } }, null];
+    answer = (path) => {
+      if (path === 'open') return { status: 200, body: OPEN };
+      if (path === 'act') return { status: 503, body: { error: 'wait' } };
+      return path === 'queue' && bad.length > 0 ? bad.shift()! : null;
+    };
+    // The third time nothing answers at all.
+    const real = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      const last = url.endsWith('queue') && bad.length === 1;
+      const given = await real(url, init);
+      if (last) throw new DOMException('Aborted', 'AbortError');
+      return given;
+    }));
+    await draw();
+    await olga();
+    await type('2580');
+    await touch('In');
+    expect(await screen.findByText('It is checked in a moment.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^Noted / })).toBeTruthy();
+    // What is pressed next joins it.
+    keepPress(press('key-000000000002', new Date(Date.now() + 60_000).toISOString()));
+    const keys = pressesKept().map((one) => one.key);
+    expect(keys[0]).toBe(of('act')[0]!.body['key']);
+    expect(keys[1]).toBe('key-000000000002');
+    await waitFor(async () => {
+      await act(async () => void window.dispatchEvent(new Event('online')));
+      expect(pressesKept()).toEqual([]);
+    });
+    const sent = of('queue').map((one) => (one.body['items'] as KeptPress[]).map((item) => item.key));
+    expect(sent).toEqual([keys, keys, keys, keys]);
+    expect(of('act')).toHaveLength(1);
+  });
+
   it('opens, and asks the next person for their PIN, while it keeps a press the server does not take today', async () => {
     keepPress(press('key-000000000001', '2027-06-09T06:00:00.000Z'));
     keepPress(press('key-000000000002', '2027-06-09T06:01:00.000Z'));

@@ -341,9 +341,9 @@ export function pinDoorsRepo(meta: MetaDb) {
      * the order they were received; those of one sending in the order they
      * were made. A wish for a PIN (no act, typed at the tablet) is no press.
      */
-    async waiting(of: PinDoorKey & { deviceIds?: readonly string[] | undefined; whoKey?: string | undefined }): Promise<Pick<PinNoted, 'id' | 'deviceId'>[]> {
+    async waiting(of: PinDoorKey & { deviceIds?: readonly string[] | undefined; whoKey?: string | undefined }): Promise<Pick<PinNoted, 'id' | 'deviceId' | 'whoKey'>[]> {
       if (of.deviceIds !== undefined && of.deviceIds.length === 0) return [];
-      let query = db.selectFrom(notes).select(['id', 'deviceId']).where('installId', '=', of.installId).where('door', '=', of.door).where('settledAt', 'is', null).where('why', '=', 'held').where((eb) => eb.or([eb('act', 'is not', null), eb('late', '=', flag(true))]));
+      let query = db.selectFrom(notes).select(['id', 'deviceId', 'whoKey']).where('installId', '=', of.installId).where('door', '=', of.door).where('settledAt', 'is', null).where('why', '=', 'held').where((eb) => eb.or([eb('act', 'is not', null), eb('late', '=', flag(true))]));
       if (of.deviceIds !== undefined) query = query.where('deviceId', 'in', [...of.deviceIds]);
       if (of.whoKey !== undefined) query = query.where('whoKey', '=', of.whoKey);
       return query.orderBy('receivedAt').orderBy('saidAt').orderBy('id').execute();

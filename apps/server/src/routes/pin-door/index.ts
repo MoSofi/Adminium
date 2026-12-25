@@ -72,7 +72,7 @@ const queueBody = z
   .strict();
 
 const unconnected = (reply: FastifyReply) => reply.status(404).send({ error: 'unconnected' });
-/** A connected tablet that cannot be spoken to now keeps what is pressed: `wait`, in a moment again; `off`, the owner has it switched off; `full`, enough was kept of whom this press names, so this one stays there and everybody else goes on. */
+/** A connected tablet that cannot be spoken to now keeps what is pressed: `wait`, in a moment again, also where Adminium or the add-on failed just then; `off`, the owner has it switched off; `full`, enough was kept of whom this press names, so this one stays there and everybody else goes on. */
 const closed = (reply: FastifyReply, why: PinClosed | 'full') => reply.status(503).send({ error: why });
 
 export interface PinDoorRouteDeps {
@@ -113,7 +113,9 @@ export function pinDoorRoutes(deps: PinDoorRouteDeps): FastifyPluginAsync {
         return await run(found);
       } catch (error) {
         if (error instanceof PinDoorFull) return closed(reply, 'full');
-        throw error;
+        // Whatever failed here, nothing is wrong with what was pressed: the tablet keeps it and sends it again.
+        request.log.warn({ err: error }, 'a PIN door could not answer its tablet now');
+        return closed(reply, 'wait');
       }
     };
 

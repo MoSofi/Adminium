@@ -112,6 +112,12 @@ says so, and sends them later by itself. Everybody else goes on as usual, so mad
 name keep nobody else's out. As soon as a lead counts or closes one of that person's taps from that
 tablet, or says the tablet is fine again, there is room for 100 more.
 
+The same goes for a tap Adminium can't save just then: the add-on didn't answer in time or can't be
+asked, the database was busy, or the server failed. The tablet keeps it, says "Noted. It is checked in
+a moment.", and sends it again. The server then tries by itself, and what the same person tapped after
+it waits its turn. After about an hour (a day, where the add-on can't be asked at all) it goes to the
+lead. A rule of the add-on that refuses a tap is meant, and is not tried again.
+
 While the add-on is being updated the tablet says "One moment." and keeps each tap the same way. After
 ten minutes it says that it isn't working and to tell the lead, and still keeps every tap. While the
 owner has the tablets switched off, or when a new version of the add-on has no tablet any more, it says
