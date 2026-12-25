@@ -113,6 +113,14 @@ describe.each(LEGS)('who is meant — %s', (dialect, available) => {
     expect(people.map((line) => line.places.map((place) => place.app).sort())).toEqual([['club', 'shop']]);
   });
 
+  it.skipIf(!available)('an address on the do-not-email list alone is a line of its own, and can be erased', async () => {
+    const added = await w.served.composed.app.inject({ method: 'POST', url: '/api/v1/consent/stop-list', headers: { cookie: w.cookie }, payload: { addresses: ['left@home.example'] } });
+    expect(added.statusCode, added.body).toBeLessThan(300);
+    const { people } = await find({ address: 'left@home.example' });
+    expect(people).toMatchObject([{ by: 'address', name: null, maybe: false, holds: [{ kind: 'stop-list' }] }]);
+    expect(await w.post('erase', { address: 'left@home.example', confirm: 'left@home.example' })).toMatchObject({ status: 200 });
+  });
+
   it.skipIf(!available)('one number of two people: each is named, and only the ticked one is handed out or erased', async () => {
     await w.h.rows(`insert into wallet_members (id, status, uses_left, name, mobile) values (50, 'used', 0, 'Ole Berg', '+4531555050'), (51, 'used', 0, 'Pia Berg', '+4531555050')`);
     const { people } = await find({ phone: '+4531555050' });

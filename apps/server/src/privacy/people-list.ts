@@ -272,6 +272,8 @@ export async function peopleAt(deps: PeopleListDeps, address: string, scope: App
     }
   }
   for (const line of letters.sort(byName)) put(out, line);
+  // Nobody's by name, and still kept: on the do-not-email list alone.
+  if (out.length === 0 && whole !== null && (await findPerson(deps, whole, scope)).sources.length > 0) out.push(reading.line('address', null, [], whole, []));
   await withChildren(reading, out);
   return { people: out, whole: lines.length > 1 ? whole : null, logged: reading.logged };
 }
