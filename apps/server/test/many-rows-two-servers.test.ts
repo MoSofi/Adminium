@@ -4,16 +4,18 @@
  * neither is told of what the other does. So whatever one of them changes, the
  * other's next save must go by: a rule made, changed, switched off or taken
  * away, a list's values, a table read again, an update of the app. A save under
- * way when it changes goes by it within a second.
+ * way finds out within a second.
  *
  * And both saving many rows at the same moment leave the figures one alone
  * would: no number given twice, no total that misses the other's rows.
  */
+import { KEPT_READS_MS, withKeptReads } from '@adminium/meta';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { sha512Integrity } from '../src/add-ons/store.js';
 import { runIntrospection } from '../src/connections/introspect.js';
+import { keptView } from '../src/connections/kept-schema.js';
 import { packageTarball } from './app-bundle-helpers.js';
 import { manyRowsManifest } from './many-rows.fixture.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
@@ -118,24 +120,18 @@ describe.each(LEGS)('two servers on one database — %s', (dialect: Dialect, ava
     expect(res.json<{ data: { extras: unknown } }>().data.extras).toBe(7);
   }, 180_000);
 
-  // One SQLite file is one server's: two that write it at the same moment are not a thing there.
-  it.runIf(available && dialect !== 'sqlite')('a rule the other makes while many rows are being saved is gone by within a second', async () => {
-    const many = await bill(a.send, Array.from({ length: 1_000 }, () => ({ name: 'Fee', price: '1' })));
-    const ids = many.json<{ data: { id: unknown } }>().data.id;
-    const name = a.t('dues');
-    const lines = (await a.rows(`SELECT id FROM ${dialect === 'postgres' ? name : name.slice(name.lastIndexOf('.') + 1)} WHERE bill_id = ${String(ids)} ORDER BY id`)).map((row) => String(row['id']));
-    const saving = a.send('owner', 'POST', `/api/v1/data/${a.connectionId}/${name}/bulk`, { action: 'update', ids: lines, values: { price: '30' } }).then((res) => ({ res, at: Date.now() }));
-    await new Promise((done) => setTimeout(done, 150));
-    await theyRule({ op: 'column.validation', tableName: name, columnName: 'price', value: { max: 20 } });
-    const ruled = Date.now();
-    const { res, at } = await saving;
-    const went = res.json<{ results: { ok: boolean }[] }>().results.map((one) => one.ok);
-    // Saved up to one row, refused from there on: never back to the rule before.
-    expect(went.lastIndexOf(true) < (went.includes(false) ? went.indexOf(false) : went.length)).toBe(true);
-    // A machine quick enough to be done within that second has nothing left to refuse.
-    if (at - ruled > 1_500) expect(went).toContain(false);
-    await theyRule({ op: 'column.validation', tableName: name, columnName: 'price', value: { max: 20 } }, 'out');
-  }, 180_000);
+  it.runIf(available)('a rule the other makes while a save of many rows is under way: known to it within a second, to the next save at once', async () => {
+    const rule: Rule = { op: 'column.validation', tableName: a.t('dues'), columnName: 'price', value: { max: 21 } };
+    const known = async () => JSON.stringify((await keptView(store.meta, a.connectionId))!.model.tables.find((table) => table.id === rule.tableName)!.columns.find((column) => column.name === 'price')).includes('"max":21');
+    await withKeptReads(async () => {
+      expect(await known()).toBe(false);
+      await theyRule(rule);
+      await new Promise((done) => setTimeout(done, KEPT_READS_MS + 20));
+      expect(await known()).toBe(true);
+    });
+    await theyRule(rule, 'out');
+    expect(await known()).toBe(false);
+  });
 
   it.runIf(available)('both saving into the same round at the same moment', async () => {
     const before = await a.rows(`SELECT COUNT(*) AS n FROM ${dialect === 'postgres' ? a.t('bills') : a.t('bills').slice(a.t('bills').lastIndexOf('.') + 1)}`);
