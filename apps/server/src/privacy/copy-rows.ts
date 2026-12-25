@@ -59,7 +59,7 @@ import { sql, type Kysely } from 'kysely';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { postedRole, postedRows, theirsOf, type PostedPeople, type TheirSource } from '../ledgers/copies-by-receipt.js';
+import { postedColumns, postedRows, theirsOf, type PostedPeople, type TheirSource } from '../ledgers/copies-by-receipt.js';
 import type { DeclaredCopy } from '../people/declared.js';
 import { foreignKeyOf } from '../public-api/tree-checks.js';
 import { rowKeyOf } from '../payments/payables.js';
@@ -457,14 +457,7 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
     const reached = await postedRows({ db, view, posted, theirRowsOf: followed, othersOn, tableOf: input.tableOf, address, pks, known, limit });
     for (const { table, held, rows: found } of reached) {
       const ref = `${posted.addOn}-${held.ref}-${posted.posting}`;
-      const links = linkColumnsOf(view, table.id);
-      const listed = held.columns === 'delete' ? [...table.columns.values()].filter((column) => !column.isPrimaryKey && !column.secret && !links.has(column.name)).map((column) => column.name) : held.columns;
-      const columns = new Map<string, ErasedRole>();
-      for (const name of listed) {
-        const column = table.columns.get(name);
-        if (column === undefined || column.isPrimaryKey || column.secret || links.has(name)) continue;
-        columns.set(name, postedRole(table, name));
-      }
+      const columns = postedColumns(table, held, linkColumnsOf(view, table.id));
       // A table listed only as the way to another holds nothing of theirs itself.
       if (columns.size === 0) continue;
       for (const link of held.links) {

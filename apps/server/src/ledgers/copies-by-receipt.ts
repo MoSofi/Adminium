@@ -228,6 +228,23 @@ export function theirsOf(posted: PostedPeople, held: PostedTable, columns: reado
   });
 }
 
+/** The receipts of a posting, and their column that names the row it was for. */
+function receiptsOf(posted: PostedPeople): { row: string; mine: ReturnType<typeof sql<boolean>> } {
+  const [table, row] = posted.lines ? (['line_table', 'source_line'] as const) : (['source_table', 'source_row'] as const);
+  const own = posted.lines ? sql<boolean>`1 = 1` : sql<boolean>`${sql.ref('line_table')} = ''`;
+  return { row, mine: sql<boolean>`${sql.ref(table)} = ${posted.sourceRef} and ${sql.ref('ledger')} = ${posted.ledger} and ${sql.ref('posting')} = ${posted.posting} and ${own}` };
+}
+
+/** What a table's rows hold of the person, by column; never a key, a secret or a link (`links`). */
+export function postedColumns(table: ResolvedTable, held: PostedTable, links: ReadonlySet<string>): Map<string, ErasedRole> {
+  const out = new Map<string, ErasedRole>();
+  for (const name of held.columns === HOLDS_PEOPLE_DELETE ? table.columns.keys() : held.columns) {
+    const column = table.columns.get(name);
+    if (column !== undefined && !column.isPrimaryKey && !column.secret && !links.has(name)) out.set(name, postedRole(table, name));
+  }
+  return out;
+}
+
 /** The add-on's rows a posting made of the person's, table by table in the order its manifest lists them. */
 export async function postedRows(input: PostedRowsInput): Promise<PostedRows[]> {
   const { db, view, posted, limit, address } = input;
@@ -252,10 +269,8 @@ export async function postedRows(input: PostedRowsInput): Promise<PostedRows[]> 
   }
 
   // Every receipt of the posting that names one of them, whatever its phase and round: a row posted again keeps its first.
-  const [table, row] = posted.lines ? ['line_table', 'source_line'] : ['source_table', 'source_row'];
-  const own = posted.lines ? sql<boolean>`1 = 1` : sql<boolean>`${sql.ref('line_table')} = ''`;
-  const mine = sql<boolean>`${sql.ref(table!)} = ${posted.sourceRef} and ${sql.ref('ledger')} = ${posted.ledger} and ${sql.ref('posting')} = ${posted.posting} and ${own}`;
-  const sourceOf = new Map((await rowsIn(db, receipts, row!, [...sources.keys()], undefined, mine)).map((one) => [String(one[receiptKey]), { id: one[receiptKey], source: String(one[row!]) }]));
+  const { row, mine } = receiptsOf(posted);
+  const sourceOf = new Map((await rowsIn(db, receipts, row, [...sources.keys()], undefined, mine)).map((one) => [String(one[receiptKey]), { id: one[receiptKey], source: String(one[row]) }]));
 
   const found: Found = new Map();
   for (const held of posted.tables) {
@@ -281,7 +296,7 @@ export async function postedRows(input: PostedRowsInput): Promise<PostedRows[]> 
     // Judged once more here: a database may take an accent for none.
     const more = ((await query.execute()) as Row[]).filter((one) => !rows.has(idOf(one)) && (mails.some((column) => isSet(one[column]) && said(one[column]) === address) || held.names.some((pair) => names(one, pair) && pks.has(String(one[pair.row])))));
     if (more.length === 0) continue;
-    const madeOf = new Map((await rowsIn(db, receipts, receiptKey, more.map((one) => one['receipt_id']), undefined)).map((one) => [String(one[receiptKey]), String(one[row!])]));
+    const madeOf = new Map((await rowsIn(db, receipts, receiptKey, more.map((one) => one['receipt_id']), undefined)).map((one) => [String(one[receiptKey]), String(one[row])]));
     const there = new Map((await rowsIn(db, source, key, [...new Set(madeOf.values())], undefined)).map((one) => [String(one[key]), one]));
     const parents = up === null ? null : new Map((await rowsIn(db, up, link!.key, [...there.values()].map((one) => one[posted.up!.column]).filter(isSet), undefined)).map((one) => [String(one[link!.key]), one]));
     for (const one of more) {
@@ -322,4 +337,58 @@ async function followLinks(db: Kysely<SourceDatabase>, view: SnapshotView, found
       }
     }
   }
+}
+
+export interface LeftBehindInput {
+  db: Kysely<SourceDatabase>;
+  view: SnapshotView;
+  posted: PostedPeople;
+  /** The table looked through: one the posting adds rows to. */
+  held: PostedTable;
+  tableOf: (id: string) => ResolvedTable | null;
+  /** The day before which the last receipt of a row's source was written. */
+  before: string;
+  after: unknown;
+  limit: number;
+  /** Of rows whose source is gone, those that may go. */
+  mayGo: (table: ResolvedTable, rows: readonly Row[]) => Promise<readonly Row[]>;
+}
+
+/**
+ * The rows a posting made of a row that is not there any more, and what is
+ * linked to them: a part of the table at a time, from behind the key `after`.
+ * `next` is where the next part starts; undefined: there is none.
+ */
+export async function leftBehind(input: LeftBehindInput): Promise<{ rows: PostedRows[]; next: unknown }> {
+  const { db, view, posted, held, before, limit } = input;
+  const source = input.tableOf(posted.source);
+  const receipts = input.tableOf(posted.receipts);
+  const table = input.tableOf(held.table);
+  if (table === null || source === null || receipts === null || [table, source, receipts].some((one) => one.primaryKey.length !== 1)) return { rows: [], next: undefined };
+  const [pk, key, receiptKey] = [table.primaryKey[0]!, source.primaryKey[0]!, receipts.primaryKey[0]!];
+  const { row, mine } = receiptsOf(posted);
+  // One emptied before is finished: it is not read again.
+  const nullable = held.columns === HOLDS_PEOPLE_DELETE ? [] : held.columns.filter((name) => table.columns.get(name)?.nullable === true);
+  let query = db.selectFrom(table.id as never).selectAll().where(sql<boolean>`${sql.ref('receipt_id')} in (select ${sql.ref(receiptKey)} from ${sql.table(receipts.id)} where ${mine} and ${sql.ref('at')} < ${before})`);
+  if (nullable.length > 0) query = query.where(sql<boolean>`(${sql.join(nullable.map((name) => sql<boolean>`${sql.ref(name)} is not null`), sql` or `)})`);
+  if (input.after !== undefined) query = query.where(sql<boolean>`${sql.ref(pk)} > ${input.after as never}`);
+  const page = (await query.orderBy(sql.ref(pk)).limit(limit).execute()) as Row[];
+  const next = page.length < limit ? undefined : page.at(-1)![pk];
+  if (page.length === 0) return { rows: [], next };
+  const sourceOf = new Map((await rowsIn(db, receipts, receiptKey, [...new Set(page.map((one) => one['receipt_id']))], undefined)).map((one) => [String(one[receiptKey]), String(one[row])]));
+  const sources = [...new Set(sourceOf.values())];
+  const stays = new Set((await rowsIn(db, source, key, sources, undefined)).map((one) => String(one[key])));
+  // Handed over again since: its time has not come.
+  for (const one of await rowsIn(db, receipts, row, sources, undefined, sql<boolean>`${mine} and ${sql.ref('at')} >= ${before}`)) stays.add(String(one[row]));
+  const gone = page.filter((one) => !stays.has(sourceOf.get(String(one['receipt_id'])) ?? ''));
+  const going = gone.length === 0 ? [] : await input.mayGo(table, gone);
+  if (going.length === 0) return { rows: [], next };
+  const found: Found = new Map();
+  for (const one of posted.tables) {
+    const resolved = input.tableOf(one.table);
+    if (resolved === null || resolved.primaryKey.length !== 1) continue;
+    found.set(one.table, { table: resolved, held: one, rows: new Map(one.table === held.table ? going.map((row) => [String(row[pk]), { row, part: null }]) : []) });
+  }
+  await followLinks(db, view, found, undefined);
+  return { rows: [...found.values()].map((one) => ({ table: one.table, held: one.held, rows: [...one.rows.values()] })), next };
 }
