@@ -75,7 +75,7 @@ export default {
       "updateRolesBody": "Diese Version erlaubt Rollen von Apps mehr bei den Tabellen des Add-ons. Prüfen Sie vor dem Update, was jede erhält.",
       "updateCopyTitle": "{addOn} auf {database} auf {version} aktualisieren",
       "updateCopyOf": "Kopie {n} von {total}. Jede Kopie läuft mit derselben Version, daher wird eine nach der anderen aktualisiert.",
-      "updateWiderBody": "Diese Version zeigt Besuchern über Endpunkte, die sie schon nutzen, mehr. Prüfen Sie vor dem Aktualisieren, was jeder zeigt."
+      "updateWiderBody": "Mit dieser Version können Besucher mehr sehen oder tun als mit der laufenden. Prüfen Sie vor dem Aktualisieren, was."
     },
     "connect": {
       "apiKey": "API-Schlüssel",
@@ -7596,15 +7596,20 @@ export default {
     }
   },
   "publicWider": {
-    "title": "Zeigt Besuchern mehr",
-    "intro": "Diese Version ändert {count, plural, one {einen öffentlichen Endpunkt} other {öffentliche Endpunkte}}, die Besucher schon nutzen, sodass sie mehr sehen oder tun könnten:",
-    "columns": "zeigt {columns}",
-    "methods": "nimmt {methods} an",
-    "writes": "lässt Besucher {columns} schreiben",
-    "rows": "lässt mehr Zeilen durch",
-    "more": "erreicht mehr",
+    "title": "Lässt Besucher mehr sehen oder tun",
+    "intro": "Mit dieser Version könnten Besucher mehr tun als mit der laufenden:",
+    "sentence": "Bei „{place}“ könnten Besucher zusätzlich {does}.",
+    "doesSee": "{columns} sehen",
+    "doesFill": "{columns} ausfüllen",
+    "doesRead": "Einträge abrufen",
+    "doesAdd": "Einträge anlegen",
+    "doesChange": "Einträge ändern",
+    "doesRemove": "Einträge löschen",
+    "doesReach": "mehr Einträge erreichen",
+    "doesFreer": "dies mit anderen oder weniger Prüfungen als bisher tun",
+    "doesMore": "mehr tun",
     "allow": "Erlauben",
-    "hold": "Setzen Sie das Häkchen bei „Erlauben“, damit Besucher mehr sehen, oder behalten Sie die laufende Version.",
+    "hold": "Setzen Sie das Häkchen bei „Erlauben“, damit Besucher mehr sehen oder tun können, oder behalten Sie die laufende Version.",
     "notYours": "Nur wer API-Schlüssel verwalten darf, kann das erlauben."
   },
   "exportEverything": {

@@ -1612,7 +1612,7 @@ export function AddOnsPage() {
                             : asksNewPublicAccess(pending.plan.publicAccess)
                               ? t('studio:addOns.confirm.updatePublicBody', 'This version would open more of the add-on to the public. Update without ticking the box and nothing new is opened.')
                               : (pending.plan.publicWider ?? []).length > 0
-                                ? t('studio:addOns.confirm.updateWiderBody', 'This version shows visitors more through endpoints they already use. Check what each shows before you update.')
+                                ? t('studio:addOns.confirm.updateWiderBody', 'This version lets visitors see or do more than the one running now. Check what before you update.')
                                 : t('studio:addOns.confirm.updateRolesBody', 'This version lets apps’ roles do more with the add-on’s tables. Check what each gets before you update.')}
                         </p>
                         <PlanSummary plan={pending.plan.plan} />

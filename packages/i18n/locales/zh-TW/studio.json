@@ -65,7 +65,7 @@
       "updateRolesBody": "此版本讓應用程式的角色可以對該附加元件的資料表做更多操作。更新前請查看每個角色取得的權限。",
       "updateCopyTitle": "將 {database} 上的 {addOn} 更新到 {version}",
       "updateCopyOf": "第 {n} 個副本，共 {total} 個。每個副本執行同一個版本，因此會依序更新。",
-      "updateWiderBody": "此版本透過訪客已在使用的端點向他們顯示更多內容。更新前請檢查每個端點顯示的內容。"
+      "updateWiderBody": "此版本讓訪客看到或做的比目前執行的版本更多。更新前請查看具體內容。"
     },
     "connect": {
       "apiKey": "API key",
@@ -7586,15 +7586,20 @@
     }
   },
   "publicWider": {
-    "title": "向訪客顯示更多",
-    "intro": "{count, plural, other {此版本會變更訪客已經在用的公開端點，他們將能看到或做更多：}}",
-    "columns": "顯示 {columns}",
-    "methods": "接受 {methods}",
-    "writes": "讓訪客寫入 {columns}",
-    "rows": "放行更多的列",
-    "more": "可觸及更多",
+    "title": "讓訪客看到或做更多",
+    "intro": "使用此版本後，訪客能做的會比目前執行的版本更多：",
+    "sentence": "在「{place}」中，訪客還可以{does}。",
+    "doesSee": "看到 {columns}",
+    "doesFill": "填寫 {columns}",
+    "doesRead": "查詢記錄",
+    "doesAdd": "新增記錄",
+    "doesChange": "變更記錄",
+    "doesRemove": "刪除記錄",
+    "doesReach": "存取更多記錄",
+    "doesFreer": "在檢查不同或更少的情況下這樣做",
+    "doesMore": "做更多",
     "allow": "允許",
-    "hold": "勾選「允許」讓訪客看到更多，或保留目前執行的版本。",
+    "hold": "勾選「允許」讓訪客看到或做更多，或保留目前執行的版本。",
     "notYours": "只有可以管理 API 金鑰的人才能允許此操作。"
   },
   "exportEverything": {

@@ -33861,7 +33861,7 @@
   },
   "studio.addOns.confirm.updateWiderBody": {
     "status": "mt",
-    "srcHash": "bbbc92df0c27"
+    "srcHash": "cb96a913d5c4"
   },
   "studio.addOns.connect.apiKey": {
     "status": "src",
@@ -53367,41 +53367,61 @@
     "status": "mt",
     "srcHash": "f55038f9fcee"
   },
-  "studio.publicWider.columns": {
+  "studio.publicWider.doesAdd": {
     "status": "mt",
-    "srcHash": "0d173c8b4673"
+    "srcHash": "9038ffdff8c0"
+  },
+  "studio.publicWider.doesChange": {
+    "status": "mt",
+    "srcHash": "faec8e13108b"
+  },
+  "studio.publicWider.doesFill": {
+    "status": "mt",
+    "srcHash": "83c00c20d500"
+  },
+  "studio.publicWider.doesFreer": {
+    "status": "mt",
+    "srcHash": "81bf13dcee2d"
+  },
+  "studio.publicWider.doesMore": {
+    "status": "mt",
+    "srcHash": "f4751361ac90"
+  },
+  "studio.publicWider.doesReach": {
+    "status": "mt",
+    "srcHash": "47b9a733517e"
+  },
+  "studio.publicWider.doesRead": {
+    "status": "mt",
+    "srcHash": "352d7dd82b3b"
+  },
+  "studio.publicWider.doesRemove": {
+    "status": "mt",
+    "srcHash": "6bcabf5201f0"
+  },
+  "studio.publicWider.doesSee": {
+    "status": "mt",
+    "srcHash": "ac36ec169e5b"
   },
   "studio.publicWider.hold": {
     "status": "mt",
-    "srcHash": "c81bf9424753"
+    "srcHash": "786db20719b2"
   },
   "studio.publicWider.intro": {
     "status": "mt",
-    "srcHash": "77910b2894be"
-  },
-  "studio.publicWider.methods": {
-    "status": "mt",
-    "srcHash": "bc01a541861d"
-  },
-  "studio.publicWider.more": {
-    "status": "mt",
-    "srcHash": "2250bb0c662e"
+    "srcHash": "5023114044dd"
   },
   "studio.publicWider.notYours": {
     "status": "mt",
     "srcHash": "68db4b614458"
   },
-  "studio.publicWider.rows": {
+  "studio.publicWider.sentence": {
     "status": "mt",
-    "srcHash": "414b33576a11"
+    "srcHash": "5849207a9c03"
   },
   "studio.publicWider.title": {
     "status": "mt",
-    "srcHash": "d19d46a8d3f9"
-  },
-  "studio.publicWider.writes": {
-    "status": "mt",
-    "srcHash": "51b4fe9694fd"
+    "srcHash": "0e380e675ccb"
   },
   "studio.remap.badge.fk": {
     "srcHash": "03f7d5a32f20",

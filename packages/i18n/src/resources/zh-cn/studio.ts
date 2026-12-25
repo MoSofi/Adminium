@@ -75,7 +75,7 @@ export default {
       "updateRolesBody": "此版本让应用的角色可以对该附加组件的表做更多操作。更新前请查看每个角色获得的权限。",
       "updateCopyTitle": "将 {database} 上的 {addOn} 更新到 {version}",
       "updateCopyOf": "第 {n} 个副本，共 {total} 个。每个副本运行同一个版本，因此会依次更新。",
-      "updateWiderBody": "此版本通过访客已在使用的端点向他们显示更多内容。更新前请检查每个端点显示的内容。"
+      "updateWiderBody": "此版本让访客看到或做的比当前运行的版本更多。更新前请查看具体内容。"
     },
     "connect": {
       "apiKey": "API key",
@@ -7596,15 +7596,20 @@ export default {
     }
   },
   "publicWider": {
-    "title": "向访客显示更多",
-    "intro": "{count, plural, other {此版本会更改访客已经在用的公开端点，他们将能看到或做更多：}}",
-    "columns": "显示 {columns}",
-    "methods": "接受 {methods}",
-    "writes": "让访客写入 {columns}",
-    "rows": "放行更多的行",
-    "more": "可触及更多",
+    "title": "让访客看到或做更多",
+    "intro": "使用此版本后，访客能做的会比当前运行的版本更多：",
+    "sentence": "在“{place}”中，访客还可以{does}。",
+    "doesSee": "看到 {columns}",
+    "doesFill": "填写 {columns}",
+    "doesRead": "查询记录",
+    "doesAdd": "添加记录",
+    "doesChange": "更改记录",
+    "doesRemove": "删除记录",
+    "doesReach": "访问更多记录",
+    "doesFreer": "在检查不同或更少的情况下这样做",
+    "doesMore": "做更多",
     "allow": "允许",
-    "hold": "勾选“允许”让访客看到更多，或保留当前运行的版本。",
+    "hold": "勾选“允许”让访客看到或做更多，或保留当前运行的版本。",
     "notYours": "只有可以管理 API 密钥的人才能允许此操作。"
   },
   "exportEverything": {

@@ -467,8 +467,12 @@ export interface PublicWideningRow {
   methods: string[];
   /** Columns visitors could newly fill or change. Absent: none, and from an older server. */
   writes?: string[];
-  /** A filter, a check, or a limit on what may be written, loosened. */
+  /** A filter, or a limit on what may be written, loosened. */
   rows: boolean;
+  /** A check visitors had to pass is gone or another, or a new door is open. */
+  freer?: true;
+  /** The table it serves, by its manifest's short name. Absent for a status page, and from an older server. */
+  table?: string;
   /** Each widening in words. */
   reasons: string[];
 }

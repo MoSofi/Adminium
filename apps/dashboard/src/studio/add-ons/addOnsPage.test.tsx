@@ -1317,12 +1317,12 @@ describe('AddOnsPage', () => {
 
     it('a version that shows visitors more waits for “Allow it”, and sends it', async () => {
       const user = userEvent.setup();
-      const publicWider = [{ ref: 'stock_kit_items', owner: 'stock-kit', columns: ['app'], methods: [], rows: false, reasons: ['an app’s own key would see more of "stock_kit_items": app'] }];
+      const publicWider = [{ ref: 'stock_kit_items', owner: 'stock-kit', table: 'items', columns: ['app'], methods: [], rows: false, reasons: ['an app’s own key would see more of "stock_kit_items": app'] }];
       const { calls } = await renderPage({ installed: [COPIES[0]!], entries: [NEWER], respond: plans(() => false, { publicWider }) });
       await user.click(await screen.findByRole('button', { name: 'Update' }));
       const dialog = await screen.findByRole('dialog');
       const card = within(dialog).getByTestId('update-public-wider');
-      expect(within(card).getByText('shows app')).toBeTruthy();
+      expect(within(card).getByText('In “items”, visitors could also see app.')).toBeTruthy();
       const confirm = within(dialog).getByRole('button', { name: 'Update' }) as HTMLButtonElement;
       expect(confirm.disabled).toBe(true);
       await user.click(within(card).getByRole('checkbox', { name: 'Allow it' }));

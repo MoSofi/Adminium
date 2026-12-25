@@ -132,7 +132,7 @@ describe('a folder app’s public access, where a person allows it', () => {
         open: true,
         waiting: 2,
         endpoints: [{ ...ITEMS, onUpdate: 'held' }, { ...REQUESTS, onUpdate: 'granted' }],
-        wider: [{ ref: 'repairs_items', owner: 'repairs', columns: ['notes'], methods: [], rows: false, reasons: [] }],
+        wider: [{ ref: 'repairs_items', owner: 'repairs', table: 'items', columns: ['notes'], methods: [], rows: false, reasons: [] }],
       }),
     ];
     const card = await renderCard();
@@ -145,8 +145,7 @@ describe('a folder app’s public access, where a person allows it', () => {
     expect(within(waiting).getByText(/The app now asks for more/)).toBeTruthy();
     expect(within(waiting).getByText('Add to requests')).toBeTruthy();
     // The entry that is open and would show more is named, with what more.
-    const wider = card.querySelector<HTMLElement>('[data-endpoint="repairs_items"]');
-    expect(wider?.textContent).toContain('shows notes');
+    expect(within(waiting).getByText('In “items”, visitors could also see notes.')).toBeTruthy();
     // Both answers are there: allow the more, or take all of it back.
     expect(within(card).getByRole('button', { name: 'Allow this public access' })).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Take it back' })).toBeTruthy();

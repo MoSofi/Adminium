@@ -65,7 +65,7 @@
       "updateRolesBody": "This version lets apps’ roles do more with the add-on’s tables. Check what each gets before you update.",
       "updateCopyTitle": "Update {addOn} on {database} to {version}",
       "updateCopyOf": "Copy {n} of {total}. Every copy runs one version, so each is updated in turn.",
-      "updateWiderBody": "This version shows visitors more through endpoints they already use. Check what each shows before you update."
+      "updateWiderBody": "This version lets visitors see or do more than the one running now. Check what before you update."
     },
     "connect": {
       "apiKey": "API key",
@@ -7586,15 +7586,20 @@
     }
   },
   "publicWider": {
-    "title": "Shows visitors more",
-    "intro": "This version changes {count, plural, one {a public endpoint} other {public endpoints}} that visitors already use, so they would see or do more:",
-    "columns": "shows {columns}",
-    "methods": "takes {methods}",
-    "writes": "lets visitors write {columns}",
-    "rows": "lets more rows through",
-    "more": "reaches more",
+    "title": "Lets visitors see or do more",
+    "intro": "With this version visitors could do more than with the one running now:",
+    "sentence": "In “{place}”, visitors could also {does}.",
+    "doesSee": "see {columns}",
+    "doesFill": "fill in {columns}",
+    "doesRead": "look entries up",
+    "doesAdd": "add entries",
+    "doesChange": "change entries",
+    "doesRemove": "delete entries",
+    "doesReach": "reach more entries",
+    "doesFreer": "do this with other or fewer checks than before",
+    "doesMore": "do more",
     "allow": "Allow it",
-    "hold": "Tick “Allow it” to let visitors see more, or keep the running version.",
+    "hold": "Tick “Allow it” to let visitors see or do more, or keep the running version.",
     "notYours": "Only someone who may manage API keys can allow this."
   },
   "exportEverything": {

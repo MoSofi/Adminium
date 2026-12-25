@@ -75,7 +75,7 @@ export default {
       "updateRolesBody": "Tato verze umožní rolím aplikací víc s tabulkami doplňku. Před aktualizací zkontrolujte, co která získá.",
       "updateCopyTitle": "Aktualizovat {addOn} na {database} na {version}",
       "updateCopyOf": "Kopie {n} z {total}. Každá kopie běží ve stejné verzi, proto se aktualizují jedna po druhé.",
-      "updateWiderBody": "Tato verze ukazuje návštěvníkům víc přes endpointy, které už používají. Před aktualizací zkontrolujte, co každý ukazuje."
+      "updateWiderBody": "Tato verze umožní návštěvníkům vidět nebo dělat víc než ta běžící. Než aktualizujete, zkontrolujte co."
     },
     "connect": {
       "apiKey": "API key",
@@ -7596,15 +7596,20 @@ export default {
     }
   },
   "publicWider": {
-    "title": "Ukazuje návštěvníkům víc",
-    "intro": "Tato verze mění {count, plural, one {veřejný endpoint} few {veřejné endpointy} many {veřejné endpointy} other {veřejné endpointy}}, které návštěvníci už používají, takže by viděli nebo mohli víc:",
-    "columns": "ukazuje {columns}",
-    "methods": "přijímá {methods}",
-    "writes": "nechá návštěvníky zapisovat {columns}",
-    "rows": "propustí víc řádků",
-    "more": "dosáhne na víc",
+    "title": "Umožní návštěvníkům vidět nebo dělat víc",
+    "intro": "S touto verzí by návštěvníci mohli dělat víc než s tou běžící:",
+    "sentence": "V „{place}“ by návštěvníci mohli také {does}.",
+    "doesSee": "vidět {columns}",
+    "doesFill": "vyplnit {columns}",
+    "doesRead": "vyhledávat záznamy",
+    "doesAdd": "přidávat záznamy",
+    "doesChange": "měnit záznamy",
+    "doesRemove": "mazat záznamy",
+    "doesReach": "dostat se k více záznamům",
+    "doesFreer": "dělat to s jinými nebo méně kontrolami než dosud",
+    "doesMore": "dělat víc",
     "allow": "Povolit",
-    "hold": "Zaškrtněte „Povolit“, aby návštěvníci viděli víc, nebo ponechte běžící verzi.",
+    "hold": "Zaškrtněte „Povolit“, aby návštěvníci mohli vidět nebo dělat víc, nebo ponechte běžící verzi.",
     "notYours": "Povolit to může jen ten, kdo smí spravovat klíče API."
   },
   "exportEverything": {

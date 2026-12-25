@@ -19,14 +19,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, MonoText } from '@adminium/ui';
-import { Dot, Globe } from 'lucide-react';
+import { Globe } from 'lucide-react';
 
 import { ApiError } from '../../app/api.js';
 import { t } from '../../i18n/t.js';
 import { answerFolderAccess, folderAccessKey, folderAccessQuery, type FolderAccessView } from './appsApi.js';
 import { CARD, CardTitle } from './appPageParts.js';
 import { PublicAccessAsks, PublicAccessWarnings, publicAccessBlocked } from './PublicAccessInstallCard.js';
-import { gainOf } from './PublicWiderCard.js';
+import { PublicWiderList } from './PublicWiderCard.js';
 
 type Access = NonNullable<FolderAccessView['publicAccess']>;
 
@@ -104,15 +104,7 @@ export function FolderAccessCard({ appKey, onChanged, onNotice }: { appKey: stri
               <p className="mb-2 text-[12.5px] leading-[1.5] text-fg-muted">
                 {t('studio:folderAccess.widerIntro', 'And where they already can, they would see or do more:')}
               </p>
-              <ul className="mb-[13px] flex flex-col gap-[7px]">
-                {view.wider.map((row) => (
-                  <li key={row.ref} className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] leading-[1.45]" data-endpoint={row.ref}>
-                    <Dot aria-hidden className="size-3.5 shrink-0 self-center text-warn" />
-                    <MonoText className="font-bold">{row.ref}</MonoText>
-                    <span className="text-fg-muted">{gainOf(row)}</span>
-                  </li>
-                ))}
-              </ul>
+              <PublicWiderList rows={view.wider} />
             </div>
           ) : null}
         </div>

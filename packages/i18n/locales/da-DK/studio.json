@@ -65,7 +65,7 @@
       "updateRolesBody": "Denne version lader roller i apps gøre mere med tilføjelsens tabeller. Tjek, hvad hver enkelt får, før du opdaterer.",
       "updateCopyTitle": "Opdater {addOn} på {database} til {version}",
       "updateCopyOf": "Kopi {n} af {total}. Hver kopi kører samme version, så de opdateres én ad gangen.",
-      "updateWiderBody": "Denne version viser besøgende mere gennem endpoints, de allerede bruger. Tjek, hvad hvert enkelt viser, før du opdaterer."
+      "updateWiderBody": "Denne version lader besøgende se eller gøre mere end den kørende. Tjek hvad, før du opdaterer."
     },
     "connect": {
       "apiKey": "API key",
@@ -7586,15 +7586,20 @@
     }
   },
   "publicWider": {
-    "title": "Viser besøgende mere",
-    "intro": "Denne version ændrer {count, plural, one {et offentligt endpoint} other {offentlige endpoints}}, som besøgende allerede bruger, så de ville kunne se eller gøre mere:",
-    "columns": "viser {columns}",
-    "methods": "tager imod {methods}",
-    "writes": "lader besøgende skrive {columns}",
-    "rows": "lukker flere rækker igennem",
-    "more": "når mere",
+    "title": "Lader besøgende se eller gøre mere",
+    "intro": "Med denne version ville besøgende kunne mere end med den kørende:",
+    "sentence": "I “{place}” ville besøgende også kunne {does}.",
+    "doesSee": "se {columns}",
+    "doesFill": "udfylde {columns}",
+    "doesRead": "slå poster op",
+    "doesAdd": "tilføje poster",
+    "doesChange": "ændre poster",
+    "doesRemove": "slette poster",
+    "doesReach": "nå flere poster",
+    "doesFreer": "gøre det med andre eller færre kontroller end før",
+    "doesMore": "gøre mere",
     "allow": "Tillad det",
-    "hold": "Sæt flueben ved “Tillad det” for at lade besøgende se mere, eller behold den kørende version.",
+    "hold": "Sæt flueben ved “Tillad det” for at lade besøgende se eller gøre mere, eller behold den kørende version.",
     "notYours": "Kun en, der må administrere API-nøgler, kan tillade dette."
   },
   "exportEverything": {

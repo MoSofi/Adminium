@@ -75,7 +75,7 @@ export default {
       "updateRolesBody": "Cette version permet à des rôles d’applications d’en faire plus avec les tables du module. Vérifiez ce que chacun obtient avant de mettre à jour.",
       "updateCopyTitle": "Mettre à jour {addOn} sur {database} vers {version}",
       "updateCopyOf": "Copie {n} sur {total}. Chaque copie tourne avec la même version, elles sont donc mises à jour l’une après l’autre.",
-      "updateWiderBody": "Cette version montre davantage aux visiteurs via des points d’accès qu’ils utilisent déjà. Vérifiez ce que chacun montre avant de mettre à jour."
+      "updateWiderBody": "Cette version permet aux visiteurs de voir ou faire davantage que celle en cours. Vérifiez quoi avant de mettre à jour."
     },
     "connect": {
       "apiKey": "Clé API",
@@ -7596,15 +7596,20 @@ export default {
     }
   },
   "publicWider": {
-    "title": "Montre plus aux visiteurs",
-    "intro": "Cette version modifie {count, plural, one {un point d’accès public} other {des points d’accès publics}} que les visiteurs utilisent déjà : ils pourraient voir ou faire davantage :",
-    "columns": "montre {columns}",
-    "methods": "accepte {methods}",
-    "writes": "laisse les visiteurs écrire {columns}",
-    "rows": "laisse passer plus de lignes",
-    "more": "atteint davantage",
+    "title": "Permet aux visiteurs de voir ou faire davantage",
+    "intro": "Avec cette version, les visiteurs pourraient faire plus qu’avec celle en cours :",
+    "sentence": "Dans « {place} », les visiteurs pourraient aussi {does}.",
+    "doesSee": "voir {columns}",
+    "doesFill": "remplir {columns}",
+    "doesRead": "consulter des entrées",
+    "doesAdd": "ajouter des entrées",
+    "doesChange": "modifier des entrées",
+    "doesRemove": "supprimer des entrées",
+    "doesReach": "atteindre davantage d’entrées",
+    "doesFreer": "le faire avec d’autres contrôles, ou moins, qu’avant",
+    "doesMore": "faire davantage",
     "allow": "L’autoriser",
-    "hold": "Cochez « L’autoriser » pour que les visiteurs voient davantage, ou gardez la version en cours.",
+    "hold": "Cochez « L’autoriser » pour que les visiteurs puissent voir ou faire davantage, ou gardez la version en cours.",
     "notYours": "Seule une personne autorisée à gérer les clés d’API peut l’autoriser."
   },
   "exportEverything": {
