@@ -119,6 +119,12 @@ export interface CreateTreeInput {
   expect?: ((db: Db, root: Row, rows: readonly TreeWritten[], adjusted?: readonly AdjustedOrder[]) => Promise<void>) | undefined;
   /** Links a staff form writes with the root, inside the transaction. */
   inside?: ((db: Db, root: Row) => Promise<void>) | undefined;
+  /**
+   * The door announces the tree's rows itself, once this answered: it calls
+   * the outcome's `tellMoved` when it has, so that whoever hears of a figure
+   * the rows moved finds every row of the save told (and entered) before it.
+   */
+  tellsMoved?: true | undefined;
   /** The retry key, looked up again inside the transaction after the locks (a save only). */
   replay?: ((db: Db) => Promise<TreeReplay | null>) | undefined;
   /**
@@ -167,6 +173,8 @@ export interface TreeOutcome {
   adjusted?: AdjustedOrder[] | undefined;
   /** The rows outside the tree its new rows moved (a parent's `moveOnCreate`), for the caller to announce. */
   effects?: EffectWritten[] | undefined;
+  /** The announced figures the rows moved, told: only for a door that asked to say when (`tellsMoved`). */
+  tellMoved?: (() => Promise<void>) | undefined;
 }
 
 export type CreateTree = (input: CreateTreeInput) => Promise<TreeOutcome>;

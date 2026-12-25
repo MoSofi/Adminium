@@ -138,6 +138,7 @@ import {
   type TableRules,
 } from './column-rules.js';
 import { inTransaction, withNamedLock } from './capacity-guard.js';
+import { mergedMoves, savedRowId, toldByPostings, type SavedRow, type SettledMove } from './settled-moves.js';
 import { evaluateAll, placesFor, touchedFormulas, workOut } from './formulas.js';
 import { refuseSecondFactorWrite, withSecondFactors, type SecondFactorOf } from './second-factor.js';
 import { bandsAfterFormulas, settleBands } from './band.js';
@@ -1313,6 +1314,33 @@ async function wholeRow(db: Db, dialect: Dialect, table: string, keyColumn: stri
   return ((await query.executeTakeFirst()) as Row | undefined) ?? null;
 }
 
+/** How many keys one read of whole rows names. */
+const WHOLE_ROWS_AT_ONCE = 400;
+
+/** Whole rows by key, held as {@link wholeRow} holds one, many in one read: by the key's text, a row that is gone left out. */
+async function wholeRows(db: Db, dialect: Dialect, table: string, keyColumn: string, keys: ReadonlyMap<string, unknown>, hold: boolean): Promise<Map<string, Row>> {
+  const out = new Map<string, Row>();
+  const asked = [...keys];
+  if (asked.length > 1) {
+    for (let from = 0; from < asked.length; from += WHOLE_ROWS_AT_ONCE) {
+      let query = db
+        .selectFrom(table)
+        .selectAll()
+        .where((eb) => eb(db.dynamic.ref(keyColumn), 'in', asked.slice(from, from + WHOLE_ROWS_AT_ONCE).map(([, key]) => key) as never))
+        .orderBy(keyColumn as never);
+      if (hold && dialect !== 'sqlite') query = dialect === 'postgres' ? query.forNoKeyUpdate() : byTheirKeys(query, dialect, table).forUpdate();
+      for (const row of (await query.execute()) as Row[]) out.set(String(row[keyColumn]), row);
+    }
+  }
+  // One alone, or one whose key reads back spelled otherwise.
+  for (const [text, key] of asked) {
+    if (out.has(text)) continue;
+    const row = await wholeRow(db, dialect, table, keyColumn, key, hold);
+    if (row !== null) out.set(text, row);
+  }
+  return out;
+}
+
 async function rowsByKey(db: Db, dialect: Dialect, table: string, keyColumn: string, keys: Iterable<unknown>, columns: readonly string[], hold: boolean): Promise<Map<string, Row>> {
   const unique = new Map<string, unknown>();
   for (const key of keys) if (key !== null && key !== undefined) unique.set(String(key), key);
@@ -1460,12 +1488,24 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
     // order its totals happen to be settled in.
     const capped = new Map<string, { rollup: RollupInto; key: unknown; text: string; balances: Map<string, TableBalance> }>();
     // The rows of this height a stamp watches, as they were before it settled: worked out again once every total of theirs is in.
-    const stamping = new Map<string, { rollup: RollupInto; key: unknown; before: Row | null }>();
+    const stamping = new Map<string, { rollup: RollupInto; key: unknown; text: string; before: Row | null }>();
     // What this height settles, in order; the rows of one table that follow each other are settled together.
     let run: { rollup: RollupInto; key: unknown }[] = [];
+    // Of those, the watched rows not read yet, by their key's text: read as they stand just before the run settles them.
+    let unread = new Map<string, unknown>();
     const settleRun = async (): Promise<void> => {
       const settling = run;
       run = [];
+      if (unread.size > 0) {
+        const { parent, parentKey } = settling[0]!.rollup;
+        const rows = await wholeRows(db, dialect, parent, parentKey, unread, read === 'locking');
+        for (const [text, key] of unread) {
+          const before = rows.get(text) ?? null;
+          stamping.get(`${parent}\u0000${text}`)!.before = before;
+          if (before !== null) opts.stamps?.stood?.(parent, parentKey, key, before);
+        }
+        unread = new Map();
+      }
       await settleTogether(db, dialect, settling, currency, read);
     };
     for (const { rollup, keys } of level) {
@@ -1478,8 +1518,9 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
         done.add(id);
         if (opts.only !== undefined && !opts.only(rollup.parent, key)) continue;
         const stampId = `${rollup.parent}\u0000${text}`;
-        if (opts.stamps?.watches(rollup.parent) === true && !stamping.has(stampId)) {
-          stamping.set(stampId, { rollup, key, before: await wholeRow(db, dialect, rollup.parent, rollup.parentKey, key, read === 'locking') });
+        if (!stamping.has(stampId) && opts.stamps?.watches(rollup.parent, rollup.parentKey, key) === true) {
+          stamping.set(stampId, { rollup, key, text, before: null });
+          unread.set(text, key);
         }
         run.push({ rollup, key });
         if (opts.cap !== undefined && rollup.capped) {
@@ -1495,10 +1536,21 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
       }
     }
     await settleRun();
-    for (const { rollup, key, before } of stamping.values()) {
-      if (before === null) continue;
-      const after = await wholeRow(db, dialect, rollup.parent, rollup.parentKey, key, read === 'locking');
-      if (after !== null) await opts.stamps!.stamp(rollup.parent, rollup.parentKey, key, before, after);
+    if (stamping.size > 0 && opts.stamps?.stood === undefined) {
+      const settledNow = new Map<string, { rollup: RollupInto; keys: Map<string, unknown> }>();
+      for (const { rollup, key, text, before } of stamping.values()) {
+        if (before === null) continue;
+        const table = settledNow.get(rollup.parent) ?? { rollup, keys: new Map<string, unknown>() };
+        table.keys.set(text, key);
+        settledNow.set(rollup.parent, table);
+      }
+      for (const { rollup, keys } of settledNow.values()) {
+        const rows = await wholeRows(db, dialect, rollup.parent, rollup.parentKey, keys, read === 'locking');
+        for (const [text, key] of keys) {
+          const after = rows.get(text);
+          if (after !== undefined) await opts.stamps!.stamp(rollup.parent, rollup.parentKey, key, stamping.get(`${rollup.parent}\u0000${text}`)!.before!, after);
+        }
+      }
     }
     const cap = opts.cap;
     if (cap !== undefined) {
@@ -1701,6 +1753,9 @@ function settledAsOne(level: readonly TreeRow[], rulesOf: (target: WriteTarget) 
 }
 
 /** A row's key as text (its one key column's value, or its columns' values), or null while any is empty. */
+/** A row of a tree by its table and its key. */
+const treeRowId = (table: string, key: unknown): string => `${table}\u0000${String(key)}`;
+
 function keyOf(table: ResolvedTable, row: Row): string | null {
   const values = table.primaryKey.map((column) => row[column]);
   if (values.length === 0 || values.some((value) => value === null || value === undefined)) return null;
@@ -2210,7 +2265,7 @@ export interface RecordWriteService {
    * ask for it. `judged`: inside the rows' transaction, for rows
    * {@link beforeEach} has judged already: nothing is judged a second time.
    */
-  settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], opts?: { cap?: boolean; judged?: boolean; context?: WriteContext; statements?: { made: number } }): Promise<void>;
+  settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], opts?: { cap?: boolean; judged?: boolean; /** Whose write it is: the figures its rows move are told once it has committed ({@link afterEach}). */ context?: WriteContext; statements?: { made: number }; /** A quote's rows: rolled back, and nobody is told. */ quote?: boolean | undefined }): Promise<void>;
   /**
    * A new row prepared before its write began, its copies that follow a
    * parent (`copy.follow`) read again from the parent — held for share on
@@ -2272,15 +2327,6 @@ const PAID_LABEL_ORIGINS: ReadonlySet<WriteOrigin> = new Set<WriteOrigin>(['dash
 
 /** What a create in a table kept to one row is told ({@link WriteServiceOptions.oneRow}); the dashboard says it in the reader's language. */
 export const ONE_ROW_REFUSAL = "This table holds the app's settings: it has one row. Edit that row.";
-
-/** A figure a write's settle moved on another row (`rules.announce`): told after the commit, as a change nobody made by hand. */
-export interface SettledMove {
-  table: ResolvedTable;
-  pk: Row;
-  /** The announced columns as they stood before the settle. */
-  was: Row;
-  changed: string[];
-}
 
 /** The figures each write's settles moved, until it commits and they are told (a write that fails tells nothing). */
 const SETTLED = new WeakMap<WriteContext, SettledMove[]>();
@@ -3108,13 +3154,40 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     opts.followersMoved?.({ connectionId: target.connectionId, view: target.view, tables: [...tables] });
   };
 
-  /** What the write's settles moved of an announced figure, told now it has committed — once, then forgotten. */
-  const tellSettled = async (target: WriteTarget, context: WriteContext): Promise<void> => {
+  /**
+   * What the write's settles moved of an announced figure, told now it has
+   * committed — each row once, then forgotten. `said`: rows whose own change
+   * was told, so what is left to tell is what moved since the row as told.
+   * `made`: rows the save made, told as new rows (`shown`: as it left them).
+   */
+  const tellSettled = async (target: WriteTarget, context: WriteContext, rows: { said?: readonly SavedRow[]; made?: readonly SavedRow[]; shown?: boolean } = {}): Promise<void> => {
     tellFollowed(target, context);
     const moves = SETTLED.get(context);
     if (moves === undefined || moves.length === 0) return;
     SETTLED.delete(context);
-    await opts.settled?.({ connectionId: target.connectionId, view: target.view, moves, context });
+    if (opts.settled === undefined) return;
+    const said = new Map((rows.said ?? []).map((row) => [savedRowId(row), row]));
+    const made = new Set((rows.made ?? []).map(savedRowId));
+    const told = mergedMoves(moves).flatMap((move): SettledMove[] => {
+      const id = savedRowId(move);
+      const own = said.get(id);
+      if (own !== undefined) return own.row === undefined ? [] : [{ ...move, was: Object.fromEntries(Object.keys(move.was).map((column) => [column, own.row![column]])) }];
+      const isNew = move.made === true || made.has(id);
+      // A new record's total of no rows is nothing, or none: no move of either to the other.
+      return isNew ? [{ ...move, was: { ...move.was, ...move.unfed }, made: true, ...(move.shown === true || rows.shown === true ? { shown: true as const } : {}) }] : [move];
+    });
+    if (told.length > 0) await opts.settled({ connectionId: target.connectionId, view: target.view, moves: told, context });
+  };
+
+  /**
+   * A row whose figures this save's settles moved AND a posting of it moved
+   * or wrote is told by the posting (`ledgers/announce.ts`), once: from the
+   * figures as the settles found them. Before the save is announced, which
+   * tells the postings.
+   */
+  const handToPostings = (context: WriteContext, postings: readonly PostedOutcome[] | undefined): void => {
+    const moves = SETTLED.get(context);
+    if (moves !== undefined && moves.length > 0 && postings !== undefined && postings.length > 0) SETTLED.set(context, toldByPostings(moves, postings));
   };
 
   /** A committed write, told to the sample lists — before anybody else hears of it, so a mail or a rule knows a sample row for one. */
@@ -4297,10 +4370,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     currency: CurrencyOf,
     cap?: Held | 'strict',
     /** The write's own: a working-day stamp a settled row's totals set off is worked out on its clock (`settleStamps`). */
-    by?: { context: WriteContext; clock: WriteClock },
+    by?: { context: WriteContext; clock: WriteClock; /** Nothing of it is kept, so nobody is told. */ quote?: boolean | undefined },
   ): Promise<void> {
     // Bottom-up: each parent, then the rows above it that add it up.
-    await settleChain(target.db, target.dialect, chainStarts(rules, rows), currency, { cap, stamps: by === undefined ? undefined : settleStamps(target, by.context, by.clock) });
+    await settleChain(target.db, target.dialect, chainStarts(rules, rows), currency, { cap, stamps: by === undefined ? undefined : settleStamps(target, by.context, by.clock, by.quote) });
   }
 
   /**
@@ -4311,10 +4384,33 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * its own, as the settle writes its totals. A table with no working-day
    * stamp costs nothing.
    */
-  function settleStamps(target: WriteTarget, context: WriteContext, clock: WriteClock): SettleStamps {
-    const parents = new Map<string, { target: WriteTarget; rules: TableRules; stamps: boolean; announced: string[] } | null>();
-    const parentOf = (table: string) => {
-      if (!parents.has(table)) {
+  function settleStamps(target: WriteTarget, context: WriteContext, clock: WriteClock, quote = false): SettleStamps {
+    const parentOf = watchedTables(target);
+    return {
+      watches: (table) => parentOf(table) !== null,
+      stamp: async (table, keyColumn, key, before, after) => {
+        const parent = parentOf(table);
+        if (parent === null) return;
+        const now = await stampSettled(target, parent, { keyColumn, key, before, after }, context, clock);
+        const move = quote ? null : moveOf(parent, keyColumn, key, before, now);
+        if (move !== null) settledBy(context).push(move);
+      },
+    };
+  }
+
+  /** A table whose rows a settle looks at: its rules, whether it stamps anything, and the figures it announces (`rules.announce`). */
+  interface WatchedTable {
+    target: WriteTarget;
+    rules: TableRules;
+    stamps: boolean;
+    announced: string[];
+  }
+
+  /** The tables of a write whose settled rows are looked at again, by id: null for one that stamps nothing and announces nothing. */
+  function watchedTables(target: WriteTarget): (table: string) => WatchedTable | null {
+    const tables = new Map<string, WatchedTable | null>();
+    return (table) => {
+      if (!tables.has(table)) {
         let resolved: ResolvedTable | undefined;
         try {
           resolved = target.view?.table(table);
@@ -4325,27 +4421,120 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const parent = resolved === undefined ? null : { ...target, table: resolved, rights: undefined };
         const rules = parent === null ? null : rulesOf(parent);
         const stamps = (rules?.stamps ?? []).length > 0;
-        // The figures a table announces (`rules.announce`): a settle that moves one is told after the commit, as a change nobody made by hand.
+        // A settle that moves a figure the table announces is told after the commit, as a change nobody made by hand.
         const announced = (resolved?.table?.columns ?? []).filter((column) => column.announce === true).map((column) => column.name);
-        parents.set(table, parent === null || rules === null || (!stamps && announced.length === 0) ? null : { target: parent, rules, stamps, announced });
+        tables.set(table, parent === null || rules === null || (!stamps && announced.length === 0) ? null : { target: parent, rules, stamps, announced });
       }
-      return parents.get(table) ?? null;
+      return tables.get(table) ?? null;
     };
+  }
+
+  /** The stamps a settle set off in one row, written to it: the row as they leave it. */
+  async function stampSettled(target: WriteTarget, parent: WatchedTable, row: { keyColumn: string; key: unknown; before: Row; after: Row }, context: WriteContext, clock: WriteClock): Promise<Row> {
+    if (!parent.stamps) return row.after;
+    const zone = await zoneFor(parent.rules, parent.target);
+    const set = await stampsAfterSettle(parent.rules, row.before, row.after, decideContext(parent.target, context, stampNow(clock), zone, await peopleDecide(parent.rules, parent.target, context)));
+    if (Object.entries(set).every(([column, value]) => sameValue(row.after[column], value))) return row.after;
+    const bound = Object.fromEntries(Object.entries(set).map(([column, value]) => [column, bindValue(target.dialect, value)]));
+    await target.db.updateTable(parent.target.table.id).set(bound as never).where((eb) => eb(target.db.dynamic.ref(row.keyColumn), '=', row.key as never)).execute();
+    return { ...row.after, ...set };
+  }
+
+  /** What a settle moved of the figures a row announces; null when none moved. */
+  function moveOf(parent: WatchedTable, keyColumn: string, key: unknown, before: Row, now: Row): SettledMove | null {
+    const changed = parent.announced.filter((column) => !sameValue(before[column], now[column]));
+    if (changed.length === 0) return null;
+    const unset = parent.announced.filter((column) => before[column] === null || before[column] === undefined);
     return {
-      watches: (table) => parentOf(table) !== null,
-      stamp: async (table, keyColumn, key, before, after) => {
-        const parent = parentOf(table);
-        if (parent === null) return;
-        const zone = parent.stamps ? await zoneFor(parent.rules, parent.target) : undefined;
-        const set = parent.stamps ? await stampsAfterSettle(parent.rules, before, after, decideContext(parent.target, context, stampNow(clock), zone, await peopleDecide(parent.rules, parent.target, context))) : {};
-        if (Object.keys(set).length > 0) {
-          const bound = Object.fromEntries(Object.entries(set).map(([column, value]) => [column, bindValue(target.dialect, value)]));
-          await target.db.updateTable(table).set(bound as never).where((eb) => eb(target.db.dynamic.ref(keyColumn), '=', key as never)).execute();
+      table: parent.target.table,
+      pk: { [keyColumn]: key },
+      was: Object.fromEntries(parent.announced.map((column) => [column, before[column]])),
+      changed,
+      ...(unset.length === 0 ? {} : { unfed: unfedFigures(parent.rules, before, unset) }),
+    };
+  }
+
+  /** What a row's figures come to while no row is below it: its totals none, and the formulas over them. */
+  function unfedFigures(rules: TableRules, row: Row, columns: readonly string[]): Row {
+    const empty: Row = { ...row };
+    for (const total of rules.ownRollups ?? []) if (total.latest === undefined) empty[total.column] ??= 0;
+    const figures: Row = { ...empty, ...evaluateAll(rules.formulas ?? [], empty, rules.currencyColumn, null) };
+    return Object.fromEntries(columns.map((column) => [column, figures[column] ?? null]));
+  }
+
+  /**
+   * THE ROWS A TREE'S LINES MOVE, looked at once, from where its last settle
+   * leaves them. A tree settles in steps — its lines, then its payments, then
+   * what they climb into — and a row stands between two of them as nobody
+   * ever left it: an order with its payment in and its lines not yet added up
+   * is no paid order. So each row is kept as it stood before the first step
+   * (a row of the tree: as it went in), and its stamps and its announced
+   * figures are worked out when every step is done.
+   */
+  function treeMoves(
+    target: WriteTarget,
+    context: WriteContext,
+    clock: WriteClock,
+    /** The tree's rows as they went in, by table and key ({@link treeRowId}). */
+    made: ReadonlyMap<string, Row>,
+    settle: (starts: ClimbStart[], stamps: SettleStamps) => Promise<void>,
+    hold: boolean,
+  ) {
+    const parentOf = watchedTables(target);
+    const stood = new Map<string, { table: string; keyColumn: string; key: unknown; before: Row; now: Row; made: boolean }>();
+    let touched = new Set<string>();
+    /** `own` false: a settle of the tree's rows' own totals, which looks at the rows above them alone. */
+    const watch = (own: boolean): SettleStamps => ({
+      watches: (table, keyColumn, key) => {
+        if (parentOf(table) === null) return false;
+        const id = treeRowId(table, key);
+        const row = made.get(id);
+        if (row !== undefined) {
+          if (!own) return false;
+          if (!stood.has(id)) stood.set(id, { table, keyColumn, key, before: row, now: row, made: true });
         }
-        const now = { ...after, ...set };
-        const changed = parent.announced.filter((column) => !sameValue(before[column], now[column]));
-        if (changed.length > 0) settledBy(context).push({ table: parent.target.table, pk: { [keyColumn]: key }, was: Object.fromEntries(parent.announced.map((column) => [column, before[column]])), changed });
+        touched.add(id);
+        return !stood.has(id);
       },
+      stood: (table, keyColumn, key, before) => void stood.set(treeRowId(table, key), { table, keyColumn, key, before, now: before, made: false }),
+      stamp: async () => undefined,
+    });
+    return {
+      watch,
+      /** After the last settle: each row as it now stands, its stamps written — and what a stamp moves above it settled too. */
+      workOut: async (): Promise<void> => {
+        for (let hop = 0; hop < CLIMB_HOPS && touched.size > 0; hop += 1) {
+          const tables = new Map<string, Map<string, unknown>>();
+          for (const id of touched) {
+            const row = stood.get(id);
+            if (row === undefined) continue;
+            const keys = tables.get(row.table) ?? new Map<string, unknown>();
+            keys.set(String(row.key), row.key);
+            tables.set(row.table, keys);
+          }
+          touched = new Set();
+          for (const [table, keys] of tables) {
+            const parent = parentOf(table)!;
+            const { keyColumn } = stood.get(treeRowId(table, [...keys.values()][0]))!;
+            const rows = await wholeRows(target.db, target.dialect, table, keyColumn, keys, hold);
+            const stamped: { record: Row; before: Row }[] = [];
+            for (const [text, after] of rows) {
+              const row = stood.get(treeRowId(table, text));
+              if (row === undefined) continue;
+              row.now = await stampSettled(target, parent, { keyColumn, key: row.key, before: row.before, after }, context, clock);
+              if (row.now !== after) stamped.push({ record: row.now, before: after });
+            }
+            const starts = stamped.length === 0 ? [] : chainStarts(parent.rules, stamped);
+            if (starts.length > 0) await settle(starts, watch(true));
+          }
+        }
+      },
+      /** The announced figures that moved, for who is told once the tree has committed. */
+      moves: (): SettledMove[] =>
+        [...stood.values()].flatMap((row) => {
+          const move = moveOf(parentOf(row.table)!, row.keyColumn, row.key, row.before, row.now);
+          return move === null ? [] : [row.made ? { ...move, made: true as const, shown: true as const } : move];
+        }),
     };
   }
 
@@ -4516,7 +4705,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
    * there. A total that keeps a balance is settled holding its parent row, in
    * a transaction of its own when there is none.
    */
-  async function settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], settleOpts?: { cap?: boolean; judged?: boolean; context?: WriteContext; statements?: { made: number } }): Promise<void> {
+  async function settle(action: WriteAction, target: WriteTarget, rows: WrittenRow[], settleOpts?: { cap?: boolean; judged?: boolean; context?: WriteContext; statements?: { made: number }; quote?: boolean | undefined }): Promise<void> {
     const rules = rulesOf(target);
     // A change of rows other rows follow (a bulk edit of stays, an import's updates, an undo): the followers are brought into step too.
     const following = action === 'update' && rows.some((row) => row.before !== null && (rules?.follows ?? []).some((follow) => !sameValue(row.before![follow.from], row.record[follow.from])));
@@ -4526,7 +4715,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     // Inside the caller's transaction (an undo, a parent form) a follow's refusal takes the whole write back with it.
     // Rows of a bulk edit or an import were counted and judged before they were written (`beforeEach`), and so were rows committed already.
     const followMode = settleOpts?.judged !== true && (settleOpts?.cap === true || inTransaction(target.db)) ? 'save' : 'judged';
-    const by = settleOpts?.context === undefined ? undefined : { context: settleOpts.context, clock: writeClock(settleOpts.context) };
+    const by = settleOpts?.context === undefined ? undefined : { context: settleOpts.context, clock: writeClock(settleOpts.context), quote: settleOpts.quote };
     const currency = currencyFor(target);
     const sides = rows.map((row) => (action === 'delete' ? { record: null, before: row.record } : { record: row.record, before: row.before }));
     const run = async (db: Db): Promise<void> => {
@@ -5622,6 +5811,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const { afterCommit } = input;
       const follow = async (on: WriteTarget): Promise<void> => {
         await tellSamples(on, context, { created: [{ table: on.table, row }], effects: guardOf(checked)?.effected, postings: posted });
+        handToPostings(context, posted);
         await input.announce(row, written, posted, adjusted);
         await tellSettled(on, context);
         await toldPeople('create', on, context, row, null);
@@ -5889,6 +6079,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         ];
       };
 
+      /** The announced figures the tree's rows moved, as the try that commits leaves them. */
+      let figures: SettledMove[] = [];
       /** The whole write, inside one transaction holding `names`. */
       const run = async (trx: Db): Promise<TreeOutcome> => {
         // The instant every rule of this write judges by: now, under the locks.
@@ -5920,12 +6112,12 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         const written = new Map<TreeRow, Row>();
         // Each row as prepared: what its fingerprints are sealed from again once the totals below it are in.
         const preparedOf = new Map<TreeRow, CheckedRow>();
-        const inTree = new Set<string>();
+        const inTree = new Map<string, Row>();
         const writeRow = async (row: TreeRow, prepared: PreparedCreate): Promise<Row> => {
           preparedOf.set(row, prepared.checked);
           // A quote's parent among its own rows is emptied as a save's would be; a real row it leaves alone.
           const guard = dry ? guardOf(prepared.checked) : undefined;
-          if (guard !== undefined) guard.quoteOwns = (table, key) => inTree.has(`${table}\u0000${String(key)}`);
+          if (guard !== undefined) guard.quoteOwns = (table, key) => inTree.has(treeRowId(table, key));
           const within: WriteTarget = { ...row.target, db: trx, timezone: prepared.zone ?? row.target.timezone };
           const parent = row.parent === null ? null : written.get(row.parent)!;
           await input.checks?.(trx, row.node, prepared.checked, parent);
@@ -5963,7 +6155,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           }
           written.set(row, out.row);
           const key = keyOf(row.target.table, out.row);
-          if (key !== null) inTree.add(`${row.target.table.id}\u0000${key}`);
+          if (key !== null) inTree.set(treeRowId(row.target.table.id, key), out.row);
           // Its days, what they charge and who is told, in this transaction.
           if (leaveHere !== null) leaveAfter = await leave!.write(trx, leaveHere, out.row, null, (starts) => settleChain(trx, within.dialect, starts, NO_CURRENCY, { cap: 'strict' }));
           return out.row;
@@ -6093,8 +6285,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         }
 
         // 10. The totals, bottom-up, climbing; a quote settles only its own rows.
-        const only = dry ? (table: string, key: unknown) => inTree.has(`${table}\u0000${String(key)}`) : undefined;
+        const only = dry ? (table: string, key: unknown) => inTree.has(treeRowId(table, key)) : undefined;
         const read = dry ? ('plain' as const) : ('locking' as const);
+        const moves = treeMoves({ ...rootRow.target, db: trx, timezone: rootRow.target.timezone ?? root.zone }, context, clock, inTree, (starts, stamps) => settleChain(trx, rootRow.target.dialect, starts, currency, { only, read, stamps }), !dry);
         const settleRow = (row: TreeRow): Promise<void> => {
           const rules = rulesOf(row.target);
           const record = written.get(row)!;
@@ -6102,7 +6295,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             const own = rules?.ownRollups ?? [];
             const key = own[0] === undefined ? undefined : record[own[0].parentKey];
             if (key !== null && key !== undefined) {
-              await settleChain(trx, row.target.dialect, own.map((rollup) => ({ rollup, keys: [key] })), currency, { only, read });
+              await settleChain(trx, row.target.dialect, own.map((rollup) => ({ rollup, keys: [key] })), currency, { only, read, stamps: moves.watch(false) });
               const balances = rules?.balances ?? [];
               if (balances.length > 0) {
                 await settleBalances(trx, row.target.dialect, row.target.table.id, own[0]!.parentKey, balances, key, { currencyColumn: rules?.currencyColumn, currency, formulas: rules?.formulas });
@@ -6110,7 +6303,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 if (refusal !== null) throw refusal;
               }
             }
-            await settleChain(trx, row.target.dialect, chainStarts(rules, [{ record, before: null }]), currency, { only, read, cap: dry ? undefined : held });
+            await settleChain(trx, row.target.dialect, chainStarts(rules, [{ record, before: null }]), currency, { only, read, cap: dry ? undefined : held, stamps: moves.watch(true) });
           });
         };
         for (const level of [...levels].reverse()) {
@@ -6135,16 +6328,19 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
                 const keys = own[0] === undefined ? [] : records.map((record) => record[own[0]!.parentKey]).filter((key) => key !== null && key !== undefined);
                 if (keys.length > 0) {
                   // Their climb is the next step's, which starts from every total the row feeds.
-                  await settleChain(trx, dialect, own.map((rollup) => ({ rollup, keys })), currency, { only, read, climb: false });
+                  await settleChain(trx, dialect, own.map((rollup) => ({ rollup, keys })), currency, { only, read, climb: false, stamps: moves.watch(false) });
                   await settleBalancesOf(trx, dialect, table.id, own[0]!.parentKey, balances, keys, { currencyColumn: rules?.currencyColumn, currency, formulas: rules?.formulas });
                 }
-                await settleChain(trx, dialect, chainStarts(rules, records.map((record) => ({ record, before: null }))), currency, { only, read });
+                await settleChain(trx, dialect, chainStarts(rules, records.map((record) => ({ record, before: null }))), currency, { only, read, stamps: moves.watch(true) });
               }
             },
             apart,
             (error) => input.mapError(error, level[0]!.node.at),
           );
         }
+        // What the totals set off, in the tree's rows and in those outside it: from where the last of them left each row.
+        await at(rootRow.node, () => moves.workOut());
+        figures = dry ? [] : moves.moves();
         // What the rows hand to a ledger: after their own totals, on the same transaction — a refusal undoes every row of the tree.
         let posted: PostedOutcome[] = [];
         {
@@ -6210,16 +6406,21 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // (A replay returned above: the first save told everybody.)
       (leaveAfter as (() => void) | null)?.();
       await tellSamples(rootRow.target, context, { created: outcome.rows.map((row) => ({ table: row.node.target.table, row: row.record })), effects: outcome.effects, postings: outcome.postings });
+      if (figures.length > 0) settledBy(context).push(...figures);
+      handToPostings(context, outcome.postings);
       // After the commit, root first, then each level in request order: announced, then the after hooks.
       for (const row of outcome.rows) {
         await input.announce(row);
-        await tellSettled(row.node.target, context);
         const target = rights.get(row.node.target.table.id) ?? row.node.target;
         await toldPeople('create', target, context, row.record, null);
         if (await hooks.wants('after', 'create', target, context)) {
           await hooks.after({ action: 'create', target, record: row.record, before: null, context });
         }
       }
+      // The figures its rows moved, last: whoever hears of one finds every row of the save told.
+      const tellMoved = () => tellSettled(rootRow.target, context);
+      if (input.tellsMoved === true) return { ...outcome, tellMoved };
+      await tellMoved();
       return outcome;
     },
 
@@ -6673,8 +6874,10 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const effects = guardOf(checkedValues)?.effected;
       const outcome: UpdateOutcome = { before, after, values, count, ...(effects === undefined || effects.length === 0 ? {} : { effects }), ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }) };
       if (count > 0) await tellSamples(target, context, { changed: [{ table: target.table, pk, before, after, set: new Set(Object.keys(values)) }], effects, postings: posted });
+      handToPostings(context, posted);
       await input.announce(outcome);
-      await tellSettled(target, context);
+      // The row itself was announced as it was and as the save left it, figures and all.
+      await tellSettled(target, context, { said: [{ table: target.table, pk: after === null || after === undefined ? pk : pkOf(target.table, after), row: after ?? undefined }] });
       if (count > 0) await toldPeople('update', target, context, after, before);
       if (count > 0 && after !== null && wantsAfter) {
         await hooks.after({ action: 'update', target, record: after, before, context });
@@ -7127,7 +7330,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const names = series === true && target.dialect === 'mysql' ? rows.flatMap((row) => (row.pk === undefined && row.values !== undefined ? (numberLockName(target.table, row.values) ?? []) : [])) : [];
       // MySQL: a total is added up from the rows as they are once their parent is held, not as they were when the batch began.
       const own = moves && target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target;
-      return withNamedLocks(own, names.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })), async (db) => {
+      const done = await withNamedLocks(own, names.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })), async (db) => {
         if (holdsParent(rules) && target.dialect !== 'sqlite') {
           const sides: { record: Row | null; before: Row | null }[] = [];
           for (const row of rows) sides.push({ record: row.values ?? null, before: row.pk === undefined ? null : ((await fetchByPk(db, target.table, row.pk)) ?? null) });
@@ -7137,12 +7340,18 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         for (const part of written(out)) await settle(part.action, { ...target, db }, part.rows, { judged: true, context, statements });
         return out;
       });
+      // A file's rows are announced to nobody, so nobody's telling comes after them: what they moved is told here.
+      if (context.origin === 'import' && !inTransaction(target.db)) await tellSettled(target, context);
+      return done;
     },
 
     async afterEach(action, target, context, rows, afterOpts) {
+      // (A write that changed nothing here may still have moved a figure elsewhere: a record whose lines alone were undone.)
+      if (rows.length > 0 && afterOpts?.settled !== true) await settle(action, target, rows, { context });
+      // An undo tells nobody of the rows it brings back or changes back, but as its route says.
+      const own = rows.map((row) => ({ table: target.table, pk: pkOf(target.table, row.record), row: context.origin === 'undo' || action === 'delete' ? undefined : row.record }));
+      await tellSettled(target, context, action === 'create' && context.origin !== 'undo' ? { made: own, shown: afterOpts?.settled === true } : { said: own });
       if (rows.length === 0) return;
-      if (afterOpts?.settled !== true) await settle(action, target, rows, { context });
-      tellFollowed(target, context);
       if (action !== 'update') await recountAfter(target, context);
       if (action !== 'delete') for (const row of rows) await toldPeople(action, target, context, row.record, row.before);
       const hooks = current();

@@ -103,6 +103,8 @@ export interface RecordWriteEvent {
    * key of its own to be heard once by: each such change is one event.
    */
   cause?: 'forget' | 'undo' | 'settled' | undefined;
+  /** With `settled`: the save that moved the figure made the row too, and it was told as a new row. Who hears any change of a row hears no second one. */
+  made?: true | undefined;
   /**
    * A removal of a table that asks for a reason (`table.removal.reason`): the
    * one a person gave, or null — "no reason" — for every other door. Written

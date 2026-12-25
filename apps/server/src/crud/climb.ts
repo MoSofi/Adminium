@@ -81,8 +81,14 @@ export type SettleChain = (
  * is written to it by the write service, which knows the venue's clock.
  */
 export interface SettleStamps {
-  /** Whether a row of this table may have a stamp to work out again after a settle. */
-  watches(table: string): boolean;
+  /** Whether this row may have a stamp to work out again after a settle, or a figure its table announces. */
+  watches(table: string, keyColumn: string, key: unknown): boolean;
+  /**
+   * Given: each watched row is handed over as it stood, before its height is
+   * settled, and `stamp` is not asked. For a write that settles in several
+   * steps and works its rows out once, from where the last one leaves them.
+   */
+  stood?: ((table: string, keyColumn: string, key: unknown, before: Row) => void) | undefined;
   /** Work out, and write, what the row's stamps decide now the settle has moved it. */
   stamp(table: string, keyColumn: string, key: unknown, before: Row, after: Row): Promise<void>;
 }

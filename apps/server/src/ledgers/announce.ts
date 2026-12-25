@@ -137,7 +137,7 @@ interface ToldRow {
 const rowKey = (table: ResolvedTable, pk: Row): string => JSON.stringify([table.id, ...table.primaryKey.map((column) => String(pk[column]))]);
 
 /** Whether a figure stands where it stood: a number is the same number however the engine spells it. */
-function sameFigure(a: unknown, b: unknown): boolean {
+export function sameFigure(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a === null || a === undefined || b === null || b === undefined) return (a ?? null) === (b ?? null);
   const x = Number(a);

@@ -1409,7 +1409,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       // for refuses the whole save.
       for (const action of ['create', 'update', 'delete'] as const) {
         const rows = settled.filter((row) => row.action === action);
-        if (rows.length > 0) await writes.settle(action, target, rows, { cap: true });
+        if (rows.length > 0) await writes.settle(action, target, rows, { cap: true, context, quote: options.quote });
       }
       return undo;
     }
@@ -1505,6 +1505,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       const written: { relationId: string; before: string[]; after: string[] }[] = [];
       const events: ChildEvent[] = [];
       const outcome = await writes.createTree({
+        // The rows below are told once this answered, and what they moved after them.
+        tellsMoved: true,
         maxRows: STAFF_TREE_MAX_ROWS,
         root,
         context,
@@ -2451,8 +2453,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
      * the undo's transaction, once every row is as it was: settled earlier,
      * a row the undo still compares against would no longer match its image.
      */
-    async function settleUndone(moved: readonly UndoneRows[]): Promise<void> {
-      for (const { target, action, rows } of moved) if (rows.length > 0) await writes.settle(action, target, rows);
+    async function settleUndone(moved: readonly UndoneRows[], context: WriteContext): Promise<void> {
+      for (const { target, action, rows } of moved) if (rows.length > 0) await writes.settle(action, target, rows, { context });
     }
 
     /**
@@ -2532,7 +2534,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             restored.push(pkLabel(table, pk));
             written.push({ pk, before: current ?? null, record: null });
           }
-          await settleUndone(moved);
+          await settleUndone(moved, context);
           return { restored, written, moved };
         }
         // create undo: delete the inserted rows if untouched.
@@ -2557,7 +2559,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           restored.push(pkLabel(table, pk));
           written.push({ pk, before: null, record: current });
         }
-        await settleUndone(moved);
+        await settleUndone(moved, context);
         return { restored, written, moved };
       };
       /*
@@ -3882,6 +3884,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           // The rows a template gave it, announced as a tree's rows are.
           for (const event of tree.events) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
           await tellChildRows(request, ctx, tree.events);
+          await tree.outcome.tellMoved?.();
           const once = onceFor(ctx.connectionId, request.user?.id ?? null, tree.outcome.rows.map((made) => ({ table: made.node.target.table, row: made.record })));
           return reply.status(201).send({ data: staffRow(ctx.dialect, created, ctx.readTable, ctx.unmasked), undoToken, ...(told === undefined ? {} : { postings: told }), ...(once === undefined ? {} : { once }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings)) });
         }
@@ -3947,6 +3950,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             for (const event of tree.events) publishChildWrite(app, { connectionId: ctx.connectionId, ...event });
             await tellChildMentions(request, ctx, tree.events);
             await tellChildRows(request, ctx, tree.events);
+            await tree.outcome.tellMoved?.();
             await auditLinks(request, ctx, recordRef(ctx, pk), tree.links);
             const once = onceFor(ctx.connectionId, request.user?.id ?? null, tree.outcome.rows.map((made) => ({ table: made.node.target.table, row: made.record })));
             return reply.status(201).send({ data: staffRow(ctx.dialect, created, ctx.readTable, ctx.unmasked), undoToken, ...(told === undefined ? {} : { postings: told }), ...(once === undefined ? {} : { once }), ...(await pricedAs(request, ctx, tree.outcome.adjusted, tree.outcome.rows)), ...(await paidAs(request, ctx, treeRows(tree.outcome), tree.outcome.postings)) });

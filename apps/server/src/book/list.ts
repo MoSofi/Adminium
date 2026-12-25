@@ -415,6 +415,7 @@ export async function joinList(deps: BookDeps, input: ListInput, who: BookFor, h
           root: { name: 'waiting', target, values: { ...values, [rule.session]: who.session, [rule.person]: who.person }, at: [], children: [] },
           context,
           mode: 'save',
+          tellsMoved: true,
           locks,
           checks: async (trx) => judged(trx),
           mapError: (error) => {
@@ -424,6 +425,7 @@ export async function joinList(deps: BookDeps, input: ListInput, who: BookFor, h
         });
         await how.entered?.(outcome.root);
         await tellBooked(deps, at, how.teller, { table: line.table, action: 'create', before: null, after: outcome.root });
+        await outcome.tellMoved?.();
         return { row: outcome.root, joined: true };
       }
       // (Joined for real this time: a rehearsal's turn once taken on the same row is over.)

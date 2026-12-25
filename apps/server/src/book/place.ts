@@ -258,6 +258,7 @@ async function make(deps: BookDeps, input: PlaceInput, looked: { read: BookRead;
     },
     context,
     mode: 'save',
+    tellsMoved: true,
     locks: turnsOf(at, who, plan),
     replay: async (trx) => {
       const found = await madeBy(at, trx, who, input.key);
@@ -306,6 +307,8 @@ async function make(deps: BookDeps, input: PlaceInput, looked: { read: BookRead;
     below: outcome.rows.slice(1).map((row) => ({ table: row.node.target.table, row: row.record })),
   });
   await tellList(deps, input, line);
+  // The figures the booking moved (how many are in the class), once it is known everywhere.
+  await outcome.tellMoved?.();
   let row = outcome.root;
   // An add-on took the whole price off: there is nothing to pay, so nothing is waited for.
   if (plan.state === 'held' && Number(row[rule.single!.total] ?? 0) <= 0) row = await moveTo(deps, input, row, rule.state.booked);
