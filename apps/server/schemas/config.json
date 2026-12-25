@@ -73,6 +73,10 @@
           "publicAccess": {
             "type": "boolean"
           },
+          "publicAccessCode": {
+            "type": "string",
+            "pattern": "^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$"
+          },
           "sampleData": {
             "type": "boolean"
           }
