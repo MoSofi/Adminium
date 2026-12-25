@@ -71,6 +71,8 @@ import { liveTemplateKeySet, templateFamilies } from '../../automations/template
 import { findStep, linkTargetOf, stepLookupOf, stepsOn } from '../../automations/add-on-steps.js';
 import { labelEdits, packageScope, withEdit } from '../../i18n/label-for.js';
 import { firstIncompleteNode, holdsAddOnStep, isOwnTable, requiredGrants, resolveRule, ruleWarnings, type RuleSteps } from '../../automations/validate.js';
+import { historyToldBy } from '../../automations/told-changes.js';
+import { historyPermission, requestReadsHistory } from '../../rbac/row-history.js';
 import type { AddOnInstalls } from '../../apps/table-ref.js';
 import { automationHashOf } from '../../apps/manifest-automations.js';
 import { redactWebhookSecrets, sealWebhookSecrets } from '../../automations/webhook-secrets.js';
@@ -316,6 +318,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
   ): Promise<void> {
     // With the schema, so a table reached through a link counts: reading a related row is reading its table.
     const view = await viewFor(rule.connectionId).catch(() => null);
+    await assertAuthorReadsHistory(request, rule);
     for (const { permission, table } of requiredGrants(rule.trigger, rule.graph, rule.connectionId, view, await stepsFor(rule.connectionId))) {
       if (await request.can(permission)) continue;
       throw new ForbiddenError(
@@ -325,6 +328,13 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
       );
     }
     await assertAuthorReadsWhole(request, rule, view);
+  }
+
+  /** A rule set off by a change tells of it: of a table that keeps its history, only by somebody who reads all of it (`automations/told-changes.ts`). */
+  async function assertAuthorReadsHistory(request: FastifyRequest, rule: { trigger: Automation['trigger'] }): Promise<void> {
+    const told = await historyToldBy(meta, rule.trigger);
+    if (told === null || (await requestReadsHistory(meta, request, told.connectionId, told.table))) return;
+    throw new ForbiddenError(`Your role does not read the history of ${told.table}, so no rule of yours can tell what changes there.`, 'TABLE_FORBIDDEN', { permission: historyPermission(told.connectionId, told.table), table: told.table, reason: 'history' });
   }
 
   /**
@@ -668,7 +678,8 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
           await validateOrThrow(request, next);
           await assertAuthorGrants(request, next);
         } else if (body.enabled === true && !rule.enabled) {
-          // Switching a rule on is setting it to read: by somebody who reads every row it will.
+          // Switching a rule on is setting it to read: by somebody who reads every row it will, and what it tells of them.
+          await assertAuthorReadsHistory(request, next);
           await assertAuthorReadsWhole(request, next);
         }
 
@@ -684,6 +695,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
 
         const at = now();
         const enabled = body.enabled ?? rule.enabled;
+        const answersForIt = (body.trigger !== undefined || body.graph !== undefined || (body.enabled === true && !rule.enabled)) && (await historyToldBy(meta, next.trigger)) !== null;
         const updated = await rules.update(
           rule.id,
           {
@@ -697,6 +709,8 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
             // changed) needs a tick; one switched off parks at null so
             // `listDue` never sees it again.
             nextRunAt: enabled ? firstTick(next.trigger, at) : null,
+            // It stands on their right from now on, each time it runs.
+            ...(answersForIt ? { createdBy: request.user?.id ?? null } : {}),
           },
           at,
         );
@@ -760,6 +774,7 @@ export function automationsRoutes(deps: AutomationsRoutesDeps): FastifyPluginAsy
         const rule = await rules.findById(request.params.id);
         if (rule === null) throw new NotFoundError('No such rule.', { id: request.params.id });
         // The copy is its maker's rule: of tables they read every row of.
+        await assertAuthorReadsHistory(request, rule);
         await assertAuthorReadsWhole(request, rule);
         const at = now();
         const copy = await rules.create(

@@ -94,6 +94,8 @@ export interface UpdateAutomationInput {
   graph?: AutomationGraph | undefined;
   nextRunAt?: number | null | undefined;
   timeSavedMinutes?: number | null | undefined;
+  /** Who answers for it from now on. */
+  createdBy?: string | null | undefined;
 }
 
 /** What a tick or a poll writes back — never the rule's authored fields. */
@@ -246,6 +248,7 @@ export function automationsRepo(meta: MetaDb) {
         set['graph'] = packJson(automationGraphSchema.parse(patch.graph));
       }
       if (patch.nextRunAt !== undefined) set['nextRunAt'] = patch.nextRunAt;
+      if (patch.createdBy !== undefined) set['createdBy'] = patch.createdBy;
       if (patch.timeSavedMinutes !== undefined) set['timeSavedMinutes'] = patch.timeSavedMinutes;
       const res = await db
         .updateTable('adminium_automations')

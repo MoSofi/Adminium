@@ -13,11 +13,15 @@
  *          her own deals (she leads South, and works beside everybody)
  *   sam    reads and names the history of his own deals, and no more
  *   kim    Admin: every action on every table, by a wildcard
+ *
+ * A rule set off by a change tells of it, so it stands on the right of whoever
+ * wrote it, when it is saved, switched on, copied and tried, and at each run.
  */
 import { auditRepo, automationRunsRepo, automationsRepo, overridesRepo, permissionsRepo, rolesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { applyOverrides } from '../src/connections/effective-schema.js';
+import { automationHashOf } from '../src/apps/manifest-automations.js';
 import { tableOpsFor } from '../src/apps/manifest-rules.js';
 import { grantMatches, grantsFromMatrixRows, matrixRowsFromGrants } from '../src/rbac/permissions.js';
 import { requestReadsHistory } from '../src/rbac/row-history.js';
@@ -51,7 +55,7 @@ for (const [dialect, available] of ENGINES) {
   describe.skipIf(!available)(`who reads what happened to a row [${dialect}]`, () => {
     let w: World;
     const cookies = new Map<Who, string>();
-    const ask = async (who: Who, method: 'GET' | 'PATCH' | 'DELETE', path: string, payload?: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> => {
+    const ask = async (who: Who, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, payload?: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> => {
       if (!cookies.has(who)) cookies.set(who, who === 'owner' ? w.owner.cookie : (await w.signIn(who)).cookie);
       const res = await w.app.inject({ method, url: `/api/v1/${path}`, headers: { cookie: cookies.get(who)! }, ...(payload === undefined ? {} : { payload }) });
       return { status: res.statusCode, body: JSON.parse(res.body === '' ? '{}' : res.body) as Record<string, unknown> };
@@ -213,6 +217,91 @@ for (const [dialect, available] of ENGINES) {
         return (res.body['run'] as { triggerEvent: { record: { label: string } | null } }).triggerEvent.record?.label ?? null;
       };
       expect([await seen('dana'), await seen('lena'), await seen('omar'), await seen('owner')]).toEqual([null, null, 'Deal 1', 'Deal 1']);
+    });
+
+    describe('a rule', () => {
+      const trigger = (table: TableName) => ({ kind: 'record', connectionId: w.connectionId, table: w.id(table), event: 'updated', watch: false, when: [] });
+      const telling = (who: PersonName, word: string, column = 'title') => ({ version: 1, nodes: [{ id: 'n1', kind: 'trigger', title: 'Trigger' }, { id: 'n2', kind: 'action', title: 'Tell', onError: false, action: { kind: 'notification', to: { users: [w.people[who]] }, title: `${word} {{was.${column}}} to {{record.${column}}}`, body: null } }] });
+      const body = (who: PersonName, word: string, table: TableName = 'deals') => ({ name: word, connectionId: w.connectionId, enabled: true, trigger: trigger(table), graph: telling(who, word) });
+      /** Everything due, as often as a run needs. */
+      const ran = async (): Promise<void> => {
+        for (let i = 0; i < 3; i += 1) {
+          await w.meta.db.updateTable('adminium_jobs').set({ runAt: 0 } as never).where('status', '=', 'pending' as never).execute();
+          await w.jobs();
+        }
+      };
+      const move = async (title: string): Promise<void> => {
+        expect((await ask('owner', 'PATCH', rows(`${w.id('deals')}/1`), { values: { title } })).status).toBe(200);
+        await ran();
+      };
+      const told = async (who: PersonName): Promise<string> => JSON.stringify((await ask(who, 'GET', 'me/notifications?limit=50')).body);
+      const reasonOf = (res: { status: number; body: Record<string, unknown> }) => [res.status, ((res.body['error'] as { details?: { reason?: string } } | undefined)?.details ?? {}).reason];
+
+      it('that tells a change is saved, switched on, copied and tried by who reads the whole history alone', async () => {
+        // An Admin reads every row; Lena the history of her own deals.
+        for (const who of ['kim', 'lena'] as const) expect(reasonOf(await ask(who, 'POST', 'automations', body(who, 'ZQNO'))), who).toEqual([403, 'history']);
+        // A table that says nothing asks for nothing more.
+        expect((await ask('kim', 'POST', 'automations', { ...body('kim', 'ZQQUOTE', 'quotes'), graph: telling('kim', 'ZQQUOTE', 'total') })).status).toBe(201);
+        const made = await ask('owner', 'POST', 'automations', { ...body('kim', 'ZQOWNER'), enabled: false });
+        expect(made.status, JSON.stringify(made.body)).toBe(201);
+        const id = made.body['id'] as string;
+        for (const [method, path, payload] of [['PATCH', '', { enabled: true }], ['PATCH', '', { graph: telling('kim', 'ZQELSE') }], ['POST', '/duplicate', {}], ['POST', '/test', { trigger: trigger('deals'), graph: telling('kim', 'ZQTRY') }]] as const) expect(reasonOf(await ask('kim', method, `automations/${id}${path}`, payload)), `${method}${path}`).toEqual([403, 'history']);
+        // Its name, and switching it off, tell nothing.
+        expect((await ask('kim', 'PATCH', `automations/${id}`, { name: 'Renamed', enabled: false })).status).toBe(200);
+        await move('Moved once');
+        expect(await told('kim')).not.toContain('ZQ');
+      });
+
+      it('goes on while its writer reads the history, and stops when they have lost it', async () => {
+        await w.role('rules', { deals: { actions: ['read', 'history'] } });
+        await w.give('kim', 'rules');
+        const made = await ask('kim', 'POST', 'automations', body('kim', 'ZQKIM'));
+        expect(made.status, JSON.stringify(made.body)).toBe(201);
+        await move('Moved twice');
+        expect(await told('kim')).toContain('ZQKIM Moved once to Moved twice');
+        await w.take('kim', 'rules');
+        await move('Moved thrice');
+        expect(await told('kim')).not.toContain('Moved thrice');
+        const id = made.body['id'] as string;
+        const last = (await automationRunsRepo(w.meta).findById(((await ask('owner', 'GET', `automation-runs?ruleId=${id}&limit=5`)).body['runs'] as { id: string }[])[0]!.id))!;
+        expect([last.status, last.error, last.triggerEvent.before ?? null]).toEqual(['cancelled', 'whoever wrote this rule may not read the history of its table', null]);
+        // Somebody who reads it takes the rule over: it stands on their right from then on.
+        expect((await ask('owner', 'PATCH', `automations/${id}`, { graph: telling('kim', 'ZQTAKEN') })).status).toBe(200);
+        expect((await automationsRepo(w.meta).findById(id))!.createdBy).toBe(w.owner.id);
+        await move('Moved again');
+        expect(await told('kim')).toContain('ZQTAKEN Moved thrice to Moved again');
+      });
+
+      it('that nobody answers for tells nothing, and one an app shipped goes on until somebody changes it', async () => {
+        const rules = automationsRepo(w.meta);
+        const write = (word: string, more: Record<string, unknown>) => rules.create({ ...body('dana', word), createdBy: null, ...more } as never);
+        await write('ZQNOBODY', {});
+        const shipped = await write('ZQAPP', { managedBy: 'firm', templateKey: 'moved' });
+        await rules.setHash(shipped.id, automationHashOf((await rules.findById(shipped.id))!));
+        const changed = await write('ZQCHANGED', { managedBy: 'firm', templateKey: 'moved-too' });
+        await rules.setHash(changed.id, 'as it was shipped');
+        // Written past the routes: a save has the server read its rules again.
+        expect((await ask('owner', 'PATCH', `automations/${shipped.id}`, { timeSavedMinutes: 5 })).status).toBe(200);
+        await move('Moved last');
+        const all = await told('dana');
+        expect([all.includes('ZQAPP Moved again to Moved last'), all.includes('ZQNOBODY'), all.includes('ZQCHANGED')]).toEqual([true, false, false]);
+      });
+    });
+
+    it('holds every entry of the activity log about its rows, however the entry names the table', async () => {
+      const audit = auditRepo(w.meta);
+      const base = { actorKind: 'user' as const, actorId: w.owner.id, actorLabel: 'Olga Owner' };
+      const entries = (table: string, mark: string): [string, Record<string, unknown>][] => [
+        [`payments.${mark}`, { kind: 'record', connectionId: w.connectionId, tableName: table, rowKey: '1', amount: '1200.00' }],
+        [`payable.${mark}`, { connectionId: w.connectionId, tableId: table, enabled: true }],
+        [`account.${mark}`, { addOn: 'x', table, row: '1' }],
+        [`texted.${mark}`, { connection: w.connectionId, table, row: '1' }],
+      ];
+      for (const [action, after] of [...entries(w.id('deals'), 'deal'), ...entries(w.id('quotes'), 'quote')]) await audit.append({ ...base, category: 'payments', action, changes: { after } } as never);
+      const seen = async (who: Who): Promise<string[]> => ((await ask(who, 'GET', 'audit?category=payments&limit=100')).body['entries'] as { action: string }[]).map((entry) => entry.action).sort();
+      const quotes = ['account.quote', 'payable.quote', 'payments.quote', 'texted.quote'];
+      expect([await seen('kim'), await seen('lena')]).toEqual([quotes, quotes]);
+      expect(await seen('omar')).toEqual([...quotes, 'account.deal', 'payable.deal', 'payments.deal', 'texted.deal'].sort());
     });
   });
 }

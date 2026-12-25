@@ -378,7 +378,7 @@ async function createDraft(input: AssistantActionInput, at: number): Promise<Ass
     // …and, as the rules page asks of whoever saves one: every row of what it reads and of what it changes.
     const reach = whole === null || connectionId === null ? null : await rowLimitContextForUser(input.meta, input.actor.id, connectionId, whole.model);
     for (const { permission, table } of reach === null ? [] : requiredGrants(trigger, graph, connectionId, whole, steps)) {
-      const action = permission.endsWith(':read') ? 'read' : permission.endsWith(':update') ? 'update' : null;
+      const action = permission.endsWith(':read') ? 'read' : permission.endsWith(':update') ? 'update' : permission.endsWith(':history') ? 'history' : null;
       if (action === null || rowTestOf(reach, whole?.linkTable(table)?.id ?? table, action) === null) continue;
       throw new ForbiddenError(`Your role reaches only some rows of ${table}, so this rule cannot use it.`, 'TABLE_FORBIDDEN', { permission, table, reason: 'row-limit' });
     }

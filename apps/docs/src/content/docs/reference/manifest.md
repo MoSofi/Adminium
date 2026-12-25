@@ -2939,6 +2939,11 @@ name it:
   leads one place and works at another reads both rotas, and the history of the first alone. The
   audit log cannot be cut to some rows, so it shows the table only to somebody whose `history`
   reaches all of it.
+- **A rule** set off by a change of the table tells of that change to whoever its writer says: in a
+  mail, a notice, a web request. So whoever saves such a rule, switches it on, copies it or tries it
+  holds `history` on every row of the table (`403`, `reason: "history"`), and is asked again at each
+  run: once they have lost it, the run is cancelled and says so, and somebody who holds it takes the
+  rule over by saving it. A rule the app ships speaks for the app, until somebody changes it.
 - **How it is refused.** `403`, in the same words for a row that was changed and one that never was.
 - **An add-on's table** takes the word too. An app's role asks for it with
   `"actions": ["read", "history"]`, where the add-on's
