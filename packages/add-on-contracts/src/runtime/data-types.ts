@@ -155,6 +155,10 @@ export interface UseAccessResult {
   has: (feature: string) => boolean;
   /** The currency of the database the add-on's tables are in (ISO 4217); null when the owner set none. Absent on a host older than 0.3.18. */
   currency?: string | null;
+  /** The time zone Adminium holds for that database (an IANA name), which its mails write times in; null when it holds none. Absent on a host older than 0.4.17. */
+  timeZone?: string | null;
+  /** True while that zone is only the server's own and nobody has set it. Absent on a host older than 0.4.17. */
+  timeZoneGuessed?: boolean;
 }
 
 export interface LookUpAnswer {

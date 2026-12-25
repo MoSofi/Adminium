@@ -4671,7 +4671,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       // The privacy-notice paragraph from the switches, in the reviewed words.
       await api.register(analyticsNoticeRoutes({ meta }));
       await api.register(meViewsRoutes({ meta }));
-      await api.register(onboardingRoutes({ meta }));
+      await api.register(onboardingRoutes({ meta, connectionsOpen: app.trialPolicy.profile !== 'demo' }));
       // Managing the public surface. Always registered, even when the public
       // namespace itself is not: an operator must be able to author a
       // scope and see WHY the surface is off, and the page reports level 1 as a

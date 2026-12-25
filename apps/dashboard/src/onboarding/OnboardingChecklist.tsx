@@ -12,7 +12,7 @@
 
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { Suspense, lazy, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { Badge, Button, Card, CardBody, CardHeader, Icon, IconTile, Spinner } from '@adminium/ui';
 
@@ -23,9 +23,13 @@ import { StatePage } from '../states/StatePage.js';
 import { ProgressRing } from './ProgressRing.js';
 import { isOnboardingAdmin, useOnboarding } from './useOnboarding.js';
 import { stepMeta, type OnboardingStepMeta } from './steps.js';
+import { timeZoneQuestion } from './timeZoneQuestion.js';
 import { PageActions } from '../shell/PageActionsProvider.js';
 import { PageSurface } from '../shell/PageSurface.js';
 import type { OnboardingStep } from './api.js';
+
+// Fetched only when it is asked, and named by this chunk alone: the first paint grows by nothing.
+const TimeZoneStep = lazy(async () => ({ default: (await import('./TimeZoneStep.js')).TimeZoneStep }));
 
 function firstName(fullName: string): string {
   const first = fullName.trim().split(/\s+/)[0];
@@ -98,6 +102,7 @@ function OnboardingBody({ bootstrap }: { bootstrap: BootstrapData }): ReactNode 
   }
 
   const { checklist } = state;
+  const question = timeZoneQuestion(state);
 
   return (
     <PageSurface width="narrow" className="flex flex-col gap-6">
@@ -141,6 +146,11 @@ function OnboardingBody({ bootstrap }: { bootstrap: BootstrapData }): ReactNode 
               if (meta === undefined) return null;
               return <StepRow key={step.key} step={step} meta={meta} onAction={goTo} />;
             })}
+            {question === null ? null : (
+              <Suspense fallback={null}>
+                <TimeZoneStep key={question.server} question={question} />
+              </Suspense>
+            )}
           </ul>
         </CardBody>
       </Card>

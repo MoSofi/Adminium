@@ -26576,6 +26576,18 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "timeZone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "timeZoneGuessed": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
                     }
                   },
                   "required": [
@@ -26583,7 +26595,8 @@
                     "tables",
                     "hosts",
                     "has",
-                    "currency"
+                    "currency",
+                    "timeZone"
                   ],
                   "additionalProperties": false
                 }
@@ -198542,11 +198555,31 @@
                         },
                         "dismissed": {
                           "type": "boolean"
+                        },
+                        "guessedTimeZones": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "connectionId": {
+                                "type": "string"
+                              },
+                              "timeZone": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "connectionId",
+                              "timeZone"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
                         "checklist",
-                        "dismissed"
+                        "dismissed",
+                        "guessedTimeZones"
                       ],
                       "additionalProperties": false
                     }
@@ -198637,11 +198670,31 @@
                         },
                         "dismissed": {
                           "type": "boolean"
+                        },
+                        "guessedTimeZones": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "connectionId": {
+                                "type": "string"
+                              },
+                              "timeZone": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "connectionId",
+                              "timeZone"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
                         "checklist",
-                        "dismissed"
+                        "dismissed",
+                        "guessedTimeZones"
                       ],
                       "additionalProperties": false
                     }

@@ -34,7 +34,7 @@
 import { installReachOf } from '../../installs/reach.js';
 import { installsOf, resolveInstall, selectorOf } from '../../installs/resolve.js';
 import { addOnManifestSchema, formsEntriesOf, formsOf, validateManifest, type AddOnManifest } from '@adminium/manifest';
-import { appTablesRepo, manifestsRepo, pagesRepo, realTableOf, userPrefsRepo, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, connectionTenantConfig, manifestsRepo, pagesRepo, realTableOf, userPrefsRepo, type MetaDb } from '@adminium/meta';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
@@ -133,6 +133,10 @@ export const addOnKitReply = z.object({
   has: z.record(z.string(), z.boolean()),
   /** The currency of the database its tables are in (ISO 4217), or null when the owner set none: what a page writes money in. */
   currency: z.string().nullable(),
+  /** The time zone Adminium holds for that database (an IANA name), or null when it holds none: what a page writes times in, as the mails do. */
+  timeZone: z.string().nullable(),
+  /** The zone is only the server's own: nobody has set or confirmed it. Absent once somebody has. */
+  timeZoneGuessed: z.literal(true).optional(),
 });
 
 const NO_SECRETS = {
@@ -332,8 +336,17 @@ export function addOnKitRoutes(deps: AddOnKitDeps): FastifyPluginAsyncZod {
         // A forms add-on's "Send by e-mail" starts a campaign, which needs the e-mail screens' grant: the page says who may.
         if (formsOf(manifest) !== null) has[SETTINGS_MANAGE] = await can(SETTINGS_MANAGE);
         for (const page of manifest.addOn.pages ?? []) has[addOnPagePermission(page.ref)] = await can(addOnPagePermission(page.ref));
-        const connection = await deps.meta.db.selectFrom('adminium_connections').select('currency').where('id', '=', connectionId).executeTakeFirst();
-        return { connectionId, tables, hosts, has, currency: connection?.currency ?? null };
+        const business = await connectionTenantConfig(deps.meta, connectionId);
+        const timeZone = business?.timezone ?? null;
+        return {
+          connectionId,
+          tables,
+          hosts,
+          has,
+          currency: business?.currency ?? null,
+          timeZone,
+          ...(timeZone !== null && business?.timezoneSource === 'host' ? { timeZoneGuessed: true as const } : {}),
+        };
       },
     );
   };

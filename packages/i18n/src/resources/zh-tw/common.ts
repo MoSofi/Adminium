@@ -639,6 +639,15 @@ export default {
       "continue": "繼續設定",
       "banner": "完成伺服器設定 — 已完成 {total} 個步驟中的 {done} 個。"
     },
+    "timeZone": {
+      "question": "你的伺服器時鐘使用 {zone}。你的客戶看的是哪個時區的時間？",
+      "desc": "電子郵件和提醒中的時間以此時區書寫。",
+      "label": "時區",
+      "noMatch": "沒有相符的時區",
+      "save": "儲存",
+      "failed": "無法儲存時區。請再試一次。",
+      "choose": "選擇"
+    },
     "desktopSetup": {
       "title": "歡迎使用 Adminium",
       "subtitle": "只需四個簡短步驟，Adminium 就能從你的資料庫生成一個管理應用程式。所有內容都保留在這台電腦上。",

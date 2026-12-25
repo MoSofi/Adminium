@@ -639,6 +639,15 @@ export default {
       "continue": "Continuer la configuration",
       "banner": "Terminez la configuration de votre serveur — {done} étapes sur {total} effectuées."
     },
+    "timeZone": {
+      "question": "L’horloge de votre serveur est réglée sur {zone}. Quelle heure vos clients lisent-ils ?",
+      "desc": "Les e-mails et les rappels indiquent leurs heures dans ce fuseau horaire.",
+      "label": "Fuseau horaire",
+      "noMatch": "Aucun fuseau horaire correspondant",
+      "save": "Enregistrer",
+      "failed": "Le fuseau horaire n’a pas pu être enregistré. Réessayez.",
+      "choose": "Choisir"
+    },
     "desktopSetup": {
       "title": "Bienvenue dans Adminium",
       "subtitle": "Quatre étapes rapides et Adminium aura construit une application d’administration à partir de votre base de données. Tout reste sur cet ordinateur.",

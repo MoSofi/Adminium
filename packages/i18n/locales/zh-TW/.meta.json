@@ -9591,6 +9591,34 @@
     "srcHash": "b4030304bbb0",
     "status": "mt"
   },
+  "common.onboarding.timeZone.choose": {
+    "status": "mt",
+    "srcHash": "78b7c9f6d6d7"
+  },
+  "common.onboarding.timeZone.desc": {
+    "status": "mt",
+    "srcHash": "6b70f9be3375"
+  },
+  "common.onboarding.timeZone.failed": {
+    "status": "mt",
+    "srcHash": "6c20c082273e"
+  },
+  "common.onboarding.timeZone.label": {
+    "status": "mt",
+    "srcHash": "eea79afd8328"
+  },
+  "common.onboarding.timeZone.noMatch": {
+    "status": "mt",
+    "srcHash": "567dee5a7d09"
+  },
+  "common.onboarding.timeZone.question": {
+    "status": "mt",
+    "srcHash": "81a0099e714a"
+  },
+  "common.onboarding.timeZone.save": {
+    "status": "mt",
+    "srcHash": "efc007a393f6"
+  },
   "common.onboarding.title": {
     "srcHash": "76e7a3a3f9c2",
     "status": "mt"

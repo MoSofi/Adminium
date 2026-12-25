@@ -200,6 +200,20 @@ describe('onboarding routes', () => {
     expect(adminRes.json().data.checklist.totalCount).toBe(3);
   });
 
+  it('names the databases whose time zone is only the server\'s own, until somebody sets it', async () => {
+    const connections = connectionsRepo(t.meta, testCrypto);
+    // A connection made with no zone takes the server's own; one made with a zone has somebody's word for it.
+    const shop = await connections.create({ name: 'shop', engine: 'postgres', introspectDsn: 'postgres://ro@localhost/shop' });
+    await connections.create({ name: 'studio', engine: 'postgres', introspectDsn: 'postgres://ro@localhost/studio', timezone: 'Europe/Berlin' });
+    const guessed = async (user: User) => (await t.app.inject({ method: 'GET', url: '/api/v1/onboarding', headers: asUser(user) })).json().data.guessedTimeZones;
+    const asked = [{ connectionId: shop.id, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }];
+    expect(await guessed(t.superAdmin)).toEqual(asked);
+    expect(await guessed(t.admin)).toEqual(asked);
+    // Saving the very same zone is an answer too.
+    await connections.update(shop.id, { timezone: asked[0]!.timeZone });
+    expect(await guessed(t.superAdmin)).toEqual([]);
+  });
+
   it('persists per-user dismissal', async () => {
     const before = await t.app.inject({ method: 'GET', url: '/api/v1/onboarding', headers: asUser(t.admin) });
     expect(before.json().data.dismissed).toBe(false);

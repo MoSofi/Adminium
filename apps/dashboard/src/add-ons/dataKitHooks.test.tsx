@@ -54,6 +54,8 @@ const KIT: KitReply = {
   hosts: [{ tableRef: 'shop:dishes', id: 'public.shop_dishes', label: 'Dishes', via: 'posting' }],
   has: { 'system:schema:remap': false, 'page:stock-receive:view': true },
   currency: 'EUR',
+  timeZone: 'Europe/Berlin',
+  timeZoneGuessed: true,
 };
 
 interface Call {
@@ -444,6 +446,9 @@ describe('what the reader may do', () => {
     expect([access.has('page:stock-receive:view'), access.has('system:schema:remap'), access.has('anything')]).toEqual([true, false, false]);
     // What its pages write money in: the database's own currency.
     expect(access.currency).toBe('EUR');
+    // And what they write times in, with whether anybody has set it.
+    expect(access.timeZone).toBe('Europe/Berlin');
+    expect(access.timeZoneGuessed).toBe(true);
   });
 });
 

@@ -86,7 +86,7 @@ read or a write the role does not grant is refused the same way.
 | `useWrite(table)` | `create`, `update`, `remove`, and `createEach` / `updateEach` for up to 500 rows, one save each. `updateEach` takes `{from}`, the state the rows were seen in, and answers what a ledger said of each row. `remove(key, { reason })` says why, for a table that asks ([Removed rows](/reference/manifest/#removed-rows)). |
 | `useTreeWrite(table)` | A row with the rows under it in one save, and a `dryRun` of it. |
 | `useStateMove(table)` | Makes one of the table's declared [actions](/reference/manifest/#buttons-on-a-record) on a row. |
-| `useAccess()` | `canRead`, `canCreate`, `canUpdate`, `canMove`, `has(feature)`, and `currency`: the currency of the database your tables are in, or `null` when the owner set none. |
+| `useAccess()` | `canRead`, `canCreate`, `canUpdate`, `canMove`, `has(feature)`, and `currency`: the currency of the database your tables are in, or `null` when the owner set none. From Adminium 0.4.17 also `timeZone` and `timeZoneGuessed`: see [Times on your pages](#times-on-your-pages). |
 | `useLookUp()` | Finds a row by a typed or scanned code, through the add-on's [`lookUp`](/reference/manifest/#what-a-typed-code-may-find). |
 | `useWords(id)` | Asks the add-on's [stock words](/reference/manifest/#stock-words) about up to 60 rows. |
 | `useDocument()` | Draws a document for a row and opens it, or prints it. |
@@ -125,6 +125,24 @@ Three things to know:
 reads. A document that prints a [money code](/reference/manifest/#documents-that-print-a-money-code)
 is kept nowhere, so it is not in the documents register: pass the `once` ticket the create
 answered to print the code that was shown once.
+
+### Times on your pages
+
+From Adminium 0.4.17, `useAccess()` gives `timeZone`: the time zone Adminium holds for the database
+your tables are in, as an IANA name such as `Europe/Berlin`. Emails and reminders write their times
+in it. Draw a row's times in the same zone, not in the browser's, so a page and an email name the
+same hour:
+
+```tsx
+const { timeZone, timeZoneGuessed } = useAccess();
+const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: timeZone ?? 'UTC' });
+```
+
+- `timeZone` is `null` when the database has none. Emails are then in UTC.
+- `timeZoneGuessed` is `true` while the zone is only the server's own and nobody has set it. On a
+  server that runs in a container that is mostly UTC: say which zone the times are in. An
+  administrator sets it under **Data connections › Regional settings**, or answers the question about
+  it on **Getting started**.
 
 ### Files in its own columns
 

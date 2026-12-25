@@ -25,9 +25,10 @@
 | `references/guides/add-ons-with-tables--one-database.md` | One database | 515 |
 | `references/guides/add-ons-with-tables--the-check-before-anything-is-made.md` | The check, before anything is made | 718 |
 | `references/guides/add-ons-with-tables--its-pages-are-a-screen-not-a-wall.md` | Its pages are a screen, not a wall | 1283 |
-| `references/guides/add-ons-with-tables--the-data-kit.md` | The data kit | 7558 |
+| `references/guides/add-ons-with-tables--the-data-kit.md` | The data kit | 7720 |
 | `references/guides/add-ons-with-tables--the-data-kit-2.md` | The data kit (part 2) | 1268 |
 | `references/guides/add-ons-with-tables--the-data-kit--printing-from-a-page.md` | The data kit — Printing from a page | 886 |
+| `references/guides/add-ons-with-tables--the-data-kit--times-on-your-pages.md` | The data kit — Times on your pages | 1106 |
 | `references/guides/add-ons-with-tables--the-data-kit--files-in-its-own-columns.md` | The data kit — Files in its own columns | 1902 |
 | `references/guides/add-ons-with-tables--the-data-kit--on-a-phone.md` | The data kit — On a phone | 1971 |
 | `references/guides/add-ons-with-tables--the-data-kit--saves-made-with-no-signal.md` | The data kit — Saves made with no signal | 1526 |
@@ -84,7 +85,5 @@
 | `references/guides/inventory--purchase-orders.md` | Purchase orders | 970 |
 | `references/guides/inventory--the-four-automations.md` | The four automations | 911 |
 | `references/guides/inventory--stock-rules.md` | Stock rules | 714 |
-| `references/guides/inventory--the-stock-tab.md` | The Stock tab | 431 |
-| `references/guides/inventory--roles.md` | Roles | 700 |
 
 More: `references/guides/INDEX-2.md`

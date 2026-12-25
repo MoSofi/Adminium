@@ -639,6 +639,15 @@ export default {
       "continue": "Pokračovat v nastavení",
       "banner": "Dokončete nastavení serveru — hotovo {done} z {total} kroků."
     },
+    "timeZone": {
+      "question": "Hodiny vašeho serveru ukazují {zone}. Jaký čas čtou vaši zákazníci?",
+      "desc": "E-maily a připomínky uvádějí časy v tomto časovém pásmu.",
+      "label": "Časové pásmo",
+      "noMatch": "Žádné odpovídající časové pásmo",
+      "save": "Uložit",
+      "failed": "Časové pásmo se nepodařilo uložit. Zkuste to znovu.",
+      "choose": "Vybrat"
+    },
     "desktopSetup": {
       "title": "Vítejte v Adminiu",
       "subtitle": "Čtyři krátké kroky a Adminium z vaší databáze postaví administrační aplikaci. Vše zůstává v tomto počítači.",

@@ -18,6 +18,8 @@ export const onboardingReply = z.object({
     }),
     /** Per-user dismissal of the proactive surface (persisted in user prefs). */
     dismissed: z.boolean(),
+    /** The databases whose time zone is only the server's own: nobody has set or confirmed it. */
+    guessedTimeZones: z.array(z.object({ connectionId: z.string(), timeZone: z.string() })),
   }),
 });
 export type OnboardingReply = z.infer<typeof onboardingReply>;

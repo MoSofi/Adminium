@@ -29,7 +29,7 @@ read or a write the role does not grant is refused the same way.
 | `useWrite(table)` | `create`, `update`, `remove`, and `createEach` / `updateEach` for up to 500 rows, one save each. `updateEach` takes `{from}`, the state the rows were seen in, and answers what a ledger said of each row. `remove(key, { reason })` says why, for a table that asks ([Removed rows](https://docs.adminium.dev/reference/manifest/#removed-rows)). |
 | `useTreeWrite(table)` | A row with the rows under it in one save, and a `dryRun` of it. |
 | `useStateMove(table)` | Makes one of the table's declared [actions](https://docs.adminium.dev/reference/manifest/#buttons-on-a-record) on a row. |
-| `useAccess()` | `canRead`, `canCreate`, `canUpdate`, `canMove`, `has(feature)`, and `currency`: the currency of the database your tables are in, or `null` when the owner set none. |
+| `useAccess()` | `canRead`, `canCreate`, `canUpdate`, `canMove`, `has(feature)`, and `currency`: the currency of the database your tables are in, or `null` when the owner set none. From Adminium 0.4.17 also `timeZone` and `timeZoneGuessed`: see [Times on your pages](https://docs.adminium.dev/guides/add-ons-with-tables/#times-on-your-pages). |
 | `useLookUp()` | Finds a row by a typed or scanned code, through the add-on's [`lookUp`](https://docs.adminium.dev/reference/manifest/#what-a-typed-code-may-find). |
 | `useWords(id)` | Asks the add-on's [stock words](https://docs.adminium.dev/reference/manifest/#stock-words) about up to 60 rows. |
 | `useDocument()` | Draws a document for a row and opens it, or prints it. |

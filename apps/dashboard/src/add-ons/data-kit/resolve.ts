@@ -54,6 +54,10 @@ export interface KitReply {
   has: Record<string, boolean>;
   /** Absent from a server older than this dashboard. */
   currency?: string | null;
+  /** Absent from a server older than this dashboard, as the next one is. */
+  timeZone?: string | null;
+  /** Sent while the zone is only the server's own. */
+  timeZoneGuessed?: boolean;
 }
 
 export const addOnKitQuery = (addOnKey: string, install: string | null = null) =>

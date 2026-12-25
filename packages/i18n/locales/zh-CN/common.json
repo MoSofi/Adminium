@@ -629,6 +629,15 @@
       "continue": "继续设置",
       "banner": "完成服务器设置 — 已完成 {total} 个步骤中的 {done} 个。"
     },
+    "timeZone": {
+      "question": "你的服务器时钟使用 {zone}。你的客户看的是哪个时区的时间？",
+      "desc": "电子邮件和提醒中的时间以此时区书写。",
+      "label": "时区",
+      "noMatch": "没有匹配的时区",
+      "save": "保存",
+      "failed": "无法保存时区。请重试。",
+      "choose": "选择"
+    },
     "desktopSetup": {
       "title": "欢迎使用 Adminium",
       "subtitle": "只需四个简短步骤，Adminium 就能从你的数据库生成一个管理应用。所有内容都保留在这台电脑上。",

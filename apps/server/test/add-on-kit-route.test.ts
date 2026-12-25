@@ -17,10 +17,11 @@ import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers
 import { addOnHarness, type Harness } from './app-add-ons.helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { ledgerWorld, type LedgerWorld } from './ledger.helpers.js';
+import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { servePublic, type Served } from './public-lane.helpers.js';
 
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a reply read freely
-type Kit = { connectionId: string; tables: Record<string, Doc>; hosts: Doc[]; has: Record<string, boolean>; currency: string | null };
+type Kit = { connectionId: string; tables: Record<string, Doc>; hosts: Doc[]; has: Record<string, boolean>; currency: string | null; timeZone: string | null; timeZoneGuessed?: true };
 
 /** The desk kit, with a move kept for its manager and that role declared. */
 function deskKit(): Doc {
@@ -39,6 +40,8 @@ async function signIn(served: Served, meta: Harness['meta'], name: string, cooki
 
 describe.each(LEGS)('what an add-on page may read and write — %s', (dialect, available) => {
   let h: Harness;
+  // The server's own store is on the same engine as the add-on's tables.
+  let store: MetaHandle;
   let served: Served;
   const cookies = new Map<string, string>();
   const ids = new Map<string, string>();
@@ -66,7 +69,8 @@ describe.each(LEGS)('what an add-on page may read and write — %s', (dialect, a
 
   beforeAll(async () => {
     if (!available) return;
-    h = await addOnHarness(dialect, { unbuiltWords: {} });
+    store = await META_ENGINES.find((engine) => engine.name === dialect)!.make();
+    h = await addOnHarness(dialect, { unbuiltWords: {}, metaStore: store.meta });
     await h.stageAddOn(deskKit(), { bundled: true, files: { 'pages/look-up.js': 'export default function Page() { return null; }' } });
     const added = await h.inject({ method: 'POST', url: '/add-ons', payload: { key: 'desk', version: '1.0.0', attachTo: [] } });
     expect(added.statusCode, added.body).toBe(200);
@@ -86,6 +90,7 @@ describe.each(LEGS)('what an add-on page may read and write — %s', (dialect, a
     if (!available) return;
     await served?.close();
     await h?.close();
+    await store?.destroy();
   });
 
   it.skipIf(!available)('names the add-on\'s tables by its own short names, each where it really is, for somebody who may do everything', async () => {
@@ -98,6 +103,25 @@ describe.each(LEGS)('what an add-on page may read and write — %s', (dialect, a
     expect(answer.tables['words']).toEqual({ id: ids.get('words'), can: { read: true, create: true, update: true, delete: true }, unreadable: [] });
     expect(answer.has).toEqual({ 'system:schema:remap': true, 'page:desk-look-up:view': true });
     expect(answer.hosts).toEqual([]);
+  });
+
+  it.skipIf(!available)('hands on the time zone held for the database, and says while it is only the server\'s own', async () => {
+    const zoned = async (timezone: string | null, timezoneSource: string | null) => {
+      await h.meta.db.updateTable('adminium_connections').set({ timezone, timezoneSource }).where('id', '=', h.connectionId).execute();
+      const { timeZone, ...more } = await read('nobody');
+      const asked = await served.composed.app.inject({ method: 'GET', url: '/api/v1/onboarding', headers: { cookie: cookies.get('boss')! } });
+      expect(asked.statusCode, asked.body).toBe(200);
+      return { timeZone, ...('timeZoneGuessed' in more ? { timeZoneGuessed: more.timeZoneGuessed } : {}), asked: (asked.json() as { data: { guessedTimeZones: unknown[] } }).data.guessedTimeZones };
+    };
+    // The setup checklist asks about the very same guess, and about nothing else.
+    expect(await zoned('UTC', 'host')).toEqual({ timeZone: 'UTC', timeZoneGuessed: true, asked: [{ connectionId: h.connectionId, timeZone: 'UTC' }] });
+    expect(await zoned('Europe/Berlin', 'operator')).toEqual({ timeZone: 'Europe/Berlin', asked: [] });
+    // A zone kept from before anybody noted who chose it is not called a guess.
+    expect(await zoned('Europe/Berlin', null)).toEqual({ timeZone: 'Europe/Berlin', asked: [] });
+    expect(await zoned(null, null)).toEqual({ timeZone: null, asked: [] });
+    // The checklist is for who may change connections.
+    const nobody = await served.composed.app.inject({ method: 'GET', url: '/api/v1/onboarding', headers: { cookie: cookies.get('nobody')! } });
+    expect(nobody.statusCode).toBe(403);
   });
 
   it.skipIf(!available)('the clerk\'s answer hides the balance and offers no create on cards', async () => {
