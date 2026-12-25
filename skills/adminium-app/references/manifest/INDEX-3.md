@@ -30,12 +30,12 @@
 | `references/manifest/a-self-made-app--a-buyer-s-withdrawal.md` | A self-made app — A buyer's withdrawal | 5619 |
 | `references/manifest/add-on-manifests.md` | Add-on manifests | 5803 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own.md` | Add-on manifests — An add-on with tables of its own | 7545 |
-| `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-2.md` | Add-on manifests — An add-on with tables of its own (part 2) | 7647 |
+| `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-2.md` | Add-on manifests — An add-on with tables of its own (part 2) | 7841 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-3.md` | Add-on manifests — An add-on with tables of its own (part 3) | 838 |
 | `references/manifest/add-on-manifests--what-an-app-s-role-may-hold-of-an-add-on-s-table.md` | Add-on manifests — What an app's role may hold of an add-on's table | 4222 |
 | `references/manifest/add-on-manifests--ledgers.md` | Add-on manifests — Ledgers | 7689 |
 | `references/manifest/add-on-manifests--ledgers-2.md` | Add-on manifests — Ledgers (part 2) | 2627 |
-| `references/manifest/add-on-manifests--the-price-question.md` | Add-on manifests — The price question | 2135 |
+| `references/manifest/add-on-manifests--the-price-question.md` | Add-on manifests — The price question | 3479 |
 | `references/manifest/add-on-manifests--the-design-question.md` | Add-on manifests — The design question | 1816 |
 | `references/manifest/add-on-manifests--shapes.md` | Add-on manifests — Shapes | 2541 |
 | `references/manifest/add-on-manifests--steps-for-automations.md` | Add-on manifests — Steps for Automations | 5011 |

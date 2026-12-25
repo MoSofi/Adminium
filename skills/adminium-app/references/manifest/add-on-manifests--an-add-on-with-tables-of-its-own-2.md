@@ -45,7 +45,9 @@ files. Where the held row still waits for its day (`from`), so do the rows below
 characters. The holder names a row instead, by typing `held:<key>` where a code goes:
 
 - on a price rule's codes, when the add-on's `adjuster.vouchers.held` names the voucher's holder
-  column. Only a row with a holder is found, and the add-on holds it to the proved customer;
+  column. Only a row with a holder is found, and the add-on holds it to the proved customer. At the
+  desk, a row with no holder may be named too, where the add-on says so (`vouchers.unheld`, see
+  [the price question](https://docs.adminium.dev/reference/manifest/#the-price-question));
 - on a `lookup` that names `held`, the address column of the codes table. The row is found only when
   that column holds the address this session proved.
 
