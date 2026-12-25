@@ -70,7 +70,8 @@ signal can't be locked, and those taps are only noted.
 Nobody else knows a person's PIN, the lead included. The lead makes a **start code**: six digits,
 shown once, good for 24 hours and for one use. The person types it on the tablet and chooses their own
 four digits (six, where the owner asks for them). A PIN that is easy to guess is refused: four
-times the same, a run like 1234, this year.
+times the same, a run like 1234, this year. Once it is chosen they are in and can tap at once: one tap,
+as after typing the PIN.
 
 A new start code ends the old PIN at once. The person is told who made it: in their notifications and
 by mail when they have an account, by mail to the address on their row, or else on the tablet, which

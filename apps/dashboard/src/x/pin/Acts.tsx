@@ -36,7 +36,7 @@ function Around({ label, value }: { label: string; value: ReactNode }): ReactNod
   );
 }
 
-export function Acts({ who, opened, acts, say, busy, onAct }: { who: string | null; opened: PinOpen | null; acts: PinAct[]; say: Say; busy: boolean; onAct: (act: PinAct) => void }): ReactNode {
+export function Acts({ who, chosen, opened, acts, say, busy, onAct }: { who: string | null; /** Who has just chosen their PIN, by what they are found next time. */ chosen: 'row' | 'number' | null; opened: PinOpen | null; acts: PinAct[]; say: Say; busy: boolean; onAct: (act: PinAct) => void }): ReactNode {
   const t = useT();
   const [unfolded, setUnfolded] = useState<number | null>(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
@@ -68,6 +68,11 @@ export function Acts({ who, opened, acts, say, busy, onAct }: { who: string | nu
           )
         ) : (
           <div className="x-pin-lines">
+            {chosen === null ? null : (
+              <p>
+                <b>{t('xPin:choose.done', 'Your PIN is set.')}</b> {chosen === 'number' ? t('xPin:choose.doneNumber', 'Next time: your number, then these digits.') : t('xPin:choose.doneBody', 'Next time: your name, then these digits.')}
+              </p>
+            )}
             {next === null ? null : (
               <p>
                 {next.starts === null || next.ends === null ? next.label : <Around label={next.label} value={<span className="x-pin-figure">{span(say, Date.parse(next.starts), Date.parse(next.ends))}</span>} />}

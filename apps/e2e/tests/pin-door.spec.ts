@@ -123,8 +123,12 @@ test('gives somebody a PIN of their own with a start code', async () => {
   await type('2580');
   await expect(page.getByRole('heading', { name: 'Once more, the same' })).toBeVisible();
   await type('2580');
-  await expect(page.getByRole('heading', { name: 'Your PIN is set.' })).toBeVisible();
+  // They are in at once, and may press without typing it again.
+  await expect(page.getByRole('heading', { name: /Olga\.$/ })).toBeVisible();
+  await expect(page.getByText('Your PIN is set.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'In', exact: true })).toBeVisible();
   await look('set');
+  await page.getByRole('button', { name: 'Back to the names' }).click();
   await home();
 });
 

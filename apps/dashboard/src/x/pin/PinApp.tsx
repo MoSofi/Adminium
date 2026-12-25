@@ -67,7 +67,7 @@ interface Who {
 type View =
   | { kind: 'names' }
   | { kind: 'pin'; who: Who }
-  | { kind: 'acts'; who: Who; pin: string; ticket: string | null; opened: PinOpen | null; acts: PinAct[] }
+  | { kind: 'acts'; who: Who; pin: string; ticket: string | null; opened: PinOpen | null; acts: PinAct[]; /** They chose this PIN just now. */ chosen?: true }
   | { kind: 'none'; who: Who }
   | { kind: 'code'; who: Who; old: boolean }
   | { kind: 'choose'; who: Who; code: string; wrong: { easy: string } | 'differ' | null; first: string | null }
@@ -338,7 +338,8 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
         else if (answer.state === 'old') show({ kind: 'code', who, old: true });
         else if (answer.state === 'noted') noted(Date.parse(answer.at), leadWill());
         else if (answer.state === 'later') show({ kind: 'said', done: false, icon: Info, title: t('xPin:code.later', 'Not possible here just now.'), body: t('xPin:gone.body', 'Ask your lead.'), ms: NOTED_MS });
-        else show({ kind: 'said', done: true, title: t('xPin:choose.done', 'Your PIN is set.'), body: read!.people === null ? t('xPin:choose.doneNumber', 'Next time: your number, then these digits.') : t('xPin:choose.doneBody', 'Next time: your name, then these digits.'), ms: NOTED_MS });
+        // They came to clock in, so they go on as if they had typed it.
+        else show({ kind: 'acts', who, pin: pin ?? '', ticket: answer.ticket, opened: { ...answer, state: 'open', newCode: null }, acts: answer.acts, chosen: true });
       };
     }, noLineNow);
   }
@@ -458,7 +459,7 @@ export function PinApp({ lang }: { lang: string | null }): ReactNode {
         {runs(IDLE_MS)}
         {strip}
         {head(true)}
-        <Acts who={view.who.by === 'row' ? view.who.name : null} opened={view.opened} acts={view.acts} say={say} busy={busy} onAct={(act) => pressed(view, act)} />
+        <Acts who={view.who.by === 'row' ? view.who.name : null} chosen={view.chosen === true ? view.who.by : null} opened={view.opened} acts={view.acts} say={say} busy={busy} onAct={(act) => pressed(view, act)} />
       </div>
     );
 

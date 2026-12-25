@@ -103,6 +103,15 @@ export interface QueuedPress {
   sealed: string | null;
 }
 
+/** What somebody whose PIN is right reads and may press. */
+export interface PinLet {
+  /** For one act, within seconds. */
+  ticket: string;
+  name: string;
+  acts: PinAct[];
+  shows: (PinShown & { more: PinShown[] })[];
+  next: { label: string; starts: string | null; ends: string | null; says: string | null } | null;
+}
 export type PinOpened =
   /** Wrong, locked, not on the list, not at work any more: one answer. */
   | { state: 'noted'; at: string }
@@ -110,16 +119,11 @@ export type PinOpened =
   | { state: 'none' }
   /** The tablet says nothing about PINs now: what do you want to do? */
   | { state: 'alike'; ticket: string; acts: PinAct[] }
-  | {
+  | (PinLet & {
       state: 'open';
-      ticket: string;
-      name: string;
-      acts: PinAct[];
-      shows: (PinShown & { more: PinShown[] })[];
-      next: { label: string; starts: string | null; ends: string | null; says: string | null } | null;
       /** Somebody made this person a new start code, and no mail told them. */
       newCode: { at: string; by: string | null } | null;
-    };
+    });
 export type PinActed = { state: 'done'; act: string; at: string } | { state: 'noted'; at: string } | { state: 'over' };
 /** Why a tablet that is connected cannot be spoken to: in a moment again, or while the owner has the door switched off. */
 export type PinClosed = 'wait' | 'off';
@@ -136,7 +140,7 @@ export class PinDoorFull extends AppError {
     super(503, 'PIN_DOOR_FULL', 'This press stays on the tablet for now.');
   }
 }
-export type PinSetUp = { state: 'noted'; at: string } | { state: 'later' } | { state: 'old' } | { state: 'choose' } | { state: 'easy'; why: 'same' | 'run' | 'year' | 'digits' } | { state: 'set'; name: string };
+export type PinSetUp = { state: 'noted'; at: string } | { state: 'later' } | { state: 'old' } | { state: 'choose' } | { state: 'easy'; why: 'same' | 'run' | 'year' | 'digits' } | (PinLet & { state: 'set' });
 
 export function createPinDoor(deps: PinDoorDeps) {
   const { meta, keys } = deps;
@@ -487,6 +491,14 @@ export function createPinDoor(deps: PinDoorDeps) {
   /** The typed person: a row where names are listed, else a number. */
   const personOf = (tablet: PinTablet, typed: string): Promise<PinPerson | null> => reads.person(tablet.live, tablet.place.key, typed, tablet.live.settings.names ? 'row' : 'number');
 
+  const lets = async ({ device, live, language }: PinTablet, person: PinPerson, at: number): Promise<PinLet> => ({
+    ticket: keys.ticket({ device: device.id, row: person.rowKey, typed: null, nonce: nonce(), until: at + PIN_TICKET_MS }),
+    name: person.name,
+    acts: reads.acts(live, person, at, language),
+    shows: reads.shows(live, person, language),
+    next: await reads.next(live, person, at, language),
+  });
+
   const readTicket = (tablet: PinTablet, sealed: string) => {
     const ticket = keys.readTicket(sealed);
     return ticket === null || ticket.device !== tablet.device.id ? null : ticket;
@@ -593,15 +605,7 @@ export function createPinDoor(deps: PinDoorDeps) {
         // The first start code is one they asked for; a later one somebody else may have made, and used. So it is said for days, not to the first who types it.
         const isNew = code.round > 1 && code.resetAt !== null && code.toldAt === null && code.resetAt > at - PIN_NEW_CODE_MS;
         const newCode = isNew ? { at: iso(code.resetAt!), by: code.resetBy === null ? null : ((await usersRepo(meta).findById(code.resetBy))?.name ?? null) } : null;
-        return {
-          state: 'open',
-          ticket: keys.ticket({ device: device.id, row: person.rowKey, typed: null, nonce: nonce(), until: at + PIN_TICKET_MS }),
-          name: person.name,
-          acts: reads.acts(live, person, at, language),
-          shows: reads.shows(live, person, language),
-          next: await reads.next(live, person, at, language),
-          newCode,
-        };
+        return { state: 'open', ...(await lets(tablet, person, at)), newCode };
       }),
 
     /** One press with a ticket: one act, once. Sent again with its own key it is the same press. */
@@ -692,7 +696,8 @@ export function createPinDoor(deps: PinDoorDeps) {
         const easy = why(live, pin, at, place.zone);
         if (easy !== null) return { state: 'easy', why: easy };
         const set = await pins.setWithCode(who, hash, { hash: await keys.hashPin(who, pin), digits: pin.length }, at);
-        return set ? { state: 'set', name: person.name } : { state: 'old' };
+        // Whoever chose it here just now is in, once, as after typing it: a ticket for one press and as many seconds.
+        return set ? { state: 'set', ...(await lets(tablet, person, at)) } : { state: 'old' };
       }),
 
     /**

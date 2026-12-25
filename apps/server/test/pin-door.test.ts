@@ -72,7 +72,8 @@ describe.each(LEGS)('the PIN door — %s', (dialect, available) => {
     expect(await setup({ pin: '4321' })).toEqual({ state: 'easy', why: 'run' });
     expect(await setup({ pin: '2026' })).toEqual({ state: 'easy', why: 'year' });
     expect(await setup({ pin: '258013' })).toEqual({ state: 'easy', why: 'digits' });
-    expect(await setup({ pin: '2580' })).toEqual({ state: 'set', name: 'Mia K.' });
+    const set = await setup({ pin: '2580' });
+    expect(set).toMatchObject({ state: 'set', name: 'Mia K.' });
     expect(await setup({ pin: '1470' })).toMatchObject({ state: 'noted' });
     // An old one says so: a day is over.
     const late = (await w.staff('boss', 'POST', 'pin-codes/2/reset', DOOR)).json().data.code;
@@ -80,6 +81,30 @@ describe.each(LEGS)('the PIN door — %s', (dialect, available) => {
     expect((await w.door('setup', { device: shelf.token, person: '2', code: late, pin: '3691' })).json()).toEqual({ state: 'old' });
     await w.pinFor(shelf.token, 2, '3691');
     await w.pinFor(shelf.token, 7, '7391');
+  });
+
+  test('lets in whoever just chose their PIN here, for one press and as long as after typing it', async () => {
+    const chosen = async (pin: string) => {
+      const { code } = (await w.staff('boss', 'POST', 'pin-codes/2/reset', DOOR)).json().data;
+      const set = (await w.door('setup', { device: shelf.token, person: '2', code, pin })).json();
+      const { state, ticket, newCode, ...typed } = await w.open(shelf.token, 2, pin);
+      expect([state, typeof ticket, newCode === undefined]).toEqual(['open', 'string', false]);
+      expect(set).toEqual({ state: 'set', ticket: expect.any(String), ...typed });
+      return set.ticket as string;
+    };
+    const other = (await w.tablet('Side door')).token;
+    const press = (ticket: string, device = shelf.token) => w.door('act', { device, ticket, act: 'break', key: pressId(), saidAt: new Date().toISOString() }).then((res) => res.json());
+    const before = (await w.taps()).length;
+    const first = await chosen('8026');
+    expect(await press(first, other)).toEqual({ state: 'over' });
+    expect(await press(first)).toMatchObject({ state: 'done', act: 'break' });
+    expect(await press(first)).toEqual({ state: 'over' });
+    const late = await chosen('3691');
+    w.later(31_000);
+    expect(await press(late)).toEqual({ state: 'over' });
+    const rows = (await w.taps()).slice(before);
+    expect(rows.map((tap) => [Number(tap['member_id']), tap['kind']])).toEqual([[2, 'break']]);
+    await w.sql(`DELETE FROM rota_taps WHERE id = ${String(rows[0]!['id'])}`);
   });
 
   test('shows what the door lists, sorts the buttons, and writes one row', async () => {

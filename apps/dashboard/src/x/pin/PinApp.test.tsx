@@ -376,6 +376,34 @@ describe('the tablet at the door', () => {
     expect(of('setup')[0]!.body).toMatchObject({ person: '104', code: '472905' });
   });
 
+  it('goes on to the buttons once a PIN is chosen, and presses with the ticket that came with it', async () => {
+    answer = (path, body) =>
+      path === 'open'
+        ? { status: 200, body: { state: 'none' } }
+        : path === 'setup'
+          ? { status: 200, body: body['pin'] === undefined ? { state: 'choose' } : { state: 'set', ticket: 'fresh', name: 'Olga P.', acts: ACTS, shows: [], next: null } }
+          : path === 'act'
+            ? { status: 200, body: { state: 'done', act: 'in', at: '2027-06-09T07:21:00.000Z' } }
+            : null;
+    await draw();
+    await olga();
+    await type('2580');
+    await touch('I have a code');
+    await type('472905');
+    await screen.findByRole('heading', { name: 'Choose four digits' });
+    await type('2580');
+    await screen.findByRole('heading', { name: 'Once more, the same' });
+    await type('2580');
+    expect(await screen.findByRole('heading', { name: /Olga\.$/ })).toBeTruthy();
+    expect(screen.getByText('Your PIN is set.')).toBeTruthy();
+    expect(screen.getByText(/Next time: your name, then these digits\./)).toBeTruthy();
+    await touch('In');
+    expect(await screen.findByRole('heading', { name: 'In at 09:21.' })).toBeTruthy();
+    expect(of('act').map((one) => one.body['ticket'])).toEqual(['fresh']);
+    // The PIN was typed at the start only.
+    expect(of('open')).toHaveLength(1);
+  });
+
   it('draws nothing of a visit that is over', async () => {
     let late: ((value: { status: number; body: unknown }) => void) | null = null;
     await draw();

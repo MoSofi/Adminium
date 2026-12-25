@@ -57,7 +57,7 @@ export interface PinOpen {
 }
 export type PinOpened = { state: 'noted'; at: string } | { state: 'none' } | { state: 'alike'; ticket: string; acts: PinAct[] } | PinOpen;
 export type PinActed = { state: 'done'; act: string; at: string } | { state: 'noted'; at: string } | { state: 'over' };
-export type PinSetUp = { state: 'noted'; at: string } | { state: 'later' } | { state: 'old' } | { state: 'choose' } | { state: 'easy' } | { state: 'set'; name: string };
+export type PinSetUp = { state: 'noted'; at: string } | { state: 'later' } | { state: 'old' } | { state: 'choose' } | { state: 'easy' } | ({ state: 'set' } & Omit<PinOpen, 'state' | 'newCode'>);
 
 /** A press kept while there is no signal. */
 export interface KeptPress {
