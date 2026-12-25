@@ -1867,9 +1867,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // Who hears what an add-on's rows say (`answers/`): made with the jobs below, asked by the ledgers.
   const answerWatch: { current: ReturnType<typeof createAnswerWatch> | null } = { current: null };
   /** Works out what waits in a ledger for a save that needs it first; known once the catch-up is set up, below. */
-  let settleLedger: LedgerRuntime['settle'];
+  const settleWatch: { current: NonNullable<LedgerRuntime['settle']> | null } = { current: null };
   const ledgers = createLedgerRuntime({
-    settle: async (view, ledger, options) => (await settleLedger?.(view, ledger, options)) ?? 0,
+    settle: async (view, ledger, options) => (await settleWatch.current?.(view, ledger, options)) ?? 0,
     installs: () => addOnInstalls.current(),
     refresh: () => addOnInstalls.fresh(),
     decider: (addOnKey) => deciderFor(addOnRuntime, addOnKey, 'rows'),
@@ -2616,7 +2616,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   registerCatchUpHandler(jobs.registry, catchUp);
   const catchUpWatch = createCatchUpWatch({ ...catchUp, enqueue: (input) => jobs.enqueue(input) });
   keptRows = catchUpWatch;
-  settleLedger = async (view, ledger, options) => {
+  settleWatch.current = async (view, ledger, options) => {
     const waiting = await settleFirst(catchUp, view, ledger, options);
     if (waiting > 0) await catchUpWatch.kept(view.connectionId);
     return waiting;
