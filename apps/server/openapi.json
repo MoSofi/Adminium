@@ -178332,6 +178332,12 @@
                                   "additionalProperties": false
                                 }
                               },
+                              "phoneEnds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
                               "link": {
                                 "type": "string",
                                 "enum": [
@@ -178424,6 +178430,7 @@
                               "maybe",
                               "name",
                               "places",
+                              "phoneEnds",
                               "holds"
                             ],
                             "additionalProperties": false
@@ -179473,6 +179480,9 @@
                         },
                         "jobId": {
                           "type": "string"
+                        },
+                        "namelessRows": {
+                          "type": "number"
                         }
                       },
                       "required": [
@@ -179482,7 +179492,8 @@
                         "createdAt",
                         "completedAt",
                         "expiresAt",
-                        "jobId"
+                        "jobId",
+                        "namelessRows"
                       ],
                       "additionalProperties": false
                     }
@@ -180046,6 +180057,9 @@
                             "address",
                             "phone"
                           ]
+                        },
+                        "namelessRows": {
+                          "type": "number"
                         }
                       },
                       "required": [
@@ -180056,7 +180070,8 @@
                         "left",
                         "sharedNumbers",
                         "names",
-                        "confirm"
+                        "confirm",
+                        "namelessRows"
                       ],
                       "additionalProperties": false
                     }
@@ -180311,6 +180326,9 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "namelessRows": {
+                          "type": "number"
                         }
                       },
                       "required": [
@@ -180319,7 +180337,8 @@
                         "filesFailed",
                         "done",
                         "kept",
-                        "since"
+                        "since",
+                        "namelessRows"
                       ],
                       "additionalProperties": false
                     }
@@ -180951,6 +180970,9 @@
                         },
                         "jobId": {
                           "type": "string"
+                        },
+                        "namelessRows": {
+                          "type": "number"
                         }
                       },
                       "required": [
@@ -180960,7 +180982,8 @@
                         "createdAt",
                         "completedAt",
                         "expiresAt",
-                        "jobId"
+                        "jobId",
+                        "namelessRows"
                       ],
                       "additionalProperties": false
                     }

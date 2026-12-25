@@ -3,7 +3,7 @@
  * One address and everybody at it, and an erasure of one of them gone on with.
  *
  *  - an empty name, or the address written where a name goes, makes nobody of
- *    its own: a caller that sends the address alone is served while one person
+ *    its own, and is shown as nobody's: a caller that sends the address alone is served while one person
  *    is there. Once several are, nothing is done, and the answer says where to
  *    choose;
  *  - customers, letters, passes, members and rows with no name are all on the
@@ -80,11 +80,11 @@ describe.each(LEGS)('everybody at one address — %s', (dialect, available) => {
     if (available) await w?.close();
   });
 
-  it.skipIf(!available)('is one person where a row beside theirs has no name, or the address for one', async () => {
+  it.skipIf(!available)('is one person to a caller that sends the address alone, where a row beside theirs has no name, or the address for one', async () => {
     const at = 'anna@home.example';
     await w.h.rows(`insert into shop_customers (id, name, email) values (100, 'Anna Falk', '${at}'), (101, 'ANNA@home.example ', '${at}'), (102, null, '${at}'), (103, '  ', '${at}')`);
     const { people } = await find({ address: at });
-    expect(people.map((line) => [line.by, line.name])).toEqual([['own', 'Anna Falk']]);
+    expect(people.map((line) => [line.by, line.name])).toEqual([['own', 'Anna Falk'], ['address', null]]);
     // Asked with the address alone, as an app from before the list does.
     const asked = [await w.post('erase/preview', { address: at }), await w.post('exports', { address: at }), await w.post('erase', { address: at, confirm: at })];
     expect(asked.map((reply) => [reply.status, reply.why])).toEqual([[200, null], [202, null], [200, null]]);

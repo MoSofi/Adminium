@@ -130,6 +130,8 @@ export interface PersonLine {
   name: string | null;
   /** The lists they are on. */
   places: { app: string; label: string }[];
+  /** With nobody's name: how the phone numbers on those rows end. */
+  phoneEnds: string[];
   /** A child's: `waiting`, the link was never confirmed; `ended`, it is over. */
   link?: 'active' | 'waiting' | 'ended' | undefined;
   /** What hangs on them; null where the list is too long to count it for each. */

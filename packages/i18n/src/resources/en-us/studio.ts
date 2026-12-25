@@ -6427,7 +6427,7 @@ export default {
       "ended": "No longer linked"
     },
     "sharing": {
-      "itself": "The address itself",
+      "itself": "No name on it",
       "letters": "Gets letters at this address"
     },
     "people": {
@@ -6439,7 +6439,8 @@ export default {
       "maybe": "Maybe",
       "maybeSub": "The number is written without its country: it may be another one",
       "child": "A child with no address",
-      "nobody": "With nobody’s name: it may be anyone’s here",
+      "nobody": "It may be anyone’s here",
+      "phoneEnds": "{count, plural, one {Phone number ending in {ends}} other {Phone numbers ending in {ends}}}",
       "number": "The number itself",
       "unnamed": "No name",
       "notCounted": "Tick them and press Erase… to see what hangs on them. Nothing goes before you confirm it.",

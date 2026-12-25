@@ -362,5 +362,11 @@ export default {
       "account-number": "Managers see an internal account number on their reports' rows. It names nobody and opens nothing.",
       "exports-name-no-row": "An export names no row, so erasing someone does not search it. It is deleted when its period ends."
     }
+  },
+  "myData": {
+    "about": "This download holds what is kept under the email address you signed in with.",
+    "alone": "These entries were found by the address alone. Nothing on them says whose they are, so if somebody else uses the address too, they may be theirs:",
+    "entries": "{count, plural, one {# entry} other {# entries}}",
+    "others": "Entries with another person’s name on them are not included. To find out whether anything else is kept about you, ask the business."
   }
 } as const;

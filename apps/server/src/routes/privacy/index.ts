@@ -96,7 +96,7 @@ import { embeddableApps } from '../../privacy/embeds.js';
 import { addWebsites, keyFingerprint, readPastedKey, readWebsites, removeWebsite, setWebsiteKey, type ListedWebsite } from '../../forms/websites.js';
 import { refuseUnlistedWebsites } from '../../trial/operator-hosts.js';
 import { businessName, privacyNoticeOf, senderPostalAddress } from '../../privacy/business.js';
-import { hangsOn, namesOf, peopleAt, peopleWith, pickedOf, sameName, type PeopleList, type Picked } from '../../privacy/people-list.js';
+import { hangsOn, namesOf, onlyOne, peopleAt, peopleWith, pickedOf, sameName, type PeopleList, type Picked } from '../../privacy/people-list.js';
 import { searchedNumber } from '../../privacy/number-rows.js';
 import { subjectOf, type Person } from '../../privacy/whose.js';
 import { erasePeople, finishErasure, previewPeople, whatStaysOf, type EraseDeps, type EraseResult } from '../../privacy/erase.js';
@@ -302,7 +302,10 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
   }
 
   /** What is typed again: the name of the one ticked among several, else what was searched by. */
-  const confirmedBy = (asked: Asked, picked: readonly Picked[]): 'name' | 'address' | 'phone' => (picked.length === 1 && asked.list.people.length > 1 && picked[0]!.name !== null ? 'name' : asked.by);
+  const confirmedBy = (asked: Asked, picked: readonly Picked[], ticked: boolean): 'name' | 'address' | 'phone' => (ticked && picked.length === 1 && asked.list.people.length > 1 && picked[0]!.name !== null ? 'name' : asked.by);
+
+  /** How many rows with nobody's name go along although nobody ticked them: whoever sends an address alone is told. */
+  const namelessOf = (picked: readonly Picked[]): number => picked.reduce((count, one) => count + (one.nameless ?? 0), 0);
 
   /** The entry of the audit log a request about them leaves: the keyed hash of what was typed. */
   const saidHash = async (asked: Asked): Promise<Record<string, unknown>> => ({ [asked.by]: await hashOf(asked.subject) });
@@ -518,8 +521,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const asked = await askedFor(request, request.body);
         const { list, scope } = asked;
         // The one person meant, where that is plain: with several, whoever asks ticks first.
-        const own = list.people.filter((one) => one.by !== 'child');
-        const meant = request.body.people !== undefined || own.length === 0 || (own.length === 1 && !own[0]!.maybe) ? await pickedFor(asked, request.body.people) : [];
+        const meant = request.body.people !== undefined || onlyOne(list) !== null || list.people.every((one) => one.by === 'child') ? await pickedFor(asked, request.body.people) : [];
         const found = await Promise.all(meant.map(({ person }) => unlocked(() => findPerson(deps, person, scope.apps))));
         await logNamed(request, asked, found.flatMap((one) => one.loggedRows));
         const shown = list.people.slice(0, PEOPLE_MAX);
@@ -532,9 +534,10 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
           data: {
             address: asked.shown,
             found: list.people.length > 0 || sources.length > 0,
-            person: found.length === 1 ? found[0]!.person : null,
+            // The name they are listed by, where the first row found gives none.
+            person: found.length !== 1 || found[0]!.person === null ? null : { ...found[0]!.person, name: found[0]!.person.name ?? meant[0]!.name },
             sources: sources.map(({ rows: _rows, csvRows: _csv, ...view }) => view),
-            people: shown.map(({ id, by, maybe, name, places, link }, at) => ({ id, by, maybe, name, places, ...(link === undefined ? {} : { link }), holds: holds[at] ?? null })),
+            people: shown.map(({ id, by, maybe, name, places, link, phoneEnds }, at) => ({ id, by, maybe, name, places, phoneEnds, ...(link === undefined ? {} : { link }), holds: holds[at] ?? null })),
             more: list.people.length - shown.length,
             looked: list.people.length === 0 ? asked.looked : [],
             unfinished: open !== null,
@@ -649,7 +652,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const row = await exports.create({ requestedBy: userId, address: hash }, app.rbac.now());
         const job = await deps.enqueue({ kind: PRIVACY_EXPORT_KIND, payload: { exportId: row.id, userId, address: sealAddress(secret, subject), person: sealPerson(secret, person), ...(withhold.length === 0 ? {} : { withhold }) }, maxAttempts: 1 });
         await app.rbac.audit(request, { category: 'export', action: 'privacy.export.request', changes: { after: { exportId: row.id, address: hash, ...(withhold.length === 0 ? {} : { withheld: withhold.length }) } } });
-        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id } });
+        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id, namelessRows: namelessOf(picked) } });
       },
     );
 
@@ -699,7 +702,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
           action: 'privacy.erase.preview',
           changes: { after: { ...(await saidHash(asked)), goes: Object.fromEntries(preview.goes.map((item) => [item.table ?? item.kind, item.count])) } },
         });
-        return { data: { ...preview, address: asked.shown, names: namesOf(asked.list, picked), confirm: confirmedBy(asked, picked) } };
+        return { data: { ...preview, address: asked.shown, names: namesOf(asked.list, picked), confirm: confirmedBy(asked, picked, request.body.people !== undefined), namelessRows: namelessOf(picked) } };
       },
     );
 
@@ -712,6 +715,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const { scope } = asked;
         const mismatch = (what: string) => new ConflictError(`Type the ${what} again to confirm the erasure.`, 'CONFLICT', { reason: 'confirm-mismatch' });
         let result: EraseResult | null;
+        let namelessRows = 0;
         if (request.body.finish === true) {
           // The one that was cut short, by the list it wrote down, and nobody else.
           if (!asked.isIt(request.body.confirm)) throw mismatch(asked.by === 'address' ? 'address' : 'number');
@@ -720,12 +724,13 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         } else {
           const picked = await pickedFor(asked, request.body.people);
           // Typed again, as the dialog asks: any case, spaces around it or not. The refusal never repeats it.
-          const by = confirmedBy(asked, picked);
+          const by = confirmedBy(asked, picked, request.body.people !== undefined);
           if (by === 'name' ? sameName(request.body.confirm) !== sameName(picked[0]!.name) : !asked.isIt(request.body.confirm)) throw mismatch(by === 'phone' ? 'number' : by);
+          namelessRows = namelessOf(picked);
           result = await unlocked(() => erasePeople(eraseDeps, picked, { apps: scope.apps, by: userId, asked: { address: asked.subject } }));
         }
-        await app.rbac.audit(request, { category: 'data', action: 'privacy.erase', changes: { after: eraseEntry(result) } });
-        return { data: eraseView(result) };
+        await app.rbac.audit(request, { category: 'data', action: 'privacy.erase', changes: { after: { ...eraseEntry(result), ...(namelessRows === 0 ? {} : { namelessRows }) } } });
+        return { data: { ...eraseView(result), namelessRows } };
       },
     );
 
@@ -806,7 +811,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const row = await exports.create({ requestedBy: by, address: hash }, app.rbac.now());
         const job = await deps.enqueue({ kind: PRIVACY_EXPORT_KIND, payload: { exportId: row.id, userId: by, address: sealAddress(secret, subject), user: user.id }, maxAttempts: 1 });
         await app.rbac.audit(request, { category: 'export', action: 'privacy.export.request', changes: { after: { exportId: row.id, userId: user.id } } });
-        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id } });
+        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id, namelessRows: 0 } });
       },
     );
   };

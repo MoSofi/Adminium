@@ -6427,7 +6427,7 @@ export default {
       "ended": "已不再关联"
     },
     "sharing": {
-      "itself": "地址本身",
+      "itself": "上面没有姓名",
       "letters": "在此地址接收信件"
     },
     "people": {
@@ -6439,7 +6439,8 @@ export default {
       "maybe": "可能",
       "maybeSub": "号码没有写国家代码：可能是另一个号码",
       "child": "没有自己地址的孩子",
-      "nobody": "没有姓名：可能属于这里的任何人",
+      "nobody": "可能属于这里的任何人",
+      "phoneEnds": "{count, plural, other {电话号码末尾为 {ends}}}",
       "number": "号码本身",
       "unnamed": "无姓名",
       "notCounted": "勾选后点“删除…”即可查看相关内容。确认之前不会删除任何内容。",

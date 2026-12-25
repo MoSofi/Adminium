@@ -6417,7 +6417,7 @@
       "ended": "Ikke længere forbundet"
     },
     "sharing": {
-      "itself": "Selve adressen",
+      "itself": "Intet navn på",
       "letters": "Får post på denne adresse"
     },
     "people": {
@@ -6429,7 +6429,8 @@
       "maybe": "Måske",
       "maybeSub": "Nummeret er skrevet uden landekode: det kan være et andet",
       "child": "Et barn uden egen adresse",
-      "nobody": "Uden navn: det kan være hvem som helst af dem her",
+      "nobody": "Det kan være hvem som helst af dem her",
+      "phoneEnds": "{count, plural, one {Telefonnummer, der ender på {ends}} other {Telefonnumre, der ender på {ends}}}",
       "number": "Selve nummeret",
       "unnamed": "Intet navn",
       "notCounted": "Sæt kryds, og vælg Slet… for at se, hvad der hører til. Intet forsvinder, før I bekræfter.",

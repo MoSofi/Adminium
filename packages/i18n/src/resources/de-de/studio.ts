@@ -6427,7 +6427,7 @@ export default {
       "ended": "Nicht mehr verknüpft"
     },
     "sharing": {
-      "itself": "Die Adresse selbst",
+      "itself": "Kein Name darauf",
       "letters": "Bekommt Post an diese Adresse"
     },
     "people": {
@@ -6439,7 +6439,8 @@ export default {
       "maybe": "Vielleicht",
       "maybeSub": "Die Nummer steht ohne Ländervorwahl da: Es kann eine andere sein",
       "child": "Ein Kind ohne eigene Adresse",
-      "nobody": "Ohne Namen: Es kann von jedem hier sein",
+      "nobody": "Es kann von jedem hier sein",
+      "phoneEnds": "{count, plural, one {Telefonnummer endet auf {ends}} other {Telefonnummern enden auf {ends}}}",
       "number": "Die Nummer selbst",
       "unnamed": "Kein Name",
       "notCounted": "Kreuzen Sie an und wählen Sie Löschen…, um zu sehen, was daran hängt. Vor Ihrer Bestätigung geht nichts verloren.",

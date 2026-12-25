@@ -91,7 +91,7 @@ let keepingRows: KeepingRow[] | null = null;
 const TESSA = { id: 'usr_tessa', name: 'Tessa Marlow' };
 const JULY_2 = Date.UTC(2026, 6, 2, 12);
 
-const line = (id: string, more: Partial<PersonLine> = {}): PersonLine => ({ id, by: 'own', maybe: false, name: null, places: [], holds: [], ...more });
+const line = (id: string, more: Partial<PersonLine> = {}): PersonLine => ({ id, by: 'own', maybe: false, name: null, places: [], phoneEnds: [], holds: [], ...more });
 
 const MARTA_LINE = line('p_marta', {
   name: 'Marta Kovac',
@@ -479,6 +479,22 @@ describe('a person’s data', () => {
     expect(screen.getByTestId('privacy-download-status').textContent).toBe('Ready');
   });
 
+  it('ticks the only named person, and never what carries no name: it says how much there is and how its numbers end', async () => {
+    people = [line('p_marta', { name: 'Marta Kovac', places: [{ app: 'shop', label: 'Customers' }] }), line('p_rest', { by: 'address', phoneEnds: ['099', '180'], places: [{ app: 'club', label: 'Members' }], holds: [{ kind: 'people', app: 'club', label: 'Members', count: 2 }] })];
+    const { calls } = await findBy(FAMILY);
+    const user = userEvent.setup();
+    expect(on()).toEqual(['true', 'false']);
+    expect(rows()[1]!.textContent!.replace(/[\u2066\u2069]/g, '')).toBe('No name on itIt may be anyone’s here · Phone numbers ending in 099, 180 · Members — clubMembers — club2 rows');
+    await user.click(screen.getByTestId('privacy-download'));
+    await waitFor(() => expect(asked(calls, 'exports')).toEqual([{ address: FAMILY, people: ['p_marta'] }]));
+  });
+
+  it('…nor beside a named child', async () => {
+    people = [line('p_rest', { by: 'address' }), lea];
+    await findBy(FAMILY);
+    expect(on()).toEqual(['false', 'false']);
+  });
+
   it('names everybody an address may mean and ticks nobody; takes the ticked alone, a file for each', async () => {
     people = [line('p_shop', { name: 'The Bergs', places: [{ app: 'shop', label: 'Customers' }] }), mia, lea, line('p_rest', { by: 'address', holds: [{ kind: 'consent', app: null, label: null, count: 1 }] })];
     more = 2;
@@ -490,7 +506,7 @@ describe('a person’s data', () => {
       'The BergsCustomers — shop',
       'Mia BergGets letters at this address · Members — clubMembers — club1 row',
       'Lea BergA child with no address · Not confirmed yet · Members — club',
-      'The address itselfWith nobody’s name: it may be anyone’s hereConsent history1 entry',
+      'No name on itIt may be anyone’s hereConsent history1 entry',
     ]);
     expect(screen.getByTestId('privacy-more').textContent).toBe('2 more are not shown. Search by the address of the one you mean.');
     await user.click(tick(rows()[1]!));

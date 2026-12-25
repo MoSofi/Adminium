@@ -172,9 +172,8 @@ export function PersonDataTab(): ReactNode {
     setDone(null);
     try {
       const answer = await findPeople(asked);
-      const own = answer.people.filter((one) => one.by !== 'child');
       setFound({ asked, answer });
-      setTicked(new Set(own.length === 1 && !own[0]!.maybe ? [own[0]!.id] : []));
+      setTicked(tickedAtFirst(answer.people));
     } catch (failure) {
       setFound(null);
       setError(
@@ -357,6 +356,19 @@ export function PersonDataTab(): ReactNode {
   );
 }
 
+/**
+ * Ticked to begin with: the only one there is, when they are certain. What
+ * carries no name is nobody's to tick for them while anybody else is listed.
+ */
+function tickedAtFirst(people: readonly PersonLine[]): ReadonlySet<string> {
+  const named = people.filter((one) => one.by !== 'child' && !isNameless(one));
+  const [only] = named.length > 0 ? named : people.length === 1 ? people : [];
+  return new Set(only !== undefined && named.length < 2 && !only.maybe ? [only.id] : []);
+}
+
+/** A line of what carries nobody's name. */
+const isNameless = (person: PersonLine): boolean => person.by === 'address' || person.by === 'number';
+
 /** What is said under somebody's name: how they are here, and the lists they are on. */
 function subOf(person: PersonLine): string {
   const lists = person.places.map(listOf);
@@ -367,7 +379,11 @@ function subOf(person: PersonLine): string {
       return [t('studio:privacy.people.child', 'A child with no address'), linkWords(person.link), ...lists].join(' · ');
     case 'address':
     case 'number':
-      return [t('studio:privacy.people.nobody', 'With nobody’s name: it may be anyone’s here'), ...lists].join(' · ');
+      return [
+        t('studio:privacy.people.nobody', 'It may be anyone’s here'),
+        ...(person.phoneEnds.length === 0 ? [] : [t('studio:privacy.people.phoneEnds', '{count, plural, one {Phone number ending in {ends}} other {Phone numbers ending in {ends}}}', { count: person.phoneEnds.length, ends: listed(person.phoneEnds.map((one) => `\u2066${one}\u2069`)) })]),
+        ...lists,
+      ].join(' · ');
     case 'own':
       return lists.join(' · ');
   }
@@ -379,7 +395,7 @@ function linkWords(link: PersonLine['link']): string {
   return link === 'ended' ? t('studio:privacy.children.ended', 'No longer linked') : t('studio:privacy.children.waiting', 'Not confirmed yet');
 }
 
-const nameOf = (person: PersonLine): string => person.name ?? (person.by === 'address' ? t('studio:privacy.sharing.itself', 'The address itself') : person.by === 'number' ? t('studio:privacy.people.number', 'The number itself') : noName());
+const nameOf = (person: PersonLine): string => person.name ?? (person.by === 'address' ? t('studio:privacy.sharing.itself', 'No name on it') : person.by === 'number' ? t('studio:privacy.people.number', 'The number itself') : noName());
 
 interface PeopleCardProps {
   answer: PeopleFound;

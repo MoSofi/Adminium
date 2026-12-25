@@ -13,10 +13,13 @@
  * address it is, a row of value that names them (`holders`), a copy with no
  * link back (a booking of a guest). They are put together by name; an empty
  * one, or the address written where a name goes, is no name and makes nobody
- * of its own. With one name, everything kept under the address is that
- * person's. With several, each is known by their rows alone, and what is kept
- * under the address itself (a mail, an answer to a form, the row with no name)
- * is a line of its own: nobody can say whose it is. Beside them:
+ * of its own. With one name and no row without one, everything kept under the
+ * address is that person's. With several names, or a row with none beside the
+ * only one, each is known by their rows alone, and what is kept under the
+ * address itself (a mail, an answer to a form, the row with no name) is a line
+ * of its own: nobody can say whose it is. Whoever asks by the address alone
+ * and ticks nobody still gets the only named person with all of it
+ * ({@link onlyOne}), and is told how many rows had no name. Beside them:
  *
  *  - each row the address stands on for letters (`whose.ts`): the person of
  *    that row, with what is kept under the address they sign in with;
@@ -42,7 +45,7 @@ import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import type { TextErasure } from '../sms/erasure.js';
 import { childrenOf, type GuardedChild } from './children.js';
-import { phoneColumnsOf } from './copy-rows.js';
+import { phoneColumnsOf, phoneDigits } from './copy-rows.js';
 import { heldDatabases, nameOnRow } from './held-tables.js';
 import { rowsNaming, whoOnRow, type HolderPerson } from './held-who.js';
 import { rowsWithNumber, type SearchedNumber } from './number-rows.js';
@@ -86,6 +89,8 @@ export interface PersonLine {
   person: Person;
   /** The rows that say who they are. */
   rows: RowTarget[];
+  /** With nobody's name: how the numbers on those rows end, enough to tell whose they may be. */
+  phoneEnds: string[];
 }
 
 export interface PeopleList {
@@ -100,6 +105,8 @@ export interface PeopleList {
 interface Identity extends PersonPlace {
   row: RowTarget;
   name: string | null;
+  /** The numbers on the row. */
+  phones?: string[] | undefined;
 }
 
 const NOBODY: Person = { address: '', rows: [], except: [] };
@@ -110,7 +117,14 @@ export const sameName = (name: string | null): string => (name ?? '').normalize(
 /** The name a row gives somebody: the address itself, written where a name goes, is none. */
 const calledOn = (name: string | null, address: string | null): string | null => (name === null || sameName(name) === '' || (address !== null && address !== '' && isAddress(name, address)) ? null : name);
 
+/** The last digits of a number, none of a short one: a hint, never the number. */
+const endOf = (phone: string): string[] => {
+  const digits = phoneDigits(phone);
+  return digits === null || digits.length < 7 ? [] : [digits.slice(-3)];
+};
+
 const isSet = (value: unknown): boolean => value !== null && value !== undefined && String(value).trim() !== '';
+const textsOn = (row: Row, columns: readonly string[]): string[] => columns.flatMap((column) => textOn(row, column) ?? []);
 const textOn = (row: Row, column: string | null | undefined): string | null => (column !== null && column !== undefined && typeof row[column] === 'string' && (row[column] as string).trim() !== '' ? (row[column] as string).trim() : null);
 
 /** The reading of one list: what was opened for it, and each address's lines once. */
@@ -136,13 +150,13 @@ class Reading {
     this.logged.push({ connectionId, tableRef: table.id, rowKey: key, subjectKey: isSet(row[subject]) ? String(row[subject]) : null });
   }
 
-  line(by: PersonLine['by'], name: string | null, places: readonly PersonPlace[], person: Person, rows: readonly RowTarget[], more: Pick<Partial<PersonLine>, 'link' | 'maybe'> = {}): PersonLine {
+  line(by: PersonLine['by'], name: string | null, places: readonly PersonPlace[], person: Person, rows: readonly RowTarget[], more: Pick<Partial<PersonLine>, 'link' | 'maybe' | 'phoneEnds'> = {}): PersonLine {
     const spelled = (list: readonly RowTarget[]): string[] => list.map((row) => JSON.stringify([row.connectionId, row.table, row.key, row.as ?? null])).sort();
     const id = createHmac('sha256', this.deps.secret ?? '')
       .update(JSON.stringify([by, sameName(name), person.address, person.known ?? '', person.phone?.e164 ?? '', spelled(person.rows), spelled(rows)]))
       .digest('hex')
       .slice(0, 24);
-    return { id, by, maybe: false, name, places: places.filter((one, at) => places.findIndex((other) => other.app === one.app && other.label === one.label) === at), person, rows: rows.map(targetOf), ...more };
+    return { id, by, maybe: false, name, places: places.filter((one, at) => places.findIndex((other) => other.app === one.app && other.label === one.label) === at), person, rows: rows.map(targetOf), phoneEnds: [], ...more };
   }
 
   /** The people whose own address this is, each once however often they are asked for. */
@@ -169,13 +183,13 @@ class Reading {
       for (const row of own) {
         this.open(one.connectionId, one.table, row);
         const { name, app, label, ...target } = holderOf(one, row, true);
-        if (one.entry.kind === 'people') add({ row: targetOf(target), name, app, label });
+        if (one.entry.kind === 'people') add({ row: targetOf(target), name, app, label, phones: textsOn(row, phoneColumnsOf(one.table, one.entry.phone)) });
         else loose.push({ row: targetOf(target), name: calledOn(name, address), app, label });
       }
       if (one.entry.signIn !== undefined) letters.push(...(await rowsWith(one, one.entry.email, address)).map((row): RowTarget => ({ connectionId: one.connectionId, table: one.table.id, key: rowKeyOf(one.table, row) })).filter((row) => !own.some((theirs) => rowKeyOf(one.table, theirs) === row.key)));
-      for (const { table, row, name } of await copiesUnder(one, address)) {
+      for (const { table, row, name, phones } of await copiesUnder(one, address)) {
         this.open(one.connectionId, table, row);
-        add({ row: { connectionId: one.connectionId, table: table.id, key: rowKeyOf(table, row) }, name, app: one.entry.appKey, label: table.table.label ?? table.name });
+        add({ row: { connectionId: one.connectionId, table: table.id, key: rowKeyOf(table, row) }, name, app: one.entry.appKey, label: table.table.label ?? table.name, phones });
       }
     }
     for (const one of await heldDatabases(deps, scope)) {
@@ -188,7 +202,7 @@ class Reading {
             // Entries under one mark are one person: named once, by whichever has a name.
             const same = theirs.filter((other) => other.forgotten === holder.forgotten);
             if (same.find((other) => isAddress(row[other.email], address)) !== holder) continue;
-            add({ row: { connectionId: one.connectionId, table: held.table.id, key: rowKeyOf(held.table, row), as: holder.forgotten }, name: nameOf(same, row), app: held.addOn, label: held.table.table.label ?? held.table.name });
+            add({ row: { connectionId: one.connectionId, table: held.table.id, key: rowKeyOf(held.table, row), as: holder.forgotten }, name: nameOf(same, row), app: held.addOn, label: held.table.table.label ?? held.table.name, phones: textsOn(row, same.flatMap((other) => other.phone ?? [])) });
           }
         }
       }
@@ -197,10 +211,15 @@ class Reading {
     for (const one of said) people.set(sameName(one.name), [...(people.get(sameName(one.name)) ?? []), one]);
     const whole: Person = { address, rows: [], except: letters };
     const rowsIn = (list: readonly Identity[]): RowTarget[] => list.map((one) => one.row).filter((row, at, all) => all.findIndex((other) => sameRow(row, other)) === at);
-    if (people.size > 1) {
-      const lines = [...people.values()].map((rows) => this.line('own', rows[0]!.name, rows, { ...NOBODY, known: address, rows: rowsIn(rows) }, rowsIn(rows))).sort(byName);
-      const rest: Person = { address, rows: rowsIn(loose), except: [...letters, ...rowsIn(said)] };
-      if (await this.holds(rest)) lines.push(this.line('address', null, loose, rest, rowsIn(loose)));
+    // A company at the only person's address is theirs; without a person, whoever is there goes by the company's name.
+    const companies = people.size > 1 ? [] : loose.filter((one) => one.name !== null);
+    const open = loose.filter((one) => !companies.includes(one));
+    const named = [...said, ...companies];
+    if (people.size > 1 || (named.length > 0 && open.length > 0)) {
+      const groups = people.size > 1 ? [...people.values()] : [named];
+      const lines = groups.map((rows) => this.line('own', rows[0]!.name, rows, { ...NOBODY, known: address, rows: rowsIn(rows) }, rowsIn(rows))).sort(byName);
+      const rest: Person = { address, rows: rowsIn(open), except: [...letters, ...rowsIn(named)] };
+      if (await this.holds(rest)) lines.push(this.line('address', null, open, rest, rowsIn(open), hinted(open)));
       return { lines, whole };
     }
     const all = [...said, ...loose];
@@ -208,7 +227,7 @@ class Reading {
     const [only] = [...people.values()];
     // A company's address with nobody's name under it goes by the company's.
     const name = only?.[0]!.name ?? loose.find((one) => one.name !== null)?.name ?? null;
-    return { lines: [this.line(only === undefined && name === null ? 'address' : 'own', name, all, whole, rowsIn(all))], whole };
+    return { lines: [this.line(only === undefined && name === null ? 'address' : 'own', name, all, whole, rowsIn(all), name === null ? hinted(all) : {})], whole };
   }
 
   /** Whether anything is kept of them. On the do-not-email list alone, an address is still nobody's. */
@@ -216,12 +235,14 @@ class Reading {
     return (await findPerson(this.deps, person, this.scope)).sources.some((source) => source.kind !== 'stop-list');
   }
 
-  /** The person a row is about: whoever has the address on it, else whoever the row alone names. */
+  /** The person a row is about: whoever has the address on it, by the row or by its name; else whoever the row alone names. */
   async of(address: string | null, said: Identity, by: PersonLine['by']): Promise<PersonLine> {
     const identity = { ...said, name: calledOn(said.name, address) };
     const own = address === null ? [] : (await this.own(normaliseAddress(address))).lines;
-    const found = own.find((line) => line.rows.some((row) => sameRow(row, identity.row))) ?? own.find((line) => line.by === 'address') ?? (own.length === 1 ? own[0] : undefined);
+    const found = own.find((line) => line.rows.some((row) => sameRow(row, identity.row))) ?? own.find((line) => (identity.name === null ? line.by === 'address' : line.by === 'own' && sameName(line.name) === sameName(identity.name)));
     if (found === undefined) return this.line(by, identity.name, [identity], { ...NOBODY, rows: [identity.row] }, [identity.row]);
+    // A row with nobody's name is on nobody's line, however it was found.
+    if (found.by === 'address' && identity.name === null) return found;
     // One of theirs that names no address of its own (a letters row) stands beside what the address says.
     return by === found.by ? found : { ...found, by, name: identity.name ?? found.name };
   }
@@ -230,16 +251,19 @@ class Reading {
 /** The name a row of value gives one of its people, in whichever of their entries it stands. */
 const nameOf = (theirs: readonly HolderPerson[], row: Row): string | null => theirs.map((holder) => nameOnRow(holder, row)).find((name) => name !== null) ?? null;
 
+/** What a line with nobody's name is told apart by. */
+const hinted = (rows: readonly Identity[]): Pick<PersonLine, 'phoneEnds'> => ({ phoneEnds: [...new Set(rows.flatMap((one) => (one.phones ?? []).flatMap(endOf)))].sort() });
+
 const byName = (a: PersonLine, b: PersonLine): number => sameName(a.name).localeCompare(sameName(b.name)) || a.id.localeCompare(b.id);
 
 /** The rows of a people entry's copy tables that hold the address with no link back to anybody: a guest's booking, with the name on it. */
-async function copiesUnder(one: PeopleTable, address: string): Promise<{ table: ResolvedTable; row: Row; name: string | null }[]> {
-  const out: { table: ResolvedTable; row: Row; name: string | null }[] = [];
+async function copiesUnder(one: PeopleTable, address: string): Promise<{ table: ResolvedTable; row: Row; name: string | null; phones: string[] }[]> {
+  const out: { table: ResolvedTable; row: Row; name: string | null; phones: string[] }[] = [];
   for (const [table, copies] of plainCopiesOf(one)) {
     for (const column of new Set(copies.filter((copy) => copy.holds === 'email' && copy.json !== true).map((copy) => copy.column))) {
       for (const row of await rowsWith({ db: one.db, table }, column, address)) {
         if (copies.some((copy) => copy.via !== null && isSet(row[copy.via])) || out.some((seen) => seen.table.id === table.id && rowKeyOf(table, seen.row) === rowKeyOf(table, row))) continue;
-        out.push({ table, row, name: nameIn(copies, row) });
+        out.push({ table, row, name: nameIn(copies, row), phones: textsOn(row, copies.filter((copy) => copy.holds === 'phone' && copy.json !== true).map((copy) => copy.column)) });
       }
     }
   }
@@ -396,19 +420,37 @@ export interface Picked {
   rows?: readonly RowTarget[] | undefined;
   /** One who may be followed by somebody (`child-links.ts`): those links end with them. */
   child?: RowTarget | undefined;
+  /** Nobody was ticked, and the only named person took the rows with no name along: how many. */
+  nameless?: number | undefined;
 }
 
 /**
- * The ticked people, by their ids. Without ticks, the only one there is, when
- * they are certain; children are not counted: they are nobody's address. All
- * the people of one address together are that address's person, whole.
+ * Who is meant when an address alone was sent, as apps from before the list
+ * send it: the only one there is; or the only one with a name, with all that
+ * is kept under the address. Null when there is nobody, or it is not certain.
+ */
+export function onlyOne(list: PeopleList): Picked | null {
+  const own = list.people.filter((one) => one.by !== 'child');
+  const [first] = own;
+  if (first === undefined || own.some((one) => one.maybe)) return null;
+  if (own.length === 1) return asPicked(first);
+  const named = own.filter((one) => one.by === 'own');
+  if (list.whole === null || named.length !== 1 || own.length !== 2) return null;
+  const open = own.find((one) => one.by === 'address');
+  return open === undefined ? null : { name: named[0]!.name, person: list.whole, rows: own.flatMap((one) => one.rows), nameless: open.rows.length };
+}
+
+/**
+ * The ticked people, by their ids. Without ticks, {@link onlyOne}; children
+ * are not counted: they are nobody's address. All the people of one address together are that address's person, whole.
  */
 export function pickedOf(list: PeopleList, ids: readonly string[] | undefined, nobody: Person): Picked[] {
   const own = list.people.filter((one) => one.by !== 'child');
   if (ids === undefined || ids.length === 0) {
     if (own.length === 0) return [{ name: null, person: nobody }];
-    if (own.length > 1 || own[0]!.maybe) throw choosePeople(own.length, nobody.address === '' ? 'number' : 'address');
-    return [asPicked(own[0]!)];
+    const only = onlyOne(list);
+    if (only === null) throw choosePeople(own.length, nobody.address === '' ? 'number' : 'address');
+    return [only];
   }
   const ticked = [...new Set(ids)].map((id) => list.people.find((one) => one.id === id));
   if (ticked.includes(undefined)) throw new ConflictError('What is known of these people has changed. Search again.', 'CONFLICT', { reason: 'people-changed' });

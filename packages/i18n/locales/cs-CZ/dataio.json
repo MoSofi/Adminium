@@ -352,5 +352,11 @@
       "account-number": "Vedoucí vidí na záznamech svých podřízených interní číslo účtu. Nikoho nejmenuje a nic neotevírá.",
       "exports-name-no-row": "Export nejmenuje žádný záznam, takže se při výmazu neprohledává. Smaže se, když skončí jeho lhůta."
     }
+  },
+  "myData": {
+    "about": "Tento soubor obsahuje to, co je uloženo pod e-mailovou adresou, kterou jste se přihlásili.",
+    "alone": "Tyto záznamy byly nalezeny jen podle adresy. Nic na nich neříká, čí jsou. Pokud adresu používá i někdo jiný, mohou být jeho:",
+    "entries": "{count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamů}}",
+    "others": "Záznamy se jménem někoho jiného zde nejsou. Zda je o vás uloženo ještě něco, vám řekne firma."
   }
 }

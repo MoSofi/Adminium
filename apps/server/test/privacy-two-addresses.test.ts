@@ -254,7 +254,7 @@ describe.each(LEGS)('two addresses for a person — %s', (dialect, available) =>
     expect(after).toContain('Vic pays for skates');
     expect(after).not.toContain('Eve');
     expect(await mine(eve)).not.toMatch(/Vic Moe|skates/);
-    expect(shown(await find(VIC))).toEqual([['own', 'club', 'Vic Moe'], ['letters', 'club', 'Eve Rask']]);
+    expect(shown(await find(VIC))).toEqual([['own', 'club', 'Vic Moe'], ['address', 'club', null], ['letters', 'club', 'Eve Rask']]);
   });
 
   it.skipIf(!available)('erases one of them alone, by name', async () => {

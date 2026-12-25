@@ -19,7 +19,7 @@ const addressField = z.string().trim().min(3).max(320);
 export const askedBody = z.object({
   address: addressField.optional(),
   phone: z.string().trim().min(3).max(64).optional(),
-  /** Left out, the only person there is, where that is certain; with several the request is refused (409, `choose-people`). */
+  /** Left out, the only person there is, where that is certain, with the rows that carry no name (`namelessRows`); with several the request is refused (409, `choose-people`). */
   people: z.array(z.string().min(1).max(64)).min(1).max(100).optional(),
 });
 
@@ -111,6 +111,8 @@ export const privacyFindReply = z.object({
         maybe: z.boolean(),
         name: z.string().nullable(),
         places: z.array(z.object({ app: z.string(), label: z.string() })),
+        /** With nobody's name: how the phone numbers on those rows end (three digits), to tell whose they may be. Else empty. */
+        phoneEnds: z.array(z.string()),
         /** A child's: how the one who follows them stands to them. */
         link: z.enum(['active', 'waiting', 'ended']).optional(),
         /** What hangs on them, by kind and place; null past the first twenty-five. */
@@ -195,6 +197,8 @@ export const erasePreviewReply = z.object({
     names: z.array(z.string()),
     /** What is typed again to confirm it: the name of the one ticked among several, else the address or the number. */
     confirm: z.enum(['name', 'address', 'phone']),
+    /** Asked without `people`: how many rows that carry no name go with the only named person, and may be somebody else's. */
+    namelessRows: z.number(),
   }),
 });
 
@@ -234,6 +238,8 @@ export const eraseReply = z.object({
     kept: z.array(staysItem.omit({ connectionId: true })),
     /** One gone on with: who has come to the address, or to a row of theirs, since it began. They were not touched. */
     since: z.array(z.object({ name: z.string().nullable(), app: z.string().nullable(), label: z.string().nullable() })),
+    /** Asked without `people`: how many rows that carry no name went with the only named person, and may be somebody else's. */
+    namelessRows: z.number(),
   }),
 });
 
@@ -261,7 +267,13 @@ const exportView = z.object({
   expiresAt: z.number().nullable(),
 });
 
-export const privacyExportCreateReply = z.object({ data: exportView.extend({ jobId: z.string() }) });
+export const privacyExportCreateReply = z.object({
+  data: exportView.extend({
+    jobId: z.string(),
+    /** Asked without `people`: how many rows that carry no name are in the file of the only named person, and may be somebody else's. */
+    namelessRows: z.number(),
+  }),
+});
 export const privacyExportReply = z.object({ data: exportView });
 export const privacyExportListReply = z.object({ data: z.array(exportView) });
 export const privacyExportParams = z.object({ id: z.string().min(1).max(64) });

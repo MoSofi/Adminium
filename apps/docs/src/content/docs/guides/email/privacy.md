@@ -70,9 +70,13 @@ they stand there:
 | `address`, `number` | what is kept under it on a row with nobody's name |
 
 Two rows are one person only when they are linked, or proved with the same address, **and** carry
-the same name. In doubt they are two. Tick the people you mean: send their ids as `people` on the
+the same name. In doubt they are two. A row with no name on it is nobody's in particular: it stands
+on a line of its own (`address`), also beside the only person with a name, and `phoneEnds` says how
+the phone numbers on such rows end, to tell whose they may be. Tick the people you mean: send their ids as `people` on the
 routes below. A download or an erasure takes them alone, and everybody else stays as they are.
-With one certain person `people` may be left out. With several it is `409` with
+With one certain person `people` may be left out: they are taken with everything kept under the
+address, and `namelessRows` in the answer (of the preview, the download and the erasure) says how
+many rows with no name went along. With several it is `409` with
 `reason: "choose-people"`. When a ticked person's rows or name have changed since the search, it is
 `409` with `reason: "people-changed"`: search again.
 
@@ -84,7 +88,9 @@ after the country's part are compared: such a hit comes with `maybe: true` and i
 unless it is ticked. A search with no hits says which forms of the number it looked for (`looked`).
 
 "Download my data" on a customer page goes by the address the person signed in with and
-their own row, never by an address they typed for their letters.
+their own row, never by an address they typed for their letters. A row with another person's
+name on it is left out. Its `read-me.txt` says which rows were found by the address alone, and that
+the business can be asked about anything else.
 
 The answer lists each source with how many rows it holds and their keys. A
 private table is not read. Secret columns are never read out.

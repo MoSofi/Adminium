@@ -6417,7 +6417,7 @@
       "ended": "已不再關聯"
     },
     "sharing": {
-      "itself": "地址本身",
+      "itself": "上面沒有姓名",
       "letters": "在此地址接收信件"
     },
     "people": {
@@ -6429,7 +6429,8 @@
       "maybe": "可能",
       "maybeSub": "號碼沒有寫國碼：可能是另一個號碼",
       "child": "沒有自己地址的孩子",
-      "nobody": "沒有姓名：可能屬於這裡的任何人",
+      "nobody": "可能屬於這裡的任何人",
+      "phoneEnds": "{count, plural, other {電話號碼末尾為 {ends}}}",
       "number": "號碼本身",
       "unnamed": "無姓名",
       "notCounted": "勾選後點「刪除…」即可查看相關內容。確認之前不會刪除任何內容。",

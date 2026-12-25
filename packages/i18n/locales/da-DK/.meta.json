@@ -13743,6 +13743,22 @@
     "status": "mt",
     "srcHash": "b8f35d6c7c8a"
   },
+  "dataio.myData.about": {
+    "status": "mt",
+    "srcHash": "8eb3ee2e3091"
+  },
+  "dataio.myData.alone": {
+    "status": "mt",
+    "srcHash": "7ebcee3abcd7"
+  },
+  "dataio.myData.entries": {
+    "status": "mt",
+    "srcHash": "213994eef1d3"
+  },
+  "dataio.myData.others": {
+    "status": "mt",
+    "srcHash": "12688c80bba2"
+  },
   "dataio.recordsStatement.always.account-number": {
     "status": "mt",
     "srcHash": "b37b7f92b7b9"
@@ -51357,7 +51373,7 @@
   },
   "studio.privacy.people.nobody": {
     "status": "mt",
-    "srcHash": "571c83993d4a"
+    "srcHash": "cf749af0e4ca"
   },
   "studio.privacy.people.noneNumber": {
     "status": "mt",
@@ -51370,6 +51386,10 @@
   "studio.privacy.people.number": {
     "status": "mt",
     "srcHash": "9f7056786085"
+  },
+  "studio.privacy.people.phoneEnds": {
+    "status": "mt",
+    "srcHash": "e45785be13e0"
   },
   "studio.privacy.people.sub": {
     "status": "mt",
@@ -52473,7 +52493,7 @@
   },
   "studio.privacy.sharing.itself": {
     "status": "mt",
-    "srcHash": "03d713637ab0"
+    "srcHash": "4729b93455d6"
   },
   "studio.privacy.sharing.letters": {
     "status": "mt",

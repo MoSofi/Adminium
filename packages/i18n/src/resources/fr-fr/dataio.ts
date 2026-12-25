@@ -362,5 +362,11 @@ export default {
       "account-number": "Les responsables voient un numéro de compte interne sur les fiches de leurs équipes. Il ne nomme personne et n’ouvre rien.",
       "exports-name-no-row": "Un export ne nomme aucune fiche : un effacement ne le parcourt donc pas. Il est supprimé à la fin de sa durée."
     }
+  },
+  "myData": {
+    "about": "Ce téléchargement contient ce qui est conservé sous l’adresse e-mail avec laquelle vous vous êtes connecté.",
+    "alone": "Ces entrées ont été trouvées par l’adresse seule. Rien n’y indique à qui elles sont : si quelqu’un d’autre utilise aussi l’adresse, elles peuvent être à cette personne :",
+    "entries": "{count, plural, one {# entrée} other {# entrées}}",
+    "others": "Les entrées portant le nom d’une autre personne ne sont pas incluses. Pour savoir si autre chose est conservé à votre sujet, demandez à l’entreprise."
   }
 } as const;

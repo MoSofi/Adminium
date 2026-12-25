@@ -6427,7 +6427,7 @@ export default {
       "ended": "Už nepropojeno"
     },
     "sharing": {
-      "itself": "Samotná adresa",
+      "itself": "Není na tom jméno",
       "letters": "Na tuto adresu dostává poštu"
     },
     "people": {
@@ -6439,7 +6439,8 @@ export default {
       "maybe": "Možná",
       "maybeSub": "Číslo je zapsané bez země: může to být jiné",
       "child": "Dítě bez vlastní adresy",
-      "nobody": "Beze jména: může patřit komukoli z uvedených",
+      "nobody": "Může patřit komukoli z uvedených",
+      "phoneEnds": "{count, plural, one {Telefonní číslo končící na {ends}} few {Telefonní čísla končící na {ends}} many {Telefonní čísla končící na {ends}} other {Telefonní čísla končící na {ends}}}",
       "number": "Samotné číslo",
       "unnamed": "Bez jména",
       "notCounted": "Zaškrtněte a zvolte Vymazat…, uvidíte, co k nim patří. Před potvrzením se nic nesmaže.",

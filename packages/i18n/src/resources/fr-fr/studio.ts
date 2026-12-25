@@ -6427,7 +6427,7 @@ export default {
       "ended": "N’est plus lié"
     },
     "sharing": {
-      "itself": "L’adresse elle-même",
+      "itself": "Aucun nom dessus",
       "letters": "Reçoit du courrier à cette adresse"
     },
     "people": {
@@ -6439,7 +6439,8 @@ export default {
       "maybe": "Peut-être",
       "maybeSub": "Le numéro est écrit sans son pays : il peut s’agir d’un autre",
       "child": "Un enfant sans adresse à lui",
-      "nobody": "Sans nom : cela peut être à n’importe qui ici",
+      "nobody": "Cela peut être à n’importe qui ici",
+      "phoneEnds": "{count, plural, one {Numéro de téléphone finissant par {ends}} other {Numéros de téléphone finissant par {ends}}}",
       "number": "Le numéro lui-même",
       "unnamed": "Sans nom",
       "notCounted": "Cochez puis choisissez Effacer… pour voir ce qui s’y rattache. Rien ne part avant votre confirmation.",
