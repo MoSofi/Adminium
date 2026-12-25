@@ -22,7 +22,6 @@ import { openAddress, sealText } from '../consent/keys.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { textSubject } from '../sms/consent/service.js';
 import { again } from './again.js';
-import type { PersonRows } from './erase-rows.js';
 import type { AppScope } from './scope.js';
 import { sameRow, type RowTarget } from './reading.js';
 import type { Person } from './whose.js';
@@ -90,27 +89,6 @@ export interface OpenPlan {
   by: string;
   plan: ErasePlan;
 }
-
-/** The rows found, as the plan keeps them: the names and addresses on each, and nothing else of it. */
-export const plannedRows = (rows: PersonRows): PlannedRow[] =>
-  rows.databases.flatMap((database) =>
-    database.sources.flatMap((source) =>
-      source.rows.map((row): PlannedRow => {
-        const said = ['name', 'email', ...[...row.roles].flatMap(([column, role]) => (role === 'name' || role === 'email' ? [column] : []))];
-        return {
-          connectionId: source.connectionId,
-          table: source.table.id,
-          key: row.key,
-          kind: source.kind,
-          source: source.id,
-          app: source.app,
-          ref: source.ref,
-          columns: Object.fromEntries(row.roles),
-          before: Object.fromEntries(said.flatMap((column) => (typeof row.before[column] === 'string' ? [[column, row.before[column]]] : []))),
-        };
-      }),
-    ),
-  );
 
 const payloadOf = (secret: string, one: Omit<OpenPlan, 'id'>, done: boolean): Record<string, unknown> => ({ plan: sealText(secret, JSON.stringify(one.plan)), apps: one.apps === null ? null : [...one.apps], by: one.by, done });
 

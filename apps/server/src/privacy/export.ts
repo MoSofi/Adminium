@@ -58,7 +58,7 @@ import { findPersonRowsByUser, STAFF_SUBJECT } from './staff-rows.js';
 import { privacyScopeOf, refuseStaffAddress, type AppScope } from './scope.js';
 import { elsewhere } from './kept.js';
 import type { StaysItem } from './what-stays.js';
-import { rowSubject, type RowTarget } from './reading.js';
+import type { RowTarget } from './reading.js';
 import { erasedNameOf, findPerson, searchAddress, type FoundSource, type PersonFound, type PrivacyFindDeps } from './sources.js';
 import { plainValue } from './values.js';
 import { personAt, subjectOf, type Person } from './whose.js';

@@ -378,6 +378,27 @@ export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?
   return out;
 }
 
+/** The rows found, as the plan keeps them: the names and addresses on each, and nothing else of it. */
+export const plannedRows = (rows: PersonRows): PlannedRow[] =>
+  rows.databases.flatMap((database) =>
+    database.sources.flatMap((source) =>
+      source.rows.map((row): PlannedRow => {
+        const said = ['name', 'email', ...[...row.roles].flatMap(([column, role]) => (role === 'name' || role === 'email' ? [column] : []))];
+        return {
+          connectionId: source.connectionId,
+          table: source.table.id,
+          key: row.key,
+          kind: source.kind,
+          source: source.id,
+          app: source.app,
+          ref: source.ref,
+          columns: Object.fromEntries(row.roles),
+          before: Object.fromEntries(said.flatMap((column) => (typeof row.before[column] === 'string' ? [[column, row.before[column]]] : []))),
+        };
+      }),
+    ),
+  );
+
 /** A row somebody was given since the list was written: it says somebody else's address now. */
 export interface GivenRow extends RowTarget {
   app: string;

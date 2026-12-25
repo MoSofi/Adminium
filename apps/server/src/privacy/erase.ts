@@ -97,7 +97,7 @@ import { textSubject } from '../sms/consent/service.js';
 import type { TextErased, TextErasure } from '../sms/erasure.js';
 import type { MailErasure } from '../email/inbound/erasure.js';
 import { blankCampaignSends, campaignSendIds, copyFileIds, purgeRowFiles, rowFileIds, scrubAuditImages, scrubRemovedRows, sweepAddress, sweepMailAddress, type BesideAddress, type CopyLink, type CopyRowFiles, type ImageTarget, type PersonRowRef } from './erase-meta.js';
-import { blankRow, findPersonRows, pkOf, rowsOnList, textTargets, writePersonRows, type ErasedSource, type GivenRow, type LeftColumn, type PersonRows } from './erase-rows.js';
+import { blankRow, findPersonRows, pkOf, plannedRows, rowsOnList, textTargets, writePersonRows, type ErasedSource, type GivenRow, type LeftColumn, type PersonRows } from './erase-rows.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { eraseFormRows, findFormRows, formImageTargets } from './form-answers.js';
 import type { Others } from './others.js';
@@ -125,7 +125,7 @@ import { countHeldOf, forgetHeldOf } from './held-values.js';
 import type { StaysItem } from './what-stays.js';
 import type { StatusErasure } from '../status/erased.js';
 import { holdersOf, personAt, subjectOf, tablesOf, type Person } from './whose.js';
-import { dropPlan, onList, openPlanFor, personOfPlan, plannedRows, updatePlan, writePlan, type ErasePlan, type OpenPlan, type PlanAsked, type PlannedRow } from './erase-plan.js';
+import { dropPlan, onList, openPlanFor, personOfPlan, updatePlan, writePlan, type ErasePlan, type OpenPlan, type PlanAsked, type PlannedRow } from './erase-plan.js';
 import { endLinksTo } from './child-links.js';
 import type { DeskErasePart, DeskErasure } from '../desk/erase.js';
 
