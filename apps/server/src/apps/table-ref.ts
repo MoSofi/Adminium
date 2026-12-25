@@ -258,7 +258,8 @@ export function keepAddOnInstalls(meta: MetaDb, models: ModelOf, opts: KeepAddOn
   const fresh = async (): Promise<AddOnInstalls> => {
     const asked = generation;
     const at = now();
-    const stamp = await stampOf(meta);
+    // Read now, also inside a long save: the time noted here is what everybody's `recent()` counts from.
+    const stamp = await withPlainReads(() => stampOf(meta));
     if (kept?.stamp !== stamp) kept = { stamp, installs: await withPlainReads(() => loadAddOnInstalls(meta, models)) };
     checkedAt = at;
     checkedGeneration = asked;

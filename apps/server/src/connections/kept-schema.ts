@@ -28,8 +28,12 @@ import { addOnTablesFor, stampOf, STAMPED_TABLES, stampParts } from '../apps/add
 import { SnapshotView } from '../crud/identifiers.js';
 import { applyOverrides, withoutPrivateTables } from './effective-schema.js';
 
-/** Views kept per store: a few kinds and languages of each database in use. The one longest unused goes first. */
-const KEPT_VIEWS = 32;
+/**
+ * Views kept per store: a few kinds and languages of each database in use, so
+ * well over a hundred on a server with many of them. The one longest unused
+ * goes first. A view of a large schema (half a megabyte) holds about 0.7 MB.
+ */
+const KEPT_VIEWS = 300;
 
 /** An `updatedAt` less this stays a whole number when many are added up. */
 const SUM_FROM = 1_600_000_000_000;

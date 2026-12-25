@@ -23,7 +23,7 @@
 
 import { hostname } from 'node:os';
 
-import { jobsRepo, JOB_BACKOFF_BASE_MS, JOB_LOCK_REFRESH_MS, type Job, type JobsRepo, type MetaDb } from '@adminium/meta';
+import { jobsRepo, JOB_BACKOFF_BASE_MS, JOB_LOCK_REFRESH_MS, type Job, type JobsRepo, type MetaDb, withPlainReads } from '@adminium/meta';
 
 import { VisitorMap } from '../demo/per-visitor.js';
 import type { RealtimeHub } from '../realtime/hub.js';
@@ -216,7 +216,12 @@ export class JobWorker {
     this.pollTimer.unref?.();
   }
 
-  private async poll(): Promise<void> {
+  /** One look at the queue, and the timer for the next: work of its own, never part of the save that nudged it. */
+  private poll(): Promise<void> {
+    return withPlainReads(() => this.look());
+  }
+
+  private async look(): Promise<void> {
     // Under way: a nudge meanwhile starts no second loop.
     this.pollTimer = null;
     if (this.stopped) return;
@@ -272,7 +277,7 @@ export class JobWorker {
   private launch(job: Job): Promise<void> {
     const controller = new AbortController();
     const releaseLock = this.keepLock(job);
-    const promise = this.execute(job, controller)
+    const promise = withPlainReads(() => this.execute(job, controller))
       .catch((err: unknown) => {
         // `execute` handles handler errors itself; this only catches bugs in
         // the completion/failure bookkeeping.
