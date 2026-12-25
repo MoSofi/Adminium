@@ -15,7 +15,7 @@
  */
 import { addInterval } from '@adminium/add-on-contracts';
 import { membershipEntrySchema } from '@adminium/manifest';
-import { connectionsRepo, membershipsRepo, notificationsRepo, paymentAttemptsRepo, paymentSettingsRepo, rolesRepo, usersRepo, type Membership, type MembershipSettings, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, jobsRepo, membershipsRepo, notificationsRepo, paymentAttemptsRepo, paymentSettingsRepo, rolesRepo, usersRepo, type Membership, type MembershipSettings, type MetaDb } from '@adminium/meta';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { entry } from '../../../packages/manifest/test/memberships-fixture.js';
@@ -497,6 +497,18 @@ for (const engine of META_ENGINES) {
         expect(await runEndEvery(deps(), name(), false, 'usr_1', null, asked)).toEqual({ done: 0, away: 0 });
         expect(await stands(all)).toEqual(all.map(() => 'active'));
         expect(await told(person)).toEqual([expect.stringMatching(/^Memberships renew again: .*taken back\. Memberships that renew as before: 6\.$/)]);
+      });
+
+      it('an ask of an app with long names fits the queue, each ask once', async () => {
+        const jobs = jobsRepo(meta);
+        const long = { connectionId: `conn_${'0'.repeat(26)}`, appKey: 'learning-platform', membersTable: `public.${'learning_platform_memberships'.padEnd(63, 's')}` };
+        await askEndEvery({ meta }, long, { undo: false, at: clock, undoUntil: clock + 4 * DAY_MS });
+        const end = await jobs.enqueue(endEveryJob(long, false, 'usr_1', clock, clock + 4 * DAY_MS));
+        expect((await jobs.enqueue(endEveryJob(long, false, 'usr_1', clock, clock + 4 * DAY_MS))).id).toBe(end.id);
+        const others = [endEveryJob(long, true, 'usr_1', clock), endEveryJob(long, false, 'usr_1', clock + 1), endEveryJob({ ...long, membersTable: `${long.membersTable.slice(0, -1)}x` }, false, 'usr_1', clock)];
+        const ids = await Promise.all(others.map(async (job) => (await jobs.enqueue(job)).id));
+        expect(new Set([end.id, ...ids]).size).toBe(4);
+        for (const job of others) expect(job.dedupeKey.length).toBeLessThanOrEqual(120);
       });
 
       it('an undo asked before the run began: nobody is cancelled, and staff read that nothing runs', async () => {

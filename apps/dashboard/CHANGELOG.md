@@ -1,5 +1,29 @@
 # @adminium/dashboard
 
+## 0.4.16
+
+### Patch Changes
+
+- 7908ebf: A cancelled record can give back a part of its money. An app names the sum with `refundOn.amount`, a column that Adminium works out by a formula; without it, everything goes back as before. The newest online payment gives first, never more than it still holds, and nothing in the column gives nothing back. What was not paid online is marked "Refund owed" with its sum, for a person to give back by hand. Activity and the notice name what is still left to give. A table names a sum or a buyer's withdrawal (`withdraw`), not both.
+- ee53f2b: "End every membership" loses nobody. When it was stopped halfway, or one member's rows could not be saved, the memberships it had cancelled were not on its list, so an undo missed them, and a renewal written ahead could stay due. The list is now kept as it goes, one member keeps no other waiting, and the next run finishes what was left. Only one run is at work at a time, and an undo stops it and takes back the whole list. A member who cancels by themselves meanwhile stays cancelled, and the card and a notice say how many still end, and why. A member whose own cancel meets somebody else's save too often now reads "try again". When its tries are used up, the payment managers are told how many memberships are left, and the card offers "Try again", which goes on with the same list; an undo does the same.
+- a3a0f62: Record keeping lists the files nothing uses any more, and a Super Admin can delete them. The new tab "Files left behind" says how many there are, how large and how old, with their names, their pictures and the record they belonged to. A file is listed once it is 30 days old, no row, setting, page, waiting message, hold or kept copy names it, and the record it was attached to is gone. Adminium looks once a week, or when asked, and never deletes one by itself; before a deletion each file is checked again. While a database or a table can't be read, nothing is listed, and the page names what is in the way. A listed file that belonged to a record of a read-logged table is written to the read log before it is shown. Erasing a person also leaves a file that somebody else's row names.
+- 2947b11: The public pages start a little faster: a landing page, a status page and a chat no longer load what only a form needs, and a form's page loads it beside its first words. When an update moved that part away while the page was open, the page loads itself anew.
+- 6ee9b46: Update on the Add-ons page downloads the new package itself. When only the catalog had it, the button answered that no newer version was staged. If the package cannot be downloaded, the page says why and what to do, and nothing is updated.
+- Updated dependencies [7d296a6]
+- Updated dependencies [7908ebf]
+- Updated dependencies [ee53f2b]
+- Updated dependencies [a3a0f62]
+- Updated dependencies [6ee9b46]
+  - @adminium/legal-kit@0.4.16
+  - @adminium/i18n@0.4.16
+  - @adminium/widgets@0.4.16
+  - @adminium/charts@0.4.16
+  - @adminium/engine@0.4.16
+  - @adminium/add-on-contracts@0.4.16
+  - @adminium/site@0.4.16
+  - @adminium/tokens@0.4.16
+  - @adminium/ui@0.4.16
+
 ## 0.4.15
 
 ### Patch Changes

@@ -1,5 +1,44 @@
 # @adminium/server
 
+## 0.4.16
+
+### Patch Changes
+
+- e2ec977: A cancelled membership that is paid by link leaves nothing open to pay. When somebody saved the same row at that moment, a cancel could stop halfway and leave a renewal open to pay. Adminium now tries again by itself, and cancelling once more, by the member, by staff or from the cancel page, finishes what was left. Nobody is mailed or refunded twice.
+- 7908ebf: A cancelled record can give back a part of its money. An app names the sum with `refundOn.amount`, a column that Adminium works out by a formula; without it, everything goes back as before. The newest online payment gives first, never more than it still holds, and nothing in the column gives nothing back. What was not paid online is marked "Refund owed" with its sum, for a person to give back by hand. Activity and the notice name what is still left to give. A table names a sum or a buyer's withdrawal (`withdraw`), not both.
+- ee53f2b: "End every membership" loses nobody. When it was stopped halfway, or one member's rows could not be saved, the memberships it had cancelled were not on its list, so an undo missed them, and a renewal written ahead could stay due. The list is now kept as it goes, one member keeps no other waiting, and the next run finishes what was left. Only one run is at work at a time, and an undo stops it and takes back the whole list. A member who cancels by themselves meanwhile stays cancelled, and the card and a notice say how many still end, and why. A member whose own cancel meets somebody else's save too often now reads "try again". When its tries are used up, the payment managers are told how many memberships are left, and the card offers "Try again", which goes on with the same list; an undo does the same.
+- 6e1481f: "End every membership" works on PostgreSQL and MySQL whatever an app's tables are called. Where the names of the app and its table were long, the press was answered with an error and nobody's membership ended.
+- be0a563: Erasing a person goes through when somebody saves one of their rows at the same moment. The database may give up one of two such writes, most often on MySQL, and the person who pressed "Erase" was told to try again. Adminium now tries again by itself, a few times with a short pause, and says so only when that did not help. Nothing is deleted or counted twice.
+- a3a0f62: Record keeping lists the files nothing uses any more, and a Super Admin can delete them. The new tab "Files left behind" says how many there are, how large and how old, with their names, their pictures and the record they belonged to. A file is listed once it is 30 days old, no row, setting, page, waiting message, hold or kept copy names it, and the record it was attached to is gone. Adminium looks once a week, or when asked, and never deletes one by itself; before a deletion each file is checked again. While a database or a table can't be read, nothing is listed, and the page names what is in the way. A listed file that belonged to a record of a read-logged table is written to the read log before it is shown. Erasing a person also leaves a file that somebody else's row names.
+- d51c69f: Erasing a member who pays by link leaves nothing of theirs open to pay. When the erasure was stopped halfway because somebody saved the same row at that moment, a renewal could stay open to pay. Erasing the person again, by hand or by itself, now finishes the cancel.
+- 85843e6: Tracking switched on or off stays as it was just saved. A reading of the older setting that was still under way could put it back for a few seconds.
+- 0cf5407: The outbox says why somebody who joined in test mode gets no news of what their plan opens. It read "They may no longer read this", which looked like a fault to whoever was trying the app out. It now reads "Only a test membership opens this, and those get no news". The guide on public pictures also says where a page finds the pictures behind a membership, since the public configuration leaves them out.
+- 9e58329: A phone number or an order number filled into an Arabic mail reads the way it was written. Its parts stood in the wrong order, because the sentence around it runs from right to left. In the subject and the plain text this holds for phone numbers; an order number or a code stays there exactly as it is, so that it can be copied, and an address is never touched.
+- 642e07c: An official add-on that was uploaded by hand goes on working after an update of Adminium. A newer Adminium knew only the add-on versions it brings itself, so one uploaded earlier stopped taking part in a save, and orders that needed it were refused, until it was updated. The official packages that earlier releases brought are now known too, from add-ons 1.0.48 on, each by its exact bytes.
+- cd75636: An erasure that was refused near its end can simply be asked for again. The second one could miss the name on the person's reviews, a website chat they were found by only through their customer record, and what they had looked at while signed in. Those now go before the person's own rows are emptied.
+- 319fb73: A status page no longer ticks a step nobody reached. A step that says when it was reached and has no time was passed over, so it is left out: a repair that never waited for parts does not show "Waiting for parts" as done. A step whose app names no time for it is ticked as before.
+- b75a1af: A row that takes a person or a room for a time can be made from a template. A class or a departure that the weekly timetable makes now gets its parts together with its guide and its boat; before, every one of them was refused. The desk, an automation, a file and the API make one the same way. One whose guide is taken is not made, and leaves no part behind.
+- 6ee9b46: Update on the Add-ons page downloads the new package itself. When only the catalog had it, the button answered that no newer version was staged. If the package cannot be downloaded, the page says why and what to do, and nothing is updated.
+- Updated dependencies [7d296a6]
+- Updated dependencies [7908ebf]
+- Updated dependencies [ee53f2b]
+- Updated dependencies [a3a0f62]
+- Updated dependencies [9e58329]
+- Updated dependencies [6ee9b46]
+  - @adminium/legal-kit@0.4.16
+  - @adminium/manifest@0.4.16
+  - @adminium/meta@0.4.16
+  - @adminium/i18n@0.4.16
+  - @adminium/engine@0.4.16
+  - @adminium/llm@0.4.16
+  - @adminium/adapter-mysql@0.4.16
+  - @adminium/adapter-postgres@0.4.16
+  - @adminium/adapter-sqlite@0.4.16
+  - @adminium/schema-import@0.4.16
+  - @adminium/add-on-contracts@0.4.16
+  - @adminium/site@0.4.16
+  - @adminium/skin-kit@0.4.16
+
 ## 0.4.15
 
 ### Patch Changes
