@@ -201,10 +201,15 @@ others asks for itself alone. Where a new entry takes the place of an old one:
 - **It shows no more, and asks a stronger sign-in** (a proved mailbox in place of a code and a
   number): it takes effect at once, and nobody is asked.
 - **It would let visitors do more**: it waits for the yes, and the old one goes on under its old
-  terms until then. The yes puts the new one in its place. To close the old one at once, take it out
-  of `access.json` without putting another in its place.
+  terms until then. The yes puts the new one in its place. This holds only for an entry that you
+  replace by another in the same deploy. An entry you take out closes at once, whatever else of the
+  same table waits.
+- **It cannot be told which new entry takes the old one's place**, because several would fit, or none
+  shows the same rows: the old one closes and the new ones wait for the yes.
 - **The new version no longer has the sign-in the old one was opened through**: the old one cannot go
-  on. It is closed until the yes, and the start log and the app's page list it as closed.
+  on. It is closed until the yes.
+
+The start log and the app's page name each entry that was closed, and why.
 
 What waits stands in the start log, a line for each entry, at every start until somebody says yes:
 
@@ -221,6 +226,10 @@ When another entry waits to take the place of an old one, the log goes on with w
 Until then these go on as before, and a yes puts the new ones in their place:
   - …
 These are CLOSED until then, because this version no longer has the sign-in or the list they were opened through:
+  - …
+These are CLOSED, because this version has them no more and it cannot be told which new one takes their place:
+  - …
+These are CLOSED, because this version has them no more:
   - …
 ```
 
