@@ -840,6 +840,11 @@ export function createLedgerWriter(kit: LedgerKit) {
   /** The lines of a call this phase is still owed for, each with its round and the inputs the rule maps. */
   function dueLines(call: PostingCall, gathered: Gathered, receipts: readonly Receipt[], settings: ScalarRow, target: WriteTarget): Due[] {
     const out: Due[] = [];
+    // Worked out again only where the receipts say that nothing ever came of it, for the whole source: a row given back stays given
+    // back, wherever it stands now, and one row an add-on wrote may be for every line. What nobody planned yet is the catch-up's.
+    const touched =
+      call.again === true &&
+      receipts.some((receipt) => receipt.posting === call.posting.id && gathered.lines.some((line) => line.ref === receipt.lineTable) && (receipt.phase === 'reverse' || receipt.state === 'unplanned' || (receipt.phase === 'post' && receipt.rows > 0)));
     for (const line of gathered.lines) {
       if (call.catchUp === true) {
         // The oldest receipt of this phase nobody planned, with the round it belongs to as it stood before it.
@@ -856,11 +861,9 @@ export function createLedgerWriter(kit: LedgerKit) {
       }
       let round = roundOf(receipts, call.posting.id, line.key, line.ref);
       if (call.again === true) {
-        // What nobody planned yet is planned first, in the order it came (the catch-up): this never overtakes it.
-        const waits = receipts.some((receipt) => receipt.posting === call.posting.id && receipt.sourceLine === line.key && receipt.lineTable === line.ref && receipt.state === 'unplanned');
-        if (waits || !standsAtPost(call, gathered, line)) continue;
+        if (touched || !standsAtPost(call, gathered, line)) continue;
         if (round.posted === null) out.push({ line, round, mapped: mapOrRefuse(call, target, line, settings) });
-        else if (round.posted.rows === 0) out.push({ line, pending: round.posted, round: { ...round, posted: null }, mapped: mapOrRefuse(call, target, line, settings) });
+        else out.push({ line, pending: round.posted, round: { ...round, posted: null }, mapped: mapOrRefuse(call, target, line, settings) });
         continue;
       }
       // Posted again after its round is given back in the same save: in the next round (the look before the locks sees it still open).

@@ -383,8 +383,11 @@ key asks with `POST /api/v1/ledgers/{addOn}/{ledger}/again` and
 `{ "connectionId", "table", "row", "posting" }`.
 
 - **Only what produced nothing.** A row whose posting wrote something is left alone, so asking twice,
-  or two people asking at once, writes once. A row let through while the add-on could not be asked is
-  worked out by the same call.
+  or two people asking at once, writes once. Of the lines under a row, all are asked for or none: when
+  one of them got something, that may have been for all of them. A row let through while the add-on
+  could not be asked is worked out by the same call.
+- **Never what was given back.** A sale that was cancelled takes nothing a second time, whatever state
+  it is moved to later. The receipts say so, not the state.
 - **Only where the rule takes.** The row must stand at the rule's `post` point now, and not at its
   `reverse` point. A draft is never posted this way.
 - **Only with the right, and only rows the person can see.** The person needs the right the action

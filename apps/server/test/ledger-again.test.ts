@@ -5,8 +5,9 @@
  *
  * The add-on names the right that takes (`again` of its action), and names
  * none by itself: every other action is worked out again for nobody. What it
- * wrote before is left alone however often it is asked, and a row that never
- * stood where its rule takes is not taken this way.
+ * wrote before is left alone however often it is asked, a row given back stays
+ * given back, and a row that never stood where its rule takes is not taken this
+ * way.
  */
 import { permissionsRepo, rolesRepo, usersRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -25,6 +26,8 @@ type Doc = Record<string, unknown>;
 const INTO = { addOn: 'ledger-kit', ledger: 'units', action: 'count' };
 const MAP = { account: 'account_id', quantity: 'qty' };
 const TALLY = { id: 'tally', into: INTO, map: MAP, post: { on: { column: 'status', in: ['counted'] } }, reverse: { on: { column: 'status', in: ['undone'] } } };
+/** Counted as the row is made: the shape of a sale at a till. */
+const MADE = { id: 'made', into: INTO, map: MAP, post: { on: { create: true } }, reverse: { on: { column: 'status', in: ['cancelled'] } } };
 /** The same rows, into an action that says nothing of being worked out again. */
 const USED = { id: 'used', into: { ...INTO, action: 'use' }, map: MAP, post: { on: { column: 'status', in: ['used'] } } };
 
@@ -76,6 +79,7 @@ describe.each(LEGS)('a row worked out again — %s', (dialect, available) => {
       dialect,
       {
         tallies: { columns, postings: [TALLY, USED] },
+        sales: { columns, postings: [MADE] },
         sheets: { columns: 'status VARCHAR(20) NULL', postings: [] },
         sheet_rows: { columns: `account_id INT NULL, qty DECIMAL(12,3) NULL, sheet_id INT NULL, CONSTRAINT sheet_rows_sheet FOREIGN KEY (sheet_id) REFERENCES sheets (id)`, postings: [{ ...TALLY, id: 'lined', via: 'sheet_id' }] },
       },
@@ -87,7 +91,7 @@ describe.each(LEGS)('a row worked out again — %s', (dialect, available) => {
     served = await servePublic(w.h as never, null, { ADMINIUM_DATA_DIR: w.h.dataDir });
     const requests = w.target('ledger_kit_requests').table.id;
     const mayCorrect = { [requests]: { update: true } };
-    await person('lead', { [id('tallies')]: {}, [id('sheets')]: {}, ...mayCorrect });
+    await person('lead', { [id('tallies')]: {}, [id('sales')]: {}, [id('sheets')]: {}, ...mayCorrect });
     // Reads the rows, and puts none right.
     await person('looker', { [id('tallies')]: { update: true, create: true }, [requests]: {} });
     // Puts rows right, and does not read these.
@@ -165,18 +169,43 @@ describe.each(LEGS)('a row worked out again — %s', (dialect, available) => {
     expect(await entries()).toBe(before);
   });
 
-  it.skipIf(!available)('of rows under another, only the one that produced nothing', async () => {
+  it.skipIf(!available)('a row given back takes nothing a second time, wherever it stands by then', async () => {
+    // Counted as it is made: its rule names no state it would have to stand in.
+    const row = (await w.create('sales', { account_id: 1, qty: '2', status: 'open' }))['id'];
+    await w.update('sales', row, { status: 'cancelled' });
+    await w.update('sales', row, { status: 'archived' });
+    const before = await entries();
+    expect(await answer(row, 'lead', { table: id('sales'), posting: 'made' })).toEqual({ state: 'not-due', rows: 0 });
+    expect([await entries(), await w.receiptsOf('made', row)]).toEqual([before, ['post:1:planned:1', 'reverse:1:planned:1']]);
+    // Taken, given back, and moved on to a state its rule takes in as well.
+    const other = (await w.create('tallies', { account_id: 1, qty: '2', status: 'counted' }))['id'];
+    await w.update('tallies', other, { status: 'undone' });
+    await w.h.rows(`UPDATE ${w.q('tallies')} SET status = 'counted' WHERE id = ${String(other)}`);
+    const after = await entries();
+    expect(await answer(other)).toEqual({ state: 'not-due', rows: 0 });
+    expect(await entries()).toBe(after);
+  });
+
+  it.skipIf(!available)('of rows under another, all of them or none: one row of the add-on may be for every line', async () => {
+    const lined = { table: id('sheets'), posting: 'lined' };
     const sheet = (await w.create('sheets', { status: 'open' }))['id'];
     await w.create('sheet_rows', { account_id: 1, qty: '1', sheet_id: sheet });
-    // Its account is not there: the kit says so and writes nothing for it.
-    const missing = (await w.create('sheet_rows', { account_id: 999, qty: '1', sheet_id: sheet }))['id'];
+    // Its account is not there: the kit writes nothing for it, and something for the line beside it.
+    await w.create('sheet_rows', { account_id: 999, qty: '1', sheet_id: sheet });
     const before = await entries();
     await w.update('sheets', sheet, { status: 'counted' });
     expect(await entries()).toBe(before + 1);
-    await w.h.rows(`UPDATE ${w.q('sheet_rows')} SET account_id = 2 WHERE id = ${String(missing)}`);
-    expect(await answer(sheet, 'lead', { table: id('sheets'), posting: 'lined' })).toEqual({ state: 'made', rows: 1 });
-    expect(await answer(sheet, 'lead', { table: id('sheets'), posting: 'lined' })).toEqual({ state: 'not-due', rows: 0 });
-    expect(await entries()).toBe(before + 2);
+    expect(await answer(sheet, 'lead', lined)).toEqual({ state: 'not-due', rows: 0 });
+    expect(await entries()).toBe(before + 1);
+
+    const empty = (await w.create('sheets', { status: 'open' }))['id'];
+    for (const account of [1, 2]) await w.create('sheet_rows', { account_id: account, qty: '1', sheet_id: empty });
+    await w.misbehave('nothing');
+    await w.update('sheets', empty, { status: 'counted' });
+    await w.misbehave(null);
+    expect(await answer(empty, 'lead', lined)).toEqual({ state: 'made', rows: 2 });
+    expect(await answer(empty, 'lead', lined)).toEqual({ state: 'not-due', rows: 0 });
+    expect(await entries()).toBe(before + 3);
   });
 
   it.skipIf(!available)('only with the right the add-on names, and only a row the person reaches', async () => {
