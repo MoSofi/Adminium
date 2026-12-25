@@ -2598,7 +2598,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const timetables = { meta, manager, app, writes: recordWrites, log: app.log, viewFor: (connectionId: string) => publicViews.viewFor(connectionId) };
   registerTimetableHandler(jobs.registry, timetables);
   // An index on each link a total goes over: after an app's tables changed, and once a night.
-  registerTotalLinksHandler(jobs.registry, { meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), log: app.log });
+  registerTotalLinksHandler(jobs.registry, { meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), enqueue: (job) => jobs.enqueue(job), log: app.log });
   jobs.scheduler.registerSchedule(
     TOTAL_LINKS_SCHEDULE,
     TOTAL_LINKS_CRON,

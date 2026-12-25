@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { runIntrospection } from '../src/connections/introspect.js';
 import { linkIndex } from '../src/crud/column-rules.js';
-import { TOTAL_LINKS_JOB, indexTotalLinks, totalLinksJob } from '../src/retention/total-links.js';
+import { TOTAL_LINKS_AGAIN_MS, TOTAL_LINKS_JOB, indexTotalLinks, totalLinksJob } from '../src/retention/total-links.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { manyRowsManifest } from './many-rows.fixture.js';
 import { LEGS, said, wholeServer, type Dialect, type WholeServer } from './whole-server.helpers.js';
@@ -64,7 +64,7 @@ describe.each(LEGS)('an index on each link a total goes over — %s', (dialect: 
   it.runIf(available)('is there once the app is installed, and many rows settle together', async () => {
     expect(await without()).toEqual([]);
     expect(await togetherIn(async () => expect(said(await round(5))).toBe('ok'))).toBeGreaterThan(0);
-    expect(await indexTotalLinks(deps(), s.connectionId)).toEqual({ made: [], left: [] });
+    expect(await indexTotalLinks(deps(), s.connectionId)).toEqual({ made: [], left: [], later: [] });
     expect(log).toEqual([]);
   }, 120_000);
 
@@ -92,12 +92,58 @@ describe.each(LEGS)('an index on each link a total goes over — %s', (dialect: 
     expect(await togetherIn(async () => expect(said(await round(3))).toBe('ok'))).toBeGreaterThan(0);
   }, 120_000);
 
+  it.runIf(available && dialect === 'postgres')('a backup in the way: nothing half made is left behind, and it is tried again an hour later', async () => {
+    const indexes = async () => (await s.rows(`SELECT c.relname AS name, i.indisvalid AS valid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid WHERE t.relname = '${bare('dues')}' AND NOT i.indisunique`)).map((row) => ({ name: String(row['name']), valid: row['valid'] }));
+    for (const { name } of await indexes()) await s.rows(`DROP INDEX "${name}"`);
+    await runIntrospection({ manager: s.manager, meta: s.meta, connectionId: s.connectionId });
+    const url = new URL(process.env['TEST_POSTGRES_URL'] as string);
+    url.pathname = `/${String((await s.rows('SELECT current_database() AS name'))[0]!['name'])}`;
+    const { Client } = await import('pg');
+    const backup = async () => {
+      const client = new Client({ connectionString: url.toString() });
+      await client.connect();
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+      await client.query('SELECT count(*) FROM pg_class');
+      return client;
+    };
+    const waiting = () => s.meta.db.selectFrom('adminium_jobs').select(['id', 'runAt', 'createdAt']).where('kind', '=', TOTAL_LINKS_JOB).where('status', '=', 'pending').execute();
+    const links = [`${s.t('dues')}.payer_id`, `${s.t('dues')}.bill_id`];
+
+    // One is open already: the index is not begun.
+    const first = await backup();
+    await s.app.jobs.enqueue(totalLinksJob(s.connectionId) as never);
+    await s.jobs();
+    expect(await indexes()).toEqual([]);
+    const [next, ...others] = await waiting();
+    expect(others).toEqual([]);
+    expect(Number(next!.runAt) - Number(next!.createdAt)).toBeGreaterThan(TOTAL_LINKS_AGAIN_MS - 60_000);
+
+    // One begins while Adminium looks: the index is begun, given up and taken away.
+    const run = indexTotalLinks(deps(), s.connectionId);
+    await new Promise((done) => setTimeout(done, 700));
+    const second = await backup();
+    await first.query('ROLLBACK');
+    await first.end();
+    expect(await run).toMatchObject({ made: [], later: expect.arrayContaining(links) as unknown });
+    expect(await indexes()).toEqual([]);
+    expect(said(await round(2))).toBe('ok');
+    await second.query('ROLLBACK');
+    await second.end();
+
+    await s.meta.db.updateTable('adminium_jobs').set({ runAt: Date.now() - 1 }).where('id', '=', next!.id).execute();
+    await s.jobs();
+    expect(await without()).toEqual([]);
+    expect((await indexes()).map((one) => one.valid)).toEqual([true, true]);
+    expect(await waiting()).toEqual([]);
+    log.length = 0;
+  }, 120_000);
+
   it.runIf(available && dialect !== 'mysql')('a table the owner made is left alone, and the log says which link it is', async () => {
     await s.meta.db.updateTable('adminium_app_tables').set({ state: 'reused' } as never).execute();
     const [{ name }] = (dialect === 'sqlite' ? await s.rows(`SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL AND tbl_name = '${bare('payments')}'`) : await s.rows(`SELECT indexname AS name FROM pg_indexes WHERE tablename = '${bare('payments')}' AND indexname NOT LIKE '%pkey'`)) as [{ name: string }];
     await s.rows(`DROP INDEX "${name}"`);
     await runIntrospection({ manager: s.manager, meta: s.meta, connectionId: s.connectionId });
-    expect(await indexTotalLinks(deps(), s.connectionId)).toEqual({ made: [], left: [`${s.t('payments')}.bill_id`] });
+    expect(await indexTotalLinks(deps(), s.connectionId)).toEqual({ made: [], left: [`${s.t('payments')}.bill_id`], later: [] });
     expect(log).toHaveLength(1);
     expect(JSON.stringify(log[0])).toContain(`${s.t('bills')}.paid`);
   }, 120_000);

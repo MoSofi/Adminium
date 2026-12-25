@@ -13,6 +13,9 @@
  * the update: nobody waits for it, and a database that refuses holds nothing
  * up. How each engine makes it, and which tables it leaves alone, is said in
  * `link-indexes.ts`. What is left without one is said in the log.
+ *
+ * Where only somebody's open transaction was in the way (a backup that runs at
+ * that hour every night), it is tried again an hour later, until it is there.
  */
 import type { MetaDb } from '@adminium/meta';
 import type { Dialect } from '@adminium/engine';
@@ -34,6 +37,8 @@ export const TOTAL_LINKS_CRON = '40 2 * * *';
 
 /** How long one run goes on starting new indexes. */
 const RUN_MS = 30 * 60_000;
+/** When a link an open transaction stood in the way of is tried again. */
+export const TOTAL_LINKS_AGAIN_MS = 60 * 60_000;
 
 export interface TotalLinksDeps {
   meta: MetaDb;
@@ -47,20 +52,22 @@ export interface TotalLinksDone {
   made: string[];
   /** The links still without one. */
   left: string[];
+  /** Those among them to be tried again at another hour. */
+  later: string[];
 }
 
 /** Indexes the links of one connection's totals that have no index, and says which stay without. */
 export async function indexTotalLinks(deps: TotalLinksDeps, connectionId: string): Promise<TotalLinksDone> {
   const view = await deps.viewFor(connectionId);
-  if (view === null) return { made: [], left: [] };
+  if (view === null) return { made: [], left: [], later: [] };
   const links = totalLinksOf(view.model).filter((link) => !link.indexed);
-  if (links.length === 0) return { made: [], left: [] };
+  if (links.length === 0) return { made: [], left: [], later: [] };
   const inbound = links.flatMap((link): Inbound[] => {
     const table = view.linkTable(link.table);
     return table === null ? [] : [{ table, column: link.column, nullable: true }];
   });
   const { db, dialect } = await deps.manager.data(connectionId);
-  const made = await indexLinks(deps, db, dialect as Dialect, view, connectionId, inbound, paceUntil(Date.now() + RUN_MS));
+  const { made, later } = await indexLinks(deps, db, dialect as Dialect, view, connectionId, inbound, paceUntil(Date.now() + RUN_MS));
   // The next save goes by the schema as it is read here.
   if (made.length > 0) {
     await runIntrospection({ manager: deps.manager, meta: deps.meta, connectionId });
@@ -73,12 +80,27 @@ export async function indexTotalLinks(deps: TotalLinksDeps, connectionId: string
       'totals go over links that have no index: each change below them reads the whole table, and a save of many rows settles them one at a time',
     );
   }
-  return { made, left: left.map((link) => `${link.table}.${link.column}`) };
+  return { made, left: left.map((link) => `${link.table}.${link.column}`), later };
 }
 
 /** Asks for one connection's links to be looked at; one look at a time. */
 export const totalLinksJob = (connectionId: string) => ({ kind: TOTAL_LINKS_JOB, payload: { connectionId }, dedupeKey: `${TOTAL_LINKS_JOB}:${connectionId}`, maxAttempts: 1 });
 
-export function registerTotalLinksHandler(registry: JobRegistry, deps: TotalLinksDeps): void {
-  registry.registerJobHandler(TOTAL_LINKS_JOB, z.object({ connectionId: z.string().min(1).max(64) }).strict(), async (payload) => ({ ...(await indexTotalLinks(deps, payload.connectionId)) }), { internal: true });
+/** Asks for another look an hour from now, once for each hour: the look that asks still holds its own key. */
+const again = (connectionId: string) => {
+  const runAt = Date.now() + TOTAL_LINKS_AGAIN_MS;
+  return { ...totalLinksJob(connectionId), dedupeKey: `${TOTAL_LINKS_JOB}:${connectionId}:${String(Math.floor(runAt / TOTAL_LINKS_AGAIN_MS))}`, runAt };
+};
+
+export function registerTotalLinksHandler(registry: JobRegistry, deps: TotalLinksDeps & { enqueue: (job: ReturnType<typeof again>) => Promise<unknown> }): void {
+  registry.registerJobHandler(
+    TOTAL_LINKS_JOB,
+    z.object({ connectionId: z.string().min(1).max(64) }).strict(),
+    async ({ connectionId }) => {
+      const done = await indexTotalLinks(deps, connectionId);
+      if (done.later.length > 0) await deps.enqueue(again(connectionId));
+      return { ...done };
+    },
+    { internal: true },
+  );
 }
