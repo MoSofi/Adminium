@@ -11,9 +11,12 @@
 import { withKeptReads } from '@adminium/meta';
 import type { FastifyInstance } from 'fastify';
 
+/** For the tests that hold what a save of many rows does at once against the same save row by row: off, every row is read for and settled apart. */
+export const MANY_ROWS = { atOnce: true };
+
 export function keepReadsWhileSaving(app: Pick<FastifyInstance, 'addHook'>): void {
   app.addHook('preHandler', (request, _reply, done) => {
-    if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') done();
+    if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS' || !MANY_ROWS.atOnce) done();
     else withKeptReads(() => done());
   });
 }

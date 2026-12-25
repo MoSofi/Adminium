@@ -32,6 +32,8 @@ import { afterAll, beforeAll } from 'vitest';
 export interface MetaHandle {
   meta: MetaDb;
   destroy: () => Promise<void>;
+  /** Another server's own way in to the same store. Whoever opens it closes it, before `destroy`; SQLite's is the one connection, never closed apart. */
+  again: () => Promise<{ meta: MetaDb; close: () => Promise<void> }>;
 }
 
 export interface MetaEngine {
@@ -133,7 +135,7 @@ export const META_ENGINES: MetaEngine[] = [
       // On a copy it applies nothing: it is what turns the links between tables on for this connection.
       await firstRun(meta);
       sqliteImage ??= database.serialize();
-      return { meta, destroy: async () => meta.db.destroy() };
+      return { meta, destroy: async () => meta.db.destroy(), again: async () => ({ meta: createSqliteMetaDb({ database }), close: async () => Promise.resolve() }) };
     },
   },
   {
@@ -149,6 +151,10 @@ export const META_ENGINES: MetaEngine[] = [
         destroy: async () => {
           await meta.db.destroy();
           await onPostgres(`DROP DATABASE IF EXISTS "${database}"`);
+        },
+        again: async () => {
+          const other = await openPostgres(database);
+          return { meta: other, close: async () => other.db.destroy() };
         },
       };
     },
@@ -170,9 +176,14 @@ export const META_ENGINES: MetaEngine[] = [
       for (const { table, columns, values } of image.rows) await admin.query(`INSERT INTO \`${table}\` (${columns.map((column) => `\`${column}\``).join(', ')}) VALUES ?`, [values]);
       await admin.end();
       const { createPool } = await import('mysql2');
-      const meta = createMysqlMetaDb({ pool: createPool({ uri: withDatabase(base, database), connectionLimit: 4 }) });
+      const open = (): MetaDb => createMysqlMetaDb({ pool: createPool({ uri: withDatabase(base, database), connectionLimit: 4 }) });
+      const meta = open();
       return {
         meta,
+        again: async () => {
+          const other = open();
+          return { meta: other, close: async () => other.db.destroy() };
+        },
         destroy: async () => {
           await meta.db.destroy();
           const drop = await mysqlP.createConnection({ uri: base });

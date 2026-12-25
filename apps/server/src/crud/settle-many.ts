@@ -35,6 +35,7 @@ import type { RollupInto, TableBalance } from './column-rules.js';
 import type { ClimbCurrency as CurrencyOf } from './climb.js';
 import { evaluateAll, placesFor, touchedFormulas } from './formulas.js';
 import type { Row } from './mask.js';
+import { MANY_ROWS } from './one-save.js';
 
 type Db = Kysely<SourceDatabase>;
 type Expression = RawBuilder<unknown>;
@@ -76,7 +77,7 @@ const together = new WeakMap<RollupInto, boolean>();
 
 /** Whether these totals of one parent table, and all that is worked out over them, come out the same settled in one round. */
 export function settlesTogether(rollups: readonly RollupInto[]): boolean {
-  return rollups.every((rollup) => {
+  return MANY_ROWS.atOnce && rollups.every((rollup) => {
     let sound = together.get(rollup);
     if (sound === undefined) {
       sound =
@@ -93,7 +94,7 @@ export function settlesTogether(rollups: readonly RollupInto[]): boolean {
 
 /** Whether a table's balances, settled alone, come out the same for many rows at once. */
 export function balancesTogether(balances: readonly TableBalance[], opts: { currencyColumn?: string | undefined; formulas?: RollupInto['formulas'] | undefined }): boolean {
-  return balancesSettleTogether(balances, opts.formulas ?? [], opts.currencyColumn);
+  return MANY_ROWS.atOnce && balancesSettleTogether(balances, opts.formulas ?? [], opts.currencyColumn);
 }
 
 /**
