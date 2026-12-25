@@ -3,7 +3,7 @@
  * System states: the map covers all 12 ids with the comp copy, and
  * StateHero renders code/glyph/copy/CTAs/diagnostics.
  */
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SYSTEM_STATE_IDS, stateIdForError } from '../app/query.js';
@@ -224,13 +224,13 @@ describe('a page older than its server', () => {
   const gone = new TypeError('Failed to fetch dynamically imported module: /assets/Orders-A1b2c3d4.js');
   const reload = vi.fn();
   const Probe = ({ error }: { error: unknown }) => {
-    useLoadsAnew(error);
-    return null;
+    return <b>{useLoadsAnew(error) ? 'offline' : ''}</b>;
   };
   beforeEach(() => {
     sessionStorage.clear();
     reload.mockClear();
-    vi.stubGlobal('location', { ...window.location, reload });
+    vi.stubGlobal('location', { ...window.location, href: 'http://localhost/p/orders', reload });
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(''))));
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -239,17 +239,31 @@ describe('a page older than its server', () => {
     expect(stateIdForError(new TypeError('Failed to fetch'))).toBe('offline');
   });
 
-  it('loads itself anew once, and for no other failure', () => {
+  /** What a page asks the server, and does with the answer, has happened. */
+  const settled = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  it('loads itself anew once, and for no other failure', async () => {
     render(<Probe error={new Error('x is undefined')} />);
+    await settled();
     expect(reload).not.toHaveBeenCalled();
     render(<Probe error={gone} />);
     render(<Probe error={gone} />);
+    await settled();
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves a file the router has loaded the page anew for already', () => {
+  it('says it is offline, and stays, where the server does not answer', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    const { container } = render(<Probe error={gone} />);
+    await settled();
+    expect(container.textContent).toBe('offline');
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('leaves a file the router has loaded the page anew for already', async () => {
     sessionStorage.setItem(`tanstack_router_reload:${gone.message}`, '1');
     render(<Probe error={gone} />);
+    await settled();
     expect(reload).not.toHaveBeenCalled();
   });
 });

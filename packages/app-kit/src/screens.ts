@@ -5,8 +5,8 @@
  * An app's screens are files of their own, each asked for when it first opens. A page left open while the app is
  * updated asks for a file the update took away, and React then draws nothing at all: a white page, with no word of
  * why. `catchScreens` makes the boundary that stands around a screen. It says in a sentence what happened, with
- * "Load again", and for a file that is gone it loads the page anew by itself, at most once in ten minutes: a file
- * that is missing for good must not load the page over and over.
+ * "Load again", and for a file that is gone it loads the page anew by itself, once the server answers and at most
+ * once in ten minutes, and twice a day for one file: a file that is missing for good must not load the page over and over.
  *
  * The kit has no package of its own, so the app hands in its React:
  *
@@ -27,6 +27,9 @@
 /** How long after a page loaded itself anew it does not do so again. */
 export const ANEW_AFTER_MS = 10 * 60_000;
 
+/** And how long after that a file it was loaded for twice is tried once more. */
+const FORGOTTEN_AFTER_MS = 24 * 60 * 60_000;
+
 const STORED_AS = 'adminium-loaded-anew';
 
 /** What a browser says when a script or a style it was asked to load is not there: Chrome and Firefox, Safari (two), and Vite. */
@@ -45,28 +48,52 @@ export function isMissingFile(error: unknown): boolean {
   return GONE.some((part) => message.includes(part));
 }
 
+/** Whether the server answers for this page now: one that restarts, in the update itself say, would leave the browser's own error page. */
+export async function pageAnswers(): Promise<boolean> {
+  try {
+    if (!navigator.onLine) return false;
+    return (await fetch(location.href.split('#')[0]!, { cache: 'no-store', credentials: 'same-origin' })).ok;
+  } catch {
+    return false;
+  }
+}
+
+/** The file `error` names; its own words where a browser names none. */
+function fileOf(error: unknown): string {
+  const said = String((error as { message?: unknown } | null | undefined)?.message ?? '');
+  return /[^/\s'"]+\.(?:m?js|css)\b/.exec(said)?.[0] ?? said;
+}
+
 /** What `loadAnew` asks of the browser; its own when not given. */
 export interface AnewPage {
   store?: Pick<Storage, 'getItem' | 'setItem'>;
-  online?: boolean;
+  /** Whether the server answers. */
+  answers?: () => Promise<boolean>;
   now?: number;
   reload?: () => void;
 }
 
 /**
- * Load the page anew, unless it did so in the last ten minutes. False where it did not: just loaded, no connection,
- * or a browser that keeps nothing, where nobody could tell whether it had.
+ * Load the page anew for a file that is gone, once the server answers. Not twice in ten minutes, and for one file
+ * twice in a day at most: one that is still not there then will not come. False where it did not: just loaded, no
+ * answer, or a browser that keeps nothing, where nobody could tell whether it had.
  */
-export function loadAnew(page: AnewPage = {}): boolean {
+export async function loadAnew(error: unknown, page: AnewPage = {}): Promise<boolean> {
+  const file = fileOf(error);
   try {
-    if (!(page.online ?? navigator.onLine)) return false;
     const store = page.store ?? sessionStorage;
     const now = page.now ?? Date.now();
-    const last = Number(store.getItem(STORED_AS) ?? Number.NaN);
+    const was = store.getItem(STORED_AS);
+    const [, at, times, last] = /^(\d+) (\d+) (.*)$/s.exec(was ?? '') ?? [];
     // A last time later than now is a clock that was set back: not loaded again on its word.
-    if (Number.isFinite(last) && now - last < ANEW_AFTER_MS) return false;
-    store.setItem(STORED_AS, String(now));
-    if (store.getItem(STORED_AS) !== String(now)) return false;
+    if (at !== undefined && now - Number(at) < ANEW_AFTER_MS) return false;
+    const before = at !== undefined && last === file && now - Number(at) < FORGOTTEN_AFTER_MS ? Number(times) : 0;
+    if (before >= 2 || !(await (page.answers ?? pageAnswers)())) return false;
+    // Two screens of one page asked at once: the first has it.
+    if (store.getItem(STORED_AS) !== was) return false;
+    const kept = `${String(now)} ${String(before + 1)} ${file}`;
+    store.setItem(STORED_AS, kept);
+    if (store.getItem(STORED_AS) !== kept) return false;
   } catch {
     return false;
   }
@@ -181,7 +208,7 @@ export function catchScreens<R extends ReactParts>(react: R): (props: CatchProps
 
     componentDidCatch(error: unknown): void {
       this.props.onCaught?.(error);
-      if (this.props.byItself !== false && isMissingFile(error)) loadAnew();
+      if (this.props.byItself !== false && isMissingFile(error)) void loadAnew(error);
     }
 
     render(): unknown {

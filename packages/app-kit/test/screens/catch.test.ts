@@ -15,6 +15,7 @@ import { ANEW_AFTER_MS, catchScreens, isMissingFile, loadAnew, SCREEN_LANGUAGES,
 const GONE = 'Failed to fetch dynamically imported module: /assets/Orders-A1b2c3d4.js';
 const Catch = catchScreens({ Component, createElement });
 const reload = vi.fn();
+const answer = vi.fn<() => Promise<Response>>();
 let root: Root;
 let host: HTMLElement;
 
@@ -32,6 +33,8 @@ beforeEach(() => {
   sessionStorage.clear();
   reload.mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  answer.mockReset().mockResolvedValue(new Response(''));
+  vi.stubGlobal('fetch', answer);
   vi.spyOn(window.location, 'reload').mockImplementation(reload);
   host = document.body.appendChild(document.createElement('div'));
   root = createRoot(host);
@@ -40,6 +43,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -64,6 +68,19 @@ describe('a screen whose file is gone', () => {
     vi.setSystemTime(1_000_000 + ANEW_AFTER_MS);
     await draw(Gone() as never);
     expect(reload).toHaveBeenCalledTimes(3);
+  });
+
+  it('stays where it is while the server does not answer, and that counts for nothing', async () => {
+    for (const none of [() => Promise.reject(new TypeError('Failed to fetch')), () => Promise.resolve(new Response('', { status: 502 }))]) {
+      answer.mockImplementationOnce(none);
+      await draw(Gone() as never);
+      expect(host.textContent).toContain('This screen could not open.');
+      expect(reload).not.toHaveBeenCalled();
+      await act(async () => root.unmount());
+      root = createRoot(host);
+    }
+    await draw(Gone() as never);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('waits for the press where the page holds something not saved', async () => {
@@ -99,18 +116,34 @@ describe('loadAnew', () => {
     return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value) };
   };
 
-  it('does nothing without a connection, or where nobody could tell whether it had', () => {
-    expect(loadAnew({ online: false, store: kept(), reload })).toBe(false);
-    expect(loadAnew({ online: true, reload, store: { getItem: () => null, setItem: () => undefined } })).toBe(false);
-    expect(loadAnew({ online: true, reload, store: { getItem: () => { throw new Error('denied'); }, setItem: () => undefined } })).toBe(false);
+  const gone = new TypeError(GONE);
+  const answers = () => Promise.resolve(true);
+
+  it('does nothing without an answer, or where nobody could tell whether it had', async () => {
+    expect(await loadAnew(gone, { answers: () => Promise.resolve(false), store: kept(), reload })).toBe(false);
+    expect(await loadAnew(gone, { answers, reload, store: { getItem: () => null, setItem: () => undefined } })).toBe(false);
+    expect(await loadAnew(gone, { answers, reload, store: { getItem: () => { throw new Error('denied'); }, setItem: () => undefined } })).toBe(false);
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('does not load again on the word of a clock that was set back', () => {
+  it('does not load again on the word of a clock that was set back', async () => {
     const store = kept();
-    expect(loadAnew({ online: true, store, reload, now: 5_000_000 })).toBe(true);
-    expect(loadAnew({ online: true, store, reload, now: 1_000 })).toBe(false);
+    expect(await loadAnew(gone, { answers, store, reload, now: 5_000_000 })).toBe(true);
+    expect(await loadAnew(gone, { answers, store, reload, now: 1_000 })).toBe(false);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a file up after the second time, and not another one, nor the same the day after', async () => {
+    const store = kept();
+    const at = (n: number, error: unknown = gone) => loadAnew(error, { answers, store, reload, now: 1_000_000 + n * ANEW_AFTER_MS });
+    expect([await at(0), await at(1), await at(2), await at(9)]).toEqual([true, true, false, false]);
+    expect(await at(10, new TypeError('Failed to fetch dynamically imported module: /assets/Till-9.js'))).toBe(true);
+    expect([await at(11), await at(12), await at(13), await at(12 + 144)]).toEqual([true, true, false, true]);
+  });
+
+  it('is loaded once where two screens ask together', async () => {
+    const store = kept();
+    expect(await Promise.all([1, 2].map(() => loadAnew(gone, { answers, store, reload })))).toEqual([true, false]);
   });
 });
 

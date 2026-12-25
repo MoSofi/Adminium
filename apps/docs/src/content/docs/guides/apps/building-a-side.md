@@ -600,8 +600,8 @@ const Catch = catchScreens({ Component, createElement }); // your own React
 </Catch>
 ```
 
-It says what happened, with "Load again", in eight languages, and loads the page anew by itself at most once in ten
-minutes. `instead` draws it in your app's own look, and `byItself={false}` never loads a page that holds something
+It says what happened, with "Load again", in eight languages, and loads the page anew by itself, once the
+server answers, at most once in ten minutes and twice a day for the same file. `instead` draws it in your app's own look, and `byItself={false}` never loads a page that holds something
 nobody saved yet.
 
 ## Showing pages in a customer side
