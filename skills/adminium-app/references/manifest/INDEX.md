@@ -50,7 +50,7 @@
 | `references/manifest/requiredschema--a-price-an-add-on-lowers.md` | requiredSchema — A price an add-on lowers | 3110 |
 | `references/manifest/requiredschema--a-design-an-add-on-checks.md` | requiredSchema — A design an add-on checks | 3227 |
 | `references/manifest/requiredschema--removed-rows.md` | requiredSchema — Removed rows | 3442 |
-| `references/manifest/requiredschema--who-reads-a-row-s-history.md` | requiredSchema — Who reads a row's history | 2728 |
+| `references/manifest/requiredschema--who-reads-a-row-s-history.md` | requiredSchema — Who reads a row's history | 3225 |
 | `references/manifest/requiredschema--kept-by-law.md` | requiredSchema — Kept by law | 1254 |
 | `references/manifest/requiredschema--a-column-made-optional.md` | requiredSchema — A column made optional | 1200 |
 | `references/manifest/requiredschema--retired-columns.md` | requiredSchema — Retired columns | 4020 |
