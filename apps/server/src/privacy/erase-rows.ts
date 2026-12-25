@@ -326,7 +326,8 @@ export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?
         }
         if (source.rows.length > 0) sources.push(source);
       }
-      const rows = [...byAddress, ...soleRows.map((one) => one.row)];
+      const found = new Set(byAddress.map((row) => rowKeyOf(table, row)));
+      const rows = [...byAddress, ...soleRows.map((one) => one.row).filter((row) => !found.has(rowKeyOf(table, row)))];
       if (rows.length === 0) continue;
       const numberColumns = new Map<Row, string[]>(soleRows.map((one): [Row, string[]] => [one.row, one.columns]));
       if (table.primaryKey.length === 1) keysOf.set(table.id, [...(keysOf.get(table.id) ?? []), ...rows.map((row) => row[table.primaryKey[0]!])]);

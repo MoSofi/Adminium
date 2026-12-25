@@ -5913,7 +5913,11 @@ export default {
       "chatMessages": "{count, plural, one {# zpráva} few {# zprávy} many {# zprávy} other {# zpráv}}",
       "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}}",
       "signsInAs": "Přihlašuje se jako {address}. Co je uloženo pod touto adresou, je zahrnuto.",
-      "heldOf": "{label} (co osoba má)"
+      "heldOf": "{label} (co osoba má)",
+      "notDone": "Smazáno, až na malý zbytek. Adminium bude pokračovat do čtvrt hodiny.",
+      "unfinished": "Mazání pro tuto adresu bylo přerušeno",
+      "unfinishedSub": "Část uložených údajů tu ještě je. Adminium bude pokračovat do čtvrt hodiny, nebo hned.",
+      "finish": "Dokončit hned"
     },
     "erase": {
       "goes": {
@@ -5985,7 +5989,8 @@ export default {
       "confirmName": "Pro potvrzení napište jméno dítěte",
       "confirmPersonName": "Pro potvrzení napište jméno",
       "phoneMismatch": "To není stejné číslo. Zadejte ho znovu.",
-      "confirmRecord": "Pro potvrzení napište {key}: číslo záznamu"
+      "confirmRecord": "Pro potvrzení napište {key}: číslo záznamu",
+      "failedGoesOn": "Mazání se nedokončilo. Smažte znovu, aby se dokončilo: co už je hotové, zůstane hotové, a Adminium bude samo pokračovat do čtvrt hodiny."
     },
     "title": "Soukromí a veřejné stránky",
     "tab": {

@@ -1,0 +1,137 @@
+/**
+ * One business for the privacy tests: a club whose members get letters at one
+ * address and sign in with another, a shop on the same database, and an
+ * add-on where people hold passes and a programme's members are known by a
+ * mobile alone; with the privacy routes of the real server, asked by a Super
+ * Admin.
+ */
+import { rolesRepo, usersRepo } from '@adminium/meta';
+import { strFromU8, unzipSync } from 'fflate';
+import { expect } from 'vitest';
+
+import { createConsentService, type ConsentService } from '../src/consent/index.js';
+import type { EraseDeps } from '../src/privacy/erase.js';
+import { addOnHarness, addOnManifest, type Harness } from './app-add-ons.helpers.js';
+import { ADMIN_PASSWORD, adminPasswordHash, sessionCookie } from './auth-helpers.js';
+import { TEST_SECRET } from './helpers.js';
+import { createTestFileStore } from './helpers/file-store.js';
+import { mailReady } from './person-fixture.js';
+import { servePublic, type Served } from './public-lane.helpers.js';
+
+export type Doc = Record<string, unknown>;
+const pk = { ref: 'id', type: 'int', role: 'pk' };
+const text = (ref: string, maxLength: number, more: Doc = {}) => ({ ref, type: 'text', maxLength, nullable: true, ...more });
+const email = (ref: string, more: Doc = {}) => text(ref, 254, { rules: { normalize: 'email' }, ...more });
+
+const app = (key: string, table: string, more: Doc): Doc => ({
+  kind: 'app',
+  manifestVersion: 1,
+  key,
+  name: key,
+  version: '1.0.0',
+  publisher: { id: 'adminium', name: 'Adminium' },
+  license: 'MIT',
+  description: { key: 'd', fallback: 'An app.' },
+  categories: ['commerce'],
+  compatibility: { minAdminiumVersion: '0.4.17' },
+  pages: [{ ref: `${key}-people`, template: 'page-crud', title: { key: 't', fallback: 'People' }, nav: { group: 'manage', icon: 'list', order: 1 }, bindings: { main: table } }],
+  frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html' }],
+  ...more,
+});
+
+const club = (): Doc =>
+  app('club', 'people', {
+    requiredSchema: {
+      prefixed: true,
+      tables: [
+        { ref: 'people', keyField: 'name', columns: [pk, text('name', 80), email('email'), email('sign_in_email', { unique: true }), text('phone', 24, { rules: { personal: true } })] },
+        { ref: 'bills', columns: [pk, { ref: 'payer_id', type: 'fk', references: 'people', nullable: true }, email('payer_email'), text('about', 80)] },
+      ],
+    },
+    people: [{ table: 'people', kind: 'people', name: 'name', email: 'email', signIn: 'sign_in_email', copies: [{ table: 'bills', column: 'payer_email', holds: 'email', via: 'payer_id' }, { table: 'bills', column: 'about', holds: 'details', via: 'payer_id' }] }],
+    frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html' }, { side: 'customer', kind: 'spa', entry: 'index.html' }],
+    publicAccess: [{ table: 'people', methods: ['GET'], select: ['name', 'sign_in_email'], claim: { verify: 'email-link', email: 'sign_in_email' }, humanCheck: true, download: true }],
+  });
+const shop = (): Doc => app('shop', 'customers', { requiredSchema: { prefixed: true, tables: [{ ref: 'customers', keyField: 'name', columns: [pk, text('name', 80), email('email')] }] }, people: [{ table: 'customers', kind: 'people', email: 'email', name: 'name' }] });
+
+const mark = (ref: string) => ({ ref, type: 'bool', default: false });
+const status = { ref: 'status', type: 'enum', enum: ['issued', 'used'], default: 'issued' };
+const left = { ref: 'uses_left', type: 'int', nullable: true };
+const wallet = (more: { minimum?: string; members?: Doc } = {}): Doc =>
+  addOnManifest('wallet', {
+    compatibility: { minAdminiumVersion: more.minimum ?? '0.3.71', requires: [] },
+    requiredSchema: {
+      prefixed: true,
+      tables: [
+        {
+          ref: 'passes',
+          holders: { live: { status: 'status', open: ['issued'], left: 'uses_left' }, people: [{ email: 'holder_email', name: 'holder_name', key: 'holder_key', forgotten: 'holder_forgotten' }] },
+          columns: [pk, status, left, email('holder_email'), text('holder_key', 64, { rules: { customerKey: { of: 'holder_email' } } }), text('holder_name', 80), mark('holder_forgotten'), text('note', 200)],
+        },
+        // What happened to a pass: when, where, what for.
+        { ref: 'moves', columns: [pk, { ref: 'pass_id', type: 'fk', references: 'passes' }, text('what_for', 80), text('served_by', 80)] },
+        ...(more.members === undefined ? [] : [more.members]),
+      ],
+    },
+  });
+
+export interface World {
+  h: Harness;
+  served: Served;
+  consent: ConsentService;
+  /** What an erasure asked for without the routes runs with. */
+  deps: EraseDeps;
+  cookie: string;
+  post(url: string, payload: Doc): Promise<{ status: number; raw: string; data: Doc; why: string | null }>;
+  /** Every file of the download asked for, as one text. */
+  download(url: string, body: Doc): Promise<string>;
+  close(): Promise<void>;
+}
+
+export async function privacyWorld(dialect: Parameters<typeof addOnHarness>[0], more?: Parameters<typeof wallet>[0]): Promise<World> {
+  process.env['ADMINIUM_ADD_ON_DEV_TRUST'] = 'wallet';
+  const h = await addOnHarness(dialect, { unbuiltWords: {} });
+  for (const one of [club(), shop()]) {
+    await h.stageApp(one);
+    const installed = await h.install(String(one['key']), '1.0.0');
+    expect(installed.statusCode, installed.body).toBe(200);
+  }
+  await h.stageAddOn(wallet(more));
+  const added = await h.inject({ method: 'POST', url: '/add-ons', payload: { key: 'wallet', version: '1.0.0', attachTo: ['club'] } });
+  expect(added.statusCode, added.body).toBe(200);
+  await mailReady(h.meta);
+  const served = await servePublic(h as never, null, { ADMINIUM_DATA_DIR: h.dataDir });
+  const consent = createConsentService({ meta: h.meta, secret: TEST_SECRET });
+  const owner = await usersRepo(h.meta).create({ email: 'pia@club.dev', name: 'Pia', passwordHash: await adminPasswordHash() });
+  await rolesRepo(h.meta).assignToUser(owner.id, (await rolesRepo(h.meta).findBySlug('super-admin'))!.id);
+  const login = await served.composed.app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: '10.70.0.1', payload: { email: 'pia@club.dev', password: ADMIN_PASSWORD } });
+  const cookie = sessionCookie(login.headers['set-cookie']);
+  let ip = 0;
+  const post: World['post'] = async (url, payload) => {
+    ip += 1;
+    const res = await served.composed.app.inject({ method: 'POST', url: `/api/v1/privacy/${url}`, remoteAddress: `10.71.${String(Math.floor(ip / 200))}.${String((ip % 200) + 1)}`, headers: { cookie }, payload });
+    const body = res.json() as { data?: Doc; error?: { details?: { reason?: string } } };
+    return { status: res.statusCode, raw: res.body, data: body.data ?? {}, why: body.error?.details?.reason ?? null };
+  };
+  return {
+    h,
+    served,
+    consent,
+    deps: { meta: h.meta, manager: h.manager, consent, storage: createTestFileStore({ dataDir: h.dataDir, meta: h.meta }), secret: TEST_SECRET },
+    cookie,
+    post,
+    async download(url, body) {
+      const asked = await post(url, body);
+      expect(asked.status, asked.raw).toBe(202);
+      while ((await served.composed.jobs.worker.runOnce()) > 0);
+      const file = await served.composed.app.inject({ method: 'GET', url: `/api/v1/privacy/exports/${String(asked.data['id'])}/download`, headers: { cookie } });
+      expect(file.statusCode, file.body.slice(0, 300)).toBe(200);
+      return Object.values(unzipSync(new Uint8Array(file.rawPayload))).map((one) => strFromU8(one)).join('\n');
+    },
+    async close() {
+      delete process.env['ADMINIUM_ADD_ON_DEV_TRUST'];
+      await served.close();
+      await h.close();
+    },
+  };
+}

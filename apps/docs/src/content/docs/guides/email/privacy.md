@@ -166,8 +166,16 @@ follows another row is never moved.
 - Their customer sessions end and open sign-in links are taken back.
 
 The erasure's own audit entry keeps the counts and a keyed code of the
-address, never the address. An erasure cut short can be run again: it finds
-what is left and finishes.
+address, never the address.
+
+An erasure that is cut short (the database went away, a file store would not
+answer) loses nothing: who it was about and what is left to do is written down,
+sealed, before the first row is emptied. It goes on by itself within a quarter of
+an hour, or at once when you erase the same person again, by whichever address or
+number you asked before. The answer says `done: true` only when nothing is left. A
+search by that address says `unfinished: true` until then, and
+`POST /api/v1/privacy/erase` with `finish: true` goes on with it. The list is
+emptied as soon as the erasure is done.
 
 ## How long we keep things
 

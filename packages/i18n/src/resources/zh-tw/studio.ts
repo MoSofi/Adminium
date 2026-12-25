@@ -5913,7 +5913,11 @@ export default {
       "chatMessages": "{count, plural, other {# 則訊息}}",
       "reviews": "{count, plural, other {# 則評價}}",
       "signsInAs": "此人使用 {address} 登入。保存在該地址下的內容也包括在內。",
-      "heldOf": "{label}（此人持有的）"
+      "heldOf": "{label}（此人持有的）",
+      "notDone": "已刪除，僅剩少量內容。Adminium 會在一刻鐘內繼續處理。",
+      "unfinished": "針對此地址的刪除被中斷",
+      "unfinishedSub": "部分保存的內容仍在。Adminium 會在一刻鐘內繼續，也可以現在繼續。",
+      "finish": "立即完成"
     },
     "erase": {
       "goes": {
@@ -5985,7 +5989,8 @@ export default {
       "confirmName": "輸入孩子的姓名以確認",
       "confirmPersonName": "輸入姓名以確認",
       "phoneMismatch": "號碼不一致。請重新輸入。",
-      "confirmRecord": "輸入 {key} 以確認：此人記錄的編號"
+      "confirmRecord": "輸入 {key} 以確認：此人記錄的編號",
+      "failedGoesOn": "刪除未完成。再次刪除即可完成：已完成的部分保持不變，Adminium 也會在一刻鐘內自動繼續。"
     },
     "title": "隱私與公開頁面",
     "tab": {
@@ -6436,7 +6441,7 @@ export default {
     },
     "sharing": {
       "heading": "此地址對應多個人",
-      "sub": "您需要誰的資料？每個人單獨下載和清除，其他人保持不變。",
+      "sub": "您需要誰的資料？每個人單獨下載和刪除，其他人保持不變。",
       "itself": "地址本身",
       "itselfSub": "此地址的擁有者，以及保存在此地址下的內容",
       "show": "顯示",

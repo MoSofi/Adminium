@@ -42,9 +42,11 @@
  *     hash of the address, and the days a found person was told on. Never
  *     the address, never the name.
  *
- * Done in that order so that one cut short can be run again: until step 6
- * their rows still hold the address, and the next run finds them and does
- * every step again (each changes nothing the second time).
+ * One cut short is gone on with. Until step 6 their rows still say who they
+ * are; after it nothing does, so what is to do is written down before the
+ * first change (`erase-plan.ts`). The next run, asked for or a quarter of an
+ * hour later by itself, does every step again (each changes nothing the
+ * second time), and it is done only when a last look finds nothing left.
  *
  * A write the database gives up in a race with somebody's save is sent again,
  * a few times, before the erasure is refused (`again.ts`).
@@ -113,7 +115,9 @@ import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipp
 import { countHeldByAddress, forgetHeldByAddress } from './held-values.js';
 import { whatStays, type StaysItem } from './what-stays.js';
 import type { StatusErasure } from '../status/erased.js';
-import { holdersOf, personAt, personOfRow, sameRow, type Person } from './whose.js';
+import { holdersOf, personAt, personOfRow, rowsOfOthers, sameRow, type Person } from './whose.js';
+import { dropPlan, openPlanFor, personOfPlan, planned, updatePlan, writePlan, type ErasePlan, type OpenPlan, type PlanAsked, type PlannedRow } from './erase-plan.js';
+import { endLinksTo } from './child-links.js';
 import type { DeskEraseFound, DeskErasePart, DeskErasure } from '../desk/erase.js';
 
 export interface EraseDeps {
@@ -202,6 +206,12 @@ export interface EraseScope {
    * kept for its own purpose. Their address goes on the do-not-email list.
    */
   only?: { rows: readonly TheirRow[]; found: readonly FoundPersonRows[] } | undefined;
+  /**
+   * What the page showed of them, where that is not their own address: the address they were asked for by, their name,
+   * and the row of one picked by it. Written into the plan, so an erasure cut short is found by the same words again
+   * (`erase-plan.ts`).
+   */
+  asked?: { address: string; name?: string | null; child?: RowTarget } | undefined;
   /** They objected through the link in a mail (`routes/mail-door/object.ts`): the row the mail was about, while it is theirs. */
   objecting?: readonly TheirRow[] | undefined;
 }
@@ -331,6 +341,8 @@ export interface EraseResult {
   left: LeftColumn[];
   /** Files that could not be deleted (their bytes are still stored). */
   filesFailed: number;
+  /** Whether nothing of theirs is left to do. When not, the erasure goes on by itself (`erase-plan.ts`). */
+  done: boolean;
   /** The keyed hash the erasure's own audit entry keeps. */
   address: { hash: string; version: number };
   /**
@@ -378,18 +390,45 @@ async function withoutNamed(deps: Pick<EraseDeps, 'meta' | 'manager'>, ids: read
 
 /** The files of their rows and of their copies that go with them. */
 async function theirFilesOf(deps: Pick<EraseDeps, 'meta' | 'manager'>, people: readonly PersonRowRef[], rows: PersonRows): Promise<{ going: string[]; unasked: number }> {
-  const copies = copyRows(rows);
-  return withoutNamed(deps, [...new Set([...(await rowFileIds(deps.meta, people)), ...(await copyFileIds(deps.meta, copies))])], [
-    ...people.map((row) => ({ connectionId: row.connectionId, table: row.table, key: row.key })),
-    ...copies.map((row) => ({ connectionId: row.connectionId, table: row.table.id, key: row.key, columns: row.columns })),
-  ]);
+  return withoutNamed(deps, [...new Set([...(await rowFileIds(deps.meta, people)), ...(await copyFileIds(deps.meta, copyRows(rows)))])], lettingGoOf(people, rows));
 }
+
+/** The rows that let go of their files in a moment. */
+const lettingGoOf = (people: readonly PersonRowRef[], rows: PersonRows): (LettingGo & { connectionId: string })[] => [
+  ...people.map((row) => ({ connectionId: row.connectionId, table: row.table, key: row.key })),
+  ...copyRows(rows).map((row) => ({ connectionId: row.connectionId, table: row.table.id, key: row.key, columns: row.columns })),
+];
 
 /** Their own rows, as Adminium's stores find a row (by the table's id or its name). */
 function peopleRefs(rows: PersonRows): PersonRowRef[] {
   return rows.databases.flatMap((database) =>
     database.sources.filter((source) => source.kind === 'people').flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, tableName: source.table.name, key: row.key }))),
   );
+}
+
+const targetOf = ({ connectionId, table, key }: RowTarget): RowTarget => ({ connectionId, table, key });
+
+/** Two lists of rows as one, each row once: as the first says it. */
+function joinedRows<Row extends RowTarget>(first: readonly Row[], second: readonly Row[]): Row[] {
+  const keyOf = (row: RowTarget): string => JSON.stringify([row.connectionId, row.table, row.key]);
+  const seen = new Set<string>();
+  return [...first, ...second].filter((row) => !seen.has(keyOf(row)) && seen.add(keyOf(row)) !== undefined);
+}
+
+/** Every row found, as the plan keeps it. */
+const plannedRows = (rows: PersonRows): PlannedRow[] => rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => planned({ connectionId: source.connectionId, table: source.table.id, key: row.key, before: row.before }, row.columns))));
+
+/** The rows an earlier run emptied, as the audit's images are scrubbed. */
+function plannedImageTargets(found: readonly PlannedRow[], own: readonly RowTarget[]): ImageTarget[] {
+  return found.map((row) => ({ connectionId: row.connectionId, table: row.table, keys: [row.key], columns: new Map([[row.key, row.columns]]), own: own.some((one) => sameRow(one, row)) }));
+}
+
+/** How many rows of theirs still hold something of them. A mail that tells them their membership ends is still to go out, and is not counted. */
+const restOf = (rows: PersonRows): number => rows.databases.reduce((sum, database) => sum + database.sources.filter((source) => source.kind !== 'outbox').reduce((more, source) => more + source.rows.filter((row) => Object.keys(row.values).length > 0).length, 0), 0);
+
+/** Rows of a plan that name another address now: somebody else's since. */
+async function givenAway(deps: EraseDeps, person: Person, apps: AppScope): Promise<RowTarget[]> {
+  return person.address === '' ? [] : rowsOfOthers(deps, person.rows, person.address, apps);
 }
 
 /** The columns of a ticket's audited image that a desk's erase empties. */
@@ -708,10 +747,41 @@ export async function erasePerson(deps: EraseDeps, rawAddress: string, scope?: E
   return erasePersonOf(deps, await personAt(deps, address, scope?.apps, scope?.objecting), scope);
 }
 
-/** Erases a person picked before (`whom.ts`). */
+/** Erases a person picked before (`whom.ts`). One cut short is gone on with, where it stopped. */
 export async function erasePersonOf(deps: EraseDeps, person: Person, scope?: EraseScope): Promise<EraseResult> {
-  return eraseTarget(deps, person, undefined, scope);
+  const apps = scope?.apps ?? null;
+  const open = await openPlanFor(deps, { address: person.address === '' ? undefined : person.address, rows: person.rows }, apps);
+  if (open === null) return eraseTarget(deps, person, undefined, scope);
+  const went = await goOn(deps, open, person);
+  // The same person, and no more asked for than the plan covers. Else what is theirs beside it goes as well.
+  const covered = open.plan.address === person.address && (open.apps === null) === (apps === null) && (apps === null || [...apps].every((app) => open.apps?.has(app)));
+  if (covered || (person.rows.length === 0 && !(await holdsAnything(deps, person, apps)))) return went;
+  return together(went, await eraseTarget(deps, person, undefined, scope));
 }
+
+/** Whether anything is kept of them at all, the do-not-email list aside. */
+const holdsAnything = async (deps: EraseDeps, person: Person, apps: AppScope): Promise<boolean> => (await findPerson(deps, person, apps)).sources.some((source) => source.kind !== 'stop-list');
+
+/** The erasure cut short that was about them, gone on with; null when there is none within the asker's reach. */
+export async function finishErasure(deps: EraseDeps, asked: PlanAsked, apps: AppScope): Promise<EraseResult | null> {
+  const open = await openPlanFor(deps, asked, apps);
+  return open === null ? null : goOn(deps, open);
+}
+
+/** Goes on with a plan. A row somebody else has been given since is left alone: it names another address now. */
+export async function goOn(deps: EraseDeps, open: OpenPlan, now?: Person, running = false): Promise<EraseResult> {
+  const { plan } = open;
+  const person = personOfPlan(plan, now);
+  const gone = await givenAway(deps, person, open.apps);
+  const still = { ...person, rows: person.rows.filter((row) => !gone.some((one) => sameRow(one, row))) };
+  return eraseTarget(deps, still, plan.phone ?? undefined, { apps: open.apps, by: open.by }, undefined, { ...open, running, gone });
+}
+
+const together = (a: EraseResult, b: EraseResult): EraseResult => {
+  const counts = { ...a.counts };
+  for (const [kind, count] of Object.entries(b.counts)) counts[kind] = (counts[kind] ?? 0) + count;
+  return { counts, left: [...a.left, ...b.left], filesFailed: a.filesFailed + b.filesFailed, done: a.done && b.done, address: b.address, told: [...a.told, ...b.told] };
+};
 
 /** Erases a staff person: their address's rows (when they have a real one) and their account's (`staff-person.ts`). */
 export async function eraseStaffTarget(deps: EraseDeps, address: string, staff: StaffTarget): Promise<EraseResult> {
@@ -720,10 +790,11 @@ export async function eraseStaffTarget(deps: EraseDeps, address: string, staff: 
 
 /** Erases the person known by this phone number (see the header). */
 export async function erasePhonePerson(deps: EraseDeps, rawPhone: string, scope?: EraseScope): Promise<EraseResult> {
-  return eraseTarget(deps, NOBODY, await phoneTargetOf(deps, rawPhone), scope);
+  const phone = await phoneTargetOf(deps, rawPhone);
+  return (await finishErasure(deps, { phone }, scope?.apps ?? null)) ?? eraseTarget(deps, NOBODY, phone, scope);
 }
 
-async function eraseTarget(deps: EraseDeps, person: Person, phone: PhoneTarget | undefined, scope?: EraseScope, staff?: StaffTarget): Promise<EraseResult> {
+async function eraseTarget(deps: EraseDeps, person: Person, phone: PhoneTarget | undefined, scope?: EraseScope, staff?: StaffTarget, open?: OpenPlan & { running: boolean; gone: readonly RowTarget[] }): Promise<EraseResult> {
   const { meta, consent } = deps;
   const { address } = person;
   const now = deps.now ?? Date.now;
@@ -749,9 +820,6 @@ async function eraseTarget(deps: EraseDeps, person: Person, phone: PhoneTarget |
   // Before anything is touched: a person on hold is not erased.
   const held = await holdsRepo(meta).heldKeys();
   if (theirRows(narrowed).some((row) => isRowHeld(held, row.connectionId, row.table, row.key))) throw recordKept();
-  // Their memberships first, while their rows still hold their address: a live one is cancelled at its period's end.
-  // Their mail was found above, before this: the "your membership ends" mail the cancel queues goes out.
-  const forgotten = memberships === null ? null : await again(() => memberships.forget(address, apps, theirRows(narrowed), person));
   const forms = whole ? await findFormRows(deps, address) : [];
   // Found before their rows are emptied: a chat that became one of them is found by the row's key, which stays.
   const chats = workspace ? await findChatRows(deps, address, theirRows(narrowed), undefined, others) : [];
@@ -763,6 +831,40 @@ async function eraseTarget(deps: EraseDeps, person: Person, phone: PhoneTarget |
   // Found while their rows still hold their address. A narrowed erasure takes only the rows it was given.
   const everyRow = [...theirRows(rows), ...(only === undefined && address !== '' ? rowsInSources(await findPerson(deps, person, apps, { rowsOnly: true })) : [])];
   const counts: Record<string, number> = {};
+  const theirFiles = await theirFilesOf(deps, people, rows);
+
+  // Everything above only read. What is to do is written down now: once their rows are empty, nothing says any more whose the rest is (`erase-plan.ts`).
+  // The keeping sweep names its rows and a staff account says its own, so both are found again without it.
+  const plan: ErasePlan | null =
+    only !== undefined || staff !== undefined
+      ? null
+      : {
+          asked: open?.plan.asked ?? scope?.asked?.address ?? '',
+          name: open?.plan.name ?? scope?.asked?.name ?? null,
+          child: open?.plan.child ?? (scope?.asked?.child === undefined ? null : targetOf(scope.asked.child)),
+          address,
+          rows: joinedRows(theirPeople(rows), person.rows).map(targetOf),
+          except: person.except.map(targetOf),
+          phone: phone ?? null,
+          started: open?.plan.started ?? started,
+          found: joinedRows(open?.plan.found.filter((row) => !open.gone.some((one) => sameRow(one, row))) ?? [], plannedRows(rows)),
+          files: [...new Set([...(open?.plan.files ?? []), ...theirFiles.going])],
+        };
+  let planId: string | null = null;
+  if (plan !== null) {
+    const written = { apps, by: scope?.by ?? '', plan };
+    if (open?.running === true) await updatePlan(meta, deps.secret, { ...written, id: (planId = open.id) });
+    else {
+      planId = await writePlan(meta, deps.secret, written, now());
+      if (open !== undefined) await dropPlan(meta, open.id, now());
+    }
+  }
+  /** What the plan found, for the steps that read what a row said before it was emptied. */
+  const earlier = plan?.found ?? [];
+
+  // Their memberships first, while their rows still hold their address: a live one is cancelled at its period's end.
+  // Their mail was found above, before this: the "your membership ends" mail the cancel queues goes out.
+  const forgotten = memberships === null ? null : await again(() => memberships.forget(address, apps, theirRows(narrowed), person));
   if (forgotten !== null && forgotten.kept > 0) counts['membership-kept'] = forgotten.kept;
   if (forgotten !== null && forgotten.emptied > 0) counts['membership-emptied'] = forgotten.emptied;
 
@@ -863,8 +965,7 @@ async function eraseTarget(deps: EraseDeps, person: Person, phone: PhoneTarget |
   const labels = await eraseLabelsOfRows({ meta, storage: deps.storage }, everyRow, now());
   if (labels.deleted > 0) counts['shipping-labels'] = labels.deleted;
   filesFailed += labels.failed;
-  const theirFiles = await theirFilesOf(deps, people, rows);
-  const files = await purgeRowFiles(meta, deps.storage, theirFiles.going);
+  const files = await purgeRowFiles(meta, deps.storage, plan === null ? theirFiles.going : (await withoutNamed(deps, plan.files, lettingGoOf(people, rows))).going);
   counts['files'] = files.purged;
   filesFailed += files.failed + theirFiles.unasked;
 
@@ -875,6 +976,8 @@ async function eraseTarget(deps: EraseDeps, person: Person, phone: PhoneTarget |
   const targets = [
     ...rows.databases.flatMap((database) => database.sources.map(imageTarget)),
     ...formImageTargets(forms),
+    // What an earlier run emptied: an entry written about it while that one ran.
+    ...(open === undefined ? [] : plannedImageTargets(earlier, theirPeople(rows))),
     // A review's name and whose it is, in what the log kept of it.
     ...reviewed.map(({ found }): ImageTarget => ({ connectionId: found.connectionId, table: found.table.id, keys: found.keys, columns: new Map(found.keys.map((key) => [key, ['shown_name', 'person_table', 'person_key']])), own: false })),
   ];
@@ -906,7 +1009,7 @@ async function eraseTarget(deps: EraseDeps, person: Person, phone: PhoneTarget |
   // A support desk's tickets of theirs, read by what their rows were: their words, the name in staff's, their addresses and held mail.
   const deskTickets: { connectionId: string; table: string; key: string }[] = [];
   if (deps.desk !== undefined && staff === undefined) {
-    const desk = await deps.desk.erase({ address, byAddress: only === undefined && address !== '', apps, rows: foundRows(rows), others });
+    const desk = await deps.desk.erase({ address, byAddress: only === undefined && address !== '', apps, rows: joinedRows(earlier, foundRows(rows)), others });
     if (desk.counts !== null) Object.assign(counts, desk.counts);
     deskTickets.push(...desk.tickets);
     // Each change of their tickets was audited with the ticket's image, and the desk finds tickets the search did not:
@@ -941,7 +1044,7 @@ async function eraseTarget(deps: EraseDeps, person: Person, phone: PhoneTarget |
   if (deps.calendars !== undefined) {
     const gone = {
       address: whole ? address : '',
-      rows: rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key })))),
+      rows: joinedRows(earlier, foundRows(rows)).map(targetOf),
     };
     const told = await again(() => deps.calendars!.onErased(gone)).catch(() => ({ events: 0, accounts: 0 }));
     if (told.events > 0) counts['calendar-events'] = told.events;
@@ -950,22 +1053,32 @@ async function eraseTarget(deps: EraseDeps, person: Person, phone: PhoneTarget |
   // Their tickets' links, mailed to the address that is gone: none opens anything again.
   if (deps.deskLinks !== undefined) {
     // …a desk's tickets from an address the search did not know too: `onErased` takes each ticket once.
-    const seen = new Set<string>();
-    const written = [...rows.databases.flatMap((database) => database.sources.flatMap((source) => source.rows.map((row) => ({ connectionId: source.connectionId, table: source.table.id, key: row.key })))), ...deskTickets].filter((one) => {
-      const key = `${one.connectionId}\n${one.table}\n${one.key}`;
-      return !seen.has(key) && seen.add(key) !== undefined;
-    });
+    const written = joinedRows(joinedRows(earlier, foundRows(rows)).map(targetOf), deskTickets);
     const stopped = await again(() => deps.deskLinks!.onErased(written, now())).catch(() => 0);
     if (stopped > 0) counts['desk-links'] = stopped;
   }
   // A link made while this ran: a message on its way, or somebody at the desk.
   if (deps.statusLinks !== undefined) {
-    const late = await again(() => deps.statusLinks!.end(everyRow)).catch(() => 0);
+    const late = await again(() => deps.statusLinks!.end(joinedRows(everyRow, earlier.map(targetOf)))).catch(() => 0);
     if (late > 0) counts['status-links'] = (counts['status-links'] ?? 0) + late;
   }
   // An entry written about one of their rows while this ran.
-  audit += await scrubAuditImages(meta, targets, started);
+  audit += await scrubAuditImages(meta, targets, plan?.started ?? started);
   counts['audit'] = audit + swept.audit;
 
-  return { counts, left: rows.left, filesFailed, address: { hash: hash.hash, version: hash.version }, told: found.told };
+  // A child picked by their row: nobody follows them any more.
+  if (plan?.child !== null && plan?.child !== undefined) {
+    const ended = await endLinksTo(deps, plan.child, apps);
+    if (ended > 0) counts['guardian-links'] = ended;
+  }
+  // Read once more: a row written while this ran is theirs still.
+  const rest = plan === null ? 0 : restOf(withoutRows(await findPersonRows({ meta, manager: deps.manager, erasedName, now }, { ...person, rows: plan.rows }, apps, phone), kept));
+  const done = rest === 0 && filesFailed === 0;
+  if (planId !== null && plan !== null && done) {
+    // A support desk writes all the time: its second run is still to come, and knows them by the same list.
+    if (open?.running !== true && 'desk-tickets' in counts) await updatePlan(meta, deps.secret, { id: planId, apps, by: scope?.by ?? '', plan }, true);
+    else await dropPlan(meta, planId, now());
+  }
+
+  return { counts, left: rows.left, filesFailed, done, address: { hash: hash.hash, version: hash.version }, told: found.told };
 }

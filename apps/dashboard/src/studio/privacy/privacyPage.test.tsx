@@ -75,6 +75,8 @@ let foundChildren: GuardedChild[] = [];
 let foundSharing: PickedPerson[] = [];
 /** Those who only get letters at the address of the person found. */
 let foundOthers: NamedPerson[] = [];
+/** An erasure of the address was cut short. */
+let foundUnfinished = false;
 let reach: PublicReach;
 let websites: ListedWebsite[];
 let embedApps: EmbedApp[] = [];
@@ -180,7 +182,7 @@ function stub(): Call[] {
         const address = (body as { address: string }).address.toLowerCase();
         if (address === STAFF_ADDRESS) return ok({ error: { code: 'STAFF_ADDRESS', message: 'This address belongs to a member of staff here.' } }, 403);
         if (foundSharing.length > 0 && (body as { itself?: boolean }).itself !== true) return ok({ data: { address, found: false, person: null, sources: [], children: foundChildren, sharing: foundSharing } });
-        return ok({ data: address === MARTA ? { ...FOUND, children: foundChildren, others: foundOthers } : { address, found: false, person: null, sources: [] } });
+        return ok({ data: address === MARTA ? { ...FOUND, children: foundChildren, others: foundOthers } : { address, found: false, person: null, sources: [], unfinished: foundUnfinished } });
       }
       if (url === '/api/v1/privacy/exports' && method === 'GET') return ok({ data: exportsList });
       if (url === '/api/v1/privacy/exports' && method === 'POST') {
@@ -261,11 +263,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
   notice = { businessName: 'Meridian Workplace Ltd', noticeUrl: 'https://www.meridian.example/privacy', ready: true, shownName: 'Meridian Workplace Ltd', dpoContact: null, peopleFound: [] };
   exportsList = [];
-  eraseReply = { status: 200, body: { data: { counts: { 'people-crm-contacts': 1, consent: 4 }, left: [], filesFailed: 0 } } };
+  eraseReply = { status: 200, body: { data: { counts: { 'people-crm-contacts': 1, consent: 4 }, left: [], filesFailed: 0, done: true } } };
   previewHangs = false;
   foundChildren = [];
   foundSharing = [];
   foundOthers = [];
+  foundUnfinished = false;
   reach = { state: 'reachable', origin: 'https://crm.meridian.example', checkedAt: Date.now(), proxyUnchecked: false };
   websites = [];
   embedApps = [];
@@ -569,6 +572,22 @@ describe('a person’s data', () => {
     await user.click(within(dialog).getByTestId('erase-for-good'));
     await screen.findByTestId('privacy-erased');
     expect(calls.find((call) => call.url === '/api/v1/privacy/erase')!.body).toEqual({ address: MARTA, itself: true, confirm: MARTA });
+  });
+
+  it('says that an erasure was cut short, never that nothing is there, and finishes it', async () => {
+    foundUnfinished = true;
+    eraseReply = { status: 200, body: { data: { counts: {}, left: [], filesFailed: 0, done: false } } };
+    asSuperAdmin();
+    const { calls } = await renderAt('/studio/privacy?tab=person');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('E-mail address'), 'gone@family.example');
+    await user.click(screen.getByTestId('privacy-person-find'));
+    expect((await screen.findByTestId('privacy-unfinished')).textContent).toContain('An erasure of this address was cut short');
+    expect(screen.queryByTestId('privacy-none')).toBeNull();
+    await user.click(screen.getByTestId('privacy-finish'));
+    // Still a little left: never called done.
+    expect((await screen.findByTestId('privacy-erased')).textContent).toContain('Erased, but for a little that is still left.');
+    expect(calls.find((call) => call.url === '/api/v1/privacy/erase')!.body).toEqual({ address: 'gone@family.example', confirm: 'gone@family.example', finish: true });
   });
 
   it('"Download everything" by phone asks for the .zip of a person known only by their number, beside the search by address', async () => {

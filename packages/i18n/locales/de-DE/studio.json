@@ -5903,7 +5903,11 @@
       "chatMessages": "{count, plural, one {# Nachricht} other {# Nachrichten}}",
       "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
       "signsInAs": "Meldet sich mit {address} an. Was unter dieser Adresse gespeichert ist, gehört dazu.",
-      "heldOf": "{label} (was die Person hat)"
+      "heldOf": "{label} (was die Person hat)",
+      "notDone": "Gelöscht, bis auf einen kleinen Rest. Adminium macht innerhalb einer Viertelstunde damit weiter.",
+      "unfinished": "Eine Löschung zu dieser Adresse wurde unterbrochen",
+      "unfinishedSub": "Ein Teil der Daten ist noch da. Adminium macht innerhalb einer Viertelstunde weiter, oder jetzt.",
+      "finish": "Jetzt abschließen"
     },
     "erase": {
       "goes": {
@@ -5975,7 +5979,8 @@
       "confirmName": "Zur Bestätigung den Namen des Kindes eingeben",
       "confirmPersonName": "Zur Bestätigung den Namen eingeben",
       "phoneMismatch": "Das ist nicht dieselbe Nummer. Geben Sie sie erneut ein.",
-      "confirmRecord": "Zur Bestätigung {key} eingeben: die Nummer des Datensatzes"
+      "confirmRecord": "Zur Bestätigung {key} eingeben: die Nummer des Datensatzes",
+      "failedGoesOn": "Die Löschung wurde nicht abgeschlossen. Löschen Sie erneut, um sie zu beenden: Was schon erledigt ist, bleibt erledigt, und Adminium macht innerhalb einer Viertelstunde von selbst weiter."
     },
     "title": "Datenschutz & öffentliche Seiten",
     "tab": {

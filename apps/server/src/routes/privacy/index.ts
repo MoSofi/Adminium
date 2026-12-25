@@ -96,7 +96,7 @@ import { businessName, privacyNoticeOf, senderPostalAddress } from '../../privac
 import { meant, whomOf, type Whom } from '../../privacy/whom.js';
 import { personOfRow } from '../../privacy/whose.js';
 import { childrenOf, childThrough, eraseChild, previewChildErasure } from '../../privacy/children.js';
-import { erasePersonOf, erasePhonePerson, previewPersonErasure, previewPhoneErasure, type EraseDeps } from '../../privacy/erase.js';
+import { erasePersonOf, erasePhonePerson, finishErasure, previewPersonErasure, previewPhoneErasure, type EraseDeps, type EraseResult } from '../../privacy/erase.js';
 import { peopleFoundNotice } from '../../leads/notice.js';
 import type { AnswerFilesRemover } from '../../forms/answers.js';
 import type { DeskExport } from '../../desk/export.js';
@@ -105,7 +105,7 @@ import { chatTranscriptsKeeping, foundPeopleKeeping, formAnswersKeeping, KEEPING
 import { changeCounting, changeKeeping, countingState, PerVisitorNeedsNotice } from '../../views/tracking.js';
 import { defaultBannerWords } from '../../views/visitor.js';
 import type { ChatForget } from '../../chat/transcripts.js';
-import { queueEraseAgain, reachedADesk } from '../../privacy/erase-again.js';
+import { openPlanFor } from '../../privacy/erase-plan.js';
 import { privacyScopeOf, refuseStaffAddress, STAFF_ADDRESS_REFUSAL, type PrivacyScope } from '../../privacy/scope.js';
 import { eraseStaffPerson, isErasedAccount, previewStaffErasure, STAFF_SUBJECT, staffAccountOf } from '../../privacy/staff-person.js';
 import { findPersonRows } from '../../privacy/erase-rows.js';
@@ -242,6 +242,8 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     await refuseStaffAddress(meta, scope, address);
     return scope;
   }
+
+  const eraseView = ({ counts, left, filesFailed, done }: EraseResult) => ({ counts, left, filesFailed, done });
 
   /** The address somebody signs in with, masked, where it is not the one they were asked for by: the page says that what is kept under it is part of this too. */
   const signsInAs = (asked: string, person: { address: string } | null): { signsInAs?: string } => (person === null || person.address === '' || person.address === asked ? {} : { signsInAs: maskAddress(person.address) });
@@ -473,6 +475,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
             children,
             sharing: whom.sharing,
             others: whom.others,
+            unfinished: (await unlocked(() => openPlanFor({ meta, secret }, { address }, scope.apps))) !== null,
           },
         };
       },
@@ -645,17 +648,17 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const { scope, whom } = await whomFor(request, address, request.body.itself);
         // Typed again, as the dialog asks: the same address, any case. The refusal never repeats it.
         if (normaliseAddress(request.body.confirm) !== address) throw new ConflictError('Type the address again to confirm the erasure.', 'CONFLICT', { reason: 'confirm-mismatch' });
-        const person = meant(whom);
-        const result = await unlocked(() => erasePersonOf(eraseDeps, person, { apps: scope.apps, by: userId }));
-        // A desk writes all the time: what of theirs a write in flight left goes in a second run, a quarter of an hour on.
-        if (person.address !== '' && reachedADesk(result.counts)) await queueEraseAgain({ secret, enqueue: deps.enqueue }, person.address, { apps: scope.apps, by: userId });
+        const by = { apps: scope.apps, by: userId, asked: { address, name: null } };
+        // `finish`: the one that was cut short, and nobody else the address stands for.
+        const result = request.body.finish === true ? await unlocked(() => finishErasure(eraseDeps, { address }, scope.apps)) : await unlocked(() => erasePersonOf(eraseDeps, meant(whom), by));
+        if (result === null) throw new NotFoundError('No erasure of this address was cut short.');
         await app.rbac.audit(request, {
           category: 'data',
           action: 'privacy.erase',
           // A person a source found leaves only the days they were told on ("told on {date}"), beside the hash.
-          changes: { after: { address: result.address, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed, ...(result.told.length === 0 ? {} : { told: result.told }) } },
+          changes: { after: { address: result.address, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed, ...(result.done ? {} : { done: false }), ...(result.told.length === 0 ? {} : { told: result.told }) } },
         });
-        return { data: { counts: result.counts, left: result.left, filesFailed: result.filesFailed } };
+        return { data: eraseView(result) };
       },
     );
 
@@ -664,10 +667,12 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     const childOf = async (request: FastifyRequest, body: { address: string; child: { connectionId: string; table: string; key: string } }) => {
       const address = searchAddress(body.address);
       const scope = await scopeFor(request, address);
-      const child = await unlocked(() => childThrough({ meta, manager: deps.manager }, address, body.child, scope.apps));
+      // One whose erasure was cut short is found no more by a row that is empty: the plan knows them, by the same words.
+      const open = await unlocked(() => openPlanFor({ meta, secret }, { rows: [body.child] }, scope.apps));
+      const child = open?.plan.asked === address ? { ...body.child, app: '', label: '', name: open.plan.name } : await unlocked(() => childThrough({ meta, manager: deps.manager }, address, body.child, scope.apps));
       const { address: own } = await personOfRow(deps, child, scope.apps);
       if (own !== '') await refuseStaffAddress(meta, scope, own);
-      return { child, own, scope: { apps: scope.apps, by: personOf(request) } };
+      return { child, own, asked: address, scope: { apps: scope.apps, by: personOf(request) } };
     };
 
     app.post(
@@ -686,14 +691,13 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
       '/privacy/child/erase',
       { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-erase' }, schema: { body: childEraseBody, response: { 200: eraseReply } } },
       async (request) => {
-        const { child, own, scope } = await childOf(request, request.body);
+        const { child, asked, scope } = await childOf(request, request.body);
         // Typed again, as the dialog asks: the child's own name, never the guardian's address. The refusal never repeats it.
         const plain = (value: string) => value.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
         if (plain(request.body.confirm) !== plain(child.name ?? child.key)) throw new ConflictError('Type the name again to confirm the erasure.', 'CONFLICT', { reason: 'confirm-mismatch' });
-        const result = await unlocked(() => eraseChild(eraseDeps, child, scope));
-        if (own !== '' && reachedADesk(result.counts)) await queueEraseAgain({ secret, enqueue: deps.enqueue }, own, scope);
-        await app.rbac.audit(request, { category: 'data', action: 'privacy.erase', changes: { after: { address: result.address, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed } } });
-        return { data: { counts: result.counts, left: result.left, filesFailed: result.filesFailed } };
+        const result = await unlocked(() => eraseChild(eraseDeps, child, scope, asked));
+        await app.rbac.audit(request, { category: 'data', action: 'privacy.erase', changes: { after: { address: result.address, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed, ...(result.done ? {} : { done: false }) } } });
+        return { data: eraseView(result) };
       },
     );
 
@@ -773,9 +777,9 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         await app.rbac.audit(request, {
           category: 'data',
           action: 'privacy.erase',
-          changes: { after: { phone: result.address, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed } },
+          changes: { after: { phone: result.address, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed, ...(result.done ? {} : { done: false }) } },
         });
-        return { data: { counts: result.counts, left: result.left, filesFailed: result.filesFailed } };
+        return { data: eraseView(result) };
       },
     );
 

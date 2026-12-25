@@ -103,6 +103,8 @@ export const privacyFindReply = z.object({
     sources: z.array(sourceView),
     /** The children with no address of their own whom this person follows, or followed: each is downloaded and erased by itself. */
     children: z.array(z.object({ connectionId: z.string(), table: z.string(), key: z.string(), app: z.string(), label: z.string(), name: z.string().nullable(), link: z.enum(['active', 'waiting', 'ended']) })),
+    /** An erasure about this address was cut short, and is not finished yet: `POST /privacy/erase` with `finish: true` goes on with it. */
+    unfinished: z.boolean(),
     /**
      * The people this address may mean, when it stands for several: nothing is
      * found until one is picked. `itself`: the person whose own address it is
@@ -142,7 +144,13 @@ const staysItem = z.object({
 export const whatStaysReply = z.object({ data: z.object({ items: z.array(staysItem) }) });
 
 /** The erasure, confirmed by the address typed again (any case, spaces around it or not). */
-export const eraseBody = z.object({ address: addressField, confirm: addressField, itself: itselfField });
+export const eraseBody = z.object({
+  address: addressField,
+  confirm: addressField,
+  itself: itselfField,
+  /** Go on with the erasure about this address that was cut short (`unfinished` in the search), and with nothing else. */
+  finish: z.boolean().optional(),
+});
 /** A child with no address, named by the guardian's and by what the search answered of them; or one of the people who share the address. */
 export const childBody = z.object({ address: addressField, child: z.object({ connectionId: z.string().min(1).max(64), table: z.string().min(1).max(200), key: z.string().min(1).max(200) }).strict() }).strict();
 /** Confirmed by the child's name typed again (their key, for one with no name). */
@@ -219,6 +227,8 @@ export const eraseReply = z.object({
     left: z.array(leftColumn),
     /** Files whose bytes could not be deleted. */
     filesFailed: z.number(),
+    /** Whether nothing is left to do. When false the erasure goes on by itself within a quarter of an hour; asked for again, it goes on at once. */
+    done: z.boolean(),
   }),
 });
 

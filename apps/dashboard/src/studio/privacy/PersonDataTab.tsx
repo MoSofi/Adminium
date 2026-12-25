@@ -72,7 +72,7 @@ import { useAppToasts } from '../../pages/toasts.js';
 import { AuditLink } from './AuditLink.js';
 import { EraseDialog, type EraseSubject } from './EraseDialog.js';
 import { isStaffAddress, listOf, lockedWords, nameOf, othersWords, staffAddressWords } from './privacyWords.js';
-import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPerson, privacyExportsQuery, requestChildExport, requestExport, requestPhoneExport, type FoundSource, type GuardedChild, type NamedPerson, type PersonFound, type PrivacyExport, type SourceKind } from './privacyApi.js';
+import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPerson, finishErasure, privacyExportsQuery, requestChildExport, requestExport, requestPhoneExport, type FoundSource, type GuardedChild, type NamedPerson, type PersonFound, type PrivacyExport, type SourceKind } from './privacyApi.js';
 
 const ICONS: Record<SourceKind, LucideIcon> = {
   people: Contact,
@@ -238,7 +238,7 @@ export function PersonDataTab(): ReactNode {
   const [error, setError] = useState<string | null>(null);
   const [erasing, setErasing] = useState<EraseSubject | null>(null);
   const [phone, setPhone] = useState('');
-  const [done, setDone] = useState<{ filesFailed: number } | null>(null);
+  const [done, setDone] = useState<{ filesFailed: number; done: boolean } | null>(null);
   const [asking, setAsking] = useState(false);
   const doneRef = useRef<HTMLElement>(null);
 
@@ -261,6 +261,21 @@ export function PersonDataTab(): ReactNode {
             ? t('studio:privacy.person.notAddress', 'That isn’t an e-mail address. Enter one like name@company.com.')
             : t('studio:privacy.person.findFailed', 'The search did not finish. Try again.'),
       );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function finish(address: string): Promise<void> {
+    setBusy(true);
+    try {
+      const { filesFailed, done: whole } = await finishErasure(address);
+      setFound(null);
+      setDone({ filesFailed, done: whole });
+      await queryClient.invalidateQueries({ queryKey: PRIVACY_EXPORTS_QUERY_KEY });
+      requestAnimationFrame(() => doneRef.current?.focus());
+    } catch {
+      setError(t('studio:privacy.erase.failedGoesOn', 'The erasure did not finish. Erase again to finish it: what was already done stays done, and Adminium goes on by itself within a quarter of an hour.'));
     } finally {
       setBusy(false);
     }
@@ -319,7 +334,7 @@ export function PersonDataTab(): ReactNode {
         <section ref={doneRef} tabIndex={-1} role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-pos/30 bg-pos-soft px-4 py-3.5 outline-none" data-testid="privacy-erased">
           <CircleCheckBig aria-hidden className="size-[18px] shrink-0 text-pos" />
           <div className="min-w-[200px] flex-1">
-            <p className="text-body font-bold text-fg">{t('studio:privacy.person.done', 'Erased. Saved in the audit log.')}</p>
+            <p className="text-body font-bold text-fg">{done.done ? t('studio:privacy.person.done', 'Erased. Saved in the audit log.') : t('studio:privacy.person.notDone', 'Erased, but for a little that is still left. Adminium goes on with it within a quarter of an hour.')}</p>
             {done.filesFailed > 0 ? (
               <p className="mt-0.5 text-body-sm text-fg-muted">
                 {t('studio:privacy.person.filesFailed', '{count, plural, one {# file could not be deleted from storage. Erase again to try it once more.} other {# files could not be deleted from storage. Erase again to try them once more.}}', { count: done.filesFailed })}
@@ -330,11 +345,25 @@ export function PersonDataTab(): ReactNode {
         </section>
       )}
 
+      {found?.unfinished === true && done === null ? (
+        <Alert
+          tone="warn"
+          data-testid="privacy-unfinished"
+          title={t('studio:privacy.person.unfinished', 'An erasure of this address was cut short')}
+          body={t('studio:privacy.person.unfinishedSub', 'Some of what was kept is still here. Adminium goes on with it within a quarter of an hour, or now.')}
+          action={
+            <Button variant="outline" size="sm" loading={busy} onClick={() => void finish(found.address)} className="font-bold max-sm:min-h-11" data-testid="privacy-finish">
+              {t('studio:privacy.person.finish', 'Finish it now')}
+            </Button>
+          }
+        />
+      ) : null}
+
       {found === null || done !== null ? null : (found.sharing ?? []).length > 0 ? (
         <SharingCard found={found} busy={busy} onOpen={() => void find(found.address, true)} asking={asking} onDownload={(person) => void download(found.address, person)} onErase={(child) => setErasing({ kind: 'sharing', address: found.address, child })} onChildErase={(child) => setErasing({ kind: 'child', address: found.address, child })} />
       ) : found.found ? (
         <ResultCard found={found} asking={asking} onDownload={() => void download(found.address)} onErase={() => setErasing({ kind: 'address', address: found.address, itself, others: found.others ?? [] })} onChildDownload={(child) => void download(found.address, child)} onChildErase={(child) => setErasing({ kind: 'child', address: found.address, child })} />
-      ) : (
+      ) : found.unfinished === true ? null : (
         <section role="status" className="flex flex-col items-center gap-2.5 rounded-lg border border-border bg-surface px-[var(--card-pad)] py-10 text-center shadow-card" data-testid="privacy-none">
           <div className="flex size-14 items-center justify-center rounded-lg bg-surface-3 text-fg-muted">
             <SearchX aria-hidden className="size-[26px]" />
@@ -362,7 +391,7 @@ export function PersonDataTab(): ReactNode {
             if (erasing.kind === 'phone') setPhone('');
             setErasing(null);
             setFound(null);
-            setDone({ filesFailed: result.filesFailed });
+            setDone({ filesFailed: result.filesFailed, done: result.done });
             // Their downloads went with them.
             await queryClient.invalidateQueries({ queryKey: PRIVACY_EXPORTS_QUERY_KEY });
             requestAnimationFrame(() => doneRef.current?.focus());

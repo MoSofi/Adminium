@@ -5913,7 +5913,11 @@ export default {
       "chatMessages": "{count, plural, one {# message} other {# messages}}",
       "reviews": "{count, plural, one {# avis} other {# avis}}",
       "signsInAs": "Cette personne se connecte avec {address}. Ce qui est conservé sous cette adresse est compris.",
-      "heldOf": "{label} (ce que la personne détient)"
+      "heldOf": "{label} (ce que la personne détient)",
+      "notDone": "Effacé, à un petit reste près. Adminium continue d’ici un quart d’heure.",
+      "unfinished": "Un effacement pour cette adresse a été interrompu",
+      "unfinishedSub": "Une partie des données est encore là. Adminium continue d’ici un quart d’heure, ou maintenant.",
+      "finish": "Terminer maintenant"
     },
     "erase": {
       "goes": {
@@ -5985,7 +5989,8 @@ export default {
       "confirmName": "Saisissez le nom de l’enfant pour confirmer",
       "confirmPersonName": "Saisissez le nom pour confirmer",
       "phoneMismatch": "Ce n’est pas le même numéro. Saisissez-le à nouveau.",
-      "confirmRecord": "Saisissez {key} pour confirmer : le numéro de sa fiche"
+      "confirmRecord": "Saisissez {key} pour confirmer : le numéro de sa fiche",
+      "failedGoesOn": "L’effacement n’est pas terminé. Effacez à nouveau pour le terminer : ce qui a été fait reste fait, et Adminium continue tout seul d’ici un quart d’heure."
     },
     "title": "Confidentialité et pages publiques",
     "tab": {

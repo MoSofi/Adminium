@@ -50883,6 +50883,10 @@
     "status": "mt",
     "srcHash": "367bdcf462e3"
   },
+  "studio.privacy.erase.failedGoesOn": {
+    "status": "mt",
+    "srcHash": "c820f0fced20"
+  },
   "studio.privacy.erase.goes.answerFiles": {
     "status": "mt",
     "srcHash": "759dc5f08cf4"
@@ -51403,6 +51407,10 @@
     "status": "mt",
     "srcHash": "05e67f9865cc"
   },
+  "studio.privacy.person.finish": {
+    "status": "mt",
+    "srcHash": "62adaef38e1a"
+  },
   "studio.privacy.person.group.agreed": {
     "status": "mt",
     "srcHash": "26ab3d5cc97b"
@@ -51523,6 +51531,10 @@
     "status": "mt",
     "srcHash": "3797be0dd8e1"
   },
+  "studio.privacy.person.notDone": {
+    "status": "mt",
+    "srcHash": "2de54bfa7feb"
+  },
   "studio.privacy.person.onList": {
     "status": "mt",
     "srcHash": "fb360f9c09ac"
@@ -51554,6 +51566,14 @@
   "studio.privacy.person.staffAddress": {
     "status": "mt",
     "srcHash": "88a157878715"
+  },
+  "studio.privacy.person.unfinished": {
+    "status": "mt",
+    "srcHash": "36c9c4d1701b"
+  },
+  "studio.privacy.person.unfinishedSub": {
+    "status": "mt",
+    "srcHash": "cf2e007e8a6c"
   },
   "studio.privacy.phone.downloadLabel": {
     "status": "mt",

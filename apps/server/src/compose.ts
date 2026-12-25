@@ -230,7 +230,7 @@ import { recordActionsFor } from './leads/record-actions.js';
 import { createWebsiteReaderState, readerCallsOut } from './net/website-reader.js';
 import { FOUND_PEOPLE_SWEEP_CRON, FOUND_PEOPLE_SWEEP_NAME, sweepFoundPeople, type SweepDone } from './leads/sweep.js';
 import { createTellMail } from './leads/tell.js';
-import { erasePerson, type EraseScope, type MembershipErasure, type SpecialErasure } from './privacy/erase.js';
+import { erasePerson, goOn, type EraseDeps, type EraseScope, type MembershipErasure, type SpecialErasure } from './privacy/erase.js';
 import { registerEraseAgainJob } from './privacy/erase-again.js';
 import { privacyScopeOf } from './privacy/scope.js';
 import { erasedNameOf, removedAtRequestOf } from './privacy/sources.js';
@@ -3029,17 +3029,28 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   }
   // A person's data downloaded for them ("Download everything"): written by a job, deleted once its time is up.
   // "Download everything": their reviews among their data too.
-  // An erasure that reached a desk, once more a quarter of an hour on, as the first: silent, and audited.
-  registerEraseAgainJob(jobs.registry, {
+  // An erasure cut short, or one that reached a desk: it goes on by itself a quarter of an hour later, silent, and audited.
+  /** One erasure, for the engine's own callers, exactly as the privacy page runs it. */
+  const engineErase = (): EraseDeps => ({
     meta,
+    manager,
+    consent,
+    storage,
     secret: env.ADMINIUM_SECRET,
-    erase: (address, scope) =>
-      erasePerson(
-        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, statusLinks: statusErasure, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
-        address,
-        scope,
-      ),
+    signIns: (event) => app.publicIdentities.onRecordEvent(event),
+    answerFiles: formsFiles.removeAnswerFiles,
+    chatForget: (place, id) => chatStore.forget(place, id),
+    reviewInstalls: () => addOnInstalls.fresh(),
+    calendars: calendarSync,
+    deskLinks: deskEraseLinks,
+    statusLinks: statusErasure,
+    desk: deskErasure,
+    texts: sms.erasure,
+    mailIn: mailInErasure,
+    memberships: membershipErasure,
+    special: specialErasure,
   });
+  registerEraseAgainJob(jobs.registry, { meta, secret: env.ADMINIUM_SECRET, erase: (address, scope) => erasePerson(engineErase(), address, scope), goOn: (open) => goOn(engineErase(), open, undefined, true) });
   registerPrivacyExportHandler(jobs.registry, { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, reviewInstalls: () => addOnInstalls.fresh(), texts: sms.textExport, desk: deskExport, memberships: { exportOf: (address, apps, rows, who) => exportMemberships(membershipPrivacy, address, apps, rows, who) }, special: specialErasure });
   // Files strangers sent that no write took: gone once their time is up. First, a guest's file a write held and did
   // not adopt (the process stopped between): made its row's own where the row names it, let go where none does.
@@ -5898,29 +5909,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
    * the found people's keeping sweep erase by address exactly as the privacy
    * page does (their sessions ended, their answers' files and chats gone).
    */
-  const eraseAsEngine = (address: string, scope?: EraseScope) =>
-    erasePerson(
-      {
-        meta,
-        manager,
-        consent,
-        storage,
-        secret: env.ADMINIUM_SECRET,
-        signIns: (event) => app.publicIdentities.onRecordEvent(event),
-        answerFiles: formsFiles.removeAnswerFiles,
-        chatForget: (place, id) => chatStore.forget(place, id),
-        reviewInstalls: () => addOnInstalls.fresh(),
-        calendars: calendarSync,
-        deskLinks: deskEraseLinks,
-        statusLinks: statusErasure,
-        desk: deskErasure,
-        texts: sms.erasure,
-        mailIn: mailInErasure,
-        memberships: membershipErasure, special: specialErasure,
-      },
-      address,
-      scope,
-    );
+  const eraseAsEngine = (address: string, scope?: EraseScope) => erasePerson(engineErase(), address, scope);
   // The Object page (`/m/o/`): a found person objects, and is erased. Beside the unsubscribe page, by the door's rules.
   await app.register(
     objectDoorRoutes({

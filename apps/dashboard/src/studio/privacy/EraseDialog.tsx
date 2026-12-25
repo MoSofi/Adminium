@@ -111,7 +111,7 @@ export function EraseDialog({ subject, onClose, onErased }: { subject: EraseSubj
               : t('studio:privacy.erase.mismatch', 'That isn’t the same address. Type it again.')
           : failure instanceof ApiError && failure.status === 503
             ? lockedWords()
-            : t('studio:privacy.erase.failed', 'The erasure did not finish. Erase again to finish it: what was already done stays done.'),
+            : t('studio:privacy.erase.failedGoesOn', 'The erasure did not finish. Erase again to finish it: what was already done stays done, and Adminium goes on by itself within a quarter of an hour.'),
       );
     }
   }

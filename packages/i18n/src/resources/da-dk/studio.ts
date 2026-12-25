@@ -5913,7 +5913,11 @@ export default {
       "chatMessages": "{count, plural, one {# besked} other {# beskeder}}",
       "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}}",
       "signsInAs": "Personen logger ind med {address}. Det, der er gemt under den adresse, er med.",
-      "heldOf": "{label} (det, personen har)"
+      "heldOf": "{label} (det, personen har)",
+      "notDone": "Slettet, bortset fra en smule, der er tilbage. Adminium fortsætter inden for et kvarter.",
+      "unfinished": "En sletning for denne adresse blev afbrudt",
+      "unfinishedSub": "Noget af det gemte er her stadig. Adminium fortsætter inden for et kvarter, eller nu.",
+      "finish": "Gør den færdig nu"
     },
     "erase": {
       "goes": {
@@ -5985,7 +5989,8 @@ export default {
       "confirmName": "Skriv barnets navn for at bekræfte",
       "confirmPersonName": "Skriv navnet for at bekræfte",
       "phoneMismatch": "Det er ikke det samme nummer. Skriv det igen.",
-      "confirmRecord": "Skriv {key} for at bekræfte: nummeret på posten"
+      "confirmRecord": "Skriv {key} for at bekræfte: nummeret på posten",
+      "failedGoesOn": "Sletningen blev ikke færdig. Slet igen for at gøre den færdig: Det, der allerede er gjort, er gjort, og Adminium fortsætter selv inden for et kvarter."
     },
     "title": "Privatliv & offentlige sider",
     "tab": {

@@ -35,6 +35,7 @@ import { peopleTablesOf } from '../people/tables-of.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { addressIs, NO_SECRETS, PRESENT, rowsByKey, tableOf, type RowTarget } from './reading.js';
 import { inScope, type AppScope } from './scope.js';
+import { isErasedAddress } from './erase-values.js';
 import { isAddress } from './values.js';
 
 export interface WhoseDeps {
@@ -74,14 +75,14 @@ interface PeopleTable {
   table: ResolvedTable;
 }
 
-/** The people tables of the apps in scope; none at all while no app in scope keeps two addresses (nothing is read then). */
-async function tablesOf(deps: WhoseDeps, scope: AppScope | undefined): Promise<PeopleTable[]> {
+/** The people tables of the apps in scope; none at all while no app in scope keeps two addresses (nothing is read then), unless `all` are asked for. */
+async function tablesOf(deps: WhoseDeps, scope: AppScope | undefined, all = false): Promise<PeopleTable[]> {
   const installed = (await manifestsRepo(deps.meta, NO_SECRETS).list('app')).filter((entry) => entry.row.connectionId !== null && PRESENT.has(entry.row.status) && inScope(scope, entry.row.id));
   const keepsTwo = (document: unknown): boolean => {
     const people = (document as { people?: unknown } | null)?.people;
     return Array.isArray(people) && people.some((entry) => typeof (entry as { signIn?: unknown } | null)?.signIn === 'string');
   };
-  if (!installed.some((entry) => keepsTwo(entry.document))) return [];
+  if (!all && !installed.some((entry) => keepsTwo(entry.document))) return [];
   const out: PeopleTable[] = [];
   for (const connectionId of [...new Set(installed.map((entry) => entry.row.connectionId as string))].sort()) {
     const view = await loadSnapshotView(deps.meta, connectionId, { forPrivacy: true }).catch(() => null);
@@ -152,4 +153,20 @@ export async function personOfRow(deps: WhoseDeps, target: RowTarget, scope?: Ap
     if (typeof signIn === 'string' && signIn.trim() !== '') return personAt(deps, normaliseAddress(signIn), scope, [target]);
   }
   return { address: '', rows: [targetOf(target)], except: [] };
+}
+
+/** Those of these rows that somebody else was given since: the address they are known by is another one now. */
+export async function rowsOfOthers(deps: WhoseDeps, rows: readonly RowTarget[], address: string, scope?: AppScope): Promise<RowTarget[]> {
+  if (rows.length === 0) return [];
+  const out: RowTarget[] = [];
+  for (const one of await tablesOf(deps, scope, true)) {
+    const column = keyColumnOf(one.entry);
+    if (column === null || column === undefined) continue;
+    for (const row of rows) {
+      if (row.connectionId !== one.connectionId || row.table !== one.table.id) continue;
+      const known = (await rowsByKey(one.db, one.table, row.key))[0]?.[column];
+      if (typeof known === 'string' && known.trim() !== '' && !isErasedAddress(known) && !isAddress(known, address)) out.push(targetOf(row));
+    }
+  }
+  return out;
 }

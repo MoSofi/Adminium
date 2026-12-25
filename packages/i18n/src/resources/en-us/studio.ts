@@ -5913,7 +5913,11 @@ export default {
       "chatMessages": "{count, plural, one {# message} other {# messages}}",
       "reviews": "{count, plural, one {# review} other {# reviews}}",
       "signsInAs": "They sign in as {address}. What is kept under that address is included.",
-      "heldOf": "{label} (what they hold)"
+      "heldOf": "{label} (what they hold)",
+      "notDone": "Erased, but for a little that is still left. Adminium goes on with it within a quarter of an hour.",
+      "unfinished": "An erasure of this address was cut short",
+      "unfinishedSub": "Some of what was kept is still here. Adminium goes on with it within a quarter of an hour, or now.",
+      "finish": "Finish it now"
     },
     "erase": {
       "goes": {
@@ -5985,7 +5989,8 @@ export default {
       "confirmName": "Type the child’s name to confirm",
       "confirmPersonName": "Type the name to confirm",
       "phoneMismatch": "That isn’t the same number. Type it again.",
-      "confirmRecord": "Type {key} to confirm: the number of their record"
+      "confirmRecord": "Type {key} to confirm: the number of their record",
+      "failedGoesOn": "The erasure did not finish. Erase again to finish it: what was already done stays done, and Adminium goes on by itself within a quarter of an hour."
     },
     "title": "Privacy & public pages",
     "tab": {

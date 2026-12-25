@@ -129,6 +129,8 @@ export interface PersonFound {
   sharing?: PickedPerson[];
   /** With somebody found: the others who only get letters at this address. They stay untouched. */
   others?: NamedPerson[];
+  /** An erasure about this address was cut short, and is not finished yet. */
+  unfinished?: boolean;
 }
 
 /** One of the people to pick from. */
@@ -238,11 +240,18 @@ export interface EraseResult {
   counts: Record<string, number>;
   left: LeftColumn[];
   filesFailed: number;
+  /** Whether nothing is left to do; when not, it goes on by itself. */
+  done: boolean;
 }
 
 /** The erasure, confirmed by the address typed again. */
 export async function erasePerson(address: string, confirm: string, itself = false): Promise<EraseResult> {
   return (await api.post<{ data: EraseResult }>('/api/v1/privacy/erase', { ...asked(address, itself), confirm })).data;
+}
+
+/** Goes on with the erasure about this address that was cut short; it was confirmed when it was asked for. */
+export async function finishErasure(address: string): Promise<EraseResult> {
+  return (await api.post<{ data: EraseResult }>('/api/v1/privacy/erase', { address, confirm: address, finish: true })).data;
 }
 
 /** What erasing a person known only by phone would do. The reply's `address` is the number's mask. */
