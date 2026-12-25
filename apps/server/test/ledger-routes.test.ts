@@ -326,6 +326,50 @@ describe.each(LEGS)('an owner\'s rule on a table, through the routes — %s', (d
     expect((await api('POST', '/ledgers/ledger-kit/gold/make-items', { connectionId: w.h.connectionId, table: id('goods'), label: 'title' })).statusCode).toBe(404);
   });
 
+  it.skipIf(!available)('a save whose add-on fails goes through where the row may stand unasked; an operator sees it wait, and the server works it out by itself', async () => {
+    expect((await api('PUT', rule('tallies', 'tally'), TAKE)).statusCode).toBe(200);
+    const waiting = async (as = 'desk') => (await api('GET', `/ledgers/waiting?connectionId=${w.h.connectionId}`, undefined, as)).json() as { ledgers: { addOn: string; ledger: string; waiting: number; rows: Doc[] }[] };
+    const work = async () => {
+      await w.h.meta.db.updateTable('adminium_jobs').set({ runAt: Date.now() - 1 }).where('kind', '=', 'ledger.catch-up').where('status', '=', 'pending').execute();
+      while ((await served.composed.jobs.worker.runOnce()) > 0);
+    };
+    expect(await waiting()).toEqual({ ledgers: [] });
+    expect((await api('GET', `/ledgers/waiting?connectionId=${w.h.connectionId}`, undefined, 'clerk')).statusCode).toBe(403);
+    const before = await balance(3);
+    await w.misbehave('throw');
+    // Flour may not be taken from unasked: refused as ever.
+    const refused = await api('POST', data('tallies'), { values: { account_id: 1, qty: '1', status: 'counted' } });
+    expect(refused.statusCode, refused.body).toBe(409);
+    const kept = await api('POST', data('tallies'), { values: { account_id: 3, qty: '1', status: 'counted' } });
+    expect(kept.statusCode, kept.body).toBe(201);
+    const row = String((await w.h.rows('SELECT MAX(id) AS id FROM tallies'))[0]!['id']);
+    expect(await w.receiptsOf('tally', row)).toEqual(['post:1:unplanned:0']);
+    // The record of it says why.
+    const told = (await w.h.meta.db.selectFrom('adminium_audit_log').select(['changes']).where('action', '=', 'ledger.posted').orderBy('createdAt', 'desc').execute()).map((entry) => JSON.stringify(entry.changes));
+    expect(told.some((changes) => changes.includes('planner-failed') && changes.includes('unplanned'))).toBe(true);
+    expect(await waiting()).toMatchObject({ ledgers: [{ addOn: 'ledger-kit', ledger: 'units', waiting: 1, rows: [{ row, phase: 'post', tries: 0, next: null, left: false, reason: null }] }] });
+    // Whoever may change rules and reads none of the rows sees that something waits, and not which row.
+    expect((await waiting('mapper')).ledgers[0]!.rows[0]).not.toHaveProperty('row');
+
+    // Asked for again by the server, with nobody's help: still no answer, and it says when it asks next.
+    await work();
+    const [still] = (await waiting()).ledgers;
+    expect(still!.rows).toMatchObject([{ row, tries: 1, left: false, reason: 'planner-failed' }]);
+    expect(Date.parse(String(still!.rows[0]!['since']))).toBeGreaterThan(Date.now() - 600_000);
+    expect(Date.parse(String(still!.rows[0]!['next']))).toBeGreaterThan(Date.now());
+
+    // The add-on is well again: the next save that is kept, or the next minute, has it worked out. Here the operator asks first, and the server finds nothing left to do.
+    await w.misbehave(null);
+    expect((await api('POST', '/ledgers/ledger-kit/units/catch-up', { connectionId: w.h.connectionId })).json()).toMatchObject({ planned: 1, refused: [], left: 0 });
+    await served.composed.jobs.enqueue({ kind: 'ledger.catch-up', payload: { connectionId: w.h.connectionId }, dedupeKey: `ledger.catch-up:${w.h.connectionId}` });
+    await work();
+    expect(await w.receiptsOf('tally', row)).toEqual(['post:1:planned:1']);
+    expect(await balance(3)).toBe(before - 1);
+    expect(await waiting()).toEqual({ ledgers: [] });
+    await w.h.rows('UPDATE ledger_kit_accounts SET opening = 6, balance = 5 WHERE id = 3');
+    expect((await api('DELETE', rule('tallies', 'tally'))).statusCode).toBeLessThan(500);
+  });
+
   it.skipIf(!available)('saves let through unasked are counted on their rule, and recorded when the owner says so — oldest first, one that cannot be found told and left', async () => {
     expect((await api('PUT', rule('tallies', 'tally'), TAKE)).statusCode).toBe(200);
     // The add-on could not be asked; Salt allows going below unasked, so the save went through with nothing written.

@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { parseDatabaseModel } from '@adminium/engine';
 import { overridesRepo, snapshotsRepo } from '@adminium/meta';
 
-import { loadDecider } from '../../src/add-ons/decide.js';
+import { loadDecider, type InstalledDecider } from '../../src/add-ons/decide.js';
 import { keepAddOnInstalls } from '../../src/apps/table-ref.js';
 import { applyOverrides } from '../../src/connections/effective-schema.js';
 import { SnapshotView } from '../../src/crud/identifiers.js';
@@ -27,7 +27,7 @@ import type { WriteContext, WriteTarget } from '../../src/crud/write-context.js'
 import { createWriteService } from '../../src/crud/write-service.js';
 import { writeStores } from '../../src/crud/write-stores.js';
 import { normalizeWriteValue } from '../../src/crud/write-values.js';
-import { createLedgerRuntime, type LedgerRefusal, type LedgerRuntimeDeps } from '../../src/ledgers/registry.js';
+import { createLedgerRuntime, type LedgerRefusal, type LedgerRuntime, type LedgerRuntimeDeps } from '../../src/ledgers/registry.js';
 import { addOnHarness, type Dialect, type Harness, type HarnessOptions } from '../app-add-ons.helpers.js';
 
 type Doc = Record<string, unknown>;
@@ -139,6 +139,9 @@ export interface Writing extends Installed {
   refused: LedgerRefusal[];
   /** The write service itself, for what writes on its own (an automation's step). */
   writes: ReturnType<typeof createWriteService>;
+  target(ref: string): WriteTarget;
+  /** What answers for the add-on here, and the same with other code in its place (null: none loaded). */
+  answering(decider?: InstalledDecider | null): { ledgers: LedgerRuntime; writes: ReturnType<typeof createWriteService> };
 }
 
 /**
@@ -189,6 +192,11 @@ export async function writing(installed: Installed): Promise<Writing> {
     one,
     refused,
     writes,
+    target,
+    answering(other = decider) {
+      const ledgers = createLedgerRuntime({ ...deps, decider: (key) => (key === addOn.key ? other : null) });
+      return { ledgers, writes: createWriteService({ ...writeStores(h.meta), ledgers, rolesOf: async () => 'any' }) };
+    },
     storedName: (ref) => runtime.refOf(h.connectionId, idOf(ref)),
     async create(ref, values, context = DESK) {
       const at = target(ref);

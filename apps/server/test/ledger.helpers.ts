@@ -33,6 +33,8 @@ export interface LedgerWorld {
   /** A write service over the same stores with another add-on runtime (code not loaded, another version) or other options. */
   service(runtime?: Partial<LedgerRuntimeDeps> | null, more?: Partial<WriteServiceOptions>): RecordWriteService;
   runtime: LedgerRuntime;
+  /** What the runtime is made of: another server's is made of the same, with something changed. */
+  runtimeDeps: LedgerRuntimeDeps;
   decider: InstalledDecider;
   target(name: string): WriteTarget;
   /** Reads the rules again, after a route stored or switched one. */
@@ -115,6 +117,7 @@ export async function ledgerWorld(
     writes,
     service,
     runtime,
+    runtimeDeps: deps,
     decider,
     target,
     reload: async () => {

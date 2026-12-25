@@ -249,6 +249,8 @@ import { chatStaffRoutes } from './routes/chat/index.js';
 import { landingDraftAndReadsRoutes } from './routes/landing/draft-and-reads.js';
 import { landingVisitsRoutes } from './routes/landing/visits.js';
 import { createLedgerRuntime } from './ledgers/registry.js';
+import { CATCH_UP_JITTER_MS, CATCH_UP_SCHEDULE, createCatchUpWatch, registerCatchUpHandler, type CatchUpDeps, type CatchUpWatch } from './ledgers/catch-up.js';
+import { tellRowsLeft } from './ledgers/notices.js';
 import { announcePostings, tellPostings, type PostingsTold } from './ledgers/announce.js';
 import { createDocumentPipeline } from './documents/compose.js';
 import { onMappingRulesChanged, syncTriggersForAddOn } from './documents/trigger-sync.js';
@@ -1888,7 +1890,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
   });
   // What a posting did, told after its save: from every door, through the one place that knows who listens.
-  app.decorate('ledgerPostings', (input: PostingsTold) => announcePostings(app, { ...input, watches: (connectionId, tableId) => ledgers.watches(connectionId, tableId), manager, meta }));
+  app.decorate('ledgerPostings', (input: PostingsTold) => announcePostings(app, { ...input, watches: (connectionId, tableId) => ledgers.watches(connectionId, tableId), manager, meta, kept: (connectionId) => keptRows?.kept(connectionId) ?? Promise.resolve() }));
+  // What a save kept without its add-on's answer, asked for again by Adminium itself (made below, with the jobs).
+  let keptRows: CatchUpWatch | null = null;
   // A customer's key is made under this server's secret: said once, before any write service is built.
   installCustomerKey(env.ADMINIUM_SECRET);
   // Consent on the write side, made once the consent log is (below); a write before then tells nothing.
@@ -2594,6 +2598,21 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
     { jitterMs: TIMED_MOVES_JITTER_MS },
   );
+  // Rows kept without their add-on's answer: worked out once there is one, in order.
+  const catchUp: CatchUpDeps = {
+    meta,
+    manager,
+    app,
+    ledgers,
+    writes: recordWrites,
+    log: app.log,
+    viewFor: (connectionId) => publicViews.viewFor(connectionId),
+    leftToThem: ({ connectionId, addOn, rows }) => tellRowsLeft({ meta, secret: env.ADMINIUM_SECRET, hub: jobs.hub, logger: app.log }, { name: ledgers.manifestOf(connectionId, addOn)?.name ?? addOn, rows }),
+  };
+  registerCatchUpHandler(jobs.registry, catchUp);
+  const catchUpWatch = createCatchUpWatch({ ...catchUp, enqueue: (input) => jobs.enqueue(input) });
+  keptRows = catchUpWatch;
+  jobs.scheduler.registerSchedule(CATCH_UP_SCHEDULE, AUTOMATION_POLL_CRON, async () => void (await catchUpWatch.tick()), { jitterMs: CATCH_UP_JITTER_MS });
   // The dated rows of a weekly timetable: asked for by what is written, and looked for once a minute, one job per connection at a time.
   const timetables = { meta, manager, app, writes: recordWrites, log: app.log, viewFor: (connectionId: string) => publicViews.viewFor(connectionId) };
   registerTimetableHandler(jobs.registry, timetables);

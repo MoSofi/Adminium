@@ -45,13 +45,14 @@ import { ruleDecidedColumns } from '../../crud/decided-columns.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { requestReadsWhole, wholeTableReader } from '../../crud/row-reach-request.js';
 import { readReachedRow } from '../../crud/row-reached.js';
-import { receiptOf, receiptsOfSource } from '../../crud/ledger-receipts.js';
+import { receiptsOfSource } from '../../crud/ledger-receipts.js';
 import type { Row } from '../../crud/mask.js';
 import { requestWriteContext, type RecordWriteService, type WriteTarget } from '../../crud/write-service.js';
 import { normalizeWriteValue } from '../../crud/write-values.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, PostingRefusedError, ValidationFailedError } from '../../errors.js';
 import { tellPostings } from '../../ledgers/announce.js';
+import { catchUpOne, lastCatchUp, waitingReceipts } from '../../ledgers/catch-up.js';
 import type { LedgerRuntime, ResolvedLedger } from '../../ledgers/registry.js';
 import { changeTableRule, columnsHanded, holdingCount, holdsChanged, ledgersOf, ownerPostingIssue, ownTableRule, statesOf, unplannedCount, type RuleReceipts } from '../../ledgers/rules.js';
 import { SCHEMA_REMAP } from '../schema/index.js';
@@ -71,6 +72,7 @@ import {
   storedReply,
   switchBody,
   switchReply,
+  waitingReply,
 } from './schema.js';
 import { tagRoutes } from '../../security/route-audience.js';
 
@@ -102,6 +104,9 @@ const ADOPT = 'adopt';
 const ADOPT_RULE = '~adopt';
 /** Refusals told a call of "make items": past these the call answers, so a setting that refuses every row is said once and not five hundred times. */
 const REFUSALS_TOLD = 20;
+
+/** How many waiting rows of a ledger are named; the rest are counted. */
+const WAITING_TOLD = 50;
 
 export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
   const { manager, meta, ledgers, writes } = deps;
@@ -442,6 +447,46 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
       },
     );
 
+    /** What waits in every ledger here, for whoever keeps the add-ons: how much, since when, why, and when it is tried again. */
+    app.get(
+      '/ledgers/waiting',
+      { preHandler: app.rbac.require(SCHEMA_REMAP), schema: { querystring: ledgerQuery, response: { 200: waitingReply } } },
+      async (request) => {
+        const { connectionId } = request.query;
+        const view = await viewOf(connectionId);
+        const here = ledgers.ledgersHere?.(view) ?? [];
+        if (here.length === 0) return { ledgers: [] };
+        const { db } = await manager.data(connectionId);
+        const known = new Map(((await lastCatchUp(meta, connectionId))?.waits ?? []).map((wait) => [`${wait.addOn}\u0000${wait.ledger}\u0000${wait.receipt}`, wait]));
+        const readsWhole = wholeTableReader(meta, request);
+        const out: z.infer<typeof waitingReply>['ledgers'] = [];
+        for (const ledger of here) {
+          const found = await waitingReceipts(db, ledger, { limit: WAITING_TOLD });
+          if (found.length === 0) continue;
+          const rows: (typeof out)[number]['rows'] = [];
+          for (const receipt of found) {
+            const wait = known.get(`${ledger.addOn}\u0000${ledger.id}\u0000${String(receipt.id)}`);
+            const tableId = ledgers.tableOfRef?.(connectionId, receipt.sourceTable) ?? null;
+            const table = tableId === null ? undefined : view.model.tables.find((candidate) => candidate.id === tableId);
+            // Which row it is, only for somebody who reads that table whole.
+            const reads = table !== undefined && (await request.can(`table:${connectionId}:${table.id}:read`)) && (await readsWhole(connectionId, table.id));
+            rows.push({
+              table: table?.label ?? table?.name ?? receipt.sourceTable,
+              ...(reads ? { row: receipt.sourceRow } : {}),
+              phase: receipt.phase,
+              since: receipt.at?.toISOString() ?? null,
+              tries: wait?.tries ?? 0,
+              next: wait === undefined || wait.next === null ? null : new Date(wait.next).toISOString(),
+              left: wait !== undefined && wait.next === null,
+              reason: wait?.reason ?? null,
+            });
+          }
+          out.push({ addOn: ledger.addOn, ledger: ledger.id, waiting: await unplannedCount(db, ledger), rows });
+        }
+        return { ledgers: out };
+      },
+    );
+
     app.post(
       '/ledgers/:addOn/:ledger/catch-up',
       { preHandler: app.rbac.require(SCHEMA_REMAP), config: { audit: audited('rbac') }, schema: { params: ledgerParams, body: catchUpBody, response: { 200: catchUpReply } } },
@@ -453,19 +498,12 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
         const { resolved } = ledgerOf(view, addOn, ledgerId);
         if (resolved === null) throw new NotFoundError("This ledger's tables are not on this connection.", { addOn, ledger: ledgerId });
         const { db } = await manager.data(connectionId);
-        const receiptKey = resolved.receipts.primaryKey[0] ?? 'id';
-        let waiting = db
-          .selectFrom(resolved.receipts.id as never)
-          .selectAll()
-          .where(sql.ref('state'), '=', 'unplanned' as never)
-          .where(sql.ref('ledger'), '=', ledgerId as never)
-          .orderBy(sql.ref(receiptKey));
         // One that could not be worked out stays where it is: the next call starts after it.
-        if (request.body.after !== undefined) waiting = waiting.where(sql.ref(receiptKey), '>', normalizeWriteValue(resolved.receipts.columns.get(receiptKey)!, request.body.after) as never);
-        const found = ((await waiting.limit(limit + 1).execute()) as Row[]).map(receiptOf);
+        const found = await waitingReceipts(db, resolved, { limit: limit + 1, after: request.body.after });
         // The one who asked, and the add-on told it is the system catching up (never a customer, whoever saved first).
         const context = { ...requestWriteContext(request, 'dashboard'), origin: 'automation' as const };
         const refused: { receipt: string; reason: string }[] = [];
+        /** A phase of a row that gave no answer: asked once a call, for every line of the row that waits for it. */
         const asked = new Set<string>();
         const late = budget();
         let planned = 0;
@@ -478,38 +516,12 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
           // One call plans a phase for every line of the row it waits for.
           const once = `${receipt.sourceTable}\u0000${receipt.sourceRow}\u0000${receipt.posting}\u0000${receipt.phase}`;
           if (asked.has(once)) continue;
+          const answer = await catchUpOne({ meta, manager, ledgers, writes }, { view, ledger: resolved, receipt, context, tell: (postings) => tellPostings(app, { connectionId, view, postings, origin: 'automation', request }) });
+          if (answer.state === 'answered') planned += answer.planned;
+          // One that cannot be worked out yet goes on waiting, and is said so; the next is tried.
+          if (answer.state !== 'waits') continue;
           asked.add(once);
-          const tableId = ledgers.tableOfRef?.(connectionId, receipt.sourceTable) ?? null;
-          let source: ResolvedTable | null = null;
-          try {
-            source = tableId === null ? null : view.table(tableId);
-          } catch {
-            source = null;
-          }
-          if (source === null || source.primaryKey.length !== 1) {
-            refused.push({ receipt: String(receipt.id), reason: 'source-gone' });
-            continue;
-          }
-          const key = source.primaryKey[0]!;
-          try {
-            const posted = await writes.post({
-              target: await targetOf(view, source),
-              pk: { [key]: normalizeWriteValue(source.columns.get(key)!, receipt.sourceRow) },
-              posting: receipt.posting,
-              phase: receipt.phase,
-              catchUp: true,
-              context,
-              announce: async (_row, postings) => {
-                await tellPostings(app, { connectionId, view, postings, origin: 'automation', request });
-              },
-            });
-            // Its row is gone, or its rule is off or not there any more: nothing can be worked out for it, and it is said so.
-            if (posted.length === 0) refused.push({ receipt: String(receipt.id), reason: 'nothing-to-plan' });
-            else planned += posted.reduce((sum, outcome) => sum + Math.max(1, outcome.lines.length), 0);
-          } catch (error) {
-            // One that cannot be worked out yet goes on waiting; the next is tried.
-            refused.push({ receipt: String(receipt.id), reason: reasonOf(error) });
-          }
+          refused.push({ receipt: String(receipt.id), reason: answer.reason });
         }
         const left = await unplannedCount(db, resolved);
         const more = done < found.length;

@@ -98,3 +98,30 @@ export const catchUpBody = z
   })
   .strict();
 export const catchUpReply = z.object({ planned: z.number().int(), refused: z.array(z.object({ receipt: z.string(), reason: z.string() })), left: z.number().int(), next: z.string().optional() });
+
+/** What was kept without the add-on's answer and waits for it still, by ledger (`ledgers/catch-up.ts`). */
+export const waitingReply = z.object({
+  ledgers: z.array(
+    z.object({
+      addOn: z.string(),
+      ledger: z.string(),
+      waiting: z.number().int(),
+      /** The oldest first, fifty at most. */
+      rows: z.array(
+        z.object({
+          table: z.string(),
+          /** Its key: only for somebody who reads every row of the table. */
+          row: z.string().optional(),
+          phase: z.string(),
+          since: z.string().nullable(),
+          tries: z.number().int(),
+          /** When Adminium asks again by itself; null while it has not asked yet, and for one left to an operator. */
+          next: z.string().nullable(),
+          /** Adminium does not ask again by itself: somebody has to. */
+          left: z.boolean(),
+          reason: z.string().nullable(),
+        }),
+      ),
+    }),
+  ),
+});

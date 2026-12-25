@@ -151,6 +151,8 @@ export interface LedgerRuntime {
    * through for holds whose time has passed.
    */
   holdingLedgers?(view: SnapshotView): ResolvedLedger[];
+  /** Every ledger of the add-ons installed here, whatever state they are in: whose receipts may wait for an answer. */
+  ledgersHere?(view: SnapshotView): ResolvedLedger[];
   /** Whether an add-on is installed, attached to this app and switched on for it: what an app's own page may ask it about. */
   onFor?(connectionId: string, addOnKey: string, appKey: string): boolean;
   /** The table a stored name stands for here, or null when it is not there any more. */
@@ -521,6 +523,11 @@ export function createLedgerRuntime(deps: LedgerRuntimeDeps): LedgerRuntime {
         }
       }
       return out;
+    },
+    ledgersHere(view) {
+      const installs = deps.installs();
+      const addOns = (installs.keys?.(view.connectionId) ?? []).map((key) => installs.installed(view.connectionId, key)).filter((addOn) => addOn !== null);
+      return addOns.flatMap((addOn) => ledgersOf(addOn.manifest).map((declared) => resolveLedger(installs, view, addOn, declared.id)).filter((ledger) => typeof ledger !== 'string'));
     },
     tableOfRef: (connectionId, tableRef) => deps.installs().tableOfRef(connectionId, tableRef),
     onFor(connectionId, addOnKey, appKey) {

@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: MIT
+/**
+ * ROWS KEPT WITHOUT THE ADD-ON'S ANSWER ARE WORKED OUT BY ADMINIUM ITSELF.
+ *
+ * Once each, whoever asks and however many do; the oldest first, and a row's
+ * own steps always in their order; again after a restart; and not for ever.
+ */
+import { jobsRepo } from '@adminium/meta';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { loadDecider, type InstalledDecider } from '../src/add-ons/decide.js';
+import type { RecordWriteService } from '../src/crud/write-service.js';
+import { createJobRegistry } from '../src/jobs/registry.js';
+import { CATCH_UP_JOB, HOLDS_TRIES, MOST_TRIES, createCatchUpWatch, registerCatchUpHandler, runCatchUp, type CatchUpDeps, type Wait } from '../src/ledgers/catch-up.js';
+import { createLedgerRuntime, type LedgerRuntime } from '../src/ledgers/registry.js';
+import { LEDGER_KIT_SERVER } from './fixtures/ledger-kit/index.js';
+import { LEGS } from './invoicing-install.helpers.js';
+import { DESK, ledgerWorld, type LedgerWorld } from './ledger.helpers.js';
+
+const ASK = {
+  id: 'ask',
+  into: { addOn: 'ledger-kit', ledger: 'units', action: 'use' },
+  map: { account: 'account_id', quantity: 'qty' },
+  reserve: { on: { column: 'status', in: ['sent'] } },
+  post: { on: { column: 'status', in: ['done'] } },
+  reverse: { on: { column: 'status', in: ['cancelled'] } },
+};
+const TAKE = { id: 'take', into: ASK.into, map: ASK.map, post: { on: { column: 'status', in: ['counted'] } }, reverse: { on: { column: 'status', in: ['undone'] } } };
+const MINUTE = 60_000;
+
+/** The kit's own code, which cannot do one quantity: 7. */
+const CANNOT_SEVEN = loadDecider({
+  key: 'ledger-kit',
+  version: '1.0.0',
+  path: 'dist/server.js',
+  bytes: Buffer.from(String(LEDGER_KIT_SERVER).replace("var wrong = input.settings.misbehave || null;", `var wrong = input.settings.misbehave || (/"7(\\.0+)?"/.test(JSON.stringify(input.lines)) ? 'throw' : null);`)),
+});
+
+/** Code that never ends: its bytes are its own, so the rest it is given is no other code's. */
+const ENDLESS = loadDecider({ key: 'ledger-kit', version: '1.0.0', path: 'dist/server.js', bytes: Buffer.from('module.exports = { rows: function () { for (;;) {} } };') });
+
+describe.each(LEGS)('what was kept without an answer — %s', (dialect, available) => {
+  let w: LedgerWorld;
+  let deaf: RecordWriteService;
+  let left: { addOn: string; rows: number }[] = [];
+  const balance = async () => Number((await w.h.rows('SELECT balance FROM ledger_kit_accounts WHERE id = 1'))[0]!['balance']);
+  const take = async (qty: string, service = deaf) => Number((await w.create('tallies', { account_id: 1, qty, status: 'counted' }, DESK, service))['id']);
+  const order = async () => (await w.h.rows(`SELECT p.source_row AS id FROM ledger_kit_entries e JOIN ledger_kit_postings p ON p.id = e.receipt_id ORDER BY e.id`)).map((row) => Number(row['id']));
+  /** The catch-up of a server whose add-on code is this one. */
+  const deps = (decider: InstalledDecider | null = w.decider, more: Partial<CatchUpDeps> = {}): CatchUpDeps => {
+    const runtime: LedgerRuntime = createLedgerRuntime({ ...w.runtimeDeps, decider: (key) => (key === 'ledger-kit' ? decider : null) });
+    return { meta: w.h.meta, manager: w.h.manager, viewFor: async () => w.target('tallies').view, ledgers: runtime, writes: w.service({ decider: (key) => (key === 'ledger-kit' ? decider : null) }), leftToThem: async (input) => void left.push({ addOn: input.addOn, rows: input.rows }), ...more };
+  };
+  const run = (decider?: InstalledDecider | null, before: readonly Wait[] = [], now?: number) => runCatchUp(deps(decider), w.h.connectionId, before, now === undefined ? {} : { now: () => now });
+
+  beforeAll(async () => {
+    if (!available) return;
+    const columns = 'account_id INT NULL, qty DECIMAL(12,3) NULL, status VARCHAR(20) NULL';
+    w = await ledgerWorld(dialect, { asks: { columns, postings: [ASK] }, tallies: { columns, postings: [TAKE] } });
+    deaf = w.service({ decider: () => null });
+    await w.h.rows(`INSERT INTO ledger_kit_accounts (id, name, opening, taken, balance, allow_below, reorder_at) VALUES (1, 'Salt', 1000, 0, 1000, ${w.flag(true)}, 1)`);
+  }, 180_000);
+  afterEach(async () => {
+    if (!available) return;
+    left = [];
+    await w.misbehave(null);
+    for (const table of ['ledger_kit_entries', 'ledger_kit_holds', 'ledger_kit_postings', 'tallies', 'asks']) await w.h.rows(`DELETE FROM ${table}`);
+    await w.h.rows('UPDATE ledger_kit_accounts SET balance = 1000, taken = 0 WHERE id = 1');
+    await w.h.meta.db.deleteFrom('adminium_jobs').where('kind', '=', CATCH_UP_JOB).execute();
+  });
+  afterAll(async () => {
+    if (available) await w.close();
+  });
+
+  it.skipIf(!available)('is worked out oldest first, once, and a second run finds nothing', async () => {
+    const ids = [await take('1'), await take('2'), await take('3')];
+    expect(await balance()).toBe(1000);
+    expect(await run()).toMatchObject({ planned: 3, waits: [], more: false });
+    expect(await order()).toEqual(ids);
+    expect(await balance()).toBe(994);
+    expect(await run()).toMatchObject({ planned: 0, waits: [] });
+    expect(await balance()).toBe(994);
+  });
+
+  it.skipIf(!available)('code that never ends is stopped, the rows it may stand without are kept, and the server is not held up by the next ones', async () => {
+    const endless = w.service({ decider: (key) => (key === 'ledger-kit' ? ENDLESS : null) });
+    const ids: number[] = [];
+    // Each save asks twice at most; three calls in a row out of their time, and the code is left alone.
+    for (let at = 0; at < 3; at += 1) ids.push(await take('1', endless));
+    let used = process.cpuUsage();
+    ids.push(await take('1', endless));
+    used = process.cpuUsage(used);
+    expect((used.user + used.system) / 1_000).toBeLessThan(400);
+    expect(await w.count('ledger_kit_postings', `state = 'unplanned'`)).toBe(4);
+    expect(await balance()).toBe(1000);
+    expect(await run()).toMatchObject({ planned: 4, waits: [] });
+    expect(await order()).toEqual(ids);
+    expect(await balance()).toBe(996);
+  }, 120_000);
+
+  it.skipIf(!available)('asked for by four at once, each is written once and in order', async () => {
+    const ids: number[] = [];
+    for (let at = 0; at < 12; at += 1) ids.push(await take('1'));
+    const runs = await Promise.all([run(), run(), run(), run()]);
+    // Whoever lost a race for a row leaves it to the next minute.
+    for (let again = 0; again < 5 && (await w.count('ledger_kit_postings', `state = 'unplanned'`)) > 0; again += 1) await run();
+    expect(await order()).toEqual(ids);
+    expect(await balance()).toBe(988);
+    expect(runs.reduce((sum, one) => sum + one.planned, 0)).toBeLessThanOrEqual(12);
+    expect(await w.count('ledger_kit_postings', `state = 'unplanned'`)).toBe(0);
+  });
+
+  it.skipIf(!available)('one without an answer holds the later ones back for its first tries, then no longer', async () => {
+    const ids = [await take('1'), await take('7'), await take('2')];
+    let now = Date.now();
+    let waits: Wait[] = [];
+    for (let tries = 1; tries <= HOLDS_TRIES; tries += 1) {
+      const out = await run(CANNOT_SEVEN, waits, now);
+      waits = out.waits;
+      expect(waits).toMatchObject([{ tries, reason: 'planner-failed' }]);
+      // Not before its time, and nobody overtakes it meanwhile.
+      expect(await run(CANNOT_SEVEN, waits, now + 1)).toMatchObject({ planned: 0, waits });
+      expect(await order()).toEqual([ids[0]]);
+      now = waits[0]!.next!;
+    }
+    const out = await run(CANNOT_SEVEN, waits, now);
+    expect(out).toMatchObject({ planned: 1, waits: [{ tries: HOLDS_TRIES + 1 }] });
+    expect(await order()).toEqual([ids[0], ids[2]]);
+    // Its code mended, it is written after all.
+    expect(await run(w.decider, out.waits, out.waits[0]!.next!)).toMatchObject({ planned: 1, waits: [] });
+    expect(await balance()).toBe(990);
+  });
+
+  it.skipIf(!available)("a row's own steps wait for each other, whatever the others do", async () => {
+    const id = Number((await w.create('asks', { account_id: 1, qty: '7', status: 'draft' }))['id']);
+    await w.update('asks', id, { status: 'sent' }, DESK, deaf);
+    await w.update('asks', id, { status: 'done' }, DESK, deaf);
+    const other = await take('2');
+    const [first] = await w.h.rows(`SELECT id FROM ledger_kit_postings WHERE source_row = '${String(id)}' AND posting = 'ask' ORDER BY id`);
+    const tired: Wait = { addOn: 'ledger-kit', ledger: 'units', receipt: String(first!['id']), tries: HOLDS_TRIES + 1, next: Date.now() + MINUTE, reason: 'planner-failed' };
+    // Its first step waits still: the second is not taken before it, and another row is.
+    expect(await run(w.decider, [tired])).toMatchObject({ planned: 1, waits: [tired] });
+    expect(await order()).toEqual([other]);
+    expect(await w.receiptsOf('ask', id)).toEqual(['reserve:1:unplanned:0', 'post:1:unplanned:0']);
+    await run();
+    expect((await w.receiptsOf('ask', id)).every((receipt) => receipt.includes(':planned:'))).toBe(true);
+    expect(await balance()).toBe(991);
+  });
+
+  it.skipIf(!available)('an add-on that is away costs no try, and everything is written once it is back', async () => {
+    const ids = [await take('1'), await take('2')];
+    const now = Date.now();
+    let waits: Wait[] = [];
+    for (let at = 0; at < 30; at += 1) waits = (await run(null, waits, now + at * 10 * MINUTE)).waits;
+    expect(waits).toMatchObject([{ tries: 0, reason: 'add-on-unavailable' }]);
+    expect(await run(w.decider, waits, now + 400 * MINUTE)).toMatchObject({ planned: 2, waits: [] });
+    expect(await order()).toEqual(ids);
+    expect(left).toEqual([]);
+  });
+
+  it.skipIf(!available)('it ends: after enough tries, or when it is a week old, a row is left to an operator, who is told once', async () => {
+    await take('7');
+    let now = Date.now();
+    let waits: Wait[] = [];
+    for (let tries = 1; tries <= MOST_TRIES; tries += 1) {
+      waits = (await run(CANNOT_SEVEN, waits, now)).waits;
+      now = waits[0]!.next ?? now;
+    }
+    expect(waits).toMatchObject([{ tries: MOST_TRIES, next: null, reason: 'planner-failed' }]);
+    expect(left).toEqual([{ addOn: 'ledger-kit', rows: 1 }]);
+    expect((await run(CANNOT_SEVEN, waits, now + 60 * MINUTE)).waits).toEqual(waits);
+    // One nobody asked for in a week (a server that was off, a receipt from long before).
+    const later = Date.now() + 8 * 24 * 60 * MINUTE;
+    await take('1');
+    expect(await run(w.decider, [], later)).toMatchObject({ planned: 0, waits: [{ next: null, reason: 'too-old' }, { next: null, reason: 'too-old' }] });
+    expect(left).toHaveLength(2);
+    expect(await balance()).toBe(1000);
+  });
+
+  it.skipIf(!available)('goes on after a restart where it stopped, and is asked for soon after a save', async () => {
+    const jobs = jobsRepo(w.h.meta);
+    const server = (decider: InstalledDecider) => {
+      const registry = createJobRegistry();
+      const mine = deps(decider);
+      registerCatchUpHandler(registry, mine);
+      const watch = createCatchUpWatch({ ...mine, enqueue: (input) => jobs.enqueue(input) });
+      return {
+        watch,
+        work: async () => {
+          const job = (await w.h.meta.db.selectFrom('adminium_jobs').select(['id', 'payload']).where('kind', '=', CATCH_UP_JOB).where('status', '=', 'pending').executeTakeFirst())!;
+          await w.h.meta.db.updateTable('adminium_jobs').set({ status: 'running' }).where('id', '=', job.id).execute();
+          const payload = typeof job.payload === 'string' ? JSON.parse(job.payload) : job.payload;
+          const result = await registry.get(CATCH_UP_JOB)!.handler(payload as never, { jobId: job.id } as never);
+          await w.h.meta.db.updateTable('adminium_jobs').set({ status: 'succeeded', finishedAt: Date.now(), dedupeKey: null }).where('id', '=', job.id).execute();
+          return result;
+        },
+      };
+    };
+    const one = server(CANNOT_SEVEN);
+    await take('7');
+    await one.watch.kept(w.h.connectionId);
+    const [asked] = await w.h.meta.db.selectFrom('adminium_jobs').select(['runAt']).where('kind', '=', CATCH_UP_JOB).execute();
+    expect(Number(asked!.runAt) - Date.now()).toBeGreaterThan(5_000);
+    expect(Number(asked!.runAt) - Date.now()).toBeLessThanOrEqual(15_000);
+    expect(await one.work()).toEqual({ planned: 0, waiting: 1 });
+    // Another server, started after the first one died: it looks at once, and keeps to the time the first one wrote down.
+    const two = server(CANNOT_SEVEN);
+    expect(await two.watch.tick()).toBe(1);
+    // Two servers' ticks are one job.
+    expect(await server(CANNOT_SEVEN).watch.tick()).toBe(1);
+    expect(await w.h.meta.db.selectFrom('adminium_jobs').select(['id']).where('kind', '=', CATCH_UP_JOB).where('status', '=', 'pending').execute()).toHaveLength(1);
+    expect(await two.work()).toEqual({ planned: 0, waiting: 1 });
+    expect(await two.watch.tick()).toBe(0);
+    expect(await two.watch.tick(Date.now() + 61 * MINUTE)).toBe(1);
+    // Kept while a run is under way: that run may be past it, so the next minute asks again.
+    await w.h.meta.db.updateTable('adminium_jobs').set({ status: 'running' }).where('kind', '=', CATCH_UP_JOB).where('status', '=', 'pending').execute();
+    await two.watch.kept(w.h.connectionId);
+    await w.h.meta.db.updateTable('adminium_jobs').set({ status: 'succeeded', finishedAt: Date.now(), dedupeKey: null }).where('kind', '=', CATCH_UP_JOB).where('status', '=', 'running').execute();
+    expect(await two.watch.tick()).toBe(1);
+    expect(await two.watch.tick()).toBe(0);
+  });
+});
