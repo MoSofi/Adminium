@@ -20,6 +20,7 @@ import { z } from 'zod';
 
 import { openAddress, sealText } from '../consent/keys.js';
 import type { DeskPersonRow } from '../desk/person.js';
+import { again } from './again.js';
 import type { PhoneTarget } from './erase-rows.js';
 import type { AppScope } from './scope.js';
 import type { RowTarget } from './reading.js';
@@ -91,19 +92,19 @@ export function openPlan(secret: string, id: string, payload: z.infer<typeof pla
 }
 
 export async function writePlan(meta: MetaDb, secret: string, one: Omit<OpenPlan, 'id'>, now: number): Promise<string> {
-  const job = await jobsRepo(meta).enqueue({ kind: PRIVACY_ERASE_AGAIN_JOB, payload: payloadOf(secret, one, false), runAt: now + PRIVACY_ERASE_AGAIN_MS, maxAttempts: 3 }, now);
+  const job = await again(() => jobsRepo(meta).enqueue({ kind: PRIVACY_ERASE_AGAIN_JOB, payload: payloadOf(secret, one, false), runAt: now + PRIVACY_ERASE_AGAIN_MS, maxAttempts: 3 }, now));
   return job.id;
 }
 
 export async function updatePlan(meta: MetaDb, secret: string, one: OpenPlan, done = false): Promise<void> {
-  await jobsRepo(meta).setPayload(one.id, payloadOf(secret, one, done));
+  await again(() => jobsRepo(meta).setPayload(one.id, payloadOf(secret, one, done)));
 }
 
 /** Nothing is left of it to do: the job is called off, and keeps nothing. */
 export async function dropPlan(meta: MetaDb, id: string, now: number): Promise<void> {
   const jobs = jobsRepo(meta);
-  await jobs.cancel(id, now);
-  await jobs.setPayload(id, {});
+  await again(() => jobs.cancel(id, now));
+  await again(() => jobs.setPayload(id, {}));
 }
 
 /** The erasures cut short, oldest first: whatever became of their job (one refused, or given up, is still not finished). One sealed under another secret cannot be read, and is nobody's here. */
