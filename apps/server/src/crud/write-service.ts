@@ -4941,6 +4941,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     changes?: 'uses' | 'lines' | undefined;
     /** The row is money given back from the order: its price is not moved — what the refund comes to is decided. */
     refund?: boolean | undefined;
+    /** The typed code this save moves here from another order, or from none, by its key: what it holds, this order never took. */
+    came?: { column: string; key: string } | undefined;
   }
 
   /**
@@ -5021,7 +5023,9 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         if (input.quote !== true && key !== null && key !== undefined && !names.has(`${parent.order}|${String(key)}`)) throw new LockMoved('order');
       }
       // A change that repeats what the row holds moves no price: nobody is asked, and an order whose price stands refuses nothing.
-      if (moving.length > 0) out.push({ for: one.order, key: one.key, stood: one.stood, touches: true, settled: one.settled, changes: changes(moving), refund: givesBack(moving) });
+      const pk = input.target.table.primaryKey[0];
+      const came = pk !== undefined && now !== null && moving.some((parent) => parent.as === 'codes' && String(now[parent.via] ?? '') !== String(one.key)) ? { column: pk, key: String(now[pk]) } : undefined;
+      if (moving.length > 0) out.push({ for: one.order, key: one.key, stood: one.stood, touches: true, settled: one.settled, changes: changes(moving), refund: givesBack(moving), came });
     }
     return out;
   }
@@ -5044,7 +5048,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const result =
         one.refund === true
           ? await adjuster.refund(db, { for: one.for, key: one.key, stood: one.stood, mode: input.mode, context: input.context, clock: input.clock, made: input.made ?? [] })
-          : await adjuster.run(db, { for: one.for, key: one.key, order: one.order, stood: one.stood, touches: one.touches, mode: input.mode, context: input.context, clock: input.clock, expects: input.expects, point: one.point, changes: one.changes });
+          : await adjuster.run(db, { for: one.for, key: one.key, order: one.order, stood: one.stood, touches: one.touches, mode: input.mode, context: input.context, clock: input.clock, expects: input.expects, point: one.point, changes: one.changes, came: one.came });
       if (result === null) continue;
       out.push({ ...result, table: one.for.target.table.id, key: one.key });
       if (one.settled || (Object.keys(result.wrote).length === 0 && result.changedLines === 0)) continue;

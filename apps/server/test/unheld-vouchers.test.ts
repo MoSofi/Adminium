@@ -137,6 +137,24 @@ describe.each(LEGS)('a voucher with no holder, named at the desk — %s', (diale
     expect(await off(on)).toBe(5);
   });
 
+  it.skipIf(!available)('stays on the order it was named for: moved to another, it is named anew by whoever moves it', async () => {
+    const mover = async (who: string, to: number) => {
+      const from = await order();
+      const code = await s.made(name('till', from, `held:${String(id.fourth)}`));
+      const res = await s.change(who, 'market_order_codes', code, { order_id: to });
+      return { from, code, res };
+    };
+    const mine = await order();
+    const refused = await mover('blind', mine);
+    expect(refused.res.statusCode, refused.res.body).toBeGreaterThanOrEqual(400);
+    expect(refused.res.body).toContain('unknown');
+    expect([await off(refused.from), await off(mine)]).toEqual([5, 0]);
+    // Somebody who reads that voucher may.
+    const may = await mover('till', mine);
+    expect(may.res.statusCode, may.res.body).toBe(200);
+    expect([await off(may.from), await off(mine)]).toEqual([0, 5]);
+  });
+
   it.skipIf(!available)('is shown before the order is saved, by the same rule', async () => {
     const quote = (who: string, key: number) =>
       s.send(who, 'POST', `/api/v1/data/${s.h.connectionId}/${s.t('market_orders')}/dry-run`, { values: { note: 'x' }, children: { [listOf('market_order_lines')]: [{ values: { unit_price: '20.00', qty: 1 } }], [listOf('market_order_codes')]: [{ values: { typed: `held:${String(key)}` } }] } });

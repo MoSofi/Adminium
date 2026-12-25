@@ -207,6 +207,8 @@ export interface AdjustRun {
    * the first is refused and the second priced under what was recorded.
    */
   changes?: 'uses' | 'lines' | undefined;
+  /** The typed code this save moves here from elsewhere: a voucher it holds is judged as if it were typed now. */
+  came?: { column: string; key: string } | undefined;
 }
 
 export interface AdjustResult {
@@ -287,6 +289,8 @@ interface AskInput {
   heldVouchers?: ReadonlySet<string> | undefined;
   /** The signed-in staff member saving now: who may name a voucher with no holder, where the add-on allows it. */
   namer?: WriteActor | null | undefined;
+  /** The typed code this save moves here from elsewhere, by its key. */
+  came?: { column: string; key: string } | undefined;
   mode: AdjustInput['mode'];
   point: 'line' | 'post';
   /** The moment the question is judged at. */
@@ -648,15 +652,17 @@ export function createAdjuster(kit: AdjustKit) {
      * on the row — or the door has judged it for them (a pack a guardian
      * bought for the child). A row's own link or a found session proves no mailbox. What
      * this order already took (its codes row holds the voucher, which no writer
-     * fills) stays its own, so a later change of the order does not lose it.
+     * fills) stays its own, so a later change of the order does not lose it. A
+     * codes row moved here from another order was not taken by this one.
      */
+    const ours = (row: Row): boolean => input.came === undefined || String(row[input.came.column]) !== input.came.key;
     if (origin === 'public' && adjuster.declared.vouchers.held !== undefined) {
       const heldColumn = adjuster.declared.vouchers.held;
       const address = input.provedAddress ?? null;
       const provedKey = address === null || kit.customerKey === undefined ? null : kit.customerKey(target.connectionId, address);
       codes = codes.map((code) => {
         if (heldKeyOf(code.typed) === null || code.found === null) return code;
-        const kept = adjust.codes !== undefined && code.row !== null && !empty(code.row[adjust.codes.voucher]) && String(code.row[adjust.codes.voucher]) === String(code.id);
+        const kept = adjust.codes !== undefined && code.row !== null && ours(code.row) && !empty(code.row[adjust.codes.voucher]) && String(code.row[adjust.codes.voucher]) === String(code.id);
         return kept || (code.id !== null && input.heldVouchers?.has(code.id) === true) || (provedKey !== null && code.found[heldColumn] === provedKey) ? code : { ...code, kind: null, table: null, found: null, id: null };
       });
     }
@@ -668,7 +674,7 @@ export function createAdjuster(kit: AdjustKit) {
      */
     for (const [index, code] of codes.entries()) {
       if (code.unheld !== true || code.table === null || code.found === null) continue;
-      const kept = adjust.codes !== undefined && code.row !== null && String(code.row[adjust.codes.voucher] ?? '') === code.id;
+      const kept = adjust.codes !== undefined && code.row !== null && ours(code.row) && String(code.row[adjust.codes.voucher] ?? '') === code.id;
       const key = code.table.primaryKey[0]!;
       if (kept || (origin === 'staff' && input.namer != null && (await kit.personReads?.({ ...target, table: code.table }, input.namer, { [key]: code.found[key] })) === true)) continue;
       codes[index] = { typed: code.typed, kind: null, table: null, found: null, id: null, row: code.row };
@@ -832,6 +838,7 @@ export function createAdjuster(kit: AdjustKit) {
       provedAddress: input.context.provedAddress ?? null,
       heldVouchers: input.context.heldVouchers,
       namer: giverOf(input.context),
+      came: input.came,
       mode: input.mode,
       // (What an order used is recorded once: priced again after that, it is asked about as a line is.)
       point: closed ? 'line' : (input.point ?? 'line'),
