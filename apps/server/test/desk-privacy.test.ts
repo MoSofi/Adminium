@@ -5,13 +5,13 @@
  * `privacy:@:people` is told so by the desk's `me` and reaches the privacy
  * routes the screens ask; an agent is told no and never reaches them.
  */
-import { auditRepo, jobsRepo, overridesRepo, readLogRepo } from '@adminium/meta';
+import { auditRepo, filesRepo, jobsRepo, overridesRepo, readLogRepo } from '@adminium/meta';
 import { strFromU8, unzipSync } from 'fflate';
-import type { Kysely } from 'kysely';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Kysely, KyselyPlugin, RootOperationNode, UpdateQueryNode } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { deskManifest, STAFF_ROLE } from '../../../packages/manifest/test/ticket-desk-fixture.js';
-import type { SourceDatabase } from '../src/connections/manager.js';
+import type { DataHandle, SourceDatabase } from '../src/connections/manager.js';
 import { readInstant } from '../src/crud/moments.js';
 import { monthAfter } from '../src/desk/export.js';
 import { customersWithPhone, DESK_PEOPLE } from './desk-customers.helpers.js';
@@ -235,6 +235,76 @@ for (const [dialect, available] of LEGS) {
       expect(audit).toHaveLength(1);
       expect(audit[0]!.actorKind).toBe('system');
       expect(JSON.stringify(audit[0]!.changes)).not.toContain('bram');
+    });
+
+    it('finishes an erasure an older Adminium broke off with an error, asked for again: nothing left, nothing twice', async () => {
+      const [ida, ago] = ['ida@example.net', (minutes: number) => time(Date.now() - minutes * MIN)];
+      const customer = await insert('customers', { name: 'Ida Berg', email: ida, phone: '+4915550000077', created_at: ago(50) });
+      await insert('customer_emails', { customer_id: String(customer), address: ida, state: 'confirmed' });
+      await insert('customer_emails', { customer_id: String(customer), address: 'ida.work@example.org', state: 'confirmed' });
+      const first = await insert('tickets', { code: 'T-1020', subject: 'Ida asks', body: 'Ida here', name: 'Ida Berg', email: ida, customer_id: customer, source: 'email', state: 'open', created_at: ago(49) });
+      const second = await insert('tickets', { code: 'T-1021', subject: 'Ida again', name: 'Ida', email: 'ida.work@example.org', source: 'web', state: 'waiting', created_at: ago(48) });
+      const theirs = await insert('ticket_messages', { ticket_id: String(first), side: 'customer', body: 'Ida Berg here', source: 'email', created_at: ago(48) });
+      const reply = await insert('ticket_messages', { ticket_id: String(first), side: 'agent', body: 'Hello Ida', source: 'staff', created_at: ago(47) });
+      const fileRow = await insert('ticket_files', { ticket_id: String(first), message_id: String(theirs), file_id: 'not-yet', name: 'ida.jpg' });
+      const file = await filesRepo(s.meta).create({ filename: 'ida.jpg', mime: 'image/jpeg', sizeBytes: 3, sha256: 'x', kind: 'upload', entity: { connectionId: s.connectionId, table: s.t('ticket_files'), pk: { id: fileRow }, label: String(fileRow) } });
+      await db.updateTable(real('ticket_files') as never).set({ file_id: file.id } as never).where('id' as never, '=', fileRow as never).execute();
+      const held = await insert('held_mail', { reason: 'spam', address: ida, state: 'held', received_at: ago(46) });
+      const erase = () => s.send('nia', 'POST', '/api/v1/privacy/erase', { address: ida, confirm: ida });
+      const plans = async () => (await jobsRepo(s.meta).keptOfKind('privacy.erase.again')).filter((job) => 'plan' in (job.payload as object));
+
+      // What it did: everything Adminium keeps went, then a ticket's row was refused and the rows went back, all of them. It wrote no list.
+      const open = s.manager.data.bind(s.manager);
+      const refusing: KyselyPlugin = {
+        transformQuery: ({ node }): RootOperationNode => {
+          if (node.kind === 'UpdateQueryNode' && JSON.stringify((node as UpdateQueryNode).table).includes(real('tickets'))) throw new Error('CHECK constraint failed: address_state');
+          return node;
+        },
+        transformResult: async ({ result }) => result,
+      };
+      const spy = vi.spyOn(s.manager, 'data').mockImplementation(async (which) => {
+        const handle = await open(which);
+        return { ...handle, db: handle.db.withPlugin(refusing) } as DataHandle;
+      });
+      try {
+        expect((await erase()).statusCode).toBe(500);
+      } finally {
+        spy.mockRestore();
+      }
+      const listed = await plans();
+      expect(listed).toHaveLength(1);
+      for (const job of listed) await s.meta.db.deleteFrom('adminium_jobs').where('id', '=', job.id).execute();
+      expect(await one('customers', customer)).toMatchObject({ name: 'Ida Berg', email: ida });
+      expect(await one('tickets', first)).toMatchObject({ subject: 'Ida asks', name: 'Ida Berg', email: ida });
+
+      // After the update, asked for again as anybody would: by the address, which still finds all of them.
+      const again = await erase();
+      expect(again.statusCode, again.body).toBe(200);
+      const done = data<{ done: boolean; counts: Record<string, number> }>(again);
+      expect(done.done).toBe(true);
+      expect(done.counts).toMatchObject({ 'desk-tickets': 2, 'desk-subjects': 2, 'desk-customer-messages': 1, 'desk-agent-replies': 1, 'desk-held': 1 });
+      const marker = "[Removed at the customer's request]";
+      for (const id of [first, second]) {
+        const row = await one('tickets', id);
+        expect([row?.['subject'], row?.['name'], row?.['address_state']]).toEqual([marker, null, 'unverified']);
+      }
+      expect((await one('customers', customer))?.['erased_at'] ?? null).not.toBeNull();
+      expect((await one('ticket_messages', theirs))?.['body']).toBe(marker);
+      expect((await one('ticket_messages', reply))?.['body']).toBe('Hello Erased person');
+      expect(await one('ticket_files', fileRow)).toBeUndefined();
+      expect(await filesRepo(s.meta).findById(file.id)).toBeNull();
+      expect(await one('held_mail', held)).toBeUndefined();
+      // Said once on each ticket.
+      const said = (await db.selectFrom(real('ticket_events') as never).selectAll().where('kind' as never, '=', 'erased' as never).execute()) as Record<string, unknown>[];
+      expect(said.map((row) => String(row['ticket_id'])).filter((id) => id === String(first) || id === String(second)).sort()).toEqual([String(first), String(second)].sort());
+      // And nothing of them is left to find, by either address.
+      const all = JSON.stringify(await Promise.all(['customers', 'customer_emails', 'tickets', 'ticket_messages', 'ticket_files', 'held_mail'].map((ref) => db.selectFrom(real(ref) as never).selectAll().execute())));
+      expect(all).not.toMatch(/\bida\b/i);
+      expect(all).not.toContain('4915550000077');
+      for (const address of [ida, 'ida.work@example.org']) {
+        const found = data<{ found: boolean; unfinished?: boolean }>(await s.send('owner', 'POST', '/api/v1/privacy/find', { address }));
+        expect([found.found, found.unfinished ?? false], address).toEqual([false, false]);
+      }
     });
 
     it('writes each note shown for review, and its ticket, to the read log first where the desk keeps one', async () => {
