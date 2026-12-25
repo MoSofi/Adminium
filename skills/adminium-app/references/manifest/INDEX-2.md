@@ -21,7 +21,7 @@
 | `references/manifest/people.md` | People | 979 |
 | `references/manifest/people-2.md` | People (part 2) | 7335 |
 | `references/manifest/people-3.md` | People (part 3) | 2614 |
-| `references/manifest/people--people-handed-to-an-add-on.md` | People — People handed to an add-on | 4322 |
+| `references/manifest/people--people-handed-to-an-add-on.md` | People — People handed to an add-on | 4812 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2564 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 4115 |

@@ -39,8 +39,9 @@ The add-on says, on the [action](https://docs.adminium.dev/reference/manifest/#l
   her columns, or holds her address, is Lea's. Ben's name, door and photos stay, and Lea's download
   holds none of them. Where the order is gone and the name on the row is not hers, an erasure empties
   the row, and a download holds only what is surely hers.
-- A row that holds people belongs to one source. An add-on that puts a second customer's order into
-  a row it already has leaves that customer to be found by their address alone: make a row for each.
+- A row that holds people belongs to the source that made it. An add-on may put a second customer's
+  order into a row it already has: the row is then let go of with the last of its orders. But that
+  customer is found on it by their address alone, so a row for each is better.
 - A search and a download hold those rows; an erasure empties the columns and leaves the rest of the
   row, or deletes the row where the table says `"delete"`. It does so while the add-on is switched
   off for the app too, and when the law keeps the app's own row.
@@ -51,10 +52,14 @@ The add-on says, on the [action](https://docs.adminium.dev/reference/manifest/#l
 - A table that says `"delete"` is one nothing links to and nothing adds up.
 - When the app's row is gone, by its [record class](https://docs.adminium.dev/reference/manifest/#what-an-app-keeps-and-for-how-long) or because somebody deleted it,
   what the add-on lists goes by the period of a class of that table whose rows are deleted
-  (`"then": "delete"` or `"bundle"`), counted from the day the row was last handed over. Rows of
-  somebody on hold stay, and while anybody is on hold, so do those that name nobody. Nothing is
+  (`"then": "delete"` or `"bundle"`), counted from the day the row was last handed over. Nothing is
   announced beforehand: the audit log says how many went (`copiesAtAddOns`). While the app's row is
-  there, the add-on's stays as it is.
+  there, the add-on's stays as it is, and so does a row that is linked to one that goes but was made
+  of an order that is still there.
+- While somebody is on hold, such a row goes only when it is certainly somebody else's. The person is
+  looked for by the key of their row, by their address and their number, and by whom the deleted row
+  had named, as the audit log and the removed-row history kept it. A row nobody can place stays until
+  the hold is lifted: **Record keeping** says how many there are and in which tables, and never whose.
 
 An app whose posting carries people is not installed, connected or updated together with an add-on
 whose action says nothing of them (`PEOPLE_NOT_REACHED`): erasing somebody would leave their details

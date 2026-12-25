@@ -38,5 +38,6 @@ several (`in`), or filled in (`"set": true`). It works for a signed-in member of
 reads that very row of the vouchers table; the code itself may stay hidden from them (`readable`).
 A visitor, an API key and an automation never can, and a voucher that has a holder keeps its rules.
 Every other case is the answer an unknown code gets, so trying keys says nothing. A voucher an
-order already took stays on it, whoever changes the order next. Left out, no voucher without a
+order already took stays on it, whoever changes the order next; a code moved to another order is
+judged again, for whoever moves it. Left out, no voucher without a
 holder is found by its key. Needs Adminium 0.4.17.

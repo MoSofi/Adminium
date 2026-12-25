@@ -174827,6 +174827,32 @@
                                     "filesLeft": {
                                       "type": "number"
                                     },
+                                    "copiesHeld": {
+                                      "anyOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "rows": {
+                                              "type": "number"
+                                            },
+                                            "by": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "rows",
+                                            "by"
+                                          ],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
                                     "lawKept": {
                                       "type": "boolean"
                                     }
@@ -174848,6 +174874,7 @@
                                     "stays",
                                     "together",
                                     "filesLeft",
+                                    "copiesHeld",
                                     "lawKept"
                                   ],
                                   "additionalProperties": false
@@ -201092,11 +201119,39 @@
                                     "type": "string"
                                   }
                                 },
-                                "freer": {
-                                  "type": "boolean",
-                                  "enum": [
-                                    true
-                                  ]
+                                "changes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string"
+                                      },
+                                      "word": {
+                                        "type": "string"
+                                      },
+                                      "columns": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "values": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "in": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "word"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": [
@@ -201344,11 +201399,39 @@
                                     "type": "string"
                                   }
                                 },
-                                "freer": {
-                                  "type": "boolean",
-                                  "enum": [
-                                    true
-                                  ]
+                                "changes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string"
+                                      },
+                                      "word": {
+                                        "type": "string"
+                                      },
+                                      "columns": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "values": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "in": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "word"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": [
@@ -201650,11 +201733,39 @@
                                     "type": "string"
                                   }
                                 },
-                                "freer": {
-                                  "type": "boolean",
-                                  "enum": [
-                                    true
-                                  ]
+                                "changes": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string"
+                                      },
+                                      "word": {
+                                        "type": "string"
+                                      },
+                                      "columns": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "values": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "in": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "word"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": [
@@ -209137,11 +209248,39 @@
                               "rows": {
                                 "type": "boolean"
                               },
-                              "freer": {
-                                "type": "boolean",
-                                "enum": [
-                                  true
-                                ]
+                              "changes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string"
+                                    },
+                                    "word": {
+                                      "type": "string"
+                                    },
+                                    "columns": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "values": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "in": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "word"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               },
                               "table": {
                                 "type": "string"
@@ -213483,6 +213622,9 @@
                         "dev"
                       ]
                     },
+                    "mayAllow": {
+                      "type": "boolean"
+                    },
                     "publicAccess": {
                       "anyOf": [
                         {
@@ -213667,11 +213809,39 @@
                                   "rows": {
                                     "type": "boolean"
                                   },
-                                  "freer": {
-                                    "type": "boolean",
-                                    "enum": [
-                                      true
-                                    ]
+                                  "changes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string"
+                                        },
+                                        "word": {
+                                          "type": "string"
+                                        },
+                                        "columns": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "in": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "word"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   },
                                   "table": {
                                     "type": "string"
@@ -213735,6 +213905,7 @@
                   "required": [
                     "key",
                     "decides",
+                    "mayAllow",
                     "publicAccess"
                   ],
                   "additionalProperties": false
@@ -213821,6 +213992,9 @@
                         "dev"
                       ]
                     },
+                    "mayAllow": {
+                      "type": "boolean"
+                    },
                     "publicAccess": {
                       "anyOf": [
                         {
@@ -214005,11 +214179,39 @@
                                   "rows": {
                                     "type": "boolean"
                                   },
-                                  "freer": {
-                                    "type": "boolean",
-                                    "enum": [
-                                      true
-                                    ]
+                                  "changes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string"
+                                        },
+                                        "word": {
+                                          "type": "string"
+                                        },
+                                        "columns": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "in": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "word"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   },
                                   "table": {
                                     "type": "string"
@@ -214073,6 +214275,7 @@
                   "required": [
                     "key",
                     "decides",
+                    "mayAllow",
                     "publicAccess"
                   ],
                   "additionalProperties": false
@@ -223976,11 +224179,39 @@
                           "rows": {
                             "type": "boolean"
                           },
-                          "freer": {
-                            "type": "boolean",
-                            "enum": [
-                              true
-                            ]
+                          "changes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string"
+                                },
+                                "word": {
+                                  "type": "string"
+                                },
+                                "columns": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "values": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "in": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "word"
+                              ],
+                              "additionalProperties": false
+                            }
                           },
                           "table": {
                             "type": "string"
