@@ -3532,7 +3532,11 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
     const moved = await withRights({ ...from, table: from.view.table(link.table), db, rights: undefined });
     const rules = rulesOf(moved);
     const effective = moved.table.table;
+    // An add-on is asked about a save that names what it checks, and cannot be asked within another row's write.
+    const gives = given === undefined ? [] : Object.keys(given.values);
     const kept =
+      (rules?.check !== undefined && gives.includes(rules.check.design)) ||
+      (rules?.checkParents ?? []).some((parent) => gives.includes(parent.via) || gives.includes(parent.feature)) ||
       // (A plain rule's lock, one resource at a time, is named by a write that hands a value over: `givenRows`.)
       (rules?.booking !== undefined && (given === undefined || !isPlain(rules.booking))) ||
       // Rows changed through a door of their own alone.
@@ -3547,7 +3551,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // Nor be judged late by a time read through another row, for the same reason.
       (effective?.states?.late ?? []).some((late) => late.to === state && momentVias(late.moment).length > 0);
     if (kept) {
-      throw new StateMoveRefused(`A move of ${from.table.name} cannot move a ${moved.table.name} row too: that table keeps a booking guard or a parent, or its move waits for another row.`, {
+      throw new StateMoveRefused(`A move of ${from.table.name} cannot move a ${moved.table.name} row too: that table keeps a booking guard or a parent, an add-on checks what it is given, or its move waits for another row.`, {
         column,
         to: state,
         effect: moved.table.name,
