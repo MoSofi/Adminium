@@ -121,6 +121,14 @@ describe.each(LEGS)('what a person holds — %s', (dialect, available) => {
     expect(await said('50')).not.toMatch(/Ole|4531/);
   });
 
+  it.skipIf(!available)('is found by a number an app keeps under a name of its own', async () => {
+    await w.h.rows(`insert into shop_customers (id, name, reach_at) values (80, 'Una', '+4531555080')`);
+    expect((await w.files('phone/exports', { phone: '+4531555080' }))['people-shop-customers.json']).toContain('Una');
+    const erased = await w.post('phone/erase', { phone: '+4531555080', confirm: '+4531555080' });
+    expect(erased.status, erased.raw).toBe(200);
+    expect((await w.h.rows('select name, reach_at from shop_customers where id = 80'))[0]).toMatchObject({ name: null, reach_at: null });
+  });
+
   it.skipIf(!available)('is another person\u2019s under an address with an accent', async () => {
     await w.h.rows(`insert into wallet_passes (id, status, uses_left, holder_email, holder_name) values (70, 'issued', 5, 'jos\u00e9@home.example', 'Jos\u00e9 Ruiz'), (71, 'used', 0, 'jos\u00e9@home.example', 'Jos\u00e9 Ruiz')`);
     expect((await sources('jose@home.example')).filter((one) => one.id.startsWith('held-'))).toEqual([]);

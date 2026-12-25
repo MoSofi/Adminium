@@ -87,6 +87,8 @@ export interface CopyRowsInput {
   /** Their own rows on the people table, as found: their phone columns give their numbers. */
   ownRows: readonly Row[];
   ownTable: ResolvedTable | null;
+  /** The column of it the app names as their number. */
+  ownPhone?: string | undefined;
   /** Resolves a copy table by its declared id (null when it is gone). */
   tableOf: (id: string) => ResolvedTable | null;
   /** The most rows a table gives (the search's cap); none for the erasure. */
@@ -221,9 +223,9 @@ export function chainedGroups(copies: readonly DeclaredCopy[]): DeclaredCopy[][]
   return [...out.values()];
 }
 
-/** The phone columns of a table, as the schema reads them. */
-export function phoneColumnsOf(table: ResolvedTable): string[] {
-  return table.table.columns.filter((column) => column.semantics?.primary === 'phone' && table.columns.get(column.name)?.secret !== true).map((column) => column.name);
+/** The phone columns of a table: the one its app names (`people.phone`), and those the schema reads as one by their name. */
+export function phoneColumnsOf(table: ResolvedTable, named?: string | undefined): string[] {
+  return table.table.columns.filter((column) => (column.semantics?.primary === 'phone' || column.name === named) && table.columns.get(column.name)?.secret !== true).map((column) => column.name);
 }
 
 /** What a copy's column is to the person: JSON of theirs (a design's words), their address, their name, or another field. */
@@ -289,7 +291,7 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
     if (digits !== null && !phones.includes(digits)) phones.push(digits);
   };
   if (input.phone !== undefined) addPhone(input.phone);
-  if (input.ownTable !== null && input.linksOnly !== true) for (const row of input.ownRows) for (const column of phoneColumnsOf(input.ownTable)) addPhone(row[column]);
+  if (input.ownTable !== null && input.linksOnly !== true) for (const row of input.ownRows) for (const column of phoneColumnsOf(input.ownTable, input.ownPhone)) addPhone(row[column]);
 
   const out: TheirCopyTable[] = [];
   const tables: { table: ResolvedTable; copies: DeclaredCopy[]; links: Set<string>; rows: Map<string, TheirCopyRow> }[] = [];

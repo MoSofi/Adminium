@@ -52,7 +52,7 @@ const club = (): Doc =>
     frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html' }, { side: 'customer', kind: 'spa', entry: 'index.html' }],
     publicAccess: [{ table: 'people', methods: ['GET'], select: ['name', 'sign_in_email'], claim: { verify: 'email-link', email: 'sign_in_email' }, humanCheck: true, download: true }],
   });
-const shop = (): Doc => app('shop', 'customers', { requiredSchema: { prefixed: true, tables: [{ ref: 'customers', keyField: 'name', columns: [pk, text('name', 80), email('email')] }] }, people: [{ table: 'customers', kind: 'people', email: 'email', name: 'name' }] });
+const shop = (): Doc => app('shop', 'customers', { requiredSchema: { prefixed: true, tables: [{ ref: 'customers', keyField: 'name', columns: [pk, text('name', 80), email('email'), text('reach_at', 24, { rules: { personal: true } })] }] }, people: [{ table: 'customers', kind: 'people', email: 'email', name: 'name', phone: 'reach_at' }] });
 
 const mark = (ref: string) => ({ ref, type: 'bool', default: false });
 const status = { ref: 'status', type: 'enum', enum: ['issued', 'used'], default: 'issued' };

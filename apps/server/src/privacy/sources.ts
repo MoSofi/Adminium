@@ -359,7 +359,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
       const owner = tableOf(view, entry.table);
       const pks = owner === null ? [] : (keysOf.get(owner.id) ?? []);
       const ownRows = owner === null ? [] : (rowsOf.get(owner.id) ?? []);
-      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), limit: TABLE_ROWS_MAX });
+      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, ownPhone: entry.phone, tableOf: (id) => tableOf(view, id), limit: TABLE_ROWS_MAX });
       for (const { table, copies, rows: all } of copyTables) {
         // On somebody else's row the address is for letters: only a link to one of theirs makes it theirs too.
         const rows = all.filter((theirs) => theirs.links.length > 0 || !others.has(connectionId, table.id, theirs.key));

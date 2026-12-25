@@ -309,7 +309,7 @@ export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?
       // By the address; by phone, a person's row is one that holds the number and names no address.
       const theirAddress = addressColumnsOf(entry);
       const byAddress = await ownRowsOf(db, { connectionId, entry, table, address, named });
-      const byNumber = phone === undefined ? [] : await rowsHoldingNumber(db, table, phoneColumnsOf(table), phone);
+      const byNumber = phone === undefined ? [] : await rowsHoldingNumber(db, table, phoneColumnsOf(table, entry.phone), phone);
       const namesAddress = (row: Row): boolean => theirAddress.some((column) => isFilled(row[column]));
       const soleRows = entry.kind === 'people' ? byNumber.filter((one) => !namesAddress(one.row)) : [];
       const sharedRows = byNumber.filter((one) => !soleRows.includes(one));
@@ -355,7 +355,7 @@ export async function findPersonRows(deps: EraseRowsDeps, person: Person, scope?
       const owner = tableOf(view, entry.table);
       const pks = owner === null ? [] : (keysOf.get(owner.id) ?? []);
       const ownRows = owner === null ? [] : (rowsOf.get(owner.id) ?? []);
-      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), phone: phone?.e164 });
+      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, ownPhone: entry.phone, tableOf: (id) => tableOf(view, id), phone: phone?.e164 });
       for (const { table, copies: found, rows: all } of copyTables) {
         // On somebody else's row the address is for letters: only a link to one of theirs makes it theirs too.
         const rows = all.filter((theirs) => theirs.links.length > 0 || !others.has(connectionId, table.id, theirs.key));
@@ -472,7 +472,7 @@ export function textTargets(rows: PersonRows): { phone: unknown; person: { conne
   for (const database of rows.databases) {
     for (const source of database.sources) {
       if (source.kind !== 'people') continue;
-      const columns = phoneColumnsOf(source.table);
+      const columns = phoneColumnsOf(source.table, source.entry?.phone);
       for (const row of source.rows) {
         const person = { connectionId: source.connectionId, table: source.table.id, key: row.key };
         const held = columns.map((column) => row.before[column]).filter((value) => value !== null && value !== undefined && String(value).trim() !== '');
