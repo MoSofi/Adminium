@@ -139,7 +139,7 @@ describe('the statement route', () => {
   it.each(LOCALES.map((one) => one.id))('has every word in %s', async (locale) => {
     const { t } = await createServerI18n({ locale });
     for (const key of STATEMENT_WORDS) {
-      const text = t(`dataio:recordsStatement.${key}`, { count: 3, period: 'P', column: 'C', columns: 'C', role: 'R', limits: 'L' });
+      const text = t(key, { count: 3, period: 'P', column: 'C', columns: 'C', tables: 'T', role: 'R', limits: 'L' });
       expect(text, key).not.toContain('recordsStatement');
       expect(text.length, key).toBeGreaterThan(0);
     }
