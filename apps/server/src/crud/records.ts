@@ -121,13 +121,12 @@ export async function referenceCounts(
   table: ResolvedTable,
   pk: Row,
   /**
-   * Whose question it is, when a role of theirs reaches only some rows
-   * (`crud/row-limit.ts`): a table they may not read is then left out, and a
-   * table they read in part is counted over the rows they reach. Absent — as
-   * for everybody nothing limits — every referencing table is counted whole,
-   * as it always was.
+   * Whose question it is: a table they may not read is left out (a count
+   * tells of its rows as surely as a list does), and one they read in part
+   * (`rows`, `crud/row-limit.ts`) is counted over the rows they reach.
+   * Absent, for a question nobody is answered: every table, counted whole.
    */
-  reader?: { rows: RowLimitContext; canRead: (tableId: string) => Promise<boolean> } | undefined,
+  reader?: { rows: RowLimitContext | null; canRead: (tableId: string) => Promise<boolean> } | undefined,
 ): Promise<ReferenceCount[]> {
   const out: ReferenceCount[] = [];
   for (const relation of view.inboundRelations(table)) {
@@ -141,7 +140,7 @@ export async function referenceCounts(
     // Both identifiers come from the snapshot's relation graph, never the client.
     // Named as the app or the operator named the table: a panel's tab read "ordering_order_items".
     const from = view.model.tables.find((candidate) => candidate.id === relation.fromTable);
-    const test = reader === undefined ? null : rowLimitFor(reader.rows, relation.fromTable, 'read');
+    const test = reader === undefined || reader.rows === null ? null : rowLimitFor(reader.rows, relation.fromTable, 'read');
     let counted = db
       .selectFrom(relation.fromTable)
       .select((eb) => eb.fn.countAll().as('count'))
