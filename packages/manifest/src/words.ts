@@ -235,6 +235,9 @@ export const REFUND_PART_FLOOR = '0.4.16';
 /** The first Adminium whose sample rows may point at a row further down the file. The release round sets the real version here, in this one edit. */
 export const SAMPLE_AHEAD_FLOOR = '0.4.17';
 
+/** The first Adminium where a table says who reads its rows' history. The release round sets the real version here, in this one edit. */
+export const ROW_HISTORY_FLOOR = '0.4.17';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -524,6 +527,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'table.belongs',
   'table.private',
   'table.access',
+  // Who reads a row's history: only a role that names it, on an app's table and on an add-on's.
+  'table.history',
+  'roles.history',
   'table.readLog',
   'table.fromTemplate',
   'table.expiryNotice',
@@ -1143,6 +1149,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'table.private': '0.3.28',
   // A table only a role naming it reaches, and one whose every open is logged first. Plan 81: the release round sets the real floor.
   'table.access': '0.3.80',
+  'table.history': ROW_HISTORY_FLOOR,
+  'roles.history': ROW_HISTORY_FLOOR,
   'table.readLog': '0.3.80',
   // A row hung on a private row, reached by a person that private row's own `belongs` names.
   'belongs.throughPrivate': '0.3.35',
@@ -1981,6 +1989,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     });
     if (table['private'] !== undefined) out.push({ word: 'table.private', path: `${at}.private` });
     if (table['access'] !== undefined) out.push({ word: 'table.access', path: `${at}.access` });
+    if (table['history'] !== undefined) out.push({ word: 'table.history', path: `${at}.history` });
     if (table['readLog'] !== undefined) out.push({ word: 'table.readLog', path: `${at}.readLog` });
     if (table['fromTemplate'] !== undefined) out.push({ word: 'table.fromTemplate', path: `${at}.fromTemplate` });
     if (table['expiryNotice'] !== undefined) out.push({ word: 'table.expiryNotice', path: `${at}.expiryNotice` });
@@ -2132,6 +2141,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (list(role['tables']).length > 12) out.push({ word: 'roles.addOnActions', path: `roles.${String(r)}.tables` });
     list(role['tables']).forEach((grant, g) => {
       if (isDoc(grant) && (list(grant['actions']).includes('read_pii') || list(grant['actions']).includes('delete'))) out.push({ word: 'roles.addOnActions', path: `roles.${String(r)}.tables.${String(g)}.actions` });
+      if (isDoc(grant) && list(grant['actions']).includes('history')) out.push({ word: 'roles.history', path: `roles.${String(r)}.tables.${String(g)}.actions` });
       if (isDoc(grant) && isDoc(grant['limit']) && grant['limit']['writableFrom'] !== undefined) {
         out.push({ word: 'roles.writableFrom', path: `roles.${String(r)}.tables.${String(g)}.limit.writableFrom` });
       }

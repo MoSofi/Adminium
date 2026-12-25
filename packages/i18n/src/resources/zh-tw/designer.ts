@@ -1392,6 +1392,7 @@ export default {
     "action": {
       "read": "讀取",
       "readPii": "讀取個人資料",
+      "history": "查看由誰變更",
       "create": "新增",
       "update": "修改",
       "delete": "刪除"

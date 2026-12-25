@@ -196,7 +196,7 @@ function tableName(root: string, key: string, ref: string): string {
 }
 
 /** The order a table's actions are said in; any other comes after, as written. */
-const ACTION_ORDER = ['read', 'read_pii', 'create', 'update', 'delete'];
+const ACTION_ORDER = ['read', 'read_pii', 'history', 'create', 'update', 'delete'];
 /** How many tables, and how many other grants, a card names before it counts the rest. */
 const RIGHTS_TABLES = 6;
 const RIGHTS_OTHER = 4;

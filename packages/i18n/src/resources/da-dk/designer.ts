@@ -1392,6 +1392,7 @@ export default {
     "action": {
       "read": "læse",
       "readPii": "læse personoplysninger",
+      "history": "se, hvem der har ændret det",
       "create": "tilføje",
       "update": "ændre",
       "delete": "slette"

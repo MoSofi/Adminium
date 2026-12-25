@@ -119,6 +119,7 @@ export default {
     "pagesView": "查看所有页面",
     "read": "读取记录",
     "readPii": "查看记录中的个人数据",
+    "history": "查看谁更改了记录（适用于不公开此信息的表）",
     "create": "创建记录",
     "update": "编辑记录",
     "delete": "删除记录",

@@ -119,6 +119,7 @@ export default {
     "pagesView": "See every page",
     "read": "Read records",
     "readPii": "See personal data in records",
+    "history": "See who changed a record, where a table keeps that back",
     "create": "Create records",
     "update": "Edit records",
     "delete": "Delete records",

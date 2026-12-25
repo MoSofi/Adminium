@@ -123,7 +123,7 @@ export const RESERVED_GRANTS: readonly string[] = [
 ];
 
 const SYSTEM_GRANT = /^system:[^:\s/]+:[^:\s/]+$/;
-const TABLE_GRANT = /^table:[^:\s/]+:[^:\s/]+:(read|create|update|delete|export|import|read_pii|\*)$/;
+const TABLE_GRANT = /^table:[^:\s/]+:[^:\s/]+:(read|create|update|delete|export|import|read_pii|history|\*)$/;
 const PAGE_GRANT = /^page:[^:\s/]+:(view|edit|\*)$/;
 const APP_GRANT = /^app:[^:\s/]+:staff$/;
 const SHIPPING_GRANT = /^shipping:([^:\s/*]+):(book|cancel|customs)$/;
@@ -185,6 +185,8 @@ export const DATA_ACCESS_GRANTS = [
   // Personal columns in clear, on every table. Never implied by another
   // row: the server does not let a `*` action stand for it.
   'table:*:*:read_pii',
+  // What happened to a row, on the tables that keep that to who is given it. Never implied by another row either.
+  'table:*:*:history',
   'table:*:*:create',
   'table:*:*:update',
   'table:*:*:delete',

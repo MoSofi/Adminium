@@ -1392,6 +1392,7 @@ export default {
     "action": {
       "read": "read",
       "readPii": "read personal details",
+      "history": "see who changed it",
       "create": "add",
       "update": "change",
       "delete": "delete"

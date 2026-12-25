@@ -21,7 +21,8 @@ import type { SnapshotView } from '../../crud/identifiers.js';
 import { readableImage, readViewOf } from '../../crud/read-view.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
-import { permissionSetAllows, type PermissionSet } from '../../rbac/resolver.js';
+import { permissionSetAllows, tablesRuledBy, type PermissionSet } from '../../rbac/resolver.js';
+import { readsAllHistory } from '../../rbac/row-history.js';
 import { cursorText } from '../../security/nul-bytes.js';
 import {
   auditEntryReply,
@@ -135,15 +136,24 @@ const readInPart = (rows: RowLimitContext, table: { id: string; readLog?: unknow
     : rowTestOf(table.readLog === undefined ? rows : throughLoggedDoor(rows, table.id), table.id, 'read') !== null;
 
 /**
- * The named tables a reader does not hold the very `read` of, per connection,
- * in every spelling an entry may keep them under. An Admin's wildcard and
- * `audit.read` show nothing of them: an entry holds a row's images.
+ * The tables whose entries a reader sees none of, per connection, in every
+ * spelling an entry may keep them under: the named ones they do not hold the
+ * very `read` of (an Admin's wildcard and `audit.read` show nothing of them:
+ * an entry holds a row's images), and the ones that keep their history to who
+ * names it, unless their `history` reaches every row.
  */
-function namedOutOfReach(set: PermissionSet): Map<string, Set<string>> {
+async function closedTables(meta: MetaDb, set: PermissionSet): Promise<Map<string, Set<string>>> {
   const out = new Map<string, Set<string>>();
+  if (set.superAdmin) return out;
+  addClosed(out, set.named ?? new Set(), (connectionId, table) => permissionSetAllows(set, `table:${connectionId}:${table}:read`));
+  addClosed(out, await tablesRuledBy(meta, 'table.history'), (connectionId, table) => readsAllHistory(set, connectionId, table));
+  return out;
+}
+
+function addClosed(out: Map<string, Set<string>>, keys: ReadonlySet<string>, open: (connectionId: string, table: string) => boolean): void {
   // Spellings of one table share a bare name: an id (`public.letters`) and the name a file may keep (`letters`).
   const groups = new Map<string, string[]>();
-  for (const key of set.named ?? []) {
+  for (const key of keys) {
     const at = key.indexOf(':');
     const table = key.slice(at + 1);
     const group = `${key.slice(0, at)}:${table.slice(table.lastIndexOf('.') + 1)}`;
@@ -151,7 +161,7 @@ function namedOutOfReach(set: PermissionSet): Map<string, Set<string>> {
   }
   for (const [group, spellings] of groups) {
     const connectionId = group.slice(0, group.indexOf(':'));
-    const holds = (table: string): boolean => permissionSetAllows(set, `table:${connectionId}:${table}:read`);
+    const holds = (table: string): boolean => open(connectionId, table);
     const ids = spellings.filter((table) => table.includes('.'));
     const hidden = ids.length === 0 ? spellings.filter((table) => !holds(table)) : ids.filter((table) => !holds(table));
     // The bare name stands for every table of that name: shown only to somebody who holds them all.
@@ -161,7 +171,6 @@ function namedOutOfReach(set: PermissionSet): Map<string, Set<string>> {
     for (const table of hidden) known.add(auditEntityKeyPart(table));
     out.set(connectionId, known);
   }
-  return out;
 }
 
 /** The names an entry's table may be kept under (`entityTable`) that this reader does not read whole, per connection. */
@@ -260,7 +269,7 @@ export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
       if (scope !== undefined && scope.size === 0) return { entries: [], nextCursor: null };
 
       const limited = await limitsOf(request);
-      const named = namedOutOfReach(await app.rbac.resolve(request));
+      const named = await closedTables(meta, await app.rbac.resolve(request));
       const inPart = tablesInPart(limited, named);
       const base = () => {
         let q = meta.db.selectFrom('adminium_audit_log').selectAll();
@@ -338,7 +347,7 @@ export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
         .executeTakeFirst();
       if (row === undefined) throw new NotFoundError('Audit entry not found.', { id: request.params.id });
       const limited = await limitsOf(request);
-      const named = namedOutOfReach(await app.rbac.resolve(request));
+      const named = await closedTables(meta, await app.rbac.resolve(request));
       const inPart = tablesInPart(limited, named);
       // An entry about a record of a table the reader reaches only in part, as the list leaves it out.
       const ofRecord = row.connectionId !== null && row.entityTable !== null && inPart.some((one) => one.connectionId === row.connectionId && (one.tables === 'all' || one.tables.includes(row.entityTable as string)));

@@ -8,7 +8,7 @@
  * ```
  * system:<area>:<verb>                      // closed set — meta SYSTEM_ACTION_KEYS,
  *                                           // e.g. system:users:manage ⇔ `users.manage`
- * table:<connectionId>:<table>:<action>     // action: read|create|update|delete|export|import|read_pii
+ * table:<connectionId>:<table>:<action>     // action: read|create|update|delete|export|import|read_pii|history
  * page:<pageId>:<view|edit>
  * app:<appKey>:staff                        // an installed app's staff screens
  * addOn:<addOnKey>:settings                 // one add-on's non-secret settings
@@ -16,10 +16,11 @@
  *
  * Wildcards: `*` may stand in for any single segment of a stored `table:` or
  * `page:` grant (`table:*:*:read`), with one exception: a `*` ACTION never
- * stands for `read_pii`. Seeing people's phone numbers and addresses is given
- * by name (`table:*:*:read_pii` names it for every table), so a role handed
- * "everything on this table" does not quietly gain it, and no grant stored
- * before the action existed changes meaning. Permissions *checked* at enforcement time
+ * stands for `read_pii` or `history`. Seeing people's phone numbers and
+ * addresses, or what happened to a row of a table that keeps that to itself,
+ * is given by name (`table:*:*:read_pii` names it for every table), so a role
+ * handed "everything on this table" does not quietly gain it, and no grant
+ * stored before the action existed changes meaning. Permissions *checked* at enforcement time
  * are always concrete. `system:` grants are always concrete and validated
  * against the v1 closed set. Deny-by-default: anything unparseable never
  * matches anything.
@@ -44,14 +45,17 @@ import {
 /**
  * Table matrix actions (`actions` payload). `read_pii` shows the table's
  * personal columns in clear (crud/mask.ts); without it they read as `null`.
+ * `history` is asked only of a table whose history is `named`
+ * (rbac/row-history.ts): elsewhere whoever reads a row reads its history.
  */
-export const TABLE_ACTIONS = ['read', 'create', 'update', 'delete', 'export', 'import', 'read_pii'] as const;
+export const TABLE_ACTIONS = ['read', 'create', 'update', 'delete', 'export', 'import', 'read_pii', 'history'] as const;
 export type TableAction = (typeof TABLE_ACTIONS)[number];
 
-/** What a `*` action stands for: every action but `read_pii` (see the header). */
-export const WILDCARD_TABLE_ACTIONS = TABLE_ACTIONS.filter(
-  (action): action is Exclude<TableAction, 'read_pii'> => action !== 'read_pii',
-);
+/** The actions given by name only (see the header). */
+const byNameOnly = (action: string): action is 'read_pii' | 'history' => action === 'read_pii' || action === 'history';
+
+/** What a `*` action stands for: every action but the ones given by name. */
+export const WILDCARD_TABLE_ACTIONS = TABLE_ACTIONS.filter((action): action is Exclude<TableAction, 'read_pii' | 'history'> => !byNameOnly(action));
 
 export const PAGE_ACTIONS = ['view', 'edit'] as const;
 export type PageAction = (typeof PAGE_ACTIONS)[number];
@@ -558,7 +562,7 @@ export function grantMatches(grant: string, required: string): boolean {
     }
     case 'table': {
       const gt = g as Extract<ParsedGrant, { kind: 'table' }>;
-      if (gt.action === '*' && r.action === 'read_pii') return false; // given by name only
+      if (gt.action === '*' && byNameOnly(r.action)) return false; // given by name only
       return (
         segmentMatches(gt.connectionId, r.connectionId) &&
         segmentMatches(gt.table, r.table) &&

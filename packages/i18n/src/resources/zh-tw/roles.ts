@@ -119,6 +119,7 @@ export default {
     "pagesView": "檢視所有頁面",
     "read": "讀取記錄",
     "readPii": "檢視記錄中的個人資料",
+    "history": "檢視誰變更了記錄（適用於不公開此資訊的資料表）",
     "create": "建立記錄",
     "update": "編輯記錄",
     "delete": "刪除記錄",

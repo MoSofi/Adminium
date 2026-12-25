@@ -362,6 +362,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Reached only by a role that names the table (rbac/permissions.ts grantApplies); every open logged first (crud/read-log-door.ts).
   'table.access',
   'table.readLog',
+  // What happened to a row, told only to a role that names it (rbac/row-history.ts): a record's history, its removed rows', the activity log, who last changed a field.
+  'table.history',
+  'roles.history',
   // The logged door made narrower, and every other way out shut (special/wall.ts); its rows written and deleted by the health and proof doors alone.
   'table.special',
   'health',

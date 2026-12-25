@@ -995,6 +995,8 @@ export interface EffectiveTable extends Omit<TableModel, 'columns'> {
   private?: true;
   /** Only a role naming this table reaches it: no wildcard grant does (`table.access`). */
   access?: 'named';
+  /** When, how and by whom a row was changed is read only by a role holding `history` here (`table.history`). */
+  history?: 'named';
   /** Every open of a row is logged first; `subject` is the column naming whose record it is (`table.readLog`). */
   readLog?: { subject: string };
   /** What the law protects most (`table.special`): read-logged too, written by Adminium's own doors alone, and in nothing made from rows. */
@@ -2012,6 +2014,10 @@ export function applyOverrides(
       }
       case 'table.access': {
         if (table !== undefined) table.access = 'named';
+        break;
+      }
+      case 'table.history': {
+        if (table !== undefined) table.history = 'named';
         break;
       }
       case 'table.special': {

@@ -226,6 +226,8 @@ function dataAccessLabel(key: DataAccessGrant): string {
       return t('roles:data.read', 'Read records');
     case 'table:*:*:read_pii':
       return t('roles:data.readPii', 'See personal data in records');
+    case 'table:*:*:history':
+      return t('roles:data.history', 'See who changed a record, where a table keeps that back');
     case 'table:*:*:create':
       return t('roles:data.create', 'Create records');
     case 'table:*:*:update':

@@ -258,6 +258,7 @@ the database.
 | `unique` | no | 1–8 sets of 2–4 columns no two rows may hold the same values in together; see [Columns unique together](#columns-unique-together). |
 | `module` | no | The [part](#parts) of the app the table belongs to. Needs Adminium 0.3.28. |
 | `removal` | no | `{ "reason"?: true \| "required", "history"?: true }`: a removal of a row takes a reason, and the removed row stays readable through a row it linked to; see [Removed rows](#removed-rows). Needs Adminium 0.3.35. |
+| `history` | no | `"named"`: when, how and by whom a row was changed is told only to a role that holds `history` on the table; see [Who reads a row's history](#who-reads-a-rows-history). Absent, whoever reads a row reads its history. Needs Adminium 0.4.17. |
 | `keep` | no | `{ "law": "tax" \| "health" \| "contract" \| "safety" }`: the law makes the business keep the table's rows; see [Kept by law](#kept-by-law). Needs Adminium 0.3.38. |
 | `exclude` | no | `true`: the table is left out of Adminium. No list, form or link shows it, and no page may be bound to it. Installed as the table's exclude mark, which the operator may change. Needs Adminium 0.3.49. |
 | `existingCustomers` | no | `true`, on a table listed in [`people`](#people): the source let existing customers get marketing mail. An install never switches it on; it says so, for someone who sends campaigns to tick. Needs Adminium 0.3.49. |
@@ -2910,6 +2911,45 @@ their row limit there is judged on the row as it was, and the columns their role
 are left out, as a live read leaves them out. A table that never says `history` keeps nothing: a
 rep cannot read a contact the admin removed, through anything.
 
+### Who reads a row's history
+
+Whoever reads a row may also ask what happened to it: when it was changed, how and by whom. On some
+tables that is more than they should know. A colleague reads on the rota that somebody works on
+Friday, and not that the shift was moved last night. `history: "named"` keeps it to the roles that
+name it:
+
+```json
+{ "ref": "shifts", "columns": [ … ], "history": "named" }
+```
+
+```json
+{ "key": "planner", "name": "Planner", "permissions": ["table:@shifts:read", "table:@shifts:history"] }
+```
+
+- **What it holds.** The row's own history (`GET …/{record}/history`), the
+  [removed rows](#removed-rows) of the table and theirs, its entries in the audit log, the name of
+  who changed a field while somebody else was filling it in, and the row that set a rule off in the
+  workflow logs. No export, report or assistant tool reads a row's history, so none tells it.
+- **Who reads it.** A role with `table:@<ref>:history` beside its `read`, and the Super Admin. No
+  wildcard gives it: an Admin who may do everything on every table reads the rows, not their
+  history, until the role is given it under **People → Roles & permissions** ("See who changed a
+  record, where a table keeps that back").
+- **Whose rows.** The rows that very role reads. A role limited to some rows (`limits.<ref>.rows.read`)
+  reads the history of those and no other, whatever a second role lets the person read: whoever
+  leads one place and works at another reads both rotas, and the history of the first alone. The
+  audit log cannot be cut to some rows, so it shows the table only to somebody whose `history`
+  reaches all of it.
+- **How it is refused.** `403`, in the same words for a row that was changed and one that never was.
+- **An add-on's table** takes the word too. An app's role asks for it with
+  `"actions": ["read", "history"]`, where the add-on's
+  [`appGrants`](#what-an-apps-role-may-hold-of-an-add-ons-table) lists `history`.
+
+A right to a history everybody reads is refused at the check, and so is `history` without `read`.
+A screen that is open hears that a row it shows has new values, as reading the row again would tell
+it; never who wrote them. The word stays on a table that outlives its app. To keep only a column's
+earlier values out of the history, and not that something was changed, use the column's
+[`history: "audit"`](#columns). Needs Adminium 0.4.17.
+
 ### Kept by law
 
 `keep`, on a table, says the law makes the business keep its rows, and why:
@@ -4130,7 +4170,7 @@ A manifest cannot know the real table names or page ids, so it grants through pl
 
 | Grant | Actions |
 |---|---|
-| `table:@<table ref>:<action>` | `read`, `create`, `update`, `delete`, `export`, `import`, `read_pii` |
+| `table:@<table ref>:<action>` | `read`, `create`, `update`, `delete`, `export`, `import`, `read_pii`, `history` (only on a table whose [history is named](#who-reads-a-rows-history)) |
 | `page:@<page ref>:<action>` | `view`, `edit` |
 | `app:@:staff` | Open the app's staff screens. |
 | `addOn:<add-on key>:settings` | Edit that add-on's non-secret settings (the letterhead of an invoicing add-on). Only an add-on the app requires or suggests in [`addOns`](#add-ons). A holder who does not manage add-ons finds a row for it in the rail's Library group, opening `/add-on-settings/<add-on key>`: the add-on's own settings control (its `settings.add-on.panel` fill, such as the closed-days picker of Holiday Calendars) above the generated fields. Needs Adminium 0.3.47. |
@@ -4285,7 +4325,7 @@ A manifest that uses it sets `compatibility.minAdminiumVersion` to `0.3.18` or l
 
 Up to 24 entries, one per table (more than 12 needs `minAdminiumVersion` `0.3.47`): enough for a shop's owner who reads a designer's tables, a stock add-on's, a carrier's and a calendar's together. `addOn` is the
 add-on's key and `table` its own name for the table. `actions` are `read`, `read_pii`, `create`,
-`update` and `delete`, never an export or an import. `read_pii` shows the table's personal columns
+`update`, `delete` and [`history`](#who-reads-a-rows-history), never an export or an import. `read_pii` shows the table's personal columns
 in clear (a design's words), and needs `read` in the same entry; `delete` removes rows (a version's
 files, made again). Either needs `minAdminiumVersion` `0.3.47`. Neither is given on a ledger's
 receipt table, and `delete` never on a table a ledger's code writes; `create` and `update` there
@@ -8717,7 +8757,7 @@ The table is the add-on's, so the add-on says how far that may go, on the table 
 
 | Field | Rule |
 |---|---|
-| `actions` | The most an app's role is given here: `read`, `read_pii` (personal columns in clear, with `read`), `create`, `update`, `delete`. `read_pii` and `delete` need `minAdminiumVersion` `0.3.47`. |
+| `actions` | The most an app's role is given here: `read`, `read_pii` (personal columns in clear, with `read`), `create`, `update`, `delete`, `history` (what happened to a row, with `read`, on a table whose [history is named](#who-reads-a-rows-history)). `read_pii` and `delete` need `minAdminiumVersion` `0.3.47`, `history` `0.4.17`. |
 | `readable` | The only columns an app's read shows. Absent: every column but those in `never`, and never a secret. |
 | `writable` | The only columns an app's update may change. Required when `actions` has `update`. |
 | `creatable` | The only columns a new row an app's role adds may be given. Required when `actions` has `create`. |

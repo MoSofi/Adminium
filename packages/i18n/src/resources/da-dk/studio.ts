@@ -4732,6 +4732,7 @@ export default {
         "create": "tilføje rækker",
         "update": "ændre rækker",
         "readPii": "se personlige oplysninger",
+        "history": "se, hvem der har ændret en række",
         "delete": "fjerne rækker"
       },
       "keyShown": "En læsning viser også hver rækkes nøgle. Et link til en anden række vises kun, hvor det er nævnt.",
@@ -4739,6 +4740,7 @@ export default {
       "othersBody": "Tilføjelsens nye version lader disse roller gøre mere med dens tabeller. Når du fortsætter, tillader du det.",
       "appRoles": "Roller i {app}",
       "seesPii": "Ser personlige oplysninger i det, den læser",
+      "seesHistory": "Ser, hvornår og af hvem en række blev ændret",
       "removes": "Fjerner rækker"
     }
   },

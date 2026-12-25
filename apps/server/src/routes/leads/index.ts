@@ -75,6 +75,7 @@ import { rememberInstall, rememberedInstall, resolveInstall, selectorOf } from '
 import { installManifest, sourceEntryOf, withLeadSource, type LeadSourceDeps, type LeadSourceRefusal } from '../../lead-sources/call.js';
 import { readSourcesState, sourceStateOf, sourcesOf, speaksForSources, type LeadSourceEntry } from '../../lead-sources/state.js';
 import { lastChangerOf } from '../../leads/changed-by.js';
+import { requestReadsHistory } from '../../rbac/row-history.js';
 import { scrubHalfMadeRows } from '../../privacy/erase-meta.js';
 import { companiesTableFor, type CompaniesTable } from '../../leads/companies.js';
 import { addRefusal, ADD_REFUSALS, withOfficersFor, type AddRefusal } from '../../leads/flags.js';
@@ -810,11 +811,12 @@ export function leadDoorRoutes(deps: LeadDoorDeps): FastifyPluginAsync {
     /**
      * The refusal of a fill over a field somebody changed since the sheet
      * showed it: the field, its column, and who changed it by name (null when
-     * the record's history names nobody), so the sheet can say "{Field} was
-     * changed by {name} after you looked".
+     * the record's history names nobody, or is not this reader's to read), so
+     * the sheet can say "{Field} was changed by {name} after you looked".
      */
-    async function fieldChanged(door: Door, record: string, field: LeadField, column: string): Promise<AppError> {
-      const by = await lastChangerOf(meta, { connectionId: door.connectionId, table: door.companies.table, key: record }, column);
+    async function fieldChanged(request: FastifyRequest, door: Door, record: string, field: LeadField, column: string): Promise<AppError> {
+      const told = await requestReadsHistory(meta, request, door.connectionId, door.companies.table.id);
+      const by = told ? await lastChangerOf(meta, { connectionId: door.connectionId, table: door.companies.table, key: record }, column) : null;
       const message = by === null ? `${column} was changed after you looked. Look up again.` : `${column} was changed by ${by} after you looked. Look up again.`;
       return new AppError(409, 'FIELD_CHANGED', message, { field, column, by });
     }
@@ -840,7 +842,7 @@ export function leadDoorRoutes(deps: LeadDoorDeps): FastifyPluginAsync {
           if (write === undefined) throw new ValidationFailedError(`Nothing from ${one.source} to fill ${column} with: look up again.`, { reason: 'look-up-again', field: one.field });
           // Changed since the sheet showed it: nobody's edit is written over.
           const now = shownText(record[column]);
-          if (!sameShown(now, one.now === null ? null : one.now.trim())) throw await fieldChanged(door, body.record, one.field, column);
+          if (!sameShown(now, one.now === null ? null : one.now.trim())) throw await fieldChanged(request, door, body.record, one.field, column);
           values[column] = write.value;
           // Every filled column the reader can read, as it was read: the write is made only while each still holds
           // it. A column masked for them was never shown to them, so it is no condition (it would be refused as one).
@@ -855,7 +857,7 @@ export function leadDoorRoutes(deps: LeadDoorDeps): FastifyPluginAsync {
             // The data route names the column that moved between the read above and the write.
             const moved = (error.details as { column?: unknown } | undefined)?.column;
             const field = filled.find((one) => one.column === moved);
-            if (field !== undefined) throw await fieldChanged(door, body.record, field.field, field.column);
+            if (field !== undefined) throw await fieldChanged(request, door, body.record, field.field, field.column);
             throw new AppError(409, 'FIELD_CHANGED', 'A field was changed after you looked. Look up again.', { ...(error.details as object | undefined), by: null });
           }
           throw error;

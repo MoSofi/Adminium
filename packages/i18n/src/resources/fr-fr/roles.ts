@@ -119,6 +119,7 @@ export default {
     "pagesView": "Voir toutes les pages",
     "read": "Lire les enregistrements",
     "readPii": "Voir les données personnelles des enregistrements",
+    "history": "Voir qui a modifié un enregistrement, quand une table le garde pour elle",
     "create": "Créer des enregistrements",
     "update": "Modifier les enregistrements",
     "delete": "Supprimer des enregistrements",

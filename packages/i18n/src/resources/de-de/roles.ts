@@ -119,6 +119,7 @@ export default {
     "pagesView": "Alle Seiten sehen",
     "read": "Datensätze lesen",
     "readPii": "Personenbezogene Daten in Datensätzen sehen",
+    "history": "Sehen, wer einen Datensatz geändert hat, wo eine Tabelle das zurückhält",
     "create": "Datensätze anlegen",
     "update": "Datensätze bearbeiten",
     "delete": "Datensätze löschen",

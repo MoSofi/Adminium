@@ -1392,6 +1392,7 @@ export default {
     "action": {
       "read": "القراءة",
       "readPii": "قراءة البيانات الشخصية",
+      "history": "معرفة من غيّره",
       "create": "الإضافة",
       "update": "التغيير",
       "delete": "الحذف"

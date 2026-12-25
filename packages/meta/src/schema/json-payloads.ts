@@ -208,6 +208,8 @@ export const tableActionsSchema = z.object({
    * existed lacks it, and a missing key reads as not granted.
    */
   read_pii: z.boolean().optional(),
+  /** What happened to the rows it reads, on a table that keeps that to who names it (`table.history`). Missing: not granted. */
+  history: z.boolean().optional(),
   /** Narrows `update` on this row; absent, the grant writes every column. */
   updateLimit: updateLimitSchema.optional(),
   /** Narrows `create` on this row: the columns a new row may be given, and their values. Absent: any. */
@@ -2144,6 +2146,8 @@ export const overridePatchSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('table.private'), value: z.object({ private: z.literal(true) }).strict() }),
   /* Only a role that names the table reaches it: no wildcard grant does. */
   z.object({ op: z.literal('table.access'), value: z.object({ access: z.literal('named') }).strict() }),
+  /* When, how and by whom a row was changed is read only by a role holding `history` on the table by name. */
+  z.object({ op: z.literal('table.history'), value: z.object({ history: z.literal('named') }).strict() }),
   /* Every open of a row is logged first; `subject` is the column naming whose record it is. */
   z.object({ op: z.literal('table.readLog'), value: z.object({ subject: z.string().min(1).max(128) }).strict() }),
   /*

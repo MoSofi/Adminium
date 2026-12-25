@@ -14,7 +14,7 @@ The table is the add-on's, so the add-on says how far that may go, on the table 
 
 | Field | Rule |
 |---|---|
-| `actions` | The most an app's role is given here: `read`, `read_pii` (personal columns in clear, with `read`), `create`, `update`, `delete`. `read_pii` and `delete` need `minAdminiumVersion` `0.3.47`. |
+| `actions` | The most an app's role is given here: `read`, `read_pii` (personal columns in clear, with `read`), `create`, `update`, `delete`, `history` (what happened to a row, with `read`, on a table whose [history is named](https://docs.adminium.dev/reference/manifest/#who-reads-a-rows-history)). `read_pii` and `delete` need `minAdminiumVersion` `0.3.47`, `history` `0.4.17`. |
 | `readable` | The only columns an app's read shows. Absent: every column but those in `never`, and never a secret. |
 | `writable` | The only columns an app's update may change. Required when `actions` has `update`. |
 | `creatable` | The only columns a new row an app's role adds may be given. Required when `actions` has `create`. |

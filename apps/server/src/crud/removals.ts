@@ -208,15 +208,16 @@ export function linksNaming(view: Pick<SnapshotView, 'model'>, child: TableLike,
 }
 
 /**
- * Whether a person's read of a table reaches a row as it was, judged by the
- * row limit their read is held to — the same test a live read carries,
+ * Whether a person's read of a table (or of its rows' history) reaches a row
+ * as it was, judged by the row limit their read is held to — the same test a live read carries,
  * asked of the row as it was rather than of a stored one. True where nothing
  * limits them. A row the test cannot be asked of answers false: it errs on
  * showing less.
  */
 export async function reachesRemoved(rows: RowLimitContext | null, db: Kysely<SourceDatabase>, table: ResolvedTable, image: Row): Promise<boolean> {
   if (rows === null) return true;
-  const test = rowLimitFor(rows, table.id, 'read');
+  // On a table that keeps its history to who names it, a removed row is history: held to that reach and to the read under it.
+  const test = rowLimitFor(rows, table.id, table.table.history === 'named' ? 'history' : 'read');
   if (test === null) return true;
   const dialect = rows.model.dialect;
   const codes = keptCodeColumnsOf(table);

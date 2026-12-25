@@ -831,6 +831,7 @@ const TABLE_RULES: readonly [op: string, key: keyof RequiredTable, unwrap: (valu
   ['table.belongs', 'belongs', (value) => value['ways']],
   ['table.private', 'private', (value) => (value['private'] === true ? true : undefined)],
   ['table.access', 'access', (value) => (value['access'] === 'named' ? 'named' : undefined)],
+  ['table.history', 'history', (value) => (value['history'] === 'named' ? 'named' : undefined)],
   ['table.readLog', 'readLog', (value) => (typeof value['subject'] === 'string' ? { subject: value['subject'] } : undefined)],
   ['table.special', 'special', (value) => specialWord(value)],
   ['table.fromTemplate', 'fromTemplate', (value) => value],

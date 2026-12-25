@@ -18,7 +18,7 @@ A manifest that uses it sets `compatibility.minAdminiumVersion` to `0.3.18` or l
 
 Up to 24 entries, one per table (more than 12 needs `minAdminiumVersion` `0.3.47`): enough for a shop's owner who reads a designer's tables, a stock add-on's, a carrier's and a calendar's together. `addOn` is the
 add-on's key and `table` its own name for the table. `actions` are `read`, `read_pii`, `create`,
-`update` and `delete`, never an export or an import. `read_pii` shows the table's personal columns
+`update`, `delete` and [`history`](https://docs.adminium.dev/reference/manifest/#who-reads-a-rows-history), never an export or an import. `read_pii` shows the table's personal columns
 in clear (a design's words), and needs `read` in the same entry; `delete` removes rows (a version's
 files, made again). Either needs `minAdminiumVersion` `0.3.47`. Neither is given on a ledger's
 receipt table, and `delete` never on a table a ledger's code writes; `create` and `update` there

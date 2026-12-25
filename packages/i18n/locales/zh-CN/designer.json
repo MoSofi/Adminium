@@ -1382,6 +1382,7 @@
     "action": {
       "read": "读取",
       "readPii": "读取个人信息",
+      "history": "查看由谁更改",
       "create": "添加",
       "update": "修改",
       "delete": "删除"

@@ -55,6 +55,7 @@ import { SnapshotView, type ResolvedTable } from '../../crud/identifiers.js';
 import { applyDerivedFields } from '../../crud/derive.js';
 import { applyMeasureMask, fetchMeasureValues } from '../../crud/measures.js';
 import { runList } from '../../crud/list.js';
+import { historyPermission, historyRefused } from '../../rbac/row-history.js';
 import { assertNotPrivate, fetchVisible, rowRefinement, type RowAction, type RowLimitContext } from '../../crud/row-limit.js';
 import { limitProjections, rowLimitContextOf, rowTestOf, venueDayOf } from '../../crud/row-limit-context.js';
 import { logOpens, openOfStoredRow, opensOfPage, throughLoggedDoor } from '../../crud/read-log-door.js';
@@ -3027,9 +3028,21 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const ctx = asReader(await contextFor(request, 'read'));
         const pk = parseRecordId(ctx.table, request.params.recordId);
         if ((await startRow(ctx, pk, 'read')) === undefined) throw new NotFoundError('Record not found.', { pk });
+        await assertReadsHistory(request, ctx, pk);
         return historyOf(ctx, pk, request.query);
       },
     );
+
+    /**
+     * On a table that keeps its history to who names it (`table.history`),
+     * the reader holds that right, for this row (`rbac/row-history.ts`): of a
+     * row of the table when `pk` is given, else of the table at all.
+     */
+    async function assertReadsHistory(request: FastifyRequest, ctx: DataContext, pk?: Row): Promise<void> {
+      if (ctx.table.table.history !== 'named') return;
+      if (!(await request.can(historyPermission(ctx.connectionId, ctx.table.id)))) throw historyRefused();
+      if (pk !== undefined && (await startRow(ctx, pk, 'history')) === undefined) throw historyRefused();
+    }
 
     /*
      * A RECORD'S ENTRIES, as its reader may read them: the history route's
@@ -3129,6 +3142,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       if (!keepsRemoved(child.table)) throw new NotFoundError('This table keeps no removed rows.', { table: child.table.id });
       const linked = parent.view.model.relations.some((relation) => relation.through === null && relation.from.tableId === child.table.id && relation.to.tableId === parent.table.id);
       if (!linked) throw new NotFoundError('That table does not link to this one.', { table: child.table.id });
+      // That a row was removed, when, why and by whom is its history.
+      await assertReadsHistory(request, child);
       return { parent, child, links: linksNaming(parent.view, child.table, parent.table, parentRow) };
     }
 
