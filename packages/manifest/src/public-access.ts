@@ -1652,7 +1652,8 @@ const WITH_A_HELD_CREATE: ReadonlySet<string> = new Set([
  * app's key, by a column that keeps an address in one spelling. Anything else
  * could show one person another's, or add a row in another's name.
  */
-function heldByIssues(entries: readonly PublicAccess[], index: TableIndex): ReferenceIssue[] {
+function heldByIssues(entries: readonly PublicAccess[], ctx: PublicAccessContext): ReferenceIssue[] {
+  const { index } = ctx;
   const out: ReferenceIssue[] = [];
   entries.forEach((entry, i) => {
     if (entry.heldBy === undefined) return;
@@ -1667,7 +1668,7 @@ function heldByIssues(entries: readonly PublicAccess[], index: TableIndex): Refe
     if (entry.select === undefined) out.push({ path: at, message: adds ? 'a create for the address a session proved lists what it answers (select)' : 'a read of the rows a person holds lists what it shows' });
     if (entry.claim !== undefined || entry.claimedBy !== undefined || entry.visibleWith !== undefined || entry.unlockBy !== undefined) out.push({ path: at, message: 'an entry is read by the address a session proved, or by a claim, never both' });
     if ((entry.key ?? CUSTOMER_KEY) !== CUSTOMER_KEY) out.push({ path: at, message: `an entry on "${String(entry.key)}" has no signed-in customer` });
-    if (entry.methods.includes('POST')) out.push(...heldCreateIssues(entries, i, entry.heldBy));
+    if (entry.methods.includes('POST')) out.push(...heldCreateIssues(entries, i, entry.heldBy, ctx));
   });
   return out;
 }
@@ -1683,7 +1684,7 @@ function setsColumn(writer: { writable?: readonly string[] | undefined; writable
  * nothing in the file may write or answer it, on this entry or on another:
  * whoever reads the row later takes the address as proved.
  */
-function heldCreateIssues(entries: readonly PublicAccess[], i: number, heldBy: NonNullable<PublicAccess['heldBy']>): ReferenceIssue[] {
+function heldCreateIssues(entries: readonly PublicAccess[], i: number, heldBy: NonNullable<PublicAccess['heldBy']>, { index, publicKeys }: PublicAccessContext): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
   const entry = entries[i]!;
   const { address } = heldBy;
@@ -1701,10 +1702,15 @@ function heldCreateIssues(entries: readonly PublicAccess[], i: number, heldBy: N
     if (word === 'claim' || word === 'claimedBy' || word === 'visibleWith' || word === 'unlockBy') continue;
     out.push({ path: at(word), message: `a create for the address a session proved is a plain one: ${word} does not go with heldBy` });
   }
-  const key = entry.key ?? CUSTOMER_KEY;
+  // What the row counts for is taken or given once a row: a press sent twice on a weak line is told by its key alone.
+  if (((index.table(entry.table) as { postings?: readonly unknown[] } | undefined)?.postings ?? []).length > 0 && (entry.clientKey === undefined || !(entry.requires ?? []).includes(entry.clientKey))) {
+    out.push({ path: at('clientKey'), message: `a row of "${entry.table}" counts for something (postings), and a press sent twice would count twice: name a clientKey, and ask for it in requires` });
+  }
   entries.forEach((other, j) => {
     if (j === i) return;
-    if (other.table === entry.table && (other.key ?? CUSTOMER_KEY) === key && readsRows(other) && other.heldBy?.address !== address) {
+    // Whatever browser key it is on: only a screen a staff member signs in, and a row's own link, show it to nobody else.
+    const apart = publicKeys?.[other.key ?? CUSTOMER_KEY]?.requiresStaff !== undefined || (other.claim !== undefined && 'by' in other.claim);
+    if (other.table === entry.table && !apart && readsRows(other) && other.heldBy?.address !== address) {
       out.push({ path: ['publicAccess', j], message: `anyone may read what a person adds here: this entry reads "${entry.table}" without heldBy { "address": "${address}" }, and publicAccess ${String(i)} adds rows to it for the address a session proved` });
     }
     // A typed address beside a proved one: nobody could tell the two rows apart.
@@ -2109,7 +2115,7 @@ export function publicAccessIssues(entries: readonly PublicAccess[], ctx: Public
   const { index } = ctx;
   const has = index.has;
   out.push(...appColumnIssues(entries, index));
-  out.push(...heldByIssues(entries, index));
+  out.push(...heldByIssues(entries, ctx));
   out.push(...shopperListIssues(entries, ctx));
   out.push(...holdsSourceIssues(entries, ctx));
   out.push(...guardianIssues(entries, index));

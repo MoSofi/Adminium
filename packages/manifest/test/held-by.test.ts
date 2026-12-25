@@ -133,6 +133,23 @@ describe('a create for the address a session proved', () => {
     ['rides a key of the add-on\'s own', { key: 'kit-link' }, /no signed-in customer/],
   ])('is refused when it %s', (_name, over, message) => refused([asks(over)], message));
 
+  it('asks for a key of the request where the row counts for something', () => {
+    const counting = (over: Doc) => {
+      const kit = club([asks(over)]);
+      const table = (kit['requiredSchema'] as { tables: Doc[] }).tables.find((one) => one['ref'] === 'asks')!;
+      table['postings'] = [{ id: 'join', into: { addOn: 'kit', ledger: 'points', action: 'join' }, post: { on: { create: true } }, map: { email: 'email' } }];
+      return issues(kit).filter((one) => one.includes('would count twice'));
+    };
+    expect(counting({})).toHaveLength(1);
+    expect(counting({ clientKey: 'client_key' })).toHaveLength(1);
+    expect(counting({ clientKey: 'client_key', requires: ['client_key'] })).toEqual([]);
+  });
+
+  it('is refused beside an entry on another browser key that shows its rows, and not beside a row\'s own link', () => {
+    refused([asks(), { table: 'asks', key: 'board', methods: ['GET'], select: ['id', 'note'] }], /anyone may read what a person adds here/);
+    expect(issues(club([asks(), { table: 'asks', key: 'link', methods: ['GET'], select: ['id', 'note'], claim: { by: 'token', column: 'client_key' } }])).join('\n')).not.toMatch(/anyone may read/);
+  });
+
   it('is refused beside an entry that shows its rows to others, or writes the address itself', () => {
     refused([asks(), { table: 'asks', methods: ['GET'], select: ['id', 'note'] }], /anyone may read what a person adds here/);
     refused([asks(), { table: 'asks', methods: ['GET'], level: 'verified', heldBy: { address: 'other_email' }, select: ['id'] }], /anyone may read what a person adds here/);
