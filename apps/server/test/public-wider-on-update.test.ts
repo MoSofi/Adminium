@@ -92,7 +92,7 @@ describe.each(LEGS)('an update that widens a public endpoint a key uses — %s',
     const plan = await h.inject({ method: 'POST', url: '/apps/plan', payload: { key: 'shop', version: '1.0.1', connectionId: h.connectionId } });
     expect(plan.statusCode, plan.body).toBe(200);
     expect(plan.json().plan.publicWider).toEqual([
-      { ref: 'shop_products', owner: 'shop', columns: ['price', 'sku'], methods: [], rows: false, reasons: [expect.stringContaining('would see more of "shop_products"')] },
+      { ref: 'shop_products', owner: 'shop', table: 'products', columns: ['price', 'sku'], methods: [], rows: false, reasons: [expect.stringContaining('would see more of "shop_products"')] },
     ]);
 
     // Not allowed: refused, naming the endpoint, before anything moves.
@@ -214,7 +214,7 @@ describe.each(LEGS)('an update that widens a public endpoint a key uses — %s',
     await h.stageApp(asks('1.0.0', {}));
     const installed = await h.install('shop', '1.0.0');
     expect(installed.statusCode, installed.body).toBe(200);
-    for (const [version, more, said] of [['1.0.1', { writable: ['name', 'price'] }, { writes: ['price'], rows: false }], ['1.0.2', { writable: ['name', 'price'], humanCheck: undefined }, { rows: true }]] as const) {
+    for (const [version, more, said] of [['1.0.1', { writable: ['name', 'price'] }, { writes: ['price'], rows: false }], ['1.0.2', { writable: ['name', 'price'], humanCheck: undefined }, { rows: false, freer: true }]] as const) {
       await h.stageApp(asks(version, more));
       const refused = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { publicAccess: true } });
       expect(refused.statusCode, refused.body).toBe(422);
@@ -223,7 +223,7 @@ describe.each(LEGS)('an update that widens a public endpoint a key uses — %s',
       expect(updated.statusCode, updated.body).toBe(200);
       expect(await versionOf('shop')).toBe(version);
     }
-    expect((await audited('public-endpoint.widen')).map((after) => [after?.['writes'], after?.['rows']])).toEqual(expect.arrayContaining([[['price'], false], [undefined, true]]));
+    expect((await audited('public-endpoint.widen')).map((after) => [after?.['writes'], after?.['freer']])).toEqual(expect.arrayContaining([[['price'], undefined], [undefined, true]]));
   }, 120_000);
 
   it.skipIf(!available)('an update that stopped after its version moved asks again when it is finished', async () => {

@@ -802,7 +802,7 @@ export interface ApplyInPlaceReply {
   stillRequired?: { table: string; column: string }[] | undefined;
   names: Record<string, string>;
   pages?: MaterialiseResult | undefined;
-  publicAccess?: { endpoints: string[]; keyId: string | null; skipped: { ref: string; reason: string }[] } | undefined;
+  publicAccess?: { endpoints: string[]; keyId: string | null; skipped: { ref: string; reason: string }[]; byConfig?: { ref: string; writes: string[]; freer: boolean }[] } | undefined;
   addOns?: AddOnsDone | undefined;
 }
 export type InstalledAppReply = z.infer<typeof installedAppReply>;
@@ -2119,7 +2119,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     /** `true` when what the manifest adds was allowed, else why it is left out. */
     grant: true | { refusal: string };
     /** The operator's own folder: an entry its key holds may show more (see `writePages`). */
-    ownFolder: boolean;
+    ownFolder: boolean | 'served';
     wider?: ReadonlyMap<string, readonly string[]> | undefined;
   }): Promise<Omit<Awaited<ReturnType<typeof installPublicAccess>>, 'changedKeys'> | undefined> {
     const { actor, manifest, install, connectionId, userId, names, grant, ownFolder, wider } = input;
@@ -2172,7 +2172,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
           phone,
           grant: grant === true,
           ...(grant === true ? {} : { refusal: grant.refusal }),
-          ...(ownFolder && grant === true ? { ownFolder: true } : {}),
+          ...(ownFolder === true && grant === true ? { ownFolder: true } : {}),
+          ...(ownFolder === 'served' && grant === true ? { configAllowed: true } : {}),
           ...(wider === undefined || wider.size === 0 ? {} : { wider }),
           onCommitted: record,
           // The add-ons that are here for the app: their entries go on its key under the same say.
@@ -2237,9 +2238,10 @@ export function createAppInstallService(deps: AppRoutesDeps) {
      * The manifest is the operator's own, edited in their project folder under
      * `adminium dev` or the Designer: an entry that now shows more, or is
      * reached another way, takes effect. An update of a published app never
-     * passes this: there a widening is not the operator's to allow.
+     * passes this: there a widening is not the operator's to allow. `served`:
+     * a server runs that folder, and its config allows the app's public access.
      */
-    ownFolder = false,
+    ownFolder: boolean | 'served' = false,
     /**
      * A part that cannot be written stops the caller instead of being logged:
      * an install (`strict`), and an update, whose unfinished work is then
@@ -3035,7 +3037,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       names,
       keepsPublicAccess || input.publicAccess,
       input.publicAccess ? true : { refusal: input.publicAccessRefusal ?? 'not allowed for this app' },
-      input.editing === true,
+      input.editing === true ? true : input.publicAccess ? 'served' : false,
     );
     if (written === undefined) {
       const failure = stopped(caught.error ?? new Error('its pages could not be written'));
@@ -3074,7 +3076,14 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       pages: written.pages,
       ...(written.publicAccess === undefined
         ? {}
-        : { publicAccess: { endpoints: written.publicAccess.endpoints, keyId: written.publicAccess.keyId, skipped: written.publicAccess.skipped } }),
+        : {
+            publicAccess: {
+              endpoints: written.publicAccess.endpoints,
+              keyId: written.publicAccess.keyId,
+              skipped: written.publicAccess.skipped,
+              ...(written.publicAccess.byConfig === undefined ? {} : { byConfig: written.publicAccess.byConfig }),
+            },
+          }),
       ...(addOnsDone === undefined ? {} : { addOns: addOnsDone }),
     };
   }

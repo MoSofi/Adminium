@@ -424,6 +424,11 @@ export function createProjectApps(opts: ProjectAppsOptions): ProjectApps {
       if (skipped.reason === PERSON_REFUSAL || waiting.refs.has(skipped.ref)) continue;
       opts.warn(`App "${app.key}": the public access of "${skipped.ref}" was left as it was (${skipped.reason}).`);
     }
+    // What visitors may newly do because the config allows it: said, since nobody was asked.
+    for (const taken of reply.publicAccess?.byConfig ?? []) {
+      const does = [...(taken.writes.length === 0 ? [] : [`fill in ${taken.writes.join(', ')}`]), ...(taken.freer ? ['pass other or fewer checks than before'] : [])];
+      opts.log(`App "${app.key}": visitors may now ${does.join(' and ')} through "${taken.ref}", as adminium.config.ts allows its public access.`);
+    }
     if (waiting.any) opts.log(`App "${app.key}" asks for public access that is not open: ${PERSON_REFUSAL}.`);
     sayAddOns(app.key, reply.addOns);
     /*

@@ -316,6 +316,20 @@ for (const [dialect, available] of ENGINES) {
       expect(kept?.accessWarnings).toEqual([expect.stringMatching(/^The public access of "[a-z_]+" was left as it was: /)]);
       expect(h.lines.warn.join('\n')).toContain('was left as it was');
       expect(((await shown()) as [string, string[]][]).find(([, select]) => select.includes('title'))?.[1]).toEqual(['id', 'title', 'status']);
+
+      // What visitors may fill is the config's yes (`publicAccess: true`): a form with a new field works once it is deployed, and the audit log says so.
+      const fills = async (): Promise<unknown> =>
+        (JSON.parse((await publicEndpointsRepo(h.harness.meta).listByConnection(h.harness.connectionId)).find((endpoint) => endpoint.ref === requests)!.definition) as { writable: string[] }).writable;
+      expect(await fills()).toEqual(['message']);
+      h.lines.warn.length = 0;
+      h.put('apps/repairs/manifest/access.json', { publicAccess: [ACCESS.publicAccess[0], { ...ACCESS.publicAccess[1], select: ['id', 'message'], writable: ['message', 'handled'] }] });
+      const deployed = (await h.sync())[0];
+      expect(deployed).toMatchObject({ state: 'applied' });
+      expect(deployed?.accessWarnings).toBeUndefined();
+      expect(await fills()).toEqual(['message', 'handled']);
+      expect(h.lines.log.join('\n')).toContain('App "repairs": visitors may now fill in handled through');
+      const widened = await h.harness.meta.db.selectFrom('adminium_audit_log').selectAll().where('action', '=', 'public-endpoint.widen').execute();
+      expect(JSON.stringify(widened.at(-1))).toContain('handled');
     });
 
     it('leaves the public API alone for an app that grants nothing to the public', async () => {

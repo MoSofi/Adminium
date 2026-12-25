@@ -74,7 +74,10 @@ a shared network start it with `--host 127.0.0.1`; the terminal says so when it 
 While you work on the folder (`adminium dev`, Adminium Designer on your machine), a change to
 `access.json` takes effect when the app is applied: an entry may show one more column, or be reached
 by a claim instead of by anyone. A server (`adminium start`) keeps what its key was allowed: an
-entry that would show more is left as it was, and the start log says which and why. An update of a
+entry that would show more is left as it was, and the start log says which and why. What visitors may
+fill in, and under which checks, does follow the folder where `adminium.config.ts` allows the app's
+public access (`publicAccess: true`): a form with a new field works once it is deployed, the start
+log says what visitors may now fill in, and the audit log keeps it. An update of a
 published app asks first instead, and shows more only when you allow it. One exception, on your own
 machine only: when `adminium dev` updates a published add-on the folder's app needs, that add-on's
 endpoints show what its new version declares without asking, and each widening is written to the

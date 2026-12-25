@@ -825,8 +825,12 @@ export const publicWidening = z.object({
   methods: z.array(z.string()),
   /** Columns visitors could newly fill or change. Absent: none. */
   writes: z.array(z.string()).optional(),
-  /** A filter, a check, or a limit on what may be written, loosened. */
+  /** A filter, or a limit on what may be written, loosened. */
   rows: z.boolean(),
+  /** A check visitors had to pass is gone or another, or a new door is open. Absent: neither. */
+  freer: z.literal(true).optional(),
+  /** The table it serves, by its manifest's short name. Absent for a status page. */
+  table: z.string().optional(),
   /** Each widening in words. */
   reasons: z.array(z.string()),
 });

@@ -17,14 +17,18 @@ export interface PublicWidening {
   ref: string;
   /** The manifest whose entry it is: the app, or an add-on. */
   owner: string;
+  /** The table it serves, by that manifest's short name. Absent for a status page, whose `ref` is the page. */
+  table?: string;
   /** Columns the endpoint would newly show. */
   columns: string[];
   /** Methods it would newly take. */
   methods: string[];
   /** Columns visitors could newly fill or change. Absent: none. */
   writes?: string[];
-  /** A filter, a check, or a limit on what may be written, loosened. */
+  /** A filter, or a limit on what may be written, loosened. */
   rows: boolean;
+  /** A check visitors had to pass is gone or another, a value Adminium set for them is another, or a new door is open. */
+  freer?: true;
   /** Each widening in words. */
   reasons: string[];
 }
@@ -36,6 +40,7 @@ function wideningWords(entry: PublicWidening): string {
     ...(entry.methods.length === 0 ? [] : [`take ${entry.methods.join(', ')}`]),
     ...((entry.writes ?? []).length === 0 ? [] : [`let visitors write ${entry.writes!.join(', ')}`]),
     ...(entry.rows ? ['let more rows through'] : []),
+    ...(entry.freer === true ? ['ask visitors for other or fewer checks'] : []),
   ];
   return `"${entry.ref}" would ${parts.length === 0 ? 'reach more' : parts.join(' and ')}`;
 }

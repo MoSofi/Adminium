@@ -209137,6 +209137,15 @@
                               "rows": {
                                 "type": "boolean"
                               },
+                              "freer": {
+                                "type": "boolean",
+                                "enum": [
+                                  true
+                                ]
+                              },
+                              "table": {
+                                "type": "string"
+                              },
                               "reasons": {
                                 "type": "array",
                                 "items": {
@@ -213658,6 +213667,15 @@
                                   "rows": {
                                     "type": "boolean"
                                   },
+                                  "freer": {
+                                    "type": "boolean",
+                                    "enum": [
+                                      true
+                                    ]
+                                  },
+                                  "table": {
+                                    "type": "string"
+                                  },
                                   "reasons": {
                                     "type": "array",
                                     "items": {
@@ -213986,6 +214004,15 @@
                                   },
                                   "rows": {
                                     "type": "boolean"
+                                  },
+                                  "freer": {
+                                    "type": "boolean",
+                                    "enum": [
+                                      true
+                                    ]
+                                  },
+                                  "table": {
+                                    "type": "string"
                                   },
                                   "reasons": {
                                     "type": "array",
@@ -223948,6 +223975,15 @@
                           },
                           "rows": {
                             "type": "boolean"
+                          },
+                          "freer": {
+                            "type": "boolean",
+                            "enum": [
+                              true
+                            ]
+                          },
+                          "table": {
+                            "type": "string"
                           },
                           "reasons": {
                             "type": "array",
