@@ -13,6 +13,10 @@
  *    REFUSED — always the one answer `not-valid`, whichever it was, so a
  *    guess learns nothing about a card that exists.
  *
+ * Two more are said, because the customer can act on them: a save that hands
+ * over more than one may ({@link TOO_MUCH_WORDS}: smaller, or in two parts),
+ * and one that waits for rows before it (a moment, then again).
+ *
  * Everything else — a plan that failed, an add-on that cannot be asked, a
  * rule that takes one row at a time, an open posting — is a refusal with no
  * name: none of it is the customer's to know.
@@ -27,6 +31,8 @@ const ENGINE: ReadonlySet<string> = new Set(POSTING_ENGINE_REASONS);
 export type PublicLedgerRefusal =
   | { code: 'PUBLIC_OUT_OF_STOCK'; params: { path?: (string | number)[]; child?: string; index?: number; left?: string } }
   | { code: 'PUBLIC_CARD_REFUSED'; params: { reason: 'not-valid' } }
+  | { code: 'PUBLIC_WRITE_REFUSED'; params: { reason: 'too-much' } }
+  | { code: 'PUBLIC_SLOT_BUSY'; params: Record<string, never> }
   | { code: null };
 
 /** A row's place in a create with child rows, as a customer is told it. */
@@ -41,6 +47,8 @@ export function publicLedgerRefusal(error: unknown): PublicLedgerRefusal | null 
   if (!(error instanceof AppError) || error.code !== 'POSTING_REFUSED') return null;
   const details = (error.details ?? {}) as { reason?: unknown; family?: unknown; path?: unknown; shown?: unknown };
   const reason = typeof details.reason === 'string' ? details.reason : '';
+  if (reason === 'too-much') return { code: 'PUBLIC_WRITE_REFUSED', params: { reason } };
+  if (reason === 'rows-waiting') return { code: 'PUBLIC_SLOT_BUSY', params: {} };
   if (reason === '' || ENGINE.has(reason)) return { code: null };
   if (details.family === 'stock') {
     // What is left, as the owner chose to show it: worked out where the refusal was made, never here.
@@ -65,12 +73,13 @@ export function cardMiss(named: { column?: string | undefined; reason: string } 
 /** What a public quote says of each ledger: whether it would go through, and — refused — only what a save would tell a customer. */
 export function publicPostings(
   outcomes: readonly { ledger: string; quote?: { state: 'ok' | 'refused' | 'unavailable'; reason?: string; line?: number; path?: (string | number)[]; left?: string } | undefined; family?: 'stock' | 'value' | undefined; publicLeft?: string | undefined }[] | undefined,
-): { ledger: string; state: 'ok' | 'refused' | 'unavailable'; reason?: 'out-of-stock' | 'not-valid'; path?: (string | number)[]; line?: number; left?: string }[] | undefined {
+): { ledger: string; state: 'ok' | 'refused' | 'unavailable'; reason?: 'out-of-stock' | 'not-valid' | 'too-much'; path?: (string | number)[]; line?: number; left?: string }[] | undefined {
   const quoted = (outcomes ?? []).filter((call) => call.quote !== undefined);
   if (quoted.length === 0) return undefined;
   return quoted.map((call) => {
     const quote = call.quote!;
     if (quote.state !== 'refused') return { ledger: call.ledger, state: quote.state };
+    if (quote.reason === 'too-much') return { ledger: call.ledger, state: 'refused' as const, reason: 'too-much' as const };
     const named = quote.reason !== undefined && !ENGINE.has(quote.reason) ? (call.family === 'stock' ? ('out-of-stock' as const) : call.family === 'value' ? ('not-valid' as const) : undefined) : undefined;
     return {
       ledger: call.ledger,
