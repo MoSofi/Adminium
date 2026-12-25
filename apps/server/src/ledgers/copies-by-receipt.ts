@@ -11,11 +11,21 @@
  * them and an erasure empties them, whether or not the add-on is switched on
  * or connected to the app now.
  *
- * Found by the receipts alone: every receipt of this posting whose source is
- * one of the person's rows, of any round, and the add-on's rows that carry
- * one. From there by the add-on's own links, as the database holds them, to
- * the other tables it lists. Never by a name or an address: a stop somebody
- * typed in for a person of the same name is not theirs by that.
+ * Found by the receipts: every receipt of this posting whose source is one of
+ * the person's rows, of any round, and the add-on's rows that carry one. And,
+ * among the rows that carry a receipt of this posting, by what stands in them:
+ * the person's address, or their row's key where the add-on names a row
+ * (`<name>_table`, `<name>_row`). So a copy is found also when the order behind
+ * it was deleted. From there by the add-on's own links, as the database holds
+ * them, to the other tables it lists. Never a row no posting made: a stop
+ * somebody typed in for a person of the same name is not theirs by that.
+ *
+ * SOMEBODY ELSE MAY BE ON IT. An order for Ben with Lea's address is Ben's: on
+ * the add-on's row, too, only what came from her columns is hers, or holds her
+ * address or key. The rest, and the rows linked to it, stay his. Where the
+ * order is gone and the row names somebody whose name is not hers, nobody can
+ * say any more whose the rest is: an erasure empties it, a download does not
+ * hand it over (`unsure`).
  *
  * Reads only.
  */
@@ -25,6 +35,7 @@ import { sql, type Kysely } from 'kysely';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
+import type { ErasedRole } from '../privacy/erase-values.js';
 import { foreignKeyOf } from '../public-api/tree-checks.js';
 
 /** One of the add-on's tables that hold a person, resolved. */
@@ -38,6 +49,8 @@ export interface PostedTable {
   links: { column: string; to: string }[];
   /** What of a row is the person's; `delete`: the whole row goes. */
   columns: string[] | typeof HOLDS_PEOPLE_DELETE;
+  /** The pairs of columns that name a row of any table: its stored name, and its key. */
+  names: { table: string; row: string }[];
 }
 
 /** One posting that carries the people of an entry, resolved. Every table is a snapshot id. */
@@ -48,6 +61,10 @@ export interface PostedPeople {
   /** The app's table whose rows are posted, and how receipts name it. */
   source: string;
   sourceRef: string;
+  /** How the add-on's rows name the person's own table. */
+  personRef: string;
+  /** The column of the posted table an input is filled from, where it is one column of the row itself. */
+  map: Record<string, string>;
   /** Its rows are lines of another row (`via`): a receipt names them as its line. */
   lines: boolean;
   /** How the posted table reaches the person: null when it is their table or one of their copy tables, else its link to one. */
@@ -59,7 +76,7 @@ export interface PostedPeople {
 interface ManifestTable {
   ref: string;
   columns?: readonly { ref: string; type: string; references?: string }[];
-  postings?: readonly { id: string; into: { addOn: string; ledger: string; action: string }; via?: string }[];
+  postings?: readonly { id: string; into: { addOn: string; ledger: string; action: string }; via?: string; map?: Readonly<Record<string, unknown>> }[];
 }
 interface AddOnDocument {
   addOn?: { ledgers?: readonly { id?: unknown; receipts?: unknown; writes?: Readonly<Record<string, { insert?: unknown }>>; actions?: Readonly<Record<string, { holdsPeople?: HoldsPeople; writes?: readonly string[] }>> }[] };
@@ -83,6 +100,7 @@ export interface PostedResolve {
 /** The postings that carry an entry's people, each resolved against what is here. One whose tables are gone, or whose add-on says nothing, is left out. */
 export function resolvePosted(input: PostedResolve): PostedPeople[] {
   const out: PostedPeople[] = [];
+  const person = input.tableOf(input.entry.table);
   for (const copy of (input.entry.copies ?? []).filter((one): one is PostedCopy => isPostedCopy(one))) {
     for (const table of postedCopyTables(copy, input.tables)) {
       const posting = table.postings!.find((one) => one.id === copy.posting)!;
@@ -115,9 +133,10 @@ export function resolvePosted(input: PostedResolve): PostedPeople[] {
           receipt: written.includes(ref) && ledger.writes?.[ref]?.insert !== undefined && has('receipt_id'),
           links: declared.flatMap((column) => (column.type === 'fk' && column.references !== undefined && column.references !== ref && listed.has(column.references) && has(column.ref) ? [{ column: column.ref, to: listed.get(column.references)!.held.id }] : [])),
           columns: columns === HOLDS_PEOPLE_DELETE ? columns : columns.filter(has),
+          names: held.columns.flatMap(({ name }) => (name.endsWith('_table') && has(`${name.slice(0, -6)}_row`) ? [{ table: name, row: `${name.slice(0, -6)}_row` }] : [])),
         };
       });
-      out.push({ addOn: posting.into.addOn, posting: posting.id, ledger: posting.into.ledger, source: source.id, sourceRef: input.storedRef(source.id), lines: posting.via !== undefined, up, receipts: receipts.id, tables });
+      out.push({ addOn: posting.into.addOn, posting: posting.id, ledger: posting.into.ledger, source: source.id, sourceRef: input.storedRef(source.id), personRef: person === null ? '' : input.storedRef(person.id), map: Object.fromEntries(Object.entries(posting.map ?? {}).filter((one): one is [string, string] => typeof one[1] === 'string')), lines: posting.via !== undefined, up, receipts: receipts.id, tables });
     }
   }
   return out;
@@ -140,58 +159,147 @@ async function rowsIn(db: Kysely<SourceDatabase>, table: ResolvedTable, column: 
   return out;
 }
 
+/** A value as two rows are compared by it. */
+const said = (value: unknown): string => String(value).trim().toLowerCase();
+
+/** What of a shared row is the person's: the columns of the app's row that are (null: nobody can say), what stands in them, and their address. */
+interface Part {
+  columns: ReadonlySet<string> | null;
+  values: ReadonlySet<string>;
+  address: string;
+}
+
+/** One of the app's rows found for the person; `theirs`: only these columns of it are, somebody else is on it too. */
+export interface TheirSource {
+  row: Row;
+  theirs: ReadonlySet<string> | null;
+}
+
 export interface PostedRowsInput {
   db: Kysely<SourceDatabase>;
   view: SnapshotView;
   posted: PostedPeople;
   /** The person's rows of one of the app's tables, as found: their own, or the ones of a copy table. */
-  theirRowsOf: (tableId: string) => readonly Row[];
+  theirRowsOf: (tableId: string) => readonly TheirSource[];
+  /** Whether a row of one of those tables that was not found for them names somebody else. */
+  othersOn: (tableId: string, row: Row) => boolean;
   tableOf: (id: string) => ResolvedTable | null;
+  /** Their address ('' for none), the keys of their rows, and all that stands in those rows. */
+  address: string;
+  pks: readonly unknown[];
+  known: ReadonlySet<string>;
   limit?: number | undefined;
+}
+
+/** An add-on's row that is the person's. */
+export interface PostedRow {
+  row: Row;
+  /** Somebody else is on it: what of it is theirs ({@link theirsOf}). */
+  part: Part | null;
+  /** Nobody can say whose all of it is, for what it was made of is gone and the name on it is not theirs. */
+  unsure?: true;
 }
 
 export interface PostedRows {
   table: ResolvedTable;
   held: PostedTable;
   /** May be none: what was removed under a row of theirs is still in the removed-row history. */
-  rows: Row[];
+  rows: PostedRow[];
+}
+
+/** What a column an add-on lists is to the person, by the kind the schema reads and its name. */
+export function postedRole(table: ResolvedTable, name: string): ErasedRole {
+  const column = table.table.columns.find((one) => one.name === name);
+  if (column?.logicalType === 'json') return 'json';
+  if (column?.semantics?.primary === 'email') return 'email';
+  return name === 'name' || name.endsWith('_name') ? 'name' : 'other';
+}
+
+/** The columns of a row that are the person's though somebody else is on it too, of those its table lists. */
+export function theirsOf(posted: PostedPeople, held: PostedTable, columns: readonly string[], row: Row, part: Part, pks: ReadonlySet<string>): string[] {
+  const named = new Set(held.names.flatMap((pair) => (row[pair.table] === posted.personRef && pks.has(String(row[pair.row])) ? [pair.table, pair.row] : [])));
+  return columns.filter((column) => {
+    if (named.has(column)) return true;
+    if (!isSet(row[column])) return false;
+    if (part.address !== '' && said(row[column]) === part.address) return true;
+    // Whose column it was filled from says it; where that cannot be told, what stands in it.
+    const from = held.receipt ? posted.map[column] : undefined;
+    return from !== undefined && part.columns !== null ? part.columns.has(from) : part.values.has(said(row[column]));
+  });
 }
 
 /** The add-on's rows a posting made of the person's, table by table in the order its manifest lists them. */
 export async function postedRows(input: PostedRowsInput): Promise<PostedRows[]> {
-  const { db, view, posted, limit } = input;
+  const { db, view, posted, limit, address } = input;
   const source = input.tableOf(posted.source);
   const receipts = input.tableOf(posted.receipts);
   if (source === null || receipts === null || source.primaryKey.length !== 1 || receipts.primaryKey.length !== 1) return [];
   const key = source.primaryKey[0]!;
+  const receiptKey = receipts.primaryKey[0]!;
+  const pks = new Set(input.pks.map(String));
+  const partOf = ({ row, theirs }: TheirSource, linked = false): Part | null =>
+    theirs === null ? null : { columns: linked ? null : theirs, values: new Set([...theirs].map((column) => row[column]).filter(isSet).map(said)), address };
 
   // The person's rows of the posted table: found already, or by its link to one of theirs.
-  let sources: readonly Row[];
-  if (posted.up === null) sources = input.theirRowsOf(posted.source);
+  const sources = new Map<string, Part | null>();
+  const up = posted.up === null ? null : input.tableOf(posted.up.to);
+  const link = posted.up === null ? null : foreignKeyOf(view, source.id, posted.up.column);
+  if (posted.up !== null && (up === null || link === null || link.table.id !== up.id)) return [];
+  if (posted.up === null) for (const one of input.theirRowsOf(posted.source)) sources.set(String(one.row[key]), partOf(one));
   else {
-    const to = input.tableOf(posted.up.to);
-    const link = foreignKeyOf(view, source.id, posted.up.column);
-    if (to === null || link === null || link.table.id !== to.id) return [];
-    sources = await rowsIn(db, source, posted.up.column, input.theirRowsOf(to.id).map((row) => row[link.key]).filter(isSet), undefined);
+    const above = new Map(input.theirRowsOf(up!.id).filter((one) => isSet(one.row[link!.key])).map((one) => [String(one.row[link!.key]), one]));
+    for (const row of await rowsIn(db, source, posted.up.column, [...above.values()].map((one) => one.row[link!.key]), undefined)) sources.set(String(row[key]), partOf(above.get(String(row[posted.up.column]))!, true));
   }
-  const keys = [...new Set(sources.map((row) => row[key]).filter(isSet).map(String))];
-  if (keys.length === 0) return [];
 
   // Every receipt of the posting that names one of them, whatever its phase and round: a row posted again keeps its first.
   const [table, row] = posted.lines ? ['line_table', 'source_line'] : ['source_table', 'source_row'];
   const own = posted.lines ? sql<boolean>`1 = 1` : sql<boolean>`${sql.ref('line_table')} = ''`;
   const mine = sql<boolean>`${sql.ref(table!)} = ${posted.sourceRef} and ${sql.ref('ledger')} = ${posted.ledger} and ${sql.ref('posting')} = ${posted.posting} and ${own}`;
-  const ids = (await rowsIn(db, receipts, row!, keys, undefined, mine)).map((one) => one[receipts.primaryKey[0]!]);
-  if (ids.length === 0) return [];
+  const sourceOf = new Map((await rowsIn(db, receipts, row!, [...sources.keys()], undefined, mine)).map((one) => [String(one[receiptKey]), { id: one[receiptKey], source: String(one[row!]) }]));
 
-  const found = new Map<string, { table: ResolvedTable; held: PostedTable; rows: Map<string, Row> }>();
+  const found: Found = new Map();
   for (const held of posted.tables) {
     const resolved = input.tableOf(held.table);
     if (resolved === null || resolved.primaryKey.length !== 1) continue;
-    const rows = held.receipt ? await rowsIn(db, resolved, 'receipt_id', ids, limit) : [];
-    found.set(held.table, { table: resolved, held, rows: new Map(rows.map((one) => [String(one[resolved.primaryKey[0]!]), one])) });
+    const rows = new Map<string, PostedRow>();
+    found.set(held.table, { table: resolved, held, rows });
+    if (!held.receipt) continue;
+    const idOf = (one: Row): string => String(one[resolved.primaryKey[0]!]);
+    for (const one of await rowsIn(db, resolved, 'receipt_id', [...sourceOf.values()].map((receipt) => receipt.id), limit)) rows.set(idOf(one), { row: one, part: sources.get(sourceOf.get(String(one['receipt_id']))!.source) ?? null });
+
+    // By what stands in the rows this posting made: their address, or the key of their row.
+    const listed = held.columns === HOLDS_PEOPLE_DELETE ? [...resolved.columns.keys()] : held.columns;
+    const mails = address === '' ? [] : listed.filter((column) => postedRole(resolved, column) === 'email');
+    const names = (one: Row, pair: PostedTable['names'][number]): boolean => one[pair.table] === posted.personRef && isSet(one[pair.row]);
+    const standsIn = [
+      ...mails.map((column) => sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}`),
+      ...(input.pks.length === 0 || posted.personRef === '' ? [] : held.names.map((pair) => sql<boolean>`(${sql.ref(pair.table)} = ${posted.personRef} and ${sql.ref(pair.row)} in (${sql.join([...pks].map((pk) => sql`${pk}`))}))`)),
+    ];
+    if (standsIn.length === 0 || (limit !== undefined && rows.size >= limit)) continue;
+    let query = db.selectFrom(resolved.id as never).selectAll().where(sql<boolean>`(${sql.join(standsIn, sql` or `)}) and ${sql.ref('receipt_id')} in (select ${sql.ref(receiptKey)} from ${sql.table(receipts.id)} where ${mine})`);
+    if (limit !== undefined) query = query.limit(limit);
+    // Judged once more here: a database may take an accent for none.
+    const more = ((await query.execute()) as Row[]).filter((one) => !rows.has(idOf(one)) && (mails.some((column) => isSet(one[column]) && said(one[column]) === address) || held.names.some((pair) => names(one, pair) && pks.has(String(one[pair.row])))));
+    if (more.length === 0) continue;
+    const madeOf = new Map((await rowsIn(db, receipts, receiptKey, more.map((one) => one['receipt_id']), undefined)).map((one) => [String(one[receiptKey]), String(one[row!])]));
+    const there = new Map((await rowsIn(db, source, key, [...new Set(madeOf.values())], undefined)).map((one) => [String(one[key]), one]));
+    const parents = up === null ? null : new Map((await rowsIn(db, up, link!.key, [...there.values()].map((one) => one[posted.up!.column]).filter(isSet), undefined)).map((one) => [String(one[link!.key]), one]));
+    for (const one of more) {
+      const made = there.get(madeOf.get(String(one['receipt_id'])) ?? '');
+      const above = made === undefined || parents === null ? made : parents.get(String(made[posted.up!.column]));
+      const others = held.names.some((pair) => names(one, pair) && !pks.has(String(one[pair.row]))) || (above !== undefined && input.othersOn(up === null ? source.id : up.id, above));
+      const strange = made === undefined && listed.some((column) => postedRole(resolved, column) === 'name' && isSet(one[column]) && !input.known.has(said(one[column])));
+      rows.set(idOf(one), { row: one, part: others ? { columns: null, values: new Set(), address } : null, ...(strange ? { unsure: true as const } : {}) });
+    }
   }
-  // Then what is linked to those, and to these in turn, until nothing new is found.
+  await followLinks(db, view, found, limit);
+  return [...found.values()].map((one) => ({ table: one.table, held: one.held, rows: [...one.rows.values()] }));
+}
+
+type Found = Map<string, { table: ResolvedTable; held: PostedTable; rows: Map<string, PostedRow> }>;
+
+/** Adds what is linked to the rows found, and to these in turn, until nothing new is found: each as much the person's as the row it links to. */
+async function followLinks(db: Kysely<SourceDatabase>, view: SnapshotView, found: Found, limit: number | undefined): Promise<void> {
   const asked = new Set<string>();
   for (let grew = true; grew; ) {
     grew = false;
@@ -203,14 +311,15 @@ export async function postedRows(input: PostedRowsInput): Promise<PostedRows[]> 
         const fresh = [...to.rows].filter(([id]) => !asked.has(`${one.table.id} ${link.column} ${id}`));
         if (fresh.length === 0) continue;
         for (const [id] of fresh) asked.add(`${one.table.id} ${link.column} ${id}`);
-        for (const linked of await rowsIn(db, one.table, link.column, fresh.map(([, value]) => value[points.key]), limit)) {
+        const parents = new Map(fresh.map(([, parent]) => [String(parent.row[points.key]), parent]));
+        for (const linked of await rowsIn(db, one.table, link.column, fresh.map(([, value]) => value.row[points.key]), limit)) {
           const id = String(linked[one.table.primaryKey[0]!]);
           if (one.rows.has(id) || (limit !== undefined && one.rows.size >= limit)) continue;
-          one.rows.set(id, linked);
+          const { part, unsure } = parents.get(String(linked[link.column]))!;
+          one.rows.set(id, { row: linked, part, ...(unsure === true ? { unsure } : {}) });
           grew = true;
         }
       }
     }
   }
-  return [...found.values()].map((one) => ({ table: one.table, held: one.held, rows: [...one.rows.values()] }));
 }

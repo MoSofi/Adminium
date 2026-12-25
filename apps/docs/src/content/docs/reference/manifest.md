@@ -5677,8 +5677,16 @@ The add-on says, on the [action](#ledgers), which of its rows hold them:
 - The posting's table is this entry's table, one of its copy tables, or a table that links (`fk`) to
   one of those. `"table"` is added only when two tables have a posting of that id.
 - Adminium finds the add-on's rows by the receipts of the person's own rows, of every round, and
-  from there by the add-on's own links. Never by a name or an address, so a stop
-  typed in by hand is not found this way: whoever keeps the add-on's rows empties that one.
+  from there by the add-on's own links. Among the rows this posting made, it also finds those that
+  hold the person's address, or name the person's row (`"<name>_table"`, `"<name>_row"`), so a copy is
+  found when the order behind it was deleted. A stop typed in by hand is not found this way: whoever
+  keeps the add-on's rows empties that one.
+- Somebody else may be on the row: Ben's order with Lea's address on it. Then only what came from
+  her columns, or holds her address, is Lea's. Ben's name, door and photos stay, and Lea's download
+  holds none of them. Where the order is gone and the name on the row is not hers, an erasure empties
+  the row, and a download holds only what is surely hers.
+- A row that holds people belongs to one source. An add-on that puts a second customer's order into
+  a row it already has leaves that customer to be found by their address alone: make a row for each.
 - A search and a download hold those rows; an erasure empties the columns and leaves the rest of the
   row, or deletes the row where the table says `"delete"`. It does so while the add-on is switched
   off for the app too, and when the law keeps the app's own row.
@@ -5692,9 +5700,8 @@ An app whose posting carries people is not installed, connected or updated toget
 whose action says nothing of them (`PEOPLE_NOT_REACHED`): erasing somebody would leave their details
 there. The add-on is updated first.
 
-Three limits. "Delete my details" on the app's own pages empties the app's rows and copies, and does
-not reach the add-on's: an erasure in the dashboard does. When the app's row was deleted before the
-person was erased, nothing leads from the person to what was made of it. And an add-on that was
+Two limits. "Delete my details" on the app's own pages empties the app's rows and copies, and does
+not reach the add-on's: an erasure in the dashboard does. And an add-on that was
 removed with its tables kept is not reached until it is installed again.
 
 The owner can switch campaigns off for a table, or name another column for the address or the

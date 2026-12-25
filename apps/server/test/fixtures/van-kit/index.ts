@@ -32,8 +32,8 @@ export const HOLDS_PEOPLE = {
 const bySource = (as: string, table: string) => ({ as, table, by: [{ column: 'source_table', from: 'source.table' }, { column: 'source_row', from: 'source.row' }] });
 const lock = { reads: [{ as: 'set', table: 'settings', by: [{ column: 'id', from: 'setting.id' }] }], locks: [{ read: 'set', column: 'id', table: 'settings' }] };
 
-/** The manifest; `holds: null` leaves out what its rows hold of people. */
-export function vanKit(holds: Doc | null = HOLDS_PEOPLE, version = '1.0.0'): Doc {
+/** The manifest; `holds: null` leaves out what its rows hold of people. `days`: what the days off hold of them. */
+export function vanKit(holds: Doc | null = HOLDS_PEOPLE, version = '1.0.0', days: Doc | null = null): Doc {
   return {
     kind: 'add-on',
     manifestVersion: 1,
@@ -72,7 +72,7 @@ export function vanKit(holds: Doc | null = HOLDS_PEOPLE, version = '1.0.0'): Doc
           refusal: 'stock',
           writes: { days_off: { insert: ['source_table', 'source_row', ...DAYS], update: { by: ['id'], set: DAYS } } },
           actions: {
-            away: { inputs: { person: 'rowRef', first_day: 'date?', last_day: 'date?' }, phases: ['post', 'reverse'], reads: [...lock.reads, bySource('days', 'days_off')], locks: lock.locks },
+            away: { inputs: { person: 'rowRef', first_day: 'date?', last_day: 'date?' }, phases: ['post', 'reverse'], reads: [...lock.reads, bySource('days', 'days_off')], locks: lock.locks, ...(days === null ? {} : { holdsPeople: days }) },
           },
         },
       ],

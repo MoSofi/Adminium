@@ -17,6 +17,10 @@
  *    keeps stays whole;
  *  - all of it also while the add-on is switched off for the shop, and for a
  *    stop that was called off;
+ *  - of a row that names two people, only what is hers goes, and only that is
+ *    handed to her: Ben's stop stays Ben's though her address was on his order;
+ *  - what was made of an order that is gone is found by what stands in it: her
+ *    address, or the key of her row;
  *  - an add-on that does not say what its rows hold is not put together with
  *    such a shop, whichever of the two comes last.
  */
@@ -25,8 +29,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.17' }));
 
+import { createConsentService } from '../src/consent/service.js';
+import { findPerson } from '../src/privacy/sources.js';
 import { addOnHarness } from './app-add-ons.helpers.js';
 import { HOLDS_PEOPLE, vanKit, vanKitFiles } from './fixtures/van-kit/index.js';
+import { TEST_SECRET } from './helpers.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { ledgerApp, type LedgerApp } from './ledger-app.helpers.js';
 
@@ -46,7 +53,14 @@ const van = (map: Doc): Doc => ({
   map,
 });
 
-function shop(): Doc {
+const VISITS = {
+  ref: 'visits',
+  columns: [pk, { ref: 'customer_id', type: 'fk', references: 'customers' }, { ref: 'day', type: 'date', nullable: true }],
+  postings: [{ id: 'away', needs: 'own-van', into: { addOn: 'van-kit', ledger: 'days', action: 'away' }, post: { on: { create: true } }, map: { person: 'customer_id', first_day: 'day', last_day: 'day' } }],
+};
+
+/** The shop. `kept: false`: its orders may be deleted, and a visit of a customer goes to the add-on's days. */
+function shop(kept = true): Doc {
   const status = { ref: 'status', type: 'enum', enum: ['paid', 'packed', 'cancelled'], default: 'paid' };
   const states = { column: 'status', initial: 'paid', moves: { paid: ['packed', 'cancelled'], packed: ['paid', 'cancelled'], cancelled: ['paid'] } };
   return {
@@ -66,13 +80,14 @@ function shop(): Doc {
         { ref: 'customers', keyField: 'name', columns: [pk, text('name', 80), text('email')] },
         {
           ref: 'orders',
-          keep: { law: 'tax' },
+          ...(kept ? { keep: { law: 'tax' } } : {}),
           states,
           columns: [pk, { ref: 'customer_id', type: 'fk', references: 'customers', nullable: true }, text('ship_name', 80), text('email'), text('phone', 40), text('line1'), text('town', 80), text('note'), status],
           postings: [van({ name: 'ship_name', email: 'email', phone: 'phone', line1: 'line1', town: 'town', note: 'note' })],
         },
         // Reached by its link to the order, itself no copy of anyone.
         { ref: 'pickups', states, columns: [pk, { ref: 'order_id', type: 'fk', references: 'orders' }, text('who', 80), status], postings: [{ ...van({ name: 'who' }), id: 'fetch' }] },
+        ...(kept ? [] : [VISITS]),
       ],
     },
     pages: [{ ref: 'shop-home', template: 'page-dashboard', title: { key: 'mft.shop.page.home', fallback: 'Home' }, nav: { group: 'manifest:sample', icon: 'layout-dashboard', order: 1 } }],
@@ -84,7 +99,7 @@ function shop(): Doc {
         kind: 'people',
         email: 'email',
         name: 'name',
-        copies: [{ table: 'orders', column: 'email', holds: 'email', via: 'customer_id' }, { table: 'orders', column: 'ship_name', holds: 'name', via: 'customer_id' }, { posting: 'van' }, { posting: 'fetch' }],
+        copies: [{ table: 'orders', column: 'email', holds: 'email', via: 'customer_id' }, { table: 'orders', column: 'ship_name', holds: 'name', via: 'customer_id' }, { posting: 'van' }, { posting: 'fetch' }, ...(kept ? [] : [{ posting: 'away' }])],
       },
     ],
   };
@@ -198,6 +213,101 @@ describe.each(LEGS)('a person handed to an add-on — %s', (dialect, available) 
     const logged = await s.h.meta.db.selectFrom('adminium_audit_log').select(['entityTable', 'changes']).execute();
     const onStops = logged.filter((entry) => String(entry.entityTable ?? '').includes('van_kit_'));
     expect(JSON.stringify(onStops)).not.toMatch(/Ring twice|Lea B|neighbour/);
+  });
+});
+
+describe.each(LEGS)('a row that names two people, or whose order is gone — %s', (dialect, available) => {
+  let s: LedgerApp;
+  const post = async (url: string, payload: Doc) => {
+    const res = await s.send('boss', 'POST', `/api/v1/privacy/${url}`, payload);
+    expect(res.statusCode, res.body).toBe(200);
+    return (res.json() as { data: Doc }).data;
+  };
+  const erase = (address: string) => post('erase', { address, confirm: address });
+  /** What somebody is handed as their data: the privacy download's search, and a signed-in customer's "My data". */
+  const handed = async (address: string) => {
+    const found = await findPerson({ meta: s.h.meta, manager: s.h.manager, consent: createConsentService({ meta: s.h.meta, secret: TEST_SECRET }) } as never, address);
+    return { ids: found.sources.map((source) => source.id).filter((id) => id.includes('van-kit')), text: JSON.stringify(found.sources.map((source) => source.rows)) };
+  };
+  const packed = async (values: Doc) => {
+    const id = await s.made(s.make('boss', 'shop_orders', values));
+    expect((await s.change('boss', 'shop_orders', id, { status: 'packed' })).statusCode).toBe(200);
+    return id;
+  };
+  const gone = async (table: string, id: unknown) => {
+    const res = await s.remove('boss', table, id as never);
+    expect(res.statusCode, res.body).toBeLessThan(300);
+  };
+  const stopOf = async (order: unknown) => (await s.rows(`SELECT * FROM van_kit_stops WHERE source_table = 'shop:orders' AND source_row = '${String(order)}'`))[0]!;
+
+  beforeAll(async () => {
+    if (!available) return;
+    const kit = vanKit(HOLDS_PEOPLE, '1.0.0', { days_off: ['person_table', 'person_row'] });
+    s = await ledgerApp(dialect, shop(false), { kit, files: vanKitFiles(kit), attach: true });
+    await s.rows(`INSERT INTO shop_customers (id, name, email) VALUES (1, 'Lea Brandt', '${LEA}'), (2, 'Ben Other', '${BEN}'), (3, 'Ada Third', 'ada@example.com')`);
+  }, 240_000);
+  afterAll(async () => {
+    await s?.close();
+  });
+
+  it.skipIf(!available)("leaves another customer's stop his, though her address was on the order", async () => {
+    // Ben's order, to Ben's door; the mails go to Lea.
+    const his = await packed({ customer_id: 2, ship_name: 'Ben Other', email: LEA, phone: '+49 30 555', line1: 'Oak Street 9', town: 'Berlin', note: 'Back door' });
+    const stop = await stopOf(his);
+    await s.rows(`INSERT INTO van_kit_handovers (id, stop_id, to_name, left_where, kind) VALUES (1, ${String(stop['id'])}, 'Ben Other', 'porch', 'self')`);
+    await s.rows(`INSERT INTO van_kit_messages (id, stop_id, to_email, kind) VALUES (1, ${String(stop['id'])}, '${LEA}', 'soon')`);
+    await s.rows(`INSERT INTO van_kit_proofs (id, handover_id, kind) VALUES (1, 1, 'photo')`);
+    // And one of her own, which goes whole.
+    const hers = await packed({ customer_id: 1, ship_name: 'Lea Brandt', email: LEA, line1: 'Elm Row 1', town: 'Kiel' });
+    const { ids, text } = await handed(LEA);
+    expect(ids).toEqual(['copy-shop-customers-van-kit-stops-van', 'copy-shop-customers-van-kit-messages-van']);
+    expect(text).toContain('Elm Row 1');
+    expect(text).not.toMatch(/Oak Street|\+49 30 555|Back door|Ben Other|porch/);
+    await erase(LEA);
+    expect(await stopOf(his)).toMatchObject({ email: null, name: 'Ben Other', phone: '+49 30 555', line1: 'Oak Street 9', town: 'Berlin', note: 'Back door' });
+    expect((await s.rows('SELECT to_name, left_where FROM van_kit_handovers'))[0]).toEqual({ to_name: 'Ben Other', left_where: 'porch' });
+    expect((await s.rows('SELECT to_email FROM van_kit_messages'))[0]).toEqual({ to_email: null });
+    expect(await s.rows('SELECT id FROM van_kit_proofs')).toHaveLength(1);
+    expect(await stopOf(hers)).toMatchObject({ email: null, line1: null, town: null });
+    // Then Ben: the whole of his.
+    await erase(BEN);
+    expect(await stopOf(his)).toMatchObject({ phone: null, line1: null, town: null, note: null });
+    expect(String((await stopOf(his))['name'])).not.toContain('Ben');
+    expect(await s.rows('SELECT id FROM van_kit_proofs')).toEqual([]);
+  });
+
+  it.skipIf(!available)('finds what is left of an order that was called off and deleted', async () => {
+    const ADA = 'ada@example.com';
+    const hers = await packed({ customer_id: 3, ship_name: 'Ada Third', email: ADA, phone: '+49 431 1234', line1: 'Elm Row 1', town: 'Kiel' });
+    // Made of an order of hers too, for somebody else's door: whose it is, nobody can say any more.
+    const gift = await packed({ customer_id: 3, ship_name: 'Cem Fourth', email: ADA, line1: 'Pine Lane 4', town: 'Kiel' });
+    for (const id of [hers, gift]) {
+      expect((await s.change('boss', 'shop_orders', id, { status: 'cancelled' })).statusCode).toBe(200);
+      await gone('shop_orders', id);
+    }
+    // Typed in by hand under her address: no posting made it.
+    await s.rows(`INSERT INTO van_kit_stops (id, name, email, state) VALUES (90, 'Ada Third', '${ADA}', 'waiting')`);
+    const { ids, text } = await handed(ADA);
+    expect(ids).toEqual(['copy-shop-customers-van-kit-stops-van']);
+    expect(text).toContain('Elm Row 1');
+    expect(text).not.toMatch(/Pine Lane|Cem Fourth/);
+    await erase(ADA);
+    for (const id of [hers, gift]) expect(await stopOf(id)).toMatchObject({ email: null, phone: null, line1: null, town: null });
+    expect((await s.rows('SELECT email FROM van_kit_stops WHERE id = 90'))[0]).toEqual({ email: ADA });
+  });
+
+  it.skipIf(!available)('finds a copy that names her by her key, and leaves the ones that name others', async () => {
+    await s.rows(`INSERT INTO shop_customers (id, name, email) VALUES (11, 'Dee Fifth', 'dee@example.com'), (12, 'Eli Sixth', 'eli@example.com')`);
+    const visit = await s.made(s.make('boss', 'shop_visits', { customer_id: 11, day: '2026-12-01' }));
+    const other = await s.made(s.make('boss', 'shop_visits', { customer_id: 12, day: '2026-12-01' }));
+    await s.rows('DELETE FROM shop_visits');
+    expect((await handed('dee@example.com')).ids).toEqual(['copy-shop-customers-van-kit-days_off-away']);
+    await erase('dee@example.com');
+    const days = await s.rows('SELECT source_row, person_table, person_row FROM van_kit_days_off ORDER BY id');
+    expect(days).toEqual([
+      { source_row: String(visit), person_table: null, person_row: null },
+      { source_row: String(other), person_table: 'shop:customers', person_row: '12' },
+    ]);
   });
 });
 
