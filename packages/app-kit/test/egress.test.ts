@@ -10,7 +10,9 @@
  * - it names no address: every request goes to a path on the origin that
  *   served the page, so no `scheme://host` is ever written;
  * - only the staff connection issues requests, with `fetch`, never with
- *   credentials for another origin; nothing else beacons, opens a socket,
+ *   credentials for another origin (the boundary around a screen alone asks
+ *   for the page it stands on, to see whether the server answers before it
+ *   loads that page anew); nothing else beacons, opens a socket,
  *   navigates or imports a script from elsewhere;
  * - it reads no clock and rolls no dice: the apps derive every date from a
  *   moment they pass in, and the kit's code runs inside their screens (the
@@ -36,6 +38,8 @@ const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const BROWSER_ROOTS = ['staff', 'url.ts', 'embed.ts', 'offline.ts', 'screens.ts', 'demo'];
 /** Only the staff connection speaks to the server. */
 const MAY_FETCH = 'staff/';
+/** One request outside it, held to its exact words: the page's own address, before it is loaded anew. */
+const OWN_PAGE = { file: 'screens.ts', call: "fetch(location.href.split('#')[0]!, { cache: 'no-store', credentials: 'same-origin' })" };
 /** The offline queue makes a retry key per save and a name per file: the one place that needs a die. */
 const MAY_ROLL: Record<string, string> = {
   'offline.ts': 'crypto.getRandomValues(), the same die',
@@ -169,7 +173,7 @@ describe("the kit's browser code reaches only the origin that served it", () => 
 
   it('issues requests only from the staff connection, with fetch and nothing else', () => {
     const offenders = BROWSER.flatMap((f) =>
-      sendersIn(f.code)
+      sendersIn(f.rel === OWN_PAGE.file ? f.code.replace(OWN_PAGE.call, '') : f.code)
         .filter((means) => !(f.rel.startsWith(MAY_FETCH) && FETCHES.includes(means)))
         .map((means) => `${f.rel} → ${means}`),
     );
