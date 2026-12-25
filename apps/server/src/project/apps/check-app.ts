@@ -22,6 +22,7 @@ import {
   sampleBundleSchema,
   sampleDirective,
   sampleFileKindOf,
+  samplePointsAhead,
   sampleSectionIssues,
   templateManifestIssues,
   validateManifest,
@@ -337,6 +338,7 @@ export function checkApp(root: string, key: string, opts: { version: string; add
     if (section !== null && (Object.keys(bundle.assets).length > 0 || namesAsset)) words.push('sampleData.addOns.assets');
     if (Object.values(bundle.assets).some((asset) => PRODUCT_ASSET_FILE_KINDS.has(sampleFileKindOf(asset.file) ?? ''))) words.push('sampleData.productAssets');
     if (Object.values(bundle.assets).some((asset) => sampleFileKindOf(asset.file) === 'pdf')) words.push('sampleData.pdfAssets');
+    if (samplePointsAhead(bundle)) words.push('sampleData.pointsAhead');
     for (const word of words) {
       const needs = WORD_FLOORS[word];
       if (needs === undefined || meetsMinimum(needs, manifest.compatibility.minAdminiumVersion)) continue;
@@ -345,9 +347,11 @@ export function checkApp(root: string, key: string, opts: { version: string; add
           ? `ships files with its rows for "${section ?? ''}"`
           : word === 'sampleData.pdfAssets'
             ? 'gives a PDF to a sample row'
-            : 'gives an SVG or a model file to a sample row';
+            : word === 'sampleData.pointsAhead'
+              ? 'points a sample row at one further down the file'
+              : 'gives an SVG or a model file to a sample row';
       findings.push(
-        error(where, 'assets', `${what} ("${word}"), which Adminium ${needs} and later add, and compatibility.minAdminiumVersion is ${manifest.compatibility.minAdminiumVersion}: set it to ${needs} or later.`),
+        error(where, word === 'sampleData.pointsAhead' ? 'tables' : 'assets', `${what} ("${word}"), which Adminium ${needs} and later add, and compatibility.minAdminiumVersion is ${manifest.compatibility.minAdminiumVersion}: set it to ${needs} or later.`),
       );
     }
   };

@@ -232,6 +232,9 @@ export const ANSWERS_FLOOR = '0.4.15';
 /** The first Adminium that gives back a part of a payment after a move (`refundOn.amount`). */
 export const REFUND_PART_FLOOR = '0.4.16';
 
+/** The first Adminium whose sample rows may point at a row further down the file. The release round sets the real version here, in this one edit. */
+export const SAMPLE_AHEAD_FLOOR = '0.4.17';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -848,6 +851,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'sampleData.productAssets',
   // A sample that ships a PDF into a column of one download (a help article's manual).
   'sampleData.pdfAssets',
+  // A sample row whose link names a row further down the file.
+  'sampleData.pointsAhead',
   // A form's reference picker narrowed by another field of the same form (an order line among the chosen order's).
   'form.referenceScope',
   // A form field's help in each language, and a field shown only while another holds a value.
@@ -1433,6 +1438,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'sampleData.addOns.quizKeys': QUIZ_FLOOR,
   'sampleData.productAssets': '0.3.51',
   'sampleData.pdfAssets': '0.4.0',
+  'sampleData.pointsAhead': SAMPLE_AHEAD_FLOOR,
   // A release before drops the key at install, and the picker offers every row.
   'form.referenceScope': '0.3.53',
   'form.helpByLocale': REVIEW_MODERATION_FLOOR,

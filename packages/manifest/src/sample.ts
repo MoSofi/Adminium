@@ -6,7 +6,9 @@
  * Rows are written in the order the tables are listed, parents first, and
  * removed in reverse. A value is a plain JSON value or one of these directives:
  *
- *   `{"@ref": "<label>"}`      the key of an earlier row with that `@label`
+ *   `{"@ref": "<label>"}`      the key of the row with that `@label`: an
+ *                               earlier one, or, in a link that may be empty
+ *                               (`waitsForLater`), one further down the file
  *                               (or of a labelled starting row of the manifest's
  *                               own `seeds`: see `seedLabelsOf`). In a column,
  *                               and anywhere inside a json value (a funnel's
@@ -717,6 +719,36 @@ function sampleMoveIssues(bundle: SampleBundle, theirs: ReadonlyMap<string, Decl
 }
 
 /**
+ * Whether a column can wait for a row further down the file: a link (to a row
+ * of the app's own, or of an add-on's) that may be empty. Its row is written
+ * without it, and takes it as soon as the row it names is in, held to the same
+ * checks. Any other column needs its value as the row is written.
+ */
+function waitsForLater(column: DeclaredTable['columns'][number] | undefined): boolean {
+  if (column === undefined || column.role === 'pk' || column.nullable !== true) return false;
+  return column.type === 'fk' || column.rules?.addOnLink !== undefined;
+}
+
+/** Whether a sample file has a row that points at one further down: a server before `SAMPLE_AHEAD_FLOOR` refuses it. */
+export function samplePointsAhead(bundle: SampleBundle): boolean {
+  const ahead = new Set(bundle.tables.flatMap((table) => table.rows.flatMap((row) => (typeof row['@label'] === 'string' ? [row['@label']] : []))));
+  const names = (value: unknown): boolean => {
+    const found = sampleDirective(value);
+    return found?.kind === 'ref' && ahead.has(found.label);
+  };
+  for (const table of bundle.tables) {
+    for (const row of table.rows) {
+      const branches = (['@byClock', '@byStay'] as const).flatMap((set) => Object.values((row[set] ?? {}) as Record<string, unknown>));
+      const own = row['@label'];
+      if (typeof own === 'string') ahead.delete(own);
+      if (Object.values(row).some(names)) return true;
+      if (branches.some((branch) => typeof branch === 'object' && branch !== null && Object.values(branch).some(names))) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The checks every row of a file gets, over the tables `declared` knows. A
  * table it does not know is skipped: the caller has said why, or cannot see it.
  */
@@ -737,6 +769,14 @@ function rowIssues(
 ): SampleIssue[] {
   const issues: SampleIssue[] = [];
   const seen = new Set<string>(opts.known ?? []);
+  const inFile = new Set(bundle.tables.flatMap((table) => table.rows.flatMap((row) => (typeof row['@label'] === 'string' ? [row['@label']] : []))));
+  /** Why a column may not name this label, or null: an earlier row, or one further down where the link can wait for it. */
+  const refIssue = (label: string, columnRef: string, column: DeclaredTable['columns'][number] | undefined, own: unknown): string | null => {
+    if (seen.has(label) || opts.otherLabels) return null;
+    if (!inFile.has(label) || label === own) return `"${label}" is not an earlier row: a referenced row must come first.`;
+    if (waitsForLater(column)) return null;
+    return `"${label}" comes later in the file, and "${columnRef}" cannot wait for it: only a link that may be empty does. List "${label}" first.`;
+  };
   // The labels of a table whose rows may all be left out: nothing may point at them.
   const mayBeLeftOut = new Set(bundle.tables.filter((table) => table.onlyIfEmpty === true).flatMap((table) => table.rows.map((row) => row['@label']).filter((l): l is string => typeof l === 'string')));
   for (const [t, table] of bundle.tables.entries()) {
@@ -847,9 +887,8 @@ function rowIssues(
               }
               if (!columns.has(name)) issues.push({ path: `${at}.@byStay.${branch}.${name}`, message: `"${table.ref}" has no column "${name}".` });
               const found = sampleDirective(part);
-              if (found?.kind === 'ref' && !seen.has(found.label) && !opts.otherLabels) {
-                issues.push({ path: `${at}.@byStay.${branch}.${name}`, message: `"${found.label}" is not an earlier row: a referenced row must come first.` });
-              }
+              const wrong = found?.kind === 'ref' ? refIssue(found.label, name, shape.columns.find((c) => c.ref === name), row['@label']) : null;
+              if (wrong !== null) issues.push({ path: `${at}.@byStay.${branch}.${name}`, message: wrong });
             }
           }
           continue;
@@ -874,9 +913,8 @@ function rowIssues(
               }
               if (!columns.has(name)) issues.push({ path: `${at}.@byClock.${branch}.${name}`, message: `"${table.ref}" has no column "${name}".` });
               const found = sampleDirective(part);
-              if (found?.kind === 'ref' && !seen.has(found.label) && !opts.otherLabels) {
-                issues.push({ path: `${at}.@byClock.${branch}.${name}`, message: `"${found.label}" is not an earlier row: a referenced row must come first.` });
-              }
+              const wrong = found?.kind === 'ref' ? refIssue(found.label, name, shape.columns.find((c) => c.ref === name), row['@label']) : null;
+              if (wrong !== null) issues.push({ path: `${at}.@byClock.${branch}.${name}`, message: wrong });
             }
           }
           continue;
@@ -954,11 +992,9 @@ function rowIssues(
           if (!opts.names.has(found.ref)) issues.push({ path: `${at}.${column}`, message: `"${found.ref}" is not a table this ${opts.what} declares.` });
           else if (holds?.rules?.tableRef !== true) issues.push({ path: `${at}.${column}`, message: `"${table.ref}.${column}" does not hold a table's name (rules.tableRef), so it takes no "@table".` });
         }
-        if (found?.kind === 'ref' && !seen.has(found.label) && !opts.otherLabels) {
-          issues.push({
-            path: `${at}.${column}`,
-            message: `"${found.label}" is not an earlier row: a referenced row must come first.`,
-          });
+        const wrong = found?.kind === 'ref' ? refIssue(found.label, column, shape.columns.find((c) => c.ref === column), row['@label']) : null;
+        if (wrong !== null) {
+          issues.push({ path: `${at}.${column}`, message: wrong });
         } else if (found?.kind === 'ref' && mayBeLeftOut.has(found.label)) {
           issues.push({ path: `${at}.${column}`, message: `"${found.label}" is in a table only for an empty table, so it may not be written: nothing points at it.` });
         }

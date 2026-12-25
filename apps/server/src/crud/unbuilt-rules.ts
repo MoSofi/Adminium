@@ -181,6 +181,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'sampleData.addOns.quizKeys',
   'sampleData.productAssets',
   'sampleData.pdfAssets',
+  // A link that names a row further down the file: written once that row is in (apps/sample-data.ts).
+  'sampleData.pointsAhead',
   // A column a public write fills only with some values of another: asked for then, refused at any other time.
   'publicAccess.requiresWhen',
   'rollup.capUnless',
