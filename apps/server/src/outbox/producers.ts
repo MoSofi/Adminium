@@ -1035,6 +1035,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
         // "The day before at 09:00": the venue's day the lead reaches, at that wall time.
         const due = before.lead.at === undefined ? reached : (wallOn(venueClock(new Date(reached), zone).day, before.lead.at, zone)?.getTime() ?? reached);
         if (due > now) continue;
+        // Made, or moved to its time, once the reminder's moment was here or as good as: the message that said so says it all.
+        if (before.madeAt?.some((column) => (asInstant(row[column]) ?? -Infinity) > due - HOUR) === true) continue;
         queued += await queueEach(box, view, producer, source, row, { at: instant, now });
       }
     }

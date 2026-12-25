@@ -848,6 +848,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'outbox.statusLinks',
   // …sent without it where nobody could open it.
   'outbox.statusLinks.orWithout',
+  // A reminder that is not sent for a row made after its moment (outbox/producers.ts).
+  'outbox.beforeMadeAt',
 ];
 
 /**

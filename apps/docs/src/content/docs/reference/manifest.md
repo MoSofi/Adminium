@@ -4742,11 +4742,37 @@ approval (`hold: true`) cannot be sent from a link at all. Then exactly one of:
 | `onChange` | `{ "table", "via"?, "column", "to", "where"? }` | When the column changes to `to`, a value or a list of 1–16 values. A column a total moves after the save is heard only as a formula over it marked `"announce": true` (any other is refused, for both forms): a learner's progress moves the enrolment's count, and nobody saves the enrolment. |
 | `onChange` | `{ "table", "via"?, "columns", "changed": true, "where"? }` | When any of 1–8 columns changes, compared with the row as it was stored (a stay's dates, whatever they became). Numbers compare as numbers and dates by day. |
 | `onDelete` | `{ "table", "where"? }` | When a row of the table is removed, by anyone: one message for each removal, written once the row is gone. See [A row that is removed](#a-row-that-is-removed). Needs Adminium 0.3.28. |
-| `before` | `{ "table", "at", "lead", "where"? }` | A lead time before `at`, a `timestamptz` of the row: a reminder. `lead.at` (`"HH:MM"`) sends it at that wall time on the venue's day the lead reaches: 24 hours before a 20:00 show, at 09:00, is 09:00 the day before. |
+| `before` | `{ "table", "at", "lead", "where"?, "madeAt"? }` | A lead time before `at`, a `timestamptz` of the row: a reminder. `lead.at` (`"HH:MM"`) sends it at that wall time on the venue's day the lead reaches: 24 hours before a 20:00 show, at 09:00, is 09:00 the day before. |
 
 With `via`, the source is a **child** row and the message is about the row its foreign key `via`
 points at: a version posted to a deliverable makes a message linked to the deliverable, and
 addressed through it. `link` then points at that parent's table.
+
+#### A reminder, and a row made late
+
+Whoever books this evening for tomorrow morning gets "Booked" at once, and the reminder of a day
+ahead is due already: "See you tomorrow" would follow in the next minute. `madeAt` names the
+columns that say when the row was made, or when its time was last set: 1 to 4 `timestamptz`
+columns of the table. Where the newest of them is after the reminder's own moment, or within the
+hour before it, no reminder is sent for that row at that time. Moved to a later time, it is
+reminded of the new one.
+
+```json
+{ "kind": "day-before", "link": "booking_id",
+  "before": { "table": "bookings", "at": "starts_at",
+    "lead": { "via": "program_id", "table": "programs", "column": "remind_hours", "max": 168, "at": "17:00" },
+    "where": { "column": "state", "eq": "booked" },
+    "madeAt": ["booked_at", "time_set_at"] } }
+```
+
+An empty column says nothing, so a row that names no time at all is reminded as without the word.
+Needs Adminium 0.4.17 (the word `outbox.beforeMadeAt`). An app that must run on an older one says
+nearly the same with a formula column, and asks it in `where` (`{ "column": "reminds", "eq": 1 }`):
+
+```json
+{ "ref": "reminds", "type": "int", "nullable": true,
+  "rules": { "formula": { "if": [{ "gt": [{ "hoursBetween": ["booked_at", "starts_at"] }, 24] }, 1, 0] } } }
+```
 
 #### By the clock
 

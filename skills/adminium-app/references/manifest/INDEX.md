@@ -85,7 +85,7 @@
 | `references/manifest/documents--documents-that-print-a-money-code.md` | Documents — Documents that print a money code | 987 |
 | `references/manifest/emails.md` | Emails | 850 |
 | `references/manifest/emails--outbox.md` | Emails — outbox | 6884 |
-| `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 7537 |
-| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 5521 |
+| `references/manifest/emails--outbox-2.md` | Emails — outbox (part 2) | 7790 |
+| `references/manifest/emails--outbox-3.md` | Emails — outbox (part 3) | 6609 |
 
 More: `references/manifest/INDEX-2.md`

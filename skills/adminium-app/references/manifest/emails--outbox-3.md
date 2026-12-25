@@ -2,6 +2,14 @@
 
 # Manifest spec: Emails — outbox
 
+| Word | What it does |
+|---|---|
+| `readsAs` | The `name` of a public entry on the customer key. The message goes only if its reader may read the row it is about through that entry, asked **when the message goes**. The template then prints of that row only what the entry's `select` lists, and what the entry withholds from this reader is empty. |
+| `except` | 1 to 4 lines naming who gets none. `{ "is" }`: whoever a column of the producing row names (its writer). `{ "table", "person", "other", "is" }`: everybody with a row of `table` whose `person` is them and whose `other` is what that column names (they hid the writer). Asked when the message is queued, and again when it goes if the message links that row. |
+| `onlyWithRows` | `true`: not sent when every list of the reader's own rows in it (below) is empty. Say it on a mail by the clock (`every`): somebody whose membership ended may still be on file, and would get its fixed words alone. The manifest check warns where it is missing. |
+
+A list of the reader's own rows is an `email.rows` block whose `from` names an entry:
+
 ```json
 { "block": "email.rows",
   "data": { "from": { "entry": "posts", "since": { "column": "posted_at", "days": 7 }, "orderBy": "score.desc", "limit": 10,

@@ -231,6 +231,8 @@ const SIGNED_IN_KEYS = ['claim', 'identity', 'claimedBy', 'visibleWith', 'level'
 export const ANSWERS_FLOOR = '0.4.15';
 /** The first Adminium that gives back a part of a payment after a move (`refundOn.amount`). */
 export const REFUND_PART_FLOOR = '0.4.16';
+/** The first Adminium whose reminder is not sent for a row made after its moment (`before.madeAt`). The release round sets the real version here, in this one edit. */
+export const REMINDER_MADE_AT_FLOOR = '0.4.17';
 
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
@@ -1109,6 +1111,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
+  // A reminder that is not sent right after the first message (REMINDER_MADE_AT_FLOOR).
+  'outbox.beforeMadeAt',
 ] as const;
 export type ManifestWordName = (typeof INSTALL_FLOOR_WORD_NAMES)[number];
 
@@ -1674,6 +1678,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
+  'outbox.beforeMadeAt': REMINDER_MADE_AT_FLOOR,
 };
 
 /** The kinds of file a column takes from the release that cleans SVG and reads models and fonts whole (`ASSET_FILE_KINDS`). */
@@ -2274,6 +2279,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     const before = isDoc(producer) && isDoc(producer['before']) && isDoc(producer['before']['lead']) ? producer['before']['lead'] : null;
     if (before !== null && before['memberships'] !== undefined) out.push({ word: 'outbox.beforeMemberships', path: `outbox.producers.${String(p)}.before.lead.memberships` });
     if (before !== null && typeof before['max'] === 'number' && before['max'] > BEFORE_LEAD_MAX_EARLIER) out.push({ word: 'outbox.beforeLong', path: `outbox.producers.${String(p)}.before.lead.max` });
+    if (isDoc(producer) && isDoc(producer['before']) && producer['before']['madeAt'] !== undefined) out.push({ word: 'outbox.beforeMadeAt', path: `outbox.producers.${String(p)}.before.madeAt` });
     if (isDoc(producer) && producer['replyTo'] !== undefined) out.push({ word: 'outbox.replyTo', path: `outbox.producers.${String(p)}.replyTo` });
     // A message about a row that was removed.
     if (isDoc(producer) && producer['onDelete'] !== undefined) out.push({ word: 'outbox.onDelete', path: `outbox.producers.${String(p)}.onDelete` });
