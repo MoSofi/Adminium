@@ -145,6 +145,7 @@ import { withoutMatched } from './link-by.js';
 import { claimsNumbers, insertNumbered, numberLockName, prepareNumbers, seriesOf, withSeriesLocks } from './gapless.js';
 import { defaultOfColumn, fillFromElsewhere, fillLinksFromElsewhere, settingsReaderOn, type RuleSettingsStore } from './rule-settings.js';
 import { attachSeals, sealRows, sealsOf, type WriteSeals } from './seal.js';
+import { balanceSet, balancesTogether, maySettleApart, overBalances, roundedSql, settleBalancesOf, settleParents, settlesTogether } from './settle-many.js';
 import { attachExpect, attachGuard, createdBy, dayOf, deleteRefusal, expectOf, guardOf, guardedDelete, holdLinkedFirst, holdParentsFirst, instantOf, guardedInsert, guardedUpdate, movesParentsOnCreate, rowMoved, StateMoveRefused, supersedesOnCreate, tiedToStates, type ClearColumns, type EffectWriter, type EffectWritten, type GivingWriter, type StateGuard } from './states.js';
 import { attachWindows, holds, statesReadClock, waitVias, type StateWindow } from './state-conditions.js';
 import { momentVias } from './moments.js';
@@ -760,11 +761,6 @@ async function placesOf(db: Db, row: SettledRow, key: unknown, scales: readonly 
   return (scale) => placesFor(scale, { currency: own }, 'currency', connection);
 }
 
-/** Postgres rounds only a numeric; MySQL and SQLite round what they are given. */
-function roundedSql(dialect: Dialect, value: ReturnType<typeof sql>, places: number) {
-  return dialect === 'postgres' ? sql`round(cast(${value} as numeric), ${sql.lit(places)})` : sql`round(${value}, ${sql.lit(places)})`;
-}
-
 /**
  * Set a parent's total to what its child rows add up to now — `column.rollup`,
  * kept in step with every write to a child. Rounded in SQL to the total's own
@@ -1063,11 +1059,6 @@ export async function settleParent(
   await formulaStatement(db, dialect, row, overBalances(first.formulas, balances), parentKey, currency);
 }
 
-/** The formulas that read one of these balances, and the ones over those, in order. */
-function overBalances(formulas: RollupInto['formulas'], balances: readonly TableBalance[]): RollupInto['formulas'] {
-  return balances.length === 0 ? [] : touchedFormulas(formulas, balances.map((balance) => balance.column));
-}
-
 /**
  * Work a row's balances out again — `of − Σminus − total` — from the columns
  * as they are STORED, in a statement of its own. One statement that set a
@@ -1103,14 +1094,9 @@ async function balanceStatement(
   places: (scale: Scale) => number,
 ): Promise<void> {
   if (balances.length === 0) return;
-  const set: Record<string, unknown> = {};
-  for (const balance of balances) {
-    const parts = [balance.total, ...balance.minus].map((column) => sql` - coalesce(${sql.ref(column)}, 0)`);
-    set[balance.column] = roundedSql(dialect, sql`coalesce(${sql.ref(balance.of)}, 0)${sql.join(parts, sql``)}`, places(balance.scale));
-  }
   await db
     .updateTable(table)
-    .set(set as never)
+    .set(balanceSet(dialect, balances, places) as never)
     .where((eb) => eb(db.dynamic.ref(keyColumn), '=', key))
     .execute();
 }
@@ -1175,6 +1161,32 @@ async function readAgain(db: Db, table: ResolvedTable, row: Row): Promise<Row> {
     pk[column] = value;
   }
   return (await fetchByPk(db, table, pk)) ?? row;
+}
+
+/** {@link readAgain} for many rows: the ones of a table by its one key column in one read, any other each on its own. */
+async function rowsAgain<T>(db: Db, asked: readonly { of: T; table: ResolvedTable; row: Row }[]): Promise<Map<T, Row>> {
+  const out = new Map<T, Row>();
+  const tables = new Map<string, { of: T; table: ResolvedTable; row: Row }[]>();
+  for (const one of asked) {
+    const list = tables.get(one.table.id) ?? [];
+    list.push(one);
+    tables.set(one.table.id, list);
+  }
+  for (const list of tables.values()) {
+    const { table } = list[0]!;
+    const column = table.primaryKey.length === 1 ? table.primaryKey[0]! : null;
+    const found = new Map<string, Row>();
+    if (column !== null && list.length > 1) {
+      const keys = list.map((one) => one.row[column]).filter((key) => key !== null && key !== undefined);
+      for (let from = 0; from < keys.length; from += 400) {
+        const rows = (await db.selectFrom(table.id).selectAll().where((eb) => eb(db.dynamic.ref(column), 'in', keys.slice(from, from + 400) as never)).execute()) as Row[];
+        for (const row of rows) found.set(String(row[column]), row);
+      }
+    }
+    // One whose key reads back spelled otherwise is read as a single one is.
+    for (const one of list) out.set(one.of, (column === null ? undefined : found.get(String(one.row[column]))) ?? (await readAgain(db, table, one.row)));
+  }
+  return out;
 }
 
 /** A money value as a number, or null. */
@@ -1399,11 +1411,13 @@ async function holdChainWith(db: Db, dialect: Dialect, start: readonly ClimbStar
     const found = await rowsByKey(db, dialect, level.table, level.keyColumn, level.keys.values(), [...vias, ...rollup.balances.map((b) => b.column)], true);
     verify(level.table, found, vias);
     if (rollup.balances.length > 0 && catchUp) {
-      for (const key of level.keys.values()) {
-        if (!found.has(String(key))) continue;
-        // A catch-up before this write's own rows go in: read plainly (see `rollupStatement`).
-        await settleParent(db, dialect, rollup.siblings, key, rollup.balances, currency, 'plain');
-      }
+      const keys = [...level.keys.values()].filter((key) => found.has(String(key)));
+      // A catch-up before this write's own rows go in: read plainly (see `rollupStatement`).
+      const apart = async (): Promise<void> => {
+        for (const key of keys) await settleParent(db, dialect, rollup.siblings, key, rollup.balances, currency, 'plain');
+      };
+      if (keys.length > 1 && settlesTogether(rollup.siblings)) await orApart(db, dialect, () => settleParents(db, dialect, { rollups: rollup.siblings, keys, balances: rollup.balances }, currency, 'plain'), apart);
+      else await apart();
       held.set(level.table, await rowsByKey(db, dialect, level.table, level.keyColumn, level.keys.values(), rollup.balances.map((b) => b.column), true));
     } else {
       const known = held.get(level.table) ?? new Map<string, Row>();
@@ -1439,9 +1453,17 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
     const capped = new Map<string, { rollup: RollupInto; key: unknown; text: string; balances: Map<string, TableBalance> }>();
     // The rows of this height a stamp watches, as they were before it settled: worked out again once every total of theirs is in.
     const stamping = new Map<string, { rollup: RollupInto; key: unknown; before: Row | null }>();
+    // What this height settles, in order; the rows of one table that follow each other are settled together.
+    let run: { rollup: RollupInto; key: unknown }[] = [];
+    const settleRun = async (): Promise<void> => {
+      const settling = run;
+      run = [];
+      await settleTogether(db, dialect, settling, currency, read);
+    };
     for (const { rollup, keys } of level) {
       const unique = new Map<string, unknown>();
       for (const key of keys) if (key !== null && key !== undefined) unique.set(String(key), key);
+      if (run.length > 0 && run[0]!.rollup.parent !== rollup.parent) await settleRun();
       for (const [text, key] of unique) {
         const id = `${rollup.parent}.${rollup.column}\u0000${text}`;
         if (done.has(id)) continue;
@@ -1451,19 +1473,20 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
         if (opts.stamps?.watches(rollup.parent) === true && !stamping.has(stampId)) {
           stamping.set(stampId, { rollup, key, before: await wholeRow(db, dialect, rollup.parent, rollup.parentKey, key, read === 'locking') });
         }
-        await settleParent(db, dialect, [rollup], key, rollup.balances, currency, read);
+        run.push({ rollup, key });
         if (opts.cap !== undefined && rollup.capped) {
           const row = capped.get(`${rollup.parent}\u0000${text}`) ?? { rollup, key, text, balances: new Map<string, TableBalance>() };
           for (const balance of guardedBy(rollup)) row.balances.set(balance.column, balance);
           capped.set(`${rollup.parent}\u0000${text}`, row);
         }
-        if (rollup.climbs.length === 0) continue;
+        if (rollup.climbs.length === 0 || opts.climb === false) continue;
         const entry = climbing.get(rollup.parent) ?? { table: rollup.parent, keyColumn: rollup.parentKey, rollups: [], keys: new Map<string, unknown>() };
         if (!entry.rollups.includes(rollup)) entry.rollups.push(rollup);
         entry.keys.set(text, key);
         climbing.set(rollup.parent, entry);
       }
     }
+    await settleRun();
     for (const { rollup, key, before } of stamping.values()) {
       if (before === null) continue;
       const after = await wholeRow(db, dialect, rollup.parent, rollup.parentKey, key, read === 'locking');
@@ -1491,6 +1514,66 @@ export const settleChain: SettleChain = async (db, dialect, start, currency, opt
   }
 };
 
+/** Totals of one table's rows, each a row and a total of it: from here on they are settled together, where that comes out the same. */
+const SETTLED_TOGETHER_FROM = 4;
+
+/**
+ * Settle totals of one parent table: one at a time in the order given, or, for
+ * enough of them, all of a row's at once and many rows in one statement
+ * (`settle-many.ts`, which says when the two come out the same). Refused
+ * together, they are settled one at a time, whose refusal is the answer.
+ */
+async function settleTogether(db: Db, dialect: Dialect, settling: readonly { rollup: RollupInto; key: unknown }[], currency: CurrencyOf, read: 'locking' | 'plain'): Promise<void> {
+  const apart = async (): Promise<void> => {
+    for (const { rollup, key } of settling) await settleParent(db, dialect, [rollup], key, rollup.balances, currency, read);
+  };
+  if (settling.length < SETTLED_TOGETHER_FROM || !settlesTogether([...new Set(settling.map((one) => one.rollup))])) return apart();
+  // The rows by which of their totals moved: nearly always one group.
+  const rows = new Map<string, { key: unknown; rollups: RollupInto[] }>();
+  for (const { rollup, key } of settling) {
+    const row = rows.get(String(key)) ?? { key, rollups: [] };
+    row.rollups.push(rollup);
+    rows.set(String(key), row);
+  }
+  const alike = new Map<string, { rollups: RollupInto[]; keys: unknown[] }>();
+  for (const { key, rollups } of rows.values()) {
+    const name = rollups.map((rollup) => rollup.column).join('\u0000');
+    const group = alike.get(name) ?? { rollups, keys: [] };
+    group.keys.push(key);
+    alike.set(name, group);
+  }
+  await orApart(
+    db,
+    dialect,
+    async () => {
+      for (const { rollups, keys } of alike.values()) await settleParents(db, dialect, { rollups, keys, balances: rollups[0]!.balances }, currency, read);
+    },
+    apart,
+  );
+}
+
+let savepoints = 0;
+
+/**
+ * Work for many rows at once, or, refused by the database, the same work row
+ * by row. Both only write what they work out from what is stored, so what the
+ * first left behind the second writes over; Postgres, which ends a transaction
+ * at the first refusal, goes back to where the work began.
+ */
+async function orApart(db: Db, dialect: Dialect, together: () => Promise<void>, apart: () => Promise<void>, lost: (error: unknown) => never = (error) => { throw error; }): Promise<void> {
+  const name = dialect === 'postgres' && db.isTransaction ? sql.raw(`adminium_together_${String((savepoints = (savepoints + 1) % 1_000_000))}`) : null;
+  if (name !== null) await sql`savepoint ${name}`.execute(db);
+  try {
+    await together();
+  } catch (error) {
+    // A refusal of our own left nothing half done; the single way says whose it is.
+    if (!(error instanceof AppError) && !maySettleApart(error)) return lost(error);
+    if (name !== null) await sql`rollback to savepoint ${name}`.execute(db);
+    await apart();
+  }
+  if (name !== null) await sql`release savepoint ${name}`.execute(db);
+}
+
 /** A total, by the table and the column that hold it. */
 const totalId = (rollup: RollupInto): string => `${rollup.parent}.${rollup.column}`;
 
@@ -1503,6 +1586,31 @@ function heightsAbove(from: RollupInto, to: string): number {
     if (above.some((rollup) => totalId(rollup) === to)) reach = hop;
   }
   return reach;
+}
+
+/**
+ * Whether many rows of a table may be settled in one climb instead of a climb
+ * each. A climb settles each total once, so one climb for all is right when
+ * every total it reaches is reached at one height alone: then all that the
+ * total adds up was settled at the heights below. And no total on the way may
+ * have a cap: a cap is judged as each row's own climb leaves it.
+ */
+function climbsAsOne(rollups: readonly RollupInto[]): boolean {
+  const heights = new Map<string, number>();
+  let sound = true;
+  const visit = (rollup: RollupInto, hop: number): void => {
+    if (hop >= CLIMB_HOPS || !sound) return;
+    const known = heights.get(totalId(rollup));
+    if (rollup.capped || (known !== undefined && known !== hop)) {
+      sound = false;
+      return;
+    }
+    if (known !== undefined) return;
+    heights.set(totalId(rollup), hop);
+    for (const climb of rollup.climbs) visit(climb, hop + 1);
+  };
+  for (const rollup of rollups) visit(rollup, Math.max(0, ...rollups.filter((other) => other !== rollup).map((other) => heightsAbove(other, totalId(rollup)))));
+  return sound;
 }
 
 /**
@@ -1552,6 +1660,36 @@ class TreeSignal extends Error {
   ) {
     super(kind);
   }
+}
+
+/**
+ * A level's rows by table, when all of them may be settled at once: no cap on
+ * a balance of theirs or above them, each total above reached at one height
+ * ({@link climbsAsOne}), their balances right in one round, and every climb of
+ * their own totals among what the row itself climbs into. Null when not.
+ */
+function settledAsOne(level: readonly TreeRow[], rulesOf: (target: WriteTarget) => TableRules | null): { rules: TableRules | null; rows: TreeRow[] }[] | null {
+  const tables = new Map<string, { rules: TableRules | null; rows: TreeRow[] }>();
+  for (const row of level) {
+    const known = tables.get(row.target.table.id);
+    if (known !== undefined) {
+      known.rows.push(row);
+      continue;
+    }
+    const rules = rulesOf(row.target);
+    const into = rules?.rollupsInto ?? [];
+    const own = rules?.ownRollups ?? [];
+    const balances = rules?.balances ?? [];
+    const above = new Set(into.map(totalId));
+    if (
+      !climbsAsOne(into) ||
+      balances.some((balance) => balance.cappedBy.length > 0) ||
+      !balancesTogether(balances, { currencyColumn: rules?.currencyColumn, formulas: rules?.formulas }) ||
+      own.some((rollup) => rollup.climbs.some((climb) => !above.has(totalId(climb))))
+    ) return null;
+    tables.set(row.target.table.id, { rules, rows: [row] });
+  }
+  return [...tables.values()];
 }
 
 /** A row's key as text (its one key column's value, or its columns' values), or null while any is empty. */
@@ -5939,34 +6077,65 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
         // 10. The totals, bottom-up, climbing; a quote settles only its own rows.
         const only = dry ? (table: string, key: unknown) => inTree.has(`${table}\u0000${String(key)}`) : undefined;
         const read = dry ? ('plain' as const) : ('locking' as const);
-        for (const level of [...levels].reverse()) {
-          for (const row of level) {
-            const rules = rulesOf(row.target);
-            const record = written.get(row)!;
-            await at(row.node, async () => {
-              const own = rules?.ownRollups ?? [];
-              const key = own[0] === undefined ? undefined : record[own[0].parentKey];
-              if (key !== null && key !== undefined) {
-                await settleChain(trx, row.target.dialect, own.map((rollup) => ({ rollup, keys: [key] })), currency, { only, read });
-                const balances = rules?.balances ?? [];
-                if (balances.length > 0) {
-                  await settleBalances(trx, row.target.dialect, row.target.table.id, own[0]!.parentKey, balances, key, { currencyColumn: rules?.currencyColumn, currency, formulas: rules?.formulas });
-                  const refusal = await capRefusal(trx, row.target.table.id, own[0]!.parentKey, key, balances, undefined);
-                  if (refusal !== null) throw refusal;
-                }
+        const settleRow = (row: TreeRow): Promise<void> => {
+          const rules = rulesOf(row.target);
+          const record = written.get(row)!;
+          return at(row.node, async () => {
+            const own = rules?.ownRollups ?? [];
+            const key = own[0] === undefined ? undefined : record[own[0].parentKey];
+            if (key !== null && key !== undefined) {
+              await settleChain(trx, row.target.dialect, own.map((rollup) => ({ rollup, keys: [key] })), currency, { only, read });
+              const balances = rules?.balances ?? [];
+              if (balances.length > 0) {
+                await settleBalances(trx, row.target.dialect, row.target.table.id, own[0]!.parentKey, balances, key, { currencyColumn: rules?.currencyColumn, currency, formulas: rules?.formulas });
+                const refusal = await capRefusal(trx, row.target.table.id, own[0]!.parentKey, key, balances, undefined);
+                if (refusal !== null) throw refusal;
               }
-              await settleChain(trx, row.target.dialect, chainStarts(rules, [{ record, before: null }]), currency, { only, read, cap: dry ? undefined : held });
-            });
+            }
+            await settleChain(trx, row.target.dialect, chainStarts(rules, [{ record, before: null }]), currency, { only, read, cap: dry ? undefined : held });
+          });
+        };
+        for (const level of [...levels].reverse()) {
+          const apart = async (): Promise<void> => {
+            for (const row of level) await settleRow(row);
+          };
+          const tables = level.length < 2 ? null : settledAsOne(level, rulesOf);
+          if (tables === null) {
+            await apart();
+            continue;
           }
+          // Every row of the level is in: its rows' own totals, their balances, then what they climb into, each table at once.
+          await orApart(
+            trx,
+            rootRow.target.dialect,
+            async () => {
+              for (const { rules, rows } of tables) {
+                const { dialect, table } = rows[0]!.target;
+                const records = rows.map((row) => written.get(row)!);
+                const own = rules?.ownRollups ?? [];
+                const balances = rules?.balances ?? [];
+                const keys = own[0] === undefined ? [] : records.map((record) => record[own[0]!.parentKey]).filter((key) => key !== null && key !== undefined);
+                if (keys.length > 0) {
+                  // Their climb is the next step's, which starts from every total the row feeds.
+                  await settleChain(trx, dialect, own.map((rollup) => ({ rollup, keys })), currency, { only, read, climb: false });
+                  await settleBalancesOf(trx, dialect, table.id, own[0]!.parentKey, balances, keys, { currencyColumn: rules?.currencyColumn, currency, formulas: rules?.formulas });
+                }
+                await settleChain(trx, dialect, chainStarts(rules, records.map((record) => ({ record, before: null }))), currency, { only, read });
+              }
+            },
+            apart,
+            (error) => input.mapError(error, level[0]!.node.at),
+          );
         }
         // What the rows hand to a ledger: after their own totals, on the same transaction — a refusal undoes every row of the tree.
         let posted: PostedOutcome[] = [];
         {
           const stand: TreeRowIn[] = [];
+          const again = await rowsAgain(trx, everyRow.filter((row) => keepsOwnTotals(rulesOf(row.target)) || adjusted.some((one) => one.refund !== undefined)).map((row) => ({ of: row, table: row.target.table, row: written.get(row)! })));
           for (const row of everyRow) {
             const rules = rulesOf(row.target);
             const record = written.get(row)!;
-            stand.push({ target: { ...row.target, db: trx, timezone: row.target.timezone ?? root.zone }, rules, row: keepsOwnTotals(rules) || adjusted.some((one) => one.refund !== undefined) ? await readAgain(trx, row.target.table, record) : record, parent: row.parent === null ? null : everyRow.indexOf(row.parent), path: row.node.at });
+            stand.push({ target: { ...row.target, db: trx, timezone: row.target.timezone ?? root.zone }, rules, row: again.get(row) ?? record, parent: row.parent === null ? null : everyRow.indexOf(row.parent), path: row.node.at });
           }
           try {
             posted = dry ? await ledgerWriter.treeQuote(trx, stand, { context, clock }) : await ledgerWriter.audited(() => ledgerWriter.treeStep(trx, treePosting, stand, { context, clock, uses: usesRecorded(adjusted) }), about);
@@ -5980,20 +6149,20 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
           }
         }
         // Every row as its totals left it, sealed again over them.
-        const rows: TreeWritten[] = [];
+        const moved: TreeRow[] = [];
         for (const row of everyRow) {
-          const rules = rulesOf(row.target);
-          let record = written.get(row)!;
-          if (keepsOwnTotals(rules)) {
+          const record = written.get(row)!;
+          if (keepsOwnTotals(rulesOf(row.target))) {
             const sealing = sealsOf(preparedOf.get(row) ?? record);
             if (sealing !== undefined && keyOf(row.target.table, record) !== null) await sealRows(trx, row.target.table, pkOf(row.target.table, record), sealing, writeSeals);
-            record = await readAgain(trx, row.target.table, record);
+            moved.push(row);
           } else if ((posted.some((call) => call.decided.length > 0) || adjusted.length > 0) && keyOf(row.target.table, record) !== null) {
             // …or as an amount decided for it, or the price, left it.
-            record = await readAgain(trx, row.target.table, record);
+            moved.push(row);
           }
-          rows.push({ node: row.node, record });
         }
+        const left = await rowsAgain(trx, moved.map((row) => ({ of: row, table: row.target.table, row: written.get(row)! })));
+        const rows: TreeWritten[] = everyRow.map((row) => ({ node: row.node, record: left.get(row) ?? written.get(row)! }));
         // The parents outside the tree its rows moved as they were made (`moveOnCreate`), for the caller to announce.
         const effects = [...preparedOf.values()].flatMap((checked) => guardOf(checked)?.effected ?? []);
         const outcome: TreeOutcome = { mode, root: rows[0]!.record, rows, capacity, replayed: false, ...(posted.length === 0 ? {} : { postings: posted }), ...(adjusted.length === 0 ? {} : { adjusted }), ...(effects.length === 0 ? {} : { effects }) };
