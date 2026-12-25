@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { loadDecider, type InstalledDecider } from '../src/add-ons/decide.js';
 import type { RecordWriteService } from '../src/crud/write-service.js';
 import { createJobRegistry } from '../src/jobs/registry.js';
-import { CATCH_UP_JOB, HOLDS_TRIES, MOST_TRIES, createCatchUpWatch, registerCatchUpHandler, runCatchUp, type CatchUpDeps, type Wait } from '../src/ledgers/catch-up.js';
+import { CATCH_UP_JOB, HOLDS_TRIES, MOST_TRIES, createCatchUpWatch, registerCatchUpHandler, runCatchUp, type CatchUpDeps, type Away, type Wait } from '../src/ledgers/catch-up.js';
 import { createLedgerRuntime, type LedgerRuntime } from '../src/ledgers/registry.js';
 import { LEDGER_KIT_SERVER } from './fixtures/ledger-kit/index.js';
 import { LEGS } from './invoicing-install.helpers.js';
@@ -177,6 +177,19 @@ describe.each(LEGS)('what was kept without an answer — %s', (dialect, availabl
     expect(await run(w.decider, [], later)).toMatchObject({ planned: 0, waits: [{ next: null, reason: 'too-old' }, { next: null, reason: 'too-old' }] });
     expect(left).toHaveLength(2);
     expect(await balance()).toBe(1000);
+  });
+
+  it.skipIf(!available)('the days an add-on is away are not counted: back after three weeks, it is asked for all of them', async () => {
+    const ids = [await take('1'), await take('2')];
+    const day = 24 * 60 * MINUTE;
+    const go = async (decider: InstalledDecider | null, last: { waits: Wait[]; away: Away[] }, days: number) => runCatchUp(deps(decider), w.h.connectionId, last.waits, { away: last.away, now: () => Date.now() + days * day });
+    let last = await go(null, { waits: [], away: [] }, 0);
+    for (const days of [5, 10, 21]) last = await go(null, last, days);
+    expect(last).toMatchObject({ waits: [{ tries: 0, reason: 'add-on-unavailable' }], away: [{ addOn: 'ledger-kit' }] });
+    expect(left).toEqual([]);
+    expect(await go(w.decider, last, 22)).toMatchObject({ planned: 2, waits: [], away: [] });
+    expect(await order()).toEqual(ids);
+    expect(await balance()).toBe(997);
   });
 
   it.skipIf(!available)('goes on after a restart where it stopped, and is asked for soon after a save', async () => {

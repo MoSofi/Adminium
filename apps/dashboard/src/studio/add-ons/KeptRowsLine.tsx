@@ -46,6 +46,7 @@ export function keptReason(reason: string | null): string {
     case 'error':
       return t('studio:addOns.kept.noAnswer', 'The add-on was asked and gave no answer that could be used.');
     case 'add-on-unavailable':
+    case 'add-on-off':
       return t('studio:addOns.kept.away', 'The add-on cannot be asked right now.');
     case 'source-gone':
     case 'nothing-to-plan':

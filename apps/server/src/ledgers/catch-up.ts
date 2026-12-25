@@ -13,7 +13,8 @@
  *    holds the later ones back for its first {@link HOLDS_TRIES} tries, so that
  *    a slow minute changes no order; after that the others go on without it.
  *    The later receipts of the SAME row always wait for its earlier ones.
- *  - AN ADD-ON THAT IS AWAY is no failed try: its ledger waits as a whole.
+ *  - AN ADD-ON THAT IS AWAY, by a fault or by the owner's switch, is no failed
+ *    try: its ledger waits as a whole, and the days it is away are not counted.
  *  - IT ENDS. After {@link MOST_TRIES} tries, or for a receipt older than
  *    {@link OWN_DAYS} days, it is left to an operator, who is told. (Rows this
  *    old have often been put right by hand already.)
@@ -61,6 +62,8 @@ const FAILS_A_RUN = 3;
 const PER_RUN = 500;
 const ACTOR = { kind: 'system' as const, id: null, label: 'Catch-up' };
 
+/** The add-on is not there to be asked: `add-on-off` is the owner's own switch. */
+const AWAY = new Set(['add-on-unavailable', 'add-on-off']);
 /** Refusals that pass by themselves: asked again in a minute, and no try counted. */
 const TRANSIENT = new Set(['WRITE_CONFLICT', 'CAPACITY_BUSY', 'NUMBER_BUSY', 'BOOKING_BUSY']);
 
@@ -78,7 +81,11 @@ const waitSchema = z.object({
 /** One receipt that was asked for and is waiting still. */
 export type Wait = z.infer<typeof waitSchema>;
 
-const payloadSchema = z.object({ connectionId: z.string().min(1).max(64), looked: z.number().optional(), more: z.boolean().optional(), waits: z.array(waitSchema).optional() }).strict();
+const awaySchema = z.object({ addOn: z.string(), ledger: z.string(), since: z.number() });
+/** A ledger whose add-on was found away, and when first: kept until nothing of that time waits any more. */
+export type Away = z.infer<typeof awaySchema>;
+
+const payloadSchema = z.object({ connectionId: z.string().min(1).max(64), looked: z.number().optional(), more: z.boolean().optional(), waits: z.array(waitSchema).optional(), away: z.array(awaySchema).optional() }).strict();
 type Payload = z.infer<typeof payloadSchema>;
 
 export interface CatchUpDeps {
@@ -182,6 +189,7 @@ export async function catchUpOne(
 export interface CatchUpRun {
   planned: number;
   waits: Wait[];
+  away: Away[];
   /** There was more than one run takes on. */
   more: boolean;
 }
@@ -191,11 +199,11 @@ const OWN_FAULT = new Set(['nothing-to-plan', 'source-gone']);
 const waitKey = (addOn: string, ledger: string, receipt: string | number): string => `${addOn}\u0000${ledger}\u0000${String(receipt)}`;
 
 /** One run over a connection's ledgers. `before`: what the last run left waiting. */
-export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before: readonly Wait[] = [], options: { now?: (() => number) | undefined; runMs?: number | undefined; perRun?: number | undefined } = {}): Promise<CatchUpRun> {
-  const out: CatchUpRun = { planned: 0, waits: [], more: false };
+export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before: readonly Wait[] = [], options: { away?: readonly Away[] | undefined; now?: (() => number) | undefined; runMs?: number | undefined; perRun?: number | undefined } = {}): Promise<CatchUpRun> {
+  const out: CatchUpRun = { planned: 0, waits: [], away: [], more: false };
   await deps.ledgers.refresh?.();
   const view = await deps.viewFor(connectionId);
-  if (view === null) return { ...out, waits: [...before] };
+  if (view === null) return { ...out, waits: [...before], away: [...(options.away ?? [])] };
   const now = options.now ?? Date.now;
   const started = Date.now();
   const late = () => Date.now() - started > (options.runMs ?? RUN_MS);
@@ -205,6 +213,7 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
     const { addOn, id } = ledger;
     let after: string | undefined;
     let away = false;
+    let since = options.away?.find((one) => one.addOn === addOn && one.ledger === id)?.since;
     let held = false;
     let asked = 0;
     let given = 0;
@@ -231,7 +240,7 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
           if (waiting && was.next !== null && was.tries <= HOLDS_TRIES && !OWN_FAULT.has(was.reason)) held = true;
           continue;
         }
-        if (receipt.at !== null && now() - receipt.at.getTime() > OWN_DAYS * 86_400_000) {
+        if (receipt.at !== null && (since ?? now()) - receipt.at.getTime() > OWN_DAYS * 86_400_000) {
           behind.add(row);
           wait({ tries: was?.tries ?? 0, next: null, reason: was?.reason ?? 'too-old' });
           given += 1;
@@ -257,8 +266,9 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
         if (answer.state === 'answered') out.planned += answer.planned;
         if (answer.state !== 'waits') continue;
         behind.add(row);
-        if (answer.reason === 'add-on-unavailable') {
+        if (AWAY.has(answer.reason)) {
           away = true;
+          since ??= now();
           wait({ tries: was?.tries ?? 0, next: now() + AWAY_MS, reason: answer.reason });
           continue;
         }
@@ -275,6 +285,7 @@ export async function runCatchUp(deps: CatchUpDeps, connectionId: string, before
       }
       if (page.length < 200 || (out.more && page.length > 0)) break;
     }
+    if (since !== undefined && (behind.size > 0 || out.more)) out.away.push({ addOn, ledger: id, since });
     if (given > 0) {
       deps.log?.warn({ connectionId, addOn, ledger: id, rows: given }, 'rows kept without the add-on are left to an operator: it gave no answer for them');
       // Told once while any of its rows are left to them, not again for each.
@@ -304,10 +315,10 @@ export function registerCatchUpHandler(registry: JobRegistry, deps: CatchUpDeps)
     payloadSchema,
     async (payload, ctx) => {
       const { connectionId } = payload;
-      const before = (await lastCatchUp(deps.meta, connectionId))?.waits ?? [];
+      const last = await lastCatchUp(deps.meta, connectionId);
       const looked = Date.now();
-      const run = await runCatchUp(deps, connectionId, before);
-      await jobsRepo(deps.meta).setPayload(ctx.jobId, { connectionId, looked, ...(run.more ? { more: true } : {}), ...(run.waits.length === 0 ? {} : { waits: run.waits.slice(0, 1_000) }) });
+      const run = await runCatchUp(deps, connectionId, last?.waits, { away: last?.away });
+      await jobsRepo(deps.meta).setPayload(ctx.jobId, { connectionId, looked, ...(run.more ? { more: true } : {}), ...(run.waits.length === 0 ? {} : { waits: run.waits.slice(0, 1_000) }), ...(run.away.length === 0 ? {} : { away: run.away }) });
       return { planned: run.planned, waiting: run.waits.length };
     },
     { internal: true },

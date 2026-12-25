@@ -1496,8 +1496,11 @@ export function createAdjuster(kit: AdjustKit) {
       await kit.ledgers?.refresh?.();
       const state = kit.ledgers?.adjuster?.(target.view, order);
       // An add-on that cannot be asked right now may still say so: its links wait until it can.
-      if (state === undefined || state.state === 'idle' || state.state === 'off' || (state.state === 'live' && state.adjuster.declared.vouchers.unheld === undefined)) continue;
-      const vouchers = state.state === 'live' ? state.adjuster.table(state.adjuster.declared.vouchers.table) : null;
+      if (state === undefined || state.state === 'idle' || state.state === 'off') continue;
+      // (Whoever's tables can be read says what it declares, whether or not it can be asked: this reads its rows and asks it nothing.)
+      const adjuster = 'adjuster' in state ? state.adjuster : null;
+      if (adjuster !== null && adjuster.declared.vouchers.unheld === undefined) continue;
+      const vouchers = adjuster === null ? null : adjuster.table(adjuster.declared.vouchers.table);
       const actor = input.context.actor;
       const known = new Map<string, boolean>();
       for (const [index, { values }] of input.rows.entries()) {
