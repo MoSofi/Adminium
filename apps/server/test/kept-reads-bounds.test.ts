@@ -18,6 +18,25 @@ import { META_ENGINES } from './meta-dialects.js';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const plainly = { encrypt: (value: string) => value, decrypt: (value: string) => value } as never;
 
+it('a save that asks at every row what is installed reads it once a second, and again at once when this server changed it', async () => {
+  const meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
+  await firstRun(meta);
+  let reads = 0;
+  const keeper = keepAddOnInstalls(meta, () => Promise.resolve({ tables: [] }) as never, { stamp: () => Promise.resolve(String((reads += 1))) });
+  await withKeptReads(async () => {
+    const first = await keeper.fresh();
+    for (let row = 0; row < 50; row += 1) expect(await keeper.fresh()).toBe(first);
+    expect(reads).toBe(1);
+    keeper.changed();
+    expect(await keeper.fresh()).not.toBe(first);
+    expect(reads).toBe(2);
+  });
+  // Outside a save every question is read.
+  await keeper.fresh();
+  await keeper.fresh();
+  expect(reads).toBe(4);
+});
+
 it('a server with a hundred databases reads no schema again while nothing changes', async () => {
   const meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
   await firstRun(meta);

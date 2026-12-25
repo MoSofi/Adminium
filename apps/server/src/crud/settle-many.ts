@@ -232,6 +232,8 @@ async function rowsAsStored(rows: ManyRows, keys: readonly unknown[], columns: r
 async function byPlaces(rows: ManyRows, keys: readonly unknown[], scales: readonly Scale[]): Promise<{ keys: readonly unknown[]; places: (scale: Scale) => number }[]> {
   const { currencyColumn } = rows;
   const byCurrency = scales.includes('currency');
+  // One row alone, and nothing to read off it: its own statement finds it however its key is spelled, and holds it.
+  if (keys.length === 1 && !byCurrency) return [{ keys, places: (scale) => (typeof scale === 'number' ? scale : 2) }];
   const stored = await rowsAsStored(rows, keys, byCurrency && currencyColumn !== undefined ? [currencyColumn] : []);
   if (!byCurrency) return [{ keys, places: (scale) => (typeof scale === 'number' ? scale : 2) }];
   const groups = new Map<string, { own: unknown; keys: unknown[] }>();
