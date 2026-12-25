@@ -112,7 +112,7 @@ import { foundRowsOf, personHash, personHashes } from './export.js';
 import type { AppScope } from './scope.js';
 import { erasedNameOf, findPerson, rowSubject, searchAddress, type PersonFound, type RowTarget } from './sources.js';
 import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipping/labels.js';
-import { countHeldByAddress, forgetHeldByAddress } from './held-values.js';
+import { countHeldOf, forgetHeldOf } from './held-values.js';
 import { whatStays, type StaysItem } from './what-stays.js';
 import type { StatusErasure } from '../status/erased.js';
 import { holdersOf, personAt, personOfRow, rowsOfOthers, sameRow, type Person } from './whose.js';
@@ -712,8 +712,10 @@ async function previewTarget(deps: EraseDeps, person: Person, phone: PhoneTarget
   if (staff !== undefined) stays.push(...staff.kept);
   // What they still hold with a balance keeps them until the balance ends (`held-values.ts`).
   for (const one of memberships === null ? [] : await memberships.preview(address, apps, person.rows.length === 0 ? [] : theirRows(rows), person)) stays.push({ kind: 'memberships', reason: 'live-membership', count: one.count, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table });
-  for (const one of address === '' ? [] : await countHeldByAddress({ meta: deps.meta, manager: deps.manager, now }, address, apps)) {
+  for (const one of address === '' && phone === undefined ? [] : await countHeldOf({ meta: deps.meta, manager: deps.manager, now }, { address, phone }, apps)) {
     if (one.emptied > 0) goes.push({ kind: 'copy', held: true, count: one.emptied, connectionId: one.connectionId, table: one.table, app: one.addOn, label: one.label });
+    // A number that stands beside somebody else's address goes from that row, and the row stays theirs.
+    if (one.numbers > 0) goes.push({ kind: 'copy', count: one.numbers, connectionId: one.connectionId, table: one.table, app: one.addOn, label: one.label });
     if (one.kept > 0) stays.push({ kind: 'held-values', reason: 'live-balance', count: one.kept, keptDays: null, forever: false, connectionId: one.connectionId, table: one.table, label: one.label });
   }
   // A support desk's tickets of theirs, and their address wherever the desk keeps it: a staff person's are not these.
@@ -1026,8 +1028,11 @@ async function eraseTarget(deps: EraseDeps, person: Person, phone: PhoneTarget |
     }
   }
   // What they hold on an add-on's table: emptied where its value has ended, kept and marked where it has not.
-  if (only === undefined && address !== '') {
-    const held = await forgetHeldByAddress({ meta, manager: deps.manager, now }, address, apps);
+  if (only === undefined && (address !== '' || phone !== undefined)) {
+    const held = await forgetHeldOf({ meta, manager: deps.manager, now }, { address, phone }, apps);
+    if (held.numbers > 0) counts['held-numbers'] = held.numbers;
+    audit += await scrubAuditImages(meta, held.images);
+    targets.push(...held.images);
     if (held.emptied > 0) counts['held-emptied'] = held.emptied;
     if (held.kept > 0) counts['held-kept'] = held.kept;
   }

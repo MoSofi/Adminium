@@ -4,11 +4,15 @@
  *  - every row is counted, and a download that is too long for one file says
  *    how many are left out;
  *  - what happened to it is in the download, and says nothing of anybody else;
+ *  - somebody known by a number alone is found, handed out and erased by it, read
+ *    exactly; on a row with an address, only the number is theirs;
  *  - an address in another spelling is another person, whatever the database
  *    reads as equal.
  */
+import { auditEntityKeyPart, auditRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { sweepKeptHolders } from '../src/privacy/held-values.js';
 import { LEGS } from './invoicing-install.helpers.js';
 import { privacyWorld, type World } from './privacy-world.helpers.js';
 
@@ -70,6 +74,51 @@ describe.each(LEGS)('what a person holds — %s', (dialect, available) => {
     ]);
     expect(rows('move_notes')).toEqual([{ id: 40, move_id: 40, words: 'Warm towels' }, { id: 42, move_id: 42 }]);
     expect(Object.values(files).join('\n')).not.toMatch(/CODE-40|Berta|shy|slept|lou@/);
+  });
+
+  it.skipIf(!available)('is found, handed out and erased by the number of somebody who gave no address', async () => {
+    await w.h.rows(`insert into wallet_members (id, status, uses_left, email, name, mobile) values
+      (50, 'issued', 60, null, 'Ole Berg', '+45 31 55 50 50'),
+      (51, 'used', 0, null, 'Ole Berg', '+4531555050'),
+      (52, 'issued', 9, 'ida@home.example', 'Ida Berg', '+4531555050'),
+      (53, 'issued', 9, null, 'Somebody', '+4531555051')`);
+    await w.h.rows(`insert into wallet_points (id, member_id, points, earned_on) values (50, 50, 60, 'Two coffees'), (52, 52, 9, 'A cake'), (53, 53, 9, 'Tea')`);
+    const audit = auditRepo(w.h.meta);
+    const id = ((await sources('ida@home.example')).find((one) => one.id === 'held-wallet-members') as unknown as { table: string }).table;
+    for (const [key, name] of [['50', 'Ole Berg'], ['51', 'Ole Berg'], ['52', 'Ida Berg']]) {
+      await audit.append({ actorKind: 'system', actorLabel: 'x', category: 'data', action: 'record.create', connectionId: w.h.connectionId, entity: { connectionId: w.h.connectionId, table: id, pk: { id: Number(key) }, label: key! }, changes: { after: { name, mobile: '+4531555050' } } });
+    }
+    const preview = await w.post('phone/erase/preview', { phone: '+4531555050' });
+    expect(preview.status, preview.raw).toBe(200);
+    const of = (items: unknown) => (items as { table?: string; kind: string; count: number; held?: true }[]).filter((one) => one.table === id).map((one) => [one.kind, one.count, one.held ?? false]);
+    expect([of(preview.data['goes']), of(preview.data['stays'])]).toEqual([[['copy', 1, true], ['copy', 1, false]], [['held-values', 1, false]]]);
+
+    const files = await w.files('phone/exports', { phone: '+4531555050' });
+    const members = JSON.parse(files['held-wallet-members.json']!) as Record<string, unknown>[];
+    expect(members.map((row) => [Number(row['id']), row['name'] ?? null, row['mobile'] ?? null])).toEqual([[50, 'Ole Berg', '+45 31 55 50 50'], [51, 'Ole Berg', '+4531555050'], [52, null, '+4531555050']]);
+    expect(files['held-wallet-points.json']).toContain('Two coffees');
+    expect(Object.values(files).join('\n')).not.toMatch(/Ida|ida@|cake|Somebody|Tea/);
+
+    const erased = await w.post('phone/erase', { phone: '+4531555050', confirm: '+45 31555050' });
+    expect([erased.status, erased.data['done']], erased.raw).toEqual([200, true]);
+    expect(erased.data['counts']).toMatchObject({ 'held-emptied': 1, 'held-kept': 1, 'held-numbers': 1 });
+    const now = async () => (await w.h.rows('select id, email, name, mobile, forgotten from wallet_members order by id')).map((row) => [Number(row['id']), row['email'], row['name'], row['mobile'], [true, 1].includes(row['forgotten'] as never)]);
+    expect(await now()).toEqual([
+      // Sixty points still to spend: kept until they are, and marked.
+      [50, null, 'Ole Berg', '+45 31 55 50 50', true],
+      [51, null, null, null, true],
+      [52, 'ida@home.example', 'Ida Berg', null, false],
+      [53, null, 'Somebody', '+4531555051', false],
+    ]);
+    const said = async (key: string) => JSON.stringify(await w.h.meta.db.selectFrom('adminium_audit_log').select('changes').where('entityTable', '=', auditEntityKeyPart(id)).where('entityId', '=', key).execute());
+    expect([await said('51'), await said('52')]).toEqual([expect.not.stringMatching(/Ole|4531/), expect.stringMatching(/Ida Berg/)]);
+    expect(await said('52')).not.toContain('4531');
+
+    // Spent since: the daily sweep keeps the promise, though the row never had an address.
+    await w.h.rows('update wallet_members set uses_left = 0 where id = 50');
+    await sweepKeptHolders({ meta: w.h.meta, manager: w.h.manager });
+    expect((await now())[0]).toEqual([50, null, null, null, true]);
+    expect(await said('50')).not.toMatch(/Ole|4531/);
   });
 
   it.skipIf(!available)('is another person\u2019s under an address with an accent', async () => {

@@ -57,9 +57,9 @@ const shop = (): Doc => app('shop', 'customers', { requiredSchema: { prefixed: t
 const mark = (ref: string) => ({ ref, type: 'bool', default: false });
 const status = { ref: 'status', type: 'enum', enum: ['issued', 'used'], default: 'issued' };
 const left = { ref: 'uses_left', type: 'int', nullable: true };
-const wallet = (more: { minimum?: string; members?: Doc } = {}): Doc =>
+const wallet = (): Doc =>
   addOnManifest('wallet', {
-    compatibility: { minAdminiumVersion: more.minimum ?? '0.3.71', requires: [] },
+    compatibility: { minAdminiumVersion: '0.4.17', requires: [] },
     requiredSchema: {
       prefixed: true,
       tables: [
@@ -71,7 +71,13 @@ const wallet = (more: { minimum?: string; members?: Doc } = {}): Doc =>
         // What happened to a pass: when, where, what for.
         { ref: 'moves', columns: [pk, { ref: 'pass_id', type: 'fk', references: 'passes' }, { ref: 'to_pass_id', type: 'fk', references: 'passes', nullable: true }, { ref: 'found_id', type: 'fk', references: 'passes', nullable: true, rules: { lookup: { from: 'typed_code', table: 'passes', column: 'code' } } }, text('what_for', 80), text('typed_code', 32, { rules: { normalize: 'code' } }), text('served_by', 80), { ref: 'raw', type: 'json', nullable: true }] },
         { ref: 'move_notes', columns: [pk, { ref: 'move_id', type: 'fk', references: 'moves' }, text('words', 80)] },
-        ...(more.members === undefined ? [] : [more.members]),
+        // A programme's members: joined at the till with a mobile, or with an address.
+        {
+          ref: 'members',
+          holders: { live: { status: 'status', open: ['issued'], left: 'uses_left' }, people: [{ email: 'email', name: 'name', phone: 'mobile', key: 'member_key', forgotten: 'forgotten' }] },
+          columns: [pk, status, left, email('email'), text('member_key', 64, { rules: { customerKey: { of: 'email' } } }), text('name', 80, { rules: { personal: true } }), text('mobile', 24, { rules: { personal: true } }), mark('forgotten')],
+        },
+        { ref: 'points', columns: [pk, { ref: 'member_id', type: 'fk', references: 'members' }, { ref: 'points', type: 'int' }, text('earned_on', 80)] },
       ],
     },
   });
@@ -91,7 +97,7 @@ export interface World {
   close(): Promise<void>;
 }
 
-export async function privacyWorld(dialect: Parameters<typeof addOnHarness>[0], more?: Parameters<typeof wallet>[0]): Promise<World> {
+export async function privacyWorld(dialect: Parameters<typeof addOnHarness>[0]): Promise<World> {
   process.env['ADMINIUM_ADD_ON_DEV_TRUST'] = 'wallet';
   const h = await addOnHarness(dialect, { unbuiltWords: {} });
   for (const one of [club(), shop()]) {
@@ -99,7 +105,7 @@ export async function privacyWorld(dialect: Parameters<typeof addOnHarness>[0], 
     const installed = await h.install(String(one['key']), '1.0.0');
     expect(installed.statusCode, installed.body).toBe(200);
   }
-  await h.stageAddOn(wallet(more));
+  await h.stageAddOn(wallet());
   const added = await h.inject({ method: 'POST', url: '/add-ons', payload: { key: 'wallet', version: '1.0.0', attachTo: ['club'] } });
   expect(added.statusCode, added.body).toBe(200);
   await mailReady(h.meta);

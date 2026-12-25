@@ -488,7 +488,7 @@ export async function findPerson(deps: PrivacyFindDeps, who: string | Person, ap
 
   // ── what they hold on an add-on's table ──────────────────────────────────
   if (address !== '') {
-    const holds = await findHeld(deps, address, apps ?? null);
+    const holds = await findHeld(deps, { address }, apps ?? null);
     sources.push(...holds.sources);
     appRows.push(...holds.rows);
     loggedRows.push(...holds.logged);

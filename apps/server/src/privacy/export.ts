@@ -51,6 +51,7 @@ import type { DeskPersonRow } from '../desk/person.js';
 import { findPersonRows, textTargets, type PersonRows } from './erase-rows.js';
 import { findPersonRowsByUser, STAFF_SUBJECT } from './staff-rows.js';
 import { privacyScopeOf, refuseStaffAddress, type AppScope } from './scope.js';
+import { findHeld } from './held-tables.js';
 import { erasedNameOf, findPerson, ROW_SUBJECT, rowSubject, searchAddress, type FoundSource, type PersonFound, type PrivacyFindDeps, type RowTarget } from './sources.js';
 import { plainValue } from './values.js';
 import { personAt, personOfRow, type Person } from './whose.js';
@@ -270,7 +271,9 @@ export async function runPrivacyExport(payload: PrivacyExportPayload, deps: Priv
     } else {
       // By the number: the rows that hold it, as the erasure by phone finds them.
       rows = await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now }, nobody, scope.apps, { e164: phone, country });
-      found = { address: '', person: null, sources: [], lawLinked: [], loggedRows: loggedRowsBy(rows), parcelRows: [] };
+      // …and what they hold on an add-on's table, known by the number alone.
+      const held = await findHeld(deps, { address: '', phone: { e164: phone, country } }, scope.apps);
+      found = { address: '', person: null, sources: held.sources, lawLinked: [], loggedRows: [...loggedRowsBy(rows), ...held.logged], parcelRows: [] };
       extra.push(...rowsFoundBy(rows));
     }
     // Their support requests: found by their rows and their address, less the notes held back.

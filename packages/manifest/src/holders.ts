@@ -21,6 +21,9 @@
  *    names the columns that say which row of an app sold it (`tableRef` and its
  *    row): a person reaches such a row through their own purchase, and only if
  *    the address on it is the one they proved;
+ *  - `phone`: the column with their number. Somebody known by a number alone (they
+ *    joined at the till, and gave no address) is found, shown and forgotten by
+ *    it, compared exactly;
  *  - `forgotten`: a yes/no column of the add-on's. Set when the person asks.
  *    It holds nothing about them, and is how the daily sweep finds a kept row
  *    once its value has ended, to empty what was kept.
@@ -53,6 +56,8 @@ export const holdersSchema = z
           .object({
             email: refSchema,
             name: refSchema.optional(),
+            /** Their phone number: how somebody with no address is found. */
+            phone: refSchema.optional(),
             key: refSchema.optional(),
             sale: z.object({ table: refSchema, row: refSchema }).strict().optional(),
             forgotten: refSchema,
@@ -108,6 +113,10 @@ export function holdersIssues(table: { holders?: Holders | undefined; keep?: unk
     const at = (...rest: string[]) => ['holders', 'people', p, ...rest];
     emptied(person.email, at('email'), 'text');
     if (person.name !== undefined) emptied(person.name, at('name'), 'text');
+    if (person.phone !== undefined) {
+      emptied(person.phone, at('phone'), 'text');
+      if ([person.email, person.name, person.key].includes(person.phone)) out.push({ path: at('phone'), message: `"${person.phone}" is named twice: the number has a column of its own` });
+    }
     if (person.key !== undefined) {
       const key = emptied(person.key, at('key'), 'text');
       const of = (key?.rules?.['customerKey'] as { of?: unknown } | undefined)?.of;
@@ -118,7 +127,7 @@ export function holdersIssues(table: { holders?: Holders | undefined; keep?: unk
       if (named !== undefined && named.rules?.['tableRef'] !== true) out.push({ path: at('sale', 'table'), message: `"${person.sale.table}" is not ruled tableRef` });
       typed(person.sale.row, ['text'], at('sale', 'row'), 'text');
     }
-    if (person.key === undefined && person.sale === undefined) out.push({ path: at(), message: 'nothing links this person to the row: name a `key` or a `sale`' });
+    if (person.key === undefined && person.sale === undefined && person.phone === undefined) out.push({ path: at(), message: 'nothing links this person to the row: name a `key`, a `sale` or a `phone`' });
     typed(person.forgotten, ['bool'], at('forgotten'), 'a yes/no');
   });
   return out;

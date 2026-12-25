@@ -1089,6 +1089,8 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.proof',
   // A person's sign-in address kept apart from the one their letters go to (PEOPLE_DATA_FLOOR).
   'people.signIn',
+  // Somebody an add-on's row names by their number (PEOPLE_DATA_FLOOR).
+  'holders.phone',
   // An add-on's table only a role naming it reaches (PEOPLE_DATA_FLOOR).
   'addOn.access',
   'posting.hears',
@@ -1669,6 +1671,7 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'ledger.tells': ANSWERS_FLOOR,
   'ledger.proof': PEOPLE_DATA_FLOOR,
   'people.signIn': PEOPLE_DATA_FLOOR,
+  'holders.phone': PEOPLE_DATA_FLOOR,
   'addOn.access': PEOPLE_DATA_FLOOR,
   'posting.hears': ANSWERS_FLOOR,
   'publicAccess.enrol.membership': LEARNING_042_FLOOR,
@@ -2022,6 +2025,11 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (table['keep'] !== undefined) out.push({ word: 'table.keep', path: `${at}.keep` });
     if (table['expire'] !== undefined) out.push({ word: 'table.expire', path: `${at}.expire` });
     if (table['holders'] !== undefined) out.push({ word: 'table.holders', path: `${at}.holders` });
+    if (isDoc(table['holders'])) {
+      list(table['holders']['people']).forEach((one, p) => {
+        if (isDoc(one) && one['phone'] !== undefined) out.push({ word: 'holders.phone', path: `${at}.holders.people.${String(p)}.phone` });
+      });
+    }
     if (isDoc(table['states']) && table['states']['actions'] !== undefined) out.push({ word: 'states.actions', path: `${at}.states.actions` });
     list(isDoc(table['states']) ? table['states']['actions'] : undefined).forEach((action, a) => {
       if (isDoc(action) && action['handOver'] !== undefined) out.push({ word: 'states.handOver', path: `${at}.states.actions.${String(a)}.handOver` });

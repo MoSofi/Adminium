@@ -34,11 +34,12 @@ It looks in:
   recipient): by the address, or by the link back to one of the person's rows;
 - the app's **outbox**: mail to the address, or to one of their rows;
 - what they **hold on an add-on's tables** (a voucher, a gift card, a membership
-  card), where the add-on says whose its rows are ([`holders`](/reference/manifest/)),
+  card), where the add-on says whose its rows are ([`holders`](/guides/add-ons-with-tables/#rows-a-person-holds)),
   and the add-on's mail to them about it. A row two people share (who paid, who it is
   for) is downloaded with this person's own part alone, without the other's name and
   address and without the words written on it. A code, and which member of staff did
-  it, are left out. An app's owner sees the add-ons that only their app uses;
+  it, are left out. Somebody the add-on knows by a number alone is found by it, on the
+  searches by phone. An app's owner sees the add-ons that only their app uses;
 - the **consent history** and the **do-not-email list**;
 - every forms add-on's **answers** given by the address (a sign-up still
   waiting for its confirmation too) and the **survey invitations** sent to it;
