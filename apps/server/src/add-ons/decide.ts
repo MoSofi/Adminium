@@ -45,9 +45,10 @@ export const DECIDER_WARN_MS = 50;
  * between, is not asked for a while: each such call stops everything else
  * this process does. The first call after the rest is asked as any other.
  * It rests only where that happened: for one database, and for one question
- * there. And only what was asked for the business itself counts: a call for
- * somebody outside fails alone, or three large baskets would take a shop's
- * stock check away from everybody.
+ * there. And only what a person of the business asked by hand counts: any
+ * other call fails alone, for it may stand for a stranger's order (a payment
+ * that takes the stock, a rule that moves it on), and three large baskets
+ * would take a shop's stock check away from everybody.
  */
 export const DECIDER_TIRED = 3;
 export const DECIDER_REST_MS = 10_000;
@@ -55,9 +56,15 @@ export const DECIDER_REST_MS = 10_000;
  * The most that one save from outside may hand to add-ons' code, all its
  * calls together, as text. Each call stops this process while it computes,
  * and what is handed decides for how long. A save of the business's own has
- * no such limit: its reads are held to {@link LEDGER_READ_ROWS_ALL} rows.
+ * no such limit: its reads are held to {@link LEDGER_READ_ROWS_ALL} rows. Nor
+ * has a giving back: it hands over what was taken as well, and what was taken
+ * can always be given back.
+ *
+ * The largest order a released add-on was seen to answer is a menu's: twenty
+ * dishes of twenty ingredients and what is added to them, from five deliveries.
+ * It hands over about 410 KB; most orders stay under 50.
  */
-export const DECIDER_OUTSIDE_MAX = 384 * 1024;
+export const DECIDER_OUTSIDE_MAX = 640 * 1024;
 /** The largest file that is run, and the largest answer that is read. */
 export const DECIDER_FILE_MAX = 512 * 1024;
 export const DECIDER_OUTPUT_MAX = 2 * 1024 * 1024;
@@ -268,6 +275,8 @@ export interface CallOptions {
   scope?: string | undefined;
   /** What a save from outside handed over so far, this call added. Set on every call made for somebody outside, on no other. */
   outside?: { bytes: number } | undefined;
+  /** Not asked by hand by a person of the business: it fails alone, however long its code ran (see {@link DECIDER_TIRED}). */
+  alone?: boolean | undefined;
 }
 
 /** The calls in a row that used up their time, and until when the code is left alone; by its file's bytes and where it was asked. */
@@ -285,6 +294,7 @@ export function callDecider(kind: DeciderKind, decider: InstalledDecider, input:
   if (worn !== undefined && worn.until > started) throw new DeciderFailed('timeout', `not asked: its last ${String(worn.calls)} calls used up their time`);
   const json = JSON.stringify(input);
   const { outside } = opts;
+  const alone = opts.alone === true || outside !== undefined;
   if (outside !== undefined && (outside.bytes += json.length) > DECIDER_OUTSIDE_MAX) throw new DeciderFailed('too-much', `not asked: a save from outside handed over more than ${String(DECIDER_OUTSIDE_MAX)} characters`);
   let text: unknown;
   let usedUp = false;
@@ -298,14 +308,14 @@ export function callDecider(kind: DeciderKind, decider: InstalledDecider, input:
     }, () => (usedUp = true));
   } catch (error) {
     if (!timedOut(error)) throw new DeciderFailed('threw', wordsOf(error));
-    if (usedUp && outside === undefined) {
+    if (usedUp && !alone) {
       const calls = (worn?.calls ?? 0) + 1;
       tired.set(place, { calls, until: calls >= DECIDER_TIRED ? performance.now() + DECIDER_REST_MS : 0 });
     }
     throw new DeciderFailed('timeout', wordsOf(error));
   }
-  // (An answer to somebody outside says nothing of what the business asks.)
-  if (outside === undefined) tired.delete(place);
+  // (An answer to somebody else says nothing of what the business asks.)
+  if (!alone) tired.delete(place);
   const took = performance.now() - started;
   if (took > DECIDER_WARN_MS) opts.log?.('an add-on took long to decide', { key: decider.key, version: decider.version, kind, ms: Math.round(took) });
   // Only text ever crosses back; anything else is no answer.

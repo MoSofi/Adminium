@@ -48,7 +48,7 @@ import type { Row } from './mask.js';
 import { instantOf, RecordLocked, StateMoveRefused } from './states.js';
 import { sameValue } from './write-values.js';
 import type { WriteClock } from './write-clock.js';
-import type { WriteContext, WriteTarget } from './write-context.js';
+import { madeByHand, type WriteContext, type WriteTarget } from './write-context.js';
 import { venueDay } from './venue-time.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -1085,6 +1085,8 @@ export function createLedgerWriter(kit: LedgerKit) {
     mode: 'peek' | 'save' | 'dry',
     input: { target: WriteTarget; context: WriteContext; at: Date; source: { table: string; row: string }; lines: readonly unknown[]; reads: Record<string, ScalarRow[]>; settings: ScalarRow; written: Record<string, ScalarRow[]>; uses?: readonly PostingUse[] | undefined; outside: Outside },
   ): PostingOutput {
+    // What was taken can always be given back, however much it was.
+    const outside = call.phase === 'reverse' ? undefined : input.outside;
     const planInput = {
       contract: 'posting-rows@1' as const,
       ledger: call.ledger.id,
@@ -1105,7 +1107,7 @@ export function createLedgerWriter(kit: LedgerKit) {
       version: call.ledger.version,
     };
     try {
-      return callDecider('rows', call.decider!, planInput, { shape: postingOutputSchema, scope: decidedAt(input.target.view.connectionId, call.ledger.id, call.posting.into.action), outside: input.outside }) as PostingOutput;
+      return callDecider('rows', call.decider!, planInput, { shape: postingOutputSchema, scope: decidedAt(input.target.view.connectionId, call.ledger.id, call.posting.into.action), outside, alone: !madeByHand(input.context) }) as PostingOutput;
     } catch (error) {
       if (error instanceof DeciderFailed && error.cause === 'too-much') throw refused('too-much', call);
       if (error instanceof DeciderFailed) throw new PlanFailed(call, error.cause, error.detail);
@@ -1328,6 +1330,14 @@ export function createLedgerWriter(kit: LedgerKit) {
       /** A line's receipt for this phase: written now — or, catching up, the one nobody planned, planned at last. Its key. */
       const record = async (entry: Due, state: 'planned' | 'unplanned', rows: number): Promise<unknown> => {
         if (entry.pending !== undefined) {
+          // A person may have closed it a moment ago: then it is planned by nobody.
+          const mine = await trx
+            .updateTable(ledger.receipts.id as never)
+            .set({ state } as never)
+            .where(sql.ref(receiptKey(ledger)), '=', entry.pending.id as never)
+            .where(sql.ref('state'), '=', 'unplanned' as never)
+            .executeTakeFirst();
+          if (Number((mine as { numUpdatedRows?: bigint } | undefined)?.numUpdatedRows ?? 0) === 0) throw writeConflict();
           await kit.updateRaw(receiptsTarget, { state, rows, add_on_version: ledger.version }, { [receiptKey(ledger)]: entry.pending.id });
           return entry.pending.id;
         }
@@ -1431,6 +1441,20 @@ export function createLedgerWriter(kit: LedgerKit) {
         if (allow === undefined) return false;
         const said = reads[allow.read] ?? [];
         return said.length > 0 && said.every((found) => yes(found[allow.column]));
+      };
+      /**
+       * Whether the shop's own settings forbid what the rows allow: an item
+       * that follows the settings may be sold short until the owner says that
+       * it may not. Heard where the code was asked and failed, and only of
+       * something newly taken: what is held already was judged when it was.
+       */
+      const settingForbids = (reads: Record<string, ScalarRow[]>): boolean => {
+        const allow = call.action.unavailable?.allow;
+        const unless = allow?.unless;
+        if (allow === undefined || unless === undefined || String(settings[unless.setting] ?? '') !== unless.is) return false;
+        if (phase === 'post' && asked.every((entry) => entry.round.reserved !== null)) return false;
+        const { rows } = unless;
+        return rows === undefined || (reads[allow.read] ?? []).some((found) => String(found[rows.column] ?? '') === rows.is);
       };
       /** The row stands with a receipt nobody planned, to be worked out when the add-on can answer. */
       const standUnplanned = async (): Promise<PostedOutcome> => {
@@ -1690,9 +1714,11 @@ export function createLedgerWriter(kit: LedgerKit) {
        * lies partly with who orders: forty lines of a gift box are more than
        * any answer may hold. Were it kept, the order nobody could judge would
        * be the one that is always taken. So it is refused as before, but for
-       * an action that says such a save may stand as well.
+       * an action that says such a save may stand as well. For the same reason
+       * a setting that forbids it is heard here: one box more than there is is
+       * refused under it, so forty lines of it are no way round it.
        */
-      const mayStand = (outside === undefined || call.action.unavailable?.public === true) && call.catchUp !== true && call.again !== true && call.repost === undefined && call.action.unavailable !== undefined && (phase === 'reverse' || allowed(reads));
+      const mayStand = (outside === undefined || call.action.unavailable?.public === true) && call.catchUp !== true && call.again !== true && call.repost === undefined && call.action.unavailable !== undefined && (phase === 'reverse' || (allowed(reads) && !settingForbids(reads)));
       if (!mayStand) return await planAndWrite();
       const stood = asked.map((entry) => ({ entry, row: entry.line.row }));
       const before = { lines: [...outcome.lines], receipts: outcome.receipts };
@@ -2217,7 +2243,7 @@ export async function planWords(
         'rows',
         decider,
         { contract: 'posting-rows@1', ledger: ledger.id, action: words.action, posting: words.id, phase: 'post', mode: 'words', origin: input.origin, ...plannerClock(input.now, input.timezone), currency: null, source, lines, reads, settings, written: {}, version: ledger.version },
-        { shape: postingOutputSchema, scope: decidedAt(input.view.connectionId, ledger.id, words.action), outside: outsideOf(input.origin) },
+        { shape: postingOutputSchema, scope: decidedAt(input.view.connectionId, ledger.id, words.action), outside: outsideOf(input.origin), alone: input.origin !== 'staff' },
       ) as PostingOutput;
     } catch (error) {
       if (error instanceof DeciderFailed || error instanceof LedgerTooLarge) throw new WordsUnavailable(`"${input.addOn}" did not say what is left`);

@@ -36,7 +36,7 @@ import type { CheckerState, LedgerRuntime, ResolvedChecker } from '../../ledgers
 import type { TableRules } from '../column-rules.js';
 import { ledgerSettings, rowOut, type ScalarRow } from '../ledger-reads.js';
 import type { Row } from '../mask.js';
-import type { WriteContext, WriteTarget } from '../write-context.js';
+import { madeByHand, type WriteContext, type WriteTarget } from '../write-context.js';
 import type { CompiledCheck } from './rule.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -270,7 +270,7 @@ export function createDesignCheck(kit: CheckKit) {
      * the first line whose design does not stand. Lines are asked one table
      * at a time, all of a table's lines in one question.
      */
-    async run(db: Db, asked: readonly LineAsked[], opts: { mode: 'save' | 'dry'; context: Pick<WriteContext, 'origin'> }): Promise<void> {
+    async run(db: Db, asked: readonly LineAsked[], opts: { mode: 'save' | 'dry'; context: Pick<WriteContext, 'origin' | 'actor'> }): Promise<void> {
       const byTable = new Map<string, { target: WriteTarget; keys: Map<string, unknown> }>();
       for (const one of asked) {
         if (empty(one.key)) continue;
@@ -341,7 +341,7 @@ export function createDesignCheck(kit: CheckKit) {
         const input: CheckInput = { contract: 'design-check@1', mode: opts.mode, lines, settings: await ledgerSettings(checker, db), version: checker.version };
         let answer: CheckOutput;
         try {
-          answer = callDecider('check', decider, input, { shape: checkOutputSchema, scope: target.connectionId, ...(opts.context.origin === 'public' ? { outside: { bytes: 0 } } : {}) }) as CheckOutput;
+          answer = callDecider('check', decider, input, { shape: checkOutputSchema, scope: target.connectionId, alone: !madeByHand(opts.context), ...(opts.context.origin === 'public' ? { outside: { bytes: 0 } } : {}) }) as CheckOutput;
         } catch (error) {
           if (error instanceof DeciderFailed && error.cause === 'too-much') refuse(rows[0]!, { reason: 'design-too-large' });
           if (error instanceof DeciderFailed) refuse(rows[0]!, { reason: 'check-failed' });

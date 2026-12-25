@@ -51,7 +51,7 @@ import { figureFrom, type RefusalSource } from '../refusal-table.js';
 import { venueClock } from '../venue-time.js';
 import type { WriteClock } from '../write-clock.js';
 import type { PersonReads } from '../mover.js';
-import type { WriteAction, WriteActor, WriteContext, WriteTarget } from '../write-context.js';
+import { madeByHand, type WriteAction, type WriteActor, type WriteContext, type WriteTarget } from '../write-context.js';
 import { bindWriteValue, booleanOf, sameValue } from '../write-values.js';
 import { adjustWords, publicReason, refusalOf, type RefusedCode } from './answers.js';
 import { checkAdjust } from './check.js';
@@ -283,6 +283,8 @@ interface AskInput {
   /** The order as it stands. */
   order: Row;
   origin: 'staff' | 'public' | 'system';
+  /** Not asked by hand by a person of the business (see `callDecider`). */
+  alone: boolean;
   /** The address this save's session proved by reading mail: what a voucher named by its row is held to. */
   provedAddress?: string | null | undefined;
   /** Vouchers the door judged this order may name by their row, whoever holds them (`WriteContext.heldVouchers`). */
@@ -752,12 +754,12 @@ export function createAdjuster(kit: AdjustKit) {
     const codeKeys = new Map(codes.flatMap((code) => (code.kind === 'code' && code.id !== null ? [[code.id, rawKey(code)] as const] : [])));
     const voucherKeys = new Map(codes.flatMap((code) => (code.kind === 'voucher' && code.id !== null ? [[code.id, rawKey(code)] as const] : [])));
     /** What a price asked for somebody outside handed over, every asking of it together. */
-    const outside = origin === 'public' ? { bytes: 0 } : undefined;
+    const outside = origin === 'public' && input.mode !== 'refund' ? { bytes: 0 } : undefined;
     /** The add-on asked, and its answer checked before anything is read from it. */
     const ask = (asked: AdjustInput): AdjustOutput => {
       let said: AdjustOutput;
       try {
-        said = callDecider('adjust', decider, asked, { shape: adjustOutputSchema, scope: view.connectionId, outside }) as AdjustOutput;
+        said = callDecider('adjust', decider, asked, { shape: adjustOutputSchema, scope: view.connectionId, outside, alone: input.alone }) as AdjustOutput;
       } catch (error) {
         if (error instanceof DeciderFailed && error.cause === 'too-much') throw new PostingRefusedError(TOO_MUCH_WORDS, { reason: 'too-much' });
         if (error instanceof DeciderFailed) throw new AdjustFailed(error.cause, error.detail);
@@ -838,6 +840,7 @@ export function createAdjuster(kit: AdjustKit) {
       for: input.for,
       order,
       origin,
+      alone: !madeByHand(input.context),
       provedAddress: input.context.provedAddress ?? null,
       heldVouchers: input.context.heldVouchers,
       namer: giverOf(input.context),
@@ -1055,6 +1058,7 @@ export function createAdjuster(kit: AdjustKit) {
       for: on,
       order,
       origin: 'staff',
+      alone: false,
       mode: 'try',
       point: 'line',
       now: input.at ?? new Date(),
@@ -1193,6 +1197,7 @@ export function createAdjuster(kit: AdjustKit) {
       for: input.for,
       order,
       origin,
+      alone: !madeByHand(input.context),
       mode: 'refund',
       point: 'line',
       now: pinned.at ?? input.clock.locked(trx),
@@ -1610,6 +1615,7 @@ export function createAdjuster(kit: AdjustKit) {
       for: on,
       order,
       origin: input.buyer === undefined ? adjustOrigin(input.context) : 'staff',
+      alone: !madeByHand(input.context),
       provedAddress: input.context.provedAddress ?? null,
       heldVouchers: input.context.heldVouchers,
       namer: giverOf(input.context),

@@ -257,6 +257,13 @@ describe('asking it a question', () => {
     expect(leftAlone(decider, outside())).toBe(true);
   }, 30_000);
 
+  it('is not left alone for what nobody of the business asked by hand, and hands that over whole', () => {
+    const decider = load(`${LOOPS} // alone`);
+    for (let call = 0; call < DECIDER_TIRED + 1; call += 1) expect(leftAlone(decider, { scope: 'shop', alone: true })).toBe(false);
+    expect(leftAlone(decider, { scope: 'shop' })).toBe(false);
+    expect(callDecider('rows', decider, { text: 'x'.repeat(DECIDER_OUTSIDE_MAX + 1) }, { scope: 'shop', alone: true })).toEqual({ ok: true });
+  }, 30_000);
+
   it('is left alone where it ran on, and asked as ever anywhere else', () => {
     const decider = load(`${LOOPS} // places`);
     for (let asked = 0; asked < 12 && !leftAlone(decider, { scope: 'one' }); asked += 1);
