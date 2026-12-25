@@ -70,7 +70,7 @@ import { scrubAuditImages, scrubRemovedRows, type ImageTarget } from '../../priv
 import { forgetChoice, ForgetStepGone, type ForgetChoice, type ForgottenRow } from '../../privacy/forget-choice.js';
 import { filesOf, LET_GO_JOB, letGoOf, noteLetGo, registerLetGoJob, type LetGoDeps } from '../../privacy/let-go.js';
 import { askedToForget, holdsOver, type TouchedRow } from '../../privacy/forget-later.js';
-import { blankOwnCopies, keptOn, ownCopyRows, ownCopyTables, rowsWithFiles } from '../../privacy/forget-copies.js';
+import { blankOwnCopies, clearHandedOver, handedOverRows, keptOn, ownCopyRows, ownCopyTables, rowsWithFiles } from '../../privacy/forget-copies.js';
 import { parcelRowsOfPerson } from '../../privacy/forget-labels.js';
 import { eraseLabelsOfRows } from '../../shipping/labels.js';
 import type { StatusErasure } from '../../status/erased.js';
@@ -9247,7 +9247,10 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         await deps.peopleConsent?.withdrawOnForget({ connectionId: ok.key.connectionId, view: found.view, table: found.table, row, columns: forget.columns });
         // The app's word: their copies on the rows linked to them go in the same transaction as their own row. Without it, only a copy marked to go in any case.
         const ownCopies = found.table.primaryKey.length === 1 ? await ownCopyTables(meta, ok.key.connectionId, found.view, found.table, forget.copies === true) : [];
-        const erasedName = ownCopies.length === 0 ? '' : await erasedNameOf(meta);
+        // …and what an add-on was handed of them, by the same word.
+        const handing = forget.copies === true && found.table.primaryKey.length === 1;
+        const erasedName = ownCopies.length === 0 && !handing ? '' : await erasedNameOf(meta);
+        const handedOver = async (db: Kysely<SourceDatabase>) => (handing ? handedOverRows({ meta, connectionId: ok.key.connectionId, db, dialect: found.dialect, view: found.view, person: found.table, row, erasedName }) : []);
         // What they still hold on an add-on's table (a pack, a gift card): emptied if its value has ended, kept and marked if not (`privacy/held-values.ts`).
         const heldTables = found.table.primaryKey.length === 1 ? await holderTablesOn(meta, ok.key.connectionId, found.view) : [];
         const heldAddress = heldTables.length === 0 ? null : provedAddressOf(ok.key.scope, session, row, addressSecret);
@@ -9255,7 +9258,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         let heldKept = 0;
         // Their files on those rows, and on their own: written down before the write stands, as a choice's are.
         const own: ForgottenRow = { table: found.table, key: rowKeyOf(found.table, row), before: row, emptied: [...forget.columns] };
-        const noted = rowsWithFiles([own, ...(await ownCopyRows(found.db, found.dialect, ownCopies, personKey, erasedName))]);
+        const noted = rowsWithFiles([own, ...(await ownCopyRows(found.db, found.dialect, ownCopies, personKey, erasedName)), ...(await handedOver(found.db))]);
         if (noted.length > 0) await coming(noted);
         let blanked: ForgottenRow[] = [];
         let left: ForgottenRow[] = [];
@@ -9264,11 +9267,13 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             target: { connectionId: ok.key.connectionId, view: found.view, table: found.table, db: found.db, dialect: found.dialect, timezone: ok.key.scope.timezone },
             pk,
             values,
-            ...(ownCopies.length === 0 && heldNames === null && chosen === null
+            ...(ownCopies.length === 0 && heldNames === null && chosen === null && !handing
               ? {}
               : {
                   inside: async (db: Kysely<SourceDatabase>) => {
-                    blanked = await blankOwnCopies(db, found.dialect, ownCopies, personKey, erasedName);
+                    // Read before their own copies are emptied, which say whose each row is.
+                    const handed = await handedOver(db);
+                    blanked = [...(await blankOwnCopies(db, found.dialect, ownCopies, personKey, erasedName)), ...(await clearHandedOver(db, handed))];
                     if (chosen !== null) left = await chosen.inside(db);
                     if (heldAddress !== null && heldNames !== null) {
                       const asker = { address: heldAddress, key: installedCustomerKey(ok.key.connectionId, heldAddress), person: { table: found.table, key: row[found.table.primaryKey[0]!] } };

@@ -5707,9 +5707,10 @@ An app whose posting carries people is not installed, connected or updated toget
 whose action says nothing of them (`PEOPLE_NOT_REACHED`): erasing somebody would leave their details
 there. The add-on is updated first.
 
-Two limits. "Delete my details" on the app's own pages empties the app's rows and copies, and does
-not reach the add-on's: an erasure in the dashboard does. And an add-on that was
-removed with its tables kept is not reached until it is installed again.
+Two limits. "Delete my details" on the app's own pages reaches the add-on's rows where the entry
+says `"forget": { "copies": true }`, by the receipts of the rows linked to the person. Without it the app
+keeps its copies and so does the add-on. And an add-on that was removed with its tables kept is not
+reached until it is installed again.
 
 The owner can switch campaigns off for a table, or name another column for the address or the
 name, on the table's e-mail sheet. That is the owner's word and stays theirs across updates.
