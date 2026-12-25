@@ -66,6 +66,9 @@ describe('what an erased field becomes', () => {
   it('leaves what cannot be emptied, and never writes a column the database works out', () => {
     expect(blankValue(facts({ logicalType: 'date' }), 'other', 'sqlite', NAME)).toEqual({ left: true });
     expect(blankValue(facts({ logicalType: 'enum' }), 'other', 'sqlite', NAME)).toEqual({ left: true });
+    // A choice kept as text, held to its list by a check.
+    expect(blankValue(facts({ choice: true }), 'other', 'sqlite', NAME)).toEqual({ left: true });
+    expect(blankValue(facts({ choice: true, nullable: true }), 'other', 'sqlite', NAME)).toEqual({ value: null });
     expect(blankValue(facts({ nullable: true, generated: true }), 'name', 'sqlite', NAME)).toEqual({ left: true });
   });
 

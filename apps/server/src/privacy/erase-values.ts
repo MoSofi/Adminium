@@ -18,8 +18,9 @@
  *      - otherwise `''`;
  *  - JSON of theirs that may not be empty (a design's words) reads as an
  *    empty value of its own kind: `[]` where it held a list, else `{}`;
- *  - anything else that may not be empty (a number, a date, a choice) is
- *    left as it is, and said so: the erasure counts it under `left`.
+ *  - anything else that may not be empty (a number, a date, a choice, also
+ *    one kept as text that a check holds to its list) is left as it is, and
+ *    said so: the erasure counts it under `left`.
  *
  * A column the database works out itself (generated) is never written.
  */
@@ -45,6 +46,8 @@ export interface ColumnFacts {
   unique: boolean;
   maxLength: number | null;
   generated: boolean;
+  /** Text that may only be one of a list: the database refuses any blank for it. */
+  choice?: boolean;
 }
 
 const TEXT = new Set(['text', 'varchar']);
@@ -58,7 +61,7 @@ export function columnFacts(table: ResolvedTable, name: string): ColumnFacts | n
     column.isUnique === true ||
     (table.table.uniques ?? []).some((one) => one.columns.includes(name)) ||
     (table.table.indexes ?? []).some((one) => one.unique && !one.primary && one.columns.includes(name));
-  return { nullable: resolved.nullable, logicalType: resolved.logicalType, unique, maxLength: column.maxLength ?? null, generated: column.isGenerated === true };
+  return { nullable: resolved.nullable, logicalType: resolved.logicalType, unique, maxLength: column.maxLength ?? null, generated: column.isGenerated === true, choice: (column.enumRef ?? null) !== null };
 }
 
 /** A value of its own for a unique column: never the same twice. */
@@ -85,7 +88,7 @@ export function parsedJson(value: unknown): unknown {
 /** Whether the rule can empty a column at all (see the header): never a generated one, nor a non-empty one it has no blank for. */
 export function canBlank(facts: ColumnFacts, role: ErasedRole): boolean {
   if (facts.generated) return false;
-  return facts.nullable || role === 'json' || facts.logicalType === 'boolean' || TEXT.has(facts.logicalType);
+  return facts.nullable || role === 'json' || facts.logicalType === 'boolean' || (TEXT.has(facts.logicalType) && facts.choice !== true);
 }
 
 /**

@@ -281,8 +281,10 @@ function judge(table: ResolvedTable, row: Row, copies: readonly DeclaredCopy[], 
     const viaEmpty = copy.via === null || !isSet(row[copy.via]);
     if (direct.has(copy.column) || (!someoneElse && viaEmpty)) take(copy.column, roleOf(copy));
   }
-  // Nobody else on the row: their own words on it go with them.
-  if (!someoneElse) for (const column of table.columns.values()) if (column.masked) take(column.name, 'other');
+  // Nobody else on the row: their own words on it go with them. A support desk's ticket has its words taken by the desk's own step
+  // (`desk/erase.ts`), which reads whose they are: staff's keep all but the name.
+  const deskWords = table.table.desk === undefined ? [] : ['subject', 'body'];
+  if (!someoneElse) for (const column of table.columns.values()) if (column.masked && !deskWords.includes(column.name)) take(column.name, 'other');
   return { key: rowKeyOf(table, row), row, columns, links: [...linkedTo] };
 }
 

@@ -21,6 +21,12 @@ const MIN = 60_000;
 const READS = ['table:@customers:read', 'table:@customers:read_pii', 'table:@customer_emails:read', 'table:@ticket_notes:read'];
 const AGENT = { ...STAFF_ROLE, screensOnly: true, permissions: ['app:@:staff', ...STAFF_ROLE.permissions, ...READS] };
 const DESK_ADMIN = { ...STAFF_ROLE, key: 'desk-admin', name: 'Desk admin', screensOnly: true, permissions: ['app:@:staff', ...STAFF_ROLE.permissions, ...READS, 'privacy:@:people'] };
+/** A ticket's words are personal data, and its subject is never empty, as the app says it. */
+const ticketsWithOwnWords = () =>
+  customersWithPhone().map((table) =>
+    table['ref'] !== 'tickets' ? table : { ...table, columns: (table['columns'] as { ref: string }[]).map((column) => (column.ref === 'subject' ? { ref: 'subject', type: 'text', maxLength: 200, rules: { personal: true } } : column.ref === 'body' ? { ref: 'body', type: 'text', nullable: true, rules: { personal: true } } : column)) },
+  );
+
 for (const [dialect, available] of LEGS) {
   describe.skipIf(!available)(`a desk's customer and the privacy routes [${dialect}]`, () => {
     let s: WholeServer;
@@ -37,7 +43,7 @@ for (const [dialect, available] of LEGS) {
     const data = <T = Record<string, unknown>>(reply: { body: string }): T => (JSON.parse(reply.body) as { data: T }).data;
 
     beforeAll(async () => {
-      s = await wholeServer(dialect, deskManifest({ tables: customersWithPhone(), roles: [AGENT, DESK_ADMIN], extra: { people: DESK_PEOPLE } }), { people: { ana: ['agent'], nia: ['desk-admin'] } });
+      s = await wholeServer(dialect, deskManifest({ tables: ticketsWithOwnWords(), roles: [AGENT, DESK_ADMIN], extra: { people: DESK_PEOPLE } }), { people: { ana: ['agent'], nia: ['desk-admin'] } });
       db = (await s.manager.data(s.connectionId)).db as Kysely<SourceDatabase>;
       const team = await insert('teams', { name: 'Kettles' });
       for (const name of ['ana', 'nia']) {
@@ -170,11 +176,14 @@ for (const [dialect, available] of LEGS) {
       // The name and the address emptied as the copies are: NULL where the column takes it.
       expect([mail?.['subject'], mail?.['body'], mail?.['name'], mail?.['code'], mail?.['state']]).toEqual([marker, marker, null, 'T-1001', 'open']);
       expect(mail?.['email'] ?? '').not.toContain('bram');
+      expect((await one('customers', ids.bram!))?.['erased_at'] ?? null).not.toBeNull();
       // Staff wrote this subject: it keeps its words, without the name.
       expect((await one('tickets', ids.staff!))?.['subject']).toBe('Call Erased person back');
       const guest = await one('tickets', ids.guest!);
       expect([guest?.['subject'], guest?.['name']]).toEqual([marker, null]);
       expect(guest?.['email'] ?? '').not.toContain('bram');
+      // A choice that may not be empty stays as it is: the database takes no blank for it.
+      expect(guest?.['address_state']).toBe('unverified');
       const theirs = await one('ticket_messages', ids.theirs!);
       expect([theirs?.['body'], theirs?.['full_text']]).toEqual([marker, null]);
       expect((await one('ticket_messages', ids.reply!))?.['body']).toBe('Hello Erased person, we wrote to Erased person. Brambles aside, Erased person, all is well.');
