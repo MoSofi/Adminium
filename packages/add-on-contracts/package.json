@@ -140,8 +140,8 @@
     "@types/react": "^19.2.18",
     "eslint": "catalog:",
     "happy-dom": "^18.0.1",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
+    "react": "^19.2.9",
+    "react-dom": "^19.2.9",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
