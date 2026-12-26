@@ -396,6 +396,7 @@ export const SETTINGS_REGISTRY = {
    */
   'branding.showVersion': def(z.boolean(), true, 'Show the app version in the sidebar', P),
   'branding.faviconFileId': def<string | null>(z.string().nullable(), null, 'Favicon file id', P),
+  'offline.pages': def(z.boolean(), true, 'Whether pages that say so open again without a signal. Off, every phone empties what it kept', P),
   'auth.sessionTtlHours': def(z.number().int().min(1).max(8760), 720, 'Session lifetime in hours', P),
   /**
    * ADVISORY, NOT A PERIMETER — the name overpromises, so read this before

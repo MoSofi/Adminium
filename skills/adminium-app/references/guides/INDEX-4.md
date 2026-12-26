@@ -4,4 +4,5 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/package-words--pull-the-words-people-changed.md` | Pull the words people changed | 636 |
 | `references/guides/package-words--accept-a-file-sent-back.md` | Accept a file sent back | 1203 |

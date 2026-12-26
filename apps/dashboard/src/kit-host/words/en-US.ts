@@ -325,6 +325,29 @@ const words: KitWords = {
     "payments:panel.toast.copied": "Pay link copied.",
     "payments:panel.toast.copyFailed": "The pay link is made, but this browser would not copy it: {url}",
     "payments:panel.toast.failed": "That did not work: {message}"
+  },
+  "offline": {
+    "addOns:offline.asOf": "No answer from the server. You see it as of {time}.",
+    "addOns:offline.count": "{count, plural, =0 {Nothing is waiting to be sent} one {# save is waiting to be sent} other {# saves are waiting to be sent}}",
+    "addOns:offline.countRefused": "{count, plural, one {# was not accepted} other {# were not accepted}}",
+    "addOns:offline.keep": "Keep it",
+    "addOns:offline.made": "Made {time}",
+    "addOns:offline.memory": "What you save without a signal is lost when this page is closed.",
+    "addOns:offline.name": "Without a signal",
+    "addOns:offline.newer": "A newer version of this page is here.",
+    "addOns:offline.newerWaits": "A newer version of this page opens once everything is sent.",
+    "addOns:offline.nothing": "Nothing is kept on this phone now.",
+    "addOns:offline.nothingMore": "Without a signal this page will not open here.",
+    "addOns:offline.old": "It is some days old, so it is not sent by itself.",
+    "addOns:offline.openNewer": "Open it",
+    "addOns:offline.refused": "Not accepted: {reason}",
+    "addOns:offline.sendOld": "Send it anyway",
+    "addOns:offline.sending": "Being sent now",
+    "addOns:offline.sure": "Take it off this phone? It is not sent.",
+    "addOns:offline.takeOff": "Take it off",
+    "addOns:offline.tell": "Tell the office",
+    "addOns:offline.title": "Waiting to be sent",
+    "addOns:offline.waits": "Goes by itself when there is a signal"
   }
 };
 

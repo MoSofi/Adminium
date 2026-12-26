@@ -18,6 +18,8 @@ import { useMaybeT } from '@adminium/i18n/react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { beginKept } from '../offline/mark.js';
+import { deferredMessagesReady } from './deferredMessages.js';
 import { LiveI18nProvider } from './LiveI18nProvider.js';
 import { clearOverrideCache } from './overrideCache.js';
 import { initDashboardI18n } from './setup.js';
@@ -122,5 +124,18 @@ describe('a language that lands after boot', () => {
       </LiveI18nProvider>,
     );
     expect(screen.getByText('Konto')).toBeTruthy();
+  });
+});
+
+describe('a page that opened from the phone', () => {
+  afterEach(() => beginKept(false));
+
+  it('waits for no changed words: a line that never answers would keep it blank', async () => {
+    holdOverrides();
+    setI18nInstance(await createI18n({ locale: 'de_DE', loadBundle: loadLocaleBundle }));
+    beginKept(true);
+    await deferredMessagesReady('addOns');
+    expect(t('addOns:kept.back', 'The signal is back.')).toBe('Der Empfang ist wieder da.');
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -428,6 +428,8 @@ export function allowedForScreensOnly(
   // shown to whoever made them. The list of imports, and every other route of the jobs, stay the dashboard's.
   if (IMPORT_ROUTES.has(`${method} ${rest}`)) return true;
   if (FILE_ROUTES.has(`${method} ${rest}`)) return true;
+  // The files their own screens keep on a phone: only of a side they may open (`routes/offline`).
+  if (method === 'GET' && rest === '/offline/files') return true;
   if (CONSENT_ROUTES.has(`${method} ${rest}`)) return true;
   if (PAYMENT_ROUTES.has(`${method} ${rest}`)) return true;
   if (ACCOUNT_ROUTES.has(`${method} ${rest}`)) return true;

@@ -3394,6 +3394,29 @@
                                       "string",
                                       "null"
                                     ]
+                                  },
+                                  "offline": {
+                                    "type": "object",
+                                    "properties": {
+                                      "reads": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "hours": {
+                                        "type": "number"
+                                      },
+                                      "rows": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "reads",
+                                      "hours",
+                                      "rows"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -26682,6 +26705,138 @@
                     "hosts",
                     "has",
                     "currency"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/offline/files": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "in": "query",
+            "name": "for",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "opens": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "why": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "not-kept",
+                            "too-big",
+                            "nothing"
+                          ]
+                        },
+                        "shell": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "files": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string"
+                              },
+                              "sha256": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "sha256"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "person": {
+                          "type": "string"
+                        },
+                        "left": {
+                          "type": "number"
+                        },
+                        "rights": {
+                          "type": "string"
+                        },
+                        "words": {
+                          "type": "object",
+                          "properties": {
+                            "lang": {
+                              "type": "string"
+                            },
+                            "dir": {
+                              "type": "string",
+                              "enum": [
+                                "ltr",
+                                "rtl"
+                              ]
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "body": {
+                              "type": "string"
+                            },
+                            "open": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "lang",
+                            "dir",
+                            "title",
+                            "body",
+                            "open"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "opens",
+                        "shell",
+                        "files",
+                        "person",
+                        "left"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data"
                   ],
                   "additionalProperties": false
                 }
@@ -130730,12 +130885,16 @@
                           "type": "integer",
                           "minimum": 8,
                           "maximum": 128
+                        },
+                        "offlinePages": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "sessionTtlHours",
                         "require2fa",
-                        "passwordMinLength"
+                        "passwordMinLength",
+                        "offlinePages"
                       ],
                       "additionalProperties": false
                     }
@@ -130770,6 +130929,9 @@
                     "type": "integer",
                     "minimum": 8,
                     "maximum": 128
+                  },
+                  "offlinePages": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -130804,12 +130966,16 @@
                           "type": "integer",
                           "minimum": 8,
                           "maximum": 128
+                        },
+                        "offlinePages": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
                         "sessionTtlHours",
                         "require2fa",
-                        "passwordMinLength"
+                        "passwordMinLength",
+                        "offlinePages"
                       ],
                       "additionalProperties": false
                     }

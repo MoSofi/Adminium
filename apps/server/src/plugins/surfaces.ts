@@ -136,6 +136,8 @@ import { PREVIEW_COOKIE, type Held, type PackageReviews, type PreviewSession } f
 import { PACKAGE_PREVIEW_PATH } from '../operator/packages.js';
 import { servedLegal } from '../legal/served.js';
 import { X_PREFIX } from '../routes/x-door/prefix.js';
+import { offlineOfInstall, offlineSides, offlineWorkerHook, type OfflineSideAt } from '../offline/sides.js';
+import { mayKeep, offlinePagesOn } from '../offline/switch.js';
 import { sitePages } from '../sites/serve.js';
 import { noteArrivalOn } from '../views/arrival.js';
 import { appDoor } from '../views/counter.js';
@@ -198,6 +200,8 @@ declare module 'fastify' {
      * keeps unmapped hosts byte-identical to the pre-domain behaviour.
      */
     surfaceForHost: (request: FastifyRequest) => Promise<HostedSurface | null>;
+    /** The staff side whose worker has this folder, when it opens without a signal (`offline/sides.ts`). */
+    offlineSideAt: OfflineSideAt;
     /** Whether an app takes payments, and what this person may do with them: read by its staff config; decorated by compose. */
     appPaymentsState: (appKey: string, connectionId: string, request: FastifyRequest) => Promise<{ on: boolean; online: boolean; test: boolean; refund: boolean }>;
     /** The config document an app's customer side reads (its browser key, its tables' names), by the app's key. Throws `NotFoundError` with no live key. */
@@ -689,7 +693,7 @@ async function copiesElsewhere(meta: MetaDb, appKey: string, side: string): Prom
  * Its id goes into the screens' config, and the screens send it back as
  * `X-Adminium-Install`.
  */
-async function installOfMount(meta: MetaDb, settings: SurfaceSettings, appKey: string, slug: string | null): Promise<{ id: string; slug: string } | null> {
+export async function installOfMount(meta: MetaDb, settings: SurfaceSettings, appKey: string, slug: string | null): Promise<{ id: string; slug: string } | null> {
   const address = addressForMount(settings, appKey, slug);
   const known = settings.installs?.[address];
   const query = meta.db.selectFrom('adminium_manifests').select(['id', 'instanceSlug as slug']);
@@ -774,6 +778,15 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
         },
       );
     }
+
+    /*
+     * THE WORKER OF A STAFF SIDE THAT OPENS WITHOUT A SIGNAL, and of the
+     * add-ons' own pages (`offline/worker.ts`), ahead of every gate: a phone
+     * nobody is signed in on must still be told to empty itself. The script
+     * is the same for everybody and says nothing about anybody.
+     */
+    app.decorate('offlineSideAt', offlineSides({ meta: opts.metaDb, surfaces: allSurfaces, installOfMount }));
+    app.addHook('onRequest', offlineWorkerHook(app, opts.metaDb, surfaceFileFor));
 
     app.decorate('surfaceForUrl', (url: string): HostedSurface | null => {
       const path = pathOf(url);
@@ -1203,6 +1216,7 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
          */
         const kit = await kitOf(request.server.hasDecorator('spaRoot') ? request.server.spaRoot : null);
         const maps = request.server.hasDecorator('maps') ? await request.server.maps.read() : MAPS_OFF;
+        const offline = install === null || opts.metaDb === undefined || !mayKeep(request) || !(await offlinePagesOn(opts.metaDb)) ? null : await offlineOfInstall(opts.metaDb, install.id);
         return {
           connectionId: bound,
           // Sent back on every call as `X-Adminium-Install`: the server then knows which copy of the app is asking.
@@ -1226,6 +1240,8 @@ export const surfacesPlugin = fp<SurfacesPluginOptions>(
           // The server's clock when this was answered: a device whose clock is off still asks for the venue's today.
           now: new Date().toISOString(),
           ...(kit === null ? {} : { kit }),
+          // The pages of this side that open without a signal, for somebody whose sign-in may leave rows on this device.
+          ...(offline === null ? {} : { offline }),
           maps: { enabled: maps.enabled, server: maps.server, routing: maps.routing },
           // Whether this app takes payments, and what this person may do with them: its staff screens show
           // "Copy pay link", the online columns and "Refund" only while these say so.

@@ -82,6 +82,8 @@ export interface AddOnNavPage {
   connectionId?: string | null;
   /** The copy's database, by name (null for one kept once per server). */
   connectionName?: string | null;
+  /** The page opens again without a signal, and what a phone may keep for it. Absent on every other page, and while the switch is off. */
+  offline?: { reads: string[]; hours: number; rows: number };
 }
 
 /** Where a page row opens: its copy's address, else the add-on's key. */
@@ -663,17 +665,20 @@ export function bootstrapQuery() {
     queryKey: ['bootstrap'] as const,
     staleTime: Infinity,
     retry: retryBootstrap,
-    queryFn: async () => {
-      const { data } = await api.get<{ data: BootstrapData }>('/api/v1/bootstrap');
-      // The single writer of the CSRF holder every mutating call site reads
-      // (app/api.ts). Here rather than in a component because the four call
-      // sites that bypass `api` are not inside the React tree's data flow,
-      // and because this query is the one thing guaranteed to run before the
-      // shell can mutate anything.
-      setCsrfToken(data.csrfToken ?? null);
-      return data;
-    },
+    queryFn: () => readBootstrap(),
   });
+}
+
+/** The session, asked of the server. With `person`, its token is taken only when it is theirs: a page drawn for them must not send with somebody else's. */
+export async function readBootstrap(signal?: AbortSignal, person?: string): Promise<BootstrapData> {
+  const { data } = await api.get<{ data: BootstrapData }>('/api/v1/bootstrap', signal && { signal });
+  // The single writer of the CSRF holder every mutating call site reads
+  // (app/api.ts). Here rather than in a component because the four call
+  // sites that bypass `api` are not inside the React tree's data flow,
+  // and because this read is the one thing guaranteed to run before the
+  // shell can mutate anything.
+  setCsrfToken(person === undefined || data.user.id === person ? (data.csrfToken ?? null) : null);
+  return data;
 }
 
 /** All nav items in group order — palette/Navigate, G-chords, 404 chips. */

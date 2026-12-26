@@ -16,10 +16,10 @@
 /** The contract's number, as the side's config and `kit.json` say it. */
 export const KIT_CONTRACT = 1;
 
-export type KitPartName = 'mentions' | 'board' | 'map' | 'import' | 'signature' | 'photos' | 'consent' | 'refund' | 'pay-link';
+export type KitPartName = 'mentions' | 'board' | 'map' | 'import' | 'signature' | 'photos' | 'consent' | 'refund' | 'pay-link' | 'offline';
 
 /** The parts a mount can draw today. The others are named so that adding one changes no signature. */
-export const KIT_PARTS_AVAILABLE: readonly KitPartName[] = ['mentions', 'board', 'map', 'import', 'signature', 'photos', 'consent', 'refund', 'pay-link'];
+export const KIT_PARTS_AVAILABLE: readonly KitPartName[] = ['mentions', 'board', 'map', 'import', 'signature', 'photos', 'consent', 'refund', 'pay-link', 'offline'];
 
 /** One language's words, part by part: `ns:key` to its text (./words/, written by scripts/gen-kit-words.mjs). */
 export type KitWords = Record<KitPartName, Record<string, string>>;
@@ -590,6 +590,54 @@ export interface KitPartProps {
   consent: ConsentProps;
   refund: RefundProps;
   'pay-link': PayLinkProps;
+  offline: OfflineProps;
+}
+
+/** One save an offline queue holds, as the bar reads it. */
+export interface OfflineLine {
+  id: string;
+  /** When it was made. */
+  madeAt: string;
+  kind: string;
+  state: string;
+  /** Written by the queue itself: not listed. */
+  quiet: boolean;
+  meta: Record<string, unknown>;
+  refusal: { code: string; message: string } | null;
+}
+
+/** What the bar needs of a queue: `openQueue` of `@adminiumjs/app-kit/offline` answers one. */
+export interface OfflineQueue {
+  lines(): readonly OfflineLine[];
+  subscribe(listener: () => void): () => void;
+  kept(): 'phone' | 'memory';
+  isOld(line: OfflineLine): boolean;
+  sendOld(id: string): Promise<boolean>;
+  remove(id: string): Promise<boolean>;
+}
+
+/**
+ * What a screen that works without a signal says of itself, in one bar: since
+ * when its rows are, that nothing is kept on this phone, that a newer version
+ * is here, and how many saves wait to be sent, with a list of them. It draws
+ * nothing while there is nothing to say.
+ */
+export interface OfflineProps extends KitCommonProps {
+  queue?: OfflineQueue | undefined;
+  /** Since when the rows on screen are, while they are the ones kept on the phone; null while they are live. */
+  asOf?: Date | null | undefined;
+  /** False says in red that nothing is kept on this phone now (`keeps()` of the offline page). */
+  keeps?: boolean | undefined;
+  /** A newer version of the screen is here (`newer()`): offered once no save waits. */
+  newer?: boolean | undefined;
+  /** Opens it. Left out, the page is loaded again. */
+  onNewer?: (() => void) | undefined;
+  /** What a save is, in the app's words. Left out: its `kind`. */
+  describe?: ((line: OfflineLine) => string) | undefined;
+  /** Why it was refused, in the app's words. Left out: the server's sentence. */
+  refusal?: ((line: OfflineLine) => string) | undefined;
+  /** Shows "Tell the office" on a refused save, and is called when it is pressed. */
+  onTell?: ((line: OfflineLine) => void) | undefined;
 }
 
 /** What a mount answers. */
@@ -608,7 +656,7 @@ export class KitPartUnavailableError extends Error {
     super(
       code === 'KIT_PART_NOT_YET'
         ? `The kit part "${part}" is not available in this version of Adminium yet.`
-        : `The kit has no part called "${part}". Its parts are: mentions, board, map, import, signature, photos, consent.`,
+        : `The kit has no part called "${part}". Its parts are: ${KIT_PARTS_AVAILABLE.join(', ')}.`,
     );
     this.name = 'KitPartUnavailableError';
     this.code = code;

@@ -157,6 +157,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/mailboxes/*` | 12 | Mailboxes the server reads its mail from, over IMAP or by signing in with Microsoft or Google: connecting one (over IMAP tested step by step, saved only when every step passes), changing it, the owner’s own Microsoft or Google app, starting a sign-in and asking how it ended, the app that reads it, where reading goes on after a pause, a test mail, its last day, and removing it. No password, client secret or token is ever returned. Needs the settings grant and a signed-in person, never an API key; the return from the provider needs neither |
 | `/api/v1/me/*` | 18 | The signed-in user — profile, preferences, notifications, saved layouts |
 | `/api/v1/meta/*` | 2 | Where the meta store lives, and relocating it |
+| `/api/v1/offline` | 1 | The files one person’s phone may keep so that a page opens again without a signal: only of pages they may open, each with its hash. Asked by the page’s own worker |
 | `/api/v1/onboarding/*` | 2 | The first-run checklist |
 | `/api/v1/option-lists/*` | 5 | Named sets of answers a column accepts, written once and pointed at by as many columns as need them. Reading one needs only a session — a create dialog has to render the choices to anyone who may add a row — while writing needs the same grant that points a column at a list. The built-in lists live in code and are served with their labels in the caller's locale; editing one makes an ordinary copy rather than changing it. Deleting a list a column still names is refused with 409 and the columns using it. |
 | `/api/v1/pages/*` | 19 | Pages and dashboards — layout, config, nav order, shared views, and what a template needs from a table (with a new table drafted to fit when none does) |
@@ -1149,6 +1150,12 @@ DELETE /api/v1/me/views/{pageId}/layout
 ```http
 GET /api/v1/meta/placement
 POST /api/v1/meta/relocate
+```
+
+### `/offline`
+
+```http
+GET /api/v1/offline/files
 ```
 
 ### `/onboarding`

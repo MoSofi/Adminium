@@ -177,7 +177,19 @@ describe('settings workspace routes', () => {
       sessionTtlHours: 720,
       require2fa: false,
       passwordMinLength: 10,
+      offlinePages: true,
     });
+  });
+
+  it('PUT /settings/security switches the pages that open without a signal, and leaves them as they are when not asked', async () => {
+    const put = (payload: Record<string, unknown>) =>
+      t.app.inject({ method: 'PUT', url: '/api/v1/settings/security', headers: asUser(t.superAdmin), payload: { sessionTtlHours: 720, require2fa: false, passwordMinLength: 10, ...payload } });
+    expect((await put({ offlinePages: false })).json().data.offlinePages).toBe(false);
+    // An older dashboard's form does not name it.
+    expect((await put({})).json().data.offlinePages).toBe(false);
+    expect(await settingsRepo(t.meta).get('offline.pages')).toBe(false);
+    const entry = (await auditRepo(t.meta).list({ category: 'settings' })).find((e) => e.action === 'settings.security.update' && (e.changes?.after as { offlinePages?: boolean }).offlinePages === false);
+    expect(entry?.changes?.before).toMatchObject({ offlinePages: true });
   });
 
   it('PUT /settings/security persists the three enforced keys and audits them', async () => {

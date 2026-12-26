@@ -107,5 +107,48 @@ export default {
   },
   "dataKit": {
     "partFailed": "頁面的這個部分無法載入。請重新載入頁面後再試。"
+  },
+  "offline": {
+    "name": "沒有訊號",
+    "made": "記錄於 {time}",
+    "refused": "未被接受：{reason}",
+    "old": "已是幾天前的記錄，因此不會自動傳送。",
+    "sending": "正在傳送",
+    "waits": "有訊號後會自動傳送",
+    "sure": "從這支手機上移除？它不會被傳送。",
+    "takeOff": "移除",
+    "keep": "保留",
+    "tell": "告訴辦公室",
+    "sendOld": "仍要傳送",
+    "nothing": "這支手機上現在沒有保存任何內容。",
+    "nothingMore": "沒有訊號時，此頁面無法在這裡開啟。",
+    "memory": "沒有訊號時儲存的內容會在關閉此頁面後遺失。",
+    "asOf": "伺服器沒有回應。您看到的是 {time} 的內容。",
+    "newerWaits": "全部傳送後即可開啟此頁面的新版本。",
+    "newer": "此頁面有新版本。",
+    "openNewer": "開啟",
+    "count": "{count, plural, =0 {沒有等待傳送的內容} other {# 筆記錄等待傳送}}",
+    "countRefused": "{count, plural, other {# 筆未被接受}}",
+    "title": "等待傳送"
+  },
+  "kept": {
+    "away": "沒有訊號。此頁面從您的手機開啟，內容截至 {time}。",
+    "back": "訊號已恢復。",
+    "whole": "開啟完整的 Adminium",
+    "refused": {
+      "title": "請重新登入",
+      "body": "這支手機上保存的內容已刪除。未傳送的記錄仍在這裡，用同一個人的帳號登入後會傳送。",
+      "open": "登入"
+    },
+    "elsewhere": {
+      "title": "此頁面需要網路連線",
+      "body": "目前沒有訊號。這支手機上保存的內容不需訊號也能開啟。",
+      "open": "開啟已保存的內容"
+    },
+    "noAnswer": "沒有訊號，您的手機上也沒有保存這項內容。",
+    "stranded": {
+      "title": "有些記錄無法再傳送",
+      "body": "這部裝置上有 {count, plural, other {# 筆記錄}}來自已不在您選單中的頁面。它們不會再被傳送，登出時會刪除。"
+    }
   }
 } as const;

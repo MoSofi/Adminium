@@ -4,6 +4,8 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/manifest/automations--once-per-spell.md` | Automations — Once per spell | 691 |
+| `references/manifest/automations--quiet-hours-and-urgent.md` | Automations — Quiet hours and urgent | 1412 |
 | `references/manifest/automations--a-summary-for-each-person.md` | Automations — A summary for each person | 7417 |
 | `references/manifest/automations--a-summary-for-each-person-2.md` | Automations — A summary for each person (part 2) | 1837 |
 | `references/manifest/automations--a-row-a-step-makes.md` | Automations — A row a step makes | 3179 |
@@ -28,7 +30,7 @@
 | `references/manifest/a-self-made-app--payments-2.md` | A self-made app — `payments` (part 2) | 5986 |
 | `references/manifest/a-self-made-app--lookup.md` | A self-made app — `lookUp` | 2024 |
 | `references/manifest/a-self-made-app--a-buyer-s-withdrawal.md` | A self-made app — A buyer's withdrawal | 5619 |
-| `references/manifest/add-on-manifests.md` | Add-on manifests | 5803 |
+| `references/manifest/add-on-manifests.md` | Add-on manifests | 6030 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own.md` | Add-on manifests — An add-on with tables of its own | 7545 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-2.md` | Add-on manifests — An add-on with tables of its own (part 2) | 7841 |
 | `references/manifest/add-on-manifests--an-add-on-with-tables-of-its-own-3.md` | Add-on manifests — An add-on with tables of its own (part 3) | 838 |

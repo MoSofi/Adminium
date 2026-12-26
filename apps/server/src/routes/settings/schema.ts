@@ -88,13 +88,14 @@ export const settingsWorkspaceReply = z.object({
 export type SettingsWorkspaceReply = z.infer<typeof settingsWorkspaceReply>;
 
 // --- security (auth.*) ----------------------------------------------------------
-// Exposed only now, and only these three, because each one is read by a live
+// Exposed only now, and only these, because each one is read by a live
 // auth path — the rule the `auth.allowSignup` note above still applies:
 //   sessionTtlHours   → auth/sessions.ts createSession, on every mint;
 //   passwordMinLength → the reset and change handlers, on every password write
 //                       (setup/service.ts already enforced it at first run);
 //   require2fa        → login/session flag an account with no TOTP into the
-//                       enroll flow, and 2fa/disable refuses while it is on.
+//                       enroll flow, and 2fa/disable refuses while it is on;
+//   offlinePages      → offline/switch.ts, on every config, list and worker.
 // Bounds mirror the registry defs, same as the branding section.
 
 /** `PUT /settings/security` — the enforced `auth.*` policy (full write). */
@@ -102,10 +103,12 @@ export const settingsSecurityPutBody = z.object({
   sessionTtlHours: z.number().int().min(1).max(8760),
   require2fa: z.boolean(),
   passwordMinLength: z.number().int().min(8).max(128),
+  /** Whether pages that say so open again without a signal (`offline.pages`). Left out: as it is. */
+  offlinePages: z.boolean().optional(),
 });
 export type SettingsSecurityPutBody = z.infer<typeof settingsSecurityPutBody>;
 
-export const settingsSecurityReply = z.object({ data: settingsSecurityPutBody });
+export const settingsSecurityReply = z.object({ data: settingsSecurityPutBody.required() });
 export type SettingsSecurityReply = z.infer<typeof settingsSecurityReply>;
 
 // --- telemetry + update check (`settingsTelemetryPutBody`) ----

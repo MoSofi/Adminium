@@ -3746,6 +3746,30 @@ there and is not declared.
 | `instances` | no | `true`: the side reads its instance base and sends the `X-Adminium-Install` header, so every copy of the app (one per database) opens it. Without it, only the first copy's screens open; a later copy brings its pages, tables, roles and rules, and says its screens open for the first install only. See [An app on several databases](/self-hosting/apps-per-database/#screens-of-a-later-copy). Needs Adminium 0.3.49. |
 | `embed` | no | Customer side only: the screens a website on "Your websites" may show in a frame, as `{ "paths": [...], "modes": ["inline", "button", "floating"] }`. A path is `/book`, or `{ "path", "label", "choose" }` where `choose` names a query and a table's two shown columns for the snippet maker. See [An app's screens on your website](/guides/apps/on-your-website/). Needs Adminium 0.3.71. |
 
+| `offline` | no | Staff side only: the routes that open again without a signal, as `{ "routes", "reads", "hours", "rows" }`; see [Pages that open without a signal](#pages-that-open-without-a-signal). Needs Adminium 0.4.17. |
+
+### Pages that open without a signal
+
+A page may open again on a phone that has no signal. An app says so on its staff side, an add-on
+on a page of its own ([`addOn.pages`](#add-ons)):
+
+```json
+{ "side": "staff", "kind": "spa", "entry": "index.html",
+  "offline": { "routes": ["/my-tours"], "reads": ["departures", "guests"], "hours": 36, "rows": 500 } }
+```
+
+| Field | Rule |
+|---|---|
+| `routes` | Staff side only, and required there: 1–8 paths under the side. A route covers what lies below it (`/my-tours/42`). An add-on's page has no `routes`. |
+| `reads` | 1–12 of the package's own tables, by short name. Rows of any other table are never kept. |
+| `hours` | 1–36: how long rows are shown after the server last answered. |
+| `rows` | 1–500: the most rows kept, all of the page's reads together. |
+
+`reads` may not name a table that is `special` or `private`, or one with a `readLog`: their rows are
+never on a phone. The word needs `compatibility.minAdminiumVersion` `0.4.17` or later. What a phone
+keeps, when it throws it away, and how a screen is built for it:
+[Pages that open without a signal](/guides/apps/without-a-signal/).
+
 ### Where a record opens
 
 Adminium gives people links to records: a notice in the bell, the button of the notice's email, a
@@ -8621,7 +8645,7 @@ An add-on manifest has `"kind": "add-on"` and shares the identity fields, `compa
 | `network` | no | `{ "allow": [hostnames] }`: the exact HTTPS hosts its server code may call. Required, and non-empty, with the `outbound-http` capability. No wildcards, IP addresses or ports. |
 | `publicSettings` | no | The setting keys its browser code may read. Never a `secret` setting. |
 | `demoTransport` | no | The module that stands in for the real third-party service in a demo. |
-| `pages` | no | Dashboard pages it renders from its own bundle: `{ "ref", "title", "titles"?, "icon", "client", "nav"?, "detail"? }`, served at `/add-ons/<key>/<ref>`. Needs `hostApi`. `titles` is the title in the other languages, by tag (`{ "de-DE": "Zählen" }`): the sidebar is drawn before the page's code loads, so a title that is only in the bundle's own strings shows in English. A page may fetch a font, a picture or a licence shipped in its code's folder or below it (`.woff2`, `.woff`, `.ttf`, `.otf`, `.svg`, `.png`, `.jpg`, `.webp`, `.txt`) from `/api/v1/add-ons/<key>/pages/<ref>/files/<path>`, behind the page's own permission; never a script. Needs Adminium 0.3.44. |
+| `pages` | no | Dashboard pages it renders from its own bundle: `{ "ref", "title", "titles"?, "icon", "client", "nav"?, "detail"? }`, served at `/add-ons/<key>/<ref>`. Needs `hostApi`. `titles` is the title in the other languages, by tag (`{ "de-DE": "Zählen" }`): the sidebar is drawn before the page's code loads, so a title that is only in the bundle's own strings shows in English. A page may fetch a font, a picture or a licence shipped in its code's folder or below it (`.woff2`, `.woff`, `.ttf`, `.otf`, `.svg`, `.png`, `.jpg`, `.webp`, `.txt`) from `/api/v1/add-ons/<key>/pages/<ref>/files/<path>`, behind the page's own permission; never a script. Needs Adminium 0.3.44. A page with `offline` opens again without a signal: `{ "reads", "hours", "rows" }`, see [Pages that open without a signal](#pages-that-open-without-a-signal). Needs Adminium 0.4.17. |
 | `navGroups` | no | Sidebar groups for those pages: `{ "key", "label", "labels"?, "order" }` (`labels`: the label in the other languages, by tag). A group may not reuse a built-in key (`workspace`, `library`, `planning`, `people`, `account`), and every declared group must be used by a page. |
 | `hostApi` | with `pages` | The version of the host API its pages are built against: `1`, or `2` for a page that reads the [data kit](/guides/add-ons-with-tables/#the-data-kit). `2` needs `compatibility.minAdminiumVersion` `0.3.18` or later. |
 | `words` | no | 1–4 questions asked of a ledger with nothing written. See [Stock words](#stock-words). |

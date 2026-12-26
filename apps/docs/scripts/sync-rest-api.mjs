@@ -213,6 +213,9 @@ const DESCRIPTIONS = {
     'pause, a test mail, its last day, and removing it. No password, client secret or token is ever returned. Needs ' +
     'the settings grant and a signed-in person, never an API key; the return from the provider needs neither',
   meta: 'Where the meta store lives, and relocating it',
+  offline:
+    'The files one person’s phone may keep so that a page opens again without a signal: only of pages they may open, ' +
+    'each with its hash. Asked by the page’s own worker',
   onboarding: 'The first-run checklist',
   'option-lists':
     'Named sets of answers a column accepts, written once and pointed at by as many ' +

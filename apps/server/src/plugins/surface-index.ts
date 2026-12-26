@@ -33,7 +33,7 @@
  *    without it must not point every staff page at a script that is not
  *    there);
  *  - the page is not being loaded into a frame (inside the dashboard the
- *    shell's own button serves);
+ *    shell's own button serves), nor by the worker that keeps it on a phone;
  *  - the file is UTF-8 text with a `</body>` to stand before.
  *
  * A page that carries the tag is the person's own: `no-store`, and it never
@@ -45,6 +45,7 @@ import { join } from 'node:path';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
+import { OFFLINE_HEADER } from '../offline/worker.js';
 import { previewBarOf } from '../surfaces/preview-mark.js';
 
 /** The permission the assistant's own routes ask for. */
@@ -152,6 +153,8 @@ export async function loaderGoesWith(request: FastifyRequest, surface: IndexSurf
   if (assistant === undefined || surface.side !== 'staff') return false;
   if (request.user === null || request.session === null) return false;
   if (intoAFrame(request)) return false;
+  // A phone keeps the page as it was built, never one person's (`offline/worker.ts`).
+  if (request.headers[OFFLINE_HEADER] !== undefined) return false;
   if (!assistant.loaderPresent()) return false;
   if (typeof request.can !== 'function' || !(await request.can(ASSISTANT_USE))) return false;
   return await assistant.on();

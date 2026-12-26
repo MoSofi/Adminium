@@ -16,6 +16,7 @@
  * `llm.provider` in Settings → AI, the same check `resolveProviderClient`
  * makes before a direct run.
  */
+import { mayKeep, offlinePagesOn } from '../../offline/switch.js';
 import { visibleWorkspaces } from '../../workspaces/visibility.js';
 import { bcp47 } from '../../i18n/bcp47.js';
 import { keyedFallback, labelEdits, type LabelEdits, labelIn, NO_EDITS, packageScope } from '../../i18n/label-for.js';
@@ -849,6 +850,8 @@ export function buildAddOnNav(
    * named by nothing.
    */
   copies: { reaches: (installId: string) => boolean; connectionName: (connectionId: string) => string | null } = { reaches: () => true, connectionName: () => null },
+  /** Whether this reader's device may keep the pages that say `offline` (`offline/switch.ts`). */
+  keeps = false,
 ): BootstrapAddOnNav {
   const pages: BootstrapAddOnPage[] = [];
   const declared: BootstrapAddOnGroup[] = [];
@@ -893,6 +896,8 @@ export function buildAddOnNav(
         inSection,
         // No place in the rail: listed so a link to it knows the reader may open it, and drawn nowhere.
         unlisted: page.nav === undefined,
+        // Only a page behind its own permission: a phone keeps the code of a page nobody else is served.
+        ...(keeps && gated && page.offline !== undefined ? { offline: page.offline } : {}),
       };
       // In its add-on's own section, each copy's section links it by that copy's address: one row speaks for them all.
       if (inSection) pages.push(row);
@@ -1176,7 +1181,7 @@ export async function bootstrapHandler(
   const addOnNav = buildAddOnNav(addOnDocuments, (ref) => openCodePages.has(ref), prefs.locale, {
     reaches: (installId) => reachedCopies.has(installId),
     connectionName: (connectionId) => connectionNameOf.get(connectionId) ?? null,
-  });
+  }, mayKeep(request) && (await offlinePagesOn(ctx.meta)));
   const addOnSettings = await settingsKeptByGrant(ctx.meta, request, permissions);
   const addOnKeys = new Set(sectionAddOns.map((row) => row.key));
   const withheld = visibleRows.filter((row) => row.appKey != null && unmet.get(row.appKey)?.has(row.slug) === true);

@@ -22,6 +22,11 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { SESSION_TOUCH_INTERVAL_MS, readBool, sessionsRepo, settingsRepo, type MetaDb, type Session } from '@adminium/meta';
 
+import { forgetKeeper } from '../offline/owner.js';
+import { isSecureRequest } from '../security/secure-request.js';
+
+export { isSecureRequest };
+
 export const SESSION_COOKIE = 'adminium_session';
 
 export const SESSION_TOKEN_PREFIX = 'adms_';
@@ -267,10 +272,6 @@ export async function consumeChallenge(
   return consumed ? row : null;
 }
 
-/** True when the request arrived over TLS (directly or via trusted proxy). */
-export function isSecureRequest(request: FastifyRequest): boolean {
-  return request.protocol === 'https';
-}
 
 /**
  * Cookie contract: httpOnly, SameSite=Lax, signed, path /.
@@ -307,11 +308,14 @@ export function setSessionCookie(reply: FastifyReply, minted: MintedSession, req
     minted.token,
     sessionCookieOptions(isSecureRequest(request), isPersistentSession(minted.session)),
   );
+  // Somebody else signs in here: what this browser keeps is not theirs.
+  forgetKeeper(reply, request, minted.session.userId);
 }
 
 export function clearSessionCookie(reply: FastifyReply, request: FastifyRequest): void {
   const { path, httpOnly, sameSite, signed, secure } = sessionCookieOptions(isSecureRequest(request));
   void reply.clearCookie(sessionCookieNameOf(request), { path, httpOnly, sameSite, signed, secure });
+  forgetKeeper(reply, request);
 }
 
 /** Reads and unsigns the session cookie; `null` on absent/tampered values. */

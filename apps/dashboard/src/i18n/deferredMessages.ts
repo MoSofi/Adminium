@@ -16,6 +16,7 @@
 import { localeFromTag, type DeferredNamespace } from '@adminium/i18n';
 
 import { fetchBundle } from '../api/i18nBoot.js';
+import { beganKept } from '../offline/mark.js';
 import { getI18nInstance, type I18nInstance } from './t.js';
 
 const ALREADY: Promise<void> = Promise.resolve();
@@ -57,8 +58,10 @@ export function deferredMessagesReady(ns: DeferredNamespace): Promise<void> {
       i18n.loadNamespaces(ns),
       // Signed out, offline, or a build without the route: compiled text is a
       // correct render, just not a customised one (the same call setup.ts's
-      // `refreshOverrides` makes for the eager namespaces).
-      overridesFor(i18n.language, ns).catch(() => []),
+      // `refreshOverrides` makes for the eager namespaces). A page that opened
+      // from the phone does not ask: a line that takes the call and never
+      // answers would keep it blank.
+      beganKept() ? [] : overridesFor(i18n.language, ns).catch(() => []),
     ]);
     for (const { tag, overrides: flat } of overrides) {
       if (Object.keys(flat).length === 0) continue;

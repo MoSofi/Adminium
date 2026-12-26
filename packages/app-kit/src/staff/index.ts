@@ -25,12 +25,15 @@ export {
   type StaffConfig,
   type StaffKit,
   type StaffMaps,
+  type StaffOffline,
   type StaffPayments,
   type TableAction,
   type ThemePreference,
 } from './config.js';
 export {
   createSessionTransport,
+  ACTING_HEADER,
+  actingAs,
   INSTALL_HEADER,
   isSameOriginPath,
   NoAnswerError,

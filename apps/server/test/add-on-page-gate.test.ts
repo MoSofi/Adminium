@@ -7,6 +7,8 @@
  * pages). An add-on released before keeps its pages open to anybody signed
  * in, at the address it always had.
  */
+import { createHash } from 'node:crypto';
+
 import { permissionsRepo, rolesRepo, usersRepo, type User } from '@adminium/meta';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -57,6 +59,26 @@ describe('the code of a page kept behind its permission', () => {
     // The list names one address a page, and it is the gated one.
     expect(listed.bundles).toContainEqual(expect.objectContaining({ path: 'dist/count.js', ref: 'stock-kit-count', url: '/api/v1/add-ons/stock-kit/pages/stock-kit-count/bundle' }));
     expect(listed.bundles.filter((bundle: { path: string }) => bundle.path === 'dist/count.js')).toHaveLength(1);
+  });
+
+  it('has its bytes in its address where a phone may keep the page, and is asked of the server as before', async () => {
+    h = await addOnHarness('sqlite', { unbuiltWords: {} });
+    const doc = kit() as { compatibility: Record<string, unknown>; addOn: { hostApi?: number; pages: Record<string, unknown>[] }; requiredSchema: { tables: { ref: string }[] } };
+    doc.compatibility = { minAdminiumVersion: '0.4.17' };
+    doc.addOn.hostApi = 2;
+    doc.addOn.pages[0]!['offline'] = { reads: [doc.requiredSchema.tables[0]!.ref], hours: 36, rows: 500 };
+    await h.stageAddOn(doc as unknown as Record<string, unknown>, { files: FILES });
+    const made = await h.inject({ method: 'POST', url: '/add-ons', payload: { key: 'stock-kit', version: '1.0.0', attachTo: [] } });
+    expect(made.statusCode, made.body).toBe(200);
+    const listed = (await h.inject({ method: 'GET', url: '/add-ons' })).json().addOns.find((entry: { key: string }) => entry.key === 'stock-kit');
+    const pin = createHash('sha256').update(PAGE).digest('hex').slice(0, 16);
+    const { url } = listed.bundles.find((bundle: { ref?: string }) => bundle.ref === 'stock-kit-count');
+    expect(url).toBe(`/api/v1/add-ons/stock-kit/pages/stock-kit-count/bundle?v=${pin}`);
+    // The permission is asked each time, so no browser keeps the reply for itself; whoever lacks it is refused here too.
+    const reply = await h.inject({ method: 'GET', url: url.replace('/api/v1', ''), as: await person(h, 'stock-kit-manager') });
+    expect(reply.statusCode, reply.body).toBe(200);
+    expect((reply as unknown as { headers: Record<string, unknown> }).headers['cache-control']).toBe('no-cache');
+    expect((await h.inject({ method: 'GET', url: url.replace('/api/v1', ''), as: await person(h, null) })).statusCode).toBe(403);
   });
 
   it('answers 403 to somebody signed in whose roles do not open it, and 401 to nobody', async () => {

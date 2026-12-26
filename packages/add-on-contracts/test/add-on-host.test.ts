@@ -84,9 +84,9 @@ describe('the data kit', () => {
       'Card', 'Grid', 'Stack', 'Sheet', 'SheetHeader', 'SheetBody', 'SheetFooter', 'StickyBar', 'Divider', 'Skeleton',
       'DataTable', 'Stat', 'KeyValueList', 'StatusPill', 'ProgressBar', 'Pagination', 'MonoText',
       'Field', 'Input', 'NumberInput', 'Textarea', 'DateInput', 'Select', 'Combobox', 'Switch', 'Checkbox', 'RadioGroup', 'RadioCard', 'ToggleChip', 'InputGroup', 'Menu', 'MenuItem', 'ConfirmModal',
-      'MapView', 'SignaturePad', 'PhotoInput',
+      'MapView', 'SignaturePad', 'PhotoInput', 'OfflineBar',
       'Link',
-      'useRecords', 'useRecord', 'useRead', 'useWrite', 'useTreeWrite', 'useStateMove', 'useAccess', 'useLookUp', 'useWords', 'useDocument', 'useExport', 'useFormSummary', 'useFormTables', 'useUpload', 'useLiveTable', 'useQueueSession', 'useWorkOutAgain', 'openAssistant', 'studio', 'ai',
+      'useRecords', 'useRecord', 'useRead', 'useWrite', 'useTreeWrite', 'useStateMove', 'useAccess', 'useLookUp', 'useWords', 'useDocument', 'useExport', 'useFormSummary', 'useFormTables', 'useUpload', 'useLiveTable', 'useQueueSession', 'useWorkOutAgain', 'useKept', 'openAssistant', 'studio', 'ai',
     ]);
     expect(new Set(ADD_ON_DATA_EXPORTS).size).toBe(ADD_ON_DATA_EXPORTS.length);
     // None of them is a name the UI namespace already publishes: a page imports each from one place.

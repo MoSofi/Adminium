@@ -51,10 +51,11 @@
  * had kept when it opens again: a line is written to the store before it is
  * sent, and one caught half-way is sent again, with its own retry key.
  *
- * It is not a way to OPEN a page with no signal, and it is no permission:
- * every line is judged by the server when it is sent, as the person signed in
- * then. What is kept is not encrypted (a key on the same phone would protect
- * nothing): a phone that holds customers' photos needs a screen lock.
+ * It is not a way to OPEN a page with no signal (`openStaff` and
+ * `openOfflinePage` are), and it is no permission: every line is judged by the
+ * server when it is sent, as the person signed in then. What is kept is not
+ * encrypted (a key on the same phone would protect nothing): a phone that
+ * holds customers' photos needs a screen lock.
  *
  * ─── The session it is handed ────────────────────────────────────────────────
  *
@@ -65,6 +66,33 @@
  * back, so the line waits; one with a `status` and a `code` is the server's
  * refusal.
  */
+
+/* ─── The page itself, opened without a signal ─── */
+
+export {
+  endsKept,
+  forgetKept,
+  KEPT_FOR_COOKIE,
+  KEPT_MARK,
+  keepOnly,
+  keepWhere,
+  memoryKept,
+  openFrame,
+  openKept,
+  signedInHere,
+  type AskOptions,
+  type Kept,
+  type KeptAnswer,
+  type KeptFrame,
+  type KeptLimits,
+  type KeptOptions,
+  type KeptOwner,
+  type KeptStore,
+} from './offline/kept.js';
+export { openOfflinePage, type OfflinePage, type OfflinePageOptions } from './offline/page.js';
+export { openStaff, type OpenStaffOptions, type StaffOpening } from './offline/side.js';
+export { ACTING_HEADER, actingAs } from './staff/session.js';
+export { dropOffline, emptyPhone, leaveOffline, renewOffline, type OfflineAnswer, type OfflineState } from './offline/worker.js';
 
 /* ─── The session ─── */
 
@@ -346,8 +374,8 @@ export function phoneStore(name: string): QueueStore {
   return memoryStore();
 }
 
-/** The database's name: one per app, connection and person, so one person's saves never go as another's. */
-export const queueName = (app: string, connectionId: string, userId: string): string => `adminium-queue:${app}:${connectionId}:${userId}`;
+/** The database's name: one per app, install, connection and person, so one person's saves never go as another's, nor one install's to the next. Leave the install out only for a store that had its name before. */
+export const queueName = (app: string, connectionId: string, userId: string, installId?: string | null): string => `adminium-queue:${app}${installId ? `.${installId}` : ''}:${connectionId}:${userId}`;
 
 /* ─── The queue ─── */
 
@@ -412,6 +440,8 @@ export interface Queue {
   fetchFor(real: (input: string, init?: RequestInit) => Promise<Response>): (input: string, init?: RequestInit) => Promise<Response>;
   /** Anything waiting, being sent, or refused: what a sign-out would throw away. */
   busy(): boolean;
+  /** Whether a line is still to be sent. A refused one is not: `held` of `openStaff` asks this, so that it holds no new version back. */
+  waits(): boolean;
   /** Throw everything away (sign-out): a line being sent is let finish first. */
   clear(): Promise<void>;
   /** Hear the browser's signal and try again now and then while lines wait. Answers the way to stop. */
@@ -813,6 +843,8 @@ export function openQueue(options: QueueOptions): Queue {
 
     // A hidden line still to send counts too (the record of a refused sign-off): signing out would throw it away.
     busy: () => lines.some((line) => line.state !== 'sent' && (!line.quiet || line.state === 'waiting' || line.state === 'sending')),
+
+    waits: () => lines.some((line) => line.state === 'waiting' || line.state === 'sending'),
 
     async clear() {
       stopping = true;

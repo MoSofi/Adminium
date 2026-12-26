@@ -107,5 +107,48 @@ export default {
   },
   "dataKit": {
     "partFailed": "Cette partie de la page n’a pas pu être chargée. Rechargez la page pour réessayer."
+  },
+  "offline": {
+    "name": "Sans réseau",
+    "made": "Fait à {time}",
+    "refused": "Refusé : {reason}",
+    "old": "Il date de plusieurs jours et n’est donc pas envoyé tout seul.",
+    "sending": "Envoi en cours",
+    "waits": "Part tout seul dès qu’il y a du réseau",
+    "sure": "Le retirer de ce téléphone ? Il ne sera pas envoyé.",
+    "takeOff": "Retirer",
+    "keep": "Garder",
+    "tell": "Prévenir le bureau",
+    "sendOld": "Envoyer quand même",
+    "nothing": "Rien n’est gardé sur ce téléphone pour le moment.",
+    "nothingMore": "Sans réseau, cette page ne s’ouvrira pas ici.",
+    "memory": "Ce que vous enregistrez sans réseau est perdu à la fermeture de cette page.",
+    "asOf": "Pas de réponse du serveur. Vous voyez l’état de {time}.",
+    "newerWaits": "Une version plus récente de cette page s’ouvrira quand tout sera envoyé.",
+    "newer": "Une version plus récente de cette page est là.",
+    "openNewer": "L’ouvrir",
+    "count": "{count, plural, =0 {Rien n’attend d’être envoyé} one {# saisie attend d’être envoyée} many {# saisies attendent d’être envoyées} other {# saisies attendent d’être envoyées}}",
+    "countRefused": "{count, plural, one {# refusée} many {# refusées} other {# refusées}}",
+    "title": "En attente d’envoi"
+  },
+  "kept": {
+    "away": "Pas de réseau. Cette page vient de votre téléphone, état de {time}.",
+    "back": "Le réseau est revenu.",
+    "whole": "Ouvrir tout Adminium",
+    "refused": {
+      "title": "Reconnectez-vous",
+      "body": "Ce qui était gardé sur ce téléphone est supprimé. Ce qui n’a pas été envoyé est toujours là et partira dès que vous serez reconnecté avec le même compte.",
+      "open": "Se connecter"
+    },
+    "elsewhere": {
+      "title": "Cette page a besoin d’une connexion",
+      "body": "Il n’y a pas de réseau pour le moment. Ce qui a été gardé sur ce téléphone s’ouvre sans.",
+      "open": "Ouvrir ce qui a été gardé"
+    },
+    "noAnswer": "Il n’y a pas de réseau, et rien n’est gardé pour cela sur votre téléphone.",
+    "stranded": {
+      "title": "Des saisies ne peuvent plus être envoyées",
+      "body": "{count, plural, one {# saisie sur cet appareil vient} many {# saisies sur cet appareil viennent} other {# saisies sur cet appareil viennent}} d’une page qui n’est plus dans votre menu. Rien ne sera plus envoyé de là. Tout est supprimé quand vous vous déconnectez."
+    }
   }
 } as const;

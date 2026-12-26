@@ -97,5 +97,48 @@
   },
   "dataKit": {
     "partFailed": "Dieser Teil der Seite konnte nicht geladen werden. Laden Sie die Seite neu, um es erneut zu versuchen."
+  },
+  "offline": {
+    "name": "Ohne Empfang",
+    "made": "Gemacht {time}",
+    "refused": "Nicht angenommen: {reason}",
+    "old": "Es ist einige Tage alt und wird deshalb nicht von selbst gesendet.",
+    "sending": "Wird gerade gesendet",
+    "waits": "Geht von selbst, sobald es Empfang gibt",
+    "sure": "Von diesem Handy nehmen? Es wird nicht gesendet.",
+    "takeOff": "Entfernen",
+    "keep": "Behalten",
+    "tell": "Dem Büro sagen",
+    "sendOld": "Trotzdem senden",
+    "nothing": "Auf diesem Handy ist gerade nichts behalten.",
+    "nothingMore": "Ohne Empfang geht diese Seite hier nicht auf.",
+    "memory": "Was Sie ohne Empfang speichern, geht verloren, wenn diese Seite geschlossen wird.",
+    "asOf": "Keine Antwort vom Server. Sie sehen den Stand von {time}.",
+    "newerWaits": "Eine neuere Version dieser Seite geht auf, sobald alles gesendet ist.",
+    "newer": "Eine neuere Version dieser Seite ist da.",
+    "openNewer": "Öffnen",
+    "count": "{count, plural, =0 {Nichts muss mehr gesendet werden} one {# Eintrag wartet auf das Senden} other {# Einträge warten auf das Senden}}",
+    "countRefused": "{count, plural, one {# wurde nicht angenommen} other {# wurden nicht angenommen}}",
+    "title": "Wartet auf das Senden"
+  },
+  "kept": {
+    "away": "Kein Empfang. Diese Seite kommt von Ihrem Handy, Stand {time}.",
+    "back": "Der Empfang ist wieder da.",
+    "whole": "Ganz Adminium öffnen",
+    "refused": {
+      "title": "Bitte neu anmelden",
+      "body": "Was auf diesem Handy behalten war, ist gelöscht. Nicht Gesendetes ist noch da und geht, sobald Sie als dieselbe Person angemeldet sind.",
+      "open": "Anmelden"
+    },
+    "elsewhere": {
+      "title": "Diese Seite braucht eine Verbindung",
+      "body": "Gerade gibt es keinen Empfang. Was auf diesem Handy behalten wurde, geht auch ohne auf.",
+      "open": "Behaltenes öffnen"
+    },
+    "noAnswer": "Es gibt keinen Empfang, und dafür ist auf Ihrem Handy nichts behalten.",
+    "stranded": {
+      "title": "Einiges kann nicht mehr gesendet werden",
+      "body": "{count, plural, one {# Eintrag auf diesem Gerät stammt} other {# Einträge auf diesem Gerät stammen}} von einer Seite, die nicht mehr in Ihrem Menü steht. Gesendet wird davon nichts mehr. Beim Abmelden wird es gelöscht."
+    }
   }
 }

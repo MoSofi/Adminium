@@ -210,6 +210,20 @@ To have an estimate or a cost plan answered line by line on the same page, add `
 Guide: [A status page by private link](/guides/apps/status-pages/). Reference:
 [Status pages](/reference/manifest/#status-pages).
 
+## Open a screen without a signal
+
+A person's own day, on their phone: name the routes, the tables they need there, and for how long.
+
+```json
+"frontends": [
+  { "side": "staff", "kind": "spa", "entry": "index.html",
+    "offline": { "routes": ["/my-tours"], "reads": ["departures", "guests"], "hours": 36, "rows": 500 } }
+]
+```
+
+Guide: [Pages that open without a signal](/guides/apps/without-a-signal/). Reference:
+[Pages that open without a signal](/reference/manifest/#pages-that-open-without-a-signal).
+
 ## Add a dashboard page
 
 One file per page, in `manifest/pages/`. A page is a `template` over one of the app's tables.

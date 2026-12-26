@@ -3061,6 +3061,10 @@ export default {
       "sessionTtl": {
         "error": "Between {min, number} and {max, number} hours.",
         "label": "Session lifetime (hours)"
+      },
+      "offline": {
+        "label": "Pages that open without a signal",
+        "note": "Some apps and add-ons keep a person’s own list on their phone for up to 36 hours, so it opens where there is no signal. Ask everyone who uses them to lock their phone’s screen. Switched off, each phone deletes what it kept the next time it is online; what still waits to be sent stays."
       }
     },
     "storageCard": {
@@ -4347,6 +4351,11 @@ export default {
       "barTitle": "Preview — not live yet.",
       "barOrders": "Orders placed here are real.",
       "barEnd": "End preview"
+    },
+    "offline": {
+      "title": "This page needs a connection",
+      "body": "There is no signal just now. What was kept on this phone opens without one.",
+      "open": "Open what was kept"
     }
   },
   "surfacesCard": {

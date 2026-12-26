@@ -460,6 +460,7 @@ export const ADD_ON_DATA_EXPORTS = [
   'MapView',
   'SignaturePad',
   'PhotoInput',
+  'OfflineBar',
   // Navigate
   'Link',
   // Hooks
@@ -480,6 +481,7 @@ export const ADD_ON_DATA_EXPORTS = [
   'useLiveTable',
   'useQueueSession',
   'useWorkOutAgain',
+  'useKept',
   // Calls
   'openAssistant',
   'studio',

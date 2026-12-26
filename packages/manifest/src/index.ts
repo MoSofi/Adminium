@@ -853,7 +853,7 @@ export {
   type PointPlace,
   type Points,
 } from './points.js';
-export { ADD_ON_ROWS_FLOOR, STATUS_PAGES_FLOOR, ADD_ON_INSTALL_BLOCKS, ANSWERS_FLOOR, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, EXCHANGE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, HELD_ROWS_FLOOR, POSTING_PEOPLE_FLOOR, MEDIA_LARGE_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, NAMES_SHOWN_FLOOR, namesOnlyShown, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REFUND_PART_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
+export { ADD_ON_ROWS_FLOOR, STATUS_PAGES_FLOOR, ADD_ON_INSTALL_BLOCKS, ANSWERS_FLOOR, CONSENT_CONFIRM_FLOOR, DESK_INTAKE_FLOOR, EXCHANGE_FLOOR, FAMILY_FLOOR, FILE_COLUMN_EARLIER_MAX_BYTES, GATED_MEDIA_FLOOR, HELD_ROWS_FLOOR, POSTING_PEOPLE_FLOOR, MEDIA_LARGE_FLOOR, INSTALL_FLOOR_WORD_NAMES, LEARNING_GATES_FLOOR, NAMES_SHOWN_FLOOR, OFFLINE_FLOOR, namesOnlyShown, PUBLIC_ENTRIES_EARLIER_MAX, QUIZ_FLOOR, REFUND_PART_FLOOR, REVIEW_MODERATION_FLOOR, SCHOOL_PEOPLE_FLOOR, SMS_WORDS_FLOOR, STAFF_PERSON_FLOOR, TIMETABLE_FLOOR, WORD_FLOORS, installFloorWords, type ManifestWord, type ManifestWordName } from './words.js';
 export { HOLDS_PEOPLE_DELETE, HOLDS_PEOPLE_TABLES_MAX, holdsPeopleIssues, holdsPeopleSchema, isPostedCopy, postedCopyIssues, postedCopyMisfits, postedCopySchema, postedCopyTables, type HoldsPeople, type PostedCopy } from './posted-people.js';
 export { HEARS_MAX, TELLS_MAX, heardColumns, hearingIssues, hearsSchema, tellsSchema, type AnswerSide, type Hears, type Tells } from './answers.js';
 export {
@@ -960,6 +960,7 @@ export {
   type NavLinkScreen,
   type RailIssue,
 } from './rail.js';
+export { OFFLINE_HOURS_MAX, OFFLINE_READS_MAX, OFFLINE_ROUTES_MAX, OFFLINE_ROWS_MAX, isOfflineRoute, offlinePageSchema, offlineSideSchema, type OfflinePage, type OfflineSide } from './offline-pages.js';
 
 export {
   INVOICE_LAYOUT_LANGS,

@@ -5,6 +5,7 @@
  * kit's hooks read it to know whose tables a short name means. A module of
  * its own, so the host imports it without the kit.
  */
+import type { OfflinePage } from '@adminium/app-kit/offline';
 import { createContext, useContext } from 'react';
 
 export const AddOnKeyContext = createContext<string | null>(null);
@@ -26,4 +27,25 @@ export const AddOnInstallContext = createContext<string | null>(null);
 
 export function useAddOnInstall(): string | null {
   return useContext(AddOnInstallContext);
+}
+
+/** An add-on's page kept on this phone while it is open (`offline/page.ts`). */
+export interface AddOnPageKept {
+  readonly offline: OfflinePage;
+  /** The tables whose rows may be kept, by the add-on's own names. */
+  readonly reads: readonly string[];
+  readonly rows: number;
+  /** Whose rows they are. */
+  readonly person: string;
+  /** Asks the worker now: the last save has gone, or the page was just opened. */
+  look(): Promise<void>;
+  /** Hears the signal and the clock until the answer is called. `told` hears, once, how many saves no page can send any more. */
+  watch(told?: (saves: number) => void): () => void;
+}
+
+/** What keeps the page on this phone; null for a page that does not say `offline`, and where nothing may be kept. */
+export const AddOnKeptContext = createContext<AddOnPageKept | null>(null);
+
+export function useAddOnKept(): AddOnPageKept | null {
+  return useContext(AddOnKeptContext);
 }

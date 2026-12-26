@@ -336,6 +336,28 @@ describe('StudioSettingsPage', () => {
     ).toContain('API keys are unaffected');
   });
 
+  it('switches the pages that open without a signal off, and sends it only when it was changed', async () => {
+    const user = userEvent.setup();
+    const { calls } = await renderPage(['super-admin'], undefined, undefined, { sessionTtlHours: 720, require2fa: false, passwordMinLength: 10, offlinePages: true });
+    await screen.findByRole('heading', { name: 'Security' });
+    expect(screen.getByText(/lock their phone/, { exact: false })).toBeDefined();
+    const toggle = screen.getByRole('switch', { name: 'Pages that open without a signal' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('On → Off')).toBeDefined();
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Server settings updated');
+    expect(calls.find((c) => c.method === 'PUT' && c.url.endsWith('/settings/security'))?.body).toEqual({ sessionTtlHours: 720, require2fa: false, passwordMinLength: 10, offlinePages: false });
+  });
+
+  it('offers no such switch on a server that knows none', async () => {
+    await renderPage();
+    await screen.findByRole('heading', { name: 'Security' });
+    expect(screen.queryByRole('switch', { name: 'Pages that open without a signal' })).toBeNull();
+  });
+
   it('refuses an out-of-range number instead of PUTting it', async () => {
     const user = userEvent.setup();
     const { calls } = await renderPage();

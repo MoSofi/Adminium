@@ -6,7 +6,7 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearch } from '@tanstack/react-router';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Button, SignInForm } from '@adminium/ui';
 
 import { ApiError } from '../app/api.js';
@@ -23,6 +23,40 @@ import { StaffHandover } from './StaffHandover.js';
 
 const DemoAccounts = lazy(async () => ({ default: (await import('../demo/DemoAccounts.js')).DemoAccounts }));
 
+/** The longest a sign-in waits for the browser to have let go of what it kept (ms). */
+const EMPTIED_WAIT = 3_000;
+
+/**
+ * What this browser kept for use without a signal goes here: every sign-out
+ * ends on this page, an app's own too, and so does a sign-in that ran out.
+ * Whether anything was kept is not asked. Saves that wait stay, for whoever
+ * made them.
+ */
+const emptied = (): Promise<unknown> =>
+  Promise.race([
+    import('@adminium/app-kit/offline').then((phone) => phone.emptyPhone()).catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, EMPTIED_WAIT)),
+  ]);
+
+/**
+ * The same as the page opens, unless somebody is signed in: a bookmark of it
+ * opened beside a page in use takes nothing from them. The server is asked,
+ * and takes the name back with its no; without an answer the name stands.
+ */
+async function emptiedUnlessSignedIn(): Promise<void> {
+  try {
+    const { signedInHere } = await import('@adminium/app-kit/offline');
+    if (signedInHere() !== null) {
+      await fetch('/api/v1/bootstrap', { credentials: 'same-origin', cache: 'no-store' }).catch(() => undefined);
+      if (signedInHere() !== null) return;
+    }
+  } catch {
+    // Not loaded: a sign-in tries again.
+    return;
+  }
+  await emptied();
+}
+
 export function LoginPage() {
   const router = useRouter();
   const { returnTo, next, passwordSet, why } = useSearch({ from: '/login' });
@@ -36,7 +70,11 @@ export function LoginPage() {
   const { names, codes } = useSignInOptions();
   const demo = useQuery(systemInfoQuery()).data?.demo;
 
+  useEffect(() => void emptiedUnlessSignedIn(), []);
+
   const finish = async (to: string | undefined, userName: string) => {
+    // Once more, and waited for: another tab may have kept a page since, and what is kept from here on is this person's.
+    await emptied();
     // Whether this is an app's staff address, as its branding says: waited for, when the sign-in beat it here.
     const here = await addressSurface(queries, surface);
     // A new session means every cached query is another principal's data.

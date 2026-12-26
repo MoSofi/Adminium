@@ -169,6 +169,8 @@ export interface AddOnStore {
    * hash is not serving one.
    */
   pinnedSha256(key: string, version: string, relativePath: string): Promise<string>;
+  /** Every file the package was verified to contain, with the hash recorded for it. */
+  pinnedFiles(key: string, version: string): Promise<Readonly<Record<string, string>>>;
   /** Versions present for a key, newest-first by directory name order. */
   versions(key: string): Promise<string[]>;
   /** Every key that has at least one version on disk. */
@@ -545,6 +547,10 @@ export function createAddOnStore(opts: {
         );
       }
       return want;
+    },
+
+    async pinnedFiles(key, version) {
+      return (await readTreeManifest(key, version)).files;
     },
 
     async readVerifiedFile(key, version, relativePath) {

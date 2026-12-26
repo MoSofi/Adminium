@@ -231,6 +231,54 @@
     "status": "mt",
     "srcHash": "8edc690bde6a"
   },
+  "addOns.kept.away": {
+    "status": "mt",
+    "srcHash": "5e63739ed5df"
+  },
+  "addOns.kept.back": {
+    "status": "mt",
+    "srcHash": "d9e5125cc701"
+  },
+  "addOns.kept.elsewhere.body": {
+    "status": "mt",
+    "srcHash": "4a4bc5d8e52f"
+  },
+  "addOns.kept.elsewhere.open": {
+    "status": "mt",
+    "srcHash": "00a7dbf85ebc"
+  },
+  "addOns.kept.elsewhere.title": {
+    "status": "mt",
+    "srcHash": "7388387c75a5"
+  },
+  "addOns.kept.noAnswer": {
+    "status": "mt",
+    "srcHash": "40ec82056da9"
+  },
+  "addOns.kept.refused.body": {
+    "status": "mt",
+    "srcHash": "944a32e882a6"
+  },
+  "addOns.kept.refused.open": {
+    "status": "mt",
+    "srcHash": "ada2e9e96fa9"
+  },
+  "addOns.kept.refused.title": {
+    "status": "mt",
+    "srcHash": "7842ff560609"
+  },
+  "addOns.kept.stranded.body": {
+    "status": "mt",
+    "srcHash": "97e63707a37d"
+  },
+  "addOns.kept.stranded.title": {
+    "status": "mt",
+    "srcHash": "61b73952ab70"
+  },
+  "addOns.kept.whole": {
+    "status": "mt",
+    "srcHash": "f36acb90f5a3"
+  },
   "addOns.listFailed.body": {
     "status": "mt",
     "srcHash": "9f89ecaa07f8"
@@ -250,6 +298,90 @@
   "addOns.notInstalled.title": {
     "status": "mt",
     "srcHash": "144a45d4d098"
+  },
+  "addOns.offline.asOf": {
+    "status": "mt",
+    "srcHash": "9ca1ee1c5168"
+  },
+  "addOns.offline.count": {
+    "status": "mt",
+    "srcHash": "c84f498e142a"
+  },
+  "addOns.offline.countRefused": {
+    "status": "mt",
+    "srcHash": "3542f7d17297"
+  },
+  "addOns.offline.keep": {
+    "status": "mt",
+    "srcHash": "d9f369249799"
+  },
+  "addOns.offline.made": {
+    "status": "mt",
+    "srcHash": "a2ae771765a6"
+  },
+  "addOns.offline.memory": {
+    "status": "mt",
+    "srcHash": "e6a71c82775f"
+  },
+  "addOns.offline.name": {
+    "status": "mt",
+    "srcHash": "6612871a4eb6"
+  },
+  "addOns.offline.newer": {
+    "status": "mt",
+    "srcHash": "4fc370948cf0"
+  },
+  "addOns.offline.newerWaits": {
+    "status": "mt",
+    "srcHash": "e17a84a9388a"
+  },
+  "addOns.offline.nothing": {
+    "status": "mt",
+    "srcHash": "362f3ed8c839"
+  },
+  "addOns.offline.nothingMore": {
+    "status": "mt",
+    "srcHash": "995098e9ab5f"
+  },
+  "addOns.offline.old": {
+    "status": "mt",
+    "srcHash": "47beaf7a04e2"
+  },
+  "addOns.offline.openNewer": {
+    "status": "mt",
+    "srcHash": "8c00f9130260"
+  },
+  "addOns.offline.refused": {
+    "status": "mt",
+    "srcHash": "80da1b2e031d"
+  },
+  "addOns.offline.sendOld": {
+    "status": "mt",
+    "srcHash": "247bfbc2e13b"
+  },
+  "addOns.offline.sending": {
+    "status": "mt",
+    "srcHash": "44a4c49c8eb6"
+  },
+  "addOns.offline.sure": {
+    "status": "mt",
+    "srcHash": "4c3811a0b8c3"
+  },
+  "addOns.offline.takeOff": {
+    "status": "mt",
+    "srcHash": "54b96fa4a10a"
+  },
+  "addOns.offline.tell": {
+    "status": "mt",
+    "srcHash": "6e4e8f8e1bcf"
+  },
+  "addOns.offline.title": {
+    "status": "mt",
+    "srcHash": "85d9d9766c12"
+  },
+  "addOns.offline.waits": {
+    "status": "mt",
+    "srcHash": "178294907aff"
   },
   "addOns.refused.body": {
     "status": "mt",
@@ -57459,6 +57591,14 @@
     "srcHash": "f25ce1b8a399",
     "status": "mt"
   },
+  "studio.settingsHub.security.offline.label": {
+    "status": "mt",
+    "srcHash": "4d501d9cfdb9"
+  },
+  "studio.settingsHub.security.offline.note": {
+    "status": "mt",
+    "srcHash": "852d934d0b4e"
+  },
   "studio.settingsHub.security.passwordMin.error": {
     "srcHash": "26f39029824e",
     "status": "mt"
@@ -59338,6 +59478,18 @@
   "studio.surfacePages.notFound.title": {
     "status": "mt",
     "srcHash": "bc3023b36063"
+  },
+  "studio.surfacePages.offline.body": {
+    "status": "mt",
+    "srcHash": "4a4bc5d8e52f"
+  },
+  "studio.surfacePages.offline.open": {
+    "status": "mt",
+    "srcHash": "00a7dbf85ebc"
+  },
+  "studio.surfacePages.offline.title": {
+    "status": "mt",
+    "srcHash": "7388387c75a5"
   },
   "studio.surfacePages.staff.advice": {
     "status": "mt",

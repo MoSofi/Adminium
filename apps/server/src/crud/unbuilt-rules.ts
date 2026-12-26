@@ -332,6 +332,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'frontend.instances',
   // The screens a listed website may frame: read when the page is served and when the snippet maker lists them (plugins/surface-frame.ts, privacy/embeds.ts).
   'frontend.embed',
+  // A page of an add-on's, or routes of a staff side, that open again without a signal (offline/files.ts, plugins/surfaces.ts).
+  'frontend.offline',
+  'addOn.pages.offline',
   // A page kept off the sidebar, and an entry of the app's section that is not a page: both read when the menu is built.
   'nav.offRail',
   'navLinks',

@@ -34,8 +34,17 @@ import {
 } from '../auth/sessions.js';
 import { totpEncryptionKey } from '../auth/totp.js';
 import { sessionBelongsHere } from '../designer/live-preview.js';
+import { forgetKeeper, heldToCaller } from '../offline/owner.js';
 import { API_KEY_PREFIX } from '../rbac/api-keys.js';
 import { signedInGuard } from '../security/route-audience.js';
+
+/** The API key a request carries, right or wrong; null for one that carries none. With one, the session cookie beside it is not read. */
+function keyOf(request: FastifyRequest): string | null {
+  const authorization = request.headers.authorization;
+  if (typeof authorization !== 'string' || !authorization.startsWith('Bearer ')) return null;
+  const bearer = authorization.slice('Bearer '.length).trim();
+  return bearer.startsWith(API_KEY_PREFIX) ? bearer : null;
+}
 
 /** Payload handed to the reset-delivery hook (email transport lands later). */
 export interface PasswordResetDelivery {
@@ -148,19 +157,16 @@ export const authPlugin = fp<AuthPluginOptions>(
 
     if (context === null) return;
 
-    app.addHook('onRequest', async (request) => {
+    app.addHook('onRequest', async (request, reply) => {
       const now = Date.now();
 
       // API-key bearer stub: resolves the principal; RBAC comes later.
-      const authorization = request.headers.authorization;
-      if (typeof authorization === 'string' && authorization.startsWith('Bearer ')) {
-        const bearer = authorization.slice('Bearer '.length).trim();
-        if (bearer.startsWith(API_KEY_PREFIX)) {
-          const key = await apiKeysRepo(context.meta).findValidByTokenHash(hashToken(bearer), now);
-          // Its `last_used_at` is the rbac hook's to write, at most once a minute (`plugins/rbac.ts`), with this row.
-          if (key !== null) request.apiKey = key;
-          return;
-        }
+      const carried = keyOf(request);
+      if (carried !== null) {
+        const key = await apiKeysRepo(context.meta).findValidByTokenHash(hashToken(carried), now);
+        // Its `last_used_at` is the rbac hook's to write, at most once a minute (`plugins/rbac.ts`), with this row.
+        if (key !== null) request.apiKey = key;
+        return;
       }
 
       const token = readSessionCookie(request);
@@ -180,8 +186,16 @@ export const authPlugin = fp<AuthPluginOptions>(
 
       request.user = user;
       request.session = resolution.session;
+      // What this browser keeps is for the person it was named for (`offline/owner.ts`): not them any more, and the name goes.
+      forgetKeeper(reply, request, user.id);
+      await heldToCaller(context.meta, request);
       // Sliding idle window: throttled by the repo, to a minute or less where the session's own limit is short.
       await sessionsRepo(context.meta).touch(resolution.session.id, now, sessionTouchInterval(resolution.session));
+    });
+
+    app.addHook('onSend', async (request, reply) => {
+      // A wrong key says nothing of who is signed in beside it: that session was not read.
+      if (request.user === null && keyOf(request) === null && reply.statusCode === 401) forgetKeeper(reply, request);
     });
   },
   { name: 'adminium-auth', fastify: '5.x', dependencies: ['adminium-core'] },

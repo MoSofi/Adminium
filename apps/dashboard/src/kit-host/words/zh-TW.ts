@@ -325,6 +325,29 @@ const words: KitWords = {
     "payments:panel.toast.copied": "已複製付款連結。",
     "payments:panel.toast.copyFailed": "付款連結已建立，但此瀏覽器未能複製：{url}",
     "payments:panel.toast.failed": "操作未成功：{message}"
+  },
+  "offline": {
+    "addOns:offline.asOf": "伺服器沒有回應。您看到的是 {time} 的內容。",
+    "addOns:offline.count": "{count, plural, =0 {沒有等待傳送的內容} other {# 筆記錄等待傳送}}",
+    "addOns:offline.countRefused": "{count, plural, other {# 筆未被接受}}",
+    "addOns:offline.keep": "保留",
+    "addOns:offline.made": "記錄於 {time}",
+    "addOns:offline.memory": "沒有訊號時儲存的內容會在關閉此頁面後遺失。",
+    "addOns:offline.name": "沒有訊號",
+    "addOns:offline.newer": "此頁面有新版本。",
+    "addOns:offline.newerWaits": "全部傳送後即可開啟此頁面的新版本。",
+    "addOns:offline.nothing": "這支手機上現在沒有保存任何內容。",
+    "addOns:offline.nothingMore": "沒有訊號時，此頁面無法在這裡開啟。",
+    "addOns:offline.old": "已是幾天前的記錄，因此不會自動傳送。",
+    "addOns:offline.openNewer": "開啟",
+    "addOns:offline.refused": "未被接受：{reason}",
+    "addOns:offline.sendOld": "仍要傳送",
+    "addOns:offline.sending": "正在傳送",
+    "addOns:offline.sure": "從這支手機上移除？它不會被傳送。",
+    "addOns:offline.takeOff": "移除",
+    "addOns:offline.tell": "告訴辦公室",
+    "addOns:offline.title": "等待傳送",
+    "addOns:offline.waits": "有訊號後會自動傳送"
   }
 };
 

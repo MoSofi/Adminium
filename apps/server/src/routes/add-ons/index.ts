@@ -91,7 +91,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { installReachOf } from '../../installs/reach.js';
 import { rememberInstall, rememberedInstall, requireInstall, resolveInstall, selectorOf } from '../../installs/resolve.js';
 
-import { addOnPagePermission, appsSwitchedOn, pagesAreGated, pagesOnDashboard } from '../../add-ons/page-gate.js';
+import { addOnPagePermission, appsSwitchedOn, pageFileType, pageFolderOf, pagesAreGated, pagesOnDashboard } from '../../add-ons/page-gate.js';
 import { panelOpen, panelsOn } from '../../add-ons/record-panels.js';
 import type { TabInstalls } from '../../add-ons/record-tabs.js';
 import { factsViewFor } from '../pages/column-facts.js';
@@ -166,6 +166,7 @@ import { refuseOwnCode, refuseOwnCodeHook, refuseServerParts } from '../../trial
 import { getPrincipal } from '../../rbac/principal.js';
 import { APP_VERSION } from '../../version.js';
 import { isRetiredAddOn } from '../../add-ons/retired.js';
+import { pinnedAddress, pinTag } from '../../offline/files.js';
 import { speaksForSources } from '../../lead-sources/state.js';
 import { declaresShippingCarrier, isShippingCarrier } from '../../shipping/shop.js';
 import { registerSourceRoutes } from './sources.js';
@@ -226,20 +227,6 @@ import {
 
 /** Sideload cap: the largest first-party dist is ~300 KB (own sizing). */
 export const UPLOAD_BODY_LIMIT = 32 * 1024 * 1024;
-
-/** The kinds of file a page may fetch from beside its code, by extension: fonts, pictures, and the licences that come with them. */
-const PAGE_FILE_TYPES: Readonly<Record<string, string>> = {
-  woff2: 'font/woff2',
-  woff: 'font/woff',
-  ttf: 'font/ttf',
-  otf: 'font/otf',
-  svg: 'image/svg+xml',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  txt: 'text/plain; charset=utf-8',
-};
 
 export interface AddOnRoutesDeps {
   meta: MetaDb;
@@ -540,11 +527,6 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
     return [...open, ...(manifest.addOn.pages ?? []).map((page) => ({ path: page.client, url: `/api/v1/add-ons/${manifest.key}/pages/${page.ref}/bundle`, ref: page.ref })), ...panels];
   }
 
-  /** The pin a slot file's address carries: enough of its sha256 that a new version is a new address. */
-  function pinTagOf(sha256Hex: string): string {
-    return sha256Hex.slice(0, 16);
-  }
-
   /** One file of an installed package, re-hashed against the pin recorded when it was unpacked. */
   /**
    * An add-on held for the operator's check (installed before the check was
@@ -587,7 +569,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       // Any other address is asked again each time, as before: the bytes are
       // pinned to the installed version's hash, so a stale copy would fail
       // the pin rather than run.
-      .header('cache-control', askedPin !== undefined && askedPin === pinTagOf(sha256) ? 'private, max-age=31536000, immutable' : 'no-cache')
+      .header('cache-control', askedPin !== undefined && askedPin === pinTag(sha256) ? 'private, max-age=31536000, immutable' : 'no-cache')
       .send(bytes);
   }
 
@@ -897,7 +879,9 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
                 path,
               );
               // A slot file's address names its bytes, so it may be kept (`sendBundle`); a page's and a panel's are asked each time.
-              const at = ref === undefined && panel === undefined ? `${url}?v=${pinTagOf(sha256)}` : url;
+              // A page a phone may keep has its bytes named too: a browser that remembers what the phone's copy answered would run the old version under the same address.
+              const kept = ref !== undefined && (manifest.addOn.pages ?? []).some((page) => page.ref === ref && page.offline !== undefined);
+              const at = kept || (ref === undefined && panel === undefined) ? pinnedAddress(url, sha256) : url;
               return { path, url: at, integrity: sriFor(sha256), ...(ref === undefined ? {} : { ref }), ...(panel === undefined ? {} : { panel }) };
             } catch {
               return null;
@@ -2300,8 +2284,8 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
         if (pagesAreGated(manifest) && typeof request.can === 'function' && !(await request.can(addOnPagePermission(ref)))) {
           throw new ForbiddenError(`You may not open the page "${ref}".`, 'FORBIDDEN', { page: ref });
         }
-        const folder = page.client.includes('/') ? page.client.slice(0, page.client.lastIndexOf('/') + 1) : '';
-        const type = PAGE_FILE_TYPES[(/\.([a-z0-9]+)$/i.exec(asked)?.[1] ?? '').toLowerCase()];
+        const folder = pageFolderOf(page.client);
+        const type = pageFileType(asked);
         // A plain path below the page's folder: no step up, no empty or dot step, no back-slash; and a kind a page draws with.
         const plain = asked.split('/').every((step) => step !== '' && step !== '.' && step !== '..' && !step.includes('\\'));
         if (!plain || type === undefined) throw new NotFoundError(`"${key}" ships no file "${asked}" for the page "${ref}".`);

@@ -247,6 +247,13 @@ export function withoutModules<T>(manifest: T, gone: readonly string[]): T {
     for (const ref of Object.keys(frontend['records'])) if (goneTables.has(ref)) delete frontend['records'][ref];
     if (Object.keys(frontend['records']).length === 0) delete frontend['records'];
   }
+  // What a phone keeps without a signal: rows of tables that are here, or nothing.
+  for (const frontend of list(out['frontends'])) {
+    if (!isDoc(frontend) || !isDoc(frontend['offline'])) continue;
+    const reads = list(frontend['offline']['reads']).filter((ref) => typeof ref === 'string' && !goneTables.has(ref));
+    if (reads.length === 0) delete frontend['offline'];
+    else frontend['offline']['reads'] = reads;
+  }
 
   if (Array.isArray(out['automations'])) {
     const kept = list(out['automations']).filter((rule) => {

@@ -321,5 +321,28 @@
     "payments:panel.toast.copied",
     "payments:panel.toast.copyFailed",
     "payments:panel.toast.failed"
+  ],
+  "offline": [
+    "addOns:offline.asOf",
+    "addOns:offline.count",
+    "addOns:offline.countRefused",
+    "addOns:offline.keep",
+    "addOns:offline.made",
+    "addOns:offline.memory",
+    "addOns:offline.name",
+    "addOns:offline.newer",
+    "addOns:offline.newerWaits",
+    "addOns:offline.nothing",
+    "addOns:offline.nothingMore",
+    "addOns:offline.old",
+    "addOns:offline.openNewer",
+    "addOns:offline.refused",
+    "addOns:offline.sendOld",
+    "addOns:offline.sending",
+    "addOns:offline.sure",
+    "addOns:offline.takeOff",
+    "addOns:offline.tell",
+    "addOns:offline.title",
+    "addOns:offline.waits"
   ]
 }

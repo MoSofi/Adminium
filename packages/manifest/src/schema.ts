@@ -25,6 +25,7 @@ import { z } from 'zod';
 
 import { addOnNeedsIssues, addOnsSchema, namedAddOns, requiresAddOn, type AddOnNeeds } from './add-ons.js';
 import { publicReadIssues, publicReadSchema, publicReadsIssues, publicReadsSchema } from './public-reads.js';
+import { offlinePageIssues, offlineSideIssues, offlineSideSchema } from './offline-pages.js';
 import { NAV_LINK_SCREENS, RECORD_ADDRESS_MESSAGE, SIDE_PATH_MESSAGE, isRecordAddress, isSidePath, railIssues } from './rail.js';
 import { addOnModuleIssues, moduleIdSchema, moduleIssues, modulesSchema, optionalShapeAddOns, roleNamesSchema, shapeIsOptional, withoutModules } from './modules.js';
 import { bookingIssues, bookingSchema } from './booking.js';
@@ -1996,6 +1997,8 @@ export const frontendSchema = z
       .optional(),
     /** The screens of a customer side a listed website may show in a frame (`embed.ts`). */
     embed: frontendEmbedSchema.optional(),
+    /** The routes of a STAFF side that open again without a signal, and the rows kept for them (`offline-pages.ts`). */
+    offline: offlineSideSchema.optional(),
     /**
      * The skin contract a CUSTOMER side's build speaks: a shop's
      * own skin package written for this contract's major, at this minor or
@@ -4626,6 +4629,7 @@ export const appManifestSchema = z
     (m.frontends ?? []).forEach((frontend, i) => {
       if (frontend.skin !== undefined && frontend.side !== 'customer') ctx.addIssue({ code: 'custom', message: 'only a customer side speaks a skin contract', path: ['frontends', i, 'skin'] });
     });
+    for (const issue of offlineSideIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of railIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of installFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
     for (const issue of mailClassFloorIssues(m)) ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
@@ -5335,6 +5339,9 @@ function addOnInstallIssues(m: AddOnManifest): { path: (string | number)[]; mess
       );
     }
   }
+
+  // Its own pages that open without a signal: what a phone may keep of its tables.
+  out.push(...offlinePageIssues(m));
 
   // Tabs that list the add-on's rows on other tables' record pages: its own tables, columns and words.
   if (m.addOn.recordTabs !== undefined) {

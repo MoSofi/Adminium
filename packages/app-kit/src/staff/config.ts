@@ -92,6 +92,22 @@ export interface StaffConfig {
    * `config.payments ?? PAYMENTS_OFF`.
    */
   payments: StaffPayments | null;
+  /**
+   * The routes of this side that open again without a signal, and the tables
+   * whose rows they may keep (the manifest's `offline`). Null when the side
+   * says none, when the operator switched it off, and for a sign-in that is
+   * not kept on its device: then nothing is kept (`openStaff`).
+   */
+  offline: StaffOffline | null;
+}
+
+export interface StaffOffline {
+  /** Paths of this side; each covers what lies below it. */
+  routes: string[];
+  /** The app's tables, by their short names. */
+  reads: string[];
+  hours: number;
+  rows: number;
 }
 
 export interface StaffPayments {
@@ -169,6 +185,7 @@ export const PARSED_KEYS = [
   'kit',
   'maps',
   'payments',
+  'offline',
 ] as const satisfies readonly (keyof StaffConfig)[];
 
 /**
@@ -200,6 +217,16 @@ function names(value: unknown): Record<string, string> {
 function paymentsOf(value: unknown): StaffPayments | null {
   if (!isRecord(value)) return null;
   return { on: value.on === true, online: value.online === true, test: value.test === true, refund: value.refund === true };
+}
+
+/** `offline` only whole: a part of it that can't be read keeps nothing. */
+function offlineOf(value: unknown): StaffOffline | null {
+  if (!isRecord(value)) return null;
+  const strings = (list: unknown): string[] => (Array.isArray(list) ? list.filter((one): one is string => typeof one === 'string') : []);
+  const { hours, rows } = value;
+  const routes = strings(value.routes).filter((route) => route.startsWith('/') && !route.startsWith('//'));
+  if (routes.length === 0 || typeof hours !== 'number' || typeof rows !== 'number' || !(hours > 0) || !(rows > 0)) return null;
+  return { routes, reads: strings(value.reads), hours, rows };
 }
 
 /** `kit` only with a contract number and a same-origin script; its sheets only as same-origin paths. */
@@ -298,7 +325,8 @@ export function parseStaffConfig<Extra extends object>(doc: unknown, options: Pa
     currency: text(doc.currency),
     now: text(doc.now),
     user: userId === null ? null : { id: userId, name: text(user.name) ?? '', email: text(user.email) ?? '' },
-    csrfToken: text(doc.csrfToken),
+    // Empty on a document kept on the phone: it holds none, and says so (`offline/side.ts`).
+    csrfToken: doc.csrfToken === '' ? '' : text(doc.csrfToken),
     secondFactorNeeded: doc.secondFactorNeeded === true,
     publicKeys: names(doc.publicKeys),
     access: accessOf(doc.access),
@@ -311,6 +339,7 @@ export function parseStaffConfig<Extra extends object>(doc: unknown, options: Pa
     kit: kitOf(doc.kit),
     maps: mapsOf(doc.maps),
     payments: paymentsOf(doc.payments),
+    offline: offlineOf(doc.offline),
   };
   const extra = options.extend?.(doc, { base: options.base ?? '/' });
   return { ...config, ...extra } as StaffConfig & Extra;

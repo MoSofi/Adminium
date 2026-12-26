@@ -107,5 +107,48 @@ export default {
   },
   "dataKit": {
     "partFailed": "This part of the page could not be loaded. Reload the page to try again."
+  },
+  "offline": {
+    "name": "Without a signal",
+    "made": "Made {time}",
+    "refused": "Not accepted: {reason}",
+    "old": "It is some days old, so it is not sent by itself.",
+    "sending": "Being sent now",
+    "waits": "Goes by itself when there is a signal",
+    "sure": "Take it off this phone? It is not sent.",
+    "takeOff": "Take it off",
+    "keep": "Keep it",
+    "tell": "Tell the office",
+    "sendOld": "Send it anyway",
+    "nothing": "Nothing is kept on this phone now.",
+    "nothingMore": "Without a signal this page will not open here.",
+    "memory": "What you save without a signal is lost when this page is closed.",
+    "asOf": "No answer from the server. You see it as of {time}.",
+    "newerWaits": "A newer version of this page opens once everything is sent.",
+    "newer": "A newer version of this page is here.",
+    "openNewer": "Open it",
+    "count": "{count, plural, =0 {Nothing is waiting to be sent} one {# save is waiting to be sent} other {# saves are waiting to be sent}}",
+    "countRefused": "{count, plural, one {# was not accepted} other {# were not accepted}}",
+    "title": "Waiting to be sent"
+  },
+  "kept": {
+    "away": "No signal. This page opened from your phone, as of {time}.",
+    "back": "The signal is back.",
+    "whole": "Open all of Adminium",
+    "refused": {
+      "title": "Sign in again",
+      "body": "What was kept on this phone is gone. Saves that were not sent are still here, and go once you are signed in as the same person.",
+      "open": "Sign in"
+    },
+    "elsewhere": {
+      "title": "This page needs a connection",
+      "body": "There is no signal just now. What was kept on this phone opens without one.",
+      "open": "Open what was kept"
+    },
+    "noAnswer": "There is no signal, and nothing is kept for this on your phone.",
+    "stranded": {
+      "title": "Some saves can’t be sent any more",
+      "body": "{count, plural, one {# save on this device was} other {# saves on this device were}} made on a page that is no longer in your menu. Nothing sends them now. They are deleted when you sign out."
+    }
   }
 } as const;

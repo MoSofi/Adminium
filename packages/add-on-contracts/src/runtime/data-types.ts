@@ -473,6 +473,73 @@ export interface PhotoInputProps extends FilePartProps {
   onBusy?: (busy: boolean) => void;
 }
 
+/** One question of a page that says `offline` in its manifest, asked with `useKept`. */
+export interface UseKeptOptions extends Omit<UseRecordsOptions, 'page' | 'pageSize'> {
+  /** One of the tables the page's `offline.reads` names. Rows of any other are shown and never kept. */
+  table: string;
+  /** The most rows to read. Default, and most: what the page may keep (`offline.rows`), or 500. */
+  limit?: number;
+  /**
+   * When these rows have served their purpose (a finished round, twelve hours on): they leave the
+   * phone then, however long the page may keep. Null: when the page's own time is over.
+   */
+  until?: (rows: readonly DataRow[]) => Date | null;
+}
+
+export interface UseKeptResult {
+  rows: readonly DataRow[];
+  loading: boolean;
+  /** Why there are no rows: the server's refusal, or no signal and nothing kept. */
+  error: DataError | null;
+  /** Whether the server gave them just now. False: they are the ones kept on this phone, from `asOf`. */
+  live: boolean;
+  /** When the server gave them, by the phone's clock. */
+  asOf: Date | null;
+  /** More rows than the phone may keep: these are the first ones only. */
+  cut: boolean;
+  refetch: () => void;
+}
+
+/** What `OfflineBar` needs of a queue: `openQueue` of `@adminiumjs/app-kit/offline` answers one. */
+export interface OfflineBarQueue {
+  lines(): readonly OfflineBarLine[];
+  subscribe(listener: () => void): () => void;
+  kept(): 'phone' | 'memory';
+  isOld(line: OfflineBarLine): boolean;
+  sendOld(id: string): Promise<boolean>;
+  remove(id: string): Promise<boolean>;
+}
+
+/** One save the queue holds, as the bar reads it. */
+export interface OfflineBarLine {
+  id: string;
+  madeAt: string;
+  kind: string;
+  state: string;
+  quiet: boolean;
+  meta: Record<string, unknown>;
+  refusal: { code: string; message: string } | null;
+}
+
+/**
+ * What a page that works without a signal says of itself, in one bar: since
+ * when its rows are, that nothing is kept on this phone, that a newer version
+ * is here, and how many saves wait, with a list of them ("Waiting to be
+ * sent"). It draws nothing while there is nothing to say.
+ */
+export interface OfflineBarProps {
+  /** The page's queue; left out by a page that only reads. */
+  queue?: OfflineBarQueue;
+  /** Since when the rows on screen are, while they are kept ones (`asOf` of a `useKept` that is not `live`). */
+  asOf?: Date | null;
+  /** What a save is, in the page's words ("Stop 4 delivered"). */
+  describe?: (line: OfflineBarLine) => string;
+  /** Why it was refused, in the page's words. Left out: the server's sentence. */
+  refusal?: (line: OfflineBarLine) => string;
+  /** Shows "Tell the office" on a refused save, and is called when it is pressed. */
+  onTell?: (line: OfflineBarLine) => void;
+}
+
 /** How a queued save ended: `unknown` when no answer came. */
 export type QueueSaved = { state: 'saved'; row: DataRow } | { state: 'refused'; error: { status: number; code: string; message: string; details?: unknown } } | { state: 'unknown' };
 
@@ -781,6 +848,13 @@ export interface AddOnDataHooks {
    * before). The same object while the person, the add-on and its database are the same.
    */
   useQueueSession: () => QueueSessionResult;
+  /**
+   * Rows that are shown again without a signal (from Adminium 0.4.17; absent before): the server's
+   * answer, kept on this phone for the person signed in, and the one kept last when none comes in
+   * time. `name` tells one question of the page from another. On a page that does not say `offline`,
+   * and where nothing may be kept, it is a plain list.
+   */
+  useKept: (name: string, options: UseKeptOptions) => UseKeptResult;
   /**
    * Opens the assistant's panel (Milo) beside the page (from Adminium 0.3.64;
    * absent before), with `prompt`, when given, in its box: the person reads

@@ -325,6 +325,29 @@ const words: KitWords = {
     "payments:panel.toast.copied": "نُسخ رابط الدفع.",
     "payments:panel.toast.copyFailed": "أُنشئ رابط الدفع، لكن هذا المتصفح لم ينسخه: {url}",
     "payments:panel.toast.failed": "لم ينجح ذلك: {message}"
+  },
+  "offline": {
+    "addOns:offline.asOf": "لا رد من الخادم. ما تراه يعود إلى {time}.",
+    "addOns:offline.count": "{count, plural, =0 {لا شيء ينتظر الإرسال} zero {لا شيء ينتظر الإرسال} one {حفظ واحد ينتظر الإرسال} two {عمليتا حفظ تنتظران الإرسال} few {# عمليات حفظ تنتظر الإرسال} many {# عملية حفظ تنتظر الإرسال} other {# عملية حفظ تنتظر الإرسال}}",
+    "addOns:offline.countRefused": "{count, plural, zero {لم يُرفض شيء} one {لم تُقبل عملية واحدة} two {لم تُقبل عمليتان} few {لم تُقبل # عمليات} many {لم تُقبل # عملية} other {لم تُقبل # عملية}}",
+    "addOns:offline.keep": "إبقاء",
+    "addOns:offline.made": "أُجري {time}",
+    "addOns:offline.memory": "ما تحفظه بلا اتصال يضيع عند إغلاق هذه الصفحة.",
+    "addOns:offline.name": "بلا اتصال",
+    "addOns:offline.newer": "تتوفر نسخة أحدث من هذه الصفحة.",
+    "addOns:offline.newerWaits": "تُفتح نسخة أحدث من هذه الصفحة بعد إرسال كل شيء.",
+    "addOns:offline.nothing": "لا شيء محفوظ على هذا الهاتف الآن.",
+    "addOns:offline.nothingMore": "لن تُفتح هذه الصفحة هنا بلا اتصال.",
+    "addOns:offline.old": "مضت عليه عدة أيام، لذلك لا يُرسل تلقائيًا.",
+    "addOns:offline.openNewer": "افتحها",
+    "addOns:offline.refused": "لم يُقبل: {reason}",
+    "addOns:offline.sendOld": "أرسله على أي حال",
+    "addOns:offline.sending": "يُرسل الآن",
+    "addOns:offline.sure": "هل تريد إزالته من هذا الهاتف؟ لن يُرسل.",
+    "addOns:offline.takeOff": "إزالة",
+    "addOns:offline.tell": "أبلغ المكتب",
+    "addOns:offline.title": "بانتظار الإرسال",
+    "addOns:offline.waits": "يُرسل تلقائيًا عند عودة الاتصال"
   }
 };
 
