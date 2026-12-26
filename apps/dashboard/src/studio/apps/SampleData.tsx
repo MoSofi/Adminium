@@ -56,6 +56,7 @@ import {
   sampleRemovePlanQuery,
   type AppOverview,
   type SampleDataStatus,
+  type SampleRemoved,
 } from './appsApi.js';
 import { useInstallId } from './installScope.js';
 import { SAMPLE_BANNER_FRAME } from './sampleBannerFrame.js';
@@ -384,8 +385,8 @@ export function RemoveSampleDataDialog({
       await refreshSampleData(queryClient, appKey, kind);
       // The app's pages show these rows.
       await queryClient.invalidateQueries({ queryKey: ['bootstrap'] });
-      // Adminium was still writing rows of it: the dialog stays, and says that the rest goes by itself.
-      if (!result.later) onRemoved(result);
+      // The dialog stays while there is something to say: that the rest goes by itself, or which records stayed and why.
+      if (!result.later && (result.stayed ?? []).length === 0) onRemoved(result);
     },
   });
 
@@ -406,6 +407,9 @@ export function RemoveSampleDataDialog({
 
   const data = plan.data;
   const later = remove.data?.later === true;
+  const stayed = later ? [] : (remove.data?.stayed ?? []);
+  const done = later || stayed.length > 0;
+  const close = () => (stayed.length > 0 && remove.data !== undefined ? onRemoved(remove.data) : onClose());
   const fmt = formatters();
   const changedNames = (data?.changed ?? []).map((row) => row.title ?? row.label ?? tableLabel(row.ref).text);
   const loaded = status.data;
@@ -414,7 +418,7 @@ export function RemoveSampleDataDialog({
     <Modal
       open
       onOpenChange={(next) => {
-        if (!next && !remove.isPending) onClose();
+        if (!next && !remove.isPending) close();
       }}
     >
       <ModalHeader
@@ -441,6 +445,8 @@ export function RemoveSampleDataDialog({
               'Adminium is still writing records of this sample data. It removes what is left as soon as it has finished, usually within a few minutes.',
             )}
           </Alert>
+        ) : stayed.length > 0 && remove.data !== undefined ? (
+          <StayedRecords result={remove.data} stayed={stayed} tableLabel={(ref) => tableLabel(ref).text} />
         ) : (
           <div className="flex flex-col gap-3.5">
             <p className="text-[13px] leading-[1.55] text-fg-muted">
@@ -552,10 +558,10 @@ export function RemoveSampleDataDialog({
         )}
       </ModalBody>
       <ModalFooter>
-        <Button variant="ghost" disabled={remove.isPending} onClick={onClose}>
-          {later ? t('studio:sampleData.close', 'Close') : t('studio:sampleData.cancel', 'Cancel')}
+        <Button variant="ghost" disabled={remove.isPending} onClick={close}>
+          {done ? t('studio:sampleData.close', 'Close') : t('studio:sampleData.cancel', 'Cancel')}
         </Button>
-        {later ? null : (
+        {done ? null : (
           <Button variant="destructive" disabled={data === undefined || remove.isPending} onClick={() => remove.mutate()}>
             {remove.isPending ? <Spinner size="sm" /> : <Eraser aria-hidden className="size-[15px]" />}
             {t('studio:sampleData.removeConfirm', 'Remove')}
@@ -563,6 +569,41 @@ export function RemoveSampleDataDialog({
         )}
       </ModalFooter>
     </Modal>
+  );
+}
+
+/** What a removal left, and why: something may have been written between the look and the removal, so this is said after it. */
+function StayedRecords({ result, stayed, tableLabel }: { result: SampleRemoved; stayed: NonNullable<SampleRemoved['stayed']>; tableLabel: (ref: string) => string }) {
+  const why = (row: (typeof stayed)[number]): string => {
+    if (row.why === 'used') {
+      return t('studio:sampleData.usedBy', '{count, plural, one {used by # of your own records} other {used by # of your own records}}', { count: row.usedBy ?? 1 });
+    }
+    if (row.why === 'linked') return t('studio:sampleData.stayedLinked', 'belongs to a record that stays');
+    return (row.columns ?? []).length === 0
+      ? t('studio:sampleData.stayedTyped', 'added while payments were tried out')
+      : t('studio:sampleData.stayedChanged', 'changed since it was added: {columns}', { columns: formatters().list(row.columns ?? []) });
+  };
+  return (
+    <div className="flex flex-col gap-3.5" data-testid="sample-stayed">
+      <p role="status" className="text-[13px] leading-[1.55] text-fg-muted">
+        {t('studio:sampleData.stayedBody', '{count, plural, one {The rest of the sample data is gone. # record stayed:} other {The rest of the sample data is gone. # records stayed:}}', { count: result.kept })}
+      </p>
+      <ul className="overflow-hidden rounded-[12px] border border-border">
+        {stayed.map((row, index) => (
+          <li key={index} className="flex items-start gap-2.5 border-t border-border px-3.5 py-2.5 first:border-t-0">
+            <ShieldCheck aria-hidden className="mt-px size-[15px] shrink-0 text-pos" />
+            <span className="min-w-0 break-words text-[12.5px] leading-[1.5] text-fg-muted">
+              <span className="font-bold text-fg">{row.title ?? row.label ?? tableLabel(row.ref)}</span>
+              {' — '}
+              {why(row)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {result.kept > stayed.length ? (
+        <p className="text-[12.5px] text-fg-subtle">{t('studio:sampleData.stayedMore', '{count, plural, one {And # more.} other {And # more.}}', { count: result.kept - stayed.length })}</p>
+      ) : null}
+    </div>
   );
 }
 
@@ -578,7 +619,9 @@ export function SampleDataBanner({ appKey, kind = 'app' }: { appKey: string; kin
   const install = useInstallId();
   const status = useQuery(sampleDataQuery(appKey, kind, install));
   const [removing, setRemoving] = useState(false);
-  if (status.data?.loaded !== true) return null;
+  const dialog = removing ? <RemoveSampleDataDialog appKey={appKey} kind={kind} onClose={() => setRemoving(false)} onRemoved={() => setRemoving(false)} /> : null;
+  // Gone, and the dialog may still be saying what stayed.
+  if (status.data?.loaded !== true) return dialog;
   return (
     <div
       data-testid="app-sample-banner"
@@ -595,9 +638,7 @@ export function SampleDataBanner({ appKey, kind = 'app' }: { appKey: string; kin
       >
         {t('studio:sampleData.bannerRemove', 'Remove it')}
       </button>
-      {removing ? (
-        <RemoveSampleDataDialog appKey={appKey} kind={kind} onClose={() => setRemoving(false)} onRemoved={() => setRemoving(false)} />
-      ) : null}
+      {dialog}
     </div>
   );
 }
