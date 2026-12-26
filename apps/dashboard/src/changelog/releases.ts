@@ -80,6 +80,7 @@ const RAW: unknown = [
       { tag: 'Improved', text: 'Changes to several rows at once, imports and undo hold each row while they write it, as a single save does.' },
       { tag: 'Improved', text: 'A refund that starts by itself is kept together with the change that starts it. Where the record has changed again since, Payments asks a person to look.' },
       { tag: 'Improved', text: 'If someone else moved or removed a line of a record while you had its form open, nothing is saved and the form asks to be loaded again.' },
+      { tag: 'Fixed', text: 'The Privacy page erases somebody who has requests at a support desk, and says what goes from there.' },
       { tag: 'Fixed', text: 'After too many tries, setup says to wait a minute instead of asking to check the connection.' },
     ],
   },
