@@ -884,6 +884,9 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // …what its reader answers there and what they pay from it (status/answer.ts), and the staff who note an answer given otherwise.
   'statusPages.answers',
   'statusPages.pay',
+  // `books/takings/` reads them: a day of an app's orders and the money of it, and its invoices one by one.
+  'books',
+  'addOn.shapes.books',
   'roles.answersNote',
   'outbox.statusLinks',
   // …sent without it where nobody could open it.

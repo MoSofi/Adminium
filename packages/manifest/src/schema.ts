@@ -47,6 +47,7 @@ import { pageBoardIssues } from './page-board.js';
 import { pageCalendarIssues } from './page-calendar.js';
 import { keptFromStaff, pageConfigIssues } from './page-config.js';
 import { pinDoorIssues, pinDoorsSchema } from './pin-doors.js';
+import { BOOKS_DOCUMENT_PART, booksIssues, booksSchema, shapeBooksIssues, shapeBooksSchema } from './books.js';
 import { statusPageIssues, statusPagesSchema } from './status-pages.js';
 import { emailTemplateSchema, mustCarryIssues, outboxIssues, outboxProducerSchema, outboxSchema } from './outbox.js';
 import { CHAT_KEY, FORMS_KEY, PUBLIC_ENTRIES_MAX, SITE_KEY, chatKeyReserved, siteKeyReserved, codeWhereSchema, personalColumn, plainTextMax, plainTextRef, publicAccessIssues, publicAccessSchema, publicKeysSchema, shareCodeColumns, unlistedColumn, type PublicAccess, type StartRequires } from './public-access.js';
@@ -1718,6 +1719,8 @@ export const shapeDefinitionSchema = z
       })
       .strict()
       .optional(),
+    /** How a document of this shape goes to the business's books: said once, for every app built on it (see `books.ts`). */
+    books: shapeBooksSchema.optional(),
   })
   .strict()
   .refine((d) => Object.keys(d.parts).length > 0, { message: 'a shape has at least one part', path: ['parts'] });
@@ -1766,6 +1769,7 @@ export function shapeDefinitionIssues(
         out.push({ path: ['addOn', 'shapes', s, 'outbox', 'producers', p], message: `"${id}" has no part "${source.table}"` });
       }
     });
+    if (shape.books !== undefined) out.push(...shapeBooksIssues(shape.books, shape.parts as never, BOOKS_DOCUMENT_PART).map((one) => ({ ...one, path: ['addOn', 'shapes', s, ...one.path] })));
     const kinds = new Set((shape.outbox?.producers ?? []).map((producer) => producer.kind));
     (shape.outbox?.templates ?? []).forEach((template, k) => {
       if (!kinds.has(template.kind)) out.push({ path: ['addOn', 'shapes', s, 'outbox', 'templates', k, 'kind'], message: `no producer sends "${template.kind}"` });
@@ -3732,6 +3736,7 @@ export function appReferenceIssues(
   out.push(...slotPartyIssues(m));
   out.push(...outboxIssues(m, index));
   out.push(...statusPageIssues(m as never, index));
+  out.push(...booksIssues(m as never, index));
   const staffColumn = (table: string, column: string): boolean => tables.get(table)?.columns.find((c) => c.ref === column)?.rules?.staff === true;
   out.push(...belongsIssues(m.requiredSchema.tables, index, staffColumn, m.roles ?? []));
   out.push(...roleLimitIssues(m.roles ?? [], index, rowTablesOf(m.requiredSchema.tables)));
@@ -4533,6 +4538,8 @@ const installBlocksShape = {
   outbox: outboxSchema.optional(),
   /** Pages that say how far one row has come, for whoever holds its link (see `status-pages.ts`). */
   statusPages: statusPagesSchema.optional(),
+  /** Which rows are sales and which are money, for the business's own bookkeeping (see `books.ts`). */
+  books: booksSchema.optional(),
   /** The templates the outbox sends, in each language shipped. */
   emailTemplates: z.array(emailTemplateSchema).max(64).optional(),
   sampleData: sampleDataSchema.optional(),

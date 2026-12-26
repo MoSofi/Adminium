@@ -284,6 +284,9 @@ export const PEOPLE_DATA_FLOOR = '0.4.17';
 /** The first Adminium whose reminder is not sent for a row made after its moment (`before.madeAt`). The release round sets the real version here, in this one edit. */
 export const REMINDER_MADE_AT_FLOOR = '0.4.17';
 
+/** The first Adminium that reads what an app has for the books (`books`, a shape's `books`). The release round sets the real version here, in this one edit. */
+export const BOOKS_FLOOR = '0.4.19';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -1177,6 +1180,9 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   // What a status page's reader answers, and what they pay from it (STATUS_PAGES_FLOOR).
   'statusPages.answers',
   'statusPages.pay',
+  // Which rows are sales and which are money, for the business's own books; and how a shape's invoice goes there (BOOKS_FLOOR).
+  'books',
+  'addOn.shapes.books',
   'roles.answersNote',
   'outbox.statusLinks',
   'outbox.statusLinks.orWithout',
@@ -1778,6 +1784,8 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   statusPages: STATUS_PAGES_FLOOR,
   'statusPages.answers': STATUS_PAGES_FLOOR,
   'statusPages.pay': STATUS_PAGES_FLOOR,
+  books: BOOKS_FLOOR,
+  'addOn.shapes.books': BOOKS_FLOOR,
   'roles.answersNote': STATUS_PAGES_FLOOR,
   'outbox.statusLinks': STATUS_PAGES_FLOOR,
   'outbox.statusLinks.orWithout': STATUS_PAGES_FLOOR,
@@ -2596,6 +2604,12 @@ export function installFloorWords(document: unknown): ManifestWord[] {
   if (document['kind'] !== 'add-on') learning043Words(document, out);
   learningNextWords(document, out);
   addOnRowWords(document, out);
+  if (document['books'] !== undefined) out.push({ word: 'books', path: 'books' });
+  if (isDoc(document['addOn'])) {
+    list(document['addOn']['shapes']).forEach((shape, s) => {
+      if (isDoc(shape) && shape['books'] !== undefined) out.push({ word: 'addOn.shapes.books', path: `addOn.shapes.${String(s)}.books` });
+    });
+  }
   if (document['statusPages'] !== undefined) out.push({ word: 'statusPages', path: 'statusPages' });
   list(document['statusPages']).forEach((page, p) => {
     for (const key of ['answers', 'pay'] as const) if (isDoc(page) && page[key] !== undefined) out.push({ word: `statusPages.${key}`, path: `statusPages.${String(p)}.${key}` });

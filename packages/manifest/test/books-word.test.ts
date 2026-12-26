@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: MIT
+/**
+ * What an app says it has for the books: a till that says it whole, each
+ * refusal one break at a time in words a person can act on, and an invoice's
+ * shape that says it once for every app built on it.
+ */
+import { describe, expect, it } from 'vitest';
+
+import { BOOKS_FLOOR, installFloorWords, shapeBooksSchema, validateManifest, withoutModules, WORD_FLOORS, type ShapeBooks } from '../src/index.js';
+import { shapeBooksIssues } from '../src/books.js';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Doc = Record<string, any>;
+
+const money = (ref: string) => ({ ref, type: 'decimal', scale: 2, default: 0 });
+const moment = (ref: string) => ({ ref, type: 'timestamptz', nullable: true });
+const id = { ref: 'id', type: 'int', role: 'pk' };
+
+const takings = (): Doc => ({
+  id: 'tickets',
+  table: 'tickets',
+  number: 'number',
+  sold: { when: { column: 'status', in: ['paid'] }, at: 'closed_at' },
+  kept: ['void'],
+  none: ['open'],
+  total: 'total',
+  parts: [
+    { as: 'sales', net: 'net', tax: 'tax', rate: 'books_rate' },
+    { as: 'cards', amount: 'cards_sold' },
+  ],
+  money: { amount: 'took', tips: 'tip', tipNow: 'tip', less: ['refunded_elsewhere'], undone: { method: ['gift_card'], when: { column: 'status', in: ['void'] } } },
+  paid: { column: 'paid', refunds: 'left-in' },
+  refunds: { at: 'made_at', way: 'method', tax: 'tax', only: ['sales'] },
+});
+
+function till(change: (doc: Doc) => void = () => undefined): Doc {
+  const doc: Doc = {
+    kind: 'app',
+    manifestVersion: 1,
+    key: 'counter',
+    name: 'Counter',
+    version: '1.0.0',
+    publisher: { id: 'adminium', name: 'Adminium' },
+    license: 'MIT',
+    description: { key: 'c.desc', fallback: 'A counter.' },
+    categories: ['commerce'],
+    compatibility: { minAdminiumVersion: BOOKS_FLOOR },
+    requiredSchema: {
+      tables: [
+        {
+          ref: 'tickets',
+          columns: [
+            id,
+            { ref: 'number', type: 'text', maxLength: 40 },
+            { ref: 'status', type: 'enum', enum: ['open', 'paid', 'void'], default: 'open' },
+            { ref: 'state_code', type: 'text', maxLength: 2, nullable: true },
+            { ref: 'guest_email', type: 'text', maxLength: 80, nullable: true },
+            ...['total', 'net', 'tax', 'books_rate', 'cards_sold', 'tip', 'paid', 'due'].map(money),
+            moment('closed_at'),
+          ],
+        },
+        {
+          ref: 'ticket_payments',
+          columns: [
+            id,
+            { ref: 'ticket_id', type: 'fk', references: 'tickets' },
+            { ref: 'method', type: 'enum', enum: ['cash', 'gift_card', 'online'], default: 'cash' },
+            ...['amount', 'took', 'tip', 'refunded_elsewhere'].map(money),
+            { ref: 'payment_ref', type: 'text', maxLength: 64, nullable: true, unique: true },
+            moment('paid_at'),
+          ],
+        },
+        {
+          ref: 'came_back',
+          columns: [id, money('goods_back'), moment('made_at')],
+        },
+        {
+          ref: 'ticket_refunds',
+          columns: [
+            id,
+            { ref: 'payment_id', type: 'fk', references: 'ticket_payments' },
+            { ref: 'back_id', type: 'fk', references: 'came_back', nullable: true },
+            { ref: 'method', type: 'enum', enum: ['cash', 'online'], default: 'cash' },
+            ...['amount', 'tax'].map(money),
+            { ref: 'refund_ref', type: 'text', maxLength: 64, nullable: true },
+            { ref: 'refund_state', type: 'enum', enum: ['asked', 'pending', 'done', 'not-sent'], nullable: true },
+            moment('made_at'),
+          ],
+        },
+        { ref: 'shifts', columns: [id, money('over_short'), moment('ended_at')], module: 'drawer' },
+      ],
+    },
+    pages: [{ ref: 'counter-tickets', template: 'page-crud', title: { key: 'c.t', fallback: 'Tickets' }, nav: { group: 'manifest:counter', icon: 'list', order: 1 }, bindings: { main: 'tickets' } }],
+    frontends: [{ side: 'staff', kind: 'none' }],
+    modules: [{ id: 'drawer', label: { 'en-US': 'Drawer' }, default: 'on' }],
+    payments: {
+      payables: [
+        {
+          table: 'tickets',
+          label: 'number',
+          amount: { column: 'total' },
+          currency: { fixed: 'EUR' },
+          due: { column: 'due' },
+          payments: { kind: 'table', table: 'ticket_payments', link: 'ticket_id', amount: 'amount', paidAt: 'paid_at', method: { column: 'method', values: { '*': 'online' } }, reference: 'payment_ref' },
+          payableWhen: [{ column: 'status', eq: 'open' }],
+          receipt: 'engine',
+          refunds: { model: 'rows', table: 'ticket_refunds', payment: 'payment_id', amount: 'amount', when: [{ column: 'method', eq: 'online' }], providerRef: 'refund_ref', state: 'refund_state' },
+        },
+      ],
+    },
+    books: { takings: [takings()], drawers: [{ table: 'shifts', amount: 'over_short', at: 'ended_at' }] },
+  };
+  change(doc);
+  return doc;
+}
+
+const said = (change: (entry: Doc, doc: Doc) => void): string => {
+  const doc = till();
+  change(doc['books'].takings[0], doc);
+  const result = validateManifest(doc);
+  return result.ok ? 'accepted' : result.issues.map((issue) => `${String(issue.path)}: ${issue.message}`).join('\n');
+};
+
+describe('the word "books"', () => {
+  it('takes a till that says it whole, from its own floor on', () => {
+    const result = validateManifest(till());
+    expect(result.ok ? [] : result.issues).toEqual([]);
+    expect(installFloorWords(till()).map((one) => one.word)).toContain('books');
+    expect([WORD_FLOORS['books'], WORD_FLOORS['addOn.shapes.books']]).toEqual([BOOKS_FLOOR, BOOKS_FLOOR]);
+    expect(said((_, doc) => (doc['compatibility'].minAdminiumVersion = '0.4.18'))).toContain(`"books" is read by Adminium ${BOOKS_FLOOR} and later`);
+  });
+
+  it('wants every state in exactly one of the three lists', () => {
+    expect(said((entry) => delete entry['none'])).toContain('"status" may also be "open": say it in "sold", "kept" or "none"');
+    expect(said((entry) => entry['none'].push('void'))).toContain('"void" is in "kept" and in "none"');
+    expect(said((entry) => entry['none'].push('gone'))).toContain('"gone" is not one of "status"\'s values');
+  });
+
+  it('refuses a column that is not there, or that cannot be what it is said to be', () => {
+    expect(said((entry) => (entry['total'] = 'sum'))).toContain('"tickets.sum" is not a column');
+    expect(said((entry) => (entry['total'] = 'number'))).toContain('"tickets.number" is not a sum of money');
+    expect(said((entry) => (entry['sold'].at = 'total'))).toContain('"tickets.total" is not a moment (timestamptz)');
+    expect(said((entry) => (entry['money'].less = ['gone']))).toContain('"ticket_payments.gone" is not a column');
+    expect(said((entry) => (entry['money'].undone.method = ['points']))).toContain('"points" is not one of "method"\'s values');
+    expect(said((entry) => (entry['sold'].at = 'paid'))).toBe('accepted');
+  });
+
+  it('holds each part to its own way of saying its tax', () => {
+    const part = (p: number, over: Doc) => said((entry) => (entry['parts'][p] = over));
+    expect(part(1, { as: 'cards', amount: 'cards_sold', tax: 'inside' })).toContain('a gift card sold names no tax');
+    expect(part(0, { as: 'sales', net: 'net', rate: 'books_rate' })).toContain('a rate stands beside the tax it made');
+    expect(part(0, { as: 'sales', net: 'net', tax: 'tax' })).toContain('a tax names its rate, in percent: it is never worked out from the sums');
+    expect(part(0, { as: 'sales', amount: 'total' })).toContain('"sales" says whether tax is "inside" its amount, or there is "none"');
+    expect(part(0, { as: 'sales', amount: 'total', net: 'net', tax: 'tax' })).toContain('says either "net" with its "tax" and "rate", or one "amount"');
+    expect(part(0, { as: 'sales', amount: 'total', tax: 'inside', place: 'state_code' })).toContain('a place is said only where the tax comes on top');
+    expect(part(1, { as: 'sales', amount: 'cards_sold', tax: 'none' })).toContain('"sales" is a part of this order already');
+  });
+
+  it('reads payments and refunds only where the app\'s payables name them, each refund with its moment', () => {
+    expect(said((_, doc) => delete doc['payments'])).toContain('"tickets" is not one of this app\'s payable tables');
+    expect(said((entry) => delete entry['refunds'].at)).toContain('name the moment one was made in "refunds.at"');
+    expect(said((entry) => (entry['refunds'].only = ['delivery']))).toContain('"delivery" is no part of this order');
+    expect(said((entry) => (entry['refunds'] = { at: 'made_at', via: 'back_id', parts: { sales: 'goods_back' } }))).toBe('accepted');
+    expect(said((entry) => (entry['refunds'] = { at: 'made_at', via: 'back_id', parts: { delivery: 'goods_back' } }))).toContain('"delivery" is no part of this order');
+    expect(said((entry) => (entry['refunds'] = { at: 'made_at', via: 'back_id' }))).toContain('say both or neither');
+    expect(said((entry) => (entry['refunds'].via = 'back_id'))).toContain('say both or neither');
+    expect(said((_, doc) => delete doc['payments'].payables[0].refunds)).toContain('keeps no refunds as rows');
+  });
+
+  it('keeps people out of the books, and rows nobody reads', () => {
+    expect(said((entry) => (entry['number'] = 'guest_email'))).toContain('"tickets.guest_email" holds personal data');
+    expect(said((entry, doc) => ((entry['table'] = 'nowhere'), delete doc['payments']))).toContain('"nowhere" is not a table of this manifest');
+    expect(said((_, doc) => doc['books'].takings.push({ ...takings(), id: 'again' }))).toContain('its rows would be booked twice');
+    expect(said((_, doc) => doc['books'].takings.push({ ...takings(), table: 'shifts' }))).toContain('"tickets" is declared twice');
+    expect(said((_, doc) => doc['books'].drawers.push({ table: 'shifts', amount: 'over_short', at: 'ended_at' }))).toContain('"shifts" is booked already');
+  });
+
+  it('goes with the part of the app it hangs on', () => {
+    expect((withoutModules(till(), ['drawer']) as Doc)['books']).toEqual({ takings: [takings()] });
+    expect((withoutModules(till((doc) => (doc['requiredSchema'].tables[1].module = 'drawer')), ['drawer']) as Doc)['books']).toBeUndefined();
+  });
+});
+
+describe('an invoice said once, by its shape', () => {
+  const column = (ref: string, type = 'decimal', more: Doc = {}) => ({ ref, type, ...more });
+  const parts = {
+    document: { columns: [column('number', 'text'), column('issued_on', 'date'), column('currency', 'text'), column('status', 'enum', { enum: ['draft', 'sent', 'void'] }), ...['subtotal', 'tax', 'total', 'tax_rate'].map((ref) => column(ref))] },
+    payments: { columns: [column('amount'), column('paid_on', 'date'), column('method', 'text'), column('voided', 'bool')] },
+  };
+  const books = (): Doc => ({
+    document: { number: 'number', day: 'issued_on', currency: 'currency', when: { column: 'status', in: ['sent'] }, void: { column: 'status', in: ['void'] }, net: 'subtotal', tax: 'tax', total: 'total', rate: 'tax_rate' },
+    payments: { part: 'payments', day: 'paid_on', amount: 'amount', method: 'method', unless: 'voided' },
+  });
+  const wrong = (change: (doc: Doc) => void): string => {
+    const doc = books();
+    change(doc);
+    return shapeBooksIssues(shapeBooksSchema.parse(doc) as ShapeBooks, parts as never, 'document')
+      .map((one) => `${one.path.join('.')}: ${one.message}`)
+      .join('\n');
+  };
+
+  it('takes one that names its own columns, and says what is wrong with another', () => {
+    expect(wrong(() => undefined)).toBe('');
+    expect(wrong((doc) => (doc['document'].total = 'sum'))).toBe('books.document.total: "sum" is not a column of the part "document"');
+    expect(wrong((doc) => (doc['document'].when.in = ['posted']))).toContain('"posted" is not one of "status"\'s values');
+    expect(wrong((doc) => (doc['document'].void.in = ['sent']))).toContain('"sent" is sent and void at once');
+    expect(wrong((doc) => delete doc['document'].rate)).toContain('its one "rate", or its "lines"');
+    expect(wrong((doc) => (doc['payments'].part = 'money'))).toContain('the shape has no part "money"');
+    expect(wrong((doc) => (doc['credits'] = { part: 'credits', number: 'number', day: 'issued_on', amount: 'amount' }))).toContain('the shape has no part "credits"');
+  });
+});
