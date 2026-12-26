@@ -45,10 +45,10 @@ const UI_DEFERRED_GROUPS = ['widgets', 'templates', 'pages'];
 const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietHours', 'security', 'reports', 'changelog', 'onboarding', 'audit', 'capabilities', 'palette', 'account', 'templates', 'consent', 'shownIn', 'workspaces', 'appFiles', 'appCopies', 'operatorLock', 'operatorSwitches', 'demo', 'board', 'calendar', 'scheduler', 'chat', 'planning', 'trial', 'setup', 'prefs', 'notifications', 'desktop', 'slipCode', 'confirmPerson', 'settings', 'projectAction', 'views', 'analytics', 'statusLink', 'signOutKept'];
 /**
  * The groups of en-US `errors` that leave its eager mirror for `en-us/errors-deferred.ts`:
- * why an add-on refused a save, a price or a design, read only once one did. MUST
+ * why an add-on refused a save, a price or a design, or a public page cannot be published. MUST
  * equal `ERRORS_DEFERRED_GROUPS` in src/resources/namespaces.ts.
  */
-const ERRORS_DEFERRED_GROUPS = ['POSTING_REASON', 'CHECK_REASON', 'ADJUST_REASON'];
+const ERRORS_DEFERRED_GROUPS = ['POSTING_REASON', 'CHECK_REASON', 'ADJUST_REASON', 'landing'];
 const DEFERRED_GROUPS = { ui: UI_DEFERRED_GROUPS, common: COMMON_DEFERRED_GROUPS, errors: ERRORS_DEFERRED_GROUPS };
 /** How many texts each deferred group holds: how the runtime tells a group that is in from one an override only started. */
 const deferredCounts = {};

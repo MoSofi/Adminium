@@ -53,7 +53,7 @@ import {
 } from '@adminium/ui';
 
 import { t } from '../i18n/t.js';
-import { desktopErrorCode } from '../lib/desktop-runtime.js';
+import { desktopErrorCode } from '../lib/desktop-error.js';
 import { useAppToasts } from '../pages/toasts.js';
 import { CopyButton } from '../studio/connect/CopyButton.js';
 import {

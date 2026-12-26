@@ -339,9 +339,10 @@ export const COMMON_DEFERRED_GROUPS = ['builder', 'kb', 'about', 'team', 'quietH
  * The groups of en-US `errors` that come later: why an add-on refused a save,
  * a price or a design, about fifty sentences. They are read in one place,
  * which is itself fetched when a save is refused (the dashboard's
- * `api/ledgerRefusal.ts`), and most sessions never see one. The same contract.
+ * `api/ledgerRefusal.ts`), and most sessions never see one. `landing`: why a
+ * public page cannot be published, met only while one is made. The same contract.
  */
-export const ERRORS_DEFERRED_GROUPS = ['POSTING_REASON', 'CHECK_REASON', 'ADJUST_REASON'] as const;
+export const ERRORS_DEFERRED_GROUPS = ['POSTING_REASON', 'CHECK_REASON', 'ADJUST_REASON', 'landing'] as const;
 
 /** The namespaces en-US delivers in two parts, and the groups of each that come later. */
 export const DEFERRED_GROUPS = { ui: UI_DEFERRED_GROUPS, common: COMMON_DEFERRED_GROUPS, errors: ERRORS_DEFERRED_GROUPS } as const;

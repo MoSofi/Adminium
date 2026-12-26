@@ -47,14 +47,6 @@ export default {
   "POSTING_REFUSED": "This could not be saved: the add-on that keeps its records refused it.",
   "ADJUST_REFUSED": "This could not be applied to the price.",
   "CHECK_REFUSED": "This design cannot be ordered as it is.",
-  "landing": {
-    "unparsable": "This page can’t be published: its published copy isn’t a page Adminium can draw.",
-    "marked": "This page can’t be published while a section still carries Milo’s mark. Look at each one first.",
-    "slug": "This page can’t be published at that address. Use lower-case letters, digits and dashes, and not a word the addresses use.",
-    "slugTaken": "Another page already has this address.",
-    "assistant": "Milo can write a page’s draft, but never publish it or change whether it’s live.",
-    "draftFailed": "Milo couldn’t write a page from that. Try again, or describe the page in other words."
-  },
   "VIDEO_HOURS_USED_UP": "This school has used its video hours for this month. Add hours on the Billing page, or wait for the new month.",
   "VIDEO_UNAVAILABLE": "The video service could not be reached. Try again in a minute.",
   "VIDEO_UNREACHABLE": "The video service cannot reach this file. Keep files in a bucket, or give this server a public address."

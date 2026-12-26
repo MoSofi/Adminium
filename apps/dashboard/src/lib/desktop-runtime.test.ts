@@ -12,7 +12,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AdminiumDesktopApi } from '@adminium/desktop/api';
 
-import { desktopErrorCode, getDesktopApi, isDesktopRuntime, rememberInDesktopApp } from './desktop-runtime.js';
+import { desktopErrorCode } from './desktop-error.js';
+import { getDesktopApi, isDesktopRuntime, rememberInDesktopApp } from './desktop-runtime.js';
 
 /** Enough of the bridge to be recognised as one. */
 const fakeBridge = (): AdminiumDesktopApi =>

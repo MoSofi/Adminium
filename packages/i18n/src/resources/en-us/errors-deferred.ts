@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * GENERATED MIRROR of ../../../locales/en-US/errors.json (its POSTING_REASON, CHECK_REASON, ADJUST_REASON groups: en-US's deferred part of `errors`) — do not edit by hand.
+ * GENERATED MIRROR of ../../../locales/en-US/errors.json (its POSTING_REASON, CHECK_REASON, ADJUST_REASON, landing groups: en-US's deferred part of `errors`) — do not edit by hand.
  * The JSON file is the canonical hand-authored bundle;
  * this TS mirror exists so the runtime can bundle a namespace (en-US's eager
  * ones) or chunk-split it (every other locale, and en-US's deferred `studio`)
@@ -75,5 +75,13 @@ export default {
     "frozen": "This order’s price stands: it cannot be changed any more.",
     "not-allowed": "You may not change this.",
     "refund-over": "This is more than is left to give back."
+  },
+  "landing": {
+    "unparsable": "This page can’t be published: its published copy isn’t a page Adminium can draw.",
+    "marked": "This page can’t be published while a section still carries Milo’s mark. Look at each one first.",
+    "slug": "This page can’t be published at that address. Use lower-case letters, digits and dashes, and not a word the addresses use.",
+    "slugTaken": "Another page already has this address.",
+    "assistant": "Milo can write a page’s draft, but never publish it or change whether it’s live.",
+    "draftFailed": "Milo couldn’t write a page from that. Try again, or describe the page in other words."
   }
 } as const;
