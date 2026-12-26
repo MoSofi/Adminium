@@ -4,6 +4,7 @@
 
 ### Patch Changes
 
+- 7023975: Erasing somebody who has requests at a support desk works from the Privacy page. The page says what goes from the desk in words, in all eight languages, and shows a plain line for anything it does not know instead of failing.
 - 7c6949b: A new server is lighter and speaks one language first. The setup wizard asks for the language; the dashboard and the email templates start in it, and **Languages** on the Email templates page adds any of the others. The Docker image carries a ready-made database, so a first start no longer runs every migration. Servers already set up keep every template they have.
   
   After too many tries, setup says to wait a minute instead of asking to check the connection.
