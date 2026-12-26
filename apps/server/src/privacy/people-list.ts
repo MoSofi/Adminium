@@ -7,7 +7,9 @@
  * are the only one, and certain ({@link pickedOf}).
  *
  * TWO ROWS ARE ONE PERSON when one links to the other, or when both hold the
- * same address of their own AND the same name. In doubt they are two.
+ * same address of their own AND the same name. In doubt they are two. A row
+ * of value with no name that links to a named one's is on that one's line,
+ * unless it names somebody else as well (`held-links.ts`).
  *
  * BY AN ADDRESS. What says who somebody is: a row of an app's people whose own
  * address it is, a row of value that names them (`holders`), a copy with no
@@ -46,8 +48,9 @@ import type { Row } from '../crud/mask.js';
 import type { TextErasure } from '../sms/erasure.js';
 import { childrenOf, type GuardedChild } from './children.js';
 import { phoneColumnsOf, phoneDigits } from './copy-rows.js';
-import { heldDatabases, nameOnRow } from './held-tables.js';
-import { rowsNaming, whoOnRow, type HolderPerson } from './held-who.js';
+import { partsOf } from './held-links.js';
+import { heldDatabases } from './held-tables.js';
+import { nameOnRow, rowsNaming, whoOnRow, type HolderPerson } from './held-who.js';
 import { rowsWithNumber, type SearchedNumber } from './number-rows.js';
 import { rowsByKey, sameRow, tableOf, targetOf, type RowTarget } from './reading.js';
 import type { AppScope } from './scope.js';
@@ -132,6 +135,7 @@ class Reading {
   readonly logged: Logged[] = [];
   readonly #lines = new Map<string, Promise<{ lines: PersonLine[]; whole: Person | null }>>();
   #tables: Promise<PeopleTable[]> | undefined;
+  #held: ReturnType<typeof heldDatabases> | undefined;
 
   constructor(
     readonly deps: PeopleListDeps,
@@ -141,6 +145,22 @@ class Reading {
   /** The people tables in scope, whether or not an app keeps two addresses for a person. */
   tables(): Promise<PeopleTable[]> {
     return (this.#tables ??= tablesOf(this.deps, this.scope, true));
+  }
+
+  /** The add-ons' tables in scope that say who holds a row. */
+  held(): ReturnType<typeof heldDatabases> {
+    return (this.#held ??= heldDatabases(this.deps, this.scope));
+  }
+
+  /** What hangs on what they hold by a declared link, on every database. */
+  async parts(person: Person): Promise<RowTarget[]> {
+    if (person.address === '' && person.rows.every((row) => row.as === undefined)) return [];
+    const out: RowTarget[] = [];
+    for (const { connectionId, tables } of await this.held()) {
+      const { db } = await this.deps.manager.data(connectionId);
+      out.push(...(await partsOf(db, connectionId, tables, person)));
+    }
+    return out.map(targetOf);
   }
 
   open(connectionId: string, table: ResolvedTable, row: Row): void {
@@ -169,7 +189,7 @@ class Reading {
   }
 
   async #own(address: string): Promise<{ lines: PersonLine[]; whole: Person | null }> {
-    const { deps, scope } = this;
+    const { deps } = this;
     const said: Identity[] = [];
     const letters: RowTarget[] = [];
     /** What names nobody: a company at the address, a row with no name. */
@@ -192,7 +212,7 @@ class Reading {
         add({ row: { connectionId: one.connectionId, table: table.id, key: rowKeyOf(table, row) }, name, app: one.entry.appKey, label: table.table.label ?? table.name, phones });
       }
     }
-    for (const one of await heldDatabases(deps, scope)) {
+    for (const one of await this.held()) {
       const { db } = await deps.manager.data(one.connectionId);
       for (const held of one.tables) {
         for (const row of await rowsNaming(db, one.connectionId, held, { address })) {
@@ -211,6 +231,16 @@ class Reading {
     for (const one of said) people.set(sameName(one.name), [...(people.get(sameName(one.name)) ?? []), one]);
     const whole: Person = { address, rows: [], except: letters };
     const rowsIn = (list: readonly Identity[]): RowTarget[] => list.map((one) => one.row).filter((row, at, all) => all.findIndex((other) => sameRow(row, other)) === at);
+    // What has no name and hangs on a named one's row is theirs.
+    for (const group of loose.some((one) => one.row.as !== undefined) ? people.values() : []) {
+      const parts = await this.parts({ ...NOBODY, known: address, rows: rowsIn(group), except: [...letters, ...rowsIn(said.filter((one) => !group.includes(one)))] });
+      for (const one of loose.filter((each) => parts.some((part) => sameRow(part, each.row)))) {
+        loose.splice(loose.indexOf(one), 1);
+        const named = { ...one, name: group[0]!.name };
+        group.push(named);
+        said.push(named);
+      }
+    }
     // A company at the only person's address is theirs; without a person, whoever is there goes by the company's name.
     const companies = people.size > 1 ? [] : loose.filter((one) => one.name !== null);
     const open = loose.filter((one) => !companies.includes(one));
@@ -333,7 +363,7 @@ export async function peopleWith(deps: PeopleListDeps, number: SearchedNumber, s
       }
     }
   }
-  for (const one of await heldDatabases(deps, scope)) {
+  for (const one of await reading.held()) {
     const { db } = await deps.manager.data(one.connectionId);
     for (const held of one.tables) {
       for (const holder of held.holders.people) {
@@ -345,10 +375,28 @@ export async function peopleWith(deps: PeopleListDeps, number: SearchedNumber, s
       }
     }
   }
+  await joinParts(reading, out);
   out.sort((a, b) => Number(a.maybe) - Number(b.maybe) || byName(a, b));
   if (number.e164 !== null) await withTexts(reading, out, { e164: number.e164, country: number.country });
   await withChildren(reading, out);
   return { people: out, whole: null, logged: reading.logged };
+}
+
+/** A row found by the number that hangs on what another one holds is on that one's line. */
+async function joinParts(reading: Reading, out: PersonLine[]): Promise<void> {
+  if (out.length < 2) return;
+  for (let at = 0; at < out.length; at += 1) {
+    const line = out[at]!;
+    const parts = await reading.parts(line.person);
+    const theirs = parts.length === 0 ? [] : out.filter((one) => one !== line && one.rows.length > 0 && one.rows.every((row) => parts.some((part) => sameRow(part, row))));
+    if (theirs.length === 0) continue;
+    const rows = theirs.flatMap((one) => one.rows);
+    const person = line.person.address === '' ? { ...line.person, rows: [...line.person.rows, ...rows] } : line.person;
+    const joined = reading.line(line.by, line.name, [...line.places, ...theirs.flatMap((one) => one.places)], person, [...line.rows, ...rows], { maybe: line.maybe && theirs.every((one) => one.maybe) });
+    out[at] = joined;
+    for (const one of theirs) out.splice(out.indexOf(one), 1);
+    at = out.indexOf(joined);
+  }
 }
 
 /**

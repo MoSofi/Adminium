@@ -47,7 +47,8 @@
  * first change (`erase-plan.ts`). The next run, asked for or a quarter of an
  * hour later by itself, works through that list and nothing else (a step done
  * before changes nothing the second time), and it is done only when nothing on
- * it is left. Whoever got the address since is somebody new: untouched, and
+ * it is left and a second search, by everything they had, finds nothing
+ * beside it. Whoever got the address since is somebody new: untouched, and
  * named in the result (`since`).
  *
  * What is kept, and why, is in the preview, the result and the audit entry
@@ -122,7 +123,7 @@ import { rowSubject, sameRow, targetOf, type PhoneTarget, type RowTarget } from 
 import { erasedNameOf, findPerson, searchAddress, type PersonFound } from './sources.js';
 import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipping/labels.js';
 import { heldDatabases } from './held-tables.js';
-import { countHeldOf, forgetHeldOf } from './held-values.js';
+import { countHeldOf, forgetHeldOf, type HeldCount } from './held-values.js';
 import type { StaysItem } from './what-stays.js';
 import type { PinErasure } from '../pin/gone.js';
 import type { StatusErasure } from '../status/erased.js';
@@ -907,7 +908,7 @@ async function workFound(deps: EraseDeps, person: Person, scope: EraseScope | un
   const rows = await withSoleTraders(deps, narrowed, foundPeople, erasedName);
   // A narrowed erasure takes only the rows it was given.
   const linked = only !== undefined ? [] : rowsInSources(await findPerson(deps, person, apps, { rowsOnly: true })).map(targetOf);
-  const held = only !== undefined ? [] : (await countHeldOf({ meta: deps.meta, manager: deps.manager, now: deps.now ?? Date.now }, person, apps)).flatMap((one) => one.rows.flatMap(({ key, people }) => people.map(({ as, address, number, name }) => ({ connectionId: one.connectionId, table: one.table, key, as, holds: address ?? '', number: number ?? '', name: name ?? '' }))));
+  const held = only !== undefined ? [] : heldRows(await countHeldOf({ meta: deps.meta, manager: deps.manager, now: deps.now ?? Date.now }, person, apps));
   return { rows, others, forms: whole ? await findFormRows(deps, person.address) : [], chats, foundPeople, linked, held, given: [], more: [], tied: [] };
 }
 
@@ -934,12 +935,38 @@ async function workLeft(deps: EraseDeps, plan: ErasePlan, apps: AppScope, erased
   return { rows, others: rows.others, forms, chats, foundPeople, linked: plan.linked, held: plan.held, given, more, tied };
 }
 
+/**
+ * What still says who they are once an erasure has run, by everything they had: their address (`first`: on the first
+ * run; after it whoever has it is somebody new), their rows on the list, and what links to those. What is kept on purpose is not among it.
+ */
+async function stillThere(deps: EraseDeps, person: Person, plan: ErasePlan, apps: AppScope, first: boolean, erasedName: string, kept: readonly TheirRow[]): Promise<{ found: PlannedRow[]; held: ErasePlan['held'] }> {
+  const rows = first ? withoutRows(await findPersonRows(rowsDeps(deps, erasedName), { ...person, rows: plan.rows }, apps), kept) : null;
+  const databases = (rows?.databases ?? []).map((one) => ({ ...one, sources: one.sources.map((source) => ({ ...source, rows: source.kind === 'outbox' ? [] : source.rows.filter((row) => source.whole === true || Object.keys(row.values).length > 0) })) }));
+  const held = await countHeldOf({ meta: deps.meta, manager: deps.manager, now: deps.now ?? Date.now }, { address: first ? person.address : '', known: person.known ?? person.address, rows: plan.held, except: plan.except }, apps);
+  return { found: rows === null ? [] : plannedRows({ ...rows, databases }), held: heldRows(held, true) };
+}
+
+/** What somebody holds, as the list names it; `left`: only what still says who they are though its value has ended. */
+const heldRows = (counts: readonly HeldCount[], left = false): ErasePlan['held'] =>
+  counts.flatMap((one) =>
+    one.rows
+      .filter((row) => !left || row.left)
+      .flatMap(({ key, people }) =>
+        // Entries under one mark are one person: what any of them says.
+        [...new Set(people.map((person) => person.as))].map((as) => {
+          const same = people.filter((person) => person.as === as);
+          const said = (which: 'address' | 'number' | 'name'): string => same.map((person) => person[which]).find((value) => value !== null && value !== '') ?? '';
+          return { connectionId: one.connectionId, table: one.table, key, as, holds: said('address'), number: said('number'), name: said('name') };
+        }),
+      ),
+  );
+
 /** What stood on the list as held by them, and says somebody else by now (`held-who.ts`). */
 async function heldGiven(deps: EraseDeps, held: ErasePlan['held'], apps: AppScope): Promise<GivenRow[]> {
   if (held.length === 0) return [];
   const reading = { meta: deps.meta, manager: deps.manager, now: deps.now ?? Date.now };
-  const still = await countHeldOf(reading, { address: '', rows: held }, apps);
-  const now = await countHeldOf(reading, { address: '', rows: held.map(({ connectionId, table, key, as }) => ({ connectionId, table, key, ...(as === undefined ? {} : { as }) })) }, apps);
+  const still = await countHeldOf(reading, { address: '', rows: held }, apps, true);
+  const now = await countHeldOf(reading, { address: '', rows: held.map(({ connectionId, table, key, as }) => ({ connectionId, table, key, ...(as === undefined ? {} : { as }) })) }, apps, true);
   return now.flatMap((one) =>
     one.rows.flatMap(({ key, people }) =>
       still.some((other) => other.connectionId === one.connectionId && other.table === one.table && other.rows.some((row) => row.key === key && people.every((person) => row.people.some((theirs) => theirs.as === person.as))))
@@ -1303,9 +1330,16 @@ async function eraseTarget(deps: EraseDeps, person: Person, scope?: EraseScope, 
     const ended = await endLinksTo(deps, plan.child, apps);
     if (ended > 0) counts['guardian-links'] = ended;
   }
-  // The list, read once more: done is when nothing on it holds anything of them.
+  // The list, read once more: done is when nothing on it holds anything of them…
   const rest = plan === null ? 0 : restOf(withoutRows(await rowsOnList(rowsDeps(deps, erasedName), plan.found, open?.apps ?? apps, work.tied.map(targetOf)), kept));
-  const done = rest === 0 && filesFailed === 0;
+  // …and a second search, by everything they had, finds nothing beside it.
+  const still = plan === null ? { found: [], held: [] } : await stillThere(deps, person, plan, open?.apps ?? apps, open === undefined, erasedName, kept);
+  const done = rest === 0 && still.found.length === 0 && still.held.length === 0 && filesFailed === 0;
+  if (planId !== null && plan !== null && !done) {
+    // What it found goes on the list, for the run that goes on with it.
+    const more = { found: still.found.filter((row) => !plan.found.some((one) => sameRow(targetOf(one), targetOf(row)))), held: still.held.filter((row) => !plan.held.some((one) => sameRow(one, row))) };
+    if (more.found.length > 0 || more.held.length > 0) await updatePlan(meta, deps.secret, { id: planId, apps: open?.apps ?? apps, by: scope?.by ?? '', plan: { ...plan, found: [...plan.found, ...more.found], held: [...plan.held, ...more.held] } });
+  }
   if (planId !== null && plan !== null && done) {
     // A support desk writes all the time: its second run is still to come, and knows them by the same list. What reached the desk while this ran, or a moment later, is still theirs.
     if (open?.running !== true && 'desk-tickets' in counts) await updatePlan(meta, deps.secret, { id: planId, apps: open?.apps ?? apps, by: scope?.by ?? '', plan: { ...plan, until: now() + MOMENT_MS } }, true);

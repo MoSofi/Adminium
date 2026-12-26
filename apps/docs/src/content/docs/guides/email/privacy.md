@@ -70,7 +70,9 @@ they stand there:
 | `address`, `number` | what is kept under it on a row with nobody's name |
 
 Two rows are one person only when they are linked, or proved with the same address, **and** carry
-the same name. In doubt they are two. A row with no name on it is nobody's in particular: it stands
+the same name. In doubt they are two. On an add-on's tables, what links to a row of theirs and
+names nobody else goes with them, however they were found: the parts of a member's points are the
+member's. Any other row with no name on it is nobody's in particular: it stands
 on a line of its own (`address`), also beside the only person with a name, and `phoneEnds` says how
 the phone numbers on such rows end, to tell whose they may be. Tick the people you mean: send their ids as `people` on the
 routes below. A download or an erasure takes them alone, and everybody else stays as they are.
@@ -218,7 +220,7 @@ An erasure that is cut short (the database went away, a file store would not
 answer) loses nothing: who it was about and what is left to do is written down,
 sealed, before the first row is emptied. It goes on by itself within a quarter of
 an hour, or at once when you erase the same person again, by whichever address or
-number you asked before. The answer says `done: true` only when nothing is left. A
+number you asked before. The answer says `done: true` only when nothing is left and a second search finds nothing. A
 search by that address says `unfinished: true` until then, and
 `POST /api/v1/privacy/erase` with `finish: true` goes on with it. The list is
 emptied as soon as the erasure is done.

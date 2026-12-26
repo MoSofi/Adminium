@@ -11,6 +11,9 @@
  * the entry found is theirs too, unless it has an address of its own that is
  * another one.
  *
+ * What hangs on such a row by a declared link is theirs too: it is named here
+ * as the rows are (`held-links.ts`).
+ *
  * The search, the preview, the download and the erasure all ask here, so
  * nothing is erased that was not shown.
  */
@@ -34,7 +37,8 @@ export type HeldPerson = Pick<Person, 'address' | 'known'> & Partial<Pick<Person
 /**
  * A row named with its person, as it was when it was written down: `holds`,
  * the address it had for them, or, where it had none, `number` and `name`.
- * One with another by now is somebody else's.
+ * One with another by now is somebody else's; so is one that said nothing at
+ * all then (all three empty) and says something now.
  */
 export interface HeldTarget extends RowTarget {
   holds?: string | undefined;
@@ -54,6 +58,15 @@ const filled = (value: unknown): boolean => value !== null && value !== undefine
 
 const sameWords = (a: unknown, b: string): boolean => String(a).trim().toLowerCase() === b.trim().toLowerCase();
 
+/** The name a row gives one of its people; a number kept in the place of a name is none. */
+export function nameOnRow(holder: HolderPerson, row: Row): string | null {
+  const name = holder.name === undefined ? null : row[holder.name];
+  return typeof name === 'string' && /\p{L}/u.test(name) ? name.trim() : null;
+}
+
+/** Whether a row says nothing of one of its people: no address, no name, no number. */
+export const isBlank = (one: HolderPerson, row: Row): boolean => ![one.email, one.name, one.phone].some((column) => column !== undefined && filled(row[column]));
+
 /** Whether a row with no address to go by says another number or another name by now. */
 function saysAnother(one: HolderPerson, row: Row, { number = '', name = '' }: HeldTarget): boolean {
   const now = one.phone === undefined ? null : row[one.phone];
@@ -72,6 +85,7 @@ export function whoOnRow(held: HeldOn, connectionId: string, row: Row, who: Held
     const target = named(who.rows, one);
     const holds = target?.holds ?? who.known ?? '';
     if (target === undefined) return false;
+    if (target.holds === '' && target.number === '' && target.name === '') return isBlank(one, row);
     return holds === '' ? !saysAnother(one, row, target) : !filled(row[one.email]) || isAddress(row[one.email], holds);
   };
   const found = new Set(people.filter((one) => (isAddress(row[one.email], who.address) && named(who.except, one) === undefined) || isNamed(one)));
