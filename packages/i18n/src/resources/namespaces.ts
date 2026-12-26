@@ -41,6 +41,7 @@ export const NAMESPACES = [
   'xConnect',
   // A row's status page's words: its own chunk too.
   'xStatus',
+  'xPin',
   // What is counted about visitors: Studio's Tracking and Analytics' read-only list.
   'tracking',
   'analytics',
@@ -48,7 +49,7 @@ export const NAMESPACES = [
 export type Namespace = (typeof NAMESPACES)[number];
 
 /** Spoken only by the pages outside the dashboard (and by the server for them). Deferred like the rest, with loaders of their own (./lazy-pages.ts). */
-export const PAGE_NAMESPACES = ['pay', 'mailDoor', 'x', 'xChat', 'xConnect', 'xStatus'] as const satisfies readonly Namespace[];
+export const PAGE_NAMESPACES = ['pay', 'mailDoor', 'x', 'xChat', 'xConnect', 'xStatus', 'xPin'] as const satisfies readonly Namespace[];
 export type PageNamespace = (typeof PAGE_NAMESPACES)[number];
 
 /**
@@ -234,6 +235,7 @@ export const DEFERRED_NAMESPACES = [
   'xConnect',
   // A row's status page's words: its own chunk too.
   'xStatus',
+  'xPin',
   /*
    * What is counted about visitors and how they are asked: Studio › Privacy ›
    * Tracking, and the read-only list Analytics shows. Kept out of `studio`

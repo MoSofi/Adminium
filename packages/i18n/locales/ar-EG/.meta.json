@@ -9167,6 +9167,14 @@
     "status": "mt",
     "srcHash": "2198c2c3b139"
   },
+  "common.notifications.event.pinNewCode": {
+    "status": "mt",
+    "srcHash": "5cf31ed75d4e"
+  },
+  "common.notifications.event.pinTablet": {
+    "status": "mt",
+    "srcHash": "7374078d9ded"
+  },
   "common.notifications.event.reportFailed": {
     "srcHash": "18092b4d8de1",
     "status": "mt"
@@ -26662,6 +26670,22 @@
   "email.picker.title": {
     "status": "mt",
     "srcHash": "d10b3b78f3b6"
+  },
+  "email.pin.codeBody": {
+    "status": "mt",
+    "srcHash": "8881ad5e5b63"
+  },
+  "email.pin.codeTitle": {
+    "status": "mt",
+    "srcHash": "19a19bf0df8d"
+  },
+  "email.pin.tabletBody": {
+    "status": "mt",
+    "srcHash": "4d1131d5f93d"
+  },
+  "email.pin.tabletTitle": {
+    "status": "mt",
+    "srcHash": "497b157001d9"
   },
   "email.placeholders.description": {
     "status": "mt",
@@ -51083,6 +51107,10 @@
     "status": "mt",
     "srcHash": "08131ab98dff"
   },
+  "studio.privacy.erase.goes.pinCodes": {
+    "status": "mt",
+    "srcHash": "ce8bc11dd663"
+  },
   "studio.privacy.erase.goes.receivedMail": {
     "status": "mt",
     "srcHash": "8d22acbcda57"
@@ -74406,6 +74434,278 @@
   "xConnect.yourAccount": {
     "status": "mt",
     "srcHash": "e4ffacba5591"
+  },
+  "xPin.acts.ask": {
+    "status": "mt",
+    "srcHash": "8d4f6ef55f73"
+  },
+  "xPin.acts.close": {
+    "status": "mt",
+    "srcHash": "3d522d160727"
+  },
+  "xPin.acts.else": {
+    "status": "mt",
+    "srcHash": "48f88ac322a0"
+  },
+  "xPin.acts.evening": {
+    "status": "mt",
+    "srcHash": "ddf3101fcfc3"
+  },
+  "xPin.acts.hello": {
+    "status": "mt",
+    "srcHash": "78e36e79bed3"
+  },
+  "xPin.acts.morning": {
+    "status": "mt",
+    "srcHash": "eca4b8164f85"
+  },
+  "xPin.acts.newCode": {
+    "status": "mt",
+    "srcHash": "4fa4a72b6102"
+  },
+  "xPin.acts.newCodeBy": {
+    "status": "mt",
+    "srcHash": "103147ea45bb"
+  },
+  "xPin.acts.no": {
+    "status": "mt",
+    "srcHash": "fd1286353570"
+  },
+  "xPin.acts.yes": {
+    "status": "mt",
+    "srcHash": "fb360f9c09ac"
+  },
+  "xPin.choose.again": {
+    "status": "mt",
+    "srcHash": "cad8b9f66cd1"
+  },
+  "xPin.choose.body": {
+    "status": "mt",
+    "srcHash": "baa8bfc849d4"
+  },
+  "xPin.choose.differ": {
+    "status": "mt",
+    "srcHash": "fcef48758f3e"
+  },
+  "xPin.choose.done": {
+    "status": "mt",
+    "srcHash": "ae07afee4546"
+  },
+  "xPin.choose.doneBody": {
+    "status": "mt",
+    "srcHash": "1aee6a310851"
+  },
+  "xPin.choose.doneNumber": {
+    "status": "mt",
+    "srcHash": "01b1e610e7f9"
+  },
+  "xPin.choose.easy": {
+    "status": "mt",
+    "srcHash": "3ea9491bb7a6"
+  },
+  "xPin.choose.four": {
+    "status": "mt",
+    "srcHash": "12b5c2f78972"
+  },
+  "xPin.choose.six": {
+    "status": "mt",
+    "srcHash": "7992439da104"
+  },
+  "xPin.code.body": {
+    "status": "mt",
+    "srcHash": "c3f02b31c13d"
+  },
+  "xPin.code.later": {
+    "status": "mt",
+    "srcHash": "842df62bc04d"
+  },
+  "xPin.code.off": {
+    "status": "mt",
+    "srcHash": "4c4c583f2e3c"
+  },
+  "xPin.code.offBody": {
+    "status": "mt",
+    "srcHash": "6a4c40f59f18"
+  },
+  "xPin.code.old": {
+    "status": "mt",
+    "srcHash": "17451e5afcc6"
+  },
+  "xPin.code.title": {
+    "status": "mt",
+    "srcHash": "382c653d4167"
+  },
+  "xPin.code.wait": {
+    "status": "mt",
+    "srcHash": "d4dad849d868"
+  },
+  "xPin.connect.body": {
+    "status": "mt",
+    "srcHash": "26abb2265e48"
+  },
+  "xPin.connect.done": {
+    "status": "mt",
+    "srcHash": "3770fe407bef"
+  },
+  "xPin.connect.doneBody": {
+    "status": "mt",
+    "srcHash": "2f26e137e929"
+  },
+  "xPin.connect.old": {
+    "status": "mt",
+    "srcHash": "48ac46bdb41f"
+  },
+  "xPin.connect.title": {
+    "status": "mt",
+    "srcHash": "8bf49315fd18"
+  },
+  "xPin.connect.wait": {
+    "status": "mt",
+    "srcHash": "82b9a7ddf490"
+  },
+  "xPin.connect.wrong": {
+    "status": "mt",
+    "srcHash": "66ff565852e5"
+  },
+  "xPin.gone.body": {
+    "status": "mt",
+    "srcHash": "0646705af212"
+  },
+  "xPin.gone.off": {
+    "status": "mt",
+    "srcHash": "e824a655c2be"
+  },
+  "xPin.gone.retry": {
+    "status": "mt",
+    "srcHash": "c45f8d484769"
+  },
+  "xPin.gone.title": {
+    "status": "mt",
+    "srcHash": "0a2fff331208"
+  },
+  "xPin.line.count": {
+    "status": "mt",
+    "srcHash": "f8ae9bde4b20"
+  },
+  "xPin.line.kept": {
+    "status": "mt",
+    "srcHash": "33849c584928"
+  },
+  "xPin.line.left": {
+    "status": "mt",
+    "srcHash": "6ce8c7aac77b"
+  },
+  "xPin.line.off": {
+    "status": "mt",
+    "srcHash": "4c4c583f2e3c"
+  },
+  "xPin.line.sending": {
+    "status": "mt",
+    "srcHash": "531fcee19a66"
+  },
+  "xPin.line.stuck": {
+    "status": "mt",
+    "srcHash": "2a24c4e11608"
+  },
+  "xPin.line.wait": {
+    "status": "mt",
+    "srcHash": "b0fb11827cde"
+  },
+  "xPin.names.around": {
+    "status": "mt",
+    "srcHash": "94cbba994421"
+  },
+  "xPin.names.everybody": {
+    "status": "mt",
+    "srcHash": "75103cb6f711"
+  },
+  "xPin.names.in": {
+    "status": "mt",
+    "srcHash": "af10ef20dd90"
+  },
+  "xPin.names.letters": {
+    "status": "mt",
+    "srcHash": "6a37a6819c4c"
+  },
+  "xPin.names.number": {
+    "status": "mt",
+    "srcHash": "83b7a7f14b92"
+  },
+  "xPin.names.until": {
+    "status": "mt",
+    "srcHash": "8e4b0ee214e0"
+  },
+  "xPin.none.body": {
+    "status": "mt",
+    "srcHash": "942f77671d70"
+  },
+  "xPin.none.have": {
+    "status": "mt",
+    "srcHash": "678aad23f09a"
+  },
+  "xPin.noted.again": {
+    "status": "mt",
+    "srcHash": "7c13b3a7a6bf"
+  },
+  "xPin.noted.body": {
+    "status": "mt",
+    "srcHash": "524f8d294c07"
+  },
+  "xPin.noted.later": {
+    "status": "mt",
+    "srcHash": "1c963301bcd4"
+  },
+  "xPin.noted.left": {
+    "status": "mt",
+    "srcHash": "02adfaf1078b"
+  },
+  "xPin.noted.soon": {
+    "status": "mt",
+    "srcHash": "3bb717be2e33"
+  },
+  "xPin.noted.stuck": {
+    "status": "mt",
+    "srcHash": "bd522b030454"
+  },
+  "xPin.noted.title": {
+    "status": "mt",
+    "srcHash": "6e75eb8368e8"
+  },
+  "xPin.pad.delete": {
+    "status": "mt",
+    "srcHash": "f6fdbe48dc54"
+  },
+  "xPin.pad.label": {
+    "status": "mt",
+    "srcHash": "2260ce493064"
+  },
+  "xPin.pad.next": {
+    "status": "mt",
+    "srcHash": "bc981983e7f5"
+  },
+  "xPin.pin.digit": {
+    "status": "mt",
+    "srcHash": "09d9d367dfae"
+  },
+  "xPin.pin.four": {
+    "status": "mt",
+    "srcHash": "5c0ababcac37"
+  },
+  "xPin.pin.notYou": {
+    "status": "mt",
+    "srcHash": "7d152bbf8692"
+  },
+  "xPin.pin.six": {
+    "status": "mt",
+    "srcHash": "a76cb3a173b1"
+  },
+  "xPin.pin.start": {
+    "status": "mt",
+    "srcHash": "333c28bf329d"
+  },
+  "xPin.time.label": {
+    "status": "mt",
+    "srcHash": "f1b625b851f9"
   },
   "xStatus.allSteps": {
     "status": "mt",

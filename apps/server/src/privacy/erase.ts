@@ -112,6 +112,7 @@ import { erasedNameOf, findPerson, rowSubject, searchAddress, type PersonFound, 
 import { bookingsOfRows, eraseLabelsOfRows, type LabelPersonRow } from '../shipping/labels.js';
 import { countHeldByAddress, forgetHeldByAddress } from './held-values.js';
 import { whatStays, type StaysItem } from './what-stays.js';
+import type { PinErasure } from '../pin/gone.js';
 import type { StatusErasure } from '../status/erased.js';
 import type { DeskEraseFound, DeskErasePart, DeskErasure } from '../desk/erase.js';
 
@@ -140,6 +141,8 @@ export interface EraseDeps {
   /** A support desk's ticket links: those of their tickets end for good (`desk/erase-links.ts`). */
   /** The private links of status pages about them (`status/erased.ts`): they end with the person. */
   statusLinks?: StatusErasure | undefined;
+  /** Their PINs at a shared tablet, and what is noted of them there (`pin/gone.ts`). */
+  pins?: PinErasure | undefined;
   deskLinks?: { onErased(rows: readonly { connectionId: string; table: string; key: string }[], at: number): Promise<number> } | undefined;
   /** What an erasure does to a phone number (`sms/erasure.ts`). */
   texts?: TextErasure | undefined;
@@ -262,6 +265,8 @@ async function withSoleTraders(deps: EraseDeps, rows: PersonRows, found: readonl
  * the law keeps of theirs, which stay.
  */
 export interface StaffTarget {
+  /** Their account. */
+  userId: string;
   rows: PersonRows;
   subject: string;
   kept: StaysItem[];
@@ -287,7 +292,7 @@ function joinRows(found: PersonRows, staff: StaffTarget | undefined): PersonRows
 }
 
 /** What goes, as the erase dialog counts it. */
-export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail' | 'status-links' | 'desk';
+export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'received-mail' | 'status-links' | 'pin-codes' | 'desk';
 
 export interface GoesItem {
   kind: GoesKind;
@@ -627,6 +632,8 @@ async function previewTarget(deps: EraseDeps, address: string, phone: PhoneTarge
   // The private links of status pages that show their rows.
   const links = deps.statusLinks === undefined ? 0 : await deps.statusLinks.count(everyRow);
   if (links > 0) goes.push({ kind: 'status-links', count: links });
+  const pins = deps.pins === undefined ? 0 : await deps.pins.count(everyRow, whole ? { user: staff?.userId, address } : {});
+  if (pins > 0) goes.push({ kind: 'pin-codes', count: pins });
   const sends = (await campaignSendIds(deps.meta, address, people, byAddress)).length;
   if (sends > 0) goes.push({ kind: 'campaign-mail', count: sends });
   const labelFiles = new Set((await bookingsOfRows(deps.meta, everyRow)).flatMap((one) => [one.labelRef, one.customsRef].filter((id): id is string => id !== null)));
@@ -764,6 +771,12 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
   if (deps.statusLinks !== undefined) {
     const ended = await again(() => deps.statusLinks!.end(everyRow));
     if (ended > 0) counts['status-links'] = ended;
+  }
+  // Before their account and their address are gone, by which an add-on's list of its people names them.
+  const gone = workspace ? { user: staff?.userId, address } : {};
+  if (deps.pins !== undefined) {
+    const forgotten = await again(() => deps.pins!.end(everyRow, gone));
+    if (forgotten > 0) counts['pin-codes'] = forgotten;
   }
 
   // 3. Their consent rows, and first their ticks held for a click in a mail (counted on their own).
@@ -913,6 +926,8 @@ async function eraseTarget(deps: EraseDeps, address: string, phone: PhoneTarget 
     const late = await again(() => deps.statusLinks!.end(everyRow)).catch(() => 0);
     if (late > 0) counts['status-links'] = (counts['status-links'] ?? 0) + late;
   }
+  // …and a tap at a shared tablet in that moment.
+  if (deps.pins !== undefined) await again(() => deps.pins!.end(everyRow, gone)).catch(() => 0);
   // An entry written about one of their rows while this ran.
   audit += await scrubAuditImages(meta, targets, started);
   counts['audit'] = audit + swept.audit;

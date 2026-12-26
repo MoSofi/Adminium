@@ -422,6 +422,7 @@ import {
   AUTOMATION_WATCH_SCHEDULE_NAME,
 } from './automations/kinds.js';
 import { pollWatchedTables } from './automations/watch.js';
+import { noteOldMatches } from './automations/old-matches.js';
 import { scanDueSchedules } from './automations/schedule.js';
 import { INSIGHTS_JOB_KIND, INSIGHTS_SCHEDULE_NAME, insightsCron, registerInsightsHandler } from './jobs/insights.js';
 import { FIGURE_SCAN_JITTER_MS, FIGURE_SCAN_NAME, registerFigureCheckHandler, scanDueFigures } from './automations/figure-alerts.js';
@@ -672,6 +673,12 @@ import { statusAnswerStaffRoutes } from './routes/status-answers/index.js';
 import { statusLinkRoutes } from './routes/status-links/index.js';
 import { registerAnswerToldHandler, type AnswerDeps } from './status/answer.js';
 import { answerKey } from './status/cards.js';
+import { createPinDoor } from './pin/door.js';
+import { createPinGone } from './pin/gone.js';
+import { createPinKeys } from './pin/keys.js';
+import { PIN_TIDY_CRON, PIN_TIDY_NAME, tidyPinDoors } from './pin/tidy.js';
+import { pinDoorRoutes } from './routes/pin-door/index.js';
+import { pinStaffRoutes } from './routes/pin-door/staff.js';
 import { createStatusErasure } from './status/erased.js';
 import type { StatusReadDeps } from './status/live.js';
 import type { LiveStatusPage } from './status/pages.js';
@@ -1741,7 +1748,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const widgetDataCache = new WidgetDataCache();
   app.decorate('widgetDataCache', widgetDataCache);
   // Made further down, once the queue exists; the write service asks it only when a write arrives.
-  const automationsMatcher: { current?: { watchesChange(connectionId: string, tableId: string): Promise<boolean> } } = {};
+  const automationsMatcher: { current?: { watchesChange(connectionId: string, tableId: string): Promise<boolean>; hears(connectionId: string, tableId: string): Promise<boolean> } } = {};
   /*
    * WHAT IS INSTALLED, FOR A SAVE. One instance a process: read again only
    * when an install, an attach, a switch, a table record or a schema read
@@ -1855,6 +1862,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       }
     },
   });
+  // Somebody erased or deleted has no PIN at a shared tablet any more.
+  const pinReads = { meta, viewFor: (connectionId: string, locale?: string) => factsViewFor(meta, connectionId, locale), data: (connectionId: string) => manager.data(connectionId) };
+  const pinGone = createPinGone({ ...pinReads, warn: (error, connectionId) => app.log.warn({ err: error, connectionId }, 'somebody who is gone may have kept a PIN') });
+  app.decorate('pinRows', pinGone);
   app.decorate('shippingRows', {
     onRowDeleted: async (connectionId: string, tableName: string, rowKey: string) => {
       try {
@@ -1874,7 +1885,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     checkDecider: (addOnKey) => deciderFor(addOnRuntime, addOnKey, 'check'),
     // The install the save's database uses: its status is its own, never another copy's.
     versionNow: (addOnKey, connectionId) => addOnStateOn(meta, addOnKey, connectionId),
-    watches: async (connectionId, tableId) => (await outboxProducers.watches(connectionId, tableId)) || (await automationsMatcher.current?.watchesChange(connectionId, tableId)) === true || (await answerWatch.current?.watches(connectionId, tableId)) === true,
+    watches: async (connectionId, tableId) => (await outboxProducers.hears(connectionId, tableId)) || (await automationsMatcher.current?.hears(connectionId, tableId)) === true || (await answerWatch.current?.watches(connectionId, tableId)) === true,
     // A save an add-on's plan failed, or a table of it that cannot be written: one row an operator can act on. Which check failed is told here alone.
     refused: async (event) => {
       const kind = event.actor?.kind;
@@ -2631,6 +2642,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   const statusAnswers: AnswerDeps = { meta, sources: paymentSources, writes: () => recordWrites, app };
   const statusDoorKey = answerKey(env.ADMINIUM_SECRET);
   const statusCaps = createFormCaps(meta, capKey(env.ADMINIUM_SECRET));
+  // A shared tablet people use with a PIN (`pin/`): its door at `/x/pin`, and what the leads of a place do.
+  const pinDoor = createPinDoor({ ...pinReads, sources: paymentSources, writes: () => recordWrites, app, secret: env.ADMINIUM_SECRET, keys: createPinKeys(env.ADMINIUM_SECRET), hub: jobs.hub, logger: app.log });
+  // A held press being written is written before the databases close.
+  app.addHook('onClose', () => pinDoor.idle());
   // How an install's own settings are read live for its business name: the pay page and the payment mails read it alike.
   const installIdentity = { dataFor: async (connectionId: string) => (await manager.data(connectionId)).db };
   // A coming-soon page names the business as its install's own settings do (`surfaces/coming-soon.ts`).
@@ -3061,7 +3076,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     secret: env.ADMINIUM_SECRET,
     erase: (address, scope) =>
       erasePerson(
-        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, statusLinks: statusErasure, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
+        { meta, manager, consent, storage, secret: env.ADMINIUM_SECRET, signIns: (event) => app.publicIdentities.onRecordEvent(event), answerFiles: formsFiles.removeAnswerFiles, chatForget: (place, id) => chatStore.forget(place, id), reviewInstalls: () => addOnInstalls.fresh(), calendars: calendarSync, deskLinks: deskEraseLinks, statusLinks: statusErasure, pins: pinGone, desk: deskErasure, texts: sms.erasure, mailIn: mailInErasure, memberships: membershipErasure, special: specialErasure },
         address,
         scope,
       ),
@@ -3114,6 +3129,11 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   jobs.scheduler.registerSchedule(STATUS_LINKS_TIDY_NAME, STATUS_LINKS_TIDY_CRON, async () => {
     const gone = await tidyStatusLinks(statusReads, (error, connectionId) => app.log.warn({ err: error, connectionId }, 'status links: a database did not answer'));
     if (gone > 0) app.log.info({ gone }, 'status links tidied');
+  }, { jitterMs: 60_000 });
+  // A PIN door's notes past their fortnight, and the PINs of people who are gone.
+  jobs.scheduler.registerSchedule(PIN_TIDY_NAME, PIN_TIDY_CRON, async () => {
+    const gone = await tidyPinDoors(pinReads, (error, connectionId) => app.log.warn({ err: error, connectionId }, 'PIN doors: a database did not answer'));
+    if (gone.notes > 0 || gone.people > 0) app.log.info(gone, 'PIN doors tidied');
   }, { jitterMs: 60_000 });
   // A forms add-on's answers past the time its settings keep them: deleted by the engine, the add-on runs no timer.
   jobs.scheduler.registerSchedule(FORM_ANSWERS_SWEEP_NAME, FORM_ANSWERS_SWEEP_CRON, async () => {
@@ -4009,6 +4029,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       await api.register(calendarFeedRoutes({ meta, secret: env.ADMINIUM_SECRET, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }));
       await api.register(statusLinkRoutes({ ...statusReads, secret: env.ADMINIUM_SECRET, reach: mailDoorFacts, caps: statusCaps }));
       await api.register(statusAnswerStaffRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers }));
+      await api.register(pinStaffRoutes({ ...pinReads, door: pinDoor }));
       await api.register(leaveRoutes({ meta, manager, writes: recordWrites, secret: env.ADMINIUM_SECRET, viewFor: (connectionId) => factsViewFor(meta, connectionId), feed: leaveFeed }));
       await api.register(deskRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), deskExport }));
       await api.register(deskVerbRoutes({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), staff: deskStaff, macros: deskMacros, held: deskHeld, merge: deskMerge, spam: deskSpam, cc: deskCc, confirmAsk: deskConfirmAsk }));
@@ -4582,6 +4603,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           // …and ends their tickets' links for good.
           deskLinks: deskEraseLinks,
           statusLinks: statusErasure,
+          pins: pinGone,
           // …and their tickets' words, their addresses and the mail held from them.
           desk: deskErasure,
           // A download may hold back notes on their tickets, once a person has read them.
@@ -5946,6 +5968,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         calendars: calendarSync,
         deskLinks: deskEraseLinks,
         statusLinks: statusErasure,
+        pins: pinGone,
         desk: deskErasure,
         texts: sms.erasure,
         mailIn: mailInErasure,
@@ -6035,6 +6058,8 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   // How far one row has come, for whoever holds its private link (`/x/status`).
   const statusPictures = { storage, kept: createPictureStore(storage), cache: createPictureCache() };
   await app.register(statusDoorRoutes({ ...statusReads, key: statusDoorKey, answers: statusAnswers, caps: statusCaps, nudge: () => jobs.nudge(), pictures: statusPictures, startPay: statusStartPay, reach: mailDoorFacts }));
+  // A shared tablet people use with a PIN (`/x/pin`).
+  await app.register(pinDoorRoutes({ meta, door: pinDoor, reach: mailDoorFacts }));
   // The visitor banner's "Yes" and "Cookie choice" (`/x/consent/visit`).
   await app.register(
     xConsentRoutes({
@@ -6444,6 +6469,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         special: { installs: () => addOnInstalls.fresh(), vouched: doorVouched, noticeReady: (installId) => privacyNoticeReady(meta, installId), forget: async (rows) => { const gone = await specialErasure.erase(rows); if ((await specialErasure.count(rows)) > 0) throw new Error('some of what is kept apart is still there'); return gone; }, storage, uploads: publicUploads, columns: columnUploads, log: app.log },
         calendars: calendarSync,
         statusLinks: statusErasure,
+        pins: pinGone,
         pay: publicPay,
         cardTesting,
         // Memberships from an app's page: joining, what a member holds, and what they do themselves.
@@ -6726,6 +6752,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     app.log.warn({ err }, 'could not read which add-ons were installed before this release');
     return null;
   });
+  // …and the rules on the clock an update shows old rows to (`automations/old-matches.ts`): before anything makes a new one.
+  // Where it can't be read now, the first tick does it before any rule runs.
+  await noteOldMatches(meta).catch((err: unknown) => app.log.warn({ err }, 'could not note yet which rules find old rows only since this version'));
   // `/readyz` answers 503 until both seeds have settled (`routes/system`).
   let packagesSeeding = true;
   void Promise.all([appSeed, addOnSeed]).finally(() => {

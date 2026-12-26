@@ -40,7 +40,7 @@ async function start(): Promise<void> {
   const i18n = await initXWords(locale);
   const container = document.getElementById('x-root');
   if (container === null) return;
-  // A chat's window, a landing page, a site, the connect page and a status page are chunks of their own: a form's page never loads any.
+  // A chat's window, a landing page, a site, the connect page, a status page and the tablet at the door are chunks of their own: a form's page never loads any.
   const page =
     route.kind === 'chat'
       ? await import('./chat/ChatApp.js').then(({ ChatApp }) => <ChatApp route={route} />)
@@ -57,6 +57,11 @@ async function start(): Promise<void> {
           ? await import('./status/StatusApp.js').then(async ({ StatusApp, addStatusWords }) => {
               await addStatusWords(i18n, language.tag);
               return <StatusApp lang={route.lang} />;
+            })
+        : route.kind === 'pin'
+          ? await import('./pin/PinApp.js').then(async ({ PinApp, addPinWords }) => {
+              await addPinWords(i18n, language.tag);
+              return <PinApp lang={route.lang} />;
             })
           : <XApp route={route} />;
   createRoot(container).render(

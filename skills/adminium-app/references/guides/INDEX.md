@@ -11,6 +11,7 @@
 | `references/guides/manifest-by-task--a-signature-or-photos-on-a-row.md` | A signature or photos on a row | 1269 |
 | `references/guides/manifest-by-task--a-page-a-customer-opens-with-a-private-link.md` | A page a customer opens with a private link | 1066 |
 | `references/guides/manifest-by-task--open-a-screen-without-a-signal.md` | Open a screen without a signal | 712 |
+| `references/guides/manifest-by-task--a-shared-tablet-people-use-with-a-pin.md` | A shared tablet people use with a PIN | 602 |
 | `references/guides/manifest-by-task--add-a-dashboard-page.md` | Add a dashboard page | 3320 |
 | `references/guides/manifest-by-task--a-board-with-its-own-columns.md` | A board with its own columns | 5868 |
 | `references/guides/manifest-by-task--buttons-on-a-record-page.md` | Buttons on a record page | 1587 |
@@ -84,6 +85,5 @@
 | `references/guides/booking-rules--locks-and-busy-writers.md` | Locks and busy writers | 2545 |
 | `references/guides/booking-rules--what-a-guest-can-ask.md` | What a guest can ask | 5734 |
 | `references/guides/booking-rules--when-a-limit-refuses-a-write.md` | When a limit refuses a write | 1929 |
-| `references/guides/timed-moves--overview.md` | Timed moves on the venue's clock | 853 |
 
 More: `references/guides/INDEX-2.md`

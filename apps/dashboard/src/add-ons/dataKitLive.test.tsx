@@ -6,8 +6,8 @@
  *
  * - it joins the table's `widget-data` channel, by the table's real id;
  * - a frame on it reads the page's list of that table again, once for a burst;
- * - the live line coming back after a drop reads it again (a change made
- *   while it was down is never sent again); its first "up" does not;
+ * - each time the live line comes up it is read again, the first time as
+ *   well: a change made before the line was joined is never sent;
  * - a table the reader may not read is never joined.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -118,37 +118,45 @@ describe('a table followed live', () => {
     await waitFor(() => expect(page.result.current?.list.rows).toEqual([{ id: 1, state: 'waiting' }]));
     expect(stream.joined).toEqual([CHANNEL]);
     expect(page.result.current.live.connected).toBe(true);
-    expect(server.lists()).toBe(1);
+    // The line was up already: what was written while the page joined it is read.
+    await waitFor(() => expect(server.lists()).toBe(2));
 
     act(() => {
       for (let index = 0; index < 5; index += 1) frame(CHANNEL);
     });
     await new Promise((resolve) => setTimeout(resolve, LIVE_TABLE_WAIT_MS + 50));
-    await waitFor(() => expect(server.lists()).toBe(2));
-    await waitFor(() => expect(page.result.current.list.rows).toEqual([{ id: 2, state: 'waiting' }]));
+    await waitFor(() => expect(server.lists()).toBe(3));
+    await waitFor(() => expect(page.result.current.list.rows).toEqual([{ id: 3, state: 'waiting' }]));
     // A frame of another table reads nothing.
     act(() => frame(`widget-data:${CONN}:public.chat_messages`));
     await new Promise((resolve) => setTimeout(resolve, LIVE_TABLE_WAIT_MS + 50));
-    expect(server.lists()).toBe(2);
+    expect(server.lists()).toBe(3);
   });
 
-  it('reads the list again when the live line comes back after a drop, and not on its first “up”', async () => {
+  it('reads the list again when the live line first comes up, and when it comes back after a drop', async () => {
     stream.up = false;
     const server = serve();
     const page = renderHook(() => ({ list: useRecords('conversations'), live: useLiveTable('conversations') }), { wrapper });
     await waitFor(() => expect(page.result.current?.list.rows).toHaveLength(1));
     expect(page.result.current.live.connected).toBe(false);
-    // Joined: the first "up" is the join, and nothing was missed before it.
-    act(() => line(true));
-    await new Promise((resolve) => setTimeout(resolve, LIVE_TABLE_WAIT_MS + 50));
     expect(server.lists()).toBe(1);
+    // Joined: a row written between the first reading and this moment was told to nobody here.
+    act(() => line(true));
+    await waitFor(() => expect(server.lists()).toBe(2));
+    await waitFor(() => expect(page.result.current.list.rows).toEqual([{ id: 2, state: 'waiting' }]));
+    // Once for a join.
+    await new Promise((resolve) => setTimeout(resolve, LIVE_TABLE_WAIT_MS + 50));
+    expect(server.lists()).toBe(2);
     expect(page.result.current.live.connected).toBe(true);
     // A drop, then back: what was written meanwhile is read.
     act(() => line(false));
     expect(page.result.current.live.connected).toBe(false);
     act(() => line(true));
+    await waitFor(() => expect(server.lists()).toBe(3));
+    // A short drop the page was never told of: the line only says "up" once more.
     await new Promise((resolve) => setTimeout(resolve, LIVE_TABLE_WAIT_MS + 50));
-    await waitFor(() => expect(server.lists()).toBe(2));
+    act(() => line(true));
+    await waitFor(() => expect(server.lists()).toBe(4));
   });
 
   it('never joins a table the reader may not read, nor one it is told not to follow', async () => {

@@ -1338,6 +1338,14 @@ export const SETTINGS_REGISTRY = {
    * Instance state: not portable, and never archived.
    */
   'apps.followedMomentsRight': def<string[]>(z.array(z.string()), [], 'The connections whose times worked out from a followed column were put right'),
+  /**
+   * The rules on the clock whose rows SQLite did not find before 0.4.17, for
+   * a `_`, `%` or backslash in what they ask (`automations/old-matches.ts`),
+   * and whose old rows are still to be taken as seen. Null until a server of
+   * that version starts for the first time. An archive carries it: a copy of
+   * an older server has none, and is looked through when it starts.
+   */
+  'automations.oldMatches': def<string[] | null>(z.array(z.string()).nullable(), null, 'Rules on the clock whose rows from before 0.4.17 are still to be taken as seen'),
 } as const;
 
 export type SettingsRegistry = typeof SETTINGS_REGISTRY;

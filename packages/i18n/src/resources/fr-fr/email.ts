@@ -1658,5 +1658,11 @@ export default {
       "title": "Une suppression demandée est à faire",
       "body": "{app} : le gel est levé. Le nom de la personne figure dans Conservation des données, Gels. Effacez-la dans Confidentialité."
     }
+  },
+  "pin": {
+    "tabletTitle": "Beaucoup de codes PIN erronés sur la tablette « {tablet} », {place}",
+    "tabletBody": "Un code PIN erroné a été tapé 30 fois en une heure. La tablette accepte toujours chaque pointage, mais ne dit plus si un code était juste. Regardez qui s’y trouve. Dès que vous appuyez sur « Tout va bien », les pointages avec le bon code comptent d’eux-mêmes.",
+    "codeTitle": "Vous avez un nouveau code de départ",
+    "codeBody": "{by} vous a créé un nouveau code de départ pour la tablette au travail. Votre ancien code PIN ne fonctionne plus. Si vous ne l’avez pas demandé, parlez-en à {by}."
   }
 } as const;

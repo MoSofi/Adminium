@@ -396,6 +396,13 @@ export const RATE_BUCKETS = {
   'status-answer': { max: 10, timeWindowMs: 600_000, keyBy: 'ip' },
   'status-file': { max: 120, timeWindowMs: 60_000, keyBy: 'ip' },
   'status-pay': { max: 10, timeWindowMs: 3_600_000, keyBy: 'ip' },
+  // The PIN door (`/x/pin`): the page and pairing by network address, everything else by the tablet when it is a
+  // connected one (the route's `rateLimitSubject`). A shift's change is sixty people at one tablet, two calls each.
+  'pin-door': { max: 120, timeWindowMs: 60_000, keyBy: 'ip' },
+  'pin-pair': { max: 10, timeWindowMs: 600_000, keyBy: 'ip' },
+  'pin-read': { max: 60, timeWindowMs: 60_000, keyBy: 'ip' },
+  'pin-press': { max: 40, timeWindowMs: 60_000, keyBy: 'ip' },
+  'pin-queue': { max: 30, timeWindowMs: 60_000, keyBy: 'ip' },
   // "Check my setup": each press is a call to a provider's token endpoint with the install's secret.
   'connect-check': { max: 10, timeWindowMs: 60_000, keyBy: 'principal' },
   // The mail door (`/m/`): whoever holds a mail's link, by network address.

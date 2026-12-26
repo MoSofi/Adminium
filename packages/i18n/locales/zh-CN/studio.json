@@ -5931,7 +5931,8 @@
         "shippingLabels": "{count, plural, other {# 个运单面单文件}}",
         "surfaceInvites": "{count, plural, other {# 个客户界面邀请}}",
         "special": "{count, plural, other {# 条单独保存的记录及其文件}}：健康回答、证明",
-        "statusLinks": "{count, plural, other {# 个状态页面的私密链接}}"
+        "statusLinks": "{count, plural, other {# 个状态页面的私密链接}}",
+        "pinCodes": "{count, plural, other {# 个共用平板电脑的 PIN 码}}"
       },
       "stays": {
         "forGood": "永久保留。",

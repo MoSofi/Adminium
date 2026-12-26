@@ -23,6 +23,7 @@ import x from './en-us/x.js';
 import xChat from './en-us/xChat.js';
 import xConnect from './en-us/xConnect.js';
 import xStatus from './en-us/xStatus.js';
+import xPin from './en-us/xPin.js';
 import tracking from './en-us/tracking.js';
 import analytics from './en-us/analytics.js';
 import email from './en-us/email.js';
@@ -87,6 +88,7 @@ export const EN_US_RESOURCES: Record<Namespace, ResourceBundle> = {
   xChat,
   xConnect,
   xStatus,
+  xPin,
   tracking,
   analytics,
 };

@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/timed-moves--overview.md` | Timed moves on the venue's clock | 853 |
 | `references/guides/timed-moves--a-timed-move.md` | A timed move | 1877 |
 | `references/guides/timed-moves--moments.md` | Moments | 3425 |
 | `references/guides/timed-moves--the-venue-s-clock.md` | The venue's clock | 560 |
@@ -90,6 +91,5 @@
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
 | `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |
 | `references/guides/public-access--what-the-install-makes.md` | What the install makes | 2070 |
-| `references/guides/public-access--orders-with-their-lines.md` | Orders with their lines | 592 |
 
 More: `references/guides/INDEX-3.md`

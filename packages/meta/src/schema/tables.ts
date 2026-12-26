@@ -3219,6 +3219,74 @@ export interface AdminiumCalendarFeedsTable {
   changedBy: string | null;
 }
 
+/** The tablets of a PIN door (0286): each known by the hash of its token, from the moment it took its pairing code. */
+export interface AdminiumPinDevicesTable {
+  id: Id;
+  installId: Id;
+  door: string;
+  label: string;
+  placeKey: string;
+  language: string | null;
+  pairHash: string | null;
+  pairUntil: Ts | null;
+  tokenHash: string | null;
+  createdBy: string | null;
+  createdAt: Ts;
+  pairedAt: Ts | null;
+  lastSeenAt: Ts | null;
+  endedAt: Ts | null;
+  /** Since when it says no more whether a PIN was right. */
+  alikeAt: Ts | null;
+  /** When somebody last said it is fine again: wrong tries are counted from there. */
+  fineAt: Ts | null;
+}
+
+/** A person's PIN at a door (0286), as a hash, with the tries that missed it. */
+export interface AdminiumPinCodesTable {
+  installId: Id;
+  door: string;
+  whoKey: string;
+  hash: string | null;
+  /** How many digits the PIN has. */
+  digits: number | null;
+  round: number;
+  setAt: Ts | null;
+  resetBy: string | null;
+  resetAt: Ts | null;
+  toldAt: Ts | null;
+  misses: number;
+  dayMisses: number;
+  dayFrom: Ts;
+  lockedUntil: Ts | null;
+  stoppedAt: Ts | null;
+  setupHash: string | null;
+  setupUntil: Ts | null;
+}
+
+/** A press at a PIN door that was noted and not written (0286). */
+export interface AdminiumPinNotedTable {
+  id: Id;
+  installId: Id;
+  door: string;
+  deviceId: Id;
+  whoKey: string | null;
+  rowKey: string | null;
+  act: string | null;
+  press: string;
+  saidAt: Ts;
+  receivedAt: Ts;
+  /** `held` until somebody may judge it, then what it was found to be. */
+  why: string;
+  /** `right`: judged, and its row is still to be written. */
+  verdict: string | null;
+  sealedPin: string | null;
+  doubt: string | null;
+  late: BoolColumn;
+  settledBy: string | null;
+  settledAt: Ts | null;
+  outcome: string | null;
+}
+
 /** The live link of a row's status page (0260): the hash it is found by, and the link sealed to this server's key. */
 export interface AdminiumStatusLinksTable {
   installId: Id;
@@ -4449,6 +4517,9 @@ export interface MetaDB {
   adminium_shipping_parcels: AdminiumShippingParcelsTable;
   adminium_shipping_track_events: AdminiumShippingTrackEventsTable;
   adminium_calendar_feeds: AdminiumCalendarFeedsTable;
+  adminium_pin_devices: AdminiumPinDevicesTable;
+  adminium_pin_codes: AdminiumPinCodesTable;
+  adminium_pin_noted: AdminiumPinNotedTable;
   adminium_status_links: AdminiumStatusLinksTable;
   adminium_status_link_copies: AdminiumStatusLinkCopiesTable;
   adminium_sms_accounts: AdminiumSmsAccountsTable;
@@ -4622,6 +4693,9 @@ export const META_TABLE_NAMES = [
   'adminium_shipping_parcels',
   'adminium_shipping_track_events',
   'adminium_calendar_feeds',
+  'adminium_pin_devices',
+  'adminium_pin_codes',
+  'adminium_pin_noted',
   'adminium_status_links',
   'adminium_status_link_copies',
   'adminium_sms_accounts',

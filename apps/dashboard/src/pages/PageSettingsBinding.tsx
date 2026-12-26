@@ -47,6 +47,8 @@ const EVENT_LABELS: Record<string, { key: string; en: string }> = {
   'automation.notice': { key: 'notifications.event.ruleNotice', en: 'A notice from a rule' },
   mention: { key: 'notifications.event.mention', en: 'Somebody mentioned me' },
   'chat.budget': { key: 'notifications.event.chatBudget', en: 'A chat’s automatic answers stopped for the day' },
+  'pin.tablet': { key: 'notifications.event.pinTablet', en: 'Many wrong PINs were typed on a shared tablet' },
+  'pin.new-code': { key: 'notifications.event.pinNewCode', en: 'Somebody made you a new start code for a shared tablet' },
   'chat.waiting': { key: 'notifications.event.chatWaiting', en: 'A website chat is waiting for a person' },
   'chat.paused': { key: 'notifications.event.chatPaused', en: 'New website chats were paused' },
   'forms.answer': { key: 'notifications.event.formsAnswer', en: 'A form has a new answer' },

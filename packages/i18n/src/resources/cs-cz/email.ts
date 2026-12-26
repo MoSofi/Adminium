@@ -1658,5 +1658,11 @@ export default {
       "title": "Je čas provést požadované smazání",
       "body": "{app}: blokace osoby je zrušená. O koho jde, najdete v části Vedení záznamů, Blokace. Osobu vymažte v části Soukromí."
     }
+  },
+  "pin": {
+    "tabletTitle": "Mnoho chybných PINů na tabletu „{tablet}“, {place}",
+    "tabletBody": "Během hodiny někdo 30krát zadal chybný PIN. Tablet dál přijímá každý záznam, ale už neříká, zda byl PIN správný. Podívejte se, kdo u něj stojí. Jakmile stisknete „Už je to v pořádku“, záznamy se správným PINem se započítají samy.",
+    "codeTitle": "Máte nový startovací kód",
+    "codeBody": "{by} vám vytvořil(a) nový startovací kód pro tablet v práci. Váš starý PIN už neplatí. Pokud jste o něj nežádali, promluvte si s touto osobou: {by}."
   }
 } as const;

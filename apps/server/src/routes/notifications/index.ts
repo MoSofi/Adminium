@@ -71,6 +71,9 @@ export const NOTIFICATION_EVENT_KEYS: readonly string[] = [
   'email.campaign.sent',
   // A website chat's automatic answers ran out of tokens early in the day (`chat/budget-alert.ts`).
   'chat.budget',
+  // A shared tablet got many wrong PINs, and a person got a new start code for it (`pin/tell.ts`).
+  'pin.tablet',
+  'pin.new-code',
   // A website chat waits for a person (`chat/waiting.ts`; the bell alone until a person switches e-mail on),
   // and new chats were paused by the breaker (`chat/notices.ts`).
   'chat.waiting',

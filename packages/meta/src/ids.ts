@@ -47,6 +47,8 @@ export const ID_PREFIXES = {
   hold: 'adminium_holds',
   swrn: 'adminium_sweep_runs',
   lflk: 'adminium_left_looks',
+  pind: 'adminium_pin_devices',
+  pinn: 'adminium_pin_noted',
   auto: 'adminium_automations',
   arun: 'adminium_automation_runs',
   rep: 'adminium_scheduled_reports',

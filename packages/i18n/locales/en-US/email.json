@@ -1648,5 +1648,11 @@
       "title": "A deletion somebody asked for is due",
       "body": "{app}: the hold on them is lifted. Who it is stands under Record keeping, Holds. Erase them under Privacy."
     }
+  },
+  "pin": {
+    "tabletTitle": "Many wrong PINs on the tablet “{tablet}”, {place}",
+    "tabletBody": "Somebody typed a wrong PIN 30 times within an hour. The tablet still takes every tap, and no longer says whether a PIN was right. Look at who stands there. Once you press “It is fine again”, the taps with the right PIN count by themselves.",
+    "codeTitle": "You have a new start code",
+    "codeBody": "{by} made you a new start code for the tablet at work. Your old PIN no longer works. If you did not ask for it, speak to {by}."
   }
 }

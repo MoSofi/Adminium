@@ -5941,7 +5941,8 @@ export default {
         "shippingLabels": "{count, plural, one {# Versandetikett-Datei} other {# Versandetikett-Dateien}}",
         "surfaceInvites": "{count, plural, one {# Einladung zu einer Kundenseite} other {# Einladungen zu Kundenseiten}}",
         "special": "{count, plural, one {# getrennt aufbewahrter Eintrag samt Datei} other {# getrennt aufbewahrte Einträge samt Dateien}}: Gesundheitsangaben, Nachweise",
-        "statusLinks": "{count, plural, one {# privater Link zu einer Statusseite} other {# private Links zu Statusseiten}}"
+        "statusLinks": "{count, plural, one {# privater Link zu einer Statusseite} other {# private Links zu Statusseiten}}",
+        "pinCodes": "{count, plural, one {# PIN für ein gemeinsames Tablet} other {# PINs für gemeinsame Tablets}}"
       },
       "stays": {
         "forGood": "Dauerhaft aufbewahrt.",

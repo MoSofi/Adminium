@@ -351,6 +351,12 @@ export class AutomationMatcher {
     );
   }
 
+  /** Whether an enabled rule waits for a new row of this table, or for any change of one: a ledger's own rows are announced only then. */
+  async hears(connectionId: string, tableId: string): Promise<boolean> {
+    if (!this.#loaded) await this.refresh();
+    return ['created', 'updated'].some((event) => (this.#index.get(indexKey(connectionId, tableId, event)) ?? []).length > 0);
+  }
+
   async onRulesChanged(): Promise<void> {
     await this.refresh();
   }

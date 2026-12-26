@@ -11,6 +11,7 @@ import { newId } from '../ids.js';
 import { NO_MAILBOX_DOMAIN } from '../sign-in-key.js';
 import { recoveryCodesSchema, userStatusSchema, type UserStatus } from '../schema/json-payloads.js';
 import type { AdminiumUsersTable, MetaDB } from '../schema/tables.js';
+import { like, likeLiteral } from './like.js';
 import { MetaValidationError, packJson, readBool, readJsonOrNull, writeBool } from './util.js';
 
 export interface User {
@@ -70,11 +71,6 @@ function normalizeEmail(input: string): string {
     throw new MetaValidationError(`invalid email: ${JSON.stringify(input)}`);
   }
   return email;
-}
-
-/** Escape LIKE wildcards in the user-supplied search term. */
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
 /**
@@ -180,7 +176,7 @@ export function usersRepo(meta: MetaDb) {
       const at = Date.now();
       let q = db.selectFrom('adminium_users').selectAll().where((eb) => statusIn(eb, statuses, at));
       const term = filter.q?.trim() ?? '';
-      if (term.length > 0) q = q.where((eb) => eb(eb.fn<string>('lower', ['name']), 'like', `%${escapeLike(term.toLowerCase())}%`));
+      if (term.length > 0) q = q.where((eb) => like(eb.fn<string>('lower', ['name']), `%${likeLiteral(term.toLowerCase())}%`));
       const rows = await q.orderBy(sql`lower(name)`, 'asc').orderBy('id', 'asc').limit(Math.max(1, Math.min(filter.limit, 500))).execute();
       return rows.map(mapUser);
     },
@@ -199,11 +195,11 @@ export function usersRepo(meta: MetaDb) {
       }
       const term = filter.q?.trim() ?? '';
       if (term.length > 0) {
-        const needle = `%${escapeLike(term.toLowerCase())}%`;
+        const needle = `%${likeLiteral(term.toLowerCase())}%`;
         q = q.where((eb) =>
           eb.or([
-            eb(eb.fn<string>('lower', ['name']), 'like', needle),
-            eb('email', 'like', needle),
+            like(eb.fn<string>('lower', ['name']), needle),
+            like(eb.ref('email'), needle),
           ]),
         );
       }

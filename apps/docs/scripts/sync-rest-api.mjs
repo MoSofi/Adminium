@@ -44,6 +44,12 @@ const DESCRIPTIONS = {
     'A person’s private calendar link on a booking table: whether you may renew it, the link itself for its own ' +
     'person only, and a new link that ends the old one. Each route asks your reach on that person’s row',
   about: 'Build version, edition, and the update check',
+  'pin-devices':
+    'The shared tablets of an add-on that puts a PIN at the door: the places you look after and their tablets, six ' +
+    'digits that connect a new one, ending one, and saying one is fine again. For a signed-in lead of the place; no API key',
+  'pin-codes':
+    'Who has a PIN at such a door, a new start code for somebody of your place (shown once), and setting your own PIN',
+  'pin-noted': 'Taps at such a door that were noted and not written: the list for your places, counting or closing one, and closing all that a tablet handed in between two moments',
   ai:
     'Adminium Studio for an add-on’s page, where the operator switched it on: its presets for the apps installed, ' +
     'the account’s credits, a run on a record and the person’s pictures (only the columns a preset reads leave the ' +

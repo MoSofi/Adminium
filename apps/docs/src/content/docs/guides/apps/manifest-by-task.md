@@ -224,6 +224,15 @@ A person's own day, on their phone: name the routes, the tables they need there,
 Guide: [Pages that open without a signal](/guides/apps/without-a-signal/). Reference:
 [Pages that open without a signal](/reference/manifest/#pages-that-open-without-a-signal).
 
+## A shared tablet people use with a PIN
+
+An add-on's `pinDoors` puts a tablet at the door for people without an account: they touch their
+name, type a PIN they chose themselves and press a button, which makes one row. Adminium serves the
+page and keeps the PINs.
+
+Guide: [A shared tablet with a PIN](/guides/add-ons/shared-tablet/). Reference:
+[PIN doors](/reference/manifest/#pin-doors).
+
 ## Add a dashboard page
 
 One file per page, in `manifest/pages/`. A page is a `template` over one of the app's tables.

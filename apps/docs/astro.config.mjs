@@ -290,6 +290,7 @@ export default defineConfig({
                 { label: 'A menu two apps share', link: '/guides/apps/shared-menu/' },
                 { label: 'Building on an add-on', link: '/guides/building-on-an-add-on/' },
                 { label: 'Add-ons with tables', link: '/guides/add-ons-with-tables/' },
+                { label: 'A shared tablet with a PIN', link: '/guides/add-ons/shared-tablet/' },
                 { label: 'A shop\'s own skin', link: '/guides/shop-skins/' },
                 { label: 'A package\'s words', link: '/guides/package-words/' },
                 { label: 'Your own copy of an app', link: '/guides/your-own-copy/' },

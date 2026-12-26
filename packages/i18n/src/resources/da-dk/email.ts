@@ -1658,5 +1658,11 @@ export default {
       "title": "En ønsket sletning skal udføres",
       "body": "{app}: Tilbageholdelsen af personen er ophævet. Hvem det er, står under Registrering, Tilbageholdelser. Slet personen under Privatliv."
     }
+  },
+  "pin": {
+    "tabletTitle": "Mange forkerte PIN-koder på tabletten “{tablet}”, {place}",
+    "tabletBody": "Der er tastet en forkert PIN 30 gange inden for en time. Tabletten tager stadig imod alle registreringer, men siger ikke længere, om en PIN var rigtig. Se efter, hvem der står der. Når du trykker “Det er i orden igen”, tæller registreringerne med den rigtige PIN af sig selv.",
+    "codeTitle": "Du har en ny startkode",
+    "codeBody": "{by} har lavet en ny startkode til dig til tabletten på arbejdet. Din gamle PIN virker ikke længere. Hvis du ikke har bedt om den, så tal med {by}."
   }
 } as const;

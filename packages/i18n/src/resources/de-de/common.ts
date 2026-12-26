@@ -1726,7 +1726,9 @@ export default {
       "deskMailHeld": "Eine E-Mail wurde am Helpdesk angehalten",
       "deskAssigned": "Ein Ticket ist Ihnen zugewiesen",
       "deskAtRisk": "Das Ziel eines Tickets ist in Gefahr",
-      "deskWeek": "Die Woche Ihres Teams im Helpdesk"
+      "deskWeek": "Die Woche Ihres Teams im Helpdesk",
+      "pinTablet": "An einem gemeinsamen Tablet wurden viele falsche PINs eingegeben",
+      "pinNewCode": "Jemand hat Ihnen einen neuen Startcode für ein gemeinsames Tablet erstellt"
     }
   },
   "theme": {

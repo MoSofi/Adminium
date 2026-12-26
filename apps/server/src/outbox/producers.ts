@@ -421,6 +421,8 @@ export interface OutboxProducers {
   all(): Promise<LiveOutbox[]>;
   /** Whether an `onChange` producer compares this table's rows before and after. */
   watches(connectionId: string, tableId: string): Promise<boolean>;
+  /** Whether a live producer is told of anything written to this table, a new row as well as a change: a ledger's own rows are announced only then. */
+  hears(connectionId: string, tableId: string): Promise<boolean>;
   /** Whether a live producer is told of this table's new rows (`onCreate`): a door that writes many at once tells it of each. */
   hearsCreates(connectionId: string, tableId: string): Promise<boolean>;
   /**
@@ -1322,6 +1324,8 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     return (await live()).some((box) => box.connectionId === connectionId && (box.definition.producers ?? []).some((producer) => 'onCreate' in producer && producer.onCreate.table === tableId));
   }
 
+  const hears = async (connectionId: string, tableId: string): Promise<boolean> => (await watches(connectionId, tableId)) || (await hearsCreates(connectionId, tableId));
+
   async function releasing(connectionId: string, tableId: string): Promise<readonly ReleasedLink[]> {
     const boxes = (await stored()).filter((box) => box.connectionId === connectionId);
     if (boxes.length === 0) return [];
@@ -1456,6 +1460,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
     live,
     all: stored,
     watches,
+    hears,
     hearsCreates,
     releasing,
     reset: () => {

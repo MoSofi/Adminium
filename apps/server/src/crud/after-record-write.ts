@@ -309,6 +309,10 @@ export async function emitRecordEvent(app: FastifyInstance, event: RecordWriteEv
   }
   // …and so are the notes of who else was on it. Never throws.
   if (event.action === 'delete' && app.hasDecorator('rbac')) await forgetNotesOf(app.rbac.meta, event.connectionId, [{ table: event.table, row: event.entity.pk as Row }], (fields, message) => app.log.warn(fields, message));
+  // …and so does a person's PIN at a shared tablet (`pin/gone.ts`). Never throws.
+  if (event.action !== 'update' && app.hasDecorator('pinRows')) {
+    await app.pinRows.onRow({ connectionId: event.connectionId, table: event.table, action: event.action, key: rowKeyOf(event.table, event.entity.pk as Row), before: event.before });
+  }
   // An app's emails are queued whether or not any rule exists; the producers never throw.
   if (app.hasDecorator('outbox')) await app.outbox.onRecordEvent(event);
   // A person's sign-in address changed by the desk: their sessions and links end. Never throws.

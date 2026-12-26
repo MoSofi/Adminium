@@ -1726,7 +1726,9 @@ export default {
       "deskMailHeld": "Un e-mail est retenu au service d’assistance",
       "deskAssigned": "Un ticket vous est attribué",
       "deskAtRisk": "L’objectif d’un ticket est en danger",
-      "deskWeek": "La semaine de votre équipe au support"
+      "deskWeek": "La semaine de votre équipe au support",
+      "pinTablet": "Beaucoup de codes PIN erronés ont été tapés sur une tablette partagée",
+      "pinNewCode": "Quelqu’un vous a créé un nouveau code de départ pour une tablette partagée"
     }
   },
   "theme": {

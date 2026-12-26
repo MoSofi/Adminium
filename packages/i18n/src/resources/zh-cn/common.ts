@@ -1726,7 +1726,9 @@ export default {
       "deskMailHeld": "服务台有一封被暂扣的邮件",
       "deskAssigned": "有工单分配给您",
       "deskAtRisk": "工单的目标有风险",
-      "deskWeek": "您团队在客服中心的一周"
+      "deskWeek": "您团队在客服中心的一周",
+      "pinTablet": "共用平板电脑上多次输入了错误的 PIN 码",
+      "pinNewCode": "有人为您生成了共用平板电脑的新初始码"
     }
   },
   "theme": {
