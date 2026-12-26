@@ -2428,7 +2428,8 @@ export async function ensureBuiltinEmailTemplate(meta: MetaDb, key: string, loca
 }
 
 /** The shipped text as a template with no row behind it: what a language nobody keeps a template in is sent. */
-async function shippedRow(meta: MetaDb, key: string, locale: BuiltinLocaleId): Promise<EmailTemplate | null> {
+export async function shippedEmailTemplate(meta: MetaDb, key: string, locale: string): Promise<EmailTemplate | null> {
+  if (!isBuiltinLocale(locale)) return null;
   const def = builtinEmailTemplates((await templateWords(meta, locale)).t).find((d) => d.key === key);
   if (def === undefined) return null;
   return {
@@ -2629,7 +2630,7 @@ export async function resolveEmailTemplate(
   if (builtin) {
     const family = await repo.siblings(key);
     if (family.length > 0 && !family.some(isLive)) return null;
-    if (isBuiltinLocale(locale)) return await shippedRow(meta, key, locale);
+    if (isBuiltinLocale(locale)) return await shippedEmailTemplate(meta, key, locale);
   }
   const own = await settingsRepo(meta).get('locale.default');
   for (const other of new Set(['en_US', own])) {
@@ -2637,7 +2638,7 @@ export async function resolveEmailTemplate(
     const fallback = await repo.findByKeyLocale(key, other);
     if (fallback !== null) return isLive(fallback) ? fallback : null;
   }
-  return builtin ? await shippedRow(meta, key, 'en_US') : null;
+  return builtin ? await shippedEmailTemplate(meta, key, 'en_US') : null;
 }
 
 /**

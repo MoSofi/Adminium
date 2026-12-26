@@ -54,7 +54,7 @@ import {
   type MetaDb,
 } from '@adminium/meta';
 
-import { BUILTIN_EMAIL_SHAREABLE_VARS, BUILTIN_EMAIL_TEMPLATE_VARS } from '../email/builtins.js';
+import { BUILTIN_EMAIL_SHAREABLE_VARS, BUILTIN_EMAIL_TEMPLATE_VARS, ensureBuiltinEmailTemplate, shippedEmailTemplate } from '../email/builtins.js';
 import { EMAIL_BLOCK_DATA_SCHEMAS } from '../email/document.js';
 import { emailLinks, type EmailLinks } from '../email/link-hosts.js';
 import { isEmailBlockKind } from '../email/render.js';
@@ -151,7 +151,11 @@ async function readHeld(m: MetaDb, kind: AppInstanceValueKind, item: string): Pr
         .where('key', '=', key)
         .where('locale', '=', locale)
         .executeTakeFirst();
-      if (row === undefined) return null;
+      if (row === undefined) {
+        // A language the templates are not kept in: its people are sent the shipped text, so that is what it holds.
+        const shipped = await shippedEmailTemplate(m, key, locale);
+        return shipped === null ? null : { value: { subject: shipped.subject, preheader: shipped.preheader, blocks: shipped.blocks, footer: shipped.footer, isBuiltinCopy: true } satisfies EmailHeld };
+      }
       return { value: { subject: row.subject, preheader: row.preheader, blocks: readJson<Record<string, unknown>[]>(row.blocks), footer: row.footer, isBuiltinCopy: readBool(row.isBuiltinCopy) } satisfies EmailHeld };
     }
   }
@@ -217,9 +221,10 @@ async function writeHeld(m: MetaDb, kind: AppInstanceValueKind, item: string, he
       return;
     }
     case 'email': {
-      // An email is only ever written over a row that is there (a system email in that language).
+      // Written over the row of that system email in that language, made from the shipped text where none is kept.
       if (held === null) return;
       const { key, locale } = emailParts(item);
+      await ensureBuiltinEmailTemplate(m, key, locale, at);
       const email = held.value as EmailHeld;
       await m.db
         .updateTable('adminium_email_templates')

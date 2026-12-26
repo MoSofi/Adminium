@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { applyInstance, linkHosts, reviewInstance, undoInstance } from '../src/apps/manifest-instance.js';
 import { createAppInstallService } from '../src/apps/install-service.js';
 import { refusePlannedOnly } from '../src/crud/unbuilt-rules.js';
-import { seedBuiltinEmailTemplates } from '../src/email/builtins.js';
+import { resolveEmailTemplate, seedBuiltinEmailTemplates, setEmailTemplateLanguages } from '../src/email/builtins.js';
 import { ENGINES, installHarness, type Harness } from './app-install-harness.js';
 import { HELP_HOST, LOGO, LOGO_SHA, memoryLibrary, settingOf, snapshot, withTableAndPage, type Doc } from './app-instance.helpers.js';
 import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
@@ -243,6 +243,18 @@ for (const engine of META_ENGINES) {
       await undoInstance(meta, manifestId);
       const row = await meta.db.selectFrom('adminium_locales').select(['enabled', 'native', 'sortOrder']).where('locale', '=', 'fr_FR').executeTakeFirst();
       expect(row === undefined ? null : { enabled: readBool(row.enabled), native: row.native, sortOrder: Number(row.sortOrder) }).toEqual({ enabled: true, native: 'Français maison', sortOrder: 4 });
+    });
+
+    it('an email in a language this server keeps no templates in is written all the same, and put back', async () => {
+      await setEmailTemplateLanguages(meta, ['de_DE']);
+      const shipped = (await resolveEmailTemplate(meta, 'password-reset', 'en_US'))?.subject;
+      expect((await reviewInstance(meta, app('1.0.0') as never))?.systemEmails).toMatchObject([{ id: 'password-reset/en_US', subject: { from: shipped, to: 'Choose a new Fernhill password' } }]);
+      const done = await apply('1.0.0', part());
+      expect(done?.left).toEqual([]);
+      expect(done?.written).toContain('email:password-reset/en_US');
+      expect((await resolveEmailTemplate(meta, 'password-reset', 'en_US'))?.subject).toBe('Choose a new Fernhill password');
+      expect((await undoInstance(meta, manifestId)).kept).toEqual([]);
+      expect((await resolveEmailTemplate(meta, 'password-reset', 'en_US'))?.subject).toBe(shipped);
     });
 
     it('an email with a link host left unticked stays out, and says which', async () => {
