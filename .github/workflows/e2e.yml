@@ -72,6 +72,23 @@ jobs:
       - name: Run the Landing pages e2e
         run: pnpm --filter @adminium/e2e e2e:landing
 
+      # The shared tablet at the door, on a server of its own (playwright.pin-door.config.ts).
+      - name: Run the shared tablet e2e
+        run: pnpm --filter @adminium/e2e e2e:pin-door
+        env:
+          E2E_PORT: '4882'
+
+      # The pages that open again without a signal, in the two engines a phone has
+      # (playwright.offline.config.ts): WebKit is needed by these alone.
+      - name: Install Playwright WebKit
+        run: pnpm --filter @adminium/e2e exec playwright install --with-deps webkit
+        timeout-minutes: 10
+
+      - name: Run the pages without a signal e2e
+        run: pnpm --filter @adminium/e2e e2e:offline
+        env:
+          E2E_PORT: '4940'
+
       - name: Upload traces and report
         if: failure()
         uses: actions/upload-artifact@v7
