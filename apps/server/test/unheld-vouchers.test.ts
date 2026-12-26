@@ -187,6 +187,19 @@ describe.each(LEGS)('a voucher with no holder, named at the desk — %s', (diale
     // One there is, one there is not, one somebody holds: refused alike.
     for (const voucher of [id.third, 999, id.held]) expect([voucher, await bring('blind', voucher)]).toEqual([voucher, 0]);
     expect(await bring('till', id.third)).toBe(1);
+    // The same while the owner has the add-on switched off for the app: its vouchers are still there to be read.
+    const switched = async (enabled: boolean) => {
+      const res = await s.h.inject({ method: 'PATCH', url: '/add-ons/price-kit', payload: { attachedTo: 'market', enabled } });
+      expect(res.statusCode, res.body).toBe(200);
+    };
+    await switched(false);
+    try {
+      expect(await bring('blind', id.fourth)).toBe(0);
+      expect(await bring('till', id.fourth)).toBe(1);
+    } finally {
+      await switched(true);
+      await s.rows(`DELETE FROM market_order_codes WHERE voucher_id = ${String(id.fourth)}`);
+    }
   });
 
   it.skipIf(!available)('only for the rows the add-on says: another kind, one that misses a condition, and one with a holder keep their rules', async () => {
