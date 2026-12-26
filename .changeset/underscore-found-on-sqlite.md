@@ -1,5 +1,4 @@
 ---
-"adminium": patch
 "@adminium/server": patch
 "@adminium/meta": patch
 "@adminium/i18n": patch

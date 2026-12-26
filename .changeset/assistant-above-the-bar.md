@@ -1,5 +1,4 @@
 ---
-"adminium": patch
 "@adminium/dashboard": patch
 ---
 
