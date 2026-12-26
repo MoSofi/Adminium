@@ -487,7 +487,7 @@ export function createDays(deps: DaysDeps) {
   async function proof(channel: OutsideChannel, place: AppPlace, span: Span, answers: BooksAnswers): Promise<BooksProof> {
     const wishes = await wishesOf(channel, place, answers);
     const { clock, start } = wishes;
-    const found: Record<'differ' | 'apart' | 'open', ProvedRow[]> = { differ: [], apart: [], open: [] };
+    const found: Record<'differ' | 'waiting' | 'apart' | 'open', ProvedRow[]> = { differ: [], waiting: [], apart: [], open: [] };
     const out = { place: place.place, app: place.appName, currency: place.currency, orders: 0, ...found };
     const real: Span = { from: span.from < start ? start : span.from, to: span.to };
     if (real.to < real.from) return out;
@@ -499,11 +499,14 @@ export function createDays(deps: DaysDeps) {
           out.orders += 1;
           const label = one.family?.order.label ?? one.key;
           const named = (figures: Figures): ProvedRow => ({ connectionId: place.connectionId, tableName: entry.orders.id, rowKey: one.key, label, currency: one.currency, figures: figures as PartFigures });
-          const left = unbookedOf(one.state)
-            .filter((event) => event.again || (event.event.when === 'own' ? event.event.day !== null && event.event.day >= start && event.event.day <= real.to : one.state.booked.length > 0))
-            .reduce<Figures>((sum, event) => plus(sum, event.figures), {});
-          if (one.apart) found.apart.push(named(left));
-          else if (Object.keys(tidy(left)).length > 0) found.differ.push(named(left));
+          const left = unbookedOf(one.state).filter((event) => event.again || (event.event.when === 'own' ? event.event.day !== null && event.event.day >= start && event.event.day <= real.to : one.state.booked.length > 0));
+          const sumOf = (events: typeof left): Figures => tidy(events.reduce<Figures>((sum, event) => plus(sum, event.figures), {}));
+          // What the next day takes by itself: something that has no day of its own, and a change where those may go.
+          const next = (event: (typeof left)[number]): boolean => (event.again ? wishes.corrections : event.event.when !== 'own');
+          const [differ, waiting] = [sumOf(left.filter((event) => !next(event))), sumOf(left.filter(next))];
+          if (one.apart) found.apart.push(named(sumOf(left)));
+          else if (Object.keys(differ).length > 0) found.differ.push(named(differ));
+          else if (Object.keys(waiting).length > 0) found.waiting.push(named(waiting));
           else if (one.family?.order.is === 'sold') {
             const open = one.state.booked.filter((part) => part.dead !== true && part.aspect.startsWith('open')).reduce<Figures>((sum, part) => plus(sum, part.figures), {});
             if (Object.keys(tidy(open)).length > 0) found.open.push(named(open));

@@ -157,7 +157,7 @@ function asRefusal(error: unknown): never {
 
 /** An order by its number, never by a person's name. The figures are sales by line, and money by `m.` and its way. */
 const provedRow = z.object({ connectionId: z.string(), tableName: z.string(), rowKey: z.string(), label: z.string(), currency: z.string(), figures: z.record(z.string(), z.union([z.number(), z.array(z.number())])) });
-const proofOut = z.object({ place: z.string(), app: z.string(), currency: z.string().nullable(), orders: z.number(), differ: z.array(provedRow), apart: z.array(provedRow), open: z.array(provedRow) });
+const proofOut = z.object({ place: z.string(), app: z.string(), currency: z.string().nullable(), orders: z.number(), differ: z.array(provedRow), waiting: z.array(provedRow), apart: z.array(provedRow), open: z.array(provedRow) });
 
 export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'demo' | 'attachDemo'>): FastifyPluginAsyncZod {
   /** A person who may see the books. Nobody else learns that there are any. */
@@ -315,7 +315,7 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
       { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ from: day, to: day }), response: { 200: z.object({ apps: z.array(proofOut) }) } } },
       async (request) => {
         await reader(request);
-        return { apps: (await desk.proof(request.params.id, request.query).catch(asRefusal)).map((one) => ({ ...one, differ: [...one.differ], apart: [...one.apart], open: [...one.open] })) };
+        return { apps: (await desk.proof(request.params.id, request.query).catch(asRefusal)).map((one) => ({ ...one, differ: [...one.differ], waiting: [...one.waiting], apart: [...one.apart], open: [...one.open] })) };
       },
     );
 

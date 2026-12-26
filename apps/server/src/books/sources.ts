@@ -89,6 +89,8 @@ export interface BooksProof {
   orders: number;
   /** What the rows say now less what was booked. */
   differ: readonly ProvedRow[];
+  /** The same, where the next day takes it by itself: an order given up today, a change once corrections go. */
+  waiting: readonly ProvedRow[];
   /** Taken out by a person, and not gone by itself yet. */
   apart: readonly ProvedRow[];
   /** Sold, and yet not all of its money is here: or too much. */

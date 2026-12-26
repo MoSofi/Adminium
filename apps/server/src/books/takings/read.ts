@@ -438,6 +438,13 @@ export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, c
     for (const row of (await (db as Kysely<SourceDatabase>).selectFrom(payments.id).select(columns.map(ref) as never).distinct().where(ref(pay.link) as never, 'is not', null as never).where(ref(pay.at) as never, '>=', bound(payments, pay.at) as never).limit(400).execute()) as Row[]) {
       ways.add(moneyLine(row[pay.method], pay.provider === null ? null : row[pay.provider], pay.online));
     }
+    // What was still due and paid as the order went out has its way on the order itself.
+    if (word.rest !== undefined) {
+      const { amount, at, way } = word.rest;
+      for (const row of (await (db as Kysely<SourceDatabase>).selectFrom(orders.id).select(way.map(ref) as never).distinct().where(ref(amount) as never, '<>', 0 as never).where(ref(at) as never, '>=', bound(orders, at) as never).limit(400).execute()) as Row[]) {
+        ways.add(moneyLine(way.map((column) => text(row[column])).find((one) => one !== '') ?? 'cash', null, pay.online));
+      }
+    }
     return { split: [...split.values()], ways: [...ways].sort() };
   }
 

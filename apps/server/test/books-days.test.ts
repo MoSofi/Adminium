@@ -247,6 +247,8 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-03-04T03:10:00Z');
       expect(await shop.booked((await shop.day('2026-03-03'))!)).toEqual({ 'open.1900': [840, 160], 'm.cash': 1000 });
       await shop.set('visits', visit, { status: 'no_show' });
+      const [between] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
+      expect([between!.differ, between!.waiting.map((one) => [one.label, one.figures])]).toEqual([[], [['V2', { memberships: [840, 160] }]]]);
       await shop.at('2026-03-04T12:00:00Z');
       await shop.at('2026-03-05T03:10:00Z');
       expect(await shop.booked((await shop.day('2026-03-04'))!)).toEqual({ 'open.1900': [-840, -160], memberships: [840, 160] });
@@ -264,7 +266,9 @@ for (const [dialect, available] of LEGS) {
       await shop.at('2026-03-06T03:30:00Z');
       // The new rate has no account yet: the day waits for one and says for which line.
       expect(await shop.day('2026-03-05')).toMatchObject({ state: 'needs-you', code: 'no-match', ref: 'seller:sales.700' });
-      expect((await shop.sources.lines(shop.channel)).map((line) => line.line)).toContain('seller:sales.700');
+      // A way that only an order's own row names, for what was due as it went out, is there to be matched too.
+      await shop.put('pickups', { number: 'K1', status: 'picked_up', net: '8.40', tax: '1.60', total: '10.00', paid: '0.00', rest_taken: '10.00', rest_paid_by: 'meal-card', tax_rate: '19', picked_up_at: '2026-02-27T18:30:00.000Z' });
+      expect((await shop.sources.lines(shop.channel)).map((line) => line.line)).toEqual(expect.arrayContaining(['seller:sales.700', 'meal-card']));
       // A week later only one rate is left: nobody is asked again.
       expect((await shop.sources.questions(shop.channel))[0]).toMatchObject({ about: '700+1900' });
     });
