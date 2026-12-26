@@ -19,7 +19,7 @@
  * An erasure leaves these rows: once the held row names nobody, nothing on
  * them says whose they were.
  */
-import type { KeptByLawReason } from '@adminium/manifest';
+import type { Holders, KeptByLawReason } from '@adminium/manifest';
 import { sql, type Kysely } from 'kysely';
 
 import type { SourceDatabase } from '../connections/manager.js';
@@ -45,6 +45,28 @@ export interface TrailCandidate {
   /** Has holders of its own, or is the outbox: never part of a trail. */
   apart: boolean;
   law: KeptByLawReason | null;
+}
+
+/** The add-on's mail about a row: its address goes when the row's does. */
+export interface HeldMail {
+  table: ResolvedTable;
+  link: string;
+  to: string;
+  status: string;
+  error: string | undefined;
+  skipReason: string | undefined;
+}
+
+/** A table of an add-on's that says who holds a row of it (`holders`). */
+export interface HolderTable {
+  addOn: string;
+  ref: string;
+  table: ResolvedTable;
+  holders: Holders;
+  columns: readonly DeclaredColumn[];
+  mail: HeldMail[];
+  /** Every table of the add-on's there is: what happened to a row hangs off it on some of them. */
+  all: readonly TrailCandidate[];
 }
 
 /** The rows of one table with holders that are the person's: their keys, and those with somebody else on them. */
