@@ -9,7 +9,7 @@
  * add-on is off, gone or being updated, while a table of it is gone or
  * closed, or while the owner has the tablets switched off.
  */
-import { pinDoorsSchema, pinDoorTables, type PinDoor } from '@adminium/manifest';
+import { pinDoorsSchema, pinDoorTables, pinTablesOnlyWritten, type PinDoor } from '@adminium/manifest';
 import { appTablesRepo, manifestsRepo, realTableOf, type InstalledManifest, type MetaDb, type PinDoorKey } from '@adminium/meta';
 import type { Dialect } from '@adminium/engine';
 import type { Kysely } from 'kysely';
@@ -49,7 +49,8 @@ export interface LivePinDoor {
   settings: { on: boolean; digits: 4 | 6; names: boolean; here: boolean };
 }
 
-function tableIn(view: SnapshotView, real: string): ResolvedTable | null {
+/** `written`: the door only makes rows of it, so it may be one that only a role naming it reads. */
+function tableIn(view: SnapshotView, real: string, written = false): ResolvedTable | null {
   let table: ResolvedTable;
   try {
     table = view.table(real);
@@ -58,7 +59,7 @@ function tableIn(view: SnapshotView, real: string): ResolvedTable | null {
   }
   const rules = table.table;
   // The manifest was checked for this; a table made private since is closed to a tablet as well.
-  return rules.private === true || rules.access !== undefined || rules.readLog !== undefined || table.primaryKey.length !== 1 ? null : table;
+  return rules.private === true || (rules.access !== undefined && !written) || rules.readLog !== undefined || table.primaryKey.length !== 1 ? null : table;
 }
 
 /** Whether every app an add-on works for has it switched off. */
@@ -74,9 +75,9 @@ async function doorsOf(deps: PinDoorsDeps, install: InstalledManifest, locale?: 
   const view = read.success ? await deps.viewFor(connectionId, locale) : null;
   if (!read.success || view === null) return [];
   const records = (await appTablesRepo(deps.meta).forConnection(connectionId)).filter((record) => record.appKey === owner && record.manifestId === id && ['created', 'adopted', 'shared'].includes(record.state));
-  const tableOf = (ref: string): ResolvedTable | null => {
+  const tableOf = (ref: string, written = false): ResolvedTable | null => {
     const record = records.find((one) => one.ref === ref);
-    return record === undefined ? null : tableIn(view, realTableOf(record));
+    return record === undefined ? null : tableIn(view, realTableOf(record), written);
   };
   const settingsRef = document.addOn?.settingsTable;
   const settingsTable = settingsRef === undefined ? null : tableOf(settingsRef);
@@ -87,7 +88,8 @@ async function doorsOf(deps: PinDoorsDeps, install: InstalledManifest, locale?: 
   }
   const words = locale === undefined ? read.data : await inOwnWords(deps.meta, install, read.data, locale);
   return words.flatMap((door) => {
-    const tables = new Map(pinDoorTables(door).map((ref) => [ref, tableOf(ref)]));
+    const onlyWritten = pinTablesOnlyWritten(door);
+    const tables = new Map(pinDoorTables(door).map((ref) => [ref, tableOf(ref, onlyWritten.has(ref))]));
     if ([...tables.values()].some((table) => table === null)) return [];
     const says = (column: string | undefined, otherwise: boolean): boolean => (column === undefined || row === undefined ? otherwise : (booleanOf(row[column]) ?? false));
     const digits = door.settings?.digits === undefined || row === undefined ? 4 : Number(row[door.settings.digits]) >= 6 ? 6 : 4;

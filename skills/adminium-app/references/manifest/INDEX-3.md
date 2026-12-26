@@ -49,7 +49,7 @@
 | `references/manifest/add-on-manifests--a-panel-on-another-table-s-record.md` | Add-on manifests — A panel on another table's record | 2611 |
 | `references/manifest/add-on-manifests--an-add-on-that-works-with-another.md` | Add-on manifests — An add-on that works with another | 743 |
 | `references/manifest/add-on-manifests--what-a-typed-code-may-find.md` | Add-on manifests — What a typed code may find | 1966 |
-| `references/manifest/add-on-manifests--pin-doors.md` | Add-on manifests — PIN doors | 4640 |
+| `references/manifest/add-on-manifests--pin-doors.md` | Add-on manifests — PIN doors | 4774 |
 | `references/manifest/add-on-manifests--live-chat.md` | Add-on manifests — Live chat | 7678 |
 | `references/manifest/add-on-manifests--live-chat-2.md` | Add-on manifests — Live chat (part 2) | 2649 |
 | `references/manifest/add-on-manifests--landing-pages.md` | Add-on manifests — Landing pages | 7632 |

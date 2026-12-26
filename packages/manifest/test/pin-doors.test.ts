@@ -50,6 +50,11 @@ describe('a PIN door', () => {
 
   it('reaches no table that is kept from others', () => {
     expect(changed((_, doc) => (doc['requiredSchema'].tables.find((one: Doc) => one['ref'] === 'shifts').readLog = { why: 'health' }))).not.toBe('');
+    const table = (doc: Doc, ref: string): Doc => doc['requiredSchema'].tables.find((one: Doc) => one['ref'] === ref);
+    for (const ref of ['members', 'places', 'shifts']) expect(changed((_, doc) => (table(doc, ref)['access'] = 'named'))).toContain(`"${ref}" is read only by a role that names it: a shared tablet never reaches it`);
+    // It only makes rows of this one, and shows none.
+    expect(changed((_, doc) => (table(doc, 'taps')['access'] = 'named'))).toBe('');
+    expect(changed((door, doc) => ((table(doc, 'taps')['access'] = 'named'), (door['next'].table = 'taps')))).toContain('"taps" is read only by a role that names it');
     expect(changed((door) => (door['people'].table = 'staff'))).toContain('"staff" is not one of this add-on\'s tables');
   });
 

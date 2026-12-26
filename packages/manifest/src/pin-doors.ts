@@ -203,6 +203,12 @@ export function pinDoorTables(door: PinDoor): string[] {
   return [...new Set([door.people.table, door.places.table, door.keepers.table, ...door.acts.map((act) => act.create.table), ...(door.next === undefined ? [] : [door.next.table])])];
 }
 
+/** The tables a door only makes rows of: nothing of them is shown, so they may be read by a role that names them alone (`access`). */
+export function pinTablesOnlyWritten(door: PinDoor): Set<string> {
+  const read = [door.people.table, door.places.table, door.keepers.table, ...(door.next === undefined ? [] : [door.next.table])];
+  return new Set(door.acts.map((act) => act.create.table).filter((ref) => !read.includes(ref)));
+}
+
 /** Everything wrong with the PIN doors of an add-on. `decided`: whether a rule of its own fills a column. */
 export function pinDoorIssues(m: PinManifest, index: TableIndex, decided: (table: string, column: string) => boolean): ReferenceIssue[] {
   const out: ReferenceIssue[] = [];
@@ -213,11 +219,13 @@ export function pinDoorIssues(m: PinManifest, index: TableIndex, decided: (table
     if (seen.has(door.id)) issue(['id'], `"${door.id}" is declared twice`);
     seen.add(door.id);
 
+    const onlyWritten = pinTablesOnlyWritten(door);
     const known = (ref: string, path: (string | number)[]): boolean => {
       const table = tables.get(ref);
+      const named = table?.access !== undefined && !onlyWritten.has(ref);
       if (table === undefined) issue(path, `"${ref}" is not one of this add-on's tables`);
-      else if (table.private === true || table.access !== undefined || table.readLog !== undefined || table.special !== undefined) {
-        issue(path, `"${ref}" is ${table.private === true ? 'private' : table.access !== undefined ? 'read by the people it names' : table.readLog !== undefined ? 'read-logged' : 'special'}: a shared tablet never reaches it`);
+      else if (table.private === true || named || table.readLog !== undefined || table.special !== undefined) {
+        issue(path, `"${ref}" is ${table.private === true ? 'private' : named ? 'read only by a role that names it' : table.readLog !== undefined ? 'read-logged' : 'special'}: a shared tablet never reaches it`);
         return false;
       }
       return table !== undefined;

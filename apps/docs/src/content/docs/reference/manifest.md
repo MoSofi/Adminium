@@ -9513,8 +9513,9 @@ signed in to nothing. Adminium serves the page (`/x/pin`), keeps the tablets and
 the row. The guide [explains it with an example](/guides/add-ons/shared-tablet/). A manifest that
 declares it sets `compatibility.minAdminiumVersion` to `0.4.17` or later. An add-on declares 1 or 2.
 
-Every table a door names is the add-on's own, and none is private, special, read-logged or read by the
-people it names (`access`): a shared tablet never reaches such a table.
+Every table a door names is the add-on's own, and none is private, special or read-logged: a shared
+tablet never reaches such a table. One with `access: 'named'` may be the table an act makes its row in,
+as long as the door reads nothing of it: it is not the table of `people`, `places`, `keepers` or `next`.
 
 | Field | Rule |
 |---|---|
