@@ -286,7 +286,7 @@ export function createFirstStarts(deps: FirstStartsDeps): FirstStarts {
             : [
                 i18n.t('email:firstStarts.countedBody', {
                   rules: named(counted, (rule) => i18n.t('email:firstStarts.name', { name: rule.name, defaultValue: '“{name}”' })),
-                  defaultValue: 'These stay on, but counted wrongly until now: their count of related records was always 0. Look at what they did: {rules}.',
+                  defaultValue: 'These stay on, but counted wrongly until now, because their count of related records was always 0: {rules}. Look at what they did.',
                 }),
               ]),
         ].join('\n\n');
