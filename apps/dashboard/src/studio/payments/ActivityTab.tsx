@@ -181,6 +181,7 @@ function owedOnline(row: ActivityRow, record: string, amount: string, locale: st
   if (row.flag === null) return '';
   // Asked of the service, and not made: what is owed may be less than was paid, and the service may have said why.
   if (row.flag.waits === true) return t('studio:payments.activity.flag.refundOwedNext', 'Refund owed: {owed} for {record}. The dispute is decided, and Adminium asks the payment service for it by itself.', { record, owed: row.flag.owed === undefined ? amount : money(row.flag.owed, row.currency, locale) });
+  if (row.flag.look === true) return t('studio:payments.activity.flag.refundOwedLook', 'Refund owed? {record} · {owed} was cancelled, and has changed since or is gone. Nothing was sent back. Look whether it is still owed: give it back, or mark it as checked.', { record, owed: row.flag.owed === undefined ? amount : money(row.flag.owed, row.currency, locale) });
   if (row.flag.owed !== undefined) {
     const owed = t('studio:payments.activity.flag.refundOwedPart', 'Refund owed: {owed} of {amount} for {record}. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked.', { record, amount, owed: money(row.flag.owed, row.currency, locale) });
     return row.flag.said === undefined ? owed : `${owed} ${t('studio:payments.activity.flag.serviceSaid', 'The payment service said: “{reason}”', { reason: row.flag.said })}`;

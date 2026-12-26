@@ -92,7 +92,7 @@ export const NEVER_ARCHIVED_TABLES: readonly string[] = [
 export const API_KEY_TABLES: readonly string[] = ['adminium_api_keys', 'adminium_public_keys'];
 
 /** Queue state, not anyone's work; an export leaves it out. A full archive keeps it (the same instance coming back). */
-const EXPORT_SKIPPED_TABLES: readonly string[] = ['adminium_jobs'];
+const EXPORT_SKIPPED_TABLES: readonly string[] = ['adminium_jobs', 'adminium_refund_notes'];
 
 /**
  * Queued jobs no archive carries, even a full one: the events this instance
@@ -313,6 +313,13 @@ export function sanitizeDump(tables: Map<string, MetaTableDump>, opts: SanitizeO
     if (kept.length !== rows.length) report.droppedRows.adminium_jobs = rows.length - kept.length;
     commitRows(jobs, kept);
   }
+
+  /*
+   * A MOVE WHOSE REFUND WAS ABOUT TO START AS THE BACKUP WAS MADE may have
+   * been settled by hand since. It comes back as a person's to look at.
+   */
+  const refundNotes = tables.get('adminium_refund_notes');
+  if (refundNotes !== undefined) commitRows(refundNotes, rowsOf(refundNotes).map((row) => ({ ...row, verdict: 'owed' })));
 
   /*
    * A LABEL BEING BOUGHT AS THE BACKUP WAS MADE may or may not have been paid

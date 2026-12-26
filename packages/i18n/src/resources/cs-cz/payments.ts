@@ -145,6 +145,7 @@ export default {
       "refundOwedTest": "Vrácení {amount} za {label} se neprovedlo. Jde o testovací platbu: žádné peníze vracet není třeba.",
       "refundedThere": "Vráceno v ovládacím panelu {provider}: {amount} u {label}. Zaznamenáno.",
       "refundOwedByHand": "Za {label} je třeba vrátit {amount}. Částka nebyla zaplacena online: vraťte ji sami.",
+      "refundLook": "{label} bylo zrušeno a od té doby změněno nebo smazáno. {amount} bylo zaplaceno online a nic se nevrátilo. Ověřte, zda se částka ještě dluží: vraťte ji, nebo platbu označte jako zkontrolovanou.",
       "refundOwedBy": "Za {label} je třeba vrátit {amount} do {date} a nic se neodešle samo. Vraťte peníze, nebo je zaplaťte jinak.",
       "owedDisputed": "Za {label} je třeba vrátit {amount}. Platba je předmětem sporu: neplaťte peníze jinak. Odpovězte na spor: pokud ho vyhrajete, Adminium peníze odešle samo. Nebo ho u služby {provider} přijměte: pak peníze vrátí banka a nic dalšího nedlužíte.",
       "owedDisputedBy": "Za {label} je třeba vrátit {amount} do {date}. Platba je předmětem sporu: neplaťte peníze jinak. Odpovězte na spor: pokud ho vyhrajete, Adminium peníze odešle samo. Nebo ho u služby {provider} přijměte: pak peníze vrátí banka a nic dalšího nedlužíte.",

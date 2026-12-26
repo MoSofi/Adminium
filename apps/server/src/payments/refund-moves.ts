@@ -56,8 +56,7 @@
  */
 import { compareAmounts, decimalToMinor } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
-import { jobsRepo, payableProfilesRepo, paymentAttemptsRepo, refundsRepo, sumAmounts, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundOn, type RefundRow } from '@adminium/meta';
-import type { FastifyRequest } from 'fastify';
+import { jobsRepo, payableProfilesRepo, paymentAttemptsRepo, refundNotesRepo, refundsRepo, sumAmounts, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundNote, type RefundRow } from '@adminium/meta';
 import { sql } from 'kysely';
 import { z } from 'zod';
 
@@ -71,126 +70,150 @@ import { askAppRefund, stampOf } from './app-refunds.js';
 import { byHandWords, tellPaymentManagers } from './notices.js';
 import { bankDecides, bankHasIt, isMarked, keepWait, markByHand, markOwed, REFUND_OWED, serviceSaid, smaller, waitedFor } from './owed.js';
 import { exactAmount, resolvePayable, rowKeyOf } from './payables.js';
-import { paidByHand, sumToGive } from './refund-amount.js';
+import { paidByHand } from './refund-amount.js';
+import { judge, mayOwe, moverOf, refundable, sumToGive, type JudgeDeps } from './refund-judge.js';
+import { onItsWay, refOf, takeRead } from './refund-notes.js';
 import { asAttemptWriter, AUTO_REFUND_MARK, givesBackByItself, recordBehind, refundsKnown, refundsSaid, requestRefund, tellGivenByItself, type RefundDeps, type StillToGive } from './refunds.js';
-import { AT_ONCE_MS, markAnew, owedOf, refundableOf, stands, type DueBack } from './still-owed.js';
+import { AT_ONCE_MS, markAnew, owedOf, stands, type DueBack } from './still-owed.js';
 import { profileOf } from './row-left.js';
 import { enterOf } from './sample-money.js';
 import { sharesOf, type SumOwed } from './shares.js';
 
 export { REFUND_OWED } from './owed.js';
 export { givesBackByItself } from './refunds.js';
+export { moverOf, type Mover } from './refund-judge.js';
 
 export const PAYMENTS_AUTO_REFUND_JOB = 'payments.auto-refund';
 
-/** Who made a move, as `refundOn` reads it. */
-export type Mover = 'customer' | 'system' | 'refund-right' | 'staff' | 'other';
+export interface RefundMoveDeps extends RefundDeps, Pick<JudgeDeps, 'setting'> {}
 
-/** Who made the write an event tells of: the customer, a timed move, a staff member who may refund, or anyone else. */
-export async function moverOf(event: RecordWriteEvent, ownerApp: string | null): Promise<Mover> {
-  if (event.origin === 'public') return 'customer';
-  const carried = event as RecordWriteEvent & { request?: FastifyRequest | null; actor?: { kind?: string } };
-  if (event.origin === 'automation' && carried.actor?.kind === 'system' && (carried.request ?? null) === null) return 'system';
-  const request = carried.request ?? null;
-  if (request === null || typeof request.can !== 'function' || request.user == null) return 'other';
-  try {
-    if (await request.can('system:payments:refund')) return 'refund-right';
-    if (ownerApp !== null && (await request.can(`payments:${ownerApp}:refund`))) return 'refund-right';
-  } catch {
-    return 'other';
+/** A note this old is a server that stood still, or a store put back from a backup: the money may have been settled by hand meanwhile, so a person gives it. */
+export const NOTE_BY_ITSELF_MS = 60 * 60_000;
+
+/** A move of a record that gives money back, as it is acted on. */
+export interface MoveToAct {
+  connectionId: string;
+  tableId: string;
+  /** Null where the app no longer has it. */
+  profile: PayableProfile | null;
+  ref: PayableRef;
+  online: PaymentAttempt[];
+  to: string;
+  /** By itself, or a person's to give. */
+  asks: boolean;
+  at: number;
+  /** What the app worked out goes back, as its column says it; undefined where everything does. */
+  sum?: unknown;
+  /** The first column of its key, which its payments by hand link to. */
+  keyColumn: string;
+  /** The record's row, or as much as is known of it. */
+  row: Record<string, unknown>;
+  /** What the save wrote down of it: gone once it is seen to. Null for a move nothing was written down of. */
+  note: RefundNote | null;
+  /** The record is gone, or reads otherwise by now: a person looks whether anything is owed. */
+  look?: true | undefined;
+}
+
+/**
+ * Asks for the refund of a move, or marks its payments "Refund owed". What was
+ * written down of the move (`refund-notes.ts`) goes as the last step of it, so
+ * a server that stops anywhere before leaves it, and the whole is done again:
+ * each step finds what an earlier run did. `waits`: a payment is just being
+ * written down, and the note stays until it is.
+ */
+export async function actOnMove(deps: RefundDeps, move: MoveToAct): Promise<'done' | 'waits'> {
+  const { meta } = deps;
+  const { profile, note, asks, at, to, look } = move;
+  const notes = refundNotesRepo(meta);
+  if (note !== null && !(await notes.stands(note))) return 'done';
+  if (note !== null && move.online.some(onItsWay)) return 'waits';
+  // Written down after the move and marked for it already: a person has it.
+  const paid = move.online.filter((one) => mayOwe(one) && !(note !== null && one.problem !== null && one.problem.code !== REFUND_OWED && one.recordedAt !== null && one.recordedAt >= at));
+  if (move.sum !== undefined && profile?.mapping != null) {
+    await actOnPart(deps, { ...move, profile, paid });
+    if (note !== null) await notes.take(note);
+    return 'done';
   }
-  // A person's own move on a staff screen: never a rule or a hook that ran inside their request.
-  return event.origin === 'dashboard' || event.origin === 'bulk' ? 'staff' : 'other';
-}
-
-/** Whether the late window holds this mover to it: everyone, unless `binds` names whose moves it is about. */
-function heldToWindow(binds: readonly ('customer' | 'system' | 'staff')[] | undefined, mover: Mover): boolean {
-  if (binds === undefined) return true;
-  return binds.some((who) => who === mover || (who === 'staff' && mover === 'refund-right'));
-}
-
-/** The money a payment still holds that a refund may give back: recorded, taken, not refunded in full. */
-function refundable(attempt: PaymentAttempt): boolean {
-  return attempt.state === 'recorded' && refundableOf(attempt) !== '0';
-}
-
-/** Any of it taken: refunds on their way may fail, and the bank may give back what a lost dispute took. */
-const mayOwe = (attempt: PaymentAttempt): boolean => attempt.state === 'recorded' && attempt.takenAmount !== null;
-
-export interface RefundMoveDeps extends RefundDeps {
-  /** A column of the app's one-row settings table, read at the move. */
-  setting?: (connectionId: string, table: string, column: string) => Promise<unknown>;
-}
-
-/** Whether a move refunds, owes, or does nothing. */
-async function judge(deps: RefundMoveDeps, connectionId: string, on: RefundOn, move: RefundOn['moves'][number], mover: Mover, after: Record<string, unknown>): Promise<'refund' | 'owed' | 'none'> {
-  if (on.before !== undefined && heldToWindow(on.before.binds, mover)) {
-    const at = after[on.before.column];
-    const moment = at instanceof Date ? at.getTime() : typeof at === 'string' || typeof at === 'number' ? new Date(at).getTime() : Number.NaN;
-    const hours = Number((await deps.setting?.(connectionId, on.before.hours.table, on.before.hours.column)) ?? 0);
-    // Past the late window: the app's own rules keep the money, and nothing is owed.
-    if (Number.isNaN(moment) || moment - (deps.now ?? Date.now)() < (Number.isFinite(hours) ? hours : 0) * 3_600_000) return 'none';
+  if (asks) {
+    // Asked for once for each payment, however often this is run.
+    for (const attempt of paid) await deps.enqueue?.({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: attempt.id, since: at }, dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${attempt.id}`, maxAttempts: 20 });
+    if (note !== null) await notes.take(note);
+    return 'done';
   }
-  // Who holds the refund right is staff too: a move open to all of them is open to them.
-  if (!(move.by as readonly string[]).includes(mover) && !(mover === 'refund-right' && (move.by as readonly string[]).includes('staff'))) return 'owed';
-  if (on.switch !== undefined) {
-    const value = await deps.setting?.(connectionId, on.switch.table, on.switch.column);
-    if (!(value === true || value === 1 || value === '1' || value === 'true')) return 'owed';
+  for (const [nth, attempt] of paid.entries()) {
+    const message = look === true ? lookMessage(attempt.payableLabel, to) : `${attempt.payableLabel} moved to ${to}: its online payment is owed a refund. Someone who may refund gives it back.`;
+    await asAttemptWriter(meta, attempt.id, async (held, now) => {
+      // Marked by a run that stopped before the last one, and maybe seen to since.
+      if (note !== null && now.flaggedAt !== null && now.flaggedAt >= at && (now.problem === null || now.problem.code === REFUND_OWED)) return;
+      // The note goes with the last mark, or neither does; one that is gone was seen to by another server.
+      if (note !== null && nth === paid.length - 1 && !(await refundNotesRepo(held).take(note))) return;
+      if (refundable(now)) await markAnew(held, now, { code: REFUND_OWED, message, ...(look === true ? { look } : {}) }, at);
+      await keepWait(held, now, { kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: now.id, person: true }, amount: now.takenAmount ?? now.amount });
+    });
   }
-  return 'refund';
+  if (note !== null) await notes.take(note);
+  return 'done';
+}
+
+const lookMessage = (label: string, to: string): string => `${label} was moved to ${to} and has changed since, or is gone: its online payment was not given back. Someone who may refund looks whether it is owed.`;
+
+/** The sum the app worked out for the move: taken apart over the online payments, and what they cannot give marked for a person. */
+async function actOnPart(deps: RefundDeps, move: MoveToAct & { profile: PayableProfile; paid: PaymentAttempt[] }): Promise<void> {
+  const { profile, ref, online, paid, asks, at, note, look } = move;
+  const { meta } = deps;
+  const [first] = paid;
+  const payable = first === undefined ? await resolvePayable(deps.sources, ref, { taken: true }) : null;
+  const currency = first === undefined ? (payable?.currency ?? '') : (first.takenCurrency ?? first.currency);
+  const amount = currency === '' ? null : sumToGive(move.sum, profile.mapping!.amount.unit, currencyScale(currency));
+  if (amount === null) return;
+  // A run that stopped had kept the sum with the payments already, and with it the jobs.
+  const kept = note === null ? undefined : paid.map(keptOwed).find((one) => one?.since === at);
+  const owed = kept ?? (await withEarlier(deps, profile, paid, amount, at, currencyScale(currency), note !== null));
+  const { parts, left } = await sharesOf(meta, ref, owed, (one) => autoMark(one.id), true);
+  // The service cannot be asked for a payment it gave no reference for: that one is a person's.
+  const byItself = (one: PaymentAttempt): boolean => asks && one.paymentRef !== null;
+  const payloadOf = (one: PaymentAttempt) => ({ attemptId: one.id, ...(byItself(one) ? { since: at } : { person: true }), owed });
+  // Kept with each payment first: whatever happens to the job or to a refund later, this sum is what was owed.
+  for (const [nth, payment] of kept === undefined ? paid.entries() : []) {
+    const mine = await asAttemptWriter(meta, payment.id, async (held, now) => {
+      // Another server is at it, or has seen to it.
+      if (nth === 0 && note !== null && (keptOwed(now)?.since === at || !(await refundNotesRepo(held).stands(note)))) return false;
+      const sum = now.owedWaits.find((one) => one.kind === PAYMENTS_AUTO_REFUND_JOB)?.amount ?? parts.find((one) => one.attempt.id === payment.id)?.amount ?? '0';
+      await keepWait(held, now, { kind: PAYMENTS_AUTO_REFUND_JOB, payload: payloadOf(payment), amount: sum });
+      if (nth > 0 || deps.enqueue === undefined) return true;
+      // Every payment's job in the same step as the sum: a server that stops here leaves both, or neither.
+      // A key of this move's own: a job that runs already may have read the sum of an earlier one. One for a person is marked right below; its job, a minute later, finds that done.
+      for (const one of paid) await jobsRepo(held).enqueue({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: payloadOf(one), ...(byItself(one) ? {} : { runAt: Date.now() + 60_000 }), dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${one.id}:${String(at)}`, maxAttempts: 20 });
+      return true;
+    });
+    if (mine === false) return;
+  }
+  for (const one of paid) {
+    if (byItself(one)) continue;
+    await owedPart(deps, one.id, owed, (attempt, sum) => (look === true ? lookMessage(attempt.payableLabel, move.to) : `${attempt.payableLabel} moved to ${move.to}: ${sum} ${attempt.takenCurrency ?? attempt.currency} of its online payment is owed back. Someone who may refund gives it back.`), look);
+  }
+  if (compareAmounts(left, '0') !== 1) return;
+  const byHand = smaller(left, await paidByHand(deps, profile.mapping!, ref, move.row[move.keyColumn], online, currency));
+  if (compareAmounts(byHand, '0') !== 1) return;
+  // The note goes with the mark: run again after a person saw to it, it would be marked once more.
+  if (first !== undefined) return markByHand(deps, first.id, byHand, note === null ? undefined : (held) => refundNotesRepo(held).take(note));
+  // Never paid online: there is no payment here to mark, so the managers are told, but never of a sample row.
+  const found = await deps.sources.table(move.connectionId, move.tableId);
+  if (deps.notices === undefined || found === null || (await sampleListsNaming(meta, found.target.db, move.connectionId, found.table, Object.fromEntries(found.table.primaryKey.map((column) => [column, move.row[column]])))).length > 0) return;
+  await tellPaymentManagers(deps.notices, {
+    kind: 'payments.needs-look',
+    about: `refund-by-hand:${move.connectionId}:${move.tableId}:${ref.rowKey}:${String(at)}`,
+    urgent: true,
+    words: (locale) => byHandWords(payable?.label ?? ref.rowKey, byHand, currency, locale),
+  });
 }
 
 /**
  * Hears a payable row's move: queues its automatic refund, or flags its
- * payments "Refund owed". Never throws: a payment flagged by nothing is still
- * refundable by a person in Activity.
+ * payments "Refund owed". Never throws: what the save wrote down of the move
+ * is picked up again (`refund-notes-sweep.ts`).
  */
 export function createRefundMoveWatch(deps: RefundMoveDeps & { warn?: (fields: Record<string, unknown>, message: string) => void }) {
-  /** The sum the app worked out for the move: taken apart over the online payments, and what they cannot give marked for a person. */
-  async function part(event: RecordWriteEvent, move: { profile: PayableProfile; ref: PayableRef; online: PaymentAttempt[]; paid: PaymentAttempt[]; column: string; to: string; asks: boolean; at: number }): Promise<void> {
-    const { profile, ref, online, paid, asks, at } = move;
-    const { meta } = deps;
-    const [first] = paid;
-    const payable = first === undefined ? await resolvePayable(deps.sources, ref, { taken: true }) : null;
-    const currency = first === undefined ? (payable?.currency ?? '') : (first.takenCurrency ?? first.currency);
-    const amount = currency === '' ? null : sumToGive(event.after![move.column], profile.mapping!.amount.unit, currencyScale(currency));
-    if (amount === null) return;
-    const owed = await withEarlier(deps, profile, paid, amount, at, currencyScale(currency));
-    const { parts, left } = await sharesOf(meta, ref, owed, (one) => autoMark(one.id), true);
-    // The service cannot be asked for a payment it gave no reference for: that one is a person's.
-    const byItself = (one: PaymentAttempt): boolean => asks && one.paymentRef !== null;
-    const payloadOf = (one: PaymentAttempt) => ({ attemptId: one.id, ...(byItself(one) ? { since: at } : { person: true }), owed });
-    // Kept with each payment first: whatever happens to the job or to a refund later, this sum is what was owed.
-    for (const [nth, payment] of paid.entries()) {
-      await asAttemptWriter(meta, payment.id, async (held, now) => {
-        const sum = now.owedWaits.find((one) => one.kind === PAYMENTS_AUTO_REFUND_JOB)?.amount ?? parts.find((one) => one.attempt.id === payment.id)?.amount ?? '0';
-        await keepWait(held, now, { kind: PAYMENTS_AUTO_REFUND_JOB, payload: payloadOf(payment), amount: sum });
-        if (nth > 0 || deps.enqueue === undefined) return;
-        // Every payment's job in the same step as the sum: a server that stops here leaves both, or neither.
-        // A key of this move's own: a job that runs already may have read the sum of an earlier one. One for a person is marked right below; its job, a minute later, finds that done.
-        for (const one of paid) await jobsRepo(held).enqueue({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: payloadOf(one), ...(byItself(one) ? {} : { runAt: Date.now() + 60_000 }), dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${one.id}:${String(at)}`, maxAttempts: 20 });
-      });
-    }
-    for (const one of paid) {
-      if (!byItself(one)) await owedPart(deps, one.id, owed, (attempt, sum) => `${attempt.payableLabel} moved to ${move.to}: ${sum} ${attempt.takenCurrency ?? attempt.currency} of its online payment is owed back. Someone who may refund gives it back.`);
-    }
-    if (compareAmounts(left, '0') !== 1) return;
-    const key = event.after![event.table.primaryKey[0]!];
-    const byHand = smaller(left, await paidByHand(deps, profile.mapping!, ref, key, online, currency));
-    if (compareAmounts(byHand, '0') !== 1) return;
-    if (first !== undefined) return markByHand(deps, first.id, byHand);
-    // Never paid online: there is no payment here to mark, so the managers are told, but never of a sample row.
-    const found = await deps.sources.table(event.connectionId, event.table.id);
-    const pk = Object.fromEntries(event.table.primaryKey.map((column) => [column, event.after![column]]));
-    if (deps.notices === undefined || found === null || (await sampleListsNaming(meta, found.target.db, event.connectionId, found.table, pk)).length > 0) return;
-    await tellPaymentManagers(deps.notices, {
-      kind: 'payments.needs-look',
-      about: `refund-by-hand:${event.connectionId}:${event.table.id}:${ref.rowKey}:${String(at)}`,
-      urgent: true,
-      words: (locale) => byHandWords(payable?.label ?? ref.rowKey, byHand, currency, locale),
-    });
-  }
-
   return {
     async onRecordEvent(event: RecordWriteEvent): Promise<void> {
       if (event.action !== 'update' || event.before === null || event.after === null) return;
@@ -204,27 +227,21 @@ export function createRefundMoveWatch(deps: RefundMoveDeps & { warn?: (fields: R
         if (from === to) return;
         const move = on.moves.find((one) => one.to === to && (one.from === undefined || one.from.includes(from)));
         if (move === undefined) return;
-        const ref = { kind: profile.shape != null ? ('shape' as const) : ('profile' as const), connectionId: event.connectionId, tableName: event.table.id, rowKey: rowKeyOf(event.table, event.after) };
-        const online = await paymentAttemptsRepo(deps.meta).forPayable(ref, 50);
-        const paid = online.filter(mayOwe);
-        if (paid.length === 0 && on.amount === undefined) return;
-        const verdict = await judge(deps, event.connectionId, on, move, await moverOf(event, profile.ownerApp), event.after);
-        if (verdict === 'none') return;
-        const at = (deps.now ?? Date.now)();
+        const rowKey = rowKeyOf(event.table, event.after);
+        const ref = refOf(profile, event.connectionId, event.table.id, rowKey);
+        // What the save read of it is not read again, but for a move that gives money back.
+        const read = takeRead(deps.meta, { connectionId: event.connectionId, table: event.table.id, rowKey, to });
+        const online = read !== undefined && read.note === null ? read.online : await paymentAttemptsRepo(deps.meta).forPayable(ref, 50);
+        const sum = on.amount === undefined ? undefined : event.after[on.amount.column];
+        if (read?.note == null && !online.some(mayOwe) && on.amount === undefined) return;
+        const written = read === undefined ? await refundNotesRepo(deps.meta).of({ connectionId: event.connectionId, tableName: event.table.id, rowKey }) : read.note;
+        const note = written?.toState === to ? written : null;
+        const mover = await moverOf(event, profile.ownerApp);
+        const verdict = read?.judged?.mover === mover ? read.judged.verdict : await judge(deps, event.connectionId, on, move, mover, event.after);
+        if (verdict === 'none') return void (note !== null && (await refundNotesRepo(deps.meta).take(note)));
         // The column is gone from the table, or has another name now: that is not "nothing is due". All of it is marked, for a person to look at.
-        const lost = on.amount !== undefined && event.after[on.amount.column] === undefined;
-        if (on.amount !== undefined && !lost) return await part(event, { profile, ref, online, paid, column: on.amount.column, to, asks: verdict === 'refund', at });
-        for (const attempt of paid) {
-          if (verdict === 'refund' && !lost) {
-            await deps.enqueue?.({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: attempt.id, since: at }, dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${attempt.id}`, maxAttempts: 20 });
-          } else {
-            const message = `${attempt.payableLabel} moved to ${to}: its online payment is owed a refund. Someone who may refund gives it back.`;
-            await asAttemptWriter(deps.meta, attempt.id, async (held, now) => {
-              if (refundable(now)) await markAnew(held, now, { code: REFUND_OWED, message }, at);
-              await keepWait(held, now, { kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: now.id, person: true }, amount: now.takenAmount ?? now.amount });
-            });
-          }
-        }
+        const lost = on.amount !== undefined && sum === undefined;
+        await actOnMove(deps, { connectionId: event.connectionId, tableId: event.table.id, profile, ref, online, to, asks: verdict === 'refund' && !lost, at: note?.movedAt ?? (deps.now ?? Date.now)(), ...(sum === undefined ? {} : { sum }), keyColumn: event.table.primaryKey[0]!, row: event.after, note });
       } catch (error) {
         deps.warn?.({ err: error, table: event.table.id }, 'payments: a refund on a move could not be judged');
       }
@@ -253,8 +270,9 @@ const autoMark = (attemptId: string): string => `${AUTO_REFUND_MARK}${attemptId}
  * added again, and every refund that stood counts towards it: one that fails later is owed again. One that failed
  * before, while the books still say it went back, is added too, and counts for nothing.
  */
-async function withEarlier(deps: Pick<RefundDeps, 'meta' | 'sources'>, profile: PayableProfile, paid: readonly PaymentAttempt[], amount: string, since: number, scale: number): Promise<SumOwed> {
-  const made = (await Promise.all(paid.map((one) => refundsRepo(deps.meta).forAttempt(one.id)))).flat();
+async function withEarlier(deps: Pick<RefundDeps, 'meta' | 'sources'>, profile: PayableProfile, paid: readonly PaymentAttempt[], amount: string, since: number, scale: number, late = false): Promise<SumOwed> {
+  // Worked out some time after the move: a refund made since is no part of what the books said then, and counts by its day.
+  const made = (await Promise.all(paid.map((one) => refundsRepo(deps.meta).forAttempt(one.id)))).flat().filter((one) => !late || one.createdAt < since);
   const standing = made.filter(stands);
   // The app's own refund row is on its books from the start.
   const onBooks = standing.filter((one) => one.appliedAt !== null || one.appRow !== null);
@@ -294,8 +312,8 @@ async function dueOf(held: MetaDb, attempt: PaymentAttempt, owed: SumOwed | null
 }
 
 /** Marks a payment's part of a sum for a person, and tells them. */
-async function owedPart(deps: Pick<RefundDeps, 'meta' | 'notices' | 'now'>, attemptId: string, owed: SumOwed, message: (attempt: PaymentAttempt, amount: string) => string): Promise<void> {
-  await markOwed(deps, attemptId, { marked: () => false, raises: true, amount: async (held, attempt) => (await dueOf(held, attempt, owed)).amount, message, reason: async () => null, job: PAYMENTS_AUTO_REFUND_JOB, again: { attemptId, person: true, owed } });
+async function owedPart(deps: Pick<RefundDeps, 'meta' | 'notices' | 'now'>, attemptId: string, owed: SumOwed, message: (attempt: PaymentAttempt, amount: string) => string, look?: true): Promise<void> {
+  await markOwed(deps, attemptId, { look, marked: () => false, raises: true, amount: async (held, attempt) => (await dueOf(held, attempt, owed)).amount, message, reason: async () => null, job: PAYMENTS_AUTO_REFUND_JOB, again: { attemptId, person: true, owed } });
 }
 
 /** Asks anew about every payment of a record whose money goes back in part: what one gave, or gave back too little of, changes the others' parts. False where this is no such record. */

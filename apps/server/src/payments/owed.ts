@@ -138,6 +138,8 @@ export interface Owes {
   after?: Record<string, unknown> | undefined;
   /** What that job is queued with where a dispute was lost and is won after all, for money that is a person's to give: it marks and tells it again. */
   again?: Record<string, unknown> | undefined;
+  /** A person looks whether it is owed at all (`AttemptProblem.look`). */
+  look?: true | undefined;
   /** How it is told where no dispute is open, for one with words of its own. */
   words?: OwedWording | undefined;
 }
@@ -200,6 +202,7 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
         amount: all,
         ...saidReason(reason),
         ...(Number.isFinite(due) ? { due } : {}),
+        ...(owes.look === true && other === null ? { look: true as const } : {}),
         // Beside money a person is to give, the whole is a person's to see to.
         ...(waits && (other === null || other.waits === true) ? { waits: true as const } : {}),
       },
@@ -215,10 +218,11 @@ export async function markOwed(deps: MarkDeps, attemptId: string, owes: Owes): P
 /**
  * Marks a payment "Refund owed" for money of its record that was not paid
  * online, beside what the payment itself may owe, and tells the payment
- * managers once.
+ * managers once. `first`: done in the same step, and nothing is marked where it says no.
  */
-export async function markByHand(deps: MarkDeps, attemptId: string, sum: string): Promise<void> {
+export async function markByHand(deps: MarkDeps, attemptId: string, sum: string, first?: (held: MetaDb) => Promise<boolean>): Promise<void> {
   const marked = await asAttemptWriter(deps.meta, attemptId, async (held, attempt) => {
+    if (first !== undefined && !(await first(held))) return null;
     const at = (deps.now ?? Date.now)();
     const open = openMark(attempt);
     if (open === null) return (await markAnew(held, attempt, { code: REFUND_OWED, message: handMessage(attempt, sum), amount: '0', byHand: sum }, at)) ? 'new' : null;

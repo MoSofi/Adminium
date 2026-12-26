@@ -5424,6 +5424,7 @@ export default {
         "disputeLost": "Litige perdu : {amount} est revenu au client sur {record}. Enregistré comme remboursement.",
         "refundOwed": "Remboursement dû : {record} · {amount} a été annulé, et son remboursement n’a pas démarré tout seul. Remboursez-le, ou marquez-le comme vérifié.",
         "refundOwedByHand": "Remboursement dû : {owed} pour {record} n’ont pas été payés en ligne. Rendez la somme vous-même et marquez-la comme vérifiée.",
+        "refundOwedLook": "Remboursement dû ? {record} · {owed} a été annulé, puis modifié ou supprimé. Rien n’a été rendu. Vérifiez si la somme est encore due : remboursez-la, ou marquez le paiement comme vérifié.",
         "refundOwedPart": "Remboursement dû : {owed} sur {amount} pour {record}. Le service de paiement ne l’a pas versé. Remboursez de nouveau plus tard, ou rendez la somme autrement et marquez-la comme vérifiée.",
         "serviceSaid": "Le service de paiement a répondu : « {reason} »",
         "refundOwedNext": "Remboursement dû : {owed} pour {record}. Le litige est tranché, et Adminium le demande tout seul au service de paiement.",

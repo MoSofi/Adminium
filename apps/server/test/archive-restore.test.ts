@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { connectionsRepo, destinationsRepo, filesRepo, operatorHoldsRepo, operatorTalliesRepo, outsideSendsRepo, pagesRepo, sessionsRepo, settingsRepo, usersRepo, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, destinationsRepo, filesRepo, operatorHoldsRepo, operatorTalliesRepo, outsideSendsRepo, pagesRepo, refundNotesRepo, sessionsRepo, settingsRepo, usersRepo, type MetaDb } from '@adminium/meta';
 import { strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -520,6 +520,15 @@ describe('--hold, --keep-api-keys, --dry-run', () => {
     expect(apps.shop?.off).toContain('customer');
     // Every public page hidden by the operator's own hold, which no Studio setting lifts.
     expect(await operatorHoldsRepo(dest.meta).get(PUBLIC_PAGES_HOLD)).toMatchObject({ held: true, reason: 'Restored on hold.' });
+  });
+
+  it('a move whose refund was about to start comes back as a person’s to look at, and leaves with no export', async () => {
+    const written = async (meta: MetaDb) => void (await refundNotesRepo(meta).put({ connectionId: 'conn_1', tableName: 'main.orders', rowKey: '7', fromState: 'paid', toState: 'cancelled', verdict: 'refund', amount: '20.00', movedAt: 1 }));
+    const dest = await target('sqlite');
+    await restoreArchive(restoreOptions(await source('sqlite', 'full', written), dest));
+    expect(await refundNotesRepo(dest.meta).upTo(2, 10)).toEqual([expect.objectContaining({ rowKey: '7', verdict: 'owed', amount: '20.00' })]);
+    const exported = await source('sqlite', 'export', written);
+    expect(Object.keys(unzipSync(await readFile(exported.archive))).filter((name) => name.includes('refund_notes'))).toEqual([]);
   });
 
   it('a line to the books sends nothing after a restore until a person says so, and keeps what it knows', async () => {

@@ -5,29 +5,18 @@
  * online. `refund-moves.ts` gives the online part back; the rest (cash, a
  * transfer, a voucher) is a person's to give, and is marked with its sum.
  */
-import { currencyScale, ratioText, toRatio } from '@adminium/manifest';
+import { currencyScale } from '@adminium/manifest';
 import { keptPaymentsRepo, type PayableProfile, type PayableRef, type PaymentAttempt } from '@adminium/meta';
 import { sql } from 'kysely';
 
 import type { Row } from '../crud/mask.js';
 import { fromMinorUnits, type PayableSources } from './payables.js';
+import { smallest } from './refund-judge.js';
 import type { RefundDeps } from './refunds.js';
 
 type Mapping = NonNullable<PayableProfile['mapping']>;
 
-/** A stored amount in the currency's smallest unit; a finer part is rounded as the currency is written (half away from nothing). Empty is nothing. */
-function smallest(value: unknown, unit: 'units' | 'minor' | null, scale: number): bigint {
-  const ratio = toRatio(value);
-  return ratio === null ? 0n : BigInt(ratioText(ratio, unit === 'minor' ? 0 : scale).replace('.', ''));
-}
-
 const written = (units: bigint, scale: number): string => fromMinorUnits(String(units > 0n ? units : 0n), scale) ?? '0';
-
-/** The sum an app's column says goes back, in the currency's places; null where nothing does (empty, 0, or less). */
-export function sumToGive(value: unknown, unit: 'units' | 'minor' | null, scale: number): string | null {
-  const units = smallest(value, unit, scale);
-  return units > 0n ? written(units, scale) : null;
-}
 
 /** Whether a column that says "voided" says so. */
 const says = (value: unknown): boolean => value !== null && value !== undefined && value !== false && value !== 0 && !['', '0', 'f', 'false'].includes(String(value));

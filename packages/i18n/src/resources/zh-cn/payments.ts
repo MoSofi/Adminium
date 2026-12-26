@@ -145,6 +145,7 @@ export default {
       "refundOwedTest": "{label} 的 {amount} 退款未能完成。这是一笔测试付款，无需退还任何款项。",
       "refundedThere": "已在 {provider} 控制台中退款：{label} 的 {amount}。已记录。",
       "refundOwedByHand": "{label} 有 {amount} 须退还。这笔钱不是在线支付的：请自行退还。",
+      "refundLook": "{label} 已取消，之后又被更改或已删除。其中 {amount} 为在线支付，尚未退还。请查看是否仍需退款：请退款，或将该付款标记为已检查。",
       "refundOwedBy": "{label} 有 {amount} 须在 {date} 前退还，且不会自动退款。请退款，或通过其他方式支付。",
       "owedDisputed": "{label} 有 {amount} 待退还。该付款存在争议：请勿以其他方式支付。请答复争议：如果胜诉，Adminium 会自动退款。或者在 {provider} 接受争议：银行将退还款项，您无需再退。",
       "owedDisputedBy": "{label} 有 {amount} 须在 {date} 前退还。该付款存在争议：请勿以其他方式支付。请答复争议：如果胜诉，Adminium 会自动退款。或者在 {provider} 接受争议：银行将退还款项，您无需再退。",

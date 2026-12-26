@@ -5424,6 +5424,7 @@ export default {
         "disputeLost": "Spor prohrán: {amount} se vrátilo zákazníkovi u {record}. Zaznamenáno jako vrácení peněz.",
         "refundOwed": "Dlužná refundace: {record} · {amount} bylo zrušeno a refundace se nespustila sama. Vraťte peníze, nebo to označte jako zkontrolované.",
         "refundOwedByHand": "Dlužná refundace: {owed} za {record} nebylo zaplaceno online. Vraťte peníze sami a označte to jako zkontrolované.",
+        "refundOwedLook": "Dlužná refundace? {record} · {owed} bylo zrušeno a od té doby změněno nebo smazáno. Nic se nevrátilo. Ověřte, zda se částka ještě dluží: vraťte ji, nebo platbu označte jako zkontrolovanou.",
         "refundOwedPart": "Dlužná refundace: {owed} z {amount} za {record}. Platební služba ji nevyplatila. Zkuste to později znovu, nebo peníze vraťte jinak a označte to jako zkontrolované.",
         "serviceSaid": "Platební služba uvedla: „{reason}“",
         "refundOwedNext": "Dlužná refundace: {owed} za {record}. O sporu je rozhodnuto a Adminium o ni platební službu požádá samo.",

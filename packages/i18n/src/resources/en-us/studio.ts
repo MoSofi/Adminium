@@ -5424,6 +5424,7 @@ export default {
         "disputeLost": "Dispute lost: {amount} went back to the customer on {record}. Recorded as a refund.",
         "refundOwed": "Refund owed: {record} · {amount} was cancelled, and its refund did not start by itself. Give it back, or mark it as checked.",
         "refundOwedByHand": "Refund owed: {owed} for {record} was not paid online. Give it back by hand, and mark it as checked.",
+        "refundOwedLook": "Refund owed? {record} · {owed} was cancelled, and has changed since or is gone. Nothing was sent back. Look whether it is still owed: give it back, or mark it as checked.",
         "refundOwedPart": "Refund owed: {owed} of {amount} for {record}. The payment service did not pay it out. Refund it again later, or pay it another way and mark it as checked.",
         "serviceSaid": "The payment service said: “{reason}”",
         "refundOwedNext": "Refund owed: {owed} for {record}. The dispute is decided, and Adminium asks the payment service for it by itself.",

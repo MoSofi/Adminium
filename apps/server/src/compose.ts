@@ -626,6 +626,7 @@ import { paymentProviderFor } from './payments/providers.js';
 import { createPayLinkFor, createPayLinkWithExpiryFor, type PayLinkWithExpiry } from './payments/pay-link-for.js';
 import { createAppRefundWatch, pickUpAppRefunds, registerAppRefundHandler } from './payments/app-refunds.js';
 import { createRefundMoveWatch, membershipRefund, refundHeld, registerAutoRefundHandler } from './payments/refund-moves.js';
+import { pickUpRefundNotes } from './payments/refund-notes-sweep.js';
 import { disputeMoved } from './payments/owed.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from './payments/withdrawals.js';
 import type { HeldSale } from './book/held-sale.js';
@@ -3479,6 +3480,16 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
       warn: (fields, message) => app.log.warn(fields, message),
     }),
   );
+  // A move whose refund was never asked for (the server stopped right after its save): found as the server starts, and by the payment watch below.
+  const pickUpMoves = async (how: { atStart?: boolean } = {}): Promise<void> => {
+    const seen = await pickUpRefundNotes({ ...paymentRefundDeps, warn: (fields, message) => app.log.warn(fields, message) }, how);
+    if (seen.asked + seen.person > 0) app.log.info(seen, 'payments: refunds left by a move picked up');
+  };
+  if (opts.demo === undefined) {
+    app.addHook('onReady', async () => {
+      void pickUpMoves({ atStart: true }).catch((error: unknown) => app.log.warn({ err: error }, 'payments: refunds left by a move could not be looked for'));
+    });
+  }
   // Bookings paid by what a person holds: a class called off, a membership ended, a place filled again (`book/keep.ts`).
   const bookKeep = {
     meta,
@@ -3758,6 +3769,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     if (queued > 0) app.log.info({ queued }, 'payments: refunds asked about again');
     const rows = await pickUpAppRefunds(paymentRefundDeps).catch((error: unknown) => (app.log.warn({ err: error }, 'payments: refund rows could not be swept'), 0));
     if (rows > 0) app.log.info({ queued: rows }, 'payments: app refund rows queued');
+    await pickUpMoves().catch((error: unknown) => app.log.warn({ err: error }, 'payments: refunds left by a move could not be looked for'));
   }, { jitterMs: 30_000 });
   jobs.scheduler.registerSchedule(PAYMENTS_INTEGRITY_NAME, PAYMENTS_INTEGRITY_CRON, async () => {
     await runPaymentIntegrity(paymentWatchDeps);

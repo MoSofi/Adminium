@@ -133,6 +133,18 @@ describe('ActivityTab', () => {
     expect(textOf(card)).toContain('Refund owed: INV-0042 · €120.00 was cancelled, and its refund did not start by itself.');
   });
 
+  it('asks a person to look where a cancelled record changed since or is gone, with the refund to start', async () => {
+    const refund = { refundable: '120.00', refusal: null };
+    const flag = { code: 'refund-owed' as const, reason: 'REFUND_OWED', message: 'x', look: true };
+    stub({ open: [row({ id: 'pat_63', flag, refund }), row({ id: 'pat_64', flag: { ...flag, owed: '20.00' }, refund })], list: [], mayRefund: true });
+    show();
+    const card = await screen.findByTestId('activity-needs-look');
+    const look = (sum: string) => `Refund owed? INV-0042 · ${sum} was cancelled, and has changed since or is gone. Nothing was sent back. Look whether it is still owed: give it back, or mark it as checked.`;
+    await waitFor(() => expect(textOf(card)).toContain(look('€120.00')));
+    expect(textOf(card)).toContain(look('€20.00'));
+    expect(within(card).getAllByRole('button', { name: /^Refund/ })).toHaveLength(2);
+  });
+
   it('says each flag in its own words, with the count', async () => {
     stub({ open: [NOT_RECORDED, DIFFERS, { ...AT_STRIPE, payable: null }], list: [row()] });
     show();

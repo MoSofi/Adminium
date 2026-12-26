@@ -27,6 +27,7 @@
 import { appTablesRepo, payableProfilesRepo, type MetaDb, type RefundRowsMapping } from '@adminium/meta';
 
 import { conditionHolds, rowKeyOf } from '../payments/payables.js';
+import { profilesSeen } from '../payments/refund-notes.js';
 import { takenOnline as tookOnline } from '../payments/taken-online.js';
 import { realOfTableId } from '../installs/table-id.js';
 import type { Row } from './mask.js';
@@ -64,6 +65,7 @@ export function paymentRowsOf(meta: MetaDb): (target: Pick<WriteTarget, 'connect
     const tableId = target.table.id;
     const has = (column: string): boolean => target.table.columns.has(column);
     const profiles = await payableProfilesRepo(meta).list(target.connectionId);
+    profilesSeen(meta, target.connectionId, profiles);
     // A refund table of the app's own; a payments table may be one too (a hotel keeps its given-back money there).
     const refunds = profiles.flatMap((profile) => (profile.mapping?.refunds?.model === 'rows' && profile.mapping.refunds.table === tableId ? [refundRule(profile.mapping.refunds, profile.ownerApp)] : []))[0];
     // A payable's dated money events (LA21): every row Adminium's alone, made, changed and deleted by nobody else.

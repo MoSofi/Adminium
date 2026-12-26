@@ -145,6 +145,7 @@ export default {
       "refundOwedTest": "Refusionen af {amount} for {label} blev ikke gennemført. Det er en testbetaling: Der skal ikke betales penge tilbage.",
       "refundedThere": "Refunderet i {provider}-dashboardet: {amount} på {label}. Registreret.",
       "refundOwedByHand": "{amount} skal betales tilbage for {label}. Beløbet blev ikke betalt online: giv det tilbage selv.",
+      "refundLook": "{label} blev annulleret og er siden ændret eller slettet. {amount} var betalt online, og intet er sendt tilbage. Se, om beløbet stadig skyldes: refundér det, eller markér betalingen som tjekket.",
       "refundOwedBy": "{amount} skal betales tilbage for {label} senest {date}, og intet sender det af sig selv. Refundér beløbet, eller betal det på en anden måde.",
       "owedDisputed": "{amount} skal betales tilbage for {label}. Der er gjort indsigelse mod betalingen: betal ikke beløbet på en anden måde. Besvar indsigelsen: vindes den, sender Adminium selv pengene. Eller acceptér den hos {provider}: så giver banken pengene tilbage, og der skyldes ikke mere.",
       "owedDisputedBy": "{amount} skal betales tilbage for {label} senest {date}. Der er gjort indsigelse mod betalingen: betal ikke beløbet på en anden måde. Besvar indsigelsen: vindes den, sender Adminium selv pengene. Eller acceptér den hos {provider}: så giver banken pengene tilbage, og der skyldes ikke mere.",
