@@ -393,6 +393,15 @@ describe('a table the law keeps', () => {
     older.requiredSchema.tables.find((table) => table.ref === 'quotes')!.keep = { law: 'tax' };
     expect(issuesOf(older)).toContain('"table.keep" is read by Adminium 0.3.38 and later');
   });
+
+  it('may keep them for the working-time law, from the release that knows it', () => {
+    const doc = classed();
+    doc.requiredSchema.tables.find((table) => table.ref === 'quotes')!.keep = { law: 'working-time' };
+    expect(installFloorWords(doc)).toContainEqual({ word: 'table.keep.workingTime', path: 'requiredSchema.tables.2.keep.law' });
+    expect(issuesOf(doc)).toContain('"table.keep.workingTime" is read by Adminium 0.4.17 and later');
+    doc.compatibility.minAdminiumVersion = '0.4.17';
+    expect(issuesOf(doc)).toBe('');
+  });
 });
 
 describe('room for thirty-two rules', () => {

@@ -4,6 +4,7 @@
  * route `errorComponent`s.
  */
 import { QueryClient } from '@tanstack/react-query';
+import { isMissingFile } from '@adminium/app-kit/screens';
 
 import { ApiError } from './api.js';
 
@@ -42,6 +43,8 @@ export const SYSTEM_STATE_IDS = [
   'screens-off',
   /** A page of a part of an app that its owner switched off: nothing is broken, and switching it on is the fix. */
   'part-off',
+  /** The page is older than its server: an update took one of its files away. Loading it again is the fix. */
+  'outdated',
 ] as const;
 export type SystemStateId = (typeof SYSTEM_STATE_IDS)[number];
 
@@ -98,6 +101,8 @@ export function stateIdForError(error: unknown): SystemStateId {
     }
   }
 
+  // Worded as a failed fetch too, with the connection in order.
+  if (isMissingFile(error)) return 'outdated';
   if (isNetworkFailure(error)) return 'offline';
   return 'error';
 }

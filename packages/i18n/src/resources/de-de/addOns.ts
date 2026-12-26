@@ -107,5 +107,16 @@ export default {
   },
   "dataKit": {
     "partFailed": "Dieser Teil der Seite konnte nicht geladen werden. Laden Sie die Seite neu, um es erneut zu versuchen."
+  },
+  "rowsLeft": {
+    "title": "{name} hat etwas offen gelassen",
+    "body": "Zeilen, die ohne seine Antwort gespeichert wurden, warten noch, und Adminium fragt nicht mehr von selbst: {rows}. Öffnen Sie Add-ons, um sie zu sehen und verbuchen zu lassen oder zu schließen."
+  },
+  "ruleStops": {
+    "title": "{name} kann zu {table} nicht gefragt werden",
+    "switchedOff": "Es ist für die App ausgeschaltet, die {table} führt. Dort gespeicherte Zeilen warten: {rows}. Schalten Sie es für diese App ein, dann werden sie verbucht, oder schließen Sie sie unter Add-ons.",
+    "notConnected": "Es ist nicht mehr mit der App verbunden, die {table} führt. Dort gespeicherte Zeilen warten: {rows}. Verbinden Sie es wieder, dann werden sie verbucht, oder schließen Sie sie unter Add-ons.",
+    "ruleOff": "Seine Regel für {table} ist ausgeschaltet. Vorher dort gespeicherte Zeilen warten: {rows}. Schalten Sie die Regel ein, dann werden sie verbucht, oder schließen Sie sie unter Add-ons.",
+    "invalid": "Seine Regel für {table} nennt etwas, das das Add-on nicht hat. Dort gespeicherte Zeilen warten: {rows}. Aktualisieren Sie die App oder das Add-on, oder ändern Sie die Regel, dann werden sie verbucht. Sie können sie auch unter Add-ons schließen."
   }
 } as const;

@@ -107,5 +107,16 @@ export default {
   },
   "dataKit": {
     "partFailed": "This part of the page could not be loaded. Reload the page to try again."
+  },
+  "rowsLeft": {
+    "title": "{name} left something undone",
+    "body": "Rows saved without its answer still wait for it, and Adminium no longer asks by itself: {rows}. Open Add-ons to see them, and to have them worked out or close them."
+  },
+  "ruleStops": {
+    "title": "{name} cannot be asked about {table}",
+    "switchedOff": "It is switched off for the app that keeps {table}. Rows saved there wait: {rows}. Switch it on for that app and they are worked out, or close them in Add-ons.",
+    "notConnected": "It is not connected any more to the app that keeps {table}. Rows saved there wait: {rows}. Connect it again and they are worked out, or close them in Add-ons.",
+    "ruleOff": "Its rule on {table} is switched off. Rows saved there before wait: {rows}. Switch the rule on and they are worked out, or close them in Add-ons.",
+    "invalid": "Its rule on {table} names something the add-on does not have. Rows saved there wait: {rows}. Update the app or the add-on, or change the rule, and they are worked out. You can also close them in Add-ons."
   }
 } as const;

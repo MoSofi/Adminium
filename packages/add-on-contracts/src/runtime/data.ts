@@ -72,6 +72,8 @@ export const useUpload = data['useUpload'] as never;
 export const useLiveTable = data['useLiveTable'] as never;
 /** Undefined on a host older than 0.4.14: a page asks `host.data.useQueueSession` before it keeps saves on the phone. */
 export const useQueueSession = data['useQueueSession'] as never;
+/** Undefined on a host older than 0.4.17: a page asks `host.data.useWorkOutAgain` before it offers to work a row out again. */
+export const useWorkOutAgain = data['useWorkOutAgain'] as never;
 /** Undefined on a host older than 0.3.64: a page asks `host.data.openAssistant` before it offers "Ask Milo". */
 export const openAssistant = data['openAssistant'] as never;
 /** Undefined on a host older than 0.4.5: a page asks `studio?.available` before it offers Adminium Studio. */

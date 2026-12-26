@@ -97,5 +97,16 @@
   },
   "dataKit": {
     "partFailed": "Tuto část stránky se nepodařilo načíst. Zkuste stránku načíst znovu."
+  },
+  "rowsLeft": {
+    "title": "{name}: něco zůstalo nedokončené",
+    "body": "Řádky uložené bez jeho odpovědi stále čekají a Adminium se už samo neptá: {rows}. Otevřete Doplňky, abyste je viděli a nechali zpracovat nebo je uzavřeli."
+  },
+  "ruleStops": {
+    "title": "{name}: nelze se zeptat na {table}",
+    "switchedOff": "Doplněk je vypnutý pro aplikaci, která vede {table}. Řádky tam uložené čekají: {rows}. Zapněte ho pro tu aplikaci a zpracují se, nebo je uzavřete v Doplňcích.",
+    "notConnected": "Doplněk už není propojený s aplikací, která vede {table}. Řádky tam uložené čekají: {rows}. Znovu ho propojte a zpracují se, nebo je uzavřete v Doplňcích.",
+    "ruleOff": "Jeho pravidlo pro {table} je vypnuté. Řádky tam dříve uložené čekají: {rows}. Zapněte pravidlo a zpracují se, nebo je uzavřete v Doplňcích.",
+    "invalid": "Jeho pravidlo pro {table} uvádí něco, co doplněk nemá. Řádky tam uložené čekají: {rows}. Aktualizujte aplikaci nebo doplněk, případně změňte pravidlo, a zpracují se. Můžete je také uzavřít v Doplňcích."
   }
 }

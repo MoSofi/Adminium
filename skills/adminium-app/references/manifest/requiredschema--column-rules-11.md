@@ -2,6 +2,29 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+A `{ "table", "column" }` setting, wherever a rule reads one (a default, a limit's size, a move's
+condition, a moment's time), names a table that holds **one row**: the outbox's
+[`settings.table`](https://docs.adminium.dev/reference/manifest/#outbox), or a table that stands alone, with no foreign key of its own, none
+pointing at it, and no states, limits or booking. Adminium reads that row when the rule runs.
+Adminium keeps such a table to its one row: a create there is refused while it holds a row
+(`409 ONE_ROW_TABLE`), whether it comes from a records page, a file brought in, a rule, the
+Designer or an API key, and a second shop is a second install on another database. A table
+that holds more rows anyway (rows made before Adminium 0.3.80, or written straight in the
+database) is read by its row with the lowest primary key, by every rule, email, text and switch,
+and that is the row a Settings page edits.
+
+#### Copies that follow
+
+A plain `copy` is taken when the row is written. With `"follow": true` it keeps in step: when the
+row it copies from changes, every row that copies it takes the new value in the same write. A
+hotel stay's extras copy the stay's nights and guests, so breakfast for two over three nights
+becomes breakfast for three over four the moment the stay changes.
+
+```json
+{ "ref": "nights", "type": "int", "nullable": true,
+  "rules": { "copy": { "via": "stay_id", "from": "nights", "mode": "always", "follow": true } } }
+```
+
 The copy is written, then every formula over it, then the totals it moves are settled into the
 row it follows (the stay's total, tax and balance), before the change commits; if any of that is
 refused, nothing is kept. A paid stay whose balance would fall below zero is refused
@@ -81,23 +104,3 @@ always works it out. A change works it out again only when it writes the dates o
 to something new, so rates edited later never re-price a stay already booked, and a form that
 sends the whole row back keeps the booked price. An import keeps a figure it brings and works out
 one it leaves out. Formulas read the price (a subtotal, the tax, the total), so they run after it.
-
-The nights themselves are worked out, never stored: a dry run answers them (`date`, `rate`,
-`base`, `tags`), staff read them at `GET /api/v1/data/<connection>/<table>/<id>/nightly`, and a
-[document](https://docs.adminium.dev/reference/manifest/#documents) can list them. When the rates changed after the stay was priced, the lines
-come back as one line equal to the stored figure, so a folio never prints lines that disagree with
-its total. A rate rule that cannot be read refuses the write `409` `NIGHTLY_RATE_UNREADABLE`.
-
-#### Typed codes
-
-A `lookup` fills a foreign key from a code a person types: a discount code on an order, a presale
-code on a ticket. The browser never names the codes row itself; Adminium finds it.
-
-```json
-{ "ref": "promo_code", "type": "text", "maxLength": 32, "nullable": true },
-{ "ref": "promo_id", "type": "fk", "references": "promo_codes", "nullable": true,
-  "rules": { "lookup": { "from": "promo_code", "table": "promo_codes", "column": "code",
-                         "where": [{ "column": "active", "eq": true },
-                                   { "column": "valid_until", "notBefore": "today", "orEmpty": true }],
-                         "scope": [{ "column": "event_id", "equals": "event_id", "orEmpty": true }] } } }
-```

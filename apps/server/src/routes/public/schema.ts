@@ -455,7 +455,7 @@ export const publicPostingAnswers = z.array(
   z.object({
     ledger: z.string(),
     state: z.enum(['ok', 'refused', 'unavailable']),
-    reason: z.enum(['out-of-stock', 'not-valid']).optional(),
+    reason: z.enum(['out-of-stock', 'not-valid', 'too-much']).optional(),
     path: z.array(z.union([z.string(), z.number()])).optional(),
     line: z.number().int().min(0).optional(),
     left: z.string().optional(),

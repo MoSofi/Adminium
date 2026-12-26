@@ -367,6 +367,11 @@ export default {
     "partsOff": {
       "title": "Intet er slået til for dig",
       "body": "Alle dine roller hører til en del af en app, som er slået fra lige nu. Intet er slettet. Bed en administrator om at slå delen til eller give dig en anden rolle."
+    },
+    "outdated": {
+      "title": "Siden er forældet",
+      "body": "Adminium er sandsynligvis blevet opdateret, mens siden var åben, og en del af siden findes ikke længere. Genindlæs siden for at fortsætte.",
+      "primary": "Genindlæs"
     }
   },
   "notFound": {

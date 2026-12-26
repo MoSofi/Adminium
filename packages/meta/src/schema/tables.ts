@@ -1708,6 +1708,16 @@ export interface AdminiumPublicDevicesTable {
   endedReason: string | null;
 }
 
+/** A row of an app that is on an add-on's row another one had made (wave 0288). */
+export interface AdminiumSharedRowsTable {
+  /** The add-on's row and this source, by their digest. */
+  id: string;
+  rowId: string;
+  sourceTable: string;
+  sourceKey: string;
+  handedAt: Ts;
+}
+
 /** The customer surface a row was made through (wave 0158), when not surface one. */
 export interface AdminiumRowSurfacesTable {
   connectionId: Id;
@@ -4284,6 +4294,7 @@ export interface MetaDB {
   adminium_record_periods: AdminiumRecordPeriodsTable;
   adminium_surface_members: AdminiumSurfaceMembersTable;
   adminium_row_surfaces: AdminiumRowSurfacesTable;
+  adminium_shared_rows: AdminiumSharedRowsTable;
   adminium_notification_prefs: AdminiumNotificationPrefsTable;
   adminium_llm_runs: AdminiumLlmRunsTable;
   adminium_automations: AdminiumAutomationsTable;
@@ -4537,6 +4548,7 @@ export const META_TABLE_NAMES = [
   'adminium_public_challenges',
   'adminium_surface_members',
   'adminium_row_surfaces',
+  'adminium_shared_rows',
   'adminium_public_proofs',
   'adminium_public_endpoints',
   'adminium_public_request_stats',

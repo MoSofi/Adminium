@@ -85,7 +85,7 @@ describe('a save a ledger refused', () => {
   });
 
   it('has a sentence for every reason a ledger or Adminium gives', () => {
-    const reasons = ['out-of-stock', 'expired', 'needs-batch', 'not-valid', 'inactive', 'void', 'empty', 'used-up', 'over-limit', 'needs-customer', 'refund-over', 'not-allowed', 'mapped-changed', 'receipt-open', 'one-at-a-time', 'add-on-unavailable', 'add-on-off', 'add-on-keeps', 'planner-failed', 'too-large', 'hooked', 'guarded', 'card-pays-card'];
+    const reasons = ['out-of-stock', 'expired', 'needs-batch', 'not-valid', 'inactive', 'void', 'empty', 'used-up', 'over-limit', 'needs-customer', 'refund-over', 'not-allowed', 'mapped-changed', 'receipt-open', 'one-at-a-time', 'add-on-unavailable', 'planner-failed', 'too-large', 'too-much', 'rows-waiting', 'hooked', 'guarded', 'card-pays-card', 'add-on-off', 'add-on-keeps'];
     const said = reasons.map((reason) => ledgerRefusalText(reason));
     expect(said.every((text) => typeof text === 'string' && text.length > 0)).toBe(true);
     expect(new Set(said).size).toBe(reasons.length);

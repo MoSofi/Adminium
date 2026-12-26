@@ -24,6 +24,7 @@ import {
   sampleFileKindOf,
   sampleSectionIssues,
   templateManifestIssues,
+  totalLinksWithoutIndex,
   validateManifest,
   WORD_FLOORS,
   type ManifestWordName,
@@ -211,6 +212,17 @@ export function checkApp(root: string, key: string, opts: { version: string; add
     findings.push(
       error(where.file, where.path, `uses "${word.word}", which Adminium ${word.release} runs and this Adminium ${opts.version} does not. Take it out, or run this folder on Adminium ${word.release}.`),
     );
+  }
+
+  // A total over a link without an index: Adminium makes one, and the author learns which.
+  for (const link of totalLinksWithoutIndex(manifest)) {
+    const t = manifest.requiredSchema.tables.findIndex((table) => table.ref === link.table);
+    const where = at(`requiredSchema.tables.${String(t)}.columns.${String(manifest.requiredSchema.tables[t]!.columns.findIndex((column) => column.ref === link.column))}`);
+    findings.push({
+      level: 'note',
+      ...where,
+      message: `"${link.table}.${link.column}" has no index, and ${listed(link.totals)} ${link.totals.length === 1 ? 'is' : 'are'} added up over it. Adminium makes one. To have it in the manifest, write "index": true on the column.`,
+    });
   }
 
   if (manifest.key !== key) {

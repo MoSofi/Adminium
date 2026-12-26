@@ -18,7 +18,7 @@
  * the service about an open page (`sweep.ts`).
  */
 import { DEMO_PAYMENT_KEY, isProviderError, PAYMENT_MODES } from '@adminium/add-on-contracts';
-import { appTablesRepo, payableProfilesRepo, paymentAttemptsRepo, paymentLinksRepo, type MetaDb, type PayableRef, type PaymentAttempt } from '@adminium/meta';
+import { appTablesRepo, payableProfilesRepo, paymentAttemptsRepo, paymentLinksRepo, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt } from '@adminium/meta';
 import { z } from 'zod';
 
 import type { RecordWriteEvent } from '../crud/after-record-write.js';
@@ -90,6 +90,11 @@ export function registerRowLeftHandler(registry: JobRegistry, deps: RowLeftDeps)
   );
 }
 
+/** A table's payable profile, for what hears every write of a save: found in the connection's list, which a save reads once. */
+export async function profileOf(meta: MetaDb, connectionId: string, tableId: string): Promise<PayableProfile | null> {
+  return (await payableProfilesRepo(meta).list(connectionId)).find((profile) => profile.tableName === tableId) ?? null;
+}
+
 /**
  * What hears every write: a change or removal of a payable record that no
  * longer meets its app's `payableWhen` (or its invoice is no longer payable),
@@ -109,7 +114,7 @@ export function createRowLeftWatch(deps: {
         if (table.primaryKey.length !== 1) return;
         const rowKey = String((event.entity.pk as Record<string, unknown>)[table.primaryKey[0]!]);
         let kind: PayableRef['kind'] | null = null;
-        const profile = await payableProfilesRepo(deps.meta).byTable(event.connectionId, table.id);
+        const profile = await profileOf(deps.meta, event.connectionId, table.id);
         if (profile?.mapping !== null && profile?.mapping !== undefined) {
           const when = profile.mapping.payableWhen;
           // A record still payable after the change keeps its page.

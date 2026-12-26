@@ -136,6 +136,8 @@ export interface PlanProblem {
     | 'ROLE_INVALID'
     // An email the app ships that the renderer cannot draw.
     | 'EMAIL_TEMPLATE_INVALID'
+    // The app hands people to an add-on that does not say which of its rows then hold them.
+    | 'PEOPLE_NOT_REACHED'
     // A table built on an add-on's shape that differs from it, or names a shape the add-on lacks.
     | 'SHAPE_MISMATCH'
     | 'SHAPE_UNKNOWN'

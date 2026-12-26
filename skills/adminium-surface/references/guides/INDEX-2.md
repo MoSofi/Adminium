@@ -4,6 +4,7 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/counting-visits--the-visit-banner-on-a-customer-side.md` | The visit banner on a customer side | 3100 |
 | `references/guides/counting-visits--buttons-and-links-on-a-site-measure.md` | Buttons and links on a site: measure | 1551 |
 | `references/guides/counting-visits--what-the-owner-sees-and-decides.md` | What the owner sees and decides | 502 |
 | `references/guides/public-pictures--overview.md` | Pictures on public pages | 526 |

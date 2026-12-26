@@ -698,9 +698,12 @@ export const ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'GET /api/v1/legal/apps/:key/identity': rows('safe', 'Reads one install\'s own settings row (its business name, address, e-mail and its EU switch) as the system, under the install\'s legal grant: no person\'s row.'),
   'PUT /api/v1/legal/apps/:key/identity': rows('safe', 'Reads one install\'s own settings row (its business name, address, e-mail and its EU switch) as the system, under the install\'s legal grant: no person\'s row.'),
   // --- /ledgers
+  'POST /api/v1/ledgers/:addOn/:ledger/again': rows('visible', 'One row is worked out again only after a read of it through the asker\'s row limits, and with the right the add-on names for correcting; any other answers as one that is not there. The answer is a count.'),
   'POST /api/v1/ledgers/:addOn/:ledger/catch-up': rows(['system', 'whole'], 'A ledger is kept by the system under the schema grant, and a ledger\'s answer is whole; a private table is refused.'),
+  'POST /api/v1/ledgers/:addOn/:ledger/close': rows(['system', 'whole'], 'A ledger is kept by the system under the schema grant: only its own receipts are marked, and the answer is a count; a private table is refused.'),
   'POST /api/v1/ledgers/:addOn/:ledger/make-items': rows(['system', 'whole'], 'A ledger is kept by the system under the schema grant, and a ledger\'s answer is whole; a private table is refused.'),
   'GET /api/v1/ledgers/:addOn/:ledger/postings': rows('all', 'The rules of the tables the reader reads. How many rows hold something is told only to somebody who reads every row of that table.'),
+  'GET /api/v1/ledgers/waiting': rows('all', 'What waits in the ledgers, counted under the schema grant. Which row it is, is told only to somebody who reads every row of that table.'),
   'GET /api/v1/ledgers/:addOn/:ledger/sources': rows(['system', 'whole'], 'A ledger is kept by the system under the schema grant, and a ledger\'s answer is whole; a private table is refused.'),
   // --- /llm
   'GET /api/v1/llm/config': noRows('Which model is used and with what key: configuration.'),
@@ -1198,6 +1201,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'app.bookings': rows('system', 'Closes, gives back and counts bookings, as the system: what a class, a membership or a sale has become, which only a save its writer was allowed can change.'),
   'app.timetable': rows('system', 'Makes, moves and takes away the dated rows of a weekly timetable, as the system: what a slot says, which only a save its writer was allowed can change.'),
   'app.of-age': rows('system', 'Asks again about the links of a child who is of age, and ends those nobody said yes to, as the system.'),
+  'ledger.catch-up': rows('system', 'Works out what a save kept without its add-on\'s answer, as the system, by the write the save itself would have made.'),
   'app.timed-moves': rows('system', 'Moves rows whose time has come, as the system.'),
   'outside-sends.channel': rows('system', 'Collects what an app has for the books and sends what the owner let go: a system job, which must see every row or none.'),
   'outside-sends.look': rows('system', 'Compares what was sent with what the books hold and with the app\'s rows: a system job, which answers nobody.'),
@@ -1240,6 +1244,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'catalog-refresh': noRows('Refreshes the add-on catalogue.'),
   'app-download': noRows('Fetches a package.'),
   'app-catalog-refresh': noRows('Refreshes the app catalogue.'),
+  'totals.index-links': noRows('Makes an index on a link of a table an app or add-on made; reads and tells no row.'),
   'app-sample-add': rows('system', 'Adds an app\'s sample rows as the system, under the manifests grant.'),
   'app-sample-remove': rows('system', 'Takes away, as the system, what is left of a sample somebody removed while Adminium was still writing rows of it, under the manifests grant.'),
   'privacy.erase.again': rows('system', 'An erasure that reached a support desk, once more a quarter of an hour on: as the system, with the reach the first run had (the same apps, for the same asker).'),

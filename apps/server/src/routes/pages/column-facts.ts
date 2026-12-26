@@ -30,21 +30,15 @@ import type { MetaDb } from '@adminium/meta';
 import type { TablePrivilegeMap } from '@adminium/engine/adapter';
 import { columnSpecsForTable, humanize, type DatabaseModel } from '@adminium/engine';
 import type { GridColumnSpecInput } from '@adminium/engine/config';
-import { overridesRepo, snapshotsRepo } from '@adminium/meta';
 
-import {
-  applyOverrides,
-  type EffectiveColumn,
-  type ColumnOptionItem,
-  type ColumnValidation,
-} from '../../connections/effective-schema.js';
-import { addOnInstallsStamp, addOnTablesFor } from '../../apps/add-on-tables.js';
+import type { EffectiveColumn, ColumnOptionItem, ColumnValidation } from '../../connections/effective-schema.js';
+import { keptView } from '../../connections/kept-schema.js';
 import { tableRulesFor, type ColumnFill } from '../../crud/column-rules.js';
 import { ruledBlock } from '../../files/column-blocks.js';
 import { childRelations } from '../../crud/child-rows.js';
 import { labelColumnFor } from '../../crud/labels.js';
 import { linkableRelations } from '../../crud/links.js';
-import { SnapshotView, type ResolvedTable } from '../../crud/identifiers.js';
+import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { columnGranted, privilegesOf } from '../../connections/privileges.js';
 import { readViewOf } from '../../crud/read-view.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
@@ -152,18 +146,8 @@ export interface ColumnFactsBlock {
   notPersonal?: string[];
 }
 
-/**
- * The same stamp `routes/data` rebuilds its `SnapshotView` on — the snapshot id
- * and the shape of the active override set — so a rule added in Studio shows up
- * on the very next page read, and an unchanged connection classifies once.
- */
-interface CacheEntry {
-  stamp: string;
-  view: SnapshotView;
-  facts: Map<string, ColumnFactsBlock>;
-}
-
-const CACHE = new Map<string, CacheEntry>();
+/** A view's blocks, by table name as asked: they go with the view, which is thrown away when the schema's version moves. */
+const FACTS = new WeakMap<SnapshotView, Map<string, ColumnFactsBlock>>();
 
 function fillFactOf(fill: ColumnFill | undefined): Pick<ColumnFact, 'filledBy' | 'fill'> {
   if (fill === undefined || fill.kind === 'none') return { filledBy: null };
@@ -337,40 +321,12 @@ function blockFor(
   };
 }
 
-/** The connection's tables as they stand now, labels in one reader's language; kept until a snapshot or a rule moves. */
-async function entryFor(meta: MetaDb, connectionId: string, locale: string | undefined): Promise<CacheEntry | null> {
-  const snapshot = await snapshotsRepo(meta).latest(connectionId);
-  if (snapshot === null) return null;
-  const active = await overridesRepo(meta).listForConnection(connectionId, { status: 'active' });
-  const last = active.at(-1);
-  // An add-on installed, connected or switched off moves where a link into its tables leads: part of the stamp.
-  const stamp = `${snapshot.id}:${String(active.length)}:${last?.id ?? ''}:${String(last?.updatedAt ?? 0)}:${await addOnInstallsStamp(meta)}`;
-  // One view per locale: the labels in it are resolved for that reader.
-  const cacheKey = `${connectionId}\u0000${locale ?? ''}`;
-  let entry = CACHE.get(cacheKey);
-  if (entry === undefined || entry.stamp !== stamp) {
-    const model = snapshot.schema as DatabaseModel;
-    // Links into an add-on's tables resolved as the data routes resolve them, so a link's facts name the row's table.
-    const addOnTables = await addOnTablesFor(meta, connectionId, model);
-    entry = {
-      stamp,
-      view: new SnapshotView(
-        connectionId,
-        applyOverrides(model, active, locale === undefined ? { addOnTables } : { defaultLocale: locale, addOnTables }),
-      ),
-      facts: new Map(),
-    };
-    CACHE.set(cacheKey, entry);
-  }
-  return entry;
-}
-
 /**
  * The same tables for another reader of the page's facts (the record page's
  * buttons): one view per connection and language, never built twice.
  */
 export async function factsViewFor(meta: MetaDb, connectionId: string, locale?: string): Promise<SnapshotView | null> {
-  return (await entryFor(meta, connectionId, locale))?.view ?? null;
+  return keptView(meta, connectionId, locale === undefined ? {} : { locale });
 }
 
 /**
@@ -402,19 +358,21 @@ export async function columnFactsFor(
    */
   read?: { superAdmin?: boolean; readLimits?: ReadLimits | undefined } | undefined,
 ): Promise<ColumnFactsBlock | null> {
-  const entry = await entryFor(meta, connectionId, locale);
-  if (entry === null) return null;
-  const cached = entry.facts.get(tableName);
-  if (cached !== undefined) return readable(granted(cached, entry.view.table(tableName).id, rights ?? null), entry.view, entry.view.table(tableName).id, read);
+  const view = await factsViewFor(meta, connectionId, locale);
+  if (view === null) return null;
+  let facts = FACTS.get(view);
+  if (facts === undefined) FACTS.set(view, (facts = new Map()));
+  const cached = facts.get(tableName);
+  if (cached !== undefined) return readable(granted(cached, view.table(tableName).id, rights ?? null), view, view.table(tableName).id, read);
   let table: ResolvedTable;
   try {
-    table = entry.view.table(tableName);
+    table = view.table(tableName);
   } catch {
     return null;
   }
-  const block = blockFor(entry.view, table);
-  entry.facts.set(tableName, block);
-  return readable(granted(block, table.id, rights ?? null), entry.view, table.id, read);
+  const block = blockFor(view, table);
+  facts.set(tableName, block);
+  return readable(granted(block, table.id, rights ?? null), view, table.id, read);
 }
 
 /** The block without the columns the reader's role does not read (a copy; the cached block is everyone's). */

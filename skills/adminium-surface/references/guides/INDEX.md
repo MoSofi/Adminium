@@ -17,6 +17,7 @@
 | `references/guides/building-a-side--a-customer-side--which-customer-surface-it-is.md` | A customer side — Which customer surface it is | 6297 |
 | `references/guides/building-a-side--pages-and-their-addresses.md` | Pages and their addresses | 3134 |
 | `references/guides/building-a-side--every-copy-of-the-app.md` | Every copy of the app | 2535 |
+| `references/guides/building-a-side--a-page-left-open-while-the-app-is-updated.md` | A page left open while the app is updated | 952 |
 | `references/guides/building-a-side--showing-pages-in-a-customer-side.md` | Showing pages in a customer side | 5703 |
 | `references/guides/building-a-side--moving-a-copy-to-the-site-page-format.md` | Moving a copy to the site page format | 2050 |
 | `references/guides/building-a-side--the-venue-s-clock-and-money.md` | The venue's clock and money | 769 |
@@ -76,6 +77,5 @@
 | `references/guides/counting-visits--overview.md` | Counting what visitors look at | 1664 |
 | `references/guides/counting-visits--rows-marked-counted.md` | Rows marked counted | 2675 |
 | `references/guides/counting-visits--a-customer-side-s-own-screens-pageseen.md` | A customer side's own screens: pageSeen | 2160 |
-| `references/guides/counting-visits--the-visit-banner-on-a-customer-side.md` | The visit banner on a customer side | 3100 |
 
 More: `references/guides/INDEX-2.md`

@@ -715,6 +715,8 @@ export interface BookingCheck {
   /** The stored row on an update: its own time is not an overlap with itself. */
   before: Row | null;
   need: BookingNeed;
+  /** Rows changed in the same save that let go of the time this one takes (the other side of an exchange), as stored: no overlap with it. The plain rule alone. */
+  apart?: readonly Row[] | undefined;
   /** A guest: held to the notice, offered only people bookable online. */
   isPublic: boolean;
   now: Date;
@@ -965,7 +967,7 @@ async function checkPlain(rule: Omit<TableOccupiesRule, 'resource'> & { resource
   if (rule.shared === true) return;
 
   // No other counted row of the resource in that time.
-  const ownPk = input.before === null ? null : pkOf(target.table.primaryKey, input.before);
+  const leftOut = new Set([...(input.before === null ? [] : [input.before]), ...(input.apart ?? [])].map((one) => pkOf(target.table.primaryKey, one)));
   const where = rule.day !== undefined ? rule.day : (rule.start as string);
   let query = db.selectFrom(target.table.id).selectAll().where((eb) => eb(db.dynamic.ref(rule.resource), '=', resource as never));
   const until = rule.until;
@@ -978,7 +980,7 @@ async function checkPlain(rule: Omit<TableOccupiesRule, 'resource'> & { resource
   const counted = rule.countWhere;
   if (counted !== undefined) query = query.where((eb) => eb(db.dynamic.ref(counted.column), 'in', counted.values));
   for (const other of (await query.execute()) as Row[]) {
-    if (pkOf(target.table.primaryKey, other) === ownPk) continue;
+    if (leftOut.has(pkOf(target.table.primaryKey, other))) continue;
     if (until !== undefined) {
       // Compared again here, as the days the driver hands back: both ends are counted, and no end is open for good.
       const from = dateOf(other[rule.day as string]);

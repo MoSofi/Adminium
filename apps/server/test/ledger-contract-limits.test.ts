@@ -21,6 +21,7 @@ describe('the limits an add-on\'s deciding code is held to', () => {
   it('are the numbers the contract says', () => {
     expect({
       timeout: decide.DECIDER_TIMEOUT_MS,
+      byTheClock: decide.DECIDER_WALL_MS,
       warn: decide.DECIDER_WARN_MS,
       file: decide.DECIDER_FILE_MAX,
       output: decide.DECIDER_OUTPUT_MAX,
@@ -32,6 +33,7 @@ describe('the limits an add-on\'s deciding code is held to', () => {
       wordsRows: decide.WORDS_IDS_MAX,
     }).toEqual({
       timeout: 250,
+      byTheClock: 2_000,
       warn: 50,
       file: 512 * 1024,
       output: 2 * 1024 * 1024,

@@ -62,7 +62,7 @@ import { fetchByPk, parseRecordId } from '../../crud/records.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { serializeCsvRow, EXPORT_BOM } from '../../data-io/csv.js';
 import { grantKeyOf } from '../../installs/resolve.js';
-import { labelEdits, type LabelEdits, labelFor, labelIn, packageScope } from '../../i18n/label-for.js';
+import { labelEdits, type LabelEdits, labelFor, labelIn, NO_EDITS, packageScope } from '../../i18n/label-for.js';
 import { recipientLocale } from '../../i18n/server-i18n.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationFailedError } from '../../errors.js';
 import { tellForgetAsked } from '../../privacy/forget-later.js';
@@ -161,6 +161,8 @@ const classesReply = z.object({
             together: z.object({ rows: z.number(), by: z.array(z.string()) }).nullable(),
             /** Files of rows that are not there any more: an earlier version deleted the rows and left them. */
             filesLeft: z.number(),
+            /** Rows add-ons hold of rows of this class that are gone: they stay because they may be somebody's who is on hold. In which tables. */
+            copiesHeld: z.object({ rows: z.number(), by: z.array(z.string()) }).nullable(),
             /** Some of its tables are kept by law, and the app names no period the law asks for. */
             lawKept: z.boolean(),
           }),
@@ -311,6 +313,17 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
       });
     }
 
+    /** What an add-on calls one of its tables. */
+    async function addOnTable(connectionId: string, table: string, locale: string): Promise<string> {
+      for (const entry of await manifestsRepo(meta, crypto).list('add-on')) {
+        const tables = (entry.document as { requiredSchema?: { tables?: readonly TableWords[] } } | null)?.requiredSchema?.tables ?? [];
+        const ref = Object.entries(await appTablesRepo(meta).realNames(connectionId, entry.row.manifestKey)).find(([, real]) => bareName(real) === bareName(table))?.[0];
+        const words = ref === undefined ? undefined : tables.find((one) => one.ref === ref);
+        if (words !== undefined) return countLabel(words, null, locale, NO_EDITS) ?? words.ref;
+      }
+      return bareName(table);
+    }
+
     // ── what we keep ─────────────────────────────────────────────────────
     app.get('/privacy/records/classes', { preHandler: [app.requireAuth, eitherKey], config: { audit: auditExempt('reading how long things are kept changes nothing') }, schema: { response: { 200: classesReply } } }, async (request) => {
       const at = app.rbac.now();
@@ -349,6 +362,7 @@ export function recordKeepingRoutes(deps: RecordKeepingDeps): FastifyPluginAsync
             stays: stays === undefined || stays.rows === 0 ? null : { rows: stays.rows, by: stays.by.map(nameOf) },
             together: stays === undefined || stays.waits === 0 ? null : { rows: stays.waits, by: stays.waitsFor.map(nameOf) },
             filesLeft: stays?.files ?? 0,
+            copiesHeld: stays?.copies === undefined ? null : { rows: stays.copies.rows, by: await Promise.all(stays.copies.by.map((table) => addOnTable(one.connectionId, table, locale))) },
             lawKept: entry.law === undefined && entry.tables.some((ref) => one.tables.find((table) => table.ref === ref)?.keep?.law !== undefined),
             logged: figures.logged,
           });

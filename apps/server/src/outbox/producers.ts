@@ -90,7 +90,7 @@ import { eachRecipients } from './each.js';
 import { staffRecipients, type StaffRecipient } from './staff-recipients.js';
 import { clockMoment, clockOf, clockSpan } from './clock-moment.js';
 import { dayHasCome, heldUntil } from './counted-before.js';
-import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, manifestsRepo, membershipsRepo, outboxDayCountsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
+import { appOutboxesRepo, appTablesRepo, connectionTenantConfig, keptRead, manifestsRepo, membershipsRepo, outboxDayCountsRepo, usersRepo, type AppOutboxRow, type MetaDb } from '@adminium/meta';
 import { dayKey } from '../sms/send/policy.js';
 
 import { noteRehearsalRow, rehearsalRowOwner } from '../payments/rehearsal-state.js';
@@ -386,12 +386,16 @@ export async function fillLinks(
     if (value === null) ambiguous.add(column);
     else if (value !== undefined) values[column] = value;
   }
+  // The row a filled link names, read once however many empty links look through it.
+  const linked = new Map<string, { value: unknown; row: Row | null }>();
   for (const column of columns) {
     if (present(values[column]) || ambiguous.has(column)) continue;
     for (const link of [own, ...columns]) {
       if (link === column || !present(values[link])) continue;
       const tableId = referenced(view, outbox.id, link);
-      const row = await rowOf(db, view, tableId, values[link]);
+      const known = linked.get(link);
+      const row = known !== undefined && known.value === values[link] ? known.row : await rowOf(db, view, tableId, values[link]);
+      linked.set(link, { value: values[link], row });
       if (tableId === undefined || row === null) continue;
       const value = from(view.table(tableId), row, column);
       if (value !== null && value !== undefined) {
@@ -900,7 +904,7 @@ export function createOutboxProducers(deps: OutboxDeps): OutboxProducers {
    */
   async function heldForUk(box: LiveOutbox, table: ResolvedTable, row: Row, about: { renewal: { interval: string; intervalCount: number } | null } | { column: string; before: Row | null }): Promise<boolean> {
     const name = { connectionId: box.connectionId, appKey: box.appKey, membersTable: table.id };
-    const settings = await membershipsRepo(deps.meta).settingsFor(name).catch(() => null);
+    const settings = await keptRead(deps.meta, ['adminium_membership_settings'], `membership-settings:${JSON.stringify(name)}`, () => membershipsRepo(deps.meta).settingsFor(name)).catch(() => null);
     const entry = settings === null ? null : await entryOf(settings);
     if (entry === null || table.primaryKey.length === 0) return false;
     if ('renewal' in about) return ukHoldsAppMail(deps.meta, name, rowKeyOf(table, row), 'renewal', null, about.renewal as never);

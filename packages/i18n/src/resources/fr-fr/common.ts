@@ -367,6 +367,11 @@ export default {
     "partsOff": {
       "title": "Rien n’est activé pour vous",
       "body": "Chacun de vos rôles appartient à une partie d’application actuellement désactivée. Rien n’a été supprimé. Demandez à un administrateur d’activer cette partie ou de vous attribuer un autre rôle."
+    },
+    "outdated": {
+      "title": "Cette page n’est plus à jour",
+      "body": "Adminium a sans doute été mis à jour pendant que cette page était ouverte, et une partie de la page n’existe plus. Rechargez la page pour continuer.",
+      "primary": "Recharger"
     }
   },
   "notFound": {

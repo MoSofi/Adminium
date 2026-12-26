@@ -2,6 +2,27 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+**When it is picked.** A band whose number the write sets is picked with the copies, before every
+copy that reads through it, so the copied price and the formulas after it see the band in the same
+write. One over a formula of the row is picked once the row's formulas are worked out, and the
+formulas over what it copies are worked out again. One over a total of child rows (or a formula
+over one) is picked whenever the total settles: a guest's order created with its lines, a line
+added, changed or removed by staff, an import. A quote (`dryRun`) picks it the same way, so it
+gives the figures the save stores.
+
+**Nobody else writes the link.** A value any writer sends for it, staff included, is dropped and the
+band picks it; an import and an undo keep the link they bring, as history. A public entry may not
+list it as writable. A band is the column's one filler (no `copy`, `default`, `lookup` or other rule
+beside it), and its number may not read, through formulas, totals or copies, what is copied through
+its own link: the band would decide itself.
+
+#### Links matched by columns
+
+`linkBy` fills a foreign key with the one row of another table whose columns hold what this row's
+hold: a lesson's progress names the learner's enrolment on its course, by the person and the
+course, so the enrolment's total of lessons done counts only what was done on it. Nobody names the
+row; Adminium matches it.
+
 ```json
 { "ref": "enrolment_id", "type": "fk", "references": "enrolments", "nullable": true,
   "rules": { "linkBy": { "table": "enrolments",

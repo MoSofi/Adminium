@@ -69,6 +69,8 @@
  *   has passed (a held order expiring).
  * - `effects`: a move that moves the row one of its links points at too, by a
  *   move that table lists (a guest checked out turns the room to cleaning).
+ *   Or one that hands a value over to it, or has two rows exchange theirs
+ *   (two people swap their shifts; see `state-exchange.ts`).
  * - `create`: what a new row must meet to be created — the conditions a move
  *   waits for, judged when the row is written (a check-in only for a paid
  *   ticket, on its day).
@@ -84,6 +86,10 @@
 import { z } from 'zod';
 
 import { stateActionIssues, stateActionsSchema } from './state-actions.js';
+import { effectSetSchema, stateConditionSchema, stateName, type StateCondition } from './state-condition.js';
+import { exchangeEffectSchema, giveEffectIssues, giveVias, handEffectSchema, isGiveEffect, type GiveEffect } from './state-exchange.js';
+
+export { stateConditionSchema, type StateCondition } from './state-condition.js';
 
 import {
   momentIssues,
@@ -100,26 +106,7 @@ import {
   type TableIndex,
 } from './refs.js';
 
-const stateName = z.string().min(1).max(64);
 const roleKey = z.string().regex(/^[a-z][a-z0-9-]*$/, 'a role key');
-
-/** A condition on the row itself, checked in the same statement that changes it. */
-export const stateConditionSchema = z
-  .object({
-    column: refSchema,
-    eq: scalarSchema.optional(),
-    in: z.array(scalarSchema).min(1).max(32).optional(),
-    isNull: z.boolean().optional(),
-    gt: z.number().finite().optional(),
-    gte: z.number().finite().optional(),
-    lt: z.number().finite().optional(),
-    lte: z.number().finite().optional(),
-  })
-  .strict()
-  .refine((c) => [c.eq, c.in, c.isNull, c.gt, c.gte, c.lt, c.lte].filter((part) => part !== undefined).length === 1, {
-    message: 'a condition says one of eq, in, isNull, gt, gte, lt or lte',
-  });
-export type StateCondition = z.infer<typeof stateConditionSchema>;
 
 /** Conditions on the row one of this row's links points at (the order a ticket belongs to is paid). */
 export const linkedConditionSchema = z
@@ -337,11 +324,6 @@ export const createRequiresSchema = z
   .strict();
 export type CreateRequires = z.infer<typeof createRequiresSchema>;
 
-/** The one column an effect sets on the linked row (that table's state), and the state it moves to. */
-const effectSetSchema = z
-  .record(refSchema, stateName)
-  .refine((set) => Object.keys(set).length === 1, { message: 'an effect sets one column: the linked table\'s state' });
-
 /**
  * When this row moves to `on.to`, the row its link `via` points at moves too,
  * in the same write: `set` names that table's state column and the state it
@@ -377,22 +359,29 @@ export const changeEffectSchema = z
   .refine((e) => e.old !== undefined || e.new !== undefined, { message: 'an effect of a changed link moves the old row, the new one, or both' });
 export type ChangeEffect = z.infer<typeof changeEffectSchema>;
 
-export type StateEffect = MoveEffect | ChangeEffect;
+export type StateEffect = MoveEffect | ChangeEffect | GiveEffect;
 
 /** Whether an effect is set off by a changed link rather than by a move. */
 export function isChangeEffect(effect: StateEffect): effect is ChangeEffect {
   return 'change' in effect.on;
 }
 
+/** Whether an effect moves the one row its link points at to a state (`via` and `set`), and does nothing else. */
+export function isMoveEffect(effect: StateEffect): effect is MoveEffect {
+  return !isChangeEffect(effect) && !isGiveEffect(effect);
+}
+
 /**
- * An effect, parsed by the schema of the form written (a move's, or a changed
- * link's), so a mistake is named where it is: a union of the two would only
- * say the input is invalid.
+ * An effect, parsed by the schema of the form written (a move's, a changed
+ * link's, or one that hands a value over), so a mistake is named where it is:
+ * a union of them would only say the input is invalid.
  */
 export const stateEffectSchema = z.custom<StateEffect>().superRefine((value, ctx) => {
   const on = typeof value === 'object' && value !== null ? (value as { on?: unknown }).on : undefined;
   const change = typeof on === 'object' && on !== null && 'change' in on;
-  const parsed = (change ? changeEffectSchema : moveEffectSchema).safeParse(value);
+  const written = typeof value === 'object' && value !== null ? (value as object) : {};
+  const form = change ? changeEffectSchema : 'exchange' in written ? exchangeEffectSchema : 'hand' in written ? handEffectSchema : moveEffectSchema;
+  const parsed = form.safeParse(value);
   if (parsed.success) return;
   for (const issue of parsed.error.issues) ctx.addIssue({ ...issue, path: [...issue.path], continue: false } as never);
 });
@@ -453,7 +442,7 @@ export const statesSchema = z
     late: z.array(lateMoveSchema).min(1).max(4).optional(),
     /** Moves Adminium makes on its own when a moment passes (see {@link timedMoveSchema}). */
     timed: z.array(timedMoveSchema).min(1).max(8).optional(),
-    /** A move that moves the row one of its links points at too (see {@link stateEffectSchema}). */
+    /** A move that moves the row one of its links points at too, or hands a value over to it (see {@link stateEffectSchema}). */
     effects: z.array(stateEffectSchema).min(1).max(8).optional(),
     /** What a new row must meet to be created (see {@link createRequiresSchema}). */
     create: createRequiresSchema.optional(),
@@ -498,6 +487,12 @@ interface StatesContext<C extends ColumnShape> {
   statesOf?: ((table: string) => States | undefined) | undefined;
   /** Whether another table keeps a booking guard (`table.booking`), whose lock an effect's write cannot take. */
   bookedOf?: ((table: string) => boolean) | undefined;
+  /** Whether that guard is the plain one (`table.occupies`), whose lock a write that hands a value over does take. */
+  occupiedOf?: ((table: string) => boolean) | undefined;
+  /** Whether a column is unique on its table, alone or with others. */
+  uniqueOn?: ((table: string, column: string) => boolean) | undefined;
+  /** Whether a table's rows are changed through a door of their own (leave requests, tickets, booked places), never by another row's write. */
+  doorOf?: ((table: string) => boolean) | undefined;
   /** The table whose states another table's rows are tied to as its lines (`states.children`), or undefined. */
   lineOf?: ((table: string) => string | undefined) | undefined;
   /** The app's outbox table, whose rows move only by the outbox's own moves. */
@@ -951,15 +946,16 @@ function conditionedMoveIssues<C extends ColumnShape>(
     }
   };
   /** Everything wrong with the table an effect moves a row of, whatever sets it off. */
-  const effectTargetIssues = (target: string, theirs: States, path: (string | number)[], sets: readonly string[]) => {
+  const effectTargetIssues = (target: string, theirs: States | undefined, path: (string | number)[], sets: readonly string[], given?: string) => {
+    if (given !== undefined && ctx.doorOf?.(target) === true) out.push({ path, message: `"${target}" rows are changed through their own page, whose rules another row's write cannot keep` });
     if (target === ctx.outboxTable) out.push({ path, message: `"${target}" is the app's outbox, whose messages move only by the outbox's own moves` });
     // Moved inside this write, after its own rows are held: a lock taken per day, or a parent held first, would come too late.
-    if (ctx.bookedOf?.(target) === true) out.push({ path, message: `"${target}" books people by the day, and its lock cannot be taken inside another row's write` });
+    if (ctx.bookedOf?.(target) === true && (given === undefined || ctx.occupiedOf?.(target) !== true)) out.push({ path, message: `"${target}" books people by the day, and its lock cannot be taken inside another row's write` });
     const parent = ctx.lineOf?.(target);
     if (parent !== undefined) out.push({ path, message: `"${target}" rows are lines of "${parent}", which would be held after this write's own rows` });
     // A chain is an effect whose move sets off the moved row's own: a table with effects may still be moved to a state none of them starts from
     // (a quote sent withdraws the one it replaces; a withdrawn quote sets nothing off).
-    const chained = (theirs.effects ?? []).some((their) => !isChangeEffect(their) && sets.includes(their.on.to));
+    const chained = (theirs?.effects ?? []).some((their) => (isChangeEffect(their) ? their.on.change === given : sets.includes(their.on.to)));
     if (chained) out.push({ path, message: `"${target}" sets off effects of its own; an effect moves one row, never a chain` });
   };
 
@@ -985,7 +981,33 @@ function conditionedMoveIssues<C extends ColumnShape>(
     }
     known(effect.on.to, here('on', 'to'));
     if (!reached(effect.on.to)) out.push({ path: here('on', 'to'), message: `no listed move goes to "${effect.on.to}", so nothing sets this off` });
-    if ((states.effects ?? []).some((other, j) => j < i && !isChangeEffect(other) && other.on.to === effect.on.to && other.via === effect.via)) {
+    if (isGiveEffect(effect)) {
+      const vias = giveVias(effect);
+      // Two effects over one row in one move: only when each says which rows of this table it is for.
+      const twice = (states.effects ?? []).some(
+        (other, j) =>
+          j !== i && !isChangeEffect(other) && other.on.to === effect.on.to && (isGiveEffect(other) ? j < i && (other.where === undefined || effect.where === undefined) && giveVias(other).some((via) => vias.includes(via)) : vias.includes(other.via)),
+      );
+      if (twice) out.push({ path: here(), message: `another effect already changes a row this one changes on a move to "${effect.on.to}"` });
+      out.push(
+        ...giveEffectIssues(
+          effect,
+          {
+            table,
+            index,
+            linkTarget,
+            conditionIssues: (condition, path) => conditionIssues(table, condition, index, path),
+            statesOf: (ref) => ctx.statesOf?.(ref),
+            uniqueOn: (ref, name) => ctx.uniqueOn?.(ref, name) === true,
+            moveIssues: (target, set, path) => effectMoveIssues(target, ctx.statesOf!(target)!, set, path),
+            targetIssues: (target, path, given, sets) => effectTargetIssues(target, ctx.statesOf?.(target), path, sets, given),
+          },
+          here,
+        ),
+      );
+      return;
+    }
+    if ((states.effects ?? []).some((other, j) => j < i && isMoveEffect(other) && other.on.to === effect.on.to && other.via === effect.via)) {
       out.push({ path: here(), message: `another effect already moves the row "${effect.via}" points at on a move to "${effect.on.to}"` });
     }
     const target = linkTarget(effect.via, here('via'));

@@ -49,6 +49,7 @@ import { LoginPage } from '../auth/LoginPage.js';
 import { ShortcutsProvider } from '../shell/ShortcutsProvider.js';
 import { useBrandedDocumentTitle } from '../shell/BrandMark.js';
 import { AppShell } from '../shell/AppShell.js';
+import { useLoadsAnew } from '../states/Outdated.js';
 import { StatePage, SystemStateScreen } from '../states/StatePage.js';
 import { pageQuery } from '../api/pages.js';
 import { StudioGuard } from '../studio/StudioGuard.js';
@@ -495,8 +496,9 @@ const stateRoute = createRoute({
 // --- authed layout: session guard + error → system-state mapping ------------
 
 function AppErrorComponent({ error }: { error: unknown }) {
+  const away = useLoadsAnew(error);
   // Replaces `AppShell`, so there is no topbar to name the tab from.
-  return <SystemStateScreen stateId={stateIdForError(error)} requestId={requestIdForError(error)} />;
+  return <SystemStateScreen stateId={away ? 'offline' : stateIdForError(error)} requestId={requestIdForError(error)} />;
 }
 
 const appRoute = createRoute({
@@ -578,8 +580,9 @@ async function loadPageDocument(
 
 /** Page-scoped failure: system state inside the outlet — shell stays usable. */
 function PageRouteErrorComponent({ error }: { error: unknown }) {
+  const away = useLoadsAnew(error);
   return (
-    <StatePage stateId={stateIdForError(error)} requestId={requestIdForError(error)} fullPage={false} />
+    <StatePage stateId={away ? 'offline' : stateIdForError(error)} requestId={requestIdForError(error)} fullPage={false} />
   );
 }
 

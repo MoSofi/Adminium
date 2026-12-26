@@ -2,7 +2,19 @@
 
 # Manifest spec: requiredSchema — Column rules
 
-```json
+- **Exactly.** Every value is read from its decimal text as an exact fraction, and nothing goes
+  through a floating-point number. `1 ÷ 3 × 3` is exactly 1, and a total is the same on Postgres,
+  MySQL and SQLite to the last minor unit.
+- **Rounded once**, half away from zero, to the column's [scale](https://docs.adminium.dev/reference/manifest/#decimal-places). A formula
+  column with no `scale` rounds to 0 places when it is an `int` or `bigint`, and to 4 when it is a
+  decimal. `round` inside a formula rounds that part early, where the arithmetic calls for it (a
+  tax rounded before it is added).
+- **Up or down, when the arithmetic says so.** `ceil` and `floor` round a part up or down on the
+  exact value, so a value already at the scale stays as it is (`2.000` is `2`). A print job's sheets
+  are the quantity over the pieces a sheet holds, rounded up: 250 cards at 24 a sheet are 11 sheets,
+  240 are 10.
+
+  ```json
   { "ref": "sheets", "type": "int", "nullable": true,
     "rules": { "formula": { "ceil": { "div": ["qty", "per_sheet"] } } } }
   ```
@@ -106,24 +118,3 @@ and a stamp's copy.
 
 A join may read a running number or the text written from one (`format`): an order's number as a
 person types it, kept as a code so a lookup finds "br-2291".
-
-```json
-{ "ref": "number_code", "type": "text", "maxLength": 16, "nullable": true, "unique": true,
-  "rules": { "formula": { "join": ["number", " "] }, "normalize": "code" } }
-```
-
-The number is taken after the row's other formulas are worked out (a gapless one at the row's
-INSERT, a counted one when it is claimed), so the formulas that read it are worked out again on
-the number taken, in the same statement, and kept as their column's `normalize` says
-(`BR-2291` → `BR2291`). Needs Adminium 0.3.44; before it, such a column stays empty.
-
-#### Shortened names
-
-`shortName` and `initials` make a `text` column from a person's name, worked out as any formula is:
-a learner shown to an open-teaching instructor or to classmates as "Ana S.", a certificate's check
-showing "A. S.".
-
-```json
-{ "ref": "short_name", "type": "text", "maxLength": 80, "nullable": true,
-  "rules": { "formula": { "shortName": "name" } } }
-```

@@ -76,21 +76,14 @@ address the session **proved by reading mail**:
   "select": ["id", "public_name", "uses_left", "expires_on", "code_last4"] }
 ```
 
-The entry is an add-on's, on the app's `customer` key, `GET` only, at level `verified`, with a
+The entry is an add-on's, on the app's `customer` key, `GET` alone, at level `verified`, with a
 `select`. Its column keeps an address in one spelling (`normalize: "email"`). A session that only
 found the person, a row's own link, and no session at all are answered as an unknown ref. The address
 is what chooses the rows, compared byte for byte on every engine, and is not shown unless the entry
 selects it. `from` names a date column: a row dated for a later day is not listed before that day.
 Needs 0.3.71.
 
-**Spending what you hold, with no code in the browser.** A read like this shows only a code's last
-characters. The holder names a row instead, by typing `held:<key>` where a code goes:
-
-- on a price rule's codes, when the add-on's `adjuster.vouchers.held` names the voucher's holder
-  column. Only a row with a holder is found, and the add-on holds it to the proved customer;
-- on a `lookup` that names `held`, the address column of the codes table. The row is found only when
-  that column holds the address this session proved.
-
-Every miss is the answer an unknown code gets. Both need 0.3.71.
-
-#### A shopper's own link
+**A row added for that address.** From 0.4.17 on, `heldBy` also stands on a create, in an entry of its
+own with `POST` alone. Adminium writes the address the session proved into the column of every row the
+entry adds. A browser can neither send the address nor choose it, so what an add-on does with the row
+is done for that person: somebody joins a points programme, or swaps points for a voucher.

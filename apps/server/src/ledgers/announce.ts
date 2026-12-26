@@ -20,7 +20,7 @@
  * Never throws for what comes after the commit: the save stands.
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { auditRepo, type AutomationOrigin, type MetaDb } from '@adminium/meta';
+import { auditRepo, sharedRowsRepo, type AutomationOrigin, type MetaDb } from '@adminium/meta';
 
 import type { ConnectionManager } from '../connections/manager.js';
 import { emitRecordEvent, invalidateWidgetData, publishChildWrite } from '../crud/after-record-write.js';
@@ -42,6 +42,8 @@ export interface PostingsAnnouncement {
   watches: (connectionId: string, tableId: string) => Promise<boolean>;
   manager: ConnectionManager;
   meta: MetaDb;
+  /** A row was kept with a receipt nobody planned (`ledgers/catch-up.ts`). */
+  kept?: ((connectionId: string) => Promise<void>) | undefined;
 }
 
 export async function announcePostings(app: FastifyInstance, input: PostingsAnnouncement): Promise<void> {
@@ -74,12 +76,20 @@ export async function announcePostings(app: FastifyInstance, input: PostingsAnno
         action: call.phase === 'reverse' ? 'ledger.reversed' : 'ledger.posted',
         connectionId,
         ...(call.record === undefined ? {} : { entity: { connectionId, table: call.record.table.id, pk: call.record.pk, label: pkLabel(call.record.table, call.record.pk) } }),
-        changes: { after: { addOn: call.addOn, ledger: call.ledger, action: call.action, posting: call.posting, phase: call.phase, round: call.round, rows: call.rows, version: call.version, ...(call.state === 'unplanned' ? { state: 'unplanned' } : {}) } },
+        changes: { after: { addOn: call.addOn, ledger: call.ledger, action: call.action, posting: call.posting, phase: call.phase, round: call.round, rows: call.rows, version: call.version, ...(call.state === 'unplanned' ? { state: 'unplanned' } : {}), ...(call.failed === undefined ? {} : { reason: 'planner-failed', cause: call.failed.cause, detail: call.failed.detail ?? null }) } },
       };
       if (input.request) await app.rbac.audit(input.request, entry);
       else await auditRepo(input.meta).append({ ...entry, actorKind: input.actor?.kind ?? 'automation', actorId: input.actor?.id ?? null, actorLabel: input.actor?.label ?? 'Automation' });
     });
   }
+
+  // A row that holds people and that another source made has this one on it now: what it holds goes with the last of them.
+  for (const call of told) for (const { table, row, also } of call.written) {
+    if (also !== undefined) await safely('keeping who is on a row of it', () => sharedRowsRepo(input.meta).add({ connectionId, table: table.id, key: pkLabel(table, row) }, also, Date.now()));
+  }
+
+  // Kept without the add-on's answer: asked for again soon, by Adminium itself.
+  if (told.some((call) => call.state === 'unplanned')) await safely('asking for it again', async () => await input.kept?.(connectionId));
 
   // Every row the save's calls wrote or moved, once, in the order first met.
   for (const row of rowsOf(told)) {
@@ -165,7 +175,7 @@ function rowsOf(calls: readonly PostedOutcome[]): ToldRow[] {
 }
 
 /** What a door hands over: the rest is the server's own (who listens, where the rows are). */
-export type PostingsTold = Omit<PostingsAnnouncement, 'watches' | 'manager' | 'meta'>;
+export type PostingsTold = Omit<PostingsAnnouncement, 'watches' | 'manager' | 'meta' | 'kept'>;
 
 declare module 'fastify' {
   interface FastifyInstance {

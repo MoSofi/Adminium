@@ -325,7 +325,8 @@ export default {
       "tax": "Das Steuerrecht verlangt diese Einträge: Eine Löschung lässt sie bis zum Ende der Frist bestehen.",
       "health": "Das Gesundheitsrecht verlangt diese Einträge: Eine Löschung lässt sie bis zum Ende der Frist bestehen.",
       "contract": "Das Vertragsrecht verlangt diese Einträge: Eine Löschung lässt sie bis zum Ende der Frist bestehen.",
-      "safety": "Das Arbeitsschutzrecht verlangt diese Einträge: Eine Löschung lässt sie bis zum Ende der Frist bestehen."
+      "safety": "Das Arbeitsschutzrecht verlangt diese Einträge: Eine Löschung lässt sie bis zum Ende der Frist bestehen.",
+      "workingTime": "Das Arbeitszeitrecht verlangt diese Einträge: Eine Löschung lässt sie bis zum Ende der Frist bestehen."
     },
     "readers": {
       "qualified": "{role} ({limits})",

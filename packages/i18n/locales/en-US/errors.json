@@ -56,6 +56,8 @@
     "add-on-keeps": "This keeps what it has from an add-on that is switched off right now. It can still be paid or cancelled, but not changed like this until the add-on is on again.",
     "planner-failed": "The add-on this depends on did not answer as it should, so nothing was saved.",
     "too-large": "This is more than can be saved in one go.",
+    "too-much": "This is more than can be taken in one go. Make it smaller, or send it in two parts.",
+    "rows-waiting": "Rows saved before this are still being worked out: {waiting}. This needs them first, so it was not saved. Try again in a moment. If they go on waiting, Add-ons in Studio shows which they are and what to do.",
     "hooked": "Project code changes a table the add-on keeps, so nothing can be recorded there during a save.",
     "guarded": "A table the add-on keeps has a lock of its own, so nothing can be recorded there during a save.",
     "card-pays-card": "This cannot be paid for this way."

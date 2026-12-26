@@ -40,7 +40,7 @@ lines are locked and payments may be recorded against it.
 | `strict` | no | `true`, or `{ "show": [1–4 columns] }`: a write naming the state the row already holds is refused rather than passing silently (a ticket let in once). See [Once means once](https://docs.adminium.dev/reference/manifest/#once-means-once). |
 | `late` | no | 1–4 moves judged late when made close to a moment; see [Late moves](https://docs.adminium.dev/reference/manifest/#late-moves). |
 | `timed` | no | 1–8 moves Adminium makes by itself once a moment has passed; see [Timed moves](https://docs.adminium.dev/reference/manifest/#timed-moves). |
-| `effects` | no | 1–8 moves of the row a link points at, set off by this row's move or by a change of the link; see [Effects](https://docs.adminium.dev/reference/manifest/#effects). |
+| `effects` | no | 1–8 moves of the row a link points at, set off by this row's move or by a change of the link, or values handed over to it; see [Effects](https://docs.adminium.dev/reference/manifest/#effects). |
 | `create` | no | `{ "requires" }`: what a new row must meet to be created; see [Conditions on a new row](https://docs.adminium.dev/reference/manifest/#conditions-on-a-new-row). |
 | `supersedes` | no | `{ "by", "from", "to" }`: a new row moves the earlier rows sharing its link `by` that are still in one of `from` to `to` (a proof sent again). Needs Adminium 0.3.50. See [A new row supersedes the earlier ones](https://docs.adminium.dev/reference/manifest/#a-new-row-supersedes-the-earlier-ones). |
 

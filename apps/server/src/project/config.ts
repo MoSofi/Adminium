@@ -72,9 +72,16 @@ export const projectConfigSchema = z
             /**
              * Let anyone reach what the app's manifest grants to the public.
              * On a server this is the switch: without it the app is installed
-             * with no public access at all.
+             * with no public access at all. It is the yes for what the app asks
+             * for when it is first given access; what a later version adds waits.
              */
             publicAccess: z.boolean().optional(),
+            /**
+             * The yes for what a later version of the app added: the code the
+             * start log prints for that list, on the server it is for. Any
+             * other list has another code.
+             */
+            publicAccessCode: z.string().regex(/^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/, 'must be the code the start log prints, like "k7mw-3hd9-qx2p"').optional(),
             /** Add the app's sample data when `adminium dev` first installs it. Default true. */
             sampleData: z.boolean().optional(),
           })

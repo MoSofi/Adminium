@@ -193,6 +193,19 @@ describe('the add-on\'s adjuster', () => {
     expect(issuesOf(kit({ adjuster: { vouchers: { ...ADJUSTER.vouchers, table: 'codes' } } })).join('\n')).toContain('"codes" keeps the discount codes: vouchers are kept in a table of their own');
   });
 
+  it('says which vouchers without a holder staff may name by their key, from the version that reads it', () => {
+    const columns = (table: TableDoc): TableDoc => ({ ...table, columns: [...table.columns, { ref: 'holder_key', type: 'text', maxLength: 64, nullable: true }, { ref: 'forgotten', type: 'bool', default: false }] });
+    const said = (vouchers: Doc, floor = '0.4.17') => issuesOf({ ...kit({ adjuster: { vouchers: { ...ADJUSTER.vouchers, ...vouchers } }, table: ['vouchers', columns] }), compatibility: { minAdminiumVersion: floor } }).join('\n');
+    const where = [{ column: 'balance', set: true }, { column: 'forgotten', eq: false }];
+    expect(said({ held: 'holder_key', unheld: { where } })).toBe('');
+    expect(said({ held: 'holder_key', unheld: { where } }, '0.4.16')).toContain('"adjuster.vouchers.unheld" is read by Adminium 0.4.17 and later');
+    expect(said({ unheld: { where } })).toContain('so "held" says which column names a holder');
+    expect(said({ held: 'holder_key', unheld: { where: [{ column: 'nowhere', set: true }] } })).toContain('nowhere');
+    expect(said({ held: 'holder_key', unheld: { where: [{ column: 'holder_key', set: true }] } })).toContain('"holder_key" names the holder');
+    // A condition says one thing, and there is always one: "every voucher" is not a kind.
+    for (const bad of [{ where: [] }, { where: [{ column: 'balance' }] }, { where: [{ column: 'balance', set: false }] }, { where: [{ column: 'balance', eq: 1, set: true }] }, {}]) expect(said({ held: 'holder_key', unheld: bad }), JSON.stringify(bad)).not.toBe('');
+  });
+
   it('reserves every routing prefix, so no discount code looks like a voucher', () => {
     expect(issuesOf(kit({ adjuster: { codes: { ...ADJUSTER.codes, reserved: ['GC'] } } })).join('\n')).toContain('"VC-" routes a typed code to a voucher, so no discount code may start with it: add "VC" to codes.reserved');
     expect(adjusterSchema.safeParse({ ...ADJUSTER, codes: { ...ADJUSTER.codes, reserved: ['gift'] } }).success).toBe(false);

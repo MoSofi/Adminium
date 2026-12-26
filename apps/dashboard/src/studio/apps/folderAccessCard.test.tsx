@@ -132,7 +132,7 @@ describe('a folder app’s public access, where a person allows it', () => {
         open: true,
         waiting: 2,
         endpoints: [{ ...ITEMS, onUpdate: 'held' }, { ...REQUESTS, onUpdate: 'granted' }],
-        wider: [{ ref: 'repairs_items', owner: 'repairs', columns: ['notes'], methods: [], rows: false, reasons: [] }],
+        wider: [{ ref: 'repairs_items', owner: 'repairs', table: 'items', columns: ['notes'], methods: [], rows: false, reasons: [] }],
       }),
     ];
     const card = await renderCard();
@@ -145,8 +145,7 @@ describe('a folder app’s public access, where a person allows it', () => {
     expect(within(waiting).getByText(/The app now asks for more/)).toBeTruthy();
     expect(within(waiting).getByText('Add to requests')).toBeTruthy();
     // The entry that is open and would show more is named, with what more.
-    const wider = card.querySelector<HTMLElement>('[data-endpoint="repairs_items"]');
-    expect(wider?.textContent).toContain('shows notes');
+    expect(within(waiting).getByText('In “items”, visitors could also see notes.')).toBeTruthy();
     // Both answers are there: allow the more, or take all of it back.
     expect(within(card).getByRole('button', { name: 'Allow this public access' })).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Take it back' })).toBeTruthy();
@@ -190,6 +189,22 @@ describe('a folder app’s public access, where a person allows it', () => {
     });
     expect(leftOut.textContent).toContain('repairs_requests');
     expect(leftOut.textContent).toContain('it writes a column strangers may not set');
+  });
+
+  it('asks for what a later version adds where the config said yes to the first, and takes nothing back there', async () => {
+    const later = viewOf({ open: true, waiting: 1, endpoints: [{ ...ITEMS, onUpdate: 'held' }, { ...REQUESTS, onUpdate: 'granted' }] }, 'config');
+    reads = [{ ...later, mayAllow: true }];
+    answers = [{ ...viewOf({ open: true, waiting: 0, endpoints: [{ ...ITEMS, onUpdate: 'held' }, { ...REQUESTS, onUpdate: 'held' }], skipped: [] }, 'config'), mayAllow: true }];
+    const card = await renderCard();
+    expect(card.dataset['state']).toBe('more');
+    expect(within(card).getByText('Add to requests')).toBeTruthy();
+    expect(within(card).getByText(/adminium\.config\.ts allowed what the app first asked for/)).toBeTruthy();
+    expect(within(card).queryByRole('button', { name: 'Take it back' })).toBeNull();
+    await userEvent.click(within(card).getByRole('button', { name: 'Allow this public access' }));
+    await waitFor(() => expect(posts()).toEqual([{ allow: true, checksum: 'sum-1' }]));
+    // Nothing waits any more, and nothing here is a person's to take back: the card is gone.
+    await waitFor(() => expect(screen.queryByTestId('app-folder-access')).toBeNull());
+    expect(notices).toEqual(['Public access allowed.']);
   });
 
   it('draws nothing where a person does not decide, or for an app that asks for nothing', async () => {

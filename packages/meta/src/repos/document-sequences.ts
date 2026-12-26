@@ -196,7 +196,22 @@ export function documentSequencesRepo(meta: MetaDb) {
     );
   }
 
-  return { read, peek, claim, raiseTo };
+  /**
+   * Claim `next` itself, when that is where the sequence stands: the compare
+   * of {@link claim} without its read, for a caller who knows the number before
+   * it. False when the sequence stands elsewhere, or does not exist.
+   */
+  async function claimAt(key: string, next: number, at: number = Date.now()): Promise<boolean> {
+    const rows = await db
+      .updateTable('adminium_document_sequences')
+      .set({ next: next + 1, updatedAt: at })
+      .where('key', '=', key)
+      .where('next', '=', next)
+      .executeTakeFirst();
+    return affected(rows.numUpdatedRows) === 1;
+  }
+
+  return { read, peek, claim, claimAt, raiseTo };
 }
 
 export type DocumentSequencesRepo = ReturnType<typeof documentSequencesRepo>;

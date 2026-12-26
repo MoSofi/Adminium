@@ -59,6 +59,10 @@ export type WriteOrigin =
   /** What an add-on's row says, written back onto the row that posted it (`answers/`): the only writer of the columns a posting hears. */
   | 'answer';
 
+/** Whether a person of the business makes this write by hand: not a customer, a payment, a rule or somebody else's website. */
+export const madeByHand = (context: { origin: WriteOrigin; actor: { kind: string } | null }): boolean =>
+  context.actor?.kind === 'user' && ['dashboard', 'bulk', 'action', 'undo'].includes(context.origin);
+
 /** Who a write is attributed to. */
 export interface WriteActor {
   kind: 'user' | 'api-key' | 'public' | 'automation' | 'system';

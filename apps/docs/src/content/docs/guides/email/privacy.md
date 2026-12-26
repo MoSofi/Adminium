@@ -68,7 +68,7 @@ reason the screen words in your language:
 
 | What | Why | How long |
 | --- | --- | --- |
-| Rows of a table the app marks `keep: { law }` (theirs, a copy of them, or one that points at them) | tax, health, contract or safety | as long as the app keeps them |
+| Rows of a table the app marks `keep: { law }` (theirs, a copy of them, or one that points at them) | tax, health, contract, safety or working time | as long as the app keeps them |
 | Rendered documents | an issued document is kept as it was sent | `retention.documentsDays`, or for good while it is empty |
 | Invoices you wrote | tax | for good |
 | Payments | payment records | for good |
@@ -116,6 +116,11 @@ follows another row is never moved.
   number goes.
   Nothing else on the row changes. A table the app marks `keep: { law }` is
   left whole, and "What stays" counts their rows on it.
+- **What an add-on made of their rows** (a stop on a van's round, made of
+  their order), where the app and the add-on say so: the columns the add-on
+  names are emptied, and rows it says go whole (a photo at the door) are
+  deleted with their files. It finds them by the order they were made of,
+  also while the add-on is switched off for the app.
 - **Their mail** in each app's outbox loses its address; a message still
   waiting is skipped.
 - **The pages they saw** are deleted, with the visitor they were joined to.

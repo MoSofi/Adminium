@@ -2,6 +2,45 @@
 
 # Manifest spec: Add-on manifests — Ledgers
 
+- [`capUnless`](https://docs.adminium.dev/reference/manifest/#column-rules) on a capped total.
+- `"announce": true` on a formula column (up to four a table): when a posting's settle changes it
+  (an item that turns low), the change is told to automations, emails and open screens as a
+  change of that row — though no one saved the row. From Adminium 0.4.0-rc.16 an app's own totals
+  are told the same way when a save of rows under it moves the figure (a course turning complete,
+  see [Courses held by enrolments](https://docs.adminium.dev/guides/apps/course-gates/#completion-worked-out-on-the-server)).
+- `"planned": true` on a [state move](https://docs.adminium.dev/reference/manifest/#states): only a row the add-on's own code writes makes it.
+  It is not offered to any person, effect or timed move. A row that code **adds** may start in the
+  state such a move reaches from the first state, where that move asks nothing (`requires`): adding
+  it there is the add and the move in one.
+
+#### The receipt table
+
+One row a phase, written by Adminium: `id`, `source_table` and `line_table` (text, with
+`"rules": { "tableRef": true }`), `source_row`, `source_line`, `ledger`, `action`, `posting` (text),
+`phase` (`reserve`, `post`, `reverse`), `round` (a whole number), `state` (`planned`, `unplanned`),
+`rows` (a whole number), `add_on_version`, `origin` (`staff`, `public`, `system`), `by` (text), `at`
+(a date and time) and `held_until` (a date and time that may be empty). Adminium makes its unique
+key and its indexes itself.
+
+
+#### An add-on's own page in a sandbox (`addOn.framedPage`)
+
+Some services can only be used by loading their script in the visitor's browser. Such a script must
+never run in an app's page, which holds a guest's session and whose policy allows its own host alone.
+The add-on names one script of its package, and the outside hosts that page may reach:
+
+```json
+"framedPage": {
+  "script": "dist/frame.js",
+  "title": "Google reviews",
+  "evalScripts": true,
+  "hosts": { "script": ["https://maps.googleapis.com"], "connect": ["https://*.googleapis.com"] }
+}
+```
+
+Adminium serves it at `/x/add-on-frame/<key>`, and its script at `…/frame.js`, while the add-on is
+attached to an installed app and switched on there; otherwise both are a 404. The page's own policy:
+
 - **sandboxes it however it is opened** (`allow-scripts allow-popups allow-popups-to-escape-sandbox`),
   so it has no origin, none of the app's storage and no reach into the page around it;
 - allows its one script and the listed `https` hosts, by directive (`script`, `style`, `img`, `font`,

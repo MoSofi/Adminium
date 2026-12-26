@@ -387,7 +387,7 @@ describe.each(LEGS)('the legal texts an order was placed under — %s', (dialect
 
     // Partner A alone moves to 1.1.0; B stays on 1.0.0.
     await h.stageApp(shop('1.1.0'), customer);
-    const updated = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { to: '1.1.0', publicAccess: true, roleGrants: true }, headers: { 'x-adminium-install': aId } });
+    const updated = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { to: '1.1.0', publicAccess: true, roleGrants: true, publicWider: true }, headers: { 'x-adminium-install': aId } });
     expect(updated.statusCode, updated.body).toBe(200);
     expect((await installsOf(h.meta).findById(bId))!.row.version).toBe('1.0.0');
   }, 400_000);
@@ -715,7 +715,7 @@ describe.each(LEGS)('the legal texts an order was placed under — %s', (dialect
   it.skipIf(!available)("keeps B's owner's draft when B's update brings the old texts after B published in Studio", async () => {
     // B's owner published version 1 (above) and is now writing a new terms draft.
     expect((await staff('admin', 'PUT', `/legal/apps/${bKey}/drafts/terms`, { body: 'Oaktide draft edit' }, { 'x-adminium-install': bId })).statusCode).toBe(200);
-    const updated = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { to: '1.1.0', publicAccess: true, roleGrants: true }, headers: { 'x-adminium-install': bId } });
+    const updated = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { to: '1.1.0', publicAccess: true, roleGrants: true, publicWider: true }, headers: { 'x-adminium-install': bId } });
     expect(updated.statusCode, updated.body).toBe(200);
     expect(await versionsOf(bId)).toEqual([[1, 'publish']]);
     expect(await legalTextsRepo(h.meta).importMarker(bId)).toMatchObject({ state: 'done', outcome: 'drafts' });

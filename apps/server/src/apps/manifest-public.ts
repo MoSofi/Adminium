@@ -51,6 +51,7 @@ import { copyPlainText } from '../public-api/anonymous-caps.js';
 import { ENDPOINT_REF_PATTERN, endpointIssues, type PublicEndpointDefinition, type PublicMethod } from '../public-api/endpoint.js';
 import { tableIdIn, tableOfReal } from '../installs/table-id.js';
 import { EndpointSaveRefused, KeyCreateRefused, type EndpointService } from '../public-api/endpoint-service.js';
+import { eachOnce, type WideningChange } from '../public-api/widening.js';
 import { generatePublishableKey, isPhoneAppKey, managedKeyKind, sealPublishableKey } from '../public-api/keys.js';
 import { managedGrantIssues } from '../public-api/managed-key.js';
 import { guestBase, hasPublicOrigin, installSlugOn } from '../public-api/guest-base.js';
@@ -950,7 +951,7 @@ export async function publicWideningsOf(
   for (const entry of planned) {
     if (entry.pending || entry.definition === null || owners.get(entry.ref) !== entry.owner || out.some((other) => other.ref === entry.ref)) continue;
     const found = await service.managedWidening({ connectionId, ref: entry.ref, definition: entry.definition });
-    if (found !== null) out.push({ ...found, owner: entry.owner });
+    if (found !== null) out.push({ ...found, owner: entry.owner, table: entry.table });
   }
   return out;
 }
@@ -1275,7 +1276,9 @@ export async function installPublicAccess(input: {
               widened: {
                 columns: [...new Set(gains.flatMap((g) => g.columns))],
                 methods: [...new Set(gains.flatMap((g) => g.methods))],
+                ...(gains.some((g) => g.writes !== undefined) ? { writes: [...new Set(gains.flatMap((g) => g.writes ?? []))] } : {}),
                 rows: gains.some((g) => g.rows),
+                ...(gains.some((g) => g.changes !== undefined) ? { changes: eachOnce(gains.flatMap((g) => g.changes ?? [])) } : {}),
                 reasons: [...(input.wider?.get(entry.ref) ?? [])],
               },
             }
@@ -1467,7 +1470,7 @@ export async function installPublicAccess(input: {
 /** One change to the app's public access, told as it is written. */
 export type PublicAccessCommit =
   /** `widened`: the operator allowed it to show the keys that use it more, and this is what they gained. */
-  | { kind: 'endpoint'; ref: string; widened?: { columns: string[]; methods: string[]; rows: boolean; reasons: string[] } }
+  | { kind: 'endpoint'; ref: string; widened?: { columns: string[]; methods: string[]; writes?: string[]; rows: boolean; changes?: WideningChange[]; reasons: string[] } }
   | { kind: 'key'; purpose: string; keyId: string; access: string[] }
   | { kind: 'grant'; keyId: string; purpose: string; gained: string[]; lost: string[] }
   | { kind: 'withdraw'; keyId: string; purpose: string; lost: string[] }

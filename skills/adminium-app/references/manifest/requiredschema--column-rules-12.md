@@ -2,6 +2,26 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+The nights themselves are worked out, never stored: a dry run answers them (`date`, `rate`,
+`base`, `tags`), staff read them at `GET /api/v1/data/<connection>/<table>/<id>/nightly`, and a
+[document](https://docs.adminium.dev/reference/manifest/#documents) can list them. When the rates changed after the stay was priced, the lines
+come back as one line equal to the stored figure, so a folio never prints lines that disagree with
+its total. A rate rule that cannot be read refuses the write `409` `NIGHTLY_RATE_UNREADABLE`.
+
+#### Typed codes
+
+A `lookup` fills a foreign key from a code a person types: a discount code on an order, a presale
+code on a ticket. The browser never names the codes row itself; Adminium finds it.
+
+```json
+{ "ref": "promo_code", "type": "text", "maxLength": 32, "nullable": true },
+{ "ref": "promo_id", "type": "fk", "references": "promo_codes", "nullable": true,
+  "rules": { "lookup": { "from": "promo_code", "table": "promo_codes", "column": "code",
+                         "where": [{ "column": "active", "eq": true },
+                                   { "column": "valid_until", "notBefore": "today", "orEmpty": true }],
+                         "scope": [{ "column": "event_id", "equals": "event_id", "orEmpty": true }] } } }
+```
+
 | Field | Rule |
 |---|---|
 | `from` | The nullable `text` column of this row the code is typed into, up to 64 characters, with no rule of its own that decides it. |
@@ -73,24 +93,3 @@ delivery price, for the shop to quote by hand.
 { "ref": "delivery_price", "type": "decimal", "scale": 2, "nullable": true,
   "rules": { "copy": { "via": "delivery_band_id", "from": "price", "mode": "always" } } }
 ```
-
-**When it is picked.** A band whose number the write sets is picked with the copies, before every
-copy that reads through it, so the copied price and the formulas after it see the band in the same
-write. One over a formula of the row is picked once the row's formulas are worked out, and the
-formulas over what it copies are worked out again. One over a total of child rows (or a formula
-over one) is picked whenever the total settles: a guest's order created with its lines, a line
-added, changed or removed by staff, an import. A quote (`dryRun`) picks it the same way, so it
-gives the figures the save stores.
-
-**Nobody else writes the link.** A value any writer sends for it, staff included, is dropped and the
-band picks it; an import and an undo keep the link they bring, as history. A public entry may not
-list it as writable. A band is the column's one filler (no `copy`, `default`, `lookup` or other rule
-beside it), and its number may not read, through formulas, totals or copies, what is copied through
-its own link: the band would decide itself.
-
-#### Links matched by columns
-
-`linkBy` fills a foreign key with the one row of another table whose columns hold what this row's
-hold: a lesson's progress names the learner's enrolment on its course, by the person and the
-course, so the enrolment's total of lessons done counts only what was done on it. Nobody names the
-row; Adminium matches it.

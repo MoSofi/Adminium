@@ -131,6 +131,8 @@ const recordClassStaysSchema = z.object({
   waitsFor: z.array(z.string()),
   /** Files of rows that are not there any more: an earlier version deleted the rows and left them. */
   files: z.number().int(),
+  /** Rows at add-ons, of rows of this class that are gone, that stay because they may be somebody's who is on hold; and their tables. */
+  copies: z.object({ rows: z.number().int(), by: z.array(z.string()) }).optional(),
 });
 export type RecordClassStays = z.infer<typeof recordClassStaysSchema>;
 

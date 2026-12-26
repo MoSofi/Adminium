@@ -323,10 +323,18 @@ A refused card counts as a wrong guess of a typed code, on a count of its own: a
 codes is slowed down like any other. While the owner has discounts, cards and packs switched off for
 the app, a guest who sends one hears `PUBLIC_WRITE_REFUSED` with `params: { "reason": "add-on-off" }`
 and a sentence that says so, the same whatever was typed; a change to an order that has something of
-them already hears `add-on-keeps`. Every other reason a ledger has (`one-at-a-time`,
+them already hears `add-on-keeps`.
+
+One more is said in words a page may show as they are: an order that would hand an add-on more than
+one save from outside may (640 KB, far above any order a person fills in) is `400`
+`PUBLIC_WRITE_REFUSED` with `reason: "too-much"` and the message "This is more than can be taken in
+one go. Make it smaller, or send it in two parts." (Adminium 0.4.17). A save that waits for rows
+before it (`rows-waiting`) is `PUBLIC_SLOT_BUSY`: the same save a moment later goes through.
+
+Every other reason a ledger has (`one-at-a-time`,
 `add-on-unavailable`, a fault of the add-on) reaches a guest as the plain
-[refused write](#a-refused-write), with no reason. A dry run answers the same two in
-`postings[]`: `{ "ledger", "state": "refused", "reason": "out-of-stock" | "not-valid" }`.
+[refused write](#a-refused-write), with no reason. A dry run answers the same in
+`postings[]`: `{ "ledger", "state": "refused", "reason": "out-of-stock" | "not-valid" | "too-much" }`.
 
 ## How a desk refusal reaches a guest
 
@@ -387,6 +395,8 @@ role-bound key answers with the staff envelope:
 | `STATE_DATE_PASSED` | 409 | A move made after [its last day](/reference/manifest/#a-moves-last-day): the date its row holds has passed, where the business is. | `column`, `from`, `to`, `date` (the date column), `until` (the day it held) |
 | `PAYMENT_IN_FLIGHT` | 409 | A move refused while a payment for the row is [on its way](/reference/manifest/#no-payment-on-its-way): the service is processing it, or Adminium is writing it down. Wait for it to settle. | `column`, `from`, `to` |
 | `WRITE_WINDOW_CLOSED` | 409 | A change outside the [window](/reference/manifest/#windows-on-a-moment) its entry opens. | `column`, `bound`, `at`, `rowAt`, `reason` |
+| `EXCHANGE_STALE` | 409 | A move that [hands a value over](/reference/manifest/#a-move-that-hands-a-value-over): one of its rows no longer holds what this row says, is in another state or gone, or this row does not say between whom. Nothing was changed. Read the rows again. | `column`, `reason`: `holds`, `state`, `no-row`, `nobody-named`, `same-row`, `same-value` |
+| `EXCHANGE_FORBIDDEN` | 403 | The same move, by somebody who may not change one of its rows. | `column`, `reason`: `no-update`, `not-reached` |
 | `RECORD_LOCKED` | 409 | A column that can no longer change, or a child row whose parent is not in a state that lets it change. | See [below](#states) |
 | `DELETE_REFUSED` | 409 | A row that is numbered, in a state that is never deleted, or locked. Void it instead. | `state`, `numbered` |
 | `FOLLOW_TOO_MANY` | 409 | More than 50,000 rows [follow](/reference/manifest/#copies-that-follow) the changed row, or all rows of a bulk edit together, or more than 10,000 that each take a value of their own. Nothing was changed. Change fewer rows at once. | `table`, `count` or `max` |
@@ -550,6 +560,8 @@ or Adminium on its behalf, said no. Nothing was saved. `details.reason` says why
 | `add-on-off` | the add-on lowers prices and its owner switched it off for the app: this would put something new of it on the row | `column`?, `ledger`?, `posting`?, `line`?, `path`? |
 | `add-on-keeps` | the same, and the row has something of the add-on already that this change would need worked out again | `column`?, `posting`? |
 | `card-pays-card` | a line of the same order forbids it | `posting` |
+| `rows-waiting` | a save that needs everything before it worked out first (a stock count, [`settledFirst`](/reference/manifest/#ledgers)) came while rows saved without the add-on's answer still wait. Try again in a moment; **Studio → Add-ons** shows what waits (Adminium 0.4.17) | `ledger`, `posting`, `waiting`: how many |
+| `too-much` | a save by a guest, a customer or a public key would hand an add-on's code more than 640 KB: refused before the code runs (Adminium 0.4.17) | `ledger`?, `posting`? |
 | `planner-failed`, `too-large`, `hooked`, `guarded` | a fault of the add-on's code or of the setup | `table`? — the cause is in the audit row `ledger.refused`, never in the reply |
 
 `line` is the line's place among the lines handed over, and `path` its place in a create with
@@ -703,7 +715,7 @@ these refusals with the staff envelope. A refusal said in `details.reason` comes
 | `409` | `APP_UPDATE_INCOMPLETE` | An update stopped after its version moved. `details.stage` says where it stopped, with `from`, `to` and `cause`. Nothing was undone and the earlier pages are still there: send the same update again to finish it. `GET /apps` shows it on the copy as `unfinishedUpdate`. |
 | `409` | `SCHEMA_DRIFT` | The install's check no longer matches: a table, or an add-on the app works with, changed since it was made. `details.changed` is `"database"` or `"add-ons"` (from 0.3.52), with `expected` and `actual`. Check again, then install from the new check. |
 | `422` | `VALIDATION_FAILED`, `details.reason: "ROLE_GRANTS_ADDED"` | An update whose roles are given what the running version's were not: finding and erasing people's data (`privacy:@:people`), or an add-on's settings. `details.privacyGrants` and `details.addOnGrants` list them. Check the update and send it again with `"roleGrants": true`, or keep the running version. From 0.3.47. |
-| `422` | `VALIDATION_FAILED`, `details.reason: "PUBLIC_WIDER"` | An update (of an app, of an add-on, or an app's install or update that brings an add-on along) that would let visitors see or do more through a public endpoint a key already uses. `details.publicWider` lists each endpoint with the columns and methods it adds. Check the update and send it again with `"publicWider": true`, or keep the running version. Only someone who may manage API keys may allow it (otherwise `403`). |
+| `422` | `VALIDATION_FAILED`, `details.reason: "PUBLIC_WIDER"` | An update (of an app, of an add-on, or an app's install or update that brings an add-on along) that would let visitors see or do more through a public endpoint a key already uses. `details.publicWider` lists each endpoint with the columns and methods it adds, the columns visitors could newly fill (`writes`, from 0.4.17), whether a filter or a limit was loosened (`rows`), and everything else that would be wider, a change at a time (`changes`, from 0.4.17): its `kind`, the `word` of the entry that changed, and the `columns` and `values` it is about. A word this server has no rule for is listed as `other`. Check the update and send it again with `"publicWider": true`, or keep the running version. Only someone who may manage API keys may allow it (otherwise `403`). |
 | `422` | `VALIDATION_FAILED`, `details.reason: "ROLE_TABLES_WIDER"` | An update whose roles may do more with an add-on's tables than the running version's could. `details.roleTables` lists each role, table and what is new. Check the update and send it again with `"roleTables": true`, or keep the running version. |
 | `409` | `APP_REQUIRED_BY` | An uninstall of an app another app on the same database needs (`apps.requires`). `details.apps` names them. Uninstall those first. |
 | `403` | `FORBIDDEN`, `details.reason: "INSTANCE_PERMISSION"` | `instance: true` was sent to apply the file's look and words by someone who may not manage server settings. Send it without, or ask someone who can. |

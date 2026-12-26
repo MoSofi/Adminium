@@ -26,6 +26,8 @@ const ALLOWED: Record<string, string> = {
     "a received mail's files, one row each in Adminium's own meta table `adminium_mail_files` (named through a constant, so this guard cannot tell it from a source table): never a person's record, and no hook, rule or live frame is owed for it. The row a file is kept on is written by the desk door through the write service",
   'ledgers/old-receipts.ts':
     "the receipts of rows that are gone, set aside by a mark behind the table they name, so a new row under the same number is not taken for the old one: an add-on's table no person writes, only the names of tables in it change, and no receipt is deleted. It runs inside the write that makes the new row, once an app's tables are dropped, or at a start of the server that follows up an uninstall by an older version, which the audit log says",
+  'ledgers/close-receipts.ts':
+    "a receipt nobody will work out any more, marked as done with no row behind it because a person who keeps the add-ons said so: an add-on's receipt table no person, hook or rule writes, and only its state moves; the route writes the audit entry",
   'ledgers/old-links.ts':
     "the add-ons' own rows that name a row that is gone, set aside by the same mark, and named again when a deletion is undone: only the stored name of the table changes, and a text that must be unique and begins with that name, so no value a rule of the table may refuse or decide. It runs beside the receipts, in the same write, and the audit log says how many rows of which table were set aside",
   'reviews/take.ts':
@@ -36,6 +38,8 @@ const ALLOWED: Record<string, string> = {
     "a forgotten person's reviews losing their name and whose they are, inside the forgetting or the erasure: Adminium's own columns of the add-on's table, as an erasure empties a person's other rows",
   'routes/reviews/index.ts':
     "a review deleted for good by an Admin, with a reason, under the delete grant: the add-on's reviews table is sealed to every person's delete in the write service, and this delete keeps no removed-row image (it would keep the words); the totals move in the same transaction, the audit entry is written by the route, and the removal is told to the rules by its key and stars alone",
+  'crud/settle-many.ts':
+    "the write service's own settle, for the parents of many rows at once: totals, balances and the formulas over them, Adminium's own columns of rows it already holds, in the save's transaction — no rule of the table decides them, and the write service tells of each row as it does after settling one",
   'crud/band.ts':
     "a total's band picked again inside the write service's own settle (`settleParent`): the link and what is copied through it, Adminium's own columns of the parent row it already holds, written as the settle writes its totals and formulas — no rule of the table decides them and no hook or live frame is owed for a value nobody typed",
   'schema-ddl/sqlite-rebuild.ts': 'a schema change: rows are copied into the rebuilt table unchanged',
@@ -95,6 +99,8 @@ const ALLOWED: Record<string, string> = {
     "the nightly sweep carries out a record class the app declares and the owner can change: a row past its period has its named columns emptied, by key, as the system, in short transactions and never a held row; no person's save is involved, so there is no write to judge",
   'retention/let-go.ts':
     "the nightly sweep's deletes of a record class's rows past their period, by key, as the system, in short transactions and never a held row, with the links that may be empty let go in the same one, as a foreign key's ON DELETE SET NULL would: no person's save is involved, so there is no write to judge, and an emptied link is nobody's change to tell",
+  'retention/left-behind.ts':
+    "what a posting of a row the keeping sweep let go had left on an add-on's table, emptied or deleted by key, as the system, in short transactions under the holds' lock and never for anybody on hold: no person's save is involved, and an add-on's own rules have no say in a person's data going (privacy/erase-rows.ts)",
   'privacy/form-answers.ts':
     "the survey invitations sent to an erased person lose the address and the name, by key, as the system, under the privacy action, for the reasons the erasure of their own rows gives (privacy/erase-rows.ts)",
   'privacy/held-values.ts':

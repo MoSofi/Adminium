@@ -15,7 +15,7 @@
  * open lets its file go at once. What a stopped server never heard, the pass
  * at start and every hour finds: a proof whose row is closed, or is not there.
  */
-import { filesRepo, type MetaDb, type StoredFile } from '@adminium/meta';
+import { filesRepo, keptRead, type MetaDb, type StoredFile } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
 import type { TableSpecialRule } from '../connections/effective-schema.js';
@@ -127,7 +127,9 @@ export function createProofRows(deps: ProofDeps & { meta: MetaDb }) {
   /** Which tables have a proof hanging on them, per database: read again when the schema's rules move. */
   const known = new Map<string, { stamp: string; tables: Set<string> }>();
   async function heard(connectionId: string, tableId: string): Promise<boolean> {
-    const marks = await deps.meta.db.selectFrom('adminium_schema_overrides').select(['id', 'value', 'updatedAt'] as never).where('connectionId', '=', connectionId).where('op', '=', 'table.special' as never).where('status', '=', 'active').execute();
+    const marks = await keptRead(deps.meta, ['adminium_schema_overrides'], `special-marks:${connectionId}`, () =>
+      deps.meta.db.selectFrom('adminium_schema_overrides').select(['id', 'value', 'updatedAt'] as never).where('connectionId', '=', connectionId).where('op', '=', 'table.special' as never).where('status', '=', 'active').execute(),
+    );
     if (marks.length === 0) return false;
     const stamp = JSON.stringify(marks);
     let kept = known.get(connectionId);

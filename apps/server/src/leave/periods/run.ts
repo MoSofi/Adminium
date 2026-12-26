@@ -16,6 +16,7 @@ import { dayOf, instantOf } from '../../crud/states.js';
 import type { WriteTarget } from '../../crud/write-context.js';
 import { AppError, NotFoundError, ValidationFailedError } from '../../errors.js';
 import { readSetup, todayOf, type LeaveSetup } from '../facts.js';
+import { telling } from '../hand-over.js';
 import { personLock } from '../locks.js';
 import { keptRows, type KeptRows } from '../rows.js';
 import type { LeaveDb } from '../types.js';
@@ -222,8 +223,10 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       const out = { applied: [] as string[], changed: [] as string[], failed: [] as { id: string; code: string; message: string }[], skipped: [] as string[] };
       const applyOne = async (line: StoredLine): Promise<'done' | 'changed' | 'skipped'> => {
         let after: (() => void)[] = [];
-        const result = await withNamedLocks(target, [personLock(target.connectionId, line.personId)], async (db: LeaveDb) => {
-          const held = keptRows(db, target.view, rule, target.dialect);
+        const result = await deps.handOver({ target, by: userId, locks: [personLock(target.connectionId, line.personId)], run: async (db, touched) => {
+          // A step that is run again starts from nothing: what an undone try would have told is undone with it.
+          after = [];
+          const held = telling(keptRows(db, target.view, rule, target.dialect), touched);
           const now = await held.byId('runLines', line.id);
           // Read first, under the lock: a line already posted is never posted again.
           if (now === null || !OPEN_OUTCOMES.has(String(now['outcome']))) return 'skipped' as const;
@@ -239,7 +242,7 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
           after = await kind.post(ctx, fresh, line.id);
           await held.update('runLines', line.id, { outcome: 'done', applied_at: ctx.at, error: null });
           return 'done' as const;
-        });
+        } });
         for (const one of after) one();
         return result;
       };
@@ -285,8 +288,9 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
       for (const line of [...wanted].sort((a, b) => core.compareIds(b.id, a.id))) {
         try {
           let after: (() => void)[] = [];
-          await withNamedLocks(target, [personLock(target.connectionId, line.personId)], async (db: LeaveDb) => {
-            const held = keptRows(db, target.view, rule, target.dialect);
+          await deps.handOver({ target, by: userId, locks: [personLock(target.connectionId, line.personId)], run: async (db, touched) => {
+            after = [];
+            const held = telling(keptRows(db, target.view, rule, target.dialect), touched);
             const now = await held.byId('runLines', line.id);
             if (now === null || String(now['outcome']) !== 'done') throw new AppError(409, 'LEAVE_RUN_NOT_APPLIED', 'This line is not applied.');
             if (await isSample(db, target, rule, line.personId)) throw new AppError(409, 'LEAVE_SAMPLE_PERSON', 'This is a sample person. Add your own people to try this.');
@@ -297,7 +301,7 @@ export function createPeriods(deps: PeriodDeps, kinds: Readonly<Record<string, R
             if (ctx === null) throw new NotFoundError('That person is not here.');
             after = await kind.undo(ctx, storedLine(now));
             await held.update('runLines', line.id, { outcome: 'undone', undone_at: ctx.at });
-          });
+          } });
           for (const one of after) one();
           out.undone.push(line.id);
         } catch (error) {

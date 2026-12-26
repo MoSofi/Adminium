@@ -146,6 +146,8 @@ export interface SequenceStore {
   read(key: string): Promise<{ next: number } | null>;
   claim(key: string): Promise<number>;
   raiseTo(key: string, floor: number): Promise<number>;
+  /** Claim `next` itself, if the counter stands at it: one statement, for whoever claimed the number before it. */
+  claimAt?(key: string, next: number): Promise<boolean>;
 }
 
 /** Crockford's base 32: digits and letters, without I, L, O and U. */
@@ -311,13 +313,19 @@ export async function resolveRow(
     const key = `${copy.toTable}|${copy.toColumn}|${copy.from}|${String(link)}`;
     let copied = memo.get(key);
     if (!memo.has(key)) {
+      // Every column the row takes the same way through this link, read together.
+      const together = (rules.copies ?? []).filter((one) => one === copy || (one.via === copy.via && one.mode === copy.mode && one.toTable === copy.toTable && one.toColumn === copy.toColumn && !(one.mode === 'default' && has(current, one.column))));
+      const from = [...new Set(together.map((one) => one.from))];
       const row = (await target.db
         .selectFrom(copy.toTable)
-        .select(sql<unknown>`${sql.ref(copy.from)}`.as('value'))
+        .select(from.map((column, index) => sql<unknown>`${sql.ref(column)}`.as(`value_${String(index)}`)))
         .where((eb) => eb(target.db.dynamic.ref(copy.toColumn), '=', link))
-        .executeTakeFirst()) as { value?: unknown } | undefined;
-      copied = row?.value;
-      memo.set(key, copied);
+        .executeTakeFirst()) as Row | undefined;
+      for (const [index, column] of from.entries()) {
+        const name = `${copy.toTable}|${copy.toColumn}|${column}|${String(link)}`;
+        if (!memo.has(name)) memo.set(name, row?.[`value_${String(index)}`]);
+      }
+      copied = memo.get(key);
     }
     // A link to nothing is the database's to refuse, with its own words.
     if (copied === undefined) continue;
@@ -418,9 +426,16 @@ const SERIES_FOLLOWS_UP_TO = 2_000_000_000;
  * first number it hands out, and not on every create after.
  */
 const seriesReadThisRun = visitorCell(() => new Set<string>());
+/**
+ * Where a series stood after the number this server last claimed from it. The
+ * next claim tries that number first: claimed in the statement that finds the
+ * counter still there, or, moved on by anybody else, read as ever.
+ */
+const seriesStoodAt = visitorCell(() => new Map<string, number>());
 /** For a test that stands in for a server starting again. */
 export function forgetSeriesRead(): void {
   seriesReadThisRun.value.clear();
+  seriesStoodAt.value.clear();
 }
 
 /**
@@ -477,19 +492,7 @@ export async function claimSequences(
   }
   const out = { ...values };
   for (const sequence of sequences) {
-    const key = sequenceKey(target.connectionId, target.table, sequence.column);
-    const counter = await store.read(key);
-    if (counter === null) {
-      const top = await largestNumber(target, sequence);
-      await store.raiseTo(key, Math.max(sequence.start, top <= SERIES_FOLLOWS_UP_TO ? top + 1 : 0));
-    } else if (!seriesReadThisRun.value.has(key)) {
-      // A counter kept from before may be behind its table: rows restored from a backup, written by hand, or
-      // left by an uninstall that dropped the table and an install that made it again. Read once, then trusted.
-      const top = await largestNumber(target, sequence);
-      if (counter.next <= top && top <= SERIES_FOLLOWS_UP_TO) await store.raiseTo(key, top + 1);
-    }
-    seriesReadThisRun.value.add(key);
-    const next = await store.claim(key);
+    const next = await claimNext(sequence, target, sequenceKey(target.connectionId, target.table, sequence.column), store);
     out[sequence.column] = sequence.logicalType === 'text' || sequence.logicalType === 'varchar' ? String(next) : next;
     // The number as people read it, written with it: its prefix (the setting's, when a settings row names one) and its digits.
     const format = sequence.format;
@@ -499,6 +502,29 @@ export async function claimSequences(
     }
   }
   return out;
+}
+
+/** A series' next number, claimed. */
+async function claimNext(sequence: ColumnSequence, target: ResolveTarget, key: string, store: SequenceStore): Promise<number> {
+  const stood = seriesReadThisRun.value.has(key) ? seriesStoodAt.value.get(key) : undefined;
+  if (stood !== undefined && (await store.claimAt?.(key, stood)) === true) {
+    seriesStoodAt.value.set(key, stood + 1);
+    return stood;
+  }
+  const counter = await store.read(key);
+  if (counter === null) {
+    const top = await largestNumber(target, sequence);
+    await store.raiseTo(key, Math.max(sequence.start, top <= SERIES_FOLLOWS_UP_TO ? top + 1 : 0));
+  } else if (!seriesReadThisRun.value.has(key)) {
+    // A counter kept from before may be behind its table: rows restored from a backup, written by hand, or
+    // left by an uninstall that dropped the table and an install that made it again. Read once, then trusted.
+    const top = await largestNumber(target, sequence);
+    if (counter.next <= top && top <= SERIES_FOLLOWS_UP_TO) await store.raiseTo(key, top + 1);
+  }
+  seriesReadThisRun.value.add(key);
+  const next = await store.claim(key);
+  seriesStoodAt.value.set(key, next + 1);
+  return next;
 }
 
 /** A unique index refused the row, on any of the three engines. */

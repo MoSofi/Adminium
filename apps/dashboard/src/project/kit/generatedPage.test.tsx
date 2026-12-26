@@ -92,12 +92,12 @@ describe('GeneratedPage', () => {
 
   it('shows the render-error card when the template does not load, and loads it again on Retry', async () => {
     resolvePageTemplate
-      .mockRejectedValueOnce(new Error('Failed to fetch dynamically imported module: /assets/PageCrudBinding.js'))
+      .mockRejectedValueOnce(new Error('The template broke.'))
       .mockResolvedValueOnce(() => <p>loaded the second time</p>);
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     renderInApp(<GeneratedPage page={pageFile('page-gp-retry')} />);
     expect(await screen.findByText('This page failed to render')).toBeTruthy();
-    expect(screen.getByText(/Failed to fetch dynamically imported module/)).toBeTruthy();
+    expect(screen.getByText('The template broke.')).toBeTruthy();
     expect(screen.getByText('page-gp-retry')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('loaded the second time')).toBeTruthy();

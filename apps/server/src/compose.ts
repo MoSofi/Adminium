@@ -89,6 +89,7 @@ import {
   shippingBookingsRepo,
   shippingRepo,
   packageReviewsRepo,
+  usersRepo,
 } from '@adminium/meta';
 
 import { z } from 'zod';
@@ -247,7 +248,9 @@ import { landingStaffRoutes } from './routes/landing/index.js';
 import { chatStaffRoutes } from './routes/chat/index.js';
 import { landingDraftAndReadsRoutes } from './routes/landing/draft-and-reads.js';
 import { landingVisitsRoutes } from './routes/landing/visits.js';
-import { createLedgerRuntime } from './ledgers/registry.js';
+import { createLedgerRuntime, type LedgerRuntime } from './ledgers/registry.js';
+import { CATCH_UP_JITTER_MS, CATCH_UP_SCHEDULE, createCatchUpWatch, registerCatchUpHandler, settleFirst, type CatchUpDeps, type CatchUpWatch } from './ledgers/catch-up.js';
+import { tellRowsLeft, tellRuleStops } from './ledgers/notices.js';
 import { announcePostings, tellPostings, type PostingsTold } from './ledgers/announce.js';
 import { createDocumentPipeline } from './documents/compose.js';
 import { onMappingRulesChanged, syncTriggersForAddOn } from './documents/trigger-sync.js';
@@ -599,6 +602,7 @@ import { sweepDocuments, type DocumentsSwept } from './retention/documents.js';
 import { effectiveDays } from './retention/floors.js';
 import { heldExportHashes, refreshHoldKeys } from './retention/holds.js';
 import { sweepRecordClasses } from './retention/record-classes.js';
+import { registerTotalLinksHandler, TOTAL_LINKS_CRON, TOTAL_LINKS_SCHEDULE, totalLinksJob } from './retention/total-links.js';
 import { moveHeldToAddress, sweepKeptHolders } from './privacy/held-values.js';
 import { installedCustomerKey } from './public-api/customer-key.js';
 import { sweepFormAnswers } from './forms/answers.js';
@@ -1862,7 +1866,10 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
   });
   // Who hears what an add-on's rows say (`answers/`): made with the jobs below, asked by the ledgers.
   const answerWatch: { current: ReturnType<typeof createAnswerWatch> | null } = { current: null };
+  /** Works out what waits in a ledger for a save that needs it first; known once the catch-up is set up, below. */
+  const settleWatch: { current: NonNullable<LedgerRuntime['settle']> | null } = { current: null };
   const ledgers = createLedgerRuntime({
+    settle: async (view, ledger, options) => (await settleWatch.current?.(view, ledger, options)) ?? 0,
     installs: () => addOnInstalls.current(),
     refresh: () => addOnInstalls.fresh(),
     decider: (addOnKey) => deciderFor(addOnRuntime, addOnKey, 'rows'),
@@ -1886,7 +1893,9 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
   });
   // What a posting did, told after its save: from every door, through the one place that knows who listens.
-  app.decorate('ledgerPostings', (input: PostingsTold) => announcePostings(app, { ...input, watches: (connectionId, tableId) => ledgers.watches(connectionId, tableId), manager, meta }));
+  app.decorate('ledgerPostings', (input: PostingsTold) => announcePostings(app, { ...input, watches: (connectionId, tableId) => ledgers.watches(connectionId, tableId), manager, meta, kept: (connectionId) => keptRows?.kept(connectionId) ?? Promise.resolve() }));
+  // What a save kept without its add-on's answer, asked for again by Adminium itself (made below, with the jobs).
+  let keptRows: CatchUpWatch | null = null;
   // A customer's key is made under this server's secret: said once, before any write service is built.
   installCustomerKey(env.ADMINIUM_SECRET);
   // Consent on the write side, made once the consent log is (below); a write before then tells nothing.
@@ -1910,6 +1919,18 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     invalidate: (connectionId, tableId) => invalidateWidgetData(app, connectionId, tableId),
     // A leave run posts on its own transaction, and adds the totals up the way a save does.
     settleOn: (db, dialect) => (starts) => settleChain(db, dialect, starts, NO_CURRENCY, { cap: 'strict' }),
+    // What a run changes of the requests goes to the add-on that hears of leave, by the person who runs it.
+    handOver: async ({ target, by, locks, run }) => {
+      const user = await usersRepo(meta).findById(by);
+      const actor = { kind: 'user' as const, id: by, label: user?.name ?? user?.email ?? by };
+      return recordWrites.handOver({
+        target,
+        context: { origin: 'leave', hops: 0, actor, request: null },
+        locks,
+        run: (db, touched) => run(db, { changing: (id) => touched.changing({ id }), removing: (id) => touched.removing({ id }) }),
+        announce: (postings) => tellPostings(app, { connectionId: target.connectionId, view: target.view, postings, origin: 'action', actor }),
+      });
+    },
     // A leaver's access ends through the app's people door, reading their row on the run's own transaction.
     leaverAccess: (db, input) => leaverAccess({ meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId) }, db, input),
     // The weekly note's "Open the queue": the app's staff side on its own host, as the outbox's links.
@@ -2580,9 +2601,40 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     },
     { jitterMs: TIMED_MOVES_JITTER_MS },
   );
+  // Rows kept without their add-on's answer: worked out once there is one, in order.
+  const catchUp: CatchUpDeps = {
+    meta,
+    manager,
+    app,
+    ledgers,
+    writes: recordWrites,
+    log: app.log,
+    viewFor: (connectionId) => publicViews.viewFor(connectionId),
+    leftToThem: ({ connectionId, addOn, rows }) => tellRowsLeft({ meta, secret: env.ADMINIUM_SECRET, hub: jobs.hub, logger: app.log }, { name: ledgers.manifestOf(connectionId, addOn)?.name ?? addOn, rows }),
+    cannotAsk: ({ connectionId, addOn, ...about }) => tellRuleStops({ meta, secret: env.ADMINIUM_SECRET, hub: jobs.hub, logger: app.log }, { name: ledgers.manifestOf(connectionId, addOn)?.name ?? addOn, ...about }),
+  };
+  registerCatchUpHandler(jobs.registry, catchUp);
+  const catchUpWatch = createCatchUpWatch({ ...catchUp, enqueue: (input) => jobs.enqueue(input) });
+  keptRows = catchUpWatch;
+  settleWatch.current = async (view, ledger, options) => {
+    const waiting = await settleFirst(catchUp, view, ledger, options);
+    if (waiting > 0) await catchUpWatch.kept(view.connectionId);
+    return waiting;
+  };
+  jobs.scheduler.registerSchedule(CATCH_UP_SCHEDULE, AUTOMATION_POLL_CRON, async () => void (await catchUpWatch.tick()), { jitterMs: CATCH_UP_JITTER_MS });
   // The dated rows of a weekly timetable: asked for by what is written, and looked for once a minute, one job per connection at a time.
   const timetables = { meta, manager, app, writes: recordWrites, log: app.log, viewFor: (connectionId: string) => publicViews.viewFor(connectionId) };
   registerTimetableHandler(jobs.registry, timetables);
+  // An index on each link a total goes over: after an app's tables changed, and once a night.
+  registerTotalLinksHandler(jobs.registry, { meta, manager, viewFor: (connectionId) => factsViewFor(meta, connectionId), enqueue: (job) => jobs.enqueue(job), log: app.log });
+  jobs.scheduler.registerSchedule(
+    TOTAL_LINKS_SCHEDULE,
+    TOTAL_LINKS_CRON,
+    async () => {
+      for (const connection of await manager.connections.list()) if (!connection.disabled) await jobs.enqueue(totalLinksJob(connection.id));
+    },
+    { jitterMs: 60_000 },
+  );
   app.decorate('timetableRows', createTimetableWatch({ meta, manager, viewFor: timetables.viewFor, enqueue: (input) => jobs.enqueue(input), warn: (fields, message) => app.log.warn(fields, message) }));
   jobs.scheduler.registerSchedule(
     TIMETABLE_SCHEDULE_NAME,
@@ -4792,6 +4844,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
         // The same shared core the add-on target runs, given the connection
         // the operator picked instead of one inferred from a host.
         schemaTarget: createAppSchemaTarget({ meta, manager, crypto: dsnCryptoFromSecret(env.ADMINIUM_SECRET) }),
+        indexTotalLinks: (connectionId) => jobs.enqueue(totalLinksJob(connectionId)).catch((error: unknown) => app.log.warn({ err: error, connectionId }, 'totals: the links they go over could not be looked at now; the nightly look does')),
         catalog: appCatalog,
         addOns: { installer: addOnInstaller, catalog: addOnCatalog, bundledDir: resolve(BUNDLED_ADD_ONS_DIR), seeded: Promise.all([appSeed, addOnSeed]) },
         // Which add-ons are loaded now: an app's documents are on only while theirs is.
@@ -4824,6 +4877,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
           : {
               folderAccess: {
                 decides: opts.project.mode === 'dev' ? ('dev' as const) : opts.project.operator === true ? ('person' as const) : ('config' as const),
+                allowedByConfig: (key) => opts.project?.apps?.[key]?.publicAccess === true,
                 inTurn: (work) => (projectApps === null ? work() : projectApps.inTurn(work)),
               },
             }),

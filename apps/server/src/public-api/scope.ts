@@ -564,7 +564,7 @@ const resourceSchema = z
     shareLink: z.object({ column: columnSchema, key: z.string().min(1).max(64), addOn: z.string().min(1).max(80).optional() }).strict().optional(),
     /** Read only by the holder of a live session. */
     sessionOnly: z.literal(true).optional(),
-    /** Of those, only the rows this column holds the session's proved address in. */
+    /** Of those, only the rows this column holds the session's proved address in; on a create, the column that address is written into. */
     heldBy: columnSchema.optional(),
     /** A date column: until that day a held row is not shown yet. */
     heldFrom: columnSchema.optional(),
@@ -1159,7 +1159,15 @@ export function compileScope(
       }
     };
     childColumns(r.children ?? {});
-    if (r.sessionOnly === true && r.actions.some((action) => action !== 'read')) {
+    // A create for the address a session proved: alone, at that level, the column nobody's to send or read.
+    const heldCreate = r.heldBy !== undefined && r.actions.length === 1 && r.actions[0] === 'create';
+    if (r.heldBy !== undefined && r.actions.some((action) => action !== 'read')) {
+      const named = r.writable.includes(r.heldBy) || r.expose.includes(r.heldBy) || Object.hasOwn(r.writableValues ?? {}, r.heldBy) || Object.hasOwn(r.defaults, r.heldBy);
+      if (!heldCreate || r.level !== 'verified' || r.sessionOnly !== true || r.claim !== undefined || r.visibleWith !== undefined || named) {
+        issues.push({ code: 'SCOPE_HELD_BY_CREATE', message: `ref "${r.ref}" adds rows for the address a session proved: a create alone, at level "verified", which neither takes nor answers "${r.heldBy}"`, ref: r.ref, column: r.heldBy });
+      }
+    }
+    if (r.sessionOnly === true && !heldCreate && r.actions.some((action) => action !== 'read')) {
       issues.push({ code: 'SCOPE_SESSION_ONLY_WRITES', message: `ref "${r.ref}" is read by a session's holder alone, so it only reads`, ref: r.ref });
     }
     // A new link asked for only while the row holds these: columns of the table.
@@ -2001,8 +2009,13 @@ function visibleWithIssues(doc: PublicScopeDocument, columnsOf: TableColumnLooku
     }
     // A child of a list anyone reads (LA24) only reads: its rows are anyone's where the list keeps the parent row.
     const openRoot = at !== undefined && at.claim === undefined && at.sessionOnly !== true && at.family !== true && at.ofStaff !== true && at.holds === undefined && at.unlockBy === undefined && r.actions.every((action) => action === 'read');
+    // Rows that hang on a row held in the proved address: one step from it, read only, for a proved session.
+    const addressedParent = parent.heldBy !== undefined;
+    if (addressedParent && (r.actions.some((action) => action !== 'read') || r.level !== 'verified' || doc.resources.some((other) => other.visibleWith?.ref === r.ref))) {
+      push('SCOPE_VISIBLE_WITH_HELD_BY', `ref "${r.ref}" is seen with rows a person holds by address, so it only reads, at level "verified", with no ref seen with it`);
+    }
     const heldRoot = link.holds === true && at?.holds !== undefined && at.claim === undefined && at.heldBy === undefined && at.unlockBy === undefined;
-    if (problem === null && !openRoot && !heldRoot && (at?.claim === undefined || at.claim.optional === true)) problem = 'unclaimed';
+    if (problem === null && !openRoot && !heldRoot && !(addressedParent && at === parent) && (at?.claim === undefined || at.claim.optional === true)) problem = 'unclaimed';
     if (problem === 'deep') push('SCOPE_VISIBLE_WITH_TOO_DEEP', `ref "${r.ref}" is more than ${String(VISIBLE_WITH_MAX_STEPS)} steps from the resource its person claims`);
     if (problem === 'unreadable') push('SCOPE_VISIBLE_WITH_PARENT_UNREADABLE', `ref "${r.ref}" is visible with a parent this scope does not read rows of`);
     if (problem === 'unclaimed') push('SCOPE_VISIBLE_WITH_UNCLAIMED', `ref "${r.ref}" is visible with parents that lead to no claimed person`);

@@ -8,7 +8,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { PostingRefusedError, ValidationFailedError } from '../src/errors.js';
+import { DECIDER_OUTSIDE_MAX } from '../src/add-ons/decide.js';
+import { PostingRefusedError, TOO_MUCH_WORDS, ValidationFailedError } from '../src/errors.js';
 import { forcedOut, publicLeft } from '../src/crud/ledger-write.js';
 import { cardInputs, guessRung, treeRung, typesCard, writeRung } from '../src/routes/public/code-guesses.js';
 import { cardMiss, publicLedgerRefusal, publicPostings } from '../src/routes/public/ledger-refusals.js';
@@ -66,6 +67,7 @@ describe('a ledger\'s refusal, as a customer hears it', () => {
       { ledger: 'stock', state: 'refused' },
       { ledger: 'stock', state: 'unavailable' },
     ]);
+    expect(publicPostings([{ ledger: 'stock', family: 'stock', quote: { state: 'refused', reason: 'too-much', line: 1 } }])).toEqual([{ ledger: 'stock', state: 'refused', reason: 'too-much' }]);
   });
 
   it('a code typed into a lookup a posting hands to a ledger is a card guess; any other typed code is not', () => {
@@ -149,6 +151,22 @@ describe.each(LEGS)('what a refusal carries for the public side — %s', (dialec
   }, 180_000);
   afterAll(async () => {
     if (available) await w.close();
+  });
+
+  it.skipIf(!available)('a save from outside that hands over more than one may is refused before the code is asked, in words; staff are asked for as ever', async () => {
+    const before = await w.count('ledger_kit_postings');
+    await w.h.rows(`UPDATE ledger_kit_settings SET note = '{"text":"${'x'.repeat(DECIDER_OUTSIDE_MAX)}"}'`);
+    await w.h.rows(`UPDATE ledger_kit_accounts SET allow_below = ${w.flag(true)}`);
+    const refused = await refusal(w.create('tallies', { account_id: 2, qty: '1' }, GUEST));
+    expect(refused).toMatchObject({ code: 'POSTING_REFUSED', details: { reason: 'too-much' }, message: TOO_MUCH_WORDS });
+    expect(publicLedgerRefusal(refused)).toEqual({ code: 'PUBLIC_WRITE_REFUSED', params: { reason: 'too-much' } });
+    // Not kept, though the account may go below: nothing was written, not even a receipt that waits.
+    expect(await w.count('ledger_kit_postings')).toBe(before);
+    await w.create('tallies', { account_id: 2, qty: '1' }, DESK);
+    expect(await w.count('ledger_kit_postings', `state = 'planned'`)).toBe(before + 1);
+    await w.h.rows('UPDATE ledger_kit_settings SET note = NULL');
+    for (const table of ['ledger_kit_holds', 'ledger_kit_postings', 'tallies']) await w.h.rows(`DELETE FROM ${table}`);
+    await w.h.rows(`UPDATE ledger_kit_accounts SET allow_below = ${w.flag(false)}, held = 0`);
   });
 
   it.skipIf(!available)('left is told only under the owner\'s rule: with no setting nothing, below it the whole number, at it or above nothing', async () => {

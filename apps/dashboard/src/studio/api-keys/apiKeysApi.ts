@@ -16,6 +16,7 @@ import { queryOptions } from '@tanstack/react-query';
 
 import { ApiError, api } from '../../app/api.js';
 import type { PublicApiMissing } from '../public-api/publicSurfaceApi.js';
+import type { PublicWideningChange } from '../apps/appsApi.js';
 
 export type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE' | 'BATCH';
 /** `app` is a phone app's key: an app's install makes it, and this page never does. */
@@ -125,7 +126,7 @@ export interface KeyRef {
 }
 
 export interface Widening extends KeyRef {
-  gains: { ref: string; methods: string[]; columns: string[]; rows: boolean }[];
+  gains: { ref: string; methods: string[]; columns: string[]; rows: boolean; writes?: string[]; changes?: PublicWideningChange[] }[];
 }
 
 export interface CheckReply {

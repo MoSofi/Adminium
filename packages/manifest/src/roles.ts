@@ -117,6 +117,7 @@
 import { z } from 'zod';
 
 import { refSchema, scalarSchema, valueFits, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
+import { giveVias, isGiveEffect } from './state-exchange.js';
 
 /** How far one action reaches: the person's own rows, their teams', or every row (only `while` some value). */
 export const ROW_REACHES = ['own', 'team', 'all'] as const;
@@ -975,7 +976,7 @@ export function privateShapeIssues(
     private?: true | undefined;
     readLog?: unknown;
     belongs?: readonly unknown[] | undefined;
-    states?: { timed?: unknown; effects?: readonly { via?: string }[] | undefined; children?: Readonly<Record<string, { moveOnCreate?: string | undefined }>> | undefined; supersedes?: unknown } | undefined;
+    states?: { timed?: unknown; effects?: readonly object[] | undefined; children?: Readonly<Record<string, { moveOnCreate?: string | undefined }>> | undefined; supersedes?: unknown } | undefined;
     postings?: unknown;
     adjust?: unknown;
     check?: unknown;
@@ -1025,8 +1026,10 @@ export function privateShapeIssues(
       if (banded !== undefined && held.has(banded)) out.push({ path: at('columns', c, 'rules', 'band', 'table'), message: said(banded, 'no band is picked from it') });
     });
     (table.states?.effects ?? []).forEach((effect, e) => {
-      const target = effect.via === undefined ? undefined : pointsAt(effect.via);
-      if (target !== undefined && held.has(target)) out.push({ path: at('states', 'effects', e, 'via'), message: said(target, "another table's move does not move its rows") });
+      const given = isGiveEffect(effect);
+      const via = given ? giveVias(effect)[0] : (effect as { via?: string }).via;
+      const target = via === undefined ? undefined : pointsAt(via);
+      if (target !== undefined && held.has(target)) out.push({ path: given ? at('states', 'effects', e) : at('states', 'effects', e, 'via'), message: said(target, given ? "another table's move hands nothing over to its rows" : "another table's move does not move its rows") });
     });
     (table.belongs ?? []).forEach((way, w) => {
       if (typeof way !== 'object' || way === null) return;

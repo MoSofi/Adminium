@@ -96,6 +96,7 @@ read or a write the role does not grant is refused the same way.
 | `useUpload(table, column)` | `upload(key, file, { name? })` puts a file into a file column of one of the add-on's own rows: the bytes are judged by the column's rule, then the row is saved with the file. Answers the reference the column holds, the file's id, name, type, size, and `removed`: what was taken out of an SVG. See [Files in its own columns](#files-in-its-own-columns). From Adminium 0.3.43. |
 | `useLiveTable(table, { enabled? })` | Follows one of the add-on's own tables: whenever a row of it is written, by anybody and through any door, the page's lists and rows of that table are read again. Only while the reader may read the table; nothing of the row is handed to the page. From Adminium 0.3.64. |
 | `useQueueSession()` | The session an [offline queue](#saves-made-with-no-signal) sends through, as the signed-in person. From Adminium 0.4.14. |
+| `useWorkOutAgain(ledger)` | `ask({ table, key, posting })` has a row that produced nothing in one of the add-on's ledgers [worked out again](/guides/apps/postings/#worked-out-again), for somebody with the right the action names in `again`. Answers `{ state, rows, reason? }`: `made`, `nothing` (still no row), `not-due` (nothing to work out) or `refused`. A missing right throws and stands in `error`. Asking twice writes once. From Adminium 0.4.17; absent before. |
 | `openAssistant({ prompt? })` | Not a hook: a call for a button's press. Opens the assistant's panel beside the page, with `prompt` (cut to 4,000 characters) in its box for the person to read and send; nothing is sent by the call. Answers `false`, and opens nothing, for someone who may not use the assistant. From Adminium 0.3.64. |
 | `studio` | Not a hook: Adminium Studio's calls, where the server's operator switched Studio on. `studio.available` is true only there, for someone whose role has **Make content with AI**: ask it before offering anything (`studio` itself is absent before 0.4.5). `presets()` lists what Studio makes for the apps installed here, in the person's language, each with its inputs, the record columns it `reads` (of the record, a row it links to, the rows that link to it, or the one row of a settings table, never a secret or personal column), its outputs and its credits, and beside them `tables`: for each app and add-on installed here, its short table names as this database names them (`{ "ecommerce-shop": { "products": "ecommerce_shop_products" } }`), which a page uses in its record picker, a run's `record` and its saves; `credits()` what the account has left. `run({ preset, inputs, record? })` runs one: inputs are words or `{ fileId }` of a picture the person may read (at most the preset's `max_pictures`, 4 unless it says more and never past 8, 5 MiB each), `record` is `{ connectionId, table, id }` (the table by its real name, or the preset's short name). Only the columns the preset reads leave the server, as the person reads them, and pictures only cleaned. Texts come back as they were made; each picture, and each file that is no picture (a print PDF, an MP4 video, kept only where the server takes that kind), as the person's own new file (`fileId`), marked as made with AI, which a save puts into a column; `notes` say what was changed on the way, or a file that was not kept. A long job answers 202 with its id and `poll_after` (and `queued: true` while it waits its turn): `poll(id)` until it is no longer `running`. A job's results are kept on the server the first time a poll finds it done, for its person alone, after a restart too, for a week. A refusal is thrown with the server's `code` and Studio's own `message` (`STUDIO_NO_CREDITS` carries `billing_url` in `details`, for an "Add credits" button). |
 | `ai` | Not a hook: own-key AI, through this server's own AI connection and picture maker, for someone whose role has **Make content with AI** (`ai` itself is absent before 0.4.5). `ai.text({ prompt, system?, schema?, maxTokens? })` answers a prompt (at most 32,000 characters; a system text at most 8,000; at most 8,000 tokens back) on the person's daily AI allowance, the one the assistant counts; with a JSON `schema` (its root an object, at most 16 KB) the reply comes back as `json`, checked against it and asked again once when it does not fit. `ai.pictures({ prompt, shape?, count?, connectionId? })` makes up to 4 pictures with the picture service chosen for the Designer, on the same daily counts, each kept as the person's own new file (`fileId`), marked as made with AI. No picture goes in: the services take words only. A refusal is thrown with the server's `code` (`AI_ALLOWANCE_USED` carries `resetsAt` in `details`). |
@@ -285,8 +286,8 @@ everywhere: **Update** on the Add-ons page updates every copy in turn, each thro
 named by its database. An app whose new version needs a newer add-on is updated after every copy
 of that add-on is.
 
-A version that would let visitors see more through an endpoint they already use (its entry shows
-one more column, say) lists each such endpoint on the check, and the update waits until you tick
+A version that would let visitors see or do more through an endpoint they already use (its entry shows
+one more column, lets them fill one more, drops a check, or changes in any way not known to be narrower) lists each such endpoint on the check, and the update waits until you tick
 **Allow it**. Through the API, send `"publicWider": true`; without it the update is refused with
 `PUBLIC_WIDER` before anything moves.
 
@@ -319,13 +320,54 @@ text (`now`, `today`, `zone`). It answers the rows to insert or update, any refu
 - **It is pure.** No clock, no randomness, no network, no timers: `Date`, `Intl`, `Math.random`,
   `fetch`, `setTimeout`, `eval` and `Function` are not there. The same input gives the same
   answer.
-- **It is quick.** A call is stopped at 250 ms and the save refused; a call over 50 ms is logged.
-  The server waits on it, so a slow answer slows every request.
+- **A moment is text in UTC**, `2026-05-01T06:00:00.000Z`, whichever database the rows are read from
+  and whatever zone the server runs in: `now` and a date with its time in `reads`, `settings`,
+  `written` or an input are spelled the same way, so the one can be taken from the other. A day is
+  `2026-05-01`. (Before Adminium 0.4.17, SQLite's moments came as the server's own clock time with no
+  zone.) MySQL and SQLite keep a moment as the server's clock shows it, which says the hour from two
+  to three twice on one night in autumn: a server whose clock is UTC has no such night.
+- **It is quick.** A call has 250 ms of computing time; a call over 50 ms is logged. Only the time
+  your code computes counts, not the time a busy computer makes it wait. After two seconds by the
+  clock a call is stopped either way. A call the computer kept from computing is made again at once;
+  one that used up its own time has failed. The server waits on it, so a slow answer slows every
+  request; code that runs out of its time three times in a row is left alone for ten seconds, in
+  that database and for that question. Only calls a person makes in
+  the dashboard count towards that: not those of a guest, a customer, an API key, a payment or an
+  automation. One save by a guest, a customer or a public key may hand your code 640 KB at most,
+  all its calls together: more is refused (`too-much`) before your code runs. A giving back has no
+  such limit.
 - **It is checked.** Every row it answers must be for a table and column the ledger's `writes`
   list, must hang under a row one of its reads returned, and is prepared, capped and settled by
   Adminium like any row. An answer that fails a check fails the save
   (`POSTING_REFUSED {reason: "planner-failed"}`) and leaves one audit row, `ledger.refused`, that
-  says which check.
+  says which check. A call that threw or ran out of its time fails the same way.
+- **A row that may stand without it, does.** Where the action declares
+  [`unavailable`](/reference/manifest/#ledgers) and every row it asks about allows it, a save goes
+  through when your code cannot be asked, and also when it was asked and failed. The save leaves a
+  receipt with the state `unplanned` and none of your rows. The same goes for a giving back.
+  A save by a guest, a customer or a public key that your code failed to answer is refused all the
+  same, or an order too large to judge would be the one that always goes through. Say
+  `unavailable.public` where such a save may stand too. (What such a person gives back always
+  stands.) If a setting of yours can forbid what the
+  column allows, name it in `unavailable.allow.unless`, and under it such a save is refused for
+  staff as well.
+  Adminium asks again by itself: about 15 seconds later, then after growing pauses, the oldest
+  receipt first, each answered once. A receipt without an answer holds the later ones back for its
+  first five tries, and no longer than 15 minutes after it was saved; the later receipts of the same row always wait for it. After 20 tries, or a
+  week, Adminium stops asking and tells the Super Admins; the time your add-on is away, or
+  switched off, does not count. A rule that cannot be asked (your add-on is switched off for its
+  app, or the rule names something you do not have any more) holds back its own rows only, and the
+  Super Admins are told at once why. **Studio → Add-ons** shows what waits, why, and a button that
+  asks at once.
+- **A save that needs all of them first says so.** A stock count is laid beside what the books say,
+  so a sale still waiting would be taken off twice. An action with
+  [`settledFirst`](/reference/manifest/#ledgers) has what waits worked out at once, for up to four
+  seconds; while some is left it is refused (`POSTING_REFUSED {reason: "rows-waiting", waiting}`)
+  and may be tried again. A row that had its first five tries, or was kept more than 15 minutes ago
+  and still gets no answer, or whose rule cannot be asked, does not hold it back: the save goes
+  past it, and from then on Adminium does not work that row
+  out by itself. In **Studio → Add-ons** a person has it worked out, or closes it because the count
+  has it in it already. Both buttons are there from the 15 minutes on.
 - **This is hardening, not a sandbox.** It stops mistakes, not an attacker. So the file runs only
   when its package is one this server can vouch for: bundled with this release or an earlier one
   (from add-ons 1.0.48 on, known by their exact bytes), downloaded from the catalogue, or put in
@@ -354,7 +396,7 @@ An add-on that keeps designs may answer the question an order line asks before i
 does this design stand, and which priced features does it use? It declares
 [`addOn.checker`](/reference/manifest/#the-design-question) and provides the contract
 `design-check`, version 1, as one more method of the same kind of file: `module.exports = { check }`,
-pure, at most 250 ms, run only from a package this server can vouch for. An app asks it with a
+pure, at most 250 ms of computing time, run only from a package this server can vouch for. An app asks it with a
 [`check`](/reference/manifest/#a-design-an-add-on-checks) rule on its order lines.
 
 `check(input)` is called once for the save's lines (and once for the dry run, the same way):

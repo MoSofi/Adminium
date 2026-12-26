@@ -44,6 +44,8 @@ const quoted = (dialect: Dialect, name: string) => (dialect === 'mysql' ? `\`${n
 export interface LedgerAppOptions {
   /** The add-on's manifest; the test ledger as it is when absent. */
   kit?: Doc;
+  /** Its package's files, when they are not the test ledger's. */
+  files?: Record<string, string>;
   /** Which is installed first. The app names the add-on when it comes after it (or brings it). */
   first?: 'app' | 'add-on';
   /** People to make, each with the roles they hold, by the role's slug. */
@@ -62,7 +64,7 @@ export const addKit = async (h: Harness, kit: Doc = ledgerKitManifest()): Promis
 export async function ledgerApp(dialect: Dialect, manifest: Doc, opts: LedgerAppOptions = {}): Promise<LedgerApp> {
   const kit = opts.kit ?? ledgerKitManifest();
   const h = await addOnHarness(dialect, { unbuiltWords: {} });
-  await h.stageAddOn(kit, { bundled: true, files: ledgerKitFiles(kit) });
+  await h.stageAddOn(kit, { bundled: true, files: opts.files ?? ledgerKitFiles(kit) });
   await h.stageApp(manifest);
   if (opts.first !== 'app') await addKit(h, kit);
   const res = await h.install(String(manifest['key']), String(manifest['version']), opts.install ?? {});

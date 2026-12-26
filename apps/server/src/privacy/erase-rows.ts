@@ -102,6 +102,8 @@ export interface ErasedSource {
    * and nothing is followed from this row (its chats, its other copies).
    */
   numberOnly?: true;
+  /** An add-on's rows of theirs that go whole (`holdsPeople: "delete"`): deleted, not emptied. */
+  whole?: true;
   rows: ErasedRow[];
 }
 
@@ -347,8 +349,8 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
       const owner = tableOf(view, entry.table);
       const pks = owner === null ? [] : (keysOf.get(owner.id) ?? []);
       const ownRows = owner === null ? [] : (rowsOf.get(owner.id) ?? []);
-      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), phone: phone?.e164 });
-      for (const { table, copies: found, rows } of copyTables) {
+      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, posted: entry.posted, address, pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), phone: phone?.e164, removed: (link) => chainLinks.push({ connectionId, ...link }) });
+      for (const { table, copies: found, rows, whole } of copyTables) {
         // A table the law keeps stays whole, their copies on it included, but for a copy the record does not need.
         const onKept = kept.has(table.id);
         const copies = onKept ? found.filter((copy) => copy.evenIfKept === true) : found;
@@ -363,11 +365,16 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
           ref: copies[0]!.ref,
           label: table.table.label ?? table.name,
           copies: copies.map((copy) => ({ column: copy.column, via: copy.path === undefined ? copy.via : copy.path.map((step) => step.column).join('.') })),
+          ...(whole === true ? { whole } : {}),
           rows: [],
         };
         for (const theirs of rows) {
           const columns = onKept ? new Map([...theirs.columns].filter(([column]) => named.has(column))) : theirs.columns;
           if (columns.size === 0) continue;
+          if (whole === true) {
+            source.rows.push({ key: theirs.key, pk: pkOf(table, theirs.row), before: theirs.row, values: {}, columns: [...columns.keys()] });
+            continue;
+          }
           source.rows.push({ key: theirs.key, pk: pkOf(table, theirs.row), before: theirs.row, ...blankRow(table, theirs.row, columns, dialect, deps.erasedName, leftOf(table)) });
         }
         if (source.rows.length > 0) sources.push(source);
@@ -425,7 +432,7 @@ export async function findPersonRows(deps: EraseRowsDeps, address: string, scope
   return out;
 }
 
-/** Writes what `findPersonRows` found: one UPDATE a row, one transaction a database. Answers the rows changed per source. */
+/** Writes what `findPersonRows` found: one UPDATE a row (a DELETE where it goes whole), one transaction a database. Answers the rows changed per source. */
 export async function writePersonRows(found: PersonRows): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   for (const database of found.databases) {
@@ -433,6 +440,12 @@ export async function writePersonRows(found: PersonRows): Promise<Record<string,
     await again(() => database.db.transaction().execute(async (trx) => {
       for (const source of database.sources) {
         for (const row of source.rows) {
+          if (source.whole === true) {
+            let gone = trx.deleteFrom(source.table.id as never);
+            for (const [column, value] of Object.entries(row.pk)) gone = gone.where(sql.ref(column), '=', value as never);
+            await gone.execute();
+            continue;
+          }
           if (Object.keys(row.values).length > 0) {
             let update = trx.updateTable(source.table.id as never).set(row.values as never);
             for (const [column, value] of Object.entries(row.pk)) update = update.where(sql.ref(column), '=', value as never);

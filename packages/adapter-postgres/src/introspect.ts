@@ -337,6 +337,7 @@ WHERE con.contype IN ('p', 'u', 'f', 'c') AND ${pred}
 ORDER BY con.conname`;
 }
 
+/** The indexes the database answers by: one whose building was cut short is there and used for nothing. */
 function indexesSql(pred: string): string {
   return `
 SELECT i.indrelid::int8 AS rel_oid,
@@ -356,7 +357,7 @@ JOIN pg_catalog.pg_class ic ON ic.oid = i.indexrelid
 JOIN pg_catalog.pg_class c ON c.oid = i.indrelid
 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 JOIN pg_catalog.pg_am am ON am.oid = ic.relam
-WHERE c.relkind IN ('r', 'p', 'm') AND ${pred}
+WHERE c.relkind IN ('r', 'p', 'm') AND i.indisvalid AND ${pred}
 ORDER BY ic.relname`;
 }
 

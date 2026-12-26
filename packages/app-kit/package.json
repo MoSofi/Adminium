@@ -28,6 +28,10 @@
       "types": "./dist/offline.d.ts",
       "default": "./dist/offline.js"
     },
+    "./screens": {
+      "types": "./dist/screens.d.ts",
+      "default": "./dist/screens.js"
+    },
     "./vite": {
       "types": "./dist/vite/index.d.ts",
       "default": "./dist/vite/index.js"
@@ -63,7 +67,11 @@
   "devDependencies": {
     "@adminium/config": "workspace:*",
     "@types/node": "22.20.7",
+    "@types/react": "^19.2.18",
     "eslint": "catalog:",
+    "happy-dom": "^18.0.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
     "typescript": "catalog:",
     "vite": "^7.3.8",
     "vitest": "catalog:"

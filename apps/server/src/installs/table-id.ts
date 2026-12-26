@@ -18,7 +18,7 @@
  * Here and not under `apps/`, so the add-on installer may use it too.
  */
 import { splitTableName } from '@adminium/manifest';
-import type { MetaDb } from '@adminium/meta';
+import { keptRead, type MetaDb } from '@adminium/meta';
 
 /** The part of a model (or of a table index) a real table string is read against. */
 export interface TableIdModel<T extends TableIdEntry = TableIdEntry> {
@@ -113,6 +113,6 @@ export function recordIsTable(record: { tableName: string; schemaName: string | 
  * the only schema, whatever it is called.
  */
 export async function defaultSchemaOf(meta: MetaDb, connectionId: string): Promise<string | null> {
-  const row = await meta.db.selectFrom('adminium_connections').select('engine').where('id', '=', connectionId).executeTakeFirst();
+  const row = await keptRead(meta, ['adminium_connections'], `engine:${connectionId}`, () => meta.db.selectFrom('adminium_connections').select('engine').where('id', '=', connectionId).executeTakeFirst());
   return row?.engine === 'postgres' ? 'public' : row?.engine === 'sqlite' ? 'main' : null;
 }

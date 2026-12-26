@@ -30,13 +30,10 @@ import { deciderGate, type DeciderGate, type InstalledDecider } from '../add-ons
 import type { AddOnInstalls } from '../apps/table-ref.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { DeclaredPosting } from '../crud/ledger-points.js';
-import { storedAdjustIssue, storedPostingIssue } from './rules.js';
+import { ledgersOf, storedAdjustIssue, storedPostingIssue } from './rules.js';
 
 export type { LedgerAction };
 export type WriteScope = Ledger['writes'][string];
-
-/** The ledgers an add-on declares: checked whole by the validator when it was installed, kept loosely typed on the manifest. */
-const ledgersOf = (manifest: AddOnManifest): readonly Ledger[] => (manifest.addOn.ledgers ?? []) as unknown as readonly Ledger[];
 
 /** A ledger of an installed add-on, with its tables as they are in this database. */
 export interface ResolvedLedger {
@@ -164,6 +161,8 @@ export interface LedgerRuntime {
   holdingLedgers?(view: SnapshotView): ResolvedLedger[];
   /** Whether an add-on that lowers prices is connected to the app that made this table and switched off for it: what a link into it is refused for. */
   pausedFor?(view: SnapshotView, table: ResolvedTable, addOnKey: string): boolean;
+  /** Every ledger of the add-ons installed here, whatever state they are in: whose receipts may wait for an answer. */
+  ledgersHere?(view: SnapshotView): ResolvedLedger[];
   /** Whether an add-on is installed, attached to this app and switched on for it: what an app's own page may ask it about. */
   onFor?(connectionId: string, addOnKey: string, appKey: string): boolean;
   /** The table a stored name stands for here, or null when it is not there any more. */
@@ -172,6 +171,12 @@ export interface LedgerRuntime {
   ledgerOf?(view: SnapshotView, addOnKey: string, ledgerId: string): ResolvedLedger | null;
   /** Whose rule a posting is: the app whose manifest stored it (`app` when it cannot be told which), or null for one the owner drew. */
   ownerOf?(view: SnapshotView, table: ResolvedTable, posting: DeclaredPosting): string | null;
+  /**
+   * Has what waits in a ledger for its add-on's answer worked out now, for a
+   * save that needs it first, and answers how many rows still hold that save
+   * back (`work: false` only counts). Never asked with a lock held.
+   */
+  settle?(view: SnapshotView, ledger: ResolvedLedger, options: { work: boolean }): Promise<number>;
   /** Records a refusal an operator can act on (a plan that failed, a table that cannot be written): one audit row, after the save is gone. */
   refused?(event: LedgerRefusal): Promise<void>;
 }
@@ -206,6 +211,7 @@ export interface LedgerRuntimeDeps {
   /** Reads what is installed again when it moved (the kept instance's `fresh`). */
   refresh?: (() => Promise<unknown>) | undefined;
   refused?: ((event: LedgerRefusal) => Promise<void>) | undefined;
+  settle?: LedgerRuntime['settle'] | undefined;
 }
 
 /**
@@ -327,7 +333,7 @@ function resolveAdjuster(installs: AddOnInstalls, view: SnapshotView, addOn: { m
   const columns: [string, readonly (string | undefined)[]][] = [
     ...declared.offers.map((read): [string, (string | undefined)[]] => [read.table, [...read.by.map((by) => by.column), ...(read.where ?? []).map((where) => where.column)]]),
     [declared.codes.table, [declared.codes.column, ...(declared.codes.where ?? []).map((where) => where.column)]],
-    [declared.vouchers.table, [declared.vouchers.column]],
+    [declared.vouchers.table, [declared.vouchers.column, ...(declared.vouchers.unheld?.where ?? []).map((where) => where.column)]],
     [declared.applied.table, [...Object.values(declared.applied.source), ...Object.values(declared.applied.columns)]],
     ...(declared.person === undefined ? [] : ([[declared.person.groups.table, [declared.person.groups.member, declared.person.groups.group, declared.person.groups.active]], [declared.person.uses.table, [declared.person.uses.customer, declared.person.uses.offer, declared.person.uses.state]]] as [string, (string | undefined)[]][])),
     ...(declared.ceilings === undefined ? [] : ([[declared.ceilings.table, [declared.ceilings.role, declared.ceilings.maxPercent, declared.ceilings.maxAmount, declared.ceilings.comp]]] as [string, (string | undefined)[]][])),
@@ -543,6 +549,11 @@ export function createLedgerRuntime(deps: LedgerRuntimeDeps): LedgerRuntime {
       }
       return out;
     },
+    ledgersHere(view) {
+      const installs = deps.installs();
+      const addOns = (installs.keys?.(view.connectionId) ?? []).map((key) => installs.installed(view.connectionId, key)).filter((addOn) => addOn !== null);
+      return addOns.flatMap((addOn) => ledgersOf(addOn.manifest).map((declared) => resolveLedger(installs, view, addOn, declared.id)).filter((ledger) => typeof ledger !== 'string'));
+    },
     tableOfRef: (connectionId, tableRef) => deps.installs().tableOfRef(connectionId, tableRef),
     pausedFor(view, table, addOnKey) {
       const installs = deps.installs();
@@ -574,5 +585,6 @@ export function createLedgerRuntime(deps: LedgerRuntimeDeps): LedgerRuntime {
       return { ledger, action, decider };
     },
     ...(deps.refused === undefined ? {} : { refused: deps.refused }),
+    ...(deps.settle === undefined ? {} : { settle: deps.settle }),
   };
 }

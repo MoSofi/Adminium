@@ -40,6 +40,7 @@ import type { Moment, StateCondition } from '@adminium/manifest';
 import type { ColumnStampRule, StateLink, TableStatesRule } from '../connections/effective-schema.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { AppError, ConflictError } from '../errors.js';
+import { byTheirKeys } from './by-their-keys.js';
 import type { ResolvedTable } from './identifiers.js';
 import type { Row } from './mask.js';
 import { momentOf, momentVias, type MomentContext } from './moments.js';
@@ -167,6 +168,7 @@ export async function rowsInKeyOrder(db: Db, table: string, keyColumn: string, k
     .where((eb) => eb(db.dynamic.ref(keyColumn), 'in', [...unique.values()] as never))
     .orderBy(keyColumn as never);
   if (hold !== null && dialect !== 'sqlite') {
+    query = byTheirKeys(query, dialect, table);
     query = hold === 'share' ? query.forShare() : hold === 'change' && dialect === 'postgres' ? query.forNoKeyUpdate() : query.forUpdate();
   }
   return (await query.execute()) as Row[];

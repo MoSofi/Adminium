@@ -2,6 +2,27 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+```json
+{ "ref": "number_code", "type": "text", "maxLength": 16, "nullable": true, "unique": true,
+  "rules": { "formula": { "join": ["number", " "] }, "normalize": "code" } }
+```
+
+The number is taken after the row's other formulas are worked out (a gapless one at the row's
+INSERT, a counted one when it is claimed), so the formulas that read it are worked out again on
+the number taken, in the same statement, and kept as their column's `normalize` says
+(`BR-2291` → `BR2291`). Needs Adminium 0.3.44; before it, such a column stays empty.
+
+#### Shortened names
+
+`shortName` and `initials` make a `text` column from a person's name, worked out as any formula is:
+a learner shown to an open-teaching instructor or to classmates as "Ana S.", a certificate's check
+showing "A. S.".
+
+```json
+{ "ref": "short_name", "type": "text", "maxLength": 80, "nullable": true,
+  "rules": { "formula": { "shortName": "name" } } }
+```
+
 `shortName` keeps the first word and the first letter of the last ("Ana Maria Sousa" is "Ana S.";
 one word stays as it is); `initials` keeps each word's first letter ("A. M. S."). A letter is the
 first character as a person reads it, an accent kept with it, in upper case. Spaces count once;
@@ -98,26 +119,3 @@ made:
 The same three settings (the last two) are what `sequence.startSetting` and `format.prefixSetting`
 read. A column with a `default` rule is nullable: when there is nothing to read, it stays empty
 rather than taking a made-up value. An update never refills it.
-
-A `{ "table", "column" }` setting, wherever a rule reads one (a default, a limit's size, a move's
-condition, a moment's time), names a table that holds **one row**: the outbox's
-[`settings.table`](https://docs.adminium.dev/reference/manifest/#outbox), or a table that stands alone, with no foreign key of its own, none
-pointing at it, and no states, limits or booking. Adminium reads that row when the rule runs.
-Adminium keeps such a table to its one row: a create there is refused while it holds a row
-(`409 ONE_ROW_TABLE`), whether it comes from a records page, a file brought in, a rule, the
-Designer or an API key, and a second shop is a second install on another database. A table
-that holds more rows anyway (rows made before Adminium 0.3.80, or written straight in the
-database) is read by its row with the lowest primary key, by every rule, email, text and switch,
-and that is the row a Settings page edits.
-
-#### Copies that follow
-
-A plain `copy` is taken when the row is written. With `"follow": true` it keeps in step: when the
-row it copies from changes, every row that copies it takes the new value in the same write. A
-hotel stay's extras copy the stay's nights and guests, so breakfast for two over three nights
-becomes breakfast for three over four the moment the stay changes.
-
-```json
-{ "ref": "nights", "type": "int", "nullable": true,
-  "rules": { "copy": { "via": "stay_id", "from": "nights", "mode": "always", "follow": true } } }
-```

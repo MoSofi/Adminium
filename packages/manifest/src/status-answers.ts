@@ -37,6 +37,7 @@
  */
 import { z } from 'zod';
 
+import { giveVias, givingOf, isGiveEffect } from './state-exchange.js';
 import { isChangeEffect, type States } from './states.js';
 import { refSchema, labelsSchema, settingRefSchema, type ColumnShape, type ReferenceIssue, type TableIndex } from './refs.js';
 
@@ -339,7 +340,7 @@ function otherWays(m: AnswersManifest, answers: StatusAnswers, asked: AnswersTab
   for (const table of m.requiredSchema?.tables ?? []) {
     const points = (ref: string) => table.columns.find((one) => one.ref === ref)?.references === asked.ref;
     for (const effect of table.states?.effects ?? []) {
-      const sets = isChangeEffect(effect) ? (points(effect.on.change) ? [effect.old?.set, effect.new?.set] : []) : points(effect.via) ? [effect.set] : [];
+      const sets = isChangeEffect(effect) ? (points(effect.on.change) ? [effect.old?.set, effect.new?.set] : []) : isGiveEffect(effect) ? (giveVias(effect).some(points) ? [givingOf(effect).set] : []) : points(effect.via) ? [effect.set] : [];
       if (sets.some((set) => set?.[column] === to)) out.push(`a move of "${table.ref}" sets it (states.effects)`);
     }
   }

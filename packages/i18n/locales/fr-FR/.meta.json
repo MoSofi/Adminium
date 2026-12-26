@@ -259,6 +259,34 @@
     "status": "mt",
     "srcHash": "042c862e4467"
   },
+  "addOns.rowsLeft.body": {
+    "status": "mt",
+    "srcHash": "84e093f0ba27"
+  },
+  "addOns.rowsLeft.title": {
+    "status": "mt",
+    "srcHash": "f26ed4278868"
+  },
+  "addOns.ruleStops.invalid": {
+    "status": "mt",
+    "srcHash": "aad43a8220e1"
+  },
+  "addOns.ruleStops.notConnected": {
+    "status": "mt",
+    "srcHash": "4e2e80a9e90b"
+  },
+  "addOns.ruleStops.ruleOff": {
+    "status": "mt",
+    "srcHash": "1f71a95adf0e"
+  },
+  "addOns.ruleStops.switchedOff": {
+    "status": "mt",
+    "srcHash": "538c8c66607b"
+  },
+  "addOns.ruleStops.title": {
+    "status": "mt",
+    "srcHash": "dd2d0185c2be"
+  },
   "addOns.tooOld.body": {
     "status": "mt",
     "srcHash": "aef4a74b5624"
@@ -11399,6 +11427,18 @@
     "srcHash": "f4d9cea960b7",
     "status": "mt"
   },
+  "common.states.outdated.body": {
+    "status": "mt",
+    "srcHash": "d3b374e36445"
+  },
+  "common.states.outdated.primary": {
+    "status": "mt",
+    "srcHash": "5d0dd734b7b3"
+  },
+  "common.states.outdated.title": {
+    "status": "mt",
+    "srcHash": "9a7d0737956c"
+  },
   "common.states.partOff.body": {
     "status": "mt",
     "srcHash": "1c5293abc7c3"
@@ -13842,6 +13882,10 @@
   "dataio.recordsStatement.law.tax": {
     "status": "mt",
     "srcHash": "4c227d00de64"
+  },
+  "dataio.recordsStatement.law.workingTime": {
+    "status": "mt",
+    "srcHash": "d10523e5fab3"
   },
   "dataio.recordsStatement.limits.columns": {
     "status": "mt",
@@ -28139,9 +28183,17 @@
     "status": "mt",
     "srcHash": "7d15bd1cd744"
   },
+  "errors.POSTING_REASON.rows-waiting": {
+    "status": "mt",
+    "srcHash": "a91ee11d4d68"
+  },
   "errors.POSTING_REASON.too-large": {
     "status": "mt",
     "srcHash": "baa0b56487e2"
+  },
+  "errors.POSTING_REASON.too-much": {
+    "status": "mt",
+    "srcHash": "36d2d39d3082"
   },
   "errors.POSTING_REASON.used-up": {
     "status": "mt",
@@ -33881,7 +33933,7 @@
   },
   "studio.addOns.confirm.updateWiderBody": {
     "status": "mt",
-    "srcHash": "bbbc92df0c27"
+    "srcHash": "cb96a913d5c4"
   },
   "studio.addOns.connect.apiKey": {
     "status": "mt",
@@ -34094,6 +34146,102 @@
   "studio.addOns.job.title": {
     "status": "mt",
     "srcHash": "9b4592f9ae45"
+  },
+  "studio.addOns.kept.ask": {
+    "status": "mt",
+    "srcHash": "64a52c7ca795"
+  },
+  "studio.addOns.kept.away": {
+    "status": "mt",
+    "srcHash": "73cd8e3b7411"
+  },
+  "studio.addOns.kept.close": {
+    "status": "mt",
+    "srcHash": "beeba84e2125"
+  },
+  "studio.addOns.kept.closeAll": {
+    "status": "mt",
+    "srcHash": "7aae6abcb230"
+  },
+  "studio.addOns.kept.closed": {
+    "status": "mt",
+    "srcHash": "435abc5135ad"
+  },
+  "studio.addOns.kept.count": {
+    "status": "mt",
+    "srcHash": "73e553d4570d"
+  },
+  "studio.addOns.kept.countedSince": {
+    "status": "mt",
+    "srcHash": "beacbe4bb410"
+  },
+  "studio.addOns.kept.done": {
+    "status": "mt",
+    "srcHash": "765af51112de"
+  },
+  "studio.addOns.kept.explain": {
+    "status": "mt",
+    "srcHash": "a1f1f2cfba14"
+  },
+  "studio.addOns.kept.failed": {
+    "status": "mt",
+    "srcHash": "3ccc3ea4f9cf"
+  },
+  "studio.addOns.kept.gone": {
+    "status": "mt",
+    "srcHash": "2f19b0761ee5"
+  },
+  "studio.addOns.kept.left": {
+    "status": "mt",
+    "srcHash": "022adfc0316d"
+  },
+  "studio.addOns.kept.next": {
+    "status": "mt",
+    "srcHash": "ac9f0b6db20f"
+  },
+  "studio.addOns.kept.noAnswer": {
+    "status": "mt",
+    "srcHash": "3f60965a8db3"
+  },
+  "studio.addOns.kept.notConnected": {
+    "status": "mt",
+    "srcHash": "0ed256fa0d1d"
+  },
+  "studio.addOns.kept.notYet": {
+    "status": "mt",
+    "srcHash": "13ddfca458ba"
+  },
+  "studio.addOns.kept.old": {
+    "status": "mt",
+    "srcHash": "7b665ea5f288"
+  },
+  "studio.addOns.kept.refused": {
+    "status": "mt",
+    "srcHash": "d8a72ff796ff"
+  },
+  "studio.addOns.kept.ruleInvalid": {
+    "status": "mt",
+    "srcHash": "d4540d4dd9d4"
+  },
+  "studio.addOns.kept.ruleOff": {
+    "status": "mt",
+    "srcHash": "bc77a285614a"
+  },
+  "studio.addOns.kept.switchedOff": {
+    "status": "mt",
+    "srcHash": "e42310d74824"
+  },
+  "studio.addOns.kept.which": {
+    "status": "mt",
+    "srcHash": "d9d0465e25b6"
+  },
+  "studio.addOns.kept.work": {
+    "status": "mt",
+    "srcHash": "3eb3156be28a"
+  },
+  "studio.addOns.kept.workAll": {
+    "status": "mt",
+    "srcHash": "b1bf08f46a09"
   },
   "studio.addOns.plan.blocked": {
     "status": "mt",
@@ -39106,6 +39254,10 @@
   "studio.folderAccess.failed": {
     "status": "mt",
     "srcHash": "c091706626a5"
+  },
+  "studio.folderAccess.laterHelp": {
+    "status": "mt",
+    "srcHash": "e2221441583f"
   },
   "studio.folderAccess.leftOut": {
     "status": "mt",
@@ -51087,6 +51239,10 @@
     "status": "mt",
     "srcHash": "e5da5ec5afb4"
   },
+  "studio.privacy.erase.stays.lawWorkingTime": {
+    "status": "mt",
+    "srcHash": "b6c8d3fdd0d4"
+  },
   "studio.privacy.erase.stays.memberships": {
     "status": "mt",
     "srcHash": "acb55273a701"
@@ -51726,6 +51882,10 @@
   "studio.privacy.records.confidential": {
     "status": "mt",
     "srcHash": "441d7f77d783"
+  },
+  "studio.privacy.records.copiesHeld": {
+    "status": "mt",
+    "srcHash": "3fbb5920a455"
   },
   "studio.privacy.records.countedOnly": {
     "status": "mt",
@@ -53383,37 +53543,193 @@
     "status": "mt",
     "srcHash": "f55038f9fcee"
   },
-  "studio.publicWider.columns": {
+  "studio.publicWider.doesAdd": {
     "status": "mt",
-    "srcHash": "0d173c8b4673"
+    "srcHash": "9038ffdff8c0"
+  },
+  "studio.publicWider.doesAlong": {
+    "status": "mt",
+    "srcHash": "dd41636f5a5d"
+  },
+  "studio.publicWider.doesAny": {
+    "status": "mt",
+    "srcHash": "148f413da6c3"
+  },
+  "studio.publicWider.doesBook": {
+    "status": "mt",
+    "srcHash": "b41420e9a9ee"
+  },
+  "studio.publicWider.doesCascade": {
+    "status": "mt",
+    "srcHash": "6d11d30dd78b"
+  },
+  "studio.publicWider.doesChange": {
+    "status": "mt",
+    "srcHash": "faec8e13108b"
+  },
+  "studio.publicWider.doesChecks": {
+    "status": "mt",
+    "srcHash": "0644736fff11"
+  },
+  "studio.publicWider.doesClosed": {
+    "status": "mt",
+    "srcHash": "da789f8760cc"
+  },
+  "studio.publicWider.doesCount": {
+    "status": "mt",
+    "srcHash": "7c11a2f2c251"
+  },
+  "studio.publicWider.doesDownload": {
+    "status": "mt",
+    "srcHash": "8b5a5da0a53c"
+  },
+  "studio.publicWider.doesEmpty": {
+    "status": "mt",
+    "srcHash": "c9243e269b8c"
+  },
+  "studio.publicWider.doesEnded": {
+    "status": "mt",
+    "srcHash": "825134892e8c"
+  },
+  "studio.publicWider.doesEnter": {
+    "status": "mt",
+    "srcHash": "eae0aab69914"
+  },
+  "studio.publicWider.doesFill": {
+    "status": "mt",
+    "srcHash": "83c00c20d500"
+  },
+  "studio.publicWider.doesFind": {
+    "status": "mt",
+    "srcHash": "1a993a5a9353"
+  },
+  "studio.publicWider.doesForget": {
+    "status": "mt",
+    "srcHash": "33891b3771f8"
+  },
+  "studio.publicWider.doesGiven": {
+    "status": "mt",
+    "srcHash": "c7583a92706d"
+  },
+  "studio.publicWider.doesLeft": {
+    "status": "mt",
+    "srcHash": "40189d201e47"
+  },
+  "studio.publicWider.doesLimits": {
+    "status": "mt",
+    "srcHash": "698a812bfde4"
+  },
+  "studio.publicWider.doesLink": {
+    "status": "mt",
+    "srcHash": "e2595965e648"
+  },
+  "studio.publicWider.doesMail": {
+    "status": "mt",
+    "srcHash": "959b487bf334"
+  },
+  "studio.publicWider.doesMore": {
+    "status": "mt",
+    "srcHash": "f4751361ac90"
+  },
+  "studio.publicWider.doesNames": {
+    "status": "mt",
+    "srcHash": "322be194ec0c"
+  },
+  "studio.publicWider.doesOpen": {
+    "status": "mt",
+    "srcHash": "7f766b245499"
+  },
+  "studio.publicWider.doesOther": {
+    "status": "mt",
+    "srcHash": "796548c9a838"
+  },
+  "studio.publicWider.doesOthers": {
+    "status": "mt",
+    "srcHash": "63f408020fb6"
+  },
+  "studio.publicWider.doesPay": {
+    "status": "mt",
+    "srcHash": "4f9e10d9bb0c"
+  },
+  "studio.publicWider.doesPerson": {
+    "status": "mt",
+    "srcHash": "ea0669daecf5"
+  },
+  "studio.publicWider.doesReach": {
+    "status": "mt",
+    "srcHash": "47b9a733517e"
+  },
+  "studio.publicWider.doesRead": {
+    "status": "mt",
+    "srcHash": "352d7dd82b3b"
+  },
+  "studio.publicWider.doesRemove": {
+    "status": "mt",
+    "srcHash": "6bcabf5201f0"
+  },
+  "studio.publicWider.doesRobots": {
+    "status": "mt",
+    "srcHash": "d574a71c7b80"
+  },
+  "studio.publicWider.doesSee": {
+    "status": "mt",
+    "srcHash": "ac36ec169e5b"
+  },
+  "studio.publicWider.doesSet": {
+    "status": "mt",
+    "srcHash": "2d8533d0bc4d"
+  },
+  "studio.publicWider.doesSignin": {
+    "status": "mt",
+    "srcHash": "4667572f1db6"
+  },
+  "studio.publicWider.doesStay": {
+    "status": "mt",
+    "srcHash": "5f87ec6f92fa"
+  },
+  "studio.publicWider.doesText": {
+    "status": "mt",
+    "srcHash": "33498f6a952e"
+  },
+  "studio.publicWider.doesTry": {
+    "status": "mt",
+    "srcHash": "5c42de789f5b"
+  },
+  "studio.publicWider.doesTwice": {
+    "status": "mt",
+    "srcHash": "785250c0f5ef"
+  },
+  "studio.publicWider.doesUpload": {
+    "status": "mt",
+    "srcHash": "3eb0fc5742e6"
+  },
+  "studio.publicWider.doesWhen": {
+    "status": "mt",
+    "srcHash": "ca104ef29d63"
+  },
+  "studio.publicWider.doesWho": {
+    "status": "mt",
+    "srcHash": "7836d44e0094"
   },
   "studio.publicWider.hold": {
     "status": "mt",
-    "srcHash": "c81bf9424753"
+    "srcHash": "786db20719b2"
   },
   "studio.publicWider.intro": {
     "status": "mt",
-    "srcHash": "77910b2894be"
-  },
-  "studio.publicWider.methods": {
-    "status": "mt",
-    "srcHash": "bc01a541861d"
-  },
-  "studio.publicWider.more": {
-    "status": "mt",
-    "srcHash": "2250bb0c662e"
+    "srcHash": "5023114044dd"
   },
   "studio.publicWider.notYours": {
     "status": "mt",
     "srcHash": "68db4b614458"
   },
-  "studio.publicWider.rows": {
+  "studio.publicWider.sentence": {
     "status": "mt",
-    "srcHash": "414b33576a11"
+    "srcHash": "5849207a9c03"
   },
   "studio.publicWider.title": {
     "status": "mt",
-    "srcHash": "d19d46a8d3f9"
+    "srcHash": "0e380e675ccb"
   },
   "studio.remap.badge.fk": {
     "status": "src",

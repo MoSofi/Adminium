@@ -92,7 +92,7 @@ describe.each(LEGS)('an update that widens a public endpoint a key uses — %s',
     const plan = await h.inject({ method: 'POST', url: '/apps/plan', payload: { key: 'shop', version: '1.0.1', connectionId: h.connectionId } });
     expect(plan.statusCode, plan.body).toBe(200);
     expect(plan.json().plan.publicWider).toEqual([
-      { ref: 'shop_products', owner: 'shop', columns: ['price', 'sku'], methods: [], rows: false, reasons: [expect.stringContaining('would see more of "shop_products"')] },
+      { ref: 'shop_products', owner: 'shop', table: 'products', columns: ['price', 'sku'], methods: [], rows: false, reasons: [expect.stringContaining('would see more of "shop_products"')] },
     ]);
 
     // Not allowed: refused, naming the endpoint, before anything moves.
@@ -204,8 +204,26 @@ describe.each(LEGS)('an update that widens a public endpoint a key uses — %s',
     const updated = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { publicWider: true } });
     expect(updated.statusCode, updated.body).toBe(200);
     expect(await audited('public-endpoint.widen')).toEqual([
-      { connectionId: h.connectionId, ref: 'shop_products', app: 'shop', columns: [], methods: [], rows: true, reasons: [expect.stringContaining('would reach more rows of "shop_products"')] },
+      { connectionId: h.connectionId, ref: 'shop_products', app: 'shop', columns: [], methods: [], rows: true, changes: [{ kind: 'reach', word: 'where' }], reasons: [expect.stringContaining('would reach more rows of "shop_products"')] },
     ]);
+  }, 120_000);
+
+  it.skipIf(!available)('an entry strangers write through is asked the same way: one more column, or a check dropped', async () => {
+    h = await addOnHarness(dialect, { unbuiltWords: {} });
+    const asks = (version: string, more: Record<string, unknown>) => shopManifest({ version, publicAccess: [{ table: 'products', methods: ['POST'], select: ['id'], writable: ['name'], humanCheck: true, ...more }] });
+    await h.stageApp(asks('1.0.0', {}));
+    const installed = await h.install('shop', '1.0.0');
+    expect(installed.statusCode, installed.body).toBe(200);
+    for (const [version, more, said] of [['1.0.1', { writable: ['name', 'price'] }, { writes: ['price'], rows: false }], ['1.0.2', { writable: ['name', 'price'], humanCheck: undefined }, { rows: false, changes: [{ kind: 'robots', word: 'humanCheck' }] }]] as const) {
+      await h.stageApp(asks(version, more));
+      const refused = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { publicAccess: true } });
+      expect(refused.statusCode, refused.body).toBe(422);
+      expect(refused.json().error.details).toMatchObject({ reason: 'PUBLIC_WIDER', publicWider: [{ columns: [], methods: [], ...said }] });
+      const updated = await h.inject({ method: 'POST', url: '/apps/shop/update', payload: { publicWider: true } });
+      expect(updated.statusCode, updated.body).toBe(200);
+      expect(await versionOf('shop')).toBe(version);
+    }
+    expect((await audited('public-endpoint.widen')).map((after) => [after?.['writes'], after?.['changes']])).toEqual(expect.arrayContaining([[['price'], undefined], [undefined, [{ kind: 'robots', word: 'humanCheck' }]]]));
   }, 120_000);
 
   it.skipIf(!available)('an update that stopped after its version moved asks again when it is finished', async () => {

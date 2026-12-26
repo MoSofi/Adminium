@@ -114,6 +114,8 @@ export interface WholeServer {
   meta: MetaDb;
   manager: ConnectionManager;
   connectionId: string;
+  /** Its data directory: packages are staged there. */
+  dataDir: string;
   /** The id of one of the app's tables, as the data routes name it. */
   t: (ref: string) => string;
   rows: (statement: string) => Promise<Record<string, unknown>[]>;
@@ -135,6 +137,8 @@ export interface WholeServer {
   emails: () => Promise<QueuedEmail[]>;
   /** Runs `fn` with no outgoing mail set up (`MAIL_OFF`), then puts back what was. */
   mailOff: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** One more server on the same two databases, with connections of its own to both (`store`: another way in to the same meta store). Everybody's session holds there too. */
+  another: (store: MetaDb) => Promise<{ send: WholeServer['send']; app: AdminiumServer; manager: ConnectionManager; close: () => Promise<void> }>;
   close: () => Promise<void>;
 }
 
@@ -191,26 +195,31 @@ export async function wholeServer(
   }
   const registry = new AdapterRegistry<AdapterProvider>();
   await registerAdapters(registry);
-  const manager = new ConnectionManager({ meta, crypto: dsnCryptoFromSecret(TEST_SECRET), registry, metaDsn: null, blockLoopback: false });
+  const managerOf = (store: MetaDb) => new ConnectionManager({ meta: store, crypto: dsnCryptoFromSecret(TEST_SECRET), registry, metaDsn: null, blockLoopback: false });
+  const manager = managerOf(meta);
   const source = await sourceDatabase(dialect, dataDir);
   const connection = await manager.connections.create({ name: 'Whole', engine: dialect, introspectDsn: source.dsn, dataDsn: source.dsn });
   await runIntrospection({ manager, meta, connectionId: connection.id });
-  const runService = createRunService({ meta });
-  const composed = await composeServer({
-    env: makeEnv({ HOST: '127.0.0.1', ADMINIUM_DATA_DIR: dataDir, ...opts.env }),
-    metaStore: { meta, url: opts.meta === undefined ? 'sqlite::memory:' : `${meta.dialect}://test`, engine: meta.dialect, source: opts.meta === undefined ? 'embedded' : 'env', close: async () => Promise.resolve() },
-    manager,
-    runService,
-    applyService: createApplyService({ meta, runService }),
-    allowed: null,
-    logger: false,
-    telemetry: false,
-    ...(opts.compose ?? {}),
-  });
+  const composeOn = async (store: MetaDb, connections: ConnectionManager): Promise<ComposedServer> => {
+    const runService = createRunService({ meta: store });
+    const server = await composeServer({
+      env: makeEnv({ HOST: '127.0.0.1', ADMINIUM_DATA_DIR: dataDir, ...opts.env }),
+      metaStore: { meta: store, url: opts.meta === undefined ? 'sqlite::memory:' : `${store.dialect}://test`, engine: store.dialect, source: opts.meta === undefined ? 'embedded' : 'env', close: async () => Promise.resolve() },
+      manager: connections,
+      runService,
+      applyService: createApplyService({ meta: store, runService }),
+      allowed: null,
+      logger: false,
+      telemetry: false,
+      ...(opts.compose ?? {}),
+    });
+    await server.app.ready();
+    await server.jobs.worker.stop();
+    server.jobs.scheduler.stop();
+    return server;
+  };
+  const composed = await composeOn(meta, manager);
   const app = composed.app;
-  await app.ready();
-  await composed.jobs.worker.stop();
-  composed.jobs.scheduler.stop();
   const owner = await signIn(app, `owner@${key}.test`);
 
   const sides = (manifest['frontends'] as { side: string }[]).map((frontend) => [`${frontend.side}/index.html`, '<!doctype html><html><body></body></html>'] as const);
@@ -259,6 +268,7 @@ export async function wholeServer(
     meta,
     manager,
     connectionId: connection.id,
+    dataDir,
     t,
     rows: async (statement) => (await sql.raw<Record<string, unknown>>(statement).execute((await manager.data(connection.id)).db)).rows,
     cookie,
@@ -316,6 +326,19 @@ export async function wholeServer(
       } finally {
         if (smtp !== null && smtp !== undefined) await settingsRepo(meta).set('email.smtp', smtp as never, { updatedBy: null });
       }
+    },
+    another: async (store) => {
+      const theirs = managerOf(store);
+      const other = await composeOn(store, theirs);
+      return {
+        app: other.app,
+        manager: theirs,
+        send: (who, method, url, payload) => other.app.inject({ method, url, headers: { cookie: cookie[who]! }, ...(payload === undefined ? {} : { payload: payload as never }) }),
+        close: async () => {
+          await other.app.close();
+          await theirs.disposeAll().catch(() => undefined);
+        },
+      };
     },
     close: async () => {
       await app.close();

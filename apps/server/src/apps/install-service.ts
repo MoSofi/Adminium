@@ -38,6 +38,7 @@ import {
   type Manifest,
   installsLikeAnApp,
   ledgerIndexes,
+  totalLinksWithoutIndex,
   prefixFor,
   realTableName,
   satisfiesSemverRange,
@@ -79,7 +80,7 @@ import {
 import type { z } from 'zod';
 
 import { lenientMinimum, type CatalogClient } from '../add-ons/catalog.js';
-import { addOnManifestFromStore, mapsUnanswered, type AddOnInstallerDeps } from '../add-ons/install.js';
+import { addOnManifestFromStore, mapsUnanswered, peopleNotReached, type AddOnInstallerDeps } from '../add-ons/install.js';
 import { addOnsHereFor, asInstalledHere, modulesFor, unknownPicks } from './app-modules.js';
 import { forgetClosedDoors } from '../rbac/app-parts.js';
 import { builtOnTables, shapeProblems, shapeRecordsFor, shapesForPlan } from './app-shapes.js';
@@ -264,6 +265,8 @@ export interface AppRoutesDeps {
    * that does is refused with a reason rather than half-applied.
    */
   schemaTarget?: AppSchemaTarget | undefined;
+  /** Asks, once an app's tables stand, for an index on each link its totals go over (`retention/total-links.ts`): made afterwards, nobody waits for it. */
+  indexTotalLinks?: ((connectionId: string) => Promise<unknown>) | undefined;
   /** Tables an uninstall is about to delete: their shipping labels let go of them. */
   retireShippingTables?: ((connectionId: string, tableNames: readonly string[]) => Promise<unknown>) | undefined;
   /** Tables about to be dropped, by their stored names: what their rows hold is given back (`ledgers/give-back.ts`). */
@@ -315,6 +318,12 @@ export interface AppRoutesDeps {
          * `dev`: `adminium dev` gives it as the folder declares it.
          */
         decides: 'person' | 'config' | 'dev';
+        /**
+         * Under `config`: whether the config allows this app's public access.
+         * Its yes is for the first install; what a later version adds, a person
+         * may then allow on the app's page as well.
+         */
+        allowedByConfig?: ((key: string) => boolean) | undefined;
         /** Run a change to a folder app in turn with the folder's own applies. */
         inTurn<T>(work: () => Promise<T>): Promise<T>;
       }
@@ -819,6 +828,11 @@ export interface FolderAccess {
   wider: PublicWidening[];
   /** Names the list: sent back with the yes, which is refused when the app changed in between. */
   checksum: string;
+  /**
+   * Stands for exactly what waits here, in a form a person copies from the start log into `adminium.config.ts`
+   * (`apps.<key>.publicAccessCode`). Another list has another code, and so has the same list on another server.
+   */
+  code: string;
 }
 
 export interface UpdateInput {
@@ -831,6 +845,21 @@ export interface UpdateInput {
 export type UpdateAppReply = z.infer<typeof updateAppReply>;
 
 export type AppInstallService = ReturnType<typeof createAppInstallService>;
+
+/** Letters and digits nobody mistakes for one another. */
+const CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+/** `k7mw-3hd9-qx2p`: twelve characters that stand for `list`. */
+function listCode(list: readonly unknown[]): string {
+  let left = BigInt(`0x${createHash('sha256').update(JSON.stringify(list)).digest('hex')}`);
+  const base = BigInt(CODE_LETTERS.length);
+  const out: string[] = [];
+  for (let at = 0; at < 12; at += 1) {
+    out.push(CODE_LETTERS[Number(left % base)]!);
+    left /= base;
+  }
+  return [out.slice(0, 4), out.slice(4, 8), out.slice(8)].map((part) => part.join('')).join('-');
+}
 
 export function createAppInstallService(deps: AppRoutesDeps) {
   const manifests = manifestsRepo(deps.meta, deps.credentialCrypto);
@@ -1408,6 +1437,9 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       ...(await roleSlugProblems(deps.meta, manifest)).map((issue) => ({ code: issue.code, table: issue.role, message: issue.message })),
       // A role's grant of an add-on's page or panel, against that add-on's manifest where one is at hand.
       ...addOnPageGrantIssues(manifest, await addOnManifestsForCheck(manifest, addOnRows, connectionId)).map((issue) => ({ code: issue.code, table: issue.role, message: issue.message })),
+      // People this app hands to an add-on that does not say which of its rows then hold them: an erasure would pass those by.
+      // One this install may bring or connect says so on its own row, where it can be left out.
+      ...peopleNotReached(manifest, [...(await addOnManifestsForCheck(manifest, addOnRows, connectionId))].flatMap(([key, addOn]) => (['install', 'attach'].includes(addOnRows?.find((row) => row.key === key)?.action ?? '') ? [] : [addOn]))).map((message) => ({ code: 'PEOPLE_NOT_REACHED' as const, table: manifest.key, message })),
       // The tables built on an add-on's shape, against the shape the install will run on.
       ...shapeIssues.map((issue) => ({ code: issue.code as PlanProblem['code'], table: issue.table, message: issue.message })),
       ...(await repeatedUniques(pure, connectionId, manifest, dialect)),
@@ -2609,7 +2641,8 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     const names = plan.names ?? {};
     const refOf = new Map(Object.entries(names).map(([ref, real]) => [real, ref]));
     // What a ledger needs of its tables — the receipt key, the indexes its rows are read by — is made as a declared set is.
-    const derived = ledgerIndexes(manifest);
+    // So is an index on each link a total goes over, on the tables made here; one that is there already gets it afterwards (`indexTotalLinks`).
+    const derived = [...ledgerIndexes(manifest), ...totalLinksWithoutIndex(manifest).map((link) => ({ table: link.table, columns: [link.column], unique: false }))];
     const setsOf = (ref: string, unique: boolean) => derived.filter((index) => index.table === ref && index.unique === unique).map((index) => index.columns);
     const realTables = (manifest.requiredSchema?.tables ?? []).map((table) => ({
       ...table,
@@ -2664,6 +2697,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
     if (extended.length > 0) {
       await target.edit(connectionId, (model) => editBodyFor(extended, manifest, model, idOf, plan.names ?? {}), opts);
     }
+    if (reused.length > 0) await deps.indexTotalLinks?.(connectionId);
     return applied;
   }
 
@@ -3071,7 +3105,13 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       pages: written.pages,
       ...(written.publicAccess === undefined
         ? {}
-        : { publicAccess: { endpoints: written.publicAccess.endpoints, keyId: written.publicAccess.keyId, skipped: written.publicAccess.skipped } }),
+        : {
+            publicAccess: {
+              endpoints: written.publicAccess.endpoints,
+              keyId: written.publicAccess.keyId,
+              skipped: written.publicAccess.skipped,
+            },
+          }),
       ...(addOnsDone === undefined ? {} : { addOns: addOnsDone }),
     };
   }
@@ -3169,6 +3209,22 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         }),
       )
       .digest('base64url');
+    /*
+     * What waits, whole: each entry not open yet or opening more, as it would be made. With this install's own id, which
+     * nobody who writes an app's manifest knows, so no two lists can be made to share a code; and with the keys that were
+     * taken back, so that a code used before does not give again what a person took back since.
+     */
+    const waits = new Set([...access.endpoints.filter((entry) => !entry.pending && stateOf(entry) !== 'held').map((entry) => entry.ref), ...wider.map((entry) => entry.ref)]);
+    const takenBack = (await publicKeysRepo(deps.meta).listManagedBy(key)).filter((one) => one.revokedAt !== null).map((one) => one.id);
+    const code = listCode([
+      installed.row.id,
+      key,
+      planned.filter((entry) => waits.has(entry.ref)).map((entry) => [entry.ref, entry.owner, entry.key, entry.methods, entry.definition === null ? null : printDefinition(entry.definition)]),
+      wider,
+      access.opensWithoutStaff ?? [],
+      phoneKey === 'made',
+      takenBack.sort(),
+    ]);
     return {
       key,
       open: await holdsPublicAccess(key, installed.row.id, connectionId),
@@ -3176,6 +3232,7 @@ export function createAppInstallService(deps: AppRoutesDeps) {
       access: { ...access, ...(phoneKey === undefined ? {} : { phoneKey }) },
       wider,
       checksum,
+      code,
     };
   }
 
@@ -3206,8 +3263,9 @@ export function createAppInstallService(deps: AppRoutesDeps) {
         // A key taken back is made again: this is a person saying yes anew.
         afresh: true,
         grant: true,
-        // The list they allowed is the folder's own, entry by entry: one its key holds changes to it.
+        // The list they allowed is the folder's own, entry by entry: one its key holds changes to it, and is said in the audit log.
         ownFolder: true,
+        wider: new Map(shown.wider.map((entry) => [entry.ref, entry.reasons])),
       });
     } catch (error) {
       if (error instanceof AppError) throw error;

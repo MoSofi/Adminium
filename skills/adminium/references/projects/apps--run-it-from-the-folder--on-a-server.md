@@ -46,7 +46,8 @@ export default defineConfig({
 | Setting | |
 |---|---|
 | `database` | The key under `databases` the app's tables live in. Default: the first |
-| `publicAccess` | `true` gives the app, on a server, the public access its manifest declares. It is the one deliberate switch: committed, reviewed, and read nowhere else. Setting it is applied on the next start, with no change to the app. Taking it out again does **not** take the access back: the server warns at each start that the app has access the config does not allow, and it is revoked under **Settings → API** |
+| `publicAccess` | `true` gives the app, on a server, the public access its manifest declares when the app is first given access. It is a deliberate switch: committed and reviewed. Setting it is applied on the next start, with no change to the app. What a later version of the app adds waits for [a yes of its own](https://docs.adminium.dev/projects/apps/#when-a-later-version-asks-for-more). Taking it out again does **not** take the access back: the server warns at each start that the app has access the config does not allow, and it is revoked under **Settings → API** |
+| `publicAccessCode` | The yes for what a later version adds: the code the start log prints for that list, such as `'k7mw-3hd9-qx2p'` |
 | `sampleData` | `false` stops `adminium dev` adding the sample data on the first install |
 
 On a server the public API also has to be there for a customer side to reach anything: set
@@ -70,12 +71,3 @@ allowed, and the card lists what waits. What the app stops asking for is taken o
 `adminium dev` switches the public API on by itself for an app that declares public access, and
 records it in the audit log. It listens on every address of the machine unless told otherwise, so on
 a shared network start it with `--host 127.0.0.1`; the terminal says so when it applies.
-
-While you work on the folder (`adminium dev`, Adminium Designer on your machine), a change to
-`access.json` takes effect when the app is applied: an entry may show one more column, or be reached
-by a claim instead of by anyone. A server (`adminium start`) keeps what its key was allowed: an
-entry that would show more is left as it was, and the start log says which and why. An update of a
-published app asks first instead, and shows more only when you allow it. One exception, on your own
-machine only: when `adminium dev` updates a published add-on the folder's app needs, that add-on's
-endpoints show what its new version declares without asking, and each widening is written to the
-audit log.

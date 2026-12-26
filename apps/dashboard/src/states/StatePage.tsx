@@ -61,6 +61,7 @@ export function StatePage({ stateId, requestId, fullPage = true, onRetry }: Stat
     maintenance: retry,
     'rate-limited': retry,
     offline: retry,
+    outdated: retry,
     'expired-link': toLogin,
     'expired-session': toLogin,
     // Studio connect wizard lands in M5 — home is the honest target.

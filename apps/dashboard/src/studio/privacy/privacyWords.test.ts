@@ -23,4 +23,10 @@ describe('how long a stay is kept', () => {
   it('keeps the plain wording for a store whose clock does not wait to be read', () => {
     expect(staysWords({ kind: 'exports', reason: 'kept-a-while', count: null, keptDays: 30, forever: false }).kept).toBe('Kept for 30 days.');
   });
+
+  it('names the law that keeps an app\'s rows', () => {
+    const rows = (reason: StaysItem['reason']) => staysWords({ kind: 'app-rows', reason, count: 2, label: 'Shifts', keptDays: null, forever: false } as StaysItem).line;
+    expect(rows('working-time')).toBe('2 rows in Shifts, because working-time law needs them.');
+    expect(rows('tax')).toBe('2 rows in Shifts, because tax law needs them.');
+  });
 });

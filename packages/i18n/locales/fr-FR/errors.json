@@ -56,6 +56,8 @@
     "add-on-keeps": "Ce qui vient d’un module désactivé pour l’instant est conservé ici. Le paiement et l’annulation restent possibles, mais pas cette modification, tant que le module n’est pas réactivé.",
     "planner-failed": "Le module dont cela dépend n’a pas répondu comme il le devait ; rien n’a été enregistré.",
     "too-large": "C’est plus que ce qui peut être enregistré en une fois.",
+    "too-much": "C’est plus que ce qui peut être pris en une fois. Réduisez, ou envoyez en deux parties.",
+    "rows-waiting": "Des lignes enregistrées avant sont encore en cours de calcul : {waiting}. Elles doivent passer d’abord, donc rien n’a été enregistré. Réessayez dans un instant. Si elles attendent toujours, Modules, dans Studio, montre lesquelles et quoi faire.",
     "hooked": "Du code du projet modifie une table tenue par le module ; rien ne peut y être inscrit pendant un enregistrement.",
     "guarded": "Une table tenue par le module a son propre verrou ; rien ne peut y être inscrit pendant un enregistrement.",
     "card-pays-card": "Ceci ne peut pas être payé de cette façon."

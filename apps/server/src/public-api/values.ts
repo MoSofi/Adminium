@@ -64,7 +64,11 @@ export const prepareValues = (
   dialect: Dialect,
   /** The table's columns: a generated `now` is spelled for the column it fills. */
   columns?: ReadonlyMap<string, { readonly logicalType: LogicalType }>,
+  /** The address this session proved by reading mail: what a create through an entry with `heldBy` is written for. */
+  proved?: string | null,
 ): Record<string, unknown> | null => {
+  // Held to a proved address: a create with none makes nothing, on whatever door asks, and nothing is ever changed.
+  if (resource.heldBy !== undefined && (action !== 'create' || (proved ?? null) === null || Object.hasOwn(values, resource.heldBy))) return null;
   for (const column of Object.keys(values)) {
     if (!resource.writable.has(column)) return null;
     // A column the endpoint pins takes only its listed values: a cancellation
@@ -145,6 +149,8 @@ export const prepareValues = (
     if (reach === undefined || reach === true || !reach.writes.includes(action === 'create' ? 'POST' : 'PATCH')) return null;
     out[reach.stamp] = session.guardian;
   }
+  // THE PROVED ADDRESS WRITES ITSELF IN, as the claim does: last, over anything a default or a stamp left there.
+  if (resource.heldBy !== undefined) out[resource.heldBy] = proved;
   // A number the server measures: a new row has counted none of it yet, and its clock starts now. A change is measured
   // against the stored row, by the route that reads it.
   if (resource.measured !== undefined && action === 'create') return measureCreate(resource.measured, out, new Date(), columns);

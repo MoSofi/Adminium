@@ -21,7 +21,7 @@
  * lists every page an enabled add-on declares — and the add-ons list reply
  * supplies the URL and the integrity to pin for the module.
  */
-import { Component, Suspense, use, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { Component, Suspense, use, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useParams } from '@tanstack/react-router';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Button, EmptyState, Spinner } from '@adminium/ui';
@@ -96,6 +96,9 @@ function MountedPage({ page }: { page: AddOnNavPage }) {
   const addOns = useQuery(addOnsQuery);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<MountState>({ status: 'loading' });
+  const { refetch } = addOns;
+  /** The files that did not come and were looked up once more: an add-on updated under an open page has a new address. */
+  const askedAgain = useRef(new Set<string>());
 
   const installed = addOns.data?.find((addOn) => addOn.key === page.addOnKey);
   // A page kept behind its own permission has an address of its own, named by its ref; any other shares its file's.
@@ -118,15 +121,19 @@ function MountedPage({ page }: { page: AddOnNavPage }) {
         setState({ status: 'ready', Component: value as PageComponent });
       },
       (error: unknown) => {
-        if (alive) {
-          setState({ status: 'failed', error: error instanceof Error ? error : new Error(String(error)) });
-        }
+        if (!alive) return;
+        setState({ status: 'failed', error: error instanceof Error ? error : new Error(String(error)) });
+        // The list this page read may be older than the add-on: where it names another file now, that one is loaded.
+        const file = `${bundle.url} ${bundle.integrity}`;
+        if (askedAgain.current.has(file)) return;
+        askedAgain.current.add(file);
+        void refetch();
       },
     );
     return () => {
       alive = false;
     };
-  }, [bundle?.url, bundle?.integrity, installed?.hostApi, attempt]);
+  }, [bundle?.url, bundle?.integrity, installed?.hostApi, attempt, refetch]);
 
   // Still asking which bundles this add-on ships.
   if (addOns.isPending) {

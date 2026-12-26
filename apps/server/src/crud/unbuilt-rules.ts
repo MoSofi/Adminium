@@ -88,6 +88,7 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   // Served in its own sandbox (routes/add-on-frame).
   'addOn.framedPage',
   'adjuster.vouchers.held',
+  'adjuster.vouchers.unheld',
   // A column that keeps a table's name: a rename of that table rewrites its rows.
   'column.tableRef',
   // The rows an add-on's tables start with, its one settings row, and an index a table declares over a set of columns.
@@ -838,6 +839,25 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'addOn.belongs',
   'addOn.maps',
   'roles.tables.own',
+  // A create for the address a session proved, and rows seen with a held row (routes/public, public-api/visible-with).
+  'publicAccess.heldBy.create',
+  'ledger.timestampInput',
+  // The add-on's rows that hold a person a posting is about (ledgers/copies-by-receipt).
+  'ledger.holdsPeople',
+  // A row that produced nothing, worked out again when a person asks (crud/ledger-write, routes/ledgers).
+  'ledger.again',
+  // A save from outside kept though the code failed; a save that needs every row before it worked out (crud/ledger-write, ledgers/catch-up).
+  'ledger.unavailable.public',
+  'ledger.unavailable.unless',
+  'ledger.settledFirst',
+  'people.copies.posting',
+  // Rows working-time law keeps (privacy/what-stays, privacy/records-statement).
+  'table.keep.workingTime',
+  'recordClasses.workingTime',
+  'publicAccess.visibleWith.heldBy',
+  // A move that hands a value over to other rows (crud/exchange, crud/mover).
+  'states.exchange',
+  'states.hand',
   // A page that says how far a row has come, by its private link (status/, routes/status-door, routes/status-links),
   // and the mails and texts that carry the link (outbox/status-link.ts).
   'statusPages',

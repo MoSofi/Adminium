@@ -12,6 +12,7 @@ import type { Selectable } from 'kysely';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
+import { keptRead } from '../kept-reads.js';
 import {
   connectionEngineSchema,
   connectionSettingsSchema,
@@ -207,11 +208,13 @@ export async function connectionTenantConfig(
   meta: MetaDb,
   connectionId: string,
 ): Promise<{ timezone: string | null; timezoneSource: string | null; currency: string | null } | null> {
-  const row = await meta.db
-    .selectFrom('adminium_connections')
-    .select(['timezone', 'timezoneSource', 'currency'])
-    .where('id', '=', connectionId)
-    .executeTakeFirst();
+  const row = await keptRead(meta, ['adminium_connections'], `tenant-config:${connectionId}`, () =>
+    meta.db
+      .selectFrom('adminium_connections')
+      .select(['timezone', 'timezoneSource', 'currency'])
+      .where('id', '=', connectionId)
+      .executeTakeFirst(),
+  );
   return row === undefined
     ? null
     : { timezone: row.timezone, timezoneSource: row.timezoneSource ?? null, currency: row.currency };

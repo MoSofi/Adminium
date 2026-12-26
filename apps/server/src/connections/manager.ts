@@ -31,7 +31,7 @@ import {
   type TestResult,
 } from '@adminium/engine/adapter';
 import type { Dialect } from '@adminium/engine';
-import { connectionsRepo, type Connection, type DsnCrypto, type MetaDb } from '@adminium/meta';
+import { connectionsRepo, keptRead, type Connection, type DsnCrypto, type MetaDb } from '@adminium/meta';
 
 import { AppError, ConnectionDisabledError, NotFoundError, ValidationFailedError } from '../errors.js';
 import type { HostLookup } from '../net/address-guard.js';
@@ -625,7 +625,8 @@ export class ConnectionManager {
   }
 
   async mustFind(connectionId: string): Promise<Connection> {
-    const connection = await this.connections.findById(connectionId);
+    // Asked for every row a long save tells of: a pause made meanwhile is heard within a second (`keptRead`).
+    const connection = await keptRead(this.#meta, ['adminium_connections'], `connection:${connectionId}`, () => this.connections.findById(connectionId));
     if (connection === null) {
       throw new NotFoundError('Connection not found.', { connectionId });
     }

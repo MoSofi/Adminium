@@ -2,6 +2,65 @@
 
 # Manifest spec: requiredSchema — States
 
+When a `sign_offs` row is created, its job moves to `signed-off` by the job's own listed move,
+once the new row is in: that move's conditions are judged on the job as held, with the new row
+already counted (`children: { "sign_offs": 1 }` passes on the first sign-off), and its stamps,
+totals and limits are written as for any move of the job. It is announced as a change of the job
+by the same person: the job's screens refresh, its audit names the sign-off's maker, and a rule
+that runs on the job's move to `signed-off` runs.
+
+- A job **already** `signed-off` is left as it is, and the row is made: a correction, a new
+  sign-off that names the one it corrects, moves nothing.
+- A job in a state with **no listed move** to `signed-off` (still `open` above), or whose move's
+  conditions do not hold (a snag still blocking), refuses the whole write: `409`
+  `STATE_MOVE_REFUSED`, and no row is made. List `"open": ["installed", "signed-off"]` and a
+  sign-off made on an open job signs it off too.
+- **Whoever may create the child moves the parent.** The move is the app's own declared move, as an
+  [effect](https://docs.adminium.dev/reference/manifest/#effects)'s is: the roles a move is kept for do not stop it, and the person needs no
+  right to read or change the parent. A refusal about the parent is told as that person reads the
+  parent's table. Give `moveOnCreate` only to a child whose rows belong with the parent they move.
+- Only a create moves the parent. A change of the child, its move to another parent, or its delete
+  moves nothing. Importing rows and loading sample data are history: they move nothing either. A
+  save that moved its parent offers no Undo.
+
+The move is made as an effect's is, so the same tables are refused: the state must be one a listed
+move goes to, from a state the child is added in (`createIn` or `parentIn`, when given); not only
+by an undo, nor only by an add-on's ledger (`planned`); not one that waits for another row or is
+judged late by another row's time; not one that sets off this table's own [effects](https://docs.adminium.dev/reference/manifest/#effects) (an
+effect moves one row, never a chain). The parent may not be a line of another table's states, book
+people by the day, keep a [limit](https://docs.adminium.dev/reference/manifest/#capacity) of its own, be private, be the app's outbox, or be
+watched by a project hook (refused when the row is made). An add-on's shape keeps its children's
+`moveOnCreate` as it wrote it.
+
+#### A new row supersedes the earlier ones
+
+A new row may move the earlier rows of its own table that share one of its links, in the same
+write: a proof sent again for an order line moves the line's earlier proof, still waiting for the
+shopper's answer, to "sent again". Say it with `supersedes` (Adminium 0.3.50):
+
+```json
+"states": {
+  "column": "state", "initial": "sent",
+  "moves": {
+    "sent": ["approved", "change_asked", "superseded"],
+    "change_asked": ["superseded"]
+  },
+  "supersedes": { "by": "line_id", "from": ["sent", "change_asked"], "to": "superseded" }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `by` | A foreign key of this table (a `fk` column, not the key). The earlier rows are those pointing at the same row. |
+| `from` | 1–16 states, each named once. Only rows in one of them move. |
+| `to` | The state they move to: not one of `from`, and every state in `from` has a listed move to it. |
+
+When a row is created, every other row of the table with the same `by` value and a state in
+`from` moves to `to`, once the new row is in. Each moves by this table's own listed move from its
+state, judged as that move: its conditions on the row, its lock, its stamps, the totals and limits
+it moves. Each is announced as a change of that row by whoever made the new one: its screens
+refresh, its audit names them, and a rule that runs on the move runs.
+
 - **Every door.** A create from a staff screen or the data API (with or without a retry key, one
   row or several in one save), a guest's public write, a rule's `record.create`, a project's code:
   each new row moves the earlier ones. Several rows made in one save move each other in order: the
@@ -59,28 +118,3 @@ taken back is unpaid again.
 },
 "lock": { "when": ["picked_up"], "except": ["link_stopped"] }
 ```
-
-- The move empties each column it `clears`, whether or not the writer sends it. A writer may leave
-  it out or send it as `null`; a value is refused `409` `STATE_MOVE_REFUSED`, with
-  `details.clears` naming the column, and nothing is written.
-- What an undo empties, its `clearOnBack` stamps and its `clears`, is open to the table's `lock`
-  for that move only, and only to be emptied. The same column changed by any other write stays
-  locked (`409` `RECORD_LOCKED`). The lock's other columns and the rows of `children` tied to it
-  stay as they are.
-- `clears` names 1–8 columns of the table, each once, that may be empty. It never names the state
-  column, the key, or a column another rule writes (a stamp is emptied by `clearOnBack` instead).
-  It is refused on a move not marked `undo`: `only a move marked undo empties columns as it goes`.
-  A states rule saved in Admin is held to the same checks.
-- A move is taken by its target: the first listed from a state to another is the one made. A
-  second move between the same two states is refused when either is marked `undo` or names
-  `clears`: `another move from "picked_up" to "ready" comes first, so this one is never made`.
-- The dashboard's Undo of the forward move makes this move back when the forward change filled
-  a column the undo `clears` from empty. When the change overwrote a value already there, the move
-  back would lose it, so no Undo is offered. Nor is one offered to a person who holds none of the
-  move back's `roles`.
-- A take-back whose row was moved back and on again by someone else while it was made is refused
-  `409` `WRITE_CONFLICT` with `details.retry: true`: make it again.
-
-A code nothing renews is put back by an undo as it was. A code a change of hands renewed is never
-put back: undoing the hand-over makes a code neither holder had. See
-[Undo a status move](https://docs.adminium.dev/guides/apps/undo-a-status-move/).

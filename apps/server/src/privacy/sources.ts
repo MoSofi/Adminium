@@ -413,8 +413,8 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
       const owner = tableOf(view, entry.table);
       const pks = owner === null ? [] : (keysOf.get(owner.id) ?? []);
       const ownRows = owner === null ? [] : (rowsOf.get(owner.id) ?? []);
-      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, address, pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), limit: rowLimit });
-      for (const { table, copies, rows } of copyTables) {
+      const copyTables = await theirCopyRows({ db, view, copies: entry.copies, posted: entry.posted, address, pks, ownRows, ownTable: owner, tableOf: (id) => tableOf(view, id), limit: rowLimit });
+      for (const { table, copies, rows, whole } of copyTables) {
         const found = appSource('copy', `copy-${entry.appKey}-${entry.ref}-${copies[0]!.ref}`, connectionId, table, entry.appKey, copies[0]!.ref, kept.get(table.id)?.reason ?? null);
         for (const theirs of rows) {
           // Only what is theirs: their copies, their words, and the links to them (the rest of a quote is the business's).
@@ -422,7 +422,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
           found.count += 1;
           found.keys.push(theirs.key);
           const json = new Set([...theirs.columns].flatMap(([column, role]) => (role === 'json' ? [column] : [])));
-          found.rows.push(exported(table, theirs.row, new Set([...theirs.columns.keys(), ...theirs.links]), json));
+          found.rows.push(exported(table, theirs.row, new Set([...(theirs.shown ?? theirs.columns.keys()), ...theirs.links]), json));
         }
         // A table the law keeps stays whole, as the erasure leaves it: every file on its rows is listed, as on a kept row.
         const erased = !kept.has(table.id);
@@ -432,7 +432,7 @@ export async function findPerson(deps: PrivacyFindDeps, rawAddress: string, apps
           erased,
         );
         // Only the columns the erasure empties: a file in one it cannot empty stays, and is not said to go.
-        if (erased) for (const theirs of rows) copyRows.push({ connectionId, table, key: theirs.key, row: theirs.row, columns: new Set(erasedColumns(table, theirs.row, theirs.columns, erasedName)) });
+        if (erased) for (const theirs of rows) copyRows.push({ connectionId, table, key: theirs.key, row: theirs.row, columns: new Set(theirs.shown ?? (whole === true ? theirs.columns.keys() : erasedColumns(table, theirs.row, theirs.columns, erasedName))) });
         sources.push(found);
       }
     }

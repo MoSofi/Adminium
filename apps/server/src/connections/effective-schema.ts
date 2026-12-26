@@ -20,7 +20,7 @@ import type {
   TableModel,
 } from '@adminium/engine';
 import { bookListColumns, isLegacyCapacity, type BookingCalendar, type CapacityKind, type CapacityRule, type DeskTableKey, type FormulaExpr, type LeaveTableKey, type Timetable, type Book } from '@adminium/manifest';
-import { isChangeEffect, type CreateRequires, type LateMove, type Moment, type StateEffect, type TimedMove, type LinkedCondition, type SettingCondition, type StateCondition, type TimeCondition } from '@adminium/manifest';
+import { giveVias, isChangeEffect, isGiveEffect, type CreateRequires, type LateMove, type Moment, type StateEffect, type TimedMove, type LinkedCondition, type SettingCondition, type StateCondition, type TimeCondition } from '@adminium/manifest';
 import type { SchemaOverride, StoredAdjust, StoredCheck, StoredPosting } from '@adminium/meta';
 
 /** One answer a choice column accepts. */
@@ -1568,7 +1568,7 @@ function stateVias(states: TableStatesRule): string[] {
       ...moves,
       ...conditions(states.create?.requires),
       ...(states.late ?? []).flatMap((late) => moments(late.moment)),
-      ...(states.effects ?? []).map((effect) => (isChangeEffect(effect) ? effect.on.change : effect.via)),
+      ...(states.effects ?? []).flatMap((effect) => (isChangeEffect(effect) ? [effect.on.change] : isGiveEffect(effect) ? giveVias(effect) : [effect.via])),
       // The row the earlier rows share, held first so two new rows on it take their turns.
       ...(states.supersedes === undefined ? [] : [states.supersedes.by]),
     ]),

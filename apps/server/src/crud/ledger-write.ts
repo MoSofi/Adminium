@@ -26,11 +26,11 @@
  */
 import { postingOutputSchema, type PostingOutput, type PostingUse } from '@adminium/add-on-contracts';
 import { postingMapAt, type LedgerAction } from '@adminium/manifest';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 
 import { callDecider, DeciderFailed, withDeciders, type InstalledDecider } from '../add-ons/decide.js';
 import type { SourceDatabase } from '../connections/manager.js';
-import { ConflictError, PostingRefusedError, ValidationFailedError } from '../errors.js';
+import { ConflictError, PostingRefusedError, TOO_MUCH_WORDS, ValidationFailedError } from '../errors.js';
 import type { LedgerRuntime, ResolvedLedger } from '../ledgers/registry.js';
 import { heldNames, LockMoved, type NamedLock } from './capacity/locks.js';
 import { bindWriteValue } from './write-values.js';
@@ -50,7 +50,7 @@ import type { Row } from './mask.js';
 import { instantOf, RecordLocked, StateMoveRefused } from './states.js';
 import { sameValue } from './write-values.js';
 import type { WriteClock } from './write-clock.js';
-import type { WriteContext, WriteTarget } from './write-context.js';
+import { madeByHand, type WriteContext, type WriteTarget } from './write-context.js';
 import { venueDay } from './venue-time.js';
 
 type Db = Kysely<SourceDatabase>;
@@ -318,6 +318,8 @@ export interface PostingCall {
   late?: boolean | undefined;
   /** Planning what an unplanned receipt of this phase stands for (see `OnePhase.catchUp`). */
   catchUp?: boolean | undefined;
+  /** Working out again what produced nothing (see `OnePhase.again`). */
+  again?: boolean | undefined;
   /** Giving back only what these receipts still keep until a time (see `OnePhase.kept`). */
   kept?: ReadonlySet<string> | undefined;
   /**
@@ -380,6 +382,8 @@ export interface PostedOutcome {
   rows: number;
   version: string;
   state: 'planned' | 'unplanned';
+  /** Why it waits, when the add-on was asked and gave no answer that could be used: for the audit alone. */
+  failed?: { cause: string; detail: string } | undefined;
   source: { table: string; row: string };
   /** The source row itself: its table here and its key. */
   record?: { table: ResolvedTable; pk: Row } | undefined;
@@ -392,7 +396,8 @@ export interface PostedOutcome {
   /** The lines this call wrote a receipt for (`''`: the source row itself). */
   lines: string[];
   notes: { line: string; note: string; item?: string | undefined }[];
-  written: { table: ResolvedTable; row: Row; before: Row | null }[];
+  /** `also`: the row holds people, another source made it, and this one is on it from now on. */
+  written: { table: ResolvedTable; row: Row; before: Row | null; also?: { table: string; key: string } }[];
   /** The receipts this call wrote. */
   receipts?: { table: ResolvedTable; pk: Row }[] | undefined;
   /** Each amount Adminium decided, and the column of the source row it was written to. */
@@ -430,6 +435,14 @@ export interface OnePhase {
    * receipt and its round — nothing new is started.
    */
   catchUp?: boolean | undefined;
+  /**
+   * A person asks for a row that produced nothing to be worked out again: a
+   * taking whose receipt wrote no row is planned against that same receipt,
+   * one with no receipt at all as it would have been when the row crossed
+   * its point — while the row still stands there. What wrote a row is left
+   * alone, so asking twice writes once.
+   */
+  again?: boolean | undefined;
   /**
    * The timed release: a giving back of only what THESE receipts (by id)
    * still keep until a time. A line whose hold was taken for good or given
@@ -496,7 +509,7 @@ export interface LedgerKit {
   /** A row of a table read as it is, holding nothing; undefined when it is not there. */
   fetch(target: WriteTarget, key: Row): Promise<Row | undefined>;
   /** A row of the add-on's that only Adminium writes (a receipt), changed as given. */
-  updateRaw(target: WriteTarget, set: Row, key: Row): Promise<void>;
+  updateRaw(target: WriteTarget, set: Row, key: Row): Promise<number>;
   /** Whether project code changes a row of the table before it is written. */
   hooked(target: WriteTarget, action: 'create' | 'update', context: WriteContext): Promise<boolean>;
   /** Refuses when the connection's role may not write these columns, or the totals a row of the table climbs into. */
@@ -529,6 +542,8 @@ const REFUSAL_WORDS: Readonly<Record<string, string>> = {
   'add-on-keeps': ADD_ON_KEEPS_WORDS,
   'planner-failed': 'The add-on this depends on did not answer as it should, so nothing was saved.',
   'too-large': 'This is more than can be posted in one save.',
+  'too-much': TOO_MUCH_WORDS,
+  'rows-waiting': 'Rows saved before this are still being worked out, and this needs them first, so it was not saved. Try again in a moment. If they go on waiting, Studio → Add-ons shows which they are and what to do.',
   'mapped-changed': 'What this row handed to the add-on is still open: put it back first, then change it.',
   'receipt-open': 'What this row handed to the add-on is still open: put it back first.',
   'card-pays-card': 'This cannot be paid for this way.',
@@ -572,6 +587,9 @@ function tableFacts(kit: LedgerKit, target: WriteTarget, ledger: ResolvedLedger,
   return out;
 }
 
+/** Where a leave request ends with its days standing: a sickness that is over, leave closed as its person left. */
+const LEAVE_ENDED: readonly string[] = ['closed'];
+
 /** The refusals an operator can act on: each leaves one audit row. An add-on's own "no" (out of stock) leaves none. */
 const AUDITED: ReadonlySet<string> = new Set(['planner-failed', 'too-large', 'add-on-unavailable', 'hooked', 'guarded']);
 
@@ -588,6 +606,15 @@ function instantText(value: unknown): string | null {
   const ms = instantOf(value);
   return ms === null ? null : new Date(ms).toISOString();
 }
+
+/** Names the savepoints a plan is written under: no two open at once share one. */
+let plans = 0;
+
+/** What a save from outside handed to add-ons' code so far; undefined for a save of the business's own. */
+type Outside = { bytes: number } | undefined;
+const outsideOf = (origin: 'staff' | 'public' | 'system'): Outside => (origin === 'public' ? { bytes: 0 } : undefined);
+/** Where code that used up its time rests: this question of this ledger, in this database. */
+const decidedAt = (connectionId: string, ledger: string, action: string): string => `${connectionId}\u0000${ledger}\u0000${action}`;
 
 export function createLedgerWriter(kit: LedgerKit) {
   /**
@@ -662,7 +689,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         ...scope.linePostings.filter((line) => line.posting.id === only.posting).map((line) => ({ posting: line.posting, phase: only.phase, role: 'parent' as const, lines: { child: line.child, via: line.via, parentKey: line.parentKey } })),
       ];
     } else {
-      fired = firedPoints(scope, input.before, input.after, input.action, input.rules?.states?.column);
+      fired = firedPoints(scope, input.before, input.after, input.action, input.rules?.states?.column, input.rules?.leave === undefined ? [] : LEAVE_ENDED);
       // A line made later: the phases its parent's points fire are run for it when its siblings' round has reached them (judged on their receipts, under the locks).
       for (const posting of scope.asLine) {
         // …and so is one that joins its siblings by a change: moved under another parent, or no longer left out (un-voided).
@@ -750,6 +777,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         link,
         late: point.late,
         catchUp: only?.catchUp,
+        again: only?.again,
         kept: only?.kept,
         repost: point.repost,
       });
@@ -813,11 +841,33 @@ export function createLedgerWriter(kit: LedgerKit) {
     return point !== undefined && !ownPoint(point) && standsAt(point, gathered.source.row, gathered.source.table.table?.states?.column);
   }
 
+  /** Whether a row stands where its rule takes, now: its own point is read off the line, any other off the row the line hangs under. */
+  function standsAtPost(call: PostingCall, gathered: Gathered, line: CallLine): boolean {
+    const at = (point: Parameters<typeof standsAt>[0]): boolean => {
+      const own = ownPoint(point);
+      const table = own ? line.table : gathered.source.table;
+      return standsAt(point, own ? line.row : gathered.source.row, table.table?.states?.column);
+    };
+    const post = call.posting.post?.on;
+    const reverse = call.posting.reverse?.on;
+    if (post === undefined || (reverse !== undefined && at(reverse))) return false;
+    // A leave that ended gave back what it took, whatever its rule names.
+    const { table, row } = gathered.source;
+    const state = table.table?.states?.column;
+    if (table.table?.leave !== undefined && state !== undefined && LEAVE_ENDED.some((ended) => ended === row[state])) return false;
+    return 'create' in post || at(post);
+  }
+
   type Due = { line: CallLine; round: RoundState; mapped: MappedLine; pending?: Receipt | undefined; overtaken?: boolean | undefined };
 
   /** The lines of a call this phase is still owed for, each with its round and the inputs the rule maps. */
   function dueLines(call: PostingCall, gathered: Gathered, receipts: readonly Receipt[], settings: ScalarRow, target: WriteTarget): Due[] {
     const out: Due[] = [];
+    // Worked out again only where the receipts say that nothing ever came of it, for the whole source: a row given back stays given
+    // back, wherever it stands now, and one row an add-on wrote may be for every line. What nobody planned yet is the catch-up's.
+    const touched =
+      call.again === true &&
+      receipts.some((receipt) => receipt.posting === call.posting.id && gathered.lines.some((line) => line.ref === receipt.lineTable) && (receipt.phase === 'reverse' || receipt.state === 'unplanned' || (receipt.phase === 'post' && receipt.rows > 0)));
     for (const line of gathered.lines) {
       if (call.catchUp === true) {
         // The oldest receipt of this phase nobody planned, with the round it belongs to as it stood before it.
@@ -833,6 +883,12 @@ export function createLedgerWriter(kit: LedgerKit) {
         continue;
       }
       let round = roundOf(receipts, call.posting.id, line.key, line.ref);
+      if (call.again === true) {
+        if (touched || !standsAtPost(call, gathered, line)) continue;
+        if (round.posted === null) out.push({ line, round, mapped: mapOrRefuse(call, target, line, settings) });
+        else out.push({ line, pending: round.posted, round: { ...round, posted: null }, mapped: mapOrRefuse(call, target, line, settings) });
+        continue;
+      }
       // Posted again after its round is given back in the same save: in the next round (the look before the locks sees it still open).
       if (call.repost === 'again' && (round.reserved !== null || round.posted !== null)) round = { round: round.round + 1, reserved: null, posted: null };
       if (!phaseDue(round, call.phase)) continue;
@@ -904,6 +960,7 @@ export function createLedgerWriter(kit: LedgerKit) {
 
   async function namesFor(jobs: readonly Job[], target: WriteTarget, context: WriteContext, tables: ReadonlyMap<string, WriteTarget>, usesFor?: readonly UsesFor[]): Promise<NamedLock[]> {
     const out = new Map<string, NamedLock>();
+    const outside = outsideOf(postingOrigin(context));
     for (const job of jobs) {
       const { call } = job;
       // Asked of nobody, it writes no row of the add-on's: there is nothing of it to stand on.
@@ -939,7 +996,7 @@ export function createLedgerWriter(kit: LedgerKit) {
       let plan: PostingOutput;
       try {
         const written = call.phase === 'reverse' || (call.phase === 'post' && due.some((entry) => entry.round.reserved !== null)) ? await roundRows(target.db, call.ledger, roundIds) : {};
-        plan = askPlanner(call, 'peek', { target, context, at: new Date(), source, lines, reads, settings, written, uses: uses ?? undefined });
+        plan = askPlanner(call, 'peek', { target, context, at: new Date(), source, lines, reads, settings, written, uses: uses ?? undefined, outside });
       } catch (error) {
         // Not a refusal yet: the save judges the plan under its locks, and fails there.
         if (error instanceof PlanFailed || error instanceof PostingRefusedError) continue;
@@ -978,6 +1035,48 @@ export function createLedgerWriter(kit: LedgerKit) {
     };
   }
 
+  /** Whether a change of this table's rows may post into an action that needs what waits worked out first. Reads nothing. */
+  function needsSettled(target: WriteTarget, rules: TableRules | null): boolean {
+    const scope = postingScope(rules);
+    const ledgers = kit.ledgers;
+    if (scope === null || ledgers?.settle === undefined) return false;
+    const says = (table: ResolvedTable, posting: DeclaredPosting): boolean => {
+      const now = ledgers.resolve(target.view, table, posting);
+      return now.state !== 'idle' && 'action' in now && now.action?.settledFirst === true;
+    };
+    return (
+      [...scope.postings, ...scope.asLine].some((posting) => says(target.table, posting)) ||
+      scope.linePostings.some((line) => {
+        try {
+          return says(target.view.table(line.child), line.posting);
+        } catch {
+          return false;
+        }
+      })
+    );
+  }
+  /**
+   * An action may need everything before it worked out (`settledFirst`: a
+   * stock count reads what the books say). What was kept without its add-on's
+   * answer is then worked out here, before the save holds a lock or asks for
+   * one, and the save is refused while some of it still waits. For somebody
+   * outside nothing is worked out: they are only told that it cannot be now.
+   */
+  async function settleBefore(rows: readonly { target: WriteTarget; rules: TableRules | null; action: 'create' | 'update'; before: Row | null; after: Row }[], context: WriteContext): Promise<void> {
+    const posting = rows.filter((row) => needsSettled(row.target, row.rules));
+    if (posting.length === 0 || kit.ledgers?.settle === undefined) return;
+    const needing = new Map<string, { target: WriteTarget; call: PostingCall }>();
+    for (const row of posting) {
+      for (const call of callsFor(row)) {
+        if (call.action.settledFirst === true && call.phase !== 'reverse' && call.decider !== null) needing.set(`${call.ledger.addOn}\u0000${call.ledger.id}`, { target: row.target, call });
+      }
+    }
+    for (const { target, call } of needing.values()) {
+      const waiting = await kit.ledgers.settle(target.view, call.ledger, { work: postingOrigin(context) !== 'public' });
+      if (waiting > 0) throw refused('rows-waiting', call, { waiting });
+    }
+  }
+
   /**
    * Whether a row just made hands anything over, read from the row AS STORED.
    * A create looks before its locks, at the row as prepared; what the insert
@@ -993,8 +1092,10 @@ export function createLedgerWriter(kit: LedgerKit) {
   function askPlanner(
     call: PostingCall,
     mode: 'peek' | 'save' | 'dry',
-    input: { target: WriteTarget; context: WriteContext; at: Date; source: { table: string; row: string }; lines: readonly unknown[]; reads: Record<string, ScalarRow[]>; settings: ScalarRow; written: Record<string, ScalarRow[]>; uses?: readonly PostingUse[] | undefined },
+    input: { target: WriteTarget; context: WriteContext; at: Date; source: { table: string; row: string }; lines: readonly unknown[]; reads: Record<string, ScalarRow[]>; settings: ScalarRow; written: Record<string, ScalarRow[]>; uses?: readonly PostingUse[] | undefined; outside: Outside },
   ): PostingOutput {
+    // What was taken can always be given back, however much it was.
+    const outside = call.phase === 'reverse' ? undefined : input.outside;
     const planInput = {
       contract: 'posting-rows@1' as const,
       ledger: call.ledger.id,
@@ -1015,8 +1116,9 @@ export function createLedgerWriter(kit: LedgerKit) {
       version: call.ledger.version,
     };
     try {
-      return callDecider('rows', call.decider!, planInput, { shape: postingOutputSchema }) as PostingOutput;
+      return callDecider('rows', call.decider!, planInput, { shape: postingOutputSchema, scope: decidedAt(input.target.view.connectionId, call.ledger.id, call.posting.into.action), outside, alone: !madeByHand(input.context) }) as PostingOutput;
     } catch (error) {
+      if (error instanceof DeciderFailed && error.cause === 'too-much') throw refused('too-much', call);
       if (error instanceof DeciderFailed) throw new PlanFailed(call, error.cause, error.detail);
       throw error;
     }
@@ -1120,6 +1222,7 @@ export function createLedgerWriter(kit: LedgerKit) {
     const ledgers = kit.ledgers!;
     const within: WriteTarget = { ...target, db: trx };
     const held = heldNames(trx);
+    const outside = outsideOf(postingOrigin(context));
     const settingsOf = new Map<string, ScalarRow>();
     const outcomes: PostedOutcome[] = [];
     const writtenRows: { rules: TableRules | null; record: Row; before: Row | null }[] = [];
@@ -1185,8 +1288,8 @@ export function createLedgerWriter(kit: LedgerKit) {
       }
       // Switched off: nothing new starts. A round that is open is still given back.
       if (call.off && phase !== 'reverse') return dry ? answer({ state: 'ok', reason: 'switched-off' }) : null;
-      let settings = settingsOf.get(ledger.addOn);
-      if (settings === undefined) settingsOf.set(ledger.addOn, (settings = await ledgerSettings(ledger, trx)));
+      const settings = settingsOf.get(ledger.addOn) ?? (await ledgerSettings(ledger, trx));
+      settingsOf.set(ledger.addOn, settings);
       const due = dueLines(call, gathered, receipts, settings, target);
       if (due.length === 0) return null;
       const uses = usesOf(env.uses, call, gathered.source);
@@ -1236,7 +1339,9 @@ export function createLedgerWriter(kit: LedgerKit) {
       /** A line's receipt for this phase: written now — or, catching up, the one nobody planned, planned at last. Its key. */
       const record = async (entry: Due, state: 'planned' | 'unplanned', rows: number): Promise<unknown> => {
         if (entry.pending !== undefined) {
-          await kit.updateRaw(receiptsTarget, { state, rows, add_on_version: ledger.version }, { [receiptKey(ledger)]: entry.pending.id });
+          // A person may have closed it a moment ago: then it is planned by nobody.
+          const { id, state: was } = entry.pending;
+          if ((await kit.updateRaw(receiptsTarget, { state, rows, add_on_version: ledger.version }, { [receiptKey(ledger)]: id, state: was })) === 0) throw writeConflict();
           return entry.pending.id;
         }
         const key = (await writeReceipt(receiptsTarget, ledger, receiptFor(entry, state, rows)))[receiptKey(ledger)];
@@ -1333,6 +1438,39 @@ export function createLedgerWriter(kit: LedgerKit) {
         }
       }
 
+      /** Whether every row this would take from says it may be taken unasked. */
+      const allowed = (reads: Record<string, ScalarRow[]>): boolean => {
+        const allow = call.action.unavailable?.allow;
+        if (allow === undefined) return false;
+        const said = reads[allow.read] ?? [];
+        return said.length > 0 && said.every((found) => yes(found[allow.column]));
+      };
+      /**
+       * Whether the shop's own settings forbid what the rows allow: an item
+       * that follows the settings may be sold short until the owner says that
+       * it may not. Heard where the code was asked and failed, and only of
+       * something newly taken: what is held already was judged when it was.
+       */
+      const settingForbids = (reads: Record<string, ScalarRow[]>): boolean => {
+        const allow = call.action.unavailable?.allow;
+        const unless = allow?.unless;
+        if (allow === undefined || unless === undefined || String(settings[unless.setting] ?? '') !== unless.is) return false;
+        if (phase === 'post' && asked.every((entry) => entry.round.reserved !== null)) return false;
+        const { rows } = unless;
+        return rows === undefined || (reads[allow.read] ?? []).some((found) => String(found[rows.column] ?? '') === rows.is);
+      };
+      /** The row stands with a receipt nobody planned, to be worked out when the add-on can answer. */
+      const standUnplanned = async (): Promise<PostedOutcome> => {
+        for (const entry of asked) {
+          // (The amount a kept payment decided comes off its row now: that needs nobody's answer.)
+          await undecide(entry);
+          await record(entry, 'unplanned', 0);
+          await close(entry.round);
+          outcome.lines.push(entry.line.key);
+        }
+        return { ...outcome, state: 'unplanned' };
+      };
+
       if (call.decider === null && call.paused === true && call.catchUp !== true && phase !== 'reverse') {
         // Switched off for the app by its owner: each row goes through with nothing of the add-on, or with what it has — or puts something new on, and is refused.
         const waiting: typeof asked = [];
@@ -1363,26 +1501,16 @@ export function createLedgerWriter(kit: LedgerKit) {
       }
       if (call.decider === null) {
         // The add-on cannot be asked. What was taken is always given back, to be worked out when it can answer.
+        // Something new is taken only when every row it would take from says it may be taken unasked.
         if (phase !== 'reverse') {
-          // Something new is taken only when every row it would take from says it may be taken unasked.
-          const allow = call.action.unavailable?.allow;
-          if (allow === undefined) throw refused('add-on-unavailable', call);
-          const reads = await readOrRefuse(trx, call, { lines, source, settings, receiptIds: [], ...usesRead(uses) });
-          const said = reads[allow.read] ?? [];
-          if (said.length === 0 || !said.every((found) => yes(found[allow.column]))) throw refused('add-on-unavailable', call);
+          if (call.action.unavailable === undefined) throw refused('add-on-unavailable', call);
+          if (!allowed(await readOrRefuse(trx, call, { lines, source, settings, receiptIds: [], ...usesRead(uses) }))) throw refused('add-on-unavailable', call);
         }
         // A quote says so: whether the save would go through unasked is the save's to find.
         if (dry) return phase === 'reverse' ? answer({ state: 'ok' }, { source }) : answer({ state: 'unavailable', reason: 'add-on-unavailable' }, { source });
         // Catching up with nobody to ask still: what waits goes on waiting.
         if (call.catchUp === true) throw refused(call.paused === true ? 'add-on-off' : 'add-on-unavailable', call);
-        for (const entry of asked) {
-          // (The amount a kept payment decided comes off its row now: that needs nobody's answer.)
-          await undecide(entry);
-          await record(entry, 'unplanned', 0);
-          await close(entry.round);
-          outcome.lines.push(entry.line.key);
-        }
-        return { ...outcome, state: 'unplanned' };
+        return standUnplanned();
       }
 
       const reads = await readOrRefuse(trx, call, { lines, source, settings, receiptIds: roundIds, ...usesRead(uses) });
@@ -1398,204 +1526,260 @@ export function createLedgerWriter(kit: LedgerKit) {
       }
       // What the round wrote so far: handed when it is given back, and when what was held is taken.
       const written = phase === 'reverse' || (phase === 'post' && asked.some((entry) => entry.round.reserved !== null)) ? await roundRows(trx, ledger, roundIds) : {};
-      const plan = askPlanner(call, dry ? 'dry' : 'save', { target, context, at, source, lines, reads, settings, written, uses: uses ?? undefined });
-      // A refusal fails the save — but never a giving back: what was written is always given back.
-      const first = phase === 'reverse' ? undefined : plan.refusals?.[0];
-      if (first !== undefined) {
-        throw toldLeft(first.left, settings, refused(first.reason, call, {
-          ...(first.left === undefined ? {} : { left: first.left }),
-          ...(first.item === undefined ? {} : { item: first.item }),
-          // Which line of the rows it was handed, for a caller that sent several.
-          ...(call.role === 'source' || position(first.line) < 0 ? {} : { line: position(first.line) }),
-          ...(position(first.line) < 0 || env.pathOf?.(gathered.lines[position(first.line)]!) === undefined ? {} : { path: [...env.pathOf(gathered.lines[position(first.line)]!)!] }),
-        }));
-      }
 
-      const manifest = ledgers.manifestOf(target.view.connectionId, ledger.addOn);
-      const facts = tableFacts(kit, within, ledger, manifest ?? {});
-      const writes = Object.fromEntries([...ledger.writes].map(([tableId, scope]) => [ledger.refOf(tableId), scope]));
-      const checked = checkOutput({ writes, action: call.action, tables: facts, reads, lines, written, mapped: new Set(Object.keys(posting.map)) }, plan);
-      if (!checked.ok) throw new PlanFailed(call, checked.cause, checked.detail);
-      const byLine = new Map(asked.map((entry) => [entry.line.key, entry]));
-      const stray = plan.rows.find((planRow) => !byLine.has(planRow.line));
-      if (stray !== undefined) throw new PlanFailed(call, 'scope-row', `a row is for "${stray.line}", which is not a line of this call`);
-
-      if (dry) {
-        // The cap a save judges once its rows are in, worked out from what was read.
-        const fits = judgePlanned(
-          plan.rows.flatMap((planRow) => (planRow.op === 'insert' ? [{ table: planRow.table, line: planRow.line, values: planRow.values }] : [])),
-          {
-            rollups: (table) => {
-              const found = ledger.table(table);
-              return found === null ? [] : (kit.rulesOf({ ...within, table: found })?.rollupsInto ?? []);
-            },
-            rows: (tableId) => call.action.reads.flatMap((read) => (ledger.table(read.table)?.id === tableId ? (reads[read.as] ?? []) : [])),
-          },
-        );
-        if (!fits.ok) {
-          const at = position(fits.line);
-          throw toldLeft(fits.left, settings, refused(ledger.refusal === 'stock' ? 'out-of-stock' : 'over-limit', call, {
-            left: fits.left,
-            ...(call.role === 'source' || at < 0 ? {} : { line: at }),
-            ...(at < 0 || env.pathOf?.(gathered.lines[at]!) === undefined ? {} : { path: [...env.pathOf(gathered.lines[at]!)!] }),
+      /** The add-on's answer, checked and written. `toWrite`: told once, before the first row of it is written. */
+      const planAndWrite = async (toWrite?: () => Promise<void>): Promise<PostedOutcome> => {
+        const plan = askPlanner(call, dry ? 'dry' : 'save', { target, context, at, source, lines, reads, settings, written, uses: uses ?? undefined, outside });
+        // A refusal fails the save — but never a giving back: what was written is always given back.
+        const first = phase === 'reverse' ? undefined : plan.refusals?.[0];
+        if (first !== undefined) {
+          throw toldLeft(first.left, settings, refused(first.reason, call, {
+            ...(first.left === undefined ? {} : { left: first.left }),
+            ...(first.item === undefined ? {} : { item: first.item }),
+            // Which line of the rows it was handed, for a caller that sent several.
+            ...(call.role === 'source' || position(first.line) < 0 ? {} : { line: position(first.line) }),
+            ...(position(first.line) < 0 || env.pathOf?.(gathered.lines[position(first.line)]!) === undefined ? {} : { path: [...env.pathOf(gathered.lines[position(first.line)]!)!] }),
           }));
         }
-        // An amount decided shows in the quote's own figures: written to its row, and gone with the quote.
-        const quoted = answer({ state: 'ok' }, { source, round: asked[0]!.round.round, rows: plan.rows.length, lines: asked.map((entry) => entry.line.key), notes: (plan.notes ?? []).map((note: { line: string; note: string; item?: string | undefined }) => ({ ...note })) });
+
+        const manifest = ledgers.manifestOf(target.view.connectionId, ledger.addOn);
+        const facts = tableFacts(kit, within, ledger, manifest ?? {});
+        const writes = Object.fromEntries([...ledger.writes].map(([tableId, scope]) => [ledger.refOf(tableId), scope]));
+        const checked = checkOutput({ writes, action: call.action, tables: facts, reads, lines, written, mapped: new Set(Object.keys(posting.map)) }, plan);
+        if (!checked.ok) throw new PlanFailed(call, checked.cause, checked.detail);
+        const byLine = new Map(asked.map((entry) => [entry.line.key, entry]));
+        const stray = plan.rows.find((planRow) => !byLine.has(planRow.line));
+        if (stray !== undefined) throw new PlanFailed(call, 'scope-row', `a row is for "${stray.line}", which is not a line of this call`);
+
+        if (dry) {
+          // The cap a save judges once its rows are in, worked out from what was read.
+          const fits = judgePlanned(
+            plan.rows.flatMap((planRow) => (planRow.op === 'insert' ? [{ table: planRow.table, line: planRow.line, values: planRow.values }] : [])),
+            {
+              rollups: (table) => {
+                const found = ledger.table(table);
+                return found === null ? [] : (kit.rulesOf({ ...within, table: found })?.rollupsInto ?? []);
+              },
+              rows: (tableId) => call.action.reads.flatMap((read) => (ledger.table(read.table)?.id === tableId ? (reads[read.as] ?? []) : [])),
+            },
+          );
+          if (!fits.ok) {
+            const at = position(fits.line);
+            throw toldLeft(fits.left, settings, refused(ledger.refusal === 'stock' ? 'out-of-stock' : 'over-limit', call, {
+              left: fits.left,
+              ...(call.role === 'source' || at < 0 ? {} : { line: at }),
+              ...(at < 0 || env.pathOf?.(gathered.lines[at]!) === undefined ? {} : { path: [...env.pathOf(gathered.lines[at]!)!] }),
+            }));
+          }
+          // An amount decided shows in the quote's own figures: written to its row, and gone with the quote.
+          const quoted = answer({ state: 'ok' }, { source, round: asked[0]!.round.round, rows: plan.rows.length, lines: asked.map((entry) => entry.line.key), notes: (plan.notes ?? []).map((note: { line: string; note: string; item?: string | undefined }) => ({ ...note })) });
+          for (const entry of asked) {
+            const mine = (plan.decides ?? []).filter((decision) => decision.line === entry.line.key);
+            if (mine.length === 0) continue;
+            const set: Row = {};
+            for (const decision of mine) {
+              const column = posting.map[decision.input];
+              if (typeof column !== 'string') throw new PlanFailed(call, 'scope-decides', `"${decision.input}" is mapped to no column of the row`);
+              set[column] = decision.value;
+              quoted.decided.push({ line: decision.line, input: decision.input, column, value: decision.value });
+            }
+            const after = await kit.decide({ ...within, table: entry.line.table }, Object.fromEntries(entry.line.table.primaryKey.map((column) => [column, entry.line.row[column]])), set, entry.line.row);
+            if (after !== null) env.decided?.(entry.line, after);
+          }
+          return quoted;
+        }
+
+        // The receipts, before any row they stand for: a receipt's own key is what stops the same phase written twice.
+        // One per line the plan wrote or decided something for; a giving back and a taking of what was held are always recorded.
+        const decisions = plan.decides ?? [];
+        const receiptIds = new Map<string, unknown>();
+        await toWrite?.();
         for (const entry of asked) {
-          const mine = (plan.decides ?? []).filter((decision) => decision.line === entry.line.key);
+          const rows = plan.rows.filter((planRow) => planRow.line === entry.line.key).length;
+          const decided = decisions.some((decision) => decision.line === entry.line.key);
+          // (An order asked what it used, where its record posts, is recorded even when it used nothing: that it used nothing is then closed.)
+          const closes = uses !== undefined && uses !== null && phase === 'post';
+          if (rows === 0 && !decided && phase !== 'reverse' && entry.round.reserved === null && entry.pending === undefined && !closes) continue;
+          await undecide(entry);
+          receiptIds.set(entry.line.key, await record(entry, 'planned', rows));
+          await close(entry.round);
+          outcome.lines.push(entry.line.key);
+        }
+        outcome.notes = (plan.notes ?? []).map((note: { line: string; note: string; item?: string | undefined }) => ({ ...note }));
+        if (receiptIds.size === 0) return outcome;
+
+        // The plan's rows, written as Adminium's own: the tables' own defaults, formulas and checks apply.
+        const labels = new Map<string, unknown>();
+        const inserts: { target: WriteTarget; rules: TableRules | null; values: Row; label: string | undefined }[] = [];
+        const updates: { target: WriteTarget; rules: TableRules | null; key: Row; set: Row; before: Row; also?: { table: string; key: string } }[] = [];
+        const ownReceipts = new Set([...receipts.map((receipt) => receipt.id), ...receiptIds.values()].map(String));
+        for (const planRow of plan.rows) {
+          const table = ledger.table(planRow.table)!;
+          // As the peek resolved it: nothing waits on the pool from inside the transaction.
+          const rowTarget: WriteTarget = { ...(peeked?.tables.get(table.id) ?? { ...target, table }), db: trx };
+          if (planRow.op === 'insert') {
+            inserts.push({ target: rowTarget, rules: kit.rulesOf(rowTarget), values: { ...planRow.values, [RECEIPT_LINK]: receiptIds.get(planRow.line) ?? null }, label: planRow.label });
+            continue;
+          }
+          const before = (await kit.fetchHeld(rowTarget, planRow.key)) ?? null;
+          if (before === null) throw new PlanFailed(call, 'scope-row', `a row of "${planRow.table}" the plan changes is not there`);
+          // A row that holds people and that another source made: whose it is as well is kept beside it (`retention/left-behind.ts`).
+          const others = call.action.holdsPeople?.[planRow.table] !== undefined && before[RECEIPT_LINK] != null && !ownReceipts.has(String(before[RECEIPT_LINK]));
+          const by = byLine.get(planRow.line)!.line;
+          updates.push({ target: rowTarget, rules: kit.rulesOf(rowTarget), key: planRow.key, set: planRow.set, before, ...(others ? { also: { table: by.table.id, key: keyText(by.table, by.row) } } : {}) });
+        }
+        // Every total the plan's rows climb into, held top-down before any of them is written.
+        // The saving call's actor stamps a planned row — but a guest is nobody: no row of a ledger is ever signed with a browser key's name.
+        const ledgerContext: WriteContext = { ...context, origin: 'ledger', actor: context.actor?.kind === 'public' ? null : context.actor };
+        const holdStarts = [
+          ...inserts.flatMap((item) => kit.starts(item.rules, [{ record: withoutLabels(item.values), before: null }])),
+          ...updates.flatMap((item) => kit.starts(item.rules, [{ record: { ...item.before, ...item.set }, before: item.before }])),
+        ];
+        const balances = await kit.hold(within, holdStarts);
+        let writing: ResolvedTable = target.table;
+        try {
+          for (const item of inserts) {
+            writing = item.target.table;
+            // A link to a row of this same plan is filled as the rows go in.
+            const ready = await kit.prepare(item.target, resolveLabels(item.values, labels), ledgerContext, clock);
+            const inserted = await kit.insert(item.target, ready.checked, ready.codes);
+            if (item.label !== undefined) labels.set(item.label, inserted[item.target.table.primaryKey[0] ?? 'id']);
+            writtenRows.push({ rules: ready.rules, record: inserted, before: null });
+            outcome.written.push({ table: item.target.table, row: inserted, before: null });
+          }
+          for (const item of updates) {
+            writing = item.target.table;
+            const after = (await kit.change(item.target, item.set, item.key, item.before, ledgerContext, clock)) ?? { ...item.before, ...item.set };
+            writtenRows.push({ rules: item.rules, record: after, before: item.before });
+            outcome.written.push({ table: item.target.table, row: after, before: item.before, ...(item.also === undefined ? {} : { also: item.also }) });
+            await kit.follow(item.target, item.rules, item.before, after);
+          }
+        } catch (error) {
+          // The plan's own row was refused by the table's rules or the database: the plan was wrong, not the person.
+          if (error instanceof PostingRefusedError || error instanceof LockMoved) throw error;
+          if (error instanceof ValidationFailedError || error instanceof StateMoveRefused || error instanceof RecordLocked || isUniqueViolation(error) || readDbRefusal(error, writing) !== null) throw new PlanFailed(call, 'scope-op', error instanceof Error ? error.message : String(error));
+          throw error;
+        }
+        // The limits the plan's rows take from, judged once with every row of it written — under the pools' locks, named before the save began.
+        const judged = outcome.written.filter((item) => kit.limited({ ...within, table: item.table }));
+        if (judged.length > 0) {
+          try {
+            await kit.judge(
+              trx,
+              judged.map((item) => ({ target: { ...(peeked?.tables.get(item.table.id) ?? { ...target, table: item.table }), db: trx }, pk: Object.fromEntries(item.table.primaryKey.map((column) => [column, item.row[column]])), row: item.row, before: item.before })),
+              context,
+              clock,
+            );
+          } catch (error) {
+            // The ledger's own limit said no: told as the ledger's refusal, about the row that was being saved.
+            if (error instanceof ConflictError && error.code === 'CAPACITY_FULL') throw refused(ledger.refusal === 'stock' ? 'out-of-stock' : 'over-limit', call);
+            throw error;
+          }
+        }
+        // What was decided, written to the line it was decided for — read here, after the host's own totals were settled, so "what is due" was what
+        // the other payments left. The row's own cap still judges it (a payment above what is due is the host's refusal, as ever).
+        for (const entry of asked) {
+          const mine = decisions.filter((decision) => decision.line === entry.line.key);
           if (mine.length === 0) continue;
           const set: Row = {};
+          const own = kit.rulesOf({ ...within, table: entry.line.table });
           for (const decision of mine) {
             const column = posting.map[decision.input];
             if (typeof column !== 'string') throw new PlanFailed(call, 'scope-decides', `"${decision.input}" is mapped to no column of the row`);
+            // Only a plain column of the row takes a decided amount: never its key, its state, or anything a rule of the table works out.
+            if (entry.line.table.primaryKey.includes(column) || own?.states?.column === column || (own?.numbered ?? []).includes(column) || (own?.formulas ?? []).some((formula) => formula.column === column)) {
+              throw new PlanFailed(call, 'scope-decides', `"${column}" is not a column an amount can be decided into`);
+            }
             set[column] = decision.value;
-            quoted.decided.push({ line: decision.line, input: decision.input, column, value: decision.value });
+            outcome.decided.push({ line: decision.line, input: decision.input, column, value: decision.value });
           }
           const after = await kit.decide({ ...within, table: entry.line.table }, Object.fromEntries(entry.line.table.primaryKey.map((column) => [column, entry.line.row[column]])), set, entry.line.row);
+          // The row that posts, read again when it is the one decided for: the next call maps from it.
           if (after !== null) env.decided?.(entry.line, after);
         }
-        return quoted;
-      }
-
-      // The receipts, before any row they stand for: a receipt's own key is what stops the same phase written twice.
-      // One per line the plan wrote or decided something for; a giving back and a taking of what was held are always recorded.
-      const decisions = plan.decides ?? [];
-      const receiptIds = new Map<string, unknown>();
-      for (const entry of asked) {
-        const rows = plan.rows.filter((planRow) => planRow.line === entry.line.key).length;
-        const decided = decisions.some((decision) => decision.line === entry.line.key);
-        // (An order asked what it used, where its record posts, is recorded even when it used nothing: that it used nothing is then closed.)
-        const closes = uses !== undefined && uses !== null && phase === 'post';
-        if (rows === 0 && !decided && phase !== 'reverse' && entry.round.reserved === null && entry.pending === undefined && !closes) continue;
-        await undecide(entry);
-        receiptIds.set(entry.line.key, await record(entry, 'planned', rows));
-        await close(entry.round);
-        outcome.lines.push(entry.line.key);
-      }
-      outcome.notes = (plan.notes ?? []).map((note: { line: string; note: string; item?: string | undefined }) => ({ ...note }));
-      if (receiptIds.size === 0) return outcome;
-
-      // The plan's rows, written as Adminium's own: the tables' own defaults, formulas and checks apply.
-      const labels = new Map<string, unknown>();
-      const inserts: { target: WriteTarget; rules: TableRules | null; values: Row; label: string | undefined }[] = [];
-      const updates: { target: WriteTarget; rules: TableRules | null; key: Row; set: Row; before: Row }[] = [];
-      for (const planRow of plan.rows) {
-        const table = ledger.table(planRow.table)!;
-        // As the peek resolved it: nothing waits on the pool from inside the transaction.
-        const rowTarget: WriteTarget = { ...(peeked?.tables.get(table.id) ?? { ...target, table }), db: trx };
-        if (planRow.op === 'insert') {
-          inserts.push({ target: rowTarget, rules: kit.rulesOf(rowTarget), values: { ...planRow.values, [RECEIPT_LINK]: receiptIds.get(planRow.line) ?? null }, label: planRow.label });
-          continue;
+        const settleStarts = writtenRows.splice(0).flatMap((item) => kit.starts(item.rules, [{ record: item.record, before: item.before }]));
+        // The rows the settle is about to move whose table announces a figure: read as they stand, to tell afterwards which figure moved.
+        const watchedParents: { table: ResolvedTable; pk: Row; columns: string[]; was: Row }[] = [];
+        for (const start of settleStarts) {
+          let parent: ResolvedTable;
+          try {
+            parent = target.view.table(start.rollup.parent);
+          } catch {
+            continue;
+          }
+          const columns = (parent.table?.columns ?? []).filter((column) => column.announce === true).map((column) => column.name);
+          if (columns.length === 0) continue;
+          for (const key of start.keys) {
+            const pk = { [start.rollup.parentKey]: key };
+            if (watchedParents.some((seen) => seen.table.id === parent.id && String(seen.pk[start.rollup.parentKey]) === String(key))) continue;
+            const stands = await kit.fetch({ ...within, table: parent }, pk);
+            if (stands !== undefined) watchedParents.push({ table: parent, pk, columns, was: Object.fromEntries(columns.map((column) => [column, stands[column]])) });
+          }
         }
-        const before = (await kit.fetchHeld(rowTarget, planRow.key)) ?? null;
-        if (before === null) throw new PlanFailed(call, 'scope-row', `a row of "${planRow.table}" the plan changes is not there`);
-        updates.push({ target: rowTarget, rules: kit.rulesOf(rowTarget), key: planRow.key, set: planRow.set, before });
-      }
-      // Every total the plan's rows climb into, held top-down before any of them is written.
-      // The saving call's actor stamps a planned row — but a guest is nobody: no row of a ledger is ever signed with a browser key's name.
-      const ledgerContext: WriteContext = { ...context, origin: 'ledger', actor: context.actor?.kind === 'public' ? null : context.actor };
-      const holdStarts = [
-        ...inserts.flatMap((item) => kit.starts(item.rules, [{ record: withoutLabels(item.values), before: null }])),
-        ...updates.flatMap((item) => kit.starts(item.rules, [{ record: { ...item.before, ...item.set }, before: item.before }])),
-      ];
-      const balances = await kit.hold(within, holdStarts);
-      let writing: ResolvedTable = target.table;
-      try {
-        for (const item of inserts) {
-          writing = item.target.table;
-          // A link to a row of this same plan is filled as the rows go in.
-          const ready = await kit.prepare(item.target, resolveLabels(item.values, labels), ledgerContext, clock);
-          const inserted = await kit.insert(item.target, ready.checked, ready.codes);
-          if (item.label !== undefined) labels.set(item.label, inserted[item.target.table.primaryKey[0] ?? 'id']);
-          writtenRows.push({ rules: ready.rules, record: inserted, before: null });
-          outcome.written.push({ table: item.target.table, row: inserted, before: null });
-        }
-        for (const item of updates) {
-          writing = item.target.table;
-          const after = (await kit.change(item.target, item.set, item.key, item.before, ledgerContext, clock)) ?? { ...item.before, ...item.set };
-          writtenRows.push({ rules: item.rules, record: after, before: item.before });
-          outcome.written.push({ table: item.target.table, row: after, before: item.before });
-          await kit.follow(item.target, item.rules, item.before, after);
-        }
-      } catch (error) {
-        // The plan's own row was refused by the table's rules or the database: the plan was wrong, not the person.
-        if (error instanceof PostingRefusedError || error instanceof LockMoved) throw error;
-        if (error instanceof ValidationFailedError || error instanceof StateMoveRefused || error instanceof RecordLocked || isUniqueViolation(error) || readDbRefusal(error, writing) !== null) throw new PlanFailed(call, 'scope-op', error instanceof Error ? error.message : String(error));
-        throw error;
-      }
-      // The limits the plan's rows take from, judged once with every row of it written — under the pools' locks, named before the save began.
-      const judged = outcome.written.filter((item) => kit.limited({ ...within, table: item.table }));
-      if (judged.length > 0) {
         try {
-          await kit.judge(
-            trx,
-            judged.map((item) => ({ target: { ...(peeked?.tables.get(item.table.id) ?? { ...target, table: item.table }), db: trx }, pk: Object.fromEntries(item.table.primaryKey.map((column) => [column, item.row[column]])), row: item.row, before: item.before })),
-            context,
-            clock,
-          );
+          // One settle a call: each total once, each cap judged once against what was held.
+          await kit.settle(within, settleStarts, balances);
         } catch (error) {
-          // The ledger's own limit said no: told as the ledger's refusal, about the row that was being saved.
-          if (error instanceof ConflictError && error.code === 'CAPACITY_FULL') throw refused(ledger.refusal === 'stock' ? 'out-of-stock' : 'over-limit', call);
+          if (error instanceof ConflictError && error.code === 'BALANCE_EXCEEDED') {
+            throw refused(ledger.refusal === 'stock' ? 'out-of-stock' : 'over-limit', call, phase === 'reverse' ? { phase: 'reverse' } : {});
+          }
           throw error;
         }
-      }
-      // What was decided, written to the line it was decided for — read here, after the host's own totals were settled, so "what is due" was what
-      // the other payments left. The row's own cap still judges it (a payment above what is due is the host's refusal, as ever).
-      for (const entry of asked) {
-        const mine = decisions.filter((decision) => decision.line === entry.line.key);
-        if (mine.length === 0) continue;
-        const set: Row = {};
-        const own = kit.rulesOf({ ...within, table: entry.line.table });
-        for (const decision of mine) {
-          const column = posting.map[decision.input];
-          if (typeof column !== 'string') throw new PlanFailed(call, 'scope-decides', `"${decision.input}" is mapped to no column of the row`);
-          // Only a plain column of the row takes a decided amount: never its key, its state, or anything a rule of the table works out.
-          if (entry.line.table.primaryKey.includes(column) || own?.states?.column === column || (own?.numbered ?? []).includes(column) || (own?.formulas ?? []).some((formula) => formula.column === column)) {
-            throw new PlanFailed(call, 'scope-decides', `"${column}" is not a column an amount can be decided into`);
-          }
-          set[column] = decision.value;
-          outcome.decided.push({ line: decision.line, input: decision.input, column, value: decision.value });
+        for (const parent of watchedParents) {
+          const now = await kit.fetch({ ...within, table: parent.table }, parent.pk);
+          const changed = now === undefined ? [] : parent.columns.filter((column) => !unchanged(parent.was[column], now[column]));
+          if (changed.length > 0) (outcome.announced ??= []).push({ table: parent.table, pk: parent.pk, was: parent.was, changed });
         }
-        const after = await kit.decide({ ...within, table: entry.line.table }, Object.fromEntries(entry.line.table.primaryKey.map((column) => [column, entry.line.row[column]])), set, entry.line.row);
-        // The row that posts, read again when it is the one decided for: the next call maps from it.
-        if (after !== null) env.decided?.(entry.line, after);
-      }
-      const settleStarts = writtenRows.splice(0).flatMap((item) => kit.starts(item.rules, [{ record: item.record, before: item.before }]));
-      // The rows the settle is about to move whose table announces a figure: read as they stand, to tell afterwards which figure moved.
-      const watchedParents: { table: ResolvedTable; pk: Row; columns: string[]; was: Row }[] = [];
-      for (const start of settleStarts) {
-        let parent: ResolvedTable;
-        try {
-          parent = target.view.table(start.rollup.parent);
-        } catch {
-          continue;
-        }
-        const columns = (parent.table?.columns ?? []).filter((column) => column.announce === true).map((column) => column.name);
-        if (columns.length === 0) continue;
-        for (const key of start.keys) {
-          const pk = { [start.rollup.parentKey]: key };
-          if (watchedParents.some((seen) => seen.table.id === parent.id && String(seen.pk[start.rollup.parentKey]) === String(key))) continue;
-          const stands = await kit.fetch({ ...within, table: parent }, pk);
-          if (stands !== undefined) watchedParents.push({ table: parent, pk, columns, was: Object.fromEntries(columns.map((column) => [column, stands[column]])) });
-        }
-      }
+        outcome.rows = plan.rows.length;
+        return outcome;
+      };
+
+      /*
+       * Asked, and no answer that can be used came (too late, an error, a plan
+       * that may not be written): where the add-on says its rows may be taken
+       * unasked, that is no worse than not being asked, so the row stands as it
+       * would then. A round given back to be posted again is planned on what it
+       * read or not at all, and a phase that waited already goes on waiting.
+       *
+       * A save from outside is another matter. Whether an answer can be had
+       * lies partly with who orders: forty lines of a gift box are more than
+       * any answer may hold. Were it kept, the order nobody could judge would
+       * be the one that is always taken. So it is refused as before, but for
+       * an action that says such a save may stand as well. For the same reason
+       * a setting that forbids it is heard here: one box more than there is is
+       * refused under it, so forty lines of it are no way round it. (What is
+       * given back takes nothing from anybody: that stands for them too.)
+       */
+      const mayStand = (outside === undefined || phase === 'reverse' || call.action.unavailable?.public === true) && call.catchUp !== true && call.again !== true && call.repost === undefined && call.action.unavailable !== undefined && (phase === 'reverse' || (allowed(reads) && !settingForbids(reads)));
+      if (!mayStand) return await planAndWrite();
+      const stood = asked.map((entry) => ({ entry, row: entry.line.row }));
+      const before = { lines: [...outcome.lines], receipts: outcome.receipts };
+      const point = sql.raw(`adminium_plan_${String((plans = (plans + 1) % 1_000_000))}`);
+      let writing = false;
       try {
-        // One settle a call: each total once, each cap judged once against what was held.
-        await kit.settle(within, settleStarts, balances);
+        const done = await planAndWrite(async () => {
+          await sql`savepoint ${point}`.execute(trx);
+          writing = true;
+        });
+        if (writing) await sql`release savepoint ${point}`.execute(trx);
+        return done;
       } catch (error) {
-        if (error instanceof ConflictError && error.code === 'BALANCE_EXCEEDED') {
-          throw refused(ledger.refusal === 'stock' ? 'out-of-stock' : 'over-limit', call, phase === 'reverse' ? { phase: 'reverse' } : {});
+        if (!(error instanceof PlanFailed)) throw error;
+        if (dry) return answer({ state: 'unavailable', reason: 'add-on-unavailable' }, { source });
+        if (writing) {
+          // What was written of the plan is taken back, and what was read off it with it.
+          await sql`rollback to savepoint ${point}`.execute(trx);
+          await sql`release savepoint ${point}`.execute(trx);
         }
-        throw error;
+        for (const { entry, row } of stood) {
+          if (entry.line.row === row) continue;
+          entry.line.row = row;
+          env.decided?.(entry.line, row);
+        }
+        writtenRows.length = 0;
+        Object.assign(outcome, { ...before, notes: [], written: [], decided: [], announced: undefined, rows: 0 });
+        return { ...(await standUnplanned()), failed: { cause: error.cause, detail: error.detail } };
       }
-      for (const parent of watchedParents) {
-        const now = await kit.fetch({ ...within, table: parent.table }, parent.pk);
-        const changed = now === undefined ? [] : parent.columns.filter((column) => !unchanged(parent.was[column], now[column]));
-        if (changed.length > 0) (outcome.announced ??= []).push({ table: parent.table, pk: parent.pk, was: parent.was, changed });
-      }
-      outcome.rows = plan.rows.length;
-      return outcome;
     }
   }
 
@@ -2002,7 +2186,7 @@ export function createLedgerWriter(kit: LedgerKit) {
     }
   }
 
-  return { watched, refuseBatch, peek, firesAsStored, postStep, closeHeld, holdEndMoved, quoteStep, treePeek, treeStep, treeQuote, guard, holdParents, audited };
+  return { watched, refuseBatch, peek, firesAsStored, needsSettled, settleBefore, postStep, closeHeld, holdEndMoved, quoteStep, treePeek, treeStep, treeQuote, guard, holdParents, audited };
 }
 
 /** Whether a rule is posted again on a change of what it reads: a row's own rule only. */
@@ -2091,7 +2275,7 @@ export async function planWords(
         'rows',
         decider,
         { contract: 'posting-rows@1', ledger: ledger.id, action: words.action, posting: words.id, phase: 'post', mode: 'words', origin: input.origin, ...plannerClock(input.now, input.timezone), currency: null, source, lines, reads, settings, written: {}, version: ledger.version },
-        { shape: postingOutputSchema },
+        { shape: postingOutputSchema, scope: decidedAt(input.view.connectionId, ledger.id, words.action), outside: outsideOf(input.origin), alone: input.origin !== 'staff' },
       ) as PostingOutput;
     } catch (error) {
       if (error instanceof DeciderFailed || error instanceof LedgerTooLarge) throw new WordsUnavailable(`"${input.addOn}" did not say what is left`);
