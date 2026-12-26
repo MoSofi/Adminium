@@ -81,7 +81,8 @@ describe('a save a ledger refused', () => {
     const written = [...source.matchAll(/t\('errors:([A-Z_]+)\.([\w-]+)', '((?:[^'\\]|\\.)*)'/g)];
     const words = EN_US_RESOURCES.errors as Record<string, Record<string, string>>;
     for (const [, group, key, text] of written) expect(words[group!]?.[key!], `${group!}.${key!}`).toBe(text);
-    expect(written).toHaveLength(ERRORS_DEFERRED_GROUPS.reduce((sum, group) => sum + Object.keys(words[group]!).length, 0));
+    const reasons = ERRORS_DEFERRED_GROUPS.filter((group) => group.endsWith('_REASON'));
+    expect(written).toHaveLength(reasons.reduce((sum, group) => sum + Object.keys(words[group]!).length, 0));
   });
 
   it('has a sentence for every reason a ledger or Adminium gives', () => {

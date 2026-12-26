@@ -214,7 +214,7 @@ test('keeps every tap while there is no signal, and sends them in order when it 
   // What the tablet keeps gives no PIN away.
   const kept = await page.evaluate(() => JSON.stringify(window.localStorage));
   expect(kept).toContain('sealed');
-  expect(kept).not.toContain('2580');
+  expect(kept).not.toMatch(/(?<![\w-])2580(?![\w-])/);
   expect(world.taps()).toHaveLength(before);
   await page.context().setOffline(false);
   await expect.poll(() => world.taps().slice(before).map((tap) => [tap['kind'], tap['late'], tap['doubt']]), { timeout: 20_000 }).toEqual([['back', 1, null], ['out', 1, null]]);

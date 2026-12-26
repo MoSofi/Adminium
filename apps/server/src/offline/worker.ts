@@ -115,6 +115,8 @@ var list;
 var HUNG = new Error('no answer');
 /* Until when the network is taken for gone, after it did not answer. */
 var goneUntil = 0;
+/* The page the kept copy last stood in for: opened once more, somebody asks again. Not every browser says that a page is loaded again. */
+var stoodFor = null;
 
 var reading = readList();
 async function readList() {
@@ -284,10 +286,14 @@ async function answer(request, known, address, event) {
     try { return await fetch(request); } catch (error) { return needs(known); }
   }
   /* Somebody loads the page again: whatever hung a moment ago, the server is asked, or a page of the version before would only bring itself back. */
-  if (request.mode === 'navigate' && (request.isReloadNavigation === true || request.cache === 'no-cache' || request.cache === 'reload')) goneUntil = 0;
+  var page = request.mode === 'navigate' ? request.url : null;
+  if (page !== null && (page === stoodFor || request.isReloadNavigation === true || request.cache === 'no-cache' || request.cache === 'reload')) goneUntil = 0;
   if (Date.now() < goneUntil) {
     var at = await kept(known, address);
-    if (at) return at;
+    if (at) {
+      if (page !== null) stoodFor = page;
+      return at;
+    }
   }
   /* A page's own request is sent as it is; any other can be let go of, so that a line that never answers does not hold every connection. */
   var stop = request.mode === 'navigate' ? null : new AbortController();
@@ -295,6 +301,7 @@ async function answer(request, known, address, event) {
   try {
     var heard = await within(WAIT, asked);
     goneUntil = 0;
+    stoodFor = null;
     if (request.mode === 'navigate' && toldNo(heard)) event.waitUntil(renew(true));
     return heard;
   } catch (error) {
@@ -304,6 +311,7 @@ async function answer(request, known, address, event) {
     if (stop) stop.abort();
     /* Only a line that hangs is left alone for a while. One that is gone says so at once; and a request a page let go of as it was left says nothing about the line. */
     if (error === HUNG) goneUntil = Date.now() + QUIET;
+    if (page !== null) stoodFor = page;
     return held;
   }
 }

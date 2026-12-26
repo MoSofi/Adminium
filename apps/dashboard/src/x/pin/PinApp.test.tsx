@@ -136,7 +136,7 @@ describe('the tablet at the door', () => {
     await touch('In');
     expect(await screen.findByText('It is checked when the line is back.')).toBeTruthy();
     expect(pressesKept().map((one) => [one.key, one.saidAt, one.act])).toEqual([[of('act')[0]!.body['key'], of('act')[0]!.body['saidAt'], 'in']]);
-    expect(JSON.stringify(window.localStorage)).not.toContain('2580');
+    expect(JSON.stringify(window.localStorage)).not.toMatch(/(?<![\w-])2580(?![\w-])/);
   });
 
   it('presses once more with a new ticket when the first ran out, as the same press', async () => {
@@ -371,7 +371,8 @@ describe('the tablet at the door', () => {
     await touch('In');
     expect(await screen.findByText('It is checked when the line is back.')).toBeTruthy();
     expect(pressesKept().map((one) => [one.person, one.act])).toEqual([['2', 'in']]);
-    expect(JSON.stringify(window.localStorage)).not.toContain('2580');
+    // Standing by itself: a moment written in milliseconds may hold the same four digits.
+    expect(JSON.stringify(window.localStorage)).not.toMatch(/(?<![\w-])2580(?![\w-])/);
     // Older than a day and a half: nobody is sure of these names any more.
     cleanup();
     const old = JSON.parse(window.localStorage.getItem('adminium-pin-read')!) as { at: number };

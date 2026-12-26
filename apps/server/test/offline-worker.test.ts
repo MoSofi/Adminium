@@ -193,6 +193,23 @@ describe('when it answers', () => {
     expect(await (await worker.ask(CODE))!.text()).toBe('code 2');
   });
 
+  it('a page opened once more after the kept one stood in for a line that hung: the server is asked', async () => {
+    vi.useFakeTimers();
+    const worker = on.start();
+    await worker.renew();
+    on.server.line = 'hangs';
+    const first = worker.open();
+    await vi.advanceTimersByTimeAsync(3_100);
+    expect(await (await first)!.text()).toBe('<html>v1');
+    on.server.line = 'there';
+    on.server.asked.length = 0;
+    // Its files still leave the line alone; the same page again does not.
+    expect(await (await worker.ask(CODE))!.text()).toBe('code 1');
+    expect(on.server.asked).toEqual([]);
+    expect(await (await worker.open())!.text()).toBe('server');
+    expect(on.server.asked).toContain(PAGE);
+  });
+
   it('a request that failed at once says nothing about the next one', async () => {
     const worker = on.start();
     await worker.renew();
