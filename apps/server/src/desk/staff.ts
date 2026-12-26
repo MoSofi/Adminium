@@ -553,7 +553,8 @@ export function createDeskStaff(deps: DeskStaffDeps) {
       if (row['side'] !== 'agent' && row['side'] !== 'system') continue;
       if ((instantOf(row['created_at']) ?? at) > at - DESK_QUEUED_STALE_MS) continue;
       try {
-        if ((await handedOver(deps.meta, placeOf(target), String(row['ticket_id']), () => deps.mail.send(target, String(row['id']), at))) !== 'gone') handed += 1;
+        const sent = await handedOver(deps.meta, placeOf(target), String(row['ticket_id']), () => deps.mail.send(target, String(row['id']), at));
+        if (sent !== 'gone' && sent !== 'held') handed += 1;
       } catch (error) {
         deps.log?.warn({ err: error, message: row['id'] }, 'desk: a queued reply could not be handed over again');
       }

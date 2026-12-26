@@ -18,6 +18,11 @@
  * All are service mail, as the sender of the workspace the desk's database
  * is in, in the ticket's language; their wording is the Email templates'.
  *
+ * The desk's own mail about a sample request goes nowhere (`own-hand.ts`
+ * `sampleAddress`): its row reads `suppressed`, and its words begin with the
+ * reason an app's outbox gives, so somebody trying the desk sees what would
+ * have gone. An agent's reply is a person's own act, and goes.
+ *
  * Nothing goes while mail is not set up: the reply is marked failed, which
  * opens its ticket again and tells its assignee (`delivery.ts`).
  *
@@ -39,8 +44,10 @@ import { translatorForLocale } from '../../email/builtins.js';
 import { appKeyOfTable } from '../../leave/runtime.js';
 import { withNamedLocks } from '../../crud/capacity/locks.js';
 import { instantOf } from '../../crud/states.js';
+import { TEXT_SAMPLE } from '../../outbox/text-words.js';
 import { deskDoorRows, flagOf, textOf, wholeOf, type DeskDoorPlace } from '../door-rows.js';
 import { ticketLock } from '../locks.js';
+import { sampleAddress } from '../own-hand.js';
 import { eventData } from '../trusted.js';
 import type { DeskDelivery } from './delivery.js';
 import type { DeskInbox } from './inbound.js';
@@ -107,7 +114,8 @@ export function deskOwnMailOf(retryKey: unknown): DeskOwnMail {
 const REOPEN_DAYS = 7;
 const CLOSE_AFTER_DAYS = 7;
 
-export type DeskMailed = 'queued' | 'failed' | 'gone';
+/** `held`: the desk's own mail about a sample request, which is never sent. */
+export type DeskMailed = 'queued' | 'failed' | 'gone' | 'held';
 
 export interface DeskMailSendDeps {
   meta: MetaDb;
@@ -278,6 +286,10 @@ export function createDeskMailSend(deps: DeskMailSendDeps): DeskMailSend {
       }
 
       const own = side === 'system' ? deskOwnMailOf(message['retry_key']) : null;
+      if (own !== null && (await sampleAddress(deps.meta, placeOf(target), ticket))) {
+        await rows.update('messages', id, { delivery: 'suppressed', body: `${TEXT_SAMPLE}: ${String(message['body'] ?? '')}` });
+        return 'held';
+      }
       const templateKey = own === null ? DESK_REPLY_TEMPLATE_KEY : OWN_TEMPLATE[own];
       // The thread before it, oldest first: every message with a Message-ID, the customer's and ours.
       const thread = (await rows.where('messages', { ticket_id: ticketId }, 2000))

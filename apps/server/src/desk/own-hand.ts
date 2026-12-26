@@ -17,7 +17,7 @@
 import { DESK_KEPT_KEYS, type DeskKeptKey } from '@adminium/manifest';
 import type { MetaDb } from '@adminium/meta';
 
-import { listRuleMadeRow, ownWrite, sampleKeyOf, sampleKeysOf, sampleListsNaming, samplePksOf, type OwnRows, type SampleList } from '../apps/sample-ledger.js';
+import { hashRow, ledgersListing, listRuleMadeRow, ownWrite, safeJson, sampleKeyOf, sampleKeysOf, sampleListsNaming, samplePksOf, type OwnRows, type SampleList } from '../apps/sample-ledger.js';
 import { withNamedLocks } from '../crud/capacity/locks.js';
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
@@ -97,8 +97,8 @@ export async function enterOwnLines(meta: MetaDb, at: Pick<DeskDoorPlace, 'conne
   return entered;
 }
 
-/** What handing a desk's own message to the mail queue moves: how it went, and the personal link the mail carries. */
-const HANDED = { messages: ['delivery'], tickets: ['link_code', 'link_expires_at'] } as const;
+/** What handing a desk's own message to the mail queue moves: how it went (and why it was held), and the personal link the mail carries. */
+const HANDED = { messages: ['delivery', 'body'], tickets: ['link_code', 'link_expires_at'] } as const;
 
 /** A message handed over with nobody asking: its own statements, each under its own lock. */
 export async function handedOver<T>(meta: MetaDb, place: DeskDoorPlace, ticketId: string, run: () => Promise<T>): Promise<T> {
@@ -106,4 +106,32 @@ export async function handedOver<T>(meta: MetaDb, place: DeskDoorPlace, ticketId
   if (lists.length === 0) return run();
   const about = rowsOf(place, ticketId, [], HANDED).filter((rows) => (rows.set?.size ?? 0) > 0);
   return ownWrite(meta, place, about, (around) => around(place.db, run));
+}
+
+/** Whether a stored row is on a sample list with one column still as it was written down there. */
+async function asSampled(meta: MetaDb, place: DeskDoorPlace, table: ResolvedTable, row: Row, column: string): Promise<boolean> {
+  const now = hashRow({ [column]: row[column] }, table).colHashes[column];
+  return (await ledgersListing(meta, place.db, place.connectionId, table, { id: row['id'] })).some((entry) => {
+    const recorded = (safeJson(entry.colHashes) as Record<string, string> | null)?.[column];
+    return recorded === undefined || recorded === now;
+  });
+}
+
+/**
+ * Whether a ticket's address is one the sample brought: the ticket's own, as
+ * its list has it, or its customer's (a ticket split off a sample one is on no
+ * list). The desk's own mail is never sent to it, as no app's outbox sends
+ * about a sample row. An address that is anybody's since is written to.
+ */
+export async function sampleAddress(meta: MetaDb, place: DeskDoorPlace, ticket: Row): Promise<boolean> {
+  if (await asSampled(meta, place, place.tickets, ticket, 'email')) return true;
+  const customer = textOf(ticket['customer_id']);
+  const address = textOf(ticket['email'])?.toLowerCase();
+  if (customer === null || address === undefined) return false;
+  const rows = deskDoorRows(place);
+  const same = (row: Row | null, column: string): row is Row => row !== null && textOf(row[column])?.toLowerCase() === address;
+  const known = await rows.byId('customers', customer);
+  if (same(known, 'email') && (await asSampled(meta, place, rows.table('customers'), known, 'email'))) return true;
+  for (const one of await rows.where('emails', { customer_id: customer })) if (same(one, 'address') && (await asSampled(meta, place, rows.table('emails'), one, 'address'))) return true;
+  return false;
 }

@@ -6,6 +6,10 @@
  * one never confirmed closed, one handed back by somebody who left. Nobody did
  * any of that, so "Remove sample data" takes it with the rest. What a person
  * did keeps its ticket, and the answer names it.
+ *
+ * Its own mail about a sample request is held, with the reason an app's outbox
+ * gives. What a person writes, what a colleague is told, and mail to an
+ * address the sample did not bring go as ever.
  */
 import { settingsRepo } from '@adminium/meta';
 import type { Kysely } from 'kysely';
@@ -18,8 +22,10 @@ import { createDeskIntake, type DeskIntakeVerb } from '../src/desk/intake.js';
 import type { DeskTarget } from '../src/desk/mail/rows.js';
 import { createDeskMailSend } from '../src/desk/mail/send.js';
 import { createDeskMailWiring, type DeskMailWiring } from '../src/desk/mail/wiring.js';
+import { mintMessageId } from '../src/desk/mail/keys.js';
 import { createDeskNotices, type DeskNotices } from '../src/desk/notices.js';
 import { createDeskStaff, type DeskStaff } from '../src/desk/staff.js';
+import { createMailReader, MAIL_WORKER_LIMITS, parseHere } from '../src/email/inbound/index.js';
 import { addressKey } from '../src/public-api/claim-code.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { TEST_SECRET } from './helpers.js';
@@ -57,6 +63,7 @@ function bundle(now: number): string {
       { ref: 'teams', rows: [{ '@label': 'team', name: 'Kettles', hours_id: { '@ref': 'hours' } }] },
       { ref: 'agents', rows: [{ '@label': 'agent', name: 'Ben Example', active: 1 }] },
       { ref: 'desk_settings', rows: [{ reopen_days: 5, unconfirmed_days: 14, close_after_days: 7, business_name: 'Hearth', ratings_on: 1 }] },
+      { ref: 'customers', rows: [{ name: 'Rosa Lind', email: 'rosa@lumen.example', created_at: iso(now - 9 * DAY) }] },
       { ref: 'sla_targets', rows: [{ priority: 'normal', first_min: 60, next_min: 120, resolution_min: 480 }] },
       {
         ref: 'tickets',
@@ -83,6 +90,8 @@ function bundle(now: number): string {
     ],
   });
 }
+
+const HELD = 'Sample data (never sent): ';
 
 describe.each(LEGS)("a desk's sample, after the desk went on by itself — %s", (dialect, available) => {
   let s: WholeServer;
@@ -123,8 +132,10 @@ describe.each(LEGS)("a desk's sample, after the desk went on by itself — %s", 
     const send = createDeskMailSend({ meta: s.meta, secret: TEST_SECRET, keys: mail.keys, delivery: () => mail.delivery, mailboxOf: (key) => mail.mailboxOf(key) });
     staff = createDeskStaff({ meta: s.meta, keys: mail.keys, mail: send, ownAddress: (address) => mail.ownAddress(address) });
     joined = staff;
-    intake = createDeskIntake({ meta: s.meta, addressKey: (address) => mail.keys.addressKey(address) });
+    intake = createDeskIntake({ meta: s.meta, addressKey: (address) => mail.keys.addressKey(address), acknowledge: () => (input) => staff.acknowledge(input) });
+    mail.joinIntake(intake);
     notices = createDeskNotices({ meta: s.meta });
+    staff.joinAssigned((input) => notices.assigned(input));
     desk = { ...(await mail.target(reader))!, key: reader };
     await settingsRepo(s.meta).set('system.publicOrigin', 'https://desk.hearth.example');
     const added = await s.send('owner', 'POST', '/api/v1/apps/helpdesk/sample-data');
@@ -132,6 +143,27 @@ describe.each(LEGS)("a desk's sample, after the desk went on by itself — %s", 
     await s.jobs();
     total = (await plan()).total;
     expect(await plan()).toEqual({ kept: [], changed: [], total });
+  }
+
+  /** The desk's own mails on a request: how each went, and its words. */
+  const own = async (label: string) => (await rows('ticket_messages', `ticket_id = ${await idOf(label)} AND side = 'system'`)).map((row) => [row['delivery'], row['body']]);
+  const solve = async (id: string) => expect(said(await post('ana', `tickets/${id}/state`, { state: 'solved' }))).toBe('ok');
+  /** Who the mails queued since the last look go to, and by which wording. */
+  const sent = async () => (await s.emails()).map((one) => `${one.templateKey} ${one.to}`).sort();
+  /** A mail of somebody's own, sent to the support address: read, matched and taken as a real one is. */
+  async function arrives(from: string, label: string | null, at: number): Promise<void> {
+    const domain = from.slice(from.indexOf('@') + 1);
+    // About a request: to the address the desk's mail about it asks answers at.
+    const to = label === null ? BOX : await mail.keys.replyAddress({ desk: desk.key, ticket: await idOf(label), epoch: 0, mailbox: BOX });
+    const raw = Buffer.from(
+      [`Authentication-Results: mx.google.com; dkim=pass header.d=${domain}; spf=pass smtp.mailfrom=${from}; dmarc=pass (p=REJECT) header.from=${domain}`, `Return-Path: <${from}>`, `From: Somebody <${from}>`, `To: ${String(to)}`, 'Subject: Re: the kettle', `Message-ID: <${String(at)}.${dialect}@${domain}>`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset="UTF-8"', '', 'It broke again.'].join('\r\n'),
+      'utf8',
+    );
+    const parsed = await parseHere(new Uint8Array(raw).buffer, MAIL_WORKER_LIMITS, false);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    const reader = createMailReader({ trustRule: async () => ({ kind: 'authentication-results', authservIds: ['mx.google.com'] }), scrubScope: async () => ({ addresses: [BOX], hosts: [] }), parse: async () => parsed });
+    const reading = await reader.reading({ raw, source: 'imap', account: 'acct-1', occurredAt: at, storedAt: at });
+    expect(await mail.handler(reading, { id: `ine_${String(at)}`, source: 'imap', account: 'acct-1', kind: 'message' })).toEqual({ outcome: 'processed' });
   }
 
   const plan = async () => {
@@ -154,7 +186,8 @@ describe.each(LEGS)("a desk's sample, after the desk went on by itself — %s", 
     expect(await events('bounced')).toContain('bounced');
     expect(await staff.closeSolved(desk, now)).toBe(1);
     expect(await intake.closeUnconfirmed(desk, now)).toBe(1);
-    expect(await staff.askSurveys(desk, now)).toBe(1);
+    expect(await staff.askSurveys(desk, now)).toBe(0);
+    expect(await own('asked')).toEqual([['suppressed', `${HELD}We asked whether we solved your request.`]]);
     for (const [label, state] of [['bounced', 'open'], ['due', 'closed'], ['silent', 'closed']] as const) expect((await rows('tickets', `code = 'S-${label}'`))[0]!['state'], label).toBe(state);
     expect(await rows('ticket_messages', `side = 'system'`)).not.toHaveLength(0);
 
@@ -202,5 +235,86 @@ describe.each(LEGS)("a desk's sample, after the desk went on by itself — %s", 
     expect((await plan()).kept).toHaveLength(1);
     await remove();
     expect((await rows('tickets')).map((row) => row['code'])).toEqual(['S-queued']);
+  }, 180_000);
+
+  it.runIf(available)('holds its own mail about a sample request and says why; an address a person put there is written to', async () => {
+    await start();
+    await s.emails();
+    const given = await idOf('given');
+    await solve(given);
+    expect(await own('given')).toEqual([['suppressed', `${HELD}We marked your request as solved.`]]);
+    expect(await sent()).toEqual([]);
+    // No personal link was made for it, and no sweep takes it up again.
+    expect((await rows('tickets', `id = ${given}`))[0]!['link_code']).toBeNull();
+    expect(await staff.sweepQueued(desk, now + HOUR)).toBe(1);
+    expect(await sent()).toEqual(['desk-reply queued@lumen.example']);
+    expect(await own('given')).toHaveLength(1);
+
+    // Somebody's own address on a sample request: they try the desk with it.
+    const quiet = await idOf('quiet');
+    await db.updateTable(real('tickets') as never).set({ email: 'me@shop.example' } as never).where('id' as never, '=', quiet as never).execute();
+    await solve(quiet);
+    expect(await sent()).toEqual(['desk-solved me@shop.example']);
+    expect(await own('quiet')).toEqual([['sent', 'We marked your request as solved.']]);
+  }, 180_000);
+
+  it.runIf(available)('sends a reply a person wrote, and tells a colleague, on a sample request as on any', async () => {
+    await start();
+    await db.updateTable(real('agents') as never).set({ user_id: s.ids['ben'] } as never).execute();
+    await doors().insert('teamMembers', { team_id: String((await rows('teams'))[0]!['id']), agent_id: String((await rows('agents'))[0]!['id']) });
+    await s.emails();
+    const quiet = await idOf('quiet');
+    expect(said(await post('ana', `tickets/${quiet}/reply`, { version: 1, body: 'We will replace it.' }))).toBe('ok');
+    expect(await sent()).toEqual(['desk-reply quiet@lumen.example']);
+    expect(said(await post('owner', `tickets/${quiet}/assign`, { assignee: String((await rows('agents'))[0]!['id']) }))).toBe('ok');
+    expect(await s.meta.db.selectFrom('adminium_notifications').select('id').where('userId', '=', s.ids['ben']!).where('kind', '=', 'desk.assigned').execute()).toHaveLength(1);
+  }, 180_000);
+
+  it.runIf(available)('holds the mail about a request split off a sample one, and one an earlier server left queued', async () => {
+    await start();
+    await s.emails();
+    const risk = await idOf('risk');
+    // The customer the sample brought, and a second message to split off.
+    const known = (await rows('customers'))[0]!;
+    await db.updateTable(real('tickets') as never).set({ email: known['email'], customer_id: String(known['id']) } as never).where('id' as never, '=', risk as never).execute();
+    const more = await doors().insert('messages', { ticket_id: risk, side: 'customer', body: 'And the lid is loose.', source: 'email', created_at: stamp('messages', 'created_at', now) });
+    const split = await post('owner', `tickets/${risk}/split`, { messages: [String(more['id'])] });
+    expect(said(split)).toBe('ok');
+    const opened = (await rows('tickets')).at(-1)!;
+    expect(opened['email']).toBe(known['email']);
+    await solve(String(opened['id']));
+    expect((await rows('ticket_messages', `ticket_id = ${String(opened['id'])} AND side = 'system'`)).map((row) => row['delivery'])).toEqual(['suppressed']);
+
+    const id = mintMessageId('hearth.example');
+    await doors().insert('messages', { ticket_id: await idOf('given'), side: 'system', body: 'We got your request.', source: 'staff', message_id: id, message_id_key: await mail.keys.messageKey(id), retry_key: 'older', delivery: 'queued', created_at: stamp('messages', 'created_at', now - HOUR) });
+    await staff.sweepQueued(desk, now);
+    expect(await own('given')).toEqual([['suppressed', `${HELD}We got your request.`]]);
+    expect(await sent()).toEqual(['desk-reply queued@lumen.example']);
+  }, 180_000);
+
+  it.runIf(available)('answers somebody who writes in themselves, and nobody who writes to a sample request', async () => {
+    await start();
+    await s.emails();
+    const before = (await rows('tickets')).length;
+    // Not the sample request's customer: their mail waits for a person, as on any request.
+    await arrives('me@shop.example', 'due', now);
+    expect(await rows('tickets')).toHaveLength(before);
+    expect(await rows('held_mail')).toHaveLength(1);
+    expect(await sent()).toEqual([]);
+
+    await arrives('me@shop.example', null, now + 1000);
+    const opened = (await rows('tickets')).at(-1)!;
+    expect(await rows('tickets')).toHaveLength(before + 1);
+    expect(opened['email']).toBe('me@shop.example');
+    expect(await sent()).toEqual(['desk-received me@shop.example']);
+    await solve(String(opened['id']));
+    expect(await sent()).toEqual(['desk-solved me@shop.example']);
+
+    // The sample's own customer, writing to an open one: their words join it, and its mails stay held.
+    await arrives('given@lumen.example', 'given', now + MIN);
+    expect((await rows('tickets')).length).toBe(before + 1);
+    await solve(await idOf('given'));
+    expect(await sent()).toEqual([]);
+    expect(await own('given')).toEqual([['suppressed', `${HELD}We marked your request as solved.`]]);
   }, 180_000);
 });
