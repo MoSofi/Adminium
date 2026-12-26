@@ -576,9 +576,36 @@ export function mysqlAlgorithmClause(
   opts: { isMariaDb?: boolean } = {},
 ): string {
   if (opts.isMariaDb === true) return '';
-  if (hazard === 'safe') return ', ALGORITHM=INSTANT';
-  if (hazard === 'locking') return ', ALGORITHM=INPLACE, LOCK=NONE';
+  if (hazard === 'safe') return MYSQL_INSTANT;
+  if (hazard === 'locking') return MYSQL_INPLACE;
   return '';
+}
+
+const MYSQL_INSTANT = ', ALGORITHM=INSTANT';
+const MYSQL_INPLACE = ', ALGORITHM=INPLACE, LOCK=NONE';
+
+/**
+ * The statement to run instead of an instant one that MySQL refused with 4092,
+ * or null where there is none to run.
+ *
+ * MySQL 8.0.29 and later keep a version of the row's shape for every column
+ * added or dropped instantly, and a table holds 64 of them (255 from 9.1).
+ * The next one is refused: "Maximum row versions reached for table … Please use
+ * COPY/INPLACE". In place, MySQL rebuilds the table while it is read and
+ * written, adds the column with it, and starts counting again, so the columns
+ * after it are instant once more. Every other refusal stays one: the plan
+ * promised an instant change, and only this refusal says nothing about the
+ * change itself. MariaDB counts no such versions, and its 4092 is another error.
+ */
+export function mysqlInPlaceInstead(sqlText: string, error: unknown, serverVersion: string | null): string | null {
+  if ((error as { errno?: unknown } | null)?.errno !== 4092) return null;
+  if (!sqlText.endsWith(MYSQL_INSTANT) || /mariadb/i.test(serverVersion ?? '')) return null;
+  return sqlText.slice(0, -MYSQL_INSTANT.length) + MYSQL_INPLACE;
+}
+
+/** What an operator runs so that MySQL counts a table's instant changes from nothing again. */
+export function mysqlRebuildStatement(tableId: string): string {
+  return `ALTER TABLE ${tableRef(tableId, 'mysql')} FORCE${MYSQL_INPLACE}`;
 }
 
 // ---------------------------------------------------------------------------

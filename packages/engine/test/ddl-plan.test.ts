@@ -207,6 +207,11 @@ describe('The same statement, two postgres versions', () => {
     expect(step(modern, 'add-column')?.hazard).toBe('safe');
     // 8.0.20 can add instantly only in the last position — which this is.
     expect(step(old, 'add-column')?.hazard).toBe('safe');
+    // Servers that count instant changes say how many a table takes, and what comes after; the others count none.
+    expect(step(modern, 'add-column')?.rationale).toContain('64 such changes');
+    expect(step(old, 'add-column')?.rationale).toBe('MySQL adds this column instantly (metadata only).');
+    const maria = planDdl({ actual: before, desired: after, dialect: 'mysql', serverVersion: '10.11.6-MariaDB' });
+    expect(step(maria, 'add-column')?.rationale).toBe('MySQL adds this column instantly (metadata only).');
   });
 });
 
