@@ -31295,6 +31295,10 @@
     "status": "mt",
     "srcHash": "01b29cbf1bb4"
   },
+  "payments.notice.look.refundLook": {
+    "status": "mt",
+    "srcHash": "61462149b229"
+  },
   "payments.notice.look.refundOwed": {
     "status": "mt",
     "srcHash": "452723f82df1"
@@ -47866,6 +47870,10 @@
   "studio.payments.activity.flag.refundOwedByHand": {
     "status": "mt",
     "srcHash": "6863b9cf2c8c"
+  },
+  "studio.payments.activity.flag.refundOwedLook": {
+    "status": "mt",
+    "srcHash": "f43eae56cf84"
   },
   "studio.payments.activity.flag.refundOwedNext": {
     "status": "mt",

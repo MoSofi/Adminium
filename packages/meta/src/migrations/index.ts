@@ -220,6 +220,7 @@ import { up as up0284 } from './0284_forget_asked.js';
 import { up as up0285 } from './0285_left_files.js';
 import { up as up0286 } from './0286_pin_doors.js';
 import { up as up0288 } from './0288_shared_rows.js';
+import { up as up0289 } from './0289_refund_notes.js';
 import { up as up0030 } from './0030_report_documents.js';
 
 export interface MetaMigration {
@@ -427,4 +428,5 @@ export const ALL_MIGRATIONS: readonly MetaMigration[] = [
   { name: '0285_left_files', up: up0285 },
   { name: '0286_pin_doors', up: up0286 },
   { name: '0288_shared_rows', up: up0288 },
+  { name: '0289_refund_notes', up: up0289 },
 ];

@@ -163,6 +163,8 @@ const rowView = z.object({
       due: z.number().optional(),
       /** A refund owed that waits for the bank to decide a dispute: Adminium asks for it by itself then. */
       waits: z.boolean().optional(),
+      /** Whether it is owed is a person's to find out: the record changed after its cancellation, or is gone. */
+      look: z.boolean().optional(),
       /** A refund owed: how much of it was not paid online, so a person gives it back by hand. */
       byHand: z.string().optional(),
     })
@@ -189,6 +191,7 @@ const owedView = (problem: NonNullable<PaymentAttempt['problem']>, left: string 
   ...(problem.reason === undefined ? {} : { said: problem.reason }),
   ...(problem.due === undefined ? {} : { due: problem.due }),
   ...(problem.waits === undefined ? {} : { waits: problem.waits }),
+  ...(problem.look === undefined ? {} : { look: problem.look }),
 });
 
 /** The flag an attempt carries, if any; `now` decides how long a payment has waited for the bank. `left`: what is still owed of a refund owed (`owedLeft`). */

@@ -167996,6 +167996,9 @@
                                       "waits": {
                                         "type": "boolean"
                                       },
+                                      "look": {
+                                        "type": "boolean"
+                                      },
                                       "byHand": {
                                         "type": "string"
                                       }

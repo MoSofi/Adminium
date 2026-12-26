@@ -22,6 +22,7 @@ import { sampleWritesOf } from '../apps/sample-ledger.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import { paymentRowsOf } from './payment-rows.js';
 import { paymentInFlight } from '../payments/in-flight.js';
+import { refundNoteOf } from '../payments/refund-notes.js';
 import { assertPublishable } from '../reviews/publish.js';
 
 /**
@@ -55,7 +56,7 @@ function defaultIn(document: unknown, setting: string): unknown {
 
 export function writeStores(
   meta: MetaDb,
-): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'moverMayChange' | 'personReads' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'samples' | 'paymentInFlight' | 'reviewPublish' | 'secondFactorOf'> {
+): Pick<WriteServiceOptions, 'sequences' | 'timezoneOf' | 'settings' | 'rolesOf' | 'moverMayChange' | 'personReads' | 'customerKey' | 'files' | 'fileFacts' | 'listings' | 'people' | 'paymentRows' | 'refundNote' | 'samples' | 'paymentInFlight' | 'reviewPublish' | 'secondFactorOf'> {
   return {
     // Whether a staff member has a second factor: yes or no, read from their account (`crud/second-factor.ts`).
     secondFactorOf: async (userId) => (await usersRepo(meta).findById(userId))?.totpEnabled === true,
@@ -69,6 +70,8 @@ export function writeStores(
     },
     // A payment taken online is written by the payment alone and changed only by a refund, whoever writes (`payment-rows.ts`).
     paymentRows: paymentRowsOf(meta),
+    // A move that gives a payment back is written down in its own save, so a server that stops right after it leaves the refund to be found (`payments/refund-notes.ts`).
+    refundNote: refundNoteOf(meta),
     // What Adminium itself did to a sample row, or made of one, is no change of the owner's: the sample's list follows.
     samples: sampleWritesOf(meta),
     // The people an app declares: a table's opt-out mark is set by no trigger of its own, whoever writes (`decide.ts`).

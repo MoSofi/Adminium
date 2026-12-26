@@ -1718,6 +1718,25 @@ export interface AdminiumSharedRowsTable {
   handedAt: Ts;
 }
 
+/** A move that gives money back, until its refund is under way (wave 0289). */
+export interface AdminiumRefundNotesTable {
+  /** The record, by its digest: one row each. */
+  id: string;
+  /** The move that wrote the row: a later one of the same record has another. */
+  token: string;
+  connectionId: string;
+  tableName: string;
+  rowKey: string;
+  fromState: string;
+  toState: string;
+  /** `refund` | `owed` | `later`. */
+  verdict: string;
+  amount: string | null;
+  /** The payments still to be seen to, a JSON list of their ids; null for all. */
+  waitsFor: ColumnType<unknown, string | null, string | null>;
+  movedAt: Ts;
+}
+
 /** The customer surface a row was made through (wave 0158), when not surface one. */
 export interface AdminiumRowSurfacesTable {
   connectionId: Id;
@@ -4363,6 +4382,7 @@ export interface MetaDB {
   adminium_surface_members: AdminiumSurfaceMembersTable;
   adminium_row_surfaces: AdminiumRowSurfacesTable;
   adminium_shared_rows: AdminiumSharedRowsTable;
+  adminium_refund_notes: AdminiumRefundNotesTable;
   adminium_notification_prefs: AdminiumNotificationPrefsTable;
   adminium_llm_runs: AdminiumLlmRunsTable;
   adminium_automations: AdminiumAutomationsTable;
@@ -4638,6 +4658,7 @@ export const META_TABLE_NAMES = [
   'adminium_payment_events',
   'adminium_payments',
   'adminium_refunds',
+  'adminium_refund_notes',
   'adminium_payment_links',
   'adminium_payable_profiles',
   'adminium_payment_methods',

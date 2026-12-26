@@ -5424,6 +5424,7 @@ export default {
         "disputeLost": "Rückbuchung verloren: {amount} ging bei {record} an die Kundschaft zurück. Als Erstattung erfasst.",
         "refundOwed": "Erstattung offen: {record} · {amount} wurde storniert, und die Erstattung startete nicht von selbst. Erstatten Sie den Betrag oder markieren Sie ihn als geprüft.",
         "refundOwedByHand": "Erstattung offen: {owed} für {record} wurden nicht online bezahlt. Geben Sie den Betrag selbst zurück und markieren Sie es als geprüft.",
+        "refundOwedLook": "Erstattung offen? {record} · {owed} wurde storniert und seitdem geändert oder gelöscht. Nichts ging zurück. Prüfen Sie, ob das Geld noch zu erstatten ist: Erstatten Sie es, oder markieren Sie die Zahlung als geprüft.",
         "refundOwedPart": "Erstattung offen: {owed} von {amount} für {record}. Der Zahlungsdienst hat sie nicht ausgeführt. Erstatten Sie später erneut, oder zahlen Sie auf anderem Weg zurück und markieren Sie es als geprüft.",
         "serviceSaid": "Der Zahlungsdienst meldete: „{reason}“",
         "refundOwedNext": "Erstattung offen: {owed} für {record}. Über die Rückbuchung ist entschieden, und Adminium beauftragt den Zahlungsdienst von selbst.",
