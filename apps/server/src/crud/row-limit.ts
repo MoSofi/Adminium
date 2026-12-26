@@ -753,9 +753,10 @@ export function isRowLimited(ctx: RowLimitContext, tableId: string, action: RowA
 /**
  * The row a caller named by its key, when the person reaches it for
  * `action`. A row they do not reach comes back as a row that is not there:
- * the caller answers both the same way.
+ * the caller answers both the same way. `hold` holds it for the write that
+ * changes it, in that write's transaction, as `fetchHeld` does.
  */
-export async function fetchVisible(ctx: RowLimitContext, db: Db, table: ResolvedTable, pk: Row, action: RowAction): Promise<Row | undefined> {
+export async function fetchVisible(ctx: RowLimitContext, db: Db, table: ResolvedTable, pk: Row, action: RowAction, hold = false): Promise<Row | undefined> {
   const test = rowLimitFor(ctx, table.id, action);
   let qb = db.selectFrom(table.id).selectAll();
   for (const [column, value] of Object.entries(pk)) {
@@ -763,6 +764,7 @@ export async function fetchVisible(ctx: RowLimitContext, db: Db, table: Resolved
   }
   // Selected plainly, a table goes by its own name.
   if (test !== null) qb = qb.where(test(db, table.name));
+  if (hold && ctx.model.dialect !== 'sqlite') qb = ctx.model.dialect === 'postgres' && action !== 'delete' ? qb.forNoKeyUpdate() : qb.forUpdate();
   const row = await qb.executeTakeFirst();
   return row as Row | undefined;
 }

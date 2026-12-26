@@ -2113,6 +2113,19 @@ export interface BatchWrite<T> {
   written: (result: T) => readonly { action: WriteAction; rows: WrittenRow[] }[];
 }
 
+/** One row of a multi-row write whose turn has come, for {@link RecordWriteService.heldRow}. */
+export interface RowTurn {
+  action: 'update' | 'delete';
+  pk: Row;
+  /** The row's values, as {@link RecordWriteService.beforeEach} readied them. */
+  values: CheckedRow;
+  context: WriteContext;
+  /** What the writer sent for the row: an import that brings a price of its own keeps it. */
+  sent?: Row | undefined;
+  /** Reads the row holding it, where the writer reaches only some rows; `fetchHeld` without it. */
+  read?: (() => Promise<Row | undefined>) | undefined;
+}
+
 export interface WrittenRow {
   record: Row;
   before: Row | null;
@@ -2254,6 +2267,17 @@ export interface RecordWriteService {
    * {@link afterEach} is told `settled` after it.
    */
   inBatch<T>(target: WriteTarget, batch: BatchWrite<T>): Promise<T>;
+  /**
+   * One row of a multi-row write, as it stands when its turn comes, on the
+   * transaction's handle (`target.db`): held in the order a save of its own
+   * holds it (what it hangs on, what its links point at, the row), and
+   * `values`, which {@link beforeEach} worked out from the row as it was
+   * before the transaction, worked out again from it where they read it (an
+   * undo's stay as they are: they put history back). `before` is what the row really held, for the totals it moves and an
+   * undo; undefined when it is gone (or `read` does not reach it), and the
+   * caller then writes nothing.
+   */
+  heldRow(target: WriteTarget, turn: RowTurn): Promise<{ before: Row | undefined; values: CheckedRow }>;
   /**
    * Whether a write to this table is told to the consent log (its app
    * declares a consent column for it, `WriteServiceOptions.people`): a path
@@ -4328,6 +4352,57 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       if (mapError !== undefined) mapError(error);
       throw error;
     }
+  }
+
+  /**
+   * What a change worked out from its row as it was first read, worked out
+   * again from the row as held (`prior`; null where the write holds none):
+   * another save of the row may have been in between, and an amount over
+   * the quantity it held before would be stored over the one it holds now.
+   * The copies that follow a parent the change names, the price by the
+   * night, and every formula the change moves; the rest stays as given.
+   */
+  async function onHeld(
+    rules: TableRules | null,
+    target: WriteTarget,
+    values: CheckedRow,
+    prior: Row | null,
+    how: { origin: WriteOrigin; /** The change names what the price by the night reads, and brings no price of its own. */ repricing: boolean; currency: CurrencyOf; quote?: boolean; mapError?: ((error: unknown) => never) | undefined },
+  ): Promise<CheckedRow> {
+    let written = values;
+    const sets = (column: string): boolean => Object.prototype.hasOwnProperty.call(written, column);
+    // A copy that follows its parent, when the change moves the row to another parent: read from that parent as held.
+    if (how.quote !== true && (rules?.copies ?? []).some((copy) => copy.follow === true && sets(copy.via))) {
+      // The copies only: the formulas that read them are worked out again just below, from the row as held.
+      const fresh = await followNow({ db: target.db, dialect: target.dialect, rules, values: { ...(prior ?? {}), ...written }, written: Object.keys(written), currency: how.currency, stamps: { table: target.table, stored: prior, zone: () => zoneFor(rules, target) } });
+      const copied: Row = { ...written };
+      for (const copy of rules?.copies ?? []) if (copy.follow === true && sets(copy.via)) copied[copy.column] = fresh[copy.column];
+      // And a date or a moment worked out again from a copy read again.
+      for (const stamp of rules?.stamps ?? []) if (!sameValue(fresh[stamp.column], { ...(prior ?? {}), ...written }[stamp.column])) copied[stamp.column] = fresh[stamp.column];
+      written = brand(copied);
+    }
+    if (prior === null) return written;
+    // The price by the night again, from the row as held: another writer may have moved the dates it reads meanwhile.
+    const perNight = rules?.perNight;
+    if (how.repricing && perNight !== undefined) {
+      if (repricedBy(perNight, written, prior)) {
+        const again = await priceValues(rules, 'update', target.db, written, prior, { origin: how.origin, currency: how.currency });
+        const refused = priceIssuesOf(again);
+        if (refused !== undefined) await guardedValue(() => Promise.reject(refusal(refused)), how.mapError);
+        written = brand({ ...written, [perNight.column]: again[perNight.column] });
+      } else {
+        // Its dates and rate as the row holds them: the price it was charged stays, whatever the rates are today.
+        written = brand({ ...written, [perNight.column]: prior[perNight.column] ?? null });
+      }
+    }
+    // Worked out again from the row as held: another save of the row, or a total over its child rows, may have moved what they read.
+    const moved = new Set(how.repricing && perNight !== undefined ? touchedFormulas(rules?.formulas ?? [], [perNight.column]).map((formula) => formula.column) : []);
+    const worked = (rules?.formulas ?? []).filter((formula) => sets(formula.column) || moved.has(formula.column));
+    if (worked.length > 0) {
+      const connection = readsCurrency(rules) ? await how.currency() : null;
+      written = brand({ ...written, ...evaluateAll(worked, { ...prior, ...written }, rules?.currencyColumn, connection) });
+    }
+    return written;
   }
 
   /**
@@ -6682,33 +6757,8 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
             if (Object.keys(picked).length > 0) written = brand({ ...checkedValues, ...picked });
           }
         }
-        // A copy that follows its parent, when the change moves the row to another parent: read from that parent as held.
-        if (!dry && (rules?.copies ?? []).some((copy) => copy.follow === true && Object.prototype.hasOwnProperty.call(written, copy.via))) {
-          // The copies only: the formulas that read them are worked out again just below, from the row as held.
-          const fresh = await followNow({ db, dialect: target.dialect, rules, values: { ...(prior ?? {}), ...written }, written: Object.keys(written), currency, stamps: { table: target.table, stored: prior, zone: () => zoneFor(rules, target) } });
-          const copied: Row = { ...written };
-          for (const copy of rules?.copies ?? []) if (copy.follow === true && Object.prototype.hasOwnProperty.call(written, copy.via)) copied[copy.column] = fresh[copy.column];
-          // And a date or a moment worked out again from a copy read again.
-          for (const stamp of rules?.stamps ?? []) if (!sameValue(fresh[stamp.column], { ...(prior ?? {}), ...written }[stamp.column])) copied[stamp.column] = fresh[stamp.column];
-          written = brand(copied);
-        }
-        // The price by the night again, from the row as held: another writer may have moved the dates it reads meanwhile.
-        if (repricing && prior !== null) {
-          if (repricedBy(perNight!, written, prior)) {
-            const again = await priceValues(rules, 'update', db, written, prior, { origin: context.origin, currency });
-            const refused = priceIssuesOf(again);
-            if (refused !== undefined) await guardedValue(() => Promise.reject(refusal(refused)), input.mapError);
-            written = brand({ ...written, [perNight!.column]: again[perNight!.column] });
-          } else {
-            // Its dates and rate as the row holds them: the price it was charged stays, whatever the rates are today.
-            written = brand({ ...written, [perNight!.column]: prior[perNight!.column] ?? null });
-          }
-        }
-        // Worked out again from the row as held: a total over child rows may have moved since it was first read.
-        if (worked.length > 0 && prior !== null) {
-          const connection = readsCurrency(rules) ? await currency() : null;
-          written = brand({ ...written, ...evaluateAll(worked, { ...prior, ...written }, rules?.currencyColumn, connection) });
-        }
+        // What was worked out from the row as it was first read, worked out again from the row as held.
+        written = await onHeld(rules, within, written, prior, { origin: context.origin, repricing, currency, quote: dry, mapError: input.mapError });
         // The parents whose totals the write moves, and this row's own capped
         // balances, held — and read as they are — before the statement.
         const held = dry ? new Map<string, Map<string, Row>>() : await holdParents(rules, within, [{ record: { ...(prior ?? {}), ...written }, before: prior }], currency);
@@ -7370,7 +7420,7 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       const statements = { made: 0 };
       const names = series === true && target.dialect === 'mysql' ? rows.flatMap((row) => (row.pk === undefined && row.values !== undefined ? (numberLockName(target.table, row.values) ?? []) : [])) : [];
       // MySQL: a total is added up from the rows as they are once their parent is held, not as they were when the batch began.
-      const own = moves && target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target;
+      const own = (moves || rules?.perNight !== undefined) && target.dialect === 'mysql' ? { ...target, committedReads: true as const } : target;
       const done = await withNamedLocks(own, names.map((name) => ({ name, busy: 'NUMBER_BUSY' as const })), async (db) => {
         if (holdsParent(rules) && target.dialect !== 'sqlite') {
           const sides: { record: Row | null; before: Row | null }[] = [];
@@ -7384,6 +7434,19 @@ export function createWriteService(opts: WriteServiceOptions = {}): RecordWriteS
       // A file's rows are announced to nobody, so nobody's telling comes after them: what they moved is told here.
       if (context.origin === 'import' && !inTransaction(target.db)) await tellSettled(target, context);
       return done;
+    },
+
+    async heldRow(target, { action, pk, values, context, sent, read }) {
+      const { db, dialect, table } = target;
+      await holdParentsFirst(db, dialect, table, pk, action === 'update' ? values : undefined);
+      if (action === 'update') await holdLinkedFirst(db, dialect, table, values, pk);
+      const before = read === undefined ? await fetchHeld(db, target, pk, action === 'update') : await read();
+      if (before === undefined || action === 'delete' || context.origin === 'undo') return { before, values };
+      const rules = rulesOf(target);
+      const perNight = rules?.perNight;
+      const price = perNight === undefined ? undefined : sent?.[perNight.column];
+      const repricing = perNight !== undefined && repricedBy(perNight, values) && !(context.origin === 'import' && price !== null && price !== undefined && price !== '');
+      return { before, values: await onHeld(rules, target, values, before, { origin: context.origin, repricing, currency: currencyFor(target) }) };
     },
 
     async afterEach(action, target, context, rows, afterOpts) {

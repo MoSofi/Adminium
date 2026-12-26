@@ -297,12 +297,16 @@ async function runImport(
           alreadyHere += 1;
           return;
         }
-        const existing = verdict.before;
+        let existing = verdict.before;
         const matchValue = item.values[matchResolved.name];
         const match = { [matchResolved.name]: matchValue };
-        const values = verdict.values;
+        let values = verdict.values;
         const pk = Object.fromEntries(table.primaryKey.map((column) => [column, existing[column]]));
         const changeRow = async (tdb: Kysely<SourceDatabase>): Promise<Row | undefined> => {
+          // Read again holding it, and what the line works out worked out from it: a save may have been in between.
+          const turn = await writes.heldRow({ ...writeTarget, db: tdb }, { action: 'update', pk, values: verdict.values!, context, sent: item.values });
+          existing = turn.before ?? existing;
+          values = turn.values;
           if ((await updateRows(tdb, dialect, table, values, match, within)) === 0 && (await handedOn(tdb, matchResolved.name, matchValue))) throw new NotFoundError('Record not found.');
           return hooked.update ? await readForAfter(tdb, match) : undefined;
         };

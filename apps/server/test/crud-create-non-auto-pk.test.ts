@@ -44,6 +44,7 @@ import {
   introspectViaApi,
   type DataTestContext,
 } from './connections-helpers.js';
+import { UnlockedSqliteDialect } from './unlocked-sqlite.helpers.js';
 
 type Engine = 'postgres' | 'mysql';
 
@@ -161,7 +162,7 @@ function makeFakeRegistry(engine: Engine, sqlite: BetterSqlite3.Database): Adapt
     dialect: engine,
     create: (config) => makeAdapter(config.role) as never,
     createQueryEngine: () => ({
-      dialect: new SqliteDialect({ database: sqlite }),
+      dialect: new UnlockedSqliteDialect({ database: sqlite }),
       identifiers: { quote: (identifier: string) => `"${identifier}"`, maxLength: 63 },
       serializers: {},
       destroy: async () => undefined,

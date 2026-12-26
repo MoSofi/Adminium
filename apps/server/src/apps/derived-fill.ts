@@ -191,12 +191,17 @@ export function addedDerivedColumns(before: unknown, after: Manifest): DerivedCo
   });
 }
 
-/** Every row of a table, a chunk at a time, in key order. */
-async function* chunks(db: Db, table: ResolvedTable, columns: readonly string[]): AsyncGenerator<Row[]> {
+/**
+ * Every row of a table, a chunk at a time, in key order. `hold`: held, as a
+ * row a write works something out from is: a save of one between its read
+ * and its fill would leave the value worked out from what it held before.
+ */
+async function* chunks(db: Db, table: ResolvedTable, columns: readonly string[], hold?: Dialect): AsyncGenerator<Row[]> {
   const wanted = [...new Set([...table.primaryKey, ...columns])];
   for (let offset = 0; ; offset += CHUNK) {
     let query = db.selectFrom(table.id).select(wanted as never);
     for (const key of table.primaryKey) query = query.orderBy(key as never);
+    if (hold !== undefined && hold !== 'sqlite') query = hold === 'postgres' ? query.forNoKeyUpdate() : query.forUpdate();
     const rows = (await query.limit(CHUNK).offset(offset).execute()) as Row[];
     if (rows.length > 0) yield rows;
     if (rows.length < CHUNK) return;
@@ -214,7 +219,7 @@ async function fillCopy(db: Db, dialect: Dialect, table: ResolvedTable, rules: T
   const copy = rules.copies?.find((c) => c.column === column);
   if (copy === undefined) return 'no copy rule on the column now';
   let written = 0;
-  for await (const rows of chunks(db, table, [copy.via, column])) {
+  for await (const rows of chunks(db, table, [copy.via, column], dialect)) {
     const keys = [...new Set(rows.map((row) => row[copy.via]).filter((key) => key !== null && key !== undefined))];
     if (keys.length === 0) continue;
     const parents = (await db
@@ -242,7 +247,7 @@ async function fillFormula(db: Db, dialect: Dialect, table: ResolvedTable, rules
   if (formula === undefined) return 'no formula on the column now';
   const connection = formula.scale === 'currency' ? await currency() : null;
   let written = 0;
-  for await (const rows of chunks(db, table, [...table.columns.keys()])) {
+  for await (const rows of chunks(db, table, [...table.columns.keys()], dialect)) {
     for (const row of rows) {
       const worked = evaluateAll([formula], row, rules.currencyColumn, connection);
       if (sameValue(row[column], worked[column])) continue;

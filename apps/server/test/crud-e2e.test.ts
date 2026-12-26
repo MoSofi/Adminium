@@ -13,7 +13,6 @@
  */
 
 import BetterSqlite3 from 'better-sqlite3';
-import { SqliteDialect } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -36,6 +35,7 @@ import {
   introspectViaApi,
   type DataTestContext,
 } from './connections-helpers.js';
+import { UnlockedSqliteDialect } from './unlocked-sqlite.helpers.js';
 
 // --- fake source database ----------------------------------------------------
 
@@ -161,7 +161,7 @@ function makeFakeRegistry(sqlite: BetterSqlite3.Database): AdapterRegistry<Adapt
     dialect: 'postgres',
     create: (config) => makeAdapter(config.role) as never,
     createQueryEngine: () => ({
-      dialect: new SqliteDialect({ database: sqlite }),
+      dialect: new UnlockedSqliteDialect({ database: sqlite }),
       identifiers: { quote: (identifier: string) => `"${identifier}"`, maxLength: 63 },
       serializers: {},
       destroy: async () => undefined,

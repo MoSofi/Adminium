@@ -173,6 +173,7 @@ import {
   type PlannedRow,
   type PreparedRow,
   type RecordWriteService,
+  type RowTurn,
   type WriteAction,
   type WriteContext,
   type WriteTarget,
@@ -562,6 +563,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
      */
     const startRow = (ctx: DataContext, pk: Row, action: RowAction, db: Kysely<SourceDatabase> = ctx.db): Promise<Row | undefined> =>
       ctx.rows === null ? fetchByPk(db, ctx.table, pk) : fetchVisible(ctx.rows, db, ctx.table, pk, action);
+
+    /** The row a write of several statements changes, held on its transaction, its values worked out from what it holds now. */
+    const heldRow = (ctx: DataContext, db: Kysely<SourceDatabase>, turn: RowTurn): ReturnType<typeof writes.heldRow> => {
+      const { rows } = ctx;
+      return writes.heldRow({ ...ctx.target, db }, rows === null ? turn : { ...turn, read: () => fetchVisible(rows, db, ctx.table, turn.pk, turn.action, true) });
+    };
 
     /** Whose question a count of other tables' rows is: a table they may not read is not counted for them, whether or not a row limit holds them. */
     const readerOf = (request: FastifyRequest, ctx: DataContext): { rows: RowLimitContext | null; canRead: (tableId: string) => Promise<boolean> } => ({ rows: ctx.rows, canRead: (tableId) => request.can(`table:${ctx.connectionId}:${tableId}:read`) });
@@ -1335,8 +1342,12 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         options.events?.push({ table: child.child, action: 'create', pk: keyOf(written), row: written });
       }
 
+      /** A child row as it stands when its turn comes, held, and its values worked out from that; a quote holds nothing. */
+      const turnOf = async (action: 'update' | 'delete', key: Row, values: CheckedRow, was: Row | undefined): ReturnType<typeof writes.heldRow> =>
+        options.quote === true || was === undefined ? { before: was, values } : writes.heldRow({ ...target, db }, { action, pk: key, values, context });
+
       for (const change of diff.changed) {
-        const before = existing.find((row) =>
+        let before = existing.find((row) =>
           child.child.primaryKey.every((name) => String(row[name]) === String(change.key[name])),
         );
         // Every existing row a form sends is "changed"; only what moved is judged. A carried row's column is the button's to write.
@@ -1356,7 +1367,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const placed = carry !== undefined ? ({ ...(limits ?? {}), booking: 'placed' } as const) : limits;
         const [prepared] = await writes.beforeEach('update', target, context, [
           // The state a row sent back whole already holds is no move.
-          { match: change.key, values: withoutRepeatedState(child.child, change.values, before) },
+          { match: change.key, values: withoutRepeatedState(child.child, change.values, before), ...(before === undefined ? {} : { record: before }) },
         ], placed);
         if (prepared === undefined) throw new AppError(500, 'INTERNAL', 'The write could not be prepared.');
         if (prepared.issues !== null) {
@@ -1366,15 +1377,17 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           });
         }
         // …judged by its booking rule as a single change is: the new person's own clash refuses the hand-over, by name.
-        const picked = carry !== undefined && before !== undefined ? await writes.placeBooked({ target, context, values: prepared.values, before }) : {};
-        const toWrite = Object.keys(picked).length === 0 ? prepared.values : ({ ...prepared.values, ...picked } as typeof prepared.values);
+        const turn = await turnOf('update', change.key, prepared.values, before);
+        before = turn.before;
+        const picked = carry !== undefined && before !== undefined ? await writes.placeBooked({ target, context, values: turn.values, before }) : {};
+        const toWrite = Object.keys(picked).length === 0 ? turn.values : ({ ...turn.values, ...picked } as typeof turn.values);
         try {
           // A code the change renewed is made again if the new one is taken.
           await withRenewRetry(db, ctx.dialect, toWrite, (values) => updateRows(db, ctx.dialect, child.child, values, change.key));
         } catch (error) {
           mapDbError(error, child.child);
         }
-        options.effects?.push(...effectsOf(prepared.values));
+        options.effects?.push(...effectsOf(toWrite));
         const after = (await fetchByPk(db, child.child, change.key)) ?? null;
         if (before !== undefined) undo.changed.push({ key: change.key, before, ...(after === null ? {} : { after }) });
         if (after !== null) settled.push({ action: 'update', record: after, before: before ?? null });
@@ -1384,7 +1397,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       }
 
       for (const key of diff.removed) {
-        const before = existing.find((row) =>
+        let before = existing.find((row) =>
           child.child.primaryKey.every((name) => String(row[name]) === String(key[name])),
         );
         // A child row removed is a delete like any other: its before hooks,
@@ -1394,6 +1407,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         if (prepared !== undefined && prepared.issues !== null) {
           throw new ValidationFailedError('Some values were refused.', { fields: prepared.issues, relation: child.relationId });
         }
+        if (prepared !== undefined) before = (await turnOf('delete', key, prepared.values, before)).before;
         try {
           await deleteRows(db, child.child, key, undefined, prepared === undefined ? undefined : { dialect: ctx.dialect, prepared: prepared.values }, await releasedFor(ctx.connectionId, child.child.id));
         } catch (error) {
@@ -2394,10 +2408,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
          * table's before hooks, as any write to it: a message the outbox has
          * sent since is not put back to held, to be sent a second time.
          */
-        const still = async (key: Row, image: Row | undefined): Promise<void> => {
-          if (image === undefined) return;
-          const now = await fetchByPk(db, child, key);
-          if (now === undefined || !rowsEqual(now, image, saidByPeople(childTarget, image))) conflict();
+        const still = async (key: Row, image: Row | undefined, going: 'update' | 'delete', values?: CheckedRow): Promise<Row | undefined> => {
+          const now = await undoing(childTarget, key, going, context, values);
+          if (image !== undefined && (now === undefined || !rowsEqual(now, image, saidByPeople(childTarget, image)))) conflict();
+          return now;
         };
         const judge = async (action: WriteAction, planned: PlannedRow): Promise<CheckedRow> => {
           const [prepared] = await writes.beforeEach(action, childTarget, context, [planned], { rules: false });
@@ -2408,8 +2422,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const back: WrittenRow[] = [];
         const changedBack: WrittenRow[] = [];
         for (const [i, key] of children.added.entries()) {
-          await still(key, children.addedRows?.[i]);
-          const record = children.addedRows?.[i] ?? (await fetchByPk(db, child, key));
+          const record = await still(key, children.addedRows?.[i], 'delete');
           await judge('delete', { match: key, values: {}, record: children.addedRows?.[i] });
           await deleteRows(db, child, key, undefined, undefined, await releasedFor(target.connectionId, child.id));
           if (record !== undefined) gone.push({ record, before: null });
@@ -2421,8 +2434,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
           back.push({ record: { ...row, ...again }, before: null });
         }
         for (const change of children.changed) {
-          await still(change.key, change.after);
-          const current = (await fetchByPk(db, child, change.key)) ?? null;
+          const current = (await still(change.key, change.after, 'update', uncheckedForUndo([change.before])[0]!)) ?? null;
           // A code a change of hands made is never taken back: the rest of the row is.
           const codes = renewingCodeColumnsOf(child);
           const judged = await judge('update', { match: change.key, values: Object.fromEntries(Object.entries(change.before).filter(([column]) => !codes.has(column))), record: current });
@@ -2434,6 +2446,14 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         moved.push({ target: childTarget, action: 'delete', rows: gone }, { target: childTarget, action: 'create', rows: back }, { target: childTarget, action: 'update', rows: changedBack });
       }
     }
+
+    /**
+     * A row an undo is about to change back or take away, read holding it: it
+     * goes back only while it is still as the write left it, and a save that
+     * came between the look and the statement would otherwise be undone too.
+     */
+    const undoing = async (target: WriteTarget, pk: Row, action: 'update' | 'delete', context: WriteContext, values: CheckedRow = uncheckedForUndo([{}])[0]!): Promise<Row | undefined> =>
+      (await writes.heldRow(target, { action, pk, values, context })).before;
 
     /**
      * The columns an undo compares: all but what an add-on answered meanwhile,
@@ -2520,7 +2540,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
             const before = entry.before[i] as Row;
             const after = entry.after[i] as Row;
             const pk = pkOf(before);
-            const current = await fetchByPk(tdb, table, pk);
+            const current = await undoing({ ...target, db: tdb }, pk, 'update', context, prepared[i]?.values);
             if (current === undefined || !rowsEqual(current, after, compareColumns)) conflict();
             const restoreValues =
               prepared[i]?.values ??
@@ -2540,7 +2560,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // create undo: delete the inserted rows if untouched.
         for (const after of entry.after) {
           const pk = pkOf(after);
-          const current = await fetchByPk(tdb, table, pk);
+          const current = await undoing({ ...target, db: tdb }, pk, 'delete', context);
           if (current === undefined) continue; // already gone
           if (!rowsEqual(current, after, saidByPeople(target, after))) conflict();
           // The row they made, still theirs to change: one given to somebody else since is that person's to keep.
@@ -2818,8 +2838,10 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         const changeRows = async (tdb: Kysely<SourceDatabase>): Promise<void> => {
           for (const [i, id] of request.body.ids.entries()) {
             const pk = pks[i] as Row;
-            const before = out.has(i) ? undefined : await startRow(ctx, pk, action, tdb);
-            if (before === undefined) {
+            // Read holding it, and what the change works out worked out from it: another save may have been in between.
+            const turn = out.has(i) ? undefined : await heldRow(ctx, tdb, { action, pk, values: prepared[i]!.values, context });
+            const before = turn?.before;
+            if (turn === undefined || before === undefined) {
               results.push({ id, ok: false, error: 'NOT_FOUND' });
               continue;
             }
@@ -2838,13 +2860,13 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
                 beforeImages.push(before);
                 events.push({ pk, before, after: null });
               } else {
-                await updateRows(tdb, ctx.dialect, ctx.table, prepared[i]!.values, pk);
+                await updateRows(tdb, ctx.dialect, ctx.table, turn.values, pk);
                 const after = await fetchByPk(tdb, ctx.table, pk);
                 if (agrees !== null && after !== undefined) await agrees(tdb, after);
                 beforeImages.push(before);
                 if (after !== undefined) afterImages.push(after);
                 events.push({ pk, before, after: after ?? before });
-                effected.push(...(guardOf(prepared[i]!.values)?.effected ?? []));
+                effected.push(...(guardOf(turn.values)?.effected ?? []));
               }
               results.push({ id, ok: true });
             } catch (error) {
@@ -4505,12 +4527,17 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         target: childTargetOf(ctx, requested.child, ctx.db),
         row: { [requested.child.foreignColumn]: before[requested.child.parentKeyColumn] },
       }));
+      /** The record as the change found it. */
+      let stood = before;
       let after = await writes.transaction(ctx.target, [], async (trx) => {
         const tdb = trx as unknown as Kysely<SourceDatabase>;
         if (Object.keys(prepared.values).length > 0) {
           let count = 0;
           try {
-            count = await updateRows(tdb, ctx.dialect, ctx.table, prepared.values, pk, rowRefinement(ctx.rows, ctx.db, ctx.table, 'update') as never);
+            // Read again holding it, and what the change works out worked out from it: another save may have been in between.
+            const turn = await heldRow(ctx, tdb, { action: 'update', pk, values: prepared.values, context });
+            stood = turn.before ?? before;
+            count = await updateRows(tdb, ctx.dialect, ctx.table, turn.values, pk, rowRefinement(ctx.rows, ctx.db, ctx.table, 'update') as never);
           } catch (error) {
             mapDbError(error, ctx.table);
           }
@@ -4553,7 +4580,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
               request,
               ctx,
               'update',
-              [before],
+              [stood],
               [after],
               Object.keys(prepared.values),
               [],
@@ -4570,7 +4597,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
       // The rows the record's and its child rows' moves moved too, as changes of their own.
       await announceEffects(app, { connectionId: ctx.connectionId, view: ctx.view, effects: effected, origin: 'dashboard', request });
       await auditLinks(request, ctx, recordRef(ctx, pk), written);
-      await writes.afterEach('update', ctx.target, context, [{ record: after, before }]);
+      await writes.afterEach('update', ctx.target, context, [{ record: after, before: stood }]);
       after = (await writes.stored(ctx.target, [after]))[0] ?? after;
       return { data: await unreadCodesOut(request, ctx, staffRow(ctx.dialect, after, ctx.readTable, ctx.unmasked), before, after), undoToken };
     }

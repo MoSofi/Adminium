@@ -304,7 +304,6 @@ import {
   HookRejectedError,
   bindValue,
   createWriteService,
-  fetchHeld,
   insertRow,
   updateRows,
   type PlannedRow,
@@ -5649,10 +5648,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
             const updated: { pk: Row; before: Row | null; after: Row | null }[] = [];
             for (const [i, row] of preparedUpdates.entries()) {
               const pk = (updates[i] as { pk: Row }).pk;
-              // The row as it stood, read holding it: what its followers and the rules that watch a change compare with.
-              const before = (await fetchHeld(tdb, target, pk, true)) ?? null;
               // A window read from moments is judged by the statement, holding the row, as for one change.
-              const count = await updateRows(tdb, found.dialect, table, withPublicWindows(row.values, resource.writableWhen, found.view, table, ok.key.scope.timezone), pk, inScope);
+              const readied = withPublicWindows(row.values, resource.writableWhen, found.view, table, ok.key.scope.timezone);
+              // The row as it stood, read holding it: what its followers and the rules that watch a change compare with, and what its own amounts are worked out from.
+              const turn = await writes.heldRow({ ...target, db: tdb }, { action: 'update', pk, values: readied, context });
+              const before = turn.before ?? null;
+              const count = await updateRows(tdb, found.dialect, table, turn.values, pk, inScope);
               if (count !== 1) throw new PublicWriteRefused();
               updated.push({ pk, before, after: (await fetchByPk(tdb, table, pk)) ?? null });
             }
