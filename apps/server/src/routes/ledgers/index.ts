@@ -47,6 +47,7 @@ import type { ConnectionManager } from '../../connections/manager.js';
 import { ruleDecidedColumns } from '../../crud/decided-columns.js';
 import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { requestReadsWhole, wholeTableReader } from '../../crud/row-reach-request.js';
+import type { Row } from '../../crud/mask.js';
 import { readReachedRow } from '../../crud/row-reached.js';
 import { receiptsOfSource } from '../../crud/ledger-receipts.js';
 import { requestWriteContext, type RecordWriteService, type WriteTarget } from '../../crud/write-service.js';

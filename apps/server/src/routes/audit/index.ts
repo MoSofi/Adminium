@@ -8,7 +8,6 @@
  * Requires `system:audit:read` (meta closed-set key `audit.read`).
  */
 import { workspaceScope } from '../../workspaces/list-filter.js';
-import { escapeLikeBang } from '../../crud/filters.js';
 import { throughLoggedDoor } from '../../crud/read-log-door.js';
 import type { RowLimitContext } from '../../crud/row-limit.js';
 import { rowTestOf } from '../../crud/row-limit-context.js';

@@ -19,7 +19,7 @@
  * how it is FOUND.
  */
 
-import { type Selectable } from 'kysely';
+import { sql, type Selectable } from 'kysely';
 import type { z } from 'zod';
 
 import type { MetaDb } from '../connect.js';
