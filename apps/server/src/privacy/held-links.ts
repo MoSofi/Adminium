@@ -32,8 +32,7 @@ import type { Row } from '../crud/mask.js';
 import { rowKeyOf } from '../payments/payables.js';
 import { normaliseAddress } from '../public-api/claim-code.js';
 import { phoneDigits, samePhone } from './copy-rows.js';
-import type { HolderTable } from './held-tables.js';
-import type { TrailCandidate } from './held-trail.js';
+import type { HolderTable, TrailCandidate } from './held-trail.js';
 import { isBlank, nameOnRow, rowsNaming, whoOnRow, type HeldPerson, type HeldTarget, type HolderPerson } from './held-who.js';
 
 /** How many keys one `in` list carries. */

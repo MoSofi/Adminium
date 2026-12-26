@@ -29,7 +29,7 @@
  *    out: a code (whoever has it can spend it), a keyed hash, a secret, words
  *    a stranger typed (who sent the card), and which member of staff did it.
  */
-import { KEPT_BY_LAW_REASONS, type AddOnManifest, type Holders, type KeptByLawReason, type Outbox } from '@adminium/manifest';
+import { KEPT_BY_LAW_REASONS, type AddOnManifest, type KeptByLawReason, type Outbox } from '@adminium/manifest';
 import { appTablesRepo, manifestsRepo, realTableOf, type MetaDb } from '@adminium/meta';
 import { sql, type Kysely } from 'kysely';
 
@@ -43,7 +43,7 @@ import { normaliseAddress } from '../public-api/claim-code.js';
 import { nameOnRow, rowsNaming, whoOnRow, type HeldPerson, type HolderPerson } from './held-who.js';
 import { isWordless, keptBack, type DeclaredColumn } from './held-columns.js';
 import { withParts } from './held-links.js';
-import { findTrail, type HeldKeys, type TrailCandidate } from './held-trail.js';
+import { findTrail, type HeldKeys, type HeldMail, type HolderTable, type TrailCandidate } from './held-trail.js';
 import { addFound, type FoundRow } from './meta-sources.js';
 import { addressIs, exported, NO_SECRETS, PRESENT } from './reading.js';
 import type { AppScope } from './scope.js';
@@ -53,26 +53,7 @@ import { isAddress } from './values.js';
 /** How many keys one `in` list carries, and how many rows are read at a time. */
 const CHUNK = 500;
 
-/** The add-on's mail about a row: its address goes when the row's does. */
-interface HeldMail {
-  table: ResolvedTable;
-  link: string;
-  to: string;
-  status: string;
-  error: string | undefined;
-  skipReason: string | undefined;
-}
-
-export interface HolderTable {
-  addOn: string;
-  ref: string;
-  table: ResolvedTable;
-  holders: Holders;
-  columns: readonly DeclaredColumn[];
-  mail: HeldMail[];
-  /** Every table of the add-on's there is: what happened to a row hangs off it on some of them. */
-  all: readonly TrailCandidate[];
-}
+export type { HolderTable } from './held-trail.js';
 
 /** Whether an add-on's rows are within a request narrowed to some apps: every app it is attached to is one of them. */
 const withinApps = (apps: AppScope, attachments: readonly { hostInstall: string }[]): boolean => apps === null || (attachments.length > 0 && attachments.every((one) => apps.has(one.hostInstall)));
