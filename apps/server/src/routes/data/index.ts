@@ -1344,7 +1344,14 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
 
       /** A child row as it stands when its turn comes, held, and its values worked out from that; a quote holds nothing. */
       const turnOf = async (action: 'update' | 'delete', key: Row, values: CheckedRow, was: Row | undefined): ReturnType<typeof writes.heldRow> =>
-        options.quote === true || was === undefined ? { before: was, values } : writes.heldRow({ ...target, db }, { action, pk: key, values, context });
+        options.quote === true || was === undefined ? { before: was, values } : stillIts(action, await writes.heldRow({ ...target, db }, { action, pk: key, values, context }), was);
+
+      /** A row that hangs on another record by now is not this one's to change or take away, and one that is gone is not to change: nothing of the form is saved. */
+      const stillIts = <T extends { before: Row | undefined }>(action: 'update' | 'delete', turn: T, was: Row): T => {
+        const same = turn.before === undefined ? action === 'delete' : sameValue(turn.before[child.foreignColumn], was[child.foreignColumn]);
+        if (same) return turn;
+        throw new ConflictError(`A ${child.child.name} row of this record was moved or removed by someone else meanwhile, so nothing was saved. Load it again.`, 'ROW_CHANGED', { table: child.child.id, relation: child.relationId });
+      };
 
       for (const change of diff.changed) {
         let before = existing.find((row) =>
