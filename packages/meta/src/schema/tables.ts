@@ -2226,6 +2226,10 @@ export interface AdminiumBooksFilesTable {
   name: string;
   fromDay: string;
   toDay: string;
+  /** The kinds of document in it, with commas. */
+  kinds: string;
+  /** Which file of these days it is, from 1. */
+  part: number;
   /** Base64. */
   bytes: string;
   sha256: string;

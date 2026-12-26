@@ -15,6 +15,7 @@ import type { NotificationPublisher } from '../notifications/notify.js';
 import { createOutsideSends } from '../outside-sends/service.js';
 import type { PayableSources } from '../payments/payables.js';
 import { SIGNED_IN, createBooksDesk, whoOf } from './desk.js';
+import { createBooksFiles } from './file.js';
 import { BOOKS_CHANNEL, createBooksKind, type BooksWishes } from './kind.js';
 import { sampleRowsAmong } from './moved.js';
 import { tellBooks, tellBooksAsk, tellBooksPerson } from './notices.js';
@@ -58,6 +59,7 @@ export function createBooks(wiring: BooksWiring) {
   const demo = demoBooksFor(wiring.nodeEnv);
   const notices = { meta, hub: wiring.hub, now };
   const provider = { accounts, runtime: wiring.runtime, demo, now, ...(wiring.log === undefined ? {} : { log: wiring.log }) };
+  const files = createBooksFiles({ meta, runtime: wiring.runtime, practice: demo !== null, ...(wiring.log === undefined ? {} : { log: wiring.log }) });
   const here = async () => ({ instanceId: `${String((await settingsRepo(meta).get('system.instanceId')) ?? '')}${wiring.exportedCopy == null ? '' : `@${wiring.exportedCopy}`}`, origin: await wiring.publicOrigin() });
 
   /** One notice for what is newly asked, however many questions it is; told first and noted after. */
@@ -86,6 +88,7 @@ export function createBooks(wiring: BooksWiring) {
     ...provider,
     sources,
     wishes,
+    files,
     onlyTried: (parts) => sampleRowsAmong(meta, wiring.tables, parts),
     tell: (channel, news) => tellBooks(notices, channel, news),
     who,
@@ -98,7 +101,7 @@ export function createBooks(wiring: BooksWiring) {
     asks: (channel, questions) => asks(channel.id, questions, () => tellBooksAsk(notices, channel)),
   });
   const sends = createOutsideSends({ meta, kinds: [kind], enqueue: wiring.enqueue, here, now, ...(wiring.now === undefined ? { clock: () => outsideSendsRepo(meta).clock() } : {}), ...(wiring.log === undefined ? {} : { log: wiring.log }) });
-  const desk = createBooksDesk({ ...provider, meta, sends, sources, wishes, here });
+  const desk = createBooksDesk({ ...provider, meta, sends, sources, wishes, files, here });
 
   return {
     sends,

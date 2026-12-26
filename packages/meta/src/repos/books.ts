@@ -38,6 +38,27 @@ export interface BooksAnswerRow {
   toldAt: number | null;
 }
 
+/** A file made for an adviser, without its bytes. */
+export interface BooksFile {
+  id: string;
+  channelId: string;
+  service: string;
+  name: string;
+  fromDay: string;
+  toDay: string;
+  kinds: string;
+  part: number;
+  sha256: string;
+  lineCount: number;
+  madeBy: string | null;
+  madeAt: number;
+  /** Somebody said that the adviser has it: from then on it stays as it is. */
+  handedBy: string | null;
+  handedAt: number | null;
+}
+const FILE_COLUMNS = ['id', 'channelId', 'service', 'name', 'fromDay', 'toDay', 'kinds', 'part', 'sha256', 'lineCount', 'madeBy', 'madeAt', 'handedBy', 'handedAt'] as const;
+const fileOf = <T extends { part: unknown; lineCount: unknown; madeAt: unknown; handedAt: unknown }>(row: T) => ({ ...row, part: Number(row.part), lineCount: Number(row.lineCount), madeAt: Number(row.madeAt), handedAt: row.handedAt === null ? null : Number(row.handedAt) });
+
 export function booksRepo(meta: MetaDb) {
   const { db } = meta;
 
@@ -116,6 +137,23 @@ export function booksRepo(meta: MetaDb) {
 
     async notesOn(channelId: string, place: string, day: string): Promise<{ entry: string; rowKey: string }[]> {
       return db.selectFrom('adminium_books_notes').select(['entry', 'rowKey']).where('channelId', '=', channelId).where('place', '=', place).where('day', '=', day).orderBy('id').execute();
+    },
+
+    /** The files made for a company, the newest first. */
+    async files(channelId: string): Promise<BooksFile[]> {
+      return (await db.selectFrom('adminium_books_files').select([...FILE_COLUMNS]).where('channelId', '=', channelId).orderBy('madeAt', 'desc').orderBy('id', 'desc').execute()).map(fileOf);
+    },
+
+    /** One, with the bytes it was made with. */
+    async file(id: string): Promise<(BooksFile & { bytes: Buffer }) | null> {
+      const row = await db.selectFrom('adminium_books_files').select([...FILE_COLUMNS, 'bytes']).where('id', '=', id).executeTakeFirst();
+      return row === undefined ? null : { ...fileOf(row), bytes: Buffer.from(row.bytes, 'base64') };
+    },
+
+    /** The adviser has it. Said twice is said once. */
+    async handFile(id: string, by: string, at: number): Promise<boolean> {
+      const done = await db.updateTable('adminium_books_files').set({ handedBy: by, handedAt: at }).where('id', '=', id).where('handedAt', 'is', null).executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1;
     },
 
     /** People were told that this waits for an answer. */

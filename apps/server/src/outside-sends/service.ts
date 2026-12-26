@@ -34,6 +34,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   OUTSIDE_BEFORE_START,
   OUTSIDE_PERSON_HOLDS,
+  booksRepo,
   outsideSendsRepo,
   partFiguresSchema,
   type EnqueueJobInput,
@@ -109,6 +110,10 @@ const PUTS_MAX = 3;
 const TAKEN_MAX = 3;
 /** As many as this in one answer: there may be more. */
 const MADE_MAX = 500;
+/** How long what goes into a file is held for it: a month of invoices is read one by one. */
+const FILE_CLAIM_MS = 30 * MINUTE;
+/** How many are looked at in one step where only the app is asked. */
+const LOOK_HERE = 50;
 /** Behind mail and payments. */
 const JOB_PRIORITY = -1;
 
@@ -215,7 +220,7 @@ export interface SendLink {
   put(input: { kind: string; body: unknown; on: string | null; mark: string; repeatKey: string }, signal: AbortSignal): Promise<{ ok: true; saved: HeldOutside } | Refused>;
 }
 
-/** `link: null`: a place with nothing to call. What it is to get is collected and told, and nothing is sent. */
+/** `link: null`: a place with nothing to call. What it is to get is collected and told, and goes there in a file ({@link SendKind.file}). */
 export type Opened = { ok: true; link: SendLink | null } | { ok: false; hold: PassingHold } | { ok: false; busy: true; retryAfterMs: number | null } | { ok: false; down: true };
 
 export type News =
@@ -224,6 +229,30 @@ export type News =
   /** Busy, down, the app cannot be read (`app`), the clock is wrong (`clock`) or no look came through (`look`), since `since`. */
   | { what: 'slow'; code: string; since: number }
   | { what: 'needs-you' | 'no-answer' | 'changed'; sends: readonly OutsideSend[] };
+
+/** What is asked of a file: the days, and what goes in, a base before what hangs on it. */
+export interface FileWish {
+  from: string;
+  to: string;
+  /** Which file of these days it is, from 1. */
+  part: number;
+  madeAt: number;
+  /** `on`: the number of what it hangs on. */
+  sends: readonly { id: string; kind: string; body: unknown; on: string | null }[];
+}
+
+export interface FileMade {
+  service: string;
+  name: string;
+  bytes: Uint8Array;
+  lines: number;
+  placed: readonly { id: string; line: number }[];
+  /** What cannot be written: `code` is a word of whoever writes the file. */
+  problems: readonly { id: string; code: string; ref: string | null }[];
+}
+
+/** What came of making a month's files. */
+export type FilesMade = { ok: true; files: readonly string[]; left: number } | { ok: false; why: 'busy' | 'held' | 'down' | 'nothing' | 'broken'; files: readonly string[]; left: number };
 
 export interface SendKind {
   /** The channels it serves. */
@@ -237,6 +266,11 @@ export interface SendKind {
   mayPut(channel: OutsideChannel, send: OutsideSend): Promise<boolean>;
   /** Whether the app's rows say something else than what was sent, and nothing else books the difference. */
   changedHere?(channel: OutsideChannel, send: OutsideSend): Promise<boolean>;
+  /** For a place with nothing to call: which kinds share a file, and one file. Null: it cannot be written now. */
+  file?: {
+    groups(channel: OutsideChannel): Promise<readonly (readonly string[])[] | null>;
+    write(channel: OutsideChannel, wish: FileWish): Promise<FileMade | null>;
+  };
   /** The source that one row of a send is, once it is taken out of it. Null: this row cannot go alone. */
   apart?(channel: OutsideChannel, send: OutsideSend, row: SendRow): Promise<SourceRef | null>;
   /** After a time without ticks the place was asked what was made since. `found`: the number of one this server knows nothing of. A throw means: not written down, so not gone on. */
@@ -500,6 +534,47 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     return 'down';
   }
 
+  /**
+   * Whether what was approved is still what would go. Settles it where it is
+   * not. A person's yes never ends without a word to them.
+   */
+  async function rightNow(run: Pick<Run, 'kind' | 'channel' | 'token' | 'trouble' | 'changed'>, send: OutsideSend, drafted: Drafted, later: OutsideMove): Promise<Extract<Drafted, { ok: true }> | null> {
+    const { kind, channel, token } = run;
+    const settle = (move: OutsideMove) => repo.settle(send.id, token, 'looking', move, now());
+    if (!drafted.ok) {
+      if (drafted.why === 'gone') await settle(send.approvedBy === null ? { to: 'left-out', code: 'gone' } : { to: 'needs-you', code: 'changed-since' });
+      else if (drafted.why === 'stuck') await settle({ to: 'needs-you', code: drafted.code, part: drafted.part ?? null, ref: drafted.ref ?? null });
+      else if (drafted.why === 'off') await settle({ to: 'prepared' });
+      else {
+        run.trouble ??= 'app';
+        await settle(later);
+      }
+      return null;
+    }
+    if (drafted.never !== undefined) {
+      await settle(send.approvedBy === null ? { to: 'left-out', code: drafted.never } : { to: 'needs-you', code: 'changed-since' });
+      return null;
+    }
+    if (drafted.about.day < channel.startDay && drafted.lookOnly !== true) {
+      await settle({ to: 'needs-you', code: OUTSIDE_BEFORE_START });
+      return null;
+    }
+    if (digestOf(drafted) !== send.bodyHash) {
+      if (send.approvedBy !== null && !goesAlone(drafted)) {
+        // Somebody said yes and thinks it went: they are told that it did not.
+        await settle({ to: 'needs-you', code: 'changed-since' });
+        return null;
+      }
+      if (await settle({ to: 'prepared' })) {
+        const again = run.changed.has(send.id) ? null : await repo.send(send.id);
+        run.changed.add(send.id);
+        if (again !== null) await bring(kind, channel, again);
+      }
+      return null;
+    }
+    return drafted;
+  }
+
   /** One send, from its claim to what came of it. */
   async function one(run: Run, send: OutsideSend): Promise<'done' | 'down' | 'stop'> {
     const { kind, channel, link, token } = run;
@@ -510,41 +585,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       out ? { to: 'unsure', nextAt: now() + wait, code } : { to: 'approved', nextAt: now() + wait, tried, code };
 
     const drafted = await draftOf(kind, channel, send);
-    /** Whether what was approved is still what would go. Settles it where it is not. A person's yes never ends without a word to them. */
-    const stillRight = async (): Promise<Extract<Drafted, { ok: true }> | null> => {
-      if (!drafted.ok) {
-        if (drafted.why === 'gone') await settle('looking', send.approvedBy === null ? { to: 'left-out', code: 'gone' } : { to: 'needs-you', code: 'changed-since' });
-        else if (drafted.why === 'stuck') await settle('looking', { to: 'needs-you', code: drafted.code, part: drafted.part ?? null, ref: drafted.ref ?? null });
-        else if (drafted.why === 'off') await settle('looking', { to: 'prepared' });
-        else {
-          run.trouble ??= 'app';
-          await settle('looking', later('app'));
-        }
-        return null;
-      }
-      if (drafted.never !== undefined) {
-        await settle('looking', send.approvedBy === null ? { to: 'left-out', code: drafted.never } : { to: 'needs-you', code: 'changed-since' });
-        return null;
-      }
-      if (drafted.about.day < channel.startDay && drafted.lookOnly !== true) {
-        await settle('looking', { to: 'needs-you', code: OUTSIDE_BEFORE_START });
-        return null;
-      }
-      if (digestOf(drafted) !== send.bodyHash) {
-        if (send.approvedBy !== null && !goesAlone(drafted)) {
-          // Somebody said yes and thinks it went: they are told that it did not.
-          await settle('looking', { to: 'needs-you', code: 'changed-since' });
-          return null;
-        }
-        if (await settle('looking', { to: 'prepared' })) {
-          const again = run.changed.has(send.id) ? null : await repo.send(send.id);
-          run.changed.add(send.id);
-          if (again !== null) await bring(kind, channel, again);
-        }
-        return null;
-      }
-      return drafted;
-    };
+    const stillRight = () => rightNow(run, send, drafted, later('app'));
     if (!out && (await stillRight()) === null) return 'done';
 
     const seen = await within(times.lookMs, (signal) => link.look(send.kind, [send.number], signal));
@@ -910,6 +951,104 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     if (more) await queue(OUTSIDE_SENDS_CHANNEL_JOB, channelId, options.next !== true);
   }
 
+  /**
+   * Makes the files of these days: one for each group of kinds, bases first.
+   * One of these days that nobody has given away is taken back before, so
+   * asked again it holds what is true now. Nothing leaves this server, so there
+   * is nothing to look for: a file and what stands in it are kept together, or
+   * neither is.
+   */
+  async function makeFiles(channelId: string, span: { from: string; to: string }, by: string): Promise<FilesMade> {
+    const files: string[] = [];
+    let left = 0;
+    const end: { why: Extract<FilesMade, { ok: false }>['why'] } = { why: 'busy' };
+    const books = booksRepo(deps.meta);
+    await asSender(channelId, async (kind, channel, token) => {
+      end.why = 'held';
+      if (kind.file === undefined || !(await mayWork(kind, channel))) return;
+      const line = await lineOf(kind, channel);
+      if (typeof line === 'string' || line.link !== null) return void (end.why = line === 'down' ? 'down' : 'held');
+      await repo.freeDead(channelId, now());
+      const groups = await kind.file.groups(channel);
+      if (groups === null) return void (end.why = 'broken');
+      end.why = 'nothing';
+      const made = (await books.files(channelId)).filter((one) => one.fromDay <= span.to && one.toDay >= span.from);
+      for (const one of made) if (one.handedAt === null) await repo.unfile(one.id, now());
+      const run = { kind, channel, token, trouble: null, changed: new Set<string>() };
+      for (const group of groups) {
+        /** Claimed, and right as they are. A base before what hangs on it: one that needs another waits until that one has gone. */
+        const ready: FileWish['sends'][number][] = [];
+        const back = (id: string, move: OutsideMove) => repo.settle(id, token, 'looking', move, now());
+        const again: OutsideMove = { to: 'approved', nextAt: now(), tried: false, code: null };
+        for (const wanted of await repo.forFile(channelId, group, span.from, span.to)) {
+          if (!(await repo.renewLease(channelId, token, now(), now() + times.leaseMs))) return void (end.why = 'busy');
+          const base = wanted.needsId === null ? null : await repo.send(wanted.needsId);
+          const beside = base !== null && ready.some((one) => one.id === base.id);
+          // Twice: one that goes by itself is brought to what its rows say now, and is right the second time.
+          let send: OutsideSend | null = null;
+          let drafted: Extract<Drafted, { ok: true }> | null = null;
+          for (let tried = 0; tried < 2 && drafted === null; tried += 1) {
+            send = await repo.claimForFile(wanted.id, token, now(), now() + FILE_CLAIM_MS, beside);
+            if (send === null) break;
+            drafted = await rightNow(run, send, await draftOf(kind, channel, send), again);
+          }
+          if (send === null || drafted === null) {
+            left += 1;
+            continue;
+          }
+          // A file answers no question, so what is only looked for is for a person.
+          if (drafted.lookOnly === true) await back(send.id, { to: 'needs-you', code: 'not-there' });
+          else if (!(await inTime(kind.mayPut(channel, send)).catch(() => false))) await back(send.id, { to: 'prepared' });
+          else {
+            ready.push({ id: send.id, kind: send.kind, body: drafted.body, on: base?.number ?? null });
+            continue;
+          }
+          left += 1;
+        }
+        /** What cannot be written is named and taken out, and what hangs on it waits. */
+        let some = ready;
+        while (some.length > 0) {
+          const part = 1 + Math.max(0, ...made.filter((one) => one.handedAt !== null && one.kinds === group.join(',')).map((one) => one.part));
+          const file = await kind.file.write(channel, { ...span, part, madeAt: now(), sends: some });
+          if (file === null) {
+            for (const one of some) await back(one.id, again);
+            left += some.length;
+            end.why = 'broken';
+            break;
+          }
+          if (file.problems.length === 0) {
+            const { service, name, bytes, lines } = file;
+            const id = await repo.intoFile({ channelId, service, name, fromDay: span.from, toDay: span.to, kinds: group.join(','), part, bytes, lineCount: lines, madeBy: by }, file.placed, token, now());
+            if (id === null) {
+              for (const one of some) await back(one.id, again);
+              left += some.length;
+              end.why = 'busy';
+              break;
+            }
+            files.push(id);
+            break;
+          }
+          const wrong = new Set(file.problems.map((one) => one.id));
+          for (const one of file.problems) await back(one.id, { to: 'needs-you', code: 'not-in-file', part: one.code, ref: one.ref });
+          const rest: typeof some = [];
+          for (const one of some) {
+            if (wrong.has(one.id)) continue;
+            const needs = (await repo.send(one.id))?.needsId ?? null;
+            if (needs !== null && wrong.has(needs)) {
+              wrong.add(one.id);
+              await back(one.id, again);
+            } else rest.push(one);
+          }
+          left += some.length - rest.length;
+          some = rest;
+        }
+        if (end.why !== 'nothing') return;
+      }
+      if (files.length > 0) await repo.stampChannel(channelId, { sentAt: now() });
+    });
+    return end.why === 'nothing' && files.length > 0 ? { ok: true, files, left } : { ok: false, why: end.why, files, left };
+  }
+
   /** The nightly look at what was sent: read only, and what it sees is told. */
   async function runLook(channelId: string, options: { signal?: AbortSignal; next?: boolean } = {}): Promise<void> {
     const until = now() + times.budgetMs;
@@ -937,7 +1076,16 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       const line = await lineOf(kind, channel);
       if (typeof line === 'string') return blind();
       const { link } = line;
-      if (link === null) return repo.stampChannel(channelId, { lookedAt: now() });
+      if (link === null) {
+        // Nobody can be asked what is in a file. What the app says now is looked at all the same.
+        for (;;) {
+          if (options.signal?.aborted === true || now() >= until || !(await repo.renewLease(channelId, token, now(), now() + times.leaseMs))) return;
+          const never = await repo.neverLooked(channelId, since, now(), LOOK_HERE);
+          const some = never.length > 0 ? never : await repo.lookedBefore(channelId, since, now() - times.lookEveryMs, LOOK_HERE);
+          if (some.length === 0) return repo.stampChannel(channelId, { lookedAt: now() });
+          for (const send of some) await repo.looked(send.id, kind.changedHere !== undefined && (await inTime(kind.changedHere(channel, send)).catch(() => false)) ? 'app' : null, now());
+        }
+      }
       for (;;) {
         if (options.signal?.aborted === true || now() >= until) {
           more = options.signal?.aborted !== true;
@@ -980,6 +1128,7 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
     repo,
     runChannel,
     runLook,
+    makeFiles,
 
     /** Every ten minutes: one job for each open channel. */
     async tick(): Promise<void> {

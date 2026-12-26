@@ -44,6 +44,9 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('name', c.str(255), (col) => col.notNull())
     .addColumn('from_day', c.str(10), (col) => col.notNull())
     .addColumn('to_day', c.str(10), (col) => col.notNull())
+    /** The kinds of document in it, with commas; and which file of these days it is: 2 is what came after the first was given away. */
+    .addColumn('kinds', c.str(80), (col) => col.notNull())
+    .addColumn('part', c.int, (col) => col.notNull())
     /** Base64. */
     .addColumn('bytes', c.text, (col) => col.notNull())
     .addColumn('sha256', c.str(64), (col) => col.notNull())

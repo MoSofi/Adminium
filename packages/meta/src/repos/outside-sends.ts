@@ -10,11 +10,14 @@
  * TWO RULES THE STORE ITSELF KEEPS. A create is written down before it is
  * asked for ({@link startPut}), and is refused for a send that already has a
  * document outside. And a send that is `sent` never moves again: only what the
- * nightly look saw of it (`drift`) does.
+ * nightly look saw of it (`drift`) does. The one exception is a file nobody
+ * has given away yet ({@link unfile}): it never left this server.
  *
  * `putAt` means one thing: a create was asked for and nobody knows how it
  * ended. While it stands a send may be neither left out nor approved anew.
  */
+import { createHash } from 'node:crypto';
+
 import { sql, type Selectable, type Updateable } from 'kysely';
 import { z } from 'zod';
 
@@ -181,6 +184,20 @@ export interface OutsideRewrite {
 
 /** `moved-on`: it is no longer waiting, or changed meanwhile. */
 export type Rewritten = 'done' | 'moved-on' | 'row-taken';
+
+/** A file as it was made. */
+export interface FileToKeep {
+  channelId: string;
+  service: string;
+  name: string;
+  fromDay: string;
+  toDay: string;
+  kinds: string;
+  part: number;
+  bytes: Uint8Array;
+  lineCount: number;
+  madeBy: string;
+}
 
 /** What ends a claim, or moves a send while its claim is held. */
 export type OutsideMove =
@@ -892,6 +909,78 @@ export function outsideSendsRepo(meta: MetaDb) {
         if (affected(done.numUpdatedRows) === 1) return send(one.id);
       }
       return null;
+    },
+
+    // ─── Files ──────────────────────────────────────────────────────────────
+
+    /** What may go into a file of these days: said yes to, or going by itself. The day it goes under counts. */
+    async forFile(channelId: string, kinds: readonly string[], from: string, to: string): Promise<OutsideSend[]> {
+      return (await sends(channelId).where('state', '=', 'approved').where('kind', 'in', [...kinds]).where('day', '>=', from).where('day', '<=', to).orderBy('day').orderBy('id').execute()).map(sendOf);
+    },
+
+    /** How many of these days still wait for a person. */
+    async openIn(channelId: string, from: string, to: string): Promise<number> {
+      const row = await db.selectFrom('adminium_outside_sends').select((eb) => eb.fn.countAll().as('n')).where('channelId', '=', channelId).where('state', 'in', ['prepared', 'needs-you', 'closed-month']).where('day', '>=', from).where('day', '<=', to).executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
+
+    /** Claims this one, where what it needs has gone, or stands in the same file (`beside`). */
+    async claimForFile(id: string, token: string, at: number, until: number, beside = false): Promise<OutsideSend | null> {
+      const found = await send(id);
+      if (found === null || (!beside && found.needsId !== null && (await send(found.needsId))?.state !== 'sent')) return null;
+      const done = await db.updateTable('adminium_outside_sends').set({ state: 'looking', claim: token, claimUntil: until, updatedAt: at }).where('id', '=', id).where('state', '=', 'approved').where('remoteId', 'is', null).where('putAt', 'is', null).executeTakeFirst();
+      return affected(done.numUpdatedRows) === 1 ? send(id) : null;
+    },
+
+    /**
+     * Keeps a file and everything that stands in it, or nothing of either.
+     * There is no answer to wait for, so no create can get lost. False: one of
+     * them is not this sender's any more, or the line was closed or held.
+     */
+    async intoFile(file: FileToKeep, all: readonly { id: string; line: number }[], token: string, at: number): Promise<string | null> {
+      const id = newId('bkf');
+      const lost = new Error('not this sender’s any more');
+      try {
+        await db.transaction().execute(async (trx) => {
+          const open = await trx.selectFrom('adminium_outside_channels').select('id').where('id', '=', file.channelId).where('state', '=', 'open').where('lease', '=', token).where((or) => or.or([or('hold', 'is', null), or('hold', 'in', [...OUTSIDE_PASSING_HOLDS])])).executeTakeFirst();
+          if (open === undefined) throw lost;
+          const { bytes, ...rest } = file;
+          await trx
+            .insertInto('adminium_books_files')
+            .values({ id, ...rest, bytes: Buffer.from(bytes).toString('base64'), sha256: createHash('sha256').update(bytes).digest('hex'), madeAt: at, handedBy: null, handedAt: null })
+            .execute();
+          for (const one of all) {
+            const done = await trx
+              .updateTable('adminium_outside_sends')
+              .set({ ...written({ to: 'sent', how: 'file', remoteId: `${id}:${String(one.line)}`, remoteVersion: null }, at), claim: null, claimUntil: null, updatedAt: at })
+              .where('id', '=', one.id)
+              .where('state', '=', 'looking')
+              .where('claim', '=', token)
+              .executeTakeFirst();
+            if (affected(done.numUpdatedRows) !== 1) throw lost;
+          }
+        });
+        return id;
+      } catch (error) {
+        if (error === lost) return null;
+        throw error;
+      }
+    },
+
+    /** Takes back a file nobody has given away: it is gone, and what stood in it waits for the next one with the yes it had. */
+    async unfile(id: string, at: number): Promise<boolean> {
+      return db.transaction().execute(async (trx) => {
+        const done = await trx.deleteFrom('adminium_books_files').where('id', '=', id).where('handedAt', 'is', null).executeTakeFirst();
+        if (affected(done.numDeletedRows) !== 1) return false;
+        await trx
+          .updateTable('adminium_outside_sends')
+          .set({ state: 'approved', how: null, remoteId: null, sentAt: null, drift: null, driftAt: null, lookedAt: null, toldAt: null, nextAt: at, updatedAt: at })
+          .where('state', '=', 'sent')
+          .where('how', '=', 'file')
+          .where('remoteId', 'like', `${id}:%`)
+          .execute();
+        return true;
+      });
     },
 
     /** Whether anything would be claimed at `at`. */

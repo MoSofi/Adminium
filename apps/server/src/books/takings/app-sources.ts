@@ -6,6 +6,7 @@
  */
 import { booksRepo, type OutsideChannel } from '@adminium/meta';
 
+import { isFileLine } from '../file.js';
 import type { BooksAnswers, BooksLine, BooksQuestion, BooksSources } from '../sources.js';
 import { createDays, daySourceOf, depositTaxStart, OPENING, type DaysDeps } from './days.js';
 import { createInvoices, invoiceSourceOf, OLD_INVOICE } from './invoices.js';
@@ -93,7 +94,7 @@ export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'
         out.push({ question: 'deposit-tax', options: ['yes', 'no'], about: null, start: depositTaxStart(currency), words: { key: 'deposit-tax', app: null } });
         if (daily.some((one) => one.said.books!.takings.some((entry) => entry.parts.some((part) => part.as === 'cards')))) out.push({ question: 'cards-tax', options: ['used', 'sold'], about: null, start: 'used', words: { key: 'cards-tax', app: null } });
       }
-      if ((await withInvoices()).length > 0) out.push({ question: 'old-invoices', options: ['look', 'mine'], about: null, start: 'look', redo: OLD_INVOICE, words: { key: 'old-invoices', app: null } });
+      if ((await withInvoices()).length > 0) out.push({ question: 'old-invoices', ...(isFileLine(channel) ? { options: ['mine'], start: 'mine' } : { options: ['look', 'mine'], start: 'look' }), about: null, redo: OLD_INVOICE, words: { key: 'old-invoices', app: null } });
       return out;
     },
 

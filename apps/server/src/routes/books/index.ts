@@ -14,7 +14,7 @@
  * No answer holds a sign-in, a mark of ours, or a word of the service's own
  * about a failure.
  */
-import { BOOKS_GEARS, OUTSIDE_PERSON_HOLDS, OUTSIDE_SEND_STATES, type OutsideHold, type OutsideSend } from '@adminium/meta';
+import { BOOKS_GEARS, OUTSIDE_PERSON_HOLDS, OUTSIDE_SEND_STATES, type BooksFile, type OutsideHold, type OutsideSend } from '@adminium/meta';
 import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -41,12 +41,15 @@ const stateReply = z.object({
   accounts: z.array(z.object({ id: z.string(), key: z.string(), name: z.string(), address: z.string().nullable(), signedIn: z.boolean() })),
   /** The installed add-ons that can reach a bookkeeping service. */
   addOns: z.array(z.string()),
+  /** Add-ons that write a file for an adviser, and whose books their settings name. */
+  files: z.array(z.object({ key: z.string(), name: z.string(), company: z.object({ id: z.string(), name: z.string() }).nullable(), problems: z.array(z.object({ setting: z.string(), code: z.string() })) })),
   company: z
     .object({
       id: z.string(),
       name: z.string(),
       open: z.boolean(),
       accountId: z.string().nullable(),
+      byFile: z.boolean(),
       startDay: z.string(),
       hold: z.string().nullable(),
       holdSince: z.number().nullable(),
@@ -155,6 +158,9 @@ function asRefusal(error: unknown): never {
   throw new ValidationFailedError(error.message, details);
 }
 
+const fileOut = z.object({ id: z.string(), name: z.string(), from: z.string(), to: z.string(), kinds: z.array(z.string()), part: z.number(), lines: z.number(), madeAt: z.number(), handedAt: z.number().nullable() });
+const fileOutOf = (file: BooksFile): z.infer<typeof fileOut> => ({ id: file.id, name: file.name, from: file.fromDay, to: file.toDay, kinds: file.kinds.split(','), part: file.part, lines: file.lineCount, madeAt: file.madeAt, handedAt: file.handedAt });
+
 /** An order by its number, never by a person's name. The figures are sales by line, and money by `m.` and its way. */
 const provedRow = z.object({ connectionId: z.string(), tableName: z.string(), rowKey: z.string(), label: z.string(), currency: z.string(), figures: z.record(z.string(), z.union([z.number(), z.array(z.number())])) });
 const proofOut = z.object({ place: z.string(), app: z.string(), currency: z.string().nullable(), orders: z.number(), differ: z.array(provedRow), waiting: z.array(provedRow), apart: z.array(provedRow), open: z.array(provedRow) });
@@ -192,10 +198,10 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
 
     app.post(
       '/books/company',
-      { preHandler: app.requireAuth, config: write, schema: { body: z.object({ accountId: byId.shape.id, company: outsideId, name: z.string().min(1).max(256), startDay: day }).strict(), response: { 200: z.object({ id: z.string(), startDay: z.string() }) } } },
+      { preHandler: app.requireAuth, config: write, schema: { body: z.union([z.object({ accountId: byId.shape.id, company: outsideId, name: z.string().min(1).max(256), startDay: day }).strict(), z.object({ addOn: z.string().min(1).max(64), company: outsideId, startDay: day }).strict()]), response: { 200: z.object({ id: z.string(), startDay: z.string() }) } } },
       async (request) => {
         const by = await manager(request);
-        const channel = await desk.pin(request.body, by).catch(asRefusal);
+        const channel = await ('addOn' in request.body ? desk.pinFile(request.body, by) : desk.pin(request.body, by)).catch(asRefusal);
         await record(request, 'company-opened', { company: channel.remoteName, startDay: channel.startDay });
         return { id: channel.id, startDay: channel.startDay };
       },
@@ -318,6 +324,38 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
         return { apps: (await desk.proof(request.params.id, request.query).catch(asRefusal)).map((one) => ({ ...one, differ: [...one.differ], waiting: [...one.waiting], apart: [...one.apart], open: [...one.open] })) };
       },
     );
+
+    // ─── Files, for books that are read in by hand ──────────────────────────
+
+    app.get('/books/company/:id/files', { preHandler: app.requireAuth, schema: { params: byId, response: { 200: z.object({ files: z.array(fileOut) }) } } }, async (request) => {
+      await reader(request);
+      return { files: (await desk.files(request.params.id).catch(asRefusal)).map(fileOutOf) };
+    });
+
+    app.post(
+      '/books/company/:id/files',
+      { preHandler: app.requireAuth, config: write, schema: { params: byId, body: z.object({ month: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/), anyway: z.boolean().optional() }).strict(), response: { 200: z.object({ files: z.array(z.string()), left: z.number() }) } } },
+      async (request) => {
+        const by = await manager(request);
+        const { month, anyway } = request.body;
+        const made = await desk.makeFiles(request.params.id, month, anyway === true, by).catch(asRefusal);
+        await record(request, 'files-made', { company: request.params.id, month, ...made });
+        return made;
+      },
+    );
+
+    app.get('/books/files/:id', { preHandler: app.requireAuth, schema: { params: byId } }, async (request, reply) => {
+      await reader(request);
+      const file = await desk.file(request.params.id).catch(asRefusal);
+      return reply.header('content-type', 'application/octet-stream').header('content-disposition', `attachment; filename="${file.name}"`).header('x-content-type-options', 'nosniff').header('cache-control', 'no-store').send(file.bytes);
+    });
+
+    app.post('/books/files/:id/handed', { preHandler: app.requireAuth, config: write, schema: { params: byId, response: { 200: ok } } }, async (request) => {
+      const by = await manager(request);
+      const file = await desk.handed(request.params.id, by).catch(asRefusal);
+      await record(request, 'file-handed', { file: file.id, name: file.name });
+      return { ok: true as const };
+    });
 
     app.get('/books/entries/:id', { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ asDay: day.optional() }), response: { 200: entryReply } } }, async (request) => {
       await reader(request);

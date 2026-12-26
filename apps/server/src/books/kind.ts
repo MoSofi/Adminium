@@ -19,6 +19,7 @@ import {
 import type { BooksGear, OutsideChannel, OutsidePart } from '@adminium/meta';
 
 import { OUTSIDE_TIMES, type Drafted, type HeldOutside, type News, type Opened, type Refused, type SendKind, type SendLink, type SendRow } from '../outside-sends/service.js';
+import { isFileLine, type BooksFiles } from './file.js';
 import { booksProviderFor, companyOf, serviceOf, type BooksProviderDeps } from './provider.js';
 import type { BooksAnswers, BooksQuestion, BooksSources } from './sources.js';
 
@@ -74,6 +75,8 @@ export async function standingOf(deps: { sources: Pick<BooksSources, 'questions'
 export interface BooksKindDeps extends BooksProviderDeps {
   sources: BooksSources;
   wishes: BooksWishes;
+  /** Add-ons that write a file instead of being called. */
+  files: Pick<BooksFiles, 'of' | 'write'>;
   /** The rows among these that are only a try: sample data, and what a rehearsal made. */
   onlyTried?: (parts: readonly OutsidePart[]) => Promise<readonly SendRow[]>;
   tell: (channel: OutsideChannel, news: News) => Promise<void>;
@@ -172,6 +175,13 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
     kind: BOOKS_CHANNEL,
 
     async open(channel): Promise<Opened> {
+      if (isFileLine(channel)) {
+        const found = await deps.files.of(channel);
+        if (found === null) return { ok: false, down: true };
+        if (found === 'switched-off') return { ok: false, hold: 'switched-off' };
+        // The settings name other books now: what waits here is not theirs.
+        return found.about.company?.id === companyOf(channel) ? { ok: true, link: null } : { ok: false, hold: 'company' };
+      }
       const stop = new AbortController();
       const timer = setTimeout(() => stop.abort(), OUTSIDE_TIMES.lookMs);
       try {
@@ -250,6 +260,13 @@ export function createBooksKind(deps: BooksKindDeps): SendKind {
       return rule.gear === 'self' || (rule.gear === 'first' && send.approvedBy !== null);
     },
 
+    file: {
+      groups: async (channel) => {
+        const found = await deps.files.of(channel);
+        return found === null || found === 'switched-off' || found.about.problems.length > 0 ? null : found.about.files;
+      },
+      write: (channel, wish) => deps.files.write(channel, wish),
+    },
     apart: async (channel, send, row) => (await deps.sources.apart?.(channel, send, row)) ?? null,
     changedHere: async (channel, send) => (await deps.sources.changedHere?.(channel, send)) ?? false,
     ...(deps.lookedBack === undefined ? {} : { lookedBack: deps.lookedBack }),

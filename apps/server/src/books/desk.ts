@@ -17,10 +17,11 @@ import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
 
 import { ACCOUNTING_PROVIDER_CONTRACT, ACCOUNTING_PROVIDER_VERSION, isAccountingError, type AccountingAccount, type AccountingAnswer, type AccountingCompany, type AccountingDocument, type AccountingProvider, type AccountingTaxCode } from '@adminium/add-on-contracts';
-import { INSTALL_ACCOUNT_TABLE, OUTSIDE_PERSON_HOLDS, booksRepo, usersRepo, type BooksGear, type ConnectedAccount, type MetaDb, type OutsideChannel, type OutsideHold, type OutsideSend, type OutsideSendState } from '@adminium/meta';
+import { INSTALL_ACCOUNT_TABLE, OUTSIDE_PERSON_HOLDS, booksRepo, usersRepo, type BooksFile, type BooksGear, type ConnectedAccount, type MetaDb, type OutsideChannel, type OutsideHold, type OutsideSend, type OutsideSendState } from '@adminium/meta';
 
 import { providersFor } from '../add-ons/runtime.js';
 import { OUTSIDE_TIMES, channelMarkOf, type NamedRow, type OutsideSends, type SendRow } from '../outside-sends/service.js';
+import { fileServiceOf, isFileLine, type BooksFiles, type FileWriterHere } from './file.js';
 import { BOOKS_CHANNEL, refusalOf, standingOf, type BooksWishes } from './kind.js';
 import { booksProviderFor, companyOf, isDemoBooks, placeOf, serviceOfAccount, type BooksProviderDeps } from './provider.js';
 import type { BooksLine, BooksProof, BooksSources } from './sources.js';
@@ -43,6 +44,8 @@ export interface BooksDeskDeps extends BooksProviderDeps {
   sends: OutsideSends;
   sources: BooksSources;
   wishes: BooksWishes;
+  /** Add-ons that write a file instead of being called. */
+  files: BooksFiles;
   here: () => Promise<{ instanceId: string; origin: string | null }>;
 }
 
@@ -147,8 +150,21 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     if (channel.hold === 'copied' || channel.instanceId !== here.instanceId || channel.origin !== here.origin) throw new BooksRefused('copied', 'now');
   }
 
+  /** Who writes the file of this line, and that its settings still name these books. */
+  async function writerOf(channel: OutsideChannel): Promise<FileWriterHere> {
+    const found = await deps.files.of(channel);
+    if (found === null) throw new BooksRefused('down', 'now');
+    if (found === 'switched-off') throw new BooksRefused('switched-off', 'now');
+    if (found.about.company?.id !== companyOf(channel)) throw new BooksRefused('company', 'now');
+    return found;
+  }
+
   async function listsOf(channel: OutsideChannel): Promise<{ accounts: readonly AccountingAccount[]; taxCodes: readonly AccountingTaxCode[] }> {
     await notACopy(channel);
+    if (isFileLine(channel)) {
+      const { about } = await writerOf(channel);
+      return { accounts: about.accounts.filter((one) => one.active), taxCodes: about.taxCodes.filter((one) => one.active) };
+    }
     const { accounts } = await ask(channel.accountId, (books) => books.accounts({ company: companyOf(channel) }));
     const { taxCodes } = await ask(channel.accountId, (books) => books.taxCodes({ company: companyOf(channel) }));
     return { accounts: accounts.filter((one) => one.active), taxCodes: taxCodes.filter((one) => one.active) };
@@ -162,6 +178,24 @@ export function createBooksDesk(deps: BooksDeskDeps) {
     return all.find((one) => one.state === 'open') ?? all.sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
   }
 
+  /** Opens the line to one company, where no other one is open. */
+  async function openLine(to: { service: string; company: { id: string; name: string }; manifestId: string | null; accountId: string | null; startDay: string }, by: BooksPerson): Promise<OutsideChannel> {
+    const place = placeOf(to.service, to.company.id);
+    const others = async () => (await repo.channelsOf(BOOKS_CHANNEL)).filter((one) => one.state === 'open' && one.remoteKey !== place);
+    if ((await others()).length > 0) throw new BooksRefused('other-company-open', 'now');
+    const here = await deps.here();
+    const channel = await repo.openChannel(
+      { kind: BOOKS_CHANNEL, remoteKey: place, remoteName: to.company.name, manifestId: to.manifestId, accountId: to.accountId, mark: channelMarkOf(here.instanceId, BOOKS_CHANNEL, place), ...here, startDay: to.startDay, createdBy: by.id },
+      now(),
+    );
+    // Two people at the same moment, for two companies: neither, rather than both.
+    if ((await others()).length > 0) {
+      await repo.closeChannel(channel.id, now());
+      throw new BooksRefused('other-company-open', 'now');
+    }
+    return channel;
+  }
+
   return {
     /** Where everything stands. Nothing is asked outside for it. */
     async state() {
@@ -172,7 +206,8 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const addOns = state === null ? [] : providersFor(state, ACCOUNTING_PROVIDER_CONTRACT, ACCOUNTING_PROVIDER_VERSION).map((entry) => entry.addOnKey);
       // The two that tell a copy from the server that was connected: a raw copy shares all else.
       const server = { address: here.origin, name: hostname() };
-      if (channel === null) return { server, accounts, addOns, company: null };
+      const files = (await deps.files.all()).map(({ addOn, name, about }) => ({ key: addOn, name, company: about.company === null ? null : { id: about.company.id, name: about.company.name }, problems: about.problems }));
+      if (channel === null) return { server, accounts, addOns, files, company: null };
       const [standing, last, counts, changed, rules, questions, given] = await Promise.all([
         standingOf({ sources, wishes }, channel),
         repo.lastSent(channel.id),
@@ -188,11 +223,14 @@ export function createBooksDesk(deps: BooksDeskDeps) {
         server,
         accounts,
         addOns,
+        files,
         company: {
           id: channel.id,
           name: channel.remoteName,
           open: channel.state === 'open',
           accountId: channel.accountId,
+          /** It gets a file each month, and nothing by itself. */
+          byFile: isFileLine(channel),
           startDay: channel.startDay,
           hold: channel.hold,
           holdSince: channel.holdSince,
@@ -241,22 +279,67 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const account = await deps.accounts.repo.find(input.accountId);
       const service = account === null ? null : await serviceOfAccount(deps, account);
       if (account === null || service === null) throw new BooksRefused('no-account', 'missing');
-      const place = placeOf(service, found.id);
-      const others = async () => (await repo.channelsOf(BOOKS_CHANNEL)).filter((one) => one.state === 'open' && one.remoteKey !== place);
-      if ((await others()).length > 0) throw new BooksRefused('other-company-open', 'now');
-      const here = await deps.here();
-      const channel = await repo.openChannel(
-        { kind: BOOKS_CHANNEL, remoteKey: place, remoteName: found.name, manifestId: account.manifestId, accountId: account.id, mark: channelMarkOf(here.instanceId, BOOKS_CHANNEL, place), ...here, startDay: input.startDay, createdBy: by.id },
-        now(),
-      );
-      // Two people at the same moment, for two companies: neither, rather than both.
-      if ((await others()).length > 0) {
-        await repo.closeChannel(channel.id, now());
-        throw new BooksRefused('other-company-open', 'now');
-      }
+      const channel = await openLine({ service, company: found, manifestId: account.manifestId, accountId: account.id, startDay: input.startDay }, by);
       await store.markAsked(channel.id, SIGNED_IN, whoOf(account), now());
       await sends.nudge(channel.id);
       return channel;
+    },
+
+    /** Opens the line to books that get a file. Whose they are stands in the add-on's settings, and is typed once more here. */
+    async pinFile(input: { addOn: string; company: string; startDay: string }, by: BooksPerson): Promise<OutsideChannel> {
+      if (!isDay(input.startDay)) throw new BooksRefused('bad-day');
+      const found = await deps.files.here(input.addOn);
+      if (found === null || found === 'switched-off') throw new BooksRefused(found ?? 'no-account', found === null ? 'missing' : 'now');
+      const { company, problems } = found.about;
+      if (company === null || problems.length > 0) throw new BooksRefused('setup', 'now', { settings: problems.map((one) => one.setting) });
+      if (company.id !== input.company.trim()) throw new BooksRefused('name-differs');
+      const channel = await openLine({ service: fileServiceOf(found.addOn), company, manifestId: found.manifestId, accountId: null, startDay: input.startDay }, by);
+      await sends.nudge(channel.id);
+      return channel;
+    },
+
+    async files(id: string): Promise<BooksFile[]> {
+      return store.files((await theChannel(id)).id);
+    },
+
+    /** A file as it was made: the same bytes, however often. */
+    async file(fileId: string): Promise<BooksFile & { bytes: Buffer }> {
+      const file = await store.file(fileId);
+      if (file === null) throw new BooksRefused('no-file', 'missing');
+      await theChannel(file.channelId);
+      return file;
+    },
+
+    /**
+     * Makes the files of a month, or makes them again: until somebody says that
+     * the adviser has one, it is replaced. After that, what is new or changed
+     * goes into the next one. `anyway`: with entries that still need a person.
+     */
+    async makeFiles(id: string, month: string, anyway: boolean, by: BooksPerson): Promise<{ files: string[]; left: number }> {
+      const channel = await openOne(id);
+      if (!isFileLine(channel)) throw new BooksRefused('not-by-file');
+      if (!isDay(`${month}-01`)) throw new BooksRefused('bad-day');
+      await notACopy(channel);
+      const { about } = await writerOf(channel);
+      if (about.problems.length > 0) throw new BooksRefused('setup', 'now', { settings: about.problems.map((one) => one.setting) });
+      const [year, of] = month.split('-').map(Number) as [number, number];
+      const span = { from: `${month}-01` < channel.startDay ? channel.startDay : `${month}-01`, to: isoDay(Date.UTC(year, of, 0)) };
+      if (span.to < channel.startDay) throw new BooksRefused('before-start');
+      if (span.to >= isoDay(now())) throw new BooksRefused('month-not-over', 'now');
+      const open = await repo.openIn(channel.id, span.from, span.to);
+      if (open > 0 && !anyway) throw new BooksRefused('open-problems', 'now', { count: open });
+      const made = await sends.makeFiles(channel.id, span, by.id);
+      if (made.ok) return { files: [...made.files], left: made.left };
+      throw new BooksRefused({ busy: 'busy', held: 'held', down: 'down', nothing: 'nothing-to-write', broken: 'no-file-made' }[made.why], 'now', { files: made.files, left: made.left });
+    },
+
+    /** The adviser has it: it stays as it is from now on. */
+    async handed(fileId: string, by: BooksPerson): Promise<BooksFile> {
+      const file = await store.file(fileId);
+      if (file === null) throw new BooksRefused('no-file', 'missing');
+      await openOne(file.channelId);
+      if (!(await store.handFile(fileId, by.id, now()))) throw new BooksRefused('handed-already', 'now');
+      return file;
     },
 
     /**
@@ -305,7 +388,9 @@ export function createBooksDesk(deps: BooksDeskDeps) {
         const line = known.get(one.line);
         if (line === undefined) throw new BooksRefused('no-line', 'wrong', { line: one.line });
         if (one.account === null) continue;
-        if (!accounts.some((account) => account.id === one.account)) throw new BooksRefused('no-such-account', 'wrong', { line: one.line });
+        // A file's accounts cannot be asked for: one that is typed is as good as one of the start values.
+        const typed = isFileLine(channel) && /^[A-Za-z0-9][A-Za-z0-9./-]{0,31}$/.test(one.account);
+        if (!typed && !accounts.some((account) => account.id === one.account)) throw new BooksRefused('no-such-account', 'wrong', { line: one.line });
         if (!line.taxed) {
           if (one.taxCode !== null) throw new BooksRefused('no-tax-here', 'wrong', { line: one.line });
           continue;

@@ -229,7 +229,7 @@ const MATCHED = [
 ];
 
 /** `start`: the first day of the books. */
-export async function openShop(dialect: Dialect, start: string, manifest: Record<string, unknown> = SELLER(), more: { key?: string; files?: Record<string, string>; addOns?: readonly Record<string, unknown>[] } = {}): Promise<Shop> {
+export async function openShop(dialect: Dialect, start: string, manifest: Record<string, unknown> = SELLER(), more: { key?: string; files?: Record<string, string>; addOns?: readonly Record<string, unknown>[]; byFile?: boolean } = {}): Promise<Shop> {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(`${start}T06:00:00Z`) });
   const handle = await META_ENGINES[0]!.make();
   // An app built on an add-on's shape is refused without it.
@@ -243,8 +243,8 @@ export async function openShop(dialect: Dialect, start: string, manifest: Record
     expect(said(res), res.body).toBe('ok');
     return res.body === '' ? {} : (res.json() as Record<string, string>);
   };
-  const { accountId } = await by('POST', '/demo', { install, company: 'acme', name: 'Acme Ltd' });
-  const { id: channelId } = await by('POST', '/company', { accountId, company: 'acme', name: 'Acme Ltd', startDay: start });
+  const company = async () => ({ accountId: (await by('POST', '/demo', { install, company: 'acme', name: 'Acme Ltd' }))['accountId'], company: 'acme', name: 'Acme Ltd' });
+  const { id: channelId } = await by('POST', '/company', { ...(more.byFile === true ? { addOn: 'demo-file', company: 'Practice books' } : await company()), startDay: start });
   const repo = outsideSendsRepo(s.meta);
   const store = booksRepo(s.meta);
   const sources = createAppSources({ meta: s.meta, manager: s.manager });
@@ -260,6 +260,8 @@ export async function openShop(dialect: Dialect, start: string, manifest: Record
     place,
     async at(time) {
       vi.setSystemTime(Date.parse(time));
+      // Whoever works here was not away all that time: only the clock was moved.
+      await s.meta.db.updateTable('adminium_sessions').set({ lastSeenAt: Date.now(), expiresAt: Date.now() + 86_400_000 }).execute();
       await s.books.sends.tick();
       await s.jobs();
     },
