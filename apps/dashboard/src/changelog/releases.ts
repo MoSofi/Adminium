@@ -67,6 +67,23 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.18',
+    date: '2026-12-27',
+    title: 'One language first, and a lighter start',
+    summary:
+      'A new server asks for its language first, starts lighter, and Languages on the Email templates page adds others.',
+    changes: [
+      { tag: 'New', text: 'Setup asks for the language first. The dashboard and the email templates start in it.' },
+      { tag: 'New', text: 'Languages on the Email templates page adds the other languages Adminium ships its emails in, or takes one off the list. Templates you edited stay.' },
+      { tag: 'Improved', text: 'A built-in email without a template in the reader’s language goes out in Adminium’s own text for that language.' },
+      { tag: 'Improved', text: 'The Docker image brings a ready-made database, so a first start is quicker and needs less memory.' },
+      { tag: 'Improved', text: 'Changes to several rows at once, imports and undo hold each row while they write it, as a single save does.' },
+      { tag: 'Improved', text: 'A refund that starts by itself is kept together with the change that starts it. Where the record has changed again since, Payments asks a person to look.' },
+      { tag: 'Improved', text: 'If someone else moved or removed a line of a record while you had its form open, nothing is saved and the form asks to be loaded again.' },
+      { tag: 'Fixed', text: 'After too many tries, setup says to wait a minute instead of asking to check the connection.' },
+    ],
+  },
+  {
     version: '0.4.17',
     date: '2026-12-26',
     title: 'Say exactly whose data you mean, and saves that keep up',
