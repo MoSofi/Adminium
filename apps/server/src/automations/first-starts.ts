@@ -278,7 +278,7 @@ export function createFirstStarts(deps: FirstStartsDeps): FirstStarts {
                 i18n.t('email:firstStarts.offBody', {
                   rules: named(off, ({ rule, matches }) => i18n.t('email:firstStarts.rule', { name: rule.name, count: matches, defaultValue: '“{name}” ({count, plural, one {# record matches} other {# records match}})' })),
                   defaultValue:
-                    'With your SQLite database, an automation that looks for a text with an underscore, a percent sign or a backslash never started. This update mends that. These would now start for old records all at once, so they were switched off: {rules}. Open Automations and switch on what you still want.',
+                    'An automation that looks for a text with an underscore, a percent sign or a backslash never started on a SQLite database. That is mended now. These would start for every matching record at once, so they were switched off: {rules}. Under Automations you can switch on the ones you still want.',
                 }),
               ]),
           ...(counted.length === 0
