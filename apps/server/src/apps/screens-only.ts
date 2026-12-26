@@ -14,7 +14,8 @@
  * signature and photos, a copy of one for another record), and a record's e-mail consent (the panel, and recording consent,
  * "Replied" and "They said no" on it), the add-ons connected to their apps, and the server's name and logo to head
  * their screens with, and the code of an add-on of their app that fills a place on those screens, and taking a payment
- * at their app's counter (its card readers, a charge, a pay link made or closed, a refund for whoever may give one),
+ * at their app's counter (its card readers, a charge, cash or a card machine's payment recorded by hand, a pay link made
+ * or closed, a refund for whoever may give one), and a member of their app's memberships for whoever may manage them,
  * and getting a carrier's services for an order of their app and buying its label, for whoever may book them, and a
  * record's texts (whether texts can go, its standing, a yes or no recorded, a text sent, and their app's conversations
  * for a role given them). Forty-odd routes
@@ -135,11 +136,12 @@ const CONSENT_ROUTES: ReadonlySet<string> = new Set(['POST /consent/panel', 'POS
 /**
  * Taking a payment at their app's counter (a till's cashier): the card
  * readers to send an amount to, a charge started on one, followed and
- * cancelled; a record's pay link, read, made and closed (a QR code shown at
+ * cancelled; a payment taken by hand (cash, the counter's own card machine)
+ * recorded; a record's pay link, read, made and closed (a QR code shown at
  * the counter that should not be paid any more); what a record's payments
  * are; and a refund, asked and made. Each route asks the person's own
- * rights on the record — reading it, adding a payment to its payments table,
- * changing it for a pay link, made or closed — which a screens-only person holds only where
+ * rights on the record, under their row limits — reading it, adding a payment to its payments table,
+ * changing it for a payment by hand and for a pay link, made or closed — which a screens-only person holds only where
  * their app's role grants them, and a refund asks the refund right (the
  * install's, or their app's own `payments:@:refund`) besides. Pairing,
  * naming and removing readers, the pay address, the ways to pay and
@@ -155,9 +157,18 @@ const PAYMENT_ROUTES: ReadonlySet<string> = new Set([
   'POST /payments/links/:id/revoke',
   'POST /payments/panel',
   'POST /payments/panel/rows',
+  'POST /payments/record-payment',
   'GET /payments/attempts/:id/refund',
   'POST /payments/refunds',
 ]);
+
+/**
+ * One member at their app's front desk: their membership, and what the desk does with it (pause, take up again, cancel at
+ * the period's end, another plan, a due period paid at the desk). Each route asks the install's own `memberships:@:manage`
+ * and the member's row inside the person's reach (`routes/payments/memberships`), and leaves what only a payment manager
+ * does refused. The lists of members and requests, the settings and everybody's membership at once stay the dashboard's.
+ */
+const MEMBERSHIP_ROUTES: ReadonlySet<string> = new Set(['GET /payments/memberships/member', 'POST /payments/memberships/action']);
 
 /** A packer's bench. Releasing an unknown purchase, keys and limits stay the dashboard's. */
 const SHIPPING_BENCH_ROUTES: ReadonlySet<string> = new Set([
@@ -432,6 +443,7 @@ export function allowedForScreensOnly(
   if (method === 'GET' && rest === '/offline/files') return true;
   if (CONSENT_ROUTES.has(`${method} ${rest}`)) return true;
   if (PAYMENT_ROUTES.has(`${method} ${rest}`)) return true;
+  if (MEMBERSHIP_ROUTES.has(`${method} ${rest}`)) return true;
   if (ACCOUNT_ROUTES.has(`${method} ${rest}`)) return true;
   if (CALENDAR_ROUTES.has(`${method} ${rest}`)) return true;
   if (STATUS_LINK_ROUTES.has(`${method} ${rest}`)) return true;

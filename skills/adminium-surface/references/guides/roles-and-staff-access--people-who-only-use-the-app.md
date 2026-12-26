@@ -47,11 +47,16 @@ is sent to the app instead of the dashboard:
   (`POST /api/v1/payments/links` and `…/links/current`), closing one, such as a QR code shown at the
   counter that should not be paid any more (`POST /api/v1/payments/links/<id>/revoke`, Adminium
   0.3.63), what a record's payments are (`POST /api/v1/payments/panel` and `…/panel/rows`), and a
-  refund (`GET /api/v1/payments/attempts/<id>/refund`, `POST /api/v1/payments/refunds`). Each still
-  asks their own rights on the record: reading it, adding a row to its payments table for a charge,
-  changing it for a pay link, made or closed; a refund asks the refund right besides (`payments:@:refund` in their app's
+  refund (`GET /api/v1/payments/attempts/<id>/refund`, `POST /api/v1/payments/refunds`), and a payment taken by hand, such as cash
+  (`POST /api/v1/payments/record-payment`, Adminium 0.4.17). Each still
+  asks their own rights on the record, under their row limits: reading it, adding a row to its payments table for a charge,
+  changing it for a payment by hand and for a pay link, made or closed; a refund asks the refund right besides (`payments:@:refund` in their app's
   role, or the install's). Pairing readers, the pay address, the ways to pay and the rest of
   Payments stay the dashboard's.
+- one member at their app's front desk, when their role holds `memberships:@:manage`: the membership
+  (`GET /api/v1/payments/memberships/member`) and what the desk does with it, such as a pause or a due
+  period paid at the desk (`POST /api/v1/payments/memberships/action`, Adminium 0.4.17). Each asks that
+  they reach the member's row; the lists, the settings and a payment manager's actions stay refused.
 - getting a carrier's services for an order at their app's packing bench and buying its label, when
   their role holds `shipping:@:book` (`GET /api/v1/apps/<key>/shipping/access`,
   `POST /api/v1/apps/<key>/shipping/quotes`, `GET` and `POST /api/v1/apps/<key>/shipping/bookings`, and

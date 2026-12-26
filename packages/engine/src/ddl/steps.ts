@@ -423,8 +423,17 @@ export function classifyStep(
         const anywhere = atLeastVersion(ctx.serverVersion, '8.0.29');
         const lastOnly = atLeastVersion(ctx.serverVersion, '8.0.12');
         const instant = anywhere || (lastOnly && detail.isLastPosition === true);
+        // MySQL's own servers count these from 8.0.29 on, and refuse the one past the limit; Adminium then adds it in place.
+        const counted = anywhere && !/mariadb/i.test(ctx.serverVersion ?? '');
         return instant
-          ? { hazard: 'safe', rationale: 'MySQL adds this column instantly (metadata only).' }
+          ? {
+              hazard: 'safe',
+              rationale:
+                'MySQL adds this column instantly (metadata only).' +
+                (counted
+                  ? ' A table takes 64 such changes (255 from MySQL 9.1). After that MySQL rebuilds it once and counts again: people go on working meanwhile, but it takes longer the bigger the table is, and needs as much free disk space as the table.'
+                  : ''),
+            }
           : {
               hazard: 'rewrite',
               rationale:

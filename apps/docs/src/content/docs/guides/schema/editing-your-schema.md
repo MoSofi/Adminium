@@ -81,6 +81,17 @@ column with a default is metadata-only on PostgreSQL 11 and later and rewrites
 the whole table on PostgreSQL 10. Adminium reads your server's version and tells
 you which one you have.
 
+**Many columns on one MySQL table.** MySQL 8.0.29 and later add a column at once,
+but a table takes only 64 such changes (255 from MySQL 9.1). When a table has
+used them up, Adminium adds the next column by letting MySQL rebuild the table,
+and MySQL then counts from nothing again. People go on reading and writing while
+it runs; it takes longer the bigger the table is, and needs about as much free
+disk space as the table. It can happen in an update of an app or an add-on too,
+once a table has grown by that many columns. A table above the size ceiling is
+rebuilt this way only for a Super Admin's app update; anywhere else the change
+stops and tells you the statement to run in a quiet hour. Nothing is lost:
+make the change again afterwards, and it goes on where it stopped.
+
 ## What it refuses, and why
 
 - **A `NOT NULL` column with no default, on a table that already has rows.** The

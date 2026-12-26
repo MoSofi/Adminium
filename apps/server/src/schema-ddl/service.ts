@@ -54,8 +54,8 @@ import { overridesRepo, permissionsRepo, schemaChangesRepo } from '@adminium/met
 import type { Kysely } from 'kysely';
 
 import { ConflictError, ForbiddenError, ValidationFailedError } from '../errors.js';
-import { compileStep, resetRails, sessionRails, type CompileContext } from './compile.js';
-import { preflight, type CeilingGate, type PreflightInput } from './preflight.js';
+import { compileStep, mysqlInPlaceInstead, mysqlRebuildStatement, resetRails, sessionRails, type CompileContext } from './compile.js';
+import { DEFAULT_REWRITE_REFUSE_ABOVE, preflight, type CeilingGate, type PreflightInput } from './preflight.js';
 import { countTableRefs, repairAfterRename, repairTableRefs, type RenameRepairResult } from './rename-repair.js';
 import { rebuildColumnMapping, runSqliteRebuild } from './sqlite-rebuild.js';
 
@@ -953,9 +953,22 @@ export async function applySchemaEdit(input: ApplyServiceInput): Promise<ApplyRe
            */
           const unrendered = step.sql.find((text) => text.startsWith(UNRENDERED));
           if (unrendered !== undefined) throw new Error(unrendered.slice(3));
+          const ran: string[] = [];
           for (const sqlText of step.sql) {
-            await db.executeQuery({ sql: sqlText, parameters: [], query: { kind: 'RawNode' } } as never);
+            try {
+              await db.executeQuery({ sql: sqlText, parameters: [], query: { kind: 'RawNode' } } as never);
+              ran.push(sqlText);
+            } catch (error) {
+              // The table took its last instant change: MySQL adds this one by rebuilding the table, still in use.
+              const inPlace = step.kind === 'add-column' && dialect === 'mysql' ? mysqlInPlaceInstead(sqlText, error, input.serverVersion) : null;
+              if (inPlace === null) throw error;
+              await mayRebuild(input, step.table);
+              await db.executeQuery({ sql: inPlace, parameters: [], query: { kind: 'RawNode' } } as never);
+              ran.push(inPlace);
+            }
           }
+          // The ledger keeps what ran, which may not be what was planned.
+          outcomes[i] = { ...outcomes[i]!, sql: ran };
         }
         outcomes[i] = { ...outcomes[i]!, outcome: 'succeeded', durationMs: Date.now() - startedAt };
         if (step.kind === 'rename-column' && step.column !== null && step.renameTo != null) {
@@ -1067,6 +1080,24 @@ export async function applySchemaEdit(input: ApplyServiceInput): Promise<ApplyRe
   if (input.actual.dialect === 'mysql') await fillNowOnMysql(input, outcomes);
 
   return { changeId: change.id, status, steps: outcomes, error: failed, repaired };
+}
+
+/**
+ * Whether a table whose instant changes are used up may be rebuilt here: the
+ * row ceiling, asked now, because no plan can tell how many a table has left
+ * (MySQL shows it only to an account with the PROCESS privilege). Throws the
+ * reason with the statement that clears the way, where it may not.
+ */
+async function mayRebuild(input: ApplyServiceInput, tableId: string): Promise<void> {
+  if (input.countRows === undefined) return;
+  const count = await input.countRows(tableId).catch(() => null);
+  if (count !== null && count.value <= DEFAULT_REWRITE_REFUSE_ABOVE) return;
+  if (count !== null && input.ceilingDoor?.superAdmin === true && input.ceilingDoor.acknowledged.has(tableId)) return;
+  const size = count === null ? 'Adminium could not count its rows' : `it holds ${count.capped ? 'over ' : ''}${(count.capped ? count.value - 1 : count.value).toLocaleString('en-US')} rows, more than Adminium rebuilds unasked`;
+  throw new Error(
+    `"${tableId}" has used up the quick column changes MySQL allows a table and must be rebuilt first, and ${size}. ` +
+      `Run this on the database in a quiet hour, then make the change again: ${mysqlRebuildStatement(tableId)}`,
+  );
 }
 
 /**
