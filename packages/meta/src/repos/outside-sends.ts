@@ -129,6 +129,8 @@ export type PartFigures = z.infer<typeof partFiguresSchema>;
 /** A row's part, and where the send it is in stands. */
 export interface BookedPart extends Required<OutsidePart> {
   sendId: string;
+  /** What that send is of. */
+  source: string;
   state: OutsideSendState;
   code: string | null;
 }
@@ -597,6 +599,12 @@ export function outsideSendsRepo(meta: MetaDb) {
       return row === undefined ? null : sendOf(row);
     },
 
+    /** Every send whose source begins so, oldest first. No sign of the prefix may stand for others (`%`, `_`). */
+    async beginning(channelId: string, kind: string, prefix: string): Promise<OutsideSend[]> {
+      const rows = await sends(channelId).where('kind', '=', kind).where('source', 'like', `${prefix}%`).orderBy('createdAt').orderBy('id').execute();
+      return rows.map(sendOf).filter((one) => one.source.startsWith(prefix));
+    },
+
     /**
      * Writes a send with its rows, both or neither. A row that is in another
      * send already makes this one wait for a person, with none of its rows: a
@@ -708,7 +716,7 @@ export function outsideSendsRepo(meta: MetaDb) {
         const rows = await db
           .selectFrom('adminium_outside_parts as p')
           .innerJoin('adminium_outside_sends as s', 's.id', 'p.sendId')
-          .select(['p.connectionId', 'p.tableName', 'p.rowKey', 'p.aspect', 'p.figures', 'p.sendId', 's.state', 's.code'])
+          .select(['p.connectionId', 'p.tableName', 'p.rowKey', 'p.aspect', 'p.figures', 'p.sendId', 's.source', 's.state', 's.code'])
           .where('p.channelId', '=', channelId)
           .where('p.connectionId', '=', connectionId)
           .where('p.tableName', '=', tableName)

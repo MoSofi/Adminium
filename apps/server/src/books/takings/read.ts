@@ -1,0 +1,480 @@
+// SPDX-License-Identifier: MIT
+/**
+ * An order as the books count it, read from the app's tables: its row, its
+ * payments, its refunds, and what the payment service moved. Nothing here says
+ * what goes on which day: `figures.ts` and `day.ts` do.
+ */
+import { currencyScale, ratioText, toRatio } from '@adminium/manifest';
+import { paymentAttemptsRepo, refundsRepo, type MetaDb, type PaymentAttempt, type RefundRow } from '@adminium/meta';
+import type { SourceDatabase } from '@adminium/engine';
+import type { Kysely } from 'kysely';
+
+import { sampleKeyOf, sampleKeysOf } from '../../apps/sample-ledger.js';
+import { asInstant } from '../../automations/conditions.js';
+import type { ResolvedTable } from '../../crud/identifiers.js';
+import type { Row } from '../../crud/mask.js';
+import { venueClock, venueDay, wallTimeToInstant } from '../../crud/venue-time.js';
+import { bindWriteValue } from '../../crud/write-values.js';
+import { calendarDay, pkOfRowKey, rowKeyOf } from '../../payments/payables.js';
+import { movedBack, realMoney, type Moved } from '../moved.js';
+import type { Family, OrderPart, PaymentFigures, RefundFigures, RowKind } from './figures.js';
+import type { AppPlace, TakingsEntry } from './places.js';
+
+/** The rows of money the payment service told of stand under this name: they are in no table of the app. */
+export const MOVED_TABLE = '@refunds';
+const CHUNK = 200;
+
+/** When a day begins: at midnight of the place, or that many hours after. */
+export interface Clock {
+  timezone: string;
+  ends: number;
+}
+export const shiftDay = (day: string, by: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
+
+export function dayAt(at: number, clock: Clock): string {
+  if (clock.ends === 0) return venueDay(new Date(at), clock.timezone);
+  try {
+    const { day, minute } = venueClock(new Date(at), clock.timezone);
+    return minute < clock.ends * 60 ? shiftDay(day, -1) : day;
+  } catch {
+    return venueDay(new Date(at - clock.ends * 3_600_000), 'UTC');
+  }
+}
+/** The first moment of a day. */
+export function startOf(day: string, clock: Clock): number {
+  try {
+    const at = wallTimeToInstant(`${day}T${String(clock.ends).padStart(2, '0')}:00`, clock.timezone);
+    if (at !== null) return at.getTime();
+  } catch {
+    // A zone no calendar knows: UTC stands, as for the day of a moment.
+  }
+  return Date.parse(`${day}T00:00:00Z`) + clock.ends * 3_600_000;
+}
+
+/** Whole minor units; nothing is nought. */
+export function minorOf(value: unknown, scale: number, minor = false): number {
+  const ratio = toRatio(value);
+  if (ratio === null) return 0;
+  return Number(ratioText(ratio, minor ? 0 : scale).replace('.', ''));
+}
+/** A rate in percent as thousandths of one. */
+export const rateOf = (value: unknown): number => minorOf(value, 3);
+
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' || typeof value === 'bigint' ? String(value) : '');
+/** A word of an app as part of a line's name. */
+const slug = (value: unknown, most: number): string => text(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, most);
+
+/** The line a way of paying goes to. */
+export function moneyLine(method: unknown, provider: unknown, online: ReadonlySet<string>): string {
+  const service = slug(provider, 28);
+  if (service !== '') return `online:${service}`;
+  const way = slug(method, 28);
+  if (way === 'gift-card' || way === 'giftcard') return 'cards';
+  if (way === 'bank' || way === 'bank-transfer' || way === 'transfer') return 'transfer';
+  if (way === '' || online.has(text(method))) return 'online';
+  return way;
+}
+
+/** A moment or a day of a row, on the books' clock. */
+function whenOf(table: ResolvedTable, column: string, row: Row, clock: Clock): { day: string | null; at: number } {
+  const value = row[column];
+  if (table.columns.get(column)?.logicalType === 'date') {
+    const day = calendarDay(value);
+    return { day, at: day === null ? Number.MAX_SAFE_INTEGER : startOf(day, clock) };
+  }
+  const at = asInstant(value);
+  return at === null ? { day: null, at: Number.MAX_SAFE_INTEGER } : { day: dayAt(at, clock), at };
+}
+
+export interface LoadedFamily {
+  key: string;
+  /** Null: the order is not there any more. */
+  family: Family | null;
+  /** Only a try (sample data, a test payment): never for the books. */
+  tried: boolean;
+  currency: string;
+  /** Whether the day it was sold on is its own row's, and not its last payment's. */
+  dated: boolean;
+  /** Its own rows say something that cannot be booked: another currency, a state the app does not name. */
+  trouble: 'currency' | 'order-state' | null;
+}
+
+/** Between two days, both in it. */
+export interface Span {
+  from: string;
+  to: string;
+}
+
+/** Reads one kind of takings. Made for one run: what a rehearsal or a sample left is asked once. */
+export function createRows(meta: MetaDb, place: AppPlace, entry: TakingsEntry, clock: Clock) {
+  const { db, dialect, connectionId } = place;
+  const { word, orders, payments, pay, refunds } = entry;
+  const attempts = paymentAttemptsRepo(meta);
+  const moves = refundsRepo(meta);
+  const orderPk = orders.primaryKey[0]!;
+  const samples = new Map<string, Promise<Set<string>>>();
+  const samplesOf = (table: ResolvedTable): Promise<Set<string>> => {
+    const known = samples.get(table.id) ?? sampleKeysOf(meta, db, connectionId, table);
+    samples.set(table.id, known);
+    return known;
+  };
+  const isSample = async (table: ResolvedTable, row: Row): Promise<boolean> => {
+    const known = await samplesOf(table);
+    const key = known.size === 0 ? null : sampleKeyOf(table, row);
+    return key !== null && known.has(key);
+  };
+
+  const ref = (column: string) => (db as Kysely<Record<string, Record<string, unknown>>>).dynamic.ref(column);
+  const from = (table: ResolvedTable, columns: readonly (string | null | undefined)[]) =>
+    (db as Kysely<SourceDatabase>).selectFrom(table.id).select([...new Set([...table.primaryKey, ...columns.filter((one): one is string => typeof one === 'string' && table.columns.has(one))])].map(ref) as never);
+
+  /** The rows whose `column` is one of these, a few hundred at a time. */
+  async function among(table: ResolvedTable, column: string, keys: readonly unknown[], columns: readonly (string | null | undefined)[]): Promise<Row[]> {
+    const out: Row[] = [];
+    for (let at = 0; at < keys.length; at += CHUNK) out.push(...((await from(table, columns).where(ref(column) as never, 'in', keys.slice(at, at + CHUNK) as never).execute()) as Row[]));
+    return out;
+  }
+  const pks = (table: ResolvedTable, keys: readonly string[]): unknown[] => keys.flatMap((key) => (pkOfRowKey(table, key) === null ? [] : [pkOfRowKey(table, key)![table.primaryKey[0]!]]));
+
+  /** The rows with this moment in the span, by the column's own way of keeping one. */
+  async function within(table: ResolvedTable, column: string, span: Span, columns: readonly (string | null | undefined)[]): Promise<Row[]> {
+    const resolved = table.columns.get(column);
+    if (resolved === undefined) return [];
+    const bound = (day: string): unknown => (resolved.logicalType === 'date' ? day : bindWriteValue(resolved, new Date(startOf(day, clock)).toISOString(), dialect));
+    return (await from(table, columns)
+      .where(ref(column) as never, '>=', bound(span.from) as never)
+      .where(ref(column) as never, '<', bound(shiftDay(span.to, 1)) as never)
+      .execute()) as Row[];
+  }
+
+  const keysOf = (rows: readonly Row[], column: string): string[] => rows.flatMap((row) => (row[column] === null || row[column] === undefined ? [] : [String(row[column])]));
+  const linksOf = async (paymentKeys: readonly string[]): Promise<string[]> => keysOf(await among(payments, payments.primaryKey[0]!, pks(payments, [...new Set(paymentKeys)]), [pay.link]), pay.link);
+
+  /** The payment row an attempt was written into, where it is one of these. */
+  const recordedInto = (attempt: PaymentAttempt): string | null => {
+    const mine = `row:${payments.id}:`;
+    return attempt.payable.connectionId === connectionId && attempt.recordedKey?.startsWith(mine) === true ? attempt.recordedKey.slice(mine.length) : null;
+  };
+
+  /** Every order of which a row has its moment in the span. */
+  async function touched(span: Span): Promise<string[]> {
+    const keys = new Set<string>();
+    const add = (some: readonly string[]) => some.forEach((key) => keys.add(key));
+    for (const column of new Set([word.sold.at, word.rest?.at])) if (column !== undefined && column !== 'paid') add((await within(orders, column, span, [])).map((row) => rowKeyOf(orders, row)));
+    add(keysOf(await within(payments, pay.at, span, [pay.link]), pay.link));
+    if (refunds !== null) {
+      const rows = await within(refunds.table, refunds.at, span, [refunds.payment, refunds.order]);
+      if (refunds.order !== null) add(keysOf(rows, refunds.order));
+      add(await linksOf(keysOf(refunds.order === null ? rows : rows.filter((row) => row[refunds.order!] === null), refunds.payment)));
+    }
+    const moved = await attempts.byIds(await moves.attemptsMovedBetween(startOf(span.from, clock), startOf(shiftDay(span.to, 1), clock)));
+    add(await linksOf(moved.flatMap((one) => recordedInto(one) ?? [])));
+    return [...keys];
+  }
+
+  /** Orders with money given back that is only a figure on a payment of that time. */
+  async function givenBack(span: Span): Promise<string[]> {
+    const less = (word.money?.less ?? []).filter((column) => payments.columns.has(column));
+    if (less.length === 0) return [];
+    const rows = await within(payments, pay.at, span, [pay.link, ...less]);
+    return [...new Set(keysOf(rows.filter((row) => less.some((column) => minorOf(row[column], 6) !== 0)), pay.link))];
+  }
+
+  /** The orders these rows of a send are of. A row that is not there any more has none. */
+  async function ordersOf(rows: readonly { row: RowKind; key: string }[]): Promise<string[]> {
+    const of = (kind: RowKind) => rows.filter((one) => one.row === kind).map((one) => one.key);
+    const out = new Set(of('order'));
+    const paid = [...of('payment')];
+    const back = of('refund');
+    if (back.length > 0 && refunds !== null) {
+      const found = await among(refunds.table, refunds.table.primaryKey[0]!, pks(refunds.table, back), [refunds.payment, refunds.order]);
+      for (const row of found) {
+        const order = refunds.order === null ? null : row[refunds.order];
+        if (order !== null && order !== undefined) out.add(String(order));
+        else paid.push(...keysOf([row], refunds.payment));
+      }
+    }
+    const moved = of('moved').map((key) => key.slice(key.indexOf(':') + 1));
+    if (moved.length > 0) {
+      const found = (await Promise.all([...new Set(moved)].map((id) => moves.byId(id)))).flatMap((one) => one?.attemptId ?? []);
+      paid.push(...(await attempts.byIds(found)).flatMap((one) => recordedInto(one) ?? []));
+    }
+    for (const key of await linksOf(paid)) out.add(key);
+    return [...out];
+  }
+
+  const currencyOf = async (row: Row): Promise<string | null> => {
+    const said = entry.currency as { connection?: true; fixed?: string; column?: string } | undefined;
+    if (said?.fixed !== undefined) return said.fixed;
+    if (said?.column !== undefined) return text(row[said.column]).toUpperCase() || null;
+    return place.currency;
+  };
+
+  /** What was taken online for these payments: each with what moved back of it since. */
+  async function online(rows: readonly Row[], ownRefunds: ReadonlySet<string>): Promise<Map<string, { attempt: PaymentAttempt; moved: (Moved & { row: RefundRow; tied: string | null })[] }>> {
+    const byKey = new Map<string, PaymentAttempt>();
+    const named = await attempts.byIds([...new Set(rows.map((row) => text(row[pay.reference])).filter((one) => one !== ''))]);
+    for (const one of named) {
+      const key = recordedInto(one);
+      if (key !== null) byKey.set(key, one);
+    }
+    for (const row of rows) {
+      const key = rowKeyOf(payments, row);
+      if (byKey.has(key) || (pay.provider !== null ? text(row[pay.provider]) === '' : !pay.online.has(text(row[pay.method])))) continue;
+      for (const one of await attempts.forPayable({ kind: 'profile', connectionId, tableName: orders.id, rowKey: String(row[pay.link]) }, 50)) {
+        const into = recordedInto(one);
+        if (into !== null) byKey.set(into, one);
+      }
+    }
+    const all = await moves.forAttempts([...byKey.values()].map((one) => one.id));
+    return new Map(
+      [...byKey].map(([key, attempt]) => {
+        const mine = all.filter((one) => one.attemptId === attempt.id);
+        const moved = movedBack(attempt, mine).map((one) => {
+          const row = mine.find((refund) => refund.id === one.ref.slice(one.ref.indexOf(':') + 1))!;
+          const { appRow } = row;
+          const tied = refunds !== null && appRow !== null && appRow.connectionId === connectionId && appRow.table === refunds.table.id && ownRefunds.has(appRow.rowKey) ? appRow.rowKey : null;
+          return { ...one, row, tied };
+        });
+        return [key, { attempt, moved }];
+      }),
+    );
+  }
+
+  /** These orders with everything of theirs. */
+  async function families(keys: readonly string[]): Promise<LoadedFamily[]> {
+    const out: LoadedFamily[] = [];
+    for (let at = 0; at < keys.length; at += CHUNK) out.push(...(await some(keys.slice(at, at + CHUNK))));
+    return out;
+  }
+
+  async function some(keys: readonly string[]): Promise<LoadedFamily[]> {
+    const { money, rest } = word;
+    const wantedOrder = [word.number, word.sold.when.column, word.sold.at, word.total, word.paid?.column, money?.tipNow, money?.undone?.when.column, rest?.amount, rest?.at, ...(rest?.way ?? []), (entry.currency as { column?: string }).column, ...word.parts.flatMap((part) => [part.net, part.tax, part.rate, part.amount, part.place])];
+    const orderRows = new Map((await among(orders, orderPk, pks(orders, keys), wantedOrder)).map((row) => [rowKeyOf(orders, row), row]));
+    const less = money?.less ?? [];
+    const paidRows = await among(payments, pay.link, pks(orders, keys), [pay.link, pay.amount, pay.at, pay.method, pay.provider, pay.reference, pay.currency, money?.tips, money?.minus?.column, ...less]);
+    const paidOrder = new Map(paidRows.map((row) => [rowKeyOf(payments, row), String(row[pay.link])]));
+    const back = refunds === null ? [] : [refunds.payment, refunds.order, refunds.amount, refunds.state, refunds.at, refunds.way, refunds.via?.column, word.refunds?.tax];
+    const refundRows = new Map<string, Row>();
+    if (refunds !== null) {
+      const read = [...(await among(refunds.table, refunds.payment, pks(payments, [...paidOrder.keys()]), back)), ...(refunds.order === null ? [] : await among(refunds.table, refunds.order, pks(orders, keys), back))];
+      for (const row of read) refundRows.set(rowKeyOf(refunds.table, row), row);
+    }
+    const via = new Map<string, Row>();
+    if (refunds !== null && refunds.via !== null) {
+      const { column, table, parts } = refunds.via;
+      for (const row of await among(table, table.primaryKey[0]!, pks(table, [...new Set(keysOf([...refundRows.values()], column))]), Object.values(parts))) via.set(rowKeyOf(table, row), row);
+    }
+    const paidOnline = await online(paidRows, new Set(refundRows.keys()));
+
+    const out: LoadedFamily[] = [];
+    for (const key of keys) {
+      const row = orderRows.get(key);
+      if (row === undefined) {
+        out.push({ key, family: null, dated: false, tried: false, currency: place.currency ?? '', trouble: null });
+        continue;
+      }
+      const said = await currencyOf(row);
+      const currency = said ?? place.currency ?? '';
+      const mine = paidRows.filter((one) => String(one[pay.link]) === key);
+      const sample = await isSample(orders, row);
+      const tries = await Promise.all(mine.map(async (one) => (await isSample(payments, one)) || (paidOnline.get(rowKeyOf(payments, one)) !== undefined && !realMoney(paidOnline.get(rowKeyOf(payments, one))!.attempt))));
+      const scale = currencyScale(currency);
+      let trouble: LoadedFamily['trouble'] = said === null ? 'currency' : null;
+      const stands = text(row[word.sold.when.column]);
+      const is = word.sold.when.in.includes(stands) ? 'sold' : word.kept?.includes(stands) === true ? 'kept' : 'none';
+      if (is === 'none' && stands !== '' && word.none?.includes(stands) !== true) trouble = 'order-state';
+
+      const parts = word.parts.map((part): OrderPart => {
+        if (part.net !== undefined) {
+          const where = part.place === undefined ? '' : slug(row[part.place], 12);
+          return { as: part.as, mode: 'split', net: minorOf(row[part.net], scale), tax: part.tax === undefined ? 0 : minorOf(row[part.tax], scale), rate: part.rate === undefined ? 0 : rateOf(row[part.rate]), place: where === '' ? null : where };
+        }
+        return { as: part.as, mode: part.as === 'cards' ? 'cards' : part.tax === 'inside' ? 'inside' : 'none', net: minorOf(row[part.amount!], scale), tax: 0, rate: 0, place: null };
+      });
+
+      const wentBack = money?.undone !== undefined && money.undone.when.in.some((one) => String(one) === text(row[money.undone!.when.column]) || (typeof row[money.undone!.when.column] === 'boolean' && Number(row[money.undone!.when.column]) === Number(one)));
+      const movedRows: RefundFigures[] = [];
+      const tied = new Map<string, (typeof paidOnline extends Map<string, infer V> ? V : never)['moved']>();
+      const figures = mine.map((one): PaymentFigures => {
+        const paymentKey = rowKeyOf(payments, one);
+        const taken = paidOnline.get(paymentKey);
+        const { day, at } = whenOf(payments, pay.at, one, clock);
+        const line = moneyLine(one[pay.method], (pay.provider === null ? '' : text(one[pay.provider])) || taken?.attempt.provider, pay.online);
+        if (pay.currency !== null && text(one[pay.currency]) !== '' && text(one[pay.currency]).toUpperCase() !== currency) trouble = 'currency';
+        const gone = less.reduce((sum, column) => sum + minorOf(one[column], scale), 0);
+        let told = 0;
+        for (const move of taken?.moved ?? []) {
+          if (move.currency.toUpperCase() !== currency) trouble = 'currency';
+          const amount = minorOf(move.amount, scale);
+          if (move.tied !== null) {
+            tied.set(move.tied, [...(tied.get(move.tied) ?? []), move]);
+            continue;
+          }
+          told += move.way === 'back' ? amount : -amount;
+          movedRows.push({ key: move.ref, moved: true, payment: paymentKey, day: dayAt(move.at, clock), at: move.at, line, amount, done: true, counted: false, tax: null, only: null, weights: null, turns: move.way === 'returned' ? `back:${move.row.id}` : null });
+        }
+        return {
+          key: paymentKey,
+          day,
+          at,
+          line,
+          amount: minorOf(one[pay.amount], scale, pay.minor),
+          tip: money?.tips === undefined ? 0 : minorOf(one[money.tips], scale),
+          less: gone,
+          undated: Math.max(0, gone - Math.max(0, told)),
+          minus: money?.minus !== undefined && money.minus.in.includes(text(one[money.minus.column])),
+          undone: wentBack && money!.undone!.method.includes(text(one[pay.method])),
+        };
+      });
+
+      const lineOfPayment = new Map(figures.map((one) => [one.key, one.line]));
+      const refundFigures: RefundFigures[] = [];
+      for (const [refundKey, one] of refundRows) {
+        const paymentKey = one[refunds!.payment] === null || one[refunds!.payment] === undefined ? null : String(one[refunds!.payment]);
+        const of = refunds!.order === null || one[refunds!.order] === null ? (paymentKey === null ? undefined : paidOrder.get(paymentKey)) : String(one[refunds!.order]);
+        if (of !== key) continue;
+        const state = text(one[refunds!.state]);
+        const moved = tied.get(refundKey) ?? [];
+        const went = moved.find((move) => move.way === 'back');
+        const asked = whenOf(refunds!.table, refunds!.at, one, clock);
+        const said = refunds!.via === null || one[refunds!.via.column] === null ? undefined : via.get(String(one[refunds!.via.column]));
+        const came = paymentKey === null ? undefined : lineOfPayment.get(paymentKey);
+        const way = refunds!.way === null || text(one[refunds!.way]) === '' ? undefined : text(one[refunds!.way]);
+        const line = way === undefined || (pay.online.has(way) && came !== undefined) ? (came ?? 'online') : moneyLine(way, null, pay.online);
+        const amount = minorOf(one[refunds!.amount], scale);
+        refundFigures.push({
+          key: refundKey,
+          moved: false,
+          payment: paymentKey,
+          day: went === undefined ? asked.day : dayAt(went.at, clock),
+          at: went?.at ?? asked.at,
+          line,
+          amount,
+          // One the service made stays made, also when it came back later: that is a movement of its own.
+          done: went !== undefined || state === '' || state === 'done',
+          counted: state !== 'not-sent',
+          tax: word.refunds?.tax === undefined ? null : minorOf(one[word.refunds.tax], scale),
+          only: word.refunds?.only ?? null,
+          weights: said === undefined ? null : Object.fromEntries(Object.entries(refunds!.via!.parts).map(([as, column]) => [as, minorOf(said[column], scale)])),
+          turns: null,
+        });
+        for (const move of moved) {
+          if (move.way === 'returned') movedRows.push({ key: move.ref, moved: true, payment: paymentKey, day: dayAt(move.at, clock), at: move.at, line, amount, done: true, counted: false, tax: null, only: null, weights: null, turns: refundKey });
+        }
+      }
+
+      const total = minorOf(row[word.total], scale);
+      const inTime = figures.filter((one) => !one.minus).sort((a, b) => a.at - b.at);
+      let filled = 0;
+      const full = inTime.find((one) => (filled += one.amount) >= total && total > 0);
+      const soldDay = word.sold.at === 'paid' ? null : whenOf(orders, word.sold.at, row, clock).day;
+      const restWay = rest?.way.map((column) => text(row[column])).find((one) => one !== '');
+      const restAmount = rest === undefined ? 0 : minorOf(row[rest.amount], scale);
+      out.push({
+        key,
+        dated: soldDay !== null,
+        tried: sample || tries.includes(true),
+        currency,
+        trouble,
+        family: {
+          order: {
+            key,
+            label: text(row[word.number]) || key,
+            is,
+            soldDay: soldDay ?? (full ?? inTime.at(-1))?.day ?? null,
+            parts,
+            total,
+            tipNow: money?.tipNow === undefined || row[money.tipNow] === null ? null : minorOf(row[money.tipNow], scale),
+            paid: word.paid === undefined || row[word.paid.column] === null || row[word.paid.column] === undefined ? null : minorOf(row[word.paid.column], scale),
+            paidLeftIn: word.paid?.refunds === 'left-in',
+            rest: rest === undefined || restAmount === 0 ? null : { amount: restAmount, line: moneyLine(restWay ?? 'cash', null, pay.online), day: whenOf(orders, rest.at, row, clock).day },
+          },
+          payments: figures,
+          refunds: [...refundFigures, ...movedRows],
+        },
+      });
+    }
+    return out;
+  }
+
+  /** Orders that may have had money or a sale left open on the evening before `start`. */
+  async function openBefore(start: string, back: number): Promise<string[]> {
+    const span = { from: shiftDay(start, -back), to: shiftDay(start, -1) };
+    const cheap = [word.sold.when.column, word.sold.at, word.total, word.paid?.column];
+    const early = await among(orders, orderPk, pks(orders, [...new Set(keysOf(await within(payments, pay.at, span, [pay.link]), pay.link))]), cheap);
+    const sold = word.sold.at === 'paid' ? [] : await within(orders, word.sold.at, span, cheap);
+    const settled = (row: Row): boolean => {
+      if (word.sold.at === 'paid' || word.paid === undefined || !word.sold.when.in.includes(text(row[word.sold.when.column]))) return false;
+      const { day } = whenOf(orders, word.sold.at, row, clock);
+      return day !== null && day < start && word.rest === undefined && minorOf(row[word.paid.column], 6) === minorOf(row[word.total], 6);
+    };
+    // One paid in full may have been paid after the start: whoever counts it asks its payments.
+    const late = new Set(keysOf(await within(payments, pay.at, { from: start, to: shiftDay(start, back) }, [pay.link]), pay.link));
+    return [...new Set([...early, ...sold].filter((row) => !settled(row) || late.has(rowKeyOf(orders, row))).map((row) => rowKeyOf(orders, row)))];
+  }
+
+  /** The rates and places in use, and the ways of paying, since a day: what has to be matched. */
+  async function inUse(since: string): Promise<{ split: { as: string; rate: number; place: string | null }[]; ways: string[] }> {
+    const bound = (table: ResolvedTable, column: string): unknown => {
+      const resolved = table.columns.get(column);
+      return resolved === undefined || resolved.logicalType === 'date' ? since : bindWriteValue(resolved, new Date(startOf(since, clock)).toISOString(), dialect);
+    };
+    const split = new Map<string, { as: string; rate: number; place: string | null }>();
+    for (const part of word.parts) {
+      if (part.net === undefined || part.rate === undefined || !orders.columns.has(part.rate)) continue;
+      const columns = [part.rate, ...(part.place === undefined ? [] : [part.place])];
+      let query = (db as Kysely<SourceDatabase>).selectFrom(orders.id).select(columns.map(ref) as never).distinct().where(ref(part.net) as never, '<>', 0 as never);
+      if (word.sold.at !== 'paid') query = query.where(ref(word.sold.at) as never, '>=', bound(orders, word.sold.at) as never);
+      for (const row of (await query.limit(400).execute()) as Row[]) {
+        const where = part.place === undefined ? '' : slug(row[part.place], 12);
+        const one = { as: part.as, rate: rateOf(row[part.rate]), place: where === '' ? null : where };
+        split.set(JSON.stringify(one), one);
+      }
+    }
+    const ways = new Set<string>();
+    const columns = [pay.method, ...(pay.provider === null ? [] : [pay.provider])];
+    for (const row of (await (db as Kysely<SourceDatabase>).selectFrom(payments.id).select(columns.map(ref) as never).distinct().where(ref(pay.link) as never, 'is not', null as never).where(ref(pay.at) as never, '>=', bound(payments, pay.at) as never).limit(400).execute()) as Row[]) {
+      ways.add(moneyLine(row[pay.method], pay.provider === null ? null : row[pay.provider], pay.online));
+    }
+    return { split: [...split.values()], ways: [...ways].sort() };
+  }
+
+  /** A second count of the payments and sales of one day, by the database itself. */
+  async function counted(day: string): Promise<{ payments: [count: number, sum: string]; sales: [count: number, sum: string] | null }> {
+    const span = { from: day, to: day };
+    const add = async (table: ResolvedTable, column: string, amount: string, more: (query: ReturnType<typeof from>) => ReturnType<typeof from>): Promise<[number, string]> => {
+      const resolved = table.columns.get(column)!;
+      const bound = (at: string): unknown => (resolved.logicalType === 'date' ? at : bindWriteValue(resolved, new Date(startOf(at, clock)).toISOString(), dialect));
+      const query = (db as Kysely<SourceDatabase>)
+        .selectFrom(table.id)
+        .select((eb) => [eb.fn.countAll().as('n'), eb.fn.sum(ref(amount) as never).as('sum')] as never)
+        .where(ref(column) as never, '>=', bound(span.from) as never)
+        .where(ref(column) as never, '<', bound(shiftDay(span.to, 1)) as never);
+      const [row] = (await more(query as never).execute()) as { n: unknown; sum: unknown }[];
+      return [Number(row?.n ?? 0), typeof row?.sum === 'number' ? row.sum.toFixed(6) : text(row?.sum) || '0'];
+    };
+    return {
+      payments: await add(payments, pay.at, pay.amount, (query) => query.where(ref(pay.link) as never, 'is not', null as never)),
+      sales: word.sold.at === 'paid' ? null : await add(orders, word.sold.at, word.total, (query) => query.where(ref(word.sold.when.column) as never, 'in', word.sold.when.in as never)),
+    };
+  }
+
+  return {
+    /** Whether the payments' sum is kept in the smallest coin already. */
+    minor: pay.minor,
+    keyOf: (table: ResolvedTable, row: Row): string => rowKeyOf(table, row),
+    dayOf: (table: ResolvedTable, column: string, row: Row): string | null => whenOf(table, column, row, clock).day,
+    isSample,
+    counted, touched, givenBack, ordersOf, families, openBefore, inUse, within, samplesOf };
+}
+export type Rows = ReturnType<typeof createRows>;
+
+/** The table a row of a send stands in. */
+export function tableNameOf(entry: TakingsEntry, row: RowKind): string {
+  if (row === 'moved') return MOVED_TABLE;
+  if (row === 'order') return entry.orders.id;
+  return row === 'payment' ? entry.payments.id : (entry.refunds?.table.id ?? MOVED_TABLE);
+}
+

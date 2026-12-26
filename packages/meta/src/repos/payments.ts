@@ -547,6 +547,12 @@ export function paymentAttemptsRepo(meta: MetaDb) {
       return row === undefined ? null : decodeAttempt(row);
     },
 
+    async byIds(ids: readonly string[]): Promise<PaymentAttempt[]> {
+      const found: PaymentAttempt[] = [];
+      for (let at = 0; at < ids.length; at += 200) found.push(...(await db.selectFrom('adminium_payment_attempts').selectAll().where('id', 'in', ids.slice(at, at + 200)).execute()).map(decodeAttempt));
+      return found;
+    },
+
     /** Forgets the start address of every attempt made before `before` (the breakers' window is over). Returns how many. */
     async clearStartAddresses(before: number): Promise<number> {
       const res = await db
@@ -1790,6 +1796,28 @@ export function refundsRepo(meta: MetaDb) {
     async forAttempt(attemptId: string): Promise<RefundRow[]> {
       const rows = await db.selectFrom('adminium_refunds').selectAll().where('attemptId', '=', attemptId).orderBy('createdAt', 'asc').orderBy('id', 'asc').execute();
       return rows.map(decodeRefund);
+    },
+
+    async forAttempts(attemptIds: readonly string[]): Promise<RefundRow[]> {
+      const found: RefundRow[] = [];
+      for (let at = 0; at < attemptIds.length; at += 200) {
+        found.push(...(await db.selectFrom('adminium_refunds').selectAll().where('attemptId', 'in', attemptIds.slice(at, at + 200)).orderBy('createdAt', 'asc').orderBy('id', 'asc').execute()).map(decodeRefund));
+      }
+      return found;
+    },
+
+    /** The attempts of which money moved back, or came back again, between two moments (`to` is not in it). */
+    async attemptsMovedBetween(from: number, to: number): Promise<string[]> {
+      const within = (eb: ExpressionBuilder<MetaDB, 'adminium_refunds'>, column: 'occurredAt' | 'settledAt' | 'undoneAt') => eb.and([eb(column, '>=', from), eb(column, '<', to)]);
+      const rows = await db
+        .selectFrom('adminium_refunds')
+        .select('attemptId')
+        .distinct()
+        .where('mode', '=', 'live')
+        .where('attemptId', 'is not', null)
+        .where((eb) => eb.or([within(eb, 'occurredAt'), within(eb, 'settledAt'), within(eb, 'undoneAt')]))
+        .execute();
+      return rows.flatMap((row) => (row.attemptId === null ? [] : [row.attemptId]));
     },
 
     /** "Mark as checked" in Activity: a refund made at the provider (or one the record did not follow), looked at by a person. */

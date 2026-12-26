@@ -181,7 +181,7 @@ interface Share {
 
 /** An order's parts, each with its tax worked out. */
 function sharesOf(order: OrderFigures, rules: FigureRules, used: Record<string, number>): Share[] {
-  return order.parts.map((part) => {
+  const shares = order.parts.map((part): Share => {
     const line = lineOf(part);
     if (part.mode === 'split') return { as: part.as, line, gross: part.net + part.tax, tax: part.tax, rate: part.rate };
     if (part.mode === 'none' || (part.mode === 'cards' && rules.cardsTax === 'used')) return { as: part.as, line, gross: part.net, tax: 0, rate: null };
@@ -189,6 +189,15 @@ function sharesOf(order: OrderFigures, rules: FigureRules, used: Record<string, 
     used[`r.${part.as}`] = rate;
     return { as: part.as, line, gross: part.net, tax: taxInside(part.net, rate), rate };
   });
+  const cent = centOf(order);
+  return cent === 0 ? shares : [...shares, { as: 'rounding', line: 'rounding', gross: cent, tax: 0, rate: null }];
+}
+
+const over = (order: OrderFigures): number => order.total - order.parts.reduce((sum, one) => sum + one.net + one.tax, 0);
+/** What rounding each part left between the parts and the total: one smallest coin at most. */
+function centOf(order: OrderFigures): number {
+  const left = order.is === 'sold' ? over(order) : 0;
+  return Math.abs(left) === 1 ? left : 0;
 }
 
 /** Shares a sum out by weights, each part at most to its room; what is left goes wherever there is room. */
@@ -276,9 +285,9 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
   const room = sale.map((one) => ({ ...one, left: one.gross, taxLeft: one.tax }));
   const gave = new Map<string, { gross: number[]; tax: number[] }>();
   const giveBack = (amount: number, how: Pick<RefundFigures, 'tax' | 'only' | 'weights'>, key: string): Figures => {
-    const weights = room.map((one) => (how.weights !== null ? Math.max(0, how.weights[one.as] ?? 0) : how.only !== null ? (how.only.includes(one.as) ? one.gross : 0) : one.gross));
+    const weights = room.map((one) => (one.as === 'rounding' ? 0 : how.weights !== null ? Math.max(0, how.weights[one.as] ?? 0) : how.only !== null ? (how.only.includes(one.as) ? one.gross : 0) : one.gross));
     // A refund says where it can never go: what fits nowhere stays open, and is seen.
-    const rooms = room.map((one) => (how.only !== null && !how.only.includes(one.as) ? 0 : one.left));
+    const rooms = room.map((one) => (how.only !== null && one.as !== 'rounding' && !how.only.includes(one.as) ? 0 : Math.max(0, one.left)));
     const gross = shareOut(amount, weights, rooms);
     const taxed = gross.reduce((sum, one, i) => sum + (room[i]!.rate === null ? 0 : one), 0);
     const figures: Figures = {};
@@ -306,7 +315,7 @@ export function eventsOf(family: Family, rules: FigureRules): FigureEvent[] {
     out.push({ row: one.row, key: one.key, aspect: 'money', when: one.day === null ? 'seen' : 'own', day: one.day, figures: tidy(money) });
     if (order.is === 'none') continue;
     let figures: Figures = {};
-    if (one.turns === null) figures = amount === 0 ? {} : giveBack(amount, one, one.key);
+    if (one.turns === null) figures = amount === 0 ? {} : giveBack(amount, one, one.row === 'payment' ? `payment:${one.key}` : one.key);
     else {
       const turned = gave.get(one.turns);
       turned?.gross.forEach((gross, i) => {
@@ -334,7 +343,7 @@ export const drawerFigures = (over: number): Figures => tidy({ over: [over, 0], 
  */
 export function openSplit(order: OrderFigures, open: number, rules: FigureRules, taxed: boolean): Figures {
   if (open === 0) return {};
-  const shares = sharesOf(order, rules, {}).filter((one) => one.gross > 0);
+  const shares = sharesOf(order, rules, {}).filter((one) => one.gross > 0 && one.as !== 'rounding');
   const whole = shares.reduce((sum, one) => sum + one.gross, 0);
   if (!taxed || open < 0 || whole <= 0 || !order.parts.some(isTaxed)) return { open: [open, 0] };
   const out: Figures = {};
@@ -356,7 +365,7 @@ export function openSplit(order: OrderFigures, open: number, rules: FigureRules,
 /** Checks 1 and 2: whether an order's own rows say the same thing twice. Null: they do. */
 export function wrongWith(family: Family): 'order-total' | 'order-paid' | null {
   const { order, payments, refunds } = family;
-  if (order.is === 'sold' && order.parts.reduce((sum, one) => sum + one.net + one.tax, 0) !== order.total) return 'order-total';
+  if (order.is === 'sold' && Math.abs(over(order)) > 1) return 'order-total';
   if (order.paid === null) return null;
   let paid = 0;
   for (const one of payments) paid += one.minus ? -one.amount : one.amount - (order.paidLeftIn ? 0 : one.less);

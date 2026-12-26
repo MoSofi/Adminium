@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** booksRepo — the owner's matching, switches and answers for one company's books (wave 0281). */
+import { createHash } from 'node:crypto';
+
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
 import { affected, isDuplicateKeyError } from './util.js';
@@ -8,6 +10,8 @@ export interface BooksMatchRow {
   line: string;
   account: string;
   taxCode: string | null;
+  /** The rate of that tax code when it was matched, in hundredths of a percent. */
+  rateBp?: number | null;
 }
 
 export const BOOKS_GEARS = ['off', 'first', 'self'] as const;
@@ -50,11 +54,11 @@ export function booksRepo(meta: MetaDb) {
 
   return {
     async matches(channelId: string): Promise<BooksMatchRow[]> {
-      return db.selectFrom('adminium_books_matches').select(['line', 'account', 'taxCode']).where('channelId', '=', channelId).orderBy('line').execute();
+      return db.selectFrom('adminium_books_matches').select(['line', 'account', 'taxCode', 'rateBp']).where('channelId', '=', channelId).orderBy('line').execute();
     },
 
     async setMatch(channelId: string, match: BooksMatchRow, by: string, at: number): Promise<void> {
-      const to = { account: match.account, taxCode: match.taxCode, setBy: by, setAt: at };
+      const to = { account: match.account, taxCode: match.taxCode, rateBp: match.rateBp ?? null, setBy: by, setAt: at };
       await put(
         () => db.updateTable('adminium_books_matches').set(to).where('channelId', '=', channelId).where('line', '=', match.line).executeTakeFirst(),
         () => db.insertInto('adminium_books_matches').values({ id: newId('bkm'), channelId, line: match.line, ...to }).execute(),
@@ -89,6 +93,29 @@ export function booksRepo(meta: MetaDb) {
         () => db.updateTable('adminium_books_answers').set(to).where('channelId', '=', channelId).where('question', '=', said.question).executeTakeFirst(),
         () => db.insertInto('adminium_books_answers').values({ id: newId('bka'), channelId, question: said.question, ...to, toldAbout: null, toldAt: null }).execute(),
       );
+    },
+
+    /** Notes orders for a day. The same one twice is one note. */
+    async note(channelId: string, place: string, day: string, orders: readonly { entry: string; rowKey: string }[], at: number): Promise<void> {
+      const rows = orders.map((one) => ({ id: createHash('sha256').update(JSON.stringify([channelId, place, day, one.entry, one.rowKey])).digest('hex'), channelId, place, day, ...one, createdAt: at }));
+      for (let from = 0; from < rows.length; from += 200) {
+        const some = rows.slice(from, from + 200);
+        const known = new Set((await db.selectFrom('adminium_books_notes').select('id').where('id', 'in', some.map((one) => one.id)).execute()).map((one) => one.id));
+        for (const row of some) {
+          if (known.has(row.id)) continue;
+          await db
+            .insertInto('adminium_books_notes')
+            .values(row)
+            .execute()
+            .catch((error: unknown) => {
+              if (!isDuplicateKeyError(error)) throw error;
+            });
+        }
+      }
+    },
+
+    async notesOn(channelId: string, place: string, day: string): Promise<{ entry: string; rowKey: string }[]> {
+      return db.selectFrom('adminium_books_notes').select(['entry', 'rowKey']).where('channelId', '=', channelId).where('place', '=', place).where('day', '=', day).orderBy('id').execute();
     },
 
     /** People were told that this waits for an answer. */

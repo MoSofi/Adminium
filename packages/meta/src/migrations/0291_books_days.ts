@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: MIT
+/**
+ * Wave 0291 — an app's days, on their way to the books.
+ *
+ *  - `books_matches.rate_bp`: the rate of the tax code a line was matched with,
+ *    as the company had it then. A price with the tax inside is split at it.
+ *  - `books_notes`: an order of which something was noticed on a day that is
+ *    not its own (a tip changed, a deposit kept), so that this day books it.
+ *    `id` is what it says, by its digest: the same thing is noted once.
+ *  - `books_files`: a file made for an adviser, kept as it was made. Its bytes
+ *    never change: a second download is the same file.
+ */
+import type { Kysely } from 'kysely';
+
+import type { ColumnHelpers } from '../columns.js';
+import { metaTable } from '../prefix.js';
+import { columnExists, createIndexUnlessMade } from './probe.js';
+
+export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
+  const matches = metaTable('books_matches');
+  if (!(await columnExists(db, c.dialect, matches, 'rate_bp'))) await db.schema.alterTable(matches).addColumn('rate_bp', c.int).execute();
+
+  await db.schema
+    .createTable(metaTable('books_notes'))
+    .ifNotExists()
+    .addColumn('id', c.str(64), (col) => col.primaryKey())
+    .addColumn('channel_id', c.id, (col) => col.notNull())
+    .addColumn('place', c.str(64), (col) => col.notNull())
+    .addColumn('day', c.str(10), (col) => col.notNull())
+    /** The entry of the app's takings, and the order's key. */
+    .addColumn('entry', c.str(64), (col) => col.notNull())
+    .addColumn('row_key', c.str(255), (col) => col.notNull())
+    .addColumn('created_at', c.ts, (col) => col.notNull())
+    .addForeignKeyConstraint('fk_adminium_books_notes_channel', ['channel_id'], metaTable('outside_channels'), ['id'], (cb) => cb.onDelete('cascade'))
+    .execute();
+  await createIndexUnlessMade(db, c.dialect, 'ix_adminium_books_notes_day', metaTable('books_notes'), ['channel_id', 'place', 'day']);
+
+  await db.schema
+    .createTable(metaTable('books_files'))
+    .ifNotExists()
+    .addColumn('id', c.id, (col) => col.primaryKey())
+    .addColumn('channel_id', c.id, (col) => col.notNull())
+    .addColumn('service', c.str(80), (col) => col.notNull())
+    .addColumn('name', c.str(255), (col) => col.notNull())
+    .addColumn('from_day', c.str(10), (col) => col.notNull())
+    .addColumn('to_day', c.str(10), (col) => col.notNull())
+    /** Base64. */
+    .addColumn('bytes', c.text, (col) => col.notNull())
+    .addColumn('sha256', c.str(64), (col) => col.notNull())
+    .addColumn('line_count', c.int, (col) => col.notNull())
+    .addColumn('made_by', c.str(64))
+    .addColumn('made_at', c.ts, (col) => col.notNull())
+    /** Somebody said that the adviser has it. From then on it stays as it is. */
+    .addColumn('handed_by', c.str(64))
+    .addColumn('handed_at', c.ts)
+    .addForeignKeyConstraint('fk_adminium_books_files_channel', ['channel_id'], metaTable('outside_channels'), ['id'], (cb) => cb.onDelete('cascade'))
+    .execute();
+  await createIndexUnlessMade(db, c.dialect, 'ix_adminium_books_files_channel', metaTable('books_files'), ['channel_id', 'made_at']);
+}

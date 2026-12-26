@@ -692,6 +692,7 @@ import { connectedAccountRoutes } from './routes/connected-accounts/index.js';
 import { calendarDeskRoutes, calendarHookRoutes } from './routes/calendar-sync/index.js';
 import { booksRoutes } from './routes/books/index.js';
 import type { BooksSources } from './books/sources.js';
+import { createAppSources } from './books/takings/app-sources.js';
 import { createBooks, type Books } from './books/wiring.js';
 import { OUTSIDE_SENDS_LOOK_CRON, OUTSIDE_SENDS_LOOK_NAME, OUTSIDE_SENDS_TICK_CRON, OUTSIDE_SENDS_TICK_NAME, registerOutsideSendsJobs } from './outside-sends/jobs.js';
 import { demoCalendarFor } from './calendar-sync/provider.js';
@@ -3635,7 +3636,7 @@ export async function composeServer(opts: ComposeServerOptions): Promise<Compose
     meta,
     accounts: connectedAccounts,
     runtime: () => addOnRuntime,
-    sources: opts.booksSources,
+    sources: opts.booksSources ?? createAppSources({ meta, manager }),
     tables: paymentSources,
     // The practice books are one for the whole server, and a public demo is not a developer's: its visitors have none.
     nodeEnv: opts.demo === undefined ? process.env['NODE_ENV'] : undefined,

@@ -113,6 +113,7 @@ export const ID_PREFIXES = {
   bkm: 'adminium_books_matches',
   bkr: 'adminium_books_rules',
   bka: 'adminium_books_answers',
+  bkf: 'adminium_books_files',
   /** One table an installed app uses (wave 0039). */
   atb: 'adminium_app_tables',
   /** An installed app's outbox (wave 0042). */

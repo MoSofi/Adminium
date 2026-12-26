@@ -297,6 +297,7 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       const channel = await openOne(id);
       const known = new Map<string, BooksLine>((await sources.lines(channel)).map((one) => [one.line, one]));
       const { accounts, taxCodes } = wanted.some((one) => one.account !== null) ? await listsOf(channel) : { accounts: [], taxCodes: [] };
+      const rates = new Map<string, number | null>();
       for (const one of wanted) {
         const line = known.get(one.line);
         if (line === undefined) throw new BooksRefused('no-line', 'wrong', { line: one.line });
@@ -310,10 +311,13 @@ export function createBooksDesk(deps: BooksDeskDeps) {
         if (code === undefined) throw new BooksRefused('no-such-tax-code', 'wrong', { line: one.line });
         // A code that says another rate would have the service count another tax than was charged.
         if (line.rateBp !== null && code.rateBp !== null && line.rateBp !== code.rateBp) throw new BooksRefused('other-rate', 'wrong', { line: one.line });
+        // A price with the tax inside is split at the rate of its code: without one there is nothing to split it by.
+        if (line.rateBp === null && code.rateBp === null) throw new BooksRefused('no-rate', 'wrong', { line: one.line });
+        rates.set(one.line, code.rateBp);
       }
       for (const one of wanted) {
         if (one.account === null) await store.dropMatch(channel.id, one.line);
-        else await store.setMatch(channel.id, { line: one.line, account: one.account, taxCode: one.taxCode }, by.id, now());
+        else await store.setMatch(channel.id, { line: one.line, account: one.account, taxCode: one.taxCode, rateBp: rates.get(one.line) ?? null }, by.id, now());
       }
       await sends.nudge(channel.id);
     },

@@ -2202,6 +2202,38 @@ export interface AdminiumBooksMatchesTable {
   taxCode: string | null;
   setBy: string | null;
   setAt: Ts;
+  /** The rate of its tax code when it was matched, in hundredths of a percent (wave 0291). */
+  rateBp: ColumnType<number | null, number | null | undefined, number | null>;
+}
+
+/** An order of which something was noticed on a day that is not its own (wave 0291). */
+export interface AdminiumBooksNotesTable {
+  /** What it says, by its digest. */
+  id: string;
+  channelId: Id;
+  place: string;
+  day: string;
+  entry: string;
+  rowKey: string;
+  createdAt: Ts;
+}
+
+/** A file made for an adviser, as it was made (wave 0291). */
+export interface AdminiumBooksFilesTable {
+  id: Id;
+  channelId: Id;
+  service: string;
+  name: string;
+  fromDay: string;
+  toDay: string;
+  /** Base64. */
+  bytes: string;
+  sha256: string;
+  lineCount: number;
+  madeBy: string | null;
+  madeAt: Ts;
+  handedBy: string | null;
+  handedAt: Ts | null;
 }
 
 /** A switch of the books (wave 0281). None: off. */
@@ -4448,6 +4480,8 @@ export interface MetaDB {
   adminium_books_matches: AdminiumBooksMatchesTable;
   adminium_books_rules: AdminiumBooksRulesTable;
   adminium_books_answers: AdminiumBooksAnswersTable;
+  adminium_books_notes: AdminiumBooksNotesTable;
+  adminium_books_files: AdminiumBooksFilesTable;
   adminium_records_said: AdminiumRecordsSaidTable;
   adminium_media_positions: AdminiumMediaPositionsTable;
   adminium_teams: AdminiumTeamsTable;
@@ -4773,5 +4807,7 @@ export const META_TABLE_NAMES = [
   'adminium_books_matches',
   'adminium_books_rules',
   'adminium_books_answers',
+  'adminium_books_notes',
+  'adminium_books_files',
   'adminium_records_said',
 ] as const satisfies readonly (keyof MetaDB)[];

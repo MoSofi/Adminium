@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: MIT
+/**
+ * What the installed apps have for the books: the default {@link BooksSources}.
+ * Days of a till or a shop (`days.ts`) and invoices one by one (`invoices.ts`),
+ * by what each app's manifest says (`places.ts`).
+ */
+import { booksRepo, type OutsideChannel } from '@adminium/meta';
+
+import type { BooksAnswers, BooksLine, BooksQuestion, BooksSources } from '../sources.js';
+import { createDays, daySourceOf, depositTaxStart, OPENING, type DaysDeps } from './days.js';
+import { createInvoices, invoiceSourceOf, OLD_INVOICE } from './invoices.js';
+import { createPlaces, type AppPlace, type PlacesDeps } from './places.js';
+import { createRows, dayAt, shiftDay } from './read.js';
+
+/** The questions are asked before every single create: what they are about is read from an app once in a while. */
+const RATES_KEPT_MS = 60_000;
+/** A second rate within so many days is one more question. */
+const RATE_DAYS = 7;
+
+export function createAppSources(deps: PlacesDeps & Partial<Pick<DaysDeps, 'now'>>): BooksSources {
+  const { meta } = deps;
+  const now = deps.now ?? Date.now;
+  const places = createPlaces(deps);
+  const days = createDays({ meta, now });
+  const invoices = createInvoices({ meta, now });
+  const store = booksRepo(meta);
+  const inUse = new Map<string, { at: number; rates: readonly number[] }>();
+
+  async function open(place: string): Promise<AppPlace | null> {
+    const found = (await places.names()).find((one) => one.place === place);
+    return found === undefined ? null : places.open(found);
+  }
+
+  /** The tax rates of an app's orders of the last days, where the rate is the whole of what a line says. */
+  async function ratesOf(one: Awaited<ReturnType<typeof places.names>>[number]): Promise<readonly number[] | null> {
+    const known = inUse.get(one.place);
+    if (known !== undefined && now() - known.at < RATES_KEPT_MS) return known.rates;
+    try {
+      const place = await places.open(one);
+      const clock = { timezone: place?.timezone ?? 'UTC', ends: 0 };
+      const rates = new Set<number>();
+      for (const entry of place?.takings ?? []) {
+        // One with a place has a rate for each: that is no second rate in an order.
+        for (const { rate, place: where } of (await createRows(meta, place!, entry, clock).inUse(shiftDay(dayAt(now(), clock), 1 - RATE_DAYS))).split) if (where === null) rates.add(Math.round(rate / 10));
+      }
+      const sorted = [...rates].sort((a, b) => a - b).slice(0, 20);
+      inUse.set(one.place, { at: now(), rates: sorted });
+      return sorted;
+    } catch {
+      // An app that cannot be read stops itself, never the others: what was asked last stands.
+      return known?.rates ?? null;
+    }
+  }
+
+  const withDays = async () => (await places.names()).filter((one) => (one.said.books?.takings.length ?? 0) > 0);
+  const withInvoices = async () => (await places.names()).filter((one) => one.shapes.size > 0 && one.said.parties.length > 0);
+
+  async function each<T>(run: (place: AppPlace) => Promise<readonly T[]>): Promise<T[]> {
+    const out: T[] = [];
+    for (const one of await places.names()) {
+      const place = await places.open(one);
+      if (place !== null) out.push(...(await run(place)));
+    }
+    return out;
+  }
+
+  return {
+    async rules() {
+      const [invoiced, daily] = [await withInvoices(), await withDays()];
+      if (invoiced.length + daily.length === 0) return [];
+      return [
+        ...(invoiced.length === 0 ? [] : [{ rule: 'invoices', words: { key: 'invoices', app: invoiced.length === 1 ? invoiced[0]!.appName : null } }]),
+        ...daily.map((one) => ({ rule: `days:${one.place}`, words: { key: 'days', app: one.appName } })),
+        { rule: 'corrections', words: { key: 'corrections', app: null } },
+      ];
+    },
+
+    async questions(channel: OutsideChannel): Promise<BooksQuestion[]> {
+      const out: BooksQuestion[] = [];
+      const daily = await withDays();
+      const said = new Map(daily.length === 0 ? [] : (await store.answers(channel.id)).map((one) => [one.question, one]));
+      for (const one of daily) {
+        const question = `one-rate:${one.place}`;
+        const before = said.get(question)?.about ?? '';
+        const rates = (await ratesOf(one)) ?? [];
+        const known = new Set(before.split('+'));
+        const about = rates.length < 2 || rates.every((rate) => known.has(String(rate))) ? before : rates.join('+');
+        out.push({ question, options: ['yes', 'no'], about, start: null, needed: { answer: 'yes', rules: [`days:${one.place}`] }, words: { key: 'one-rate', app: one.appName } });
+      }
+      if (daily.length > 0) {
+        const currency = await places.currencyOf(daily[0]!.connectionId);
+        out.push({ question: 'day-ends', options: ['0', '1', '2', '3', '4', '5', '6'], about: null, start: '0', words: { key: 'day-ends', app: null } });
+        out.push({ question: 'deposit-tax', options: ['yes', 'no'], about: null, start: depositTaxStart(currency), words: { key: 'deposit-tax', app: null } });
+        if (daily.some((one) => one.said.books!.takings.some((entry) => entry.parts.some((part) => part.as === 'cards')))) out.push({ question: 'cards-tax', options: ['used', 'sold'], about: null, start: 'used', words: { key: 'cards-tax', app: null } });
+      }
+      if ((await withInvoices()).length > 0) out.push({ question: 'old-invoices', options: ['look', 'mine'], about: null, start: 'look', redo: OLD_INVOICE, words: { key: 'old-invoices', app: null } });
+      return out;
+    },
+
+    async lines(channel): Promise<BooksLine[]> {
+      const answers = await answersOf(channel);
+      const all = await each(async (place) => [...(place.takings.length === 0 ? [] : await days.lines(channel, place, answers)), ...(await invoices.lines(place))]);
+      return [...new Map(all.map((one) => [one.line, one])).values()].sort((a, b) => (a.line < b.line ? -1 : 1));
+    },
+
+    ruleOf(ref) {
+      if (ref.kind === 'takings' || ref.kind === OPENING) return `days:${ref.source.split('~')[0]!}`;
+      return invoiceSourceOf(ref)?.of === 'void' ? 'corrections' : 'invoices';
+    },
+
+    async *collect(channel, rules, fresh, answers) {
+      let failed: unknown = null;
+      for (const one of await places.names()) {
+        const wanted = rules.has(`days:${one.place}`);
+        if (!wanted && !rules.has('invoices')) continue;
+        try {
+          const place = await places.open(one);
+          if (place === null) continue;
+          if (rules.has('invoices')) yield* invoices.collect(channel, place, fresh, rules.has('corrections'));
+          if (wanted) yield* days.collect(channel, place, answers, fresh);
+        } catch (error) {
+          // One app that cannot be read keeps nothing of the others back.
+          failed = error;
+        }
+      }
+      if (failed !== null) throw failed instanceof Error ? failed : new Error('an app could not be read');
+    },
+
+    async document(channel, what, answers) {
+      const place = await open(what.source.split('~')[0]!);
+      if (place === null) return { ok: false, why: 'later' };
+      if (what.kind === OPENING) return days.opening(channel, place, what.source.split('~')[2] ?? '', answers);
+      if (what.kind === 'takings') {
+        const day = daySourceOf(what.source);
+        return day === null ? { ok: false, why: 'gone' } : days.document(channel, place, { ...day, asDay: what.asDay, id: what.id }, answers);
+      }
+      const source = invoiceSourceOf(what);
+      return source === null ? { ok: false, why: 'gone' } : invoices.document(channel, place, { ...source, asDay: what.asDay, id: what.id }, answers);
+    },
+
+    async apart(_channel, send, row) {
+      const place = send.kind === 'takings' ? await open(send.source.split('~')[0]!) : null;
+      return place === null ? null : days.apart(place, send, row);
+    },
+
+    async changedHere(channel, send) {
+      const place = await open(send.source.split('~')[0]!);
+      if (place === null) return false;
+      if (send.kind === 'takings') return days.changed(channel, place, send, await answersOf(channel));
+      const source = invoiceSourceOf(send);
+      return source !== null && invoices.changed(channel, place, send, source);
+    },
+  };
+
+  /** The answers that shape figures count as they stand: none of them is about something that changes. */
+  async function answersOf(channel: OutsideChannel): Promise<BooksAnswers> {
+    return new Map((await store.answers(channel.id)).flatMap((one) => (one.answer === null ? [] : [[one.question, one.answer]])));
+  }
+}

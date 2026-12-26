@@ -1050,9 +1050,13 @@ export function createOutsideSends(deps: OutsideSendsDeps) {
       const held = day.parts;
       const same = (a: SendRow, b: SendRow) => a.connectionId === b.connectionId && a.tableName === b.tableName && a.rowKey === b.rowKey;
       const apart: PrepareInput[] = [];
+      const gone = new Set<string>();
       for (const row of rows) {
         const ref = held.some((part) => same(part, row)) ? ((await kind.apart?.(channel, send, row)) ?? null) : null;
         if (ref === null || (ref.kind === send.kind && ref.source === send.source)) return 'cannot';
+        // Two rows of one order go out together, once.
+        if (gone.has(`${ref.kind} ${ref.source}`)) continue;
+        gone.add(`${ref.kind} ${ref.source}`);
         // Its figures while it still stands in this send: those are what is taken out.
         const drafted = await draftOf(kind, channel, { ...ref, asDay: null, id: send.id });
         // It must hold the row it is about, or another send could book it.
