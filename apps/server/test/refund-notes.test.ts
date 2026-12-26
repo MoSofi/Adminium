@@ -18,10 +18,11 @@ import type { Row } from '../src/crud/mask.js';
 import type { WriteContext } from '../src/crud/write-service.js';
 import { createPayableSources } from '../src/payments/payables.js';
 import { actOnMove, createRefundMoveWatch, registerAutoRefundHandler } from '../src/payments/refund-moves.js';
-import { pickUpRefundNotes } from '../src/payments/refund-notes-sweep.js';
+import { eachOnItsOwn, pickUpRefundNotes } from '../src/payments/refund-notes-sweep.js';
 import { requestRefund, type RefundDeps } from '../src/payments/refunds.js';
 import { heardRefundFailed, registerWithdrawalHandlers } from '../src/payments/withdrawals.js';
 import { attemptFlag } from '../src/routes/payments/activity.js';
+import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { installInvoicing, LEGS, writerFor, type InvoicingHarness } from './invoicing-install.helpers.js';
 import { trips, type Doc } from './trips.helpers.js';
 
@@ -36,7 +37,11 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
   let h: InvoicingHarness;
   let w: Awaited<ReturnType<typeof writerFor>>;
   let deps: RefundDeps;
+  let own: MetaHandle;
   let manager: string;
+  /** The payment service's own dashboard: what was given back there, by payment, and whether it can say what it gave at all. */
+  const byItsOwner = new Map<string, number>();
+  let says = true;
   let sent: { paymentRef: string; amount: string }[];
   let clock: number | null = null;
   const queued: { kind: string; payload: Doc }[] = [];
@@ -47,7 +52,9 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
 
   beforeAll(async () => {
     if (!available) return;
-    h = await installInvoicing(dialect, trips(model, whole));
+    // Adminium's own store beside it: on the same engine for one model, on SQLite for the other.
+    own = await META_ENGINES.find((one) => one.name === (model === 'column' ? dialect : 'sqlite'))!.make();
+    h = await installInvoicing(dialect, trips(model, whole), undefined, {}, { meta: own.meta });
     w = await writerFor(h);
     const person = await usersRepo(h.meta).create({ email: 'mara@adminium.test', name: 'Mara', status: 'active' });
     await rolesRepo(h.meta).assignToUser(person.id, ((await rolesRepo(h.meta).findBySlug('super-admin')) ?? (await rolesRepo(h.meta).create({ slug: 'super-admin', name: 'Super admin' }))).id);
@@ -58,6 +65,8 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
         sent.push({ paymentRef: input.paymentRef, amount: input.amount });
         return { ok: true, ref: `re_${String(sent.length)}_${input.paymentRef}`, paymentRef: input.paymentRef, status: 'succeeded', amount: input.amount, currency: input.currency, failureMessage: null } as RefundState;
       },
+      refundedOf: async (paymentRef: string) =>
+        says ? { ok: true, paymentRef, amount: (sent.filter((one) => one.paymentRef === paymentRef).reduce((sum, one) => sum + Number(one.amount), 0) + (byItsOwner.get(paymentRef) ?? 0)).toFixed(2), currency: 'EUR' } : { ok: false, code: 'UNKNOWN', message: 'not just now' },
     };
     deps = {
       meta: h.meta,
@@ -71,10 +80,13 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
   }, 180_000);
   afterEach(() => {
     clock = null;
+    says = true;
     queued.splice(0);
   });
   afterAll(async () => {
-    if (available) await h.close();
+    if (!available) return;
+    await h.close();
+    await own.destroy();
   });
 
   const byId = async (one: string) => (await paymentAttemptsRepo(h.meta).byId(one))!;
@@ -183,7 +195,7 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
       expect(await sweep()).toMatchObject({ asked: 1 });
       if (again !== 1) await jobs();
       // The step that takes the note away was lost: it lies there as before.
-      await h.meta.db.insertInto('adminium_refund_notes').values(note).execute();
+      await h.meta.db.insertInto('adminium_refund_notes').values({ ...note, waitsFor: null }).execute();
     }
     await sweep();
     await jobs();
@@ -356,7 +368,7 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
     expect(await asked(ids[0]!)).toEqual(['100.00']);
     expect(await flagged(ids[0]!)).toMatchObject({ byHand: '50.00' });
     // Lost before the mark was made, the note is there still, and the refund given by now.
-    await h.meta.db.insertInto('adminium_refund_notes').values(note).execute();
+    await h.meta.db.insertInto('adminium_refund_notes').values({ ...note, waitsFor: null }).execute();
     await sweep();
     await jobs();
     expect(await asked(ids[0]!)).toEqual(['100.00']);
@@ -364,7 +376,7 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
     expect(await told(key)).toHaveLength(1);
   });
 
-  it.skipIf(!available)('a move that gives nothing back asks the databases nothing more than without it', async () => {
+  it.skipIf(!available)('a move that gives nothing back asks the databases at most one small question more', async () => {
     const base = Object.getPrototypeOf(DefaultQueryExecutor.prototype) as { executeQuery: (...args: unknown[]) => unknown };
     const real = base.executeQuery;
     const count = async (run: () => Promise<unknown>): Promise<number> => {
@@ -383,13 +395,14 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
     const plain = await writerFor(h, undefined, { refundNote: undefined });
     const ours = w;
     // Never paid; paid, and all of it kept as the fee; a move that is none of the app's; and a change that is no move.
-    const cases: [() => Promise<{ key: number }>, string][] = [[() => trip([]), 'cancelled'], ...(whole ? [] : [[() => trip(['70.00'], '70.00'), 'cancelled'] as [() => Promise<{ key: number }>, string]]), [() => trip(['20.00']), 'held'], [() => trip(['20.00']), 'booked']];
-    for (const [make, to] of cases) {
+    // One small statement more for what a save that was never kept may have left, and only where such a move starts and something was paid online.
+    const cases: [() => Promise<{ key: number }>, string, number][] = [[() => trip([]), 'cancelled', 0], ...(whole ? [] : [[() => trip(['70.00'], '70.00'), 'cancelled', 1] as [() => Promise<{ key: number }>, string, number]]), [() => trip(['20.00']), 'held', 1], [() => trip(['20.00']), 'booked', 0]];
+    for (const [make, to, more] of cases) {
       const [without, withIt] = [await make(), await make()];
       w = plain;
       const before = await count(() => move(without.key, to));
       w = ours;
-      expect(await count(() => move(withIt.key, to)), to).toBeLessThanOrEqual(before);
+      expect(await count(() => move(withIt.key, to)), to).toBeLessThanOrEqual(before + more);
       expect(await noteOf(withIt.key)).toBeNull();
       queued.splice(0);
     }
@@ -417,5 +430,223 @@ describe.each(CASES)('the note of a refund — %s, the %s model, %s goes back', 
     const request = { user: { id: 'usr_kim' }, can: async () => false } as unknown as FastifyRequest;
     await move(key, 'cancelled', { by: { ...w.desk, request } });
     expect([await noteOf(key), (await flagged(ids[0]!))?.code]).toEqual([null, 'refund-owed']);
+  });
+
+  /** Another server on the same two databases: a store of its own, so nothing this process remembers. */
+  const otherServer = async () => {
+    const db = h.meta.db.withPlugin({ transformQuery: (args) => args.node, transformResult: async (args) => args.result });
+    return writerFor({ ...h, meta: { ...h.meta, db } } as InvoicingHarness);
+  };
+  const rolledBack = (key: number) =>
+    w.targetOf('trips').db.transaction().execute(async (tx) => {
+      await move(key, 'cancelled', { heard: false, db: tx });
+      throw new Error('back');
+    }).catch(() => undefined);
+  /** A move made by the other server, its own step after the save run too. */
+  const moveThere = async (key: number, to: string): Promise<void> => {
+    const ours = w;
+    const mine = deps;
+    w = await otherServer();
+    deps = { ...mine, meta: { ...h.meta, db: h.meta.db.withPlugin({ transformQuery: (args) => args.node, transformResult: async (args) => args.result }) } };
+    try {
+      await move(key, to);
+    } finally {
+      w = ours;
+      deps = mine;
+    }
+  };
+
+  it.skipIf(!available)('two servers: a cancellation rolled back on one, the record cancelled on the other in a way that gives nothing back: nothing is sent', async () => {
+    const { key, ids } = await trip(['50.00']);
+    await rolledBack(key);
+    expect(await statusOf(key)).toBe('booked');
+    await moveThere(key, 'held');
+    // From there the app gives nothing back.
+    await moveThere(key, 'cancelled');
+    expect(queued).toEqual([]);
+    clock = Date.now() + 2 * 60_000;
+    const seenTo = await pickUpRefundNotes(deps);
+    clock = null;
+    await jobs();
+    expect([await refunds(ids[0]!), (await flagged(ids[0]!))?.code ?? null, seenTo]).toEqual([[], null, { asked: 0, person: 0, back: 0, waits: 0 }]);
+  });
+
+  it.skipIf(!available)('one server: the same gives nothing back', async () => {
+    const { key, ids } = await trip(['50.00']);
+    await rolledBack(key);
+    await move(key, 'held');
+    await move(key, 'cancelled');
+    clock = Date.now() + 2 * 60_000;
+    await pickUpRefundNotes(deps);
+    clock = null;
+    await jobs();
+    expect([await refunds(ids[0]!), await flagged(ids[0]!)]).toEqual([[], null]);
+  });
+
+  it.skipIf(!available)('two servers: a cancellation rolled back on one, the record moved on by the other: nobody is told it was cancelled', async () => {
+    const { key, ids } = await trip(['50.00']);
+    await rolledBack(key);
+    await moveThere(key, 'held');
+    await sweep();
+    expect([await flagged(ids[0]!), await told(key)]).toEqual([null, []]);
+  });
+
+  it.skipIf(!available)('one payment that cannot be written down keeps none of the others back, and is told of after an hour', async () => {
+    const { key, ids } = await trip(['40.00', '10.00']);
+    await known(ids);
+    // The second was taken, and its row is refused by a fault each time it is tried.
+    await h.meta.db.updateTable('adminium_payment_attempts').set({ state: 'recording', recordedAt: null, recordedKey: null } as never).where('id', '=', ids[1]!).execute();
+    await move(key);
+    await jobs();
+    clock = Date.now() + 25 * 60 * 60_000;
+    const seenTo = await sweep();
+    clock = null;
+    await jobs();
+    expect([await asked(ids[0]!), seenTo.waits]).toEqual([['40.00'], 1]);
+    // Told once, however often it is looked for.
+    clock = Date.now() + 26 * 60 * 60_000;
+    await sweep();
+    expect(await told(key)).toEqual([expect.stringContaining('10.00')]);
+    // Written down after all, it is marked for a person, and the first is not asked for again.
+    await paymentAttemptsRepo(h.meta).move(ids[1]!, 'recorded', { recordedKey: `row:${w.targetOf('trip_payments').table.id}:${String(key * 10 + 1)}`, recordedAt: clock });
+    expect(await sweep()).toMatchObject({ waits: 0, asked: 0 });
+    await jobs();
+    clock = null;
+    expect([await asked(ids[0]!), await asked(ids[1]!), await flagged(ids[1]!), await noteOf(key)]).toEqual([['40.00'], [], expect.objectContaining({ code: 'refund-owed', ...(whole ? {} : { owed: '10.00' }) }), null]);
+  });
+
+  it.skipIf(!available)('a note from a clock that ran ahead is a person’s at once, and nothing is sent by itself later', async () => {
+    const { key, ids } = await trip(['50.00']);
+    await known(ids);
+    await stoppedCancel(key);
+    // Written by a server whose clock ran a day ahead, and was put right as it started again.
+    await h.meta.db.updateTable('adminium_refund_notes').set({ movedAt: Date.now() + 24 * 60 * 60_000 }).execute();
+    const atStart = await sweep();
+    clock = Date.now() + 24 * 60 * 60_000 + 2 * 60_000;
+    const later = await pickUpRefundNotes(deps);
+    await jobs();
+    clock = null;
+    expect([atStart.asked + atStart.person > 0 ? 'seen to at once' : 'not looked at', later.asked, await asked(ids[0]!), (await flagged(ids[0]!))?.code]).toEqual(['seen to at once', 0, [], 'refund-owed']);
+  });
+
+  it.skipIf(!available)('a store put back after five weeks: the managers are told of what is owed', async () => {
+    const { key, ids } = await trip(['50.00']);
+    await stoppedCancel(key);
+    clock = Date.now() + 35 * 24 * 60 * 60_000;
+    expect(await sweep()).toMatchObject({ person: 1 });
+    clock = null;
+    expect((await flagged(ids[0]!))?.code).toBe('refund-owed');
+    expect(await told(key)).toHaveLength(1);
+  });
+
+  it.runIf(available && !whole)('looks at once: what was not paid online is marked for a person all the same', async () => {
+    for (let round = 0; round < 6; round += 1) {
+      const { key, ids } = await trip(['100.00'], '0.00', ['50.00']);
+      await stoppedCancel(key);
+      await Promise.all([sweep(), sweep(), sweep()]);
+      await jobs();
+      expect([round, await flagged(ids[0]!)]).toEqual([round, expect.objectContaining({ byHand: '50.00' })]);
+    }
+  });
+
+  it.skipIf(!available)('cancelled, given back, booked and paid anew, cancelled again and stopped: only the new payment goes back', async () => {
+    const { key, ids } = await trip(['50.00']);
+    await known(ids);
+    await move(key);
+    await jobs();
+    expect(await asked(ids[0]!)).toEqual(['50.00']);
+    await move(key, 'booked', { by: w.desk });
+    await stoppedCancel(key);
+    await sweep();
+    await jobs();
+    expect(await asked(ids[0]!)).toEqual(['50.00']);
+  });
+
+  it.skipIf(!available)('cancelled and stopped, undone, cancelled again and stopped: given once', async () => {
+    const { key, ids } = await trip(['50.00']);
+    await known(ids);
+    await stoppedCancel(key);
+    await move(key, 'booked', { by: w.desk });
+    expect(await sweep()).toMatchObject({ asked: 0 });
+    await stoppedCancel(key);
+    await sweep();
+    await sweep();
+    await jobs();
+    expect(await asked(ids[0]!)).toEqual(['50.00']);
+  });
+
+  it.skipIf(!available)('the payment add-on is gone by then: nobody can say what it gave, so a person gives it', async () => {
+    const { key, ids } = await trip(['50.00']);
+    await known(ids);
+    await stoppedCancel(key);
+    const mine = deps;
+    deps = { ...deps, providerFor: async () => ({ ok: false, code: 'NOT_INSTALLED', message: 'gone' }) as never };
+    try {
+      await sweep();
+      await jobs();
+    } finally {
+      deps = mine;
+    }
+    expect([await asked(ids[0]!), await refunds(ids[0]!), (await flagged(ids[0]!))?.code]).toEqual([[], [], 'refund-owed']);
+  });
+
+  it.skipIf(!available)('given back in the service’s own dashboard before the look, where the service says so: nothing more is sent', async () => {
+    const { key, ids } = await trip(['50.00']);
+    await known(ids);
+    await stoppedCancel(key);
+    byItsOwner.set((await byId(ids[0]!)).paymentRef!, 50);
+    await sweep();
+    await jobs();
+    expect(await asked(ids[0]!)).toEqual([]);
+  });
+
+  it.runIf(available && !whole)('a part given back in the service’s own dashboard, and the service cannot say so just then: not sent a second time', async () => {
+    const { key, ids } = await trip(['100.00'], '70.00');
+    await known(ids);
+    await stoppedCancel(key);
+    // Its owner gave the 30.00 back by hand while the server stood still for four minutes; the service does not answer what it gave.
+    clock = Date.now() + 4 * 60_000;
+    says = false;
+    await sweep();
+    await jobs();
+    clock = null;
+    expect(await asked(ids[0]!), 'sent by itself though nobody can tell').toEqual([]);
+  });
+
+  it.skipIf(!available)('found later than an hour: never sent by itself', async () => {
+    const { key, ids } = await trip(['50.00']);
+    await known(ids);
+    await stoppedCancel(key);
+    clock = Date.now() + 61 * 60_000;
+    await sweep();
+    await jobs();
+    clock = null;
+    expect(await asked(ids[0]!)).toEqual([]);
+  });
+
+  it.skipIf(!available)('more notes than one look sees: the next goes on where it stopped', async () => {
+    const all = [];
+    for (let k = 0; k < 3; k += 1) {
+      const one = await trip(['5.00'], '0.00', [], 'recording');
+      await stoppedCancel(one.key);
+      all.push(one);
+    }
+    const looks = [];
+    for (let k = 0; k < 3; k += 1) looks.push((await pickUpRefundNotes(deps, { atStart: true, most: 1 })).waits);
+    expect(looks).toEqual([1, 1, 1]);
+    // The first was seen, though none of them has gone: it is recorded now, and found by a look of the next round.
+    for (const { key, ids } of all) await paymentAttemptsRepo(h.meta).move(ids[0]!, 'recorded', { recordedKey: `row:${w.targetOf('trip_payments').table.id}:${String(key * 10)}`, recordedAt: Date.now() });
+    let given = 0;
+    for (let k = 0; k < 5; k += 1) given += (await pickUpRefundNotes(deps, { atStart: true, most: 1 })).asked;
+    expect(given).toBe(3);
+    await sweep();
+    queued.splice(0);
+  });
+
+  it('each step of the regular look has its turn, whatever became of the one before', async () => {
+    const [ran, warned] = [[] as string[], [] as string[]];
+    const step = (name: string, fails: boolean) => [`${name} failed`, async () => (ran.push(name), fails ? Promise.reject(new Error(name)) : undefined)] as const;
+    await eachOnItsOwn([step('one', true), step('two', false), step('three', true), step('four', false)], (_fields, message) => void warned.push(message));
+    expect([ran, warned]).toEqual([['one', 'two', 'three', 'four'], ['one failed', 'three failed']]);
   });
 });

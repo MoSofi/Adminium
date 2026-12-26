@@ -328,12 +328,12 @@ export async function installInvoicing(
    * `database` names the fresh database (a random suffix follows): the default
    * carries `adminium_`, which a rule refuses in a MySQL table's id.
    */
-  source: { prepare?: (run: (statement: string) => Promise<void>) => Promise<void>; choices?: Record<string, unknown>; database?: string; /** More of the install's own body: the add-ons ticked with it, the parts it starts with. */ install?: Record<string, unknown> } = {},
+  source: { prepare?: (run: (statement: string) => Promise<void>) => Promise<void>; choices?: Record<string, unknown>; database?: string; /** More of the install's own body: the add-ons ticked with it, the parts it starts with. */ install?: Record<string, unknown>; /** A meta store of the caller's, already migrated: the caller drops it. */ meta?: MetaDb } = {},
   hooks: PublicAccessHooks = {},
 ): Promise<InvoicingHarness & { reply: Record<string, unknown> }> {
   const dataDir = await mkdtemp(join(tmpdir(), 'invoicing-'));
-  const meta = createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
-  await firstRun(meta);
+  const meta = source.meta ?? createSqliteMetaDb({ database: new BetterSqlite3(':memory:') });
+  if (source.meta === undefined) await firstRun(meta);
   const user = await usersRepo(meta).create({ email: 'owner@test', name: 'Owner' });
   const registry = new AdapterRegistry<AdapterProvider>();
   await registerAdapters(registry);

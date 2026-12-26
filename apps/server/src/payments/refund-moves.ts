@@ -54,7 +54,7 @@
  * if the dispute is won after all. A run that comes late, after a server was
  * stopped, asks the payment service first what it gave back already.
  */
-import { compareAmounts, decimalToMinor } from '@adminium/add-on-contracts';
+import { compareAmounts, decimalToMinor, DEMO_PAYMENT_KEY } from '@adminium/add-on-contracts';
 import { currencyScale } from '@adminium/manifest';
 import { jobsRepo, payableProfilesRepo, paymentAttemptsRepo, refundNotesRepo, refundsRepo, sumAmounts, type MetaDb, type PayableProfile, type PayableRef, type PaymentAttempt, type RefundNote, type RefundRow } from '@adminium/meta';
 import { sql } from 'kysely';
@@ -67,7 +67,7 @@ import { writeStores } from '../crud/write-stores.js';
 import { sampleListsNaming } from '../apps/sample-ledger.js';
 import type { JobRegistry } from '../jobs/registry.js';
 import { askAppRefund, stampOf } from './app-refunds.js';
-import { byHandWords, tellPaymentManagers } from './notices.js';
+import { byHandWords, owedWords, tellPaymentManagers } from './notices.js';
 import { bankDecides, bankHasIt, isMarked, keepWait, markByHand, markOwed, REFUND_OWED, serviceSaid, smaller, waitedFor } from './owed.js';
 import { exactAmount, resolvePayable, rowKeyOf } from './payables.js';
 import { paidByHand } from './refund-amount.js';
@@ -112,6 +112,8 @@ export interface MoveToAct {
   note: RefundNote | null;
   /** The record is gone, or reads otherwise by now: a person looks whether anything is owed. */
   look?: true | undefined;
+  /** Found by a look, not by the save's own step: nothing is sent unless the payment service says what it gave back. */
+  late?: true | undefined;
 }
 
 /**
@@ -126,19 +128,31 @@ export async function actOnMove(deps: RefundDeps, move: MoveToAct): Promise<'don
   const { profile, note, asks, at, to, look } = move;
   const notes = refundNotesRepo(meta);
   if (note !== null && !(await notes.stands(note))) return 'done';
-  if (note !== null && move.online.some(onItsWay)) return 'waits';
+  // Those an earlier look saw to are left out; one just being written down is seen to once it is.
+  const due = note?.waitsFor == null ? move.online : move.online.filter((one) => note.waitsFor!.includes(one.id));
+  const waits = note === null ? [] : due.filter(onItsWay);
   // Written down after the move and marked for it already: a person has it.
-  const paid = move.online.filter((one) => mayOwe(one) && !(note !== null && one.problem !== null && one.problem.code !== REFUND_OWED && one.recordedAt !== null && one.recordedAt >= at));
+  const paid = due.filter((one) => mayOwe(one) && !(note !== null && one.problem !== null && one.problem.code !== REFUND_OWED && one.recordedAt !== null && one.recordedAt >= at));
+  /** The last step: the note goes, or stays for what is on its way. False where another server was first. */
+  const seen = async (held: MetaDb = meta): Promise<boolean> => (waits.length === 0 ? refundNotesRepo(held).take(note!) : refundNotesRepo(held).leave(note!, waits.map((one) => one.id)));
+  const outcome = waits.length === 0 ? 'done' : 'waits';
+  if (waits.length > 0) {
+    await tellWaiting(deps, waits, at);
+    if (paid.length === 0) return outcome;
+  }
   if (move.sum !== undefined && profile?.mapping != null) {
-    await actOnPart(deps, { ...move, profile, paid });
-    if (note !== null) await notes.take(note);
-    return 'done';
+    const acted = await actOnPart(deps, { ...move, profile, paid, waits: waits.length > 0 });
+    // Another server is at it: the note is its to take, or there still should it stop.
+    if (acted === 'elsewhere' || note === null) return 'done';
+    if (acted === 'nothing') await notes.take(note);
+    else await seen();
+    return acted === 'nothing' ? 'done' : outcome;
   }
   if (asks) {
     // Asked for once for each payment, however often this is run.
-    for (const attempt of paid) await deps.enqueue?.({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: attempt.id, since: at }, dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${attempt.id}`, maxAttempts: 20 });
-    if (note !== null) await notes.take(note);
-    return 'done';
+    for (const attempt of paid) await deps.enqueue?.({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: attempt.id, since: at, ...(move.late === true ? { late: true } : {}) }, dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${attempt.id}`, maxAttempts: 20 });
+    if (note !== null) await seen();
+    return outcome;
   }
   for (const [nth, attempt] of paid.entries()) {
     const message = look === true ? lookMessage(attempt.payableLabel, to) : `${attempt.payableLabel} moved to ${to}: its online payment is owed a refund. Someone who may refund gives it back.`;
@@ -146,35 +160,46 @@ export async function actOnMove(deps: RefundDeps, move: MoveToAct): Promise<'don
       // Marked by a run that stopped before the last one, and maybe seen to since.
       if (note !== null && now.flaggedAt !== null && now.flaggedAt >= at && (now.problem === null || now.problem.code === REFUND_OWED)) return;
       // The note goes with the last mark, or neither does; one that is gone was seen to by another server.
-      if (note !== null && nth === paid.length - 1 && !(await refundNotesRepo(held).take(note))) return;
-      if (refundable(now)) await markAnew(held, now, { code: REFUND_OWED, message, ...(look === true ? { look } : {}) }, at);
+      if (note !== null && nth === paid.length - 1 && !(await seen(held))) return;
+      // Marked now, whenever it moved: how long the managers are told of it counts from here.
+      if (refundable(now)) await markAnew(held, now, { code: REFUND_OWED, message, ...(look === true ? { look } : {}) }, Math.max(at, (deps.now ?? Date.now)()));
       await keepWait(held, now, { kind: PAYMENTS_AUTO_REFUND_JOB, payload: { attemptId: now.id, person: true }, amount: now.takenAmount ?? now.amount });
     });
   }
-  if (note !== null) await notes.take(note);
-  return 'done';
+  if (note !== null) await seen();
+  return outcome;
+}
+
+/** A payment that cannot be written down for so long, on a record whose money goes back: the managers are told once that it is owed. It is marked once it is written down. */
+async function tellWaiting(deps: RefundDeps, waits: readonly PaymentAttempt[], at: number): Promise<void> {
+  if (deps.notices === undefined || (deps.now ?? Date.now)() - at < NOTE_BY_ITSELF_MS) return;
+  for (const attempt of waits) {
+    if (attempt.provider === DEMO_PAYMENT_KEY || attempt.takenAmount === null) continue;
+    await tellPaymentManagers(deps.notices, { kind: 'payments.needs-look', about: `refund-unrecorded:${attempt.id}:${String(at)}`, urgent: attempt.mode === 'live', actionUrl: '/studio/payments?tab=activity', words: (locale) => owedWords(attempt, attempt.takenAmount!, locale) });
+  }
 }
 
 const lookMessage = (label: string, to: string): string => `${label} was moved to ${to} and has changed since, or is gone: its online payment was not given back. Someone who may refund looks whether it is owed.`;
 
 /** The sum the app worked out for the move: taken apart over the online payments, and what they cannot give marked for a person. */
-async function actOnPart(deps: RefundDeps, move: MoveToAct & { profile: PayableProfile; paid: PaymentAttempt[] }): Promise<void> {
-  const { profile, ref, online, paid, asks, at, note, look } = move;
+async function actOnPart(deps: RefundDeps, move: MoveToAct & { profile: PayableProfile; paid: PaymentAttempt[]; waits: boolean }): Promise<'done' | 'nothing' | 'elsewhere'> {
+  const { profile, ref, online, paid, asks, at, note, look, late } = move;
   const { meta } = deps;
-  const [first] = paid;
+  const first = paid[0] ?? online.find(mayOwe);
   const payable = first === undefined ? await resolvePayable(deps.sources, ref, { taken: true }) : null;
   const currency = first === undefined ? (payable?.currency ?? '') : (first.takenCurrency ?? first.currency);
   const amount = currency === '' ? null : sumToGive(move.sum, profile.mapping!.amount.unit, currencyScale(currency));
-  if (amount === null) return;
-  // A run that stopped had kept the sum with the payments already, and with it the jobs.
-  const kept = note === null ? undefined : paid.map(keptOwed).find((one) => one?.since === at);
+  if (amount === null) return 'nothing';
+  // An earlier run had kept the sum with the payments already, and with it the jobs.
+  const kept = note === null ? undefined : online.map(keptOwed).find((one) => one?.since === at);
   const owed = kept ?? (await withEarlier(deps, profile, paid, amount, at, currencyScale(currency), note !== null));
   const { parts, left } = await sharesOf(meta, ref, owed, (one) => autoMark(one.id), true);
   // The service cannot be asked for a payment it gave no reference for: that one is a person's.
   const byItself = (one: PaymentAttempt): boolean => asks && one.paymentRef !== null;
-  const payloadOf = (one: PaymentAttempt) => ({ attemptId: one.id, ...(byItself(one) ? { since: at } : { person: true }), owed });
+  const payloadOf = (one: PaymentAttempt) => ({ attemptId: one.id, ...(byItself(one) ? { since: at, ...(late === true ? { late: true } : {}) } : { person: true }), owed });
   // Kept with each payment first: whatever happens to the job or to a refund later, this sum is what was owed.
-  for (const [nth, payment] of kept === undefined ? paid.entries() : []) {
+  const unkept = kept === undefined ? paid : paid.filter((one) => keptOwed(one)?.since !== at);
+  for (const [nth, payment] of unkept.entries()) {
     const mine = await asAttemptWriter(meta, payment.id, async (held, now) => {
       // Another server is at it, or has seen to it.
       if (nth === 0 && note !== null && (keptOwed(now)?.since === at || !(await refundNotesRepo(held).stands(note)))) return false;
@@ -183,29 +208,34 @@ async function actOnPart(deps: RefundDeps, move: MoveToAct & { profile: PayableP
       if (nth > 0 || deps.enqueue === undefined) return true;
       // Every payment's job in the same step as the sum: a server that stops here leaves both, or neither.
       // A key of this move's own: a job that runs already may have read the sum of an earlier one. One for a person is marked right below; its job, a minute later, finds that done.
-      for (const one of paid) await jobsRepo(held).enqueue({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: payloadOf(one), ...(byItself(one) ? {} : { runAt: Date.now() + 60_000 }), dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${one.id}:${String(at)}`, maxAttempts: 20 });
+      for (const one of unkept) await jobsRepo(held).enqueue({ kind: PAYMENTS_AUTO_REFUND_JOB, payload: payloadOf(one), ...(byItself(one) ? {} : { runAt: Date.now() + 60_000 }), dedupeKey: `${PAYMENTS_AUTO_REFUND_JOB}:${one.id}:${String(at)}`, maxAttempts: 20 });
       return true;
     });
-    if (mine === false) return;
+    if (mine === false) return 'elsewhere';
   }
   for (const one of paid) {
     if (byItself(one)) continue;
     await owedPart(deps, one.id, owed, (attempt, sum) => (look === true ? lookMessage(attempt.payableLabel, move.to) : `${attempt.payableLabel} moved to ${move.to}: ${sum} ${attempt.takenCurrency ?? attempt.currency} of its online payment is owed back. Someone who may refund gives it back.`), look);
   }
-  if (compareAmounts(left, '0') !== 1) return;
+  // What these cannot give may be in the one still being written down.
+  if (move.waits || compareAmounts(left, '0') !== 1) return 'done';
   const byHand = smaller(left, await paidByHand(deps, profile.mapping!, ref, move.row[move.keyColumn], online, currency));
-  if (compareAmounts(byHand, '0') !== 1) return;
+  if (compareAmounts(byHand, '0') !== 1) return 'done';
   // The note goes with the mark: run again after a person saw to it, it would be marked once more.
-  if (first !== undefined) return markByHand(deps, first.id, byHand, note === null ? undefined : (held) => refundNotesRepo(held).take(note));
+  if (first !== undefined) {
+    await markByHand(deps, first.id, byHand, note === null ? undefined : (held) => refundNotesRepo(held).take(note));
+    return 'done';
+  }
   // Never paid online: there is no payment here to mark, so the managers are told, but never of a sample row.
   const found = await deps.sources.table(move.connectionId, move.tableId);
-  if (deps.notices === undefined || found === null || (await sampleListsNaming(meta, found.target.db, move.connectionId, found.table, Object.fromEntries(found.table.primaryKey.map((column) => [column, move.row[column]])))).length > 0) return;
+  if (deps.notices === undefined || found === null || (await sampleListsNaming(meta, found.target.db, move.connectionId, found.table, Object.fromEntries(found.table.primaryKey.map((column) => [column, move.row[column]])))).length > 0) return 'done';
   await tellPaymentManagers(deps.notices, {
     kind: 'payments.needs-look',
     about: `refund-by-hand:${move.connectionId}:${move.tableId}:${ref.rowKey}:${String(at)}`,
     urgent: true,
     words: (locale) => byHandWords(payable?.label ?? ref.rowKey, byHand, currency, locale),
   });
+  return 'done';
 }
 
 /**
@@ -225,12 +255,13 @@ export function createRefundMoveWatch(deps: RefundMoveDeps & { warn?: (fields: R
         const from = String(event.before[status.column] ?? '');
         const to = String(event.after[status.column] ?? '');
         if (from === to) return;
-        const move = on.moves.find((one) => one.to === to && (one.from === undefined || one.from.includes(from)));
-        if (move === undefined) return;
         const rowKey = rowKeyOf(event.table, event.after);
         const ref = refOf(profile, event.connectionId, event.table.id, rowKey);
-        // What the save read of it is not read again, but for a move that gives money back.
+        // What the save read of it is not read again, but for a move that gives money back. It held the row: that is the state it left.
         const read = takeRead(deps.meta, { connectionId: event.connectionId, table: event.table.id, rowKey, to });
+        const left = read?.from ?? from;
+        const move = on.moves.find((one) => one.to === to && (one.from === undefined || one.from.includes(left)));
+        if (move === undefined) return;
         const online = read !== undefined && read.note === null ? read.online : await paymentAttemptsRepo(deps.meta).forPayable(ref, 50);
         const sum = on.amount === undefined ? undefined : event.after[on.amount.column];
         if (read?.note == null && !online.some(mayOwe) && on.amount === undefined) return;
@@ -374,6 +405,8 @@ async function autoRefundWaits(deps: RefundDeps, attempt: PaymentAttempt, was: s
 
 interface AutoRefundHow {
   since?: number | undefined;
+  /** Found by a look, not asked for by the save's own step. */
+  late?: true | undefined;
   person?: true | undefined;
   /** The sum the app worked out for the move; absent, all that the payment holds. */
   owed?: SumOwed | undefined;
@@ -450,8 +483,8 @@ async function giveOnce(deps: RefundDeps, attemptId: string, was: string | null,
       return 'refused';
     }
   }
-  // Somebody may have given it back at the payment service. Where that cannot say, only what became owed just now is asked for: later, a server was stopped, and a person looks.
-  if (!(await refundsKnown(() => refundsSaid(deps, attempt.id))) && was === null && how.since !== undefined && (deps.now ?? Date.now)() - how.since > AT_ONCE_MS) {
+  // Somebody may have given it back at the payment service. Where that cannot say, only what the save itself asked for just now is sent: later, a server was stopped, and a person looks.
+  if (!(await refundsKnown(() => refundsSaid(deps, attempt.id))) && was === null && (how.late === true || (how.since !== undefined && (deps.now ?? Date.now)() - how.since > AT_ONCE_MS))) {
     await autoRefundOwed(deps, attempt.id, null);
     return 'refused';
   }
@@ -593,7 +626,7 @@ export async function membershipRefund(asked: RefundDeps, input: { attemptId: st
 }
 
 /** `while`: what its record read as it began to wait for a dispute. */
-const autoRefundPayload = z.object({ attemptId: z.string().min(1).max(64), while: z.string().max(200).optional(), since: z.number().int().optional(), person: z.literal(true).optional(), owed: z.object({ amount: z.string().min(1).max(32), since: z.number().int(), earlier: z.array(z.string().min(1).max(200)).max(500).optional() }).strict().optional() }).strict();
+const autoRefundPayload = z.object({ attemptId: z.string().min(1).max(64), while: z.string().max(200).optional(), since: z.number().int().optional(), late: z.literal(true).optional(), person: z.literal(true).optional(), owed: z.object({ amount: z.string().min(1).max(32), since: z.number().int(), earlier: z.array(z.string().min(1).max(200)).max(500).optional() }).strict().optional() }).strict();
 
 export function registerAutoRefundHandler(registry: JobRegistry, deps: RefundDeps): void {
   registry.registerJobHandler(PAYMENTS_AUTO_REFUND_JOB, autoRefundPayload, async (payload, ctx) => ({ outcome: await giveAutoRefund(deps, payload.attemptId, ctx.attempt >= ctx.maxAttempts, payload.while ?? null, payload) }), { internal: true });

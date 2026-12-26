@@ -6,7 +6,8 @@
  * was written for, and has none left once the refund was asked for or marked
  * for a person (`payments/refund-notes.ts` in the server). `id` is the record
  * by its digest, `token` the one move that wrote the row, `amount` what the
- * app worked out goes back, where it says so.
+ * app worked out goes back, where it says so, `waits_for` the payments still
+ * to be seen to where the others were already.
  */
 import type { Kysely } from 'kysely';
 
@@ -28,6 +29,7 @@ export async function up(db: Kysely<unknown>, c: ColumnHelpers): Promise<void> {
     .addColumn('to_state', c.str(255), (col) => col.notNull())
     .addColumn('verdict', c.str(16), (col) => col.notNull())
     .addColumn('amount', c.str(64))
+    .addColumn('waits_for', c.json)
     .addColumn('moved_at', c.ts, (col) => col.notNull())
     .execute();
   await createIndexUnlessMade(db, c.dialect, 'ix_adminium_refund_notes_moved', notes, ['moved_at']);

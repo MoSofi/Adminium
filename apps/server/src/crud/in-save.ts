@@ -8,8 +8,17 @@ import type { Kysely } from 'kysely';
 import type { SourceDatabase } from '../connections/manager.js';
 import type { Row } from './mask.js';
 
-/** `written`: the values as the statement wrote them. */
-export type InSave = (db: Kysely<SourceDatabase>, written: Row) => Promise<void>;
+/**
+ * `asRead` is what of the stored row it was judged on: the statement asks for
+ * it in its own WHERE, so a row another save changed meanwhile is held, read
+ * again and judged `anew`, and one that stands costs no statement for it.
+ */
+export interface InSave {
+  asRead: Row;
+  /** Null where there is nothing to do. `written`: the values as the statement wrote them. */
+  run: ((db: Kysely<SourceDatabase>, written: Row) => Promise<void>) | null;
+  anew: (stored: Row) => InSave | null;
+}
 
 const IN_SAVE = Symbol('adminium.in-save');
 type Carrier = Row & { [IN_SAVE]?: InSave | undefined };

@@ -35,5 +35,21 @@ for (const dialect of TEST_DIALECTS) {
       }
       expect([seen.slice(0, 2).sort(), seen.slice(2)]).toEqual([['b', 'c'], ['d', 'a']]);
     });
+
+    it('those of a clock that ran ahead are listed too, where asked for', async () => {
+      const notes = refundNotesRepo(meta());
+      for (const [key, at] of [['now', 40], ['soon', 60], ['far', 900]] as const) await notes.put(move(key, at));
+      expect((await notes.upTo(50, 10, undefined, 100)).map((one) => one.rowKey)).toEqual(['now', 'far']);
+    });
+
+    it('goes where the record still stands in the state it started from, and says which payments are left', async () => {
+      const notes = refundNotesRepo(meta());
+      const first = await notes.put(move('7', 100));
+      expect([await notes.takeUnmade(of('8'), 'booked'), await notes.takeUnmade(of('7'), 'cancelled')]).toEqual([false, false]);
+      expect([await notes.leave(first, ['pay_1']), (await notes.of(of('7')))?.waitsFor]).toEqual([true, ['pay_1']]);
+      const second = await notes.put({ ...move('7', 200), verdict: 'later' });
+      expect([await notes.leave(first, ['pay_2']), await notes.of(of('7'))]).toEqual([false, second]);
+      expect([second.waitsFor, await notes.takeUnmade(of('7'), 'booked'), await notes.of(of('7'))]).toEqual([null, true, null]);
+    });
   });
 }

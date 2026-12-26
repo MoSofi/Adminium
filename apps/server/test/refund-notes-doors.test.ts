@@ -9,6 +9,7 @@ import { paymentAttemptsRepo, settingsRepo, snapshotsRepo } from '@adminium/meta
 import { DefaultQueryExecutor } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { META_ENGINES, type MetaHandle } from './meta-dialects.js';
 import { trips } from './trips.helpers.js';
 import { LEGS, wholeServer, type WholeServer } from './whole-server.helpers.js';
 
@@ -32,6 +33,7 @@ type Reply = Awaited<ReturnType<WholeServer['send']>>;
 
 describe.each(LEGS.flatMap(([dialect, available]) => [true, false].map((states) => [dialect, states, available] as const)))('a record cancelled by any door — %s, states %s', (dialect, states, available) => {
   let s: WholeServer;
+  let own: MetaHandle;
   let token = '';
   let relation = '';
   let n = 0;
@@ -41,7 +43,8 @@ describe.each(LEGS.flatMap(([dialect, available]) => [true, false].map((states) 
 
   beforeAll(async () => {
     if (!available) return;
-    s = await wholeServer(dialect, states ? withCalls() : trips('column', true), { env: { ADMINIUM_PUBLIC_API_ORIGINS: ORIGIN } });
+    own = await META_ENGINES.find((one) => one.name === (states ? dialect : 'sqlite'))!.make();
+    s = await wholeServer(dialect, states ? withCalls() : trips('column', true), { meta: own.meta, env: { ADMINIUM_PUBLIC_API_ORIGINS: ORIGIN } });
     await settingsRepo(s.meta).set('publicApi.enabled', true, { updatedBy: null });
     const definition = { path: '/trip', source: s.t('trips'), methods: ['GET', 'PATCH', 'BATCH'], select: ['id', 'number', 'status'], pagination: { default_limit: 20, max_limit: 200, order: 'id.desc' }, auth: { role: 'anon' }, rate_limit: { requests: 10000, window: '1m' }, response: { shape: 'object', envelope: 'data' }, writable: ['status'] };
     const put = await s.send('owner', 'PUT', `/api/v1/public-endpoints/${s.connectionId}/trip`, { definition: JSON.stringify(definition) });
@@ -52,7 +55,9 @@ describe.each(LEGS.flatMap(([dialect, available]) => [true, false].map((states) 
   }, 180_000);
   afterAll(async () => {
     base.executeQuery = real;
-    if (available) await s.close();
+    if (!available) return;
+    await s.close();
+    await own.destroy();
   });
 
   const trip = async (status = 'booked'): Promise<{ key: number; id: string }> => {

@@ -615,12 +615,13 @@ export async function updateRows(
   match: Row,
   refine?: (query: AnyUpdate) => AnyUpdate,
 ): Promise<number> {
-  const statement = async (tx: Db, set: Record<string, unknown>) => {
+  const statement = async (tx: Db, set: Record<string, unknown>, asRead: Row = {}) => {
     let query = tx.updateTable(table.id).set(set as never) as unknown as AnyUpdate;
     for (const [column, value] of Object.entries(match)) {
       query = query.where((eb) => eb(tx.dynamic.ref(column), '=', value));
     }
     if (narrowed !== undefined) query = narrowed(query);
+    query = holding(query, asRead);
     const result = await query.executeTakeFirst();
     return Number(result.numUpdatedRows);
   };
@@ -642,19 +643,23 @@ export async function updateRows(
   // What a column required by another was judged on must still hold, in the same WHERE.
   const required = requiredGuardsOf(values);
   const stillRequired = required === undefined ? undefined : (query: AnyUpdate): AnyUpdate => requiredWhere(query, table, dialect, required);
+  const holding = (query: AnyUpdate, stood: Row): AnyUpdate => {
+    let out = query;
+    for (const [column, value] of Object.entries(stood)) {
+      const resolved = table.columns.get(column);
+      // A moment read back as a Date: on MySQL, spelled as the column holds it.
+      // …and a yes or no as the engine binds one (SQLite takes no boolean: a `seen` tick box answered 500 there).
+      const bound = resolved?.logicalType === 'timestamptz' ? bindWriteValue(resolved, value, dialect) : bindValue(dialect, value);
+      out = out.where((eb) => (bound === null || bound === undefined ? eb(eb.ref(column as never), 'is', null) : eb(eb.ref(column as never), '=', bound as never)));
+    }
+    return out;
+  };
   // What a before hook judged the write on must still hold, in the statement's own WHERE.
   const narrowed =
     expected === undefined && stillRequired === undefined
       ? refine
       : (query: AnyUpdate): AnyUpdate => {
-          let out = refine === undefined ? query : refine(query);
-          for (const [column, value] of Object.entries(expected ?? {})) {
-            const resolved = table.columns.get(column);
-            // A moment read back as a Date: on MySQL, spelled as the column holds it.
-            // …and a yes or no as the engine binds one (SQLite takes no boolean: a `seen` tick box answered 500 there).
-            const bound = resolved?.logicalType === 'timestamptz' ? bindWriteValue(resolved, value, dialect) : bindValue(dialect, value);
-            out = out.where((eb) => (bound === null || bound === undefined ? eb(eb.ref(column as never), 'is', null) : eb(eb.ref(column as never), '=', bound as never)));
-          }
+          const out = holding(refine === undefined ? query : refine(query), expected ?? {});
           return stillRequired === undefined ? out : stillRequired(out);
         };
   /** Whether the row, as it is now, still answers what the required rule judged it on. */
@@ -674,18 +679,41 @@ export async function updateRows(
     values,
     match,
     async (tx) => {
-      const count = await statement(tx, await raisedRevision(tx, table, values, match, set));
+      const raised = await raisedRevision(tx, table, values, match, set);
+      let count = await statement(tx, raised, besides?.asRead);
+      let run = besides?.run ?? null;
+      // Not as it was judged: held, read again, and judged by what it holds now.
+      if (count === 0 && besides !== undefined) {
+        const again = async (held: Db): Promise<number> => {
+          const stood = await heldFor(held, dialect, table, match);
+          if (stood === undefined) return 0;
+          run = besides.anew(stood)?.run ?? null;
+          const made = await statement(held, raised);
+          if (made > 0 && run !== null) await run(held, values);
+          return made;
+        };
+        count = inTransaction(tx) ? await again(tx) : await tx.transaction().execute(again);
+        run = null;
+      }
       // Another writer changed the row since it was judged: refused as the check would refuse it now.
       if (count === 0 && required !== undefined && (await present(tx)) && !(await answers(tx))) throw requiredRefusal(required);
       if (count === 0 && expected !== undefined && (await present(tx))) throw rowMoved(expected, values);
       if (count > 0 && plan !== undefined) await sealRows(tx, table, match, plan, writeSeals);
-      if (count > 0 && besides !== undefined) await besides(tx, values);
+      if (count > 0 && run !== null) await run(tx, values);
       return count;
     },
     refine === undefined ? undefined : present,
   );
   // What is done besides is done before the row is kept, or not at all.
-  return besides === undefined || inTransaction(db) ? guarded(db) : db.transaction().execute(guarded);
+  return besides === undefined || besides.run === null || inTransaction(db) ? guarded(db) : db.transaction().execute(guarded);
+}
+
+/** The row a match names, held until the transaction ends. */
+async function heldFor(db: Db, dialect: Dialect, table: ResolvedTable, match: Row): Promise<Row | undefined> {
+  let query = db.selectFrom(table.id).selectAll();
+  for (const [column, value] of Object.entries(match)) query = query.where((eb) => eb(db.dynamic.ref(column), '=', value));
+  if (dialect !== 'sqlite') query = dialect === 'postgres' ? query.forNoKeyUpdate() : query.forUpdate();
+  return (await query.executeTakeFirst()) as Row | undefined;
 }
 
 /**

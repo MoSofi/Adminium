@@ -1729,9 +1729,11 @@ export interface AdminiumRefundNotesTable {
   rowKey: string;
   fromState: string;
   toState: string;
-  /** `refund` | `owed`. */
+  /** `refund` | `owed` | `later`. */
   verdict: string;
   amount: string | null;
+  /** The payments still to be seen to, a JSON list of their ids; null for all. */
+  waitsFor: ColumnType<unknown, string | null, string | null>;
   movedAt: Ts;
 }
 
