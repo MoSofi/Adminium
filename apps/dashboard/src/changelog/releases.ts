@@ -67,6 +67,39 @@ export type Release = z.infer<typeof releaseSchema>;
 /** Newest first — the page renders in array order. */
 const RAW: unknown = [
   {
+    version: '0.4.17',
+    date: '2026-12-26',
+    title: 'Say exactly whose data you mean, and saves that keep up',
+    summary:
+      'The Privacy page answers with a list of people, and you tick who is meant. Saving many records at once is much faster. An add-on can put a shared tablet at the door and keep a page open without a signal, and switching one off no longer stops what it has nothing to do with.',
+    notice: {
+      title: 'If you use SQLite, or deploy with publicAccess in your config',
+      items: [
+        'SQLite: an automation that looks for a text with an underscore, such as “awaiting_transfer”, never started. It works now. One you made that never ran for this reason, and matches records today, is switched off once and you get a notice. Switch on what you still want: it then starts for every record that matches.',
+        '“publicAccess: true” in adminium.config.ts is now the yes for the first install only. When a later version opens more, it waits, and the start log says how to allow it. Nothing that is open today closes.',
+        'If you call the privacy part of the API yourself: the routes under /privacy/phone and /privacy/child are gone. Send “phone”, “address” or “people” to the ones under /privacy.',
+        'Otherwise there is nothing to do.',
+      ],
+    },
+    changes: [
+      { tag: 'New', text: 'The Privacy page lists everybody an e-mail address or a phone number may mean, and a download or an erasure takes only the ones you tick. It also reaches what add-ons keep about a person, and says what was kept and why.' },
+      { tag: 'Fixed', text: 'An erasure that is cut short goes on by itself, and stays on the page until it is finished.' },
+      { tag: 'Improved', text: 'Saving many records at once is much faster on all three databases, with the same results.' },
+      { tag: 'Fixed', text: 'Rules, mails and dates that wait for a total are now set off when a record is saved together with its lines, not only at the next save. In Inventory, an order you make by hand with its lines is sent to the supplier by itself if you switched on “send when drafted”.' },
+      { tag: 'New', text: 'A shared tablet at the door, for add-ons that offer it: people without an account touch their name and type a PIN they chose themselves.' },
+      { tag: 'New', text: 'A page of an add-on or an app can open again on a phone with no signal, and sends what was saved there later. A switch in Settings empties every phone.' },
+      { tag: 'Improved', text: 'Switching off an add-on stops only what it has something to do with. Orders that use nothing of it are saved as usual.' },
+      { tag: 'Fixed', text: 'A busy computer no longer makes a save fail that goes through an add-on. Studio → Add-ons shows what waits for an answer.' },
+      { tag: 'New', text: 'Staff can record a payment taken at the counter on an app’s own screens, and use a voucher of a guest who left only a phone number.' },
+      { tag: 'Security', text: 'A table that only named roles read is kept from everybody else in the log of automation runs, in the list of what hangs off a record, and in endpoints and API keys. A table can also say who reads its history.' },
+      { tag: 'Improved', text: 'An update that lets visitors do more through a public endpoint always asks first, and says in a sentence what it would open.' },
+      { tag: 'New', text: 'Getting started asks which time your customers read when nobody has set it, so that e-mails and pages name the same hour.' },
+      { tag: 'Fixed', text: '“Remove sample data” also takes what Adminium did to a sample by itself, and lists what stayed and why.' },
+      { tag: 'Fixed', text: 'A page left open during an update offers “Load again” instead of going white.' },
+      { tag: 'Fixed', text: 'On MySQL, searching the files by name works, and an app that gained many columns can be updated.' },
+    ],
+  },
+  {
     version: '0.4.16',
     date: '2026-12-25',
     title: 'Nobody is left out when you end every membership',
