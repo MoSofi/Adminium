@@ -55,6 +55,8 @@ const ALLOWED: Record<string, string> = {
     "a connected calendar's busy times, swapped per account and window in one transaction under the booking guard's venue-day locks: a private table only Adminium writes, whose rows no person can write or read, so no rule, hook or live frame is owed for them",
   'desk/mail/rows.ts':
     "what a desk's mail does to a ticket: a message's delivery and an event row (tables only the desk door writes), and on the ticket only columns Adminium alone decides (address state, the personal link's code, end, stop and epoch), each under the ticket's lock; no role can write any of them, and every door refuses them",
+  'payments/refund-notes-sweep.ts':
+    "a record's own key set to itself, on SQLite alone: no value changes, and the one writer SQLite has waits for a save another process has open, as `FOR UPDATE` does on the other two; the look that follows only reads",
   'desk/door-rows.ts':
     "the desk door's own statements (`origin: 'desk'`): a ticket opened from a mail or the web form, its message, files, people, tags and history, a held mail, a customer found or made by their address, a state moved, a ticket handed back from a person who left; tables and columns every other door refuses (`desk/gate.ts`), written in the intake's or the verb's one transaction under the ticket's, the sender's and the team's locks, and told to live screens, rules and the audit as the desk's own write once it commits (`desk/intake.ts`)",
   'leave/rows.ts':
