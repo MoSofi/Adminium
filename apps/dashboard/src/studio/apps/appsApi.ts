@@ -759,12 +759,21 @@ export function sampleRemovePlanQuery(key: string, kind: SampleOwnerKind = 'app'
   });
 }
 
+export interface SampleRemoved {
+  removed: number;
+  kept: number;
+  /** Which records stayed (the first hundred), and why; absent from a server that does not say it. */
+  stayed?: { ref: string; label: string | null; title: string | null; why: 'used' | 'changed' | 'linked'; usedBy?: number; columns?: string[] }[];
+  byTable: Record<string, number>;
+  later: boolean;
+}
+
 export function removeSampleData(
   key: string,
   keepChanged: boolean,
   kind: SampleOwnerKind = 'app',
   install: string | null = null,
-): Promise<{ removed: number; kept: number; byTable: Record<string, number>; later: boolean }> {
+): Promise<SampleRemoved> {
   return api.post(`${sampleDataUrl(key, kind)}/remove`, { keepChanged }, installOptions(install));
 }
 

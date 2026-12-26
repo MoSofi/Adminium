@@ -48,6 +48,7 @@ import { mintMessageId } from './mail/keys.js';
 import type { DeskMailKeys } from './mail/keys.js';
 import { deskOwnMailKey, unconfirmedChat, type DeskMailSend, type DeskOwnMail } from './mail/send.js';
 import type { DeskTarget } from './mail/rows.js';
+import { byItself, handedOver } from './own-hand.js';
 import { moveTicketState, startRounds } from './state.js';
 
 /** A desk, with the reader key its mail is made for. */
@@ -526,7 +527,7 @@ export function createDeskStaff(deps: DeskStaffDeps) {
       afterId = page[page.length - 1]!['id'];
       for (const found of page) {
         const id = String(found['id']);
-        const done = await withNamedLocks(target, [ticketLock(target.connectionId, id)], async (trx) => {
+        const done = await byItself(deps.meta, placeOf(target), id, async (trx) => {
           const place = placeOf(target, trx);
           const ticket = await deskDoorRows(place).byId('tickets', id);
           const solvedAt = instantOf(ticket?.['solved_at']);
@@ -552,7 +553,8 @@ export function createDeskStaff(deps: DeskStaffDeps) {
       if (row['side'] !== 'agent' && row['side'] !== 'system') continue;
       if ((instantOf(row['created_at']) ?? at) > at - DESK_QUEUED_STALE_MS) continue;
       try {
-        if ((await deps.mail.send(target, String(row['id']), at)) !== 'gone') handed += 1;
+        const sent = await handedOver(deps.meta, placeOf(target), String(row['ticket_id']), () => deps.mail.send(target, String(row['id']), at));
+        if (sent !== 'gone' && sent !== 'held') handed += 1;
       } catch (error) {
         deps.log?.warn({ err: error, message: row['id'] }, 'desk: a queued reply could not be handed over again');
       }
@@ -589,14 +591,14 @@ export function createDeskStaff(deps: DeskStaffDeps) {
     const messageId = mintMessageId(await deps.mail.messageDomain(target));
     const messageKey = await deps.keys.messageKey(messageId);
     const words = await deps.mail.ownWords(kind, textOf(ticket['language']));
-    const written = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
+    const written = await byItself(deps.meta, placeOf(target), ticketId, async (db) => {
       const rows = deskDoorRows(placeOf(target, db));
       if ((await rows.where('messages', { retry_key: once }, 1)).length > 0) return null;
       const row = await rows.insert('messages', { ticket_id: ticketId, side: 'system', customer_id: textOf(ticket['customer_id']), body: words, source: 'staff', message_id: messageId, message_id_key: messageKey, retry_key: once, delivery: 'queued', created_at: rows.instant('messages', 'created_at', at) });
       return String(row['id']);
     });
     if (written === null) return false;
-    return (await deps.mail.send(target, written, at)) === 'queued';
+    return (await handedOver(deps.meta, placeOf(target), ticketId, () => deps.mail.send(target, written, at))) === 'queued';
   }
 
   /** The same, after a verb has committed: a mail that cannot be written never fails the verb that asked for it. */

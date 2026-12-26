@@ -27,6 +27,7 @@ import { translatorFor } from '../../i18n/server-i18n.js';
 import { notify, type NotificationPublisher } from '../../notifications/notify.js';
 import type { EmailLogger } from '../../email/send.js';
 import { ticketLock } from '../locks.js';
+import { byItself } from '../own-hand.js';
 import { moveTicketState } from '../state.js';
 import { deskMailRows, type DeskMessageRow, type DeskTarget, type DeskTicketRow } from './rows.js';
 
@@ -136,7 +137,11 @@ export function createDeskDelivery(deps: DeskDeliveryDeps): DeskDelivery {
       if (ticketId === null) return 'unknown';
       const messageId = found?.id ?? (input.message as { id: string }).id;
 
-      const after = await withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], async (db) => {
+      // What became of a mail is no person's doing; sending it again is.
+      const place = { connectionId: target.connectionId, view: target.view, db: target.db, dialect: target.dialect, tickets: target.tickets, rule: target.rule };
+      const locked = <T>(run: (db: DeskTarget['db']) => Promise<T>): Promise<T> =>
+        input.event === 'queued-again' ? withNamedLocks(target, [ticketLock(target.connectionId, ticketId)], run) : byItself(deps.meta, place, ticketId, run);
+      const after = await locked(async (db) => {
         const rows = deskMailRows({ ...target, db });
         const message = await rows.messageById(messageId);
         // Only a reply an agent sent has a fate to learn.

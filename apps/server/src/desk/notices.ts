@@ -38,6 +38,7 @@ import { deskFacts, deskTeams } from './figures.js';
 import { deskDoorRows, flagOf, textOf, type DeskDoorPlace } from './door-rows.js';
 import { deskDay, deskLongDay, deskWhen, intlTag } from './mail/words.js';
 import type { DeskTarget } from './mail/rows.js';
+import { byItself } from './own-hand.js';
 import type { DeskAssignedNotice } from './staff.js';
 import type { DeskTicketChange } from './intake.js';
 
@@ -221,7 +222,10 @@ export function createDeskNotices(deps: DeskNoticesDeps): DeskNotices {
       const reading = deskCore.readRound(calendar, round.state, at);
       if (reading.band !== 'at_risk' || toldBefore.has(`${round.name}:${round.round}`)) continue;
       // Kept first: a sweep that stops half-way never tells a round twice.
-      await rows.insert('events', { ticket_id: ticketId, kind: 'clock', data: { told: 'at-risk', name: round.name, round: round.round }, at: rows.instant('events', 'at', at) });
+      await byItself(deps.meta, placeOf(target), ticketId, async (db) => {
+        const own = deskDoorRows({ ...placeOf(target), db });
+        await own.insert('events', { ticket_id: ticketId, kind: 'clock', data: { told: 'at-risk', name: round.name, round: round.round }, at: own.instant('events', 'at', at) });
+      });
       const assignee = textOf(ticket['assignee_id']);
       const users = assignee !== null ? [await agentUser(target, assignee)].filter((user): user is string => user !== null) : teamId !== null ? await teamUsers(target, teamId, true) : [];
       for (const userId of users) {

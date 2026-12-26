@@ -39,7 +39,7 @@ import { retiredSchema, type Manifest, type RetiredColumn } from '@adminium/mani
 
 import type { SourceDatabase } from '../connections/manager.js';
 import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
-import { canonicalJson } from './sample-ledger.js';
+import { canonicalJson, type OwnWriter } from './sample-ledger.js';
 
 type Db = Kysely<SourceDatabase>;
 type Row = Record<string, unknown>;
@@ -115,6 +115,8 @@ export async function retireColumns(input: {
   relax: (table: ResolvedTable, column: string) => Promise<boolean>;
   /** Writes the rows into the linked table when it is empty (as seeds are); how many it wrote. */
   writeRows: (table: string, rows: readonly Row[]) => Promise<number>;
+  /** Tells the sample lists of the links made: nobody made them by hand. */
+  own?: OwnWriter | undefined;
 }): Promise<RetiredResult> {
   const out: RetiredResult = { relaxed: [], written: {}, linked: 0, unmatched: 0, skipped: [] };
   const tableOf = (short: string): ResolvedTable | null => {
@@ -172,7 +174,8 @@ export async function retireColumns(input: {
     const matched = waiting.filter((entry) => filled(entry.old) && found(entry.old) !== undefined);
     out.unmatched += waiting.filter((entry) => !matched.includes(entry)).reduce((sum, entry) => sum + Number(entry.rows), 0);
     if (matched.length === 0) continue;
-    await input.db.transaction().execute(async (trx) => {
+    const own: OwnWriter = input.own ?? ((_about, run) => run((_db, work) => work()));
+    await own([{ table, set: new Set([link.to]) }], (around) => input.db.transaction().execute((trx) => around(trx, async () => {
       for (const entry of matched) {
         const result = await trx
           .updateTable(table.id)
@@ -181,7 +184,7 @@ export async function retireColumns(input: {
           .executeTakeFirst();
         out.linked += Number(result.numUpdatedRows);
       }
-    });
+    })));
   }
   return out;
 }

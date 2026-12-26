@@ -40,6 +40,8 @@ let sectionStaff: AppSection['staff'] | undefined;
 let removePlan: Record<string, unknown>;
 /** Adminium is still writing when the removal is asked for. */
 let removesLater = false;
+/** Which records stayed, as the server says; an earlier one says none. */
+let removesStayed: Record<string, unknown>[] | undefined;
 /** The app runs from the project folder. */
 let fromFolder: boolean;
 /** The system actions the session holds; undefined guesses them from the role. */
@@ -51,6 +53,7 @@ beforeEach(async () => {
   await installTestI18n();
   calls = [];
   removesLater = false;
+  removesStayed = undefined;
   status = 'installed';
   fromFolder = false;
   systemActions = undefined;
@@ -202,7 +205,7 @@ function stubFetch() {
       if (url === '/api/v1/apps/pos/sample-data/remove-plan') return Promise.resolve(jsonResponse(200, removePlan));
       if (url === '/api/v1/apps/pos/sample-data/remove') {
         sample = { ...sample, total: 2 };
-        return Promise.resolve(jsonResponse(200, { removed: 29, kept: 2, byTable: { menu_items: 23, tickets: 6 }, later: removesLater }));
+        return Promise.resolve(jsonResponse(200, { removed: 29, kept: 2, ...(removesStayed === undefined ? {} : { stayed: removesStayed }), byTable: { menu_items: 23, tickets: 6 }, later: removesLater }));
       }
       if (url === '/api/v1/project/apps/pos/public-access') {
         return Promise.resolve(
@@ -455,6 +458,34 @@ describe('the app’s sample data', () => {
     await userEvent.click(keep);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(sent('POST', '/api/v1/apps/pos/sample-data/remove')[0]?.body).toEqual({ keepChanged: false }));
+    expect(await within(card).findByText(/2 sample records stay/)).toBeTruthy();
+  });
+
+  it('says after it which records stayed, and why each did', async () => {
+    removesStayed = [
+      { ref: 'menu_items', label: 'item:latte', title: 'Latte', why: 'used', usedBy: 3 },
+      { ref: 'menu_items', label: 'item:tea', title: 'Green tea', why: 'changed', columns: ['name', 'price'] },
+      { ref: 'tickets', label: null, title: 'Table 9', why: 'changed', columns: [] },
+      { ref: 'tickets', label: null, title: null, why: 'linked' },
+    ];
+    sample = { ...sample, loaded: true, total: 31, addedAt: Date.UTC(2026, 8, 22), tables: [], available: null };
+    await renderPage();
+    const card = await screen.findByTestId('app-sample-data');
+    await userEvent.click(await within(card).findByRole('button', { name: 'Remove sample data' }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByTestId('sample-remove-tables');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    const stayed = await within(dialog).findByTestId('sample-stayed');
+    expect(within(stayed).getByRole('status').textContent).toBe('The rest of the sample data is gone. 2 records stayed:');
+    expect(within(stayed).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'Latte — used by 3 of your own records',
+      'Green tea — changed since it was added: name and price',
+      'Table 9 — added while payments were tried out',
+      'pos_tickets — belongs to a record that stays',
+    ]);
+    expect(within(dialog).queryByRole('button', { name: 'Remove' })).toBeNull();
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await within(card).findByText(/2 sample records stay/)).toBeTruthy();
   });
 

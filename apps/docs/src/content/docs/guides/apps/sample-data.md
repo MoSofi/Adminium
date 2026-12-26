@@ -255,6 +255,12 @@ database, named after the app's key with `_sample_data` at the end (for example
 `pos_sample_data`). The **Data** card lists it as "Adminium's list of sample records". It is made the
 first time you add sample data, and it is left out of the app's pages and of the public API.
 
+A help desk does not send its own mails about a sample request (we got your request, it is solved,
+did we help, a follow-up was opened). Each stays on the request as **Not sent (stopped)**, and its
+text begins with "Sample data (never sent)", so you see what would have gone out. To see a real one
+arrive, send the desk a request from your own address. A reply you write yourself is sent, on a
+sample request too, and your colleagues are told as on any other. Adminium 0.4.17.
+
 ## Removing it
 
 **Remove sample data** on the card, or **Remove it** on the banner, opens a preview first:
@@ -272,6 +278,11 @@ is marked taught, a total that moves, a membership's next period, a pay line. Th
 sample records alone (a mark for a sample booking) are sample records too, and go with the rest. A
 row it makes for one of your own records is yours, and so is one that names somebody real only by the
 address, phone number or name written in it: it stays, and the preview names the sample record it is about.
+
+From Adminium 0.4.17 that holds for all of it: what a help desk does by itself on a sample request (a target told at
+risk, a request closed after its days or handed back, a mail it sent and what became of it), a quiz handed in when its
+time ran out, a time that moves because another did, a link the nightly deletion empties, and a column an update of the
+app fills. Where Adminium cannot tell whether a person did something, the record stays.
 
 What somebody makes while they [try the app as a customer](/guides/take-payments/#try-an-app-as-a-customer) goes too, whoever they tried it
 for: the membership or the booking, what they signed, a booking they cancelled again, and the messages Adminium
@@ -297,6 +308,8 @@ sample data, never records of yours, and **Add sample data** waits for it.
 
 When it is done:
 
+- **The dialog lists what stayed, and why:** your own records use it, it was changed since it was added (and in which
+  columns), or it belongs to a record that stays. Nothing stayed: the dialog closes (Adminium 0.4.17).
 - **Kept records are yours.** They leave Adminium's list and are never treated as sample data
   again.
 - **The list ends empty,** so the card reads **Not loaded** and **Add sample data** is offered

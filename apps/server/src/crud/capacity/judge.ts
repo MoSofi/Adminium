@@ -658,7 +658,7 @@ export async function judgeCapacity(db: Db, rows: readonly JudgedRow[], opts: Ca
       throw fullRefusal(rule, t, culprit);
     }
     // A claim took the places kept for it: as many kept rows of each pool move on, so the public counts what is left.
-    if (leavingOnly && opts.mode === 'save') await releaseKept(db, rule, list);
+    if (leavingOnly && opts.mode === 'save') await releaseKept(db, rule, list, opts.aside);
   }
   return states;
 }
@@ -668,7 +668,7 @@ export async function judgeCapacity(db: Db, rows: readonly JudgedRow[], opts: Ca
  * places of, moved to `releaseTo`: per pool, as many as the rows leaving
  * their hold there, oldest first, under the pool's lock the judge holds.
  */
-async function releaseKept(db: Db, rule: Rule, list: readonly Judged[]): Promise<void> {
+async function releaseKept(db: Db, rule: Rule, list: readonly Judged[], aside: CapacityJudgeOptions['aside']): Promise<void> {
   const kept = rule.kept;
   if (rule.kind !== 'parent' || kept === null || kept.releaseTo === undefined || kept.level !== 'own') return;
   const column = stateColumn(rule, 'own') ?? null;
@@ -680,21 +680,21 @@ async function releaseKept(db: Db, rule: Rule, list: readonly Judged[]): Promise
     for (const unit of j.units) if (unit.part === 'p') taken.set(unit.key, (taken.get(unit.key) ?? 0) + 1);
   }
   for (const [pool, count] of taken) {
-    const ids = (
-      (await db
-        .selectFrom(rule.table.id)
-        .select(db.dynamic.ref(key) as never)
-        .where((eb) => eb.and([eb(db.dynamic.ref(rule.viaColumn), '=', pool), eb(db.dynamic.ref(column), 'in', [...kept.states])]))
-        .orderBy(db.dynamic.ref(key))
-        .limit(count)
-        .execute()) as Row[]
-    ).map((row) => row[key]);
+    const rows = (await db
+      .selectFrom(rule.table.id)
+      .select([db.dynamic.ref(key), db.dynamic.ref(column)] as never)
+      .where((eb) => eb.and([eb(db.dynamic.ref(rule.viaColumn), '=', pool), eb(db.dynamic.ref(column), 'in', [...kept.states])]))
+      .orderBy(db.dynamic.ref(key))
+      .limit(count)
+      .execute()) as Row[];
+    const ids = rows.map((row) => row[key]);
     if (ids.length === 0) continue;
     await db
       .updateTable(rule.table.id)
       .set({ [column]: kept.releaseTo } as never)
       .where((eb) => eb(db.dynamic.ref(key), 'in', ids as never))
       .execute();
+    for (const row of rows) aside?.({ table: rule.table, pk: { [key]: row[key] }, before: { [column]: row[column] } });
   }
 }
 

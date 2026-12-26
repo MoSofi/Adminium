@@ -101,11 +101,13 @@ import { createAppFiles, type AppFiles } from './app-files.js';
 import { roleSlugFor } from './manifest-roles.js';
 import { tableOfReal } from '../installs/table-id.js';
 import { typedWhileRehearsing, type ListedRow, type RehearsedRows } from './sample-by-hand.js';
+import { enterOwnLines } from '../desk/own-hand.js';
 import { asDb, canonicalJson, entryKey, hashRow, isReceipts, keyIdOf, LEDGER_DATES_AS_DAYS, normaliseValue, REF_WIDTH, rehashSampleRow, safeJson, writingWithin, type LedgerRow } from './sample-ledger.js';
 import type { AppStore } from './store.js';
 import { applyOverrides, type EffectiveModel } from '../connections/effective-schema.js';
 import { runIntrospection } from '../connections/introspect.js';
 import type { ConnectionManager, DataHandle, SourceDatabase } from '../connections/manager.js';
+import { revisionColumn } from '../crud/booking-revision.js';
 import { SnapshotView, type ResolvedTable } from '../crud/identifiers.js';
 import { settingsRow } from '../crud/settings-row.js';
 import { literalDefault, tableRulesFor } from '../crud/column-rules.js';
@@ -198,9 +200,21 @@ export interface RemoveOptions {
   held?: Readonly<Record<string, readonly number[]>> | undefined;
 }
 
+/** A sample row a removal left, and why: records of the owner's use it, a person changed it (no column named: typed while payments were tried out), or it goes with one of those. */
+export interface StayedRow {
+  ref: string;
+  label: string | null;
+  title: string | null;
+  why: 'used' | 'changed' | 'linked';
+  usedBy?: number | undefined;
+  columns?: string[] | undefined;
+}
+
 export interface RemoveResult {
   removed: number;
   kept: number;
+  /** Of the kept rows, the first {@link STAYED_NAMED}: those with a reason of their own before those kept with them. */
+  stayed: StayedRow[];
   byTable: Record<string, number>;
   /** Adminium was still writing rows of this sample when the time was up: what is left is still on the list, to be taken by another go. */
   later: boolean;
@@ -209,6 +223,8 @@ export interface RemoveResult {
 
 /** How many of a rehearsal's rows a preview names. */
 const TRIED_NAMED = 100;
+/** How many of the rows it left a removal names. */
+const STAYED_NAMED = 100;
 
 /** A link of a row an add wrote that names a row further down the file. */
 interface WaitingLink {
@@ -2809,6 +2825,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
       await runIntrospection({ manager: deps.manager, meta: deps.meta, connectionId });
       const handle = await deps.manager.data(connectionId);
       const view = await viewFor(connectionId);
+      await enterOwnLines(deps.meta, { connectionId, view, db: asDb(handle.db), dialect: handle.dialect });
       // A row another installed app's sample lists too stays where it is, as that app's: not removed, not "kept".
       const { names, rows, analysis, moving } = await settledLook(app, connectionId, handle, view, ledger.tableName, {
         keepChanged: true,
@@ -2818,12 +2835,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
       for (const row of rows) counts.set(row.table_ref, (counts.get(row.table_ref) ?? 0) + 1);
       // What the record is called now, as the rest of the console names it:
       // the dialog says "Flat white", not the bundle's own label.
-      const titleOf = (row: LedgerRow): string | null => {
-        const table = view.table(names[row.table_ref] ?? row.table_ref);
-        const column = labelColumnFor(view, table);
-        const value = column === null ? undefined : analysis.current.get(row.seq)?.[column];
-        return value === undefined || value === null || value === '' ? null : String(value);
-      };
+      const titleOf = (row: LedgerRow): string | null => titleIn(view, names, analysis, row);
       const tables = [...counts.entries()].map(([ref, count]) => ({ ref, count }));
       // Adminium is writing still: a row it has just made would pass for the owner's here, and one it moved for a change of theirs.
       if (moving) return { tables, kept: [], changed: [], tried: [], total: rows.length, moving };
@@ -2865,7 +2877,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
           const done = await removeRows(section.app, { ...opts, held }, ofSection(app.key, section.ownTables));
           Object.assign(held, done.held);
           // Its rows still name the add-on's: taken now, those would be kept as in use by nothing of the owner's.
-          if (done.later) return { removed: 0, kept: 0, byTable: {}, later: true, held };
+          if (done.later) return { removed: 0, kept: 0, stayed: [], byTable: {}, later: true, held };
         }
       }
       const done = await removeRows(app, { ...opts, held });
@@ -2937,15 +2949,18 @@ export function createSampleDataService(deps: SampleDataDeps) {
   async function removeRows(app: SampleApp, opts: RemoveOptions, only?: (row: LedgerRow) => boolean): Promise<RemoveResult> {
     const connectionId = await connectionOf(app);
     const ledger = await ledgerRecord(app, connectionId);
-    if (ledger === undefined) return { removed: 0, kept: 0, byTable: {}, later: false, held: {} };
+    if (ledger === undefined) return { removed: 0, kept: 0, stayed: [], byTable: {}, later: false, held: {} };
     await runIntrospection({ manager: deps.manager, meta: deps.meta, connectionId });
     const handle = await deps.manager.data(connectionId);
     const view = await viewFor(connectionId);
+    await enterOwnLines(deps.meta, { connectionId, view, db: asDb(handle.db), dialect: handle.dialect });
     const until = Date.now() + (opts.waitMs ?? deps.removalWaits?.request ?? REQUEST_WAIT_MS);
     const held = new Set(opts.held?.[ledger.tableName] ?? []);
     const byTable: Record<string, number> = {};
     const gone: RemovedRows['gone'] = [];
     const goneForms: RemovedRows['goneForms'] = [];
+    /** The rows left, as the go that first left them saw them. */
+    const stayed = new Map<number, StayedRow>();
     let rounds = 0;
     let refusals = 0;
     let later = false;
@@ -2981,6 +2996,11 @@ export function createSampleDataService(deps: SampleDataDeps) {
       gone.push(...round.gone);
       goneForms.push(...round.goneForms);
       for (const seq of round.kept) held.add(seq);
+      for (const row of look.rows) {
+        if (!look.analysis.keep.has(row.seq)) continue;
+        const said = whyStays(view, look, row, opts.keepChanged);
+        if (!stayed.has(row.seq) || (stayed.get(row.seq)!.why === 'linked' && said.why !== 'linked')) stayed.set(row.seq, said);
+      }
       if (!(await ledgerRows(handle, ledger.tableName)).some((row) => isSampleRow(row) && (only === undefined || only(row)))) break;
       if (Date.now() >= until) {
         later = true;
@@ -2990,6 +3010,7 @@ export function createSampleDataService(deps: SampleDataDeps) {
     const result: RemoveResult = {
       removed: Object.values(byTable).reduce((sum, n) => sum + n, 0),
       kept: held.size,
+      stayed: [...stayed.values()].sort((a, b) => Number(a.why === 'linked') - Number(b.why === 'linked')).slice(0, STAYED_NAMED),
       byTable,
       later,
       held: { [ledger.tableName]: [...held] },
@@ -3450,12 +3471,42 @@ async function analyse(
 function decidedByAdminium(view: SnapshotView, table: ResolvedTable): ReadonlySet<string> {
   const rules = tableRulesFor({ view, table });
   const { leave: _leave, ...rest } = table.table;
+  const revision = revisionColumn(table.table.booking);
   return new Set([
+    ...deskDecided(view, table),
+    // The number of a booking's calendar entry: it rises when the time, the person or the state does, and nobody can send one.
+    ...(revision === undefined ? [] : [revision]),
     ...ruleDecidedColumns(rest, view.model),
     ...(rules?.readOnly ?? []),
     ...table.table.columns.filter((column) => column.copy?.mode === 'always').map((column) => column.name),
     ...[...(rules?.bands ?? []), ...(rules?.linkBys ?? []), ...(rules?.lastFours ?? []), ...(rules?.secondFactors ?? []), ...(rules?.stamps ?? []).filter((stamp) => stamp.strict === true)].map((rule) => rule.column),
   ]);
+}
+
+/** What a sample row is called now (its label column), as the rest of the console names it; null when it says no name. */
+function titleIn(view: SnapshotView, names: Readonly<Record<string, string>>, analysis: RemovalLook['analysis'], row: LedgerRow): string | null {
+  const column = labelColumnFor(view, view.table(names[row.table_ref] ?? row.table_ref));
+  const value = column === null ? undefined : analysis.current.get(row.seq)?.[column];
+  return value === undefined || value === null || value === '' ? null : String(value);
+}
+
+/** Why a look keeps a row: a reason of its own, or a kept row it goes with. */
+function whyStays(view: SnapshotView, { names, analysis }: RemovalLook, row: LedgerRow, keepChanged: boolean): StayedRow {
+  const named = { ref: row.table_ref, label: row.label, title: titleIn(view, names, analysis, row) };
+  const usedBy = analysis.used.get(row.seq);
+  if (usedBy !== undefined) return { ...named, why: 'used', usedBy };
+  const columns = keepChanged ? analysis.changed.get(row.seq) : undefined;
+  return columns === undefined ? { ...named, why: 'linked' } : { ...named, why: 'changed', columns };
+}
+
+/** A ticket's stamps, which its desk's running clocks write; every column of the clocks; the count of an hours' edits. */
+function deskDecided(view: SnapshotView, table: ResolvedTable): readonly string[] {
+  if (table.table.desk !== undefined) return ['sla_risk_at', 'sla_miss_at', 'sla_due_at', 'sla_running'];
+  for (const { desk } of view.model.tables) {
+    if (desk?.tables.clocks === table.id) return [...table.columns.keys()];
+    if (desk?.tables.hours === table.id) return ['version'];
+  }
+  return [];
 }
 
 /**
@@ -3772,7 +3823,7 @@ export async function removeSampleOrLater(
   const waiting = await jobs.active(removeKeyOf(app));
   let held: RemoveOptions['held'];
   if (waiting !== null) {
-    if (!(await jobs.cancel(waiting.id))) return { removed: 0, kept: 0, byTable: {}, later: true };
+    if (!(await jobs.cancel(waiting.id))) return { removed: 0, kept: 0, stayed: [], byTable: {}, later: true };
     held = sampleRemovePayloadSchema.safeParse(waiting.payload).data?.held;
   }
   const { held: kept, ...done } = await createSampleDataService(deps).remove(app, { ...opts, held });

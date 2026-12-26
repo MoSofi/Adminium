@@ -13,6 +13,7 @@
  */
 import type { CapacityKind } from '@adminium/manifest';
 
+import type { ResolvedTable } from '../identifiers.js';
 import type { Row } from '../mask.js';
 import type { WriteClock } from '../write-clock.js';
 import type { WriteOrigin, WriteTarget } from '../write-context.js';
@@ -57,6 +58,16 @@ export interface CapacityJudgeOptions {
    * holds none and requires none. Both refuse exactly alike.
    */
   mode: 'save' | 'dry';
+  /** Told of the kept rows the write moved on (`releaseTo`): a move nobody made by hand. */
+  aside?: ((moved: MovedAside) => void) | undefined;
+}
+
+/** A row a write moved beside its own, in columns no person set: for the sample lists alone, which read it again once the write stands. */
+export interface MovedAside {
+  table: ResolvedTable;
+  pk: Row;
+  /** The moved columns as they stood. */
+  before: Row;
 }
 
 /** What a row asks of one rule: nothing, a count (a place taken back), or a count and its placement (a new or moved place). */
