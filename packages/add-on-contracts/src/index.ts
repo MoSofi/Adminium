@@ -641,6 +641,23 @@ export {
   type DemoAccountingBackend,
   type DemoBehaviour,
 } from './accounting-demo.js';
+export {
+  ACCOUNTING_FILE_BYTES_MAX,
+  ACCOUNTING_FILE_CONTRACT,
+  ACCOUNTING_FILE_DOCUMENTS_MAX,
+  ACCOUNTING_FILE_VERSION,
+  ACCOUNTING_FILE_WRITER,
+  accountingFileProblems,
+  guardAccountingFile,
+  type AccountingFileAbout,
+  type AccountingFileAnswer,
+  type AccountingFileDocument,
+  type AccountingFileInput,
+  type AccountingFileSettings,
+  type AccountingFileWriter,
+  type GuardedAccountingFileWriter,
+} from './accounting-file.js';
+export { DEMO_ACCOUNTING_FILE_KEY, demoAccountingFile } from './accounting-file-demo.js';
 
 export {
   RECORD_TABS_MAX,

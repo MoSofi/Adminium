@@ -199,6 +199,18 @@ export const CONTRACT_REGISTRY = [
       'One bookkeeping service: name the companies a sign-in reaches, their accounts, tax codes and closed months; find every document under a number; create one, and never change one; read back what was sent. Answers are data; a refusal is never thrown.',
     implementations: 1,
   },
+  {
+    /**
+     * A month of the books as a file, for a service that is read in by hand.
+     * Pure: no sign-in and no network. The built-in practice file implements it
+     * today; the first add-on to do so is for DATEV.
+     */
+    id: 'accounting-file',
+    version: 1,
+    summary:
+      'A month of the books as a file: say whose books the settings name and which kinds of document share a file, and write the documents down, each with its line or the reason it was left out. Pure: the same question gives the same bytes.',
+    implementations: 1,
+  },
 ] as const satisfies readonly ContractDefinition[];
 
 export type ContractId = (typeof CONTRACT_REGISTRY)[number]['id'];
