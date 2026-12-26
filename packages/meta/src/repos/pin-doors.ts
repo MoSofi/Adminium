@@ -11,6 +11,7 @@ import { sql, type Selectable } from 'kysely';
 
 import type { MetaDb } from '../connect.js';
 import { newId } from '../ids.js';
+import { keptRead } from '../kept-reads.js';
 import type { AdminiumPinCodesTable, AdminiumPinDevicesTable, AdminiumPinNotedTable } from '../schema/tables.js';
 import { isDuplicateKeyError } from './util.js';
 
@@ -240,9 +241,9 @@ export function pinDoorsRepo(meta: MetaDb) {
       return (await db.selectFrom(codes).select('whoKey').where('installId', '=', key.installId).where('door', '=', key.door).where('whoKey', '>', whoKey).orderBy('whoKey').limit(limit).execute()).map((row) => row.whoKey);
     },
 
-    /** Whether anybody has a PIN, or is noted, at any door: most servers have none, and are asked nothing more. */
+    /** Whether anybody has a PIN, or is noted, at any door: most servers have none, and are asked nothing more. Asked once by a save of many rows. */
     async any(): Promise<boolean> {
-      return (await db.selectFrom(codes).select('whoKey').limit(1).executeTakeFirst()) !== undefined || (await db.selectFrom(notes).select('id').limit(1).executeTakeFirst()) !== undefined;
+      return keptRead(meta, [codes, notes], 'pin-doors:any', async () => (await db.selectFrom(codes).select('whoKey').limit(1).executeTakeFirst()) !== undefined || (await db.selectFrom(notes).select('id').limit(1).executeTakeFirst()) !== undefined);
     },
 
     /** Whether something is kept of somebody at a door. */
