@@ -1,5 +1,15 @@
 # @adminium/add-on-contracts
 
+## 0.4.17
+
+### Patch Changes
+
+- 90c2f93: A page of an add-on, or a screen of an app's staff side, can open again on a phone with no signal. Its manifest says `offline`: which tables it may keep rows of, for how many hours (36 at most) and how many rows (500 at most). The page shows since when its rows are, takes saves that go once there is a signal, and says in red when nothing is kept on this phone. The rows go when the person signs out, when somebody else signs in, when a role is taken away, and when their hours are over. Settings has a switch, "Pages that open without a signal", that empties every phone the next time it is online. Pages that do not say `offline` are served as before. When a kept page stood in for a slow line, “Load again” asks the server at once.
+- 16e00b4: Emails and pages name the same hour. A new database takes the server's own time zone, which in a container is UTC. While nobody has set it and it is not the time your browser shows, Getting started asks which time your customers read, with your browser's time zone as the suggestion. An add-on's own pages are told the time zone of their database, and whether it is only the server's guess (`useAccess().timeZone` and `timeZoneGuessed`).
+- 36ec868: When an add-on worked nothing out for a row, a page of the add-on can now ask for it to be worked out again (`useWorkOutAgain`). The add-on names who may ask, by the right to correct its rows (`again` on the action of its ledger); without that nobody may. A row that already has its result is left alone, so asking twice never counts twice.
+- 4afeda0: An add-on's action can say which input proves who a person is (`proof`), such as an address or the last digits of a mobile. Adminium then counts wrong ones: after 10 for a person in a day, or 20 by one user in an hour, it refuses further tries with `too-many-tries` and says how long to wait. A right proof costs nothing, also when the save is refused for something else. Whoever reads all the personal details on that person's row has nothing to guess: their tries are not counted, and they can let the others try again, by the row or by the address. A role that sees only the name, or only some of the rows, is counted like anybody else.
+- @adminium/site@0.4.17
+
 ## 0.4.16
 
 ### Patch Changes
