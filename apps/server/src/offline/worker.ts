@@ -18,7 +18,8 @@
  * ── WHEN IT ANSWERS ────────────────────────────────────────────────────────
  * Only for a listed file, and for the pages that say `offline`. The network
  * is asked first; the kept copy stands in when nothing is heard for three
- * seconds. Every other request of every page passes it by as if it were not
+ * seconds, and for half a minute after a line that hung, save to somebody who
+ * loads the page again. Every other request of every page passes it by as if it were not
  * there.
  *
  * ── A NEW VERSION ──────────────────────────────────────────────────────────
@@ -282,6 +283,8 @@ async function answer(request, known, address, event) {
   if (address === 'needs') {
     try { return await fetch(request); } catch (error) { return needs(known); }
   }
+  /* Somebody loads the page again: whatever hung a moment ago, the server is asked, or a page of the version before would only bring itself back. */
+  if (request.mode === 'navigate' && (request.isReloadNavigation === true || request.cache === 'no-cache' || request.cache === 'reload')) goneUntil = 0;
   if (Date.now() < goneUntil) {
     var at = await kept(known, address);
     if (at) return at;

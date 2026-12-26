@@ -222,6 +222,20 @@ test('one bar of signal: a line that takes the call and never answers opens the 
   await expect(page.getByTestId('kept-back')).toBeVisible();
 });
 
+test('loaded again right after a line that hung: the server is asked, and what it says is shown', async ({ page, context }) => {
+  await signIn(context, 'ava');
+  await openAndKeep(page, STOPS_PAGE, 'Harbour Cafe');
+  await world.hang();
+  await page.goto(`${SERVER}${STOPS_PAGE}`, { timeout: 60_000 });
+  await expect(page.getByTestId('kept-away')).toBeVisible({ timeout: 60_000 });
+  await world.join();
+  world.forget();
+  await page.reload();
+  await expect(stops(page)).toHaveCount(3);
+  // The page itself came from the server: the half minute in which the kept one stands in is not for somebody who asks again.
+  expect(world.asked()).toContain(`GET ${STOPS_PAGE}`);
+});
+
 for (const [locale, away] of [['de_DE', /^Kein Empfang\. Diese Seite kommt von Ihrem Handy, Stand/], ['ar_EG', /^لا يوجد اتصال/]] as const) {
   test(`in the person's own language without a signal too (${locale})`, async ({ page, context }) => {
     await world.language('ava', locale);
