@@ -74,6 +74,7 @@ import { exactAmount, resolvePayable, rowKeyOf } from './payables.js';
 import { paidByHand, sumToGive } from './refund-amount.js';
 import { asAttemptWriter, AUTO_REFUND_MARK, givesBackByItself, recordBehind, refundsKnown, refundsSaid, requestRefund, tellGivenByItself, type RefundDeps, type StillToGive } from './refunds.js';
 import { AT_ONCE_MS, markAnew, owedOf, refundableOf, stands, type DueBack } from './still-owed.js';
+import { profileOf } from './row-left.js';
 import { enterOf } from './sample-money.js';
 import { sharesOf, type SumOwed } from './shares.js';
 
@@ -194,7 +195,7 @@ export function createRefundMoveWatch(deps: RefundMoveDeps & { warn?: (fields: R
     async onRecordEvent(event: RecordWriteEvent): Promise<void> {
       if (event.action !== 'update' || event.before === null || event.after === null) return;
       try {
-        const profile = await payableProfilesRepo(deps.meta).byTable(event.connectionId, event.table.id);
+        const profile = await profileOf(deps.meta, event.connectionId, event.table.id);
         const on = profile?.mapping?.refundOn;
         const status = profile?.mapping?.status;
         if (profile == null || on === undefined || status == null) return;

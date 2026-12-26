@@ -2,6 +2,23 @@
 
 # Manifest spec: requiredSchema — Column rules
 
+A capped balance whose `of` is a [formula](https://docs.adminium.dev/reference/manifest/#formulas) (a total of subtotal and tax) is judged
+against the cap one row at a time; a bulk edit or an import settles it afterwards, without the
+cap. So `validateManifest` [warns](https://docs.adminium.dev/reference/manifest/#validation) when the formula reads a column that stays
+writable while the capped rows can exist: lock those columns with the table's
+[states](https://docs.adminium.dev/reference/manifest/#states) (and the lines they add up with `lock: true`) in every state a capped row can be
+written in or reached from.
+
+#### Formulas
+
+A `formula` works a number out from the other columns of the same row: a line's amount, a
+document's tax and total.
+
+```json
+{ "ref": "amount", "type": "decimal", "scale": "currency", "nullable": true,
+  "rules": { "formula": { "max": [0, { "sub": [{ "mul": ["qty", "rate"] }, { "coalesce": ["discount", 0] }] }] } } }
+```
+
 An expression is a number, a column of the same row by its ref (`"qty"`), or one of these objects:
 
 | Expression | Value |

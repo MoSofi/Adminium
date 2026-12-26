@@ -66,6 +66,8 @@ export type SettleChain = (
     cap?: HeldBalances | 'strict' | undefined;
     only?: ((table: string, key: unknown) => boolean) | undefined;
     read?: 'locking' | 'plain' | undefined;
+    /** `false`: only the totals named, nothing above them. For a caller that settles what is above next. */
+    climb?: false | undefined;
     /** The working-day stamps a settled row's moved totals and formulas set off (see {@link SettleStamps}). */
     stamps?: SettleStamps | undefined;
   },

@@ -908,6 +908,7 @@ export {
   type SwitchedOff,
 } from './ledgers.js';
 export { ledgerIndexIssues, ledgerIndexes, type LedgerIndex } from './ledger-indexes.js';
+export { totalLinksWithoutIndex, type TotalLink } from './total-links.js';
 export { namedRowColumn } from './named-rows.js';
 export {
   ADJUST_PARTS_MAX,

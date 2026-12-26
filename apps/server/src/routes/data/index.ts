@@ -22,25 +22,21 @@ import {
   connectionTenantConfig,
   appTablesRepo,
   auditEntityKeyOf,
-  optionListsRepo,
-  overridesRepo,
   pagesRepo,
   publicChallengesRepo,
   publicEndpointsRepo,
   removedRowsRepo,
-  snapshotsRepo,
   type MetaDb,
   type RecordRef,
 } from '@adminium/meta';
 import { CAP_REACHED_PURPOSE, capReachedSubject } from '../../public-api/anonymous-caps.js';
-import type { DatabaseModel, Dialect } from '@adminium/engine';
+import type { Dialect } from '@adminium/engine';
 import type { TablePrivileges } from '@adminium/engine/adapter';
-import { builtinOptionValues } from '@adminium/engine/config';
 import { sql, type Kysely } from 'kysely';
 
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationFailedError } from '../../errors.js';
-import { addOnInstallsStamp, addOnTablesFor } from '../../apps/add-on-tables.js';
-import { applyOverrides, type CarryRule } from '../../connections/effective-schema.js';
+import type { CarryRule } from '../../connections/effective-schema.js';
+import { keptView } from '../../connections/kept-schema.js';
 import { DAY_MS, PERSON_FAILURES_DAY, addressKey, hashAddress, normaliseAddress, plausibleAddress, subjectOf } from '../../public-api/claim-code.js';
 import { linkSubject } from '../../public-api/sign-in-link.js';
 import { PersonRaced, PersonRefused, PersonTableUnusable, personLocks, resolvePerson } from '../../crud/person.js';
@@ -51,10 +47,11 @@ import { auditExempt, audited } from '../../audit/coverage.js';
 import { parseDefinition } from '../../public-api/endpoint.js';
 import type { ConnectionManager, SourceDatabase } from '../../connections/manager.js';
 import { isPrivilegeRefusal, privilegeRefusal, privilegesOf, writeRefused } from '../../connections/privileges.js';
-import { SnapshotView, type ResolvedTable } from '../../crud/identifiers.js';
+import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import { applyDerivedFields } from '../../crud/derive.js';
 import { applyMeasureMask, fetchMeasureValues } from '../../crud/measures.js';
 import { runList } from '../../crud/list.js';
+import { keepReadsWhileSaving } from '../../crud/one-save.js';
 import { assertNotPrivate, fetchVisible, rowRefinement, type RowAction, type RowLimitContext } from '../../crud/row-limit.js';
 import { limitProjections, rowLimitContextOf, rowTestOf, venueDayOf } from '../../crud/row-limit-context.js';
 import { logOpens, openOfStoredRow, opensOfPage, throughLoggedDoor } from '../../crud/read-log-door.js';
@@ -428,73 +425,15 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
   const writes = deps.writes ?? createWriteService(writeStores(meta));
   // The roles a person holds, as a move judges them: an Undo is offered only for a move back they may make.
   const undoRoles = writeStores(meta).rolesOf;
-  const snapshots = snapshotsRepo(meta);
-  const overrides = overridesRepo(meta);
-  const lists = optionListsRepo(meta);
-  const viewCache = new Map<string, { stamp: string; view: SnapshotView }>();
   // What a desk's retry key is hashed under: the guest's derivation of the server's secret.
   const retrySecret = deps.secret === undefined ? null : clientKeySecret(deps.secret);
 
   async function viewFor(connectionId: string): Promise<SnapshotView> {
-    const snapshot = await snapshots.latest(connectionId);
-    if (snapshot === null) {
+    const view = await keptView(meta, connectionId, { lists: 'all' });
+    if (view === null) {
       throw new NotFoundError('No schema snapshot — introspect the connection first.', { connectionId });
     }
-    const active = await overrides.listForConnection(connectionId, { status: 'active' });
-    const last = active.at(-1);
-    /*
-     * The OPTION LISTS' revision is part of the stamp.
-     *
-     * A `column.options` rule that names a list is enforced from the list's
-     * values, and the list lives in another table — so a view keyed only on the
-     * snapshot and the override set would go on refusing a value somebody added
-     * to the list a moment ago, until something else happened to move the stamp.
-     * That is finding C7's stale memo wearing a different hat.
-     */
-    const listRevision = await lists.revision();
-    const stamp = `${snapshot.id}:${String(active.length)}:${last?.id ?? ''}:${String(last?.updatedAt ?? 0)}:${listRevision}:${await addOnInstallsStamp(deps.meta)}`;
-    const cached = viewCache.get(connectionId);
-    if (cached !== undefined && cached.stamp === stamp) return cached.view;
-    const model = snapshot.schema as DatabaseModel;
-    const view = new SnapshotView(
-      connectionId,
-      applyOverrides(model, active, { addOnTables: await addOnTablesFor(deps.meta, connectionId, model) }),
-      await listValuesFor(active),
-    );
-    viewCache.set(connectionId, { stamp, view });
     return view;
-  }
-
-  /**
-   * The VALUES of every list a rule on this connection names, resolved once per
-   * view rather than per write.
-   *
-   * Built-ins answer from code; a custom list answers from the store. A rule
-   * naming a list that no longer exists contributes NOTHING — the column goes
-   * back to accepting anything, which is the same degradation a rule this build
-   * cannot read gets, and the alternative is a column nobody can write to
-   * because of a list somebody deleted.
-   */
-  async function listValuesFor(
-    active: readonly { op: string; value: Record<string, unknown> }[],
-  ): Promise<Map<string, readonly string[]>> {
-    const keys = new Set<string>();
-    for (const row of active) {
-      if (row.op !== 'column.options') continue;
-      const key = (row.value as { list?: unknown }).list;
-      if (typeof key === 'string') keys.add(key);
-    }
-    const resolved = new Map<string, readonly string[]>();
-    for (const key of keys) {
-      const builtin = builtinOptionValues(key);
-      if (builtin !== null) {
-        resolved.set(key, builtin);
-        continue;
-      }
-      const stored = await lists.findByKey(key);
-      if (stored !== null) resolved.set(key, stored.items.map((item) => item.value));
-    }
-    return resolved;
   }
 
   /** How the caller of a request reads: its refusals leave out what they may not read. */
@@ -503,6 +442,7 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
   const toldTo = (ctx: Pick<DataContext, 'readView' | 'readTable' | 'writer' | 'rows' | 'db'>, error: AppError, table: ResolvedTable = ctx.readTable): Promise<AppError> =>
     tellRefusal(error, { view: ctx.readView, reads: ctx.writer.reads, rows: ctx.rows, db: ctx.db }, table);
   return async (app) => {
+    keepReadsWhileSaving(app);
     // For the instance's own people, not the public: kept while the public pages are hidden (`security/route-audience.ts`).
     tagRoutes(app, 'staff');
     /*

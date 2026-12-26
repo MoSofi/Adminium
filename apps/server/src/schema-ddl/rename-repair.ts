@@ -458,7 +458,7 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
   for (const [from, to] of byOldId) {
     const updated = await meta.db
       .updateTable('adminium_schema_overrides')
-      .set({ tableName: to } as never)
+      .set({ tableName: to, updatedAt: Date.now() } as never)
       .where('connectionId', '=', connectionId)
       .where('tableName', '=', from)
       .executeTakeFirst();
@@ -470,7 +470,7 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
       if (row.op !== 'table.leave' && row.op !== 'table.desk' && row.op !== 'table.book') continue;
       const moved = (row.op === 'table.leave' ? leaveValue : row.op === 'table.desk' ? deskValue : mapTableRefs<Record<string, unknown>>)(row.value, (id) => byOldId.get(id) ?? id).value;
       if (JSON.stringify(moved) === JSON.stringify(row.value)) continue;
-      await meta.db.updateTable('adminium_schema_overrides').set({ value: JSON.stringify(moved) } as never).where('id', '=', row.id).execute();
+      await meta.db.updateTable('adminium_schema_overrides').set({ value: JSON.stringify(moved), updatedAt: Date.now() } as never).where('id', '=', row.id).execute();
       result.overrides += 1;
     }
   }
@@ -496,7 +496,7 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
   for (const rename of columnRenames) {
     const updated = await meta.db
       .updateTable('adminium_schema_overrides')
-      .set({ columnName: rename.to } as never)
+      .set({ columnName: rename.to, updatedAt: Date.now() } as never)
       .where('connectionId', '=', connectionId)
       .where('tableName', '=', rename.table)
       .where('columnName', '=', rename.from)
@@ -526,7 +526,7 @@ async function repairIn(input: RenameRepairInput): Promise<RenameRepairResult> {
       if (value === row.value) continue;
       await meta.db
         .updateTable('adminium_schema_overrides')
-        .set({ value: JSON.stringify(value) } as never)
+        .set({ value: JSON.stringify(value), updatedAt: Date.now() } as never)
         .where('id', '=', row.id)
         .execute();
       result.overrides += 1;

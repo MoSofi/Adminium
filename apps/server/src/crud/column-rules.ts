@@ -438,6 +438,12 @@ export interface RollupInto {
   child: string;
   /** This table's column linking to the parent. */
   via: string;
+  /**
+   * The index of the child table that begins with `via`, by its name, or true
+   * for a link that is the table's key where the engine names no index for it.
+   * Absent: finding one parent's rows reads the whole table.
+   */
+  viaIndex?: string | true;
   /** The column added up; empty for a count, which adds up no column. */
   sum: string;
   /** The child rows are counted instead (the stored rule's `count`). */
@@ -1420,6 +1426,28 @@ function modelRollups(model: { tables: readonly EffectiveTable[]; relations?: re
   return out;
 }
 
+/**
+ * The index a table's rows are found by through one of its links: one that
+ * begins with the link and holds every row. Its name, true where the link is
+ * the table's own key and no index is listed for it (SQLite), else undefined.
+ */
+export function linkIndex(table: Pick<EffectiveTable, 'indexes' | 'primaryKey'>, via: string): string | true | undefined {
+  const index = table.indexes.find((one) => one.columns[0] === via && one.expression === null && !one.partial && (one.method === null || one.method === 'btree'));
+  return index?.name ?? (table.primaryKey[0] === via ? true : undefined);
+}
+
+/** Every link the totals of a model go over, whether an index carries it, and the totals that go over it, as `<table>.<column>`. */
+export function totalLinksOf(model: { tables: readonly EffectiveTable[]; relations?: readonly Relation[] }): { table: string; column: string; indexed: boolean; totals: string[] }[] {
+  const links = new Map<string, { table: string; column: string; indexed: boolean; totals: string[] }>();
+  for (const rollup of [...modelRollups(model).values()].flat()) {
+    const key = `${rollup.child}\u0000${rollup.via}`;
+    const link = links.get(key) ?? { table: rollup.child, column: rollup.via, indexed: rollup.viaIndex !== undefined, totals: [] };
+    link.totals.push(`${rollup.parent}.${rollup.column}`);
+    links.set(key, link);
+  }
+  return [...links.values()];
+}
+
 /** A table's totals, as the writes to its child rows settle them; none for a table without a one-column key. */
 function rollupsOf(parent: EffectiveTable, tables?: readonly EffectiveTable[], model?: { relations?: readonly Relation[] }): RollupInto[] {
   if (parent.primaryKey?.length !== 1) return [];
@@ -1428,6 +1456,10 @@ function rollupsOf(parent: EffectiveTable, tables?: readonly EffectiveTable[], m
     const key = tables?.find((table) => table.id === child)?.primaryKey;
     return key?.length === 1 ? key[0] : undefined;
   };
+  const indexOf = (child: string, via: string): string | true | undefined => {
+    const table = tables?.find((one) => one.id === child);
+    return table === undefined ? undefined : linkIndex(table, via);
+  };
   const balances = balancesOf(parent);
   const formulas = formulasOf(parent);
   const bands = bandsOf(parent, model).filter((band) => band.when === 'settle');
@@ -1435,7 +1467,7 @@ function rollupsOf(parent: EffectiveTable, tables?: readonly EffectiveTable[], m
   const siblings: RollupInto[] = [];
   for (const column of parent.columns) {
     if (column.rollup !== undefined) {
-      siblings.push(rollupOf(parent, column, column.rollup, balances, siblings, formulas, currencyColumn, keyOf(column.rollup.from), bands));
+      siblings.push(rollupOf(parent, column, column.rollup, balances, siblings, formulas, currencyColumn, keyOf(column.rollup.from), bands, indexOf(column.rollup.from, column.rollup.via)));
     }
   }
   return siblings;
@@ -1469,6 +1501,7 @@ function rollupOf(
   currencyColumn: string | undefined,
   childKey?: string,
   bands: readonly ColumnBand[] = [],
+  viaIndex?: string | true,
 ): RollupInto {
   const fromTotal = derivedFrom(formulas, column.name);
   // A band whose number is this total, or a formula over it: its link, what is copied through it, and the formulas over those move too.
@@ -1481,6 +1514,7 @@ function rollupOf(
     column: column.name,
     child: rollup.from,
     via: rollup.via,
+    ...(viaIndex === undefined ? {} : { viaIndex }),
     sum: rollup.sum ?? '',
     ...(rollup.count === true ? { count: true as const } : {}),
     ...(rollup.latest === undefined ? {} : { latest: { of: rollup.latest.of, by: rollup.latest.by, key: childKey ?? '', ...(rollup.latest.row === undefined ? {} : { row: rollup.latest.row }) } }),

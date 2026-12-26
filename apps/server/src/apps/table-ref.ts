@@ -16,10 +16,10 @@
  * This is the ONE place that writes or reads the form. Nobody else splits it.
  */
 import { isAddOnManifest, oneRowTables, validateManifest, type AddOnManifest } from '@adminium/manifest';
-import { appTablesRepo, manifestsRepo, realTableOf, type AppTableRecord, type ManifestStatus, type MetaDb } from '@adminium/meta';
+import { appTablesRepo, keptRead, manifestsRepo, realTableOf, withPlainReads, type AppTableRecord, type ManifestStatus, type MetaDb } from '@adminium/meta';
 
 import { realOfTable, tableIdModelOf, tableIdOrNull, tableOfReal, type LooseTableIdModel, type TableIdEntry } from '../installs/table-id.js';
-import { addOnInstallsStamp } from './add-on-tables.js';
+import { STAMPED_TABLES, addOnInstallsStamp } from './add-on-tables.js';
 
 export interface TableRefIndex {
   /** Every record of the connection, oldest first. */
@@ -247,6 +247,9 @@ export interface KeepAddOnInstallsOptions {
   stamp?: (meta: MetaDb) => Promise<string>;
 }
 
+/** Each keeper's own name in a save's memory. */
+let keepers = 0;
+
 export function keepAddOnInstalls(meta: MetaDb, models: ModelOf, opts: KeepAddOnInstallsOptions = {}): AddOnInstallsKeeper {
   const now = opts.now ?? Date.now;
   const stampOf = opts.stamp ?? addOnInstallsStamp;
@@ -255,13 +258,23 @@ export function keepAddOnInstalls(meta: MetaDb, models: ModelOf, opts: KeepAddOn
   let checkedAt = Number.NEGATIVE_INFINITY;
   let generation = 0;
   let checkedGeneration = -1;
+  /** Which read of the stamp was the later one, whatever the clock says. */
+  let reads = 0;
+  let checkedRead = 0;
+  const mine = `kept-installs:${String((keepers += 1))}`;
+  /** The stamp, with when it was read: a save asks for it at every row and reads it once a second. */
+  const read = async () => ({ order: (reads += 1), at: now(), generation, stamp: await withPlainReads(() => stampOf(meta)) });
   const fresh = async (): Promise<AddOnInstalls> => {
-    const asked = generation;
-    const at = now();
-    const stamp = await stampOf(meta);
-    if (kept?.stamp !== stamp) kept = { stamp, installs: await loadAddOnInstalls(meta, models) };
-    checkedAt = at;
-    checkedGeneration = asked;
+    let seen = await keptRead(meta, STAMPED_TABLES, mine, read);
+    // Changed here since this save read it.
+    if (seen.generation !== generation) seen = await read();
+    // Somebody else read it later than this save did: theirs stands.
+    if (kept !== null && checkedGeneration === generation && seen.order < checkedRead) return kept.installs;
+    if (kept?.stamp !== seen.stamp) kept = { stamp: seen.stamp, installs: await withPlainReads(() => loadAddOnInstalls(meta, models)) };
+    // (The time it was read, not the time it was asked for: everybody's `recent()` counts from it.)
+    checkedRead = seen.order;
+    checkedAt = seen.at;
+    checkedGeneration = seen.generation;
     return kept.installs;
   };
   return {

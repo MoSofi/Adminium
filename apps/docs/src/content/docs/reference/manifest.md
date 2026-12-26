@@ -294,7 +294,7 @@ version of the app does not overwrite it.
 | `relation` | no | On an `fk` column: `{ "label"?, "remove"?: true, "constraint"?: false }`, at least one of them. `label` (1–120 characters) is the link's own name. `remove` keeps the foreign key in the database but Adminium does not show the link. `"constraint": false` makes no foreign key: Adminium shows and follows the link itself, as for a link a person adds in Admin. Needs Adminium 0.3.49. |
 | `default` | no | The value the database fills when an insert leaves the column out. See [Defaults](#defaults). |
 | `unique` | no | `true`: no two rows may hold the same value. Empty values do not count, so many rows may leave it empty. Not on the primary key, a `json` or a `blob` column; a `text` column needs `maxLength`, because MySQL cannot index unbounded text. |
-| `index` | no | `true`: a plain index on a foreign key a [limit](#capacity) or a [total](#totals-and-balances) counts by, so the count reads the rows it needs and not the whole table. Only on such a foreign key, and never on one that is `unique` already. |
+| `index` | no | `true`: a plain index on a foreign key a [limit](#capacity) or a [total](#totals-and-balances) counts by, so the count reads the rows it needs and not the whole table. Only on such a foreign key, and never on one that is `unique` already. From Adminium 0.4.17 on, a total's foreign key gets its index without being told, so it is needed only for a limit or for an older Adminium. |
 | `label` | no | A [label](#conventions) for the column: a form field, a list heading. |
 | `rules` | no | Rules Adminium keeps on the column; see [Column rules](#column-rules). |
 
@@ -796,6 +796,14 @@ settled but not capped: they record what already happened.
 
 A total or a balance a writer sends is dropped, not refused, so a form that sends the whole row
 still saves.
+
+**Each link a total goes over has an index** (Adminium 0.4.17). Adminium makes it with the table at
+the install. A table that is there already gets it in the background, soon after an install or an
+update and otherwise at night, and nobody waits for it: PostgreSQL builds it without stopping saves,
+and SQLite only makes it for tables of up to 300,000 rows. MySQL makes one for every foreign key by
+itself. Adminium never adds an index to a table it did not make. The totals over a link without one
+are added up one row at a time, which is slow when many rows are saved at once; the server's log and
+the app check (`adminium app check`) name such links.
 
 #### Totals that count and climb
 

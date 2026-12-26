@@ -17,7 +17,8 @@
  * Whose link it is is read from who made the linking table. One meta read,
  * made before any source transaction; the answer is a plain function.
  */
-import { appTablesRepo, manifestsRepo, realTableOf, type AppTableRecord, type MetaDb } from '@adminium/meta';
+import type { ExpressionBuilder } from 'kysely';
+import { appTablesRepo, keptRead, manifestsRepo, realTableOf, type AppTableRecord, type MetaDB, type MetaDb } from '@adminium/meta';
 
 import { listedColumnsOf, type ListedColumns } from '../crud/adjust/listed.js';
 import { realOfTable, tableIdModelOf, tableIdOrNull } from '../installs/table-id.js';
@@ -76,22 +77,32 @@ interface ModelTable {
  * process, and an install done from the project folder, move it just the same.
  * One statement.
  */
-export async function addOnInstallsStamp(meta: MetaDb): Promise<string> {
-  const row = await meta.db
-    .selectNoFrom((eb) => [
-      eb.selectFrom('adminium_manifests').select((e) => e.fn.countAll<number>().as('n')).as('manifests'),
-      // A sum, not the newest: a row written by a process whose clock runs behind still moves it.
-      eb.selectFrom('adminium_manifests').select((e) => e.fn.sum('updatedAt').as('at')).as('manifestsAt'),
-      eb.selectFrom('adminium_manifest_attachments').select((e) => e.fn.countAll<number>().as('n')).as('attachments'),
-      eb.selectFrom('adminium_manifest_attachments').select((e) => e.fn.count<number>('disabledAt').as('n')).as('switchedOff'),
-      eb.selectFrom('adminium_manifest_attachments').select((e) => e.fn.max('createdAt').as('at')).as('attachmentsAt'),
-      eb.selectFrom('adminium_manifest_attachments').select((e) => e.fn.max('disabledAt').as('at')).as('switchedOffAt'),
-      eb.selectFrom('adminium_app_tables').select((e) => e.fn.countAll<number>().as('n')).as('records'),
-      eb.selectFrom('adminium_app_tables').select((e) => e.fn.sum('updatedAt').as('at')).as('recordsAt'),
-      eb.selectFrom('adminium_schema_snapshots').select((e) => e.fn.countAll<number>().as('n')).as('snapshots'),
-      eb.selectFrom('adminium_schema_snapshots').select((e) => e.fn.max('createdAt').as('at')).as('snapshotsAt'),
-    ])
-    .executeTakeFirstOrThrow();
+export function addOnInstallsStamp(meta: MetaDb): Promise<string> {
+  return keptRead(meta, STAMPED_TABLES, 'installs-stamp', async () => stampOf(await meta.db.selectNoFrom((eb) => stampParts(eb)).executeTakeFirstOrThrow()));
+}
+
+/** The tables {@link addOnInstallsStamp} is read from. */
+export const STAMPED_TABLES = ['adminium_manifests', 'adminium_manifest_attachments', 'adminium_app_tables', 'adminium_schema_snapshots'] as const;
+
+/** What the stamp is made of, for a statement that asks it with something else. */
+export function stampParts(eb: ExpressionBuilder<MetaDB, never>) {
+  return [
+    eb.selectFrom('adminium_manifests').select((e) => e.fn.countAll<number>().as('n')).as('manifests'),
+    // A sum, not the newest: a row written by a process whose clock runs behind still moves it.
+    eb.selectFrom('adminium_manifests').select((e) => e.fn.sum('updatedAt').as('at')).as('manifestsAt'),
+    eb.selectFrom('adminium_manifest_attachments').select((e) => e.fn.countAll<number>().as('n')).as('attachments'),
+    eb.selectFrom('adminium_manifest_attachments').select((e) => e.fn.count<number>('disabledAt').as('n')).as('switchedOff'),
+    eb.selectFrom('adminium_manifest_attachments').select((e) => e.fn.max('createdAt').as('at')).as('attachmentsAt'),
+    eb.selectFrom('adminium_manifest_attachments').select((e) => e.fn.max('disabledAt').as('at')).as('switchedOffAt'),
+    eb.selectFrom('adminium_app_tables').select((e) => e.fn.countAll<number>().as('n')).as('records'),
+    eb.selectFrom('adminium_app_tables').select((e) => e.fn.sum('updatedAt').as('at')).as('recordsAt'),
+    eb.selectFrom('adminium_schema_snapshots').select((e) => e.fn.countAll<number>().as('n')).as('snapshots'),
+    eb.selectFrom('adminium_schema_snapshots').select((e) => e.fn.max('createdAt').as('at')).as('snapshotsAt'),
+  ] as const;
+}
+
+/** The stamp out of a row that carries {@link stampParts}. */
+export function stampOf(row: Record<'manifests' | 'manifestsAt' | 'attachments' | 'switchedOff' | 'attachmentsAt' | 'switchedOffAt' | 'records' | 'recordsAt' | 'snapshots' | 'snapshotsAt', unknown>): string {
   return [row.manifests, row.manifestsAt, row.attachments, row.switchedOff, row.attachmentsAt, row.switchedOffAt, row.records, row.recordsAt, row.snapshots, row.snapshotsAt].map((part) => String(part ?? '')).join(':');
 }
 

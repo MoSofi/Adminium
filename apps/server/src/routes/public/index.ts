@@ -80,6 +80,7 @@ import type { ResolvedTable, SnapshotView } from '../../crud/identifiers.js';
 import type { Dialect } from '@adminium/engine';
 import { sql, type Expression, type Kysely, type SqlBool } from 'kysely';
 import { runList } from '../../crud/list.js';
+import { keepReadsWhileSaving } from '../../crud/one-save.js';
 import { renewedBy } from '../../crud/code-renew.js';
 import { opensByLongOwnCode, SELF_UNLOCK_PERSONAL_LENGTH } from '../../crud/code-lookup.js';
 import { registerPictures } from './pictures.js';
@@ -2867,6 +2868,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
   };
 
   return async (app) => {
+    keepReadsWhileSaving(app);
     // Read as the routes register (an injected index too: a test's, or compose's shared with the key admin).
     classroomsUnread.log = (error) => app.log.warn({ err: error }, 'could not read the classrooms of the public keys');
     await classrooms.reload().catch(classroomsUnread.log);

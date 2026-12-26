@@ -1241,6 +1241,7 @@ export const JOB_ROW_COVERAGE: Readonly<Record<string, RowMark>> = {
   'catalog-refresh': noRows('Refreshes the add-on catalogue.'),
   'app-download': noRows('Fetches a package.'),
   'app-catalog-refresh': noRows('Refreshes the app catalogue.'),
+  'totals.index-links': noRows('Makes an index on a link of a table an app or add-on made; reads and tells no row.'),
   'app-sample-add': rows('system', 'Adds an app\'s sample rows as the system, under the manifests grant.'),
   'app-sample-remove': rows('system', 'Takes away, as the system, what is left of a sample somebody removed while Adminium was still writing rows of it, under the manifests grant.'),
   'privacy.erase.again': rows('system', 'An erasure that reached a support desk, once more a quarter of an hour on: as the system, with the reach the first run had (the same apps, for the same asker).'),

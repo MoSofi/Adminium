@@ -24,6 +24,7 @@ import {
 } from 'kysely';
 
 import type { MetaDialect } from './columns.js';
+import { noticeWrites } from './kept-reads.js';
 import { enableSqliteForeignKeys } from './migrator.js';
 import type { MetaDB } from './schema/tables.js';
 
@@ -34,18 +35,19 @@ export interface MetaDb {
 }
 
 function build(dialect: MetaDialect, kyselyDialect: Dialect): MetaDb {
-  return {
-    db: new Kysely<MetaDB>({
-      dialect: kyselyDialect,
-      // Case-mapping is for COLUMN names only. Without maintainNestedObjectKeys
-      // the plugin also recursively camelCases plain-object VALUES — which
-      // silently corrupts driver-decoded JSON payloads (pg `jsonb` and mysql2
-      // `json` return parsed objects): a stored {"en_US": …} label came back
-      // {"enUS": …}. SQLite never hit it because its JSON is text.
-      plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true })],
-    }),
-    dialect,
-  };
+  const { plugin, countWritesOf } = noticeWrites();
+  const db = new Kysely<MetaDB>({
+    dialect: kyselyDialect,
+    // Case-mapping is for COLUMN names only. Without maintainNestedObjectKeys
+    // the plugin also recursively camelCases plain-object VALUES — which
+    // silently corrupts driver-decoded JSON payloads (pg `jsonb` and mysql2
+    // `json` return parsed objects): a stored {"en_US": …} label came back
+    // {"enUS": …}. SQLite never hit it because its JSON is text.
+    // Last of the two, so it reads a table's stored name.
+    plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true }), plugin],
+  });
+  countWritesOf(db);
+  return { db, dialect };
 }
 
 /**
