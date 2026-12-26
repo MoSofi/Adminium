@@ -155,6 +155,10 @@ function asRefusal(error: unknown): never {
   throw new ValidationFailedError(error.message, details);
 }
 
+/** An order by its number, never by a person's name. The figures are sales by line, and money by `m.` and its way. */
+const provedRow = z.object({ connectionId: z.string(), tableName: z.string(), rowKey: z.string(), label: z.string(), currency: z.string(), figures: z.record(z.string(), z.union([z.number(), z.array(z.number())])) });
+const proofOut = z.object({ place: z.string(), app: z.string(), currency: z.string().nullable(), orders: z.number(), differ: z.array(provedRow), apart: z.array(provedRow), open: z.array(provedRow) });
+
 export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'demo' | 'attachDemo'>): FastifyPluginAsyncZod {
   /** A person who may see the books. Nobody else learns that there are any. */
   async function reader(request: FastifyRequest): Promise<void> {
@@ -303,6 +307,15 @@ export function booksRoutes({ desk, demo, attachDemo }: Pick<Books, 'desk' | 'de
         const found = await desk.list(request.params.id, { list, after: after === undefined ? null : { day: after.slice(0, 10), id: after.slice(11) }, limit }).catch(asRefusal);
         const last = found.at(-1);
         return { entries: found.map(outOf), after: last === undefined || found.length < limit ? null : `${last.day}_${last.id}` };
+      },
+    );
+
+    app.get(
+      '/books/company/:id/proof',
+      { preHandler: app.requireAuth, schema: { params: byId, querystring: z.object({ from: day, to: day }), response: { 200: z.object({ apps: z.array(proofOut) }) } } },
+      async (request) => {
+        await reader(request);
+        return { apps: (await desk.proof(request.params.id, request.query).catch(asRefusal)).map((one) => ({ ...one, differ: [...one.differ], apart: [...one.apart], open: [...one.open] })) };
       },
     );
 

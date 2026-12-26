@@ -193,8 +193,80 @@ for (const [dialect, available] of LEGS) {
       await shop.set('tickets', Number(first!['id']), { net: '250.50', total: '300.00' });
       const [again] = await shop.sources.proof!(shop.channel, { from: '2026-03-01', to: '2026-03-31' });
       expect(again!.differ.map((one) => [one.label, one.figures])).toEqual([['T1', { 'sales.1900': [-1000, 0] }]]);
+      const page = await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/proof?from=2026-03-01&to=2026-03-31`);
+      expect((page.json() as { apps: { differ: unknown[] }[] }).apps[0]!.differ, page.body).toEqual(JSON.parse(JSON.stringify(again!.differ)));
+      expect((await shop.s.send('owner', 'GET', `/api/v1/books/company/${shop.channel.id}/proof?from=2025-01-01&to=2026-03-31`)).statusCode).toBe(422);
       expect(await shop.sources.changedHere!(shop.channel, (await shop.day('2026-03-02'))!)).toBe(true);
       expect(await shop.sources.changedHere!(shop.channel, (await shop.day('2026-03-09'))!)).toBe(false);
+    });
+  });
+}
+
+for (const [dialect, available] of LEGS) {
+  describe.skipIf(!available)(`the start, and what is no trade at all, on ${dialect}`, () => {
+    let shop: Shop;
+    beforeAll(async () => {
+      shop = await openShop(dialect, '2026-03-02');
+    }, 240_000);
+    afterAll(async () => {
+      await shop?.close();
+    });
+
+    it('writes down what was open on the evening before, and counts from there', async () => {
+      // Money here, sale to come; sold and still to be paid; and one that was over and done with.
+      const deposit = await shop.put('orders', { number: 'O1', status: 'paying', net: '42.02', tax: '7.98', total: '50.00', paid: '20.00', books_rate: '19' });
+      await shop.put('shop_payments', cash(deposit, '20.00', '2026-02-27T10:00:00.000Z'));
+      const owed = await shop.put('orders', { number: 'O2', status: 'shipped', net: '100.00', tax: '19.00', total: '119.00', paid: '0.00', books_rate: '19', paid_at: '2026-02-26T10:00:00.000Z' });
+      const done = await shop.put('orders', { number: 'O3', status: 'shipped', net: '10.00', tax: '1.90', total: '11.90', paid: '11.90', books_rate: '19', paid_at: '2026-02-26T10:00:00.000Z' });
+      const donePaid = await shop.put('shop_payments', cash(done, '11.90', '2026-02-26T10:00:00.000Z'));
+      // An old one nobody came for: it was income long before the books began.
+      const lost = await shop.put('visits', { number: 'V1', status: 'no_show', total: '40.00', paid: '10.00' });
+      await shop.put('desk_payments', cash(lost, '10.00', '2026-02-20T10:00:00.000Z'));
+      await shop.answer(`one-rate:${shop.place}`, 'yes');
+      await shop.gear(`days:${shop.place}`, 'self');
+      await shop.gear('corrections', 'self');
+      await shop.at('2026-03-02T10:00:00Z');
+      const [opening] = (await shop.sends()).filter((one) => one.kind === 'opening');
+      expect([opening!.state, opening!.day, opening!.total]).toEqual(['left-out', '2026-03-01', 2000 - 11900]);
+      expect(await shop.booked(opening!)).toEqual({ 'open.1900': [1681, 319], open: [-11900, 0] });
+
+      await shop.set('orders', deposit, { status: 'paid', paid: '50.00', paid_at: '2026-03-02T12:00:00.000Z' });
+      await shop.put('shop_payments', cash(deposit, '30.00', '2026-03-02T12:00:00.000Z'));
+      await shop.put('shop_payments', cash(owed, '119.00', '2026-03-02T13:00:00.000Z', { method: 'transfer' }));
+      await shop.set('orders', owed, { paid: '119.00' });
+      await shop.put('shop_refunds', { payment_id: donePaid, method: 'cash', amount: '11.90', made_at: '2026-03-02T14:00:00.000Z' });
+      await shop.set('orders', done, { paid: '0.00' });
+      await shop.at('2026-03-03T03:10:00Z');
+      expect(await shop.booked((await shop.day('2026-03-02'))!)).toEqual({ 'sales.1900': [4202 - 1000, 798 - 190], 'open.1900': [-1681, -319], open: [11900, 0], 'm.cash': 3000 - 1190, 'm.transfer': 11900 });
+      expect((await shop.day('2026-03-02'))!.state).toBe('sent');
+    });
+
+    it('books a deposit kept after a no-show as income, on the day it is seen', async () => {
+      const visit = await shop.put('visits', { number: 'V2', status: 'booked', total: '40.00', paid: '10.00' });
+      await shop.put('desk_payments', cash(visit, '10.00', '2026-03-03T10:00:00.000Z'));
+      await shop.at('2026-03-04T03:10:00Z');
+      expect(await shop.booked((await shop.day('2026-03-03'))!)).toEqual({ 'open.1900': [840, 160], 'm.cash': 1000 });
+      await shop.set('visits', visit, { status: 'no_show' });
+      await shop.at('2026-03-04T12:00:00Z');
+      await shop.at('2026-03-05T03:10:00Z');
+      expect(await shop.booked((await shop.day('2026-03-04'))!)).toEqual({ 'open.1900': [-840, -160], memberships: [840, 160] });
+    });
+
+    it('holds the days once a second rate turns up within a week, and goes on with the owner\'s word', async () => {
+      const two = await shop.put('tickets', { number: 'X1', status: 'paid', net: '10.00', tax: '0.70', total: '10.70', paid: '10.70', books_rate: '7', closed_at: '2026-03-05T12:00:00.000Z' });
+      await shop.put('till_payments', cash(two, '10.70', '2026-03-05T12:00:00.000Z'));
+      const one = await shop.put('tickets', { number: 'X2', status: 'paid', net: '10.00', tax: '1.90', total: '11.90', paid: '11.90', books_rate: '19', closed_at: '2026-03-05T12:10:00.000Z' });
+      await shop.put('till_payments', cash(one, '11.90', '2026-03-05T12:10:00.000Z'));
+      await shop.at('2026-03-06T03:10:00Z');
+      expect(await shop.day('2026-03-05')).toBeUndefined();
+      expect((await shop.sources.questions(shop.channel))[0]).toMatchObject({ about: '700+1900' });
+      await shop.answer(`one-rate:${shop.place}`, 'yes');
+      await shop.at('2026-03-06T03:30:00Z');
+      // The new rate has no account yet: the day waits for one and says for which line.
+      expect(await shop.day('2026-03-05')).toMatchObject({ state: 'needs-you', code: 'no-match', ref: 'seller:sales.700' });
+      expect((await shop.sources.lines(shop.channel)).map((line) => line.line)).toContain('seller:sales.700');
+      // A week later only one rate is left: nobody is asked again.
+      expect((await shop.sources.questions(shop.channel))[0]).toMatchObject({ about: '700+1900' });
     });
   });
 }

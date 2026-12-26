@@ -5,13 +5,15 @@
  * And books it is connected to, on a clock the test moves.
  */
 import { BOOKS_FLOOR } from '@adminium/manifest';
-import { booksRepo, outsideSendsRepo, type OutsideChannel, type OutsideSend } from '@adminium/meta';
+import { booksRepo, manifestsRepo, outsideSendsRepo, type OutsideChannel, type OutsideSend } from '@adminium/meta';
 import { sql } from 'kysely';
 import { expect, vi } from 'vitest';
 
 import type { AppDocument, BooksSources } from '../src/books/sources.js';
 import { createAppSources } from '../src/books/takings/app-sources.js';
 import { placeOfApp } from '../src/books/takings/places.js';
+import { addOnManifest, CRYPTO } from './app-add-ons.helpers.js';
+import { META_ENGINES } from './meta-dialects.js';
 import { said, wholeServer, type Dialect, type WholeServer } from './whole-server.helpers.js';
 
 const money = (ref: string) => ({ ref, type: 'decimal', scale: 2, default: 0 });
@@ -127,6 +129,58 @@ export const SELLER = (): Record<string, unknown> => ({
   frontends: [{ side: 'staff', kind: 'spa', entry: 'index.html', routes: { desk: '/' } }],
 });
 
+/** An invoice as an add-on's shape has it, with what the books need of it said once. */
+const SHAPE = {
+  document: [text('number'), state('draft', 'sent', 'void'), { ref: 'issued_on', type: 'date', nullable: true }, { ref: 'due_on', type: 'date', nullable: true }, text('currency', 3), text('tax_note'), ...['net', 'tax', 'total', 'paid', 'balance'].map(money)],
+  lines: [{ ref: 'document_id', type: 'fk', references: 'document' }, ...['net', 'tax'].map(money), rate('tax_rate'), text('exempt_reason')],
+  payments: [{ ref: 'document_id', type: 'fk', references: 'document' }, ...['amount', 'given_back'].map(money), { ref: 'method', type: 'enum', enum: ['bank-transfer', 'cash', 'online'], default: 'cash' }, text('provider'), { ref: 'paid_on', type: 'date', nullable: true }, { ref: 'voided', type: 'bool', default: false }],
+  credits: [{ ref: 'document_id', type: 'fk', references: 'document' }, text('number'), { ref: 'issued_on', type: 'date', nullable: true }, money('amount')],
+} as Record<string, Record<string, unknown>[]>;
+
+export const INVOICES_ADD_ON = (): Record<string, unknown> =>
+  addOnManifest('invoices', {
+    compatibility: { minAdminiumVersion: BOOKS_FLOOR, requires: [] },
+    addOn: {
+      slots: [],
+      shapes: [
+        {
+          name: 'invoice',
+          version: 3,
+          parts: Object.fromEntries(Object.entries(SHAPE).map(([part, columns]) => [part, { columns: [id, ...columns] }])),
+          books: {
+            document: { number: 'number', day: 'issued_on', due: 'due_on', currency: 'currency', when: { column: 'status', in: ['sent'] }, void: { column: 'status', in: ['void'] }, net: 'net', tax: 'tax', total: 'total', lines: { part: 'lines', net: 'net', tax: 'tax', rate: 'tax_rate', exempt: 'exempt_reason' }, note: 'tax_note' },
+            payments: { part: 'payments', day: 'paid_on', amount: 'amount', less: ['given_back'], method: 'method', provider: 'provider', unless: 'voided' },
+            credits: { part: 'credits', number: 'number', day: 'issued_on', amount: 'amount' },
+          },
+        },
+      ],
+    },
+  });
+
+/** An app built on that shape. It says nothing of the books itself: only who an invoice is for. */
+export const BILLER = (): Record<string, unknown> => {
+  const own = (part: string) => SHAPE[part]!.map((column) => (column['references'] === 'document' ? { ...column, references: 'bills' } : column));
+  return {
+    ...SELLER(),
+    key: 'biller',
+    name: 'Biller',
+    books: undefined,
+    payments: undefined,
+    requiredSchema: {
+      prefixed: true,
+      tables: [
+        { ref: 'clients', keyField: 'company', columns: [id, text('company', 120), text('address', 400), text('tax_number')] },
+        { ref: 'bills', keyField: 'number', builtOn: 'invoices/invoice@3', part: 'document', columns: [id, ...own('document'), link('client_id', 'clients')] },
+        ...['lines', 'payments', 'credits'].map((part) => ({ ref: `bill_${part}`, builtOn: 'invoices/invoice@3', part, columns: [id, ...own(part)] })),
+      ],
+    },
+    addOns: { requires: [{ key: 'invoices', range: '>=1.0.0', reason: { 'en-US': 'Draws the invoices.' } }] },
+    documents: [{ kind: 'invoice', addOn: 'invoices', table: 'bills', name: { 'en-US': 'Bill' }, mapping: { customerName: { via: 'client_id', column: 'company' }, customerLines: { via: 'client_id', column: 'address' }, customerTaxNumber: { via: 'client_id', column: 'tax_number' } } }],
+    roles: [{ key: 'clerk', name: 'Clerk', permissions: ['table:@bills:read', 'page:@staff-bills:view'] }],
+    pages: [{ ref: 'staff-bills', template: 'page-crud', title: { key: 't', fallback: 'Bills' }, nav: { group: 'records', icon: 'list', order: 1 }, bindings: { rows: 'bills' } }],
+  };
+};
+
 /** A day of the books as people would write it down: both sides, line by line, in cents. */
 export const both = (document: AppDocument) => ({ sales: Object.fromEntries(document.lines.map((one) => [one.line, [one.net, one.tax]])), money: Object.fromEntries(document.money.map((one) => [one.line, one.amount])), both: document.total });
 
@@ -169,14 +223,18 @@ const some = (sum: Record<string, number | [number, number]>) => Object.fromEntr
 /** Every line that any case has, each with an account of the practice books. */
 const MATCHED = [
   ...['sales.1900', 'sales.825.tx', 'delivery', 'memberships'].map((line) => [`seller:${line}`, 'acc-sales', line === 'delivery' ? null : 1900] as const),
+  ...['sales.1900', 'sales.700', 'reverse-charge'].map((line) => [`biller:${line}`, 'acc-sales', 1900] as const),
   ...['open.1900'].map((line) => [line, 'acc-cards', 1900] as const),
   ...[['tips', 'acc-tips'], ['cards', 'acc-cards'], ['open', 'acc-cards'], ['over', 'acc-sales'], ['rounding', 'acc-sales'], ['cash', 'acc-cash'], ['card', 'acc-card'], ['transfer', 'acc-card'], ['online', 'acc-online'], ['online:stripe', 'acc-online']].map(([line, account]) => [line!, account!, null] as const),
 ];
 
 /** `start`: the first day of the books. */
-export async function openShop(dialect: Dialect, start: string, manifest: Record<string, unknown> = SELLER(), more: { key?: string; files?: Record<string, string> } = {}): Promise<Shop> {
+export async function openShop(dialect: Dialect, start: string, manifest: Record<string, unknown> = SELLER(), more: { key?: string; files?: Record<string, string>; addOns?: readonly Record<string, unknown>[] } = {}): Promise<Shop> {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(`${start}T06:00:00Z`) });
-  const s = await wholeServer(dialect, manifest, { ...(more.files === undefined ? {} : { files: more.files }) });
+  const handle = await META_ENGINES[0]!.make();
+  // An app built on an add-on's shape is refused without it.
+  for (const document of more.addOns ?? []) await manifestsRepo(handle.meta, CRYPTO).install({ manifestKey: String(document['key']), version: String(document['version']), kind: 'add-on', source: 'file', document: document as never });
+  const s = await wholeServer(dialect, JSON.parse(JSON.stringify(manifest)) as Record<string, unknown>, { meta: handle.meta, ...(more.files === undefined ? {} : { files: more.files }) });
   await s.meta.db.updateTable('adminium_connections').set({ timezone: 'UTC', currency: 'EUR' }).where('id', '=', s.connectionId).execute();
   const key = more.key ?? 'seller';
   const install = (await s.meta.db.selectFrom('adminium_manifests').select('id').where('manifestKey', '=', key).executeTakeFirstOrThrow()).id;
@@ -251,6 +309,7 @@ export async function openShop(dialect: Dialect, start: string, manifest: Record
     },
     async close() {
       await s.close();
+      await handle.destroy();
       vi.useRealTimers();
     },
   };

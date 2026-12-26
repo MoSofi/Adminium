@@ -23,7 +23,7 @@ import { providersFor } from '../add-ons/runtime.js';
 import { OUTSIDE_TIMES, channelMarkOf, type NamedRow, type OutsideSends, type SendRow } from '../outside-sends/service.js';
 import { BOOKS_CHANNEL, refusalOf, standingOf, type BooksWishes } from './kind.js';
 import { booksProviderFor, companyOf, isDemoBooks, placeOf, serviceOfAccount, type BooksProviderDeps } from './provider.js';
-import type { BooksLine, BooksSources } from './sources.js';
+import type { BooksLine, BooksProof, BooksSources } from './sources.js';
 
 /** Why a person's wish was not done. Fixed words, for the page to say in its own. */
 export class BooksRefused extends Error {
@@ -51,6 +51,9 @@ export interface BooksPerson {
   id: string;
   name: string;
 }
+
+/** The longest time one look compares: a quarter. */
+const PROOF_DAYS = 92;
 
 export const BOOKS_LISTS = ['waiting', 'needs-you', 'on-its-way', 'sent', 'changed', 'left-out'] as const;
 export type BooksList = (typeof BOOKS_LISTS)[number];
@@ -350,6 +353,13 @@ export function createBooksDesk(deps: BooksDeskDeps) {
       await store.setAnswer(channel.id, said, by, now());
       if (before !== said.answer && question.redo !== undefined) await repo.forgetWritten(channel.id, question.redo);
       await sends.nudge(channel.id);
+    },
+
+    /** The apps' rows of a time against what is in the books: what differs, what was taken out, and what a sale left open. */
+    async proof(id: string, span: { from: string; to: string }): Promise<readonly BooksProof[]> {
+      const channel = await theChannel(id);
+      if (!isDay(span.from) || !isDay(span.to) || span.to < span.from || Date.parse(span.to) - Date.parse(span.from) > PROOF_DAYS * 86_400_000) throw new BooksRefused('bad-day');
+      return (await sources.proof?.(channel, span)) ?? [];
     },
 
     async list(id: string, of: { list: BooksList; after: { day: string; id: string } | null; limit: number }): Promise<OutsideSend[]> {
