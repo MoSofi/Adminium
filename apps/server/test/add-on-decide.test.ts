@@ -160,12 +160,19 @@ describe('asking it a question', () => {
     expect(failure(() => callDecider('rows', chain, {}))).toBe('timeout');
   });
 
-  /** Some work of a fair size: tens of milliseconds of computing. */
-  const WORK = 'module.exports = { rows: function () { var n = 0; for (var i = 0; i < 4e7; i += 1) n += i % 7; return { n: n }; } };';
+  /** Some work of a fair size: tens of milliseconds of computing, on a slow computer that measures coverage too. */
+  const someWork = () => {
+    for (let turns = 1e6; ; turns *= 2) {
+      const decider = load(`module.exports = { rows: function () { var n = 0; for (var i = 0; i < ${String(turns)}; i += 1) n += i % 7; return { n: n }; } };`);
+      const before = process.cpuUsage();
+      const answer = callDecider('rows', decider, {});
+      const used = process.cpuUsage(before);
+      if (used.user + used.system >= 20_000) return { decider, answer };
+    }
+  };
 
   it('counts what the code computed, not what the clock did: a process that was stopped for a while still gets its answer', async () => {
-    const decider = load(WORK);
-    const answer = callDecider('rows', decider, {});
+    const { decider, answer } = someWork();
     // This very process, stopped by the system for longer than the limit, again and again, as a busy computer does.
     const until = performance.now() + 4_000;
     const pid = String(process.pid);
