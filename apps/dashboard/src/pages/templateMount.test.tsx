@@ -57,15 +57,18 @@ describe('TemplateMount', () => {
 
   it('says the page is out of date when the template\'s file is gone, and loads it anew once by itself', async () => {
     sessionStorage.clear();
+    // It loads anew only for a server that answers.
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(''))));
     const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => undefined);
     resolvePageTemplate.mockRejectedValue(new TypeError('Failed to fetch dynamically imported module: /assets/PageCrudBinding.js'));
     renderInRouter(<TemplateMount page={makeCrudEnvelope()} slug="customers" />);
     expect(await screen.findByText('This page is out of date')).toBeTruthy();
     expect(screen.queryByText(/dynamically imported/)).toBeNull();
-    expect(reload).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     await userEvent.click(screen.getByRole('button', { name: 'Load again' }));
     expect(reload).toHaveBeenCalledTimes(2);
     reload.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it('turns a non-error rejection into a message', async () => {

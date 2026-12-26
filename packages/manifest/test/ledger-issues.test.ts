@@ -38,7 +38,7 @@ const read = (as: string, tableRef: string, from: unknown, column = 'id') => ({ 
 describe('the fixture', () => {
   it('declares a ledger that stays inside its own tables', () => {
     expect(issuesOf(kit())).toEqual([]);
-    expect(LEDGER_ISSUE_CODES).toHaveLength(12);
+    expect(LEDGER_ISSUE_CODES).toHaveLength(13);
   });
 });
 

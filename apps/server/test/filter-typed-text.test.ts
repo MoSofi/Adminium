@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { automationRunsRepo, automationsRepo, jobsRepo, type AutomationCondition, type AutomationGraph, type AutomationTrigger, type EnqueueJobInput, type Job } from '@adminium/meta';
 
 import { evaluateCondition } from '../src/automations/conditions.js';
+import { noteOldMatches } from '../src/automations/old-matches.js';
 import { countRelatedRows } from '../src/automations/related-count.js';
 import { scanDueSchedules } from '../src/automations/schedule.js';
 import { compileFilter, escapeLike, spelledPattern, type RecordFilter } from '../src/crud/filters.js';
@@ -73,6 +74,8 @@ for (const [dialect, available] of LEGS) {
 
     it('a scheduled rule, a count of related rows and a record\'s own change hold for the same rows', async () => {
       const enqueue = (input: EnqueueJobInput): Promise<Job> => jobsRepo(h.meta).enqueue({ ...input, kind: 'noop-progress' }, 1);
+      // A server that has started: rules made from here on are new ones, and find what is there already.
+      await noteOldMatches(h.meta);
       const { db } = await h.manager.data(h.connectionId);
       for (const [op, right] of [['is', 'awaiting_transfer'], ['contains', 'g_t'], ['is', '100%'], ['contains', '0%'], ['is', 'c:\\'], ['contains', '\\'], ['contains', '\\_'], ['is', 'wow!']] as const) {
         const label = `${op} ${right}`;

@@ -333,7 +333,7 @@ describe.each(LEGS)('two people at one address, and an erasure gone on with — 
 
   beforeAll(async () => {
     if (!available) return;
-    const kit = vanKit();
+    const kit = vanKit(HOLDS_PEOPLE, '1.0.0', { days_off: ['person_table', 'person_row'] });
     s = await ledgerApp(dialect, shop(false), { kit, files: vanKitFiles(kit), attach: true });
     await s.rows(`INSERT INTO shop_customers (id, name, email) VALUES (21, 'Gil Seventh', '${HOUSE}'), (22, 'Hana Eighth', '${HOUSE}'), (23, 'Ivo Ninth', 'ivo@example.com')`);
   }, 240_000);
@@ -389,7 +389,7 @@ describe.each(LEGS)('two people at one address, and an erasure gone on with — 
 
 /** The kit again, whose stop is worth something to whoever is on it until it is called off or driven. */
 function heldKit(): Doc {
-  const kit = vanKit({ ...HOLDS_PEOPLE, stops: [] });
+  const kit = vanKit({ ...HOLDS_PEOPLE, stops: [] }, '1.0.0', { days_off: ['person_table', 'person_row'] });
   const stops = kit['requiredSchema'].tables.find((one: Doc) => one['ref'] === 'stops');
   stops.columns.push({ ref: 'uses', type: 'int', default: 1 }, { ref: 'forgotten', type: 'bool', default: false });
   stops.holders = { live: { status: 'state', open: ['waiting', 'on_way'], left: 'uses' }, people: [{ email: 'email', phone: 'phone', forgotten: 'forgotten' }] };
