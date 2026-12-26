@@ -154,7 +154,7 @@ test.describe('a customer of a support desk, erased from the Privacy page', () =
     await expect.poll(async () => (await ok<{ loaded: boolean }>(await staff.get(`/api/v1/apps/${APP}/sample-data`))).loaded, { timeout: 60_000, intervals: [500] }).toBe(true);
 
     await upload(staff, 'add-ons', { 'package.json': JSON.stringify({ name: `@adminiumjs/add-on-${ADD_ON}`, version: VERSION }), 'manifest.json': JSON.stringify(ADD_ON_MANIFEST) });
-    await ok(await staff.post('/api/v1/add-ons', { data: { key: ADD_ON, version: VERSION, attachTo: [] } }));
+    await ok(await staff.post('/api/v1/add-ons', { data: { key: ADD_ON, version: VERSION, attachTo: [], connectionId } }));
     const passes = encodeURIComponent(await tableOf(staff, 'passes'));
     for (const values of [{ status: 'issued', uses_left: 3 }, { status: 'used', uses_left: 0 }]) await ok(await staff.post(`/api/v1/data/${connectionId}/${passes}`, { data: { values: { ...values, holder_email: BRAM, holder_name: 'Bram de Vries' } } }));
     await page.close();
