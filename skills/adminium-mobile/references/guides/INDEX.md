@@ -37,7 +37,7 @@
 | `references/guides/identity-and-own-links--a-row-s-own-link.md` | A row's own link | 4207 |
 | `references/guides/identity-and-own-links--keeping-a-session.md` | Keeping a session | 5480 |
 | `references/guides/identity-and-own-links--sign-out-everywhere.md` | Sign out everywhere | 992 |
-| `references/guides/identity-and-own-links--download-my-data.md` | Download my data | 581 |
+| `references/guides/identity-and-own-links--download-my-data.md` | Download my data | 720 |
 | `references/guides/identity-and-own-links--delete-my-details.md` | Delete my details | 3768 |
 | `references/guides/identity-and-own-links--delete-my-details--stopping-own-links-too.md` | Delete my details — Stopping own links too | 816 |
 | `references/guides/identity-and-own-links--delete-my-details--emptying-their-copies-too.md` | Delete my details — Emptying their copies too | 1358 |

@@ -71,6 +71,16 @@ describe('which of an add-on\'s rows hold the person (`holdsPeople`)', () => {
     expect(issuesOf(kit(holds))).toContain(message);
   });
 
+  it('a table that says itself who holds its rows is only the way to another', () => {
+    const held = (doc: Doc) => {
+      const slips = table(doc, 'slips');
+      slips['columns'].push(text('mail', { rules: { personal: true } }), text('mobile'), { ref: 'state', type: 'enum', enum: ['open', 'done'], default: 'open' }, { ref: 'left', type: 'int', default: 0 }, { ref: 'forgotten', type: 'bool', default: false });
+      slips['holders'] = { live: { status: 'state', open: ['open'], left: 'left' }, people: [{ email: 'mail', phone: 'mobile', forgotten: 'forgotten' }] };
+    };
+    expect(issuesOf(kit({ entries: ['note'], slips: [], photos: 'delete' }, held))).toBe('');
+    expect(issuesOf(kit(undefined, held))).toContain('"slips" says itself who holds its rows (holders)');
+  });
+
   it('refuses a column marked personal that is left out, and a table the law keeps', () => {
     const personal = (doc: Doc) => (table(doc, 'slips')['columns'].find((column: Doc) => column['ref'] === 'taken_by')['rules'] = { personal: true });
     expect(issuesOf(kit({ entries: ['note'], slips: ['seen_at'] }, personal))).toContain('"slips.taken_by" is marked personal and is not listed');

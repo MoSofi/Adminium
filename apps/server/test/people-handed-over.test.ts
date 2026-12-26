@@ -30,6 +30,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.17' }));
 
 import { createConsentService } from '../src/consent/service.js';
+import { loadSnapshotView } from '../src/data-io/snapshot-view.js';
+import type { DeclaredCopy } from '../src/people/declared.js';
+import { peopleTablesOf } from '../src/people/tables-of.js';
+import { theirCopyRows } from '../src/privacy/copy-rows.js';
+import { findPersonRows, plannedRows, rowsOnList, writePersonRows } from '../src/privacy/erase-rows.js';
 import { findPerson } from '../src/privacy/sources.js';
 import { addOnHarness } from './app-add-ons.helpers.js';
 import { HOLDS_PEOPLE, vanKit, vanKitFiles } from './fixtures/van-kit/index.js';
@@ -308,6 +313,133 @@ describe.each(LEGS)('a row that names two people, or whose order is gone — %s'
       { source_row: String(visit), person_table: null, person_row: null },
       { source_row: String(other), person_table: 'shop:customers', person_row: '12' },
     ]);
+  });
+});
+
+describe.each(LEGS)('two people at one address, and an erasure gone on with — %s', (dialect, available) => {
+  let s: LedgerApp;
+  const HOUSE = 'house@example.com';
+  const post = async (url: string, payload: Doc) => {
+    const res = await s.send('boss', 'POST', `/api/v1/privacy/${url}`, payload);
+    expect(res.statusCode, res.body).toBe(200);
+    return (res.json() as { data: Doc }).data;
+  };
+  const packed = async (values: Doc) => {
+    const id = await s.made(s.make('boss', 'shop_orders', values));
+    expect((await s.change('boss', 'shop_orders', id, { status: 'packed' })).statusCode).toBe(200);
+    return id;
+  };
+  const stopOf = async (order: unknown) => (await s.rows(`SELECT * FROM van_kit_stops WHERE source_table = 'shop:orders' AND source_row = '${String(order)}'`))[0]!;
+
+  beforeAll(async () => {
+    if (!available) return;
+    const kit = vanKit();
+    s = await ledgerApp(dialect, shop(false), { kit, files: vanKitFiles(kit), attach: true });
+    await s.rows(`INSERT INTO shop_customers (id, name, email) VALUES (21, 'Gil Seventh', '${HOUSE}'), (22, 'Hana Eighth', '${HOUSE}'), (23, 'Ivo Ninth', 'ivo@example.com')`);
+  }, 240_000);
+  afterAll(async () => {
+    await s?.close();
+  });
+
+  it.skipIf(!available)('what was made of the other one’s order stays theirs, the address on it too', async () => {
+    const his = await packed({ customer_id: 21, ship_name: 'Gil Seventh', email: HOUSE, line1: 'Elm Row 1' });
+    const hers = await packed({ customer_id: 22, ship_name: 'Hana Eighth', email: HOUSE, line1: 'Elm Row 1' });
+    const people = (await post('find', { address: HOUSE }))['people'] as { id: string; name: string }[];
+    expect(people.map((one) => one.name).sort()).toEqual(['Gil Seventh', 'Hana Eighth']);
+    const gil = people.find((one) => one.name.startsWith('Gil'))!;
+    const goes = (await post('erase/preview', { address: HOUSE, people: [gil.id] }))['goes'] as { table?: string; count: number }[];
+    expect(goes.filter((one) => one.table === s.t('van_kit_stops')).map((one) => one.count)).toEqual([1]);
+    await post('erase', { address: HOUSE, people: [gil.id], confirm: 'Gil Seventh' });
+    expect(await stopOf(his)).toMatchObject({ email: null, line1: null });
+    expect(await stopOf(hers)).toMatchObject({ name: 'Hana Eighth', email: HOUSE, line1: 'Elm Row 1' });
+  });
+
+  it.skipIf(!available)('a row that goes whole is on the written list as one, still to do until it is gone', async () => {
+    const order = await packed({ customer_id: 23, ship_name: 'Ivo Ninth', email: 'ivo@example.com' });
+    await s.rows(`INSERT INTO van_kit_handovers (id, stop_id, to_name, kind) VALUES (71, ${String((await stopOf(order))['id'])}, 'Ivo Ninth', 'self')`);
+    await s.rows(`INSERT INTO van_kit_proofs (id, handover_id, kind) VALUES (71, 71, 'photo')`);
+    const deps = { meta: s.h.meta, manager: s.h.manager, erasedName: 'Erased person', now: Date.now };
+    const list = plannedRows(await findPersonRows(deps, { address: 'ivo@example.com', rows: [], except: [] }));
+    expect(list.filter((row) => row.whole === true).map((row) => [row.table, row.key])).toEqual([[s.t('van_kit_proofs'), '71']]);
+    const read = await rowsOnList(deps, list);
+    expect(read.databases.flatMap((one) => one.sources).filter((source) => source.whole === true).map((source) => source.rows.length)).toEqual([1]);
+    await writePersonRows(read);
+    expect(await s.rows('SELECT id FROM van_kit_proofs WHERE id = 71')).toEqual([]);
+    expect((await s.rows('SELECT to_name FROM van_kit_handovers WHERE id = 71'))[0]).toEqual({ to_name: null });
+    expect((await rowsOnList(deps, list)).databases.flatMap((one) => one.sources).filter((source) => source.whole === true)).toEqual([]);
+  });
+
+  it.skipIf(!available)('a row the app also links to itself is found once, with all of theirs on it', async () => {
+    await s.rows(`INSERT INTO shop_customers (id, name, email) VALUES (24, 'Jo Tenth', 'jo@example.com')`);
+    const order = await packed({ customer_id: 24, ship_name: 'Jo Tenth', email: 'jo@example.com' });
+    const stop = String((await stopOf(order))['id']);
+    // The link stands in for one the app has into the add-on's table.
+    await s.rows(`UPDATE shop_orders SET note = '${stop}' WHERE id = ${String(order)}`);
+    const { connectionId, meta } = s.h;
+    const view = await loadSnapshotView(meta, connectionId, { forPrivacy: true });
+    const entry = (await peopleTablesOf(meta).all(connectionId, view.model)).find((one) => one.ref === 'customers')!;
+    const { db } = await s.h.manager.data(connectionId);
+    const link = { table: s.t('van_kit_stops'), ref: 'stops', column: 'was_state', holds: 'details', via: null, through: { line: s.t('shop_orders'), link: 'note', up: null } } as unknown as DeclaredCopy;
+    const found = await theirCopyRows({ db, view, shared: { meta, connectionId }, copies: [...entry.copies, link], posted: entry.posted, address: 'jo@example.com', pks: [24], ownRows: await s.rows('SELECT * FROM shop_customers WHERE id = 24'), ownTable: view.table(entry.table), tableOf: (id) => view.table(id) });
+    const stops = found.filter((one) => one.table.id === s.t('van_kit_stops')).flatMap((one) => one.rows);
+    expect(stops.map((row) => row.key)).toEqual([stop]);
+    expect([...stops[0]!.columns.keys()]).toEqual(expect.arrayContaining(['name', 'email', 'was_state']));
+  });
+});
+
+/** The kit again, whose stop is worth something to whoever is on it until it is called off or driven. */
+function heldKit(): Doc {
+  const kit = vanKit({ ...HOLDS_PEOPLE, stops: [] });
+  const stops = kit['requiredSchema'].tables.find((one: Doc) => one['ref'] === 'stops');
+  stops.columns.push({ ref: 'uses', type: 'int', default: 1 }, { ref: 'forgotten', type: 'bool', default: false });
+  stops.holders = { live: { status: 'state', open: ['waiting', 'on_way'], left: 'uses' }, people: [{ email: 'email', phone: 'phone', forgotten: 'forgotten' }] };
+  return kit;
+}
+
+describe.each(LEGS)('a row of the add-on that says itself who holds it — %s', (dialect, available) => {
+  let s: LedgerApp;
+  const MAX = 'max@example.com';
+  const post = async (url: string, payload: Doc) => {
+    const res = await s.send('boss', 'POST', `/api/v1/privacy/${url}`, payload);
+    expect(res.statusCode, res.body).toBe(200);
+    return (res.json() as { data: Doc }).data;
+  };
+
+  beforeAll(async () => {
+    if (!available) return;
+    const kit = heldKit();
+    s = await ledgerApp(dialect, shop(false), { kit, files: vanKitFiles(kit), attach: true });
+  }, 240_000);
+  afterAll(async () => {
+    await s?.close();
+  });
+
+  it.skipIf(!available)('is listed once and let go of once, and so is what hangs on it', async () => {
+    await s.rows(`INSERT INTO shop_customers (id, name, email) VALUES (31, 'Max Eleventh', '${MAX}')`);
+    const orders: unknown[] = [];
+    for (const to of ['packed', 'cancelled']) {
+      const id = await s.made(s.make('boss', 'shop_orders', { customer_id: 31, ship_name: 'Max Eleventh', email: MAX, line1: 'Elm Row 1' }));
+      expect((await s.change('boss', 'shop_orders', id, { status: 'packed' })).statusCode).toBe(200);
+      if (to !== 'packed') expect((await s.change('boss', 'shop_orders', id, { status: to })).statusCode).toBe(200);
+      orders.push(id);
+    }
+    const stop = async (order: unknown) => (await s.rows(`SELECT * FROM van_kit_stops WHERE source_table = 'shop:orders' AND source_row = '${String(order)}'`))[0]!;
+    const [waiting, ended] = [String((await stop(orders[0]))['id']), String((await stop(orders[1]))['id'])];
+    await s.rows(`INSERT INTO van_kit_handovers (id, stop_id, to_name, kind) VALUES (81, ${ended}, 'Max Eleventh', 'self')`);
+
+    const sources = ((await post('find', { address: MAX }))['sources'] as Source[]).filter((source) => source.id.includes('van-kit'));
+    const rows = sources.flatMap((source) => source.keys.map((key) => `${String(source.table)} ${key}`));
+    expect(rows.sort()).toEqual([...new Set(rows)].sort());
+    expect(rows).toEqual(expect.arrayContaining([`${s.t('van_kit_stops')} ${waiting}`, `${s.t('van_kit_stops')} ${ended}`, `${s.t('van_kit_handovers')} 81`]));
+    const goes = (await post('erase/preview', { address: MAX }))['goes'] as { table?: string; count: number }[];
+    expect(goes.filter((one) => one.table === s.t('van_kit_stops')).map((one) => one.count)).toEqual([1]);
+    expect(goes.filter((one) => one.table === s.t('van_kit_handovers')).map((one) => one.count)).toEqual([1]);
+
+    await post('erase', { address: MAX, confirm: MAX });
+    // Worth something still: kept until it ends. Over: their address goes now.
+    expect((await stop(orders[0]))['email']).toBe(MAX);
+    expect((await stop(orders[1]))['email']).toBeNull();
+    expect((await s.rows('SELECT to_name FROM van_kit_handovers WHERE id = 81'))[0]).toEqual({ to_name: null });
   });
 });
 

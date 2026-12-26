@@ -218,7 +218,7 @@ export function createDeskErasure(deps: DeskErasureDeps): DeskErasure {
       const of = rows.table('tickets');
       for (const row of tickets) {
         const values: Row = {};
-        if (rows.has('tickets', 'subject')) values['subject'] = theirSubject(row) ? write.marker : strip(row['subject']);
+        if (rows.has('tickets', 'subject') && textOf(row['subject']) !== null) values['subject'] = theirSubject(row) ? write.marker : strip(row['subject']);
         if (rows.has('tickets', 'body') && textOf(row['body']) !== null) values['body'] = write.marker;
         for (const [column, role] of [['name', 'name'], ['email', 'email']] as const) {
           const facts = columnFacts(of, column);
@@ -323,13 +323,20 @@ export function createDeskErasure(deps: DeskErasureDeps): DeskErasure {
     if (write !== null) for (const row of ratings) await rows.update('ratings', String(row['id']), { comment: null });
 
     // Their address on anyone's ticket, and the mail held from it.
-    const cc = await byAddress(place, 'people', person.addresses, found.addressKeys);
+    const cc = await byAddress(place, 'people', person.addresses, found.addressKeys, found.until);
     counts.cc = cc.length;
-    const held = await byAddress(place, 'held', person.addresses, found.addressKeys);
+    const held = await byAddress(place, 'held', person.addresses, found.addressKeys, found.until);
     counts.held = held.length;
     if (write !== null) {
       for (const row of cc) await rows.remove('people', { id: String(row['id']) });
       for (const row of held) await rows.remove('held', { id: String(row['id']) });
+    }
+
+    // The desk's list leaves out a customer who was erased, and their page says when.
+    if (write !== null && rows.has('customers', 'erased_at')) {
+      for (const row of await rowsIn(place, 'customers', 'id', found.customers)) {
+        if ((row['erased_at'] ?? null) === null) await rows.update('customers', String(row['id']), { erased_at: rows.instant('customers', 'erased_at', Date.now()) });
+      }
     }
 
     // Their addresses: the second ones go, the main one is emptied as the customer row is.

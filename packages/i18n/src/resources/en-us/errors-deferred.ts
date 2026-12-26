@@ -30,7 +30,8 @@ export default {
     "too-large": "This is more than can be saved in one go.",
     "hooked": "Project code changes a table the add-on keeps, so nothing can be recorded there during a save.",
     "guarded": "A table the add-on keeps has a lock of its own, so nothing can be recorded there during a save.",
-    "card-pays-card": "This cannot be paid for this way."
+    "card-pays-card": "This cannot be paid for this way.",
+    "too-many-tries": "That was wrong too many times. Wait a while, then try again."
   },
   "CHECK_REASON": {
     "too-long": "The words are too long for this part of the design.",

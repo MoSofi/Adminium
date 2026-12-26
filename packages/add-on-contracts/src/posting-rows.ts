@@ -70,6 +70,11 @@ export interface PostingLine {
   inputs: Record<string, PostingScalar | { table: string; row: string } | null>;
   multipliers: Record<string, number>;
   round: number;
+  /**
+   * Only for an action with a `proof`: whoever saves this reads the person's
+   * details anyway, so there is nothing to prove. Ask for no proof.
+   */
+  known?: true;
 }
 
 export interface PostingInput {
@@ -133,6 +138,14 @@ export interface PostingOutput {
   decides?: { line: string; input: string; value: string }[];
   /** Any refusal fails the save. Ignored on a reverse: what was written is always given back. */
   refusals?: PostingRefusal[];
+  /**
+   * Only for an action with a `proof`: what the code found of the proof each
+   * line typed. `right: true` is the one answer that takes the try off the
+   * count again, whatever is refused afterwards; `false`, or no answer (this
+   * line asks for no proof), leaves it counted. Say it whenever the proof was
+   * looked at, before any other reason to refuse.
+   */
+  proofs?: { line: string; right: boolean }[];
   /** Told to staff; never a refusal. */
   notes?: { line: string; note: PostingNote; item?: string }[];
   /** Mode `words` only. */
@@ -178,6 +191,7 @@ export const postingOutputSchema = z
       .array(z.object({ line: lineKey, reason: z.enum(POSTING_REASONS), left: decimalText.optional(), item: z.string().max(200).optional() }).strict())
       .max(POSTING_ROWS_MAX)
       .optional(),
+    proofs: z.array(z.object({ line: lineKey, right: z.boolean() }).strict()).max(POSTING_ROWS_MAX).optional(),
     notes: z.array(z.object({ line: lineKey, note: z.enum(POSTING_NOTES), item: z.string().max(200).optional() }).strict()).max(POSTING_ROWS_MAX).optional(),
     words: z
       .array(

@@ -88,6 +88,15 @@ export const againBody = z.object({ connectionId: z.string().min(1).max(64), tab
  * `refused`: the add-on said no, or cannot be asked now.
  */
 export const againReply = z.object({ state: z.enum(['made', 'nothing', 'not-due', 'refused']), rows: z.number().int(), reason: z.string().optional() });
+/** Whose count of wrong proofs is lifted: the action that asks, and the inputs that say who (as its `proof.of` names them). */
+export const liftProofsBody = z
+  .object({
+    connectionId: z.string().min(1).max(64),
+    action: key,
+    person: z.record(name, z.union([z.string().max(400), z.number()])).refine((person) => Object.keys(person).length >= 1 && Object.keys(person).length <= 3, { message: 'name one person by 1 to 3 of the inputs' }),
+  })
+  .strict();
+export const liftProofsReply = z.object({ /** Whether anything was counted for them. */ lifted: z.boolean() });
 
 export const catchUpBody = z
   .object({

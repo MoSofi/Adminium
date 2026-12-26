@@ -39,6 +39,7 @@
 import { sql, type RawBuilder } from 'kysely';
 import { SHIPPING_LABEL_FILE_KIND, readJson, type MetaDb } from '@adminium/meta';
 
+import type { Others } from './others.js';
 import type { FoundSource } from './types.js';
 import { holdsAddress, isAddress, jsonHoldsAddress, plainRow, plainValue } from './values.js';
 
@@ -57,6 +58,14 @@ export interface FoundRow {
 const BATCH = 500;
 /** The most rows one source keeps for the download; the count goes on past it. */
 export const ROWS_MAX = 2_000;
+
+/** One row more of a source: counted whatever happens, kept for the download while there is room. */
+export function addFound(source: Pick<FoundSource, 'count' | 'keys' | 'rows'>, key: string, row: () => Record<string, unknown>, most: number = ROWS_MAX): void {
+  source.count += 1;
+  if (source.keys.length >= most) return;
+  source.keys.push(key);
+  source.rows.push(row());
+}
 
 /** LIKE's wildcards escaped with `!`, named in the query's ESCAPE clause (the one spelling all three engines read alike). */
 function likeOf(text: string): string {
@@ -125,11 +134,12 @@ async function* batches<T extends { id: string }>(read: (after: string | null) =
 }
 
 /** The meta store's sources for one person (see the header). Only sources with something in them are answered. */
-export async function findInMeta(meta: MetaDb, address: string, rows: readonly FoundRow[], options: { byAddress?: boolean; copyFiles?: readonly string[]; parcelRows?: readonly FoundRow[] } = {}): Promise<FoundSource[]> {
+export async function findInMeta(meta: MetaDb, address: string, rows: readonly FoundRow[], options: { byAddress?: boolean; copyFiles?: readonly string[]; parcelRows?: readonly FoundRow[]; others?: Others } = {}): Promise<FoundSource[]> {
   const { db } = meta;
   const byAddress = options.byAddress !== false;
   // Matched by the address alone: only for the whole workspace.
-  const addressOf = (matches: boolean): boolean => byAddress && matches;
+  // …and never what is about somebody else's row, which the address only stands on.
+  const addressOf = (matches: boolean, connectionId?: unknown, table?: unknown, key?: unknown): boolean => byAddress && matches && options.others?.has(connectionId, table, key) !== true;
   const index = rowIndex(rows);
   const tables = [...new Set(rows.flatMap((row) => [row.table, row.tableName]))];
   const out: FoundSource[] = [];
@@ -153,7 +163,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
     return query.orderBy('id', 'asc').limit(BATCH).execute();
   })) {
     for (const row of batch) {
-      if (!addressOf(isAddress(row.address, address)) && !isOneOf(index, row.connectionId, row.personTable, row.personKey)) continue;
+      if (!addressOf(isAddress(row.address, address), row.connectionId, row.personTable, row.personKey) && !isOneOf(index, row.connectionId, row.personTable, row.personKey)) continue;
       add(sends, row.id, plainRow({ ...row, connectionId: undefined, personTable: undefined, personKey: undefined }));
     }
   }
@@ -190,7 +200,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
   })) {
     for (const row of batch) {
       const subject = readJson<unknown>(row.subject);
-      if (!isOneOf(index, row.connectionId, row.entityTable, row.entityId) && !addressOf(jsonHoldsAddress(subject, address))) continue;
+      if (!isOneOf(index, row.connectionId, row.entityTable, row.entityId) && !addressOf(jsonHoldsAddress(subject, address), row.connectionId, row.entityTable, row.entityId)) continue;
       documentIds.push(row.id);
       const { subject: _subject, ...kept } = row;
       add(documents, row.id, plainRow({ ...kept, fields: (subject as { fields?: unknown } | null)?.fields ?? null }));
@@ -264,7 +274,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
       const event = readJson<{ record?: { connectionId?: unknown; table?: unknown; pk?: unknown } | null; snapshot?: unknown; event?: unknown; occurredAt?: unknown } | null>(row.triggerEvent);
       const record = event?.record ?? null;
       const theirs = record !== null && isOneOf(index, record.connectionId, record.table, refKey(record.pk));
-      if (!theirs && !addressOf(jsonHoldsAddress(event?.snapshot ?? null, address) || jsonHoldsAddress(event, address))) continue;
+      if (!theirs && !addressOf(jsonHoldsAddress(event?.snapshot ?? null, address) || jsonHoldsAddress(event, address), record?.connectionId, record?.table, refKey(record?.pk))) continue;
       add(runs, row.id, plainRow({ id: row.id, automationId: row.automationId, status: row.status, event: event?.event ?? null, startedAt: row.startedAt, finishedAt: row.finishedAt, snapshot: event?.snapshot ?? null }));
     }
   }
@@ -283,7 +293,7 @@ export async function findInMeta(meta: MetaDb, address: string, rows: readonly F
     for (const row of batch) {
       const entity = readJson<{ connectionId?: unknown; table?: unknown; pk?: unknown } | null>(row.entity);
       const theirs = entity !== null && typeof entity === 'object' && isOneOf(index, entity.connectionId, entity.table, refKey(entity.pk));
-      if (!theirs && !addressOf(holdsAddress(row.title, address) || holdsAddress(row.body ?? '', address))) continue;
+      if (!theirs && !addressOf(holdsAddress(row.title, address) || holdsAddress(row.body ?? '', address), entity?.connectionId, entity?.table, refKey(entity?.pk))) continue;
       add(notifications, row.id, plainRow({ id: row.id, kind: row.kind, title: row.title, body: row.body, createdAt: row.createdAt, readAt: row.readAt }));
     }
   }

@@ -49,9 +49,11 @@ import { pkOfRowKey, rowKeyOf } from '../payments/payables.js';
 import { peopleTablesOf } from '../people/tables-of.js';
 import type { ErasedRole } from './erase-values.js';
 import type { TheirRow } from './chat-transcripts.js';
+import type { Others } from './others.js';
 import type { FoundSource } from './types.js';
 import { plainValue } from './values.js';
 import { again } from './again.js';
+import { addressIs } from './reading.js';
 
 /** How many keys one statement names. */
 const BATCH = 200;
@@ -90,8 +92,6 @@ export interface FoundPeopleDeps {
   meta: MetaDb;
   manager: Pick<ConnectionManager, 'data'>;
 }
-
-const addressIs = (column: string, address: string) => sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}`;
 
 /** Every name a stored table name may hold for a table: its id, its maker's `<app>:<ref>`, and every app's that holds it. */
 function namesOf(index: TableRefIndex, view: SnapshotView, tableId: string): string[] {
@@ -135,7 +135,7 @@ function newRows(table: ResolvedTable, held: Row[], more: readonly Row[]): Row[]
  * address their tell mails went to (`limit`: the most rows a search keeps
  * per add-on and part).
  */
-export async function findFoundPeopleRows(deps: FoundPeopleDeps, address: string, theirs: readonly TheirRow[], limit?: number): Promise<FoundPersonRows[]> {
+export async function findFoundPeopleRows(deps: FoundPeopleDeps, address: string, theirs: readonly TheirRow[], limit?: number, others?: Others): Promise<FoundPersonRows[]> {
   const stored = await storedLeadsAddOns(deps.meta);
   const out: FoundPersonRows[] = [];
   for (const connectionId of [...new Set(stored.map((one) => one.connectionId))].sort()) {
@@ -150,6 +150,9 @@ export async function findFoundPeopleRows(deps: FoundPeopleDeps, address: string
     const byTable = new Map<string, string[]>();
     for (const row of theirs) if (row.connectionId === connectionId) byTable.set(row.table, [...new Set([...(byTable.get(row.table) ?? []), row.key])]);
     const linked = [...byTable].map(([table, keys]) => ({ names: namesOf(index, view, table), keys }));
+    // A found person whose row is somebody else's (`others.ts`) is not found by the address.
+    const elsewhere = (others?.rows ?? []).filter((row) => row.connectionId === connectionId).map((row) => ({ names: namesOf(index, view, row.table), key: row.key }));
+    const isOthers = (row: Row): boolean => elsewhere.some((one) => one.key === String(row['person_key'] ?? '') && one.names.includes(String(row['person_table'] ?? '')));
     const zone = await zoneOf(deps.meta, connectionId);
 
     for (const addOn of await leadsAddOnsOn(deps.meta, connectionId, view, stored)) {
@@ -157,7 +160,7 @@ export async function findFoundPeopleRows(deps: FoundPeopleDeps, address: string
       if (people === null) continue;
       const found: Row[] = [];
       // By the address they were found with.
-      if (people.columns.has('email') && address !== '') newRows(people, found, (await db.selectFrom(people.id as never).selectAll().where(addressIs('email', address)).execute()) as Row[]);
+      if (people.columns.has('email') && address !== '') newRows(people, found, ((await db.selectFrom(people.id as never).selectAll().where(addressIs('email', address)).execute()) as Row[]).filter((row) => !isOthers(row)));
       for (const one of linked) {
         const rows = (await db
           .selectFrom(people.id as never)
@@ -173,7 +176,7 @@ export async function findFoundPeopleRows(deps: FoundPeopleDeps, address: string
       if (tell !== null) {
         if (address !== '') newRows(tell.table, mails, (await db.selectFrom(tell.table.id as never).selectAll().where(addressIs(tell.definition.columns.to, address)).execute()) as Row[]);
         const named = mails.map((row) => row[tell.link]).filter((value) => value !== null && value !== undefined);
-        newRows(people, found, await rowsIn(db, people, people.primaryKey[0]!, named));
+        newRows(people, found, (await rowsIn(db, people, people.primaryKey[0]!, named)).filter((row) => !isOthers(row)));
         newRows(tell.table, mails, await rowsIn(db, tell.table, tell.link, found.map((row) => row[people.primaryKey[0]!])));
       }
       const { fields, companies } = await ownedBy(deps, { connectionId, db, view, index, addOn }, found, linked);
@@ -362,6 +365,23 @@ export function foundPeopleSources(found: readonly FoundPersonRows[]): FoundSour
     }
   }
   return out;
+}
+
+/** Of what was found, these found people alone, without the mails to the others and the sources of their fields. */
+export function foundRowsOnly(one: FoundPersonRows, found: Row[]): FoundPersonRows {
+  const people = one.addOn.foundPeople;
+  if (people === null || found.length === one.found.length) return one;
+  const ids = new Set(found.map((row) => rowKeyOf(people, row)));
+  const others = one.found.filter((row) => !ids.has(rowKeyOf(people, row))).map((row) => foundRowOf(people, row)).filter((row): row is FoundRow => row !== null);
+  const tell = one.addOn.tell;
+  const isOthers = (field: Row): boolean => others.some((row) => (field['table_ref'] === row.personTable && String(field['row_key']) === row.personKey) || (row.companyTable !== null && field['table_ref'] === row.companyTable && String(field['row_key']) === row.companyKey));
+  return {
+    ...one,
+    found,
+    mails: tell === null ? [] : one.mails.filter((row) => !others.some((other) => other.id === String(row[tell.link]))),
+    fields: one.fields.filter((field) => !isOthers(field)),
+    companies: one.companies.filter((company) => !others.some((row) => row.id === company.found)),
+  };
 }
 
 /** Deletes rows of a table by their single key, in batches; answers how many went. */

@@ -52,6 +52,8 @@ The add-on says, on the [action](https://docs.adminium.dev/reference/manifest/#l
 - A column is one an erasure can empty: never a key, a link, the row's state or a worked-out value;
   a date is nullable. A column of a listed table that is marked `personal` has to be listed.
 - A table that says `"delete"` is one nothing links to and nothing adds up.
+- A table with [`holders`](https://docs.adminium.dev/guides/add-ons-with-tables/#rows-a-person-holds) says itself who is on its rows, and when they may lose them. It is
+  listed here with no column, as the way to what links to it, or not at all: so each row is found once.
 - When the app's row is gone, by its [record class](https://docs.adminium.dev/reference/manifest/#what-an-app-keeps-and-for-how-long) or because somebody deleted it,
   what the add-on lists goes by the period of a class of that table whose rows are deleted
   (`"then": "delete"` or `"bundle"`), counted from the day the row was last handed over. Nothing is

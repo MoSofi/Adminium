@@ -72,6 +72,7 @@ import { PointsLine } from '../points/PointsLine.js';
 import { openPointsQuery } from '../points/pointsApi.js';
 import { AppsRoleTablesWiderCard } from '../apps/RoleTablesList.js';
 import { PublicWiderCard, publicWiderHold } from '../apps/PublicWiderCard.js';
+import { TablesClosedCard } from '../apps/TablesClosedCard.js';
 import { AddOnNeededDialog, type AddOnNeeded } from './AddOnNeededDialog.js';
 import { AddOnBrowser } from './AddOnBrowser.js';
 import { MakesSummary, PlanSummary, PublicAccessChoice } from './PlanSummary.js';
@@ -982,8 +983,9 @@ export function AddOnsPage() {
       return;
     }
     // Shown first when it changes tables, would open something new to the public (allowed by a tick, never by the click),
-    // widens what visitors already see (allowed by a tick), or gives apps' roles more of its tables (allowed by the Update button under the list).
-    if (plan.plan.requiresSchemaChange || asksNewPublicAccess(plan.publicAccess) || (plan.roleTables ?? []).length > 0 || (plan.publicWider ?? []).length > 0) {
+    // widens what visitors already see (allowed by a tick), gives apps' roles more of its tables, or keeps a table from
+    // roles that reach it today (both gone on with by the Update button under the list).
+    if (plan.plan.requiresSchemaChange || asksNewPublicAccess(plan.publicAccess) || (plan.roleTables ?? []).length > 0 || (plan.publicWider ?? []).length > 0 || (plan.tablesClosed ?? []).length > 0) {
       setPending({ kind: 'update', entry, plan, publicAccess: false, publicWider: false, ...(copy.several ? { copy } : {}) });
       return;
     }
@@ -1613,10 +1615,13 @@ export function AddOnsPage() {
                               ? t('studio:addOns.confirm.updatePublicBody', 'This version would open more of the add-on to the public. Update without ticking the box and nothing new is opened.')
                               : (pending.plan.publicWider ?? []).length > 0
                                 ? t('studio:addOns.confirm.updateWiderBody', 'This version lets visitors see or do more than the one running now. Check what before you update.')
-                                : t('studio:addOns.confirm.updateRolesBody', 'This version lets apps’ roles do more with the add-on’s tables. Check what each gets before you update.')}
+                                : (pending.plan.roleTables ?? []).length === 0
+                                  ? t('studio:addOns.confirm.updateClosedBody', 'This version changes which roles reach some of its tables. Check who that is before you update.')
+                                  : t('studio:addOns.confirm.updateRolesBody', 'This version lets apps’ roles do more with the add-on’s tables. Check what each gets before you update.')}
                         </p>
                         <PlanSummary plan={pending.plan.plan} />
                         <AppsRoleTablesWiderCard entries={pending.plan.roleTables ?? []} />
+                        <TablesClosedCard rows={pending.plan.tablesClosed ?? []} />
                         <PublicWiderCard
                           rows={pending.plan.publicWider ?? []}
                           checked={pending.publicWider}
@@ -1674,6 +1679,8 @@ export function AddOnsPage() {
                         return onCopy(current.copy, () =>
                           updateAddOn(current.entry.key, current.plan.checksum, current.publicAccess, (current.plan.roleTables ?? []).length > 0, {
                             publicWider: current.publicWider,
+                            // Listed above the button too.
+                            tablesClosed: current.plan.tablesClosedMark,
                             ...(current.copy === undefined ? {} : { installId: current.copy.installId }),
                           }),
                         );

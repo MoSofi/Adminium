@@ -163,6 +163,22 @@ function subjectWhere(eb: LogEb, subject: ConsentSubject): Expression<SqlBool> {
   return eb.or(parts);
 }
 
+/** Not about one of these rows (a row that names no person is about none of them). */
+function notAbout(eb: LogEb, rows: readonly ConsentPerson[]): Expression<SqlBool> {
+  return eb.and(
+    rows.map((row) =>
+      eb.or([
+        eb('connectionId', 'is', null),
+        eb('personTable', 'is', null),
+        eb('personKey', 'is', null),
+        eb('connectionId', '!=', row.connectionId),
+        eb('personTable', '!=', personPart(row.table, 'table')),
+        eb('personKey', '!=', personPart(row.key, 'key')),
+      ]),
+    ),
+  );
+}
+
 export function consentLogRepo(meta: MetaDb) {
   const { db } = meta;
   return {
@@ -335,12 +351,15 @@ export function consentLogRepo(meta: MetaDb) {
      * The erasure's delete: every row of the person, and every row of their
      * address under the versions given. The one delete the log has.
      */
-    async deleteForPerson(subject: ConsentSubject): Promise<number> {
+    /** `except`: rows of somebody else's, kept though they name the same address. `until`: what was said after it stays. */
+    async deleteForPerson(subject: ConsentSubject, except: readonly ConsentPerson[] = [], until?: number): Promise<number> {
       if (!namesSomeone(subject)) return 0;
-      const res = await db
+      let gone = db
         .deleteFrom('adminium_consent_log')
         .where((eb) => subjectWhere(eb, subject))
-        .executeTakeFirst();
+        .where((eb) => notAbout(eb, except));
+      if (until !== undefined) gone = gone.where('at', '<=', until);
+      const res = await gone.executeTakeFirst();
       return Number(res.numDeletedRows);
     },
   };

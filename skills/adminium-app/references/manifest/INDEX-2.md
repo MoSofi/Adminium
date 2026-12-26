@@ -23,10 +23,9 @@
 | `references/manifest/texts--textreplies.md` | Texts — textReplies | 819 |
 | `references/manifest/texts--conversations-for-an-app-s-roles.md` | Texts — Conversations for an app's roles | 1101 |
 | `references/manifest/status-pages.md` | Status pages | 7230 |
-| `references/manifest/people.md` | People | 979 |
-| `references/manifest/people-2.md` | People (part 2) | 7335 |
-| `references/manifest/people-3.md` | People (part 3) | 2614 |
-| `references/manifest/people--people-handed-to-an-add-on.md` | People — People handed to an add-on | 4965 |
+| `references/manifest/people.md` | People | 4244 |
+| `references/manifest/people-2.md` | People (part 2) | 7430 |
+| `references/manifest/people--people-handed-to-an-add-on.md` | People — People handed to an add-on | 5238 |
 | `references/manifest/staff-accounts.md` | Staff accounts | 5204 |
 | `references/manifest/what-an-app-keeps-and-for-how-long.md` | What an app keeps, and for how long | 2564 |
 | `references/manifest/what-an-app-keeps-and-for-how-long--when-something-still-points-at-a-row.md` | What an app keeps, and for how long — When something still points at a row | 4115 |
@@ -56,7 +55,7 @@
 | `references/manifest/public-access--a-box-for-texts.md` | Public access — A box for texts | 4158 |
 | `references/manifest/public-access--a-row-s-own-link.md` | Public access — A row's own link | 3677 |
 | `references/manifest/public-access--delete-my-details.md` | Public access — Delete my details | 2927 |
-| `references/manifest/public-access--download-my-data.md` | Public access — Download my data | 904 |
+| `references/manifest/public-access--download-my-data.md` | Public access — Download my data | 955 |
 | `references/manifest/public-access--the-enrol-door.md` | Public access — The enrol door | 4292 |
 | `references/manifest/public-access--reads-for-a-signed-in-guest.md` | Public access — Reads for a signed-in guest | 556 |
 | `references/manifest/public-access--withheld-columns.md` | Public access — Withheld columns | 2088 |

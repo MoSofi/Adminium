@@ -33,6 +33,13 @@ It looks in:
 - each **copy** of a person the app declares on another table (a quote's
   recipient): by the address, or by the link back to one of the person's rows;
 - the app's **outbox**: mail to the address, or to one of their rows;
+- what they **hold on an add-on's tables** (a voucher, a gift card, a membership
+  card), where the add-on says whose its rows are ([`holders`](/guides/add-ons-with-tables/#rows-a-person-holds)),
+  and the add-on's mail to them about it. A row two people share (who paid, who it is
+  for) is downloaded with this person's own part alone, without the other's name and
+  address and without the words written on it. A code, and which member of staff did
+  it, are left out. Somebody the add-on knows by a number alone is found by it, on the
+  searches by a number. An app's owner sees the add-ons that only their app uses;
 - the **consent history** and the **do-not-email list**;
 - every forms add-on's **answers** given by the address (a sign-up still
   waiting for its confirmation too) and the **survey invitations** sent to it;
@@ -44,18 +51,71 @@ It looks in:
   (on a row that is theirs only as a copy, the files its copy columns hold,
   and those the bin still keeps of them: the same files an erasure takes).
 
+An app may keep [two addresses for a person](/reference/manifest/#people): one for
+letters, which a family may share, and one to sign in with. Only the address they sign in
+with opens anything: what is kept under it, in every app, is theirs. The address for letters
+was only typed in, so it finds the row it is written on and nothing else.
+
+### Who is meant
+
+The answer's `people` is a list of the people the address or the number may mean. Each has an
+`id`, a `name`, the lists they are on (`places`) and what hangs on them (`holds`). `by` says how
+they stand there:
+
+| `by` | Who |
+| --- | --- |
+| `own` | the address or the number is theirs |
+| `letters` | only their letters go to that address |
+| `child` | a child with no address of their own, whom somebody on the list follows |
+| `address`, `number` | what is kept under it on a row with nobody's name |
+
+Two rows are one person only when they are linked, or proved with the same address, **and** carry
+the same name. In doubt they are two. A row with no name on it is nobody's in particular: it stands
+on a line of its own (`address`), also beside the only person with a name, and `phoneEnds` says how
+the phone numbers on such rows end, to tell whose they may be. Tick the people you mean: send their ids as `people` on the
+routes below. A download or an erasure takes them alone, and everybody else stays as they are.
+With one certain person `people` may be left out: they are taken with everything kept under the
+address, and `namelessRows` in the answer (of the preview, the download and the erasure) says how
+many rows with no name went along. With several it is `409` with
+`reason: "choose-people"`. When a ticked person's rows or name have changed since the search, it is
+`409` with `reason: "people-changed"`: search again.
+
+### By a phone number
+
+Send `{ "phone": "…" }` instead of `address`, on every route here. A number is compared by its
+digits, however it was written. Where a row holds it without its country, only the digits
+after the country's part are compared: such a hit comes with `maybe: true` and is never taken
+unless it is ticked. A search with no hits says which forms of the number it looked for (`looked`).
+
+"Download my data" on a customer page goes by the address the person signed in with and
+their own row, never by an address they typed for their letters. A row with another person's
+name on it is left out. Its `read-me.txt` says which rows were found by the address alone, and that
+the business can be asked about anything else.
+
 The answer lists each source with how many rows it holds and their keys. A
 private table is not read. Secret columns are never read out.
 
 ## Downloading everything
 
 `POST /api/v1/privacy/exports` writes a **.zip** with one JSON file and one
-CSV file per source, in the background. Only the person who asked can
+CSV file per source, in the background. One file is about one person: ask once for each. Only the person who asked can
 download it (`GET /api/v1/privacy/exports/:id/download`), and only while they
 still hold the permission. It is deleted after `retention.exportsDays` (30 days by default).
 
 A copy of a person on another table is downloaded as the columns that hold
 them (and the row's key), not the rest of the row.
+
+Every row is counted. A file holds the first 2,000 rows of a source; when there are
+more, `not-in-this-file.json` says of which source, how many were found and how many
+are left out.
+
+What a person holds on an add-on's tables (a card, a pass, a membership) comes with
+what happened to it: the add-on's rows that link to it, up to three links away, each
+table a source of its own (`held: "trail"` in the search). While another person is on
+the card, or a row links to another person's, the words on it are left out. Never in the
+file: a code that spends the card, which member of staff did it, and data a till sent
+(JSON). An erasure leaves these rows; they say nothing of the person once the card names
+nobody.
 
 Form answers are downloaded whole as JSON, and as CSV with each question a
 column of its own under its label in the language the answer was given in (a
@@ -76,6 +136,11 @@ reason the screen words in your language:
 | Rule runs, staff notifications | kept a while | their own retention settings |
 | Data exports of a table | kept a while | until each expires |
 | The do-not-email list | so they are never e-mailed again | for good, as a code, never the address |
+| What stands under the address their letters go to (`other-address`) | they never signed in with that address | until it is erased: search for that address too |
+| What holds a number of theirs with somebody's name on it and no address (`other-number`) | it may be somebody else | until it is erased: search for that number too |
+
+The same list, by kind and number and never with the data itself, is in the answer to an erasure
+(`kept`), in the download (`not-in-this-file.json`) and in the activity log.
 
 ## Erasing a person
 
@@ -83,7 +148,8 @@ reason the screen words in your language:
 an erasure would take (their rows, copies of them, their mail, consent
 entries, campaign sends, files on their rows) and lists what stays (above).
 `POST /api/v1/privacy/erase` with `{ "address": "…", "confirm": "…" }` does
-it; `confirm` is the address typed again (any case), or the answer is 409.
+it; `confirm` is what the preview's `confirm` asks for, typed again (any case), or the answer
+is 409: the address or the number, or the name when you ticked one of several people.
 
 The person is erased **in place**: their rows are kept and emptied, so every
 link to them stays whole (a deal still opens, a sent quote still reads as
@@ -103,14 +169,15 @@ follows another row is never moved.
   and the answer lists it under `left`.
 - **Copies of them** the app declares on other tables. A row is theirs when
   one of their copies on it links to one of their rows, holds their address,
-  or holds one of their phone numbers (a booking taken on the phone, with no
-  address and no link back; a number written another way, with a leading 0
-  or a country code, is the same number). On a row theirs by a link or the
+  or holds one of their phone numbers and names nobody (a number written
+  another way, with a leading 0 or a country code, is the same number). On a row theirs by a link or the
   address, their copies go, each other copy of theirs with no link on it (an
   unlinked enquiry's name) too, and, when nobody else is on the row, every
   column marked personal (their own words on it: a stay's note, an enquiry's
   message). A row found by the number alone loses the number and nothing
-  else, because a number may be shared (a household's, a switchboard's).
+  else, because a number may be shared (a household's, a switchboard's). One
+  that has the number and somebody's name, address or link stays as it is:
+  it may be somebody else's, and "What stays" counts it.
   Where a copy links to another person (a quote sent to one contact and
   accepted by another), only what is theirs by a link, the address or the
   number goes.
@@ -145,8 +212,16 @@ follows another row is never moved.
 - Their customer sessions end and open sign-in links are taken back.
 
 The erasure's own audit entry keeps the counts and a keyed code of the
-address, never the address. An erasure cut short can be run again: it finds
-what is left and finishes.
+address, never the address.
+
+An erasure that is cut short (the database went away, a file store would not
+answer) loses nothing: who it was about and what is left to do is written down,
+sealed, before the first row is emptied. It goes on by itself within a quarter of
+an hour, or at once when you erase the same person again, by whichever address or
+number you asked before. The answer says `done: true` only when nothing is left. A
+search by that address says `unfinished: true` until then, and
+`POST /api/v1/privacy/erase` with `finish: true` goes on with it. The list is
+emptied as soon as the erasure is done.
 
 ## How long we keep things
 

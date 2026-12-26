@@ -12,7 +12,8 @@ import { sql, type RawBuilder } from 'kysely';
 
 import type { ResolvedTable } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
-import { pkOfRowKey } from '../payments/payables.js';
+import { pkOfRowKey, rowKeyOf } from '../payments/payables.js';
+import type { Others } from '../privacy/others.js';
 import type { ErasedRow } from '../status/erased.js';
 import { allPinDoors, type LivePinDoor, type PinDoorsDeps } from './doors.js';
 
@@ -22,6 +23,8 @@ const AT_ONCE = 400;
 export interface GonePerson {
   user?: string | undefined;
   address?: string | undefined;
+  /** Rows of other people the same address stands on: theirs stays. */
+  others?: Pick<Others, 'has'> | undefined;
 }
 /** How many people a PIN or a noted press is kept of, among these rows; and the forgetting of them. */
 export interface PinErasure {
@@ -47,7 +50,7 @@ export function createPinGone(deps: PinDoorsDeps & { warn: (error: unknown, conn
   }
 
   /** Whose rows these are, at every door of their databases; also at one that is switched off or being updated. */
-  async function theirs(rows: readonly ErasedRow[], { user, address }: GonePerson = {}): Promise<{ live: LivePinDoor; whoKey: string }[]> {
+  async function theirs(rows: readonly ErasedRow[], { user, address, others }: GonePerson = {}): Promise<{ live: LivePinDoor; whoKey: string }[]> {
     const out: { live: LivePinDoor; whoKey: string }[] = [];
     if ((rows.length === 0 && !user && !address) || !(await pins.any())) return out;
     for (const live of await allPinDoors(deps, { closed: true })) {
@@ -58,8 +61,11 @@ export function createPinGone(deps: PinDoorsDeps & { warn: (error: unknown, conn
       const who = new Set(persons === null ? [] : keysIn(persons));
       const { db } = await deps.data(live.connectionId);
       const ask = async (is: RawBuilder<boolean>): Promise<void> => {
-        const found = (await db.selectFrom(table.id).select(db.dynamic.ref(people.who) as never).where(is).execute()) as Row[];
-        for (const row of found) if (row[people.who] != null) who.add(String(row[people.who]));
+        const found = (await db.selectFrom(table.id).select([...new Set([...table.primaryKey, people.who])] as never).where(is).execute()) as Row[];
+        for (const row of found) {
+          if (row[people.who] == null || others?.has(live.connectionId, table.id, rowKeyOf(table, row)) === true || others?.has(live.connectionId, persons, row[people.who]) === true) continue;
+          who.add(String(row[people.who]));
+        }
       };
       const keys = keysIn(table.id).flatMap((key) => Object.values(pkOfRowKey(table, key) ?? {}));
       for (let i = 0; i < keys.length; i += AT_ONCE) await ask(sql<boolean>`${sql.ref(table.primaryKey[0]!)} in (${sql.join(keys.slice(i, i + AT_ONCE))})`);

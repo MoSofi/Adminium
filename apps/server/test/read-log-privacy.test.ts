@@ -104,14 +104,14 @@ for (const [dialect, reachable] of LEGS) {
     });
 
     it('logs a download asked for by phone number, as one asked for by address', async () => {
-      const asked = await s.send('owner', 'POST', '/api/v1/privacy/phone/exports', { phone: PHONE });
+      const asked = await s.send('owner', 'POST', '/api/v1/privacy/exports', { phone: PHONE });
       expect(said(asked), asked.body).toBe('ok');
       const exportId = (asked.json() as { data: { id: string } }).data.id;
       await s.jobs();
       expect((await logged()).map((row) => [row.door, row.rowKey]).sort()).toEqual([['privacy', exportId], ['privacy', rowKey]].sort());
 
       // And none is made by phone either when the log cannot be written.
-      const again = await s.send('owner', 'POST', '/api/v1/privacy/phone/exports', { phone: PHONE });
+      const again = await s.send('owner', 'POST', '/api/v1/privacy/exports', { phone: PHONE });
       const secondId = (again.json() as { data: { id: string } }).data.id;
       await broken(() => s.jobs());
       const row = await s.get('owner', `/api/v1/privacy/exports/${secondId}`);

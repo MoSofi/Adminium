@@ -12,6 +12,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { PEOPLE_DATA_FLOOR } from '@adminium/manifest';
+
 import { LEDGER, LEDGER_HOST, LEDGER_KIT } from '../../../../../packages/manifest/test/ledger-kit-fixture.js';
 
 type Doc = Record<string, unknown>;
@@ -170,6 +172,30 @@ export function ledgerKitDecidesManifest(): Doc {
         { input: 'amount', min: '0', max: { input: 'due' } },
         { input: 'amount', min: '0', max: { read: 'accounts', column: 'balance' } },
       ],
+      writes: ['entries'],
+    },
+  };
+  return kit;
+}
+
+/** The same add-on with one more action, `prove`: it takes from an account for whoever types the end of the account's name. An `undo` (`kind`) asks for nothing. An account says who keeps it, and on which shelf. */
+export function ledgerKitProofManifest(): Doc {
+  const kit = ledgerKitManifest() as Doc & { compatibility: Doc; addOn: Doc & { ledgers: [Doc & { actions: Doc }] }; requiredSchema: { tables: Table[] } };
+  kit.compatibility = { ...kit.compatibility, minAdminiumVersion: PEOPLE_DATA_FLOOR };
+  kit.requiredSchema.tables = kit.requiredSchema.tables.map((table) =>
+    table.ref === 'accounts' ? withColumns(table, (column) => column, [{ ref: 'shelf', type: 'text', maxLength: 40, nullable: true }, { ref: 'keeper', type: 'text', maxLength: 36, nullable: true, rules: { staff: true } }]) : table,
+  );
+  kit.addOn.ledgers[0].actions = {
+    ...kit.addOn.ledgers[0].actions,
+    prove: {
+      inputs: { account: 'link', who: 'text?', proof: 'text?', kind: 'text?' },
+      phases: ['post', 'reverse'],
+      reads: [
+        { as: 'accounts', table: 'accounts', by: [{ column: 'id', from: 'input.account' }] },
+        { as: 'named', table: 'accounts', by: [{ column: 'name', from: 'input.who' }] },
+      ],
+      locks: [{ read: 'accounts', column: 'id', table: 'accounts' }],
+      proof: { input: 'proof', of: ['account', 'who'] },
       writes: ['entries'],
     },
   };

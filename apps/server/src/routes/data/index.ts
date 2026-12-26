@@ -563,9 +563,8 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
     const startRow = (ctx: DataContext, pk: Row, action: RowAction, db: Kysely<SourceDatabase> = ctx.db): Promise<Row | undefined> =>
       ctx.rows === null ? fetchByPk(db, ctx.table, pk) : fetchVisible(ctx.rows, db, ctx.table, pk, action);
 
-    /** Whose question a count of other tables' rows is, when the caller reaches only some rows: nothing for everybody else. */
-    const readerOf = (request: FastifyRequest, ctx: DataContext): { rows: RowLimitContext; canRead: (tableId: string) => Promise<boolean> } | undefined =>
-      ctx.rows === null ? undefined : { rows: ctx.rows, canRead: (tableId) => request.can(`table:${ctx.connectionId}:${tableId}:read`) };
+    /** Whose question a count of other tables' rows is: a table they may not read is not counted for them, whether or not a row limit holds them. */
+    const readerOf = (request: FastifyRequest, ctx: DataContext): { rows: RowLimitContext | null; canRead: (tableId: string) => Promise<boolean> } => ({ rows: ctx.rows, canRead: (tableId) => request.can(`table:${ctx.connectionId}:${tableId}:read`) });
 
     /**
      * What a write names, judged for a writer who reaches only some rows: a
@@ -4648,8 +4647,11 @@ export function dataRoutes(deps: DataRoutesDeps): FastifyPluginAsyncZod {
         // Rows the caller cannot see still hang off it: not theirs to carry away, and not counted for them either — asked before
         // anything is counted, so a try and a delete answer alike.
         await assertNoUnreachedChildren(ctx.rows, ctx.db, ctx.table.id, before, await releasedFor(ctx.connectionId, ctx.table.id));
-        const references: ReferenceCount[] = await referenceCounts(ctx.db, ctx.view, ctx.table, pk, readerOf(request, ctx));
-        const inbound = references.reduce((sum, r) => sum + r.count, 0);
+        const reader = readerOf(request, ctx);
+        const references: ReferenceCount[] = await referenceCounts(ctx.db, ctx.view, ctx.table, pk, reader);
+        // Rows of a table they may not read are asked about too, and never named: nothing goes with a row unasked.
+        const all = ctx.rows === null ? await referenceCounts(ctx.db, ctx.view, ctx.table, pk) : references;
+        const inbound = all.reduce((sum, r) => sum + r.count, 0);
         if (request.query.dryRun === true) {
           // No write happens — cascade-modal payload.
           return { references, requiresConfirm: inbound > 0 };

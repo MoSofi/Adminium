@@ -16,4 +16,7 @@ one more column, lets them fill one more, drops a check, or changes in any way n
 **Allow it**. Through the API, send `"publicWider": true`; without it the update is refused with
 `PUBLIC_WIDER` before anything moves.
 
+A version that keeps a table from roles that read it today lists the table and those roles, and what each loses. See
+[A table only named roles read](https://docs.adminium.dev/guides/add-ons-with-tables/#a-table-only-named-roles-read).
+
 What you changed is kept: a page you edited, a rule you changed, a role you narrowed.

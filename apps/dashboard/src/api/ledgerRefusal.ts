@@ -61,6 +61,8 @@ export function ledgerRefusalText(reason: unknown): string | null {
       return t('errors:POSTING_REASON.guarded', 'A table the add-on keeps has a lock of its own, so nothing can be recorded there during a save.');
     case 'card-pays-card':
       return t('errors:POSTING_REASON.card-pays-card', 'This cannot be paid for this way.');
+    case 'too-many-tries':
+      return t('errors:POSTING_REASON.too-many-tries', 'That was wrong too many times. Wait a while, then try again.');
     default:
       return null;
   }

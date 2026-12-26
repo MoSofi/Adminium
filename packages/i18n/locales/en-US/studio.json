@@ -63,6 +63,7 @@
       "update": "Update",
       "updatePublicBody": "This version would open more of the add-on to the public. Update without ticking the box and nothing new is opened.",
       "updateRolesBody": "This version lets apps’ roles do more with the add-on’s tables. Check what each gets before you update.",
+      "updateClosedBody": "This version changes which roles reach some of its tables. Check who that is before you update.",
       "updateCopyTitle": "Update {addOn} on {database} to {version}",
       "updateCopyOf": "Copy {n} of {total}. Every copy runs one version, so each is updated in turn.",
       "updateWiderBody": "This version lets visitors see or do more than the one running now. Check what before you update."
@@ -5884,23 +5885,16 @@
       "onList": "yes",
       "rows": "{count, plural, one {# row} other {# rows}}",
       "entries": "{count, plural, one {# entry} other {# entries}}",
-      "group": {
-        "gave": "What they gave you",
-        "agreed": "What they agreed to or asked",
-        "held": "What the business keeps about them"
-      },
       "notAddress": "That isn’t an e-mail address. Enter one like name@company.com.",
       "findFailed": "The search did not finish. Try again.",
       "downloadQueued": "The download is being made. It shows under Downloads when it’s ready.",
       "downloadFailed": "The download could not be asked for. Try again.",
-      "q": "E-mail address",
       "find": "Find",
       "done": "Erased. Saved in the audit log.",
       "filesFailed": "{count, plural, one {# file could not be deleted from storage. Erase again to try it once more.} other {# files could not be deleted from storage. Erase again to try them once more.}}",
       "none": "Nothing here for that address.",
       "noneSub": "Check the spelling, or try another address this person used.",
       "audit": "Open the audit log",
-      "nameAt": "{name} · {company}",
       "openLabel": "Open {what}",
       "open": "Open",
       "download": "Download everything",
@@ -5911,7 +5905,18 @@
       "files": "{count, plural, one {# file} other {# files}}",
       "chats": "{count, plural, one {# conversation} other {# conversations}}",
       "chatMessages": "{count, plural, one {# message} other {# messages}}",
-      "reviews": "{count, plural, one {# review} other {# reviews}}"
+      "reviews": "{count, plural, one {# review} other {# reviews}}",
+      "heldOf": "{label} (what they hold)",
+      "trailOf": "{label} (what happened to what they hold)",
+      "notDone": "Erased, but for a little that is still left. Adminium goes on with it within a quarter of an hour.",
+      "unfinished": "An erasure here was cut short",
+      "unfinishedSub": "Some of what was kept is still here. Adminium goes on with it within a quarter of an hour, or now.",
+      "finish": "Finish it now",
+      "stuck": "An erasure here could not be finished",
+      "stuckSub": "Some of what was kept is still here, and Adminium has stopped trying by itself. Try again now. If it stops again, check that the file storage can be reached.",
+      "who": "E-mail address or phone number",
+      "whoSub": "Write a number with its country code, such as +43 660 1234567.",
+      "since": "Came to this address since, and was not touched: {people}."
     },
     "erase": {
       "goes": {
@@ -5934,7 +5939,8 @@
         "surfaceInvites": "{count, plural, one {# invitation to a customer surface} other {# invitations to customer surfaces}}",
         "special": "{count, plural, one {# record kept apart, with its file} other {# records kept apart, with their files}}: health answers, proofs",
         "statusLinks": "{count, plural, one {# private link to a status page} other {# private links to status pages}}",
-        "pinCodes": "{count, plural, one {# PIN for a shared tablet} other {# PINs for shared tablets}}"
+        "pinCodes": "{count, plural, one {# PIN for a shared tablet} other {# PINs for shared tablets}}",
+        "held": "{count, plural, one {# thing they hold} other {# things they hold}} in {label}"
       },
       "stays": {
         "forGood": "Kept for good.",
@@ -5958,7 +5964,12 @@
         "heldValues": "{count, plural, one {# pack, gift card or credit} other {# packs, gift cards or credits}} in {label} still with a balance, so the holder can use it.",
         "heldValuesKept": "Their name and address go once it is used up or expires.",
         "memberships": "{count, plural, one {# live membership} other {# live memberships}} in {label}, with the member’s row, so it runs to the end of the period paid for. It is cancelled there, and the member is told.",
-        "membershipsKept": "Their name and address go once the membership has ended."
+        "membershipsKept": "Their name and address go once the membership has ended.",
+        "heldIn": "{count} in {label}",
+        "heldMany": "Packs, cards or credits still with a balance, so the holder can use them: {list}.",
+        "heldManyKept": "Their name and address go once each is used up or expires.",
+        "otherAddress": "Under the address their letters go to: {list}. They never signed in with it, so it isn’t taken. Search for that address too.",
+        "otherNumber": "With a number of theirs and no address: {list}. It may be somebody else, so it isn’t taken. Search for that number too."
       },
       "mismatch": "That isn’t the same address. Type it again.",
       "nameMismatch": "That isn’t the same name. Type it again.",
@@ -5978,8 +5989,10 @@
       "sharedTitle": "A number of theirs is also on someone else’s row",
       "sharedBody": "{numbers}: a shared or passed-on line. Only their own text records go. The texts and conversations of the number with the other person stay.",
       "confirmPhone": "Type the number to confirm",
-      "confirmName": "Type the child’s name to confirm",
-      "phoneMismatch": "That isn’t the same number. Type it again."
+      "confirmPersonName": "Type the name to confirm",
+      "phoneMismatch": "That isn’t the same number. Type it again.",
+      "failedGoesOn": "The erasure did not finish. Erase again to finish it: what was already done stays done, and Adminium goes on by itself within a quarter of an hour.",
+      "titleMany": "{count, plural, one {Erase everything about # person?} other {Erase everything about these # people?}}"
     },
     "title": "Privacy & public pages",
     "tab": {
@@ -6355,13 +6368,7 @@
       "leftRecord": "Belonged to record {record} in {table}, {database}"
     },
     "phone": {
-      "q": "Phone number",
-      "sub": "For someone known only by phone: download or erase everything kept with their number, its texts and their text consent. Write it with its country code.",
-      "notNumber": "That isn’t a phone number that can be read. Write it with its country code.",
-      "unavailable": "Downloads by phone number aren’t available on this server.",
-      "eraseUnavailable": "Erasing by phone number isn’t available on this server.",
-      "downloadLabel": "Download everything kept with this number",
-      "eraseLabel": "Erase… everything kept with this number"
+      "notNumber": "That isn’t a phone number that can be read. Write it with its country code."
     },
     "staff": {
       "refuse": {
@@ -6419,15 +6426,31 @@
       "tab": "Tracking"
     },
     "children": {
-      "heading": "Children with no address of their own",
-      "sub": "Each is downloaded and erased separately. Erasing this person leaves them.",
       "active": "Linked now",
       "waiting": "Not confirmed yet",
-      "ended": "No longer linked",
-      "noName": "No name (record {key})",
-      "download": "Download",
-      "downloadLabel": "Download everything about {name}",
-      "eraseLabel": "Erase… everything about {name}"
+      "ended": "No longer linked"
+    },
+    "sharing": {
+      "itself": "No name on it",
+      "letters": "Gets letters at this address"
+    },
+    "people": {
+      "heading": "Who is meant?",
+      "sub": "A download or an erasure takes the ticked ones alone. Everybody else stays as they are.",
+      "tick": "Tick who is meant first.",
+      "files": "{count, plural, one {# .zip file} other {# .zip files, one for each person}}",
+      "more": "{count, plural, one {# more is not shown.} other {# more are not shown.}} Search by the address of the one you mean.",
+      "maybe": "Maybe",
+      "maybeSub": "The number is written without its country: it may be another one",
+      "child": "A child with no address",
+      "nobody": "It may be anyone’s here",
+      "phoneEnds": "{count, plural, one {Phone number ending in {ends}} other {Phone numbers ending in {ends}}}",
+      "number": "The number itself",
+      "unnamed": "No name",
+      "notCounted": "Tick them and press Erase… to see what hangs on them. Nothing goes before you confirm it.",
+      "noneNumber": "Nothing here for that number.",
+      "looked": "Looked for {forms}, however it was written.",
+      "changed": "What is known of these people has changed. Search again."
     }
   },
   "marketingMail": {
@@ -7648,6 +7671,25 @@
     "allow": "Allow it",
     "hold": "Tick “Allow it” to let visitors see or do more, or keep the running version.",
     "notYours": "Only someone who may manage API keys can allow this."
+  },
+  "tablesClosed": {
+    "title": "Fewer roles read these tables",
+    "intro": "From this version on, only a role that names a table below reaches it. A role that may use every table no longer does. If its people still need one, give it to a role of theirs under Roles & permissions.",
+    "reads": "no longer reads it",
+    "writes": "no longer changes it",
+    "both": "no longer reads or changes it",
+    "people": "{count, plural, one {# person} other {# people}}",
+    "keys": "{count, plural, one {# API key} other {# API keys}}",
+    "openTitle": "More roles read these tables",
+    "openIntro": "Until now only a role that names a table below reached it. From this version on, every role that may use all tables does.",
+    "gainsReads": "reads it",
+    "gainsBoth": "reads and changes it",
+    "historyTitle": "Fewer roles see who changed a row in these tables",
+    "historyIntro": "From this version on, who changed a row and when is shown only to a role that was given this for the table. If its people still need it, give it to a role of theirs under Roles & permissions.",
+    "history": "no longer sees who changed a row",
+    "historyOpenTitle": "More roles see who changed a row in these tables",
+    "historyOpenIntro": "Until now only a role that was given this for a table below saw who changed a row and when. From this version on, every role that reads the table does.",
+    "gainsHistory": "sees who changed a row"
   },
   "exportEverything": {
     "title": "Export everything",

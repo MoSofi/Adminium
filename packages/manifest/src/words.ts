@@ -273,6 +273,9 @@ export const MANY_SUGGESTED_FLOOR = '0.4.17';
 /** The first Adminium where a table says who reads its rows' history. The release round sets the real version here, in this one edit. */
 export const ROW_HISTORY_FLOOR = '0.4.17';
 
+/** The first Adminium that counts wrong proofs of who somebody is, that lets a person's letters go elsewhere than their sign-in, and that keeps an add-on's table from every role not naming it. The release round sets the real version here, in this one edit. */
+export const PEOPLE_DATA_FLOOR = '0.4.17';
+
 /** Whether an entry's chain of `visibleWith` parents ends on an entry that asks nothing of its reader (`openChild`, raw). */
 function openParent(entries: readonly unknown[], index: number, seen: ReadonlySet<number> = new Set()): boolean {
   const entry = entries[index];
@@ -1134,6 +1137,14 @@ export const INSTALL_FLOOR_WORD_NAMES = [
   'ledger.sample',
   // What a ledger's action tells of its row, and the posting that hears it (ANSWERS_FLOOR).
   'ledger.tells',
+  // An action that says which input proves who somebody is (PEOPLE_DATA_FLOOR).
+  'ledger.proof',
+  // A person's sign-in address kept apart from the one their letters go to (PEOPLE_DATA_FLOOR).
+  'people.signIn',
+  // Somebody an add-on's row names by their number (PEOPLE_DATA_FLOOR).
+  'holders.phone',
+  // An add-on's table only a role naming it reaches (PEOPLE_DATA_FLOOR).
+  'addOn.access',
   'posting.hears',
   // The enrol door's way in by a membership whose plan opens the course (LEARNING_042_FLOOR).
   'publicAccess.enrol.membership',
@@ -1736,6 +1747,10 @@ export const WORD_FLOORS: Readonly<Partial<Record<ManifestWordName, string>>> = 
   'rollup.within': LEARNING_041_FLOOR,
   'ledger.sample': LEARNING_042_FLOOR,
   'ledger.tells': ANSWERS_FLOOR,
+  'ledger.proof': PEOPLE_DATA_FLOOR,
+  'people.signIn': PEOPLE_DATA_FLOOR,
+  'holders.phone': PEOPLE_DATA_FLOOR,
+  'addOn.access': PEOPLE_DATA_FLOOR,
   'posting.hears': ANSWERS_FLOOR,
   'publicAccess.enrol.membership': LEARNING_042_FLOOR,
   'outbox.settingInPart': LEARNING_043_FLOOR,
@@ -1879,6 +1894,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
         if (isDoc(action) && isDoc(action['inputs']) && Object.values(action['inputs']).includes('timestamp?')) out.push({ word: 'ledger.timestampInput', path: `addOn.ledgers.${String(l)}.actions.${name}.inputs` });
         if (isDoc(action) && action['holdsPeople'] !== undefined) out.push({ word: 'ledger.holdsPeople', path: `addOn.ledgers.${String(l)}.actions.${name}.holdsPeople` });
         if (isDoc(action) && action['again'] !== undefined) out.push({ word: 'ledger.again', path: `addOn.ledgers.${String(l)}.actions.${name}.again` });
+        if (isDoc(action) && action['proof'] !== undefined) out.push({ word: 'ledger.proof', path: `addOn.ledgers.${String(l)}.actions.${name}.proof` });
         if (isDoc(action) && action['tells'] !== undefined) out.push({ word: 'ledger.tells', path: `addOn.ledgers.${String(l)}.actions.${name}.tells` });
       }
     });
@@ -1982,6 +1998,7 @@ export function installFloorWords(document: unknown): ManifestWord[] {
       });
       if (isDoc(entry) && entry['lead'] !== undefined) out.push({ word: 'people.lead', path: `people.${String(e)}.lead` });
       if (isDoc(entry) && entry['phone'] !== undefined) out.push({ word: 'people.phone', path: `people.${String(e)}.phone` });
+      if (isDoc(entry) && entry['signIn'] !== undefined) out.push({ word: 'people.signIn', path: `people.${String(e)}.signIn` });
     });
     if (document['shipping'] !== undefined) out.push({ word: 'shipping', path: 'shipping' });
     if (isDoc(document['shipping'])) {
@@ -2108,6 +2125,11 @@ export function installFloorWords(document: unknown): ManifestWord[] {
     if (isDoc(table['keep']) && table['keep']['law'] === 'working-time') out.push({ word: 'table.keep.workingTime', path: `${at}.keep.law` });
     if (table['expire'] !== undefined) out.push({ word: 'table.expire', path: `${at}.expire` });
     if (table['holders'] !== undefined) out.push({ word: 'table.holders', path: `${at}.holders` });
+    if (isDoc(table['holders'])) {
+      list(table['holders']['people']).forEach((one, p) => {
+        if (isDoc(one) && one['phone'] !== undefined) out.push({ word: 'holders.phone', path: `${at}.holders.people.${String(p)}.phone` });
+      });
+    }
     if (isDoc(table['states']) && table['states']['actions'] !== undefined) out.push({ word: 'states.actions', path: `${at}.states.actions` });
     list(isDoc(table['states']) ? table['states']['actions'] : undefined).forEach((action, a) => {
       if (isDoc(action) && action['handOver'] !== undefined) out.push({ word: 'states.handOver', path: `${at}.states.actions.${String(a)}.handOver` });
@@ -2573,6 +2595,7 @@ function addOnRowWords(document: Doc, out: ManifestWord[]): void {
     if (document['maps'] !== undefined) out.push({ word: 'addOn.maps', path: 'maps' });
     list(schema['tables']).forEach((table, t) => {
       if (!isDoc(table)) return;
+      if (table['access'] !== undefined) out.push({ word: 'addOn.access', path: `requiredSchema.tables.${String(t)}.access` });
       if (table['belongs'] !== undefined) out.push({ word: 'addOn.belongs', path: `requiredSchema.tables.${String(t)}.belongs` });
       list(table['columns']).forEach((column, c) => {
         if (isDoc(column) && isDoc(column['rules']) && column['rules']['staff'] !== undefined) out.push({ word: 'addOn.belongs', path: `requiredSchema.tables.${String(t)}.columns.${String(c)}.rules.staff` });

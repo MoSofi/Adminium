@@ -141,11 +141,15 @@ for (const [dialect, reachable] of LEGS) {
 
       const search = await s.send('pia', 'POST', '/api/v1/privacy/find', { address: LEA });
       expect(search.statusCode, search.body).toBe(200);
-      found = dataOf<Found>(search);
-      const preview = await s.send('pia', 'POST', '/api/v1/privacy/erase/preview', { address: LEA });
+      // The guest order under her address goes by another name: somebody of their own on the list, and not ticked.
+      const listed = dataOf<{ people: { id: string; name: string | null }[] }>(search).people;
+      expect(listed.map((one) => one.name).sort()).toEqual(['Lea S.', 'Lea Stone']);
+      const lea = { address: LEA, people: listed.filter((one) => one.name === 'Lea Stone').map((one) => one.id) };
+      found = dataOf<Found>(await s.send('pia', 'POST', '/api/v1/privacy/find', lea));
+      const preview = await s.send('pia', 'POST', '/api/v1/privacy/erase/preview', lea);
       expect(preview.statusCode, preview.body).toBe(200);
       previewed = dataOf<Preview>(preview);
-      const erased = await s.send('pia', 'POST', '/api/v1/privacy/erase', { address: LEA, confirm: LEA });
+      const erased = await s.send('pia', 'POST', '/api/v1/privacy/erase', { ...lea, confirm: 'Lea Stone' });
       expect(erased.statusCode, erased.body).toBe(200);
       counts = dataOf<{ counts: Record<string, number> }>(erased).counts;
     }, 240_000);
@@ -210,7 +214,8 @@ for (const [dialect, reachable] of LEGS) {
     });
 
     it('finds nothing more once she is erased', async () => {
-      const again = dataOf<Preview>(await s.send('pia', 'POST', '/api/v1/privacy/erase/preview', { address: LEA }));
+      const { people } = dataOf<{ people: { id: string }[] }>(await s.send('pia', 'POST', '/api/v1/privacy/find', { address: LEA }));
+      const again = dataOf<Preview>(await s.send('pia', 'POST', '/api/v1/privacy/erase/preview', { address: LEA, people: people.map((one) => one.id) }));
       expect(again.goes.filter((item) => item.kind === 'copy')).toEqual([]);
     });
   });

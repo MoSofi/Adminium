@@ -391,7 +391,10 @@ describe.each(LEGS)('health answers — %s', (dialect, available) => {
     await w.signIn('jana@mail.example', 'jana');
     expect((await give('lena')).statusCode).toBe(200);
     expect((await give('jana', { for: '3' })).statusCode).toBe(200);
-    const erased = await w.as('olga', 'POST', '/api/v1/privacy/erase', { address: 'jana@mail.example', confirm: 'jana@mail.example' });
+    // The child follows her address, and is a person of their own on the list: she alone is ticked.
+    const listed = (await w.as('olga', 'POST', '/api/v1/privacy/find', { address: 'jana@mail.example' })).json()['data'].people as { id: string; by: string; name: string }[];
+    expect(listed.map((one) => one.by)).toEqual(['own', 'child']);
+    const erased = await w.as('olga', 'POST', '/api/v1/privacy/erase', { address: 'jana@mail.example', people: [listed[0]!.id], confirm: listed[0]!.name });
     expect(erased.statusCode, erased.body).toBe(200);
     // The guardian erased: what they said for the child is the child's, and stays.
     expect(await answerOf(3)).toBeDefined();

@@ -15,6 +15,10 @@
  *
  * Every door that answers such rows applies it: a list, one row, and the row
  * a change answers with.
+ *
+ * A guardian reading a linked student's rows is a reader of the same kind:
+ * the columns Adminium takes for personal are the student's alone, so they
+ * come back empty beside the rest of the row, and the read never fetches them.
  */
 import type { Kysely } from 'kysely';
 
@@ -87,9 +91,44 @@ export function withholding(
   /** The key the read comes through (its purpose): a rule's `when` declared on another key is that key's readers' alone. */
   readerKey?: string,
 ): Withholding {
+  const plain = rulesWithheld(resource, scope, session, view, table, declared, readerKey);
+  // Anybody else reads a personal column of their own rows, or the entry may not select one at all (`public-api/endpoint.ts`).
+  if (session?.guardian === undefined) return plain;
+  const personal = new Set(plain.expose.filter((column) => table.columns.get(column)?.masked === true));
+  if (personal.size === 0) return plain;
+  // A rule that decides by a column this reader is not given cannot be judged: what it may withhold is withheld.
+  const unjudged = rulesOf(resource, table, declared, readerKey).filter((rule) => decidingColumns(rule).some((column) => personal.has(column)));
+  const emptied = new Set([...personal, ...unjudged.flatMap((rule) => rule.columns)]);
+  return {
+    expose: plain.expose.filter((column) => !personal.has(column)),
+    columns: new Set([...plain.columns, ...personal]),
+    prepare: plain.prepare,
+    apply: (row) => {
+      const kept = plain.apply(row);
+      const out: Row = {};
+      for (const column of resource.expose) if (emptied.has(column) || column in kept) out[column] = emptied.has(column) ? null : kept[column];
+      for (const [column, value] of Object.entries(kept)) if (!(column in out)) out[column] = value;
+      return out;
+    },
+  };
+}
+
+/** An entry's own rule; else every rule declared on its table, whichever entry or key declared it. */
+function rulesOf(resource: CompiledResource, table: ResolvedTable, declared: TableWithholds | undefined, readerKey: string | undefined): readonly WithholdRule[] {
   const own = resource.withhold ?? null;
-  // An entry's own rule; else every rule declared on its table, whichever entry or key declared it.
-  const rules: readonly WithholdRule[] = own !== null ? [{ ...own, ...(readerKey === undefined ? {} : { key: readerKey }) }] : declared !== undefined ? withholdRulesOf(declared, table.id) : [];
+  return own !== null ? [{ ...own, ...(readerKey === undefined ? {} : { key: readerKey }) }] : declared !== undefined ? withholdRulesOf(declared, table.id) : [];
+}
+
+function rulesWithheld(
+  resource: CompiledResource,
+  scope: CompiledScope,
+  session: PublicSessionContext | null,
+  view: SnapshotView,
+  table: ResolvedTable,
+  declared: TableWithholds | undefined,
+  readerKey: string | undefined,
+): Withholding {
+  const rules = rulesOf(resource, table, declared, readerKey);
   if (rules.length === 0) return { expose: resource.expose, columns: new Set(), prepare: async () => {}, apply: (row) => row };
   const fetched = [...new Set(rules.flatMap(decidingColumns))].filter((column) => !resource.expose.includes(column) && table.columns.has(column));
   const readers = rules.map((rule) => (rule.unlessHolder === undefined ? null : readerOf(scope, session, view, table, rule.unlessHolder)));

@@ -34,8 +34,8 @@ import {
 import type { FastifyRequest } from 'fastify';
 
 import { auditExempt } from '../../audit/coverage.js';
-import { requiredGrants } from '../../automations/validate.js';
-import { reachOfRequest, requestReadsWhole } from '../../crud/row-reach-request.js';
+import { tablesReadBy } from '../../automations/validate.js';
+import { requestReadsWhole } from '../../crud/row-reach-request.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { NotFoundError } from '../../errors.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
@@ -100,8 +100,9 @@ export function automationRunsRoutes(deps: AutomationRunsRoutesDeps): FastifyPlu
   /**
    * Whether this caller reads every row of the tables a run read: the row
    * that set it off, and each table its rule reads beside it. A run's trace
-   * and the row kept with it are those rows' values; somebody held to some
-   * rows of one of the tables (`crud/row-limit.ts`) is not shown them.
+   * and the row kept with it are those rows' values: somebody who may not
+   * read one of the tables, or is held to some of its rows
+   * (`crud/row-limit.ts`), is told that it ran and how it went, and no value.
    */
   async function readsWhole(request: FastifyRequest, run: AutomationRun): Promise<boolean> {
     const rule = await rules.findById(run.automationId);
@@ -110,15 +111,11 @@ export function automationRunsRoutes(deps: AutomationRunsRoutesDeps): FastifyPlu
     // Which row set it off, and when, is what happened to that row: told only to who reads the table's history.
     const record = run.triggerEvent.record;
     if (record !== null && !(await requestReadsHistory(meta, request, connectionId, record.table))) return false;
-    // Nearly everyone: nothing could limit them, and nothing more is read.
-    if ((await reachOfRequest(meta, request, connectionId)) === null) return true;
-    const tables = new Set<string>();
+    // By what the run read, as it wrote it down: its rule may read something else by now. One from before that was kept, or not begun yet, by its rule.
+    const tables = new Set(run.triggerEvent.reads ?? (rule === null ? [] : tablesReadBy(rule, connectionId, await loadSnapshotView(meta, connectionId).catch(() => null))));
     if (run.triggerEvent.record !== null) tables.add(run.triggerEvent.record.table);
-    if (rule !== null) {
-      const view = await loadSnapshotView(meta, connectionId).catch(() => null);
-      for (const { permission, table } of requiredGrants(rule.trigger, rule.graph, connectionId, view)) if (permission.endsWith(':read')) tables.add(table);
-    }
-    for (const table of tables) if (!(await requestReadsWhole(meta, request, connectionId, table))) return false;
+    // The right to look after the rules is no right to read their tables.
+    for (const table of tables) if (!(await request.can(`table:${connectionId}:${table}:read`)) || !(await requestReadsWhole(meta, request, connectionId, table))) return false;
     return true;
   }
 
@@ -211,7 +208,7 @@ export function automationRunsRoutes(deps: AutomationRunsRoutesDeps): FastifyPlu
               ...row(run, ruleNames),
               trace: run.trace === null ? null : { ...run.trace, steps: run.trace.steps.map((step) => ({ ...withoutMade(step), log: null })) },
               triggerEvent: { ...withoutValues(run.triggerEvent), record: null, snapshot: null },
-              error: run.error === null ? null : 'This run failed. What it read is not shown: your role reads only some rows of its table.',
+              error: run.error === null ? null : 'This run failed. What it read is not shown: your role does not read all of its table.',
             },
           };
         }
@@ -230,9 +227,9 @@ export function automationRunsRoutes(deps: AutomationRunsRoutesDeps): FastifyPlu
   };
 }
 
-/** A run's trigger as Workflow Logs may read it: never a deleted row's values, nor a changed row as it was (`values`, `before`). */
-function withoutValues(event: AutomationRun['triggerEvent']): Omit<AutomationRun['triggerEvent'], 'values' | 'before'> {
-  const { values: _values, before: _before, ...served } = event;
+/** A run's trigger as Workflow Logs may read it: never a deleted row's values, nor a changed row as it was, nor the tables it read (`values`, `before`, `reads`). */
+function withoutValues(event: AutomationRun['triggerEvent']): Omit<AutomationRun['triggerEvent'], 'values' | 'before' | 'reads'> {
+  const { values: _values, before: _before, reads: _reads, ...served } = event;
   return served;
 }
 

@@ -9,14 +9,12 @@
  *  - A booking with their address loses every copy of theirs on it (the
  *    name and the mobile too, not the address alone) and their request
  *    marked personal; the staff's own note stays.
- *  - A booking with no address, taken under their number written another
- *    way, is found by the number and loses the number alone: a number may
- *    be shared (a household's), so the name and request on it stay.
- *  - Another person's booking that holds their number loses the number
- *    alone. A booking with a number that only shares a few digits stays.
- *  - A deposit the law keeps is left whole, found by their number, and
- *    "What stays" counts it; "What goes" counts every booking above, and the
- *    search finds them too.
+ *  - A booking with no address and another name, taken under their number
+ *    written another way, may be somebody else's: it stays, and "What stays"
+ *    counts it by its table. Another person's booking that holds their number
+ *    stays too, as does one with a number that only shares a few digits.
+ *  - A deposit the law keeps, known by their number alone, is counted the
+ *    same way.
  */
 import { permissionsRepo, rolesRepo } from '@adminium/meta';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -128,39 +126,36 @@ for (const [dialect, reachable] of LEGS) {
       await s?.close();
     });
 
-    it('finds her bookings by the address and by her number alone, and the deposit the law keeps', async () => {
+    it('finds her booking and her ticket by the address, and nothing that only has her number', async () => {
       const res = await s.send('pia', 'POST', '/api/v1/privacy/find', { address: MARTA });
       expect(res.statusCode, res.body).toBe(200);
       const found = dataOf<{ sources: { kind: string; table: string | null; keptByLaw: string | null; keys: string[] }[] }>(res);
       const copies = Object.fromEntries(found.sources.filter((one) => one.kind === 'copy').map((one) => [one.table, { keys: [...one.keys].sort(), law: one.keptByLaw }]));
-      expect(copies[s.t('reservations')]).toEqual({ keys: ['1', '2', '4'], law: null });
-      expect(copies[s.t('deposits')]).toEqual({ keys: ['1'], law: 'tax' });
+      expect(copies[s.t('reservations')]).toEqual({ keys: ['1'], law: null });
+      expect(copies[s.t('deposits')]).toBeUndefined();
       expect(copies[s.t('tickets')]).toEqual({ keys: ['1'], law: null });
     });
 
-    it('counts every booking of hers in what goes, and the kept deposit in what stays', async () => {
+    it('counts what is hers in what goes, and what only has her number in what stays', async () => {
       const res = await s.send('pia', 'POST', '/api/v1/privacy/erase/preview', { address: MARTA });
       expect(res.statusCode, res.body).toBe(200);
       const view = dataOf<Preview>(res);
       const goes = Object.fromEntries(view.goes.map((item) => [item.table ?? item.kind, item.count]));
-      expect(goes).toMatchObject({ [s.t('customers')]: 1, [s.t('reservations')]: 3, [s.t('tickets')]: 1 });
+      expect(goes).toMatchObject({ [s.t('customers')]: 1, [s.t('reservations')]: 1, [s.t('tickets')]: 1 });
       expect(goes[s.t('deposits')]).toBeUndefined();
-      expect(view.stays).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'app-rows', reason: 'tax', table: s.t('deposits'), count: 1 })]));
+      expect(view.stays).toEqual(expect.arrayContaining(['reservations', 'deposits'].map((ref) => expect.objectContaining({ kind: 'other-number', reason: 'not-proved', table: s.t(ref), count: 1 }) as unknown)));
     });
 
-    it('erases every copy of hers on a booking, by the address or by her number, and leaves the rest', async () => {
+    it('erases every copy of hers on a booking with her address, and leaves the rest', async () => {
       const res = await s.send('pia', 'POST', '/api/v1/privacy/erase', { address: MARTA, confirm: MARTA });
       expect(res.statusCode, res.body).toBe(200);
-      expect(dataOf<{ counts: Record<string, number> }>(res).counts).toMatchObject({ 'people-pos-customers': 1, 'copy-pos-customers-reservations': 3, 'copy-pos-customers-tickets': 1 });
+      expect(dataOf<{ counts: Record<string, number> }>(res).counts).toMatchObject({ 'people-pos-customers': 1, 'copy-pos-customers-reservations': 1, 'copy-pos-customers-tickets': 1 });
 
       expect(await one('customers', 1)).toMatchObject({ id: 1, name: 'Erased person', mobile: null, email: null });
       // By her address: the name and the mobile go with it, and her request; the staff's note and the party stay.
       expect(await one('reservations', 1)).toEqual({ ...before['reservations:1'], name: 'Erased person', mobile: null, email: null, guest_request: null });
-      // No address, no link: found by her number written another way, which goes alone (a number may be shared).
-      expect(await one('reservations', 2)).toEqual({ ...before['reservations:2'], mobile: null });
-      // Ben's booking under her number: the number goes, his name, address and request stay.
-      expect(await one('reservations', 4)).toEqual({ ...before['reservations:4'], mobile: null });
-      for (const key of [3, 5, 6]) expect(await one('reservations', key)).toEqual(before[`reservations:${String(key)}`]);
+      // Her number under another name or another address: in doubt somebody else's, and left. A search by the number names them.
+      for (const key of [2, 3, 4, 5, 6]) expect(await one('reservations', key)).toEqual(before[`reservations:${String(key)}`]);
       expect((await one('tickets', 1))['receipt_to']).toBeNull();
       expect(await one('tickets', 2)).toEqual(before['tickets:2']);
       // The law's deposit is untouched, her copies on it included.
@@ -172,7 +167,7 @@ for (const [dialect, reachable] of LEGS) {
       const view = dataOf<Preview>(await s.send('pia', 'POST', '/api/v1/privacy/erase/preview', { address: MARTA }));
       expect(view.goes.filter((item) => item.table !== undefined)).toEqual([]);
       expect(said(await s.send('pia', 'POST', '/api/v1/privacy/erase', { address: MARTA, confirm: MARTA }))).toBe('ok');
-      expect(await one('reservations', 4)).toEqual({ ...before['reservations:4'], mobile: null });
+      expect(await one('reservations', 4)).toEqual(before['reservations:4']);
     });
   });
 }

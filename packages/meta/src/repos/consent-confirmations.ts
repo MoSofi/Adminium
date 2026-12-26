@@ -184,13 +184,15 @@ export function consentConfirmationsRepo(meta: MetaDb) {
       return rows.map((row) => decode(row as AdminiumConsentConfirmationsTable));
     },
 
-    /** The erasure: every row of the person, and of their address under the versions given. */
-    async deleteForPerson(subject: ConsentSubject): Promise<number> {
+    /** The erasure: every row of the person, and of their address under the versions given; `until`: none ticked after it. */
+    async deleteForPerson(subject: ConsentSubject, except: readonly ConsentPerson[] = [], until?: number): Promise<number> {
       if (!namesSomeone(subject)) return 0;
-      const res = await db
+      let gone = db
         .deleteFrom(table)
         .where((eb) => subjectWhere(eb, subject))
-        .executeTakeFirst();
+        .where((eb) => eb.and(except.map((row) => eb.or([eb('connectionId', '!=', row.connectionId), eb('personTable', '!=', row.table), eb('personKey', '!=', row.key)]))));
+      if (until !== undefined) gone = gone.where('tickedAt', '<=', until);
+      const res = await gone.executeTakeFirst();
       return Number(res.numDeletedRows);
     },
 

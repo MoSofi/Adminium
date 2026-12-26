@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
- * The privacy page's API client: the privacy notice, one person's data by
- * their address (find, download, what an erasure does, erase), how long
+ * The privacy page's API client: the privacy notice, a person's data by
+ * an address or a number (find, download, what an erasure does, erase), how long
  * things are kept, whether visitors can reach the public pages, and the
  * websites that may show a form in a frame. Mirrors `apps/server/src/routes/privacy/schema.ts`
  * (copied-mirror convention: change both together).
  *
- * The address a person is found by goes in a request BODY, never a URL or a
+ * The address or number a person is found by goes in a request BODY, never a URL or a
  * query key: nothing here puts it where a browser's history, a proxy's log
  * or the query cache's devtools would keep it.
  */
@@ -110,33 +110,54 @@ export interface FoundSource {
   /** An app table's label; null for Adminium's own stores (worded by `kind`). */
   label: string | null;
   keptByLaw: KeptByLawReason | null;
+  /** Something they hold (a card, a pass), not a copy of their details. */
+  held?: 'row' | 'trail' | undefined;
   count: number;
   keys: string[];
 }
 
-export interface PersonFound {
+/** What was typed: an address or a phone number. */
+export type Asked = { address: string } | { phone: string };
+
+/** One of the people an address or a number may mean. */
+export interface PersonLine {
+  /** Names them in the next request; another one once what is known of them has changed. */
+  id: string;
+  /** `own`: it is theirs; `letters`: only their letters go there; `child`: somebody here follows them; `address`, `number`: what is kept under it with nobody's name. */
+  by: 'own' | 'letters' | 'child' | 'address' | 'number';
+  /** Found by a number whose country isn’t known: it may be another one. */
+  maybe: boolean;
+  name: string | null;
+  /** The lists they are on. */
+  places: { app: string; label: string }[];
+  /** With nobody's name: how the phone numbers on those rows end. */
+  phoneEnds: string[];
+  /** A child's: `waiting`, the link was never confirmed; `ended`, it is over. */
+  link?: 'active' | 'waiting' | 'ended' | undefined;
+  /** What hangs on them; null where the list is too long to count it for each. */
+  holds: Hold[] | null;
+}
+
+/** One place somebody's data is kept, with how much. */
+export type Hold = Pick<FoundSource, 'kind' | 'app' | 'label' | 'held' | 'count'>;
+
+export interface PeopleFound {
+  /** What was searched by, as it may be shown: the address, or the number masked. */
   address: string;
   found: boolean;
-  person: { name: string | null; company: string | null } | null;
-  sources: FoundSource[];
-  /** The children with no address of their own whom they follow, or followed. */
-  children?: GuardedChild[];
+  people: PersonLine[];
+  /** How many more there are than the list names. */
+  more: number;
+  /** A number nobody has: the forms of it that were looked for. */
+  looked: string[];
+  /** An erasure about it was cut short, and is not finished yet. */
+  unfinished: boolean;
+  /** …and has stopped trying by itself. */
+  stuck: boolean;
 }
 
-/** A child with no address: found under their guardian's, and downloaded and erased by themself. */
-export interface GuardedChild {
-  connectionId: string;
-  table: string;
-  key: string;
-  app: string;
-  name: string | null;
-  /** `waiting`: the link was never confirmed; `ended`: it is over. */
-  link: 'active' | 'waiting' | 'ended';
-}
-const named = ({ connectionId, table, key }: GuardedChild) => ({ connectionId, table, key });
-
-export async function findPerson(address: string): Promise<PersonFound> {
-  return (await api.post<{ data: PersonFound }>('/api/v1/privacy/find', { address })).data;
+export async function findPeople(asked: Asked): Promise<PeopleFound> {
+  return (await api.post<{ data: PeopleFound }>('/api/v1/privacy/find', asked)).data;
 }
 
 export type StaysKind =
@@ -152,11 +173,15 @@ export type StaysKind =
   | 'exports'
   | 'do-not-email'
   | 'held-values'
-  | 'memberships';
+  | 'memberships'
+  /** What stands under the address their letters go to, which they never signed in with. */
+  | 'other-address'
+  /** What holds a number of theirs, with somebody's name and no address. */
+  | 'other-number';
 
 export interface StaysItem {
   kind: StaysKind;
-  reason: KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance' | 'live-membership';
+  reason: KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance' | 'live-membership' | 'not-proved';
   /** Null where they are not counted (exports staff made of a table). */
   count: number | null;
   keptDays: number | null;
@@ -165,6 +190,8 @@ export interface StaysItem {
   table?: string | undefined;
   app?: string | undefined;
   label?: string | undefined;
+  /** For `other-address` and `other-number`: what stands there. */
+  source?: SourceKind | undefined;
 }
 
 export type GoesKind = 'people' | 'special' | 'copy' | 'outbox' | 'consent' | 'consent-confirmations' | 'campaign-mail' | 'files' | 'shipping-labels' | 'form-answers' | 'form-invitations' | 'form-files' | 'chat-conversations' | 'page-visits' | 'found-people' | 'reviews' | 'text-records' | 'surface-invites' | 'status-links' | 'pin-codes' | 'received-mail';
@@ -176,6 +203,8 @@ export interface GoesItem {
   table?: string | undefined;
   app?: string | undefined;
   label?: string | undefined;
+  /** Something they hold (a card, a pass), not a copy of their details. */
+  held?: true | undefined;
 }
 
 /** A column of theirs that cannot be emptied: left as it is. */
@@ -196,44 +225,36 @@ export interface ErasePreview {
   sharedNumbers?: string[] | undefined;
 }
 
-export async function previewErasure(address: string): Promise<ErasePreview> {
-  return (await api.post<{ data: ErasePreview }>('/api/v1/privacy/erase/preview', { address })).data;
+/** An erasure's preview for the people ticked: their names, and what is typed again to confirm it. */
+export interface PeopleErasePreview extends ErasePreview {
+  names: string[];
+  confirm: 'name' | 'address' | 'phone';
+}
+
+export async function previewErasure(asked: Asked, people: string[]): Promise<PeopleErasePreview> {
+  return (await api.post<{ data: PeopleErasePreview }>('/api/v1/privacy/erase/preview', { ...asked, people })).data;
 }
 
 export interface EraseResult {
   counts: Record<string, number>;
   left: LeftColumn[];
   filesFailed: number;
+  /** Whether nothing is left to do; when not, it goes on by itself. */
+  done: boolean;
+  /** What was kept, and why, by kind and number. */
+  kept: StaysItem[];
+  /** One gone on with: who came to the address since it began. They were not touched. */
+  since: { name: string | null; app: string | null; label: string | null }[];
 }
 
-/** The erasure, confirmed by the address typed again. */
-export async function erasePerson(address: string, confirm: string): Promise<EraseResult> {
-  return (await api.post<{ data: EraseResult }>('/api/v1/privacy/erase', { address, confirm })).data;
+/** The erasure of the people ticked, confirmed by what the preview asks for, typed again. */
+export async function erasePeople(asked: Asked, people: string[], confirm: string): Promise<EraseResult> {
+  return (await api.post<{ data: EraseResult }>('/api/v1/privacy/erase', { ...asked, people, confirm })).data;
 }
 
-/** What erasing a person known only by phone would do. The reply's `address` is the number's mask. */
-export async function previewPhoneErasure(phone: string): Promise<ErasePreview> {
-  return (await api.post<{ data: ErasePreview }>('/api/v1/privacy/phone/erase/preview', { phone })).data;
-}
-
-/** The erasure by phone, confirmed by the number typed again. Both go in the body, never in an address. */
-export async function erasePhonePerson(phone: string, confirm: string): Promise<EraseResult> {
-  return (await api.post<{ data: EraseResult }>('/api/v1/privacy/phone/erase', { phone, confirm })).data;
-}
-
-/** What erasing a child would do, asked for through the guardian's address. */
-export async function previewChildErasure(address: string, child: GuardedChild): Promise<ErasePreview> {
-  return (await api.post<{ data: ErasePreview }>('/api/v1/privacy/child/erase/preview', { address, child: named(child) })).data;
-}
-
-/** The erasure of a child, confirmed by the child's name typed again. */
-export async function eraseChild(address: string, child: GuardedChild, confirm: string): Promise<EraseResult> {
-  return (await api.post<{ data: EraseResult }>('/api/v1/privacy/child/erase', { address, child: named(child), confirm })).data;
-}
-
-/** "Download everything" for a child, asked for through the guardian's address. */
-export async function requestChildExport(address: string, child: GuardedChild): Promise<PrivacyExport> {
-  return (await api.post<{ data: PrivacyExport }>('/api/v1/privacy/child/exports', { address, child: named(child) })).data;
+/** Goes on with the erasure about this address or number that was cut short; it was confirmed when it was asked for. */
+export async function finishErasure(asked: Asked): Promise<EraseResult> {
+  return (await api.post<{ data: EraseResult }>('/api/v1/privacy/erase', { ...asked, confirm: 'address' in asked ? asked.address : asked.phone, finish: true })).data;
 }
 
 // --- a person with a staff account -------------------------------------------------
@@ -269,7 +290,7 @@ export async function previewStaffErasure(userId: string): Promise<StaffErasePre
   return (await api.post<{ data: StaffErasePreview }>('/api/v1/privacy/staff/erase/preview', { userId })).data;
 }
 
-export interface StaffEraseResult extends EraseResult {
+export interface StaffEraseResult extends Pick<EraseResult, 'counts' | 'left' | 'filesFailed'> {
   pseudonym: string;
 }
 
@@ -310,13 +331,9 @@ export function privacyExportsQuery() {
   });
 }
 
-export async function requestExport(address: string): Promise<PrivacyExport> {
-  return (await api.post<{ data: PrivacyExport }>('/api/v1/privacy/exports', { address })).data;
-}
-
-/** "Download everything" for a person known only by phone. The number goes in the body, never in an address or a query key. */
-export async function requestPhoneExport(phone: string): Promise<PrivacyExport> {
-  return (await api.post<{ data: PrivacyExport }>('/api/v1/privacy/phone/exports', { phone })).data;
+/** One person's file: several people are asked for one by one. */
+export async function requestExport(asked: Asked, person: string): Promise<PrivacyExport> {
+  return (await api.post<{ data: PrivacyExport }>('/api/v1/privacy/exports', { ...asked, people: [person] })).data;
 }
 
 /** Where a ready download is fetched: the signed-in person's own, by its id (never the address). */

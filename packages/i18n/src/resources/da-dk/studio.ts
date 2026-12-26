@@ -73,6 +73,7 @@ export default {
       "update": "Opdater",
       "updatePublicBody": "Denne version ville åbne mere af tilføjelsen for offentligheden. Opdater uden at sætte flueben, så åbnes intet nyt.",
       "updateRolesBody": "Denne version lader roller i apps gøre mere med tilføjelsens tabeller. Tjek, hvad hver enkelt får, før du opdaterer.",
+      "updateClosedBody": "Denne version ændrer, hvilke roller der har adgang til nogle af dens tabeller. Tjek hvilke, før du opdaterer.",
       "updateCopyTitle": "Opdater {addOn} på {database} til {version}",
       "updateCopyOf": "Kopi {n} af {total}. Hver kopi kører samme version, så de opdateres én ad gangen.",
       "updateWiderBody": "Denne version lader besøgende se eller gøre mere end den kørende. Tjek hvad, før du opdaterer."
@@ -5894,23 +5895,16 @@ export default {
       "onList": "ja",
       "rows": "{count, plural, one {# række} other {# rækker}}",
       "entries": "{count, plural, one {# post} other {# poster}}",
-      "group": {
-        "gave": "Hvad de har givet dig",
-        "agreed": "Hvad de har sagt ja til eller bedt om",
-        "held": "Hvad virksomheden gemmer om dem"
-      },
       "notAddress": "Det er ikke en e-mailadresse. Skriv en som navn@firma.dk.",
       "findFailed": "Søgningen blev ikke færdig. Prøv igen.",
       "downloadQueued": "Downloaden bliver lavet. Den vises under Downloads, når den er klar.",
       "downloadFailed": "Downloaden kunne ikke bestilles. Prøv igen.",
-      "q": "E-mailadresse",
       "find": "Find",
       "done": "Slettet. Gemt i auditloggen.",
       "filesFailed": "{count, plural, one {# fil kunne ikke slettes fra lageret. Slet igen for at prøve en gang til.} other {# filer kunne ikke slettes fra lageret. Slet igen for at prøve en gang til.}}",
       "none": "Intet her for den adresse.",
       "noneSub": "Tjek stavningen, eller prøv en anden adresse, personen har brugt.",
       "audit": "Åbn auditloggen",
-      "nameAt": "{name} · {company}",
       "openLabel": "Åbn {what}",
       "open": "Åbn",
       "download": "Download alt",
@@ -5921,7 +5915,18 @@ export default {
       "files": "{count, plural, one {# fil} other {# filer}}",
       "chats": "{count, plural, one {# samtale} other {# samtaler}}",
       "chatMessages": "{count, plural, one {# besked} other {# beskeder}}",
-      "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}}"
+      "reviews": "{count, plural, one {# anmeldelse} other {# anmeldelser}}",
+      "heldOf": "{label} (det, personen har)",
+      "trailOf": "{label} (hvad der er sket med det)",
+      "notDone": "Slettet, bortset fra en smule, der er tilbage. Adminium fortsætter inden for et kvarter.",
+      "unfinished": "En sletning her blev afbrudt",
+      "unfinishedSub": "Noget af det gemte er her stadig. Adminium fortsætter inden for et kvarter, eller nu.",
+      "finish": "Gør den færdig nu",
+      "stuck": "En sletning her kunne ikke gøres færdig",
+      "stuckSub": "Noget af det gemte er her stadig, og Adminium prøver ikke længere selv. Prøv igen nu. Stopper det igen, så tjek, at fillageret kan nås.",
+      "who": "E-mailadresse eller telefonnummer",
+      "whoSub": "Skriv et nummer med landekode, f.eks. +43 660 1234567.",
+      "since": "Kommet til denne adresse siden, og ikke rørt: {people}."
     },
     "erase": {
       "goes": {
@@ -5944,7 +5949,8 @@ export default {
         "surfaceInvites": "{count, plural, one {# invitation til en kundeflade} other {# invitationer til kundeflader}}",
         "special": "{count, plural, one {# post opbevaret for sig, med sin fil} other {# poster opbevaret for sig, med deres filer}}: helbredssvar, dokumentation",
         "statusLinks": "{count, plural, one {# privat link til en statusside} other {# private links til statussider}}",
-        "pinCodes": "{count, plural, one {# PIN-kode til en fælles tablet} other {# PIN-koder til fælles tabletter}}"
+        "pinCodes": "{count, plural, one {# PIN-kode til en fælles tablet} other {# PIN-koder til fælles tabletter}}",
+        "held": "{count, plural, one {# ting, personen har,} other {# ting, personen har,}} i {label}"
       },
       "stays": {
         "forGood": "Gemmes for altid.",
@@ -5968,7 +5974,12 @@ export default {
         "heldValues": "{count, plural, one {# pakke, gavekort eller tilgodehavende} other {# pakker, gavekort eller tilgodehavender}} i {label} med en saldo, så indehaveren kan bruge det.",
         "heldValuesKept": "Navn og adresse fjernes, når det er brugt op eller udløbet.",
         "memberships": "{count, plural, one {# aktivt medlemskab} other {# aktive medlemskaber}} i {label} med medlemmets række, så det løber til slutningen af den betalte periode. Det opsiges dér, og medlemmet får besked.",
-        "membershipsKept": "Navn og adresse fjernes, når medlemskabet er slut."
+        "membershipsKept": "Navn og adresse fjernes, når medlemskabet er slut.",
+        "heldIn": "{count} i {label}",
+        "heldMany": "Pakker, kort eller tilgodehavender med en saldo, så indehaveren kan bruge dem: {list}.",
+        "heldManyKept": "Navn og adresse fjernes, når hver enkelt er brugt op eller udløbet.",
+        "otherAddress": "Under adressen, som personens post går til: {list}. Personen har aldrig logget ind med den, så det tages ikke med. Søg også efter den adresse.",
+        "otherNumber": "Med et af personens numre og uden adresse: {list}. Det kan være en anden, så det tages ikke med. Søg også efter det nummer."
       },
       "mismatch": "Det er ikke den samme adresse. Skriv den igen.",
       "nameMismatch": "Det er ikke det samme navn. Skriv det igen.",
@@ -5988,8 +5999,10 @@ export default {
       "sharedTitle": "Et af deres numre står også på en anden persons række",
       "sharedBody": "{numbers}: et delt eller videregivet nummer. Kun deres egne sms-data slettes. Nummerets sms’er og samtaler med den anden person bliver.",
       "confirmPhone": "Skriv nummeret for at bekræfte",
-      "confirmName": "Skriv barnets navn for at bekræfte",
-      "phoneMismatch": "Det er ikke det samme nummer. Skriv det igen."
+      "confirmPersonName": "Skriv navnet for at bekræfte",
+      "phoneMismatch": "Det er ikke det samme nummer. Skriv det igen.",
+      "failedGoesOn": "Sletningen blev ikke færdig. Slet igen for at gøre den færdig: Det, der allerede er gjort, er gjort, og Adminium fortsætter selv inden for et kvarter.",
+      "titleMany": "{count, plural, one {Slet alt om # person?} other {Slet alt om disse # personer?}}"
     },
     "title": "Privatliv & offentlige sider",
     "tab": {
@@ -6365,13 +6378,7 @@ export default {
       "leftRecord": "Hørte til posten {record} i {table}, {database}"
     },
     "phone": {
-      "q": "Telefonnummer",
-      "sub": "For en person, I kun kender via telefonnummeret: download eller slet alt, der er gemt med nummeret, dets sms’er og personens sms-samtykke. Skriv det med landekode.",
-      "notNumber": "Det er ikke et telefonnummer, der kan læses. Skriv det med landekode.",
-      "unavailable": "Download efter telefonnummer er ikke tilgængelig på denne server.",
-      "eraseUnavailable": "Sletning efter telefonnummer er ikke tilgængelig på denne server.",
-      "downloadLabel": "Download alt, der er gemt med dette nummer",
-      "eraseLabel": "Slet… alt, der er gemt med dette nummer"
+      "notNumber": "Det er ikke et telefonnummer, der kan læses. Skriv det med landekode."
     },
     "staff": {
       "refuse": {
@@ -6429,15 +6436,31 @@ export default {
       "tab": "Tracking"
     },
     "children": {
-      "heading": "Børn uden egen adresse",
-      "sub": "Hvert barn hentes og slettes for sig. Slettes denne person, bliver de.",
       "active": "Forbundet nu",
       "waiting": "Endnu ikke bekræftet",
-      "ended": "Ikke længere forbundet",
-      "noName": "Intet navn (post {key})",
-      "download": "Hent",
-      "downloadLabel": "Hent alt om {name}",
-      "eraseLabel": "Slet… alt om {name}"
+      "ended": "Ikke længere forbundet"
+    },
+    "sharing": {
+      "itself": "Intet navn på",
+      "letters": "Får post på denne adresse"
+    },
+    "people": {
+      "heading": "Hvem er det?",
+      "sub": "Download og sletning gælder kun de afkrydsede. Alle andre bliver, som de er.",
+      "tick": "Sæt først kryds ved den, det gælder.",
+      "files": "{count, plural, one {# .zip-fil} other {# .zip-filer, én til hver person}}",
+      "more": "{count, plural, one {# mere vises ikke.} other {# flere vises ikke.}} Søg efter adressen på den, I mener.",
+      "maybe": "Måske",
+      "maybeSub": "Nummeret er skrevet uden landekode: det kan være et andet",
+      "child": "Et barn uden egen adresse",
+      "nobody": "Det kan være hvem som helst af dem her",
+      "phoneEnds": "{count, plural, one {Telefonnummer, der ender på {ends}} other {Telefonnumre, der ender på {ends}}}",
+      "number": "Selve nummeret",
+      "unnamed": "Intet navn",
+      "notCounted": "Sæt kryds, og vælg Slet… for at se, hvad der hører til. Intet forsvinder, før I bekræfter.",
+      "noneNumber": "Intet her for det nummer.",
+      "looked": "Søgt efter {forms}, uanset hvordan det er skrevet.",
+      "changed": "Det, der vides om disse personer, er ændret. Søg igen."
     }
   },
   "marketingMail": {
@@ -7658,6 +7681,25 @@ export default {
     "allow": "Tillad det",
     "hold": "Sæt flueben ved “Tillad det” for at lade besøgende se eller gøre mere, eller behold den kørende version.",
     "notYours": "Kun en, der må administrere API-nøgler, kan tillade dette."
+  },
+  "tablesClosed": {
+    "title": "Færre roller læser disse tabeller",
+    "intro": "Fra denne version er det kun en rolle, der nævner en af tabellerne nedenfor, som har adgang til den. En rolle, der må bruge alle tabeller, har det ikke længere. Har dens personer stadig brug for en af dem, så giv den til en af deres roller under Roller og rettigheder.",
+    "reads": "læser den ikke længere",
+    "writes": "ændrer den ikke længere",
+    "both": "læser og ændrer den ikke længere",
+    "people": "{count, plural, one {# person} other {# personer}}",
+    "keys": "{count, plural, one {# API-nøgle} other {# API-nøgler}}",
+    "openTitle": "Flere roller læser disse tabeller",
+    "openIntro": "Indtil nu var det kun en rolle, der nævner en af tabellerne nedenfor, som havde adgang til den. Fra denne version har alle roller, der må bruge alle tabeller, det.",
+    "gainsReads": "læser den",
+    "gainsBoth": "læser og ændrer den",
+    "historyTitle": "Færre roller ser, hvem der har ændret en række i disse tabeller",
+    "historyIntro": "Fra denne version ser kun en rolle, der har denne rettighed til tabellen, hvem der har ændret en række og hvornår. Har dens personer stadig brug for den, så giv den til en af deres roller under Roller og rettigheder.",
+    "history": "ser ikke længere, hvem der har ændret en række",
+    "historyOpenTitle": "Flere roller ser, hvem der har ændret en række i disse tabeller",
+    "historyOpenIntro": "Indtil nu så kun en rolle, der har denne rettighed til en af tabellerne nedenfor, hvem der har ændret en række og hvornår. Fra denne version ser alle roller, der læser tabellen, det.",
+    "gainsHistory": "ser, hvem der har ændret en række"
   },
   "exportEverything": {
     "title": "Eksportér alt",

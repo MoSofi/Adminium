@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createPinDoor } from '../src/pin/door.js';
 import { pinDoorNow, type LivePinDoor } from '../src/pin/doors.js';
+import { createPinGone } from '../src/pin/gone.js';
 import { createPinKeys } from '../src/pin/keys.js';
 import { factsViewFor } from '../src/routes/pages/column-facts.js';
 import { LEGS } from './invoicing-install.helpers.js';
@@ -148,6 +149,18 @@ describe.each(LEGS)('presses that wait — %s', (dialect, available) => {
     expect(await w.h.meta.db.selectFrom('adminium_pin_codes').select(['whoKey']).where('whoKey', '=', '6').execute()).toEqual([]);
     expect(await w.h.meta.db.selectFrom('adminium_pin_noted').select(['id']).where('whoKey', '=', '6').execute()).toEqual([]);
     expect(await w.open(shelf.token, 7, '7391')).toEqual({ state: 'none' });
+  });
+
+  test('the address of two people ends the PIN of the one who is meant', async () => {
+    const gone = createPinGone({ meta: w.h.meta, viewFor: (id, locale) => factsViewFor(w.h.meta, id, locale), data: (id) => w.h.manager.data(id), warn: () => undefined });
+    await w.sql(`UPDATE rota_members SET mail = 'house@rota.test' WHERE id = 2`);
+    try {
+      const table = await rotaTable(w.h, 'members');
+      expect(await gone.count([], { address: 'house@rota.test' })).toBe(1);
+      expect(await gone.count([], { address: 'house@rota.test', others: { has: (_connection, name, key) => name === table && key === '2' } })).toBe(0);
+    } finally {
+      await w.sql('UPDATE rota_members SET mail = NULL WHERE id = 2');
+    }
   });
 
   test('a PIN goes with the last row of its person, at once', async () => {

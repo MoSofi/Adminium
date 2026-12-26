@@ -226,8 +226,14 @@ for (const [dialect, reachable] of LEGS) {
     let bearer: Record<string, string> = {};
     const before: Record<string, Record<string, unknown>> = {};
     const one = async (ref: string, key: number) => (await s.rows(`SELECT * FROM crm_${ref} WHERE id = ${String(key)}`))[0]!;
-    const preview = (who: string, address = TYPED) => s.send(who, 'POST', '/api/v1/privacy/erase/preview', { address });
-    const erase = (who: string, address = TYPED, confirm = address) => s.send(who, 'POST', '/api/v1/privacy/erase', { address, confirm });
+    /** Everybody the address may mean, ticked: she wrote her name three ways, and nothing proves it is one person. */
+    const everybody = async (address: string): Promise<{ people?: string[] }> => {
+      const found = (await s.send('pia', 'POST', '/api/v1/privacy/find', { address })).json() as { data?: { people: { id: string; by: string }[] } };
+      const people = (found.data?.people ?? []).filter((one) => one.by !== 'child').map((one) => one.id);
+      return people.length === 0 ? {} : { people };
+    };
+    const preview = async (who: string, address = TYPED) => s.send(who, 'POST', '/api/v1/privacy/erase/preview', { address, ...(await everybody(address)) });
+    const erase = async (who: string, address = TYPED, confirm = address) => s.send(who, 'POST', '/api/v1/privacy/erase', { address, confirm, ...(await everybody(address)) });
     const notificationsFor = async (who: string) => (await s.meta.db.selectFrom('adminium_notifications').select('id').where('userId', '=', s.ids[who]!).execute()).length;
     const runs = async () => (await s.meta.db.selectFrom('adminium_automation_runs').select('id').execute()).length;
 
@@ -279,10 +285,10 @@ for (const [dialect, reachable] of LEGS) {
         `INSERT INTO crm_leads (id, contact_id, name, email, phone, notes, source) VALUES ` +
           // Hers by the address, never linked to her contact.
           `(1, NULL, 'Marta K.', '${MARTA}', '+44 20 7946 0001', 'Wants ten desks', 'web'), ` +
-          // Hers by her number alone, written another way: no address, no link.
+          // Her number on it, written another way, and a name that is not hers: no address, no link.
           `(2, NULL, 'M. Kovac', NULL, '020 7946 0001', 'Called about chairs', 'phone'), ` +
           `(3, 2, 'Ben Other', 'ben@other.example', '+44 20 7946 0002', 'Ben wants lamps', 'web'), ` +
-          // Ben's lead, given her number: only her number on it goes.
+          // Ben's lead, given her number: it is his row, and stays as it is.
           `(4, 2, 'Ben Other', 'ben@other.example', '+44 20 7946 0001', 'Ben, call back on the office line', 'phone'), ` +
           // Somebody else's, with a number that only shares a few digits with hers.
           `(5, NULL, 'Ola Near', NULL, '+48 7946 0001', 'Near miss', 'phone')`,
@@ -338,7 +344,7 @@ for (const [dialect, reachable] of LEGS) {
       await filesRepo(s.meta).create({ filename: 'passport.pdf', mime: 'application/pdf', sizeBytes: 1, sha256: 'a'.repeat(64), kind: 'upload', uploadedBy: s.ids['owner']!, entity: { connectionId: s.connectionId, table: s.t('contacts'), pk: { id: 1 }, label: '1' } });
 
       // Her data, downloaded before ("Download everything"): it goes with her.
-      expect(said(await s.send('pia', 'POST', '/api/v1/privacy/exports', { address: TYPED }))).toBe('ok');
+      expect(said(await s.send('pia', 'POST', '/api/v1/privacy/exports', { address: TYPED, ...(await everybody(TYPED)) }))).toBe('ok');
 
       // The rule is live: a staff change of Ben tells the reps.
       const told = await notificationsFor('rita');
@@ -358,7 +364,7 @@ for (const [dialect, reachable] of LEGS) {
         expect(said(await preview(who)), who).toBe('403 FORBIDDEN');
         expect(said(await erase(who)), who).toBe('403 FORBIDDEN');
       }
-      const keyed = await s.app.inject({ method: 'POST', url: '/api/v1/privacy/erase', headers: bearer, payload: { address: TYPED, confirm: TYPED } });
+      const keyed = await s.app.inject({ method: 'POST', url: '/api/v1/privacy/erase', headers: bearer, payload: { address: TYPED, confirm: TYPED, ...(await everybody(TYPED)) } });
       expect(said(keyed)).toBe('403 FORBIDDEN');
       expect((await one('contacts', 1))['name']).toBe('Marta Kovac');
     });
@@ -369,12 +375,14 @@ for (const [dialect, reachable] of LEGS) {
       const view = dataOf<Preview>(res);
       expect(view.found).toBe(true);
       const goes = Object.fromEntries(view.goes.map((item) => [item.table ?? item.kind, item.count]));
-      expect(goes).toMatchObject({ [s.t('contacts')]: 1, [s.t('enquiries')]: 1, [s.t('quotes')]: 2, [s.t('sign_offs')]: 1, [s.t('visits')]: 1, [s.t('leads')]: 3, [s.t('messages')]: 2, consent: 2, 'campaign-mail': 1, files: 1 });
+      expect(goes).toMatchObject({ [s.t('contacts')]: 1, [s.t('enquiries')]: 1, [s.t('quotes')]: 2, [s.t('sign_offs')]: 1, [s.t('visits')]: 1, [s.t('leads')]: 1, [s.t('messages')]: 2, consent: 2, 'campaign-mail': 1, files: 1 });
       // The invoice is the law's: it stays, and is never in "what goes".
       expect(goes[s.t('invoices')]).toBeUndefined();
       expect(view.stays).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'app-rows', reason: 'tax', table: s.t('invoices') }), expect.objectContaining({ kind: 'do-not-email', reason: 'objection' })]));
       // A campaign's failure list loses her entries: it is not among what stays.
       expect(view.stays.map((item) => item.kind)).not.toContain('campaign-failures');
+      // Under another name with her number: counted, and left.
+      expect(view.stays).toContainEqual(expect.objectContaining({ kind: 'other-number', reason: 'not-proved', table: s.t('leads'), count: 1 }));
       expect(view.left).toEqual([]);
 
       const wrong = await erase('pia', TYPED, 'marta.kovac@cobaltlegal.example.org');
@@ -440,11 +448,11 @@ for (const [dialect, reachable] of LEGS) {
       expect(await one('visits', 3)).toEqual(before['visits:3']);
       // Her leads: the one by her address loses every copy and her words; the source stays.
       expect(await one('leads', 1)).toEqual({ id: 1, contact_id: null, name: null, email: null, phone: null, notes: null, source: 'web' });
-      // The one by her number alone loses the number alone: a number may be shared.
-      expect(await one('leads', 2)).toEqual({ ...before['leads:2'], phone: null });
-      // Ben's: his own untouched; the one given her number loses the number alone.
+      // The one with her number under another name stays as it is: whoever searches by the number finds it.
+      expect(await one('leads', 2)).toEqual(before['leads:2']);
+      // Ben's are untouched, the one given her number too: he is not who was erased.
       expect(await one('leads', 3)).toEqual(before['leads:3']);
-      expect(await one('leads', 4)).toEqual({ ...before['leads:4'], phone: null });
+      expect(await one('leads', 4)).toEqual(before['leads:4']);
       expect(await one('leads', 5)).toEqual(before['leads:5']);
       // The law's invoice is untouched, her name on it included.
       expect(await one('invoices', 1)).toEqual(before['invoices:1']);
@@ -543,7 +551,7 @@ for (const [dialect, reachable] of LEGS) {
       const changes = (typeof erased.changes === 'string' ? JSON.parse(erased.changes) : erased.changes) as { after: { address: { hash: string; version: number }; counts: Record<string, number> } };
       expect(changes.after.address.hash).toMatch(/^[0-9a-f]{64}$/);
       expect(changes.after.counts['people-crm-contacts']).toBe(1);
-      expect(Object.keys(changes.after).sort()).toEqual(['address', 'counts', 'filesFailed', 'left']);
+      expect(Object.keys(changes.after).sort()).toEqual(['address', 'counts', 'filesFailed', 'kept', 'left']);
       expect(textOf(erased.changes)).not.toContain('marta');
     });
 

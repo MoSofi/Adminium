@@ -95,6 +95,7 @@ import { addOnPagePermission, appsSwitchedOn, pageFileType, pageFolderOf, pagesA
 import { panelOpen, panelsOn } from '../../add-ons/record-panels.js';
 import type { TabInstalls } from '../../add-ons/record-tabs.js';
 import { factsViewFor } from '../pages/column-facts.js';
+import { tablesClosedMark } from '../../add-ons/tables-closed.js';
 import { addOnUninstallPlan, uninstallAddOn } from '../../add-ons/uninstall.js';
 import { createSampleDataService, enqueueSampleAdd, removeSampleOrLater, findSampleOwner, sampleAddUnderway, type SampleDataDeps } from '../../apps/sample-data.js';
 import { appJobReply, sampleRemoveBody, sampleRemovePlanReply, sampleRemoveReply, sampleStatusReply } from '../apps/schema.js';
@@ -1858,6 +1859,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           installId: target.row.id,
           actor: actorOf(request),
           roleTables: request.body?.roleTables,
+          tablesClosed: request.body?.tablesClosed,
         });
         // The new version may draw a document another add-on has been waiting for (a purchase order): made now, as at an install.
         await makeSuggestedDocuments(request, request.params.key);
@@ -1877,7 +1879,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
       },
       async (request) => {
         const install = await addOnInstallOf(request, request.params.key);
-        const { plan, from, to, connectionId, checksum, manifest, roleTables, publicWider } = await planAddOnUpdate(installer, { key: request.params.key, to: request.body.to, installId: install.row.id });
+        const { plan, from, to, connectionId, checksum, manifest, roleTables, publicWider, tablesClosed } = await planAddOnUpdate(installer, { key: request.params.key, to: request.body.to, installId: install.row.id });
         const attached = install.attachments.map((attachment) => attachment.attachedTo);
         const publicAccess = connectionId === null ? undefined : await publicPlanOf(request, manifest, connectionId, attached);
         return {
@@ -1889,6 +1891,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           ...(publicAccess === undefined ? {} : { publicAccess }),
           ...(roleTables.length === 0 ? {} : { roleTables }),
           ...(publicWider.length === 0 ? {} : { publicWider }),
+          ...(tablesClosed.length === 0 ? {} : { tablesClosed, tablesClosedMark: tablesClosedMark(tablesClosed) }),
         };
       },
     );
@@ -1918,6 +1921,7 @@ export function addOnRoutes(deps: AddOnRoutesDeps): FastifyPluginAsyncZod {
           publicAccess: request.body.publicAccess,
           roleTables: request.body.roleTables,
           publicWider: request.body.publicWider,
+          tablesClosed: request.body.tablesClosed,
           actor: actorOf(request),
           host: {
             log: request.log,

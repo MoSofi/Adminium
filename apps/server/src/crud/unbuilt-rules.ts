@@ -444,6 +444,8 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'table.expire',
   // What "delete my details" keeps on an add-on's row of value, and empties once its value ends (privacy/held-values.ts).
   'table.holders',
+  // …and who is known on it by their number alone (privacy/held-who.ts).
+  'holders.phone',
   // A band link picked by the write (crud/band.ts), a stamp counted in working days (crud/working-days.ts), and a
   // formula's ceil and floor (worked out by the manifest's own evaluator).
   'column.band',
@@ -833,6 +835,12 @@ export const MANIFEST_WORDS_RUN: readonly ManifestWordName[] = [
   'ledger.sample',
   // An add-on's row answers the posting that made it: written back onto the app's row, by a job (answers/).
   'ledger.tells',
+  // Wrong proofs of who somebody is are counted (ledgers/proof-tries).
+  'ledger.proof',
+  // Two addresses for a person: the search, the export and the erasure find them by either (privacy/whose).
+  'people.signIn',
+  // An add-on's table no wildcard reaches: the same rule as an app's (rbac/permissions grantApplies), told on an update (add-ons/tables-closed).
+  'addOn.access',
   'posting.hears',
   // The enrol door's way in by a membership whose plan opens the course (routes/public/index.ts, the enrol door).
   'publicAccess.enrol.membership',

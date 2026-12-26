@@ -23,9 +23,11 @@
  *   - the do-not-email list keeps their address as a code, so they are never
  *     mailed again: for good;
  *   - a pack, gift card or credit that still has a balance keeps its holder
- *     until the balance ends (`held-values.ts`), added by the erasure's preview;
+ *     until the balance ends (`held-values.ts`), added by `kept.ts`;
  *   - a live membership keeps its member row until it ends, cancelled at the
- *     end of the period paid for (`memberships/privacy.ts`), added the same way.
+ *     end of the period paid for (`memberships/privacy.ts`), added the same way;
+ *   - what stands under the address their letters go to, which they never
+ *     proved: added the same way.
  *
  * A campaign's failure list is not here: the erasure takes their entries
  * out of it (`erase-meta.ts`, `sweepMailAddress`). The kind stays in the
@@ -37,8 +39,9 @@ import type { KeptByLawReason } from '@adminium/manifest';
 import { settingsRepo, type MetaDb } from '@adminium/meta';
 
 import type { PersonFound } from './sources.js';
+import type { SourceKind } from './types.js';
 
-export type StaysReason = KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance' | 'live-membership';
+export type StaysReason = KeptByLawReason | 'issued-document' | 'payment-records' | 'carrier-records' | 'kept-a-while' | 'objection' | 'live-balance' | 'live-membership' | 'not-proved';
 
 export type StaysKind =
   | 'app-rows'
@@ -53,7 +56,9 @@ export type StaysKind =
   | 'exports'
   | 'do-not-email'
   | 'held-values'
-  | 'memberships';
+  | 'memberships'
+  | 'other-address'
+  | 'other-number';
 
 export interface StaysItem {
   kind: StaysKind;
@@ -68,10 +73,12 @@ export interface StaysItem {
   table?: string;
   app?: string;
   label?: string;
+  /** For `other-address` and `other-number`: what it is, as the search names it (`types.ts`). */
+  source?: SourceKind;
 }
 
-/** What stays of a person once erased (see the header). */
-export async function whatStays(meta: MetaDb, found: PersonFound): Promise<StaysItem[]> {
+/** What stays of a person once erased (see the header). `listed`: whether an erasure puts their address on the do-not-email list. */
+export async function whatStays(meta: MetaDb, found: PersonFound, listed: boolean): Promise<StaysItem[]> {
   const settings = settingsRepo(meta);
   const [documentsDays, paymentEventsDays, automationRunsDays, notificationsDays, exportsDays] = await Promise.all([
     settings.get('retention.documentsDays'),
@@ -115,7 +122,7 @@ export async function whatStays(meta: MetaDb, found: PersonFound): Promise<Stays
   if (notifications > 0) items.push({ kind: 'notifications', reason: 'kept-a-while', count: notifications, keptDays: notificationsDays, forever: false });
   // Exports staff made of a table are files: not searched, so said of everyone, with no count.
   items.push({ kind: 'exports', reason: 'kept-a-while', count: null, keptDays: exportsDays, forever: false });
-  // Their objection outlives them: the address stays on the list as a code (never the address).
-  items.push({ kind: 'do-not-email', reason: 'objection', count: null, keptDays: null, forever: true });
+  // Their objection outlives them: the address stays on the list as a code (never the address). Nothing is said of it where no address of theirs goes on it: a child, or somebody who only gets letters at a family's.
+  if (listed) items.push({ kind: 'do-not-email', reason: 'objection', count: null, keptDays: null, forever: true });
   return items;
 }

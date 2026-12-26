@@ -117,11 +117,11 @@ export interface InboundEventStore {
   /** Deletes finished rows past their `retain_until`, unless a file of theirs is still to be removed. Returns how many. */
   deleteExpired(at: number, limit: number): Promise<number>;
   /** Their events keep only the mark that stops a re-delivery. Returns how many. */
-  eraseSubject(hashes: readonly AddressHash[], at: number, retainUntil: number): Promise<number>;
+  eraseSubject(hashes: readonly AddressHash[], at: number, retainUntil: number, until?: number): Promise<number>;
   /** How many events still hold something of theirs: what an erasure would empty. */
   countSubject(hashes: readonly AddressHash[]): Promise<number>;
   /** The ids of the events {@link InboundEventStore.eraseSubject} would empty, at most `limit`. */
-  idsOfSubject(hashes: readonly AddressHash[], limit: number): Promise<string[]>;
+  idsOfSubject(hashes: readonly AddressHash[], limit: number, until?: number): Promise<string[]>;
 }
 
 const orNull = (value: number | string | null): number | null => (value === null ? null : Number(value));
@@ -479,22 +479,24 @@ export function createInboundEventStore(meta: MetaDb): InboundEventStore {
       return Number(result.numDeletedRows);
     },
 
-    async eraseSubject(hashes, at, retainUntil) {
+    async eraseSubject(hashes, at, retainUntil, until = Number.MAX_SAFE_INTEGER) {
       if (hashes.length === 0) return 0;
       const result = await db
         .updateTable('adminium_inbound_events')
         .set({ state: 'erased', sealedBody: null, sealedHead: null, subjectHash: null, keyVersion: null, reason: null, claimedAt: null, finishedAt: at, retainUntil })
         .where((eb) => eb.or(hashes.map((one) => eb.and([eb('subjectHash', '=', one.hash), eb('keyVersion', '=', one.version)]))))
+        .where('receivedAt', '<=', until)
         .executeTakeFirst();
       return Number(result.numUpdatedRows);
     },
 
-    async idsOfSubject(hashes, limit) {
+    async idsOfSubject(hashes, limit, until = Number.MAX_SAFE_INTEGER) {
       if (hashes.length === 0) return [];
       const rows = await db
         .selectFrom(TABLE)
         .select('id')
         .where((eb) => eb.or(hashes.map((one) => eb.and([eb('subjectHash', '=', one.hash), eb('keyVersion', '=', one.version)]))))
+        .where('receivedAt', '<=', until)
         .limit(limit)
         .execute();
       return rows.map((row) => row.id);

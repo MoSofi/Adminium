@@ -73,6 +73,7 @@ export default {
       "update": "Aktualisieren",
       "updatePublicBody": "Diese Version würde mehr vom Add-on öffentlich öffnen. Aktualisieren Sie ohne Häkchen, und nichts Neues wird geöffnet.",
       "updateRolesBody": "Diese Version erlaubt Rollen von Apps mehr bei den Tabellen des Add-ons. Prüfen Sie vor dem Update, was jede erhält.",
+      "updateClosedBody": "Diese Version ändert, welche Rollen einige ihrer Tabellen erreichen. Prüfen Sie vor dem Update, welche das sind.",
       "updateCopyTitle": "{addOn} auf {database} auf {version} aktualisieren",
       "updateCopyOf": "Kopie {n} von {total}. Jede Kopie läuft mit derselben Version, daher wird eine nach der anderen aktualisiert.",
       "updateWiderBody": "Mit dieser Version können Besucher mehr sehen oder tun als mit der laufenden. Prüfen Sie vor dem Aktualisieren, was."
@@ -5894,23 +5895,16 @@ export default {
       "onList": "ja",
       "rows": "{count, plural, one {# Zeile} other {# Zeilen}}",
       "entries": "{count, plural, one {# Eintrag} other {# Einträge}}",
-      "group": {
-        "gave": "Was sie Ihnen gegeben haben",
-        "agreed": "Wozu sie zugestimmt oder worum sie gebeten haben",
-        "held": "Was das Unternehmen über sie aufbewahrt"
-      },
       "notAddress": "Das ist keine E-Mail-Adresse. Geben Sie eine wie name@firma.com ein.",
       "findFailed": "Die Suche wurde nicht beendet. Versuchen Sie es erneut.",
       "downloadQueued": "Der Download wird erstellt. Er erscheint unter „Downloads“, sobald er bereit ist.",
       "downloadFailed": "Der Download konnte nicht angefordert werden. Versuchen Sie es erneut.",
-      "q": "E-Mail-Adresse",
       "find": "Suchen",
       "done": "Gelöscht. Im Audit-Log gespeichert.",
       "filesFailed": "{count, plural, one {# Datei konnte nicht aus dem Speicher gelöscht werden. Löschen Sie erneut, um es noch einmal zu versuchen.} other {# Dateien konnten nicht aus dem Speicher gelöscht werden. Löschen Sie erneut, um es noch einmal zu versuchen.}}",
       "none": "Zu dieser Adresse gibt es hier nichts.",
       "noneSub": "Prüfen Sie die Schreibweise oder versuchen Sie eine andere Adresse, die diese Person verwendet hat.",
       "audit": "Audit-Log öffnen",
-      "nameAt": "{name} · {company}",
       "openLabel": "{what} öffnen",
       "open": "Öffnen",
       "download": "Alles herunterladen",
@@ -5921,7 +5915,18 @@ export default {
       "files": "{count, plural, one {# Datei} other {# Dateien}}",
       "chats": "{count, plural, one {# Unterhaltung} other {# Unterhaltungen}}",
       "chatMessages": "{count, plural, one {# Nachricht} other {# Nachrichten}}",
-      "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}}"
+      "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
+      "heldOf": "{label} (was die Person hat)",
+      "trailOf": "{label} (was damit geschehen ist)",
+      "notDone": "Gelöscht, bis auf einen kleinen Rest. Adminium macht innerhalb einer Viertelstunde damit weiter.",
+      "unfinished": "Eine Löschung hier wurde unterbrochen",
+      "unfinishedSub": "Ein Teil der Daten ist noch da. Adminium macht innerhalb einer Viertelstunde weiter, oder jetzt.",
+      "finish": "Jetzt abschließen",
+      "stuck": "Eine Löschung hier ließ sich nicht abschließen",
+      "stuckSub": "Ein Teil der Daten ist noch da, und Adminium versucht es nicht mehr von selbst. Versuchen Sie es jetzt erneut. Bricht es wieder ab, prüfen Sie, ob der Dateispeicher erreichbar ist.",
+      "who": "E-Mail-Adresse oder Telefonnummer",
+      "whoSub": "Geben Sie eine Nummer mit Ländervorwahl ein, etwa +43 660 1234567.",
+      "since": "Seitdem zu dieser Adresse dazugekommen und unverändert: {people}."
     },
     "erase": {
       "goes": {
@@ -5944,7 +5949,8 @@ export default {
         "surfaceInvites": "{count, plural, one {# Einladung zu einer Kundenseite} other {# Einladungen zu Kundenseiten}}",
         "special": "{count, plural, one {# getrennt aufbewahrter Eintrag samt Datei} other {# getrennt aufbewahrte Einträge samt Dateien}}: Gesundheitsangaben, Nachweise",
         "statusLinks": "{count, plural, one {# privater Link zu einer Statusseite} other {# private Links zu Statusseiten}}",
-        "pinCodes": "{count, plural, one {# PIN für ein gemeinsames Tablet} other {# PINs für gemeinsame Tablets}}"
+        "pinCodes": "{count, plural, one {# PIN für ein gemeinsames Tablet} other {# PINs für gemeinsame Tablets}}",
+        "held": "{count, plural, one {# Sache, die die Person hat,} other {# Sachen, die die Person hat,}} in {label}"
       },
       "stays": {
         "forGood": "Dauerhaft aufbewahrt.",
@@ -5968,7 +5974,12 @@ export default {
         "heldValues": "{count, plural, one {# Paket, Geschenkkarte oder Guthaben} other {# Pakete, Geschenkkarten oder Guthaben}} in {label} mit Restguthaben, damit die Person es nutzen kann.",
         "heldValuesKept": "Name und Adresse werden entfernt, sobald es aufgebraucht oder abgelaufen ist.",
         "memberships": "{count, plural, one {# laufende Mitgliedschaft} other {# laufende Mitgliedschaften}} in {label}, samt der Zeile des Mitglieds, damit sie bis zum Ende des bezahlten Zeitraums läuft. Dort wird sie gekündigt, und das Mitglied wird informiert.",
-        "membershipsKept": "Name und Adresse werden entfernt, sobald die Mitgliedschaft beendet ist."
+        "membershipsKept": "Name und Adresse werden entfernt, sobald die Mitgliedschaft beendet ist.",
+        "heldIn": "{count} in {label}",
+        "heldMany": "Pakete, Karten oder Guthaben mit Restguthaben, damit die Person sie nutzen kann: {list}.",
+        "heldManyKept": "Name und Adresse werden entfernt, sobald alles jeweils aufgebraucht oder abgelaufen ist.",
+        "otherAddress": "Unter der Adresse, an die ihre Post geht: {list}. Damit hat sich diese Person nie angemeldet, darum bleibt es. Suchen Sie auch nach dieser Adresse.",
+        "otherNumber": "Mit einer ihrer Nummern und ohne Adresse: {list}. Das kann jemand anderes sein, darum bleibt es. Suchen Sie auch nach dieser Nummer."
       },
       "mismatch": "Das ist nicht dieselbe Adresse. Geben Sie sie erneut ein.",
       "nameMismatch": "Das ist nicht derselbe Name. Geben Sie ihn noch einmal ein.",
@@ -5988,8 +5999,10 @@ export default {
       "sharedTitle": "Eine ihrer Nummern steht auch bei jemand anderem",
       "sharedBody": "{numbers}: eine geteilte oder weitergegebene Nummer. Nur ihre eigenen SMS-Daten werden gelöscht. Die SMS und Unterhaltungen der Nummer mit der anderen Person bleiben.",
       "confirmPhone": "Geben Sie zur Bestätigung die Nummer ein",
-      "confirmName": "Zur Bestätigung den Namen des Kindes eingeben",
-      "phoneMismatch": "Das ist nicht dieselbe Nummer. Geben Sie sie erneut ein."
+      "confirmPersonName": "Zur Bestätigung den Namen eingeben",
+      "phoneMismatch": "Das ist nicht dieselbe Nummer. Geben Sie sie erneut ein.",
+      "failedGoesOn": "Die Löschung wurde nicht abgeschlossen. Löschen Sie erneut, um sie zu beenden: Was schon erledigt ist, bleibt erledigt, und Adminium macht innerhalb einer Viertelstunde von selbst weiter.",
+      "titleMany": "{count, plural, one {Alles über # Person löschen?} other {Alles über diese # Personen löschen?}}"
     },
     "title": "Datenschutz & öffentliche Seiten",
     "tab": {
@@ -6365,13 +6378,7 @@ export default {
       "leftRecord": "Gehörte zum Datensatz {record} in {table}, {database}"
     },
     "phone": {
-      "q": "Telefonnummer",
-      "sub": "Für jemanden, den Sie nur über die Telefonnummer kennen: alles herunterladen oder löschen, was zu der Nummer gespeichert ist, ihre SMS und die SMS-Einwilligung. Geben Sie sie mit Ländervorwahl ein.",
-      "notNumber": "Das ist keine lesbare Telefonnummer. Geben Sie sie mit Ländervorwahl ein.",
-      "unavailable": "Downloads nach Telefonnummer sind auf diesem Server nicht verfügbar.",
-      "eraseUnavailable": "Löschen nach Telefonnummer ist auf diesem Server nicht verfügbar.",
-      "downloadLabel": "Alles herunterladen, was zu dieser Nummer gespeichert ist",
-      "eraseLabel": "Löschen… alles, was zu dieser Nummer gespeichert ist"
+      "notNumber": "Das ist keine lesbare Telefonnummer. Geben Sie sie mit Ländervorwahl ein."
     },
     "staff": {
       "refuse": {
@@ -6429,15 +6436,31 @@ export default {
       "tab": "Tracking"
     },
     "children": {
-      "heading": "Kinder ohne eigene Adresse",
-      "sub": "Jedes wird einzeln heruntergeladen und gelöscht. Wird diese Person gelöscht, bleiben sie.",
       "active": "Derzeit verknüpft",
       "waiting": "Noch nicht bestätigt",
-      "ended": "Nicht mehr verknüpft",
-      "noName": "Kein Name (Datensatz {key})",
-      "download": "Herunterladen",
-      "downloadLabel": "Alles über {name} herunterladen",
-      "eraseLabel": "Löschen… alles über {name}"
+      "ended": "Nicht mehr verknüpft"
+    },
+    "sharing": {
+      "itself": "Kein Name darauf",
+      "letters": "Bekommt Post an diese Adresse"
+    },
+    "people": {
+      "heading": "Wer ist gemeint?",
+      "sub": "Herunterladen und Löschen betreffen nur die Angekreuzten. Alle anderen bleiben, wie sie sind.",
+      "tick": "Kreuzen Sie zuerst an, wer gemeint ist.",
+      "files": "{count, plural, one {# .zip-Datei} other {# .zip-Dateien, eine für jede Person}}",
+      "more": "{count, plural, one {# weitere Person wird nicht gezeigt.} other {# weitere werden nicht gezeigt.}} Suchen Sie nach der Adresse der Person, die Sie meinen.",
+      "maybe": "Vielleicht",
+      "maybeSub": "Die Nummer steht ohne Ländervorwahl da: Es kann eine andere sein",
+      "child": "Ein Kind ohne eigene Adresse",
+      "nobody": "Es kann von jedem hier sein",
+      "phoneEnds": "{count, plural, one {Telefonnummer endet auf {ends}} other {Telefonnummern enden auf {ends}}}",
+      "number": "Die Nummer selbst",
+      "unnamed": "Kein Name",
+      "notCounted": "Kreuzen Sie an und wählen Sie Löschen…, um zu sehen, was daran hängt. Vor Ihrer Bestätigung geht nichts verloren.",
+      "noneNumber": "Zu dieser Nummer gibt es hier nichts.",
+      "looked": "Gesucht nach {forms}, in jeder Schreibweise.",
+      "changed": "Was über diese Personen bekannt ist, hat sich geändert. Suchen Sie erneut."
     }
   },
   "marketingMail": {
@@ -7658,6 +7681,25 @@ export default {
     "allow": "Erlauben",
     "hold": "Setzen Sie das Häkchen bei „Erlauben“, damit Besucher mehr sehen oder tun können, oder behalten Sie die laufende Version.",
     "notYours": "Nur wer API-Schlüssel verwalten darf, kann das erlauben."
+  },
+  "tablesClosed": {
+    "title": "Weniger Rollen lesen diese Tabellen",
+    "intro": "Ab dieser Version erreicht nur noch eine Rolle, die eine der Tabellen unten nennt, diese Tabelle. Eine Rolle, die alle Tabellen nutzen darf, reicht nicht mehr. Brauchen ihre Personen eine davon weiterhin, geben Sie sie unter Rollen & Berechtigungen einer ihrer Rollen.",
+    "reads": "liest sie nicht mehr",
+    "writes": "ändert sie nicht mehr",
+    "both": "liest und ändert sie nicht mehr",
+    "people": "{count, plural, one {# Person} other {# Personen}}",
+    "keys": "{count, plural, one {# API-Schlüssel} other {# API-Schlüssel}}",
+    "openTitle": "Mehr Rollen lesen diese Tabellen",
+    "openIntro": "Bisher erreichte nur eine Rolle, die eine der Tabellen unten nennt, diese Tabelle. Ab dieser Version erreicht sie jede Rolle, die alle Tabellen nutzen darf.",
+    "gainsReads": "liest sie",
+    "gainsBoth": "liest und ändert sie",
+    "historyTitle": "Weniger Rollen sehen, wer eine Zeile dieser Tabellen geändert hat",
+    "historyIntro": "Ab dieser Version sieht nur noch eine Rolle, die dieses Recht für die Tabelle hat, wer eine Zeile wann geändert hat. Brauchen ihre Personen es weiterhin, geben Sie es unter Rollen & Berechtigungen einer ihrer Rollen.",
+    "history": "sieht nicht mehr, wer eine Zeile geändert hat",
+    "historyOpenTitle": "Mehr Rollen sehen, wer eine Zeile dieser Tabellen geändert hat",
+    "historyOpenIntro": "Bisher sah nur eine Rolle, die dieses Recht für eine der Tabellen unten hat, wer eine Zeile wann geändert hat. Ab dieser Version sieht es jede Rolle, die die Tabelle liest.",
+    "gainsHistory": "sieht, wer eine Zeile geändert hat"
   },
   "exportEverything": {
     "title": "Alles exportieren",

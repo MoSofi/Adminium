@@ -273,7 +273,8 @@ import { appContact } from '../../outbox/sender.js';
 import { installedCustomerKey } from '../../public-api/customer-key.js';
 import { provedAddressOf } from '../../public-api/proved-address.js';
 import { countsOf, personZip } from '../../privacy/export.js';
-import { findPerson, type PrivacyFindDeps } from '../../privacy/sources.js';
+import { aboutMyData, myDataOf } from '../../privacy/my-data.js';
+import type { PrivacyFindDeps } from '../../privacy/sources.js';
 import { createSwitches, type Switches } from '../../public-api/switches.js';
 import { dsnCryptoFromSecret } from '../../connections/crypto.js';
 import { checkProof, issueChallenge, proofKey, type ProofPurpose } from '../../public-api/proof.js';
@@ -2785,7 +2786,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
    * door may see: the server decides them, and the reply still shows only the
    * entry's own columns.
    */
-  const heldAs = (resource: { heldBy?: string | undefined }) => (resource.heldBy === undefined ? {} : { mandatoryAs: { canReadPii: true } });
+  const heldAs = (resource: { heldBy?: string | undefined }, guardian?: string) => (resource.heldBy === undefined && guardian === undefined ? {} : { mandatoryAs: { canReadPii: true } });
 
   /** Codes typed: a guess reserved before the lookup, kept for a miss, handed back when the reply has gone (`code-guesses.ts`). */
   const guesses = guessRung(limiter, admit);
@@ -3217,7 +3218,8 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           // Scope predicate AND session predicate, both mandatory, neither
           // removable by any combination of query parameters.
           ...(predicate === null ? {} : { mandatory: predicate }),
-          ...heldAs(resource),
+          // A guardian's rows are the student's own: decided as the student's are, shown without the personal columns (`withholding`).
+          ...heldAs(resource, ok.session?.guardian),
           exposeColumns: withheld.expose,
           searchColumns: searchable,
         });
@@ -3481,7 +3483,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
           dialect: found.dialect,
           // Never null: the key condition is always there.
           mandatory: combinePredicates(found.predicate, keyFilter) ?? keyFilter,
-          ...heldAs(found.resource),
+          ...heldAs(found.resource, ok.session?.guardian),
           exposeColumns: withheld.expose,
           searchColumns: found.resource.searchable,
         });
@@ -5113,7 +5115,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (after !== null) await withheld.prepare(found.db, [after]);
         const shown = after === null ? projected : withheld.apply({ ...projected, ...Object.fromEntries(holders.map((column) => [column, after[column]])) });
         // A holder read only to decide is never answered.
-        for (const column of holders) if (!(column in projected)) delete shown[column];
+        for (const column of [...holders, ...hidden]) if (!(column in projected)) delete shown[column];
         const data = wallTimesAsInstants(shown, found.table.columns, found.dialect);
         // A quote runs no before hook: said, as a quote of a create says it.
         if (quote === 'dry') {
@@ -9049,7 +9051,12 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         if (row === null || installId === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
         const address = provedAddressOf(ok.key.scope, session, row, addressSecret);
         if (address === null) return fail(reply, 404, 'PUBLIC_REF_NOT_FOUND', 'No such resource.');
-        const kept = await findPerson({ meta, manager: deps.manager, consent: deps.download.consent, secret: deps.download.secret }, address, new Set([installId]));
+        const reach = { meta, manager: deps.manager, consent: deps.download.consent, secret: deps.download.secret };
+        const install = new Set([installId]);
+        // By the address they proved and their own row: never by one somebody typed for letters, on this row or another's
+        // (`privacy/whose.ts`), and never what has somebody else's name on it (`privacy/my-data.ts`).
+        const { found: kept, byAddressAlone } = await myDataOf(reach, { address, own: { connectionId: ok.key.connectionId, table: found.table.id, key: rowKeyOf(found.table, row) } }, install);
+        const { t } = await translatorForLocale(meta, negotiateLocale(request.headers['accept-language']) ?? (await recipientLocale(meta, null)));
         // Logged before the file is answered, as the privacy download logs it: the person themselves, by this key.
         if (kept.loggedRows.length > 0) {
           const opens: ReadLogOpen[] = kept.loggedRows.map((one) => ({ ...one, actorId: ok.key.keyId, actorLabel: 'The person, downloading their own data', door: 'privacy' as const }));
@@ -9060,7 +9067,7 @@ export function publicRoutes(deps: PublicRoutesDeps): FastifyPluginAsyncZod {
         void reply.header('cache-control', 'no-store');
         void reply.header('content-type', 'application/zip');
         void reply.header('content-disposition', `attachment; filename="my-data-${new Date(now).toISOString().slice(0, 10)}.zip"`);
-        return reply.send(Buffer.from(personZip(kept, now)) as unknown as never);
+        return reply.send(Buffer.from(personZip(kept, now, [], [aboutMyData(t, byAddressAlone)])) as unknown as never);
       },
     );
 

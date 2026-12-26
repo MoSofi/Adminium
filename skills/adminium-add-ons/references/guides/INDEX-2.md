@@ -4,6 +4,10 @@
 
 | File | What it covers | Bytes |
 |---|---|---|
+| `references/guides/inventory--places-stock-and-batches.md` | Places, stock and batches | 1160 |
+| `references/guides/inventory--receiving.md` | Receiving | 1102 |
+| `references/guides/inventory--counting.md` | Counting | 576 |
+| `references/guides/inventory--transfers.md` | Transfers | 318 |
 | `references/guides/inventory--purchase-orders.md` | Purchase orders | 970 |
 | `references/guides/inventory--the-four-automations.md` | The four automations | 911 |
 | `references/guides/inventory--stock-rules.md` | Stock rules | 714 |

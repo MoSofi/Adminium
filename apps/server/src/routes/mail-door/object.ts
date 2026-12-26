@@ -56,7 +56,7 @@ import { OBJECT_PATH, readObjectLink, type ObjectClaim } from '../../leads/objec
 import { leadsInstall } from '../../leads/people.js';
 import { privacyContact } from '../../leads/tell.js';
 import { MAIL_DOOR_PREFIX } from '../../plugins/surfaces.js';
-import { pkOfRowKey } from '../../payments/payables.js';
+import { pkOfRowKey, rowKeyOf } from '../../payments/payables.js';
 import { peopleTablesOf } from '../../people/tables-of.js';
 import type { EraseResult } from '../../privacy/erase.js';
 import { normaliseAddress } from '../../public-api/claim-code.js';
@@ -73,7 +73,7 @@ export interface ObjectDoorDeps extends MailDoorDeps {
   manager: Pick<ConnectionManager, 'data'>;
   consent: ConsentService;
   /** The one erasure of a person's data, by address (`privacy/erase.ts`). */
-  erase: (address: string) => Promise<EraseResult>;
+  erase: (address: string, person: readonly { connectionId: string; table: string; key: string }[]) => Promise<EraseResult>;
 }
 
 /** Who a found person is now: their found person's row, their people row and the tables that link to it. */
@@ -285,7 +285,7 @@ export function objectDoorRoutes(deps: ObjectDoorDeps): FastifyPluginAsyncZod {
           const stays = stillTheirs ? await linksTo(objector) : [];
           // 3. Erased in place, by the address the mail went to: theirs. Never by the one their row holds now: a row
           //    given to someone else since ("Jane left, Bob is the contact") is Bob's, and keeps him.
-          const results: EraseResult[] = [await deps.erase(claim.address)];
+          const results: EraseResult[] = [await deps.erase(claim.address, stillTheirs ? [{ connectionId: objector.connectionId, table: objector.person!.table.id, key: rowKeyOf(objector.person!.table, objector.person!.row) }] : [])];
           // 4. Their row goes too, once nothing links to it, while it is still theirs.
           if (stillTheirs && stays.length === 0) await removePerson(objector);
           const told = [...new Set(results.flatMap((one) => one.told))].sort();

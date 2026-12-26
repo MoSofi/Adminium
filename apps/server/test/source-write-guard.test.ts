@@ -105,7 +105,7 @@ const ALLOWED: Record<string, string> = {
     "what a person holds on an add-on's table (a pack, a gift card), written as the system: their details emptied or marked when they are forgotten, and their key and address moved when their address changes, by key or by the old key, so a save's rules, mail and hooks do not run for a change the person did not make to that row",
   'privacy/forget-copies.ts':
     "a person's own delete empties the declared copies on the rows linked to their key, inside the transaction that empties their own row, as the system: a save would judge the booking again, move or lock on a state, stamp, mail and fire the app's rules",
-  'privacy/children.ts':
+  'privacy/child-links.ts':
     "the links to an erased child ended with the erasure, as the system, under the privacy action: the state and its end alone, so nobody acts for somebody who is gone, for the reasons the erasure of the child's own row gives (privacy/erase-rows.ts)",
   'privacy/erase-rows.ts':
     "a person erased in place under the privacy action: their own fields, their declared copies and their outbox mail emptied by key, one transaction a database, as the system — a save would run under a role's reach and stop half-way, drop the strict stamps it empties, fire the rules (which would mail and copy the name back into history), follow copies into sent and locked rows, and log the name in its before-image; the erasure audits itself with counts and a keyed hash",

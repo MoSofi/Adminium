@@ -65,6 +65,7 @@ import { featuresNeeding, needKindOf, needsOf, type AppNeed, type FeatureNeed, t
 import { AppError, ConflictError, ValidationFailedError } from '../errors.js';
 import { installOnConnection, serverWideOrOnly } from '../installs/resolve.js';
 import { isRetiredAddOn } from '../add-ons/retired.js';
+import { tablesClosedMark, type TableClosed } from '../add-ons/tables-closed.js';
 import type { InstallPlanDto } from '../routes/add-ons/schema.js';
 
 export interface AppAddOnDeps {
@@ -677,6 +678,8 @@ export async function runAddOnSteps(
     maps?: boolean | undefined;
     /** …and what an add-on it updates widens for the keys already using its endpoints (`PUBLIC_WIDER`). */
     publicWider?: boolean | undefined;
+    /** …and the list of tables the owner was shown, which its updates keep from roles that reach them today or open to them (`TABLES_CLOSED`). */
+    tablesClosed?: readonly TableClosed[] | undefined;
   },
 ): Promise<AddOnsDone> {
   const done: AddOnsDone = { installed: [], updated: [], attached: [] };
@@ -725,6 +728,8 @@ export async function runAddOnSteps(
         settle: 'caller',
         roleTables: input.roleTables,
         publicWider: input.publicWider,
+        // Its own part of the list the owner said yes to: a version that closes anything else is refused.
+        tablesClosed: tablesClosedMark((input.tablesClosed ?? []).filter((entry) => entry.addOn === step.key)),
       });
       await attachAddOn(deps.installer, { key: step.key, host: input.host.key, hostApp: input.host, actor: input.actor, via, settle: 'caller', ...named });
       done.updated.push({ key: step.key, name: step.name, from: step.from ?? '', to: step.version });

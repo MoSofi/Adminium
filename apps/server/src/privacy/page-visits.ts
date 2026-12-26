@@ -55,6 +55,6 @@ export function pageVisitSources(found: PageVisitsFound): FoundSource[] {
 }
 
 /** Erases their visitors and visits. Answers how many of each went. */
-export async function erasePageVisits(meta: MetaDb, secret: string, address: string): Promise<{ visitors: number; visits: number }> {
-  return visitorsRepo(meta).eraseByAddress(await addressKeyRing(meta, secret).hashesOf(address));
+export async function erasePageVisits(meta: MetaDb, secret: string, address: string, until?: number): Promise<{ visitors: number; visits: number }> {
+  return visitorsRepo(meta).eraseByAddress(await addressKeyRing(meta, secret).hashesOf(address), until);
 }

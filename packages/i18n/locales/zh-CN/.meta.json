@@ -13895,6 +13895,22 @@
     "status": "mt",
     "srcHash": "b8f35d6c7c8a"
   },
+  "dataio.myData.about": {
+    "status": "mt",
+    "srcHash": "8eb3ee2e3091"
+  },
+  "dataio.myData.alone": {
+    "status": "mt",
+    "srcHash": "7ebcee3abcd7"
+  },
+  "dataio.myData.entries": {
+    "status": "mt",
+    "srcHash": "213994eef1d3"
+  },
+  "dataio.myData.others": {
+    "status": "mt",
+    "srcHash": "12688c80bba2"
+  },
   "dataio.recordsStatement.always.account-number": {
     "status": "mt",
     "srcHash": "b37b7f92b7b9"
@@ -28283,6 +28299,10 @@
     "status": "mt",
     "srcHash": "baa0b56487e2"
   },
+  "errors.POSTING_REASON.too-many-tries": {
+    "status": "mt",
+    "srcHash": "809c7cf6005a"
+  },
   "errors.POSTING_REASON.used-up": {
     "status": "mt",
     "srcHash": "afc752af2572"
@@ -34002,6 +34022,10 @@
   "studio.addOns.confirm.updateBody": {
     "status": "mt",
     "srcHash": "7213b72e0bb6"
+  },
+  "studio.addOns.confirm.updateClosedBody": {
+    "status": "mt",
+    "srcHash": "8f45a63101f8"
   },
   "studio.addOns.confirm.updateCopyOf": {
     "status": "mt",
@@ -50979,33 +51003,9 @@
     "status": "mt",
     "srcHash": "de6cac9eb60f"
   },
-  "studio.privacy.children.download": {
-    "status": "mt",
-    "srcHash": "a479c9c34e87"
-  },
-  "studio.privacy.children.downloadLabel": {
-    "status": "mt",
-    "srcHash": "a0c7eb53fe0f"
-  },
   "studio.privacy.children.ended": {
     "status": "mt",
     "srcHash": "5982133cf892"
-  },
-  "studio.privacy.children.eraseLabel": {
-    "status": "mt",
-    "srcHash": "3bb2bf1ba750"
-  },
-  "studio.privacy.children.heading": {
-    "status": "mt",
-    "srcHash": "cd08a9ac869a"
-  },
-  "studio.privacy.children.noName": {
-    "status": "mt",
-    "srcHash": "f922925cb2f3"
-  },
-  "studio.privacy.children.sub": {
-    "status": "mt",
-    "srcHash": "ada2a6b90f98"
   },
   "studio.privacy.children.waiting": {
     "status": "mt",
@@ -51059,9 +51059,9 @@
     "status": "mt",
     "srcHash": "ef8073be8df3"
   },
-  "studio.privacy.erase.confirmName": {
+  "studio.privacy.erase.confirmPersonName": {
     "status": "mt",
-    "srcHash": "6e124f17d6d3"
+    "srcHash": "24a62aee6407"
   },
   "studio.privacy.erase.confirmPhone": {
     "status": "mt",
@@ -51074,6 +51074,10 @@
   "studio.privacy.erase.failed": {
     "status": "mt",
     "srcHash": "367bdcf462e3"
+  },
+  "studio.privacy.erase.failedGoesOn": {
+    "status": "mt",
+    "srcHash": "c820f0fced20"
   },
   "studio.privacy.erase.goes.answerFiles": {
     "status": "mt",
@@ -51110,6 +51114,10 @@
   "studio.privacy.erase.goes.foundPeople": {
     "status": "mt",
     "srcHash": "685f413356d1"
+  },
+  "studio.privacy.erase.goes.held": {
+    "status": "mt",
+    "srcHash": "7563b6a646a5"
   },
   "studio.privacy.erase.goes.invitations": {
     "status": "mt",
@@ -51235,6 +51243,18 @@
     "status": "mt",
     "srcHash": "c3c1736d44e8"
   },
+  "studio.privacy.erase.stays.heldIn": {
+    "status": "mt",
+    "srcHash": "6fe374faf61e"
+  },
+  "studio.privacy.erase.stays.heldMany": {
+    "status": "mt",
+    "srcHash": "0392467dee47"
+  },
+  "studio.privacy.erase.stays.heldManyKept": {
+    "status": "mt",
+    "srcHash": "cbaf8f461a8d"
+  },
   "studio.privacy.erase.stays.heldValues": {
     "status": "mt",
     "srcHash": "f25749a03a16"
@@ -51279,6 +51299,14 @@
     "status": "mt",
     "srcHash": "e3928b3d8bc2"
   },
+  "studio.privacy.erase.stays.otherAddress": {
+    "status": "mt",
+    "srcHash": "a0de56ed6956"
+  },
+  "studio.privacy.erase.stays.otherNumber": {
+    "status": "mt",
+    "srcHash": "81d088214709"
+  },
   "studio.privacy.erase.stays.paymentEvents": {
     "status": "mt",
     "srcHash": "e6d54cb1855c"
@@ -51298,6 +51326,10 @@
   "studio.privacy.erase.title": {
     "status": "mt",
     "srcHash": "698e1a96809e"
+  },
+  "studio.privacy.erase.titleMany": {
+    "status": "mt",
+    "srcHash": "7fc50a0b4c74"
   },
   "studio.privacy.erasedPerson": {
     "status": "mt",
@@ -51523,6 +51555,70 @@
     "status": "mt",
     "srcHash": "f5b371e12110"
   },
+  "studio.privacy.people.changed": {
+    "status": "mt",
+    "srcHash": "ff60814d2d98"
+  },
+  "studio.privacy.people.child": {
+    "status": "mt",
+    "srcHash": "dded75bbfed9"
+  },
+  "studio.privacy.people.files": {
+    "status": "mt",
+    "srcHash": "f577c5e40522"
+  },
+  "studio.privacy.people.heading": {
+    "status": "mt",
+    "srcHash": "e49a7cae4f8a"
+  },
+  "studio.privacy.people.looked": {
+    "status": "mt",
+    "srcHash": "14680cc82279"
+  },
+  "studio.privacy.people.maybe": {
+    "status": "mt",
+    "srcHash": "56dd8d0bbe9d"
+  },
+  "studio.privacy.people.maybeSub": {
+    "status": "mt",
+    "srcHash": "1ee6e1db7f64"
+  },
+  "studio.privacy.people.more": {
+    "status": "mt",
+    "srcHash": "550b65e296bf"
+  },
+  "studio.privacy.people.nobody": {
+    "status": "mt",
+    "srcHash": "cf749af0e4ca"
+  },
+  "studio.privacy.people.noneNumber": {
+    "status": "mt",
+    "srcHash": "f29ab4ab2412"
+  },
+  "studio.privacy.people.notCounted": {
+    "status": "mt",
+    "srcHash": "e149ccb6065d"
+  },
+  "studio.privacy.people.number": {
+    "status": "mt",
+    "srcHash": "9f7056786085"
+  },
+  "studio.privacy.people.phoneEnds": {
+    "status": "mt",
+    "srcHash": "e45785be13e0"
+  },
+  "studio.privacy.people.sub": {
+    "status": "mt",
+    "srcHash": "183154c3e49c"
+  },
+  "studio.privacy.people.tick": {
+    "status": "mt",
+    "srcHash": "739e7da1dd94"
+  },
+  "studio.privacy.people.unnamed": {
+    "status": "mt",
+    "srcHash": "b78fd2509b9c"
+  },
   "studio.privacy.person.answers": {
     "status": "mt",
     "srcHash": "c7cebab057e5"
@@ -51587,17 +51683,13 @@
     "status": "mt",
     "srcHash": "05e67f9865cc"
   },
-  "studio.privacy.person.group.agreed": {
+  "studio.privacy.person.finish": {
     "status": "mt",
-    "srcHash": "26ab3d5cc97b"
+    "srcHash": "62adaef38e1a"
   },
-  "studio.privacy.person.group.gave": {
+  "studio.privacy.person.heldOf": {
     "status": "mt",
-    "srcHash": "69a82dbfe5ab"
-  },
-  "studio.privacy.person.group.held": {
-    "status": "mt",
-    "srcHash": "b2eb14d67812"
+    "srcHash": "e9844879e0de"
   },
   "studio.privacy.person.inApp": {
     "status": "src",
@@ -51687,10 +51779,6 @@
     "status": "mt",
     "srcHash": "93b7a4349d49"
   },
-  "studio.privacy.person.nameAt": {
-    "status": "src",
-    "srcHash": "46e14ea175bd"
-  },
   "studio.privacy.person.none": {
     "status": "mt",
     "srcHash": "99e5dcde3353"
@@ -51702,6 +51790,10 @@
   "studio.privacy.person.notAddress": {
     "status": "mt",
     "srcHash": "3797be0dd8e1"
+  },
+  "studio.privacy.person.notDone": {
+    "status": "mt",
+    "srcHash": "2de54bfa7feb"
   },
   "studio.privacy.person.onList": {
     "status": "mt",
@@ -51715,10 +51807,6 @@
     "status": "mt",
     "srcHash": "5ffa9785bc18"
   },
-  "studio.privacy.person.q": {
-    "status": "mt",
-    "srcHash": "394c80265735"
-  },
   "studio.privacy.person.reviews": {
     "status": "mt",
     "srcHash": "1686d1f354ec"
@@ -51727,37 +51815,45 @@
     "status": "mt",
     "srcHash": "c1d7737f9e08"
   },
+  "studio.privacy.person.since": {
+    "status": "mt",
+    "srcHash": "009a2b4989d7"
+  },
   "studio.privacy.person.staffAddress": {
     "status": "mt",
     "srcHash": "88a157878715"
   },
-  "studio.privacy.phone.downloadLabel": {
+  "studio.privacy.person.stuck": {
     "status": "mt",
-    "srcHash": "c299dd257105"
+    "srcHash": "0e75415562e8"
   },
-  "studio.privacy.phone.eraseLabel": {
+  "studio.privacy.person.stuckSub": {
     "status": "mt",
-    "srcHash": "05a7acde6cac"
+    "srcHash": "be55cafe2dc4"
   },
-  "studio.privacy.phone.eraseUnavailable": {
+  "studio.privacy.person.trailOf": {
     "status": "mt",
-    "srcHash": "20f05fa4c784"
+    "srcHash": "35858ba65f18"
+  },
+  "studio.privacy.person.unfinished": {
+    "status": "mt",
+    "srcHash": "36c9c4d1701b"
+  },
+  "studio.privacy.person.unfinishedSub": {
+    "status": "mt",
+    "srcHash": "cf2e007e8a6c"
+  },
+  "studio.privacy.person.who": {
+    "status": "mt",
+    "srcHash": "23b998b9dec0"
+  },
+  "studio.privacy.person.whoSub": {
+    "status": "mt",
+    "srcHash": "c3abb968b68b"
   },
   "studio.privacy.phone.notNumber": {
     "status": "mt",
     "srcHash": "f69d37a139a1"
-  },
-  "studio.privacy.phone.q": {
-    "status": "mt",
-    "srcHash": "8961d3bf56ef"
-  },
-  "studio.privacy.phone.sub": {
-    "status": "mt",
-    "srcHash": "e3e14eceb2cf"
-  },
-  "studio.privacy.phone.unavailable": {
-    "status": "mt",
-    "srcHash": "6944d0343cb3"
   },
   "studio.privacy.reach.proxyUnchecked": {
     "status": "mt",
@@ -52614,6 +52710,14 @@
   "studio.privacy.removedAtRequest": {
     "status": "mt",
     "srcHash": "16e8383107a3"
+  },
+  "studio.privacy.sharing.itself": {
+    "status": "mt",
+    "srcHash": "4729b93455d6"
+  },
+  "studio.privacy.sharing.letters": {
+    "status": "mt",
+    "srcHash": "0d70674f99d1"
   },
   "studio.privacy.sources.visits": {
     "status": "mt",
@@ -59806,6 +59910,74 @@
   "studio.tables.title": {
     "srcHash": "ebf976e3314f",
     "status": "mt"
+  },
+  "studio.tablesClosed.both": {
+    "status": "mt",
+    "srcHash": "b71efe1e5373"
+  },
+  "studio.tablesClosed.gainsBoth": {
+    "status": "mt",
+    "srcHash": "273aed781e80"
+  },
+  "studio.tablesClosed.gainsHistory": {
+    "status": "mt",
+    "srcHash": "4511b7f6e465"
+  },
+  "studio.tablesClosed.gainsReads": {
+    "status": "mt",
+    "srcHash": "e6bcc5cec921"
+  },
+  "studio.tablesClosed.history": {
+    "status": "mt",
+    "srcHash": "ad757a24e65b"
+  },
+  "studio.tablesClosed.historyIntro": {
+    "status": "mt",
+    "srcHash": "d884412eb7a9"
+  },
+  "studio.tablesClosed.historyOpenIntro": {
+    "status": "mt",
+    "srcHash": "1e5b71c88130"
+  },
+  "studio.tablesClosed.historyOpenTitle": {
+    "status": "mt",
+    "srcHash": "c93a0f5bbfb6"
+  },
+  "studio.tablesClosed.historyTitle": {
+    "status": "mt",
+    "srcHash": "9a950f7ce5f2"
+  },
+  "studio.tablesClosed.intro": {
+    "status": "mt",
+    "srcHash": "8340af950bc4"
+  },
+  "studio.tablesClosed.keys": {
+    "status": "mt",
+    "srcHash": "157226361a59"
+  },
+  "studio.tablesClosed.openIntro": {
+    "status": "mt",
+    "srcHash": "7e60a848a385"
+  },
+  "studio.tablesClosed.openTitle": {
+    "status": "mt",
+    "srcHash": "a05976255913"
+  },
+  "studio.tablesClosed.people": {
+    "status": "mt",
+    "srcHash": "82b265c87785"
+  },
+  "studio.tablesClosed.reads": {
+    "status": "mt",
+    "srcHash": "300127eac8fd"
+  },
+  "studio.tablesClosed.title": {
+    "status": "mt",
+    "srcHash": "f7327c3d144a"
+  },
+  "studio.tablesClosed.writes": {
+    "status": "mt",
+    "srcHash": "9349fc7c52de"
   },
   "studio.templates.bundled": {
     "status": "mt",

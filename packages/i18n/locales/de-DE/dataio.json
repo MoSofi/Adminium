@@ -353,5 +353,11 @@
       "account-number": "Führungskräfte sehen auf den Einträgen ihrer Mitarbeitenden eine interne Kontonummer. Sie nennt niemanden und öffnet nichts.",
       "exports-name-no-row": "Ein Export nennt keinen Eintrag, daher wird er bei einer Löschung nicht durchsucht. Er wird gelöscht, wenn seine Frist endet."
     }
+  },
+  "myData": {
+    "about": "Dieser Download enthält, was unter der E-Mail-Adresse gespeichert ist, mit der Sie sich angemeldet haben.",
+    "alone": "Diese Einträge wurden nur über die Adresse gefunden. Nichts darauf sagt, wem sie gehören. Wenn noch jemand die Adresse benutzt, können sie von dieser Person sein:",
+    "entries": "{count, plural, one {# Eintrag} other {# Einträge}}",
+    "others": "Einträge mit dem Namen einer anderen Person sind nicht enthalten. Ob noch etwas über Sie gespeichert ist, erfahren Sie beim Unternehmen."
   }
 }

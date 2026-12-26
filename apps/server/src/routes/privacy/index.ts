@@ -8,7 +8,7 @@
  *   GET  /privacy/notice/public          what a page a stranger sees links: the name strangers read, the notice's address
  *   GET  /privacy/postal-address         the sender's postal address (the marketing mail settings)
  *   PUT  /privacy/postal-address         change it
- *   POST /privacy/find                   everything kept about one address, source by source (counts and keys)
+ *   POST /privacy/find                   everybody an address or a number may mean, with what hangs on each
  *   POST /privacy/what-stays             what an erasure would leave, and why
  *   GET  /privacy/keeping                how long things are kept
  *   POST /privacy/exports                "Download everything": a .zip, written by a job
@@ -16,13 +16,7 @@
  *   GET  /privacy/exports/:id            one of them
  *   GET  /privacy/exports/:id/download   its file, for the person who asked alone
  *   POST /privacy/erase/preview          what an erasure would do: what goes and what stays, with counts
- *   POST /privacy/erase                  erase the person in place, confirmed by the address typed again
- *   POST /privacy/child/erase/preview    what erasing a child with no address would do, found through their guardian's
- *   POST /privacy/child/erase            erase the child, confirmed by their name typed again
- *   POST /privacy/child/exports          "Download everything" for the child
- *   POST /privacy/phone/erase/preview    the same preview for a person known only by phone
- *   POST /privacy/phone/erase            erase them, confirmed by the number typed again
- *   POST /privacy/phone/exports          "Download everything" for a person known only by phone
+ *   POST /privacy/erase                  erase them in place, confirmed by the address, the number or the name typed again
  *   GET  /privacy/staff?q=               staff accounts by name or sign-in name: the finder of a person who has one
  *   POST /privacy/staff/erase/preview    what erasing a staff person would do, by their account
  *   POST /privacy/staff/erase            erase them, confirmed by their sign-in name or address typed again
@@ -45,8 +39,16 @@
  * signed-in person, never with an API key. The postal address sits on the
  * marketing mail settings and rides their grant, `settings.manage`.
  *
+ * ─── Whom it is about ──────────────────────────────────────────────────────
+ * An address or a number names no one person: the search answers the people it
+ * may mean (`privacy/people-list.ts`), and the four other requests about a
+ * person carry the ids of those who were ticked. Without them they go on only
+ * when there is one, and it is certain; else 409 `choose-people`. The list is
+ * made again for each request: an id whose rows or name have changed since is
+ * refused (409 `people-changed`), never read as somebody else.
+ *
  * ─── What is never written down ────────────────────────────────────────────
- * The address searched for. Every search and download is audited with the
+ * The address or the number searched for. Every search and download is audited with the
  * counts found and the keyed hash of the address; it goes in a request body,
  * never a URL; the export's row and job keep it hashed and sealed. While the
  * address keys cannot be read (`ADMINIUM_SECRET` changed), a search answers
@@ -70,9 +72,10 @@
  * ─── Erasing ────────────────────────────────────────────────────────────────
  * Under the same action, by a signed-in person, and never through the staff
  * write path: the erasure writes as the system (`privacy/erase.ts`), past
- * any role's reach, and fires no rule. It is confirmed by the address typed
- * a second time (the house's type-to-confirm), and its one audit entry keeps
- * the counts and the keyed hash, never the address.
+ * any role's reach, and fires no rule. It is confirmed by the address or the
+ * number typed a second time (the house's type-to-confirm), or by the name of
+ * the one ticked among several, and its one audit entry keeps the counts, the
+ * keyed hash and what was kept and why, never the address.
  */
 import type { AddOnInstalls } from '../../apps/table-ref.js';
 import { WEBSITES_MAX } from '@adminium/add-on-contracts/forms/websites';
@@ -93,42 +96,40 @@ import { embeddableApps } from '../../privacy/embeds.js';
 import { addWebsites, keyFingerprint, readPastedKey, readWebsites, removeWebsite, setWebsiteKey, type ListedWebsite } from '../../forms/websites.js';
 import { refuseUnlistedWebsites } from '../../trial/operator-hosts.js';
 import { businessName, privacyNoticeOf, senderPostalAddress } from '../../privacy/business.js';
-import { childrenOf, childThrough, eraseChild, previewChildErasure } from '../../privacy/children.js';
-import { erasePerson, erasePhonePerson, previewErasure, previewPhoneErasure, type EraseDeps } from '../../privacy/erase.js';
+import { hangsOn, namesOf, onlyOne, peopleAt, peopleWith, pickedOf, sameName, type PeopleList, type Picked } from '../../privacy/people-list.js';
+import { searchedNumber } from '../../privacy/number-rows.js';
+import { subjectOf, type Person } from '../../privacy/whose.js';
+import { erasePeople, finishErasure, previewPeople, whatStaysOf, type EraseDeps, type EraseResult } from '../../privacy/erase.js';
 import { peopleFoundNotice } from '../../leads/notice.js';
 import type { AnswerFilesRemover } from '../../forms/answers.js';
 import type { DeskExport } from '../../desk/export.js';
-import { countsOf, foundRowsOf, PHONE_SUBJECT, PRIVACY_EXPORT_KIND, personHash } from '../../privacy/export.js';
+import { countsOf, foundRowsOf, PRIVACY_EXPORT_KIND, personHash, sealPerson } from '../../privacy/export.js';
 import { chatTranscriptsKeeping, foundPeopleKeeping, formAnswersKeeping, KEEPING_ROWS, keepingRows, receivedMailKeeping, shippingLabelsKeeping } from '../../privacy/keeping.js';
 import { changeCounting, changeKeeping, countingState, PerVisitorNeedsNotice } from '../../views/tracking.js';
 import { defaultBannerWords } from '../../views/visitor.js';
 import type { ChatForget } from '../../chat/transcripts.js';
-import { queueEraseAgain, reachedADesk } from '../../privacy/erase-again.js';
+import { openPlanFor } from '../../privacy/erase-plan.js';
 import { privacyScopeOf, refuseStaffAddress, STAFF_ADDRESS_REFUSAL, type PrivacyScope } from '../../privacy/scope.js';
 import { eraseStaffPerson, isErasedAccount, previewStaffErasure, STAFF_SUBJECT, staffAccountOf } from '../../privacy/staff-person.js';
 import { findPersonRows } from '../../privacy/erase-rows.js';
-import { erasedNameOf, findPerson, rowSubject, searchAddress, type PersonFound } from '../../privacy/sources.js';
+import { erasedNameOf, findPerson, searchAddress } from '../../privacy/sources.js';
 import { normaliseAddress } from '../../public-api/claim-code.js';
-import { whatStays } from '../../privacy/what-stays.js';
 import { PERMISSIONS } from '../../rbac/permissions.js';
 import { maskPhone } from '../../sms/consent/redact.js';
+import { storedDefaultCountry } from '../../sms/country.js';
 import { textSubject } from '../../sms/consent/service.js';
 import type { TextErasure } from '../../sms/erasure.js';
 import {
+  askedBody,
   countingBody,
   countingReply,
-  childBody,
-  childEraseBody,
   eraseBody,
   erasePreviewReply,
   eraseReply,
   keepingBody,
   keepingReply,
-  phoneEraseBody,
-  phoneEraseConfirmBody,
   postalAddressBody,
   postalAddressReply,
-  privacyAddressBody,
   privacyExportBody,
   privacyExportCreateReply,
   privacyExportListReply,
@@ -193,6 +194,10 @@ export interface PrivacyRoutesDeps {
   counting?: { setTracking: (tracking: AnalyticsTracking) => void; refresh?: () => Promise<unknown> } | undefined;
 }
 
+/** The most people one answer names, and the most whose data it counts: past them, whoever asks looks by something closer. */
+const PEOPLE_MAX = 100;
+const HOLDS_MAX = 25;
+
 /** One plain e-mail address, as the DPO contact setting takes it. */
 const DPO_ADDRESS = /^[^\s@,;:<>"()[\]\\]+@[^\s@,;:<>"()[\]\\]+\.[^\s@,;:<>"()[\]\\]+$/;
 
@@ -229,22 +234,89 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     }
   }
 
-  /** The search, as far as the asker's privacy action reaches. */
-  async function find(address: string, scope: PrivacyScope): Promise<PersonFound> {
-    return unlocked(() => findPerson(deps, address, scope.apps));
+  const eraseView = ({ counts, left, filesFailed, done, kept, since }: EraseResult) => ({ counts, left, filesFailed, done, kept, since });
+
+  /** What an erasure did, as its audit entry says it: numbers, kinds and reasons, never whose. */
+  const eraseEntry = ({ address, people, counts, left, filesFailed, done, told, kept, since }: EraseResult) => ({
+    address,
+    ...(people.length > 1 ? { people } : {}),
+    counts,
+    left: left.length,
+    filesFailed,
+    ...(done ? {} : { done: false }),
+    // A person a source found leaves only the days they were told on ("told on {date}"), beside the hash.
+    ...(told.length === 0 ? {} : { told }),
+    ...(kept.length === 0 ? {} : { kept: kept.map(({ kind, reason, count, table, source }) => ({ kind, reason, count, ...(table === undefined ? {} : { table }), ...(source === undefined ? {} : { source }) })) }),
+    ...(since.length === 0 ? {} : { since: since.length }),
+  });
+
+  /** Somebody asked for: the address or the number, and everybody it may mean as far as the asker reaches. */
+  interface Asked {
+    scope: PrivacyScope;
+    /** As the page shows it: the address, or the number masked. */
+    shown: string;
+    by: 'address' | 'phone';
+    /** What the keyed hash and an erasure's plan know it by: the address, or `tel:` and the number. */
+    subject: string;
+    /** Whether what was typed again is the same. */
+    isIt: (typed: string) => boolean;
+    list: PeopleList;
+    /** Who it is when nobody on the list is meant: the address or the number alone. */
+    nobody: Person;
+    looked: string[];
   }
 
-  /**
-   * How far the asker's privacy action reaches (`privacy/scope.ts`), for this
-   * address: a holder of `privacy.people` alone reaches the apps whose roles
-   * give it, and never a staff account's address.
-   */
-  async function scopeFor(request: FastifyRequest, address: string): Promise<PrivacyScope> {
+  async function askedFor(request: FastifyRequest, body: { address?: string | undefined; phone?: string | undefined }): Promise<Asked> {
     const scope = await privacyScopeOf(meta, personOf(request));
     if (scope === null) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { permission: PERMISSIONS.privacyPeople });
-    await refuseStaffAddress(meta, scope, address);
-    return scope;
+    if ((body.address === undefined) === (body.phone === undefined)) throw new ValidationFailedError('Ask by an address or by a phone number.', { field: 'address' });
+    if (body.address !== undefined) {
+      const address = searchAddress(body.address);
+      await refuseStaffAddress(meta, scope, address);
+      return { scope, shown: address, by: 'address', subject: address, isIt: (typed) => normaliseAddress(typed) === address, list: await unlocked(() => peopleAt(deps, address, scope.apps)), nobody: { address, rows: [], except: [] }, looked: [] };
+    }
+    const country = deps.texts === undefined ? await storedDefaultCountry(meta)() : await unlocked(() => deps.texts!.country());
+    const number = searchedNumber(body.phone!, country);
+    if (number === null) throw new ValidationFailedError('That is not a phone number that can be read.', { field: 'phone' });
+    const { e164, digits } = number;
+    const phone = e164 === null ? {} : { phone: { e164, country } };
+    return {
+      scope,
+      shown: e164 === null ? digits : maskPhone(e164),
+      by: 'phone',
+      subject: e164 === null ? `tel:${digits}` : textSubject(e164),
+      isIt: (typed) => {
+        const again = searchedNumber(typed, country);
+        return again !== null && again.e164 === e164 && again.digits === digits;
+      },
+      list: await unlocked(() => peopleWith(deps, number, scope.apps)),
+      nobody: { address: '', rows: [], except: [], ...phone },
+      looked: [...(e164 === null ? [] : [e164]), digits],
+    };
   }
+
+  /** Who was ticked, or the only one there is. A staff account's address behind one of them is refused as the address itself is. */
+  async function pickedFor(asked: Asked, ids: readonly string[] | undefined): Promise<Picked[]> {
+    const picked = pickedOf(asked.list, ids, asked.nobody);
+    for (const { person } of picked) for (const address of [person.address, person.known ?? '']) if (address !== '' && address !== asked.subject) await refuseStaffAddress(meta, asked.scope, address);
+    return picked;
+  }
+
+  /** What is typed again: the name of the one ticked among several, else what was searched by. */
+  const confirmedBy = (asked: Asked, picked: readonly Picked[], ticked: boolean): 'name' | 'address' | 'phone' => (ticked && picked.length === 1 && asked.list.people.length > 1 && picked[0]!.name !== null ? 'name' : asked.by);
+
+  /** How many rows with nobody's name go along although nobody ticked them: whoever sends an address alone is told. */
+  const namelessOf = (picked: readonly Picked[]): number => picked.reduce((count, one) => count + (one.nameless ?? 0), 0);
+
+  /** The entry of the audit log a request about them leaves: the keyed hash of what was typed. */
+  const saidHash = async (asked: Asked): Promise<Record<string, unknown>> => ({ [asked.by]: await hashOf(asked.subject) });
+
+  /** The rows of read-logged tables opened to name them, written down before the answer: a log that cannot be written answers 503, and names nobody. */
+  const logNamed = async (request: FastifyRequest, asked: Asked, more: PeopleList['logged'] = []): Promise<void> => {
+    const seen = new Set<string>();
+    const rows = [...asked.list.logged, ...more].filter((row) => !seen.has(JSON.stringify([row.connectionId, row.tableRef, row.rowKey])) && seen.add(JSON.stringify([row.connectionId, row.tableRef, row.rowKey])) !== undefined);
+    await logOpens(meta, request, rows.map((row) => ({ ...row, door: 'privacy' as const })));
+  };
 
   async function hashOf(address: string) {
     try {
@@ -445,21 +517,32 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     // ── one person's data ───────────────────────────────────────────────────
     app.post(
       '/privacy/find',
-      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { body: privacyAddressBody, response: { 200: privacyFindReply } } },
+      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { body: askedBody, response: { 200: privacyFindReply } } },
       async (request) => {
-        const address = searchAddress(request.body.address);
-        const found = await find(address, await scopeFor(request, address));
-        // Before the answer: a log that cannot be written answers 503, and says nothing of what was found.
-        await logOpens(meta, request, found.loggedRows.map((row) => ({ ...row, door: 'privacy' as const })));
-        const children = await childrenOf({ meta, manager: deps.manager }, address, (await scopeFor(request, address)).apps);
-        await app.rbac.audit(request, { category: 'data', action: 'privacy.find', changes: { after: { address: await hashOf(address), counts: countsOf(found.sources) } } });
+        const asked = await askedFor(request, request.body);
+        const { list, scope } = asked;
+        // The one person meant, where that is plain: with several, whoever asks ticks first.
+        const meant = request.body.people !== undefined || onlyOne(list) !== null || list.people.every((one) => one.by === 'child') ? await pickedFor(asked, request.body.people) : [];
+        const found = await Promise.all(meant.map(({ person }) => unlocked(() => findPerson(deps, person, scope.apps))));
+        await logNamed(request, asked, found.flatMap((one) => one.loggedRows));
+        const shown = list.people.slice(0, PEOPLE_MAX);
+        const holds: Awaited<ReturnType<typeof hangsOn>>[] = [];
+        for (const one of shown.slice(0, HOLDS_MAX)) holds.push(await unlocked(() => hangsOn(deps, one.person, scope.apps)));
+        const sources = found.length === 1 ? found[0]!.sources : [];
+        await app.rbac.audit(request, { category: 'data', action: 'privacy.find', changes: { after: { ...(await saidHash(asked)), people: list.people.length, counts: countsOf(sources) } } });
+        const open = await unlocked(() => openPlanFor({ meta, secret }, { address: asked.subject }, scope.apps));
         return {
           data: {
-            address: found.address,
-            found: found.sources.length > 0,
-            person: found.person,
-            sources: found.sources.map(({ rows: _rows, csvRows: _csv, ...view }) => view),
-            children,
+            address: asked.shown,
+            found: list.people.length > 0 || sources.length > 0,
+            // The name they are listed by, where the first row found gives none.
+            person: found.length !== 1 || found[0]!.person === null ? null : { ...found[0]!.person, name: found[0]!.person.name ?? meant[0]!.name },
+            sources: sources.map(({ rows: _rows, csvRows: _csv, ...view }) => view),
+            people: shown.map(({ id, by, maybe, name, places, link, phoneEnds }, at) => ({ id, by, maybe, name, places, phoneEnds, ...(link === undefined ? {} : { link }), holds: holds[at] ?? null })),
+            more: list.people.length - shown.length,
+            looked: list.people.length === 0 ? asked.looked : [],
+            unfinished: open !== null,
+            stuck: open?.stuck === true,
           },
         };
       },
@@ -467,11 +550,12 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
 
     app.post(
       '/privacy/what-stays',
-      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { body: privacyAddressBody, response: { 200: whatStaysReply } } },
+      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { body: askedBody, response: { 200: whatStaysReply } } },
       async (request) => {
-        const address = searchAddress(request.body.address);
-        const items = await whatStays(meta, await find(address, await scopeFor(request, address)));
-        await app.rbac.audit(request, { category: 'data', action: 'privacy.what-stays', changes: { after: { address: await hashOf(address), items: items.length } } });
+        const asked = await askedFor(request, request.body);
+        const picked = await pickedFor(asked, request.body.people);
+        const items = await unlocked(() => whatStaysOf(eraseDeps, picked.map(({ person }) => person), asked.scope.apps));
+        await app.rbac.audit(request, { category: 'data', action: 'privacy.what-stays', changes: { after: { ...(await saidHash(asked)), items: items.length } } });
         return { data: { items } };
       },
     );
@@ -550,20 +634,26 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
       { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-export' }, schema: { body: privacyExportBody, response: { 202: privacyExportCreateReply } } },
       async (request, reply) => {
         const userId = personOf(request);
-        const address = searchAddress(request.body.address);
-        const scope = await scopeFor(request, address);
+        const asked = await askedFor(request, request.body);
+        const { scope } = asked;
+        const picked = await pickedFor(asked, request.body.people);
+        // A file is handed to somebody: never one of two people.
+        if (picked.length > 1) throw new ValidationFailedError('One person to a file: ask for each of them.', { reason: 'one-person-a-file' });
+        const { person } = picked[0]!;
         // Notes held back after a person read them: each must be a note on one of their tickets, on a desk in scope.
         const withhold = request.body.withhold ?? [];
         if (withhold.length > 0) {
-          const rows = await unlocked(async () => foundRowsOf(await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now: () => app.rbac.now() }, address, scope.apps)));
-          const strangers = deps.deskExport === undefined ? withhold : await deps.deskExport.notTheirs({ address, byAddress: true, apps: scope.apps, rows }, withhold);
+          const rows = await unlocked(async () => foundRowsOf(await findPersonRows({ meta, manager: deps.manager, erasedName: await erasedNameOf(meta), now: () => app.rbac.now() }, person, scope.apps)));
+          const strangers = deps.deskExport === undefined ? withhold : await deps.deskExport.notTheirs({ address: person.address, byAddress: person.address !== '', apps: scope.apps, rows }, withhold);
           if (strangers.length > 0) throw new ValidationFailedError('Only notes on this person\'s own requests can be held back.', { reason: 'DESK_WITHHOLD_NOT_THEIRS', count: strangers.length });
         }
-        const hash = await hashOf(address);
+        // Kept under what they are known by, so an erasure of theirs finds and deletes it.
+        const subject = subjectOf(person) === '' ? asked.subject : subjectOf(person);
+        const hash = await hashOf(subject);
         const row = await exports.create({ requestedBy: userId, address: hash }, app.rbac.now());
-        const job = await deps.enqueue({ kind: PRIVACY_EXPORT_KIND, payload: { exportId: row.id, userId, address: sealAddress(secret, address), ...(withhold.length === 0 ? {} : { withhold }) }, maxAttempts: 1 });
+        const job = await deps.enqueue({ kind: PRIVACY_EXPORT_KIND, payload: { exportId: row.id, userId, address: sealAddress(secret, subject), person: sealPerson(secret, person), ...(withhold.length === 0 ? {} : { withhold }) }, maxAttempts: 1 });
         await app.rbac.audit(request, { category: 'export', action: 'privacy.export.request', changes: { after: { exportId: row.id, address: hash, ...(withhold.length === 0 ? {} : { withheld: withhold.length }) } } });
-        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id } });
+        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id, namelessRows: namelessOf(picked) } });
       },
     );
 
@@ -601,18 +691,19 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
     // ── erasing ─────────────────────────────────────────────────────────────
     app.post(
       '/privacy/erase/preview',
-      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { body: privacyAddressBody, response: { 200: erasePreviewReply } } },
+      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { body: askedBody, response: { 200: erasePreviewReply } } },
       async (request) => {
         const userId = personOf(request);
-        const address = searchAddress(request.body.address);
-        const scope = await scopeFor(request, address);
-        const preview = await unlocked(() => previewErasure(eraseDeps, address, { apps: scope.apps, by: userId }));
+        const asked = await askedFor(request, request.body);
+        const picked = await pickedFor(asked, request.body.people);
+        await logNamed(request, asked);
+        const preview = await unlocked(() => previewPeople(eraseDeps, picked, { apps: asked.scope.apps, by: userId }));
         await app.rbac.audit(request, {
           category: 'data',
           action: 'privacy.erase.preview',
-          changes: { after: { address: await hashOf(address), goes: Object.fromEntries(preview.goes.map((item) => [item.table ?? item.kind, item.count])) } },
+          changes: { after: { ...(await saidHash(asked)), goes: Object.fromEntries(preview.goes.map((item) => [item.table ?? item.kind, item.count])) } },
         });
-        return { data: preview };
+        return { data: { ...preview, address: asked.shown, names: namesOf(asked.list, picked), confirm: confirmedBy(asked, picked, request.body.people !== undefined), namelessRows: namelessOf(picked) } };
       },
     );
 
@@ -621,135 +712,26 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
       { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-erase' }, schema: { body: eraseBody, response: { 200: eraseReply } } },
       async (request) => {
         const userId = personOf(request);
-        const address = searchAddress(request.body.address);
-        const scope = await scopeFor(request, address);
-        // Typed again, as the dialog asks: the same address, any case. The refusal never repeats it.
-        if (normaliseAddress(request.body.confirm) !== address) throw new ConflictError('Type the address again to confirm the erasure.', 'CONFLICT', { reason: 'confirm-mismatch' });
-        const result = await unlocked(() => erasePerson(eraseDeps, address, { apps: scope.apps, by: userId }));
-        // A desk writes all the time: what of theirs a write in flight left goes in a second run, a quarter of an hour on.
-        if (reachedADesk(result.counts)) await queueEraseAgain({ secret, enqueue: deps.enqueue }, address, { apps: scope.apps, by: userId });
-        await app.rbac.audit(request, {
-          category: 'data',
-          action: 'privacy.erase',
-          // A person a source found leaves only the days they were told on ("told on {date}"), beside the hash.
-          changes: { after: { address: result.address, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed, ...(result.told.length === 0 ? {} : { told: result.told }) } },
-        });
-        return { data: { counts: result.counts, left: result.left, filesFailed: result.filesFailed } };
-      },
-    );
-
-    // ── a child with no address, through their guardian's (`children.ts`) ────
-    // Asked for again with each step, so a request reaches a child of this person's and no other row. Logged by keyed hash.
-    const childOf = async (request: FastifyRequest, body: { address: string; child: { connectionId: string; table: string; key: string } }) => {
-      const address = searchAddress(body.address);
-      const scope = await scopeFor(request, address);
-      return { child: await unlocked(() => childThrough({ meta, manager: deps.manager }, address, body.child, scope.apps)), scope: { apps: scope.apps, by: personOf(request) } };
-    };
-
-    app.post(
-      '/privacy/child/erase/preview',
-      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { body: childBody, response: { 200: erasePreviewReply } } },
-      async (request) => {
-        const { child, scope } = await childOf(request, request.body);
-        const preview = await unlocked(() => previewChildErasure(eraseDeps, child, scope));
-        await app.rbac.audit(request, { category: 'data', action: 'privacy.erase.preview', changes: { after: { address: await hashOf(rowSubject(child)), goes: Object.fromEntries(preview.goes.map((item) => [item.table ?? item.kind, item.count])) } } });
-        return { data: preview };
-      },
-    );
-
-    app.post(
-      '/privacy/child/erase',
-      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-erase' }, schema: { body: childEraseBody, response: { 200: eraseReply } } },
-      async (request) => {
-        const { child, scope } = await childOf(request, request.body);
-        // Typed again, as the dialog asks: the child's own name, never the guardian's address. The refusal never repeats it.
-        const plain = (value: string) => value.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
-        if (plain(request.body.confirm) !== plain(child.name ?? child.key)) throw new ConflictError('Type the name again to confirm the erasure.', 'CONFLICT', { reason: 'confirm-mismatch' });
-        const result = await unlocked(() => eraseChild(eraseDeps, child, scope));
-        await app.rbac.audit(request, { category: 'data', action: 'privacy.erase', changes: { after: { address: result.address, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed } } });
-        return { data: { counts: result.counts, left: result.left, filesFailed: result.filesFailed } };
-      },
-    );
-
-    app.post(
-      '/privacy/child/exports',
-      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-export' }, schema: { body: childBody, response: { 202: privacyExportCreateReply } } },
-      async (request, reply) => {
-        const { child, scope } = await childOf(request, request.body);
-        const one = { connectionId: child.connectionId, table: child.table, key: child.key };
-        const subject = rowSubject(one);
-        const hash = await hashOf(subject);
-        const row = await exports.create({ requestedBy: scope.by, address: hash }, app.rbac.now());
-        const job = await deps.enqueue({ kind: PRIVACY_EXPORT_KIND, payload: { exportId: row.id, userId: scope.by, address: sealAddress(secret, subject), row: one }, maxAttempts: 1 });
-        await app.rbac.audit(request, { category: 'export', action: 'privacy.export.request', changes: { after: { exportId: row.id, address: hash } } });
-        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id } });
-      },
-    );
-
-    // ── erasing a person known only by phone ────────────────────────────────
-    // As above. The number goes in a body, never a URL, and only its keyed hash reaches the audit log.
-    const phoneOf = async (raw: string): Promise<string> => {
-      const texts = deps.texts;
-      if (texts === undefined) throw new NotFoundError('Erasing by phone is not available here.');
-      const e164 = texts.exact(raw, await unlocked(() => texts.country()));
-      if (e164 === null) throw new ValidationFailedError('That is not a phone number that can be read. Write it with its country code.', { field: 'phone' });
-      return e164;
-    };
-    const peopleScope = async (request: FastifyRequest): Promise<PrivacyScope> => {
-      const scope = await privacyScopeOf(meta, personOf(request));
-      if (scope === null) throw new ForbiddenError('You do not have the required permission.', 'FORBIDDEN', { permission: PERMISSIONS.privacyPeople });
-      return scope;
-    };
-
-    app.post(
-      '/privacy/phone/erase/preview',
-      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-find' }, schema: { body: phoneEraseBody, response: { 200: erasePreviewReply } } },
-      async (request) => {
-        const userId = personOf(request);
-        const e164 = await phoneOf(request.body.phone);
-        const scope = await peopleScope(request);
-        const preview = await unlocked(() => previewPhoneErasure(eraseDeps, e164, { apps: scope.apps, by: userId }));
-        await app.rbac.audit(request, {
-          category: 'data',
-          action: 'privacy.erase.preview',
-          changes: { after: { phone: await hashOf(textSubject(e164)), goes: Object.fromEntries(preview.goes.map((item) => [item.table ?? item.kind, item.count])) } },
-        });
-        return { data: { ...preview, address: maskPhone(e164) } };
-      },
-    );
-
-    app.post(
-      '/privacy/phone/exports',
-      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-export' }, schema: { body: phoneEraseBody, response: { 202: privacyExportCreateReply } } },
-      async (request, reply) => {
-        const userId = personOf(request);
-        const e164 = await phoneOf(request.body.phone);
-        await peopleScope(request);
-        // The request keeps the number's keyed hash; the job's payload carries it sealed, as an address is.
-        const hash = await hashOf(textSubject(e164));
-        const row = await exports.create({ requestedBy: userId, address: hash }, app.rbac.now());
-        const job = await deps.enqueue({ kind: PRIVACY_EXPORT_KIND, payload: { exportId: row.id, userId, address: sealAddress(secret, `${PHONE_SUBJECT}${e164}`) }, maxAttempts: 1 });
-        await app.rbac.audit(request, { category: 'export', action: 'privacy.export.request', changes: { after: { exportId: row.id, phone: hash } } });
-        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id } });
-      },
-    );
-
-    app.post(
-      '/privacy/phone/erase',
-      { preHandler: people, config: { audit: audited('rbac'), rateLimitBucket: 'privacy-erase' }, schema: { body: phoneEraseConfirmBody, response: { 200: eraseReply } } },
-      async (request) => {
-        const userId = personOf(request);
-        const e164 = await phoneOf(request.body.phone);
-        const scope = await peopleScope(request);
-        // Typed again, as the dialog asks. Compared as numbers, and the refusal never repeats it.
-        if ((await phoneOf(request.body.confirm).catch(() => null)) !== e164) throw new ConflictError('Type the number again to confirm the erasure.', 'CONFLICT', { reason: 'confirm-mismatch' });
-        const result = await unlocked(() => erasePhonePerson(eraseDeps, e164, { apps: scope.apps, by: userId }));
-        await app.rbac.audit(request, {
-          category: 'data',
-          action: 'privacy.erase',
-          changes: { after: { phone: result.address, counts: result.counts, left: result.left.length, filesFailed: result.filesFailed } },
-        });
-        return { data: { counts: result.counts, left: result.left, filesFailed: result.filesFailed } };
+        const asked = await askedFor(request, request.body);
+        const { scope } = asked;
+        const mismatch = (what: string) => new ConflictError(`Type the ${what} again to confirm the erasure.`, 'CONFLICT', { reason: 'confirm-mismatch' });
+        let result: EraseResult | null;
+        let namelessRows = 0;
+        if (request.body.finish === true) {
+          // The one that was cut short, by the list it wrote down, and nobody else.
+          if (!asked.isIt(request.body.confirm)) throw mismatch(asked.by === 'address' ? 'address' : 'number');
+          result = await unlocked(() => finishErasure(eraseDeps, { address: asked.subject }, scope.apps));
+          if (result === null) throw new NotFoundError('No erasure of this address was cut short.');
+        } else {
+          const picked = await pickedFor(asked, request.body.people);
+          // Typed again, as the dialog asks: any case, spaces around it or not. The refusal never repeats it.
+          const by = confirmedBy(asked, picked, request.body.people !== undefined);
+          if (by === 'name' ? sameName(request.body.confirm) !== sameName(picked[0]!.name) : !asked.isIt(request.body.confirm)) throw mismatch(by === 'phone' ? 'number' : by);
+          namelessRows = namelessOf(picked);
+          result = await unlocked(() => erasePeople(eraseDeps, picked, { apps: scope.apps, by: userId, asked: { address: asked.subject } }));
+        }
+        await app.rbac.audit(request, { category: 'data', action: 'privacy.erase', changes: { after: { ...eraseEntry(result), ...(namelessRows === 0 ? {} : { namelessRows }) } } });
+        return { data: { ...eraseView(result), namelessRows } };
       },
     );
 
@@ -830,7 +812,7 @@ export function privacyRoutes(deps: PrivacyRoutesDeps): FastifyPluginAsyncZod {
         const row = await exports.create({ requestedBy: by, address: hash }, app.rbac.now());
         const job = await deps.enqueue({ kind: PRIVACY_EXPORT_KIND, payload: { exportId: row.id, userId: by, address: sealAddress(secret, subject), user: user.id }, maxAttempts: 1 });
         await app.rbac.audit(request, { category: 'export', action: 'privacy.export.request', changes: { after: { exportId: row.id, userId: user.id } } });
-        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id } });
+        return reply.status(202).send({ data: { ...exportView(row), jobId: job.id, namelessRows: 0 } });
       },
     );
   };

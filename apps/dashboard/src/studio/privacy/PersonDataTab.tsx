@@ -3,26 +3,27 @@
  * Privacy → "A person's data" (comp boards 7a results, 7b the erase dialog,
  * 7c done, 7d nothing found, 7-phone).
  *
- *  - Find by an e-mail address: the server searches every people table the
- *    apps declare, their copies and mail, the consent log, the do-not-email
- *    list and what Adminium keeps itself (`POST /privacy/find`).
- *  - The result card: the person, then each place they are kept, grouped as
- *    what they gave, what they agreed to or asked, and what the business
- *    keeps about them, each with its count.
- *  - "Download everything" queues a .zip; this person's downloads are listed
- *    below with their expiry, each fetched by its id alone.
- *  - A person known only by phone gets the same .zip from their number
- *    (`POST /privacy/phone/exports`): the rows that hold it, its texts, its
- *    text consent and its do-not-text entry. "Erase…" beside it opens the
- *    same erase dialog by that number.
- *  - "Erase…" opens the erase dialog (`EraseDialog.tsx`); once it is done,
- *    the "Erased" line with the way to the audit log.
+ *  - Find by an e-mail address or a phone number, in one field: the server
+ *    searches every people table the apps declare, their copies and mail, the
+ *    consent log, the do-not-email list and what Adminium keeps itself
+ *    (`POST /privacy/find`).
+ *  - ONE LIST OF PEOPLE answers it, whatever was typed: each with a tick box,
+ *    their name, the lists they are on and what hangs on them with its count.
+ *    Several who share an address, a child under a guardian's, somebody whose
+ *    number is only written alike: all are lines of it, and none of them is
+ *    taken unless ticked. The only one there is comes ticked.
+ *  - "Download everything" queues a .zip for each of the ticked; this
+ *    person's downloads are listed below with their expiry, each fetched by
+ *    its id alone.
+ *  - "Erase…" opens the erase dialog (`EraseDialog.tsx`) for the ticked; once
+ *    it is done, the "Erased" line with what was kept and why, and the way to
+ *    the audit log.
  *  - Someone with a staff account is found by name or sign-in name instead,
  *    and only by whoever manages privacy for the whole server
  *    (`StaffPersonCard.tsx`, its own chunk): the same download, and an erase
  *    by the account.
  *
- * The address (or number) typed is held in this tab's state alone: it goes to the
+ * The address or number typed is held in this tab's state alone: it goes to the
  * server in request bodies, never in the page's address, a query key or a
  * log line.
  */
@@ -59,20 +60,19 @@ import {
   Workflow,
   type LucideIcon,
   Package,
-  Smartphone,
   Star,
 } from 'lucide-react';
 import { lazy, Suspense, useId, useRef, useState, type ReactNode } from 'react';
-import { Alert, Button, Card, Input, Skeleton } from '@adminium/ui';
+import { Alert, Badge, Button, Card, Checkbox, Input, Skeleton } from '@adminium/ui';
 
 import { ApiError } from '../../app/api.js';
 import { bootstrapQuery, holdsSystemAction } from '../../app/bootstrap.js';
 import { getI18nInstance, t } from '../../i18n/t.js';
 import { useAppToasts } from '../../pages/toasts.js';
 import { AuditLink } from './AuditLink.js';
-import { EraseDialog, type EraseSubject } from './EraseDialog.js';
-import { isStaffAddress, lockedWords, staffAddressWords } from './privacyWords.js';
-import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPerson, privacyExportsQuery, requestChildExport, requestExport, requestPhoneExport, type FoundSource, type GuardedChild, type PersonFound, type PrivacyExport, type SourceKind } from './privacyApi.js';
+import { EraseDialog, StaysList, type EraseSubject } from './EraseDialog.js';
+import { isStaffAddress, listed, listOf, lockedWords, noName, peopleChanged, peopleChangedWords, sourceLabel, staffAddressWords } from './privacyWords.js';
+import { PRIVACY_EXPORTS_QUERY_KEY, exportDownloadHref, findPeople, finishErasure, privacyExportsQuery, requestExport, type Asked, type EraseResult, type Hold, type PeopleFound, type PersonLine, type PrivacyExport, type SourceKind } from './privacyApi.js';
 
 const ICONS: Record<SourceKind, LucideIcon> = {
   people: Contact,
@@ -105,67 +105,8 @@ const ICONS: Record<SourceKind, LucideIcon> = {
   'shipping-labels': Package,
 };
 
-/** What a source is called: an app table's own label (and its app), else Adminium's store by its kind. */
-function sourceLabel(source: Pick<FoundSource, 'kind' | 'label' | 'app'>): string {
-  if (source.label !== null) {
-    const label = source.kind === 'copy' ? t('studio:privacy.person.copyOf', '{label} (copies of them)', { label: source.label }) : source.label;
-    return source.app === null || source.app === '' ? label : t('studio:privacy.person.inApp', '{label} — {app}', { label, app: source.app });
-  }
-  switch (source.kind) {
-    case 'consent':
-      return t('studio:privacy.person.kind.consent', 'Consent history');
-    case 'consent-confirmations':
-      return t('studio:privacy.person.kind.consentConfirmations', 'Sign-ups confirmed by e-mail, or waiting for it');
-    case 'stop-list':
-      return t('studio:privacy.person.kind.stopList', 'Do-not-email list');
-    case 'campaign-mail':
-      return t('studio:privacy.person.kind.campaignMail', 'Campaign e-mails');
-    case 'campaign-failures':
-      return t('studio:privacy.person.kind.campaignFailures', 'Campaign sends that failed');
-    case 'documents':
-      return t('studio:privacy.person.kind.documents', 'Documents');
-    case 'invoices':
-      return t('studio:privacy.person.kind.invoices', 'Invoices');
-    case 'payments':
-      return t('studio:privacy.person.kind.payments', 'Payments');
-    case 'payment-events':
-      return t('studio:privacy.person.kind.paymentEvents', 'Messages from the payment services');
-    case 'automation-runs':
-      return t('studio:privacy.person.kind.automationRuns', 'Rule runs');
-    case 'notifications':
-      return t('studio:privacy.person.kind.notifications', 'Notifications to staff');
-    case 'files':
-      return t('studio:privacy.person.kind.files', 'Files on their rows');
-    case 'shipping-labels':
-      return t('studio:privacy.person.kind.shippingLabels', 'Parcels and labels');
-    case 'form-answers':
-      return t('studio:privacy.person.kind.answers', 'Form answers');
-    case 'form-invitations':
-      return t('studio:privacy.person.kind.invitations', 'Survey invitations');
-    case 'form-files':
-      return t('studio:privacy.person.kind.answerFiles', 'Files sent with form answers');
-    case 'page-visits':
-      return t('studio:privacy.sources.visits', 'Pages they saw');
-    case 'reviews':
-      return t('studio:privacy.person.kind.reviews', 'Reviews');
-    case 'surface-invites':
-      return t('studio:privacy.person.kind.surfaceInvites', 'Invitations to customer surfaces');
-    // A chat's tables always come with their own label: their words here are a floor, never met.
-    case 'people':
-    case 'copy':
-    case 'outbox':
-    case 'chat-conversations':
-    case 'chat-messages':
-    case 'chat-choices':
-    case 'found-people':
-    case 'found-people-mail':
-    case 'found-people-fields':
-      return t('studio:privacy.person.kind.appRows', 'Rows in an app');
-  }
-}
-
 /** The count as the comp writes it: rows for a table, entries for the consent history, "yes" on the list. */
-function countOf(source: FoundSource): { pre: string; n: string; post: string } {
+function countOf(source: Hold): { pre: string; n: string; post: string } {
   // A word, not a number: in the page's own face (mono would break Arabic's joined letters).
   if (source.kind === 'stop-list') return { pre: t('studio:privacy.person.onList', 'yes'), n: '', post: '' };
   const words =
@@ -200,30 +141,14 @@ function locale(): string {
   return getI18nInstance()?.language ?? 'en-US';
 }
 
-function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/u).filter((word) => word !== '');
-  const letters = words.length === 1 ? [...words[0]!].slice(0, 1) : [words[0]!, words.at(-1)!].map((word) => [...word][0] ?? '');
-  return letters.join('').toLocaleUpperCase(locale());
-}
-
 /** Only a manager of the whole server's privacy ever sees it: its own chunk. */
 const StaffPersonCardLazy = lazy(async () => {
   const mod = await import('./StaffPersonCard.js');
   return { default: mod.StaffPersonCard };
 });
 
-const GROUPS = ['gave', 'agreed', 'held'] as const;
-
-function groupWords(group: (typeof GROUPS)[number]): string {
-  switch (group) {
-    case 'gave':
-      return t('studio:privacy.person.group.gave', 'What they gave you');
-    case 'agreed':
-      return t('studio:privacy.person.group.agreed', 'What they agreed to or asked');
-    case 'held':
-      return t('studio:privacy.person.group.held', 'What the business keeps about them');
-  }
-}
+/** An address, or else a number. */
+const askedBy = (typed: string): Asked => (typed.includes('@') ? { address: typed } : { phone: typed });
 
 export function PersonDataTab(): ReactNode {
   const toasts = useAppToasts();
@@ -232,21 +157,23 @@ export function PersonDataTab(): ReactNode {
   const managesStaff = bootstrap.data !== undefined && holdsSystemAction(bootstrap.data, 'privacy.manage');
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
-  const [found, setFound] = useState<PersonFound | null>(null);
+  /** What was found, and by what: the field may say something else by now. */
+  const [found, setFound] = useState<{ asked: Asked; answer: PeopleFound } | null>(null);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [erasing, setErasing] = useState<EraseSubject | null>(null);
-  const [phone, setPhone] = useState('');
-  const [done, setDone] = useState<{ filesFailed: number } | null>(null);
+  const [done, setDone] = useState<EraseResult | null>(null);
   const [asking, setAsking] = useState(false);
   const doneRef = useRef<HTMLElement>(null);
 
-  async function find(): Promise<void> {
-    if (typed.trim() === '') return;
+  async function find(asked: Asked): Promise<void> {
     setBusy(true);
     setError(null);
     setDone(null);
     try {
-      setFound(await findPerson(typed.trim()));
+      const answer = await findPeople(asked);
+      setFound({ asked, answer });
+      setTicked(tickedAtFirst(answer.people));
     } catch (failure) {
       setFound(null);
       setError(
@@ -255,26 +182,52 @@ export function PersonDataTab(): ReactNode {
           : isStaffAddress(failure)
             ? staffAddressWords()
             : failure instanceof ApiError && failure.status === 422
-            ? t('studio:privacy.person.notAddress', 'That isn’t an e-mail address. Enter one like name@company.com.')
-            : t('studio:privacy.person.findFailed', 'The search did not finish. Try again.'),
+              ? 'address' in asked
+                ? t('studio:privacy.person.notAddress', 'That isn’t an e-mail address. Enter one like name@company.com.')
+                : t('studio:privacy.phone.notNumber', 'That isn’t a phone number that can be read. Write it with its country code.')
+              : t('studio:privacy.person.findFailed', 'The search did not finish. Try again.'),
       );
     } finally {
       setBusy(false);
     }
   }
 
-  async function download(address: string, child?: GuardedChild): Promise<void> {
-    setAsking(true);
+  async function show(result: EraseResult): Promise<void> {
+    setFound(null);
+    setDone(result);
+    // Their downloads went with them.
+    await queryClient.invalidateQueries({ queryKey: PRIVACY_EXPORTS_QUERY_KEY });
+    requestAnimationFrame(() => doneRef.current?.focus());
+  }
+
+  async function finish(asked: Asked): Promise<void> {
+    setBusy(true);
+    setError(null);
     try {
-      await (child === undefined ? requestExport(address) : requestChildExport(address, child));
-      await queryClient.invalidateQueries({ queryKey: PRIVACY_EXPORTS_QUERY_KEY });
-      toasts.push({ variant: 'success', title: t('studio:privacy.person.downloadQueued', 'The download is being made. It shows under Downloads when it’s ready.') });
-    } catch (failure) {
-      toasts.push({ variant: 'error', title: isStaffAddress(failure) ? staffAddressWords() : t('studio:privacy.person.downloadFailed', 'The download could not be asked for. Try again.') });
+      await show(await finishErasure(asked));
+    } catch {
+      setError(t('studio:privacy.erase.failedGoesOn', 'The erasure did not finish. Erase again to finish it: what was already done stays done, and Adminium goes on by itself within a quarter of an hour.'));
     } finally {
-      setAsking(false);
+      setBusy(false);
     }
   }
+
+  async function download(asked: Asked, people: readonly string[]): Promise<void> {
+    setAsking(true);
+    try {
+      // One person to a file.
+      for (const person of people) await requestExport(asked, person);
+      toasts.push({ variant: 'success', title: t('studio:privacy.person.downloadQueued', 'The download is being made. It shows under Downloads when it’s ready.') });
+    } catch (failure) {
+      toasts.push({ variant: 'error', title: isStaffAddress(failure) ? staffAddressWords() : peopleChanged(failure) ? peopleChangedWords() : t('studio:privacy.person.downloadFailed', 'The download could not be asked for. Try again.') });
+    } finally {
+      setAsking(false);
+      await queryClient.invalidateQueries({ queryKey: PRIVACY_EXPORTS_QUERY_KEY });
+    }
+  }
+
+  const answer = found?.answer ?? null;
+  const picked = answer === null ? [] : answer.people.filter((one) => ticked.has(one.id)).map((one) => one.id);
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -284,16 +237,20 @@ export function PersonDataTab(): ReactNode {
           className="flex flex-col gap-1.5"
           onSubmit={(event) => {
             event.preventDefault();
-            void find();
+            if (typed.trim() !== '') void find(askedBy(typed.trim()));
           }}
         >
           <label htmlFor="privacy-person-q" className="text-body-sm font-bold text-fg">
-            {t('studio:privacy.person.q', 'E-mail address')}
+            {t('studio:privacy.person.who', 'E-mail address or phone number')}
           </label>
+          <p id="privacy-person-sub" className="text-caption text-fg-subtle">
+            {t('studio:privacy.person.whoSub', 'Write a number with its country code, such as +43 660 1234567.')}
+          </p>
           <div className="flex flex-wrap gap-2">
             <Input
               id="privacy-person-q"
-              type="email"
+              type="text"
+              aria-describedby="privacy-person-sub"
               dir="ltr"
               mono
               autoComplete="off"
@@ -316,30 +273,66 @@ export function PersonDataTab(): ReactNode {
         <section ref={doneRef} tabIndex={-1} role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-pos/30 bg-pos-soft px-4 py-3.5 outline-none" data-testid="privacy-erased">
           <CircleCheckBig aria-hidden className="size-[18px] shrink-0 text-pos" />
           <div className="min-w-[200px] flex-1">
-            <p className="text-body font-bold text-fg">{t('studio:privacy.person.done', 'Erased. Saved in the audit log.')}</p>
+            <p className="text-body font-bold text-fg">{done.done ? t('studio:privacy.person.done', 'Erased. Saved in the audit log.') : t('studio:privacy.person.notDone', 'Erased, but for a little that is still left. Adminium goes on with it within a quarter of an hour.')}</p>
             {done.filesFailed > 0 ? (
               <p className="mt-0.5 text-body-sm text-fg-muted">
                 {t('studio:privacy.person.filesFailed', '{count, plural, one {# file could not be deleted from storage. Erase again to try it once more.} other {# files could not be deleted from storage. Erase again to try them once more.}}', { count: done.filesFailed })}
               </p>
             ) : null}
+            {done.since.length === 0 ? null : (
+              <p className="mt-0.5 text-body-sm text-fg-muted" data-testid="privacy-since">
+                {t('studio:privacy.person.since', 'Came to this address since, and was not touched: {people}.', { people: listed(done.since.map((one) => (one.app === null || one.label === null ? (one.name ?? noName()) : `${one.name ?? noName()} (${listOf({ app: one.app, label: one.label })})`))) })}
+              </p>
+            )}
+            {done.kept.length === 0 ? null : (
+              <div className="mt-2 flex flex-col gap-1" data-testid="privacy-kept">
+                <span className="text-micro uppercase text-fg-subtle">{t('studio:privacy.erase.staysLabel', 'What stays')}</span>
+                <StaysList stays={done.kept} />
+              </div>
+            )}
           </div>
           <AuditLink />
         </section>
       )}
 
-      {found === null || done !== null ? null : found.found ? (
-        <ResultCard found={found} asking={asking} onDownload={() => void download(found.address)} onErase={() => setErasing({ kind: 'address', address: found.address })} onChildDownload={(child) => void download(found.address, child)} onChildErase={(child) => setErasing({ kind: 'child', address: found.address, child })} />
-      ) : (
+      {found !== null && answer?.unfinished === true ? (
+        <Alert
+          tone="warn"
+          data-testid="privacy-unfinished"
+          title={answer.stuck ? t('studio:privacy.person.stuck', 'An erasure here could not be finished') : t('studio:privacy.person.unfinished', 'An erasure here was cut short')}
+          body={answer.stuck ? t('studio:privacy.person.stuckSub', 'Some of what was kept is still here, and Adminium has stopped trying by itself. Try again now. If it stops again, check that the file storage can be reached.') : t('studio:privacy.person.unfinishedSub', 'Some of what was kept is still here. Adminium goes on with it within a quarter of an hour, or now.')}
+          action={
+            <Button variant="outline" size="sm" loading={busy} onClick={() => void finish(found.asked)} className="font-bold max-sm:min-h-11" data-testid="privacy-finish">
+              {t('studio:privacy.person.finish', 'Finish it now')}
+            </Button>
+          }
+        />
+      ) : null}
+
+      {found === null || answer === null ? null : answer.people.length > 0 ? (
+        <PeopleCard
+          answer={answer}
+          ticked={ticked}
+          onTick={(id, on) => setTicked(new Set(on ? [...ticked, id] : [...ticked].filter((one) => one !== id)))}
+          picked={picked.length}
+          asking={asking}
+          onDownload={() => void download(found.asked, picked)}
+          onErase={() => setErasing({ asked: found.asked, people: picked })}
+        />
+      ) : answer.unfinished ? null : (
         <section role="status" className="flex flex-col items-center gap-2.5 rounded-lg border border-border bg-surface px-[var(--card-pad)] py-10 text-center shadow-card" data-testid="privacy-none">
           <div className="flex size-14 items-center justify-center rounded-lg bg-surface-3 text-fg-muted">
             <SearchX aria-hidden className="size-[26px]" />
           </div>
-          <h2 className="text-[14px] font-bold text-fg">{t('studio:privacy.person.none', 'Nothing here for that address.')}</h2>
+          <h2 className="text-[14px] font-bold text-fg">{'address' in found.asked ? t('studio:privacy.person.none', 'Nothing here for that address.') : t('studio:privacy.people.noneNumber', 'Nothing here for that number.')}</h2>
+          {answer.looked.length === 0 ? null : (
+            <p className="max-w-[44ch] text-body leading-[1.55] text-fg-muted" data-testid="privacy-looked">
+              {t('studio:privacy.people.looked', 'Looked for {forms}, however it was written.', { forms: listed(answer.looked.map((one) => `\u2066${one}\u2069`)) })}
+            </p>
+          )}
           <p className="max-w-[36ch] text-body leading-[1.55] text-fg-muted">{t('studio:privacy.person.noneSub', 'Check the spelling, or try another address this person used.')}</p>
         </section>
       )}
-
-      <PhoneCard phone={phone} onPhone={setPhone} onErase={() => setErasing({ kind: 'phone', phone: phone.trim() })} />
 
       {managesStaff ? (
         <Suspense fallback={<Skeleton className="h-[120px] w-full" />}>
@@ -354,13 +347,8 @@ export function PersonDataTab(): ReactNode {
           subject={erasing}
           onClose={() => setErasing(null)}
           onErased={async (result) => {
-            if (erasing.kind === 'phone') setPhone('');
             setErasing(null);
-            setFound(null);
-            setDone({ filesFailed: result.filesFailed });
-            // Their downloads went with them.
-            await queryClient.invalidateQueries({ queryKey: PRIVACY_EXPORTS_QUERY_KEY });
-            requestAnimationFrame(() => doneRef.current?.focus());
+            await show(result);
           }}
         />
       ) : null}
@@ -368,226 +356,152 @@ export function PersonDataTab(): ReactNode {
   );
 }
 
-/** Why a download by phone could not be asked for, in words of its own. */
-function phoneFailureWords(failure: unknown): string {
-  if (failure instanceof ApiError && failure.status === 503) return lockedWords();
-  if (failure instanceof ApiError && failure.status === 422) return t('studio:privacy.phone.notNumber', 'That isn’t a phone number that can be read. Write it with its country code.');
-  if (failure instanceof ApiError && failure.status === 404) return t('studio:privacy.phone.unavailable', 'Downloads by phone number aren’t available on this server.');
-  return t('studio:privacy.person.downloadFailed', 'The download could not be asked for. Try again.');
-}
-
 /**
- * Someone known only by phone, beside the search by address: "Download
- * everything" (same .zip, same Downloads list) and "Erase…" (the same erase
- * dialog, by the number). The number is held in the tab's state alone.
+ * Ticked to begin with: the only one there is, when they are certain. What
+ * carries no name is nobody's to tick for them while anybody else is listed.
  */
-function PhoneCard({ phone, onPhone, onErase }: { phone: string; onPhone: (next: string) => void; onErase: () => void }): ReactNode {
-  const toasts = useAppToasts();
-  const queryClient = useQueryClient();
-  const ids = useId();
-  const setPhone = onPhone;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function ask(): Promise<void> {
-    if (phone.trim() === '') return;
-    setBusy(true);
-    setError(null);
-    try {
-      await requestPhoneExport(phone.trim());
-      setPhone('');
-      await queryClient.invalidateQueries({ queryKey: PRIVACY_EXPORTS_QUERY_KEY });
-      toasts.push({ variant: 'success', title: t('studio:privacy.person.downloadQueued', 'The download is being made. It shows under Downloads when it’s ready.') });
-    } catch (failure) {
-      setError(phoneFailureWords(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Card data-testid="privacy-phone">
-      <form
-        className="flex flex-col gap-1.5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void ask();
-        }}
-      >
-        <label htmlFor={`${ids}-phone`} className="flex items-center gap-2 text-body-sm font-bold text-fg">
-          <Smartphone aria-hidden className="size-4 shrink-0 text-fg-muted" />
-          {t('studio:privacy.phone.q', 'Phone number')}
-        </label>
-        <p id={`${ids}-sub`} className="text-caption text-fg-subtle">
-          {t('studio:privacy.phone.sub', 'For someone known only by phone: download or erase everything kept with their number, its texts and their text consent. Write it with its country code.')}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Input
-            id={`${ids}-phone`}
-            type="tel"
-            inputMode="tel"
-            dir="ltr"
-            mono
-            autoComplete="off"
-            spellCheck={false}
-            value={phone}
-            aria-describedby={error === null ? `${ids}-sub` : `${ids}-sub ${ids}-error`}
-            aria-invalid={error === null ? undefined : true}
-            onChange={(event) => {
-              setPhone(event.target.value);
-              setError(null);
-            }}
-            className="min-w-[200px] flex-1 bg-surface-2 text-[12.5px] max-sm:min-h-11"
-            data-testid="privacy-phone-q"
-          />
-          <Button
-            type="submit"
-            variant="secondary"
-            iconLeft={<Download />}
-            loading={busy}
-            disabled={phone.trim() === ''}
-            aria-label={t('studio:privacy.phone.downloadLabel', 'Download everything kept with this number')}
-            className="font-bold max-sm:min-h-11"
-            data-testid="privacy-phone-download"
-          >
-            {t('studio:privacy.person.download', 'Download everything')}
-          </Button>
-          <Button
-            variant="outline"
-            iconLeft={<Trash2 />}
-            disabled={phone.trim() === ''}
-            onClick={onErase}
-            aria-label={t('studio:privacy.phone.eraseLabel', 'Erase… everything kept with this number')}
-            className="border-danger font-bold text-danger hover:bg-danger-soft max-sm:min-h-11"
-            data-testid="privacy-phone-erase"
-          >
-            {t('studio:privacy.person.erase', 'Erase…')}
-          </Button>
-        </div>
-        {error === null ? null : (
-          <p id={`${ids}-error`} role="alert" className="text-body-sm text-danger" data-testid="privacy-phone-error">
-            {error}
-          </p>
-        )}
-      </form>
-    </Card>
-  );
+function tickedAtFirst(people: readonly PersonLine[]): ReadonlySet<string> {
+  const named = people.filter((one) => one.by !== 'child' && !isNameless(one));
+  const [only] = named.length > 0 ? named : people.length === 1 ? people : [];
+  return new Set(only !== undefined && named.length < 2 && !only.maybe ? [only.id] : []);
 }
 
-/** How a child stands to the person found, in a few words. */
-function linkWords(link: GuardedChild['link']): string {
+/** A line of what carries nobody's name. */
+const isNameless = (person: PersonLine): boolean => person.by === 'address' || person.by === 'number';
+
+/** What is said under somebody's name: how they are here, and the lists they are on. */
+function subOf(person: PersonLine): string {
+  const lists = person.places.map(listOf);
+  switch (person.by) {
+    case 'letters':
+      return [t('studio:privacy.sharing.letters', 'Gets letters at this address'), ...lists].join(' · ');
+    case 'child':
+      return [t('studio:privacy.people.child', 'A child with no address'), linkWords(person.link), ...lists].join(' · ');
+    case 'address':
+    case 'number':
+      return [
+        t('studio:privacy.people.nobody', 'It may be anyone’s here'),
+        ...(person.phoneEnds.length === 0 ? [] : [t('studio:privacy.people.phoneEnds', '{count, plural, one {Phone number ending in {ends}} other {Phone numbers ending in {ends}}}', { count: person.phoneEnds.length, ends: listed(person.phoneEnds.map((one) => `\u2066${one}\u2069`)) })]),
+        ...lists,
+      ].join(' · ');
+    case 'own':
+      return lists.join(' · ');
+  }
+}
+
+/** How a child stands to the one who follows them, in a few words. */
+function linkWords(link: PersonLine['link']): string {
   if (link === 'active') return t('studio:privacy.children.active', 'Linked now');
   return link === 'ended' ? t('studio:privacy.children.ended', 'No longer linked') : t('studio:privacy.children.waiting', 'Not confirmed yet');
 }
 
-interface ResultCardProps {
-  found: PersonFound;
+const nameOf = (person: PersonLine): string => person.name ?? (person.by === 'address' ? t('studio:privacy.sharing.itself', 'No name on it') : person.by === 'number' ? t('studio:privacy.people.number', 'The number itself') : noName());
+
+interface PeopleCardProps {
+  answer: PeopleFound;
+  ticked: ReadonlySet<string>;
+  onTick: (id: string, on: boolean) => void;
+  picked: number;
   asking: boolean;
   onDownload: () => void;
   onErase: () => void;
-  onChildDownload: (child: GuardedChild) => void;
-  onChildErase: (child: GuardedChild) => void;
 }
 
-function ResultCard({ found, asking, onDownload, onErase, onChildDownload, onChildErase }: ResultCardProps): ReactNode {
-  const navigate = useNavigate();
-  // The do-not-email list is the e-mail screens' (`settings.manage`): no "Open" for a reader it would refuse.
-  const bootstrap = useQuery(bootstrapQuery());
-  const opensList = bootstrap.data !== undefined && holdsSystemAction(bootstrap.data, 'settings.manage');
-  const name = found.person?.name ?? null;
-  const company = found.person?.company ?? null;
-  const heading = name === null ? found.address : company === null ? name : t('studio:privacy.person.nameAt', '{name} · {company}', { name, company });
+/** Everybody the address or the number may mean, each with a tick box, and what is done with the ticked. */
+function PeopleCard({ answer, ticked, onTick, picked, asking, onDownload, onErase }: PeopleCardProps): ReactNode {
   return (
     <Card padded={false} className="overflow-hidden" data-testid="privacy-result">
       <section aria-labelledby="privacy-person-h">
-        <div className="flex flex-wrap items-center gap-3 border-b border-border p-[var(--card-pad)]">
-          <div aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-[13px] font-extrabold text-accent">
-            {name === null ? <Contact className="size-[18px]" /> : initialsOf(name)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <h2 id="privacy-person-h" className="text-section text-fg [overflow-wrap:anywhere]">
-              {name === null ? <bdi dir="ltr">{heading}</bdi> : heading}
-            </h2>
-            {name === null ? null : (
-              <p className="mt-0.5">
-                <span dir="ltr" className="font-mono text-[12px] text-fg-muted [overflow-wrap:anywhere]">
-                  {found.address}
-                </span>
-              </p>
-            )}
-          </div>
+        <div className="border-b border-border p-[var(--card-pad)]">
+          <h2 id="privacy-person-h" className="text-section text-fg">
+            {t('studio:privacy.people.heading', 'Who is meant?')}
+          </h2>
+          <p className="mt-0.5">
+            <span dir="ltr" className="font-mono text-[12px] text-fg-muted [overflow-wrap:anywhere]">
+              {answer.address}
+            </span>
+          </p>
+          <p className="mt-1.5 text-body-sm text-fg-muted">{t('studio:privacy.people.sub', 'A download or an erasure takes the ticked ones alone. Everybody else stays as they are.')}</p>
         </div>
-        {GROUPS.map((group) => {
-          const items = found.sources.filter((one) => one.group === group);
-          if (items.length === 0) return null;
-          return (
-            <div key={group}>
-              <div className="border-b border-border bg-surface-2 px-[var(--card-pad)] pb-1.5 pt-2.5 text-micro uppercase text-fg-subtle">{groupWords(group)}</div>
-              <ul>
-                {items.map((source) => {
-                  const Icon = ICONS[source.kind];
-                  const label = sourceLabel(source);
-                  const count = countOf(source);
-                  return (
-                    <li key={source.id} className="flex min-h-[var(--hit,34px)] items-center gap-3 border-b border-border px-[var(--card-pad)] py-[var(--row-py,13px)] text-[length:var(--cell-fs,13px)]" data-testid="privacy-source">
-                      <Icon aria-hidden className="size-4 shrink-0 text-fg-muted" />
-                      <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{label}</span>
-                      <span className="whitespace-nowrap text-fg" data-testid="privacy-source-count">
-                        {count.pre}
-                        {count.n === '' ? null : <span className="font-mono font-semibold">{count.n}</span>}
-                        {count.post}
-                      </span>
-                      {source.kind === 'stop-list' && opensList ? (
-                        <Button variant="link" className="min-h-[34px] text-body-sm font-bold" aria-label={t('studio:privacy.person.openLabel', 'Open {what}', { what: label })} onClick={() => void navigate({ to: '/email-templates/do-not-email' })}>
-                          {t('studio:privacy.person.open', 'Open')}
-                        </Button>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })}
-        {(found.children ?? []).length === 0 ? null : (
-          <div data-testid="privacy-children">
-            <div className="border-b border-border bg-surface-2 px-[var(--card-pad)] pb-1.5 pt-2.5">
-              <h3 className="text-micro uppercase text-fg-subtle">{t('studio:privacy.children.heading', 'Children with no address of their own')}</h3>
-              <p className="text-caption text-fg-subtle">{t('studio:privacy.children.sub', 'Each is downloaded and erased separately. Erasing this person leaves them.')}</p>
-            </div>
-            <ul>
-              {(found.children ?? []).map((child) => {
-                const name = child.name ?? t('studio:privacy.children.noName', 'No name (record {key})', { key: child.key });
-                return (
-                  <li key={`${child.connectionId}-${child.table}-${child.key}`} className="flex min-h-[var(--hit,34px)] flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-[var(--card-pad)] py-[var(--row-py,13px)] text-[length:var(--cell-fs,13px)]" data-testid="privacy-child">
-                    <Contact aria-hidden className="size-4 shrink-0 text-fg-muted" />
-                    <span className="min-w-[140px] flex-1">
-                      <bdi className="font-semibold [overflow-wrap:anywhere]">{name}</bdi>
-                      <span className="block text-caption text-fg-subtle">{linkWords(child.link)}</span>
-                    </span>
-                    <Button variant="secondary" size="sm" iconLeft={<Download />} disabled={asking} onClick={() => onChildDownload(child)} aria-label={t('studio:privacy.children.downloadLabel', 'Download everything about {name}', { name })} className="font-bold max-sm:min-h-11" data-testid="privacy-child-download">
-                      {t('studio:privacy.children.download', 'Download')}
-                    </Button>
-                    <Button variant="outline" size="sm" iconLeft={<Trash2 />} onClick={() => onChildErase(child)} aria-label={t('studio:privacy.children.eraseLabel', 'Erase… everything about {name}', { name })} className="border-danger font-bold text-danger hover:bg-danger-soft max-sm:min-h-11" data-testid="privacy-child-erase">
-                      {t('studio:privacy.person.erase', 'Erase…')}
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+        <ul>
+          {answer.people.map((person) => (
+            <PersonRow key={person.id} person={person} ticked={ticked.has(person.id)} onTick={(on) => onTick(person.id, on)} />
+          ))}
+        </ul>
+        {answer.more === 0 ? null : (
+          <p className="border-b border-border px-[var(--card-pad)] py-2.5 text-body-sm text-fg-muted" data-testid="privacy-more">
+            {t('studio:privacy.people.more', '{count, plural, one {# more is not shown.} other {# more are not shown.}} Search by the address of the one you mean.', { count: answer.more })}
+          </p>
         )}
         <div className="flex flex-wrap items-center gap-3 p-[var(--card-pad)]">
-          <Button variant="secondary" iconLeft={<Download />} loading={asking} onClick={onDownload} className="font-bold max-sm:min-h-11" data-testid="privacy-download">
+          <Button variant="secondary" iconLeft={<Download />} loading={asking} disabled={picked === 0} onClick={onDownload} className="font-bold max-sm:min-h-11" data-testid="privacy-download">
             {t('studio:privacy.person.download', 'Download everything')}
           </Button>
-          <span className="min-w-[140px] flex-1 text-caption text-fg-subtle">{t('studio:privacy.person.downloadSub', 'A .zip of JSON and CSV files.')}</span>
-          <Button variant="outline" iconLeft={<Trash2 />} onClick={onErase} className="border-danger font-bold text-danger hover:bg-danger-soft max-sm:min-h-11" data-testid="privacy-erase">
+          <span className="min-w-[140px] flex-1 text-caption text-fg-subtle" role="status">
+            {picked === 0
+              ? t('studio:privacy.people.tick', 'Tick who is meant first.')
+              : picked === 1
+                ? t('studio:privacy.person.downloadSub', 'A .zip of JSON and CSV files.')
+                : t('studio:privacy.people.files', '{count, plural, one {# .zip file} other {# .zip files, one for each person}}', { count: picked })}
+          </span>
+          <Button variant="outline" iconLeft={<Trash2 />} disabled={picked === 0} onClick={onErase} className="border-danger font-bold text-danger hover:bg-danger-soft max-sm:min-h-11" data-testid="privacy-erase">
             {t('studio:privacy.person.erase', 'Erase…')}
           </Button>
         </div>
       </section>
     </Card>
+  );
+}
+
+function PersonRow({ person, ticked, onTick }: { person: PersonLine; ticked: boolean; onTick: (on: boolean) => void }): ReactNode {
+  const navigate = useNavigate();
+  const ids = useId();
+  // The do-not-email list is the e-mail screens' (`settings.manage`): no "Open" for a reader it would refuse.
+  const bootstrap = useQuery(bootstrapQuery());
+  const opensList = bootstrap.data !== undefined && holdsSystemAction(bootstrap.data, 'settings.manage');
+  const sub = subOf(person);
+  return (
+    <li className="border-b border-border" data-testid="privacy-person">
+      <div className="flex items-start gap-3 px-[var(--card-pad)] py-[var(--row-py,13px)]">
+        <Checkbox id={`${ids}-tick`} checked={ticked} onCheckedChange={(on) => onTick(on === true)} aria-describedby={`${ids}-sub`} className="relative mt-0.5 after:absolute after:-inset-[13px]" data-testid="privacy-person-tick" />
+        <div className="min-w-0 flex-1">
+          <label htmlFor={`${ids}-tick`} className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 text-[length:var(--cell-fs,13px)] font-bold text-fg">
+            <bdi className="[overflow-wrap:anywhere]">{nameOf(person)}</bdi>
+            {person.maybe ? <Badge tone="warn">{t('studio:privacy.people.maybe', 'Maybe')}</Badge> : null}
+          </label>
+          <p id={`${ids}-sub`} className="text-caption text-fg-subtle [overflow-wrap:anywhere]">
+            {person.maybe ? [t('studio:privacy.people.maybeSub', 'The number is written without its country: it may be another one'), sub].filter((one) => one !== '').join(' · ') : sub}
+          </p>
+          {person.holds === null ? (
+            <p className="mt-1 text-caption text-fg-subtle">{t('studio:privacy.people.notCounted', 'Tick them and press Erase… to see what hangs on them. Nothing goes before you confirm it.')}</p>
+          ) : (
+            <ul className="mt-1.5">
+              {person.holds.map((source, index) => {
+                const Icon = ICONS[source.kind];
+                const label = sourceLabel(source);
+                const count = countOf(source);
+                return (
+                  <li key={`${source.kind}-${String(index)}`} className="flex items-center gap-2.5 py-1 text-[length:var(--cell-fs,13px)]" data-testid="privacy-source">
+                    <Icon aria-hidden className="size-4 shrink-0 text-fg-muted" />
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
+                    <span className="whitespace-nowrap text-fg" data-testid="privacy-source-count">
+                      {count.pre}
+                      {count.n === '' ? null : <span className="font-mono font-semibold">{count.n}</span>}
+                      {count.post}
+                    </span>
+                    {source.kind === 'stop-list' && opensList ? (
+                      <Button variant="link" className="min-h-[34px] text-body-sm font-bold" aria-label={t('studio:privacy.person.openLabel', 'Open {what}', { what: label })} onClick={() => void navigate({ to: '/email-templates/do-not-email' })}>
+                        {t('studio:privacy.person.open', 'Open')}
+                      </Button>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+    </li>
   );
 }
 

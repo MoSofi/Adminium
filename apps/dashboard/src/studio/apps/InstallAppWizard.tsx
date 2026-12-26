@@ -187,6 +187,7 @@ import {
 import { MapsInstallCard, PartsInstallCard, partChoicesOf } from './AppPartsCard.js';
 import { PublicAccessInstallCard, publicAccessBlocked } from './PublicAccessInstallCard.js';
 import { AppsRoleTablesWiderCard } from './RoleTablesList.js';
+import { TablesClosedCard } from './TablesClosedCard.js';
 import { DeskGrantsCard } from './DeskGrantsCard.js';
 import { LeaveReportGrantsCard, LegalGrantsCard, PeopleGrantsCard, PrivacyGrantsCard } from './PrivacyGrantsCard.js';
 import { StatusPagesCard } from './StatusPagesCard.js';
@@ -487,6 +488,8 @@ export function InstallAppWizard({ onClose, preselected, quick = false, onMoreCh
         ...shippingAnswerOf(plan?.shippingGrants, shippingUnticked),
         // Shown on the check: what an add-on it updates gives other apps' roles more of its tables. The Install button is the say.
         ...((plan?.roleTables ?? []).some((entry) => entry.app !== undefined && entry.wider !== undefined) ? { roleTables: true } : {}),
+        // …and the tables an add-on it updates keeps from roles that reach them today.
+        ...(plan?.tablesClosedMark === undefined ? {} : { tablesClosed: plan.tablesClosedMark }),
         ...checked,
         // The look and languages: only when ticked, and only the link hosts ticked one by one.
         ...instanceAnswersOf(plan?.instance, instanceAnswers),
@@ -785,6 +788,7 @@ export function InstallAppWizard({ onClose, preselected, quick = false, onMoreCh
           />
         )}
         <AppsRoleTablesWiderCard entries={plan.roleTables ?? []} />
+        <TablesClosedCard rows={plan.tablesClosed ?? []} />
         <StatusPagesCard pages={[...(plan.personalStatusPages ?? []), ...addOnRows.filter((row) => isSelected(row, addOnPicks)).flatMap((row) => row.plan?.personalStatusPages ?? [])]} />
         <PrivacyGrantsCard grants={plan.privacyGrants ?? []} />
         <PeopleGrantsCard grants={plan.peopleGrants ?? []} />

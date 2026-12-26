@@ -926,6 +926,11 @@ function keepsHistory(view: SnapshotView, name: string): boolean {
   }
 }
 
+/** The tables a rule reads: the row that sets it off, and each it reads beside it. */
+export function tablesReadBy(rule: { trigger: AutomationTrigger; graph: AutomationGraph }, connectionId: string | null, view: SnapshotView | null): string[] {
+  return requiredGrants(rule.trigger, rule.graph, connectionId, view).flatMap(({ permission, table }) => (permission.endsWith(':read') ? [table] : []));
+}
+
 /** The tables a save must prove the AUTHOR can reach, and with which verb. */
 export function requiredGrants(
   trigger: AutomationTrigger,

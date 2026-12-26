@@ -1332,7 +1332,7 @@ export function createCalendarSync(deps: CalendarSyncDeps) {
    * booking of those rows, past ones too, is written again without the name.
    * The connected account of an erased address ends.
    */
-  async function onErased(input: { address: string; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<{ events: number; accounts: number }> {
+  async function onErased(input: { address: string; until?: number | undefined; rows: readonly { connectionId: string; table: string; key: string }[] }): Promise<{ events: number; accounts: number }> {
     let events = 0;
     for (const row of input.rows) {
       const source = await deps.source(row.connectionId).catch(() => null);
@@ -1371,7 +1371,7 @@ export function createCalendarSync(deps: CalendarSyncDeps) {
       if (page.length === 0) break;
       for (const account of page) {
         after = account.id;
-        const named = account.address?.toLowerCase() === address || (await accounts.rowAddressOf(account))?.trim().toLowerCase() === address;
+        const named = account.connectedAt <= (input.until ?? Number.MAX_SAFE_INTEGER) && (account.address?.toLowerCase() === address || (await accounts.rowAddressOf(account))?.trim().toLowerCase() === address);
         if (named && (await accounts.end(account.id).catch(() => null)) !== null) ended += 1;
       }
       if (page.length < 200) break;

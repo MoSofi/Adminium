@@ -173,6 +173,9 @@ export function sealAddress(secret: string, address: string): string {
   return encryptSecret(normaliseAddress(address), stopListAddressKey(secret));
 }
 
+/** Other words about a person, sealed as a display address is and kept exactly as they are; read with {@link openAddress}. */
+export const sealText = (secret: string, text: string): string => encryptSecret(text, stopListAddressKey(secret));
+
 /** A display address, read; throws {@link AddressKeysLockedError} under a secret that did not seal it. */
 export function openAddress(secret: string, sealed: string): string {
   try {

@@ -3141,6 +3141,11 @@ export const automationTriggerEventSchema = z.object({
    * `values` is.
    */
   before: z.record(z.string(), z.unknown()).nullish(),
+  /**
+   * The tables the run read, by id: written down as it walks, so what its trace
+   * says is judged by them whatever its rule reads later. Never served.
+   */
+  reads: z.array(z.string()).optional(),
   occurredAt: z.number().int(),
   /**
    * The conversation with the assistant in which the write that started this

@@ -66,7 +66,8 @@ export default {
     "too-large": "Das ist mehr, als auf einmal gespeichert werden kann.",
     "hooked": "Projektcode ändert eine Tabelle des Add-ons. Deshalb kann dort beim Speichern nichts eingetragen werden.",
     "guarded": "Eine Tabelle des Add-ons hat eine eigene Sperre. Deshalb kann dort beim Speichern nichts eingetragen werden.",
-    "card-pays-card": "Das kann so nicht bezahlt werden."
+    "card-pays-card": "Das kann so nicht bezahlt werden.",
+    "too-many-tries": "Das war zu oft falsch. Warten Sie eine Weile und versuchen Sie es dann noch einmal."
   },
   "ADJUST_REFUSED": "Das konnte nicht auf den Preis angewendet werden.",
   "ADJUST_REASON": {

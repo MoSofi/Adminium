@@ -31,7 +31,10 @@ import type { Kysely } from 'kysely';
 import { callDecider, DeciderFailed, withDeciders, type InstalledDecider } from '../add-ons/decide.js';
 import type { SourceDatabase } from '../connections/manager.js';
 import { ConflictError, PostingRefusedError, ValidationFailedError } from '../errors.js';
+import { knowsThePeople } from '../ledgers/proof-people.js';
+import { proofTriesOf, type ProofTry } from '../ledgers/proof-tries.js';
 import type { LedgerRuntime, ResolvedLedger } from '../ledgers/registry.js';
+import { rateAddress } from '../public-api/limiter.js';
 import { heldNames, LockMoved, type NamedLock } from './capacity/locks.js';
 import { bindWriteValue } from './write-values.js';
 import { judgePlanned } from './ledger-judge.js';
@@ -542,6 +545,7 @@ const REFUSAL_WORDS: Readonly<Record<string, string>> = {
   guarded: 'A table the add-on keeps takes a lock of its own, so nothing can be posted to it inside a save.',
   'out-of-stock': 'There is not enough left.',
   'over-limit': 'This would go over a limit.',
+  'too-many-tries': 'That was wrong too many times, so nothing more is tried for now. Wait a while, then try again.',
 };
 
 /** A plan that failed, with the word the audit log keeps for why: never told to the person saving. */
@@ -581,7 +585,7 @@ function tableFacts(kit: LedgerKit, target: WriteTarget, ledger: ResolvedLedger,
 const LEAVE_ENDED: readonly string[] = ['closed'];
 
 /** The refusals an operator can act on: each leaves one audit row. An add-on's own "no" (out of stock) leaves none. */
-const AUDITED: ReadonlySet<string> = new Set(['planner-failed', 'too-large', 'add-on-unavailable', 'hooked', 'guarded']);
+const AUDITED: ReadonlySet<string> = new Set(['planner-failed', 'too-large', 'add-on-unavailable', 'hooked', 'guarded', 'too-many-tries']);
 
 const callKey = (call: { posting: { id: string }; phase: string; role?: string; late?: boolean | undefined; repost?: string | undefined }): string =>
   `${call.posting.id}|${call.phase}|${call.role ?? 'source'}${call.late === true ? '|late' : ''}${call.repost === undefined ? '' : `|${call.repost}`}`;
@@ -963,6 +967,7 @@ export function createLedgerWriter(kit: LedgerKit) {
       if (uses !== null && uses !== undefined && uses.length === 0 && call.phase === 'reserve') continue;
       const roundIds = due.flatMap((entry) => [entry.round.reserved?.id, entry.round.posted?.id]).filter((id): id is string | number => id !== undefined);
       const lines = due.map((entry) => ({ line: entry.line.key, lineTable: entry.line.ref, inputs: entry.mapped.inputs, multipliers: entry.mapped.multipliers, round: entry.round.round }));
+      await countProofs(target.db, call, target, context, lines);
       const reads = await readOrRefuse(target.db, call, { lines, source, settings, receiptIds: roundIds, ...usesRead(uses) });
       for (const name of lockNames(target.view.connectionId, call.ledger, call.action, reads)) out.set(name, { name, busy: 'CAPACITY_BUSY' });
       // A table it writes keeps a limit: the pools its rows will take from are named too — from the plan, asked once here with nothing held.
@@ -1070,6 +1075,31 @@ export function createLedgerWriter(kit: LedgerKit) {
       throw new ValidationFailedError('A value this needs is missing.', { fields });
     }
     return mapped;
+  }
+
+  /**
+   * Counts what was typed to prove who somebody is, before anything of them
+   * is read; refused once too much of it was wrong. Whoever reads the
+   * person's details is asked for none: the lines about somebody they know
+   * say `known`, and nothing is counted for those.
+   */
+  async function countProofs(db: Db, call: PostingCall, target: WriteTarget, context: WriteContext, lines: readonly { line: string; inputs: MappedLine['inputs']; known?: true }[]): Promise<readonly ProofTry[]> {
+    // Giving back is never refused, and what waits for the add-on was judged when it was saved.
+    if (call.action.proof === undefined || call.phase === 'reverse' || call.catchUp === true) return [];
+    if (postingOrigin(context) !== 'public') {
+      const known = await knowsThePeople(context.request, { connectionId: target.view.connectionId, action: call.action, ledger: call.ledger, db });
+      for (const line of lines) if (await known(line.inputs)) line.known = true;
+    }
+    const { proof } = call.action;
+    const typed = lines.filter((line) => line.known !== true && String(line.inputs[proof.input] ?? '').trim() !== '');
+    const tries = proofTriesOf(call.action, typed.map((line) => line.inputs), {
+      scope: [target.view.connectionId, call.ledger.addOn, postingOrigin(context) === 'public' ? 'public' : 'staff'],
+      keyOf: (ref) => call.ledger.table(ref)?.primaryKey[0],
+      user: postingOrigin(context) === 'public' ? (context.request === null ? null : `ip:${rateAddress(context.request.ip)}`) : context.actor === null ? null : `${context.actor.kind}:${context.actor.id ?? ''}`,
+    });
+    const wait = tries.length === 0 ? null : (kit.ledgers?.proofs?.take(tries) ?? null);
+    if (wait !== null) throw refused('too-many-tries', call, { retryAfterSeconds: wait });
+    return tries.length === typed.length ? tries.map((one, i) => ({ ...one, line: typed[i]!.line })) : tries;
   }
 
   async function readOrRefuse(db: Db, call: PostingCall, context: Omit<ReadContext, 'ledger' | 'action'>): Promise<Record<string, ScalarRow[]>> {
@@ -1391,6 +1421,7 @@ export function createLedgerWriter(kit: LedgerKit) {
         return { ...outcome, state: 'unplanned' };
       }
 
+      const tries = await countProofs(trx, call, target, context, lines);
       const reads = await readOrRefuse(trx, call, { lines, source, settings, receiptIds: roundIds, ...usesRead(uses) });
       // What this call stands on must be what the save locked: a row that moved in between starts the save again. (A quote locks nothing.)
       if (!dry) {
@@ -1407,6 +1438,18 @@ export function createLedgerWriter(kit: LedgerKit) {
       const plan = askPlanner(call, dry ? 'dry' : 'save', { target, context, at, source, lines, reads, settings, written, uses: uses ?? undefined });
       // A refusal fails the save — but never a giving back: what was written is always given back.
       const first = phase === 'reverse' ? undefined : plan.refusals?.[0];
+      // What was typed is off the count again once the add-on says it was right, whatever else is refused. Nothing said keeps it counted.
+      const right = new Set((plan.proofs ?? []).filter((one) => one.right).map((one) => one.line));
+      const unproven = tries.find((one) => one.line === undefined || !right.has(one.line));
+      if (tries.length > 0) ledgers.proofs?.giveBack(tries.filter((one) => one.line !== undefined && right.has(one.line)));
+      // A refusal beside a proof that was not right is told as that and no more: what the add-on found out about the person is for
+      // whoever proved who they are. A customer is told no more of it even then, or a guess would be told right from wrong.
+      const guess = first === undefined || tries.length === 0 ? undefined : postingOrigin(context) === 'public' ? tries[0] : unproven;
+      if (guess !== undefined) {
+        const at = position(guess.line ?? first!.line);
+        const path = at < 0 ? undefined : env.pathOf?.(gathered.lines[at]!);
+        throw refused('not-allowed', call, { ...(call.role === 'source' || at < 0 ? {} : { line: at }), ...(path === undefined ? {} : { path: [...path] }) });
+      }
       if (first !== undefined) {
         throw toldLeft(first.left, settings, refused(first.reason, call, {
           ...(first.left === undefined ? {} : { left: first.left }),

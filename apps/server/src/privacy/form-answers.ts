@@ -42,6 +42,7 @@ import { alreadyBlank, blankValue, columnFacts, type ErasedRole } from './erase-
 import type { FoundSource } from './types.js';
 import { plainValue } from './values.js';
 import { again } from './again.js';
+import { addressIs } from './reading.js';
 
 /** The columns of an answer that are the person's: its image in the audit log and the removed-row history loses them. */
 const ANSWER_COLUMNS = ['email', 'name', 'values', 'ip', 'user_agent', 'sent_from', 'consent_wording'] as const;
@@ -76,8 +77,6 @@ export interface FormRowsDeps {
   /** The strangers' file store's remover: an erasure takes the answers' files from the store too. */
   answerFiles?: AnswerFilesRemover | undefined;
 }
-
-const addressIs = (column: string, address: string) => sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}`;
 
 async function rowsOf(db: Kysely<SourceDatabase>, table: ResolvedTable, address: string, limit: number | undefined): Promise<Row[]> {
   if (!table.columns.has('email')) return [];

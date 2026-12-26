@@ -150,7 +150,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/landing/*` | 10 | A landing pages add-on, for staff: a page drafted by Milo on the person’s own allowance (no rows, every block marked, never published); the live forms a Form block may show and the live pages a form may end on; the name and steps of the rule a funnel names; what else is counted that a funnel may take as a step (a site’s pages, a counted table’s rows, marked clicks), with its counts per day; a page’s own pictures; and what the editor’s page settings say (reach, notice, the pages hosts and a page’s addresses). The install is named as the add-on kit names it: the X-Adminium-Install header, else ?connectionId= |
 | `/api/v1/leads/*` | 8 | Finding companies, for staff of an add-on that finds them: search a register, look up one company, add found companies, fill in a company's details, and find and keep the people who work there — every write made as the person asking; where each filled field of a company came from, while it still holds what was filled; and the mail a found person is sent, drawn for a made-up person and never sent |
 | `/api/v1/leave/*` | 37 | One door to leave data on an app’s leave table: a request’s card for whoever has a part in it, deciding one or two steps, cancelling, withdrawing, asking for and deciding a change, coming back early, reporting sickness and ending it, recording past days, a manager’s queue, team and away answers, covers, contested requests, read notices, year-end expiry notices, and HR’s period runs (preview, apply, undo) |
-| `/api/v1/ledgers/*` | 5 | The rules that hand rows to an add-on's ledger (stock, gift cards) — which tables post into it, whether each rule runs, how many rows hold something under it and how many saves wait to be worked out; the tables and columns a new rule may be drawn from; making the ledger's items from a table's rows; recording the saves let through while the add-on could not be asked; and having one row that produced nothing worked out again. Reading needs a session and the connection, the two runs the grant that changes what a table's columns mean, and one row again the right the add-on names for correcting. A rule itself is stored under /connections/:id/tables/:table/postings. |
+| `/api/v1/ledgers/*` | 6 | The rules that hand rows to an add-on's ledger (stock, gift cards) — which tables post into it, whether each rule runs, how many rows hold something under it and how many saves wait to be worked out; the tables and columns a new rule may be drawn from; making the ledger's items from a table's rows; recording the saves let through while the add-on could not be asked; having one row that produced nothing worked out again; and letting somebody whose wrong proofs are used up try again. Reading needs a session and the connection, the two runs the grant that changes what a table's columns mean, and one row again the right the add-on names for correcting, and letting somebody try again the right to read the whole table with its personal details. A rule itself is stored under /connections/:id/tables/:table/postings. |
 | `/api/v1/legal/*` | 15 | The legal texts an app’s customers read (legal notice, privacy notice, terms, withdrawal information), per install beside the server’s own set: every scope you may write with what each shows and whose it is, drafts, publishing as the next locked version, history, using the server’s text for the legal notice or the privacy notice, the business the customers deal with, and the needed texts still empty |
 | `/api/v1/llm/*` | 18 | LLM assist — provider config, runs, prompts, diffs, apply, undo |
 | `/api/v1/mail/*` | 11 | Received mail that could not be read: the list (the sender masked, never the message), reading one or all of them again, and setting one aside. Needs the settings grant and a signed-in person, never an API key |
@@ -169,7 +169,7 @@ Forty-eight namespaces. Counts are operations, not paths.
 | `/api/v1/pin-noted/*` | 3 | Taps at such a door that were noted and not written: the list for your places, counting or closing one, and closing all that a tablet handed in between two moments |
 | `/api/v1/points/*` | 4 | What an app or an add-on decided and a lawyer or a tax adviser looks at for a business’s country: every install’s points you look after with their marks, how many are open, marking one as checked at the revision you read, and opening it again |
 | `/api/v1/presence` | 1 | Someone is using this dashboard: an empty answer the dashboard asks for once a minute while its person is active, only where the operator set ADMINIUM_PRESENCE=on, for a proxy that counts any request as use |
-| `/api/v1/privacy/*` | 48 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
+| `/api/v1/privacy/*` | 42 | A person’s data by their e-mail address — finding everything kept about them, downloading it as a .zip of JSON and CSV, erasing them in place (with a preview of what goes and what stays), and how long things are kept — plus the privacy notice (business name, notice address), the sender’s postal address and visitor counting (Off, Counts only or Per visitor, and the visitor banner’s words). Needs privacy.manage (only the Super Admin holds it unless granted) and a signed-in person; the postal address needs settings.manage. |
 | `/api/v1/project/*` | 13 | A project folder on the server that runs one — which pages and schema customizations differ from the deployed files, settling a page changed on both sides, the changed copies `adminium pull --from` writes into the project, running the project’s actions, the built files of its own pages and widgets, and what Admin shows about the project |
 | `/api/v1/public/*` | 131 | The scoped public API for customer- and staff-facing pages (off by default) |
 | `/api/v1/public-api/*` | 3 | Turn the public API on or off, and see whether this instance opted in |
@@ -1045,6 +1045,7 @@ GET /api/v1/leave/{connectionId}/accountant-report/{id}/download
 GET /api/v1/ledgers/{addOn}/{ledger}/postings
 GET /api/v1/ledgers/{addOn}/{ledger}/sources
 POST /api/v1/ledgers/{addOn}/{ledger}/make-items
+POST /api/v1/ledgers/{addOn}/{ledger}/proofs/lift
 POST /api/v1/ledgers/{addOn}/{ledger}/catch-up
 POST /api/v1/ledgers/{addOn}/{ledger}/again
 ```
@@ -1374,12 +1375,6 @@ GET /api/v1/privacy/exports/{id}
 GET /api/v1/privacy/exports/{id}/download
 POST /api/v1/privacy/erase/preview
 POST /api/v1/privacy/erase
-POST /api/v1/privacy/child/erase/preview
-POST /api/v1/privacy/child/erase
-POST /api/v1/privacy/child/exports
-POST /api/v1/privacy/phone/erase/preview
-POST /api/v1/privacy/phone/exports
-POST /api/v1/privacy/phone/erase
 GET /api/v1/privacy/staff
 POST /api/v1/privacy/staff/erase/preview
 POST /api/v1/privacy/staff/erase

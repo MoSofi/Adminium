@@ -63,6 +63,7 @@
       "update": "Aktualizovat",
       "updatePublicBody": "Tato verze by veřejnosti otevřela z doplňku víc. Aktualizujte bez zaškrtnutí a nic nového se neotevře.",
       "updateRolesBody": "Tato verze umožní rolím aplikací víc s tabulkami doplňku. Před aktualizací zkontrolujte, co která získá.",
+      "updateClosedBody": "Tato verze mění, které role se dostanou k některým jejím tabulkám. Před aktualizací zkontrolujte, které to jsou.",
       "updateCopyTitle": "Aktualizovat {addOn} na {database} na {version}",
       "updateCopyOf": "Kopie {n} z {total}. Každá kopie běží ve stejné verzi, proto se aktualizují jedna po druhé.",
       "updateWiderBody": "Tato verze umožní návštěvníkům vidět nebo dělat víc než ta běžící. Než aktualizujete, zkontrolujte co."
@@ -5884,23 +5885,16 @@
       "onList": "ano",
       "rows": "{count, plural, one {# řádek} few {# řádky} many {# řádku} other {# řádků}}",
       "entries": "{count, plural, one {# záznam} few {# záznamy} many {# záznamu} other {# záznamů}}",
-      "group": {
-        "gave": "Co vám dali",
-        "agreed": "S čím souhlasili nebo o co požádali",
-        "held": "Co o nich firma uchovává"
-      },
       "notAddress": "To není e-mailová adresa. Zadejte adresu jako jmeno@firma.cz.",
       "findFailed": "Hledání se nedokončilo. Zkuste to znovu.",
       "downloadQueued": "Stažení se připravuje. Až bude hotové, objeví se v části Stažení.",
       "downloadFailed": "O stažení se nepodařilo požádat. Zkuste to znovu.",
-      "q": "E-mailová adresa",
       "find": "Najít",
       "done": "Vymazáno. Uloženo v auditním logu.",
       "filesFailed": "{count, plural, one {# soubor se nepodařilo smazat z úložiště. Vymažte znovu a zkuste to ještě jednou.} few {# soubory se nepodařilo smazat z úložiště. Vymažte znovu a zkuste to ještě jednou.} many {# souboru se nepodařilo smazat z úložiště. Vymažte znovu a zkuste to ještě jednou.} other {# souborů se nepodařilo smazat z úložiště. Vymažte znovu a zkuste to ještě jednou.}}",
       "none": "K této adrese tu nic není.",
       "noneSub": "Zkontrolujte pravopis nebo zkuste jinou adresu, kterou tato osoba používala.",
       "audit": "Otevřít auditní log",
-      "nameAt": "{name} · {company}",
       "openLabel": "Otevřít {what}",
       "open": "Otevřít",
       "download": "Stáhnout vše",
@@ -5911,7 +5905,18 @@
       "files": "{count, plural, one {# soubor} few {# soubory} many {# souboru} other {# souborů}}",
       "chats": "{count, plural, one {# konverzace} few {# konverzace} many {# konverzace} other {# konverzací}}",
       "chatMessages": "{count, plural, one {# zpráva} few {# zprávy} many {# zprávy} other {# zpráv}}",
-      "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}}"
+      "reviews": "{count, plural, one {# recenze} few {# recenze} many {# recenze} other {# recenzí}}",
+      "heldOf": "{label} (co osoba má)",
+      "trailOf": "{label} (co se s tím dělo)",
+      "notDone": "Smazáno, až na malý zbytek. Adminium bude pokračovat do čtvrt hodiny.",
+      "unfinished": "Jedno mazání tu bylo přerušeno",
+      "unfinishedSub": "Část uložených údajů tu ještě je. Adminium bude pokračovat do čtvrt hodiny, nebo hned.",
+      "finish": "Dokončit hned",
+      "stuck": "Jedno mazání se tu nepodařilo dokončit",
+      "stuckSub": "Část uložených údajů tu ještě je a Adminium už to samo nezkouší. Zkuste to teď znovu. Pokud se to zase zastaví, zkontrolujte, že je úložiště souborů dostupné.",
+      "who": "E-mailová adresa nebo telefonní číslo",
+      "whoSub": "Číslo zadejte s předvolbou země, třeba +43 660 1234567.",
+      "since": "K této adrese mezitím přibylo a zůstalo beze změny: {people}."
     },
     "erase": {
       "goes": {
@@ -5934,7 +5939,8 @@
         "surfaceInvites": "{count, plural, one {# pozvánka do zákaznického prostoru} few {# pozvánky do zákaznických prostorů} many {# pozvánky do zákaznických prostorů} other {# pozvánek do zákaznických prostorů}}",
         "special": "{count, plural, one {# odděleně uložený záznam i se souborem} few {# odděleně uložené záznamy i se soubory} many {# odděleně uloženého záznamu i se soubory} other {# odděleně uložených záznamů i se soubory}}: údaje o zdraví, doklady",
         "statusLinks": "{count, plural, one {# soukromý odkaz na stránku stavu} few {# soukromé odkazy na stránky stavu} many {# soukromého odkazu na stránky stavu} other {# soukromých odkazů na stránky stavu}}",
-        "pinCodes": "{count, plural, one {# PIN ke sdílenému tabletu} few {# PINy ke sdíleným tabletům} many {# PINu ke sdíleným tabletům} other {# PINů ke sdíleným tabletům}}"
+        "pinCodes": "{count, plural, one {# PIN ke sdílenému tabletu} few {# PINy ke sdíleným tabletům} many {# PINu ke sdíleným tabletům} other {# PINů ke sdíleným tabletům}}",
+        "held": "{count, plural, one {# věc, kterou osoba má,} few {# věci, které osoba má,} many {# věci, kterou osoba má,} other {# věcí, které osoba má,}} v {label}"
       },
       "stays": {
         "forGood": "Uchováno natrvalo.",
@@ -5958,7 +5964,12 @@
         "heldValues": "{count, plural, one {# balíček, dárková karta nebo kredit} few {# balíčky, dárkové karty nebo kredity} many {# balíčku, dárkové karty nebo kreditu} other {# balíčků, dárkových karet nebo kreditů}} v {label} se zůstatkem, aby je držitel mohl použít.",
         "heldValuesKept": "Jméno a adresa zmizí, jakmile bude vyčerpán nebo mu skončí platnost.",
         "memberships": "{count, plural, one {# běžící členství} few {# běžící členství} many {# běžícího členství} other {# běžících členství}} v {label} i s řádkem člena, aby trvalo do konce zaplaceného období. Tam se zruší a člen dostane zprávu.",
-        "membershipsKept": "Jméno a adresa zmizí, jakmile členství skončí."
+        "membershipsKept": "Jméno a adresa zmizí, jakmile členství skončí.",
+        "heldIn": "{count} v {label}",
+        "heldMany": "Balíčky, karty nebo kredity se zůstatkem, aby je držitel mohl použít: {list}.",
+        "heldManyKept": "Jméno a adresa zmizí, jakmile bude každý vyčerpán nebo mu skončí platnost.",
+        "otherAddress": "Pod adresou, kam jí chodí pošta: {list}. Nikdy se s ní nepřihlásila, proto to zůstává. Vyhledejte i tuto adresu.",
+        "otherNumber": "S jejím číslem a bez adresy: {list}. Může jít o někoho jiného, proto to zůstává. Vyhledejte i toto číslo."
       },
       "mismatch": "To není stejná adresa. Zadejte ji znovu.",
       "nameMismatch": "To není stejné jméno. Napište ho znovu.",
@@ -5978,8 +5989,10 @@
       "sharedTitle": "Jedno z jejich čísel je i v řádku někoho jiného",
       "sharedBody": "{numbers}: sdílená nebo předaná linka. Smažou se jen jejich vlastní SMS záznamy. SMS a konverzace čísla s druhou osobou zůstanou.",
       "confirmPhone": "Pro potvrzení zadejte číslo",
-      "confirmName": "Pro potvrzení napište jméno dítěte",
-      "phoneMismatch": "To není stejné číslo. Zadejte ho znovu."
+      "confirmPersonName": "Pro potvrzení napište jméno",
+      "phoneMismatch": "To není stejné číslo. Zadejte ho znovu.",
+      "failedGoesOn": "Mazání se nedokončilo. Smažte znovu, aby se dokončilo: co už je hotové, zůstane hotové, a Adminium bude samo pokračovat do čtvrt hodiny.",
+      "titleMany": "{count, plural, one {Vymazat vše o # osobě?} few {Vymazat vše o těchto # osobách?} many {Vymazat vše o těchto # osoby?} other {Vymazat vše o těchto # osobách?}}"
     },
     "title": "Soukromí a veřejné stránky",
     "tab": {
@@ -6355,13 +6368,7 @@
       "leftRecord": "Patřil k záznamu {record} v tabulce {table}, {database}"
     },
     "phone": {
-      "q": "Telefonní číslo",
-      "sub": "Pro někoho, koho znáte jen podle telefonu: stáhněte nebo vymažte vše uložené k jeho číslu, jeho SMS a souhlas se SMS. Zadejte číslo s předvolbou země.",
-      "notNumber": "Toto není čitelné telefonní číslo. Zadejte ho s předvolbou země.",
-      "unavailable": "Stahování podle telefonního čísla není na tomto serveru k dispozici.",
-      "eraseUnavailable": "Mazání podle telefonního čísla není na tomto serveru k dispozici.",
-      "downloadLabel": "Stáhnout vše uložené k tomuto číslu",
-      "eraseLabel": "Vymazat… vše uložené k tomuto číslu"
+      "notNumber": "Toto není čitelné telefonní číslo. Zadejte ho s předvolbou země."
     },
     "staff": {
       "refuse": {
@@ -6419,15 +6426,31 @@
       "tab": "Tracking"
     },
     "children": {
-      "heading": "Děti bez vlastní adresy",
-      "sub": "Každé se stahuje a maže zvlášť. Smazání této osoby je ponechá.",
       "active": "Nyní propojeno",
       "waiting": "Zatím nepotvrzeno",
-      "ended": "Už nepropojeno",
-      "noName": "Bez jména (záznam {key})",
-      "download": "Stáhnout",
-      "downloadLabel": "Stáhnout vše o osobě {name}",
-      "eraseLabel": "Smazat… vše o osobě {name}"
+      "ended": "Už nepropojeno"
+    },
+    "sharing": {
+      "itself": "Není na tom jméno",
+      "letters": "Na tuto adresu dostává poštu"
+    },
+    "people": {
+      "heading": "O koho jde?",
+      "sub": "Stažení i mazání se týká jen zaškrtnutých. Všichni ostatní zůstanou, jak jsou.",
+      "tick": "Nejdřív zaškrtněte, o koho jde.",
+      "files": "{count, plural, one {# soubor .zip} few {# soubory .zip, jeden pro každou osobu} many {# souboru .zip, jeden pro každou osobu} other {# souborů .zip, jeden pro každou osobu}}",
+      "more": "{count, plural, one {# další se nezobrazuje.} few {# další se nezobrazují.} many {# dalšího se nezobrazuje.} other {# dalších se nezobrazuje.}} Hledejte podle adresy toho, koho myslíte.",
+      "maybe": "Možná",
+      "maybeSub": "Číslo je zapsané bez země: může to být jiné",
+      "child": "Dítě bez vlastní adresy",
+      "nobody": "Může patřit komukoli z uvedených",
+      "phoneEnds": "{count, plural, one {Telefonní číslo končící na {ends}} few {Telefonní čísla končící na {ends}} many {Telefonní čísla končící na {ends}} other {Telefonní čísla končící na {ends}}}",
+      "number": "Samotné číslo",
+      "unnamed": "Bez jména",
+      "notCounted": "Zaškrtněte a zvolte Vymazat…, uvidíte, co k nim patří. Před potvrzením se nic nesmaže.",
+      "noneNumber": "K tomuto číslu tu nic není.",
+      "looked": "Hledáno {forms}, ať je zapsané jakkoli.",
+      "changed": "Co je o těchto lidech známo, se změnilo. Hledejte znovu."
     }
   },
   "marketingMail": {
@@ -7648,6 +7671,25 @@
     "allow": "Povolit",
     "hold": "Zaškrtněte „Povolit“, aby návštěvníci mohli vidět nebo dělat víc, nebo ponechte běžící verzi.",
     "notYours": "Povolit to může jen ten, kdo smí spravovat klíče API."
+  },
+  "tablesClosed": {
+    "title": "Tyto tabulky čte méně rolí",
+    "intro": "Od této verze se k tabulce níže dostane jen role, která ji jmenuje. Role, která smí používat všechny tabulky, už ne. Pokud ji její lidé dál potřebují, dejte ji některé z jejich rolí v části Role a oprávnění.",
+    "reads": "už ji nečte",
+    "writes": "už ji nemění",
+    "both": "už ji nečte ani nemění",
+    "people": "{count, plural, one {# osoba} few {# osoby} many {# osoby} other {# osob}}",
+    "keys": "{count, plural, one {# klíč API} few {# klíče API} many {# klíče API} other {# klíčů API}}",
+    "openTitle": "Tyto tabulky čte více rolí",
+    "openIntro": "Dosud se k tabulce níže dostala jen role, která ji jmenuje. Od této verze se k ní dostane každá role, která smí používat všechny tabulky.",
+    "gainsReads": "čte ji",
+    "gainsBoth": "čte ji a mění",
+    "historyTitle": "Kdo změnil řádek těchto tabulek, vidí méně rolí",
+    "historyIntro": "Od této verze vidí, kdo a kdy řádek změnil, jen role, která má toto oprávnění k tabulce. Pokud ho její lidé dál potřebují, dejte ho některé z jejich rolí v části Role a oprávnění.",
+    "history": "už nevidí, kdo řádek změnil",
+    "historyOpenTitle": "Kdo změnil řádek těchto tabulek, vidí více rolí",
+    "historyOpenIntro": "Dosud viděla, kdo a kdy řádek změnil, jen role, která má toto oprávnění k tabulce níže. Od této verze to vidí každá role, která tabulku čte.",
+    "gainsHistory": "vidí, kdo řádek změnil"
   },
   "exportEverything": {
     "title": "Exportovat vše",

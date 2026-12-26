@@ -278,6 +278,9 @@ one more column, lets them fill one more, drops a check, or changes in any way n
 **Allow it**. Through the API, send `"publicWider": true`; without it the update is refused with
 `PUBLIC_WIDER` before anything moves.
 
+A version that keeps a table from roles that read it today lists the table and those roles, and what each loses. See
+[A table only named roles read](#a-table-only-named-roles-read).
+
 What you changed is kept: a page you edited, a rule you changed, a role you narrowed.
 
 ## Removing
@@ -434,8 +437,39 @@ search, dashboards, exports, files, live updates and the assistant.
 - **Say it from the first release that has the table.** A later release that names more people to a row, or drops
   `belongs`, changes what apps' roles hold: the first asks the owner before it is given, the second takes those
   roles' hold of the table away.
-- `private`, `access` and `readLog` are not taken on an add-on's table.
+- `private` and `readLog` are not taken on an add-on's table.
 - Needs Adminium 0.4.14.
+
+## A table only named roles read
+
+A role that may use every table reads your add-on's tables too: Viewer, Editor, Admin, and any role an owner made like
+them. For a table such as working hours or absences that is too many people. Give it `access`:
+
+```json
+{ "ref": "hours", "access": "named", "columns": [ … ] }
+```
+
+Only a role that names the table then reaches it: one of your own (`"table:@hours:read"` in its `permissions`), an app's
+role through its [`tables`](/reference/manifest/#a-role-on-an-add-ons-tables), or one the owner gives the table under
+**Roles & permissions**. That holds for lists, search, exports, the activity log, the generic record pages and the
+assistant, for live updates, imports and scheduled reports, and for what a role is told through a link: how many such rows
+hang off a record is said only to a role that reads the table. An endpoint, a scope or an API key over it is made only by
+somebody who reads it. A Super Admin still reads it. The mark stays when the add-on is uninstalled and its tables are kept.
+
+- **Say it from the first release that has the table.** When a later release adds it to a table that is in use, the
+  update's check lists the table with every role in use that loses it, and what it loses. Pressing **Update** goes on.
+  Through the API, send the check's `tablesClosedMark` as `tablesClosed`; without it, or with another list's, the update
+  is refused with `TABLES_CLOSED` before anything moves. The same holds for an app's install or update that brings the
+  add-on along.
+- **Taking it off opens the table again** to every role that may use all tables. The check lists that the same way, and
+  the update waits for the same word. A table the owner closed stays closed.
+- **Who reads a row's history** ([`history`](/reference/manifest/#who-reads-a-rows-history)) is asked about in the same
+  list: a release that adds or drops `"history": "named"` lists the table with the roles that read it, as an entry of its own
+  whose one action is `history`.
+- **A public endpoint made before stays**, and goes on showing what it shows: whoever looks after the public API decides
+  about it.
+- **Give your own roles the table in the same release**, or nobody but a Super Admin reads it.
+- Needs Adminium 0.4.17.
 
 What an app asks for past it is left out and named. As the owner, you see each role's hold with its
 columns on the install check, under the add-on's row ("…'s roles get 6 of its tables"). An app
@@ -444,6 +478,37 @@ it is given. An add-on update that narrows its `appGrants` narrows what the apps
 once; one that widens them lists each app's role that would get more, and asks before it is given
 (Admin's **Update** button allows it; through the API, `"roleTables": true`, or the update is
 refused with `ROLE_TABLES_WIDER`).
+
+## Rows a person holds
+
+A pack of visits, a gift card or a membership belongs to somebody. When that person asks to be
+forgotten, the row keeps their name while it is still worth something, and loses it after. The table
+says how to tell, with `holders`:
+
+```json
+{
+  "ref": "passes",
+  "holders": {
+    "live": { "status": "status", "open": ["issued"], "left": "uses_left", "until": "expires_on" },
+    "people": [{ "email": "holder_email", "name": "holder_name", "phone": "mobile", "key": "holder_key", "forgotten": "holder_forgotten" }]
+  },
+  "columns": [ ... ]
+}
+```
+
+- **`live`**: the row is worth something while `status` is one of `open`, `left` is above zero and
+  `until` has not passed. A status listed in `waiting` counts whatever `left` says.
+- **`people`**, 1 to 3: each person a row can name. `email` and `name` are their columns; `key` is the
+  column ruled `customerKey` of the address; `sale` (`{ "table", "row" }`) names the columns that say
+  which row of an app sold it. `forgotten` is a yes/no column, set when the person asks. Two entries
+  with the same `forgotten` are one person.
+- **`phone`**: the column with their number. Name it when somebody can hold a row with a number and no
+  address (they joined at the till): the search, the download and the erasure by phone then find them,
+  by the exact number. On a row that has an address, only the number goes. Needs Adminium 0.4.17.
+
+An entry needs a `key`, a `sale` or a `phone`, and every column that is emptied must be `nullable`. What
+hangs off such a row (its visits, its money in and out) is in the person's download without being named
+here: mark a column of yours `personal` or `plainText` when it may say something of somebody else.
 
 ## Rules, tabs and stock words
 

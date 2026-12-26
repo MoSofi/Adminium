@@ -363,5 +363,11 @@ export default {
       "account-number": "Ledere ser et internt kontonummer på deres medarbejderes poster. Det nævner ingen og åbner intet.",
       "exports-name-no-row": "En eksport nævner ingen post, så en sletning gennemsøger den ikke. Den slettes, når dens periode udløber."
     }
+  },
+  "myData": {
+    "about": "Denne download indeholder det, der er gemt under den e-mailadresse, du loggede ind med.",
+    "alone": "Disse poster blev fundet alene ud fra adressen. Intet på dem siger, hvis de er. Bruger en anden også adressen, kan de være den persons:",
+    "entries": "{count, plural, one {# post} other {# poster}}",
+    "others": "Poster med en anden persons navn er ikke med. Spørg virksomheden, hvis du vil vide, om der er gemt mere om dig."
   }
 } as const;

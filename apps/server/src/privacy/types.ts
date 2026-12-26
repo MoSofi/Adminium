@@ -68,6 +68,8 @@ export interface FoundSource {
   label: string | null;
   /** The law keeps this table's rows (`keep: {law}`): an erasure leaves them. */
   keptByLaw: KeptByLawReason | null;
+  /** Something they hold on an add-on's table (`row`: a card, a pass), or what happened to it (`trail`); not a copy of their details. */
+  held?: 'row' | 'trail';
   count: number;
   /** The rows' keys (row keys as the record pages name them; ids for Adminium's stores), at most {@link ROWS_MAX}. */
   keys: string[];

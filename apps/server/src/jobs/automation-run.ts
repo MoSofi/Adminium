@@ -32,6 +32,8 @@ import {
 } from '@adminium/meta';
 
 import { walkRule, type RunnerDeps } from '../automations/runner.js';
+import { tablesReadBy } from '../automations/validate.js';
+import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { AUTOMATION_RUN_KIND } from '../automations/kinds.js';
 import { authorMayTell, HISTORY_NOT_READ } from '../automations/told-changes.js';
 import type { JobHandlerContext, JobRegistry } from './registry.js';
@@ -96,6 +98,9 @@ export function registerAutomationRunHandler(registry: JobRegistry, deps: Automa
         await runs.finish(run.id, { status: 'cancelled', trace: { ...trace, resume: null }, error: HISTORY_NOT_READ, durationMs: 0 }, now());
         return { runId: run.id, status: 'cancelled' };
       }
+      // Before the first value is read: the run is shown to whoever reads these, whatever becomes of the rule.
+      const connectionId = run.triggerEvent.record?.connectionId ?? rule.connectionId;
+      await runs.noteReads(run.id, connectionId === null ? [] : tablesReadBy(rule, connectionId, await loadSnapshotView(deps.meta, connectionId).catch(() => null)));
 
       const total = rule.graph.nodes.length;
       // A walk that throws (its connection gone, say) gives the job up with the run unfinished: the row as it was,

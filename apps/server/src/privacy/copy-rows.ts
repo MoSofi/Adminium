@@ -7,11 +7,13 @@
  * A row is theirs when one of the person's copies on it is:
  *  - a copy whose link names one of their rows;
  *  - an address copy that holds their address;
- *  - a phone copy that holds one of their phone numbers (a booking taken by
- *    phone, with no address and no link back). Their numbers are the phone
+ *  - a phone copy that holds one of their phone numbers, on a row that names
+ *    nobody. Their numbers are the phone
  *    columns of their own rows and the phone copies already found by a link
  *    or the address. Two numbers are the same when their digits are, or when
  *    one ends with the other's eight or more (a leading 0 or a country code).
+ *
+ * Or it was ticked by the name on it, by a member of staff (`people-list.ts`).
  *
  * On such a row the columns that are theirs:
  *  - each copy found as above;
@@ -19,6 +21,10 @@
  *    else is named by it (an unlinked enquiry's name, a booking's mobile);
  *  - when nobody else is on the row, every column marked (or guessed)
  *    personal: their own words on it (a stay's note, an enquiry's message).
+ *
+ * A row that holds nothing of theirs but a number, and names somebody by a
+ * link, an address or a name, is that person's alone. Whoever searches by
+ * the number finds it, and ticks who is meant (`people-list.ts`).
  *
  * Somebody else is on the row when one of the person's copies links to
  * another row of the people table (a quote sent to Ben and accepted by
@@ -66,6 +72,7 @@ import { foreignKeyOf } from '../public-api/tree-checks.js';
 import { rowKeyOf } from '../payments/payables.js';
 import type { ErasedRole } from './erase-values.js';
 import { isAddress } from './values.js';
+import { addressIs, rowsByKey } from './reading.js';
 
 /** One row of a copy table that is the person's, with the columns of it that are theirs. */
 export interface TheirCopyRow {
@@ -79,6 +86,8 @@ export interface TheirCopyRow {
   numberOnly?: true;
   /** Somebody else is on the row too: only `columns` of it are theirs. */
   shared?: true;
+  /** An add-on's row made of one of their rows, by its receipt or a link: theirs whoever else has the address on it. */
+  tied?: true;
   /** Of `columns`, those a download hands over; left out: all of them. Whose the others are, nobody can say any more. */
   shown?: ReadonlySet<string>;
 }
@@ -105,6 +114,8 @@ export interface CopyRowsInput {
   /** Their own rows on the people table, as found: their phone columns give their numbers. */
   ownRows: readonly Row[];
   ownTable: ResolvedTable | null;
+  /** The column of it the app names as their number. */
+  ownPhone?: string | undefined;
   /** Resolves a copy table by its declared id (null when it is gone). */
   tableOf: (id: string) => ResolvedTable | null;
   /** The most rows a table gives (the search's cap); none for the erasure. */
@@ -113,8 +124,12 @@ export interface CopyRowsInput {
   removed?: ((link: { copyTable: string; via: string; columns: string[]; parentTable: string; parentKeys: string[] }) => void) | undefined;
   /** Where it is noted who else is on an add-on's row (`adminium_shared_rows`), and this database's connection. */
   shared: { meta: MetaDb; connectionId: string };
-  /** An erasure by phone: the number itself, for a person with no row of their own to read it from. */
-  phone?: string | undefined;
+  /** Rows of a copy table that are theirs by name (`people-list.ts`), by the table's id: a booking with no link back, ticked by the name on it. */
+  named?: readonly { table: string; key: string }[] | undefined;
+  /** The address those rows hold, which another's row may hold too. */
+  known?: string | undefined;
+  /** Only what a link leads to: nothing is found by a number their own rows hold. */
+  linksOnly?: true;
 }
 
 /** The fewest digits a number has to share at its end to be the same number written another way. */
@@ -163,9 +178,6 @@ export function inList(column: string, values: readonly unknown[]): ReturnType<t
   }
   return out;
 }
-
-/** `lower(trim(column)) = address`. */
-const addressIs = (column: string, address: string) => sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}`;
 
 async function rowsWhere(db: Kysely<SourceDatabase>, table: ResolvedTable, conditions: ReturnType<typeof sql<boolean>>[], limit: number | undefined): Promise<Row[]> {
   if (conditions.length === 0) return [];
@@ -244,19 +256,19 @@ export function chainedGroups(copies: readonly DeclaredCopy[]): DeclaredCopy[][]
   return [...out.values()];
 }
 
-/** The phone columns of a table, as the schema reads them. */
-export function phoneColumnsOf(table: ResolvedTable): string[] {
-  return table.table.columns.filter((column) => column.semantics?.primary === 'phone' && table.columns.get(column.name)?.secret !== true).map((column) => column.name);
+/** The phone columns of a table: the one its app names (`people.phone`), and those the schema reads as one by their name. */
+export function phoneColumnsOf(table: ResolvedTable, named?: string | undefined): string[] {
+  return table.table.columns.filter((column) => (column.semantics?.primary === 'phone' || column.name === named) && table.columns.get(column.name)?.secret !== true).map((column) => column.name);
 }
 
 /** What a copy's column is to the person: JSON of theirs (a design's words), their address, their name, or another field. */
 const roleOf = (copy: DeclaredCopy): ErasedRole => (copy.json === true ? 'json' : copy.holds === 'email' ? 'email' : copy.holds === 'name' ? 'name' : 'other');
 
 /** What of one row is theirs (see the header); null when nothing on it is. */
-function judge(table: ResolvedTable, row: Row, copies: readonly DeclaredCopy[], pkSet: ReadonlySet<string>, address: string, phones: readonly string[], links: ReadonlySet<string>): TheirCopyRow | null {
-  let matched = false;
-  // Found by a link or the address: a shared number alone does not make a row theirs to empty.
-  let surely = false;
+function judge(table: ResolvedTable, row: Row, copies: readonly DeclaredCopy[], pkSet: ReadonlySet<string>, address: string, phones: readonly string[], links: ReadonlySet<string>, named = false): TheirCopyRow | null {
+  let matched = named;
+  // Found by a link, the address or its name: a shared number alone does not make a row theirs to empty.
+  let surely = named;
   let someoneElse = false;
   const direct = new Set<string>();
   const linkedTo = new Set<string>();
@@ -278,8 +290,12 @@ function judge(table: ResolvedTable, row: Row, copies: readonly DeclaredCopy[], 
     }
   }
   if (!matched) return null;
-  // Matched by the number alone (a household's or a switchboard's may be shared): the number goes, nothing else.
-  if (!surely) someoneElse = true;
+  if (!surely) {
+    // Matched by the number alone, and somebody is named on it by a link, an address or a name: in doubt, it is their number on their row.
+    if (someoneElse || copies.some((copy) => copy.holds === 'name' && isSet(row[copy.column]))) return null;
+    // Nobody is (a household's or a switchboard's number may be shared): the number goes, nothing else.
+    someoneElse = true;
+  }
   const columns = new Map<string, ErasedRole>();
   const take = (column: string, role: ErasedRole) => {
     const resolved = table.columns.get(column);
@@ -290,8 +306,10 @@ function judge(table: ResolvedTable, row: Row, copies: readonly DeclaredCopy[], 
     const viaEmpty = copy.via === null || !isSet(row[copy.via]);
     if (direct.has(copy.column) || (!someoneElse && viaEmpty)) take(copy.column, roleOf(copy));
   }
-  // Nobody else on the row: their own words on it go with them.
-  if (!someoneElse) for (const column of table.columns.values()) if (column.masked) take(column.name, 'other');
+  // Nobody else on the row: their own words on it go with them. A support desk's ticket has its words taken by the desk's own step
+  // (`desk/erase.ts`), which reads whose they are: staff's keep all but the name.
+  const deskWords = table.table.desk === undefined ? [] : ['subject', 'body'];
+  if (!someoneElse) for (const column of table.columns.values()) if (column.masked && !deskWords.includes(column.name)) take(column.name, 'other');
   return { key: rowKeyOf(table, row), row, columns, links: [...linkedTo], ...(surely ? {} : { numberOnly: true as const }), ...(someoneElse ? { shared: true as const } : {}) };
 }
 
@@ -311,8 +329,7 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
     const digits = phoneDigits(value);
     if (digits !== null && !phones.includes(digits)) phones.push(digits);
   };
-  if (input.phone !== undefined) addPhone(input.phone);
-  if (input.ownTable !== null) for (const row of input.ownRows) for (const column of phoneColumnsOf(input.ownTable)) addPhone(row[column]);
+  if (input.ownTable !== null && input.linksOnly !== true) for (const row of input.ownRows) for (const column of phoneColumnsOf(input.ownTable, input.ownPhone)) addPhone(row[column]);
 
   const out: TheirCopyTable[] = [];
   const tables: { table: ResolvedTable; copies: DeclaredCopy[]; links: Set<string>; rows: Map<string, TheirCopyRow> }[] = [];
@@ -333,7 +350,7 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
   }
 
   // Rows found by their number alone: a booking with no address and no link back.
-  if (phones.length > 0) {
+  if (phones.length > 0 && input.linksOnly !== true) {
     for (const held of tables) {
       const phoneCopies = held.copies.filter((copy) => copy.holds === 'phone');
       if (phoneCopies.length === 0 || held.table.primaryKey.length !== 1) continue;
@@ -352,6 +369,17 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
       const found = await rowsWhere(db, held.table, inList(pk, fresh), limit === undefined ? undefined : Math.max(0, limit - held.rows.size));
       for (const row of found) {
         const theirs = judge(held.table, row, held.copies, pkSet, address, phones, held.links);
+        if (theirs !== null) held.rows.set(theirs.key, theirs);
+      }
+    }
+  }
+
+  // Rows that are theirs by name.
+  for (const held of input.linksOnly === true ? [] : tables) {
+    for (const one of input.named ?? []) {
+      if (one.table !== held.table.id || held.rows.has(one.key)) continue;
+      for (const row of await rowsByKey(db, held.table, one.key)) {
+        const theirs = judge(held.table, row, held.copies, pkSet, input.known ?? '', phones, held.links, true);
         if (theirs !== null) held.rows.set(theirs.key, theirs);
       }
     }
@@ -457,7 +485,7 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
   };
   const known = new Set(input.ownRows.flatMap((row) => Object.values(row)).filter((value): value is string => typeof value === 'string').map((value) => value.trim().toLowerCase()));
   const { ownTable } = input;
-  const ownDetails = ownTable === null ? [] : [...[...ownTable.columns.keys()].filter((name) => ['name', 'email'].includes(postedRole(ownTable, name))), ...phoneColumnsOf(ownTable)];
+  const ownDetails = ownTable === null ? [] : [...[...ownTable.columns.keys()].filter((name) => ['name', 'email'].includes(postedRole(ownTable, name))), ...phoneColumnsOf(ownTable, input.ownPhone)];
   const own = new Set(input.ownRows.flatMap((row) => ownDetails.map((name) => row[name])).filter(isSet).map((value) => String(value).trim().toLowerCase()));
   const notes = sharedRowsRepo(input.shared.meta);
   const shared = { of: notes.of.bind(notes), where: notes.where.bind(notes), connectionId: input.shared.connectionId };
@@ -474,20 +502,32 @@ export async function theirCopyRows(input: CopyRowsInput): Promise<TheirCopyTabl
         const alone = parent === undefined ? [] : parent.rows.filter((one) => one.part === null);
         if (parent !== undefined && alone.length > 0) input.removed?.({ copyTable: table.id, via: link.column, columns: [...columns.keys()], parentTable: parent.table.id, parentKeys: alone.map((one) => rowKeyOf(parent.table, one.row)) });
       }
-      const rows = found.flatMap(({ row, part, unsure }): TheirCopyRow[] => {
+      const rows = found.flatMap(({ row, part, unsure, byAddress }): TheirCopyRow[] => {
         const key = rowKeyOf(table, row);
+        const tied = byAddress === true ? {} : { tied: true as const };
         const theirs = (columnsOf: readonly string[], whose: NonNullable<typeof part>) => theirsOf(posted, held, columnsOf, row, whose, pkSet);
-        if (part === null) return [{ key, row, columns: new Map(columns), links: [], ...(unsure === true ? { shown: new Set(theirs([...columns.keys()], { columns: null, values: known, address })) } : {}) }];
+        if (part === null) return [{ key, row, columns: new Map(columns), links: [], ...tied, ...(unsure === true ? { shown: new Set(theirs([...columns.keys()], { columns: null, values: known, address })) } : {}) }];
         // Somebody else's row too: it never goes whole.
         const some = held.columns === 'delete' ? [] : theirs([...columns.keys()], part);
-        return some.length === 0 ? [] : [{ key, row, columns: new Map(some.map((name) => [name, columns.get(name)!])), links: [], shared: true }];
+        return some.length === 0 ? [] : [{ key, row, columns: new Map(some.map((name) => [name, columns.get(name)!])), links: [], ...tied, shared: true }];
       });
+      // Reached through the app's own link as well: one row, listed once, with all that is theirs on it.
+      for (const other of out) {
+        if (other.table.id !== table.id) continue;
+        for (const one of rows) {
+          const twice = other.rows.findIndex((row) => row.key === one.key);
+          if (twice < 0) continue;
+          for (const [column, role] of other.rows[twice]!.columns) if (!one.columns.has(column)) one.columns.set(column, role);
+          if (one.shown !== undefined) one.shown = new Set([...one.shown, ...other.rows[twice]!.columns.keys()]);
+          other.rows.splice(twice, 1);
+        }
+      }
       if (rows.length === 0) continue;
       const copies = [...columns.keys()].map((column): DeclaredCopy => ({ table: table.id, ref, column, holds: 'details', via: null }));
       out.push({ table, copies, rows, ...(held.columns === 'delete' ? { whole: true as const } : {}) });
     }
   }
-  return out;
+  return out.filter((one) => one.rows.length > 0);
 }
 
 /** The add-on table an app's link names as its manifest declares it, by its one-column key; null when it is not here. */

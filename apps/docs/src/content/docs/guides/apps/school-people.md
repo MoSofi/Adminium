@@ -112,7 +112,8 @@ curl https://school.example/api/v1/public/records/grades_verified \
 ```
 
 - The reply is the student's rows as their own session reads them, with the personal columns
-  masked.
+  empty (`null`): what Adminium takes for personal, such as a phone number or a birth date,
+  is the student's alone. Filtering, searching or sorting by such a column is refused.
 - A student no active link reaches is `403 PUBLIC_NOT_GUARDIAN`. That covers a link that is not
   there, one still invited, one proved on one side only, an ended one, and a key that is not a
   key.

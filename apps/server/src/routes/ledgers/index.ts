@@ -25,6 +25,9 @@
  *    again", for one that produced nothing. Not under the schema grant but
  *    under the right the ADD-ON names for it (`again` of its action): an
  *    action that names none is worked out again for nobody.
+ *  - One WORD of the person in charge: "let them try again", for somebody whose
+ *    count of wrong proofs is used up (`ledgers/proof-tries.ts`). Given by
+ *    whoever reads the person's details, who needs no proof of them either.
  *
  * After changing this file: build, then `pnpm openapi`.
  */
@@ -52,6 +55,8 @@ import { normalizeWriteValue } from '../../crud/write-values.js';
 import { loadSnapshotView } from '../../data-io/snapshot-view.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, PostingRefusedError, ValidationFailedError } from '../../errors.js';
 import { tellPostings } from '../../ledgers/announce.js';
+import { knowsThePeople, proofPlaces } from '../../ledgers/proof-people.js';
+import { proofPeopleOf } from '../../ledgers/proof-tries.js';
 import type { LedgerRuntime, ResolvedLedger } from '../../ledgers/registry.js';
 import { changeTableRule, columnsHanded, holdingCount, holdsChanged, ledgersOf, ownerPostingIssue, ownTableRule, statesOf, unplannedCount, type RuleReceipts } from '../../ledgers/rules.js';
 import { SCHEMA_REMAP } from '../schema/index.js';
@@ -62,6 +67,8 @@ import {
   catchUpReply,
   ledgerParams,
   ledgerQuery,
+  liftProofsBody,
+  liftProofsReply,
   makeItemsBody,
   makeItemsReply,
   postingBody,
@@ -102,6 +109,8 @@ const ADOPT = 'adopt';
 const ADOPT_RULE = '~adopt';
 /** Refusals told a call of "make items": past these the call answers, so a setting that refuses every row is said once and not five hundred times. */
 const REFUSALS_TOLD = 20;
+/** The most rows holding one address whose tries are lifted with it. */
+const LIFTED_ROWS_MAX = 100;
 
 export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
   const { manager, meta, ledgers, writes } = deps;
@@ -439,6 +448,47 @@ export function ledgerRoutes(deps: LedgerRoutesDeps): FastifyPluginAsyncZod {
         const more = done < found.length;
         await app.rbac.audit(request, { category: 'data', action: 'ledger.items.made', connectionId, changes: { after: { addOn, ledger: ledgerId, table: at.id, label, made, skipped, refused: refused.length, more } } });
         return { made, skipped, refused, more, ...(more && last !== undefined ? { next: String(last) } : {}) };
+      },
+    );
+
+    app.post(
+      '/ledgers/:addOn/:ledger/proofs/lift',
+      { preHandler: requireSession, config: { audit: audited('rbac') }, schema: { params: ledgerParams, body: liftProofsBody, response: { 200: liftProofsReply } } },
+      async (request) => {
+        const { addOn, ledger: ledgerId } = request.params;
+        const { connectionId, action: actionId, person } = request.body;
+        const view = await viewOf(connectionId);
+        const { declared, resolved } = ledgerOf(view, addOn, ledgerId);
+        const action = declared.actions[actionId];
+        if (resolved === null || action?.proof === undefined) throw new NotFoundError('This ledger has no such action that asks for a proof.', { addOn, ledger: ledgerId, action: actionId });
+        const { of } = action.proof;
+        const strange = Object.keys(person).find((input) => !of.includes(input));
+        if (strange !== undefined) throw new ValidationFailedError(`"${strange}" does not say who the person is: name them by ${of.map((input) => `"${input}"`).join(', ')}.`, { person: strange });
+        const { db } = await manager.data(connectionId);
+        if (!(await (await knowsThePeople(request, { connectionId, action, ledger: resolved, db }))(person))) throw new ForbiddenError('Only somebody who reads this person\'s details may let them try again.', 'TABLE_FORBIDDEN', { action: actionId });
+        // Named by their row alone, they are counted by the address in it as well: both are lifted.
+        const said: Record<string, unknown> = { ...person };
+        const places = proofPlaces(action, resolved);
+        for (const at of places) {
+          if (!at.link || person[at.input] === undefined) continue;
+          const others = places.filter((other) => !other.link && other.table.id === at.table.id && said[other.input] === undefined);
+          if (others.length === 0) continue;
+          const row = (await db.selectFrom(at.table.id as never).select(others.map((other) => sql.ref(other.column).as(other.column)) as never).where(sql.ref(at.column), '=', normalizeWriteValue(at.table.columns.get(at.column)!, person[at.input]) as never).executeTakeFirst()) as Row | undefined;
+          for (const other of others) said[other.input] = row?.[other.column] ?? undefined;
+        }
+        // …and named by the address alone, by each row that holds it.
+        const people: Record<string, unknown>[] = [said];
+        for (const at of places) {
+          if (at.link || typeof person[at.input] !== 'string' || !at.table.columns.has(at.column)) continue;
+          for (const link of places.filter((other) => other.link && other.table.id === at.table.id && said[other.input] === undefined)) {
+            const rows = (await db.selectFrom(at.table.id as never).select(sql.ref(link.column).as('key') as never).where(sql<boolean>`lower(trim(${sql.ref(at.column)})) = ${(person[at.input] as string).trim().toLowerCase()}`).limit(LIFTED_ROWS_MAX).execute()) as { key: unknown }[];
+            for (const row of rows) people.push({ ...said, [link.input]: row.key });
+          }
+        }
+        const names = ['staff', 'public'].flatMap((side) => people.flatMap((said) => proofPeopleOf(action, said, { scope: [connectionId, addOn, side], keyOf: (ref) => resolved.table(ref)?.primaryKey[0] })));
+        const lifted = ledgers.proofs?.lift(names) ?? false;
+        if (lifted) await app.rbac.audit(request, { category: 'data', action: 'ledger.proofs-lifted', connectionId, changes: { after: { addOn, ledger: ledgerId, action: actionId } } });
+        return { lifted };
       },
     );
 

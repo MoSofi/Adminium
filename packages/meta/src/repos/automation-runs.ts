@@ -192,6 +192,16 @@ export function automationRunsRepo(meta: MetaDb) {
     /** Let go of a deleted row's values and a changed row as it was, without ending the run: its job gave up. */
     forgetValues,
 
+    /** Writes down the tables a run reads, beside those it read before it waited. */
+    async noteReads(id: string, tables: readonly string[]): Promise<void> {
+      const row = await db.selectFrom('adminium_automation_runs').select('triggerEvent').where('id', '=', id).executeTakeFirst();
+      if (row === undefined) return;
+      const event = automationTriggerEventSchema.parse(readJson(row.triggerEvent));
+      const reads = [...new Set([...(event.reads ?? []), ...tables])];
+      if (event.reads !== undefined && reads.length === event.reads.length) return;
+      await db.updateTable('adminium_automation_runs').set({ triggerEvent: packJson({ ...event, reads }) }).where('id', '=', id).execute();
+    },
+
     /**
      * Claim an occurrence. Returns the new `pending` run, or null when the
      * unique index says another producer got there first — which is not an

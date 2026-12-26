@@ -398,6 +398,8 @@ export const POSTING_ENGINE_REASONS = [
   'mapped-changed',
   // A card may not pay for a card.
   'card-pays-card',
+  // Too many wrong proofs of who somebody is, for that person or by this user: wait.
+  'too-many-tries',
 ] as const;
 export type PostingEngineReason = (typeof POSTING_ENGINE_REASONS)[number];
 
@@ -424,6 +426,8 @@ export class PostingRefusedError extends AppError {
       table?: string;
       column?: string;
       phase?: 'reserve' | 'post' | 'reverse';
+      /** Seconds until the next proof is taken (`too-many-tries`). */
+      retryAfterSeconds?: number;
       /** Which public answer the ledger's own refusals become. */
       family?: 'stock' | 'value';
     },

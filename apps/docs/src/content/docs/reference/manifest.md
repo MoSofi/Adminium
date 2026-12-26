@@ -254,12 +254,14 @@ the database.
 | `occupies` | no | Rows that take a resource for a time (a room for an hour, a van for a day), never overlapping; see [A resource and a time](#a-resource-and-a-time). A table has one of `capacity`, `booking` and `occupies`. Needs Adminium 0.3.28. |
 | `timetable` | no | Dated rows Adminium makes from a weekly timetable and keeps in step with it (the classes of a studio); see [A weekly timetable](#a-weekly-timetable). |
 | `book` | no | Places in a class (a course, a tour), booked by what a person holds: a membership, a pack, a price of its own, or nothing; see [A place booked by what a person holds](#a-place-booked-by-what-a-person-holds). Needs Adminium 0.4.9. |
+| `access` | no | `"named"`: only a role that names the table reaches it, never one that may use every table. See [Whose a row is](#whose-a-row-is). On an add-on's table needs Adminium 0.4.17. |
 | `states` | no | The states a row moves through, what is locked in each, and the child tables tied to them; see [States](#states). |
 | `unique` | no | 1–8 sets of 2–4 columns no two rows may hold the same values in together; see [Columns unique together](#columns-unique-together). |
 | `module` | no | The [part](#parts) of the app the table belongs to. Needs Adminium 0.3.28. |
 | `removal` | no | `{ "reason"?: true \| "required", "history"?: true }`: a removal of a row takes a reason, and the removed row stays readable through a row it linked to; see [Removed rows](#removed-rows). Needs Adminium 0.3.35. |
 | `history` | no | `"named"`: when, how and by whom a row was changed is told only to a role that holds `history` on the table; see [Who reads a row's history](#who-reads-a-rows-history). Absent, whoever reads a row reads its history. Needs Adminium 0.4.17. |
 | `keep` | no | `{ "law": "tax" \| "health" \| "contract" \| "safety" \| "working-time" }`: the law makes the business keep the table's rows; see [Kept by law](#kept-by-law). Needs Adminium 0.3.38. |
+| `holders` | no | An add-on's own table only: who holds a row that is worth something (a pack, a gift card), and when it stops being worth anything, so that "delete my details" and an erasure know what to keep and for how long. See [Rows a person holds](/guides/add-ons-with-tables/#rows-a-person-holds). Needs Adminium 0.3.71. |
 | `exclude` | no | `true`: the table is left out of Adminium. No list, form or link shows it, and no page may be bound to it. Installed as the table's exclude mark, which the operator may change. Needs Adminium 0.3.49. |
 | `existingCustomers` | no | `true`, on a table listed in [`people`](#people): the source let existing customers get marketing mail. An install never switches it on; it says so, for someone who sends campaigns to tick. Needs Adminium 0.3.49. |
 | `switchedOff` | no | `{ "postings"?: [1–6 posting ids], "adjust"?: true }`: the table's [postings](#postings) and its [price rule](#a-price-an-add-on-lowers), installed but kept switched off. Each posting must be one of the table's own, and `adjust` needs the table's `adjust`. Needs Adminium 0.3.49. |
@@ -3929,8 +3931,14 @@ several times slower without it.
 
 **On an add-on's table** the same words are read from Adminium 0.4.14 (`compatibility.minAdminiumVersion`):
 a staff column, `belongs` with every way above, and `rows` in the add-on's own roles. A way names the
-add-on's own tables and nothing of an app's; `private`, `access` and `readLog` stay an app's. See
+add-on's own tables and nothing of an app's; `private` and `readLog` stay an app's. See
 [Rows that are somebody's](/guides/add-ons-with-tables/#rows-that-are-somebodys).
+
+**`access`**, on a table, with the one value `"named"`: only a role that names the table reaches it. A role that
+may use every table (Viewer, Editor and Admin among them) reads nothing of it, in lists, search, exports, the
+activity log or the assistant, and lifts no limit another role sets on it. A Super Admin still does. The mark stays
+when the package is uninstalled and its table is kept. An add-on's table takes it from Adminium 0.4.17: see
+[A table only named roles read](/guides/add-ons-with-tables/#a-table-only-named-roles-read).
 
 **`private`**, on a table, with a `belongs` of plain staff columns only (no `via`, `through` or
 `person`): its rows are read by their own people and by nothing else. No other table's rows are
@@ -5709,8 +5717,9 @@ consent log for the column it keeps in step. One entry per table, up to eight:
 |---|---|---|
 | `table` | yes | One of the app's tables, declared once. |
 | `kind` | yes | `people`, or `companies`. |
-| `email` | for `people` | A `text` column: the address. From Adminium 0.3.76 a `people` entry may name `phone` instead. When the outbox's `recipient.table` is this table, it is `recipient.email`; when a [public entry](#public-access) on this table claims by an emailed code or link, it is that claim's `email`. |
+| `email` | for `people` | A `text` column: the address. From Adminium 0.3.76 a `people` entry may name `phone` instead. When the outbox's `recipient.table` is this table, it is `recipient.email`; when a [public entry](#public-access) on this table claims by an emailed code or link, it is that claim's `email`, unless `signIn` is. |
 | `name` | no | A `text` column that names the person. Default: the table's `keyField`; a table with neither is refused, and so is a name that is the address column. A name kept in parts (`first_name`, `last_name`) is named by a [formula](#formulas) column that joins them. |
+| `signIn` | no | On `people`: a second `text` column, for the address a person signs in with, where it is not the one their letters go to. A family shares one address for letters and one of them signs in with their own. `email` stays where every mail goes, and may then be written on several people's rows; the [public entry](#public-access)'s `claim.email` names `signIn` instead. Only the address a person signs in with opens anything: what is kept under it, in every app, is theirs. An address in `email` was only typed in, so it finds the row it stands on and nothing else. On the Privacy page an address that stands for several people names each of them, with their app, and you pick one; the others stay as they are. Keep the column unique, so a sign-in opens one row. Needs Adminium 0.4.17. |
 | `phone` | no | A `text` column with the person's mobile number, marked personal: for [texts](#texts), the do-not-text list and an erasure by phone. A `people` entry that names it needs no `email`: a person may be known by their number alone. When the outbox's `recipient.table` is this table, it is `recipient.phone`. Needs Adminium 0.3.76. |
 | `company` | no | A link (`fk`) to the company the person works for. It may not point at a table declared as `people`. |
 | `language` | no | A `text` column of the table with the language the person is written to in. An app that keeps the language only on an order adds one, filled when the person is made (`identity.fill`); rows without one read the install's language. |
@@ -5776,6 +5785,8 @@ The add-on says, on the [action](#ledgers), which of its rows hold them:
 - A column is one an erasure can empty: never a key, a link, the row's state or a worked-out value;
   a date is nullable. A column of a listed table that is marked `personal` has to be listed.
 - A table that says `"delete"` is one nothing links to and nothing adds up.
+- A table with [`holders`](/guides/add-ons-with-tables/#rows-a-person-holds) says itself who is on its rows, and when they may lose them. It is
+  listed here with no column, as the way to what links to it, or not at all: so each row is found once.
 - When the app's row is gone, by its [record class](#what-an-app-keeps-and-for-how-long) or because somebody deleted it,
   what the add-on lists goes by the period of a class of that table whose rows are deleted
   (`"then": "delete"` or `"bundle"`), counted from the day the row was last handed over. Nothing is
@@ -7184,7 +7195,8 @@ the install keeps about them (`GET /api/v1/public/account/data`, `downloadMyData
 with a code confirmed or a link pressed in the last ten minutes, else `403` `PUBLIC_CODE_STEP_UP`.
 The answer is a `.zip` with a JSON and a CSV file per kind of record: what the privacy download in
 Admin finds under the person's proved address, within this app's install only (their own row,
-the rows that name them, what the consent log holds of them). It is never kept by a browser or a
+the rows that name them, what the consent log holds of them), without the rows that carry another
+person's name. It is never kept by a browser or a
 cache, and the audit keeps the counts, never the rows. Needs Adminium 0.4.0-rc.17 (the word
 `publicAccess.download`).
 
@@ -9057,6 +9069,7 @@ An **action**:
 | `writes` | Optional: the tables of the ledger this action writes, when not all of them. |
 | `holds` | `true`: `reserve` writes something that ends. A posting into it says until when. |
 | `decides` | `{ "input", "min": "0", "max": { "input" } \| { "read", "column" } }` entries: an amount Adminium writes to the posting row itself, between the bounds it reads. Two entries for one input are two ceilings. |
+| `proof` | `{ "input", "of" }`: an input somebody types to show who a person is (their address, the last digits of their mobile), and the 1–3 inputs that say who is asked about, by a link or a text: `{ "input": "proof", "of": ["member", "email"] }`. Adminium counts each value tried before it reads anything of the person; your code's answer that it was right (`proofs`) is what [takes the try off again](/guides/apps/postings/#asking-who-somebody-is). After 10 wrong ones for a person in a day, or 20 by one user in an hour, the action is refused with `too-many-tries`, the right value too, until the wait is over. Say it on every action that takes such a proof. Whoever reads every personal column of that person's row needs no proof, and may let the others try again; a role that is shown a part of those columns, or not that row, is asked like anybody else. Needs Adminium 0.4.17. |
 | `tells` | `{ "table", "columns", "only"? }`: what a posting may [hear](/guides/apps/postings/#hearing-back) of the row this action made for it. `table` is one the action inserts into; `columns` are 1–12 of it, each a text, a number, a yes or no, a date or a time (never the key, a link, a file, a secret, personal data, the code a shared link opens with, or a total no change of which is announced). `only` picks out which of several rows counts: `{ "column", "set": true \| false }`, by a column that may be empty. Needs Adminium 0.4.15. |
 | `unavailable` | `{ "allow": { "read", "column" } }`: while the code cannot be asked, a save may still go through when every row of that read has the yes/no column on. It leaves a receipt to be worked out later. |
 | `sample` | `true`: an app's [sample rows](#sample-data) post into this action as real rows would. A sample row is written as history and hands nothing to a ledger, so without it a sample sale has none of the rows a real one makes (a payee's share) and a check that compares the two finds a difference that is not there. Once the app's rows for the add-on (`sampleData.addOns`) are in, each of the app's own sample rows that a rule of its table posts into this action on the row's create (`"post": { "on": { "create": true } }`, no `via`) has that rule's `post` phase run, by the write service: the add-on's own code works out what it writes, and every lock, cap and check of a real save holds. What the ledger wrote is listed as the app's sample and leaves with it; adding again posts nothing twice. A posting the add-on refuses takes out what was posted and the app's rows for the add-on, and says so (`SAMPLE_POST_REFUSED`). An app's rows for the add-on still bring none of the ledger's own tables or receipts. Never on an action that `holds` or `decides`, and only on one with a `post` phase. Needs Adminium 0.4.2. |

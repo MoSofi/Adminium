@@ -58,7 +58,7 @@ import {
 } from '../../public-api/keys.js';
 import { compileScope, ScopeCompileError, type ScopeIssue } from '../../public-api/scope.js';
 import { derivedDocumentIssues, parseAccess } from '../../public-api/derive.js';
-import { METHOD_ACTION, parseDefinition, PUBLIC_METHODS, shareCodesOf } from '../../public-api/endpoint.js';
+import { effectiveEndpoints, METHOD_ACTION, parseDefinition, PUBLIC_METHODS, shareCodesOf } from '../../public-api/endpoint.js';
 import {
   createEndpointService,
   EndpointChanged,
@@ -70,6 +70,7 @@ import { publicApiMissing, publicApiRegistrationBlocked } from '../../public-api
 import { createPublicViews, type PublicViews } from '../../public-api/runtime.js';
 import { normaliseClassrooms, readClassrooms } from '../../public-api/classrooms.js';
 import { registerEndpointRoutes } from './endpoints.js';
+import { assertReadsClosedTables } from './reads-closed.js';
 import {
   publicApiStatsQuery,
   publicApiStatsReply,
@@ -522,6 +523,7 @@ export function publicAdminRoutes(deps: PublicAdminRoutesDeps): FastifyPluginAsy
       },
       async (request, reply) => {
         const { timezone } = await compileOrThrow(request.body.connectionId, request.body.document);
+        await assertReadsClosedTables(request, request.body.connectionId, await views.viewFor(request.body.connectionId), [parseJsonOrNull(request.body.document)]);
         const row = await scopes.create({
           connectionId: request.body.connectionId,
           side: request.body.side,
@@ -558,6 +560,7 @@ export function publicAdminRoutes(deps: PublicAdminRoutesDeps): FastifyPluginAsy
         if (request.body.name !== undefined) patch.name = request.body.name;
         if (request.body.document !== undefined) {
           const { timezone } = await compileOrThrow(row.connectionId, request.body.document);
+          await assertReadsClosedTables(request, row.connectionId, await views.viewFor(row.connectionId), [parseJsonOrNull(request.body.document)]);
           // The keys riding this scope serve the new document beside the connection's other keys.
           const crossed = await service.scopeLinkIssues({
             connectionId: row.connectionId,
@@ -686,6 +689,10 @@ export function publicAdminRoutes(deps: PublicAdminRoutesDeps): FastifyPluginAsy
               issues: [{ code: 'KEY_SHAPE_INVALID', message: 'send connectionId with access' }],
             });
           }
+          const view = await views.viewFor(body.connectionId);
+          const asked = new Set(body.access.map((grant) => grant.ref));
+          const served = effectiveEndpoints(view, await endpoints.listByConnection(body.connectionId)).endpoints.filter((endpoint) => asked.has(endpoint.ref));
+          await assertReadsClosedTables(request, body.connectionId, view, served.map((endpoint) => endpoint.definition));
           let created;
           try {
             created = await service.createKey({
@@ -746,6 +753,7 @@ export function publicAdminRoutes(deps: PublicAdminRoutesDeps): FastifyPluginAsy
         // inherit grants nobody gave it.
         const scope = handWritten(await scopes.findById(body.scopeId as string));
         if (scope === null) throw new NotFoundError('Scope not found.', { id: body.scopeId });
+        await assertReadsClosedTables(request, scope.connectionId, await views.viewFor(scope.connectionId), [parseJsonOrNull(scope.document)]);
         const crossed = await service.scopeLinkIssues({ connectionId: scope.connectionId, scopeId: scope.id, document: parseJsonOrNull(scope.document) });
         if (crossed.length > 0) {
           throw new ValidationFailedError('The key could not be made on this scope.', { issues: crossed.map((i) => ({ ...i })) });
@@ -804,6 +812,8 @@ export function publicAdminRoutes(deps: PublicAdminRoutesDeps): FastifyPluginAsy
             id: row.id,
           });
         }
+        const scope = await scopes.findById(row.scopeId);
+        if (scope !== null) await assertReadsClosedTables(request, scope.connectionId, await views.viewFor(scope.connectionId), [parseJsonOrNull(scope.document)]);
         // Audited as a READ, deliberately: re-reading a secret is the whole
         // difference from `adm_sk_`, and it should leave a trail.
         await app.rbac.audit(request, {
@@ -827,6 +837,9 @@ export function publicAdminRoutes(deps: PublicAdminRoutesDeps): FastifyPluginAsy
         if (row.revokedAt !== null) {
           throw new ConflictError('This key is revoked; create a new one.', 'CONFLICT', { id: row.id });
         }
+        // The new key is told to whoever turns it over, so they read what it reads.
+        const scope = await scopes.findById(row.scopeId);
+        if (scope !== null) await assertReadsClosedTables(request, scope.connectionId, await views.viewFor(scope.connectionId), [parseJsonOrNull(scope.document)]);
         // Rotation keeps the kind: a server key rotates to a new `adm_srv_`,
         // still shown once; an app key to a new `adm_app_`, never to a browser key.
         const kind = managedKeyKind(row.kind);

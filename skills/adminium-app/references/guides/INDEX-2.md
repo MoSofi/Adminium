@@ -35,7 +35,8 @@
 | `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 1366 |
 | `references/guides/postings--worked-out-again.md` | Worked out again | 2402 |
 | `references/guides/postings--what-the-owner-can-change.md` | What the owner can change | 747 |
-| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1569 |
+| `references/guides/postings--asking-who-somebody-is.md` | Asking who somebody is | 1875 |
+| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1881 |
 | `references/guides/discounts-and-codes--overview.md` | Discounts, codes and refunds worked out by Adminium | 879 |
 | `references/guides/discounts-and-codes--a-price-rule.md` | A price rule | 1737 |
 | `references/guides/discounts-and-codes--when-the-price-is-asked.md` | When the price is asked | 1060 |
@@ -90,6 +91,5 @@
 | `references/guides/status-pages--what-staff-do.md` | What staff do | 1019 |
 | `references/guides/status-pages--what-keeps-the-link-private.md` | What keeps the link private | 723 |
 | `references/guides/public-access--overview.md` | An app's public access | 539 |
-| `references/guides/public-access--what-the-install-shows-first.md` | What the install shows first | 1590 |
 
 More: `references/guides/INDEX-3.md`

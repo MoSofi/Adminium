@@ -34,12 +34,14 @@
 | `references/guides/add-ons-with-tables--the-data-kit--saves-made-with-no-signal.md` | The data kit — Saves made with no signal | 1824 |
 | `references/guides/add-ons-with-tables--the-data-kit--reading-an-app-s-prices.md` | The data kit — Reading an app's prices | 1845 |
 | `references/guides/add-ons-with-tables--starting-rows.md` | Starting rows | 525 |
-| `references/guides/add-ons-with-tables--updating.md` | Updating | 1233 |
+| `references/guides/add-ons-with-tables--updating.md` | Updating | 1469 |
 | `references/guides/add-ons-with-tables--removing.md` | Removing | 691 |
 | `references/guides/add-ons-with-tables--a-ledger-and-code-that-decides.md` | A ledger, and code that decides | 3757 |
 | `references/guides/add-ons-with-tables--checking-a-design.md` | Checking a design | 2313 |
 | `references/guides/add-ons-with-tables--a-panel-on-another-table-s-record.md` | A panel on another table's record | 775 |
-| `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 4242 |
+| `references/guides/add-ons-with-tables--what-an-app-s-roles-may-hold-of-its-tables.md` | What an app's roles may hold of its tables | 3613 |
+| `references/guides/add-ons-with-tables--a-table-only-named-roles-read.md` | A table only named roles read | 3098 |
+| `references/guides/add-ons-with-tables--rows-a-person-holds.md` | Rows a person holds | 1873 |
 | `references/guides/add-ons-with-tables--rules-tabs-and-stock-words.md` | Rules, tabs and stock words | 1200 |
 | `references/guides/add-ons-with-tables--what-it-opens-to-the-public.md` | What it opens to the public | 1195 |
 | `references/guides/emails--overview.md` | An app's emails | 914 |
@@ -79,11 +81,8 @@
 | `references/guides/postings--when-the-add-on-cannot-be-asked.md` | When the add-on cannot be asked | 1366 |
 | `references/guides/postings--worked-out-again.md` | Worked out again | 2402 |
 | `references/guides/postings--what-the-owner-can-change.md` | What the owner can change | 747 |
-| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1569 |
+| `references/guides/postings--asking-who-somebody-is.md` | Asking who somebody is | 1875 |
+| `references/guides/postings--what-a-writer-is-told.md` | What a writer is told | 1881 |
 | `references/guides/inventory--overview.md` | The Inventory add-on | 667 |
-| `references/guides/inventory--places-stock-and-batches.md` | Places, stock and batches | 1160 |
-| `references/guides/inventory--receiving.md` | Receiving | 1102 |
-| `references/guides/inventory--counting.md` | Counting | 576 |
-| `references/guides/inventory--transfers.md` | Transfers | 318 |
 
 More: `references/guides/INDEX-2.md`

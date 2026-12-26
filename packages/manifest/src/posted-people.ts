@@ -71,6 +71,7 @@ interface PeopleTable {
   columns: readonly PeopleColumn[];
   states?: { column: string } | undefined;
   keep?: unknown;
+  holders?: unknown;
 }
 
 /** The listed tables a posting's rows are reached in: those that carry a receipt first, then the ones linked to a table reached before. */
@@ -117,6 +118,11 @@ export function holdsPeopleIssues(holds: HoldsPeople, ctx: { action: string; tab
     }
     if (!found.has(ref)) out.push({ path: [ref], message: `no row of "${ref}" is reached: the action "${ctx.action}" adds none there, and it links to no listed table that is reached` });
     if (table.keep !== undefined) out.push({ path: [ref], message: `the law keeps the rows of "${ref}" (keep), so they are not listed as emptied` });
+    if (table.holders !== undefined) {
+      // Who is on such a row, and when it may lose them, is said there: listed here too, one row would be found twice, and emptied while it is worth something.
+      if (columns === HOLDS_PEOPLE_DELETE || columns.length > 0) out.push({ path: [ref], message: `"${ref}" says itself who holds its rows (holders), and is emptied by that: list it with no columns, as the way to what links to it, or leave it out` });
+      continue;
+    }
     if (columns === HOLDS_PEOPLE_DELETE) {
       // A row somebody links to, or adds up, does not simply go.
       for (const other of ctx.tables.values()) {

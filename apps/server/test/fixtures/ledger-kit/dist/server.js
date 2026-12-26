@@ -9,6 +9,7 @@
  *   count  post     one entry per line; reverse as above
  *   tidy   post     the line's request moved to the state it names
  *   adopt  post     a thing made of the line's row, by its name — none when one of that name is there
+ *   prove  post     one entry per line, for who types the end of the account's name
  *   pay    post     one entry per line, for the amount it decides: what is due, as far as the account goes
  *
  * A reserve, and any take a customer makes, is refused when the account has
@@ -137,6 +138,30 @@ function pay(input, wrong) {
   return out;
 }
 
+/** One entry for each line whose proof is the last three letters of its account's name; any other is refused, and one with nothing left. An `undo` asks for no proof. */
+function prove(input) {
+  var out = { rows: [], refusals: [], proofs: [] };
+  for (var i = 0; i < input.lines.length; i += 1) {
+    var line = input.lines[i];
+    var account = accountOf(input, line);
+    var undo = account !== null && line.inputs.kind === 'undo';
+    if (!undo && line.known !== true) {
+      var right = account !== null && String(account.name).slice(-3) === String(line.inputs.proof);
+      out.proofs.push({ line: line.line, right: right });
+      if (!right) {
+        out.refusals.push({ line: line.line, reason: 'not-allowed' });
+        continue;
+      }
+    }
+    if (!undo && (account === null || units(account.balance) < 1000n)) {
+      out.refusals.push({ line: line.line, reason: 'out-of-stock', left: '0' });
+      continue;
+    }
+    out.rows.push({ op: 'insert', table: 'entries', line: line.line, values: { account_id: account.id, amount: '1.000', kind: 'use', note: null } });
+  }
+  return out;
+}
+
 function rows(input) {
   var wrong = input.settings.misbehave || null;
   if (wrong === 'throw') throw new Error('the kit was told to throw');
@@ -149,6 +174,7 @@ function rows(input) {
   if (input.phase === 'reverse') return reverse(input);
   if (input.action === 'tidy') return tidy(input);
   if (input.action === 'adopt') return adopt(input);
+  if (input.action === 'prove') return prove(input);
   if (input.action === 'pay') return pay(input, wrong);
 
   var out = { rows: [], refusals: [], notes: [] };

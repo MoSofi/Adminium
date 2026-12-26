@@ -214,6 +214,8 @@ export interface PostedRow {
   part: Part | null;
   /** Nobody can say whose all of it is, for what it was made of is gone and the name on it is not theirs. */
   unsure?: true;
+  /** Found by the address on it alone: nothing says it was made of a row of theirs. */
+  byAddress?: true;
   /** What it was made of, by its receipt or, without one, by that of the row it links to. */
   from?: string | undefined;
 }
@@ -338,7 +340,8 @@ export async function postedRows(input: PostedRowsInput): Promise<PostedRows[]> 
       const above = of === undefined || parents === null ? of : parents.get(String(of[posted.up!.column]));
       const others = held.names.some((pair) => names(one, pair) && !pks.has(String(one[pair.row]))) || (above !== undefined && input.othersOn(up === null ? source.id : up.id, above));
       const strange = of === undefined && listed.some((column) => postedRole(resolved, column) === 'name' && isSet(one[column]) && !input.known.has(said(one[column])));
-      rows.set(idOf(one), { row: one, part: others ? { columns: null, values: new Set(), address } : null, ...(strange ? { unsure: true as const } : {}) });
+      const named = held.names.some((pair) => names(one, pair) && pks.has(String(one[pair.row])));
+      rows.set(idOf(one), { row: one, ...(named ? {} : { byAddress: true as const }), part: others ? { columns: null, values: new Set(), address } : null, ...(strange ? { unsure: true as const } : {}) });
     }
     await sharedHere();
   }
@@ -384,7 +387,7 @@ async function judgeShared(at: { db: Kysely<SourceDatabase>; posted: PostedPeopl
     const living = others.map((other) => `${other.table} ${other.key}`).filter((id) => there.has(id));
     if (living.length > 0) {
       const theirs = new Set(living.flatMap((id) => Object.values(there.get(id) ?? {})).filter(isSet).map(said));
-      one.part = { columns: null, values: new Set([...at.details].filter((value) => !theirs.has(value))), address: input.address };
+      one.part = { columns: null, values: new Set([...at.details].filter((value) => !theirs.has(value))), address: theirs.has(input.address) ? '' : input.address };
       delete one.unsure;
     } else if (others.length === 0 && !unknown) delete one.unsure;
     else if (one.part === null) one.unsure = true;
@@ -453,8 +456,8 @@ async function followLinks(db: Kysely<SourceDatabase>, view: SnapshotView, found
         for (const row of along) {
           const id = String(row[one.table.primaryKey[0]!]);
           if (one.rows.has(id) || (limit !== undefined && one.rows.size >= limit) || may?.has(row) === false) continue;
-          const { part, unsure, from: above } = parents.get(String(row[link.column]))!;
-          one.rows.set(id, { row, part, ...(unsure === true ? { unsure } : {}), from: own.get(row)?.id ?? above });
+          const { part, unsure, byAddress, from: above } = parents.get(String(row[link.column]))!;
+          one.rows.set(id, { row, part, ...(unsure === true ? { unsure } : {}), ...(byAddress === true ? { byAddress } : {}), from: own.get(row)?.id ?? above });
           grew = true;
         }
       }

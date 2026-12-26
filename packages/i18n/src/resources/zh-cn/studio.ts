@@ -73,6 +73,7 @@ export default {
       "update": "更新",
       "updatePublicBody": "此版本会向公众开放该附加组件的更多内容。不勾选直接更新，则不会开放任何新内容。",
       "updateRolesBody": "此版本让应用的角色可以对该附加组件的表做更多操作。更新前请查看每个角色获得的权限。",
+      "updateClosedBody": "此版本会改变哪些角色能访问它的部分表。更新前请查看涉及哪些角色。",
       "updateCopyTitle": "将 {database} 上的 {addOn} 更新到 {version}",
       "updateCopyOf": "第 {n} 个副本，共 {total} 个。每个副本运行同一个版本，因此会依次更新。",
       "updateWiderBody": "此版本让访客看到或做的比当前运行的版本更多。更新前请查看具体内容。"
@@ -5894,23 +5895,16 @@ export default {
       "onList": "是",
       "rows": "{count, plural, other {# 行}}",
       "entries": "{count, plural, other {# 条}}",
-      "group": {
-        "gave": "他们提供给你的",
-        "agreed": "他们同意或要求的",
-        "held": "企业保留的有关他们的内容"
-      },
       "notAddress": "这不是电子邮件地址。请输入类似 name@company.com 的地址。",
       "findFailed": "搜索未完成。请重试。",
       "downloadQueued": "正在生成下载。准备好后会显示在“下载”下。",
       "downloadFailed": "无法请求下载。请重试。",
-      "q": "电子邮件地址",
       "find": "查找",
       "done": "已删除。已记入审计日志。",
       "filesFailed": "{count, plural, other {有 # 个文件无法从存储中删除。再次删除即可重试。}}",
       "none": "此地址没有任何内容。",
       "noneSub": "请检查拼写，或尝试此人使用过的其他地址。",
       "audit": "打开审计日志",
-      "nameAt": "{name} · {company}",
       "openLabel": "打开{what}",
       "open": "打开",
       "download": "全部下载",
@@ -5921,7 +5915,18 @@ export default {
       "files": "{count, plural, other {# 个文件}}",
       "chats": "{count, plural, other {# 个对话}}",
       "chatMessages": "{count, plural, other {# 条消息}}",
-      "reviews": "{count, plural, other {# 条评价}}"
+      "reviews": "{count, plural, other {# 条评价}}",
+      "heldOf": "{label}（此人持有的）",
+      "trailOf": "{label}（所持物的使用记录）",
+      "notDone": "已删除，仅剩少量内容。Adminium 会在一刻钟内继续处理。",
+      "unfinished": "这里有一次删除被中断",
+      "unfinishedSub": "部分保存的内容仍在。Adminium 会在一刻钟内继续，也可以现在继续。",
+      "finish": "立即完成",
+      "stuck": "这里有一次删除未能完成",
+      "stuckSub": "部分保存的内容仍在，Adminium 已不再自动重试。请现在重试。如果再次中断，请检查文件存储是否可以访问。",
+      "who": "电子邮件地址或电话号码",
+      "whoSub": "填写号码时请带上国家代码，例如 +43 660 1234567。",
+      "since": "此后才出现在此地址下、未受影响：{people}。"
     },
     "erase": {
       "goes": {
@@ -5944,7 +5949,8 @@ export default {
         "surfaceInvites": "{count, plural, other {# 个客户界面邀请}}",
         "special": "{count, plural, other {# 条单独保存的记录及其文件}}：健康回答、证明",
         "statusLinks": "{count, plural, other {# 个状态页面的私密链接}}",
-        "pinCodes": "{count, plural, other {# 个共用平板电脑的 PIN 码}}"
+        "pinCodes": "{count, plural, other {# 个共用平板电脑的 PIN 码}}",
+        "held": "{label} 中的 {count, plural, other {# 项持有物}}"
       },
       "stays": {
         "forGood": "永久保留。",
@@ -5968,7 +5974,12 @@ export default {
         "heldValues": "{label} 中有 {count, plural, other {# 个套餐、礼品卡或储值}}仍有余额，持有人可继续使用。",
         "heldValuesKept": "用完或过期后，其姓名和地址将被删除。",
         "memberships": "{label} 中有 {count, plural, other {# 个进行中的会员资格}}，连同会员所在行一并保留，直到已付费周期结束。届时将取消，并通知会员。",
-        "membershipsKept": "会员资格结束后，其姓名和地址将被删除。"
+        "membershipsKept": "会员资格结束后，其姓名和地址将被删除。",
+        "heldIn": "{label} 中 {count} 项",
+        "heldMany": "仍有余额的套餐、卡或储值，以便持有人使用：{list}。",
+        "heldManyKept": "每一项用完或过期后，姓名和地址即被移除。",
+        "otherAddress": "在其收信地址下：{list}。此人从未用该地址登录，因此不包括在内。请也搜索该地址。",
+        "otherNumber": "带有此人的号码但没有地址：{list}。可能是其他人，因此不包括在内。请也搜索该号码。"
       },
       "mismatch": "地址不一致。请重新输入。",
       "nameMismatch": "姓名不一致。请重新输入。",
@@ -5988,8 +5999,10 @@ export default {
       "sharedTitle": "其某个号码也在他人的记录中",
       "sharedBody": "{numbers}：共用或已转给他人的号码。只删除其本人的短信记录。该号码与另一人的短信和对话会保留。",
       "confirmPhone": "输入号码以确认",
-      "confirmName": "输入孩子的姓名以确认",
-      "phoneMismatch": "号码不一致。请重新输入。"
+      "confirmPersonName": "输入姓名以确认",
+      "phoneMismatch": "号码不一致。请重新输入。",
+      "failedGoesOn": "删除未完成。再次删除即可完成：已完成的部分保持不变，Adminium 也会在一刻钟内自动继续。",
+      "titleMany": "{count, plural, other {删除有关这 # 个人的所有内容？}}"
     },
     "title": "隐私与公开页面",
     "tab": {
@@ -6365,13 +6378,7 @@ export default {
       "leftRecord": "曾属于 {database} 的 {table} 中的记录 {record}"
     },
     "phone": {
-      "q": "电话号码",
-      "sub": "适用于只知道电话号码的人：下载或删除与该号码一起保存的所有内容、其短信及短信同意记录。请连同国家代码一起填写。",
-      "notNumber": "这不是可识别的电话号码。请连同国家代码一起填写。",
-      "unavailable": "此服务器不支持按电话号码下载。",
-      "eraseUnavailable": "此服务器不支持按电话号码删除。",
-      "downloadLabel": "全部下载与此号码一起保存的内容",
-      "eraseLabel": "删除… 与此号码一起保存的所有内容"
+      "notNumber": "这不是可识别的电话号码。请连同国家代码一起填写。"
     },
     "staff": {
       "refuse": {
@@ -6429,15 +6436,31 @@ export default {
       "tab": "Tracking"
     },
     "children": {
-      "heading": "没有自己邮箱地址的孩子",
-      "sub": "每个孩子单独下载和清除。清除此人不会影响他们。",
       "active": "目前已关联",
       "waiting": "尚未确认",
-      "ended": "已不再关联",
-      "noName": "无姓名（记录 {key}）",
-      "download": "下载",
-      "downloadLabel": "下载关于 {name} 的全部内容",
-      "eraseLabel": "清除……关于 {name} 的全部内容"
+      "ended": "已不再关联"
+    },
+    "sharing": {
+      "itself": "上面没有姓名",
+      "letters": "在此地址接收信件"
+    },
+    "people": {
+      "heading": "您指的是谁？",
+      "sub": "下载或删除只针对勾选的人。其他人保持不变。",
+      "tick": "请先勾选所指的人。",
+      "files": "{count, plural, other {# 个 .zip 文件，每人一个}}",
+      "more": "{count, plural, other {还有 # 人未显示。}}请用您所指的人的地址搜索。",
+      "maybe": "可能",
+      "maybeSub": "号码没有写国家代码：可能是另一个号码",
+      "child": "没有自己地址的孩子",
+      "nobody": "可能属于这里的任何人",
+      "phoneEnds": "{count, plural, other {电话号码末尾为 {ends}}}",
+      "number": "号码本身",
+      "unnamed": "无姓名",
+      "notCounted": "勾选后点“删除…”即可查看相关内容。确认之前不会删除任何内容。",
+      "noneNumber": "此号码没有任何内容。",
+      "looked": "已查找 {forms}，不论写法。",
+      "changed": "关于这些人的信息已有变化。请重新搜索。"
     }
   },
   "marketingMail": {
@@ -7658,6 +7681,25 @@ export default {
     "allow": "允许",
     "hold": "勾选“允许”让访客看到或做更多，或保留当前运行的版本。",
     "notYours": "只有可以管理 API 密钥的人才能允许此操作。"
+  },
+  "tablesClosed": {
+    "title": "能读取这些表的角色变少",
+    "intro": "从此版本起，只有明确指定了下列某个表的角色才能访问该表。可使用所有表的角色将不再能访问。如果其成员仍需要某个表，请在“角色与权限”中将它授予他们的某个角色。",
+    "reads": "不再能读取",
+    "writes": "不再能更改",
+    "both": "不再能读取或更改",
+    "people": "{count, plural, other {# 人}}",
+    "keys": "{count, plural, other {# 个 API 密钥}}",
+    "openTitle": "能读取这些表的角色变多",
+    "openIntro": "此前，只有明确指定了下列某个表的角色才能访问该表。从此版本起，可使用所有表的每个角色都能访问。",
+    "gainsReads": "能读取",
+    "gainsBoth": "能读取和更改",
+    "historyTitle": "能查看这些表中谁修改了行的角色变少",
+    "historyIntro": "从此版本起，只有被授予该表此项权限的角色才能看到谁在何时修改了行。如果其成员仍需要，请在“角色与权限”中将它授予他们的某个角色。",
+    "history": "不再能看到谁修改了行",
+    "historyOpenTitle": "能查看这些表中谁修改了行的角色变多",
+    "historyOpenIntro": "此前，只有被授予下列某个表此项权限的角色才能看到谁在何时修改了行。从此版本起，能读取该表的每个角色都能看到。",
+    "gainsHistory": "能看到谁修改了行"
   },
   "exportEverything": {
     "title": "导出全部",

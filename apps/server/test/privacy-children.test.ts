@@ -2,7 +2,7 @@
 /**
  * A CHILD WITH NO ADDRESS ON THE PRIVACY PAGE, through the whole server on
  * SQLite, Postgres and MySQL: found under their guardian's address, and
- * downloaded and erased by themself.
+ * downloaded and erased by themself: a line of the one list, with a tick of its own.
  *
  * What must hold: nobody is reached who is not a child of the person named;
  * the guardian and the other children keep every word; nothing of the child
@@ -22,7 +22,7 @@ vi.mock('../src/version.js', () => ({ APP_VERSION: '0.4.9' }));
 vi.mock('../src/crud/unbuilt-rules.js', async (original) => ({ ...(await original<typeof import('../src/crud/unbuilt-rules.js')>()), refuseUnbuiltManifest: () => undefined }));
 
 type Doc = Record<string, unknown>;
-type Child = { connectionId: string; table: string; key: string; app: string; name: string | null; link: string };
+type Line = { id: string; by: string; name: string | null; link?: string };
 
 describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) => {
   let f: Family;
@@ -34,8 +34,8 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
     const body = res.json() as { data?: Doc; error?: { code: string; details?: { reason?: string } } };
     return { status: res.statusCode, raw: res.body, data: body.data ?? {}, why: body.error?.details?.reason ?? body.error?.code ?? null };
   };
-  const childrenOf = async (address: string) => (await post('/find', { address })).data['children'] as Child[];
-  const ref = (child: Child) => ({ connectionId: child.connectionId, table: child.table, key: child.key });
+  const peopleOf = async (address: string) => (await post('/find', { address })).data['people'] as Line[];
+  const childrenOf = async (address: string) => (await peopleOf(address)).filter((one) => one.by === 'child');
   const row = async (table: string, id: unknown) => (await f.h.rows(`select * from ${table} where id = ${String(id)}`))[0]!;
   let membership = '';
 
@@ -74,23 +74,28 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
     expect(await childrenOf('stranger@example.com')).toEqual([]);
   });
 
+  it.skipIf(!available)('lists them though the guardian gave no name', async () => {
+    await f.h.rows('update customers set name = null where id = 1');
+    expect((await childrenOf('gus@example.com')).map((one) => one.name)).toEqual(['Lea Berg', 'Tim Berg']);
+    await f.h.rows(`update customers set name = 'Gus Berg' where id = 1`);
+  });
+
   it.skipIf(!available)('reaches a child of that person and no other row', async () => {
     const [lea] = await childrenOf('gus@example.com');
-    const at = ref(lea!);
-    // Somebody who follows nobody; a grown person's row; one with an address; a row that is not there; another table.
-    for (const [address, child] of [['ida@example.com', at], ['gus@example.com', { ...at, key: '5' }], ['gus@example.com', { ...at, key: '4' }], ['gus@example.com', { ...at, key: '1' }], ['gus@example.com', { ...at, key: '999' }], ['gus@example.com', { ...at, table: f.tableId('memberships') }]] as const) {
-      for (const path of ['/child/erase/preview', '/child/exports']) expect((await post(path, { address, child })).status, `${address} ${child.key} ${path}`).toBe(404);
-      expect((await post('/child/erase', { address, child, confirm: 'Lea Berg' })).status).toBe(404);
+    const people = [lea!.id];
+    // Ticked on another person's list, or with an id nobody has: nobody is taken.
+    for (const [address, ids] of [['ida@example.com', people], ['gus@example.com', ['0'.repeat(lea!.id.length)]]] as const) {
+      for (const [path, more] of [['/erase/preview', {}], ['/exports', {}], ['/erase', { confirm: 'Lea Berg' }]] as const) expect(await post(path, { address, people: ids, ...more }), `${address} ${path}`).toMatchObject({ status: 409, why: 'people-changed' });
     }
-    expect((await post('/child/erase/preview', { address: 'gus@example.com', child: at }, other)).status).toBe(403);
+    expect((await post('/erase/preview', { address: 'gus@example.com', people }, other)).status).toBe(403);
     // The guardian's address, or a sister's name, confirms nothing.
-    for (const confirm of ['gus@example.com', 'Tim Berg']) expect(await post('/child/erase', { address: 'gus@example.com', child: at, confirm })).toMatchObject({ status: 409, why: 'confirm-mismatch' });
+    for (const confirm of ['gus@example.com', 'Tim Berg']) expect(await post('/erase', { address: 'gus@example.com', people, confirm })).toMatchObject({ status: 409, why: 'confirm-mismatch' });
     expect((await row('customers', 2))['name']).toBe('Lea Berg');
   });
 
   it.skipIf(!available)('downloads the child’s own data alone', async () => {
     const [lea] = await childrenOf('gus@example.com');
-    const asked = await post('/child/exports', { address: 'gus@example.com', child: ref(lea!) });
+    const asked = await post('/exports', { address: 'gus@example.com', people: [lea!.id] });
     expect(asked.status, asked.raw).toBe(202);
     const job = await f.h.meta.db.selectFrom('adminium_jobs').selectAll().where('kind', '=', 'privacy.export').where('status', '=', 'pending').executeTakeFirstOrThrow();
     // What waits in the queue names the row, and no person.
@@ -106,8 +111,8 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
 
   it.skipIf(!available)('erases the child, says what stays, and ends the links to them', async () => {
     const [lea] = await childrenOf('gus@example.com');
-    const body = { address: 'gus@example.com', child: ref(lea!) };
-    const preview = await post('/child/erase/preview', body);
+    const body = { address: 'gus@example.com', people: [lea!.id] };
+    const preview = await post('/erase/preview', body);
     expect(preview.status, preview.raw).toBe(200);
     expect(preview.data['found']).toBe(true);
     expect((preview.data['goes'] as Doc[]).find((one) => one['kind'] === 'people')).toMatchObject({ count: 1 });
@@ -116,7 +121,7 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
     expect((await row('customers', 2))['name']).toBe('Lea Berg');
 
     const gus = await f.g.signIn('gus@example.com');
-    const done = await post('/child/erase', { ...body, confirm: '  lea  BERG ' });
+    const done = await post('/erase', { ...body, confirm: '  lea  BERG ' });
     expect(done.status, done.raw).toBe(200);
     expect(done.data['counts']).toMatchObject({ 'guardian-links': 2 });
     const child = await row('customers', 2);
@@ -134,8 +139,7 @@ describe.each(LEGS)('a child on the Privacy page — %s', (dialect, available) =
     expect(log).not.toContain('Lea Berg');
     expect((await f.h.meta.db.selectFrom('adminium_privacy_exports').selectAll().execute()).length).toBe(0);
     // Run again: the same row, and nothing left to change.
-    const again = (await childrenOf('gus@example.com')).find((one) => one.key === '2')!;
-    expect(again.link).toBe('ended');
-    expect((await post('/child/erase', { ...body, confirm: again.name ?? again.key })).status).toBe(200);
+    const again = (await childrenOf('gus@example.com')).find((one) => one.link === 'ended')!;
+    expect((await post('/erase', { ...body, people: [again.id], confirm: again.name ?? 'gus@example.com' })).status).toBe(200);
   });
 });

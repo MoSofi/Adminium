@@ -28,8 +28,10 @@ import type { ResolvedTable, SnapshotView } from '../crud/identifiers.js';
 import type { Row } from '../crud/mask.js';
 import { loadSnapshotView } from '../data-io/snapshot-view.js';
 import { rowKeyOf } from '../payments/payables.js';
+import type { Others } from './others.js';
 import type { FoundSource } from './types.js';
 import { plainValue } from './values.js';
+import { addressIs } from './reading.js';
 
 /** How many conversations one read of their messages names. */
 const BATCH = 200;
@@ -60,8 +62,6 @@ export interface ChatRowsDeps {
   /** Makes the chat store forget an erased conversation; absent, nothing is kept to forget. */
   chatForget?: ChatForget | undefined;
 }
-
-const addressIs = (column: string, address: string) => sql<boolean>`lower(trim(${sql.ref(column)})) = ${address}`;
 
 /** The names a `became_table` may hold for a table: its id, and `<app>:<ref>` for each app that holds it. */
 async function namesOf(meta: MetaDb, connectionId: string, view: SnapshotView, tableId: string): Promise<string[]> {
@@ -96,7 +96,7 @@ async function rowsIn(db: Kysely<SourceDatabase>, table: ResolvedTable | null, c
  * the rows of theirs a conversation became (`limit`: the most conversations
  * a search keeps per add-on), with their messages and choices.
  */
-export async function findChatRows(deps: ChatRowsDeps, address: string, theirs: readonly TheirRow[], limit?: number): Promise<ChatPersonRows[]> {
+export async function findChatRows(deps: ChatRowsDeps, address: string, theirs: readonly TheirRow[], limit?: number, others?: Others): Promise<ChatPersonRows[]> {
   const stored = await storedChatAddOns(deps.meta);
   const out: ChatPersonRows[] = [];
   for (const connectionId of [...new Set(stored.map((one) => one.connectionId))].sort()) {
@@ -112,6 +112,10 @@ export async function findChatRows(deps: ChatRowsDeps, address: string, theirs: 
     const byTable = new Map<string, string[]>();
     for (const row of theirs) if (row.connectionId === connectionId) byTable.set(row.table, [...(byTable.get(row.table) ?? []), row.key]);
     for (const [table, keys] of byTable) linked.push({ names: await namesOf(deps.meta, connectionId, view, table), keys: [...new Set(keys)] });
+
+    const elsewhere: { names: string[]; key: string }[] = [];
+    for (const row of others?.rows ?? []) if (row.connectionId === connectionId) elsewhere.push({ names: await namesOf(deps.meta, connectionId, view, row.table), key: row.key });
+    const becameOthers = (row: Row): boolean => elsewhere.some((one) => one.key === String(row['became_key'] ?? '') && one.names.includes(String(row['became_table'] ?? '')));
 
     for (const addOn of await chatAddOnsOn(deps.meta, connectionId, view, stored)) {
       const table = addOn.conversations;
@@ -132,7 +136,9 @@ export async function findChatRows(deps: ChatRowsDeps, address: string, theirs: 
         .selectAll()
         .where(sql<boolean>`(${sql.join(conditions, sql` or `)})`);
       for (const pk of table.primaryKey) query = query.orderBy(sql.ref(pk) as never);
-      const conversations = (await (limit === undefined ? query : query.limit(limit)).execute()) as Row[];
+      const met = (await (limit === undefined ? query : query.limit(limit)).execute()) as Row[];
+      // One that became somebody else's row (`others.ts`) is theirs, though it was opened under this address.
+      const conversations = others === undefined || others.none ? met : met.filter((row) => !becameOthers(row));
       if (conversations.length === 0) continue;
       const key = table.primaryKey[0]!;
       const keys = conversations.map((row) => row[key]);
@@ -180,6 +186,14 @@ export function chatSources(found: readonly ChatPersonRows[]): FoundSource[] {
     }
   }
   return out;
+}
+
+/** Of what was found, these conversations alone, with their messages and choices. */
+export function chatRowsOnly(one: ChatPersonRows, conversations: Row[]): ChatPersonRows {
+  const key = one.addOn.conversations!.primaryKey[0]!;
+  const ids = new Set(conversations.map((row) => String(row[key])));
+  const on = (rows: Row[]): Row[] => rows.filter((row) => ids.has(String(row['conversation_id'])));
+  return { ...one, conversations, messages: on(one.messages), choices: on(one.choices) };
 }
 
 /** Erases their conversations with their messages and choices. Answers the rows removed, per source id. */
